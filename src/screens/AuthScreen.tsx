@@ -11,6 +11,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
   Keyboard,
@@ -52,6 +53,10 @@ export function AuthScreen() {
   // incluído) ficar visível. 'keyboardWillShow' anima em sincronia com o
   // teclado no iOS; noutras plataformas só existe o 'Did'.
   const scrollRef = useRef<ScrollView>(null);
+  // O "next" do teclado passa ao campo seguinte, e o "go" da password entra
+  // (28/11, B6 da análise do iPhone: o return não fazia nada).
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
   useEffect(() => {
     const evt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const sub = Keyboard.addListener(evt, () => {
@@ -220,37 +225,52 @@ export function AuthScreen() {
                     autoCapitalize="none"
                     autoCorrect={false}
                     textContentType="username"
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    onSubmitEditing={() => emailRef.current?.focus()}
                     containerStyle={styles.inputCustom}
                   />
+                  {/* Criar conta pede um email (28/11, B5: dizia "Email or username"). */}
                   <Input
+                    ref={emailRef}
                     icon="mail-outline"
-                    placeholder="Email or username"
+                    placeholder="Email"
                     value={email}
                     onChangeText={setEmail}
                     autoCapitalize="none"
                     keyboardType="email-address"
                     textContentType="emailAddress"
                     autoComplete="email"
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    onSubmitEditing={() => passwordRef.current?.focus()}
                     containerStyle={styles.inputCustom}
                   />
                 </>
               ) : (
+                // Entrar aceita o email OU o username (`identifier`; 28/11, B5: dizia só "Email").
                 <Input
                   icon="person-outline"
-                  placeholder="Email"
+                  placeholder="Email or username"
                   value={identifier}
                   onChangeText={setIdentifier}
                   autoCapitalize="none"
                   autoCorrect={false}
                   textContentType="username"
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => passwordRef.current?.focus()}
                   containerStyle={styles.inputCustom}
                 />
               )}
               <Input
+                ref={passwordRef}
                 icon="lock-closed-outline"
                 placeholder="Password"
                 value={password}
                 onChangeText={setPassword}
+                returnKeyType="go"
+                onSubmitEditing={() => { if (!loading) void submit(); }}
                 secureTextEntry={!showPassword}
                 textContentType={mode === 1 ? 'newPassword' : 'password'}
                 containerStyle={[styles.inputCustom, error ? styles.inputError : null]}

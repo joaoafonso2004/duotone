@@ -131,8 +131,8 @@ caso('os balões do PC: raio 14, e 4 nos cantos do lado de quem fala que se junt
   assert.match(HUB, /\?\{\.\.\.\(comAAntiga\?\{\[minha\?'borderTopRightRadius':'borderTopLeftRadius'\]:4\}:\{\}\),\.\.\.\(!fimDoGrupo\?\{\[minha\?'borderBottomRightRadius':'borderBottomLeftRadius'\]:4\}:\{\}\)\}/);
   assert.match(HUB, /:fimDoGrupo\?\{\[minha\?'borderBottomRightRadius':'borderBottomLeftRadius'\]:6\}:\{\}\),/, 'o iPhone fica com o canto de sempre');
 });
-caso('o que escreves é um balão claro com letra escura, só no PC e só quando é só texto (sem música, playlist nem resposta)', () => {
-  assert.match(HUB, /const claro=web&&minha&&!m\.trackData&&!m\.playlistId&&!m\.album&&!cit;/);
+caso('o que escreves é um balão claro com letra escura, só no PC e só quando é só texto (sem música, playlist, álbum, preset nem resposta)', () => {
+  assert.match(HUB, /const claro=web&&minha&&!m\.trackData&&!m\.playlistId&&!m\.album&&!m\.preset&&!cit;/);
   assert.match(HUB, /backgroundColor:claro\?colors\.text:\(minha\?tema\.soft:colors\.surface\),/);
   assert.match(HUB, /claro&&\{color:colors\.bg\}\]\}>\{m\.message\}<\/Text>/);
 });
