@@ -1,5 +1,6 @@
 import React,{useRef,useState} from 'react';
 import {Animated,Platform,Pressable,Text,TextInput,View} from 'react-native';
+import {pedirFluidez} from '../state/fluidez';
 import {PanGestureHandler,State,type PanGestureHandlerGestureEvent,type PanGestureHandlerStateChangeEvent} from 'react-native-gesture-handler';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type {Reaction} from '../api/social';
@@ -61,7 +62,7 @@ export function MessageBubble({own,aberto,onAbrir,onResponder,onDuploToque,onMen
   const arrasto=useRef(new Animated.Value(0)).current;
   const responder=useRef(onResponder);responder.current=onResponder;
   const armada=useRef(false);
-  const voltar=()=>{armada.current=false;Animated.spring(arrasto,{toValue:0,useNativeDriver:true,bounciness:6}).start();};
+  const voltar=()=>{armada.current=false;pedirFluidez(600);Animated.spring(arrasto,{toValue:0,useNativeDriver:true,bounciness:6}).start();};
   const mover=(e:PanGestureHandlerGestureEvent)=>{
     const x=Math.max(-ARRASTO_MAXIMO,Math.min(0,e.nativeEvent.translationX));
     arrasto.setValue(x);

@@ -15,6 +15,7 @@ import { desvioDaMusica, desvioDoVidro, useAlturaDosSeparadores } from '../state
 import { abrirOutroAparelho, fecharOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
 import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii } from '../theme';
+import { pedirFluidez } from '../state/fluidez';
 import { BottomSheet } from './BottomSheet';
 import { useVidro } from './Vidro';
 import { MUSICA_NO_VIDRO } from '../lib/vidroDaBase';
@@ -83,6 +84,7 @@ export function LinguetaDoOutroAparelho({ alturaDoVidro }: { alturaDoVidro: numb
   const visivel = !!oferta && !aviso;
   useEffect(() => {
     if (!visivel) { entrada.setValue(0); return; }
+    pedirFluidez(600); // 28/11, A3 da análise do iPhone
     Animated.spring(entrada, { toValue: 1, damping: 18, stiffness: 220, mass: 1, useNativeDriver: true }).start();
   }, [visivel, entrada]);
   if (!oferta || aviso) return null;

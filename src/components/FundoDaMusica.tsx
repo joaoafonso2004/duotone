@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { pedirFluidez } from '../state/fluidez';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
@@ -60,6 +61,7 @@ function CamadaQueAcende({ cor }: { cor: string }) {
   const opacidade = useRef(new Animated.Value(reduzido ? 1 : 0)).current;
   useEffect(() => {
     if (reduzido) return undefined;
+    pedirFluidez(1000); // 28/11, A3 da análise do iPhone
     const a = Animated.timing(opacidade, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
     a.start();
     return () => a.stop();
