@@ -162,11 +162,19 @@ jobs:
           # dispositivo, pasta, o que correr (a pasta dos percursos ou um ficheiro), opções.
           # As passagens à parte vão por ficheiro: com etiquetas, o flowsOrder do
           # config.yaml rebentava (pede percursos que a etiqueta deixou de fora).
+          # O Maestro não guarda o `takeScreenshot` na pasta onde corre (o run
+          # 46185950632 saiu sem capturas): procuram-se depois, pelo nome (NNNN-*.png,
+          # o dos percursos; as capturas de falha do Maestro ficam de fora), em tudo o
+          # que mudou desde o início desta passagem.
           correr() {
+            touch "$RUNNER_TEMP/marca-$2"
             ( cd "saida/$2" && maestro --device "$1" test "../../$3" $4 \
                 -e EMAIL="$DUOTONE_TESTE_EMAIL" -e PASSWORD="$DUOTONE_TESTE_PASSWORD" \
                 --format junit --output "../junit-$2.xml" >> ../maestro-resumo.txt 2>&1 )
             echo "== $2: código $?" >> saida/maestro-resumo.txt
+            find "$HOME/.maestro" "$GITHUB_WORKSPACE" "${TMPDIR:-/tmp}" -path "$GITHUB_WORKSPACE/saida" -prune -o \
+              -type f -name '[0-9][0-9][0-9][0-9]-*.png' -newer "$RUNNER_TEMP/marca-$2" -print 2>/dev/null \
+              | while read -r f; do cp "$f" "saida/$2/"; echo "captura: $f" >> saida/maestro-resumo.txt; done
           }
 
           xcrun simctl io "$UDID" recordVideo --codec=h264 --force saida/percursos.mp4 &
