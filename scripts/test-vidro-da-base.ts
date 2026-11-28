@@ -69,7 +69,7 @@ caso('de origem, só o vidro limpo; o desfocado por baixo é uma opção (28/11,
     'a intensidade é a da barra "Glass blur"; a 0 não há');
   const desfocado = v.indexOf('<BlurView');
   const escuro = v.indexOf('{fundo ? <View pointerEvents="none"');
-  const vidro = v.indexOf('<GlassView glassEffectStyle="clear"');
+  const vidro = v.indexOf('<GlassView glassEffectStyle=');
   assert.ok(desfocado > 0 && desfocado < escuro && escuro < vidro, 'o desfocado por baixo, o escuro a seguir, o vidro por cima');
   // Na barra do sistema: a mesma barra, pela prop `desfocado` (0 a 1). O UIKit não
   // tem intensidade para o desfocado: corre-se a animação dele parada a meio, como
@@ -108,7 +108,7 @@ caso('a barra do sistema: os botões sem o Social, e o escolhido pela chave', ()
 
 caso('a base: duas cápsulas, o raio no próprio vidro, nenhuma vista de fora a cortá-lo', () => {
   const doca = ler('src/components/Doca.tsx');
-  assert.match(doca, /<Vidro style=\{\[StyleSheet\.absoluteFill, \{ borderRadius: MUSICA_NO_VIDRO\.altura \/ 2 \}\]\} \/>/);
+  assert.match(doca, /<Vidro visivel=\{temMusica\} style=\{\[StyleSheet\.absoluteFill, \{ borderRadius: MUSICA_NO_VIDRO\.altura \/ 2 \}\]\} \/>/);
   assert.match(doca, /<Vidro style=\{\[StyleSheet\.absoluteFill, \{ borderRadius: geo\.raio \}\]\} \/>/);
   assert.doesNotMatch(doca, /flutuante|RAIO_DO_CARTAO/, 'o cartão único da 7.2.8 saiu');
   // A 7.3.0 escurecia o que passava por baixo (até 72% de preto) e o vidro ficava

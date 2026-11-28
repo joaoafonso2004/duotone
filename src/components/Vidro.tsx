@@ -1,9 +1,11 @@
 import { BlurView } from 'expo-blur';
-import React from 'react';
-import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { DESFOCADO_DO_VIDRO, fundoDoVidro } from '../lib/vidroDaBase';
 import { useAparencia } from '../state/aparencia';
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import { pedirFluidez } from '../state/fluidez';
 
 /**
  * O Liquid Glass do iOS 26 (27/11, pedido do João: "o liquid glass do iOS 26 para
@@ -48,24 +50,46 @@ export function useVidro(): boolean {
  *
  * O raio vai no próprio vidro e no fundo, nunca numa vista de fora com `overflow`
  * (cortado, o vidro perde o rebordo). O desfocado corta-se a si próprio.
+ *
+ * Aparecer e desaparecer é pelo `visivel` (28/11, A4 da análise do iPhone), nunca
+ * pela opacidade de um pai: um `UIVisualEffectView` com alfa abaixo de 1 (nele ou
+ * num pai) "parece errado ou não aparece", e a cápsula da música piscava, ficava
+ * baça ou sumia de repente ao sair. O vidro materializa-se e desfaz-se sozinho (o
+ * `UIGlassEffect` a entrar e a sair numa animação do UIKit, o `animate` do
+ * `expo-glass-effect`), e o escuro e o desfocado por baixo acompanham-no.
  */
-export function Vidro({ style, children, interativo = false }: {
-  style?: StyleProp<ViewStyle>; children?: React.ReactNode; interativo?: boolean;
+const APARECER_S = 0.22;
+export function Vidro({ style, children, interativo = false, visivel = true }: {
+  style?: StyleProp<ViewStyle>; children?: React.ReactNode; interativo?: boolean; visivel?: boolean;
 }) {
   const opacidade = useAparencia((s) => s.opacidadeDoVidro);
   const desfocado = useAparencia((s) => s.desfocadoDoVidro);
+  const reduzido = useReducedMotion();
+  const aparece = useRef(new Animated.Value(visivel ? 1 : 0)).current;
+  const montado = useRef(false);
+  useEffect(() => {
+    if (!montado.current) { montado.current = true; return undefined; }
+    if (reduzido) { aparece.setValue(visivel ? 1 : 0); return undefined; }
+    pedirFluidez(400);
+    const a = Animated.timing(aparece, { toValue: visivel ? 1 : 0, duration: APARECER_S * 1000, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [visivel, reduzido, aparece]);
   if (!temLiquidGlass) return <View style={style}>{children}</View>;
   const raio = StyleSheet.flatten(style)?.borderRadius;
   const forma = { borderRadius: raio, borderCurve: 'continuous' as const };
   const fundo = fundoDoVidro(opacidade);
   return (
     <View style={style}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: aparece }]}>
       {desfocado > 0 ? (
         <BlurView pointerEvents="none" tint={DESFOCADO_DO_VIDRO.tint} intensity={desfocado}
           style={[StyleSheet.absoluteFill, forma, styles.corta]} />
       ) : null}
       {fundo ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, forma, { backgroundColor: fundo }]} /> : null}
-      <GlassView glassEffectStyle="clear" colorScheme="light" isInteractive={interativo} style={[StyleSheet.absoluteFill, forma]} />
+      </Animated.View>
+      <GlassView glassEffectStyle={{ style: visivel ? 'clear' : 'none', animate: !reduzido, animationDuration: APARECER_S }}
+        colorScheme="light" isInteractive={interativo} style={[StyleSheet.absoluteFill, forma]} />
       {children}
     </View>
   );

@@ -333,7 +333,7 @@ caso('o mini a deslizar para fechar leva a cápsula de vidro com ele (28/11)', (
   assert.match(leitor, /const dedoDoMini = dedoDoMiniPartilhado;/);
   assert.match(leitor, /const dragXVisto = deslizeDoMiniVisto;/);
   const base = ler('src/components/Doca.tsx');
-  assert.match(base, /opacity: reduzido \? musicaNoVidro : Animated\.multiply\(musicaNoVidro, apagarNoDeslize\),\n\s+transform: \[\{ translateY: desvioDaMusica \}, \{ translateX: reduzido \? 0 : deslizeDoMiniVisto \}\],/);
+  assert.match(base, /opacity: reduzido \? 1 : apagarNoDeslize,\n\s+transform: \[\{ translateY: desvioDaMusica \}, \{ translateX: reduzido \? 0 : deslizeDoMiniVisto \}\],/);
   assert.match(base, /deslizeDoMiniVisto\.interpolate\(\{ inputRange: \[0, larguraDoEcra\], outputRange: \[1, 0\.2\], extrapolate: 'clamp' \}\)/, 'o mesmo apagar do mini');
   assert.match(leitor, /miniFade=useMemo\(\(\)=>dragXVisto\.interpolate\(\{inputRange:\[0,W\],outputRange:\[1,0\.2\],extrapolate:'clamp'\}\)/);
 });

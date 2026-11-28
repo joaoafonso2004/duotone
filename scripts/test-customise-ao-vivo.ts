@@ -41,8 +41,9 @@ caso('o Liquid Glass é o vidro do sistema, só no iOS 26, e só com a opção',
   const v = ler('src/components/Vidro.tsx');
   assert.match(v, /if \(Platform\.OS !== 'ios'\) return false;\n\s+try \{ return isLiquidGlassAvailable\(\); \} catch \{ return false; \}/);
   assert.match(v, /return ligado && temLiquidGlass;/);
-  assert.match(v, /<GlassView glassEffectStyle="clear" colorScheme="light"/, 'transparente e claro: o escuro sai lamacento no aparelho (28/11)');
-  assert.doesNotMatch(v, /'none'/, 'há sempre vidro: a 0 % é o vidro com o desfocado por trás');
+  assert.match(v, /<GlassView glassEffectStyle=\{\{ style: visivel \? 'clear' : 'none', animate: !reduzido, animationDuration: APARECER_S \}\}\n\s+colorScheme="light"/, 'transparente e claro: o escuro sai lamacento no aparelho (28/11); aparece e sai pelo próprio vidro (A4)');
+  // O único 'none' é o de sair com a música (A4, 28/11): a 0 % continua a haver vidro.
+  assert.doesNotMatch(v.replace("visivel ? 'clear' : 'none'", ''), /'none'/, 'há sempre vidro: a 0 % é o vidro com o desfocado por trás');
   const doca = ler('src/components/Doca.tsx');
   assert.match(doca, /const vidro = useVidro\(\);/);
   assert.match(doca, /<Animated\.View style=\{\[styles\.vidro, \{ height: altura, transform: \[\{ translateY: desvioDoVidro \}\] \}\]\}>\n\s+<BlurView/, 'sem a opção, o vidro desfocado de sempre');
@@ -65,7 +66,7 @@ caso('a opacidade do vidro: uma barra que se arrasta, e cada peça de vidro a l�
   // Quem a lê fora da Customise: o vidro (por baixo dele) e a barra do sistema.
   const v = ler('src/components/Vidro.tsx');
   assert.match(v, /const fundo = fundoDoVidro\(opacidade\);/);
-  assert.match(v, /\{fundo \? <View pointerEvents="none" style=\{\[StyleSheet\.absoluteFill, forma, \{ backgroundColor: fundo \}\]\} \/> : null\}\n\s+<GlassView/,
+  assert.match(v, /\{fundo \? <View pointerEvents="none" style=\{\[StyleSheet\.absoluteFill, forma, \{ backgroundColor: fundo \}\]\} \/> : null\}\n\s+<\/Animated\.View>\n\s+<GlassView/,
     'o fundo POR BAIXO do vidro: por cima tapava o rebordo');
   assert.match(ler('src/navigation/BarraDeSeparadores.tsx'), /opacidade=\{opacidade \/ 100\}/);
   assert.match(ler('src/i18n/fr.ts'), /"Glass opacity": "Opacité du verre"/);

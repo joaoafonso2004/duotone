@@ -86,20 +86,12 @@ export function Doca() {
   useEffect(() => {
     if (nativa && alturaNativa > 0) definirAlturaDosSeparadores(separadoresDaBarraNativa(alturaNativa, insets.bottom));
   }, [nativa, alturaNativa, insets.bottom]);
-  const musicaNoVidro = useRef(new Animated.Value(temMusica ? 1 : 0)).current;
   // O mesmo apagar da linha do mini ao deslizar (o `miniFade` do PlayerRoot).
   const { width: larguraDoEcra } = useWindowDimensions();
   const apagarNoDeslize = useMemo(
     () => deslizeDoMiniVisto.interpolate({ inputRange: [0, larguraDoEcra], outputRange: [1, 0.2], extrapolate: 'clamp' }),
     [larguraDoEcra],
   );
-  useEffect(() => {
-    if (!vidro || reduzido) { musicaNoVidro.setValue(temMusica ? 1 : 0); return; }
-    pedirFluidez(400);
-    const a = Animated.timing(musicaNoVidro, { toValue: temMusica ? 1 : 0, duration: 220, useNativeDriver: true });
-    a.start();
-    return () => a.stop();
-  }, [vidro, temMusica, reduzido, musicaNoVidro]);
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       {vidro ? <>
@@ -110,10 +102,12 @@ export function Doca() {
             mesmo deslize e o mesmo apagar do mini (`state/doca.ts`). */}
         <Animated.View pointerEvents="none" style={[styles.capsulaDaMusica, {
           bottom: alturaDosSeparadores + insets.bottom + 4,
-          opacity: reduzido ? musicaNoVidro : Animated.multiply(musicaNoVidro, apagarNoDeslize),
+          // Aparecer e sair com a música é do próprio vidro (`visivel`, A4 da análise
+          // de 28/11); aqui só fica o apagar do deslize para fechar.
+          opacity: reduzido ? 1 : apagarNoDeslize,
           transform: [{ translateY: desvioDaMusica }, { translateX: reduzido ? 0 : deslizeDoMiniVisto }],
         }]}>
-          <Vidro style={[StyleSheet.absoluteFill, { borderRadius: MUSICA_NO_VIDRO.altura / 2 }]} />
+          <Vidro visivel={temMusica} style={[StyleSheet.absoluteFill, { borderRadius: MUSICA_NO_VIDRO.altura / 2 }]} />
         </Animated.View>
       </> : (
         // Sem `pointerEvents`: o vidro engole os toques que não acertam num botão,
