@@ -603,7 +603,23 @@ export function SearchScreen() {
     : query.trim().length >= 2 ? 'resultados'
     : isFocused ? 'historico' : vista;
   const rolagem = cab.rolagem;
-  useEffect(() => { rolagem.setValue(0); }, [listaAVista, rolagem]);
+  // Enquanto se pesquisa, o cabeçalho fica compacto (28/11, E1 da análise do
+  // iPhone): o histórico a dar lugar aos resultados também muda a lista à vista,
+  // e voltar a 0 reabria o cabeçalho, transparente, por cima de resultados que
+  // começam à altura do compacto (`topoDaPesquisa`): as linhas passavam por cima
+  // do título e da hora.
+  // Entrar e sair da pesquisa é da mola de baixo (o `modoPesquisa`): aqui só se
+  // mexe quando a lista muda dentro do mesmo modo.
+  const estavaAPesquisar = useRef(false);
+  useEffect(() => {
+    const aPesquisar = isFocused || query.trim().length >= 2;
+    const mudouDeModo = aPesquisar !== estavaAPesquisar.current;
+    estavaAPesquisar.current = aPesquisar;
+    if (mudouDeModo) return;
+    rolagem.setValue(aPesquisar && cab.distancia > 0 ? cab.distancia : 0);
+    // Só quando a lista à vista muda (o resto lê-se desta mesma renderização).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listaAVista, rolagem]);
   // Puxar a Home refaz as prateleiras (o mesmo que o botão de refrescar) e
   // relê quem está online.
   const puxar = usePuxarParaAtualizar(
