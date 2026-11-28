@@ -86,7 +86,10 @@ export function SongsScreen() {
   // Search & Theme states
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const theme = useTheme((s) => s.theme);
+  // A1 (28/11, análise do iPhone): com o leitor aberto por cima, esta página não
+  // se vê, por isso fica no destino da cor (um redesenho por música) em vez de
+  // redesenhar nos 10 passos da passagem, a meio do Eclipse.
+  const theme = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme));
 
   // Sorting state -- fica guardada (9/10): voltava sempre a "Recent". A
   // preferência é a mesma do PC, que tem mais ordens; aqui só "A–Z" é outra.

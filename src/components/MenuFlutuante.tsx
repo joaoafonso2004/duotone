@@ -18,6 +18,7 @@ import type { PlayerAction } from './PlayerActionsSheet';
 import { DentroDeUmModal } from './dentroDeUmModal';
 import { BlurView } from 'expo-blur';
 import { levarPrevia, type PreviaDoMenu } from '../state/previaDoMenu';
+import { pedirFluidez } from '../state/fluidez';
 
 export type Ancora = { x: number; y: number; width: number; height: number };
 
@@ -133,6 +134,9 @@ export function MenuFlutuante({ visivel, ancora, accoes, aoFechar, aoFechado, ti
       fechoPendente.current = false;
       setMontado(true);
       if (reduzido) { entrada.setValue(1); return; }
+      // A 120 Hz (28/11, A3 da análise do iPhone): sem isto a entrada, e o
+      // "segurar e levantar" preso a ela, corriam a 60.
+      pedirFluidez(500);
       const mola = Animated.spring(entrada, { toValue: 1, ...ESTADO, useNativeDriver: true });
       mola.start();
       return () => mola.stop();
@@ -155,6 +159,7 @@ export function MenuFlutuante({ visivel, ancora, accoes, aoFechar, aoFechado, ti
       setMontado(false);
     };
     if (reduzido) { entrada.setValue(0); desmontar(); return; }
+    pedirFluidez(300);
     const saida = Animated.timing(entrada, { toValue: 0, duration: 130, useNativeDriver: true });
     saida.start(desmontar);
     return () => { ativo = false; saida.stop(); };

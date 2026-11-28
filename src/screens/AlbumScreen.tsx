@@ -57,7 +57,10 @@ export function AlbumScreen({ route }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const voltar = useVoltarDaPagina();
-  const theme = useTheme((s) => s.theme);
+  // A1 (28/11, análise do iPhone): com o leitor aberto por cima, esta página não
+  // se vê, por isso fica no destino da cor (um redesenho por música) em vez de
+  // redesenhar nos 10 passos da passagem, a meio do Eclipse.
+  const theme = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme));
   const tocarMusica = usePlayer((s) => s.tocarMusica);
   const [faixas, setFaixas] = useState<Track[] | null>(null);
   const [titulo, setTitulo] = useState(p.titulo);

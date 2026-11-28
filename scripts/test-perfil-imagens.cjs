@@ -126,6 +126,7 @@ const { MenuFlutuante } = load('src/components/MenuFlutuante.tsx', {
   // Segurar e levantar (25/11): aqui ninguém segurou nada, por isso não há cópia.
   'expo-blur': { BlurView: 'BlurView' },
   '../state/previaDoMenu': { levarPrevia: () => null },
+  '../state/fluidez': { pedirFluidez() {} },
 });
 const open = { visivel: true, ancora: { x: 20, y: 180, width: 300, height: 100 },
   accoes: [{ label: 'Choose a photo', icon: 'images-outline', onPress() {} }], aoFechar() {} };

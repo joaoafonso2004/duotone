@@ -87,6 +87,12 @@ export const getTrackRowLayout = (_: ArrayLike<Track> | null | undefined, index:
   index,
 });
 
+/** O coração de "já está na biblioteca", na cor do acento: só ele redesenha na passagem de cor. */
+function CoracaoDaBadge() {
+  const cor = useTheme((s) => s.theme.color);
+  return <Ionicons name="heart" size={11} color={cor} />;
+}
+
 function formatDuration(s: number | null): string {
   if (!s) return '';
   const m = Math.floor(s / 60);
@@ -112,7 +118,6 @@ function TrackRowComponent({
   quemPos,
   refrao = false,
 }: Props) {
-  const theme = useTheme((s) => s.theme);
   const aTocar = usePlayer((s) =>
     acompanharATocar && !!s.current && s.current.source === track.source && s.current.sourceId === track.sourceId,
   );
@@ -135,6 +140,12 @@ function TrackRowComponent({
   const saved = useSaved((s) =>
     showSavedBadge ? s.keys.has(`${track.source}:${track.sourceId}`) : false
   );
+  // A cor do acento só na linha que toca (28/11, A1 da análise do iPhone). Antes
+  // cada linha montada subscrevia o tema inteiro, e a passagem de cor de cada
+  // música (10 passos em 380 ms, a meio do Eclipse) redesenhava as listas todas
+  // na thread principal. As outras recebem `null` e não redesenham; o coração da
+  // badge lê a cor sozinho (`CoracaoDaBadge`).
+  const corDoAcento = useTheme((s) => (ativo ? s.theme.color : null));
   // Só o que foi descarregado DE PROPÓSITO: uma música que tocou também está
   // em disco, e não é por isso que foi descarregada (lib/downloadsExplicitos.ts).
   const descarregada = useDescarregadaDeProposito(track);
@@ -229,7 +240,7 @@ function TrackRowComponent({
         <Text
           numberOfLines={1}
           maxFontSizeMultiplier={ESCALA_MAXIMA.lista}
-          style={[type.body, { fontWeight: '600' }, ativo && { color: theme.color }]}
+          style={[type.body, { fontWeight: '600' }, ativo && corDoAcento ? { color: corDoAcento } : null]}
         >
           {tituloDaFaixa(track)}
         </Text>
@@ -245,7 +256,7 @@ function TrackRowComponent({
           ) : null}
           {saved ? (
             // Já está na biblioteca — evita guardar duas vezes a mesma faixa.
-            <Ionicons name="heart" size={11} color={theme.color} />
+            <CoracaoDaBadge />
           ) : null}
           {track.artist ? (
             <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[type.caption, { flexShrink: 1 }]}>

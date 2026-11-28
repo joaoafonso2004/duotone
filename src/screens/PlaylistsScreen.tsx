@@ -106,7 +106,10 @@ export function PlaylistsScreen() {
   // Sem playlists mas com álbuns, a grelha aparece na mesma: senão a pasta ficava escondida.
   const semNadaNaGrelha = playlists.length === 0 && albuns.length === 0;
   const [busy, setBusy] = useState(false);
-  const theme = useTheme((s) => s.theme);
+  // A1 (28/11, análise do iPhone): com o leitor aberto por cima, esta página não
+  // se vê, por isso fica no destino da cor (um redesenho por música) em vez de
+  // redesenhar nos 10 passos da passagem, a meio do Eclipse.
+  const theme = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme));
   const quantosDescarregados = useDownloadsFixados((s) => Object.keys(s.registo.pedidos).length);
 
   // Sem rede (16/10, auditoria 29): a lista é a última que se viu (o disco da

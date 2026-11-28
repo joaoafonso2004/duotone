@@ -125,7 +125,11 @@ export function AuthScreen() {
   };
 
   return (
-    <Pressable onPress={Keyboard.dismiss} style={styles.root}>
+    // `accessible={false}` (28/11, B0 da análise do iPhone): um Pressable é um
+    // elemento de acessibilidade por omissão e juntava o ecrã inteiro num só. O
+    // VoiceOver (e o Maestro, que vê o mesmo) não chegava ao Email, à Password nem
+    // ao "Sign in". O toque fora continua a fechar o teclado.
+    <Pressable accessible={false} onPress={Keyboard.dismiss} style={styles.root}>
       {/* Background Gradient */}
       <LinearGradient
         colors={['#0F0F12', '#060608']}

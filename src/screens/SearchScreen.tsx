@@ -105,7 +105,10 @@ function paginasDe<T>(lista: readonly T[], n: number): T[][] {
 }
 
 export function SearchScreen() {
-  const corDoTema = useTheme((s) => s.theme.color);
+  // A1 (28/11, análise do iPhone): com o leitor aberto por cima, esta página não
+  // se vê, por isso fica no destino da cor (um redesenho por música) em vez de
+  // redesenhar nos 10 passos da passagem, a meio do Eclipse.
+  const corDoTema = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme).color);
   // Tocar no separador onde ja se esta volta ao topo (3/10, como no iOS).
   const topoDaPagina = useRef<any>(null);
   const topoDosResultados = useRef<any>(null);
@@ -929,7 +932,7 @@ export function SearchScreen() {
         ) : estado.tipo === 'a-carregar' ? (
           <View style={{ paddingTop: topoDaPesquisa }}><SkeletonDeFaixas /></View>
         ) : estado.tipo === 'falhou' ? (
-          <Pressable style={{ flex: 1, paddingTop: topoDaPesquisa }} onPress={Keyboard.dismiss}>
+          <Pressable accessible={false} style={{ flex: 1, paddingTop: topoDaPesquisa }} onPress={Keyboard.dismiss}>
             <EmptyState
               icon="cloud-offline-outline"
               title={FRASES_DA_PESQUISA.falhou}
@@ -978,7 +981,7 @@ export function SearchScreen() {
             ))}
           </Animated.ScrollView>
         ) : estado.tipo !== 'resultados' ? (
-          <Pressable style={{ flex: 1, paddingTop: topoDaPesquisa }} onPress={Keyboard.dismiss}>
+          <Pressable accessible={false} style={{ flex: 1, paddingTop: topoDaPesquisa }} onPress={Keyboard.dismiss}>
             <EmptyState
               icon="search-outline"
               title={estado.tipo === 'sem-resultados' ? FRASES_DA_PESQUISA.semResultados : 'Start typing to search'}

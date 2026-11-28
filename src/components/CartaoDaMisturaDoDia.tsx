@@ -41,7 +41,10 @@ export function CartaoDaMisturaDoDia({ aoAbrir, destaque = false }: {
   const faixas = useMisturaDoDia((s) => s.faixas);
   const estado = useMisturaDoDia((s) => s.estado);
   const playTrack = usePlayer((s) => s.playTrack);
-  const theme = useTheme((s) => s.theme);
+  // A1 (28/11, análise do iPhone): com o leitor aberto por cima, esta página não
+  // se vê, por isso fica no destino da cor (um redesenho por música) em vez de
+  // redesenhar nos 10 passos da passagem, a meio do Eclipse.
+  const theme = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme));
   const capas = useMemo(() => faixas.map(capaDe).filter(Boolean).slice(0, 4), [faixas]);
   const capaDoDestaque = useRef<View>(null);
   // "Isak, Dillaz, Morad and more": os primeiros artistas, sem repetir.

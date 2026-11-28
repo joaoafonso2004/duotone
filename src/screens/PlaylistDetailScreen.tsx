@@ -173,7 +173,10 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
   const [shareFriendOpen, setShareFriendOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [mergeItems, setMergeItems] = useState<Playlist[]>([]);
-  const theme = useTheme((s) => s.theme);
+  // A1 (28/11, análise do iPhone): com o leitor aberto por cima, esta página não
+  // se vê, por isso fica no destino da cor (um redesenho por música) em vez de
+  // redesenhar nos 10 passos da passagem, a meio do Eclipse.
+  const theme = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme));
 
   // States for Add Tracks Modal
   const [addTracksOpen, setAddTracksOpen] = useState(false);
