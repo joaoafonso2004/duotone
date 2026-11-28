@@ -3,7 +3,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addTracksToPlaylist, createPlaylist } from '../api/playlists';
@@ -55,7 +55,7 @@ export function linhaDoAlbum(p: { tipo?: string | null; artista?: string | null;
 export function AlbumScreen({ route }: Props) {
   const p = route.params;
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height: alturaDoEcra } = useWindowDimensions();
   const voltar = useVoltarDaPagina();
   // A1 (28/11, análise do iPhone): com o leitor aberto por cima, esta página não
   // se vê, por isso fica no destino da cor (um redesenho por música) em vez de
@@ -76,7 +76,10 @@ export function AlbumScreen({ route }: Props) {
     let vivo = true;
     fetchYouTubePlaylistById(p.id).then((res) => {
       if (!vivo) return;
-      if (res.title) setTitulo(res.title);
+      // O título de quem abriu (a pesquisa, a discografia) já é o limpo; o da
+      // playlist do YouTube vem com o tipo à frente, "Album - Trilogy" (28/11, E3
+      // da análise do iPhone), e ia também para a origem e para o "Save as playlist".
+      if (res.title && !p.titulo) setTitulo(res.title.replace(/^(Album|Single|EP)\s+[-–]\s+/i, ''));
       setFaixas(res.items.map((i) => ({
         source: 'youtube' as const, sourceId: i.videoId, title: i.title,
         artist: extractArtist(i.title, i.channel || null), album: null, artworkUrl: i.thumbnail, durationSeconds: null,
@@ -126,6 +129,22 @@ export function AlbumScreen({ route }: Props) {
     }
   };
 
+  // A barra de cima (28/11, E2 da análise do iPhone): a página não tinha nenhuma,
+  // e ao rolar as faixas passavam por baixo da hora e por trás do voltar e do "+".
+  // Como a da playlist: opaca, com o nome ao centro, e aparece quando o título
+  // grande passa por baixo dela. O fundo é o da página (o preto e o degradê da
+  // cor), do tamanho do ecrã, para não se ver a junção.
+  const alturaDaBarra = insets.top + 52;
+  const [fimDoTitulo, setFimDoTitulo] = useState(0);
+  const rolagem = useRef(new Animated.Value(0)).current;
+  const aoRolar = useMemo(
+    () => Animated.event([{ nativeEvent: { contentOffset: { y: rolagem } } }], { useNativeDriver: true }),
+    [rolagem],
+  );
+  const barraAparece = fimDoTitulo > alturaDaBarra
+    ? rolagem.interpolate({ inputRange: [fimDoTitulo - alturaDaBarra - 24, fimDoTitulo - alturaDaBarra], outputRange: [0, 1], extrapolate: 'clamp' })
+    : 0;
+
   const cabecalho = (
     <View style={[styles.topo, { paddingTop: insets.top + 60 }]}>
       <AlvoDoVoo style={[styles.capa, { width: lado, height: lado }]}>
@@ -133,7 +152,8 @@ export function AlbumScreen({ route }: Props) {
           <View style={[StyleSheet.absoluteFill, styles.semCapa]}><Ionicons name="disc-outline" size={lado / 3} color={colors.textTertiary} /></View>
         )}
       </AlvoDoVoo>
-      <Text numberOfLines={2} style={styles.titulo}>{titulo}</Text>
+      <Text numberOfLines={2} style={styles.titulo}
+        onLayout={(e) => setFimDoTitulo(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>{titulo}</Text>
       <Text numberOfLines={1} style={[type.caption, styles.meta]}>{linhaDoAlbum({ ...p, artista }, faixas ? faixas.length : null)}</Text>
       <View style={styles.accoes}>
         <Pressable onPress={() => void alternarGuardado()} disabled={aGuardar} hitSlop={10} accessibilityRole="button"
@@ -155,6 +175,8 @@ export function AlbumScreen({ route }: Props) {
         data={faixas ?? []}
         keyExtractor={(t, i) => `${t.sourceId}:${i}`}
         ListHeaderComponent={cabecalho}
+        onScroll={aoRolar}
+        scrollEventThrottle={16}
         ListEmptyComponent={faixas === null ? <SkeletonDeFaixas linhas={6} /> : null}
         contentContainerStyle={{ paddingBottom: insets.bottom + 140 }}
         renderItem={({ item, index }) => (
@@ -163,6 +185,13 @@ export function AlbumScreen({ route }: Props) {
           </LinhaEmCascata>
         )}
       />
+      <Animated.View pointerEvents="none" style={[styles.barra, { height: alturaDaBarra, opacity: barraAparece }]}>
+        <View style={[styles.fundoDaBarra, { height: alturaDoEcra }]}>
+          {cor ? <LinearGradient colors={[cor, colors.bg]} locations={[0, 0.55]} style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} /> : null}
+        </View>
+        <Text numberOfLines={1} style={[styles.tituloDaBarra, { top: insets.top + 8 }]}>{titulo}</Text>
+        <View style={styles.fioDaBarra} />
+      </Animated.View>
       <Pressable onPress={voltar} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"
         style={[styles.voltar, { top: insets.top + 8 }]}>
         <Ionicons name="chevron-back" size={22} color={colors.text} />
@@ -189,6 +218,10 @@ const styles = StyleSheet.create({
   meta: { textAlign: 'center' },
   accoes: { flexDirection: 'row', alignItems: 'center', gap: spacing.xl, marginTop: spacing.sm },
   redondo: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  barra: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
+  fundoDaBarra: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.bg },
+  tituloDaBarra: { ...type.body, position: 'absolute', left: 64, right: 64, height: 36, lineHeight: 36, textAlign: 'center', fontWeight: '700' },
+  fioDaBarra: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.08)' },
   // O par do voltar, no canto da direita.
   guardarComo: { position: 'absolute', right: spacing.lg, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
   voltar: { position: 'absolute', left: spacing.lg, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
