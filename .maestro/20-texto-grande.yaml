@@ -33,7 +33,7 @@ tags:
     timeout: 6000
 - takeScreenshot: 2005-tg-leitor
 - tapOn:
-    text: "Track options"
+    point: "87%,64%"
     optional: true
 - waitForAnimationToEnd:
     timeout: 3000
@@ -42,7 +42,7 @@ tags:
     point: "50%,4%"
     optional: true
 - tapOn:
-    text: "Minimize player"
+    point: "9%,10%"
     optional: true
 - waitForAnimationToEnd:
     timeout: 3000

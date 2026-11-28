@@ -17,8 +17,8 @@ appId: com.joao.duotone
     commands:
       - tapOn: "Show all Appearance settings"
 - scrollUntilVisible:
-    element: "Customise"
+    element: "Customise.*"
     timeout: 20000
-- tapOn: "Customise"
+- tapOn: "Customise.*"
 - waitForAnimationToEnd:
     timeout: 3000
