@@ -13,9 +13,8 @@ appId: com.joao.duotone
 - tapOn:
     point: "45%,45%"
 - takeScreenshot: 0600-leitor-a-abrir
-- extendedWaitUntil:
-    visible: "Minimize player"
-    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 2500
 - takeScreenshot: 0601-leitor-aberto
 - waitForAnimationToEnd:
     timeout: 8000
@@ -34,7 +33,7 @@ appId: com.joao.duotone
     timeout: 4000
 # O menu da música.
 - tapOn:
-    text: "Track options"
+    point: "87%,64%"
     optional: true
 - waitForAnimationToEnd:
     timeout: 3000
@@ -47,7 +46,7 @@ appId: com.joao.duotone
 # A fila.
 - evalScript: ${console.log('MARCA fila-abrir ' + Date.now())}
 - tapOn:
-    text: "Queue"
+    point: "30%,93%"
     optional: true
 - waitForAnimationToEnd:
     timeout: 4000
@@ -76,7 +75,7 @@ appId: com.joao.duotone
     timeout: 4000
 # O EQ.
 - tapOn:
-    text: "EQ"
+    point: "69%,93%"
     optional: true
 - waitForAnimationToEnd:
     timeout: 4000
@@ -91,25 +90,28 @@ appId: com.joao.duotone
 - takeScreenshot: 0610-leitor-depois-do-eq
 # O skip (o Eclipse), seguinte e anterior.
 - evalScript: ${console.log('MARCA skip-seguinte ' + Date.now())}
-- tapOn: "Next track"
+- tapOn:
+    point: "69%,82%"
 - takeScreenshot: 0611-skip-logo
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: 0612-skip-fim
 - evalScript: ${console.log('MARCA skip-anterior ' + Date.now())}
 - tapOn:
-    text: "Previous track"
+    point: "30%,82%"
     optional: true
 - takeScreenshot: 0613-anterior-logo
 - waitForAnimationToEnd:
     timeout: 4000
 - evalScript: ${console.log('MARCA skip-seguinte-2 ' + Date.now())}
-- tapOn: "Next track"
+- tapOn:
+    point: "69%,82%"
 - waitForAnimationToEnd:
     timeout: 4000
 # Minimizar pelo botão.
 - evalScript: ${console.log('MARCA leitor-minimizar ' + Date.now())}
-- tapOn: "Minimize player"
+- tapOn:
+    point: "9%,10%"
 - takeScreenshot: 0614-leitor-a-descer
 - waitForAnimationToEnd:
     timeout: 4000
