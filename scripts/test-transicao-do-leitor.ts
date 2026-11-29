@@ -168,6 +168,14 @@ caso('a aterragem e a abertura não se atropelam (os bugs da 4.1.6)', () => {
   assert.match(ler('src/components/ArtworkLyricsCube.tsx'), /aVista\?letrasGuardadas:null/, 'fechada sem letras montadas');
   // Os nós do voo e do mini-player não se refazem a cada desenho.
   assert.match(leitor, /if \(nosRef\.current\?\.chave !== chaveDosNos\) nosRef\.current = \{ chave: chaveDosNos, nos: criarNos\(\) \};/);
+  // A6 (29/11): nem a linha tocada nem o abrir e fechar os refazem; entram por valores.
+  const chave = leitor.slice(leitor.indexOf('const chaveDosNos = ['), leitor.indexOf("].join('|');"));
+  assert.doesNotMatch(chave, /origemDaEntrada|aberto/, 'a chave dos nós só com a geometria e os modos');
+  const nos = leitor.slice(leitor.indexOf('const criarNos = () => {'), leitor.indexOf('const chaveDosNos = ['));
+  assert.doesNotMatch(nos, /origemDaEntrada|aberto \?|aberto \|\|/, 'os nós não leem a origem nem o aberto');
+  assert.match(nos, /Animated\.multiply\(daOrigem, doMini\)/, 'a reta até à linha tocada, por um valor');
+  assert.match(leitor, /origemDx\.setValue\(origem\.x \+ origem\.largura \/ 2 - g\.mini\.x\);/);
+  assert.match(leitor, /useLayoutEffect\(\(\) => \{ fechadoV\.setValue\(aberto \? 0 : 1\); \}, \[aberto, fechadoV\]\);/);
   assert.match(leitor, /transform: nos\.miniTransform,/);
   assert.doesNotMatch(leitor, /speed: 14,\s*bounciness: 3/, 'o voo da linha usa a mola do iOS');
   // O mini-player desce para o sítio dele no gesto (subia 12 pt e dava um salto no fim).

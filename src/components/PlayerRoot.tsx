@@ -35,7 +35,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COR_DO_ICONE_NO_METAL, NoMetal } from './DiscoDeMetal';
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Animated,
   Easing,
@@ -448,6 +448,21 @@ export function PlayerRoot() {
    * do `if (!current)`, onde um hook não pode estar.
    */
   const nosRef = useRef<{ chave: string; nos: unknown } | null>(null);
+  /**
+   * A linha tocada e o "aberto" entram nos nós por valores (29/11, A6): faziam parte
+   * da chave, e cada toque numa lista (uma origem nova) e cada abrir e fechar
+   * desligavam e religavam ~40 nós nativos no mesmo commit em que as molas
+   * arrancavam. Agora os nós fazem-se uma vez por geometria.
+   * `origemDx`/`origemDy`/`origemEsc`: quanto a linha tocada está para lá do mini
+   * (0 sem ela); só contam com a abertura abaixo de 0 (`daOrigem`).
+   * `fechadoV`: 1 com o leitor fechado, 0 aberto.
+   */
+  const origemDx = useRef(new Animated.Value(0)).current;
+  const origemDy = useRef(new Animated.Value(0)).current;
+  const origemEsc = useRef(new Animated.Value(0)).current;
+  const fechadoV = useRef(new Animated.Value(1)).current;
+  /** O centro e o lado da capa grande e do mini, do último desenho (para a origem). */
+  const vooRef = useRef<{ full: { x: number; y: number; w: number }; mini: { x: number; y: number; w: number } } | null>(null);
 
   // Opacidade da capa: "respira" (fade in/out) enquanto a música carrega.
   const pulse = useRef(new Animated.Value(1)).current;
@@ -812,6 +827,13 @@ export function PlayerRoot() {
 
     setOrigemDaEntrada(origem);
     pedirFluidez(900);
+    // A distância da linha tocada até ao mini, já nos nós (A6): sem a refazer.
+    const g = vooRef.current;
+    if (g) {
+      origemDx.setValue(origem.x + origem.largura / 2 - g.mini.x);
+      origemDy.setValue(origem.y + origem.altura / 2 - g.mini.y);
+      origemEsc.setValue((origem.largura - g.mini.w) / g.full.w);
+    }
     anim.setValue(-1);
     animRaio.setValue(0);
     // A mola do iOS, como o resto da transição (era a `speed`/`bounciness` do RN).
@@ -1283,16 +1305,10 @@ export function PlayerRoot() {
   const centroMini = centro(vidMini);
   const escalaMini = vidMini.w / vidFull.w;
   const deslocacaoMini = { x: centroMini.x - centroFull.x, y: centroMini.y - centroFull.y };
-  const origemComoRect = origemDaEntrada
-    ? { x: origemDaEntrada.x, y: origemDaEntrada.y, w: origemDaEntrada.largura, h: origemDaEntrada.altura }
-    : vidMini;
-  const centroOrigem = centro(origemComoRect);
-  const escalaOrigem = origemComoRect.w / vidFull.w;
-  const deslocacaoOrigem = { x: centroOrigem.x - centroFull.x, y: centroOrigem.y - centroFull.y };
-  // Sem voo de entrada a interpolação tem duas paragens, exactamente como antes.
-  const faixaDoVoo = origemDaEntrada ? [-1, 0, 1] : [0, 1];
-  const saidaDoVoo = (deOrigem: number, deMini: number, deFull: number) =>
-    origemDaEntrada ? [deOrigem, deMini, deFull] : [deMini, deFull];
+  // A linha tocada mede-se contra isto no efeito da entrada (`origemDx`...).
+  vooRef.current = { full: { ...centroFull, w: vidFull.w }, mini: { ...centroMini, w: vidMini.w } };
+  // O "aberto" nos nós, no commit em que muda (A6).
+  useLayoutEffect(() => { fechadoV.setValue(aberto ? 0 : 1); }, [aberto, fechadoV]);
 
   /**
    * O voo da moldura, num sitio so.
@@ -1323,16 +1339,19 @@ export function PlayerRoot() {
     const AMOSTRAS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
     const arcoX = (t: number) => 1 - Math.pow(1 - t, 1.7);
     const arcoY = (t: number) => Math.pow(t, 1.35);
-    const voo = (deOrigem: number, deMini: number, curva: (t: number) => number) => anim.interpolate({
-      inputRange: origemDaEntrada ? [-1, ...AMOSTRAS] : AMOSTRAS,
-      outputRange: [...(origemDaEntrada ? [deOrigem] : []), ...AMOSTRAS.map((t) => deMini * (1 - curva(t)))],
-    });
+    // De -1 a 0 (a linha tocada até ao mini): de 1 a 0, e 0 daí para cima.
+    const daOrigem = anim.interpolate({ inputRange: [-1, 0], outputRange: [1, 0], extrapolate: 'clamp' });
+    // O voo do mini para cima, e por baixo de 0 a reta até à linha tocada (o valor).
+    const voo = (doMini: Animated.Value, deMini: number, curva: (t: number) => number) => Animated.add(
+      anim.interpolate({ inputRange: AMOSTRAS, outputRange: AMOSTRAS.map((t) => deMini * (1 - curva(t))), extrapolateLeft: 'clamp' }),
+      Animated.multiply(daOrigem, doMini),
+    );
     const vooDaMoldura = [
       {
         translateX: Animated.add(
           Animated.add(
-            voo(deslocacaoOrigem.x, deslocacaoMini.x, arcoX),
-            aberto || reducedMotion ? 0 : dragXVisto
+            voo(origemDx, deslocacaoMini.x, arcoX),
+            reducedMotion ? 0 : Animated.multiply(dragXVisto, fechadoV)
           ),
           // O cartão do gesto: a capa vai com ele, à volta do mesmo pivô.
           Animated.add(cartaoXVisto, Animated.multiply(Animated.add(cartaoEscVisto, -1), kx)),
@@ -1341,19 +1360,19 @@ export function PlayerRoot() {
       {
         translateY: Animated.add(
           Animated.add(
-            voo(deslocacaoOrigem.y, deslocacaoMini.y, arcoY),
+            voo(origemDy, deslocacaoMini.y, arcoY),
             // No mini-player, a capa desce com a base (state/doca.ts); aberta, não.
-            Animated.multiply(desvioDaMusica, anim.interpolate({ inputRange: faixaDoVoo, outputRange: saidaDoVoo(0, 1, 0), extrapolate: 'clamp' })),
+            Animated.multiply(desvioDaMusica, anim.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0], extrapolate: 'clamp' })),
           ),
           Animated.add(cartaoYVisto, Animated.multiply(Animated.add(cartaoEscVisto, -1), ky)),
         ),
       },
       {
         scale: Animated.multiply(
-          anim.interpolate({
-            inputRange: faixaDoVoo,
-            outputRange: saidaDoVoo(escalaOrigem, escalaMini, 1),
-          }),
+          Animated.add(
+            anim.interpolate({ inputRange: [0, 1], outputRange: [escalaMini, 1], extrapolateLeft: 'clamp' }),
+            Animated.multiply(daOrigem, origemEsc),
+          ),
           cartaoEscVisto,
         ),
       },
@@ -1385,14 +1404,15 @@ export function PlayerRoot() {
       raioDaCapaDoMiniAberto,
       sombra: capaFlutuante ? 0 : capaInteira || capaPoster ? 0 : Animated.multiply(
         sombraAnim,
-        Animated.multiply(visibilityAnim, anim.interpolate({ inputRange: faixaDoVoo, outputRange: saidaDoVoo(0, 0, 1) })),
+        Animated.multiply(visibilityAnim, anim.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 0, 1] })),
       ),
-      molduraOpacidade: aberto ? visibilityAnim : Animated.multiply(visibilityAnim, miniFade),
+      // Fechado, o mini desvanece com o deslize; aberto, não (`fechadoV`).
+      molduraOpacidade: Animated.multiply(visibilityAnim, Animated.add(1, Animated.multiply(fechadoV, Animated.add(miniFade, -1)))),
       // O Poster: a capa da frente voa inteira e apaga-se no último terço do voo,
       // onde o fundo já é ela. A fechar, volta a aparecer e desce para o mini.
       capaDaFrente: capaPoster ? anim.interpolate({
-        inputRange: origemDaEntrada ? [-1, 0, 0.65, 1] : [0, 0.65, 1],
-        outputRange: origemDaEntrada ? [1, 1, 1, 0] : [1, 1, 0],
+        inputRange: [0, 0.65, 1],
+        outputRange: [1, 1, 0],
         extrapolate: 'clamp',
       }) : null,
       moldura: { borderRadius: animRaio.interpolate({ inputRange: [0, 1], outputRange: [raioDaMolduraNoMini, capaInteira ? 0 : 20] }) },
@@ -1404,10 +1424,10 @@ export function PlayerRoot() {
       miniOpacidade: Animated.multiply(Animated.multiply(visibilityAnim, miniFade), miniOpacidade),
     };
   };
+  // Sem a origem nem o "aberto" (A6, 29/11): esses entram por valores.
   const chaveDosNos = [
-    origemDaEntrada ? `${origemDaEntrada.x},${origemDaEntrada.y},${origemDaEntrada.largura},${origemDaEntrada.altura}` : '-',
     vidFull.x, vidFull.y, vidFull.w, vidMini.x, vidMini.y, vidMini.w, W, H,
-    aberto, reducedMotion, capaFlutuante, capaInteira, capaPoster, vidro,
+    reducedMotion, capaFlutuante, capaInteira, capaPoster, vidro,
   ].join('|');
   if (nosRef.current?.chave !== chaveDosNos) nosRef.current = { chave: chaveDosNos, nos: criarNos() };
   const nos = nosRef.current.nos as ReturnType<typeof criarNos>;
