@@ -283,6 +283,7 @@ const TESTES = [
   `${TS} scripts/test-aviso-de-remocao.ts`,
   `${TS} scripts/test-titulo-que-encolhe.ts`,
   'scripts/test-perfil-imagens.cjs',
+  'scripts/test-fundo-da-musica-partilhado.cjs',
   `${TS} scripts/test-base-e-barrinhas.ts`,
   `${TS} scripts/test-mensagem-de-erro.ts`,
   `${TS} scripts/test-arrastar-barra.ts`,

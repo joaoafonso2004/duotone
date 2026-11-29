@@ -76,11 +76,12 @@ caso('o fundo da música: a cor da capa a lavar o topo, por baixo das páginas',
   const raiz = ler('src/navigation/RootNavigator.tsx');
   assert.match(raiz, /<FundoDasPaginas \/>\n\s+<Stack\.Navigator/, 'por baixo das páginas');
   const fundo = ler('src/components/FundoDasPaginas.tsx');
-  assert.ok(fundo.indexOf("'rgba(6, 6, 8, 0.88)'") < fundo.indexOf('<FundoDaMusica imediato={imediato} />'), 'por cima do fundo escuro');
+  assert.ok(fundo.indexOf("'rgba(6, 6, 8, 0.88)'") < fundo.indexOf('<FundoDaMusica conduz={!imediato} />'), 'por cima do fundo escuro');
   const f = ler('src/components/FundoDaMusica.tsx');
-  assert.match(f, /useCorDoAmbiente\(ligado && arte \? capaParaLista\(arte\) : null\)/, 'só lê a capa com a opção ligada');
-  assert.match(f, /<CamadaQueAcende key=\{par\.cima\} cor=\{par\.cima\} \/>/, 'a cor nova acende por cima da antiga');
-  assert.match(f, /useNativeDriver: true/);
+  assert.match(f, /if \(!ligado\) return null;\n\s+return <>\n\s+\{conduz \? <ConduzirACor \/> : null\}/, 'só lê a capa com a opção ligada, e só a cópia de baixo');
+  assert.match(f, /useCorDoAmbiente\(arte \? capaParaLista\(arte\) : null\)/);
+  assert.match(f, /<Animated\.View key=\{cima\.n\} style=\{\[StyleSheet\.absoluteFill, \{ opacity: cima\.acender \}\]\}>/, 'a cor nova acende por cima da antiga');
+  assert.match(ler('src/state/fundoDaMusica.ts'), /useNativeDriver: true/);
 });
 
 caso('a pré-visualização ao vivo fica presa em cima, com dois ecrãs, e não muda a música', () => {
@@ -103,7 +104,7 @@ caso('a barra de cima das páginas fica opaca ao rolar, com o fundo das páginas
   assert.match(encolhe, /preso: p\.interpolate\(\{ inputRange: \[0, 1\], outputRange: \[0, g\?\.distancia \?\? 0\] \}\),/, 'o contrário do sobe');
   assert.match(ecra, /fundoOpaco: \{ backgroundColor: '#000', overflow: 'hidden' \},/, 'o preto de baixo, e corta o fundo do ecrã');
   const musica = ler('src/components/FundoDaMusica.tsx');
-  assert.match(musica, /par\.cima && imediato && !par\.baixo \? <Lavagem cor=\{par\.cima\} \/>/, 'na barra, a primeira cor já inteira');
+  assert.match(musica, /if \(conduz && cima\) acenderCamada\(cima\);/, 'na barra, a cor do fundo de baixo, sem outra animação (C1)');
   assert.match(ler('src/components/FundoDasPaginas.tsx'), /transition=\{imediato \? null : 300\}/);
 });
 

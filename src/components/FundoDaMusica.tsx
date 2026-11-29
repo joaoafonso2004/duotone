@@ -1,12 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
-import { pedirFluidez } from '../state/fluidez';
+import React, { useEffect } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { comAlfa } from '../lib/doca';
 import { useAparencia } from '../state/aparencia';
+import { acenderCamada, esquecerCorDoFundo, trocarCorDoFundo, useFundoDaMusica } from '../state/fundoDaMusica';
 import { usePlayer } from '../state/player';
 
 /**
@@ -20,27 +20,52 @@ import { usePlayer } from '../state/player';
  * artista, um álbum) desenham-na por cima, como antes.
  *
  * Vive no `RootNavigator`, por cima do fundo escuro e por baixo das páginas (que
- * são transparentes): um desenho por música, e mais nada.
+ * são transparentes), e é a cópia que `conduz`: lê a capa e acende cada cor nova.
+ * As cópias da barra de cima das páginas só a mostram (C1 da análise de 28/11:
+ * a mesma cor e a mesma animação para todas, `state/fundoDaMusica.ts`).
  */
-export function FundoDaMusica({ imediato = false }: {
-  /** A primeira cor já inteira, sem acender (a barra de cima das páginas, `FundoDasPaginas`). */
-  imediato?: boolean;
+export function FundoDaMusica({ conduz = false }: {
+  /** A do `RootNavigator`: a única que lê a capa e anima. */
+  conduz?: boolean;
 } = {}) {
   const ligado = useAparencia((s) => s.fundoDaMusica);
-  const arte = usePlayer((s) => s.current?.artworkUrl ?? null);
-  const cor = useCorDoAmbiente(ligado && arte ? capaParaLista(arte) : null);
-  // A de baixo é a cor anterior, inteira; a de cima é a nova, a acender.
-  const [par, setPar] = useState<{ baixo: string | null; cima: string | null }>({ baixo: null, cima: null });
-  useEffect(() => {
-    if (!ligado || !cor) return;
-    setPar((p) => (p.cima === cor ? p : { baixo: p.cima, cima: cor }));
-  }, [ligado, cor]);
   if (!ligado) return null;
+  return <>
+    {conduz ? <ConduzirACor /> : null}
+    <Lavagens conduz={conduz} />
+  </>;
+}
+
+/** A cor da capa que toca, para o store. Não desenha nada. */
+function ConduzirACor() {
+  const arte = usePlayer((s) => s.current?.artworkUrl ?? null);
+  const cor = useCorDoAmbiente(arte ? capaParaLista(arte) : null);
+  const reduzido = useReducedMotion();
+  useEffect(() => {
+    if (cor) trocarCorDoFundo(cor, reduzido);
+  }, [cor, reduzido]);
+  // Desligada a opção (ou a sair da conta), esquece as cores: ao voltar a
+  // ligar não aparece a de uma música antiga antes de se ler a capa nova.
+  useEffect(() => () => esquecerCorDoFundo(), []);
+  return null;
+}
+
+/** A de baixo é a cor anterior, inteira; a de cima é a nova, a acender. */
+function Lavagens({ conduz }: { conduz: boolean }) {
+  const baixo = useFundoDaMusica((s) => s.baixo);
+  const cima = useFundoDaMusica((s) => s.cima);
+  // Depois do commit, com as vistas já ligadas ao valor: uma animação só.
+  useEffect(() => {
+    if (conduz && cima) acenderCamada(cima);
+  }, [conduz, cima]);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {par.baixo ? <Lavagem cor={par.baixo} /> : null}
-      {par.cima && imediato && !par.baixo ? <Lavagem cor={par.cima} />
-        : par.cima ? <CamadaQueAcende key={par.cima} cor={par.cima} /> : null}
+      {baixo ? <Lavagem cor={baixo} /> : null}
+      {cima ? (
+        <Animated.View key={cima.n} style={[StyleSheet.absoluteFill, { opacity: cima.acender }]}>
+          <Lavagem cor={cima.cor} />
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
@@ -53,18 +78,4 @@ function Lavagem({ cor }: { cor: string }) {
       style={StyleSheet.absoluteFill}
     />
   );
-}
-
-/** Cada cor nova é uma camada nova, que nasce apagada e acende sozinha. */
-function CamadaQueAcende({ cor }: { cor: string }) {
-  const reduzido = useReducedMotion();
-  const opacidade = useRef(new Animated.Value(reduzido ? 1 : 0)).current;
-  useEffect(() => {
-    if (reduzido) return undefined;
-    pedirFluidez(1000); // 28/11, A3 da análise do iPhone
-    const a = Animated.timing(opacidade, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
-    a.start();
-    return () => a.stop();
-  }, [opacidade, reduzido]);
-  return <Animated.View style={[StyleSheet.absoluteFill, { opacity: opacidade }]}><Lavagem cor={cor} /></Animated.View>;
 }
