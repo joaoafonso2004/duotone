@@ -12,6 +12,7 @@ import { comAlfa } from '../lib/doca';
 import type { Track } from '../types';
 import { Grupo, Linha, LinhaAlta, LinhaInterruptor } from '../components/ListaAgrupada';
 import { Deslizador } from '../components/Deslizador';
+import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { MenuFlutuante, type Ancora } from '../components/MenuFlutuante';
 import type { PlayerAction } from '../components/PlayerActionsSheet';
 import { PromptSheet } from '../components/PromptSheet';
@@ -249,7 +250,7 @@ export function PersonalizarScreen({ navigation }: Props) {
       >
         <View style={{ gap: spacing.sm }}>
           <Text accessibilityRole="header" style={styles.tituloDosTemas}>THEMES</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filaDosTemas} contentContainerStyle={{ alignItems: 'flex-end' }}>
             {TEMAS.map((t) => (
               <Pressable
                 key={t.id}
@@ -259,6 +260,7 @@ export function PersonalizarScreen({ navigation }: Props) {
                 style={[styles.tema, tema === t.id && styles.temaEscolhido]}
               >
                 <Text style={[styles.nomeDoTema, tema === t.id && { color: colors.text }]}>{t.nome}</Text>
+                <View style={[styles.luzDoTema, tema !== t.id && styles.luzApagada]} />
               </Pressable>
             ))}
             {/* Os presets guardados: tocar põe o aspeto, segurar abre o menu. */}
@@ -276,11 +278,13 @@ export function PersonalizarScreen({ navigation }: Props) {
               >
                 <Ionicons name="bookmark" size={12} color={emUso === p.id ? colors.text : colors.textTertiary} />
                 <Text numberOfLines={1} style={[styles.nomeDoTema, emUso === p.id && { color: colors.text }]}>{p.nome}</Text>
+                <View style={[styles.luzDoTema, emUso !== p.id && styles.luzApagada]} />
               </Pressable>
             ))}
             {tema === 'custom' && !emUso ? (
               <View accessibilityRole="radio" accessibilityState={{ selected: true }} style={[styles.tema, styles.temaEscolhido]}>
                 <Text style={[styles.nomeDoTema, { color: colors.text }]}>Custom</Text>
+                <View style={styles.luzDoTema} />
               </View>
             ) : null}
             {!emUso && !cheioDePresets ? (
@@ -504,22 +508,22 @@ export function PreviaAoVivo({ ap, capa, foco, direita, aoEscolher }: {
   }, [chaveDaAtual]);
   useEffect(() => { setIndice(0); }, [chaveDaAtual]);
   const faixa = faixas.length ? faixas[indice % faixas.length]! : null;
-  const chip = (rotulo: string, ligado: boolean, aoTocar: () => void, desligado = false) => (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: ligado, disabled: desligado }} disabled={desligado}
-      onPress={aoTocar} hitSlop={6} style={[styles.chipDaPrevia, ligado && styles.chipDaPreviaLigado, desligado && { opacity: 0.4 }]}>
-      <Text style={[styles.textoDoChip, ligado && { color: colors.bg }]}>{rotulo}</Text>
-    </Pressable>
-  );
   return (
     <View style={styles.aoVivo}>
       <View style={styles.molduras}>
         <MolduraDaPrevia acesa={foco === 'np'}><PreviaDoLeitor ap={ap} capa={capa} faixa={faixa} /></MolduraDaPrevia>
         <MolduraDaPrevia acesa={foco !== 'np'}><PreviaDaApp ap={ap} ecra={direita} faixa={faixa} faixas={faixas} /></MolduraDaPrevia>
       </View>
+      {/* O ecrã da direita: o seletor em texto (28/11, E6); o "Next song" é uma ação. */}
       <View style={styles.chipsDaPrevia}>
-        {chip('Home', direita === 'home', () => aoEscolher('home'))}
-        {chip('Playlist', direita === 'lista', () => aoEscolher('lista'))}
-        {chip('Next song ›', false, () => { hapticSelection(); setIndice((i) => i + 1); }, faixas.length < 2)}
+        <SeletorDeTexto tamanho="pequeno" rotulo="Preview"
+          opcoes={[{ id: 'home', label: 'Home' }, { id: 'lista', label: 'Playlist' }] as const}
+          valor={direita} aoEscolher={aoEscolher} />
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: faixas.length < 2 }} disabled={faixas.length < 2}
+          onPress={() => { hapticSelection(); setIndice((i) => i + 1); }} hitSlop={8}
+          style={[styles.proximaDaPrevia, faixas.length < 2 && { opacity: 0.4 }]}>
+          <Text style={styles.textoDaProxima}>Next song ›</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -627,16 +631,24 @@ function PosterEmPequeno({ uri, tom, mono }: { uri: string | null; tom: string; 
 
 const styles = StyleSheet.create({
   tituloDosTemas: { fontSize: 13, fontWeight: '600', color: colors.textTertiary, letterSpacing: 0.4, marginLeft: spacing.lg },
-  tema: {
-    paddingHorizontal: 18, paddingVertical: 10, borderRadius: radii.pill, borderCurve: 'continuous',
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-  },
-  temaEscolhido: { backgroundColor: colors.surfacePressed, borderColor: colors.borderStrong },
+  // Os temas e os presets: texto com a linha de luz por baixo do escolhido (28/11,
+  // E6 da análise do iPhone), o seletor da gaveta; eram pílulas.
+  tema: { height: 40, justifyContent: 'center', marginRight: 14 },
+  temaEscolhido: {},
   temaComIcone: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: 220 },
+  luzDoTema: {
+    position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, borderRadius: 1, backgroundColor: '#E9EAEE',
+    shadowColor: '#E9EAEE', shadowOpacity: 0.6, shadowRadius: 5, shadowOffset: { width: 0, height: 0 },
+  },
+  luzApagada: { opacity: 0 },
   // O "Save": tracejado, para se ler como uma ação e não como mais um tema.
-  temaNovo: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: colors.borderStrong },
+  temaNovo: {
+    height: 32, alignSelf: 'center', paddingHorizontal: 12, borderRadius: radii.pill, borderCurve: 'continuous',
+    borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong,
+  },
+  filaDosTemas: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(233,234,238,0.12)' },
   notaDosTemas: { fontSize: 12, color: colors.textTertiary, marginLeft: spacing.lg, marginRight: spacing.lg },
-  nomeDoTema: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
+  nomeDoTema: { fontSize: 15, fontWeight: '700', color: '#A5A6AB' },
   nota: { fontSize: 12, color: colors.textTertiary, textAlign: 'center' },
   previa: {
     alignSelf: 'center', width: 200, height: 360, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden',
@@ -652,13 +664,9 @@ const styles = StyleSheet.create({
   molduraAcesa: { borderColor: colors.text },
   // O ecrã de 200 × 360 encolhido a 3/4 à volta do centro: fica certo nos 150 × 270.
   dentroDaMoldura: { position: 'absolute', left: -25, top: -45, width: 200, height: 360, transform: [{ scale: 0.75 }] },
-  chipsDaPrevia: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm },
-  chipDaPrevia: {
-    paddingHorizontal: 12, paddingVertical: 6, borderRadius: radii.pill, borderCurve: 'continuous',
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-  },
-  chipDaPreviaLigado: { backgroundColor: colors.text, borderColor: colors.text },
-  textoDoChip: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
+  chipsDaPrevia: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 18 },
+  proximaDaPrevia: { height: 30, justifyContent: 'center' },
+  textoDaProxima: { fontSize: 14, fontWeight: '600', color: '#A5A6AB' },
   previaDaApp: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, borderWidth: 0 },
   appCorpo: { paddingTop: 22, paddingHorizontal: 12, gap: 4 },
   appTitulo: { fontSize: 20, fontWeight: '800', color: colors.text, marginBottom: 4 },

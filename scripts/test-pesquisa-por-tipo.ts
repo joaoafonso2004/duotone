@@ -98,7 +98,7 @@ for (const f of ['src/desktop/paginas/BibliotecaPages.web.tsx', 'src/screens/Sea
   const s = src(f);
   assert.match(s, /lembrarCanalDoArtista\(a\.nome, a\.canal\)/, `${f}: tocar num artista lembra o canal dele`);
   assert.match(s, /usePesquisaPorTipo\(/, `${f}: os separadores Songs / Artists / Albums`);
-  assert.match(s, /\['playlists', 'Playlists'\]/, `${f}: o separador das playlists`);
+  assert.match(s, /\['playlists', 'Playlists'\]|\{ id: 'playlists', label: 'Playlists' \}/, `${f}: o separador das playlists (no iPhone, o SeletorDeTexto desde 28/11)`);
   assert.match(s, /separadorPedidoPelaPergunta\(query\)/, `${f}: "drake playlist" abre as Playlists`);
   assert.match(s, /useArtistaEmDestaque\(query, tipoAtivo === 'musicas' \|\| tipoAtivo === 'playlists'\)/, `${f}: o artista em destaque`);
   assert.match(s, /tocarMixDoArtista\(a\.nome, \{ canal: a\.canal \}\)/, `${f}: o Mix do artista em destaque`);

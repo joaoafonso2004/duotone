@@ -33,6 +33,7 @@ import { useFotoDoArtista } from '../hooks/useVizinhancaDoArtista';
 import { fotoNoTamanho } from '../lib/catalogo';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
+import { SeletorDeTexto } from '../components/SeletorDeTexto';
 
 interface ArtistGroup { name: string; chave: string; artworkUrl: string | null; count: number }
 
@@ -199,11 +200,10 @@ export function ArtistsScreen() {
               contentContainerStyle={{ gap: 14 }} renderItem={({ item }) => renderArtist(item, true)} />
           </View>}
           <View style={styles.orderRow}><Text style={[type.body, { flex: 1, fontWeight: '600' }]}>Your artists</Text>
-            {(['az', 'played_most'] as const).map(value => <Pressable key={value} accessibilityRole="button"
-              accessibilityState={{ selected: order === value }} style={[styles.orderButton, order === value && styles.selected]}
-              onPress={() => { choseOrder.current = true; setOrder(value); void setOrdemDosArtistas(value).catch(() => {}); }}>
-              <Text style={[type.caption, order === value && { color: colors.text }]}>{value === 'az' ? 'A–Z' : 'Most played'}</Text>
-            </Pressable>)}
+            {/* A ordem: texto com a linha de luz (28/11, E6 da análise do iPhone). */}
+            <SeletorDeTexto tamanho="pequeno" rotulo="Sort"
+              opcoes={[{ id: 'az', label: 'A–Z', acessivel: 'A to Z' }, { id: 'played_most', label: 'Most played' }] as const}
+              valor={order} aoEscolher={(value) => { choseOrder.current = true; setOrder(value); void setOrdemDosArtistas(value).catch(() => {}); }} />
           </View>
         </>}
         ListEmptyComponent={<EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(searchQuery, 'artists')} />}
@@ -226,7 +226,5 @@ const styles = StyleSheet.create({
   search: { paddingHorizontal: spacing.xl, marginBottom: spacing.md },
   searchButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   shelf: { gap: 18, marginTop: 4 },
-  orderRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 24 },
-  orderButton: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 22 },
-  selected: { backgroundColor: colors.surfaceHigh },
+  orderRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 24, minHeight: 44 },
 });

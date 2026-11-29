@@ -18,7 +18,7 @@ import { EmptyState } from '../components/EmptyState';
 import { SkeletonDeEstatisticas } from '../components/Skeleton';
 import { abrirResumoDoMes, nomeDoResumo } from '../components/ResumoDoMes';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
-import { SegmentedControl } from '../components/SegmentedControl';
+import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import {
   formatListeningTime,
   type StatsPeriod,
@@ -95,11 +95,13 @@ export function ListeningStatsScreen({ navigation, route }: Props) {
           paddingBottom: insets.bottom + MINI_PLAYER_HEIGHT + spacing.xxl,
         }}
       >
-        <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.lg }}>
-          <SegmentedControl
-            options={PERIOD_LABELS}
-            value={periodIndex}
-            onChange={setPeriodIndex}
+        {/* O período: texto com a linha de luz (28/11, E6 da análise do iPhone);
+            era o SegmentedControl em pílula. */}
+        <View style={{ paddingHorizontal: spacing.xl, marginBottom: spacing.lg }}>
+          <SeletorDeTexto rotulo="Period"
+            opcoes={PERIOD_LABELS.map((label, id) => ({ id, label }))}
+            valor={periodIndex}
+            aoEscolher={setPeriodIndex}
           />
         </View>
 

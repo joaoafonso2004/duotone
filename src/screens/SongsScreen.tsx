@@ -38,6 +38,7 @@ import { useSaved } from '../state/saved';
 import { hapticSelection } from '../lib/haptics';
 import { usePlayer } from '../state/player';
 import { BrilhoDoEcra } from '../components/BrilhoDoEcra';
+import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
@@ -304,20 +305,10 @@ export function SongsScreen() {
           )}
           {/* Sorting & Edit Mode Filters */}
           <View style={styles.filtersRow}>
-            <View style={styles.filters}>
-              <Pressable
-                style={[styles.chip, sortBy === 'recent' && styles.chipActive]}
-                onPress={() => setSortBy('recent')}
-              >
-                <Text style={[styles.chipLabel, sortBy === 'recent' && { color: colors.text }]}>Recent</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.chip, sortBy === 'az' && styles.chipActive]}
-                onPress={() => setSortBy('az')}
-              >
-                <Text style={[styles.chipLabel, sortBy === 'az' && { color: colors.text }]}>A–Z</Text>
-              </Pressable>
-            </View>
+            {/* A ordem: texto com a linha de luz (28/11, E6 da análise do iPhone). */}
+            <SeletorDeTexto tamanho="pequeno" rotulo="Sort"
+              opcoes={[{ id: 'recent', label: 'Recent' }, { id: 'az', label: 'A–Z', acessivel: 'A to Z' }]}
+              valor={sortBy} aoEscolher={setSortBy} />
 
             <Pressable
               style={[styles.selectButton,offline&&{opacity:0.4}]}
@@ -512,27 +503,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: spacing.xl,
     marginBottom: spacing.md,
-  },
-  filters: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  chipActive: {
-    backgroundColor: colors.surfacePressed,
-    borderColor: colors.borderStrong,
-  },
-  chipLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.textSecondary,
   },
   selectButton: {
     paddingVertical: 6,

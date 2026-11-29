@@ -20,6 +20,7 @@ import {
 import { ENDERECO_DA_PRIVACIDADE, ROTULOS } from '../lib/rotulosDasDefinicoes';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Input } from '../components/Input';
+import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { RecuperarPassword } from '../components/RecuperarPassword';
 import { useAuth } from '../state/auth';
 import { hapticImpact, hapticNotification, hapticSelection } from '../lib/haptics';
@@ -183,35 +184,15 @@ export function AuthScreen() {
               <Text style={styles.recuperarTitulo}>Reset your password</Text>
               <RecuperarPassword emailInicial={identifier} aoVoltar={() => setARecuperar(false)} />
             </> : <>
-            {/* Custom Tab Switcher matching the screenshot exactly */}
-            <View style={styles.customTabs}>
-              <Pressable
-                onPress={() => {
-                  hapticSelection();
-                  setMode(0);
-                  setError(null);
-                  setInfo(null);
-                }}
-                style={[styles.tabButton, mode === 0 && styles.tabButtonActive]}
-              >
-                <Text style={[styles.tabText, mode === 0 && styles.tabTextActive]}>
-                  Sign in
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  hapticSelection();
-                  setMode(1);
-                  setError(null);
-                  setInfo(null);
-                }}
-                style={[styles.tabButton, mode === 1 && styles.tabButtonActive]}
-              >
-                <Text style={[styles.tabText, mode === 1 && styles.tabTextActive]}>
-                  Create account
-                </Text>
-              </Pressable>
-            </View>
+            {/* Entrar ou criar conta: texto com a linha de luz (28/11, E6 da análise
+                do iPhone), o seletor da gaveta; era uma pílula. */}
+            <SeletorDeTexto
+              rotulo="Sign in or create an account"
+              opcoes={[{ id: 0, label: 'Sign in' }, { id: 1, label: 'Create account' }]}
+              valor={mode}
+              aoEscolher={(m) => { setMode(m); setError(null); setInfo(null); }}
+              style={styles.seletor}
+            />
 
             {/* Inputs Section */}
             <View style={styles.inputsWrap}>
@@ -381,39 +362,7 @@ const styles = StyleSheet.create({
   formContainer: {
     width: '100%',
   },
-  customTabs: {
-    flexDirection: 'row',
-    backgroundColor: '#111116',
-    borderRadius: 24,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: '#242430',
-    padding: 4,
-  },
-  tabButton: {
-    flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderRadius: 20,
-    borderCurve: 'continuous',
-    backgroundColor: 'transparent',
-  },
-  tabButtonActive: {
-    backgroundColor: '#202028',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#8E8E93',
-  },
-  tabTextActive: {
-    color: '#FFFFFF',
-  },
+  seletor: { justifyContent: 'center' },
   inputsWrap: {
     gap: spacing.md,
     marginTop: spacing.lg,

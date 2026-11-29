@@ -8,6 +8,7 @@ import { useRecommendationFeedback } from '../state/recommendationFeedback';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { FILTROS_DE_VERSAO, filtrosComResultados, versaoPassa, type FiltroDeVersao } from '../lib/filtroDeVersao';
 import {
   ActivityIndicator,
@@ -828,15 +829,11 @@ export function SearchScreen() {
             ) : null}
           </View>
           {query.trim().length >= 2 ? (
-            <View style={styles.vistas} accessibilityRole="tablist">
-              {([['musicas', 'Songs'], ['artistas', 'Artists'], ['albuns', 'Albums'], ['playlists', 'Playlists']] as const).map(([id, nome]) => (
-                <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: tipo === id }}
-                  onPress={() => { hapticSelection(); setTipo(id); }}
-                  style={[styles.vista, tipo === id && styles.vistaActiva]}>
-                  <Text style={[styles.vistaTexto, tipo === id && styles.vistaTextoActivo]}>{nome}</Text>
-                </Pressable>
-              ))}
-            </View>
+            // O que se procura: texto com a linha de luz (28/11, E6 da análise do
+            // iPhone), o seletor da gaveta; era uma pílula.
+            <SeletorDeTexto tamanho="pequeno" fio rotulo="Search in"
+              opcoes={[{ id: 'musicas', label: 'Songs' }, { id: 'artistas', label: 'Artists' }, { id: 'albuns', label: 'Albums' }, { id: 'playlists', label: 'Playlists' }] as const}
+              valor={tipo} aoEscolher={setTipo} />
           ) : null}
         </View>
       }
@@ -1046,18 +1043,12 @@ export function SearchScreen() {
                   const filtros = filtrosComResultados(results.map((r) => r.title));
                   if (filtros.length <= 2) return null;
                   return (
+                    // A versão (All, Original, Remix…): o seletor em texto (E6, 28/11).
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-                      contentContainerStyle={{ gap: 8, paddingHorizontal: spacing.xl, paddingBottom: spacing.md }}>
-                      {FILTROS_DE_VERSAO.filter((f) => filtros.includes(f.id)).map((f) => {
-                        const sel = versao === f.id;
-                        return (
-                          <Pressable key={f.id} onPress={() => setVersao(f.id)} accessibilityRole="button" accessibilityState={{ selected: sel }}
-                            style={{ paddingHorizontal: 14, height: 32, borderRadius: 16, justifyContent: 'center',
-                              backgroundColor: sel ? colors.text : colors.surface, borderWidth: 1, borderColor: sel ? colors.text : colors.border }}>
-                            <Text style={{ fontSize: 13, fontWeight: '600', color: sel ? colors.bg : colors.text }}>{f.nome}</Text>
-                          </Pressable>
-                        );
-                      })}
+                      contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.md }}>
+                      <SeletorDeTexto tamanho="pequeno" rotulo="Version"
+                        opcoes={FILTROS_DE_VERSAO.filter((f) => filtros.includes(f.id)).map((f) => ({ id: f.id, label: f.nome }))}
+                        valor={versao} aoEscolher={setVersao} />
                     </ScrollView>
                   );
                 })()}
@@ -1236,22 +1227,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginBottom: spacing.md,
   },
-  vistas: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    padding: 3,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface,
-  },
-  vista: {
-    minHeight: 34,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-  },
-  vistaActiva: { backgroundColor: colors.surfaceHigh },
-  vistaTexto: { ...type.caption, fontSize: 12, color: colors.textSecondary },
-  vistaTextoActivo: { color: colors.text, fontWeight: '700' },
   historyHeader: {
     flexDirection: 'row',
     alignItems: 'center',

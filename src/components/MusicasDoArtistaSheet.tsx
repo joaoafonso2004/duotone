@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import { BottomSheet, BottomSheetFlatList } from './BottomSheet';
 import { Input } from './Input';
 import { TrackActionsSheet } from './TrackActionsSheet';
+import { SeletorDeTexto } from './SeletorDeTexto';
 import { TrackRow } from './TrackRow';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { correspondeAPesquisa } from '../lib/searchText';
@@ -59,14 +60,10 @@ export function MusicasDoArtistaSheet({
         <Input icon="search" placeholder={`Search ${musicas.length} songs`} value={pesquisa} onChangeText={setPesquisa}
           onClear={() => setPesquisa('')} autoCorrect={false} returnKeyType="search" />
         {mostrarOrdem ? (
-          <View style={styles.ordem} accessibilityRole="radiogroup">
-            {([['ouvidas', 'Most played'], ['recentes', 'Newest']] as const).map(([o, rotulo]) => (
-              <Pressable key={o} accessibilityRole="radio" accessibilityState={{ selected: ordem === o }} hitSlop={4}
-                style={[styles.ordemOpcao, ordem === o && styles.ordemOpcaoAtiva]} onPress={() => aoMudarOrdem(o)}>
-                <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.ordemTexto, ordem === o && { color: colors.text }]}>{rotulo}</Text>
-              </Pressable>
-            ))}
-          </View>
+          // A ordem: texto com a linha de luz (28/11, E6 da análise do iPhone).
+          <SeletorDeTexto tamanho="pequeno" fio rotulo="Sort"
+            opcoes={[{ id: 'ouvidas', label: 'Most played' }, { id: 'recentes', label: 'Newest' }] as const}
+            valor={ordem} aoEscolher={aoMudarOrdem} />
         ) : null}
         <View style={styles.tocarTudo}>
           {([['play', 'Play', false], ['shuffle', 'Shuffle', true]] as const).map(([icone, rotulo, baralhar]) => (
@@ -101,10 +98,6 @@ export function MusicasDoArtistaSheet({
 
 const styles = StyleSheet.create({
   cima: { paddingHorizontal: spacing.xl, gap: spacing.md, paddingBottom: spacing.sm },
-  ordem: { flexDirection: 'row', padding: 2, borderRadius: radii.pill, backgroundColor: colors.surface },
-  ordemOpcao: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: radii.pill },
-  ordemOpcaoAtiva: { backgroundColor: colors.surfaceHigh },
-  ordemTexto: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
   tocarTudo: { flexDirection: 'row', gap: spacing.md },
   botao: {
     flex: 1, height: 42, borderRadius: radii.md, borderCurve: 'continuous', backgroundColor: colors.surface,
