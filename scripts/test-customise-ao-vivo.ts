@@ -89,7 +89,8 @@ caso('a pré-visualização ao vivo fica presa em cima, com dois ecrãs, e não 
   assert.match(p, /<MolduraDaPrevia acesa=\{foco === 'np'\}><PreviaDoLeitor ap=\{ap\} capa=\{capa\} faixa=\{faixa\} \/><\/MolduraDaPrevia>/);
   assert.match(p, /<MolduraDaPrevia acesa=\{foco !== 'np'\}><PreviaDaApp ap=\{ap\} ecra=\{direita\} faixa=\{faixa\} faixas=\{faixas\} \/><\/MolduraDaPrevia>/);
   assert.match(p, /usePlayer\.getState\(\)\.upcomingQueue\(\)\.slice\(0, 4\)/, 'as próximas pela upcomingQueue');
-  assert.doesNotMatch(p.slice(p.indexOf('function PreviaAoVivo')), /\.next\(\)|playTrack|skip/, '"Next song" não mexe no que toca');
+  // Só o corpo da PreviaAoVivo: as prévias de baixo desenham o ícone do seguinte (play-skip-forward, D 28/11).
+  assert.doesNotMatch(p.slice(p.indexOf('function PreviaAoVivo'), p.indexOf('function MolduraDaPrevia')), /\.next\(\)|playTrack|skip/, '"Next song" não mexe no que toca');
   assert.match(p, /if \(k === 'listas'\) return 'lista';/);
   assert.match(p, /k === 'vidro' \|\| k === 'opacidadeDoVidro' \|\| k === 'desfocadoDoVidro' \|\| k === 'fundoDaMusica'/);
 });

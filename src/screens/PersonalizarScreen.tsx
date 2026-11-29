@@ -2,8 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Image as ImagemRN, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Image as ImagemRN, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { EscolherIconeDaApp } from '../components/EscolherIconeDaApp';
@@ -23,11 +23,14 @@ import { usePresetsDaAparencia } from '../state/presetsDaAparencia';
 import { medirNoEcra } from '../state/vooDoQuadrado';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import {
-  BOTOES_DO_LEITOR, degradesDoPoster, emCinzento, ESTILOS_DA_CAPA, fonteDosTitulos, MAXIMO_DE_BOTOES, NOMES_DAS_SECOES, NOMES_DOS_BOTOES, TEMAS, veuDoLeitor,
+  BOTOES_DO_LEITOR, degradesDoPoster, emCinzento, ESTILOS_DA_CAPA, fonteDosTitulos, MAXIMO_DE_BOTOES, NOMES_DAS_SECOES, NOMES_DOS_BOTOES, olhoDaOrigem, TEMAS, veuDoLeitor,
   type Aparencia, type BotaoDoLeitor, type EstiloDaCapa, type SecaoDaHome,
 } from '../lib/aparencia';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
-import { tituloNoLeitor } from '../lib/artistName';
+import { displayArtist, tituloNoLeitor } from '../lib/artistName';
+import { rotuloDaOrigem } from '../lib/origemDaFila';
+import { raioDosCantosDoEcra } from '../lib/gaveta';
+import { MUSICA_NO_VIDRO, VIDRO_DA_BASE } from '../lib/vidroDaBase';
 import { FundoEmGradiente } from '../components/FundoEmGradiente';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
 import { useFotoDoPoster } from '../hooks/useFotoDoPoster';
@@ -42,6 +45,9 @@ import { useTheme } from '../state/theme';
 import { colors, radii, spacing } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Personalizar'>;
+
+/** A vinheta do fundo com a capa 3D, a mesma do leitor. */
+const VINHETA_DA_CAPA_3D = require('../../assets/capa3d-vinheta.png');
 
 /** As escolhas que abrem um menu: os nomes e os valores, pela mesma ordem. */
 const ESCOLHAS = {
@@ -403,77 +409,165 @@ export function PersonalizarScreen({ navigation }: Props) {
 }
 
 /**
- * O leitor em pequeno, a seguir as escolhas: o fundo, o topo, a capa, o título,
- * a barra, o botão play e os botões de baixo. Com a música que está a tocar, ou
- * um quadrado da cor do destaque.
+ * As medidas do ecrã de verdade, para as prévias se desenharem à escala da app
+ * (28/11, D da análise do iPhone): antes eram uma maquete de 200 × 360 (1,8; um
+ * iPhone tem ~2,17) com números próprios, e foram ficando para trás à medida que a
+ * app mudou. Agora desenham-se em W × H com as medidas da app, e a moldura encolhe.
+ */
+type Medidas = { W: number; H: number; topo: number; fundo: number; raio: number };
+const MedidasDaPrevia = createContext<Medidas>({ W: 393, H: 852, topo: 59, fundo: 34, raio: 55 });
+/** A altura das molduras no ecrã: a largura sai da proporção do iPhone. */
+const ALTURA_DA_MOLDURA = 270;
+
+/**
+ * O leitor à escala, a seguir as escolhas: o fundo, o topo (com a origem real), a
+ * capa (Simple, Full, Floating 3D, Poster), o título com o coração e as reticências,
+ * a barra, os controlos na cor escolhida e os botões de baixo com os nomes. Com a
+ * música que está a tocar, ou um quadrado da cor do destaque.
  */
 function PreviaDoLeitor({ ap, capa, faixa }: { ap: Aparencia; capa: EstiloDaCapa; faixa: Track | null }) {
+  const { W, H, topo, raio } = useContext(MedidasDaPrevia);
   const arte = faixa?.artworkUrl ?? null;
   // O título limpo, como o leitor o mostra (o cru é o do vídeo: "Artista - Música ...").
-  // A faixa vem da pré-visualização ao vivo: a que toca, ou uma das seguintes ("Next song").
   const titulo = faixa ? tituloNoLeitor(faixa) : null;
+  const artista = faixa ? displayArtist(faixa) : null;
   const corDoTema = useTheme((s) => s.theme.color);
   const corDosControlos = ap.controlos === 'branco' ? colors.text : corDoTema;
   const veu = veuDoLeitor(ap.brilho);
   const uri = arte ? capaParaLista(arte) : null;
   const poster = capa === 'poster';
+  const vidro = ap.vidro && temLiquidGlass;
   // A mesma foto que o leitor vai mostrar para esta música (a escolha fica guardada).
   const foto = useFotoDoPoster(poster && ap.posterImagem === 'artista' ? faixa : null);
   const imagemDoPoster = foto ?? uri;
   const tomLido = useCorDoAmbiente(poster ? (foto ? fotoPequena(foto) : uri) : null) ?? colors.bg;
   const tom = ap.posterMono ? emCinzento(tomLido) : tomLido;
+  // A origem real do que toca, como o topo do leitor ("Playing from …").
+  const origemDaFila = usePlayer((s) => s.origemDaFila);
+  const origem = rotuloDaOrigem(origemDaFila, { sugerida: false, doRadio: false });
   const aoCentro = ap.titulo === 'centro';
-  // A capa 3D em pequeno é uma inclinação 2D, e não uma rotação 3D a sério (11/10):
-  // no iPhone a metade que roda para trás ficava atrás do fundo desfocado, que
-  // é irmão dela, e via-se só meia pré-visualização. Uma transformação afim não
-  // tem profundidade, e não há plano que a corte.
-  const estiloDaCapa = capa === 'full' ? styles.previaCapaInteira
-    : capa === 'floating' ? styles.previaCapaFlutuante : null;
-  return (
-    <View style={styles.previa} accessibilityLabel="Preview of Now Playing" accessible>
-      {poster ? <PosterEmPequeno uri={imagemDoPoster} tom={tom} mono={ap.posterMono} /> : <>
-      {ap.fundoLeitor === 'gradiente' ? <FundoEmGradiente uri={uri} animar />
-        : ap.fundoLeitor === 'preto' || !uri ? <View style={[StyleSheet.absoluteFill, { backgroundColor: ap.fundoLeitor === 'preto' ? '#000' : '#1a1a22' }]} />
-        : <Image source={{ uri }} style={StyleSheet.absoluteFill} blurRadius={ap.fundoLeitor === 'cor' ? 60 : 18} contentFit="cover" />}
-      {ap.fundoLeitor !== 'preto' ? (
-        <LinearGradient colors={['rgba(6,6,8,0.30)', 'rgba(6,6,8,0.72)', 'rgba(6,6,8,0.95)']} style={[StyleSheet.absoluteFill, { opacity: veu.opacidadeDoVeu }]} />
-      ) : null}
-      {veu.escurecer > 0 && ap.fundoLeitor !== 'preto' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: veu.escurecer }]} /> : null}
-      </>}
 
-      <View style={styles.previaTopo}>
-        {ap.topo === 'origem' ? (
-          <View style={{ alignItems: 'center' }}>
-            <Text style={styles.previaOlho}>PLAYING FROM</Text>
-            <Text style={styles.previaOrigem}>Liked Songs</Text>
+  // As medidas do PlayerRoot: a capa W − 48 (no máximo 42 % da altura), 20 de ar
+  // por cima dela; a Full ocupa a largura toda. O resto, pelas frações do leitor
+  // num iPhone 17 Pro (o título a 64 %, a barra a 72,5 %, os controlos a 82,5 %,
+  // os botões a 93 %).
+  const ladoDaCapa = capa === 'full' ? W : Math.min(W - 48, H * 0.42);
+  const topoDaCapa = topo + 44 + (capa === 'full' ? 0 : 20);
+  const yTitulo = H * 0.64;
+  const yBarra = H * 0.725;
+  const yControlos = H * 0.825;
+  const yBotoes = H * 0.93;
+  const grossa = ap.barra === 'grossa';
+
+  const play = (() => {
+    if (ap.play === 'metal') {
+      return <NoMetal ligado lado={62} aTocar><Ionicons name="pause" size={26} color={COR_DO_ICONE_NO_METAL} /></NoMetal>;
+    }
+    if (ap.play === 'icone') return <Ionicons name="pause" size={44} color={colors.text} />;
+    return (
+      <View style={[styles.playDoLeitor, ap.play === 'anel'
+        ? { borderWidth: 2, borderColor: corDosControlos, backgroundColor: 'transparent' } : { backgroundColor: colors.text }]}>
+        <Ionicons name="pause" size={26} color={ap.play === 'cheio' ? colors.bg : colors.text} />
+      </View>
+    );
+  })();
+
+  return (
+    <View style={{ width: W, height: H }} accessible accessibilityLabel="Preview of Now Playing">
+      <View style={[StyleSheet.absoluteFill, { borderRadius: raio, overflow: 'hidden', borderCurve: 'continuous' }]}>
+        {poster ? <PosterEmPequeno uri={imagemDoPoster} tom={tom} mono={ap.posterMono} altura={yTitulo - 24} /> : <>
+          {ap.fundoLeitor === 'gradiente' ? <FundoEmGradiente uri={uri} animar />
+            : ap.fundoLeitor === 'preto' || !uri ? <View style={[StyleSheet.absoluteFill, { backgroundColor: ap.fundoLeitor === 'preto' ? '#000' : '#1a1a22' }]} />
+            : <Image source={{ uri }} style={StyleSheet.absoluteFill} blurRadius={ap.fundoLeitor === 'cor' ? 80 : 40} contentFit="cover" />}
+          {ap.fundoLeitor !== 'preto' ? (
+            <LinearGradient colors={['rgba(6,6,8,0.30)', 'rgba(6,6,8,0.72)', 'rgba(6,6,8,0.95)']} locations={[0, 0.55, 1]}
+              style={[StyleSheet.absoluteFill, { opacity: veu.opacidadeDoVeu }]} />
+          ) : null}
+          {veu.escurecer > 0 && ap.fundoLeitor !== 'preto' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: veu.escurecer }]} /> : null}
+          {capa === 'floating' ? <ImagemRN source={VINHETA_DA_CAPA_3D} resizeMode="stretch" style={StyleSheet.absoluteFill} /> : null}
+        </>}
+
+        {/* O topo: o minimizar, a marca ou de onde vem, e o fechar. */}
+        <View style={[styles.topoDoLeitor, { top: topo }]}>
+          <Ionicons name="chevron-down" size={26} color={colors.text} />
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            {ap.topo === 'origem' ? (
+              <View style={{ alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <ImagemRN source={require('../../assets/auth-logo.png')} style={{ width: 13, height: 13 }} resizeMode="contain" />
+                  <Text style={styles.olhoDoLeitor}>{olhoDaOrigem(origem?.antes ?? 'Playing from')}</Text>
+                </View>
+                <Text numberOfLines={1} style={styles.origemDoLeitor}>{origem?.nome ?? 'Liked Songs'}</Text>
+              </View>
+            ) : (
+              <View style={{ alignItems: 'center', gap: 3 }}>
+                <ImagemRN source={require('../../assets/auth-logo.png')} style={{ width: 22, height: 22 }} resizeMode="contain" />
+                <Text style={styles.marcaDoLeitor}>DUOTONE</Text>
+              </View>
+            )}
           </View>
-        ) : <Text style={styles.previaMarca}>DUOTONE</Text>}
-      </View>
-      <View style={styles.previaCapaArea}>
-        {poster ? null : uri ? <Image source={{ uri }} style={[styles.previaCapa, estiloDaCapa]} contentFit="cover" />
-          : <View style={[styles.previaCapa, estiloDaCapa, { backgroundColor: corDoTema }]} />}
-      </View>
-      <View style={[styles.previaTitulo, !aoCentro && { alignItems: 'flex-start' }]}>
-        <Text numberOfLines={1} style={[styles.previaNome, fonteDosTitulos(ap.titulos)]}>{titulo ?? 'Song title'}</Text>
-      </View>
-      <View style={[styles.previaBarra, ap.barra === 'grossa' && { height: 6, borderRadius: 3 }]}>
-        <View style={styles.previaFeito} />
-      </View>
-      <View style={styles.previaControlos}>
-        <Ionicons name="play-skip-back" size={16} color={colors.text} />
-        <View style={[styles.previaPlay, ap.play === 'anel' && { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: corDosControlos },
-          (ap.play === 'icone' || ap.play === 'metal') && { backgroundColor: 'transparent' }]}>
-          {/* O metal (23/11): o mesmo disco do leitor, parado (na prévia não toca nada). */}
-          <NoMetal ligado={ap.play === 'metal'} lado={34} aTocar>
-            <Ionicons name="pause" size={ap.play === 'icone' ? 22 : 14}
-              color={ap.play === 'cheio' ? colors.bg : ap.play === 'metal' ? COR_DO_ICONE_NO_METAL : colors.text} />
-          </NoMetal>
+          <Ionicons name="close" size={24} color={colors.text} />
         </View>
-        <Ionicons name="play-skip-forward" size={16} color={colors.text} />
+
+        {/* A capa. */}
+        {poster ? null : (
+          <View style={{ position: 'absolute', top: topoDaCapa, left: (W - ladoDaCapa) / 2, width: ladoDaCapa, height: ladoDaCapa }}>
+            {capa === 'floating' ? (
+              // A caixa 3D: a espessura à esquerda e em baixo (as arestas), e a face por cima.
+              <View style={[StyleSheet.absoluteFill, styles.caixaDaCapa]}>
+                <View style={[StyleSheet.absoluteFill, styles.arestaDaCapa]} />
+                {uri ? <Image source={{ uri }} style={[StyleSheet.absoluteFill, { borderRadius: 4 }]} contentFit="cover" />
+                  : <View style={[StyleSheet.absoluteFill, { borderRadius: 4, backgroundColor: corDoTema }]} />}
+              </View>
+            ) : uri ? <Image source={{ uri }} style={[StyleSheet.absoluteFill, { borderRadius: capa === 'full' ? 0 : 20 }]} contentFit="cover" />
+              : <View style={[StyleSheet.absoluteFill, { borderRadius: capa === 'full' ? 0 : 20, backgroundColor: corDoTema }]} />}
+          </View>
+        )}
+
+        {/* O título e o artista, com o coração e as reticências (à esquerda, os dois à direita). */}
+        <View style={[styles.linhaDoTitulo, { top: yTitulo - 26 }]}>
+          {aoCentro ? <Ionicons name="heart" size={26} color={corDosControlos} /> : null}
+          <View style={{ flex: 1, minWidth: 0, alignItems: aoCentro ? 'center' : 'flex-start' }}>
+            <Text numberOfLines={1} style={[styles.tituloDoLeitor, fonteDosTitulos(ap.titulos)]}>{titulo ?? 'Song title'}</Text>
+            <Text numberOfLines={1} style={styles.artistaDoLeitor}>{artista ?? 'Artist'}</Text>
+          </View>
+          {aoCentro ? null : <Ionicons name="heart" size={26} color={corDosControlos} />}
+          <Ionicons name="ellipsis-horizontal" size={24} color={corDosControlos} />
+        </View>
+
+        {/* A barra, branca como a do leitor, com os tempos por baixo. */}
+        <View style={[styles.barraDoLeitor, { top: yBarra, height: grossa ? 8 : 4, borderRadius: grossa ? 4 : 2 }]}>
+          <View style={[styles.feitoDoLeitor, { borderRadius: grossa ? 4 : 2 }]} />
+        </View>
+        <View style={[styles.temposDoLeitor, { top: yBarra + (grossa ? 16 : 12) }]}>
+          <Text style={styles.tempoDoLeitor}>1:02</Text>
+          <Text style={styles.tempoDoLeitor}>-2:11</Text>
+        </View>
+
+        {/* Os controlos: o shuffle e o repeat na cor escolhida, o play do estilo escolhido. */}
+        {([['shuffle', 0.12, 22, corDosControlos], ['play-skip-back', 0.3, 30, colors.text], ['play-skip-forward', 0.7, 30, colors.text], ['repeat', 0.88, 22, corDosControlos]] as const).map(([icone, x, tamanho, cor]) => (
+          <View key={icone} style={{ position: 'absolute', top: yControlos - tamanho / 2, left: W * x - tamanho / 2 }}>
+            <Ionicons name={icone} size={tamanho} color={cor} />
+          </View>
+        ))}
+        <View style={{ position: 'absolute', top: yControlos - 31, left: W / 2 - 31, width: 62, height: 62, alignItems: 'center', justifyContent: 'center' }}>
+          {play}
+        </View>
+
       </View>
-      <View style={styles.previaBotoes}>
-        {ap.botoes.map((b) => <Ionicons key={b} name={ICONES_DOS_BOTOES[b]} size={13} color={colors.textSecondary} />)}
-      </View>
+      {/* Com o Liquid Glass, os botões de baixo numa cápsula de vidro, fora do recorte. */}
+      {vidro && ap.botoes.length ? (
+        <Vidro style={{ position: 'absolute', top: yBotoes - 30, left: W * 0.14, right: W * 0.14, height: 64, borderRadius: 32 }} />
+      ) : null}
+      {/* Os botões de baixo, com o nome por baixo de cada um. */}
+        <View style={[styles.botoesDoLeitor, { top: yBotoes - 18, left: W * 0.18, right: W * 0.18 }]}>
+          {ap.botoes.map((b) => (
+            <View key={b} style={{ alignItems: 'center', gap: 4, minWidth: 56 }}>
+              <Ionicons name={ICONES_DOS_BOTOES[b]} size={22} color={colors.textSecondary} />
+              <Text numberOfLines={1} style={styles.nomeDoBotao}>{NOMES_DOS_BOTOES[b]}</Text>
+            </View>
+          ))}
+        </View>
     </View>
   );
 }
@@ -509,13 +603,16 @@ export function PreviaAoVivo({ ap, capa, foco, direita, aoEscolher }: {
   useEffect(() => { setIndice(0); }, [chaveDaAtual]);
   const faixa = faixas.length ? faixas[indice % faixas.length]! : null;
   return (
-    <View style={styles.aoVivo}>
-      <View style={styles.molduras}>
+    // Os toques passam pelas molduras até às opções por baixo (28/11, E19 da análise
+    // do iPhone): presa no `fixo`, a prévia ocupa quase metade do ecrã, e um dedo
+    // que pousasse nela não rolava a página. Só o seletor e o "Next song" tocam.
+    <View style={styles.aoVivo} pointerEvents="box-none">
+      <View style={styles.molduras} pointerEvents="none">
         <MolduraDaPrevia acesa={foco === 'np'}><PreviaDoLeitor ap={ap} capa={capa} faixa={faixa} /></MolduraDaPrevia>
         <MolduraDaPrevia acesa={foco !== 'np'}><PreviaDaApp ap={ap} ecra={direita} faixa={faixa} faixas={faixas} /></MolduraDaPrevia>
       </View>
       {/* O ecrã da direita: o seletor em texto (28/11, E6); o "Next song" é uma ação. */}
-      <View style={styles.chipsDaPrevia}>
+      <View style={styles.chipsDaPrevia} pointerEvents="box-none">
         <SeletorDeTexto tamanho="pequeno" rotulo="Preview"
           opcoes={[{ id: 'home', label: 'Home' }, { id: 'lista', label: 'Playlist' }] as const}
           valor={direita} aoEscolher={aoEscolher} />
@@ -529,22 +626,43 @@ export function PreviaAoVivo({ ap, capa, foco, direita, aoEscolher }: {
   );
 }
 
-/** Um ecrã de 200 × 360 a três quartos (150 × 270), com o anel que diz qual mudou. */
+/**
+ * Uma moldura com a proporção do iPhone, e o ecrã de verdade (W × H) encolhido lá
+ * dentro (28/11, D da análise do iPhone). O anel diz qual dos dois mudou. Sem
+ * `overflow`: cada prévia recorta os seus fundos nos cantos do ecrã, e o vidro fica
+ * fora do recorte (cortado, perde o rebordo).
+ */
 function MolduraDaPrevia({ acesa, children }: { acesa: boolean; children: React.ReactNode }) {
+  const { width: W, height: H } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const escala = ALTURA_DA_MOLDURA / H;
+  const raio = raioDosCantosDoEcra(W, insets.bottom);
+  const medidas = useMemo(() => ({ W, H, topo: insets.top, fundo: insets.bottom, raio }), [W, H, insets.top, insets.bottom, raio]);
   return (
-    <View style={[styles.moldura, acesa && styles.molduraAcesa]}>
-      <View style={styles.dentroDaMoldura}>{children}</View>
+    <View style={[styles.moldura, { width: Math.round(W * escala) + 3, height: ALTURA_DA_MOLDURA + 3, borderRadius: raio * escala + 1.5 }, acesa && styles.molduraAcesa]}>
+      <View style={{ position: 'absolute', left: 1.5, top: 1.5, width: W, height: H, transform: [{ scale: escala }], transformOrigin: 'top left' }}>
+        <MedidasDaPrevia.Provider value={medidas}>{children}</MedidasDaPrevia.Provider>
+      </View>
     </View>
   );
 }
 
+/** Os separadores da barra de baixo, pela ordem da app, com os nomes que se veem. */
+const SEPARADORES_DA_PREVIA = [
+  { icone: 'home', nome: 'Home' }, { icone: 'heart', nome: 'Songs' }, { icone: 'mic', nome: 'Artists' },
+  { icone: 'albums', nome: 'Playlists' }, { icone: 'person', nome: 'Profile' },
+] as const;
+
 /**
- * A Home ou a Playlist em pequeno: o fundo da app (escuro, OLED, e a cor da música),
- * o título com a letra escolhida, as capas da fila, as linhas confortáveis ou
- * compactas, e a base com o mini leitor e os separadores (com ou sem nomes, e com o
- * Liquid Glass quando está ligado e existe).
+ * A Home ou a Playlist à escala: o fundo da app (escuro, OLED, e a cor da música),
+ * o título com a letra escolhida, as secções da Home pela ordem escolhida (sem as
+ * escondidas), as linhas confortáveis ou compactas, e a base: o mini com a capa, o
+ * título e o artista, o coração, o play e o seguinte, e os separadores com ou sem
+ * nomes. Com o Liquid Glass, as duas cápsulas soltas da app (a dos separadores, com
+ * a do escolhido, e a da música por cima), fora do recorte.
  */
 function PreviaDaApp({ ap, ecra, faixa, faixas }: { ap: Aparencia; ecra: 'home' | 'lista'; faixa: Track | null; faixas: Track[] }) {
+  const { W, H, topo, fundo, raio } = useContext(MedidasDaPrevia);
   const uri = faixa?.artworkUrl ? capaParaLista(faixa.artworkUrl) : null;
   const corDaMusica = useCorDoAmbiente(ap.fundoDaMusica ? uri : null);
   const corDoTema = useTheme((s) => s.theme.color);
@@ -553,78 +671,182 @@ function PreviaDaApp({ ap, ecra, faixa, faixas }: { ap: Aparencia; ecra: 'home' 
     const t = capas.length ? capas[i % capas.length] : null;
     return t?.artworkUrl ? capaParaLista(t.artworkUrl) : null;
   };
-  const quadrado = (i: number, lado: number, raio: number) => {
+  const quadrado = (i: number, lado: number, raioDoQuadrado: number) => {
     const u = capaDe(i);
-    return u ? <Image key={i} source={{ uri: u }} style={{ width: lado, height: lado, borderRadius: raio }} contentFit="cover" />
-      : <View key={i} style={{ width: lado, height: lado, borderRadius: raio, backgroundColor: colors.surfaceHigh }} />;
+    return u ? <Image key={i} source={{ uri: u }} style={{ width: lado, height: lado, borderRadius: raioDoQuadrado }} contentFit="cover" />
+      : <View key={i} style={{ width: lado, height: lado, borderRadius: raioDoQuadrado, backgroundColor: colors.surfaceHigh }} />;
   };
   const compacta = ap.listas === 'compact';
   const vidro = ap.vidro && temLiquidGlass;
-  return (
-    <View style={[styles.previa, styles.previaDaApp]} accessible accessibilityLabel={ecra === 'home' ? 'Preview of Home' : 'Preview of a playlist'}>
-      {ap.fundoApp === 'dark' ? (
-        <Image source={require('../../assets/login_bg.png')} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={12} />
-      ) : null}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: ap.fundoApp === 'oled' ? '#000' : 'rgba(6,6,8,0.88)' }]} />
-      {corDaMusica ? (
-        <LinearGradient colors={[comAlfa(corDaMusica, 0.55), comAlfa(corDaMusica, 0.22), comAlfa(corDaMusica, 0)]}
-          locations={[0, 0.28, 0.6]} style={StyleSheet.absoluteFill} />
-      ) : null}
-      <View style={styles.appCorpo}>
-        <Text numberOfLines={1} style={[styles.appTitulo, fonteDosTitulos(ap.titulos)]}>{ecra === 'home' ? 'Home' : 'Liked Songs'}</Text>
-        {ecra === 'home' ? (
-          <>
-            <Text style={styles.appSeccao}>Jump back in</Text>
-            <View style={styles.prateleira}>{[1, 2, 3].map((i) => quadrado(i, 50, 6))}</View>
-            <Text style={styles.appSeccao}>Made for you</Text>
-            <View style={styles.prateleira}>{[2, 3, 4].map((i) => quadrado(i, 50, 6))}</View>
-          </>
-        ) : (
-          [0, 1, 2, 3, 4, 5, 6].map((i) => {
-            const t = capas.length ? capas[i % capas.length] : null;
-            return (
-              <View key={i} style={[styles.appLinha, { height: compacta ? 30 : 36 }]}>
-                {quadrado(i, compacta ? 20 : 24, 3)}
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={styles.appLinhaTitulo}>{t ? tituloNoLeitor(t) : 'Song title'}</Text>
+  const escolhido = ecra === 'home' ? 0 : 1;
+  const seccoes = ap.secoesDaHome.filter((s) => !ap.escondidasDaHome.includes(s));
+  const titulo = faixa ? tituloNoLeitor(faixa) : 'Song title';
+  const artista = faixa ? displayArtist(faixa) : 'Artist';
+  const playDoMini = (lado: number) => (ap.play === 'metal'
+    ? <NoMetal ligado lado={lado} aTocar><Ionicons name="pause" size={lado * 0.45} color={COR_DO_ICONE_NO_METAL} /></NoMetal>
+    : <Ionicons name="pause" size={24} color={colors.text} />);
+
+  // As secções da Home, cada uma com a forma que tem na app.
+  const seccao = (s: SecaoDaHome, i: number) => {
+    if (s === 'voltar') {
+      return (
+        <View key={s} style={{ gap: 10 }}>
+          <Text style={styles.seccaoDaApp}>{NOMES_DAS_SECOES[s]}</Text>
+          {[0, 1].map((linha) => (
+            <View key={linha} style={{ flexDirection: 'row', gap: 10 }}>
+              {[0, 1].map((col) => (
+                <View key={col} style={styles.atalhoDaApp}>
+                  {quadrado(linha * 2 + col, 52, 6)}
+                  <Text numberOfLines={2} style={styles.atalhoTexto}>{linha === 0 && col === 0 ? 'Liked Songs' : faixas[linha * 2 + col] ? tituloNoLeitor(faixas[linha * 2 + col]!) : 'Mix'}</Text>
                 </View>
-              </View>
-            );
-          })
-        )}
-      </View>
-      {/* A base: com o Liquid Glass, um cartão de vidro a flutuar; sem ele, o vidro escuro de sempre. */}
-      <View style={[styles.appBase, vidro && styles.appBaseFlutuante]}>
-        {vidro ? <Vidro style={[StyleSheet.absoluteFill, { borderRadius: 18 }]} /> : <View style={[StyleSheet.absoluteFill, styles.appBaseEscura]} />}
-        <View style={styles.appMini}>
-          {quadrado(0, 22, 4)}
-          <Text numberOfLines={1} style={[styles.appLinhaTitulo, { flex: 1 }]}>{faixa ? tituloNoLeitor(faixa) : 'Song title'}</Text>
-          <Ionicons name="pause" size={13} color={colors.text} />
-        </View>
-        <View style={styles.appSeparadores}>
-          {(['home', 'heart', 'mic', 'albums', 'person'] as const).map((icone, i) => (
-            <View key={icone} style={styles.appSeparador}>
-              <Ionicons name={i === (ecra === 'home' ? 0 : 1) ? icone : (`${icone}-outline` as any)} size={14}
-                color={i === (ecra === 'home' ? 0 : 1) ? corDoTema : colors.textSecondary} />
-              {ap.rotulos ? <View style={[styles.appRotulo, { backgroundColor: i === (ecra === 'home' ? 0 : 1) ? corDoTema : colors.textTertiary }]} /> : null}
+              ))}
             </View>
           ))}
         </View>
+      );
+    }
+    if (s === 'misturaDoDia') {
+      return (
+        <View key={s} style={styles.cartaoDaApp}>
+          {quadrado(i, 148, 10)}
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={styles.cartaoTitulo}>Your Daily mix</Text>
+            <Text numberOfLines={3} style={styles.cartaoLegenda}>{faixas.slice(0, 3).map((t) => displayArtist(t)).join(', ') || 'Your artists'}</Text>
+          </View>
+        </View>
+      );
+    }
+    return (
+      <View key={s} style={{ gap: 10 }}>
+        <Text style={styles.seccaoDaApp}>{NOMES_DAS_SECOES[s]}</Text>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          {[0, 1, 2].map((k) => <View key={k} style={{ gap: 6 }}>{quadrado(i + k, 120, 8)}<View style={styles.legendaFalsa} /></View>)}
+        </View>
       </View>
+    );
+  };
+
+  return (
+    <View style={{ width: W, height: H }} accessible accessibilityLabel={ecra === 'home' ? 'Preview of Home' : 'Preview of a playlist'}>
+      <View style={[StyleSheet.absoluteFill, { borderRadius: raio, overflow: 'hidden', borderCurve: 'continuous' }]}>
+        {ap.fundoApp === 'dark' ? (
+          <Image source={require('../../assets/login_bg.png')} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={12} />
+        ) : null}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: ap.fundoApp === 'oled' ? '#000' : 'rgba(6,6,8,0.88)' }]} />
+        {corDaMusica ? (
+          <LinearGradient colors={[comAlfa(corDaMusica, 0.55), comAlfa(corDaMusica, 0.22), comAlfa(corDaMusica, 0)]}
+            locations={[0, 0.28, 0.6]} style={StyleSheet.absoluteFill} />
+        ) : null}
+
+        {/* O cabeçalho, com o título grande na letra escolhida. */}
+        <View style={[styles.cabecaDaApp, { top: topo + 8 }]}>
+          {ecra === 'home' ? <Ionicons name="browsers-outline" size={22} color={colors.text} /> : null}
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={[styles.tituloDaApp, fonteDosTitulos(ap.titulos)]}>{ecra === 'home' ? 'Home' : 'Liked Songs'}</Text>
+            {ecra === 'lista' ? <Text style={styles.subtituloDaApp}>{`${Math.max(faixas.length, 11)} saved songs`}</Text> : null}
+          </View>
+          <Ionicons name="search-outline" size={22} color={colors.text} />
+        </View>
+
+        {ecra === 'home' ? (
+          <View style={{ position: 'absolute', top: topo + 64, left: 20, right: 20, gap: 22 }}>
+            <View style={styles.pesquisaDaApp}>
+              <Ionicons name="search" size={16} color={colors.textTertiary} />
+              <Text style={styles.pesquisaTexto}>Songs, artists, playlists…</Text>
+            </View>
+            {seccoes.slice(0, 4).map(seccao)}
+          </View>
+        ) : (
+          <View style={{ position: 'absolute', top: topo + 96, left: 0, right: 0, gap: 4 }}>
+            {/* O play de metal e o shuffle num círculo, como a app (E7). */}
+            <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 24, marginBottom: 14 }}>
+              <NoMetal ligado lado={60} aTocar={false}><Ionicons name="play" size={26} color={COR_DO_ICONE_NO_METAL} /></NoMetal>
+              <View style={styles.shuffleDaApp}><Ionicons name="shuffle" size={20} color={colors.text} /></View>
+            </View>
+            {Array.from({ length: 12 }, (_, i) => {
+              const t = capas.length ? capas[i % capas.length] : null;
+              return (
+                <View key={i} style={[styles.linhaDaApp, { height: compacta ? 56 : 68 }]}>
+                  {quadrado(i, compacta ? 40 : 52, 6)}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={styles.linhaTitulo}>{t ? tituloNoLeitor(t) : 'Song title'}</Text>
+                    <Text numberOfLines={1} style={styles.linhaArtista}>{t ? displayArtist(t) : 'Artist'}</Text>
+                  </View>
+                  <Text style={styles.linhaDuracao}>3:14</Text>
+                  <Ionicons name="ellipsis-horizontal" size={18} color={colors.textSecondary} />
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Sem o vidro: a base escura de sempre, com o mini e os separadores. */}
+        {vidro ? null : (
+          <View style={[styles.baseDaApp, { height: 64 + 50 + fundo }]}>
+            <View style={styles.miniDaApp}>
+              {quadrado(0, 40, 6)}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={styles.linhaTitulo}>{titulo}</Text>
+                <Text numberOfLines={1} style={styles.linhaArtista}>{artista}</Text>
+              </View>
+              <Ionicons name="heart" size={22} color={corDoTema} />
+              {playDoMini(34)}
+              <Ionicons name="play-skip-forward" size={22} color={colors.text} />
+            </View>
+            <View style={styles.separadoresDaApp}>
+              {SEPARADORES_DA_PREVIA.map((sep, i) => (
+                <View key={sep.icone} style={styles.separadorDaApp}>
+                  <Ionicons name={i === escolhido ? sep.icone : (`${sep.icone}-outline` as any)} size={24} color={i === escolhido ? corDoTema : colors.textSecondary} />
+                  {ap.rotulos ? <Text style={[styles.nomeDoSeparador, { color: i === escolhido ? corDoTema : colors.textSecondary }]}>{sep.nome}</Text> : null}
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+      </View>
+
+      {/* Com o Liquid Glass: a cápsula dos separadores (com a do escolhido) e a da
+          música por cima, soltas, como na app (`VIDRO_DA_BASE`, `MUSICA_NO_VIDRO`). */}
+      {vidro ? <>
+        <Vidro style={{ position: 'absolute', left: VIDRO_DA_BASE.margem, right: VIDRO_DA_BASE.margem, bottom: VIDRO_DA_BASE.fundo,
+          height: VIDRO_DA_BASE.altura, borderRadius: VIDRO_DA_BASE.altura / 2 }}>
+          <View style={styles.separadoresNoVidro}>
+            {SEPARADORES_DA_PREVIA.map((sep, i) => (
+              <View key={sep.icone} style={[styles.separadorNoVidro, i === escolhido && styles.escolhidoNoVidro]}>
+                <Ionicons name={i === escolhido ? sep.icone : (`${sep.icone}-outline` as any)} size={22} color={colors.text} />
+                {ap.rotulos ? <Text style={styles.nomeNoVidro}>{sep.nome}</Text> : null}
+              </View>
+            ))}
+          </View>
+        </Vidro>
+        <Vidro style={{ position: 'absolute', left: MUSICA_NO_VIDRO.margem, right: MUSICA_NO_VIDRO.margem,
+          bottom: VIDRO_DA_BASE.fundo + VIDRO_DA_BASE.altura + 8, height: MUSICA_NO_VIDRO.altura, borderRadius: MUSICA_NO_VIDRO.altura / 2 }}>
+          <View style={[styles.miniNoVidro, { paddingLeft: MUSICA_NO_VIDRO.dentro }]}>
+            {quadrado(0, MUSICA_NO_VIDRO.capa, MUSICA_NO_VIDRO.raioDaCapa)}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={styles.linhaTitulo}>{titulo}</Text>
+              <Text numberOfLines={1} style={styles.linhaArtista}>{artista}</Text>
+            </View>
+            {playDoMini(32)}
+            <Ionicons name="play-skip-forward" size={22} color={colors.text} />
+          </View>
+        </Vidro>
+      </> : null}
     </View>
   );
 }
 
-/** O Poster em pequeno: a imagem até ao título, a dissolver-se na cor dela (`FundoDoPoster`). */
-function PosterEmPequeno({ uri, tom, mono }: { uri: string | null; tom: string; mono: boolean }) {
+/** O Poster à escala: a imagem até ao título, a dissolver-se na cor dela (`FundoDoPoster`). */
+function PosterEmPequeno({ uri, tom, mono, altura }: { uri: string | null; tom: string; mono: boolean; altura: number }) {
   const d = degradesDoPoster(tom);
+  const caixa = { position: 'absolute' as const, top: 0, left: 0, right: 0, height: altura };
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: tom }]}>
-      {uri ? <Image source={{ uri }} style={styles.previaPoster} contentFit="cover" /> : null}
-      {mono && uri ? <View style={[styles.previaPoster, styles.semCor]} /> : null}
-      <LinearGradient colors={d.topo.cores} locations={d.topo.paragens} style={styles.previaPoster} />
-      <LinearGradient colors={d.baixo.cores} locations={d.baixo.paragens} style={styles.previaPoster} />
-      {mono ? <ImagemRN source={require('../../assets/grao-do-poster.png')} resizeMode="repeat" style={styles.previaPoster} /> : null}
+      {uri ? <Image source={{ uri }} style={caixa} contentFit="cover" /> : null}
+      {mono && uri ? <View style={[caixa, styles.semCor]} /> : null}
+      <LinearGradient colors={d.topo.cores} locations={d.topo.paragens} style={caixa} />
+      <LinearGradient colors={d.baixo.cores} locations={d.baixo.paragens} style={caixa} />
+      {mono ? <ImagemRN source={require('../../assets/grao-do-poster.png')} resizeMode="repeat" style={caixa} /> : null}
     </View>
   );
 }
@@ -650,59 +872,64 @@ const styles = StyleSheet.create({
   notaDosTemas: { fontSize: 12, color: colors.textTertiary, marginLeft: spacing.lg, marginRight: spacing.lg },
   nomeDoTema: { fontSize: 15, fontWeight: '700', color: '#A5A6AB' },
   nota: { fontSize: 12, color: colors.textTertiary, textAlign: 'center' },
-  previa: {
-    alignSelf: 'center', width: 200, height: 360, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden',
-    borderWidth: 1, borderColor: colors.border, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 14,
-  },
   // A pré-visualização ao vivo (27/11): dois ecrãs a 3/4, e os chips por baixo.
   aoVivo: { paddingTop: spacing.sm, paddingBottom: spacing.md, gap: spacing.sm, backgroundColor: colors.bg },
   molduras: { flexDirection: 'row', justifyContent: 'center', gap: spacing.md },
-  moldura: {
-    width: 150, height: 270, borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden',
-    borderWidth: 1.5, borderColor: colors.border,
-  },
+  // A moldura: o tamanho e o raio vêm do ecrã (MolduraDaPrevia); sem overflow (o vidro).
+  moldura: { borderCurve: 'continuous', borderWidth: 1.5, borderColor: colors.border },
   molduraAcesa: { borderColor: colors.text },
-  // O ecrã de 200 × 360 encolhido a 3/4 à volta do centro: fica certo nos 150 × 270.
-  dentroDaMoldura: { position: 'absolute', left: -25, top: -45, width: 200, height: 360, transform: [{ scale: 0.75 }] },
   chipsDaPrevia: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 18 },
   proximaDaPrevia: { height: 30, justifyContent: 'center' },
   textoDaProxima: { fontSize: 14, fontWeight: '600', color: '#A5A6AB' },
-  previaDaApp: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, borderWidth: 0 },
-  appCorpo: { paddingTop: 22, paddingHorizontal: 12, gap: 4 },
-  appTitulo: { fontSize: 20, fontWeight: '800', color: colors.text, marginBottom: 4 },
-  appSeccao: { fontSize: 11, fontWeight: '700', color: colors.text, marginTop: 6 },
-  prateleira: { flexDirection: 'row', gap: 7, marginTop: 4 },
-  appLinha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  appLinhaTitulo: { fontSize: 11, fontWeight: '600', color: colors.text },
-  appBase: {
-    position: 'absolute', left: 0, right: 0, bottom: 0, height: 74, overflow: 'hidden',
-    borderTopLeftRadius: 14, borderTopRightRadius: 14, borderCurve: 'continuous',
-  },
-  appBaseFlutuante: { left: 6, right: 6, bottom: 6, height: 68, borderRadius: 18 },
-  appBaseEscura: { backgroundColor: 'rgba(20,20,26,0.94)' },
-  appMini: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 9, paddingTop: 7, height: 34 },
-  appSeparadores: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', height: 34, paddingBottom: 4 },
-  appSeparador: { alignItems: 'center', gap: 3 },
-  // O nome por baixo do ícone, a risco: a 3/4 um texto de 11 já não se lia.
-  appRotulo: { width: 12, height: 2, borderRadius: 1 },
-  previaTopo: { alignItems: 'center', height: 28, justifyContent: 'center' },
-  previaMarca: { fontSize: 11, fontWeight: '600', letterSpacing: 2.2, color: colors.text },
-  previaOlho: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, color: colors.textSecondary },
-  previaOrigem: { fontSize: 11, fontWeight: '700', color: colors.text },
-  previaCapaArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  previaCapa: { width: 130, height: 130, borderRadius: 4 },
-  previaCapaFlutuante: { borderRadius: 2, transform: [{ skewY: '-5deg' }, { scaleX: 0.94 }] },
-  // A pré-visualização tem 18 de margem de cada lado: a capa inteira come-as.
-  previaCapaInteira: { width: 200, height: 160, borderRadius: 0, marginHorizontal: -18 },
-  previaTitulo: { alignItems: 'center', marginBottom: 10 },
-  previaNome: { fontSize: 14, fontWeight: '700', color: colors.text },
-  previaBarra: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
-  // Branca, como a do leitor (ProgressBar): a cor do destaque não lhe chega.
-  previaFeito: { width: '40%', height: '100%', backgroundColor: colors.text },
-  // Até ao título, como no leitor (alturaDoPoster).
-  previaPoster: { position: 'absolute', top: 0, left: 0, right: 0, height: 262 },
   semCor: { backgroundColor: '#808080', mixBlendMode: 'saturation' },
-  previaControlos: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', marginTop: 12 },
-  previaPlay: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
-  previaBotoes: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 12, minHeight: 13 },
+  // O leitor à escala (D, 28/11): as medidas do PlayerRoot.
+  topoDoLeitor: { position: 'absolute', left: 16, right: 16, height: 44, flexDirection: 'row', alignItems: 'center' },
+  marcaDoLeitor: { fontSize: 11, fontWeight: '600', letterSpacing: 2.6, color: colors.text },
+  olhoDoLeitor: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, color: colors.textSecondary, textTransform: 'uppercase' },
+  origemDoLeitor: { fontSize: 14, fontWeight: '700', color: colors.text, maxWidth: 220 },
+  caixaDaCapa: { shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 24, shadowOffset: { width: 0, height: 16 }, transform: [{ skewY: '-4deg' }, { scaleX: 0.95 }] },
+  arestaDaCapa: { borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.6)', transform: [{ translateX: -9 }, { translateY: 9 }] },
+  linhaDoTitulo: { position: 'absolute', left: 24, right: 24, height: 52, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  tituloDoLeitor: { fontSize: 22, fontWeight: '700', color: colors.text },
+  artistaDoLeitor: { fontSize: 15, color: colors.textSecondary, marginTop: 2 },
+  barraDoLeitor: { position: 'absolute', left: 24, right: 24, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
+  // Branca, como a do leitor (ProgressBar): a cor do destaque não lhe chega.
+  feitoDoLeitor: { width: '40%', height: '100%', backgroundColor: colors.text },
+  temposDoLeitor: { position: 'absolute', left: 24, right: 24, flexDirection: 'row', justifyContent: 'space-between' },
+  tempoDoLeitor: { fontSize: 12, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
+  playDoLeitor: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center' },
+  botoesDoLeitor: { position: 'absolute', flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center' },
+  nomeDoBotao: { fontSize: 11, fontWeight: '600', color: colors.textTertiary },
+  // A app à escala (D, 28/11).
+  cabecaDaApp: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tituloDaApp: { fontSize: 32, fontWeight: '800', color: colors.text },
+  subtituloDaApp: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+  pesquisaDaApp: { height: 40, borderRadius: radii.md, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
+  pesquisaTexto: { fontSize: 15, color: colors.textTertiary },
+  seccaoDaApp: { fontSize: 20, fontWeight: '700', color: colors.text },
+  atalhoDaApp: { flex: 1, height: 52, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  atalhoTexto: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.text },
+  cartaoDaApp: { height: 180, borderRadius: radii.lg, backgroundColor: colors.surfaceHigh, flexDirection: 'row', gap: 12, padding: 16 },
+  cartaoTitulo: { fontSize: 22, fontWeight: '800', color: '#fff' },
+  cartaoLegenda: { fontSize: 12, color: 'rgba(255,255,255,0.78)' },
+  legendaFalsa: { width: 80, height: 10, borderRadius: 5, backgroundColor: colors.surfaceHigh },
+  shuffleDaApp: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong },
+  linhaDaApp: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20 },
+  linhaTitulo: { fontSize: 16, fontWeight: '600', color: colors.text },
+  linhaArtista: { fontSize: 13, color: colors.textSecondary, marginTop: 1 },
+  linhaDuracao: { fontSize: 13, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
+  baseDaApp: {
+    position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20,20,26,0.94)',
+    borderTopLeftRadius: 24, borderTopRightRadius: 24, borderCurve: 'continuous',
+    borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)',
+  },
+  miniDaApp: { height: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12 },
+  separadoresDaApp: { height: 50, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
+  separadorDaApp: { alignItems: 'center', gap: 2, minWidth: 60 },
+  nomeDoSeparador: { fontSize: 10, fontWeight: '600' },
+  separadoresNoVidro: { flex: 1, flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 4 },
+  separadorNoVidro: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 1, marginVertical: 5, marginHorizontal: 2, borderRadius: 26 },
+  escolhidoNoVidro: { backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+  nomeNoVidro: { fontSize: 10, fontWeight: '600', color: colors.text },
+  miniNoVidro: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 16 },
 });
