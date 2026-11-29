@@ -2421,7 +2421,8 @@ export function PlayerRoot() {
                     onPress={() => {
                       const st = usePlayer.getState();
                       setError(null);
-                      if (accao === 'repetir') void st.togglePlay();
+                      // Parado numa falha (E18): resolver a mesma faixa de novo; pausado, retomar.
+                      if (accao === 'repetir') { if (st.maquina.fase === 'falhou') st.tentarDeNovo(); else void st.togglePlay(); }
                       else void st.next();
                     }}
                     hitSlop={6}

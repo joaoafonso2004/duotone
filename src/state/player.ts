@@ -557,7 +557,18 @@ interface PlayerState {
    * Não conta uma segunda reprodução e mantém a posição da faixa na fila. */
   replaceUnavailableTrack: (failedSourceId: string, replacement: Track) => boolean;
   /** Remove da sessão uma fonte que não toca e avança sem esperar pelo rádio. */
-  skipUnavailableTrack: (failedSourceId: string) => Promise<void>;
+  /**
+   * Salta uma faixa que não toca. Com `limitar` (o iPhone, 28/11, E18 da análise):
+   * à segunda falha seguida, ou sem nada a seguir, pára na que falhou com o aviso
+   * e o "Try again", em vez de varrer a fila em silêncio e fechar o leitor.
+   */
+  skipUnavailableTrack: (failedSourceId: string, o?: { limitar?: boolean }) => Promise<void>;
+  /** Pára na faixa que falhou, com o aviso (que traz o "Try again" e o "Skip"). */
+  pararNaFalha: (mensagem: string) => void;
+  /** Volta a tentar a faixa que falhou (o "Try again" do aviso): o motor resolve-a de novo. */
+  tentarDeNovo: () => void;
+  /** Muda a cada "Try again": o motor do iPhone ouve-o para resolver a mesma faixa outra vez. */
+  tentativaDaFaixa: number;
   /** Assume uma sessão vinda de outro dispositivo (handoff), a partir de uma
    * posição. O que já passou conta como ouvido: se a origem passou do limiar,
    * a reprodução já foi contada lá, e contá-la outra vez inflacionava o "Most
@@ -1310,6 +1321,17 @@ async function chavesBloqueadasNoSmartShuffle(dono: string | null): Promise<Set<
   return new Set([...descobertas, ...escutadas, ...daBiblioteca]);
 }
 
+/**
+ * As faixas seguidas que não tocaram (28/11, E18 da análise do iPhone). Vai a zero
+ * quando uma toca e quando o utilizador escolhe uma. O PC tem o seu limite no motor
+ * (`SALTOS_SEGUIDOS_NO_MAXIMO`, 4); o iPhone pede este com o `limitar`.
+ */
+let falhasSeguidas = 0;
+const FALHAS_SEGUIDAS_NO_MAXIMO = 2;
+/** A mesma frase do PC quando as músicas deixam de carregar. */
+export const MENSAGEM_DE_FALHAS_SEGUIDAS = "Songs aren't loading right now. Try again in a moment.";
+const MENSAGEM_DA_FALHA = "This song didn't load.";
+
 export const usePlayer = create<PlayerState>()(
   persist(
     (set, get) => ({
@@ -1322,6 +1344,7 @@ export const usePlayer = create<PlayerState>()(
   closing: false,
   closeGain: 1,
   expanded: false,
+  tentativaDaFaixa: 0,
   repeatMode: 'off',
   shuffle: false,
   shuffleOrder: [],
@@ -1373,7 +1396,7 @@ export const usePlayer = create<PlayerState>()(
   playTrack: async (track, queue, shouldExpand, interno = false, discoveryContext, origem) => {
     // O último toque ganha: um Mix que ainda espera pela rede desiste
     // (lib/ultimaEscolha.ts).
-    if (!interno) contarEscolha();
+    if (!interno) { contarEscolha(); falhasSeguidas = 0; }
     if (!interno && ouvirJuntos()) {
       contextosDaFila.clear();
       contextoAtual=null;
@@ -1573,7 +1596,7 @@ export const usePlayer = create<PlayerState>()(
     return replaced;
   },
 
-  skipUnavailableTrack: async (failedSourceId) => {
+  skipUnavailableTrack: async (failedSourceId, o) => {
     const state = get();
     if (!state.current || state.current.sourceId !== failedSourceId) return;
     if (ouvirJuntos()) {
@@ -1581,12 +1604,24 @@ export const usePlayer = create<PlayerState>()(
       await comandarJam(s => s.avancar(true));
       return;
     }
+    if (o?.limitar) falhasSeguidas++;
 
     const { alvo, fila, ordem } = saltoAposFalha(
       { ...state, shuffleOrder: state.shuffle ? state._ensureShuffleOrder() : state.shuffleOrder },
       { trackKey, stepIndex, shuffleKeys: novaOrdemDoShuffle },
     );
     if (ordem !== state.shuffleOrder) set({ shuffleOrder: ordem });
+
+    // O iPhone pára à segunda seguida (E18): sem rede, ou com o YouTube a bloquear,
+    // varria a fila toda em segundos e fechava o leitor sem dizer nada. Sem nada a
+    // seguir também pára, na que falhou, em vez de fechar.
+    if (o?.limitar && (falhasSeguidas >= FALHAS_SEGUIDAS_NO_MAXIMO || !alvo)) {
+      const motivo = falhasSeguidas >= FALHAS_SEGUIDAS_NO_MAXIMO || !state.error || /skipping/i.test(state.error)
+        ? (falhasSeguidas >= FALHAS_SEGUIDAS_NO_MAXIMO ? MENSAGEM_DE_FALHAS_SEGUIDAS : MENSAGEM_DA_FALHA)
+        : state.error;
+      get().pararNaFalha(motivo);
+      return;
+    }
 
     if (alvo) {
       await get().playTrack(alvo, fila, false, true);
@@ -1606,6 +1641,20 @@ export const usePlayer = create<PlayerState>()(
       durationMs: 0,
       activeBackend: 'resolving',
       downloadProgress: null,
+    });
+  },
+
+  pararNaFalha: (mensagem) => {
+    set({ ...passo(get().maquina, 'falhou'), error: mensagem, downloadProgress: null });
+  },
+
+  tentarDeNovo: () => {
+    const { current, maquina, tentativaDaFaixa } = get();
+    if (!current) return;
+    falhasSeguidas = 0;
+    set({
+      tentativaDaFaixa: tentativaDaFaixa + 1, error: null, ...passo(maquina, 'faixa-escolhida'),
+      activeBackend: 'resolving', downloadProgress: null, autoplayOnLoad: true,
     });
   },
 
@@ -2658,6 +2707,8 @@ export const usePlayer = create<PlayerState>()(
     }
     // Confirmacao DO MOTOR: mexe na fase, nunca na intencao. Uma confirmacao
     // atrasada ressuscitava a reproducao depois de o utilizador pausar.
+    // Tocou: as falhas deixam de ser seguidas (E18).
+    if (s === 'playing') falhasSeguidas = 0;
     set(passo(get().maquina, s === 'playing' ? 'a-tocar' : 'em-pausa'));
     if (s === 'playing' && get().isPlaying && !get().closing) {
       set({ escutasDaSessao: { dono: donoDoSmartShuffle(), faixas: contextoParaSmartShuffle(get()) } });

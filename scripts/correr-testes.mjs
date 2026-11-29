@@ -67,6 +67,7 @@ const TESTES = [
   'scripts/test-leitor-alocacoes-ui.cjs',
   'scripts/test-abertura-do-leitor.cjs',
   `${DUPLOS} scripts/test-leitor-sem-avisos-repetidos.ts`,
+  `${DUPLOS} scripts/test-falhas-seguidas.ts`,
   'scripts/test-desktop-messages.cjs',
   'scripts/test-artist-favorites-sync.cjs',
   'scripts/test-queue-drop.cjs',

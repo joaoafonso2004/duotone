@@ -298,6 +298,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   const setDownloadProgress = usePlayer((s) => s._setDownloadProgress);
   const setError = usePlayer((s) => s.setError);
   const skipUnavailableTrack = usePlayer((s) => s.skipUnavailableTrack);
+  const tentativaDaFaixa = usePlayer((s) => s.tentativaDaFaixa);
   const repeatMode = usePlayer((s) => s.repeatMode);
   const prev = usePlayer((s) => s.prev);
   const queue = usePlayer((s) => s.queue);
@@ -1511,7 +1512,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // formatos tem `url` (verificado: 0 em 24). Não existe URL nenhum para
     // captar, portanto o harvester só podia gastar 5s por faixa e falhar.
     proceedRef.current(null, myRun);
-  }, [track.sourceId]);
+    // A mesma faixa outra vez com o "Try again" do aviso (`tentativaDaFaixa`, E18).
+  }, [track.sourceId, tentativaDaFaixa]);
 
   // Ao desmontar (ex.: fechar o player no X), parar mesmo o áudio nativo —
   // com staysActiveInBackground ele podia continuar a tocar sozinho.
@@ -1949,7 +1951,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         if (plano.saltar) {
           if (!endedRef.current) {
             endedRef.current = true;
-            void skipUnavailableTrack(track.sourceId);
+            void skipUnavailableTrack(track.sourceId, { limitar: true });
           }
           return;
         }
@@ -2626,7 +2628,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // sabe o resto: numa sessão avança a fila partilhada, sozinho procura
         // uma cópia segura desta música antes de desistir dela.
         setError('This track did not start. Skipping…');
-        void skipUnavailableTrack(track.sourceId);
+        void skipUnavailableTrack(track.sourceId, { limitar: true });
       }
     }, 2000);
     return () => clearInterval(id);
@@ -2915,7 +2917,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         console.warn(`[YouTubePlayer] Embed indisponível (${msg.reason}), a saltar.`);
         if (!endedRef.current) {
           endedRef.current = true;
-          void skipUnavailableTrack(track.sourceId);
+          void skipUnavailableTrack(track.sourceId, { limitar: true });
         }
       }
     } catch {

@@ -1779,6 +1779,7 @@ export const FR: Readonly<Record<string, string>> = {
   "Songs are being blocked on this connection right now. Try again later, or on another network.": "Les titres sont bloqués sur cette connexion pour le moment. Réessayez plus tard, ou sur un autre réseau.",
   "Songs are kept on the phone so they play with the screen locked.": "Les titres restent sur le téléphone pour être lus écran verrouillé.",
   "Songs aren't loading right now. Try again in a moment.": "Les titres ne se chargent pas pour le moment. Réessayez dans un instant.",
+  "This song didn't load.": "Ce titre ne s'est pas chargé.",
   "Songs like this one": "Titres similaires à celui-ci",
   "Songs saved twice, videos that no longer play and covers that don't load. Nothing changes until you click.": "Titres enregistrés en double, vidéos qui ne se lisent plus et pochettes qui ne se chargent pas. Rien ne change tant que vous ne cliquez pas.",
   "Songs you download play without a connection": "Les titres téléchargés se lisent sans connexion",
