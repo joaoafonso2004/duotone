@@ -3,7 +3,7 @@ import React, { useLayoutEffect, useMemo, useReducer, useRef, useState, type Rea
 import { Animated, AppState, Easing, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
-import { COR_DO_DISCO_SEM_CAPA, corDoDisco, curvaDaOcultacao, gradienteDoDisco, OCULTACAO } from '../lib/ocultacao';
+import { COR_DO_DISCO_SEM_CAPA, corDoDisco, curvaDaOcultacao, gradienteDoDisco, OCULTACAO, SOMBRA_NA_LATERAL, sombraNaLateral, type LadoDaCaixa } from '../lib/ocultacao';
 import { comecouATapar, tapou } from '../state/esperaDaOcultacao';
 import { pedirFluidez } from '../state/fluidez';
 import { luasNoEcra } from '../state/passagemAVista';
@@ -64,11 +64,45 @@ export type PassagemDaOcultacao = {
   opacidadeDaVelha: Animated.AnimatedInterpolation<number>;
   disco: Animated.AnimatedInterpolation<number>;
   translateX: Animated.AnimatedMultiplication<number>;
+  /**
+   * O escuro de cada lateral da capa 3D enquanto o disco passa (29/11, pedido do
+   * João: o eclipse sincronizado com as laterais): de 0 a `SOMBRA_NA_LATERAL`, na
+   * ordem do PC (`sombraNaLateral`): a de onde o disco vem ao entrar, as de cima e
+   * de baixo com o meio dele, a do outro lado no fim, e ao sair pela mesma ordem.
+   * Da mesma `fase` nativa do disco: nada corre em JavaScript a meio.
+   */
+  sombras: Record<LateralDaCaixa3D, Animated.AnimatedAddition<number>>;
   /** Cada passagem tem o seu número; 0 antes da primeira. */
   id: number;
   corDe: string | null;
   lado: number;
 };
+
+/** As laterais da capa 3D do iPhone (`ArtworkLyricsCube`), e o nome delas no PC. */
+export type LateralDaCaixa3D = 'esquerda' | 'direita' | 'cima' | 'baixo';
+const NO_PC: Record<LateralDaCaixa3D, LadoDaCaixa> = { esquerda: 'esq', direita: 'dir', cima: 'cima', baixo: 'baixo' };
+
+/**
+ * O escuro de uma lateral ao longo da `fase` (0 a 1, a totalidade em `CURVA.totalidade`),
+ * para os dois sentidos, escolhido pelo `sinal` (1: o disco vem da direita).
+ */
+function sombraDaLateral(fase: Animated.Value, sinal: Animated.Value, lado: LateralDaCaixa3D) {
+  const t = CURVA.totalidade;
+  const faixa = (sentido: 1 | -1) => {
+    const { entra, sai } = sombraNaLateral(NO_PC[lado], sentido);
+    const pontos = [0, entra[0] * t, entra[1] * t, t + sai[0] * (1 - t), t + sai[1] * (1 - t), 1];
+    // Sempre a subir: dois pontos iguais dão um troço de largura zero.
+    for (let i = 1; i < pontos.length; i++) if (pontos[i]! <= pontos[i - 1]!) pontos[i] = pontos[i - 1]! + 0.0001;
+    return fase.interpolate({
+      inputRange: pontos,
+      outputRange: [0, 0, SOMBRA_NA_LATERAL, SOMBRA_NA_LATERAL, 0, 0],
+      extrapolate: 'clamp',
+    });
+  };
+  const daDireita = sinal.interpolate({ inputRange: [-1, 1], outputRange: [0, 1] });
+  const daEsquerda = sinal.interpolate({ inputRange: [-1, 1], outputRange: [1, 0] });
+  return Animated.add(Animated.multiply(faixa(1), daDireita), Animated.multiply(faixa(-1), daEsquerda));
+}
 
 export function OcultacaoDaCapa({ children, ...entrada }: EntradaDaOcultacao & { children: ReactNode }) {
   const passagem = useOcultacao(entrada);
@@ -139,10 +173,14 @@ export function useOcultacao({ chave, sentido, lado, capa, corDe, ligada }: Entr
       // A velha por cima até à totalidade; em repouso (fase 1), apagada.
       velha: fase.interpolate({ inputRange: [0, t, t + 0.0001, 1], outputRange: [1, 1, 0, 0] }),
       disco: fase.interpolate({ inputRange: [0, 0.999, 1], outputRange: [OCULTACAO.opacidade, OCULTACAO.opacidade, 0] }),
+      sombras: {
+        esquerda: sombraDaLateral(fase, sinal, 'esquerda'), direita: sombraDaLateral(fase, sinal, 'direita'),
+        cima: sombraDaLateral(fase, sinal, 'cima'), baixo: sombraDaLateral(fase, sinal, 'baixo'),
+      },
     };
   }, [fase, sinal, ladoDoDisco]);
 
-  return { velha: s.velha, opacidadeDaVelha: nos.velha, disco: nos.disco, translateX: nos.translateX, id, corDe, lado };
+  return { velha: s.velha, opacidadeDaVelha: nos.velha, disco: nos.disco, translateX: nos.translateX, sombras: nos.sombras, id, corDe, lado };
 }
 
 /** O disco e a velha por cima da capa (`children`). */

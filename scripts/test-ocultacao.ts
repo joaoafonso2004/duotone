@@ -243,7 +243,12 @@ caso('iPhone: as laterais da capa 3D trocam na totalidade, sem nada a correr a m
   // thread da interface engasgava o disco ou não o deixava ver-se.
   const cubo = ler('src/components/ArtworkLyricsCube.tsx');
   assert.doesNotMatch(cubo, /useAtrasadoPelaOcultacao/);
-  assert.match(cubo, /<LateralDaCaixa key=\{l\.lado\} [^>]*artwork=\{artwork\} velha=\{velhaDasLaterais\?\?artwork\} opacidadeDaVelha=\{opacidadeDaVelha\} \/>/, 'a capa nova já no skip, e a que sai com ela');
+  assert.match(cubo, /<LateralDaCaixa key=\{l\.lado\} [^>]*artwork=\{artwork\} velha=\{velhaDasLaterais\?\?artwork\} opacidadeDaVelha=\{opacidadeDaVelha\} sombra=\{sombrasDasLaterais\?\.\[l\.lado\]\?\?null\} \/>/, 'a capa nova já no skip, e a que sai com ela');
+  // 29/11 (pedido do João): as laterais escurecem com o disco, da mesma fase nativa,
+  // por cima da capa e da velha dentro da camada; nada corre em JavaScript a meio.
+  const comSombra = cubo.slice(cubo.indexOf('const LateralDaCaixa'), cubo.indexOf('export function ArtworkLyricsCube'));
+  assert.ok(comSombra.indexOf('style={estiloDaSombra}') > comSombra.indexOf('source={{uri:velha}}'), 'o escuro por cima da velha');
+  assert.match(comSombra, /const estiloDaSombra=useMemo\(\(\)=>sombra\?\[StyleSheet\.absoluteFill,\{backgroundColor:'#000',opacity:sombra\}\]:null,\[sombra\]\);/, 'o estilo animado fica entre desenhos');
   // 27/11: numa cópia da lateral por cima não se via (camadas irmãs com 3D no
   // mesmo plano empatam na profundidade, e ganhava a de baixo). Dentro da lateral,
   // por cima da nova, vale a ordem dos filhos.

@@ -125,6 +125,14 @@ type Props = {
  * Nada aqui fica à volta do cubo numa vista que roda: no iPhone isso achatava
  * as faces antes de rodar, e a caixa perdia a profundidade.
  */
+/**
+ * O recuo do skip (o "Recuo subtil" de 14/9) saiu a 29/11, a pedido do João: "tirávamos esse
+ * efeito de recuar e púnhamos o eclipse sincronizado com as laterais da capa 3D". No skip
+ * fica só a Ocultação (o disco, e as laterais a escurecer com ele: `sombras` do
+ * `useOcultacao`). O recuo do encaixe (a face a bater) continua. Voltar a ligá-lo é isto.
+ */
+const RECUO_NO_SKIP = false;
+
 export function CapaFlutuante3D({ size, enabled, montagem = null, transicao = null, forcaDaPose = null, aFlutuar = true, aVista = true, children }: Props) {
   const reduced = useReducedMotion();
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
@@ -185,7 +193,7 @@ export function CapaFlutuante3D({ size, enabled, montagem = null, transicao = nu
     chave: transicao?.chave ?? null, pedido: null, n: 0,
   });
   const aVistaNoDesenhoAnterior = useRef(aVista);
-  if (RecuoNativo) {
+  if (RecuoNativo && RECUO_NO_SKIP) {
     const chave = transicao?.chave ?? null;
     const s = salto.current;
     if (chave !== s.chave) {
@@ -218,7 +226,7 @@ export function CapaFlutuante3D({ size, enabled, montagem = null, transicao = nu
     if (!estavaAVista) return;
     pedirFluidez(900);
     // Com a vista nativa o recuo já foi entregue com o commit (ver `salto`).
-    if (RecuoNativo) return;
+    if (RecuoNativo || !RECUO_NO_SKIP) return;
     const recuo = recuoDaCapa({
       lado: size, sentido: transicao?.sentido ?? 0, capa3D: enabled, reduzirMovimento: reduced,
     });

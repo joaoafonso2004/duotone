@@ -62,12 +62,15 @@ console.log('\nfora da thread principal, e sem esperar pelo JavaScript');
   check('skips seguidos partem de onde a caixa está', /layer\.presentation\(\)\?\.transform/.test(swift));
   check('um skip antigo não anima ao montar', /salto\.em > salto\.duracaoMs/.test(swift) || /- salto\.em > salto\.duracaoMs/.test(swift));
   const capa = ler('src/components/CapaFlutuante3D.tsx');
-  check('o pedido decide-se no desenho, e não num efeito', /if \(RecuoNativo\) \{\s*const chave = transicao\?\.chave/.test(capa)
+  // Desde 29/11 o recuo do skip está desligado (`RECUO_NO_SKIP`, pedido do João): o
+  // caminho fica, pronto a voltar, e com ele desligado nenhum skip pede o recuo.
+  check('o recuo do skip está desligado', /const RECUO_NO_SKIP = false;/.test(capa));
+  check('o pedido decide-se no desenho, e não num efeito', /if \(RecuoNativo && RECUO_NO_SKIP\) \{\s*const chave = transicao\?\.chave/.test(capa)
     && /s\.pedido = saltoDaCapa\(/.test(capa));
   check('a caixa vai dentro da vista nativa', /<RecuoNativo salto=\{salto\.current\.pedido\}/.test(capa));
   check('com ela, o recuo sai da pose do React Native', /RecuoNativo \? semMontagem\.zero : recuoX/.test(capa)
     && /RecuoNativo \? recuoDoEncaixe : Animated\.add\(recuoZ, recuoDoEncaixe\)/.test(capa));
-  check('sem ela (binário antigo), fica o caminho de antes', /if \(RecuoNativo\) return;/.test(capa)
+  check('sem ela (binário antigo), fica o caminho de antes', /if \(RecuoNativo \|\| !RECUO_NO_SKIP\) return;/.test(capa)
     && /Animated\.timing\(fase, \{ toValue: 1/.test(capa));
   const ponte = ler('modules/duotone-capa/index.ts');
   check('fora do iPhone e sem o módulo, não há vista nativa', /Platform\.OS === 'ios'\s*\?\s*requireOptionalNativeModule<[\s\S]*?>\('DuotoneCapa'\)/.test(ponte)

@@ -150,7 +150,9 @@ function capaFlutuante(a, h, lib, RecuoNativo) {
     '../../assets/capa3d-sombra-ambiente.png': 1, '../../assets/capa3d-sombra-contacto.png': 2,
   }, a.globais);
 }
-caso('com a vista nativa, o recuo vai no desenho da faixa nova e segue as mesmas regras', () => {
+// 29/11 (pedido do João): o recuo do skip saiu (`RECUO_NO_SKIP = false`); no skip fica
+// só a Ocultação, com as laterais da capa 3D a escurecer com o disco.
+caso('sem o recuo no skip, a vista nativa não recebe pedido nenhum', () => {
   const a = ambiente(), h = a.hooks();
   const lib = carregar('src/lib/transicaoDaCapa.ts');
   const { CapaFlutuante3D } = capaFlutuante(a, h, lib, 'RecuoNativo');
@@ -160,20 +162,13 @@ caso('com a vista nativa, o recuo vai no desenho da faixa nova e segue as mesmas
   props.aVista = true; props.transicao = { chave: 'b', sentido: 0 }; tree = h.update(props);
   assert.equal(pedido(tree), null, 'mini -> aberto com nova faixa é uma abertura, sem recuo');
   props.transicao = { chave: 'c', sentido: 1 }; tree = h.update(props);
-  const um = pedido(tree);
-  assert.equal(um?.id, 1, 'uma troca com o leitor aberto leva o pedido no mesmo desenho');
-  assert.equal(um.x.length, um.tempos.length, 'com a curva inteira');
+  assert.equal(pedido(tree), null, 'uma troca com o leitor aberto já não recua');
+  props.transicao = { chave: 'd', sentido: -1 }; tree = h.update(props);
+  assert.equal(pedido(tree), null, 'nem a seguinte');
   assert.equal(a.animacoes.filter(x => x.tipo === 'timing' && x.config.duration === lib.curvaDoSkip().duracaoMs).length, 0,
-    'e o motor do React Native já não o corre');
-  tree = h.update(props);
-  assert.equal(pedido(tree), um, 'redesenhar a mesma faixa não repete o pedido');
-  props.aVista = false; props.transicao = { chave: 'd', sentido: 1 }; tree = h.update(props);
-  props.aVista = true; tree = h.update(props);
-  assert.equal(pedido(tree)?.id, 1, 'uma troca escondida não é reproduzida ao reabrir');
-  props.transicao = { chave: 'e', sentido: -1 }; tree = h.update(props);
-  assert.equal(pedido(tree)?.id, 2, 'o skip seguinte é outro pedido');
+    'e o motor do React Native também não');
 });
-caso('abrir com outra música não sobrepõe o recuo do skip à abertura', () => {
+caso('sem o recuo no skip, nem a abertura nem uma troca com o leitor aberto o correm (binário antigo)', () => {
   const a = ambiente(), h = a.hooks();
   const lib = carregar('src/lib/transicaoDaCapa.ts');
   const { CapaFlutuante3D } = capaFlutuante(a, h, lib, null);
@@ -183,12 +178,10 @@ caso('abrir com outra música não sobrepõe o recuo do skip à abertura', () =>
   props.aVista = true; props.transicao = { chave: 'b', sentido: 0 }; h.update(props);
   assert.equal(skips(), 0, 'mini -> aberto com nova faixa é uma abertura');
   props.transicao = { chave: 'c', sentido: 1 }; h.update(props);
-  assert.equal(skips(), 1, 'uma troca com o leitor já aberto mantém o efeito');
-  const recuo = a.animacoes.findLast(x => x.tipo === 'timing' && x.config.duration === lib.curvaDoSkip().duracaoMs);
+  assert.equal(skips(), 0, 'uma troca com o leitor aberto já não recua');
   props.aVista = false; props.transicao = { chave: 'd', sentido: 1 }; h.update(props);
-  assert.equal(recuo.valor.ler(), 1, 'fechar termina o recuo antigo antes de outra abertura');
   props.aVista = true; h.update(props);
-  assert.equal(skips(), 1, 'uma troca escondida não é reproduzida ao reabrir');
+  assert.equal(skips(), 0, 'nem ao reabrir');
 });
 caso('o progresso e os avisos do download conservam o mesmo grafo da capa', () => {
   const a = ambiente(), h = a.hooks(), downloads = new Set();
