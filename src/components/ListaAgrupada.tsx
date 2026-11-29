@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useContext, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, StyleSheet, Switch, Text, View } from 'react-native';
+import React, { useContext, useEffect, useRef } from 'react';
+import { ActivityIndicator, Animated, Easing, LayoutAnimation, StyleSheet, Switch, Text, View } from 'react-native';
+import { pedirFluidez } from '../state/fluidez';
 import { colors, radii, spacing, type } from '../theme';
 import type { Ancora } from './MenuFlutuante';
 import { Toque } from './Toque';
@@ -17,6 +18,14 @@ import { RealceDaLinha } from './RealceDaLinha';
  */
 
 const ICONE = 28;
+const ABRIR_MS = 280;
+/** O resto de um grupo a abrir: a altura cresce, e as linhas novas aparecem a desvanecer. */
+const ABRIR_O_RESTO = {
+  duration: ABRIR_MS,
+  create: { type: LayoutAnimation.Types.easeOut, property: LayoutAnimation.Properties.opacity },
+  update: { type: LayoutAnimation.Types.easeOut },
+  delete: { type: LayoutAnimation.Types.easeOut, property: LayoutAnimation.Properties.opacity },
+};
 const ESQUERDA_DO_TRACO = spacing.lg + ICONE + spacing.md;
 
 export { RealceDaLinha };
@@ -72,16 +81,24 @@ export function GrupoQueAbre({ titulo, rodape, rodapeDoResto, children, resto, a
 }) {
   const principais = linhasDe(children);
   const outras = linhasDe(resto);
-  const [altura, setAltura] = useState(0);
+  // Só a seta roda com este valor, no motor nativo. A altura abre por uma
+  // animação de layout (C2 da análise do iPhone de 28/11): era um `height` em
+  // JavaScript, um relayout da página por fotograma durante 280 ms.
   const abertura = useRef(new Animated.Value(aberto ? 1 : 0)).current;
   const primeira = useRef(true);
   useEffect(() => {
     if (primeira.current) { primeira.current = false; abertura.setValue(aberto ? 1 : 0); return undefined; }
-    // A altura não anda no motor nativo: é JavaScript, 280 ms numa página parada.
-    const a = Animated.timing(abertura, { toValue: aberto ? 1 : 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    const a = Animated.timing(abertura, { toValue: aberto ? 1 : 0, duration: ABRIR_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     a.start();
     return () => a.stop();
   }, [aberto, abertura]);
+  const alternar = () => {
+    // Antes do commit que muda a altura: o iOS anima o layout novo sozinho, e
+    // o que está por baixo do grupo desce ou sobe com ele.
+    pedirFluidez(ABRIR_MS + 100);
+    LayoutAnimation.configureNext(ABRIR_O_RESTO);
+    aoAlternar();
+  };
   const listas = (Array.isArray(rodape) ? rodape : [rodape]);
   const doResto = aberto ? (Array.isArray(rodapeDoResto) ? rodapeDoResto : [rodapeDoResto]) : [];
   const frases = [...listas, ...doResto].filter(comFrase);
@@ -98,17 +115,11 @@ export function GrupoQueAbre({ titulo, rodape, rodapeDoResto, children, resto, a
         {principais.map(comTraco)}
         {outras.length ? (
           <>
-            <Animated.View style={{ height: abertura.interpolate({ inputRange: [0, 1], outputRange: [0, altura] }), overflow: 'hidden' }}
-              accessibilityElementsHidden={!aberto} importantForAccessibility={aberto ? 'auto' : 'no-hide-descendants'}>
-              {/* Medida à parte (absoluta), para a altura aberta se saber fechada. */}
-              <View style={styles.medida} onLayout={(e) => setAltura(e.nativeEvent.layout.height)}>
-                {outras.map((linha, i) => comTraco(linha, i + 1))}
-              </View>
-            </Animated.View>
+            {aberto ? outras.map((linha, i) => comTraco(linha, i + 1)) : null}
             <View style={styles.traco} />
             <Toque acende accessibilityRole="button" accessibilityState={{ expanded: aberto }}
               accessibilityLabel={aberto ? `Show fewer ${titulo} settings` : `Show all ${titulo} settings`}
-              onPress={aoAlternar} style={styles.linha}>
+              onPress={alternar} style={styles.linha}>
               <Text style={[styles.rotulo, styles.mais]}>{aberto ? 'Less' : 'More'}</Text>
               {aberto ? null : <Text style={styles.valor}>{`${outras.length} more`}</Text>}
               <Animated.View style={{ transform: [{ rotate: abertura.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }}>
@@ -309,7 +320,6 @@ const styles = StyleSheet.create({
   // A linha que a procura encontrou (27/11).
   acesa: { backgroundColor: 'rgba(255,255,255,0.12)' },
   mais: { color: colors.textSecondary },
-  medida: { position: 'absolute', left: 0, right: 0, top: 0 },
   rodape: { paddingHorizontal: spacing.xl, gap: 2 },
   textoDoRodape: { ...type.caption, fontWeight: '400', lineHeight: 18 },
   rotuloDoRodape: { fontWeight: '600', color: colors.textSecondary },

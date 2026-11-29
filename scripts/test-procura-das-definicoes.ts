@@ -57,6 +57,10 @@ caso('no iPhone: secções que abrem, a procura em cima, e a linha encontrada ac
   assert.match(lista, /const useAcesa = \(rotulo: string\) => useContext\(RealceDaLinha\) === rotulo;/);
   assert.match(lista, /\{aberto \? 'Less' : 'More'\}/);
   assert.match(lista, /c\.type === React\.Fragment/, 'o resto em fragmento conta as linhas de dentro');
+  // C2 (28/11): a altura por uma animação de layout, não por um height em JavaScript.
+  assert.doesNotMatch(lista, /useNativeDriver: false/);
+  assert.match(lista, /LayoutAnimation\.configureNext\(ABRIR_O_RESTO\);\n\s+aoAlternar\(\);/);
+  assert.match(lista, /\{aberto \? outras\.map\(\(linha, i\) => comTraco\(linha, i \+ 1\)\) : null\}/);
   const pc = ler('src/desktop/paginas/SettingsPage.web.tsx');
   assert.match(pc, /<Field icon="search" placeholder="Search settings"/);
   assert.match(pc, /const acesa = useContext\(RealceDaLinha\) === label;/);
