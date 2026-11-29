@@ -7,6 +7,7 @@ import {
   type FaseDoArranque, type LeituraDoDownload, type Preso,
 } from '../lib/montagemDaCapa';
 import { RECUO_DO_ENCAIXE, curvaDoRecuo } from '../lib/recuoDoEncaixe';
+import { pedirFluidez } from '../state/fluidez';
 import { cachedAudioFile, estadoDoDownload, ouvirDownloads } from '../lib/youtubeCache';
 import { usePlayer } from '../state/player';
 import { useReducedMotion } from './useReducedMotion';
@@ -205,6 +206,9 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
         // No fotograma do contacto: a caixa recua e desce numa mola, e volta a
         // flutuar aos poucos. Uma curva só, percorrida pelo relógio.
         const contacto = esperaDaFace + RECUO_DO_ENCAIXE.baterMs;
+        // A 120 Hz do bater ao fim do voo (A3 da análise de 28/11): é o momento
+        // que se vê. A aproximação lenta e os ciclos da luz ficam nos 60 Hz.
+        pedirFluidez(contacto + Math.max(RECUO_DO_ENCAIXE.duracaoMs, RECUO_DO_ENCAIXE.vooDepoisMs + RECUO_DO_ENCAIXE.vooMs) + 100);
         Animated.sequence([
           Animated.delay(contacto),
           Animated.timing(a.encaixe, { toValue: 1, duration: RECUO_DO_ENCAIXE.duracaoMs, easing: Easing.linear, useNativeDriver: true }),
@@ -246,6 +250,7 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
             encaixadas[i] = true;
             emCurso[i]?.stop();
             if (quieto) { a.pecas[i].setValue(1); a.opacidades[i].setValue(1); return; }
+            pedirFluidez(ENCAIXAR_MS + 100);
             emCurso[i] = Animated.timing(a.pecas[i], { toValue: 1, duration: ENCAIXAR_MS, easing: SAIDA, useNativeDriver: true });
             emCurso[i]!.start();
             para(a.opacidades[i], 1, 250);
@@ -265,6 +270,7 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
         // O bocado põe-na no passo depressa; depois aproxima-se devagar do limite.
         const passos: Animated.CompositeAnimation[] = [];
         if (passoNovo && passo > 0) {
+          pedirFluidez(ENCAIXAR_MS + 100);
           passos.push(Animated.timing(a.pecas[i], { toValue: passo, duration: ENCAIXAR_MS, easing: SAIDA, useNativeDriver: true }));
         }
         passos.push(Animated.timing(a.pecas[i], { toValue: limite, duration: APROXIMAR_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }));

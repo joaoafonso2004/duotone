@@ -194,6 +194,7 @@ caso('o progresso e os avisos do download conservam o mesmo grafo da capa', () =
     react: h.React, 'react-native': a.rn, './useReducedMotion': { useReducedMotion: () => false },
     '../state/player': { usePlayer: player }, '../lib/arranqueDaFaixa': { arranqueAtual: () => ({ videoId: 'a', pedidoEm: 10000 }) },
     '../lib/montagemDaCapa': carregar('src/lib/montagemDaCapa.ts'), '../lib/recuoDoEncaixe': carregar('src/lib/recuoDoEncaixe.ts'),
+    '../state/fluidez': { pedirFluidez() {} },
     '../lib/appVisibility': { appEstaVisivel: () => true, ouvirVisibilidade: () => () => {}, intervaloComAppVisivel: () => () => {} },
     '../lib/youtubeCache': { cachedAudioFile: () => emDisco ? { exists: true } : null, estadoDoDownload: () => download,
       ouvirDownloads: fn => { downloads.add(fn); return () => downloads.delete(fn); } },

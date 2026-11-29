@@ -159,7 +159,7 @@ async function main() {
       '../lib/recuoDoEncaixe': a.carregar('src/lib/recuoDoEncaixe.ts'),
       '../lib/youtubeCache': { cachedAudioFile: () => emDisco ? { exists: true } : null,
         estadoDoDownload: () => null, ouvirDownloads: fn => { downloads.add(fn); return () => downloads.delete(fn); } },
-      '../state/player': { usePlayer: player }, './useReducedMotion': { useReducedMotion: () => false },
+      '../state/player': { usePlayer: player }, '../state/fluidez': { pedirFluidez() {} }, './useReducedMotion': { useReducedMotion: () => false },
     });
     useMontagemDaCapa('song', true); const limpar = efeitos[0]();
     assert.equal(a.intervalos.size, 1); assert.ok(animacoes > 0);
