@@ -436,7 +436,6 @@ function PreviaDoLeitor({ ap, capa, faixa }: { ap: Aparencia; capa: EstiloDaCapa
   const veu = veuDoLeitor(ap.brilho);
   const uri = arte ? capaParaLista(arte) : null;
   const poster = capa === 'poster';
-  const vidro = ap.vidro && temLiquidGlass;
   // A mesma foto que o leitor vai mostrar para esta música (a escolha fica guardada).
   const foto = useFotoDoPoster(poster && ap.posterImagem === 'artista' ? faixa : null);
   const imagemDoPoster = foto ?? uri;
@@ -555,10 +554,7 @@ function PreviaDoLeitor({ ap, capa, faixa }: { ap: Aparencia; capa: EstiloDaCapa
         </View>
 
       </View>
-      {/* Com o Liquid Glass, os botões de baixo numa cápsula de vidro, fora do recorte. */}
-      {vidro && ap.botoes.length ? (
-        <Vidro style={{ position: 'absolute', top: yBotoes - 30, left: W * 0.14, right: W * 0.14, height: 64, borderRadius: 32 }} />
-      ) : null}
+      {/* Os botões de baixo soltos, com e sem o Liquid Glass (e61b1e53: a cápsula de vidro à volta deles saiu). */}
       {/* Os botões de baixo, com o nome por baixo de cada um. */}
         <View style={[styles.botoesDoLeitor, { top: yBotoes - 18, left: W * 0.18, right: W * 0.18 }]}>
           {ap.botoes.map((b) => (
