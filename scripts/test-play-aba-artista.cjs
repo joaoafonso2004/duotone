@@ -63,6 +63,8 @@ const mocks = {
   // Um disco abre a página do álbum (26/11, item 15 do plano de melhorias).
   '../navigation/abrirAlbum': { abrirAlbum: (_navigation, album) => albunsAbertos.push(album) },
   '../hooks/useVizinhancaDoArtista': { useVizinhancaDoArtista: () => ({ fas: 5_100_000, parecidos: ['Bon Iver'] }) },
+  // A cor do artista também na barra de cima, opaca (29/11).
+  '../hooks/useCorDoAmbiente': { useCorDoAmbiente: () => null },
   '../components/BrilhoDoEcra': { BrilhoDoEcra: 'Glow' }, '../components/EmptyState': { EmptyState: 'Empty' },
   '../components/Skeleton': { SkeletonDeFaixas: 'Skeleton', SkeletonDePrateleira: 'ShelfSkeleton' },
   '../state/gruposDaBiblioteca': { gruposDaBiblioteca: tracks => [{chave:'isak',faixas:tracks}] },

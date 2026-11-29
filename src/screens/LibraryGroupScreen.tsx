@@ -28,6 +28,7 @@ import { EmptyState } from '../components/EmptyState';
 import { SkeletonDeFaixas, SkeletonDePrateleira } from '../components/Skeleton';
 import { PillButton } from '../components/PillButton';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
+import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
 import { TrackRow } from '../components/TrackRow';
@@ -279,6 +280,8 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     ?? ytTracks.find((t) => t.artworkUrl)?.artworkUrl
     ?? null;
   const capaDoArtista = foto ?? capaDeEntrada ?? (foto === null ? pagina?.foto ?? null : null);
+  // A cor do artista também na barra de cima, opaca (29/11): a mesma do fundo da página.
+  const corDoArtista = useCorDoAmbiente(type === 'artist' ? capaDoArtista : null);
   // Os fãs e os parecidos (o catálogo, com as tuas como prova de quem ele é), e
   // a discografia partida em álbuns e em singles e EPs.
   const vizinhanca = useVizinhancaDoArtista(name, tracks, type === 'artist' && !loading);
@@ -411,7 +414,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   if (type === 'artist') {
     return (
       // O nome grande da capa dá lugar ao pequeno na barra de cima (3/10).
-      <Screen encolhe={cab} tituloCompacto={{ texto: name, aparecerEm: fimDoNome }} onBack={voltar} topLeft={barraDoArtista}>
+      <Screen encolhe={cab} tituloCompacto={{ texto: name, aparecerEm: fimDoNome }} corDaBarra={corDoArtista} onBack={voltar} topLeft={barraDoArtista}>
         <Animated.ScrollView onScroll={cab.onScroll} scrollEventThrottle={cab.scrollEventThrottle} showsVerticalScrollIndicator={false}
           onScrollEndDrag={verSeOPassou} onMomentumScrollEnd={verSeOPassou}
           // A página começa na foto, por baixo da barra (que flutua sobre ela).

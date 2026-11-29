@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -93,6 +93,11 @@ interface Props {
   tituloCompacto?: { texto: string; aparecerEm: number };
   /** Modo herói: a barra fica sempre com fundo (a editar, por cima da lista). */
   fundoSempre?: boolean;
+  /**
+   * Modo herói: a cor da página (a do artista), por baixo do nome na barra,
+   * com o degradê da barra do álbum. Sem ela, a barra tem só o fundo da app.
+   */
+  corDaBarra?: string | null;
 }
 
 /** Wrapper de ecrã: fundo, safe area e cabeçalho com título grande. */
@@ -106,9 +111,16 @@ export function Screen(props: Props) {
  * A página com a capa grande (ver `tituloCompacto`): a barra de cima flutua
  * por cima da lista, transparente; o fundo e o nome pequeno chegam quando o
  * nome grande sai por baixo dela.
+ *
+ * O fundo da barra é opaco (29/11, o João, como nas páginas com o título que
+ * encolhe a 28/11 e na barra do álbum): o fundo da app do tamanho do ecrã e
+ * preso a ele, com a cor da página por cima quando a há. Era um desfocado com
+ * 72 % de tinta a desvanecer por opacidade, e um desfocado debaixo de uma
+ * opacidade a mexer pisca ou some (A4 da análise do iPhone de 28/11).
  */
-function ScreenHeroi({ topLeft, children, style, fixo, cab, tituloCompacto, fundoSempre }: Props & { cab: CabecalhoQueEncolhe }) {
+function ScreenHeroi({ topLeft, children, style, fixo, cab, tituloCompacto, fundoSempre, corDaBarra }: Props & { cab: CabecalhoQueEncolhe }) {
   const insets = useSafeAreaInsets();
+  const { height: alturaDoEcra } = useWindowDimensions();
   const [linha, setLinha] = useState<Caixa | null>(null);
   const anim = useMemo(() => {
     const r = cab.rolagem;
@@ -123,9 +135,13 @@ function ScreenHeroi({ topLeft, children, style, fixo, cab, tituloCompacto, fund
     <View style={styles.root}>
       <View style={[{ flex: 1 }, style]}>{children}</View>
       <View pointerEvents="box-none" style={styles.sobre} onLayout={(e) => cab.definirEspaco(e.nativeEvent.layout.height)}>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: anim.fundo }]}>
-          <BlurView tint="dark" intensity={50} style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, styles.tinta]} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fundoOpaco, { opacity: anim.fundo }]}>
+          <View style={[styles.fundoDoEcra, { height: alturaDoEcra }]}>
+            <FundoDasPaginas imediato />
+            {corDaBarra ? (
+              <LinearGradient colors={[corDaBarra, colors.bg]} locations={[0, 0.55]} style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} />
+            ) : null}
+          </View>
           <View style={styles.fio} />
         </Animated.View>
         <View pointerEvents="box-none" style={{ paddingTop: insets.top + spacing.sm }}>
@@ -356,7 +372,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   sobre: { position: 'absolute', top: 0, left: 0, right: 0 },
-  tinta: { backgroundColor: 'rgba(6,6,8,0.72)' },
   // O preto por baixo do fundo das páginas, como no `RootNavigator`.
   fundoOpaco: { backgroundColor: '#000', overflow: 'hidden' },
   fundoDoEcra: { position: 'absolute', top: 0, left: 0, right: 0 },

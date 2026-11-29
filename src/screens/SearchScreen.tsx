@@ -837,16 +837,9 @@ export function SearchScreen() {
           ) : null}
         </View>
       }
-      right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
-        {vista === 'discover' && temRecomendacoes(recs) ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Refresh recommendations"
-            hitSlop={12} disabled={loadingRecs} onPress={() => void recs.carregar(true)}
-            style={{ opacity: loadingRecs ? 0.4 : 1 }}>
-            <Ionicons name="refresh" size={22} color={colors.textSecondary} />
-          </Pressable>
-        ) : null}
-        <BotaoDasMensagens onPress={() => irPara({ tipo: 'social' })} />
-      </View>}>
+      // Só as mensagens (29/11, E17 da análise do iPhone, o João): o ↻ que estava ao
+      // lado fazia o mesmo que puxar a Home para baixo (`puxar`, as recomendações e o Social).
+      right={<BotaoDasMensagens onPress={() => irPara({ tipo: 'social' })} />}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}

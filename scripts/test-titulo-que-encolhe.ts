@@ -104,6 +104,22 @@ caso('as páginas com capa grande mostram o nome pequeno quando o grande sai', (
   assert.match(readFileSync('src/components/CabecalhoDaPlaylist.tsx', 'utf8'), /aoMedirNome\(/);
 });
 
+caso('a barra das páginas com capa é opaca, com a cor da página (29/11)', () => {
+  const screen = readFileSync('src/components/Screen.tsx', 'utf8').replace(/\r\n/g, '\n');
+  const heroi = screen.slice(screen.indexOf('function ScreenHeroi'), screen.indexOf('const caixaDe'));
+  assert.doesNotMatch(screen, /BlurView/, 'sem o desfocado a desvanecer por opacidade (A4)');
+  assert.match(heroi, /styles\.fundoOpaco, \{ opacity: anim\.fundo \}\]\}>\n\s+<View style=\{\[styles\.fundoDoEcra, \{ height: alturaDoEcra \}\]\}>\n\s+<FundoDasPaginas imediato \/>/);
+  assert.match(heroi, /colors=\{\[corDaBarra, colors\.bg\]\} locations=\{\[0, 0\.55\]\}/, 'o degradê da barra do álbum');
+  assert.match(readFileSync('src/screens/LibraryGroupScreen.tsx', 'utf8'), /corDaBarra=\{corDoArtista\}/);
+});
+
+caso('a Home sem o ↻: atualiza-se a puxar (29/11, E17)', () => {
+  const home = readFileSync('src/screens/SearchScreen.tsx', 'utf8');
+  assert.doesNotMatch(home, /accessibilityLabel="Refresh recommendations"/);
+  assert.match(home, /right=\{<BotaoDasMensagens /);
+  assert.match(home, /refreshControl=\{puxar\}/, 'o puxar continua');
+});
+
 console.log('\no nome na barra do perfil (11/11)');
 // Os botões de vidro do perfil: 44 pt, 10 entre eles, a 24 da borda.
 const botoes = { margem: 24, botao: 44, espaco: 10 };
