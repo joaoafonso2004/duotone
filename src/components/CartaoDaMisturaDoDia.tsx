@@ -8,6 +8,7 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { contextoDaPrateleira } from '../lib/contextoDaDescoberta';
 import { useMisturaDoDia } from '../state/misturaDoDia';
 import { usePlayer } from '../state/player';
+import { SkeletonDaCapa } from './Skeleton';
 import { useTheme } from '../state/theme';
 import { colors, ESCALA_MAXIMA, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
@@ -101,8 +102,12 @@ export function CartaoDaMisturaDoDia({ aoAbrir, destaque = false }: {
               transition={250}
             />
           </View>
+        ) : aFazer ? (
+          // A fazer-se: a forma da capa com a luz (28/11, E12 da análise do iPhone),
+          // e não um cartão liso com "Making today's mix…" sozinho.
+          <View style={{ position: 'absolute', left: spacing.lg, top: spacing.lg }}><SkeletonDaCapa lado={148} /></View>
         ) : null}
-        <View style={{ position: 'absolute', left: capa ? spacing.lg + 148 + spacing.md : spacing.lg, right: spacing.lg, top: spacing.lg, bottom: 76, gap: 4 }}>
+        <View style={{ position: 'absolute', left: capa || aFazer ? spacing.lg + 148 + spacing.md : spacing.lg, right: spacing.lg, top: spacing.lg, bottom: 76, gap: 4 }}>
           {/* Um cartão de altura fixa (28/11, E4 da análise do iPhone): com a letra
               do sistema grande o título ficava "Your D…", os artistas saíam pela
               base do cartão e o play ficava por cima deles. O título cabe numa

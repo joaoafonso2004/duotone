@@ -281,7 +281,8 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
       <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={[s.text,{fontWeight:'500'}]}>{tituloDaFaixa(entry)}</Text><Text numberOfLines={1} style={s.muted}>{displayArtist(entry)}</Text></View>
       {/* Nas mais tocadas o número é a contagem e diz alguma coisa; nas
           recentes a data não acrescentava nada. */}
-      {!recentes&&<Text style={[s.muted,{fontVariant:['tabular-nums']}]}>{entry.count}</Text>}
+      {/* Com a unidade (28/11, E16 da análise do iPhone): um "1" sozinho não dizia o que era. */}
+      {!recentes&&<Text style={[s.muted,{fontVariant:['tabular-nums']}]}>{entry.count===1?'1 play':`${entry.count} plays`}</Text>}
     </Pressable><SocialIconButton label={`Options for ${entry.title}`} icon="ellipsis-horizontal" onPress={()=>abrirMenu(entry,recentes?'recentes':'mais-tocadas')}/>
   </View>;
   const visiblePlaylists=playlists.filter(p=>!own||p.visibleOnProfile);
