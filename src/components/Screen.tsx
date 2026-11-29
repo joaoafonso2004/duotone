@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FUNDO_APARECE_EM, geometriaDoTitulo } from '../lib/tituloQueEncolhe';
-import { colors, spacing, type } from '../theme';
+import { colors, ESCALA_MAXIMA, spacing, type } from '../theme';
 import { fonteDosTitulos } from '../lib/aparencia';
 import { useAparencia } from '../state/aparencia';
 import { FundoDasPaginas } from './FundoDasPaginas';
@@ -296,6 +296,9 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, antes, chil
             <View pointerEvents="none" style={{ flex: 1 }} onLayout={caixa(setColuna)}>
               <Animated.Text
                 numberOfLines={1}
+                // Com a letra do sistema grande, "Liked Songs" ficava "Liked Son…"
+                // (28/11, E4 da análise do iPhone): cresce até à escala das listas.
+                maxFontSizeMultiplier={ESCALA_MAXIMA.lista}
                 accessibilityRole="header"
                 onLayout={caixa(setTitulo)}
                 style={[

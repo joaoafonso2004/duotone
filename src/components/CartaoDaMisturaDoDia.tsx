@@ -9,7 +9,7 @@ import { contextoDaPrateleira } from '../lib/contextoDaDescoberta';
 import { useMisturaDoDia } from '../state/misturaDoDia';
 import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
-import { colors, radii, spacing, type } from '../theme';
+import { colors, ESCALA_MAXIMA, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
 import { ArtworkCollage } from './ArtworkCollage';
 import { PlayDeMetal } from './PlayDeMetal';
@@ -103,8 +103,14 @@ export function CartaoDaMisturaDoDia({ aoAbrir, destaque = false }: {
           </View>
         ) : null}
         <View style={{ position: 'absolute', left: capa ? spacing.lg + 148 + spacing.md : spacing.lg, right: spacing.lg, top: spacing.lg, bottom: 76, gap: 4 }}>
-          <Text numberOfLines={2} style={{ fontSize: 22, fontWeight: '800', color: '#fff' }}>Your Daily mix</Text>
-          <Text numberOfLines={3} style={[type.caption, { color: 'rgba(255,255,255,0.78)' }]}>{legenda}</Text>
+          {/* Um cartão de altura fixa (28/11, E4 da análise do iPhone): com a letra
+              do sistema grande o título ficava "Your D…", os artistas saíam pela
+              base do cartão e o play ficava por cima deles. O título cabe numa
+              linha (encolhe um pouco se for preciso) e os dois crescem só até à
+              escala das caixas fixas. */}
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa}
+            style={{ fontSize: 22, fontWeight: '800', color: '#fff' }}>Your Daily mix</Text>
+          <Text numberOfLines={3} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[type.caption, { color: 'rgba(255,255,255,0.78)' }]}>{legenda}</Text>
         </View>
         {!aFazer && (
           // O play de metal (24/11), como todos os da app.
