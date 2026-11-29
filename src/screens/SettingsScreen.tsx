@@ -645,10 +645,16 @@ export function SettingsScreen({ navigation }: Props) {
           ) : <Text style={styles.semResultados}>No settings match.</Text>
         ) : null}
 
-        <View style={procura.trim() ? styles.escondidas : undefined} onLayout={(e) => { inicioDasSeccoes.current = e.nativeEvent.layout.y; }}>
+        {/* O espaço entre as secções (28/11, E8 da análise do iPhone): o `gap` do
+            ScrollView não chega cá dentro, e o título de cada secção colava-se à
+            nota da anterior. */}
+        <View style={[styles.seccoes, procura.trim() ? styles.escondidas : undefined]} onLayout={(e) => { inicioDasSeccoes.current = e.nativeEvent.layout.y; }}>
         <RealceDaLinha.Provider value={realce}>
         <GrupoQueAbre titulo="Playback" aberto={abertas.has('playback')} aoAlternar={() => alternar('playback')} aoMedir={medir('playback')}
-          rodape={[efeitos.smart, efeitos.crossfade]} rodapeDoResto={[efeitos.automix, efeitos.refrao, efeitos.velocidade, efeitos.temporizador, efeitos.radio]}
+          rodape={[{ rotulo: ROTULOS.smartShuffle, frase: efeitos.smart }, { rotulo: ROTULOS.crossfade, frase: efeitos.crossfade }]}
+          rodapeDoResto={[{ rotulo: ROTULOS.automix, frase: efeitos.automix }, { rotulo: ROTULOS.refraoNaBarra, frase: efeitos.refrao },
+            { rotulo: ROTULOS.velocidade, frase: efeitos.velocidade }, { rotulo: ROTULOS.temporizador, frase: efeitos.temporizador },
+            { rotulo: ROTULOS.autoplay, frase: efeitos.radio }]}
           resto={<>
             {/* O AutoMix (25/10): só com o binário que sabe agendar a entrada.
                 Sem ele seria uma opção que não faz nada. */}
@@ -674,7 +680,8 @@ export function SettingsScreen({ navigation }: Props) {
         </GrupoQueAbre>
 
         <GrupoQueAbre titulo="Sound" aberto={abertas.has('sound')} aoAlternar={() => alternar('sound')} aoMedir={medir('sound')}
-          rodape={[efeitos.equalizador, efeitos.qualidade]} rodapeDoResto={[efeitos.normalizacao, resumoDosPresets(memoriaDosPresets)]}
+          rodape={[{ rotulo: ROTULOS.equalizador, frase: efeitos.equalizador }, { rotulo: 'Audio quality', frase: efeitos.qualidade }]}
+          rodapeDoResto={[{ rotulo: 'Even out volume', frase: efeitos.normalizacao }, { rotulo: 'Presets', frase: resumoDosPresets(memoriaDosPresets) }]}
           resto={<>
             <LinhaInterruptor icone="volume-medium" rotulo="Even out volume" valor={volumeNormalization} aoMudar={toggleVolumeNormalization} />
             <Linha icone="list" rotulo="Presets" valor={String(presetsNaFila.length)} chevron aoTocar={() => setPresetsOpen(true)} />
@@ -684,7 +691,7 @@ export function SettingsScreen({ navigation }: Props) {
         </GrupoQueAbre>
 
         <GrupoQueAbre titulo="Appearance" aberto={abertas.has('appearance')} aoAlternar={() => alternar('appearance')} aoMedir={medir('appearance')}
-          rodapeDoResto={[efeitos.idioma, 'Cover follows the artwork of whatever is playing, and the sheets show it blurred.']}
+          rodapeDoResto={[{ rotulo: ROTULOS.idioma, frase: efeitos.idioma }, { rotulo: ROTULOS.acento, frase: 'Cover follows the artwork of whatever is playing, and the sheets show it blurred.' }]}
           resto={<>
             <Linha icone="language-outline" rotulo={ROTULOS.idioma} valor={valorDe('idioma')} chevron aoTocar={abrirMenu('idioma')} />
             {Platform.OS === 'ios' && (
@@ -715,7 +722,7 @@ export function SettingsScreen({ navigation }: Props) {
         </GrupoQueAbre>
 
         <GrupoQueAbre titulo="General" aberto={abertas.has('general')} aoAlternar={() => alternar('general')} aoMedir={medir('general')}
-          rodapeDoResto={[efeitos.outroAparelho, efeitos.ecra]}
+          rodapeDoResto={[{ rotulo: ROTULOS.outroAparelhoNoIphone, frase: efeitos.outroAparelho }, { rotulo: 'Keep screen awake', frase: efeitos.ecra }]}
           resto={<>
             <LinhaInterruptor icone="desktop-outline" rotulo={ROTULOS.outroAparelhoNoIphone} valor={mostrarOutro}
               aoMudar={(v: boolean) => { hapticSelection(); mostrarOutroAparelho(v); }} />
@@ -733,9 +740,9 @@ export function SettingsScreen({ navigation }: Props) {
 
         <GrupoQueAbre titulo="Library" aberto={abertas.has('library')} aoAlternar={() => alternar('library')} aoMedir={medir('library')}
           rodapeDoResto={[
-            offline ? 'Connect to the internet to change your recommendations.' : Platform.OS === 'ios' ? efeitos.spotify : 'Songs you hid and artists you want to hear less often.',
-            resumoDoCatalogo ?? 'Fix artist names, titles and covers with a music catalogue, or find duplicates and songs that no longer play.',
-            'Playlists you imported from a link pick up the songs added there since, once a day when you open them.',
+            { rotulo: ROTULOS.recomendacoes, frase: offline ? 'Connect to the internet to change your recommendations.' : Platform.OS === 'ios' ? efeitos.spotify : 'Songs you hid and artists you want to hear less often.' },
+            { rotulo: ROTULOS.identificar, frase: resumoDoCatalogo ?? 'Fix artist names, titles and covers with a music catalogue, or find duplicates and songs that no longer play.' },
+            { rotulo: ROTULOS.atualizarImportadas, frase: 'Playlists you imported from a link pick up the songs added there since, once a day when you open them.' },
           ]}
           resto={<>
             <Linha icone="heart" rotulo={ROTULOS.recomendacoes} chevron desativada={offline} aoTocar={() => setRecommendationsOpen(true)} />
@@ -767,7 +774,7 @@ export function SettingsScreen({ navigation }: Props) {
             Number.isFinite(limiteDoAudio)
               ? 'Above the limit, the oldest cached songs and downloads are removed automatically.'
               : 'With no limit, songs stay on the phone until you clear the cache.']}
-          rodapeDoResto={[efeitos.gostadas, efeitos.cache]}
+          rodapeDoResto={[{ rotulo: ROTULOS.descarregarGostadas, frase: efeitos.gostadas }, { rotulo: 'Storage limit', frase: efeitos.cache }]}
           resto={<>
             {Platform.OS === 'ios' && (
               <LinhaInterruptor icone="heart-circle" rotulo={ROTULOS.descarregarGostadas} valor={gostadasLigada}
@@ -992,6 +999,7 @@ function EqualizadorPadrao({ visivel, aoFechar, ganhos: padrao, presets, efeito 
 
 const styles = StyleSheet.create({
   // A procura (27/11): as secções saem enquanto há texto, e o vazio diz-se.
+  seccoes: { gap: spacing.xl },
   escondidas: { display: 'none' },
   semResultados: { fontSize: 15, color: colors.textTertiary, textAlign: 'center', paddingVertical: spacing.lg },
   amostra: { width: 16, height: 16, borderRadius: 8 },

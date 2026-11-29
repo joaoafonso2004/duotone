@@ -33,10 +33,36 @@ function linhasDe(no: React.ReactNode): React.ReactNode[] {
     ? linhasDe((c.props as { children?: React.ReactNode }).children) : [c]));
 }
 
+/**
+ * Uma frase do rodapé: solta, ou com o nome da opção a que pertence (28/11, E8 da
+ * análise do iPhone). O rodapé junta as frases de todas as linhas do grupo, e sem
+ * o nome não se sabia de qual era cada uma ("On the beat when tempos match…" é o
+ * AutoMix). O nome vai em negrito à frente; as duas partes traduzem-se à parte.
+ */
+export type FraseDoRodape = string | { rotulo: string; frase: string | null | undefined | false } | null | undefined | false;
+type Rodape = FraseDoRodape | FraseDoRodape[];
+type FraseComTexto = string | { rotulo: string; frase: string };
+
+const comFrase = (f: FraseDoRodape): f is FraseComTexto => !!f && (typeof f === 'string' || !!f.frase);
+const chaveDaFrase = (f: FraseComTexto) => (typeof f === 'string' ? f : `${f.rotulo}:${f.frase}`);
+function FrasesDoRodape({ frases }: { frases: FraseComTexto[] }) {
+  return (
+    <View style={styles.rodape}>
+      {frases.map((f) => (typeof f === 'string'
+        ? <Text key={f} style={styles.textoDoRodape}>{f}</Text>
+        : (
+          <Text key={chaveDaFrase(f)} style={styles.textoDoRodape}>
+            <Text style={styles.rotuloDoRodape}>{f.rotulo}</Text>{'  '}{f.frase}
+          </Text>
+        )))}
+    </View>
+  );
+}
+
 export function GrupoQueAbre({ titulo, rodape, rodapeDoResto, children, resto, aberto, aoAlternar, aoMedir }: {
   titulo: string;
-  rodape?: string | (string | null | undefined | false)[] | null;
-  rodapeDoResto?: string | (string | null | undefined | false)[] | null;
+  rodape?: Rodape;
+  rodapeDoResto?: Rodape;
   children: React.ReactNode;
   resto?: React.ReactNode;
   aberto: boolean;
@@ -58,7 +84,7 @@ export function GrupoQueAbre({ titulo, rodape, rodapeDoResto, children, resto, a
   }, [aberto, abertura]);
   const listas = (Array.isArray(rodape) ? rodape : [rodape]);
   const doResto = aberto ? (Array.isArray(rodapeDoResto) ? rodapeDoResto : [rodapeDoResto]) : [];
-  const frases = [...listas, ...doResto].filter((f): f is string => !!f);
+  const frases = [...listas, ...doResto].filter(comFrase);
   const comTraco = (linha: React.ReactNode, i: number) => (
     <View key={i}>
       {i > 0 && <View style={styles.traco} />}
@@ -92,11 +118,7 @@ export function GrupoQueAbre({ titulo, rodape, rodapeDoResto, children, resto, a
           </>
         ) : null}
       </View>
-      {frases.length > 0 && (
-        <View style={styles.rodape}>
-          {frases.map((f) => <Text key={f} style={styles.textoDoRodape}>{f}</Text>)}
-        </View>
-      )}
+      {frases.length > 0 && <FrasesDoRodape frases={frases} />}
     </View>
   );
 }
@@ -290,4 +312,5 @@ const styles = StyleSheet.create({
   medida: { position: 'absolute', left: 0, right: 0, top: 0 },
   rodape: { paddingHorizontal: spacing.xl, gap: 2 },
   textoDoRodape: { ...type.caption, fontWeight: '400', lineHeight: 18 },
+  rotuloDoRodape: { fontWeight: '600', color: colors.textSecondary },
 });
