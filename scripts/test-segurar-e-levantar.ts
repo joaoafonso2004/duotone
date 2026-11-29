@@ -33,7 +33,10 @@ caso('uma cópia esquecida não aparece num menu aberto mais tarde', () => {
 caso('o menu levanta a cópia por cima do desfoque e ancora-se a ela', () => {
   const m = ler('src/components/MenuFlutuante.tsx');
   assert.match(m, /if \(abriuAgora\) previa\.current = levarPrevia\(\);/, 'lê-se ao abrir');
-  assert.match(m, /<BlurView intensity=\{24\} tint="dark" style=\{StyleSheet\.absoluteFill\} \/>/);
+  assert.match(m, /<DesfocadoQueEntra aceso=\{mostrar\} intensidade=\{24\}/, 'o resto do ecrã desfoca');
+  // B4 (28/11): o desfocado não fica dentro do véu que desvanece.
+  assert.match(m, /<Animated\.View style=\{\[StyleSheet\.absoluteFill, styles\.veu, \{ opacity: entrada \}\]\} \/>/);
+  assert.doesNotMatch(m, /BlurView/);
   assert.match(m, /outputRange: \[1, previaVisivel\.semFundo \? 1\.045 : 1\.03\]/, 'cresce, presa à entrada do menu (as linhas menos, que já entram dos lados)');
   assert.match(m, /const ancoraVisivel = previaVisivel \? \{ x: previaVisivel\.ret\.x/, 'o menu ancora-se à linha, não ao dedo');
 });

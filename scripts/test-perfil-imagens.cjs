@@ -124,7 +124,7 @@ const { MenuFlutuante } = load('src/components/MenuFlutuante.tsx', {
   '../lib/posicaoDoMenu': load('src/lib/posicaoDoMenu.ts'),
   '../state/theme': { useTheme: (seletor) => seletor({ theme: { color: '#fff' } }) },
   // Segurar e levantar (25/11): aqui ninguém segurou nada, por isso não há cópia.
-  'expo-blur': { BlurView: 'BlurView' },
+  './DesfocadoQueEntra': { DesfocadoQueEntra: 'DesfocadoQueEntra' },
   '../state/previaDoMenu': { levarPrevia: () => null },
   '../state/fluidez': { pedirFluidez() {} },
 });

@@ -15,8 +15,8 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { ESTADO } from '../lib/movimento';
 import { colors, radii, spacing, type } from '../theme';
 import type { PlayerAction } from './PlayerActionsSheet';
+import { DesfocadoQueEntra } from './DesfocadoQueEntra';
 import { DentroDeUmModal } from './dentroDeUmModal';
-import { BlurView } from 'expo-blur';
 import { levarPrevia, type PreviaDoMenu } from '../state/previaDoMenu';
 import { pedirFluidez } from '../state/fluidez';
 
@@ -225,10 +225,11 @@ export function MenuFlutuante({ visivel, ancora, accoes, aoFechar, aoFechado, ti
       {/* Tocar fora fecha. Ocupa o ecrã todo de propósito: um menu aberto tem
           de se poder dispensar sem se acertar em nada. */}
       <Pressable disabled={!mostrar} style={StyleSheet.absoluteFill} onPress={aoFechar} accessibilityLabel="Close menu">
-        <Animated.View style={[StyleSheet.absoluteFill, styles.veu, { opacity: entrada }]}>
-          {/* Com a cópia levantada, o resto do ecrã desfoca (a maquete: "o resto desfoca e escurece"). */}
-          {previaVisivel ? <BlurView intensity={24} tint="dark" style={StyleSheet.absoluteFill} /> : null}
-        </Animated.View>
+        {/* Com a cópia levantada, o resto do ecrã desfoca (a maquete: "o resto desfoca e escurece").
+            O desfocado cresce pela intensidade, fora do véu que desvanece (B4 da análise de 28/11):
+            um desfocado debaixo de uma opacidade a mexer pisca ou some. */}
+        {previaVisivel ? <DesfocadoQueEntra aceso={mostrar} intensidade={24} ms={mostrar ? 260 : 130} /> : null}
+        <Animated.View style={[StyleSheet.absoluteFill, styles.veu, { opacity: entrada }]} />
       </Pressable>
       {previaVisivel ? (
         // A linha levantada: a mesma, no mesmo sítio, a crescer (3 % as linhas, 4,5 % os cartões) com sombra
