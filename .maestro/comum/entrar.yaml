@@ -1,11 +1,10 @@
 # Entrar com a conta de teste (os secrets do CI).
 #
-# O ecrã de entrar é UM só elemento de acessibilidade nas builds antes do
-# `6b4b38e8` (um `Pressable` à volta de tudo), por isso os campos tocam-se pela
-# posição. Com o teclado aberto o ecrã sobe e NÃO se fecha o teclado a meio: o
-# toque "fora" (22 %) caía no separador "Create account" (run 46185950632).
-# Posições medidas no vídeo desse run (iPhone 17 Pro): o Email a 57 % com o
-# teclado fechado; com ele aberto, a Password a 36 % e o "Sign in" a 48 %.
+# Desde o `6b4b38e8` (B0) o ecrã de entrar já não é um só elemento, e os campos
+# acham-se pelo nome; desde o `f48734d4` (B5/B6) o campo diz "Email or username" e
+# o "go" da password entra. Serve também ao iPhone pequeno, onde as posições não
+# serviam. Com uma build anterior (a cache do `e2f8e555`) usar as posições: o
+# toque fora para fechar o teclado (22 %) cai no "Create account".
 appId: com.joao.duotone
 ---
 - takeScreenshot: 0000-ecra-de-entrar
@@ -13,14 +12,11 @@ appId: com.joao.duotone
     when:
       true: ${EMAIL && EMAIL.length > 0}
     commands:
-      - tapOn:
-          point: "50%,57%"
+      - tapOn: "Email or username"
       - inputText: ${EMAIL}
-      - tapOn:
-          point: "50%,36%"
+      - tapOn: "Password"
       - inputText: ${PASSWORD}
-      - tapOn:
-          point: "50%,48%"
+      - pressKey: Enter
       # O iOS pode oferecer guardar a palavra-passe.
       - tapOn:
           text: "Not Now"
