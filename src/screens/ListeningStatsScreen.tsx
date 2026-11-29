@@ -151,7 +151,7 @@ export function ListeningStatsScreen({ navigation, route }: Props) {
           <EmptyState
             icon="stats-chart-outline"
             title="Nothing to show yet"
-            subtitle="Play a few tracks and your stats will show up here."
+            subtitle="Play a few songs and your stats will show up here."
             acoes={[{ rotulo: 'Play your Daily mix', aoTocar: () => irPara({ tipo: 'mistura-do-dia' }) }]}
           />
         ) : (

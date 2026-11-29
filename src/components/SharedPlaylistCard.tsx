@@ -19,7 +19,7 @@ export function SharedPlaylistCard({playlist,onPress,semFundo=false}:{playlist?:
   /** Dentro de um balão (9/10): o balão já é o cartão, sem caixa dentro de caixa. */
   semFundo?:boolean}) {
   return <Pressable accessibilityRole="button"
-    accessibilityLabel={playlist?`Open playlist ${playlist.name}, ${playlist.trackCount} ${playlist.trackCount===1?'track':'tracks'}`:'Open playlist'}
+    accessibilityLabel={playlist?`Open playlist ${playlist.name}, ${playlist.trackCount} ${playlist.trackCount===1?'song':'songs'}`:'Open playlist'}
     onPress={onPress} style={({pressed})=>[s.row,{padding:semFundo?0:10,gap:10,minWidth:semFundo?230:190,borderRadius:12,backgroundColor:semFundo?'transparent':colors.bg,opacity:pressed?0.7:1}]}>
     {playlist?.artworks?.length
       ? <View style={{borderRadius:radii.sm,overflow:'hidden'}}><ArtworkCollage artworks={playlist.artworks} size={48}/></View>
@@ -29,7 +29,7 @@ export function SharedPlaylistCard({playlist,onPress,semFundo=false}:{playlist?:
     <View style={{flex:1,minWidth:0,gap:3}}>
       <Text numberOfLines={2} style={[s.text,{fontWeight:'600'}]}>{playlist?.name ?? 'Playlist'}</Text>
       <Text numberOfLines={1} style={s.muted}>
-        {playlist ? `${playlist.trackCount} ${playlist.trackCount===1?'track':'tracks'}` : 'Open playlist'}
+        {playlist ? `${playlist.trackCount} ${playlist.trackCount===1?'song':'songs'}` : 'Open playlist'}
       </Text>
     </View>
     <Ionicons name="chevron-forward" size={16} color={colors.textSecondary}/>

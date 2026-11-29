@@ -85,7 +85,7 @@ export function menuDaPlaylist(s: SituacaoDaPlaylist): AcaoDaPlaylist[] {
   }
   // O QR e o link passaram para dentro desta (24/11, o botão no cartão do que vai):
   // a opção "QR code / Copy link" e a folha dela saíram.
-  acoes.push({ id: 'partilhar', rotulo: 'Share with a friend…', icone: 'people-outline', inicioDeGrupo: acoes.length > 0 });
+  acoes.push({ id: 'partilhar', rotulo: 'Share with friends or groups…', icone: 'people-outline', inicioDeGrupo: acoes.length > 0 });
   // Os atalhos da lateral só existem no PC.
   if (s.plataforma === 'pc') acoes.push({ id: 'fixar', rotulo: s.fixada ? 'Unpin from sidebar' : 'Pin to sidebar', icone: 'pin-outline' });
   const colaboro = !s.minha && !!s.colaboro;

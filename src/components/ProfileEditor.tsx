@@ -219,7 +219,7 @@ export function ProfileEditor({profile,highlights,playlists,onClose,onSaved}:{pr
   const linhaDePlaylist=(p:Playlist,direita:React.ReactNode,esquerda?:React.ReactNode)=><View key={p.id} style={e.linha}>
     {esquerda}
     <View style={{borderRadius:radii.sm,overflow:'hidden'}}><ArtworkCollage artworks={p.artworks} size={40}/></View>
-    <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={e.nome}>{p.name}</Text><Text style={e.sub}>{p.trackCount} {p.trackCount===1?'track':'tracks'}</Text></View>
+    <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={e.nome}>{p.name}</Text><Text style={e.sub}>{p.trackCount} {p.trackCount===1?'song':'songs'}</Text></View>
     {direita}
   </View>;
 

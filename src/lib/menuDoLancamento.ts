@@ -70,7 +70,7 @@ export function menuDoLancamento(
   }
   linhas.push({ id: 'guardar', rotulo: 'Save as playlist', icone: 'add-circle-outline', inicioDeGrupo: s.guardado === undefined, motivo: rede });
   // As mesmas palavras e o mesmo ícone do menu de uma playlist (lib/menuDaPlaylist.ts).
-  if (s.partilhar) linhas.push({ id: 'partilhar', rotulo: 'Share with a friend…', icone: 'people-outline', inicioDeGrupo: true, motivo: rede });
+  if (s.partilhar) linhas.push({ id: 'partilhar', rotulo: 'Share with friends or groups…', icone: 'people-outline', inicioDeGrupo: true, motivo: rede });
   if (s.temArtista !== false) linhas.push({ id: 'artista', rotulo: 'View artist', icone: 'mic-outline' });
   return linhas;
 }

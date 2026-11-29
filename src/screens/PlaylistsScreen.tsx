@@ -645,7 +645,7 @@ export function PlaylistsScreen() {
 
 /** "12 songs on this iPhone", ou o que a linha serve quando ainda não há nenhuma. */
 function descricaoDosDownloads(n: number): string {
-  if (n === 0) return 'Songs you download play without a connection';
+  if (n === 0) return 'Play them without a connection';
   return `${n} ${n === 1 ? 'song' : 'songs'} on this iPhone`;
 }
 

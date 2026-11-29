@@ -59,7 +59,7 @@ caso('o menu de um disco: "Share with a friend…" só onde quem abre sabe parti
   assert.ok(!ids(false).includes('partilhar'));
   const linhas = menuDoLancamento({ tipo: 'Album' }, { semRede: false, guardado: false, partilhar: true });
   const linha = linhas.find((l) => l.id === 'partilhar');
-  assert.equal(linha?.rotulo, 'Share with a friend…', 'as palavras do menu de uma playlist');
+  assert.equal(linha?.rotulo, 'Share with friends or groups…', 'as palavras do menu de uma playlist');
   assert.equal(linha?.icone, 'people-outline');
   assert.ok(linhas.findIndex((l) => l.id === 'partilhar') > linhas.findIndex((l) => l.id === 'guardar'), 'depois de guardar');
   assert.ok(menuDoLancamento({ tipo: 'Album' }, { semRede: true, partilhar: true }).find((l) => l.id === 'partilhar')?.motivo, 'sem rede diz porquê');

@@ -328,7 +328,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
           <View ref={(v)=>{quadrados.set(`pl:${pl.id}`,v);}} collapsable={false}><ArtworkCollage artworks={pl.artworks} size={64}/></View>
           <View style={{flex:1,minWidth:0}}>
             <Text numberOfLines={1} style={{fontWeight:'600',fontSize:14,lineHeight:20,color:colors.text}}>{pl.name}</Text>
-            <Text style={{fontSize:11,lineHeight:17,color:colors.textSecondary,marginTop:2}}>{pl.trackCount} {pl.trackCount===1?'track':'tracks'}</Text>
+            <Text style={{fontSize:11,lineHeight:17,color:colors.textSecondary,marginTop:2}}>{pl.trackCount} {pl.trackCount===1?'song':'songs'}</Text>
           </View>
           <Ionicons name="chevron-forward" size={17} color={colors.textSecondary}/>
         </Pressable>

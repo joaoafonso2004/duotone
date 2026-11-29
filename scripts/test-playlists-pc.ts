@@ -37,11 +37,11 @@ caso('"Recent" é a ordem da loja, sem a mexer, e uma cópia nunca altera a orig
 caso('"A–Z" ignora maiúsculas e acentos', () => {
   assert.deepEqual(ordenarPlaylists(lista, 'az').map((p) => p.name), ['álbum favorito', 'Gym', 'Juice WRLD', 'Moradia', 'Zeca']);
 });
-caso('"Most tracks" põe as maiores primeiro e desempata pelo nome', () => {
+caso('"Most songs" põe as maiores primeiro e desempata pelo nome', () => {
   assert.deepEqual(ordenarPlaylists(lista, 'most').map((p) => p.name), ['Moradia', 'álbum favorito', 'Gym', 'Juice WRLD', 'Zeca']);
 });
 caso('as três opções são as da maquete, por esta ordem', () => {
-  assert.deepEqual(OPCOES_DE_ORDEM.map((o) => o.rotulo), ['Recent', 'A–Z', 'Most tracks']);
+  assert.deepEqual(OPCOES_DE_ORDEM.map((o) => o.rotulo), ['Recent', 'A–Z', 'Most songs']);
   assert.deepEqual(OPCOES_DE_ORDEM.map((o) => o.id), ['recent', 'az', 'most']);
 });
 
