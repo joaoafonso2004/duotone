@@ -138,6 +138,13 @@ caso('a barra do sistema: uma UITabBar sozinha, e a app degrada sem ela', () => 
   assert.match(swift, /func tabBar\(_ tabBar: UITabBar, didSelect item: UITabBarItem\)/);
   assert.match(swift, /return vista === self \? nil : vista/, 'fora da barra, o toque passa');
   assert.match(swift, /Events\("onEscolher", "onAltura", "onDiagnostico"\)/);
+  // B3 (28/11): o vidro limpo volta logo, e não só no layout seguinte.
+  assert.match(swift, /@objc private func voltarALimpar\(\) \{\n\s+DispatchQueue\.main\.async \{ \[weak self\] in self\?\.colocarFundo\(\) \}/);
+  assert.match(swift, /func tabBar\(_ tabBar: UITabBar, didSelect item: UITabBarItem\) \{\n\s+\/\/ [^\n]*\n\s+voltarALimpar\(\)/, 'quando a lente pousa');
+  assert.match(swift, /barra\.selectedItem = botoes\[escolhido\]\n\s+voltarALimpar\(\)/, 'quando o JavaScript escolhe');
+  assert.match(swift, /selector: #selector\(voltarALimpar\), name: UIApplication\.willEnterForegroundNotification/, 'ao voltar à app');
+  assert.match(swift, /selector: #selector\(voltarALimpar\), name: UIAccessibility\.reduceTransparencyStatusDidChangeNotification/);
+  assert.match(swift, /registerForTraitChanges\(UITraitCollection\.systemTraitsAffectingColorAppearance\)/);
   // A opacidade na barra (28/11, "continua baço"): a cápsula dela no vidro
   // transparente e claro, com o escurecimento por trás; e só se troca vidro por vidro.
   assert.match(swift, /if capsula\.overrideUserInterfaceStyle != \.light \{ capsula\.overrideUserInterfaceStyle = \.light \}/);

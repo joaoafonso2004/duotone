@@ -134,6 +134,19 @@ final class DuotoneSeparadoresView: ExpoView, UITabBarDelegate, UIGestureRecogni
     toque.delaysTouchesEnded = false
     toque.delegate = self
     barra.addGestureRecognizer(toque)
+
+    // O vidro da cápsula pode voltar ao do UIKit (B3 da análise de 28/11): ao voltar
+    // à app, com o "Reduzir transparência" e quando o aspeto do sistema muda,
+    // verifica-se outra vez (o layout seguinte podia demorar).
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(voltarALimpar), name: UIApplication.willEnterForegroundNotification, object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(voltarALimpar), name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil)
+    if #available(iOS 17.0, *) {
+      registerForTraitChanges(UITraitCollection.systemTraitsAffectingColorAppearance) { (vista: DuotoneSeparadoresView, _: UITraitCollection) in
+        vista.voltarALimpar()
+      }
+    }
   }
 
   // MARK: - As props (o React aplica-as uma a uma; a barra muda uma vez no fim)
@@ -200,7 +213,10 @@ final class DuotoneSeparadoresView: ExpoView, UITabBarDelegate, UIGestureRecogni
     if escolhido >= 0 && escolhido < botoes.count {
       // A lente ainda a pousar neste: o UIKit escolhe-o no fim, e mexer-lhe agora cortava a animação.
       if escolhido == cedo { return }
-      if barra.selectedItem !== botoes[escolhido] { barra.selectedItem = botoes[escolhido] }
+      if barra.selectedItem !== botoes[escolhido] {
+        barra.selectedItem = botoes[escolhido]
+        voltarALimpar()
+      }
     } else if barra.selectedItem != nil {
       barra.selectedItem = nil
     }
@@ -212,6 +228,7 @@ final class DuotoneSeparadoresView: ExpoView, UITabBarDelegate, UIGestureRecogni
     guard gesto.state == .ended, let i = botaoEm(gesto.location(in: barra)) else { return }
     cedo = i
     onEscolher(["indice": i])
+    voltarALimpar()
     // Se o UIKit não chegar a escolher este (a lente largada noutro sítio), larga-se.
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
       guard let self, self.cedo == i else { return }
@@ -221,6 +238,8 @@ final class DuotoneSeparadoresView: ExpoView, UITabBarDelegate, UIGestureRecogni
   }
 
   func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
+    // A lente pousou: o UIKit pode ter refeito a cápsula com o vidro dele.
+    voltarALimpar()
     let jaAvisado = cedo
     cedo = -1
     if item.tag == jaAvisado { return }
@@ -369,6 +388,18 @@ final class DuotoneSeparadoresView: ExpoView, UITabBarDelegate, UIGestureRecogni
     }
     procurar(barra)
     return melhor
+  }
+
+  /**
+   * Volta a pôr o vidro limpo na cápsula depois de o UIKit mexer na barra (B3 da
+   * análise de 28/11). Ao escolher outro separador, ou quando o aspeto muda, o UIKit
+   * pode repor o vidro dele na cápsula, e antes só se voltava a verificar no
+   * `layoutSubviews` seguinte: via-se o baço até lá. No ciclo seguinte, depois de o
+   * UIKit acabar. É barato: a barra tem poucas vistas, e `limparCapsula` só troca o
+   * efeito quando ele já não é o limpo.
+   */
+  @objc private func voltarALimpar() {
+    DispatchQueue.main.async { [weak self] in self?.colocarFundo() }
   }
 
   /** O vidro da cápsula: transparente e em modo claro. Só se troca vidro por vidro. */
