@@ -180,6 +180,78 @@ const ESPERA_ANTES_DE_RESPIRAR_MS = 700;
 /** O espaçamento entre as letras da marca. Ver o `brandName`. */
 const ESPACO_DA_MARCA = 2.6;
 
+/**
+ * A cor dos símbolos do leitor, lida só por quem a pinta (28/11, A1 da análise do
+ * iPhone): o coração, a letra, o temporizador, o download, os pontos, o shuffle,
+ * o anel do play e o repeat. Na cor do destaque, ou brancos (16/11). Antes o
+ * PlayerRoot inteiro subscrevia o tema, e cada passo da passagem de cor (10 em
+ * 380 ms, a meio do Eclipse) redesenhava-o todo na thread principal.
+ */
+function NaCorDosControlos({ children }: { children: (cor: string) => React.ReactNode }) {
+  const ap = useAparencia(useShallow((s) => ({ controlos: s.controlos })));
+  const theme = useTheme((s) => s.theme);
+  const corDosControlos = ap.controlos === 'branco' ? colors.text : theme.color;
+  return <>{children(corDosControlos)}</>;
+}
+
+/** A cor do destaque, para o coração do mini e as ações do aviso (A1). */
+function NaCorDoTema({ children }: { children: (theme: { color: string }) => React.ReactNode }) {
+  const tema = useTheme((s) => s.theme);
+  return <>{children({ color: tema.color })}</>;
+}
+
+/**
+ * A sessão do handoff (continuar noutro aparelho), publicada quando a música, o
+ * play ou a posição na fila mudam. Numa folha (28/11, A5): lia o `queueIndex`, e
+ * no topo do leitor fazia-o redesenhar inteiro.
+ */
+// Fora da folha: ela muda de sítio entre o leitor com e sem música, e não pode
+// esquecer que havia uma faixa (é isso que fecha a sessão).
+let tinhaFaixa = false;
+function SessaoDoHandoff({ current, isPlaying }: { current: Track | null; isPlaying: boolean }) {
+  const queueIndex = usePlayer((s) => s.queueIndex);
+  useEffect(() => {
+    if (current) {
+      tinhaFaixa = true;
+      publishSession();
+    } else if (tinhaFaixa) {
+      // O player foi fechado: já não há nada para continuar noutro lado.
+      tinhaFaixa = false;
+      void endSession();
+    }
+  }, [current, isPlaying, queueIndex]);
+  return null;
+}
+
+/**
+ * A fila mudou -> reafirmar os comandos de faixa. Os eventos do player nativo cobrem
+ * o resto, que é onde isto falhava (ver src/lib/comandosDeFaixa.ts). Numa folha
+ * (28/11, A5): lê o tamanho da fila, que muda com o Radio e a Jam.
+ */
+function ReafirmarComandos(p: {
+  current: Track | null; repeatMode: string; shuffle: boolean; isPlaying: boolean;
+  temSessao: boolean; filaDaSessao: unknown; convidadosControlam: boolean | undefined;
+}) {
+  const tamanho = usePlayer((s) => s.queue.length);
+  useEffect(() => {
+    reafirmarComandosDeFaixa();
+  }, [p.current, tamanho, p.repeatMode, p.shuffle, p.isPlaying, p.temSessao, p.filaDaSessao, p.convidadosControlam]);
+  return null;
+}
+
+/** O botão do temporizador: lê o tempo que falta sozinho (28/11, A5), a cada segundo. */
+function BotaoDoTemporizador() {
+  const sonoRestanteS = usePlayer((s) => s.sleepTimerTimeLeft);
+  const sonoNoFim = usePlayer((s) => s.pararNoFimDaFaixa);
+  const aContar = sonoNoFim || sonoRestanteS > 0;
+  return (
+    <>
+      <NaCorDosControlos>{(corDosControlos) => <Ionicons name={aContar ? 'moon' : 'moon-outline'} size={21} color={aContar ? corDosControlos : colors.text} />}</NaCorDosControlos>
+      <Text style={styles.utilityIconLabel} numberOfLines={1}>{rotuloDoTemporizador(sonoRestanteS, sonoNoFim)}</Text>
+    </>
+  );
+}
+
 export function PlayerRoot() {
   const offline=useOfflineMode();
   const offlineId=useAuth(s=>s.session?.user.id??s.offlineUserId);
@@ -189,7 +261,9 @@ export function PlayerRoot() {
   const { width: W, height: H, fontScale } = useWindowDimensions();
   // As contas do arrasto, que correm no motor nativo, são em frações da altura.
   useEffect(() => { definirAlturaDoEcra(H); }, [H]);
-  const theme = useTheme((s) => s.theme);
+  // A cor dos símbolos já não se lê aqui (28/11, A1 da análise do iPhone): cada um
+  // a lê sozinho (`NaCorDosControlos`, `NaCorDoTema`), e a passagem de cor de cada
+  // música (10 passos em 380 ms, a meio do Eclipse) deixou de redesenhar o leitor inteiro.
   const estiloDaCapa = useCapaIOS((s) => s.style);
   const estiloDaCapaCarregado = useCapaIOS((s) => s.loaded);
 
@@ -198,8 +272,11 @@ export function PlayerRoot() {
   }, []);
 
   const current = usePlayer((s) => s.current);
-  const queue = usePlayer((s) => s.queue);
-  const queueIndex = usePlayer((s) => s.queueIndex);
+  // A fila inteira não se lê aqui (28/11, A5 da análise do iPhone): cada vez que o
+  // Radio, o Smart Shuffle ou a Jam juntavam músicas, o leitor inteiro redesenhava-se.
+  // Basta saber se a que toca é a última; quem precisa do resto lê-o sozinho
+  // (`SessaoDoHandoff`, `ReafirmarComandos`).
+  const naUltimaDaFila = usePlayer((s) => s.queueIndex >= s.queue.length - 1);
   const isPlaying = usePlayer((s) => s.isPlaying);
   const expanded = usePlayer((s) => s.expanded);
   const filaAberta = useFilaNativa((s) => s.aberta);
@@ -226,7 +303,6 @@ export function PlayerRoot() {
   const vidro = useVidro();
   // Os símbolos do leitor aberto (16/11): na cor do destaque, ou brancos (a cor
   // da capa fica só no fundo). O mini-player e o aviso de erro seguem o destaque.
-  const corDosControlos = ap.controlos === 'branco' ? colors.text : theme.color;
   // De onde vem a música, para o "Playing from" (o G1). As que a app meteu
   // (rádio, Smart Shuffle) dizem-no, como no PC (`rotuloDaOrigem`).
   const origemDaFila = usePlayer((s) => s.origemDaFila);
@@ -254,7 +330,6 @@ export function PlayerRoot() {
 
   // Distingue "nunca houve faixa" de "o player foi fechado", para não
   // mandar um delete ao arrancar a app sem nada a tocar.
-  const hadTrackRef = useRef(false);
 
   // A abertura vive em state/transicaoDoLeitor.ts (2/10): a app de trás recua
   // com ela, e é o RootNavigator que a lê. O arrasto para fechar deixou de ser
@@ -385,8 +460,9 @@ export function PlayerRoot() {
   const [playlistOpen, setPlaylistOpen] = useState(false);
   // O temporizador nos botões de baixo (15/11): o menu abre junto ao dedo.
   const [menuDoSono, setMenuDoSono] = useState<Ancora | null>(null);
-  const sonoRestanteS = usePlayer((s) => s.sleepTimerTimeLeft);
-  const sonoNoFim = usePlayer((s) => s.pararNoFimDaFaixa);
+  // O tempo do temporizador não se lê aqui (A5): mudava a cada segundo e redesenhava o
+  // leitor inteiro. O botão lê-o sozinho (`BotaoDoTemporizador`), e o ✓ do menu lê-o
+  // quando o menu abre.
   const [optionsVisible, setOptionsVisible] = useState(false);
   const ancoraDasOpcoes = useRef<View>(null);
   const [ancora, setAncora] = useState<Ancora | null>(null);
@@ -493,17 +569,6 @@ export function PlayerRoot() {
     }).start();
   }, [shouldHide]);
 
-  // A sessão de handoff mantém a fila privada entre dispositivos.
-  useEffect(() => {
-    if (current) {
-      hadTrackRef.current = true;
-      publishSession();
-    } else if (hadTrackRef.current) {
-      // O player foi fechado: já não há nada para continuar noutro lado.
-      hadTrackRef.current = false;
-      void endSession();
-    }
-  }, [current, isPlaying, queueIndex]);
 
   // Guardar ao ir para segundo plano. inactive (Centro de Controlo) e voltar
   // a active não precisam de reescrever uma sessão que já está publicada.
@@ -647,11 +712,9 @@ export function PlayerRoot() {
     []
   );
 
-  // A fila mudou -> reafirmar. Os eventos do player nativo cobrem o resto,
-  // que é onde isto falhava (ver src/lib/comandosDeFaixa.ts).
-  useEffect(() => {
-    reafirmarComandosDeFaixa();
-  }, [current, queue.length, repeatMode, shuffle, isPlaying, temSessao, filaDaSessao, convidadosControlam]);
+  // A fila mudou -> reafirmar: na folha `ReafirmarComandos`, que lê o tamanho dela.
+  const reafirmar = <ReafirmarComandos current={current} repeatMode={repeatMode} shuffle={shuffle} isPlaying={isPlaying}
+    temSessao={temSessao} filaDaSessao={filaDaSessao} convidadosControlam={convidadosControlam} />;
 
   // Pulsar suave da capa durante o carregamento; volta a opaco quando toca.
   //
@@ -1133,6 +1196,8 @@ export function PlayerRoot() {
       >
         <BarraDaSessao aoAbrir={() => setSessaoAberta(true)} />
         <FolhaDaSessao visivel={sessaoAberta} aoFechar={() => setSessaoAberta(false)} />
+        {reafirmar}
+        <SessaoDoHandoff current={current} isPlaying={isPlaying} />
       </View>
     );
   }
@@ -1142,7 +1207,7 @@ export function PlayerRoot() {
     repeatMode === 'off' &&
     !shuffle &&
     !autoplayRadio &&
-    queueIndex >= queue.length - 1;
+    naUltimaDaFila;
   const TAB_H = TAB_BAR_BASE + insets.bottom;
   // A linha da música está DENTRO da base de vidro (components/Doca.tsx): a
   // faixa dela tem 72 pt por cima dos separadores, e a linha fica a meio.
@@ -1443,12 +1508,14 @@ export function PlayerRoot() {
       accessibilityRole="button"
       accessibilityLabel={saved ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
     >
+      <NaCorDosControlos>{(corDosControlos) => (
       <StateIcon
         pulsar={saved}
         name={saved ? 'heart' : 'heart-outline'}
         size={22}
         color={saved ? corDosControlos : colors.text}
       />
+      )}</NaCorDosControlos>
     </Toque>
   );
   const veu = veuDoLeitor(ap.brilho);
@@ -1507,23 +1574,21 @@ export function PlayerRoot() {
         <Toque key={b} escala={ESCALA.icone} accessibilityRole="button"
           accessibilityLabel={showLyrics ? 'Show artwork' : 'Show lyrics'}
           onPress={() => { hapticSelection(); setShowLyrics(!showLyrics); }} style={styles.utilityIconBtn}>
+          <NaCorDosControlos>{(corDosControlos) => (
           <Ionicons name={showLyrics ? 'chatbox-ellipses' : 'chatbox-ellipses-outline'} size={22}
             color={showLyrics ? corDosControlos : colors.text} />
+          )}</NaCorDosControlos>
           <Text style={styles.utilityIconLabel} numberOfLines={1}>{NOMES_DOS_BOTOES.letras}</Text>
         </Toque>
       );
       // Os de 15/11 (Customise › Buttons below).
-      case 'temporizador': {
-        const aContar = sonoNoFim || sonoRestanteS > 0;
-        return (
-          <Toque key={b} escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel={NOMES_DOS_BOTOES.temporizador}
-            onPress={() => { hapticSelection(); setMenuDoSono(ancoraDoUltimoToque({ largura: W, altura: H })); }}
-            style={styles.utilityIconBtn}>
-            <Ionicons name={aContar ? 'moon' : 'moon-outline'} size={21} color={aContar ? corDosControlos : colors.text} />
-            <Text style={styles.utilityIconLabel} numberOfLines={1}>{rotuloDoTemporizador(sonoRestanteS, sonoNoFim)}</Text>
-          </Toque>
-        );
-      }
+      case 'temporizador': return (
+        <Toque key={b} escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel={NOMES_DOS_BOTOES.temporizador}
+          onPress={() => { hapticSelection(); setMenuDoSono(ancoraDoUltimoToque({ largura: W, altura: H })); }}
+          style={styles.utilityIconBtn}>
+          <BotaoDoTemporizador />
+        </Toque>
+      );
       case 'radio': return (
         <Toque key={b} escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel={NOMES_DOS_BOTOES.radio}
           onPress={() => { hapticSelection(); if (current) void comecarRadioDaMusica(current); }} style={styles.utilityIconBtn}>
@@ -1546,8 +1611,10 @@ export function PlayerRoot() {
             accessibilityLabel={estado === 'descarregada' ? 'Remove download' : estado === 'a-descarregar' ? 'Cancel download' : 'Download'}
             onPress={() => { hapticSelection(); void alternarDownload(current); }}
             style={[styles.utilityIconBtn, !pode && { opacity: 0.4 }]}>
+            <NaCorDosControlos>{(corDosControlos) => (
             <Ionicons name={estado === 'descarregada' ? 'checkmark-circle' : estado === 'a-descarregar' ? 'close-circle-outline' : 'arrow-down-circle-outline'}
               size={22} color={estado === 'descarregada' ? corDosControlos : colors.text} />
+            )}</NaCorDosControlos>
             <Text style={styles.utilityIconLabel} numberOfLines={1}>{NOMES_DOS_BOTOES.descarregar}</Text>
           </Toque>
         );
@@ -1563,6 +1630,7 @@ export function PlayerRoot() {
   };
   /** O menu do temporizador: as mesmas escolhas das Definições, com o ✓ na de agora. */
   const minutosDoSono = [0, 15, 30, 45, 60];
+  const { sleepTimerTimeLeft: sonoRestanteS, pararNoFimDaFaixa: sonoNoFim } = usePlayer.getState();
   const escolhaDoSono = sonoNoFim ? 5 : sonoRestanteS === 0 ? 0
     : sonoRestanteS <= 15 * 60 ? 1 : sonoRestanteS <= 30 * 60 ? 2 : sonoRestanteS <= 45 * 60 ? 3 : 4;
   const accoesDoSono: PlayerAction[] = ['Off', '15 minutes', '30 minutes', '45 minutes', '1 hour', 'End of track'].map((nome, i) => ({
@@ -1579,6 +1647,8 @@ export function PlayerRoot() {
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      {reafirmar}
+      <SessaoDoHandoff current={current} isPlaying={isPlaying} />
       {/* ===================== OVERLAY EXPANDIDO ===================== */}
       {/* A página nasce a crescer (0,86 -> 1) e a subir, e no gesto é o
           cartão que encolhe com o dedo. Tudo à volta do mesmo pivô (50%, 40%),
@@ -1752,6 +1822,7 @@ export function PlayerRoot() {
               style={montagem.preso ? styles.pontoEscondido : undefined}
               accessibilityLabel={paraAsLetras ? 'Show lyrics' : 'Show artwork'}
             >
+              <NaCorDosControlos>{(corDosControlos) => (
               <View
                 style={[
                   styles.ponto,
@@ -1759,6 +1830,7 @@ export function PlayerRoot() {
                   !!legendaDaPassagem && styles.pontoEscondido,
                 ]}
               />
+              )}</NaCorDosControlos>
             </Pressable>
           ))}
           {legendaDaPassagem ? <LegendaDaPassagem texto={legendaDaPassagem} /> : null}
@@ -1886,6 +1958,7 @@ export function PlayerRoot() {
                 {/* Salta ao LIGAR e nao ao desligar. Ligar o shuffle e uma
                     escolha; desliga-lo e voltar ao normal, e o normal nao se
                     anuncia. A mesma assimetria do coracao. */}
+                <NaCorDosControlos>{(corDosControlos) => (
                 <StateIcon
                   pulsar={shuffle}
                   name="shuffle"
@@ -1903,9 +1976,10 @@ export function PlayerRoot() {
                    */
                   color={shuffle ? corDosControlos : colors.textTertiary}
                 />
+                )}</NaCorDosControlos>
                 {shuffleInteligente && (
                   <View style={{ position: 'absolute', top: 5, right: 4 }}>
-                    <EstrelaInteligente tamanho={7} cor={corDosControlos} animar={expanded} />
+                    <NaCorDosControlos>{(corDosControlos) => <EstrelaInteligente tamanho={7} cor={corDosControlos} animar={expanded} />}</NaCorDosControlos>
                   </View>
                 )}
               </Toque>
@@ -1921,6 +1995,7 @@ export function PlayerRoot() {
                 <Ionicons name="play-skip-back" size={28} color={colors.text} />
               </Toque>
 
+              <NaCorDosControlos>{(corDosControlos) => (
               <Toque
                 escala={ESCALA.botao}
                 accessibilityRole="button"
@@ -1961,6 +2036,7 @@ export function PlayerRoot() {
                 />
                 </NoMetal>
               </Toque>
+              )}</NaCorDosControlos>
 
               <Toque
                 escala={ESCALA.icone}
@@ -1986,12 +2062,14 @@ export function PlayerRoot() {
                     : repeatMode === 'all' ? 'Repeat queue' : 'Repeat off'
                 }
               >
+                <NaCorDosControlos>{(corDosControlos) => (
                 <StateIcon
                   name="repeat"
                   size={22}
                   // O mesmo do shuffle, e pela mesma razao.
                   color={repeatMode === 'off' ? colors.textTertiary : corDosControlos}
                 />
+                )}</NaCorDosControlos>
                 {repeatMode === 'one' ? (
                   <View style={styles.repeatOneBadge}>
                     <Text style={styles.repeatOneText}>1</Text>
@@ -2090,12 +2168,14 @@ export function PlayerRoot() {
               accessibilityLabel={saved ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
               style={styles.miniBtn}
             >
+              <NaCorDoTema>{(theme) => (
               <StateIcon
                 pulsar={saved}
                 name={saved ? 'heart' : 'heart-outline'}
                 size={19}
                 color={saved ? theme.color : colors.textSecondary}
               />
+              )}</NaCorDoTema>
             </Toque>
             <Toque escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel={isPlaying ? 'Pause' : 'Play'} hitSlop={8} onPress={togglePlay} style={styles.miniBtn}>
               <NoMetal ligado={ap.play === 'metal'} lado={32} aTocar={isPlaying}>
@@ -2347,9 +2427,11 @@ export function PlayerRoot() {
                     hitSlop={6}
                     style={({ pressed }) => [styles.accaoDoErro, pressed && { opacity: 0.6 }]}
                   >
+                    <NaCorDoTema>{(theme) => (
                     <Text style={[type.caption, { color: theme.color, fontWeight: '700' }]}>
                       {accao === 'repetir' ? 'Try again' : 'Skip'}
                     </Text>
+                    )}</NaCorDoTema>
                   </Pressable>
                 ))}
               </View>

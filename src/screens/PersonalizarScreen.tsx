@@ -926,10 +926,10 @@ const styles = StyleSheet.create({
   miniDaApp: { height: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12 },
   separadoresDaApp: { height: 50, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   separadorDaApp: { alignItems: 'center', gap: 2, minWidth: 60 },
-  nomeDoSeparador: { fontSize: 10, fontWeight: '600' },
+  nomeDoSeparador: { fontSize: 11, fontWeight: '600' },
   separadoresNoVidro: { flex: 1, flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 4 },
   separadorNoVidro: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 1, marginVertical: 5, marginHorizontal: 2, borderRadius: 26 },
   escolhidoNoVidro: { backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
-  nomeNoVidro: { fontSize: 10, fontWeight: '600', color: colors.text },
+  nomeNoVidro: { fontSize: 11, fontWeight: '600', color: colors.text },
   miniNoVidro: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 16 },
 });
