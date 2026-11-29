@@ -14,12 +14,21 @@ const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'ut
 const artistas = lerArtistasDaPesquisa(ler('ytmusic-pesquisa-artistas.json'));
 assert.ok(artistas.length >= 5);
 assert.deepEqual(artistas[0], {
-  nome: 'Isak', canal: 'UCX24KmsuxFB4jacvMSd3G2Q', legenda: '1.6K subscribers', foto: artistas[0]!.foto,
+  nome: 'Isak', canal: 'UCX24KmsuxFB4jacvMSd3G2Q', legenda: '1.6K fans', foto: artistas[0]!.foto,
 });
 assert.ok(artistas[0]!.foto?.startsWith('https://'));
 assert.equal(artistas[1]!.nome, 'Isak Danielson');
 assert.equal(artistas[1]!.canal, 'UC75RhrKQDnf2gCFLlvIPQqQ', 'o homónimo é OUTRO canal');
 assert.ok(artistas.every((a) => /^UC[\w-]{22}$/.test(a.canal) && !/artist/i.test(a.legenda)));
+// Os canais de fãs saem (28/11, E10): menos de 10 mil, com todas as palavras de um artista com cem vezes mais.
+{
+  const { semCanaisDeFas, audienciaDaLegenda } = await import('../src/lib/pesquisaPorTipo.ts');
+  assert.equal(audienciaDaLegenda('247M monthly listeners'), 247e6);
+  assert.equal(audienciaDaLegenda('1.6K fans'), 1600);
+  const a = (nome: string, legenda: string) => ({ nome, canal: 'UC' + 'x'.repeat(22), legenda, foto: null });
+  const fora = semCanaisDeFas([a('The Weeknd', '247M monthly listeners'), a('The Weeknd', '19 fans'), a('The Retro Weeknd', '17 fans'), a('Belly', '521K monthly listeners'), a('Isak', '1.6K fans')]);
+  assert.deepEqual(fora.map((x) => `${x.nome} ${x.legenda}`), ['The Weeknd 247M monthly listeners', 'Belly 521K monthly listeners', 'Isak 1.6K fans']);
+}
 assert.equal(new Set(artistas.map((a) => a.canal)).size, artistas.length);
 
 // ---- álbuns: a playlist que se abre, o tipo, os artistas e o ano
