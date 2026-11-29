@@ -2,6 +2,7 @@ import { requireNativeView, requireOptionalNativeModule } from 'expo';
 import type { ComponentType, Ref } from 'react';
 import { Platform, type ViewProps } from 'react-native';
 import type { SaltoDaCapa } from '../../src/lib/recuoNoEcra';
+import type { QuadrosDaCamada } from '../../src/lib/ocultacao';
 
 type Props = ViewProps & { salto?: SaltoDaCapa | null };
 
@@ -29,4 +30,14 @@ export type InstanciaDaSonda = {
 export const SondaDoEcra: ComponentType<ViewProps & { ref?: Ref<InstanciaDaSonda> }> | null =
   nativo?.ViewPrototypes?.DuotoneCapa_DuotoneSondaView
     ? requireNativeView<ViewProps>('DuotoneCapa', 'DuotoneSondaView')
+    : null;
+
+/**
+ * A vista que corre a Ocultação no Core Animation (29/11, A8; ver
+ * ios/DuotoneCapaModule.swift). `null` fora do iPhone e num binário sem ela:
+ * aí o disco e as laterais ficam no motor do React Native, como eram.
+ */
+export const QuadrosNativos: ComponentType<ViewProps & { quadros?: QuadrosDaCamada | null }> | null =
+  nativo?.ViewPrototypes?.DuotoneCapa_DuotoneQuadrosView
+    ? requireNativeView<ViewProps & { quadros?: QuadrosDaCamada | null }>('DuotoneCapa', 'DuotoneQuadrosView')
     : null;

@@ -212,3 +212,80 @@ export function gradienteDoDisco(cor: string): string {
   const fim = m ? `rgba(${m[1]},${m[2]},${m[3]},0)` : 'rgba(6,6,8,0)';
   return `radial-gradient(circle, ${cor} 52%, ${fim} 70%)`;
 }
+
+// --- O iPhone no Core Animation (29/11, A8) ---
+
+/** As laterais da capa 3D do iPhone (`ArtworkLyricsCube`), e o nome delas no PC. */
+export type LateralDaCaixa3D = 'esquerda' | 'direita' | 'cima' | 'baixo';
+const NO_PC: Record<LateralDaCaixa3D, LadoDaCaixa> = { esquerda: 'esq', direita: 'dir', cima: 'cima', baixo: 'baixo' };
+
+/**
+ * Quando uma lateral escurece e volta, em pontos da passagem (0 a 1, a totalidade
+ * em `totalidade`), num sentido: a ordem do PC (`sombraNaLateral`). Sempre a
+ * subir: dois pontos iguais davam um troço de largura zero.
+ */
+export function pontosDaSombra(lado: LateralDaCaixa3D, sentido: 1 | -1, totalidade: number): number[] {
+  const t = totalidade;
+  const { entra, sai } = sombraNaLateral(NO_PC[lado], sentido);
+  const pontos = [0, entra[0] * t, entra[1] * t, t + sai[0] * (1 - t), t + sai[1] * (1 - t), 1];
+  for (let i = 1; i < pontos.length; i++) if (pontos[i]! <= pontos[i - 1]!) pontos[i] = pontos[i - 1]! + 0.0001;
+  return pontos;
+}
+/** O escuro de uma lateral nos `pontosDaSombra`. */
+export const VALORES_DA_SOMBRA: readonly number[] = [0, 0, SOMBRA_NA_LATERAL, SOMBRA_NA_LATERAL, 0, 0];
+
+/**
+ * O que uma vista nativa da passagem anima (modules/duotone-capa,
+ * `DuotoneQuadrosView`): a opacidade e, no disco, a deslocação em x (pontos),
+ * cada uma com os seus tempos (0 a 1, os `keyTimes` do Core Animation). Em
+ * repouso a vista tem opacidade 0 (no estilo) e não se vê.
+ */
+export type QuadrosDaCamada = {
+  /** Um número novo por passagem: é a mudança dele que a faz correr. */
+  id: number;
+  /**
+   * Quando foi (Date.now()). Cada vista arranca de onde a passagem já vai: as
+   * dez (o disco, as velhas e as sombras das laterais) ficam no mesmo relógio,
+   * e uma que monte a meio entra no sítio certo.
+   */
+  em: number;
+  duracaoMs: number;
+  temposDaOpacidade: number[];
+  opacidade: number[];
+  temposDoX: number[];
+  x: number[];
+};
+export type QuadrosDaPassagem = {
+  disco: QuadrosDaCamada;
+  /** A capa que sai, por cima da nova: 1 até à totalidade, 0 depois. */
+  velha: QuadrosDaCamada;
+  sombras: Record<LateralDaCaixa3D, QuadrosDaCamada>;
+};
+
+const EM_REPOUSO: QuadrosDaCamada = { id: 0, em: 0, duracaoMs: 0, temposDaOpacidade: [], opacidade: [], temposDoX: [], x: [] };
+/** Antes da primeira passagem: as vistas montadas, sem nada a correr. */
+export const QUADROS_EM_REPOUSO: QuadrosDaPassagem = {
+  disco: EM_REPOUSO, velha: EM_REPOUSO,
+  sombras: { esquerda: EM_REPOUSO, direita: EM_REPOUSO, cima: EM_REPOUSO, baixo: EM_REPOUSO },
+};
+
+let curvaGuardada: CurvaDaOcultacao | null = null;
+
+/**
+ * A passagem para o Core Animation (A8): o mesmo movimento das interpolações da
+ * `fase` no motor do React Native (`useOcultacao`), em quadros. A `fase` anda a
+ * direito no tempo, por isso os pontos dela são os `keyTimes`.
+ */
+export function quadrosDaOcultacao(o: { id: number; em: number; sentido: 1 | -1; ladoDoDisco: number }): QuadrosDaPassagem {
+  const c = curvaGuardada ?? (curvaGuardada = curvaDaOcultacao());
+  const t = c.totalidade;
+  const camada = (temposDaOpacidade: number[], opacidade: number[], temposDoX: number[] = [], x: number[] = []): QuadrosDaCamada =>
+    ({ id: o.id, em: o.em, duracaoMs: c.duracaoMs, temposDaOpacidade, opacidade, temposDoX, x });
+  const sombra = (lado: LateralDaCaixa3D) => camada(pontosDaSombra(lado, o.sentido, t), VALORES_DA_SOMBRA.slice());
+  return {
+    disco: camada([0, 0.999, 1], [OCULTACAO.opacidade, OCULTACAO.opacidade, 0],
+      c.inputRange.slice(), c.posicao.map((p) => p * o.sentido * o.ladoDoDisco)),
+    velha: camada([0, t, t + 0.0001, 1], [1, 1, 0, 0]),
+    sombras: { esquerda: sombra('esquerda'), direita: sombra('direita'), cima: sombra('cima'), baixo: sombra('baixo') },
+  };
+}

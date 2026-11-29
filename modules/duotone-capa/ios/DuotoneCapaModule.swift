@@ -22,7 +22,7 @@ public class DuotoneCapaModule: Module {
 
     // Para o JavaScript saber que o binário tem a vista (modules/duotone-capa/index.ts).
     Constant("versao") {
-      1
+      2
     }
 
     // A primeira vista é a de omissão do módulo (o recuo); a sonda vai por nome.
@@ -38,6 +38,16 @@ public class DuotoneCapaModule: Module {
      * folha, e os menus (que abrem por cima de tudo) nasciam ~1000 px acima do
      * botão. O UIKit sabe a posição verdadeira.
      */
+    /**
+     * A Ocultação no Core Animation (29/11, A8): o disco, a capa que sai e o
+     * escuro das laterais da capa 3D, cada um na sua vista. Ver `DuotoneQuadrosView`.
+     */
+    View(DuotoneQuadrosView.self) {
+      Prop("quadros") { (view: DuotoneQuadrosView, quadros: QuadrosDaCamada?) in
+        view.aplicar(quadros)
+      }
+    }
+
     View(DuotoneSondaView.self) {
       AsyncFunction("noEcra") { (view: DuotoneSondaView) -> [Double] in
         guard view.window != nil else { return [] }
@@ -121,5 +131,76 @@ final class DuotoneRecuoView: ExpoView {
     }
     // A mesma chave substitui um recuo a meio: o novo já parte de onde ele ia.
     layer.add(animacao, forKey: Self.chave)
+  }
+}
+
+/** Os quadros de uma vista da passagem: ver `QuadrosDaCamada` em src/lib/ocultacao.ts. */
+struct QuadrosDaCamada: Record {
+  @Field var id: Double = 0
+  @Field var em: Double = 0
+  @Field var duracaoMs: Double = 0
+  @Field var temposDaOpacidade: [Double] = []
+  @Field var opacidade: [Double] = []
+  @Field var temposDoX: [Double] = []
+  @Field var x: [Double] = []
+}
+
+/**
+ * Uma vista da Ocultação (29/11, A8). O disco e a velha andavam no motor do
+ * React Native, que avança na thread principal e congela com ela -- o mesmo
+ * travão que tirou o recuo de lá (15/11). Aqui a passagem entrega-se ao Core
+ * Animation uma vez, e anda no servidor de desenho mesmo com a app ocupada.
+ *
+ * Em repouso não se vê: a opacidade 0 vem do estilo do React, e o Fabric
+ * repõe-na quando quer (`invalidateLayer`) -- isso só mexe no modelo, e a
+ * animação mostra-se por cima dele. Os filhos do React (o disco, a imagem da
+ * velha) ficam dentro, com estilos fixos.
+ */
+final class DuotoneQuadrosView: ExpoView {
+  private static let chaveDaOpacidade = "duotone.passagem.opacidade"
+  private static let chaveDoX = "duotone.passagem.x"
+  private var ultimo: Double = 0
+
+  required init(appContext: AppContext? = nil) {
+    super.init(appContext: appContext)
+    clipsToBounds = false
+    isUserInteractionEnabled = false
+  }
+
+  /** Chamado na thread principal, no commit em que a faixa nova chega. */
+  func aplicar(_ quadros: QuadrosDaCamada?) {
+    guard let q = quadros, q.id > 0, q.id != ultimo, q.duracaoMs > 0 else { return }
+    ultimo = q.id
+    let duracao = q.duracaoMs / 1000
+    // Parte de onde a passagem já vai (o `em` é o mesmo para as dez vistas).
+    var decorrido: Double = 0
+    if q.em > 0 {
+      decorrido = max(0, (Date().timeIntervalSince1970 * 1000 - q.em) / 1000)
+    }
+    guard decorrido < duracao else { return }
+    let inicio = layer.convertTime(CACurrentMediaTime(), from: nil) - decorrido
+
+    if let a = Self.animacao("opacity", tempos: q.temposDaOpacidade, valores: q.opacidade, duracao: duracao, inicio: inicio) {
+      // A mesma chave substitui uma passagem a meio.
+      layer.add(a, forKey: Self.chaveDaOpacidade)
+    }
+    if let a = Self.animacao("transform.translation.x", tempos: q.temposDoX, valores: q.x, duracao: duracao, inicio: inicio) {
+      layer.add(a, forKey: Self.chaveDoX)
+    }
+  }
+
+  private static func animacao(_ caminho: String, tempos: [Double], valores: [Double], duracao: Double, inicio: CFTimeInterval) -> CAKeyframeAnimation? {
+    guard tempos.count >= 2, tempos.count == valores.count else { return nil }
+    let a = CAKeyframeAnimation(keyPath: caminho)
+    a.values = valores.map { NSNumber(value: $0) }
+    a.keyTimes = tempos.map { NSNumber(value: $0) }
+    a.duration = duracao
+    a.beginTime = inicio
+    a.calculationMode = .linear
+    a.isRemovedOnCompletion = true
+    if #available(iOS 15.0, *) {
+      a.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+    }
+    return a
   }
 }

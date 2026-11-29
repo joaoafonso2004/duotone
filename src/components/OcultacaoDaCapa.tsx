@@ -3,7 +3,11 @@ import React, { useLayoutEffect, useMemo, useReducer, useRef, useState, type Rea
 import { Animated, AppState, Easing, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
-import { COR_DO_DISCO_SEM_CAPA, corDoDisco, curvaDaOcultacao, gradienteDoDisco, OCULTACAO, SOMBRA_NA_LATERAL, sombraNaLateral, type LadoDaCaixa } from '../lib/ocultacao';
+import { QuadrosNativos } from '../../modules/duotone-capa';
+import {
+  COR_DO_DISCO_SEM_CAPA, corDoDisco, curvaDaOcultacao, gradienteDoDisco, OCULTACAO, pontosDaSombra, QUADROS_EM_REPOUSO,
+  quadrosDaOcultacao, VALORES_DA_SOMBRA, type LateralDaCaixa3D, type QuadrosDaPassagem,
+} from '../lib/ocultacao';
 import { comecouATapar, tapou } from '../state/esperaDaOcultacao';
 import { pedirFluidez } from '../state/fluidez';
 import { luasNoEcra } from '../state/passagemAVista';
@@ -72,33 +76,31 @@ export type PassagemDaOcultacao = {
    * Da mesma `fase` nativa do disco: nada corre em JavaScript a meio.
    */
   sombras: Record<LateralDaCaixa3D, Animated.AnimatedAddition<number>>;
+  /**
+   * A passagem no Core Animation (29/11, A8): os quadros de cada vista nativa
+   * (`QuadrosNativos`), `QUADROS_EM_REPOUSO` antes da primeira. `null` num binário
+   * sem a vista: aí desenha-se com as interpolações de cima, no motor do React
+   * Native, que congela com a thread principal ocupada no skip.
+   */
+  quadros: QuadrosDaPassagem | null;
   /** Cada passagem tem o seu número; 0 antes da primeira. */
   id: number;
   corDe: string | null;
   lado: number;
 };
 
-/** As laterais da capa 3D do iPhone (`ArtworkLyricsCube`), e o nome delas no PC. */
-export type LateralDaCaixa3D = 'esquerda' | 'direita' | 'cima' | 'baixo';
-const NO_PC: Record<LateralDaCaixa3D, LadoDaCaixa> = { esquerda: 'esq', direita: 'dir', cima: 'cima', baixo: 'baixo' };
+export type { LateralDaCaixa3D } from '../lib/ocultacao';
 
 /**
  * O escuro de uma lateral ao longo da `fase` (0 a 1, a totalidade em `CURVA.totalidade`),
  * para os dois sentidos, escolhido pelo `sinal` (1: o disco vem da direita).
  */
 function sombraDaLateral(fase: Animated.Value, sinal: Animated.Value, lado: LateralDaCaixa3D) {
-  const t = CURVA.totalidade;
-  const faixa = (sentido: 1 | -1) => {
-    const { entra, sai } = sombraNaLateral(NO_PC[lado], sentido);
-    const pontos = [0, entra[0] * t, entra[1] * t, t + sai[0] * (1 - t), t + sai[1] * (1 - t), 1];
-    // Sempre a subir: dois pontos iguais dão um troço de largura zero.
-    for (let i = 1; i < pontos.length; i++) if (pontos[i]! <= pontos[i - 1]!) pontos[i] = pontos[i - 1]! + 0.0001;
-    return fase.interpolate({
-      inputRange: pontos,
-      outputRange: [0, 0, SOMBRA_NA_LATERAL, SOMBRA_NA_LATERAL, 0, 0],
-      extrapolate: 'clamp',
-    });
-  };
+  const faixa = (sentido: 1 | -1) => fase.interpolate({
+    inputRange: pontosDaSombra(lado, sentido, CURVA.totalidade),
+    outputRange: VALORES_DA_SOMBRA.slice(),
+    extrapolate: 'clamp',
+  });
   const daDireita = sinal.interpolate({ inputRange: [-1, 1], outputRange: [0, 1] });
   const daEsquerda = sinal.interpolate({ inputRange: [-1, 1], outputRange: [1, 0] });
   return Animated.add(Animated.multiply(faixa(1), daDireita), Animated.multiply(faixa(-1), daEsquerda));
@@ -119,7 +121,7 @@ export function useOcultacao({ chave, sentido, lado, capa, corDe, ligada }: Entr
   // Decide-se no DESENHO em que a faixa nova chega (como o `salto` do recuo): a
   // velha tem de continuar na imagem de cima nesse mesmo desenho, sem um
   // fotograma com a nova lá.
-  const estado = useRef({ chave, capa, velha: null as string | null, inicio: 0, id: 0 });
+  const estado = useRef({ chave, capa, velha: null as string | null, inicio: 0, id: 0, sentido: 1 as 1 | -1 });
   const ligadaAntes = useRef(ligada);
   const s = estado.current;
   if (chave !== s.chave) {
@@ -130,6 +132,7 @@ export function useOcultacao({ chave, sentido, lado, capa, corDe, ligada }: Entr
       const antesDaTotalidade = s.velha !== null && Date.now() - s.inicio < OCULTACAO.entradaMs;
       if (!antesDaTotalidade) s.velha = s.capa;
       s.inicio = Date.now();
+      s.sentido = sentido;
       s.id += 1;
     } else {
       s.velha = null;
@@ -140,6 +143,16 @@ export function useOcultacao({ chave, sentido, lado, capa, corDe, ligada }: Entr
   ligadaAntes.current = ligada;
 
   const id = s.id;
+  const ladoDoDisco = lado * OCULTACAO.ladoDoDisco;
+  // No mesmo desenho da faixa nova, como a velha: chegam ao nativo no mesmo commit.
+  const quadros = useMemo(
+    () => (!QuadrosNativos ? null
+      : id ? quadrosDaOcultacao({ id, em: estado.current.inicio, sentido: estado.current.sentido, ladoDoDisco })
+      : QUADROS_EM_REPOUSO),
+    // Por passagem: o lado a mudar a meio não a repete (o id é o mesmo).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [id, ladoDoDisco],
+  );
   useLayoutEffect(() => {
     if (!id || estado.current.velha === null) return undefined;
     pedirFluidez(CURVA.duracaoMs + 100);
@@ -150,21 +163,27 @@ export function useOcultacao({ chave, sentido, lado, capa, corDe, ligada }: Entr
     let tapada = false;
     const tapar = () => { if (!tapada) { tapada = true; tapou(); } };
     const relogioDoTom = setTimeout(tapar, OCULTACAO.entradaMs);
+    const acabar = () => {
+      if (estado.current.id !== id) return;
+      // Já de opacidade 0: a imagem de cima passa a ter a capa nova, para a próxima.
+      estado.current.velha = null;
+      redesenhar();
+    };
+    if (QuadrosNativos) {
+      // O Core Animation já tem a passagem (os `quadros`, no commit): aqui só o
+      // fim. Um relógio chega: a velha já está a 0, e trocá-la tarde não se vê.
+      const fim = setTimeout(acabar, CURVA.duracaoMs + 50);
+      return () => { clearTimeout(relogioDoTom); clearTimeout(fim); tapar(); };
+    }
     fase.stopAnimation();
     sinal.setValue(sentido);
     fase.setValue(0);
     Animated.timing(fase, { toValue: 1, duration: CURVA.duracaoMs, easing: Easing.linear, useNativeDriver: true })
-      .start(({ finished }) => {
-        if (!finished || estado.current.id !== id) return;
-        // Já de opacidade 0: a imagem de cima passa a ter a capa nova, para a próxima.
-        estado.current.velha = null;
-        redesenhar();
-      });
+      .start(({ finished }) => { if (finished) acabar(); });
     return () => { clearTimeout(relogioDoTom); tapar(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const ladoDoDisco = lado * OCULTACAO.ladoDoDisco;
   const nos = useMemo(() => {
     const posicao = fase.interpolate({ inputRange: CURVA.inputRange, outputRange: CURVA.posicao });
     const t = CURVA.totalidade;
@@ -180,8 +199,11 @@ export function useOcultacao({ chave, sentido, lado, capa, corDe, ligada }: Entr
     };
   }, [fase, sinal, ladoDoDisco]);
 
-  return { velha: s.velha, opacidadeDaVelha: nos.velha, disco: nos.disco, translateX: nos.translateX, sombras: nos.sombras, id, corDe, lado };
+  return { velha: s.velha, opacidadeDaVelha: nos.velha, disco: nos.disco, translateX: nos.translateX, sombras: nos.sombras, quadros, id, corDe, lado };
 }
+
+/** A velha nativa em repouso: no sítio, e sem se ver (a passagem mostra-a). */
+const ESCONDIDA = [StyleSheet.absoluteFill, { opacity: 0 }];
 
 /** O disco e a velha por cima da capa (`children`). */
 export function DiscoDaOcultacao({ passagem, capa, children }: { passagem: PassagemDaOcultacao; capa: string | null; children: ReactNode }) {
@@ -202,6 +224,27 @@ export function DiscoDaOcultacao({ passagem, capa, children }: { passagem: Passa
   const ladoDoDisco = lado * OCULTACAO.ladoDoDisco;
   const nos = { velha: passagem.opacidadeDaVelha, disco: passagem.disco, translateX: passagem.translateX };
   const velha = passagem.velha ?? capa;
+  const q = passagem.quadros;
+  if (q && QuadrosNativos) {
+    // No Core Animation (A8): em repouso a opacidade 0 do estilo, e a passagem
+    // por cima dela. O disco e a imagem ficam com estilos fixos.
+    return (
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {children}
+        {velha ? (
+          <QuadrosNativos quadros={q.velha} pointerEvents="none" style={ESCONDIDA}>
+            <Image source={{ uri: velha }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" transition={null} />
+          </QuadrosNativos>
+        ) : null}
+        <QuadrosNativos quadros={q.disco} pointerEvents="none" style={{
+          position: 'absolute', width: ladoDoDisco, height: ladoDoDisco,
+          left: (lado - ladoDoDisco) / 2, top: (lado - ladoDoDisco) / 2, opacity: 0,
+        }}>
+          <View style={{ flex: 1, borderRadius: ladoDoDisco / 2, experimental_backgroundImage: gradienteDoDisco(cor) }} />
+        </QuadrosNativos>
+      </View>
+    );
+  }
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {children}

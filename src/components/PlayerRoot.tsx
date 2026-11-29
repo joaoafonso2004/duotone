@@ -2590,7 +2590,7 @@ const CapaDoLeitor = React.memo(function CapaDoLeitor({
         <CapaComLuas size={size} raio={capaFlutuante ? CAPA_FLUTUANTE.raio : capaInteira ? 0 : 20} pose3D={pose3D} capaDaQueSai={artSource} aVista={aVista} letras={showLyrics}>
         <ArtworkLyricsCube track={track} size={size} artwork={artSource} showLyrics={showLyrics} onChange={setShowLyrics} aoRodar={setCapaARodar} raio={capaFlutuante ? CAPA_FLUTUANTE.raio : capaInteira ? 0 : 20} aVista={aVista}
           frenteTransparente={!!capaDaFrente} velhaDasLaterais={ocultacao.velha} opacidadeDaVelha={capaDaFrente ? null : ocultacao.opacidadeDaVelha}
-          sombrasDasLaterais={capaDaFrente ? null : ocultacao.sombras}
+          sombrasDasLaterais={capaDaFrente ? null : ocultacao.sombras} quadrosDasLaterais={capaDaFrente ? null : ocultacao.quadros}
           front={capaDaFrente ? <>
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: capaDaFrente }]}>
               {artSource ? <CapaComTransicao uri={artSource} onError={onArtError} /> : null}

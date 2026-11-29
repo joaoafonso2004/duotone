@@ -10,6 +10,7 @@ import { comecouATapar, depoisDeTapar, reporParaTestes, tapou } from '../src/sta
 import {
   bezierCubica, COR_DO_DISCO_SEM_CAPA, corDoDisco, curvaDaOcultacao, duracaoDaSaida, fundoDoDisco, gradienteDoDisco, OCULTACAO,
   SOMBRA_NA_LATERAL, sentidoDaOcultacao, sombraNaLateral, trajetoDoDisco, ECLIPSE, fundoDoEclipse, trajetoDoEclipse,
+  pontosDaSombra, QUADROS_EM_REPOUSO, quadrosDaOcultacao, VALORES_DA_SOMBRA,
 } from '../src/lib/ocultacao.ts';
 
 let falhas = 0;
@@ -243,7 +244,7 @@ caso('iPhone: as laterais da capa 3D trocam na totalidade, sem nada a correr a m
   // thread da interface engasgava o disco ou não o deixava ver-se.
   const cubo = ler('src/components/ArtworkLyricsCube.tsx');
   assert.doesNotMatch(cubo, /useAtrasadoPelaOcultacao/);
-  assert.match(cubo, /<LateralDaCaixa key=\{l\.lado\} [^>]*artwork=\{artwork\} velha=\{velhaDasLaterais\?\?artwork\} opacidadeDaVelha=\{opacidadeDaVelha\} sombra=\{sombrasDasLaterais\?\.\[l\.lado\]\?\?null\} \/>/, 'a capa nova já no skip, e a que sai com ela');
+  assert.match(cubo, /<LateralDaCaixa key=\{l\.lado\} [^>]*artwork=\{artwork\} velha=\{velhaDasLaterais\?\?artwork\} opacidadeDaVelha=\{opacidadeDaVelha\} sombra=\{sombrasDasLaterais\?\.\[l\.lado\]\?\?null\}\n\s+quadrosDaVelha=\{quadrosDasLaterais\?\.velha\?\?null\} quadrosDaSombra=\{quadrosDasLaterais\?\.sombras\[l\.lado\]\?\?null\} \/>/, 'a capa nova já no skip, e a que sai com ela');
   // 29/11 (pedido do João): as laterais escurecem com o disco, da mesma fase nativa,
   // por cima da capa e da velha dentro da camada; nada corre em JavaScript a meio.
   const comSombra = cubo.slice(cubo.indexOf('const LateralDaCaixa'), cubo.indexOf('export function ArtworkLyricsCube'));
@@ -267,6 +268,71 @@ caso('iPhone: as laterais da capa 3D trocam na totalidade, sem nada a correr a m
   assert.doesNotMatch(gancho, /useState\(/, 'a cor fica no disco');
   assert.equal((gancho.match(/redesenhar\(\)/g) ?? []).length, 1, 'só quando a animação acaba');
   assert.match(p.slice(p.indexOf('export function DiscoDaOcultacao')), /const \[cor, setCor\] = useState\(COR_DO_DISCO_SEM_CAPA\);/);
+});
+
+caso('A8 (29/11): a passagem no Core Animation tem os números da fase do React Native', () => {
+  const c = curvaDaOcultacao();
+  const q = quadrosDaOcultacao({ id: 3, em: 1000, sentido: -1, ladoDoDisco: 480 });
+  // O disco: a posição da curva, vezes o sentido e o lado dele, nos tempos da fase (linear).
+  assert.deepEqual(q.disco.temposDoX, c.inputRange);
+  assert.deepEqual(q.disco.x, c.posicao.map((p) => p * -1 * 480));
+  const tx = q.disco.temposDoX;
+  assert.equal(tx[0], 0);
+  assert.equal(tx[tx.length - 1], 1);
+  for (let i = 1; i < tx.length; i++) assert.ok(tx[i]! > tx[i - 1]!, 'os keyTimes sempre a subir');
+  assert.deepEqual(q.disco.opacidade, [OCULTACAO.opacidade, OCULTACAO.opacidade, 0]);
+  // A velha sai na totalidade, sem se deslocar.
+  assert.deepEqual(q.velha.temposDaOpacidade, [0, c.totalidade, c.totalidade + 0.0001, 1]);
+  assert.deepEqual(q.velha.opacidade, [1, 1, 0, 0]);
+  assert.deepEqual(q.velha.x, []);
+  // As laterais: a anterior vem da esquerda, que escurece primeiro; a direita no fim.
+  const comeca = (l: 'esquerda' | 'direita' | 'cima' | 'baixo') => q.sombras[l].temposDaOpacidade[1]!;
+  assert.ok(comeca('esquerda') < comeca('cima') && comeca('cima') < comeca('direita'));
+  assert.equal(comeca('cima'), comeca('baixo'));
+  for (const l of ['esquerda', 'direita', 'cima', 'baixo'] as const) {
+    const t = q.sombras[l].temposDaOpacidade;
+    assert.equal(t.length, 6);
+    assert.equal(t[0], 0);
+    assert.equal(t[5], 1);
+    for (let i = 1; i < t.length; i++) assert.ok(t[i]! > t[i - 1]!, l);
+    assert.deepEqual(q.sombras[l].opacidade, [0, 0, SOMBRA_NA_LATERAL, SOMBRA_NA_LATERAL, 0, 0]);
+    assert.deepEqual(t, pontosDaSombra(l, -1, c.totalidade), 'os mesmos pontos da interpolação do React Native');
+    assert.equal(q.sombras[l].id, 3);
+    assert.equal(q.sombras[l].em, 1000, 'as dez vistas no mesmo relógio');
+    assert.equal(q.sombras[l].duracaoMs, c.duracaoMs);
+  }
+  assert.deepEqual([...VALORES_DA_SOMBRA], [0, 0, SOMBRA_NA_LATERAL, SOMBRA_NA_LATERAL, 0, 0]);
+  assert.equal(QUADROS_EM_REPOUSO.disco.id, 0, 'antes da primeira, nada corre');
+
+  // A peça: os quadros no mesmo desenho da faixa nova; sem a vista, a fase de sempre.
+  const p = ler('src/components/OcultacaoDaCapa.tsx');
+  assert.match(p, /\(\) => \(!QuadrosNativos \? null\n\s+: id \? quadrosDaOcultacao\(\{ id, em: estado\.current\.inicio, sentido: estado\.current\.sentido, ladoDoDisco \}\)\n\s+: QUADROS_EM_REPOUSO\),/);
+  assert.match(p, /if \(QuadrosNativos\) \{[\s\S]{0,300}const fim = setTimeout\(acabar, CURVA\.duracaoMs \+ 50\);/, 'com a vista, só o fim em JavaScript');
+  assert.match(p, /s\.inicio = Date\.now\(\);\n\s+s\.sentido = sentido;/);
+  const disco = p.slice(p.indexOf('export function DiscoDaOcultacao'));
+  assert.match(disco, /<QuadrosNativos quadros=\{q\.velha\} pointerEvents="none" style=\{ESCONDIDA\}>/);
+  assert.match(disco, /<QuadrosNativos quadros=\{q\.disco\} pointerEvents="none" style=\{\{[\s\S]{0,200}opacity: 0,\n\s+\}\}>/, 'em repouso, a opacidade 0 do estilo');
+  assert.match(p, /const ESCONDIDA = \[StyleSheet\.absoluteFill, \{ opacity: 0 \}\];/);
+  const cubo = ler('src/components/ArtworkLyricsCube.tsx');
+  assert.match(cubo, /const SOMBRA_NATIVA=\[StyleSheet\.absoluteFill,\{backgroundColor:'#000',opacity:0\}\];/);
+  assert.match(cubo, /<QuadrosNativos quadros=\{quadrosDaSombra\} pointerEvents="none" style=\{SOMBRA_NATIVA\} \/>/);
+  assert.match(cubo, /const estiloDaVelhaNativa=useMemo\(\(\)=>\[sitio,\{opacity:0\}\],/);
+  const l = ler('src/components/PlayerRoot.tsx');
+  assert.match(l, /quadrosDasLaterais=\{capaDaFrente \? null : ocultacao\.quadros\}/, 'no Poster, nada');
+
+  // O Swift: a vista por nome, o mesmo registo, e o relógio do `em`.
+  const swift = ler('modules/duotone-capa/ios/DuotoneCapaModule.swift');
+  assert.match(swift, /View\(DuotoneQuadrosView\.self\) \{\n\s+Prop\("quadros"\) \{ \(view: DuotoneQuadrosView, quadros: QuadrosDaCamada\?\) in/);
+  assert.ok(swift.indexOf('View(DuotoneRecuoView.self)') < swift.indexOf('View(DuotoneQuadrosView.self)'), 'a de omissão continua a do recuo');
+  const registo = swift.slice(swift.indexOf('struct QuadrosDaCamada: Record'));
+  const campos = [...registo.slice(0, registo.indexOf('}')).matchAll(/@Field var (\w+):/g)].map((m) => m[1]).sort();
+  assert.deepEqual(campos, Object.keys(q.disco).sort(), 'os campos do registo são os do JavaScript');
+  assert.match(swift, /let inicio = layer\.convertTime\(CACurrentMediaTime\(\), from: nil\) - decorrido/);
+  assert.match(swift, /guard decorrido < duracao else \{ return \}/);
+  assert.match(swift, /Self\.animacao\("opacity", tempos: q\.temposDaOpacidade, valores: q\.opacidade/);
+  assert.match(swift, /Self\.animacao\("transform\.translation\.x", tempos: q\.temposDoX, valores: q\.x/);
+  assert.match(swift, /a\.isRemovedOnCompletion = true/);
+  assert.match(ler('modules/duotone-capa/index.ts'), /nativo\?\.ViewPrototypes\?\.DuotoneCapa_DuotoneQuadrosView/);
 });
 
 caso('iPhone: a Ocultação conta-se, e o tom espera por ela', () => {

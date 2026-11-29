@@ -113,6 +113,8 @@ caso('a primeira abertura não roda uma capa parada nem monta as letras', () => 
     '../hooks/useReducedMotion': { useReducedMotion: () => reduzido }, './LyricsView': { LyricsView: 'Lyrics' },
     '../lib/lyricsCubeGesture': carregar('src/lib/lyricsCubeGesture.ts'),
     '../lib/capaFlutuante3D': carregar('src/lib/capaFlutuante3D.ts'), '../lib/capaGrande': carregar('src/lib/capaGrande.ts'),
+    // Sem a vista do Core Animation (A8): as laterais como num binário antigo.
+    '../../modules/duotone-capa': { QuadrosNativos: null },
   }, a.globais);
   const props = { track: { source: 'youtube', sourceId: 'a' }, size: 320, front: 'capa', showLyrics: false, aVista: true,
     onChange(v) { props.showLyrics = v; } };
