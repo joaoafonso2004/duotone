@@ -217,7 +217,8 @@ const styles = StyleSheet.create({
   titulo: { ...type.title, textAlign: 'center', marginTop: spacing.md },
   meta: { textAlign: 'center' },
   accoes: { flexDirection: 'row', alignItems: 'center', gap: spacing.xl, marginTop: spacing.sm },
-  redondo: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  // Os mesmos círculos da playlist e das Liked Songs (28/11, E7): 48, com o rebordo.
+  redondo: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong },
   barra: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   fundoDaBarra: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.bg },
   tituloDaBarra: { ...type.body, position: 'absolute', left: 64, right: 64, height: 36, lineHeight: 36, textAlign: 'center', fontWeight: '700' },

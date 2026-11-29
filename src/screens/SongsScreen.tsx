@@ -9,7 +9,6 @@ import { displayArtist } from '../lib/artistName';
 import { useFocusEffect, useNavigation, useScrollToTop } from '@react-navigation/native';
 import { useDestinos } from '../navigation/destinos';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import {
   ActivityIndicator,
@@ -38,6 +37,7 @@ import { useSaved } from '../state/saved';
 import { hapticSelection } from '../lib/haptics';
 import { usePlayer } from '../state/player';
 import { BrilhoDoEcra } from '../components/BrilhoDoEcra';
+import { PlayDeMetal } from '../components/PlayDeMetal';
 import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
@@ -252,21 +252,12 @@ export function SongsScreen() {
     <View>
       {avisosDoTopo}
           {!selectMode && sortedTracks.length > 0 && (
+            // O Play e o Shuffle como os da playlist e do álbum (28/11, E7 da
+            // análise do iPhone): o play de metal ao centro e o shuffle num círculo.
+            // Eram duas pílulas largas, a única lista com outra forma.
             <View style={styles.actionRow}>
-              <Pressable
-                style={styles.playButton}
-                onPress={() => void tocarLista(sortedTracks, ligado, inteligente, ORIGEM_GUARDADAS)}
-              >
-                <LinearGradient
-                  colors={theme.gradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.buttonGradient}
-                >
-                  <Ionicons name="play" size={18} color={theme.textColorOnGradient} />
-                  <Text style={[styles.buttonTextPlay, { color: theme.textColorOnGradient }]}>Play</Text>
-                </LinearGradient>
-              </Pressable>
+              <PlayDeMetal lado={60} label="Play Liked Songs"
+                onPress={() => void tocarLista(sortedTracks, ligado, inteligente, ORIGEM_GUARDADAS)} />
 
               <Pressable
                 style={[
@@ -296,10 +287,6 @@ export function SongsScreen() {
                   size={20}
                   color={ligado && !inteligente ? theme.color : colors.text}
                 />
-                <Text style={[
-                  styles.buttonTextShuffle,
-                  ligado && !inteligente && { color: theme.color },
-                ]}>{inteligente ? 'Smart' : 'Shuffle'}</Text>
               </Pressable>
             </View>
           )}
@@ -544,45 +531,23 @@ const styles = StyleSheet.create({
   },
   actionRow: {
     flexDirection: 'row',
-    gap: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xl,
     paddingHorizontal: spacing.xl,
     marginBottom: spacing.lg,
   },
-  playButton: {
-    flex: 1,
-    height: 48,
-    borderRadius: radii.xl,
-    overflow: 'hidden',
-  },
-  buttonGradient: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  buttonTextPlay: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
   shuffleButton: {
-    flex: 1,
+    width: 48,
     height: 48,
-    borderRadius: radii.xl,
+    borderRadius: 24,
     // O brilho do modo inteligente estica-se por este botao; e o raio daqui
     // que lhe da a forma.
     overflow: 'hidden',
-    backgroundColor: colors.surfaceHigh,
-    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  buttonTextShuffle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
   },
 });
