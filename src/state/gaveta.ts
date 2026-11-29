@@ -47,11 +47,24 @@ type Estado = {
   aberturas: number;
   /** O editor de cenas: uma nova (`pecaId` null) ou a de uma peça. */
   cenaAEditar: { pecaId: string | null; cena: Cena } | null;
+  /**
+   * A app recortada com os cantos do ecrã (28/11, A2 da análise do iPhone): só
+   * enquanto a gaveta está aberta ou a mexer. Um `overflow` com raio sobre a app
+   * inteira, sempre, obriga o Core Animation a desenhá-la fora do ecrã e a
+   * recortá-la em cada fotograma em que algo mexe (o scroll, os voos, o vidro).
+   */
+  recorte: boolean;
 };
 
 export const useGaveta = create<Estado>(() => ({
   gaveta: null, carregada: false, aberta: false, editar: false, escolhida: null, acrescentar: false, aberturas: 0, cenaAEditar: null,
+  recorte: false,
 }));
+
+/** O dedo começou a abrir ou a fechar a gaveta: a app passa a ter os cantos. */
+export function ligarRecorte(): void {
+  if (!useGaveta.getState().recorte) useGaveta.setState({ recorte: true });
+}
 
 let gravacao: Promise<void> = Promise.resolve();
 
@@ -96,7 +109,7 @@ export function abrirGaveta(dados: () => DadosDaPrimeira, o: { velocidade?: numb
   // Aberta uma vez, já se sabe que existe: a linha de luz e o ponto saem.
   marcarGavetaVista();
   const s = useGaveta.getState();
-  useGaveta.setState({ aberta: true, aberturas: s.aberta ? s.aberturas : s.aberturas + 1 });
+  useGaveta.setState({ aberta: true, recorte: true, aberturas: s.aberta ? s.aberturas : s.aberturas + 1 });
   pedirFluidez(900);
   Animated.spring(aberturaDaGaveta, {
     toValue: 1, useNativeDriver: true, ...molaIOS(0.5, 0.86),
@@ -112,7 +125,10 @@ export function fecharGaveta(o: { velocidade?: number; largura?: number } = {}):
   Animated.spring(aberturaDaGaveta, {
     toValue: 0, useNativeDriver: true, ...molaIOS(0.42, 0.92),
     velocity: o.velocidade && o.largura ? o.velocidade / o.largura : 0,
-  }).start();
+  }).start(({ finished }) => {
+    // Fechada de vez: sem os cantos (A2). Interrompida por outra abertura, ficam.
+    if (finished && !useGaveta.getState().aberta) useGaveta.setState({ recorte: false });
+  });
 }
 
 /**

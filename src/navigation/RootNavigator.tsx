@@ -34,7 +34,7 @@ import { Animated, StyleSheet, View, ActivityIndicator, useWindowDimensions } fr
 import { veuDoFundo } from '../state/transicaoDoLeitor';
 import { Gaveta } from '../components/Gaveta';
 import { BordaDaGaveta, CosturaDaGaveta, VeuDaGaveta } from '../components/BordaDaGaveta';
-import { aberturaVista, larguraDaGaveta, useEcraAtual } from '../state/gaveta';
+import { aberturaVista, larguraDaGaveta, useEcraAtual, useGaveta } from '../state/gaveta';
 import { raioDosCantosDoEcra } from '../lib/gaveta';
 import { initialWindowMetrics } from 'react-native-safe-area-context';
 import { HandoffBanner } from '../components/HandoffBanner';
@@ -434,6 +434,23 @@ async function openNotification(target: NotificationTarget) {
   else irParaNoIphone({ tipo: 'social' });
 }
 
+/**
+ * A app que desliza com a gaveta (6.0.4), recortada com os cantos do ecrã só
+ * enquanto a gaveta está aberta ou a mexer (28/11, A2 da análise do iPhone).
+ * Sozinho a ouvir o `recorte`: ligá-lo não volta a desenhar a navegação (os
+ * filhos chegam já feitos).
+ */
+function RecorteDaGaveta({ raio, deslize, children }: {
+  raio: number; deslize: Animated.AnimatedInterpolation<number>; children: React.ReactNode;
+}) {
+  const recorte = useGaveta((s) => s.recorte);
+  return (
+    <Animated.View style={[{ flex: 1, transform: [{ translateX: deslize }] }, recorte ? { overflow: 'hidden', borderRadius: raio } : null]}>
+      {children}
+    </Animated.View>
+  );
+}
+
 export function RootNavigator() {
   const session = useAuth((s) => s.session);
   const offlineUserId=useAuth(s=>s.offlineUserId);
@@ -517,7 +534,7 @@ export function RootNavigator() {
             {/* Sem zoom por trás do leitor (16/11, João): a app de trás já não
                 encolhe quando ele abre nem cresce quando fecha -- só escurece
                 (o véu de baixo). Encolhida, deixava ver o que estava por trás. */}
-            <Animated.View style={{ flex: 1, overflow: 'hidden', borderRadius: gaveta.raio, transform: [{ translateX: gaveta.deslize }] }}>
+            <RecorteDaGaveta raio={gaveta.raio} deslize={gaveta.deslize}>
             {/* O fundo das páginas (a imagem desfocada, a camada escura e a cor da
                 música): o mesmo que a barra de cima delas tapa ao rolar. */}
             <FundoDasPaginas />
@@ -558,7 +575,7 @@ export function RootNavigator() {
             {/* A linha de luz na borda da Home, até a gaveta se abrir (6.0.4). */}
             <CosturaDaGaveta />
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: veuDoFundo }]} />
-            </Animated.View>
+            </RecorteDaGaveta>
             {/* O leitor contém o motor: se rebentar, volta a montar sozinho
                 (e a faixa retoma), sem aviso por cima da app. */}
             {/* O mini-player desliza com a Home quando a gaveta abre. */}

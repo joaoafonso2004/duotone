@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PanGestureHandler, State, type PanGestureHandlerStateChangeEvent } from 'react-native-gesture-handler';
 import { usePlayer } from '../state/player';
 import {
-  aberturaDaGaveta, abrirGaveta, dedoDaGaveta, fecharGaveta, garantirPrimeira, largarGaveta, larguraDaGaveta, useEcraAtual, useGaveta,
+  aberturaDaGaveta, abrirGaveta, dedoDaGaveta, fecharGaveta, garantirPrimeira, largarGaveta, larguraDaGaveta, ligarRecorte, useEcraAtual, useGaveta,
 } from '../state/gaveta';
 import { carregarDescoberta, marcarEmpurrada, useDescoberta } from '../state/descobertaDaGaveta';
 import { useAbertura } from '../state/abertura';
@@ -33,6 +33,7 @@ function useGestoDeAbrir(largura: number) {
   const aoMudar = useCallback((e: PanGestureHandlerStateChangeEvent) => {
     const { state, oldState, translationX, velocityX } = e.nativeEvent;
     if (state === State.ACTIVE) {
+      ligarRecorte();
       largar.current?.();
       largar.current = segurarFluidez(900);
       hapticSelection();
@@ -121,6 +122,7 @@ export function VeuDaGaveta({ largura, deslize, visto, raio }: {
   const aoMudar = useCallback((e: PanGestureHandlerStateChangeEvent) => {
     const { state, oldState, translationX, velocityX } = e.nativeEvent;
     if (state === State.ACTIVE) {
+      ligarRecorte();
       largar.current?.();
       largar.current = segurarFluidez(900);
       return;

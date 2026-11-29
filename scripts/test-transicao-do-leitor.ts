@@ -125,7 +125,9 @@ caso('as ligações: 120 Hz, a app de trás, o gesto e a pose', () => {
   // Sem zoom por trás do leitor (16/11, João): a app de trás só desliza com a
   // gaveta, e já não encolhe quando o leitor abre -- encolhida, deixava ver a
   // gaveta por trás. Continua a escurecer.
-  assert.match(nav, /borderRadius: gaveta\.raio, transform: \[\{ translateX: gaveta\.deslize \}\] \}\}>/, 'a app de trás não encolhe');
+  // Desde 28/11 (A2) o recorte com os cantos só existe com a gaveta aberta ou a mexer (`RecorteDaGaveta`).
+  assert.match(nav, /<RecorteDaGaveta raio=\{gaveta\.raio\} deslize=\{gaveta\.deslize\}>/, 'a app de trás não encolhe');
+  assert.match(nav, /transform: \[\{ translateX: deslize \}\] \}, recorte \? \{ overflow: 'hidden', borderRadius: raio \} : null\]/, 'só desliza, e os cantos só com a gaveta');
   assert.doesNotMatch(nav, /scale: escalaDoFundo|raioDoFundo/, 'nem ganha o raio do leitor');
   assert.match(nav, /opacity: veuDoFundo/, 'e escurece');
   const leitor = ler('src/components/PlayerRoot.tsx');
