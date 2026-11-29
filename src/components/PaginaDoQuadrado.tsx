@@ -1,5 +1,5 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
 import { CASCATA, entradaDaLinha, ESPERA_MAXIMA_MS, pedirVoo } from '../lib/vooDoQuadrado';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -63,16 +63,37 @@ export function PaginaDoQuadrado({ voo, navigation, children }: {
     return () => { parar?.(); clearTimeout(prazo); };
   }, [navigation]);
 
-  useEffect(() => {
-    if (fase !== 'aberta') return;
-    // Acende de uma vez, por baixo da camada que ainda a tapa toda; é a camada que
-    // se apaga por cima (26/11). Eram as duas a fundir-se ao mesmo tempo, e a meio
-    // via-se o fundo através das duas: o piscar ao pousar a capa.
+  // Acende de uma vez, por baixo da camada que ainda a tapa toda; é a camada que
+  // se apaga por cima (26/11). Eram as duas a fundir-se ao mesmo tempo, e a meio
+  // via-se o fundo através das duas: o piscar ao pousar a capa. Uma vez só.
+  const acendeu = useRef(fase !== 'a-entrar');
+  const acender = useCallback(() => {
+    if (acendeu.current) return;
+    acendeu.current = true;
     opacidade.setValue(1);
     // E as linhas entram em cascata no mesmo instante (item 3 do plano de 25/11).
     pedirFluidez(CASCATA.duracaoMs + 100);
     Animated.timing(cascata, { toValue: 1, duration: CASCATA.duracaoMs, easing: Easing.linear, useNativeDriver: true }).start();
-  }, [fase, opacidade, cascata]);
+  }, [opacidade, cascata]);
+
+  /**
+   * A página diz que está pronta no próprio commit (29/11, E5: abrir um artista
+   * ficava em preto). Era no `onLayout`, um evento que volta ao JavaScript depois
+   * de o nativo a desenhar; e logo a seguir ao commit o JavaScript está a ler a
+   * biblioteca e a pesquisa do artista, por isso o aviso (e o acender, e a camada
+   * a apagar-se) ficava na fila atrás disso. No commit o layout já está feito. A
+   * camada responde já (`trocar`, que muda a fase), e a página acende aqui mesmo,
+   * sem esperar por outro desenho do React.
+   */
+  useLayoutEffect(() => {
+    marcarPaginaPronta(voo);
+    if (useVoos.getState().fases[voo] === 'aberta') acender();
+  }, [voo, acender]);
+
+  useEffect(() => {
+    if (fase !== 'aberta') return;
+    acender();
+  }, [fase, acender]);
 
   useEffect(() => {
     if (fase !== 'aberta' || !entrou) return;

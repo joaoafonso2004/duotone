@@ -221,8 +221,17 @@ caso('o círculo do artista vira a foto larga: começa no cartão, redondo, e po
 });
 caso('a página acende de uma vez por baixo da camada (o fundido das duas piscava)', () => {
   const pagina = ler('src/components/PaginaDoQuadrado.tsx');
-  assert.match(pagina, /if \(fase !== 'aberta'\) return;[\s\S]{0,400}opacidade\.setValue\(1\);/);
+  assert.match(pagina, /if \(fase !== 'aberta'\) return;\n\s+acender\(\);/);
+  assert.match(pagina, /if \(acendeu\.current\) return;\n\s+acendeu\.current = true;\n\s+opacidade\.setValue\(1\);/, 'de uma vez, e uma vez só');
   assert.doesNotMatch(pagina, /Animated\.timing\(opacidade/);
+});
+caso('E5 (29/11): a página diz que está pronta no commit, e não no onLayout que volta atrás da leitura do artista', () => {
+  const pagina = ler('src/components/PaginaDoQuadrado.tsx');
+  assert.match(pagina, /useLayoutEffect\(\(\) => \{\n\s+marcarPaginaPronta\(voo\);\n\s+if \(useVoos\.getState\(\)\.fases\[voo\] === 'aberta'\) acender\(\);\n\s+\}, \[voo, acender\]\);/);
+  // A camada muda a fase no próprio aviso: a página acende no mesmo commit.
+  const camada = ler('src/components/CamadaDoQuadrado.tsx');
+  assert.match(camada, /if \(d\.paginaPronta\) trocar\(id\);/);
+  assert.match(camada, /a\.trocou = true;\n\s+mudarFase\(id, 'aberta'\);/);
 });
 caso('a seta: a pilha sabe que sai sem animação antes do goBack', () => {
   const pagina = ler('src/components/PaginaDoQuadrado.tsx');
