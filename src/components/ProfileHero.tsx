@@ -167,10 +167,13 @@ export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,
 
   // Sem capa não há onde assentar: a identidade fica logo por baixo dos botões.
   const sobreposicao=cover?Math.round(alturaDaCapa*SOBREPOSICAO_DA_CAPA):0;
+  // E a caixa da capa encolhe aos botões (28/11, E11 da análise do iPhone): sem capa
+  // ficava um retângulo preto de ~300 pt por cima do avatar.
+  const alturaDaCaixa=cover?alturaDaCapa:(web?16:safe.top+8)+BOTAO_DE_VIDRO+16;
   return <View onLayout={web?(e=>setLargura(e.nativeEvent.layout.width)):undefined} style={{backgroundColor:colors.bg}}>
     {/* Primeiro, para ficar por baixo da capa e do nome; transborda para a secção seguinte e apaga-se lá. */}
     <CorDaCapaDoPerfil cover={cover} alturaDaCapa={alturaDaCapa}/>
-    <View style={{height:alturaDaCapa,overflow:'hidden'}}>
+    <View style={{height:alturaDaCaixa,overflow:'hidden'}}>
       <CapaDoPerfil cover={cover} recorte={recorte} rolagem={rolagem}/>
       {!botoesFora&&botoes}
     </View>
@@ -180,7 +183,7 @@ export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,
         <FriendAvatar avatarUrl={profile.profile.avatar_url} name={profile.profile.name} size={AVATAR}/>
       </View>
       <View style={[s.row,{gap:8,marginTop:12,maxWidth:'100%'}]}
-        onLayout={aoMedirNome?(e=>aoMedirNome(alturaDaCapa-sobreposicao+AVATAR+ANEL*2+12+e.nativeEvent.layout.height)):undefined}>
+        onLayout={aoMedirNome?(e=>aoMedirNome(alturaDaCaixa-sobreposicao+AVATAR+ANEL*2+12+e.nativeEvent.layout.height)):undefined}>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header"
           style={{fontSize:42,lineHeight:46,fontWeight:'800',letterSpacing:-1.2,color:colors.text,flexShrink:1}}>{profile.profile.name}</Text>
       </View>
