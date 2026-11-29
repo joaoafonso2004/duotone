@@ -2666,4 +2666,8 @@ export const FR: Readonly<Record<string, string>> = {
   "Add to your favourite artists": "Ajouter à vos artistes favoris",
   "Remove from your favourite artists": "Retirer de vos artistes favoris",
   "Go to artist, {0}": "Aller à l'artiste, {0}",
+  // A letra de exemplo na prévia da Customise (29/11, D da análise do iPhone).
+  "The line before, dimmed": "La ligne d'avant, atténuée",
+  "The line that's playing": "La ligne qui joue",
+  "and the next one, waiting": "et la suivante, qui attend",
 };

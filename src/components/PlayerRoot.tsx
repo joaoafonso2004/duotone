@@ -5,6 +5,7 @@ import { pausouDeForaHaPouco } from '../lib/pausaDeFora';
 import { CapaFlutuante3D } from './CapaFlutuante3D';
 import { CapaComLuas, LegendaDaPassagem, useLegendaDaPassagem } from './DuasLuas';
 import { CAPA_FLUTUANTE } from '../lib/capaFlutuante3D';
+import { LADO_DO_PLAY, MARGEM_DA_CAPA, RAIO_DA_CAPA, TETO_DA_CAPA } from '../lib/medidasDoLeitor';
 import { useMontagemDaCapa, type AnimacaoDaMontagem } from '../hooks/useMontagemDaCapa';
 import type { Track } from '../types';
 import { capaDeRecurso, desfoqueLeve } from '../lib/capaGrande';
@@ -1249,15 +1250,16 @@ export function PlayerRoot() {
   // A margem lateral da capa. Eram 64 -- 32 de cada lado -- e num iPhone é a
   // LARGURA que manda (W-64 = 329 contra H*0.42 = 358), por isso este número
   // era, na prática, o tamanho da capa. 48 dá-lhe mais dezasseis pontos e
-  // aproxima o enquadramento do que se vê nas outras apps de música.
-  const MARGEM_DA_CAPA = 48;
+  // aproxima o enquadramento do que se vê nas outras apps de música. Vive em
+  // `lib/medidasDoLeitor.ts`, com o teto, o raio e o play: a prévia da
+  // Customise desenha-se com os mesmos (D da análise de 28/11).
   const ART_FULL = capaInteira
     // A toda a largura: os 48 pt da margem e o teto de 42% da altura saem, e a
     // reserva dos controlos encolhe o que os três espaçadores do corpo davam a
     // mais (ver RESERVA_COM_A_CAPA_INTEIRA). Num ecrã baixo, ou com o texto
     // aumentado, encolhe como as outras.
     ? Math.min(W, Math.max(96, H - insets.top - insets.bottom - HEADER_H - RESERVA_COM_A_CAPA_INTEIRA * Math.min(fontScale, 1.4)))
-    : Math.min(W - MARGEM_DA_CAPA, H * 0.42,
+    : Math.min(W - MARGEM_DA_CAPA, H * TETO_DA_CAPA,
       Math.max(96, H - insets.top - insets.bottom - HEADER_H - RESERVA_DOS_CONTROLOS * Math.min(fontScale, 1.4)));
   // Com o Liquid Glass, a linha da música vive numa cápsula mais baixa, com
   // margens, e a capa é mais pequena e mais para dentro (28/11, `lib/vidroDaBase.ts`):
@@ -2024,7 +2026,7 @@ export function PlayerRoot() {
                 style={[styles.playBtn, ap.play === 'anel' && [styles.playAnel, { borderColor: corDosControlos }], ap.play === 'icone' && styles.playIcone, ap.play === 'metal' && styles.playMetal]}
               >
                 {/* O metal (23/11, de origem): o disco de metal escovado do PC, com o laço de luz. */}
-                <NoMetal ligado={ap.play === 'metal'} lado={62} aTocar={isPlaying}>
+                <NoMetal ligado={ap.play === 'metal'} lado={LADO_DO_PLAY} aTocar={isPlaying}>
                 {/* `trocar`: play e pause sao o mesmo botao, e cruzam-se no
                     sitio. Nao `pulsar`: quem carrega no play ja esta a olhar
                     para ele, nao precisa de aviso. */}
@@ -2746,7 +2748,7 @@ const styles = StyleSheet.create({
    * O `elevation` e para o Android; o resto e o iOS, que e onde isto se ve.
    */
   sombraDaCapa: {
-    borderRadius: 20,
+    borderRadius: RAIO_DA_CAPA,
     backgroundColor: '#000',
     shadowColor: '#000',
     shadowOpacity: 0.4,
@@ -2757,7 +2759,7 @@ const styles = StyleSheet.create({
   // O fio claro é só da capa plana (Simple). Na caixa 3D desenhava uma linha
   // branca à volta da face, que se lia como arestas esbranquiçadas (14/9).
   arestaDaCapa: {
-    borderRadius: 20,
+    borderRadius: RAIO_DA_CAPA,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.13)',
   },
@@ -2875,9 +2877,9 @@ const styles = StyleSheet.create({
   playBtn: {
     // Um pouco maior do que os 54 que eram: e o alvo principal do ecra e o
     // unico que se carrega sem olhar.
-    width: 62,
-    height: 62,
-    borderRadius: 31,
+    width: LADO_DO_PLAY,
+    height: LADO_DO_PLAY,
+    borderRadius: LADO_DO_PLAY / 2,
     backgroundColor: colors.text,
     alignItems: 'center',
     justifyContent: 'center',

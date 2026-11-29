@@ -390,6 +390,7 @@ const TESTES = [
   `${TS} scripts/test-marcas-das-playlists.ts`,
   `${TS} scripts/test-ordem-do-artista.ts`,
   `${TS} scripts/test-aparencia.ts`,
+  `${RESOLVER} scripts/test-previa-a-mexer.ts`,
   `${TS} scripts/test-customise-ao-vivo.ts`,
   `${TS} scripts/test-vidro-da-base.ts`,
   `${TS} scripts/test-salto-de-separador.ts`,

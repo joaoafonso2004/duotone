@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Image as ImagemRN, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Image as ImagemRN, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { EscolherIconeDaApp } from '../components/EscolherIconeDaApp';
@@ -23,10 +24,16 @@ import { usePresetsDaAparencia } from '../state/presetsDaAparencia';
 import { medirNoEcra } from '../state/vooDoQuadrado';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import {
-  BOTOES_DO_LEITOR, degradesDoPoster, emCinzento, ESTILOS_DA_CAPA, fonteDosTitulos, MAXIMO_DE_BOTOES, NOMES_DAS_SECOES, NOMES_DOS_BOTOES, olhoDaOrigem, TEMAS, veuDoLeitor,
+  BOTOES_DO_LEITOR, degradesDoPoster, emCinzento, ESTILOS_DA_CAPA, fonteDosTitulos, MAXIMO_DE_BOTOES, NOMES_DAS_SECOES, NOMES_DOS_BOTOES, olhoDaOrigem, tamanhoDasLetras, TEMAS, veuDoLeitor,
   type Aparencia, type BotaoDoLeitor, type EstiloDaCapa, type SecaoDaHome,
 } from '../lib/aparencia';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
+import { CAPA_FLUTUANTE, ondaSeno } from '../lib/capaFlutuante3D';
+import { LINHAS_DE_EXEMPLO, linhasDaLetraNaPrevia } from '../lib/letraDaPrevia';
+import { LADO_DO_PLAY, MARGEM_DA_CAPA, RAIO_DA_CAPA, TETO_DA_CAPA } from '../lib/medidasDoLeitor';
+import { appEstaVisivel, ouvirVisibilidade } from '../lib/appVisibility';
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import { lyricsCacheKey, useLyrics } from '../state/lyrics';
 import { displayArtist, tituloNoLeitor } from '../lib/artistName';
 import { rotuloDaOrigem } from '../lib/origemDaFila';
 import { raioDosCantosDoEcra } from '../lib/gaveta';
@@ -104,7 +111,7 @@ export function PersonalizarScreen({ navigation }: Props) {
     const mudou = (Object.keys(ap) as (keyof typeof ap)[]).find((k) => ap[k] !== anterior.current[k]);
     anterior.current = ap;
     const f = mudou ? ecraDaOpcao(mudou) : null;
-    if (f) { setFoco(f); if (f !== 'np') setDireita(f); }
+    if (f) { setFoco(f); if (f === 'home' || f === 'lista') setDireita(f); }
   }, [ap]);
   const capaAntes = useRef(capa);
   useEffect(() => { if (capaAntes.current !== capa) { capaAntes.current = capa; setFoco('np'); } }, [capa]);
@@ -425,7 +432,7 @@ const ALTURA_DA_MOLDURA = 270;
  * a barra, os controlos na cor escolhida e os botões de baixo com os nomes. Com a
  * música que está a tocar, ou um quadrado da cor do destaque.
  */
-function PreviaDoLeitor({ ap, capa, faixa }: { ap: Aparencia; capa: EstiloDaCapa; faixa: Track | null }) {
+function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; capa: EstiloDaCapa; faixa: Track | null; naLetra?: boolean }) {
   const { W, H, topo, raio } = useContext(MedidasDaPrevia);
   const arte = faixa?.artworkUrl ?? null;
   // O título limpo, como o leitor o mostra (o cru é o do vídeo: "Artista - Música ...").
@@ -446,11 +453,13 @@ function PreviaDoLeitor({ ap, capa, faixa }: { ap: Aparencia; capa: EstiloDaCapa
   const origem = rotuloDaOrigem(origemDaFila, { sugerida: false, doRadio: false });
   const aoCentro = ap.titulo === 'centro';
 
-  // As medidas do PlayerRoot: a capa W − 48 (no máximo 42 % da altura), 20 de ar
-  // por cima dela; a Full ocupa a largura toda. O resto, pelas frações do leitor
-  // num iPhone 17 Pro (o título a 64 %, a barra a 72,5 %, os controlos a 82,5 %,
-  // os botões a 93 %).
-  const ladoDaCapa = capa === 'full' ? W : Math.min(W - 48, H * 0.42);
+  // As medidas do PlayerRoot (`lib/medidasDoLeitor.ts`): a capa W − 48 (no máximo
+  // 42 % da altura), 20 de ar por cima dela; a Full ocupa a largura toda. O resto,
+  // pelas frações do leitor num iPhone 17 Pro (o título a 64 %, a barra a 72,5 %,
+  // os controlos a 82,5 %, os botões a 93 %).
+  const ladoDaCapa = capa === 'full' ? W : Math.min(W - MARGEM_DA_CAPA, H * TETO_DA_CAPA);
+  // A capa 3D a flutuar como no leitor, a 60 Hz e só com a Customise à frente.
+  const flutuacao = useFlutuacaoDaPrevia(capa === 'floating' && ap.flutuar && !naLetra);
   const topoDaCapa = topo + 44 + (capa === 'full' ? 0 : 20);
   const yTitulo = H * 0.64;
   const yBarra = H * 0.725;
@@ -460,7 +469,7 @@ function PreviaDoLeitor({ ap, capa, faixa }: { ap: Aparencia; capa: EstiloDaCapa
 
   const play = (() => {
     if (ap.play === 'metal') {
-      return <NoMetal ligado lado={62} aTocar><Ionicons name="pause" size={26} color={COR_DO_ICONE_NO_METAL} /></NoMetal>;
+      return <NoMetal ligado lado={LADO_DO_PLAY} aTocar><Ionicons name="pause" size={26} color={COR_DO_ICONE_NO_METAL} /></NoMetal>;
     }
     if (ap.play === 'icone') return <Ionicons name="pause" size={44} color={colors.text} />;
     return (
@@ -508,9 +517,14 @@ function PreviaDoLeitor({ ap, capa, faixa }: { ap: Aparencia; capa: EstiloDaCapa
           <Ionicons name="close" size={24} color={colors.text} />
         </View>
 
-        {/* A capa. */}
-        {poster ? null : (
+        {/* A capa, ou o verso dela com a letra (as opções das Lyrics). */}
+        {naLetra ? (
           <View style={{ position: 'absolute', top: topoDaCapa, left: (W - ladoDaCapa) / 2, width: ladoDaCapa, height: ladoDaCapa }}>
+            <VersoDaLetra lado={ladoDaCapa} raio={capa === 'full' ? 0 : capa === 'floating' ? 4 : RAIO_DA_CAPA}
+              uri={uri} tamanho={ap.tamanhoDasLetras} faixa={faixa} />
+          </View>
+        ) : poster ? null : (
+          <Animated.View style={{ position: 'absolute', top: topoDaCapa, left: (W - ladoDaCapa) / 2, width: ladoDaCapa, height: ladoDaCapa, transform: flutuacao }}>
             {capa === 'floating' ? (
               // A caixa 3D: a espessura à esquerda e em baixo (as arestas), e a face por cima.
               <View style={[StyleSheet.absoluteFill, styles.caixaDaCapa]}>
@@ -518,9 +532,9 @@ function PreviaDoLeitor({ ap, capa, faixa }: { ap: Aparencia; capa: EstiloDaCapa
                 {uri ? <Image source={{ uri }} style={[StyleSheet.absoluteFill, { borderRadius: 4 }]} contentFit="cover" />
                   : <View style={[StyleSheet.absoluteFill, { borderRadius: 4, backgroundColor: corDoTema }]} />}
               </View>
-            ) : uri ? <Image source={{ uri }} style={[StyleSheet.absoluteFill, { borderRadius: capa === 'full' ? 0 : 20 }]} contentFit="cover" />
-              : <View style={[StyleSheet.absoluteFill, { borderRadius: capa === 'full' ? 0 : 20, backgroundColor: corDoTema }]} />}
-          </View>
+            ) : uri ? <Image source={{ uri }} style={[StyleSheet.absoluteFill, { borderRadius: capa === 'full' ? 0 : RAIO_DA_CAPA }]} contentFit="cover" />
+              : <View style={[StyleSheet.absoluteFill, { borderRadius: capa === 'full' ? 0 : RAIO_DA_CAPA, backgroundColor: corDoTema }]} />}
+          </Animated.View>
         )}
 
         {/* O título e o artista, com o coração e as reticências (à esquerda, os dois à direita). */}
@@ -549,7 +563,7 @@ function PreviaDoLeitor({ ap, capa, faixa }: { ap: Aparencia; capa: EstiloDaCapa
             <Ionicons name={icone} size={tamanho} color={cor} />
           </View>
         ))}
-        <View style={{ position: 'absolute', top: yControlos - 31, left: W / 2 - 31, width: 62, height: 62, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ position: 'absolute', top: yControlos - LADO_DO_PLAY / 2, left: W / 2 - LADO_DO_PLAY / 2, width: LADO_DO_PLAY, height: LADO_DO_PLAY, alignItems: 'center', justifyContent: 'center' }}>
           {play}
         </View>
 
@@ -568,13 +582,77 @@ function PreviaDoLeitor({ ap, capa, faixa }: { ap: Aparencia; capa: EstiloDaCapa
   );
 }
 
-export type EcraDaPrevia = 'np' | 'home' | 'lista';
+const SENO_DA_PREVIA = ondaSeno();
 
-/** Que ecrã mostra o que uma opção muda (null: nenhum, como o tamanho da letra das músicas). */
+/**
+ * O "Float" na prévia (D, 28/11): a mesma subida e descida da capa do leitor
+ * (`CAPA_FLUTUANTE`: a amplitude e o ciclo), à escala. A deriva (as inclinações)
+ * fica de fora: a prévia não leva 3D a sério, que no iPhone escondia a metade de
+ * trás (11/10). Sem pedir os 120 Hz (é um ciclo que nunca pára), e parada com
+ * Reduzir movimento, com a app escondida e com a Customise por baixo de outra página.
+ */
+function useFlutuacaoDaPrevia(ligada: boolean) {
+  const focada = useIsFocused();
+  const reduzido = useReducedMotion();
+  const [visivel, setVisivel] = useState(appEstaVisivel());
+  useEffect(() => ouvirVisibilidade(setVisivel), []);
+  const fase = useRef(new Animated.Value(0)).current;
+  const anda = ligada && focada && !reduzido && visivel;
+  useEffect(() => {
+    fase.setValue(0);
+    if (!anda) return undefined;
+    // Uma volta de 0 a 1 em ciclo, e a onda sai da interpolação (como no leitor:
+    // o loop recomeça no valor com que nasceu, e a onda vale o mesmo em 0 e em 1).
+    const a = Animated.loop(Animated.timing(fase, { toValue: 1, duration: CAPA_FLUTUANTE.cicloMs, easing: Easing.linear, useNativeDriver: true }));
+    a.start();
+    return () => a.stop();
+  }, [anda, fase]);
+  return useMemo(() => [
+    { translateY: fase.interpolate({ inputRange: SENO_DA_PREVIA.inputRange, outputRange: SENO_DA_PREVIA.outputRange.map((v) => v * CAPA_FLUTUANTE.amplitude) }) },
+  ], [fase]);
+}
+
+/**
+ * O verso da capa com a letra, como o leitor o mostra quando se vira (D, 28/11):
+ * a capa desfocada por trás, o véu, e três linhas no tamanho escolhido, a que toca
+ * acesa e as outras a 40 %, com a de agora a 28 % da altura (o `LyricsView`). A
+ * letra da música quando já está em memória; senão, as de exemplo.
+ */
+function VersoDaLetra({ lado, raio, uri, tamanho, faixa }: {
+  lado: number; raio: number; uri: string | null; tamanho: Aparencia['tamanhoDasLetras']; faixa: Track | null;
+}) {
+  const chave = faixa ? lyricsCacheKey(faixa) : null;
+  const entrada = useLyrics((s) => (chave ? s.entries[chave] : undefined));
+  // A posição de quando se abriu, sem a seguir: a prévia não se redesenha a cada segundo.
+  const linhas = useMemo(
+    () => linhasDaLetraNaPrevia(entrada, usePlayer.getState().positionMs) ?? LINHAS_DE_EXEMPLO,
+    [entrada],
+  );
+  const t = tamanhoDasLetras(tamanho).linha;
+  // O LyricsView: 22 por cima e 16 por baixo, e a linha de agora a 28 % do resto.
+  const alturaDaLetra = lado - 22 - 16;
+  const topo = 22 + alturaDaLetra * 0.28 - (t.lineHeight + 18);
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.versoDaLetra, { borderRadius: raio }]}>
+      {uri ? <Image source={{ uri }} blurRadius={30} contentFit="cover" style={[StyleSheet.absoluteFill, { opacity: 0.6, transform: [{ scale: 1.12 }] }]} /> : null}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,8,15,0.5)' }]} />
+      <View style={{ position: 'absolute', left: 24, right: 24, top: topo }}>
+        {linhas.map((linha, i) => (
+          <Text key={i} numberOfLines={2} style={[styles.linhaDaLetra, t, { opacity: i === 1 ? 1 : 0.4 }]}>{linha}</Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** `letra`: o leitor virado para o verso da capa (as opções das Lyrics). */
+export type EcraDaPrevia = 'np' | 'letra' | 'home' | 'lista';
+
+/** Que ecrã mostra o que uma opção muda. As da letra viram o leitor para o verso (D, 28/11). */
 function ecraDaOpcao(k: keyof Aparencia): EcraDaPrevia | null {
   if (k === 'listas') return 'lista';
   if (k === 'fundoApp' || k === 'rotulos' || k === 'vidro' || k === 'opacidadeDoVidro' || k === 'desfocadoDoVidro' || k === 'fundoDaMusica' || k === 'secoesDaHome' || k === 'escondidasDaHome') return 'home';
-  if (k === 'tamanhoDasLetras' || k === 'abrirNasLetras' || k === 'molaNaLetra') return null;
+  if (k === 'tamanhoDasLetras' || k === 'abrirNasLetras' || k === 'molaNaLetra') return 'letra';
   return 'np';
 }
 
@@ -604,8 +682,8 @@ export function PreviaAoVivo({ ap, capa, foco, direita, aoEscolher }: {
     // que pousasse nela não rolava a página. Só o seletor e o "Next song" tocam.
     <View style={styles.aoVivo} pointerEvents="box-none">
       <View style={styles.molduras} pointerEvents="none">
-        <MolduraDaPrevia acesa={foco === 'np'}><PreviaDoLeitor ap={ap} capa={capa} faixa={faixa} /></MolduraDaPrevia>
-        <MolduraDaPrevia acesa={foco !== 'np'}><PreviaDaApp ap={ap} ecra={direita} faixa={faixa} faixas={faixas} /></MolduraDaPrevia>
+        <MolduraDaPrevia acesa={foco === 'np' || foco === 'letra'}><PreviaDoLeitor ap={ap} capa={capa} faixa={faixa} naLetra={foco === 'letra'} /></MolduraDaPrevia>
+        <MolduraDaPrevia acesa={foco === 'home' || foco === 'lista'}><PreviaDaApp ap={ap} ecra={direita} faixa={faixa} faixas={faixas} /></MolduraDaPrevia>
       </View>
       {/* O ecrã da direita: o seletor em texto (28/11, E6); o "Next song" é uma ação. */}
       <View style={styles.chipsDaPrevia} pointerEvents="box-none">
@@ -893,7 +971,10 @@ const styles = StyleSheet.create({
   feitoDoLeitor: { width: '40%', height: '100%', backgroundColor: colors.text },
   temposDoLeitor: { position: 'absolute', left: 24, right: 24, flexDirection: 'row', justifyContent: 'space-between' },
   tempoDoLeitor: { fontSize: 12, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
-  playDoLeitor: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center' },
+  playDoLeitor: { width: LADO_DO_PLAY, height: LADO_DO_PLAY, borderRadius: LADO_DO_PLAY / 2, alignItems: 'center', justifyContent: 'center' },
+  // O verso da capa (ArtworkLyricsCube e LyricsView): o fundo, o véu e as linhas.
+  versoDaLetra: { backgroundColor: '#16161d', overflow: 'hidden' },
+  linhaDaLetra: { color: '#fff', fontWeight: '700', paddingVertical: 9 },
   botoesDoLeitor: { position: 'absolute', flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center' },
   nomeDoBotao: { fontSize: 11, fontWeight: '600', color: colors.textTertiary },
   // A app à escala (D, 28/11).

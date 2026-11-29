@@ -87,8 +87,8 @@ caso('o fundo da música: a cor da capa a lavar o topo, por baixo das páginas',
 caso('a pré-visualização ao vivo fica presa em cima, com dois ecrãs, e não muda a música', () => {
   const p = ler('src/screens/PersonalizarScreen.tsx');
   assert.match(p, /fixo=\{<PreviaAoVivo ap=\{ap\} capa=\{capa\} foco=\{foco\} direita=\{direita\}/);
-  assert.match(p, /<MolduraDaPrevia acesa=\{foco === 'np'\}><PreviaDoLeitor ap=\{ap\} capa=\{capa\} faixa=\{faixa\} \/><\/MolduraDaPrevia>/);
-  assert.match(p, /<MolduraDaPrevia acesa=\{foco !== 'np'\}><PreviaDaApp ap=\{ap\} ecra=\{direita\} faixa=\{faixa\} faixas=\{faixas\} \/><\/MolduraDaPrevia>/);
+  assert.match(p, /<MolduraDaPrevia acesa=\{foco === 'np' \|\| foco === 'letra'\}><PreviaDoLeitor ap=\{ap\} capa=\{capa\} faixa=\{faixa\} naLetra=\{foco === 'letra'\} \/><\/MolduraDaPrevia>/);
+  assert.match(p, /<MolduraDaPrevia acesa=\{foco === 'home' \|\| foco === 'lista'\}><PreviaDaApp ap=\{ap\} ecra=\{direita\} faixa=\{faixa\} faixas=\{faixas\} \/><\/MolduraDaPrevia>/);
   assert.match(p, /usePlayer\.getState\(\)\.upcomingQueue\(\)\.slice\(0, 4\)/, 'as próximas pela upcomingQueue');
   // Só o corpo da PreviaAoVivo: as prévias de baixo desenham o ícone do seguinte (play-skip-forward, D 28/11).
   assert.doesNotMatch(p.slice(p.indexOf('function PreviaAoVivo'), p.indexOf('function MolduraDaPrevia')), /\.next\(\)|playTrack|skip/, '"Next song" não mexe no que toca');
