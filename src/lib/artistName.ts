@@ -452,6 +452,47 @@ function primeiroDaLista(nome: string, vocabulario: Vocabulario): string {
 }
 
 /**
+ * Os artistas de um nome mostrado, um a um (30/11, o João: "DaBoii, OHGEESY,
+ * Fenix Flexin" abria uma página só para os três, com a única música que têm
+ * juntos). A lista mostra-se inteira no sítio do artista, cada nome leva à
+ * página dele, e a música entra no grupo de cada um (`agruparPorArtista`).
+ *
+ * A vírgula continua a não cortar no `artistaPrincipal`: aqui corta-se, mas
+ * cola-se de volta o pedaço que começa por "The" e não é ele próprio um artista
+ * que já se viu (`Tyler, The Creator` fica inteiro, `Drake, The Weeknd` são
+ * dois), e dois pedaços que juntos são um nome conhecido. Um nome inteiro
+ * conhecido com segurança não se corta.
+ */
+export function artistasDoNome(
+  nome: string | null | undefined,
+  vocabulario: Vocabulario = vocabularioAprendido(),
+): string[] {
+  const inteiro = (nome ?? '').trim();
+  if (!inteiro) return [];
+  if (!inteiro.includes(',') || conhecidoComSeguranca(inteiro, vocabulario)) return [inteiro];
+  const visto = (n: string) => conhecidoComSeguranca(n, vocabulario) || vocabulario.porChave.has(chaveDeArtista(n));
+  const fora: string[] = [];
+  for (const pedaco of inteiro.split(',').map((p) => p.trim()).filter(Boolean)) {
+    const anterior = fora[fora.length - 1];
+    const junto = anterior ? `${anterior}, ${pedaco}` : '';
+    if (anterior && (conhecidoComSeguranca(junto, vocabulario) || (/^the\s/i.test(pedaco) && !visto(pedaco)))) {
+      fora[fora.length - 1] = junto;
+    } else fora.push(pedaco);
+  }
+  return fora.length > 1 ? fora : [inteiro];
+}
+
+/** Se a faixa é (também) deste artista: um dos nomes da lista tem esta chave. */
+export function eDoArtista(
+  t: { source?: string; title: string; artist: string | null },
+  chave: string,
+  vocabulario: Vocabulario = vocabularioAprendido(),
+): boolean {
+  if (!chave) return false;
+  return artistasDoNome(displayArtist(t, vocabulario), vocabulario).some((n) => chaveDeArtista(n) === chave);
+}
+
+/**
  * Alguns uploads omitem os espaços do separador: `Artista-Música`.
  *
  * Não se pode cortar cegamente no primeiro hífen, porque `Song-Remix` e
@@ -961,11 +1002,16 @@ export function agruparPorArtista<T extends FaixaParaAprender>(
   const grupos = new Map<string, GrupoDeArtista<T>>();
 
   for (const faixa of faixas) {
-    const nome = displayArtist(faixa, vocabulario);
-    const chave = chaveDeArtista(nome) || nome.toLowerCase();
-    const grupo = grupos.get(chave);
-    if (grupo) grupo.faixas.push(faixa);
-    else grupos.set(chave, { nome, chave, faixas: [faixa] });
+    // Uma lista ("DaBoii, OHGEESY, Fenix Flexin") entra no grupo de cada um
+    // (30/11): era um cartão só, com a página dos três.
+    const mostrado = displayArtist(faixa, vocabulario);
+    const nomes = artistasDoNome(mostrado, vocabulario);
+    for (const nome of nomes.length ? nomes.slice(0, 6) : [mostrado]) {
+      const chave = chaveDeArtista(nome) || nome.toLowerCase();
+      const grupo = grupos.get(chave);
+      if (grupo) { if (grupo.faixas[grupo.faixas.length - 1] !== faixa) grupo.faixas.push(faixa); }
+      else grupos.set(chave, { nome, chave, faixas: [faixa] });
+    }
   }
 
   return [...grupos.values()].sort(

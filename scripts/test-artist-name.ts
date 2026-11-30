@@ -3,6 +3,8 @@ import {
   aprenderComABiblioteca,
   aprenderVocabulario,
   artistaPrincipal,
+  artistasDoNome,
+  eDoArtista,
   canonizar,
   chaveDeArtista,
   displayArtist,
@@ -421,6 +423,28 @@ console.log('\no artista e o título no sítio certo');
   // artista conhecido.
   eq('"Tyler, The Creator" fica inteiro', displayArtist({ source: 'youtube', title: 'Tyler, The Creator - EARFQUAKE', artist: 'Uploads' }, voc), 'Tyler, The Creator');
   eq('ao contrário, de verdade, continua a trocar', displayArtist({ source: 'youtube', title: 'Uma Musica Qualquer - Timeless', artist: 'Uploads' }, voc), 'Timeless');
+}
+
+{
+  console.log('\nvários artistas, cada um com a sua página (30/11)');
+  const voc = aprenderVocabulario([]);
+  const nomes = (n: string) => artistasDoNome(n, voc).join(' | ');
+  eq('a lista corta-se', nomes('DaBoii, OHGEESY, Fenix Flexin'), 'DaBoii | OHGEESY | Fenix Flexin');
+  eq('"Tyler, The Creator" fica inteiro', nomes('Tyler, The Creator'), 'Tyler, The Creator');
+  eq('numa lista também', nomes('Tyler, The Creator, Kali Uchis'), 'Tyler, The Creator | Kali Uchis');
+  eq('"The Weeknd" é um artista e não o fim de outro nome', nomes('Drake, The Weeknd'), 'Drake | The Weeknd');
+  eq('sem vírgula fica como está', nomes('Lil Uzi Vert'), 'Lil Uzi Vert');
+  eq('vazio não dá nomes', artistasDoNome('', voc).length, 0);
+  const crestside = { source: 'youtube', sourceId: 'crest', title: 'Crestside (Remix) (Official Video) (ft. Slimmy B)', artist: 'DaBoii, OHGEESY, Fenix Flexin' };
+  const doDaBoii = { source: 'youtube', sourceId: 'outra', title: 'Outra Musica', artist: 'DaBoii' };
+  const grupos = agruparPorArtista([crestside, doDaBoii]);
+  const de = (chave: string) => grupos.find((g) => g.chave === chave)?.faixas.length ?? 0;
+  eq('o DaBoii tem as duas', de('daboii'), 2);
+  eq('o OHGEESY tem a de todos', de('ohgeesy'), 1);
+  eq('o Fenix Flexin também', de('fenix flexin'), 1);
+  check('e não há um cartão dos três', !grupos.some((g) => g.chave === 'daboii ohgeesy fenix flexin'));
+  check('a página do OHGEESY aceita-a', eDoArtista(crestside, 'ohgeesy', voc));
+  check('a de outro não', !eDoArtista(crestside, 'slimmy b', voc));
 }
 
 console.log(mau === 0 ? '\n  Todos os casos passaram.\n' : `\n  ${mau} caso(s) a falhar.\n`);

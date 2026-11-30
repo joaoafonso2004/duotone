@@ -26,18 +26,29 @@ const chave = (t: Chaveavel) => `${t.source}:${t.sourceId}`;
 export const FOLGA_DA_DURACAO_S = 3;
 
 /**
+ * O que, entre parênteses, não faz de uma música outra (30/11, segunda volta):
+ * os convidados, quem produziu ("[Produced By Maaly Raw]", do Lil Uzi Vert) e as
+ * marcas do vídeo ("(Official Video)", "(Lyric Video)", "[Explicit]"), que o
+ * `tituloDaFaixa` só tira do fim e aqui podem estar a meio
+ * ("Crestside (Remix) (Official Video) (ft. Slimmy B)").
+ */
+const SEM_SER_OUTRA_MUSICA =
+  /^(?:(?:feat\.?|ft\.?|featuring|with)\s.*|(?:prod\.?|prod\s+by|produced\s+by)\s.*|(?:official\s+)?(?:music\s+|lyrics?\s+|hd\s+|4k\s+)?(?:video|audio|visuali[sz]er|lyrics?)|explicit|clean|official|hd|hq|4k)$/;
+
+/**
  * O título para ver se duas são a mesma música (30/11): sem acentos nem
- * maiúsculas, sem os convidados ("(feat. X)", "[with X]", "feat. X" no fim) e
- * sem pontuação. As versões ("Remix", "Live", "Slowed") ficam: são outra música.
- * Vazio quando não sobra nada para comparar (um título só com outros alfabetos).
+ * maiúsculas, sem o que está em `SEM_SER_OUTRA_MUSICA` (entre parênteses, ou
+ * "feat. X" e "prod. X" soltos no fim) e sem pontuação. As versões ("Remix",
+ * "Live", "Slowed") ficam: são outra música. Vazio quando não sobra nada para
+ * comparar (um título só com outros alfabetos).
  */
 export function tituloParaComparar(titulo: string): string {
   return String(titulo ?? '')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[([]\s*(?:feat\.?|ft\.?|featuring|with)\s[^()[\]]*[)\]]/g, ' ')
-    .replace(/\s(?:feat\.?|ft\.?|featuring)\s.*$/, ' ')
+    .replace(/[([]([^()[\]]*)[)\]]/g, (bloco, dentro: string) => (SEM_SER_OUTRA_MUSICA.test(dentro.trim()) ? ' ' : bloco))
+    .replace(/\s(?:feat\.?|ft\.?|featuring|prod\.?|produced\s+by)\s.*$/, ' ')
     .replace(/[^a-z0-9]+/g, '');
 }
 

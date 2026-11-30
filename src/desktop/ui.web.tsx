@@ -6,7 +6,7 @@ import React, { ReactNode, createContext, useCallback, useContext, useEffect, us
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { colors } from '../theme';
 import type { Track } from '../types';
-import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { artistasDoNome, displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { LIMIAR_ARRASTO_PX } from '../lib/reorder';
 import { BrilhoInteligente, EstrelaInteligente } from '../components/BrilhoInteligente';
 import { usePlayer } from '../state/player';
@@ -957,17 +957,42 @@ export function useProcurarAoLargar(): { arrasto: number | null; comecar: (event
  * linha perder o dela (ver o CLAUDE.md, "O movimento do PC").
  */
 function ArtistaDaLinha({ track }: { track: Track }) {
-  const nome = displayArtist(track);
-  const temArtista = !!nome && nome !== 'Unknown artist';
-  const { irPara } = useDestinos();
   return <View style={ui.colunaDoArtista}>
-    {temArtista
-      ? <P accessibilityRole="link" accessibilityLabel={`View ${nome}`} style={{ alignSelf: 'flex-start', maxWidth: '100%' } as any}
-          onPress={() => irPara({ tipo: 'artista', nome })}>
-          <Text numberOfLines={1} style={ui.trackSource} {...marcar('artista')}>{nome}</Text>
-        </P>
-      : <Text numberOfLines={1} style={ui.trackSource}>{nome}</Text>}
+    <ArtistasLigados nome={displayArtist(track)} style={ui.trackSource} />
   </View>;
+}
+
+/**
+ * Os artistas no sítio do artista, cada um a levar à página dele (30/11, o
+ * João): "DaBoii, OHGEESY, Fenix Flexin" era um link só, para uma página dos
+ * três com a única música que têm juntos. Os nomes vêm do `artistasDoNome`
+ * (que não parte o "Tyler, The Creator"); cada um é um `Text` com `onPress`
+ * dentro de uma linha só, e o RNW para o clique nele (a linha não toca). Sem
+ * artista ("Unknown artist") não é link nenhum. O realce de cada nome é CSS:
+ * `artista` dentro de uma linha, `artista-ligado` fora delas (`foraDaLinha`).
+ */
+export function ArtistasLigados({ nome, style, foraDaLinha = false, numberOfLines = 1, aoAbrir, aoEntrar, aoSair }: {
+  nome: string;
+  style?: any;
+  foraDaLinha?: boolean;
+  numberOfLines?: number;
+  /** Por omissão vai à página pelo `useDestinos`. */
+  aoAbrir?: (nome: string) => void;
+  aoEntrar?: () => void;
+  aoSair?: () => void;
+}) {
+  const { irPara } = useDestinos();
+  const temArtista = !!nome && nome !== 'Unknown artist';
+  if (!temArtista) return <Text numberOfLines={numberOfLines} style={style}>{nome}</Text>;
+  const abrir = aoAbrir ?? ((n: string) => irPara({ tipo: 'artista', nome: n }));
+  const nomes = artistasDoNome(nome);
+  return <Text numberOfLines={numberOfLines} style={style}>
+    {nomes.map((n, i) => <React.Fragment key={`${i}:${n}`}>
+      {i > 0 ? ', ' : null}
+      <Text accessibilityRole="link" accessibilityLabel={`View ${n}`} onPress={() => abrir(n)}
+        {...({ onMouseEnter: aoEntrar, onMouseLeave: aoSair } as any)} {...marcar(foraDaLinha ? 'artista-ligado' : 'artista')}>{n}</Text>
+    </React.Fragment>)}
+  </Text>;
 }
 
 /** As colunas por que uma tabela se pode ordenar carregando no cabeçalho. */

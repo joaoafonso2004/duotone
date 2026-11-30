@@ -57,7 +57,7 @@ function ensaiar(inicial) {
     '../../lib/shuffle': { trackKey: t => t.sourceId }, '../../lib/equalizer': { chaveDaFaixa: t => t.sourceId },
     '../PainelEqualizador.web': { PainelEqualizador: 'Equalizador' }, '../glitch/GlitchArtwork.web': { GlitchArtwork: 'Glitch' },
     '../estilos.web': { styles: {} }, '../tokens.web': { COR: {}, ESP: {}, ESTADO: {}, FONT: {}, RAIO: {}, TIPO: {} },
-    '../ui.web': { BotaoVoltar: 'Voltar', Artwork: 'Artwork', Dialog: 'Dialog', Empty: 'Empty', IconButton: 'IconButton', marcar: () => ({}), Page: 'Page', ui: {} },
+    '../ui.web': { ArtistasLigados: 'ArtistasLigados', BotaoVoltar: 'Voltar', Artwork: 'Artwork', Dialog: 'Dialog', Empty: 'Empty', IconButton: 'IconButton', marcar: () => ({}), Page: 'Page', ui: {} },
     '../FundoDaCapa.web': { FundoDaCapa: 'Fundo' },
     '../useCapaGrande.web': { useCapaGrande: () => null, preCarregarCapaGrande: noop },
     '../Ocultacao.web': { useCapaQueSai: () => null }, '../DuasLuas.web': { DuasLuas: 'Luas' },
@@ -69,7 +69,7 @@ function ensaiar(inicial) {
     '../../components/CoracaoAnimado': { CoracaoAnimado: 'Coracao' },
     '../../hooks/useCoracaoAoCarregar': { useCoracaoAoCarregar: () => ({}) },
     '../../hooks/useCorDoAmbiente': { useCorDoAmbiente: () => null },
-    '../../lib/artistName': { displayArtist: t => t.artist, tituloDaFaixa: t => t.title },
+    '../../lib/artistName': { displayArtist: t => t.artist, tituloDaFaixa: t => t.title, artistasDoNome: n => (n ? [n] : []) },
     '../../state/catalogoDeFaixas': { useCatalogoDeFaixas: sel => sel({ versao: 0 }), comCatalogo: t => t, garantirCatalogo: noop },
     '../../lib/frasesDosEstados': { FRASES_DOS_ESTADOS: { nadaATocar: { titulo: 'Nothing playing', corpo: 'Choose a song' } } },
   };

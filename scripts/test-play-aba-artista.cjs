@@ -101,7 +101,7 @@ const mocks = {
   '../state/theme': { useTheme: selector => selector({ theme: { gradient: ['#000', '#333'], color: '#fff' } }) },
   '../theme': { colors: {}, spacing: {}, radii: {}, type: {}, MINI_PLAYER_HEIGHT: 64 }, '../lib/haptics': { hapticSelection() {} },
   '../lib/artistName': { chaveDeArtista: name => name.toLowerCase(), displayArtist: t => t.artist, tituloDaFaixa: t => t.title,
-    agruparPorArtista: tracks => [{ chave: 'isak', faixas: tracks }] },
+    agruparPorArtista: tracks => [{ chave: 'isak', faixas: tracks }], eDoArtista: (t, chave) => t.artist.toLowerCase() === chave },
   '../lib/capaDoEcraBloqueado': { capaParaLista: x => x },
 };
 // As regras da lista e do cabeçalho (20/10) são as verdadeiras, e não um duplo.

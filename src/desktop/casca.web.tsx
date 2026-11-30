@@ -481,6 +481,9 @@ export function injectDesktopDocumentStyles() {
     /* O artista de uma linha é um link para a página dele. */
     [data-dt~="fila"] [data-dt~="artista"]{ transition: color var(--dt-rapido) var(--dt-curva); cursor: pointer; }
     [data-dt~="fila"] [data-dt~="artista"]:hover{ color: ${COR.texto}; text-decoration: underline; }
+    /* Vários artistas fora das linhas (o Now Playing, 30/11): cada nome acende sozinho. */
+    [data-dt~="artista-ligado"]{ transition: color var(--dt-rapido) var(--dt-curva); cursor: pointer; }
+    [data-dt~="artista-ligado"]:hover{ color: ${COR.texto}; text-decoration: underline; }
     /* Os amigos na lateral (AmigosNaLateral.web.tsx): a linha acende e o ▶
        aparece pelo CSS -- o hover do RNW caía com o rato no próprio ▶. */
     [data-dt~="amigo"]{ transition: background-color var(--dt-rapido) var(--dt-curva); cursor: pointer; }

@@ -16,7 +16,7 @@ import { RecommendationPreferences } from '../components/RecommendationPreferenc
 import React, { ReactNode, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ENDERECO_DA_PRIVACIDADE, ROTULOS } from '../lib/rotulosDasDefinicoes';
-import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { artistasDoNome, displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { acaoDaMensagem, foiUmSalto, pedidoDaSessao, type AcaoDeMedia } from '../lib/sessaoDeMedia';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { removeTrackFromPlaylist } from '../api/playlists';
@@ -734,7 +734,7 @@ function DesktopShell() {
       // O artista sai do `displayArtist` e nao do campo `artist`, que no
       // YouTube e o CANAL: com o campo cru abria-se a pagina de um canal de
       // uploads em vez da do artista.
-      case 'ver-artista': setTrackMenuOpen(false); navigate({ name: 'artist', value: nomeDoArtistaDoMenu }); return;
+      case 'ver-artista': setTrackMenuOpen(false); navigate({ name: 'artist', value: artistasDoNome(nomeDoArtistaDoMenu)[0] ?? nomeDoArtistaDoMenu }); return;
       case 'partilhar': setTrackMenuOpen(false); void openShareDialog({ itemType: 'track', item: t, name: t.title }); return;
       case 'recomendacoes': setTrackMenuOpen(false); setRecommendationTrack(t); setRecommendationContext(trackMenuContext); return;
       case 'nao-interessa':

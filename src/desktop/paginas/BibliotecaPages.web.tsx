@@ -28,7 +28,7 @@ import { degradeDaCorDaCapa } from '../../lib/profileImageCrop';
 import { useFotoDoArtista, useVizinhancaDoArtista } from '../../hooks/useVizinhancaDoArtista';
 import { useDestinos } from '../../navigation/destinos';
 import { chaveDoTitulo } from '../../lib/albunsDoArtista';
-import { agruparPorArtista, chaveDeArtista, displayArtist, extractArtist, tituloDaFaixa } from '../../lib/artistName';
+import { agruparPorArtista, chaveDeArtista, displayArtist, eDoArtista, extractArtist, tituloDaFaixa } from '../../lib/artistName';
 import { useArtistasFavoritos } from '../../state/artistasFavoritos';
 import { ArtistFavoritesSyncStatus } from '../../components/ArtistFavoritesSyncStatus';
 import { comCatalogo, garantirCatalogo, useCatalogoDeFaixas } from '../../state/catalogoDeFaixas';
@@ -917,7 +917,7 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
       if (cancelado) return;
       // Uma pesquisa por nome também devolve reações, covers e entrevistas.
       // Só entram resultados cujo artista extraído é realmente este artista.
-      setOutras(resultados.filter((t) => chaveDeArtista(displayArtist(t)) === alvo));
+      setOutras(resultados.filter((t) => eDoArtista(t, alvo)));
       setDetalhesDaPesquisa(detalhes ?? {});
     }).catch((e: any) => {
       if (!cancelado) avisarErro(mensagemDeErro(e, "Couldn't discover more from this artist."));

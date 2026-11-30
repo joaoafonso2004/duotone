@@ -19,7 +19,7 @@ import { PainelEqualizador } from '../PainelEqualizador.web';
 import { GlitchArtwork } from '../glitch/GlitchArtwork.web';
 import { styles } from '../estilos.web';
 import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from '../tokens.web';
-import { BotaoVoltar, Artwork, Dialog, Empty, formatTime, IconButton, marcar, Page, ui } from '../ui.web';
+import { ArtistasLigados, BotaoVoltar, Artwork, Dialog, Empty, formatTime, IconButton, marcar, Page, ui } from '../ui.web';
 import { FundoDaCapa } from '../FundoDaCapa.web';
 import { preCarregarCapaGrande, useCapaGrande } from '../useCapaGrande.web';
 import { useCapaQueSai } from '../Ocultacao.web';
@@ -33,7 +33,7 @@ import type { Track } from '../../types';
 import { CoracaoAnimado } from '../../components/CoracaoAnimado';
 import { useCoracaoAoCarregar } from '../../hooks/useCoracaoAoCarregar';
 import { useCorDoAmbiente } from '../../hooks/useCorDoAmbiente';
-import { displayArtist, tituloDaFaixa } from '../../lib/artistName';
+import { artistasDoNome, displayArtist, tituloDaFaixa } from '../../lib/artistName';
 import { comCatalogo, garantirCatalogo, useCatalogoDeFaixas } from '../../state/catalogoDeFaixas';
 
 
@@ -286,7 +286,14 @@ export function NowPlayingPage({
 
   // O nome do artista (abre a página dele) e os seis ícones: os mesmos no
   // Classic e no Cinema.
-  const artista = (
+  // Vários artistas (30/11): cada nome leva à página dele.
+  const variosArtistas = temArtista && artistasDoNome(nomeDoArtista).length > 1;
+  const artista = variosArtistas ? (
+    <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
+      <ArtistasLigados nome={nomeDoArtista} style={styles.npArtista} foraDaLinha numberOfLines={2}
+        aoAbrir={(n) => navigate({ name: 'artist', value: n })} />
+    </View>
+  ) : (
     <Pressable
       accessibilityRole={temArtista ? 'link' : undefined}
       accessibilityLabel={temArtista ? `View ${nomeDoArtista}` : undefined}
@@ -467,7 +474,7 @@ export function NowPlayingPage({
         <Text style={cn.pilulaTexto}>Add to playlist</Text>
       </Pressable>
       {temArtista ? (
-        <Pressable accessibilityRole="link" accessibilityLabel={`Go to ${nomeDoArtista}`} onPress={() => navigate({ name: 'artist', value: nomeDoArtista })}
+        <Pressable accessibilityRole="link" accessibilityLabel={`Go to ${artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista}`} onPress={() => navigate({ name: 'artist', value: artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista })}
           style={({ hovered, pressed }: any) => [cn.pilula, hovered && cn.pilulaHover, pressed && ui.pressed]}>
           <Ionicons name="mic-outline" size={16} color={COR.texto} />
           <Text style={cn.pilulaTexto}>Go to artist</Text>

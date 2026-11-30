@@ -208,6 +208,20 @@ caso('os convidados não fazem outra música; acentos e maiúsculas também não
   assert.equal(tituloParaComparar('Without Me'), 'withoutme', '"with" só conta como convidado dentro de parênteses');
   assert.equal(tituloParaComparar('東京'), '', 'sem nada para comparar');
 });
+caso('quem produziu e as marcas do vídeo também não (30/11, o Lil Uzi Vert e o Crestside)', () => {
+  assert.equal(tituloParaComparar('Do What I Want [Produced By Maaly Raw & Don Cannon]'), tituloParaComparar('Do What I Want'));
+  assert.equal(tituloParaComparar('Erase Your Social (prod. Don Cannon)'), tituloParaComparar('Erase Your Social'));
+  assert.equal(tituloParaComparar('Crestside (Remix) (Official Video) (ft. Slimmy B)'), tituloParaComparar('Crestside (Remix) (Lyric Video) (feat. Slimmy B)'));
+  assert.equal(tituloParaComparar('Patek [Explicit]'), tituloParaComparar('Patek'));
+  assert.notEqual(tituloParaComparar('Crestside (Remix)'), tituloParaComparar('Crestside'), 'o Remix continua a ser outra');
+  assert.notEqual(tituloParaComparar('Video Games'), tituloParaComparar('Games'), 'só entre parênteses');
+  const lista = musicasDoArtista([], [
+    m('a', 'Do What I Want [Produced By Maaly Raw & Don Cannon]', 176), m('b', 'Do What I Want', 176),
+    m('c', 'Erase Your Social [Produced By Don Cannon]', 201), m('d', 'Erase Your Social', 200),
+    m('e', 'The Way Life Goes (feat. Oh Wonder)', 222), m('f', 'The Way Life Goes [Remix] (feat. Nicki Minaj)', 269),
+  ], titulo);
+  assert.deepEqual(lista.map((x) => x.sourceId), ['a', 'c', 'e', 'f']);
+});
 caso('as tuas ficam todas (duas versões guardadas), e sem duração ou sem título não se compara', () => {
   assert.equal(musicasDoArtista([m('a', 'Over', 167), m('b', 'Over', 167)], [], titulo).length, 2);
   assert.equal(musicasDoArtista([], [m('a', 'Over', null), m('b', 'Over', 167)], titulo).length, 2);

@@ -32,7 +32,7 @@ import { closePlayerSmoothly, confirmaSwipe } from '../lib/closePlayer';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
 import { useFotoDoPoster } from '../hooks/useFotoDoPoster';
-import { displayArtist, tituloDaFaixa, tituloNoLeitor } from '../lib/artistName';
+import { artistasDoNome, displayArtist, tituloDaFaixa, tituloNoLeitor } from '../lib/artistName';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -477,6 +477,10 @@ export function PlayerRoot() {
   const [playlistOpen, setPlaylistOpen] = useState(false);
   // O temporizador nos botões de baixo (15/11): o menu abre junto ao dedo.
   const [menuDoSono, setMenuDoSono] = useState<Ancora | null>(null);
+  // Vários artistas no nome (30/11, "DaBoii, OHGEESY, Fenix Flexin"): tocar no
+  // nome abre este menu, e o escolhido abre depois de ele fechar.
+  const [menuDosArtistas, setMenuDosArtistas] = useState<Ancora | null>(null);
+  const artistaEscolhido = useRef<string | null>(null);
   // O tempo do temporizador não se lê aqui (A5): mudava a cada segundo e redesenhava o
   // leitor inteiro. O botão lê-o sozinho (`BotaoDoTemporizador`), e o ✓ do menu lê-o
   // quando o menu abre.
@@ -1490,12 +1494,23 @@ export function PlayerRoot() {
    */
   const nomeDoArtista = displayArtist(current);
   const temArtista = !!nomeDoArtista && nomeDoArtista !== 'Unknown artist';
+  const nomesDoArtista = temArtista ? artistasDoNome(nomeDoArtista) : [];
+  const irParaOArtista = (nome: string) => {
+    if (!navigationRef.isReady()) return;
+    setExpanded(false);
+    irParaNoIphone({ tipo: 'artista', nome });
+  };
   const abrirArtista = () => {
     if (!temArtista || !navigationRef.isReady()) return;
     hapticSelection();
-    setExpanded(false);
-    irParaNoIphone({ tipo: 'artista', nome: nomeDoArtista });
+    if (nomesDoArtista.length > 1) { setMenuDosArtistas(ancoraDoUltimoToque({ largura: W, altura: H })); return; }
+    irParaOArtista(nomeDoArtista);
   };
+  const accoesDosArtistas: PlayerAction[] = nomesDoArtista.map((nome) => ({
+    label: nome,
+    icon: 'person-outline' as const,
+    onPress: () => { artistaEscolhido.current = nome; setMenuDosArtistas(null); },
+  }));
 
   // upNext is now handled inside QueueSheet
 
@@ -2518,6 +2533,15 @@ export function PlayerRoot() {
         visible={playlistOpen}
         track={current}
         onClose={() => setPlaylistOpen(false)}
+      />
+      {/* Qual dos artistas (30/11). */}
+      <MenuFlutuante
+        visivel={menuDosArtistas !== null}
+        ancora={menuDosArtistas}
+        aoFechar={() => setMenuDosArtistas(null)}
+        aoFechado={() => { const nome = artistaEscolhido.current; artistaEscolhido.current = null; if (nome) irParaOArtista(nome); }}
+        titulo="Artists"
+        accoes={accoesDosArtistas}
       />
       {/* O temporizador dos botões de baixo (15/11). */}
       <MenuFlutuante

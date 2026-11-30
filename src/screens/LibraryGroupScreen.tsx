@@ -39,7 +39,7 @@ import { usePlayer } from '../state/player';
 import { MINI_PLAYER_HEIGHT, spacing } from '../theme';
 import { marcarArtistaAberto } from '../state/novosLancamentos';
 import { hapticSelection } from '../lib/haptics';
-import { chaveDeArtista, displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { chaveDeArtista, displayArtist, eDoArtista, tituloDaFaixa } from '../lib/artistName';
 import { detalheDaLinha, infoDaPesquisa, infoDe, modosComDados, ordenarMusicasDoArtista } from '../lib/ordemDoArtista';
 import { discografia, fasDoArtista, legendaDoDisco, metaDoAlbum, musicasAVista, musicasDoArtista, MUSICAS_NA_GRELHA } from '../lib/musicasDoArtista';
 import { chaveDoTitulo } from '../lib/albunsDoArtista';
@@ -146,7 +146,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     void pesquisarMusica(`${name} music`)
       .then(({ faixas, detalhes }) => {
         if (!alive) return;
-        setYtTracks(faixas.filter((t) => chaveDeArtista(displayArtist(t)) === alvo));
+        setYtTracks(faixas.filter((t) => eDoArtista(t, alvo)));
         setDetalhesDaPesquisa(detalhes ?? {});
       })
       .catch(() => {})

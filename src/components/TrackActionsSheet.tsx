@@ -1,7 +1,7 @@
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { RecommendationPreferences } from './RecommendationPreferences';
 import { FolhaSobreAMusica } from './FolhaSobreAMusica';
-import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { artistasDoNome, displayArtist, tituloDaFaixa } from '../lib/artistName';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { useWindowDimensions } from 'react-native';
@@ -133,7 +133,8 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
         return;
       case 'por-em-playlist': setParaPlaylist(t); return;
       case 'ver-artista':
-        irParaNoIphone({ tipo: 'artista', nome: nomeDoArtista });
+        // Com vários artistas, o primeiro (30/11); os outros pelo nome no leitor.
+        irParaNoIphone({ tipo: 'artista', nome: artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista });
         return;
       case 'partilhar': setParaPartilhar(t); return;
       case 'sobre': setParaSobre(t); return;
