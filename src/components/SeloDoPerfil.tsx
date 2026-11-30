@@ -1,28 +1,58 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 /**
  * A etiqueta ao lado do nome no perfil (30/11): "OG" para os amigos que o João
- * escolheu (`lib/seloDoPerfil.ts`). Uma pílula de vidro claro com o texto em
- * maiúsculas espaçadas, do tamanho de uma linha de texto: acompanha o nome sem
- * competir com ele. A mesma no iPhone e no PC (o cabeçalho de cada um põe-na).
+ * escolheu (`lib/seloDoPerfil.ts`). Metal escovado, a opção B da
+ * `docs/selo-og-maquete.html` que ele escolheu, com o O e o G juntos ("estão
+ * muito separados"): o metal do play da app numa pílula, claro em cima e escuro
+ * em baixo na diagonal, a aresta de cima acesa e a de baixo escura, e o texto
+ * gravado a escuro. A mesma no iPhone e no PC (o cabeçalho de cada um põe-na).
  */
+
+/** O metal da maquete: mais vivo do que o do disco, para ler pequeno ao lado do nome. */
+export const CORES_DO_SELO = ['#f4f5f8', '#c9ccd3', '#8e919a', '#d9dbe0', '#6c6f78'] as const;
+const PARAGENS_DO_SELO = [0, 0.28, 0.55, 0.78, 1] as const;
+
 export function SeloDoPerfil({ selo, tamanho = 13 }: { selo: string; tamanho?: number }) {
+  const altura = Math.round(tamanho * 1.9);
+  const raio = altura / 2;
   return (
-    <View accessibilityRole="text" accessibilityLabel={selo} style={[estilos.pilula, { paddingHorizontal: Math.round(tamanho * 0.7), height: Math.round(tamanho * 1.9), borderRadius: tamanho }]}>
-      <Text style={[estilos.texto, { fontSize: tamanho, letterSpacing: tamanho * 0.12 }]}>{selo}</Text>
+    <View accessibilityRole="text" accessibilityLabel={selo}
+      style={[estilos.sombra, { height: altura, borderRadius: raio }]}>
+      <View style={[estilos.pilula, { height: altura, borderRadius: raio, paddingHorizontal: Math.round(tamanho * 0.72) }]}>
+        <LinearGradient colors={CORES_DO_SELO} locations={PARAGENS_DO_SELO} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        {/* As arestas: acesa em cima, escura em baixo (o `inset` da maquete). */}
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, estilos.arestas, { borderRadius: raio }]} />
+        <Text style={[estilos.texto, { fontSize: tamanho, letterSpacing: tamanho * 0.01 }]}>{selo}</Text>
+      </View>
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  pilula: {
+  sombra: {
     flexShrink: 0,
     alignSelf: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: 'rgba(255,255,255,0.55)',
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 4 },
   },
-  texto: { color: '#fff', fontWeight: '800', includeFontPadding: false } as any,
+  pilula: { justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
+  arestas: {
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.85)',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.25)',
+  },
+  texto: {
+    color: '#17181d',
+    fontWeight: '900',
+    includeFontPadding: false,
+    textShadowColor: 'rgba(255,255,255,0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 0,
+  } as any,
 });

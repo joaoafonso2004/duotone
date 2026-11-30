@@ -49,6 +49,12 @@ caso('ao lado do nome, no iPhone e no PC', () => {
   assert.match(pc, /\{selo \? <SeloDoPerfil selo=\{selo\} tamanho=\{[^}]+\} \/> : null\}/);
   assert.match(pc, /tamanhoDoNome\(nome, selo \? Math\.max\(200, largura - 90\) : largura\)/, 'o nome encolhe para caber o selo');
 });
+caso('metal escovado, com o O e o G juntos (a escolha do João, 30/11)', () => {
+  const selo = ler('src/components/SeloDoPerfil.tsx');
+  assert.match(selo, /<LinearGradient colors=\{CORES_DO_SELO\}/, 'o metal');
+  assert.match(selo, /letterSpacing: tamanho \* 0\.01/, '"O e G estão muito separados": quase sem espaço entre letras');
+  assert.match(selo, /color: '#17181d'/, 'gravado a escuro');
+});
 
 if (falhas) { console.error(`\n  ${falhas} caso(s) falharam.\n`); process.exit(1); }
 console.log('\n  Todos os casos passaram.\n');
