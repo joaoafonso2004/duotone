@@ -1,4 +1,6 @@
 import { Saida, useASair } from '../desktop/Saida.web';
+import { SeloDoPerfil } from './SeloDoPerfil';
+import { seloDoPerfil } from '../lib/seloDoPerfil';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -108,7 +110,9 @@ export function ProfileHeroPc({ profile, own, cover, unread, status, altura, lar
 
   const e = enquadrarCapa(largura, H);
   const nome = profile?.profile.name ?? '';
-  const tamanho = tamanhoDoNome(nome, largura);
+  // O selo ao lado do nome (30/11) tira-lhe largura: o nome encolhe para caberem os dois.
+  const selo = seloDoPerfil(profile);
+  const tamanho = tamanhoDoNome(nome, selo ? Math.max(200, largura - 90) : largura);
   const bio = profile?.appearance?.bio?.trim();
   return <>
     <View ref={capaRef} pointerEvents="none" style={{ position: 'sticky', top: 0, height: H, marginBottom: -H, overflow: 'hidden', zIndex: 0 } as any}>
@@ -135,8 +139,11 @@ export function ProfileHeroPc({ profile, own, cover, unread, status, altura, lar
             `overflow: hidden` na caixa do nome, que cortava a sombra de 40 px num retângulo escuro
             de cantos vivos, e a cauda do "y" (a linha é 0,95 do tamanho). O tamanho já cabe na
             largura (`tamanhoDoNome`), por isso basta não partir a linha. */}
-        <Text accessibilityRole="header"
-          style={[estilos.nome, { fontSize: tamanho, lineHeight: Math.round(tamanho * 0.95), letterSpacing: -tamanho * 0.04, whiteSpace: 'nowrap' } as any]}>{nome}</Text>
+        <View style={estilos.linhaDoNome}>
+          <Text accessibilityRole="header"
+            style={[estilos.nome, { fontSize: tamanho, lineHeight: Math.round(tamanho * 0.95), letterSpacing: -tamanho * 0.04, whiteSpace: 'nowrap' } as any]}>{nome}</Text>
+          {selo ? <SeloDoPerfil selo={selo} tamanho={Math.max(13, Math.round(tamanho * 0.2))} /> : null}
+        </View>
         <Text numberOfLines={1} style={estilos.arroba}>
           @{profile.profile.username}{status ? <Text style={{ color: status.startsWith('●') ? colors.online : 'rgba(255,255,255,0.7)' }}>{`  ·  ${status}`}</Text> : null}
         </Text>
@@ -181,6 +188,7 @@ const estilos = StyleSheet.create({
   botoes: { position: 'absolute', top: 16, left: 24, right: 24, flexDirection: 'row', gap: 10, zIndex: 3 },
   anel: { width: 118, height: 118, borderRadius: 59, borderWidth: 3, borderColor: 'rgba(255,255,255,0.92)', overflow: 'hidden', marginBottom: 18,
     boxShadow: '0 16px 40px rgba(0,0,0,0.5)' } as any,
+  linhaDoNome: { flexDirection: 'row', alignItems: 'center', gap: 16, maxWidth: '100%' },
   nome: { fontFamily: FONT.display, fontWeight: '900', color: '#fff', textShadowColor: 'rgba(0,0,0,0.5)', textShadowOffset: { width: 0, height: 8 }, textShadowRadius: 40 },
   arroba: { fontFamily: FONT.mono, fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 8 },
   bio: { fontFamily: FONT.body, fontSize: 16, lineHeight: 23, color: '#fff', marginTop: 10, maxWidth: 520 },

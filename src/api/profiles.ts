@@ -21,6 +21,11 @@ export interface SocialProfile {
   limited?: PerfilLimitado | null;
   /** A escolha da própria pessoa (só no seu perfil): mostrar os números a todos. */
   statsPublic?: boolean | null;
+  /**
+   * A etiqueta ao lado do nome (30/11, supabase/selos-do-perfil.sql): "OG", para
+   * quem o João escolheu. Só ele a dá, no SQL Editor. Lê-se pelo `seloDoPerfil` (lib/seloDoPerfil.ts).
+   */
+  selo?: string | null;
 }
 export type PerfilLimitado = { memberSince: string; totalPlays: number; uniqueTracks: number; lastPlayedOn: string | null };
 /** Mostrar (ou esconder) os números do perfil a quem não é amigo. */

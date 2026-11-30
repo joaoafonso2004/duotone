@@ -378,6 +378,7 @@ const TESTES = [
   'scripts/test-playlists-ao-vivo-sql.mjs',
   'scripts/test-versao-coerente.mjs',
   `${TS} scripts/test-migracoes.ts`,
+  `${TS} scripts/test-selo-do-perfil.ts`,
   `${TS} scripts/test-deslizar-para-a-fila.ts`,
   `${TS} scripts/test-pesquisa-por-tipo.ts`,
   `${TS} scripts/test-estado-da-pesquisa.ts`,
