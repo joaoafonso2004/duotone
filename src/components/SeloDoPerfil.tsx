@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { colors } from '../theme';
 
 /**
  * A etiqueta ao lado do nome no perfil (30/11): "OG" para os amigos que o João
@@ -19,8 +20,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 export const CORES_DO_SELO = ['#f4f5f8', '#c9ccd3', '#8e919a', '#d9dbe0', '#6c6f78'] as const;
 const PARAGENS_DO_SELO = [0, 0.28, 0.55, 0.78, 1] as const;
 
-/** A cor do aro da moeda: o fundo das páginas, para a separar da foto. */
-const ARO_DA_MOEDA = '#0a0a0f';
+/** A cor do aro da moeda: o preto da app (um só, A7), para a separar da foto. */
+const ARO_DA_MOEDA = colors.bg;
 
 export function SeloDoPerfil({ selo, tamanho = 13, forma = 'pilula' }: {
   selo: string; tamanho?: number;
