@@ -208,6 +208,10 @@ caso('os convidados não fazem outra música; acentos e maiúsculas também não
   assert.equal(tituloParaComparar('Without Me'), 'withoutme', '"with" só conta como convidado dentro de parênteses');
   assert.equal(tituloParaComparar('東京'), '', 'sem nada para comparar');
 });
+caso('o R.I.P. do Playboi Carti: 3:09 e 3:13 são a mesma (a folga é 6 s); o Meh e o @ MEH não', () => {
+  assert.equal(musicasDoArtista([m('a', 'R.I.P.', 189)], [m('b', 'R.I.P.', 193)], titulo).length, 1);
+  assert.equal(musicasDoArtista([], [m('a', '@ MEH', 168), m('b', 'Meh', 119)], titulo).length, 2);
+});
 caso('quem produziu e as marcas do vídeo também não (30/11, o Lil Uzi Vert e o Crestside)', () => {
   assert.equal(tituloParaComparar('Do What I Want [Produced By Maaly Raw & Don Cannon]'), tituloParaComparar('Do What I Want'));
   assert.equal(tituloParaComparar('Erase Your Social (prod. Don Cannon)'), tituloParaComparar('Erase Your Social'));
@@ -222,8 +226,11 @@ caso('quem produziu e as marcas do vídeo também não (30/11, o Lil Uzi Vert e 
   ], titulo);
   assert.deepEqual(lista.map((x) => x.sourceId), ['a', 'c', 'e', 'f']);
 });
-caso('as tuas ficam todas (duas versões guardadas), e sem duração ou sem título não se compara', () => {
-  assert.equal(musicasDoArtista([m('a', 'Over', 167), m('b', 'Over', 167)], [], titulo).length, 2);
+caso('as tuas também se juntam (a gostada e a da playlist), e sem duração ou sem título não se compara', () => {
+  // 30/11, terceira volta: o "ILoveUIHateU" gostado e o da playlist "Whole Lotta Red".
+  const tuas = musicasDoArtista([m('a', 'ILoveUIHateU', 136), m('b', 'ILoveUIHateU', 136)], [], titulo);
+  assert.deepEqual(tuas.map((x) => x.sourceId), ['a'], 'fica a primeira, a gostada');
+  assert.equal(musicasDoArtista([m('a', 'Over', 167), m('b', 'Over (Remix)', 167)], [], titulo).length, 2, 'uma versão a sério tem outro título');
   assert.equal(musicasDoArtista([], [m('a', 'Over', null), m('b', 'Over', 167)], titulo).length, 2);
   assert.equal(musicasDoArtista([], [m('a', '東京', 200), m('b', '東京', 200)], titulo).length, 2);
   assert.equal(musicasDoArtista([], [m('a', 'Over', 167), m('b', 'Over', 167)]).length, 2, 'sem tituloDe, como antes');

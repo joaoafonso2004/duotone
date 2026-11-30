@@ -20,10 +20,11 @@ const chave = (t: Chaveavel) => `${t.source}:${t.sourceId}`;
 
 /**
  * Quanto podem diferir as durações da mesma música em dois lançamentos (o single
- * e o álbum dão 3:15 e 3:14). Duas com o mesmo título e durações longe são duas
- * músicas ("Meh", 1:59, e "@ MEH", 2:48, do Playboi Carti).
+ * e o álbum dão 3:15 e 3:14; o "R.I.P." do Playboi Carti dá 3:09 e 3:13, por isso
+ * 3 s não chegavam: 30/11, terceira volta). Duas com o mesmo título e durações
+ * longe são duas músicas ("Meh", 1:59, e "@ MEH", 2:48).
  */
-export const FOLGA_DA_DURACAO_S = 3;
+export const FOLGA_DA_DURACAO_S = 6;
 
 /**
  * O que, entre parênteses, não faz de uma música outra (30/11, segunda volta):
@@ -58,9 +59,15 @@ export function tituloParaComparar(titulo: string): string {
  *
  * `tituloDe` (30/11, o João: "nos artistas aparecem músicas repetidas"): o canal
  * traz a mesma música do single e do álbum (ou da deluxe), com ids diferentes. Com
- * ele, uma dele com o mesmo título e a mesma duração (`FOLGA_DA_DURACAO_S`) de uma
- * que já está na lista não entra: fica a primeira, a tua se a tens. As tuas ficam
- * todas, mesmo duas versões guardadas. Sem duração, não se compara.
+ * ele, uma com o mesmo título e a mesma duração (`FOLGA_DA_DURACAO_S`) de uma que
+ * já está na lista não entra: fica a primeira, a tua se a tens. Sem duração, não
+ * se compara.
+ *
+ * As tuas também (30/11, terceira volta): "as tuas" de um artista são as gostadas
+ * E as das tuas playlists (`getLibrary`), e uma playlist traz muitas vezes outro
+ * vídeo da mesma música (o "ILoveUIHateU" gostado e o da playlist "Whole Lotta
+ * Red", os dois 2:16). Ficavam as duas. Agora fica a primeira, que é a gostada (o
+ * `getLibrary` põe-nas primeiro). Duas versões a sério têm outro título.
  */
 export function musicasDoArtista<T extends Chaveavel>(
   tuas: readonly T[],
@@ -84,7 +91,7 @@ export function musicasDoArtista<T extends Chaveavel>(
     const k = titulo(t);
     if (k && t.durationSeconds != null) duracoes.set(k, [...(duracoes.get(k) ?? []), t.durationSeconds]);
   };
-  for (const t of tuas) if (!vistas.has(chave(t))) juntar(t);
+  for (const t of tuas) if (!vistas.has(chave(t)) && !repetida(t)) juntar(t);
   for (const t of dele) if (!vistas.has(chave(t)) && !repetida(t)) juntar(t);
   return fora;
 }
