@@ -9,19 +9,33 @@ import { LinearGradient } from 'expo-linear-gradient';
  * muito separados"): o metal do play da app numa pílula, claro em cima e escuro
  * em baixo na diagonal, a aresta de cima acesa e a de baixo escura, e o texto
  * gravado a escuro. A mesma no iPhone e no PC (o cabeçalho de cada um põe-na).
+ *
+ * Onde (30/11, a `docs/selo-og-onde-maquete.html`, o 1): na FOTO, uma moeda no
+ * canto de baixo à direita, como o visto de uma conta verificada, com um aro
+ * escuro a separá-la da foto (`forma="moeda"`). O nome fica com a largura toda.
  */
 
 /** O metal da maquete: mais vivo do que o do disco, para ler pequeno ao lado do nome. */
 export const CORES_DO_SELO = ['#f4f5f8', '#c9ccd3', '#8e919a', '#d9dbe0', '#6c6f78'] as const;
 const PARAGENS_DO_SELO = [0, 0.28, 0.55, 0.78, 1] as const;
 
-export function SeloDoPerfil({ selo, tamanho = 13 }: { selo: string; tamanho?: number }) {
-  const altura = Math.round(tamanho * 1.9);
+/** A cor do aro da moeda: o fundo das páginas, para a separar da foto. */
+const ARO_DA_MOEDA = '#0a0a0f';
+
+export function SeloDoPerfil({ selo, tamanho = 13, forma = 'pilula' }: {
+  selo: string; tamanho?: number;
+  /** "moeda": redonda, no canto da foto (o sítio escolhido a 30/11). */
+  forma?: 'pilula' | 'moeda';
+}) {
+  const moeda = forma === 'moeda';
+  const altura = Math.round(tamanho * (moeda ? 2.3 : 1.9));
   const raio = altura / 2;
+  const aro = moeda ? 2.5 : 0;
   return (
     <View accessibilityRole="text" accessibilityLabel={selo}
-      style={[estilos.sombra, { height: altura, borderRadius: raio }]}>
-      <View style={[estilos.pilula, { height: altura, borderRadius: raio, paddingHorizontal: Math.round(tamanho * 0.72) }]}>
+      style={[estilos.sombra, { height: altura + aro * 2, borderRadius: raio + aro, padding: aro }, moeda && { backgroundColor: ARO_DA_MOEDA }]}>
+      <View style={[estilos.pilula, { height: altura, borderRadius: raio },
+        moeda ? { width: altura } : { paddingHorizontal: Math.round(tamanho * 0.72) }]}>
         <LinearGradient colors={CORES_DO_SELO} locations={PARAGENS_DO_SELO} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         {/* As arestas: acesa em cima, escura em baixo (o `inset` da maquete). */}
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, estilos.arestas, { borderRadius: raio }]} />

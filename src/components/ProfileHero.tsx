@@ -183,13 +183,15 @@ export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,
       <View style={{borderRadius:(AVATAR+ANEL*2)/2,borderWidth:ANEL,borderColor:'rgba(255,255,255,0.92)',
         shadowColor:'#000',shadowOpacity:0.35,shadowRadius:12,shadowOffset:{width:0,height:6}}}>
         <FriendAvatar avatarUrl={profile.profile.avatar_url} name={profile.profile.name} size={AVATAR}/>
+        {/* O selo (30/11): uma moeda no canto da foto, por cima do anel. */}
+        {seloDoPerfil(profile)?<View style={{position:'absolute',right:-4,bottom:-4}}>
+          <SeloDoPerfil selo={seloDoPerfil(profile)!} forma="moeda" tamanho={11}/>
+        </View>:null}
       </View>
       <View style={[s.row,{gap:8,marginTop:12,maxWidth:'100%'}]}
         onLayout={aoMedirNome?(e=>aoMedirNome(alturaDaCaixa-sobreposicao+AVATAR+ANEL*2+12+e.nativeEvent.layout.height)):undefined}>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header"
           style={{fontSize:42,lineHeight:46,fontWeight:'800',letterSpacing:-1.2,color:colors.text,flexShrink:1}}>{profile.profile.name}</Text>
-        {/* O selo (30/11): "OG" para quem o João escolheu. */}
-        {seloDoPerfil(profile)?<SeloDoPerfil selo={seloDoPerfil(profile)!}/>:null}
       </View>
       <Text style={[s.muted,{fontSize:14,lineHeight:19,marginTop:2}]}>@{profile.profile.username}</Text>
       {!!status&&<Text style={[s.muted,{color:status.startsWith('●')?colors.online:colors.textSecondary,fontWeight:'600',marginTop:4}]}>{status}</Text>}

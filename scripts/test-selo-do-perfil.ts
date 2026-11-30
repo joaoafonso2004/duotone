@@ -43,17 +43,24 @@ caso('vem no pedido que o perfil já faz (sem pedidos novos)', () => {
 });
 
 console.log('\nonde se vê');
-caso('ao lado do nome, no iPhone e no PC', () => {
-  assert.match(ler('src/components/ProfileHero.tsx'), /\{seloDoPerfil\(profile\)\?<SeloDoPerfil selo=\{seloDoPerfil\(profile\)!\}\/>:null\}/);
+caso('na foto, como uma moeda no canto (o sítio escolhido a 30/11), no iPhone e no PC', () => {
+  const iphone = ler('src/components/ProfileHero.tsx');
+  assert.match(iphone, /<FriendAvatar [^\n]*size=\{AVATAR\}\/>\n\s*\{\/\*[^\n]*\*\/\}\n\s*\{seloDoPerfil\(profile\)\?<View style=\{\{position:'absolute',right:-4,bottom:-4\}\}>\n\s*<SeloDoPerfil selo=\{seloDoPerfil\(profile\)!\} forma="moeda" tamanho=\{11\}\/>/);
   const pc = ler('src/components/ProfileHeroPc.web.tsx');
-  assert.match(pc, /\{selo \? <SeloDoPerfil selo=\{selo\} tamanho=\{[^}]+\} \/> : null\}/);
-  assert.match(pc, /tamanhoDoNome\(nome, selo \? Math\.max\(200, largura - 90\) : largura\)/, 'o nome encolhe para caber o selo');
+  assert.match(pc, /\{selo \? <View style=\{estilos\.seloNaFoto\}><SeloDoPerfil selo=\{selo\} forma="moeda" tamanho=\{13\} \/><\/View> : null\}/);
+  // O anel tem overflow hidden: a moeda fica numa caixa à volta dele, não dentro.
+  assert.match(pc, /<View style=\{estilos\.caraComSelo\}>\n\s*<View style=\{estilos\.anel\}>/);
+  // O nome volta à largura toda: o selo já não está ao lado dele.
+  assert.match(pc, /const tamanho = tamanhoDoNome\(nome, largura\);/);
+  assert.doesNotMatch(iphone, /<SeloDoPerfil selo=\{seloDoPerfil\(profile\)!\}\/>/);
 });
 caso('metal escovado, com o O e o G juntos (a escolha do João, 30/11)', () => {
   const selo = ler('src/components/SeloDoPerfil.tsx');
   assert.match(selo, /<LinearGradient colors=\{CORES_DO_SELO\}/, 'o metal');
   assert.match(selo, /letterSpacing: tamanho \* 0\.01/, '"O e G estão muito separados": quase sem espaço entre letras');
   assert.match(selo, /color: '#17181d'/, 'gravado a escuro');
+  assert.match(selo, /moeda \? \{ width: altura \} : \{ paddingHorizontal/, 'redonda na foto');
+  assert.match(selo, /moeda && \{ backgroundColor: ARO_DA_MOEDA \}/, 'com um aro escuro a separá-la da foto');
 });
 
 if (falhas) { console.error(`\n  ${falhas} caso(s) falharam.\n`); process.exit(1); }
