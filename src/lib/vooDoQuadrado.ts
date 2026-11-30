@@ -90,6 +90,29 @@ export function vooDaCor(de: Retangulo, ecra: { width: number; height: number },
   };
 }
 
+/**
+ * O fundo das páginas dentro da cor que cresce (29/11, o vídeo do João: a playlist
+ * abria com o ecrã a passar a preto e o roxo da página só voltava no fim). A cor era
+ * o `colors.bg`; agora é o próprio fundo das páginas, preso ao ecrã: a cor recorta-o
+ * enquanto cresce, e quando se apaga por cima da página o fundo é o mesmo.
+ *
+ * A cor é um quadrado do lado do cartão, com `translate(d)` e `scale(s)` à volta do
+ * centro. O fundo vai dentro dele, do tamanho do ecrã e com o centro no do quadrado,
+ * com a transformação ao contrário: `translate((ecra - centro - d) / s)` e
+ * `scale(1 / s)`. Assim um ponto `r` do fundo (a partir do centro dele) fica sempre
+ * em `centro do ecrã + r`.
+ *   caixa:  onde o fundo fica dentro do quadrado, antes da transformação
+ *   aoEcra: do centro do quadrado ao centro do ecrã (o `ecra - centro` de cima)
+ */
+export function fundoNaCor(de: Retangulo, ecra: { width: number; height: number }) {
+  const lado = Math.max(1, de.width);
+  const c = centro(de);
+  return {
+    caixa: { x: (lado - ecra.width) / 2, y: (lado - ecra.height) / 2, width: ecra.width, height: ecra.height },
+    aoEcra: { x: ecra.width / 2 - c.x, y: ecra.height / 2 - c.y },
+  };
+}
+
 /** A capa: de um retângulo para o outro (centro a centro, escala pela largura). */
 /**
  * O círculo de um artista que vira a foto larga do topo da página (26/11, o João:

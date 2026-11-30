@@ -7,13 +7,14 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { ENTRADA } from '../lib/movimento';
 import {
   alvoSemCapa, COR_ATE, duracaoDaMola, ESPERA_MAXIMA_MS, momentoDeAbrir, ouvirVoos, TAPAR_MS, TROCA_MS, VEU_MAXIMO,
-  vooDaCapa, vooDaCor, vooDoCirculoParaLarga, type CapaDoVoo, type FormaDoQuadrado, type Retangulo,
+  fundoNaCor, vooDaCapa, vooDaCor, vooDoCirculoParaLarga, type CapaDoVoo, type FormaDoQuadrado, type Retangulo,
 } from '../lib/vooDoQuadrado';
 import { pedirFluidez } from '../state/fluidez';
 import { dadosDoVoo, marcarCapaNoAr, mudarFase, ouvirMudancasDoVoo, type DestinoDaCapa } from '../state/vooDoQuadrado';
 import { colors } from '../theme';
 import { alturaDaCapaDoArtista } from './SeccoesDoArtista';
 import { ArtworkCollage } from './ArtworkCollage';
+import { FundoDasPaginas } from './FundoDasPaginas';
 
 type VooNoEcra = {
   id: string;
@@ -201,11 +202,14 @@ export function CamadaDoQuadrado() {
 
   if (!voo) return null;
   const cor = vooDaCor(voo.de, ecra, voo.forma);
+  const fundoDaCor = fundoNaCor(voo.de, ecra);
   const capa = vooDaCapa(voo.de, voo.alvo);
   const lado = voo.de.width;
   const entre = (fim: number) => p.interpolate({ inputRange: [0, 1], outputRange: [0, fim] });
   // A cor acaba de crescer aos `COR_ATE` da mola (tapa o ecrã mais cedo).
   const daCor = (fim: number) => p.interpolate({ inputRange: [0, COR_ATE], outputRange: [0, fim], extrapolate: 'clamp' });
+  const corDx = daCor(cor.dx), corDy = daCor(cor.dy);
+  const corEscala = p.interpolate({ inputRange: [0, COR_ATE], outputRange: [1, cor.escala], extrapolate: 'clamp' });
   return (
     // Por cima das páginas, apanha os toques durante o voo: um segundo toque não abre outra.
     <Animated.View pointerEvents="auto" style={[StyleSheet.absoluteFill, { opacity: camada }]}>
@@ -213,13 +217,27 @@ export function CamadaDoQuadrado() {
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.veu, {
         opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0, VEU_MAXIMO], extrapolate: 'clamp' }),
       }]} />
-      {/* A cor acende no começo: sem isto o cartão virava de repente um quadrado escuro. */}
+      {/* A cor acende no começo: sem isto o cartão virava de repente um quadrado escuro.
+          Por dentro, o fundo das páginas preso ao ecrã (29/11, `fundoNaCor`): era o
+          `colors.bg`, e a playlist abria a passar a preto e o roxo da página só voltava
+          no fim. Agora a cor que cresce já é o fundo da página. */}
       <Animated.View pointerEvents="none" style={[styles.cor, {
         left: voo.de.x, top: voo.de.y, width: lado, height: lado, borderRadius: voo.raio,
         opacity: p.interpolate({ inputRange: [0, 0.12], outputRange: [0, 1], extrapolate: 'clamp' }),
-        transform: [{ translateX: daCor(cor.dx) }, { translateY: daCor(cor.dy) },
-          { scale: p.interpolate({ inputRange: [0, COR_ATE], outputRange: [1, cor.escala], extrapolate: 'clamp' }) }],
-      }]} />
+        transform: [{ translateX: corDx }, { translateY: corDy }, { scale: corEscala }],
+      }]}>
+        <Animated.View style={{
+          position: 'absolute', left: fundoDaCor.caixa.x, top: fundoDaCor.caixa.y,
+          width: fundoDaCor.caixa.width, height: fundoDaCor.caixa.height,
+          transform: [
+            { translateX: Animated.divide(Animated.add(fundoDaCor.aoEcra.x, Animated.multiply(corDx, -1)), corEscala) },
+            { translateY: Animated.divide(Animated.add(fundoDaCor.aoEcra.y, Animated.multiply(corDy, -1)), corEscala) },
+            { scale: Animated.divide(1, corEscala) },
+          ],
+        }}>
+          <FundoDasPaginas imediato />
+        </Animated.View>
+      </Animated.View>
       </Animated.View>
       {voo.capa && voo.larga && voo.capa.forma === 'circulo' ? (() => {
         const m = vooDoCirculoParaLarga(voo.de, voo.alvo);
@@ -257,5 +275,5 @@ export function CamadaDoQuadrado() {
 
 const styles = StyleSheet.create({
   veu: { backgroundColor: '#000' },
-  cor: { position: 'absolute', backgroundColor: colors.bg },
+  cor: { position: 'absolute', backgroundColor: colors.bg, overflow: 'hidden' },
 });

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   amostrasDaVolta, capaDaVolta, CASCATA, COR_ATE, corTapa, curvaDaMola, decidirVolta, duracaoDaMola, encolherDoDedo, entradaDaLinha, momentoDeAbrir,
-  MOLA_DO_VOO, recorteDaVolta, TAPAR_MS, VEU_MAXIMO, VOLTA, vooDaCapa, vooDaCor, vooDoCirculoParaLarga,
+  fundoNaCor, MOLA_DO_VOO, recorteDaVolta, TAPAR_MS, VEU_MAXIMO, VOLTA, vooDaCapa, vooDaCor, vooDoCirculoParaLarga,
 } from '../src/lib/vooDoQuadrado.ts';
 import { ENTRADA } from '../src/lib/movimento.ts';
 
@@ -345,6 +345,32 @@ caso('o mini a deslizar para fechar leva a cápsula de vidro com ele (28/11)', (
   assert.match(base, /opacity: reduzido \? 1 : apagarNoDeslize,\n\s+transform: \[\{ translateY: desvioDaMusica \}, \{ translateX: reduzido \? 0 : deslizeDoMiniVisto \}\],/);
   assert.match(base, /deslizeDoMiniVisto\.interpolate\(\{ inputRange: \[0, larguraDoEcra\], outputRange: \[1, 0\.2\], extrapolate: 'clamp' \}\)/, 'o mesmo apagar do mini');
   assert.match(leitor, /miniFade=useMemo\(\(\)=>dragXVisto\.interpolate\(\{inputRange:\[0,W\],outputRange:\[1,0\.2\],extrapolate:'clamp'\}\)/);
+});
+
+caso('a cor que cresce é o fundo das páginas, preso ao ecrã (29/11: a playlist abria a passar a preto)', () => {
+  // O ponto r do fundo (a partir do centro dele) tem de ficar em centro do ecrã + r, a meio do
+  // crescimento e no fim: o quadrado faz translate(d) scale(s), o fundo o contrário.
+  const f = fundoNaCor(cartao, ecra);
+  const cor = vooDaCor(cartao, ecra, 'quadrado');
+  const c0 = { x: cartao.x + cartao.width / 2, y: cartao.y + cartao.height / 2 };
+  for (const t of [0, 0.3, 0.7, 1]) {
+    const d = { x: cor.dx * t, y: cor.dy * t }, s = 1 + (cor.escala - 1) * t;
+    for (const r of [{ x: 0, y: 0 }, { x: -195, y: -422 }, { x: 120, y: 300 }]) {
+      const a = { x: (f.aoEcra.x - d.x) / s, y: (f.aoEcra.y - d.y) / s };
+      const k = 1 / s;
+      const noEcra = { x: c0.x + d.x + s * (a.x + k * r.x), y: c0.y + d.y + s * (a.y + k * r.y) };
+      assert.ok(Math.abs(noEcra.x - (ecra.width / 2 + r.x)) < 1e-9 && Math.abs(noEcra.y - (ecra.height / 2 + r.y)) < 1e-9,
+        `t=${t} r=${r.x},${r.y}: ${noEcra.x},${noEcra.y}`);
+    }
+  }
+  // O fundo, antes da transformação, tem o centro no do quadrado e o tamanho do ecrã.
+  assert.equal(f.caixa.x + f.caixa.width / 2, cartao.width / 2);
+  assert.equal(f.caixa.y + f.caixa.height / 2, cartao.height / 2);
+  assert.deepEqual([f.caixa.width, f.caixa.height], [ecra.width, ecra.height]);
+  const camada = ler('src/components/CamadaDoQuadrado.tsx');
+  assert.match(camada, /<FundoDasPaginas imediato \/>/, 'o mesmo fundo das páginas (a cópia que não conduz)');
+  assert.match(camada, /\{ scale: Animated\.divide\(1, corEscala\) \}/);
+  assert.match(camada, /cor: \{ position: 'absolute', backgroundColor: colors\.bg, overflow: 'hidden' \}/, 'recortado pela cor');
 });
 
 console.log(falhas ? `\n  ${falhas} caso(s) falharam.\n` : '\n  Todos os casos passaram.\n');
