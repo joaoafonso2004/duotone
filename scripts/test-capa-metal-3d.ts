@@ -284,8 +284,14 @@ const GLITCH = ler('src/desktop/glitch/GlitchArtwork.web.tsx');
 const RENDERER = ler('src/desktop/glitch/renderer.web.ts');
 caso('o efeito avisa a caixa a seguir a cada desenho, na mesma tarefa, e quando deixa de haver canvas', () => {
   assert.match(RENDERER, /desenhar\(nivel: number, batida: number, agudos: number, tempoSegundos: number, espetro: Uint8Array\): boolean;/);
-  assert.match(GLITCH, /const limpa = !\(nivelDoAtaque > 0\) && !\(batida > 0\);\n\s*if \(r\.desenhar\(nivelDoAtaque, [^\n]*\)\) aoDesenharRef\.current\?\.\(canvas, limpa\);/);
-  assert.match(GLITCH, /if \(r\.desenhar\(NIVEL_ESTATICO, [^\n]*\)\) aoDesenharRef\.current\?\.\(canvas, false\);/);
+  assert.match(GLITCH, /const limpa = !\(nivelDoAtaque > 0\) && !\(batida > 0\);\n\s*ultimo = [^\n]*;\n\s*if \(r\.desenhar\(nivelDoAtaque, [^\n]*\)\) \{ mostrar\(\); aoDesenharRef\.current\?\.\(canvas, limpa\); \}/);
+  assert.match(GLITCH, /if \(r\.desenhar\(NIVEL_ESTATICO, [^\n]*\)\) \{ mostrar\(\); aoDesenharRef\.current\?\.\(canvas, false\); \}/);
+  // Ao redimensionar (30/11): o mesmo canvas, o buffer novo e o mesmo quadro outra
+  // vez antes de o ecrã se pintar. O `lado` na `key` dava um canvas preto por passo.
+  assert.match(GLITCH, /useLayoutEffect\(\(\) => \{ redimensionarRef\.current\?\.\(lado\); \}, \[lado\]\);/);
+  assert.match(GLITCH, /key=\{`\$\{efetivo\}\|\$\{intensidade\}\|\$\{uri\}`\}/);
+  assert.match(GLITCH, /\}, \[comCanvas, efetivo, intensidade, uri\]\);/);
+  assert.match(GLITCH, /r\.redimensionar\(novo\);\n\s*\/\/[^\n]*\n\s*if \(!r\.temTextura\(\)\) return;\n\s*if \(!reativo\) \{ desenharEstatico\(\); return; \}/);
   assert.match(GLITCH, /r\.destruir\(\);\n\s*aoDesenharRef\.current\?\.\(null, true\);/);
   assert.match(LEITOR, /front=\{\(arestas\) => <GlitchArtwork [^\n]*aoDesenhar=\{arestas\} \/>\}/);
   assert.match(COMPONENTE, /typeof front === 'function' \? front\(arestasDoEfeito\.aoDesenhar\) : front/);
