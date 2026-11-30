@@ -48,8 +48,15 @@ function ImagemDoArtista({ nome, capa, lado, aoSaber }: { nome: string; capa: st
   const imagem = foto ?? capa;
   useEffect(() => { aoSaber(imagem); }, [imagem, aoSaber]);
   const uri = foto ? fotoNoTamanho(foto, 250) : capa ? capaParaLista(capa) : null;
-  return uri ? <Image source={{ uri }} contentFit="cover" transition={200}
-    style={{ width: lado, height: lado, borderRadius: lado / 2, backgroundColor: colors.surfaceHigh }} />
+  // O contorno (29/11, o João: "o Drake aparece cortado em cima"): a foto dele tem o
+  // cabelo encostado ao topo, quase preto, e no fundo escuro a borda do círculo
+  // desaparecia ali -- parecia cortado a direito. Um fio claro por cima faz o círculo
+  // ler-se sempre inteiro, seja qual for a foto.
+  return uri ? <View style={{ width: lado, height: lado }}>
+      <Image source={{ uri }} contentFit="cover" transition={200}
+        style={{ width: lado, height: lado, borderRadius: lado / 2, backgroundColor: colors.surfaceHigh }} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.contorno, { borderRadius: lado / 2 }]} />
+    </View>
     : <View style={[styles.fallback, { width: lado, height: lado, borderRadius: lado / 2 }]}><Ionicons name="person" size={30} color={colors.textTertiary} /></View>;
 }
 export function ArtistsScreen() {
@@ -212,6 +219,8 @@ export function ArtistsScreen() {
 }
 const styles = StyleSheet.create({
   card: { alignItems: 'center', gap: 5, marginBottom: 20 },
+  /** O fio à volta da foto de um artista: a borda do círculo vê-se mesmo numa foto escura no topo. */
+  contorno: { borderWidth: 1, borderColor: colors.borderStrong },
   /** A estrela encostada à direita do círculo do artista; o `left` é
    * calculado na linha, porque o lado do cartão muda com a largura do ecrã. */
   pontoNovo: {
