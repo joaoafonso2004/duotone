@@ -31,12 +31,12 @@ let emCurso: EmCurso | null = null;
 const agora = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
 
 /** Começa a medir uma abertura; uma anterior por acabar fecha-se primeiro. */
-export function comecarMedicaoDaAbertura(caminho: CaminhoDaAbertura): void {
+export function comecarMedicaoDaAbertura(caminho: CaminhoDaAbertura, motivo: string | null = null): void {
   if (emCurso) terminar();
   const inicio = agora();
   const comUi = medirFotogramas(JANELA_DA_MEDICAO_MS);
   const estado: EmCurso = {
-    inicio, m: novaMedicao(caminho), raf: 0, ultimoRaf: inicio, comUi,
+    inicio, m: novaMedicao(caminho, motivo), raf: 0, ultimoRaf: inicio, comUi,
     fecho: setTimeout(() => { if (emCurso === estado) terminar(); }, JANELA_DA_MEDICAO_MS + 250),
   };
   // O maior buraco entre fotogramas do JavaScript: um JS ocupado não chega aqui.

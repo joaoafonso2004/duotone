@@ -288,7 +288,11 @@ caso('o leitor abre no próprio toque, com a música tocada à vista (30/11)', (
   assert.match(leitor, /track=\{faixaVista\}[\s\S]{0,300}artSource=\{artVisto\}/);
   // Sem o playTrack a abrir, volta ao mini; e a primeira música abre como antes.
   assert.match(leitor, /if \(usePlayer\.getState\(\)\.expanded\) return;\n\s*\/\/[^\n]*\n\s*abertaNoToque\.current = false;\n\s*setPrevia\(null\);\n\s*arrancarMolas\(0\);/);
-  assert.match(leitor, /if \(!ABRIR_NO_TOQUE \|\| Platform\.OS !== 'ios' \|\| !st\.current \|\| st\.expanded/);
+  assert.match(leitor, /const motivo = !ABRIR_NO_TOQUE \? 'desligado' : Platform\.OS !== 'ios' \? 'plataforma'\n\s*: !st\.current \? 'sem-faixa' : st\.expanded \? 'ja-aberto'/);
+  // A meio da aterragem (fechou-se a arrastar e tocou-se logo noutra) abre na mesma
+  // no toque: a aterragem deixa de contar, como no efeito do `expanded` (30/11).
+  assert.match(leitor, /if \(aAterrar\) \{\n\s*aterragemRef\.current\+\+;\n\s*aterrandoRef\.current = false;\n\s*setAterrando\(false\);\n\s*\}/);
+  assert.doesNotMatch(leitor, /\|\| aterrandoRef\.current \|\| arrastandoRef\.current/, 'a aterragem já não recusa');
   assert.match(leitor, /useEffect\(\(\) => registarAberturaNoToque\(\(faixa\) => abrirNoToqueRef\.current\(faixa\)\), \[\]\);/);
 });
 

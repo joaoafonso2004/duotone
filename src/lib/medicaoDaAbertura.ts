@@ -31,6 +31,11 @@ export type FotogramasDaAbertura = {
 
 export type MedicaoDaAbertura = {
   caminho: CaminhoDaAbertura;
+  /**
+   * Porque não abriu no toque ("sem-faixa", "a-arrastar"...), ou o que o toque
+   * teve de fazer antes ("cancelou-a-aterragem"). `null` sem nada a dizer.
+   */
+  motivo: string | null;
   molas: number | null;
   previa: number | null;
   faixa: number | null;
@@ -56,8 +61,8 @@ export const LIMITES_DA_ABERTURA = {
   maiorMs: 50,
 } as const;
 
-export function novaMedicao(caminho: CaminhoDaAbertura): MedicaoDaAbertura {
-  return { caminho, molas: null, previa: null, faixa: null, fim: null, jsMaiorMs: 0, ui: null };
+export function novaMedicao(caminho: CaminhoDaAbertura, motivo: string | null = null): MedicaoDaAbertura {
+  return { caminho, motivo, molas: null, previa: null, faixa: null, fim: null, jsMaiorMs: 0, ui: null };
 }
 
 /** Marca uma etapa (só a primeira vez conta). Devolve a medição, mudada ou não. */
@@ -81,7 +86,7 @@ const ms = (v: number | null) => (v == null ? '—' : `${Math.round(v)} ms`);
 /** A linha do relatório de reprodução (em inglês, como o resto do relatório). */
 export function linhaDaAbertura(m: MedicaoDaAbertura): string {
   const partes = [
-    `${m.caminho === 'toque' ? 'on tap' : 'after the update'}`,
+    `${m.caminho === 'toque' ? 'on tap' : 'after the update'}${m.motivo ? ` (${m.motivo})` : ''}`,
     `springs ${ms(m.molas)}`,
   ];
   if (m.caminho === 'toque') partes.push(`preview ${ms(m.previa)}`);
@@ -96,6 +101,7 @@ export function linhaDaAbertura(m: MedicaoDaAbertura): string {
 /** Os números para o `app_events` (só números e o caminho, nada da música). */
 export function dadosDaAbertura(m: MedicaoDaAbertura): Record<string, string | number> {
   const d: Record<string, string | number> = { caminho: m.caminho, js_maior_ms: Math.round(m.jsMaiorMs) };
+  if (m.motivo) d.motivo = m.motivo;
   for (const k of ['molas', 'previa', 'faixa', 'fim'] as const) if (m[k] != null) d[`${k}_ms`] = m[k]!;
   if (m.ui && m.ui.quadros > 0) {
     d.ui_quadros = m.ui.quadros;

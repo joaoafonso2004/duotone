@@ -847,18 +847,31 @@ export function PlayerRoot() {
   const abrirNoToqueRef = useRef<(faixa: Track) => boolean>(() => false);
   abrirNoToqueRef.current = (faixa: Track) => {
     const st = usePlayer.getState();
-    // Só com o leitor já montado e quieto: a primeira música (sem leitor), a meio de
-    // uma aterragem ou de um gesto, ou com a fila por cima, abre como antes.
-    if (!ABRIR_NO_TOQUE || Platform.OS !== 'ios' || !st.current || st.expanded
-      || aterrandoRef.current || arrastandoRef.current || useFilaNativa.getState().aberta) {
-      comecarMedicaoDaAbertura('efeito');
+    // Só com o leitor já montado: a primeira música (sem leitor), com o dedo no
+    // cartão ou com a fila por cima, abre como antes. A recusa vai para a medição
+    // (30/11: na 7.5.1 todas as aberturas do João foram pelo caminho antigo, e não
+    // se sabia porquê).
+    const motivo = !ABRIR_NO_TOQUE ? 'desligado' : Platform.OS !== 'ios' ? 'plataforma'
+      : !st.current ? 'sem-faixa' : st.expanded ? 'ja-aberto'
+      : arrastandoRef.current ? 'a-arrastar' : useFilaNativa.getState().aberta ? 'fila-aberta' : null;
+    if (motivo) {
+      comecarMedicaoDaAbertura('efeito', motivo);
       return false;
     }
-    comecarMedicaoDaAbertura('toque');
+    // A pousar no mini (fechou-se a arrastar há menos de ~0,8 s): a aterragem deixa
+    // de contar e abre-se daqui, como o efeito do `expanded` sempre fez. Recusar
+    // aqui mandava para o caminho antigo quem fecha e toca logo noutra.
+    const aAterrar = aterrandoRef.current;
+    if (aAterrar) {
+      aterragemRef.current++;
+      aterrandoRef.current = false;
+      setAterrando(false);
+    }
+    comecarMedicaoDaAbertura('toque', aAterrar ? 'cancelou-a-aterragem' : null);
     esperaDaAbertura.current?.();
     esperaDaAbertura.current = null;
     abertaNoToque.current = true;
-    atualNoToque.current = `${st.current.source}:${st.current.sourceId}`;
+    atualNoToque.current = st.current ? `${st.current.source}:${st.current.sourceId}` : null;
     pedirFluidez(900);
     fechadoV.setValue(0);
     arrancarMolas(1);

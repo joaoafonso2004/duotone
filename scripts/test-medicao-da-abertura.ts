@@ -57,10 +57,12 @@ caso('a linha diz o caminho, os tempos e os fotogramas', () => {
   assert.match(linha, /^open: on tap · springs 2 ms · preview 14 ms · song 30 ms · settled 560 ms · JS worst gap 420 ms · UI first frame 9 ms, 118 frames, 1 dropped, worst 18 ms$/);
   assert.match(linhaDaAbertura({ ...boa(), molas: 470 }), /^SLOW open:/);
   assert.match(linhaDaAbertura({ ...novaMedicao('efeito'), ui: null }), /after the update · springs — · song — · settled — · JS worst gap 0 ms · UI frames unknown/);
+  assert.match(linhaDaAbertura(novaMedicao('efeito', 'sem-faixa')), /^SLOW open: after the update \(sem-faixa\) · /, 'a recusa diz porquê');
   assert.doesNotMatch(linhaDaAbertura({ ...novaMedicao('efeito') }), /preview/, 'sem toque não há prévia');
 });
 caso('o evento leva só números e o caminho', () => {
   const d = dadosDaAbertura(boa());
+  assert.equal(dadosDaAbertura(novaMedicao('efeito', 'a-arrastar')).motivo, 'a-arrastar');
   assert.deepEqual(d, {
     caminho: 'toque', js_maior_ms: 420, molas_ms: 2, previa_ms: 14, faixa_ms: 30, fim_ms: 560,
     ui_quadros: 118, ui_perdidos: 1, ui_maior_ms: 18, ui_primeiro_ms: 9,
