@@ -198,5 +198,20 @@ caso('a aterragem e a abertura não se atropelam (os bugs da 4.1.6)', () => {
   assert.match(cubo, /\{letras\?<LyricsView key=\{letras\.chave\}/);
 });
 
+caso('nenhum hook do PlayerRoot depois do `if (!current)` (a 7.4.1 deixava o leitor sem abrir)', () => {
+  // Um hook depois do return muda o número de hooks entre "sem faixa" e "com faixa":
+  // o React rebenta ("Rendered more hooks") e a BarreiraDeErros discreta esconde o
+  // leitor 1,5 s e, à terceira, de vez. Foi o fechadoV da A6 (29/11).
+  const leitor = readFileSync(new URL('../src/components/PlayerRoot.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const inicio = leitor.indexOf('export function PlayerRoot() {');
+  const retorno = leitor.indexOf('\n  if (!current) {\n', inicio);
+  const fim = leitor.indexOf('\n}\n', retorno);
+  assert.ok(inicio >= 0 && retorno > inicio && fim > retorno, 'o PlayerRoot e o return sem faixa');
+  const depois = leitor.slice(retorno, fim).split('\n').filter((l) => /^ {2}(?:const [^=]+= )?use[A-Z]\w*\(/.test(l));
+  assert.deepEqual(depois, [], `hooks depois do return: ${depois.join(' / ')}`);
+  const antes = leitor.slice(inicio, retorno);
+  assert.match(antes, /useLayoutEffect\(\(\) => \{ fechadoV\.setValue\(aberto \? 0 : 1\); \}, \[aberto, fechadoV\]\);/, 'o fechadoV antes do return');
+});
+
 if (falhas) { console.error(`\n${falhas} caso(s) falharam`); process.exit(1); }
 console.log('\nTransição do leitor: todos os casos passaram.');

@@ -1182,6 +1182,11 @@ export function PlayerRoot() {
   // O que se desenha: o leitor aberto continua até ao fim da aterragem, embora
   // a store já o dê por fechado (ver `aterrandoRef`).
   const aberto = expanded || aterrando;
+  // O "aberto" nos nós, no commit em que muda (A6). Antes do `if (!current)`: é um
+  // hook. Na 7.4.1 estava depois, e passar de sem faixa para com faixa (o arranque,
+  // ou tocar depois de fechar pelo X) rebentava o leitor ("Rendered more hooks");
+  // a barreira dele escondia-o 1,5 s e, à terceira, deixava-o de vez.
+  useLayoutEffect(() => { fechadoV.setValue(aberto ? 0 : 1); }, [aberto, fechadoV]);
   // O andamento e a tonalidade da passagem do AutoMix (C9): no lugar dos pontos, 3 s.
   const legendaDaPassagem = useLegendaDaPassagem(aberto);
   const montagem = useMontagemDaCapa(
@@ -1309,8 +1314,6 @@ export function PlayerRoot() {
   const deslocacaoMini = { x: centroMini.x - centroFull.x, y: centroMini.y - centroFull.y };
   // A linha tocada mede-se contra isto no efeito da entrada (`origemDx`...).
   vooRef.current = { full: { ...centroFull, w: vidFull.w }, mini: { ...centroMini, w: vidMini.w } };
-  // O "aberto" nos nós, no commit em que muda (A6).
-  useLayoutEffect(() => { fechadoV.setValue(aberto ? 0 : 1); }, [aberto, fechadoV]);
 
   /**
    * O voo da moldura, num sitio so.
