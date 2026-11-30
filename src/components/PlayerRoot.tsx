@@ -6,6 +6,7 @@ import { CapaFlutuante3D } from './CapaFlutuante3D';
 import { CapaComLuas, LegendaDaPassagem, useLegendaDaPassagem } from './DuasLuas';
 import { CAPA_FLUTUANTE } from '../lib/capaFlutuante3D';
 import { LADO_DO_PLAY, MARGEM_DA_CAPA, RAIO_DA_CAPA, TETO_DA_CAPA } from '../lib/medidasDoLeitor';
+import { depoisDoFotograma } from '../lib/fotogramas';
 import { useMontagemDaCapa, type AnimacaoDaMontagem } from '../hooks/useMontagemDaCapa';
 import type { Track } from '../types';
 import { capaDeRecurso, desfoqueLeve } from '../lib/capaGrande';
@@ -758,10 +759,28 @@ export function PlayerRoot() {
   // Aberto só com faixa: o `playTrack` de uma lista pode abrir antes de a
   // faixa chegar, e sem leitor por cima a app de trás ficava escurecida.
   const temFaixa = !!current;
+  /**
+   * A primeira música (30/11, o vídeo do João): sem música antes, o leitor monta-se
+   * INTEIRO no toque (a capa 3D, o motor, o fundo). O React corre primeiro os efeitos
+   * dos filhos todos e só depois os daqui, por isso as molas arrancavam ~200 ms
+   * depois, no instante em que o trabalho nativo desses filhos prendia a thread da
+   * interface (~130 ms). As molas contam o tempo no nativo: o primeiro fotograma
+   * visível já vinha a meio da abertura -- o "freeze" e o salto. Aí, e só aí, as
+   * molas de abrir arrancam dois fotogramas depois (`depoisDoFotograma`), já com a
+   * thread livre, e a abertura vê-se do princípio. Com música a tocar nada muda.
+   */
+  const esperaDaAbertura = useRef<(() => void) | null>(null);
+  const esperaDaOrigem = useRef<(() => void) | null>(null);
+  const tinhaFaixaNaAbertura = useRef(false);
+  useEffect(() => () => { esperaDaAbertura.current?.(); esperaDaOrigem.current?.(); }, []);
   useEffect(() => {
     const alvo = expanded && temFaixa ? 1 : 0;
     // Abrir e fechar a 120 Hz (3/10, state/fluidez.ts).
     pedirFluidez(900);
+    esperaDaAbertura.current?.();
+    esperaDaAbertura.current = null;
+    const acabouDeMontar = temFaixa && !tinhaFaixaNaAbertura.current;
+    tinhaFaixaNaAbertura.current = temFaixa;
     if (aterrandoRef.current) {
       // A aterrar: o leitor já está fechado, e ela acaba sozinha (com a
       // abertura a 0). Uma faixa que muda a meio não a interrompe.
@@ -782,21 +801,30 @@ export function PlayerRoot() {
     // Native PÁRA-lhe a animação (o `__detach` de um valor sem filhos) -- e um
     // `parallel` pára as irmãs com ela. A abertura ficava presa no 1, e a app
     // de trás recuada e escura.
-    ir(anim, alvo).start(({ finished }) => {
-      if (finished) setOrigemDaEntrada((o) => (o ? null : o));
-      // Rede de segurança: sem faixa não há leitor por cima, e uma abertura que
-      // ficasse a meio deixava a app de trás escura e recuada.
-      else if (!usePlayer.getState().current) anim.setValue(0);
-    });
-    ir(animRaio, alvo).start();
-    // O cartão do gesto volta ao repouso (uma volta ou uma aterragem
-    // interrompida a meio) -- à parte, para quem agarrar o cartão não parar a
-    // abertura com ele. Nunca com o dedo lá.
-    if (alvo && !arrastandoRef.current) {
-      Animated.parallel([ir(cartaoX, 0), ir(cartaoY, 0), ir(cartaoEsc, 1), ir(arrasto, 0), ir(aterrar, 0)]).start();
-      const ge = gestoRef.current;
-      ge.baseDx = 0; ge.baseDy = 0; ge.tx = 0; ge.ty = 0; ge.esc = 1; ge.g = 0;
+    const arrancar = () => {
+      ir(anim, alvo).start(({ finished }) => {
+        if (finished) setOrigemDaEntrada((o) => (o ? null : o));
+        // Rede de segurança: sem faixa não há leitor por cima, e uma abertura que
+        // ficasse a meio deixava a app de trás escura e recuada.
+        else if (!usePlayer.getState().current) anim.setValue(0);
+      });
+      ir(animRaio, alvo).start();
+      // O cartão do gesto volta ao repouso (uma volta ou uma aterragem
+      // interrompida a meio) -- à parte, para quem agarrar o cartão não parar a
+      // abertura com ele. Nunca com o dedo lá.
+      if (alvo && !arrastandoRef.current) {
+        Animated.parallel([ir(cartaoX, 0), ir(cartaoY, 0), ir(cartaoEsc, 1), ir(arrasto, 0), ir(aterrar, 0)]).start();
+        const ge = gestoRef.current;
+        ge.baseDx = 0; ge.baseDy = 0; ge.tx = 0; ge.ty = 0; ge.esc = 1; ge.g = 0;
+      }
+    };
+    // O leitor acabou de se montar (a primeira música): as molas esperam que a
+    // thread da interface o desenhe (ver `esperaDaAbertura`).
+    if (acabouDeMontar && alvo) {
+      esperaDaAbertura.current = depoisDoFotograma(() => { esperaDaAbertura.current = null; pedirFluidez(900); arrancar(); });
+      return;
     }
+    arrancar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   // Sem a faixa nas dependências (2/10): mudar de música com o leitor aberto
   // não tem nada a animar aqui, e eram sete molas a arrancar no instante do skip.
@@ -814,6 +842,8 @@ export function PlayerRoot() {
   const [origemDaEntrada, setOrigemDaEntrada] = useState<RectanguloDaCapa | null>(null);
   const tinhaFaixa = useRef(false);
   useEffect(() => {
+    esperaDaOrigem.current?.();
+    esperaDaOrigem.current = null;
     const temAgora = !!current;
     const entrou = temAgora && !tinhaFaixa.current;
     tinhaFaixa.current = temAgora;
@@ -838,10 +868,19 @@ export function PlayerRoot() {
     anim.setValue(-1);
     animRaio.setValue(0);
     // A mola do iOS, como o resto da transição (era a `speed`/`bounciness` do RN).
+    // Entrar é sempre a primeira música (o leitor acabou de se montar): as molas
+    // esperam que a thread da interface o desenhe (`esperaDaAbertura`, 30/11). O
+    // destino lê-se no arranque: pode ter fechado durante a espera.
     const mola = molaIOS(0.55, 0.86);
-    Animated.spring(animRaio, { toValue: expanded ? 1 : 0, useNativeDriver: true, ...mola }).start();
-    Animated.spring(anim, { toValue: expanded ? 1 : 0, useNativeDriver: true, ...mola })
-      .start(({ finished }) => { if (finished) setOrigemDaEntrada(null); });
+    esperaDaOrigem.current = depoisDoFotograma(() => {
+      esperaDaOrigem.current = null;
+      pedirFluidez(900);
+      const st = usePlayer.getState();
+      const para = st.expanded && st.current ? 1 : 0;
+      Animated.spring(animRaio, { toValue: para, useNativeDriver: true, ...mola }).start();
+      Animated.spring(anim, { toValue: para, useNativeDriver: true, ...mola })
+        .start(({ finished }) => { if (finished) setOrigemDaEntrada(null); });
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.sourceId]);
 

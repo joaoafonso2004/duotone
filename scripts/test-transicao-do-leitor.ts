@@ -10,6 +10,7 @@ import {
   amostrasDoDedo, atravesDoCartao, cartaoDoArrasto, deLado, deLadoInverso, destinoNoMini, deveFechar, molaIOS,
   velocidadeDeAterragem, velocidadeDeVolta, type Geometria,
 } from '../src/lib/transicaoDoLeitor.ts';
+import { depoisDoFotograma } from '../src/lib/fotogramas.ts';
 
 let falhas = 0;
 function caso(nome: string, f: () => void) {
@@ -211,6 +212,45 @@ caso('nenhum hook do PlayerRoot depois do `if (!current)` (a 7.4.1 deixava o lei
   assert.deepEqual(depois, [], `hooks depois do return: ${depois.join(' / ')}`);
   const antes = leitor.slice(inicio, retorno);
   assert.match(antes, /useLayoutEffect\(\(\) => \{ fechadoV\.setValue\(aberto \? 0 : 1\); \}, \[aberto, fechadoV\]\);/, 'o fechadoV antes do return');
+});
+
+caso('a primeira música: as molas de abrir esperam que a thread da interface desenhe o leitor (30/11)', () => {
+  // O vídeo do João (30/11): sem música antes, o leitor montava-se inteiro no toque, as molas
+  // arrancavam com a thread da interface presa ~130 ms, e a abertura via-se já a meio.
+  const fila: Array<() => void> = [];
+  const g = globalThis as { requestAnimationFrame?: unknown; cancelAnimationFrame?: unknown };
+  const antes = { raf: g.requestAnimationFrame, caf: g.cancelAnimationFrame };
+  g.requestAnimationFrame = (cb: () => void) => { fila.push(cb); return fila.length; };
+  g.cancelAnimationFrame = (id: number) => { fila[id - 1] = () => {}; };
+  try {
+    let corridas = 0;
+    depoisDoFotograma(() => { corridas++; });
+    fila.shift()!();
+    assert.equal(corridas, 0, 'um fotograma não chega');
+    fila.shift()!();
+    assert.equal(corridas, 1, 'corre depois do segundo');
+    let cancelada = 0;
+    const cancelar = depoisDoFotograma(() => { cancelada++; });
+    fila.shift()!();
+    cancelar();
+    while (fila.length) fila.shift()!();
+    assert.equal(cancelada, 0, 'cancelada a meio, não corre');
+  } finally {
+    g.requestAnimationFrame = antes.raf;
+    g.cancelAnimationFrame = antes.caf;
+  }
+
+  const leitor = readFileSync(new URL('../src/components/PlayerRoot.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  // Só quando o leitor acabou de se montar; com música a tocar, as molas arrancam já.
+  assert.match(leitor, /const acabouDeMontar = temFaixa && !tinhaFaixaNaAbertura\.current;/);
+  assert.match(leitor, /if \(acabouDeMontar && alvo\) \{\n\s+esperaDaAbertura\.current = depoisDoFotograma\(/);
+  assert.match(leitor, /\n\s+return;\n\s+\}\n\s+arrancar\(\);/, 'sem acabar de montar, arranca no mesmo efeito');
+  // A entrada pela linha tocada (é sempre a primeira música) também espera, e lê o destino no arranque.
+  assert.match(leitor, /esperaDaOrigem\.current = depoisDoFotograma\(\(\) => \{[\s\S]{0,200}const para = st\.expanded && st\.current \? 1 : 0;/);
+  // Uma mudança a meio da espera cancela-a, e desmontar também.
+  assert.match(leitor, /esperaDaAbertura\.current\?\.\(\);\n\s+esperaDaAbertura\.current = null;/);
+  assert.match(leitor, /esperaDaOrigem\.current\?\.\(\);\n\s+esperaDaOrigem\.current = null;/);
+  assert.match(leitor, /useEffect\(\(\) => \(\) => \{ esperaDaAbertura\.current\?\.\(\); esperaDaOrigem\.current\?\.\(\); \}, \[\]\);/);
 });
 
 if (falhas) { console.error(`\n${falhas} caso(s) falharam`); process.exit(1); }
