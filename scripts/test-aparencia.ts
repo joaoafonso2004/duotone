@@ -248,7 +248,7 @@ assert.match(leitor, /const capaPoster = Platform\.OS === 'ios' && estiloDaCapaC
 assert.match(leitor, /\{capaPoster \? \(\s*<FundoDoPoster\s+uri=\{imagemDoPoster\}\s+tom=\{tomDoPoster && ap\.posterMono \? emCinzento\(tomDoPoster\) : tomDoPoster\}\s+mono=\{ap\.posterMono\}\s+altura=\{alturaDoPoster\(vidFull\.y \+ vidFull\.h, H\)\}/, 'o Poster é o fundo');
 assert.match(leitor, /const noPoster = Platform\.OS === 'ios' && estiloDaCapa === 'poster';/, 'a foto e a cor só se procuram com o Poster');
 assert.match(leitor, /useFotoDoPoster\(noPoster && ap\.posterImagem === 'artista' \? current : null\)/, 'a foto do artista só com "Artist photos"');
-assert.match(leitor, /const imagemDoPoster = fotoDoPoster \?\? artSource;/, 'sem foto, a capa');
+assert.match(leitor, /const imagemDoPoster = fotoDoPoster \?\? artVisto;/, 'sem foto, a capa (a da prévia enquanto o leitor abre no toque, 30/11)');
 assert.match(leitor, /useCorDoAmbiente\(noPoster \? \(fotoDoPoster \? fotoPequena\(fotoDoPoster\) : fundo\?\.uri \?\? null\) : null\)/, 'a cor das bordas vem da imagem que se vê');
 assert.match(ler('src/components/FundoDoPoster.tsx'), /semCor: \{ backgroundColor: '#808080', mixBlendMode: 'saturation' \}/, 'o preto e branco sem módulo nativo');
 assert.match(ler('src/components/FundoDoPoster.tsx'), /\{mono \? <ImagemRN source=\{GRAO\} resizeMode="repeat" style=\{imagem\} \/>/, 'o grão, só na fotografia');
