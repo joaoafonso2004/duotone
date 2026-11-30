@@ -15,22 +15,66 @@
  * (`LibraryGroupScreen`) e o PC (`ArtistPage`).
  */
 
-type Chaveavel = { source: string; sourceId: string };
+type Chaveavel = { source: string; sourceId: string; durationSeconds?: number | null };
 const chave = (t: Chaveavel) => `${t.source}:${t.sourceId}`;
+
+/**
+ * Quanto podem diferir as durações da mesma música em dois lançamentos (o single
+ * e o álbum dão 3:15 e 3:14). Duas com o mesmo título e durações longe são duas
+ * músicas ("Meh", 1:59, e "@ MEH", 2:48, do Playboi Carti).
+ */
+export const FOLGA_DA_DURACAO_S = 3;
+
+/**
+ * O título para ver se duas são a mesma música (30/11): sem acentos nem
+ * maiúsculas, sem os convidados ("(feat. X)", "[with X]", "feat. X" no fim) e
+ * sem pontuação. As versões ("Remix", "Live", "Slowed") ficam: são outra música.
+ * Vazio quando não sobra nada para comparar (um título só com outros alfabetos).
+ */
+export function tituloParaComparar(titulo: string): string {
+  return String(titulo ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[([]\s*(?:feat\.?|ft\.?|featuring|with)\s[^()[\]]*[)\]]/g, ' ')
+    .replace(/\s(?:feat\.?|ft\.?|featuring)\s.*$/, ' ')
+    .replace(/[^a-z0-9]+/g, '');
+}
 
 /**
  * As tuas primeiro, depois as dele que não são tuas, sem repetir nenhuma.
  * Ambas as listas já vêm ordenadas.
+ *
+ * `tituloDe` (30/11, o João: "nos artistas aparecem músicas repetidas"): o canal
+ * traz a mesma música do single e do álbum (ou da deluxe), com ids diferentes. Com
+ * ele, uma dele com o mesmo título e a mesma duração (`FOLGA_DA_DURACAO_S`) de uma
+ * que já está na lista não entra: fica a primeira, a tua se a tens. As tuas ficam
+ * todas, mesmo duas versões guardadas. Sem duração, não se compara.
  */
-export function musicasDoArtista<T extends Chaveavel>(tuas: readonly T[], dele: readonly T[]): T[] {
+export function musicasDoArtista<T extends Chaveavel>(
+  tuas: readonly T[],
+  dele: readonly T[],
+  tituloDe?: (t: T) => string,
+): T[] {
   const vistas = new Set<string>();
+  /** As durações de cada título já na lista. */
+  const duracoes = new Map<string, number[]>();
   const fora: T[] = [];
-  for (const t of [...tuas, ...dele]) {
-    const k = chave(t);
-    if (vistas.has(k)) continue;
-    vistas.add(k);
+  const titulo = (t: T) => (tituloDe ? tituloParaComparar(tituloDe(t)) : '');
+  const repetida = (t: T) => {
+    const k = titulo(t);
+    const d = t.durationSeconds;
+    if (!k || d == null) return false;
+    return (duracoes.get(k) ?? []).some((x) => Math.abs(x - d) <= FOLGA_DA_DURACAO_S);
+  };
+  const juntar = (t: T) => {
+    vistas.add(chave(t));
     fora.push(t);
-  }
+    const k = titulo(t);
+    if (k && t.durationSeconds != null) duracoes.set(k, [...(duracoes.get(k) ?? []), t.durationSeconds]);
+  };
+  for (const t of tuas) if (!vistas.has(chave(t))) juntar(t);
+  for (const t of dele) if (!vistas.has(chave(t)) && !repetida(t)) juntar(t);
   return fora;
 }
 

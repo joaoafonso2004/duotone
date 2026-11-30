@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   discografia, fasDoArtista, legendaDoDisco, metaDoAlbum, metaDoArtista, musicasAVista, musicasDoArtista,
-  MUSICAS_A_VISTA, MUSICAS_NA_GRELHA, parecidosAVista,
+  MUSICAS_A_VISTA, MUSICAS_NA_GRELHA, parecidosAVista, tituloParaComparar,
 } from '../src/lib/musicasDoArtista.ts';
 import { ordenarMusicasDoArtista } from '../src/lib/ordemDoArtista.ts';
 
@@ -147,13 +147,13 @@ caso('os fãs e os parecidos pela vizinhança confirmada, e os parecidos abrem a
   assert.match(pc, /irPara\(\{ tipo: 'artista', nome: n \}\)/);
 });
 caso('uma lista só, pela ordem escolhida, e as dele só quando a fonte certa responde (16/11)', () => {
-  assert.match(iphone, /ordenar\(musicasDoArtista\(tracks, aCarregarOutras \? \[\] : otherTracks\)\)/);
+  assert.match(iphone, /ordenar\(musicasDoArtista\(tracks, aCarregarOutras \? \[\] : otherTracks, \(t\) => tituloDaFaixa\(t\)\)\)/);
   // 27/11: a lista aparece uma vez, inteira -- o esqueleto até a fonte certa responder.
   assert.match(iphone, /const aCarregarOutras = type === 'artist' && !doCanal && \(!canalRespondeu \|\| loadingYtTracks\);/);
   assert.match(iphone, /const waiting = loading \|\| aCarregarOutras;/);
   assert.match(iphone, /const \[loadingYtTracks, setLoadingYtTracks\] = useState\(type === 'artist'\);/, 'a pesquisa começa a carregar');
   assert.match(iphone, /if \(lidaPara\.current !== `\$\{type\}:\$\{name\}`\) setLoading\(true\);/, 'ao voltar, sem esqueleto nem pedir o canal outra vez');
-  assert.match(pc, /ordenarMusicasDoArtista\(musicasDoArtista\(tracks, aProcurarMusicas \? \[\] : outrasSemRepetir\), ordem, infoDaFaixa\)/);
+  assert.match(pc, /ordenarMusicasDoArtista\(musicasDoArtista\(tracks, aProcurarMusicas \? \[\] : outrasSemRepetir, \(t\) => tituloDaFaixa\(t\)\), ordem, infoDaFaixa\)/);
   assert.match(iphone, /<TrackRow track=\{t\} showSavedBadge acompanharATocar mostrarDuracao=\{false\}/, 'iPhone: as tuas marcadas');
   assert.match(pc, /<TrackTable plain colunaDoArtista=\{false\} showSavedBadge tracks=\{musicasFiltradas\}/, 'PC: as tuas marcadas');
 });
@@ -174,6 +174,49 @@ caso('a foto do cabeçalho abre a cobrir, e não num quadrado ao centro (26/10)'
   const capa = ler('src/components/SeccoesDoArtista.tsx');
   const imagem = capa.slice(capa.indexOf('placeholder={{ uri: fotoNoTamanho(foto, 250) }}'));
   assert.match(imagem.slice(0, 300), /contentFit="cover"[\s\S]*placeholderContentFit="cover"/);
+});
+
+console.log('\nsem músicas repetidas (30/11, a captura do João: o Playboi Carti no PC)');
+// A lista da captura: a mesma música do single e do álbum (ids diferentes), uma tua e a dele.
+const m = (id: string, title: string, durationSeconds: number | null) => ({ source: 'youtube', sourceId: id, title, durationSeconds });
+const titulo = (x: { title: string }) => x.title;
+caso('a mesma música do single e do álbum entra uma vez; a tua fica no lugar da dele', () => {
+  const tuas = [m('t1', '@ MEH', 168), m('t2', 'RATHER LIE', 210), m('t3', 'Over', 167)];
+  const dele = [
+    m('d1', '@ MEH', 167), m('d2', 'Meh', 119), m('d3', 'RATHER LIE', 210),
+    m('d4', 'Rockstar Made', 194), m('d5', 'Rockstar Made', 194),
+    m('d6', 'ALL RED', 149), m('d7', 'ALL RED', 149),
+    m('d8', 'FlatBed Freestyle', 195), m('d9', 'FlatBed Freestyle', 194),
+    m('d10', 'Over', 167), m('d11', 'Choppa (feat. A$AP Rocky)', 127), m('d12', 'Choppa', 127),
+  ];
+  const lista = musicasDoArtista(tuas, dele, titulo);
+  assert.deepEqual(lista.map((x) => x.sourceId), ['t1', 't2', 't3', 'd2', 'd4', 'd6', 'd8', 'd11']);
+});
+caso('"Meh" e "@ MEH" são duas músicas: o mesmo título para comparar, durações longe', () => {
+  assert.equal(tituloParaComparar('@ MEH'), tituloParaComparar('Meh'));
+  const lista = musicasDoArtista([], [m('a', '@ MEH', 168), m('b', 'Meh', 119)], titulo);
+  assert.equal(lista.length, 2);
+});
+caso('as versões ficam: Remix, Live e Slowed são outra música, mesmo com a mesma duração', () => {
+  const lista = musicasDoArtista([], [m('a', 'Over', 167), m('b', 'Over (Remix)', 167), m('c', 'Over - Live', 168), m('d', 'Over (Slowed)', 167)], titulo);
+  assert.equal(lista.length, 4);
+});
+caso('os convidados não fazem outra música; acentos e maiúsculas também não', () => {
+  assert.equal(tituloParaComparar('Choppa (feat. A$AP Rocky)'), tituloParaComparar('Choppa'));
+  assert.equal(tituloParaComparar('Song [with Someone]'), tituloParaComparar('song'));
+  assert.equal(tituloParaComparar('Canção feat. Alguém'), tituloParaComparar('CANCAO'));
+  assert.equal(tituloParaComparar('Without Me'), 'withoutme', '"with" só conta como convidado dentro de parênteses');
+  assert.equal(tituloParaComparar('東京'), '', 'sem nada para comparar');
+});
+caso('as tuas ficam todas (duas versões guardadas), e sem duração ou sem título não se compara', () => {
+  assert.equal(musicasDoArtista([m('a', 'Over', 167), m('b', 'Over', 167)], [], titulo).length, 2);
+  assert.equal(musicasDoArtista([], [m('a', 'Over', null), m('b', 'Over', 167)], titulo).length, 2);
+  assert.equal(musicasDoArtista([], [m('a', '東京', 200), m('b', '東京', 200)], titulo).length, 2);
+  assert.equal(musicasDoArtista([], [m('a', 'Over', 167), m('b', 'Over', 167)]).length, 2, 'sem tituloDe, como antes');
+});
+caso('as duas páginas dão o título ao juntar (PC e iPhone)', () => {
+  assert.match(ler('src/desktop/paginas/BibliotecaPages.web.tsx'), /musicasDoArtista\(tracks, aProcurarMusicas \? \[\] : outrasSemRepetir, \(t\) => tituloDaFaixa\(t\)\)/);
+  assert.match(ler('src/screens/LibraryGroupScreen.tsx'), /musicasDoArtista\(tracks, aCarregarOutras \? \[\] : otherTracks, \(t\) => tituloDaFaixa\(t\)\)/);
 });
 
 if (falhas) { console.error(`\n  ${falhas} caso(s) falharam.\n`); process.exit(1); }

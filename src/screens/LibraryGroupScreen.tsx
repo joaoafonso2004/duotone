@@ -214,7 +214,8 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // ordem escolhida (o coração da linha marca as tuas). As outras só quando a
   // fonte certa responder: a pesquisa pelo nome chega antes do canal, e
   // mostrá-la para a trocar a seguir mudava a lista debaixo do dedo.
-  const musicas = useMemo(() => ordenar(musicasDoArtista(tracks, aCarregarOutras ? [] : otherTracks)),
+  // A mesma música do single e do álbum entra uma vez (30/11, `tituloDe`).
+  const musicas = useMemo(() => ordenar(musicasDoArtista(tracks, aCarregarOutras ? [] : otherTracks, (t) => tituloDaFaixa(t))),
     [tracks, otherTracks, aCarregarOutras, ordenar]);
   // O botão só aparece quando muda alguma coisa na lista (ou ainda a chegar).
   const mostrarOrdem = type === 'artist' && (aCarregarOutras

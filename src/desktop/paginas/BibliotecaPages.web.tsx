@@ -976,7 +976,8 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
   // pela ordem escolhida. As tuas continuam marcadas pelo coração da linha. As
   // outras só entram quando a fonte certa responder (a pesquisa pelo nome chega
   // antes do canal, e trocar uma pela outra mudava a lista debaixo do rato).
-  const musicas = useMemo(() => ordenarMusicasDoArtista(musicasDoArtista(tracks, aProcurarMusicas ? [] : outrasSemRepetir), ordem, infoDaFaixa),
+  // A mesma música do single e do álbum entra uma vez (30/11, `tituloDe`).
+  const musicas = useMemo(() => ordenarMusicasDoArtista(musicasDoArtista(tracks, aProcurarMusicas ? [] : outrasSemRepetir, (t) => tituloDaFaixa(t)), ordem, infoDaFaixa),
     [tracks, outrasSemRepetir, aProcurarMusicas, ordem, infoDaFaixa]);
   // O botão só aparece quando muda alguma coisa na lista (ou ainda a chegar).
   const mostrarOrdem = aProcurarMusicas || modosComDados(musicas, infoDaFaixa).length > 0;
