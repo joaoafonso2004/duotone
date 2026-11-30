@@ -1,0 +1,88 @@
+/**
+ * A abertura do leitor do iPhone, medida (30/11) -- src/lib/medicaoDaAbertura.ts.
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  LIMITES_DA_ABERTURA, aberturaLenta, dadosDaAbertura, linhaDaAbertura, marcarEtapa, novaMedicao,
+  type MedicaoDaAbertura,
+} from '../src/lib/medicaoDaAbertura.ts';
+
+let falhas = 0;
+function caso(nome: string, f: () => void) {
+  try { f(); console.log(`  ok - ${nome}`); } catch (e) { falhas++; console.log(`  FALHOU - ${nome}: ${(e as Error).message}`); }
+}
+
+const boa = (): MedicaoDaAbertura => ({
+  ...novaMedicao('toque'), molas: 2, previa: 14, faixa: 30, fim: 560, jsMaiorMs: 420,
+  ui: { quadros: 118, perdidos: 1, maiorMs: 18, primeiroMs: 9, periodoMs: 8.3 },
+});
+
+console.log('\nas etapas');
+caso('só a primeira marca de cada etapa conta', () => {
+  let m = novaMedicao('toque');
+  m = marcarEtapa(m, 'molas', 3.4);
+  m = marcarEtapa(m, 'molas', 400);
+  assert.equal(m.molas, 3);
+  assert.equal(marcarEtapa(m, 'fim', Number.NaN), m, 'sem número não muda');
+  assert.equal(marcarEtapa(m, 'faixa', -5).faixa, 0);
+});
+
+console.log('\no que é lento');
+caso('as molas no toque e a thread que desenha livre não são lentas (o JS ocupado sozinho não conta)', () => {
+  assert.equal(aberturaLenta(boa()), false);
+});
+caso('as do vídeo do João: molas aos 470 ms e 100 ms preso no 1.º fotograma', () => {
+  const video: MedicaoDaAbertura = {
+    ...novaMedicao('efeito'), molas: 470, faixa: 15, fim: 1000, jsMaiorMs: 450,
+    ui: { quadros: 70, perdidos: 6, maiorMs: 100, primeiroMs: 8, periodoMs: 8.3 },
+  };
+  assert.equal(aberturaLenta(video), true);
+});
+caso('cada limite sozinho chega', () => {
+  assert.equal(aberturaLenta({ ...boa(), molas: LIMITES_DA_ABERTURA.molasMs + 1 }), true);
+  assert.equal(aberturaLenta({ ...boa(), molas: null }), true, 'as molas nunca arrancaram');
+  assert.equal(aberturaLenta({ ...boa(), ui: { ...boa().ui!, primeiroMs: 80 } }), true);
+  assert.equal(aberturaLenta({ ...boa(), ui: { ...boa().ui!, perdidos: LIMITES_DA_ABERTURA.perdidos } }), true);
+  assert.equal(aberturaLenta({ ...boa(), ui: { ...boa().ui!, maiorMs: 60 } }), true);
+});
+caso('um binário sem o medidor nativo só julga as molas', () => {
+  assert.equal(aberturaLenta({ ...boa(), ui: null }), false);
+  assert.equal(aberturaLenta({ ...boa(), ui: { quadros: -1, perdidos: -1, maiorMs: -1, primeiroMs: -1, periodoMs: -1 } }), false);
+});
+
+console.log('\no relatório e o evento');
+caso('a linha diz o caminho, os tempos e os fotogramas', () => {
+  const linha = linhaDaAbertura(boa());
+  assert.match(linha, /^open: on tap · springs 2 ms · preview 14 ms · song 30 ms · settled 560 ms · JS worst gap 420 ms · UI first frame 9 ms, 118 frames, 1 dropped, worst 18 ms$/);
+  assert.match(linhaDaAbertura({ ...boa(), molas: 470 }), /^SLOW open:/);
+  assert.match(linhaDaAbertura({ ...novaMedicao('efeito'), ui: null }), /after the update · springs — · song — · settled — · JS worst gap 0 ms · UI frames unknown/);
+  assert.doesNotMatch(linhaDaAbertura({ ...novaMedicao('efeito') }), /preview/, 'sem toque não há prévia');
+});
+caso('o evento leva só números e o caminho', () => {
+  const d = dadosDaAbertura(boa());
+  assert.deepEqual(d, {
+    caminho: 'toque', js_maior_ms: 420, molas_ms: 2, previa_ms: 14, faixa_ms: 30, fim_ms: 560,
+    ui_quadros: 118, ui_perdidos: 1, ui_maior_ms: 18, ui_primeiro_ms: 9,
+  });
+  for (const v of Object.values(d)) assert.ok(typeof v === 'number' || v === 'toque' || v === 'efeito');
+});
+
+console.log('\nquem mede');
+caso('o estado mede, o relatório tem a secção e o evento tem nome', () => {
+  const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const estado = ler('src/state/medicaoDaAbertura.ts');
+  assert.match(estado, /const comUi = medirFotogramas\(JANELA_DA_MEDICAO_MS\);/);
+  assert.match(estado, /if \(aberturaLenta\(m\) && enviados < MAXIMO_DE_EVENTOS\)/, 'só as lentas, e poucas, vão para o app_events');
+  assert.match(estado, /catch \{ \/\* medir nunca pode partir a abertura \*\/ \}/);
+  assert.match(ler('src/lib/playbackDiagnostics.ts'), /if \(abertura\.length\) secao\('player opening/);
+  assert.match(ler('src/lib/eventos.ts'), /\| 'abertura_lenta';/);
+  const swift = ler('modules/duotone-diagnostico/ios/DuotoneDiagnosticoModule.swift');
+  assert.match(swift, /Function\("medirFotogramas"\)/);
+  assert.match(swift, /Function\("lerFotogramas"\)/);
+  const ponte = ler('modules/duotone-diagnostico/index.ts');
+  assert.match(ponte, /if \(!nativo\?\.medirFotogramas\) return false;/, 'num binário antigo não faz nada');
+});
+
+if (falhas) { console.error(`\n  ${falhas} caso(s) falharam.\n`); process.exit(1); }
+console.log('\n  Todos os casos passaram.\n');

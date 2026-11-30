@@ -1,5 +1,6 @@
 import { proximaFaixa, decisaoDeControlo, restoDaLista, restoBaralhado, baralhada, type PonteJam } from '../lib/jam';
 import { faixasParaAdiantar } from '../lib/adiantarFaixas';
+import { abrirNoToque } from './aberturaNoToque';
 import { juntarSessao, partirSessao, SUFIXO_DA_FILA } from '../lib/sessaoPartida';
 import { passoLinear, primeiraTocavelAoRestaurar, saltarAteTocavel } from '../lib/filaSemRede';
 import { retomaDoHandoff, type RetomaDoHandoff } from '../lib/handoff';
@@ -1422,6 +1423,10 @@ export const usePlayer = create<PlayerState>()(
       return;
     }
     const anterior=get().current;
+    // O leitor do iPhone abre no próprio toque (30/11, state/aberturaNoToque.ts):
+    // antes de qualquer espera e de qualquer `set`, com esta música à vista. Sem
+    // quem o abra (o PC, ou a primeira música), abre como sempre, no `set` dela.
+    if (!interno && shouldExpand && !get().expanded) abrirNoToque(track);
     // De onde vem a fila, decidido AGORA: o `queue` que chegou comparado com o
     // da store antes dos awaits, que a podem mudar. Ver lib/origemDaFila.ts.
     const chamada={interno,mesmaFila:!!queue&&queue===get().queue};

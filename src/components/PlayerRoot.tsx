@@ -116,6 +116,8 @@ import { registarNaSessaoDeAudio } from '../lib/playbackDiagnostics';
 import { apresentarErro } from '../lib/erroDeReproducao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { limparOrigem, origemValida, type RectanguloDaCapa } from '../state/origemDaCapa';
+import { registarAberturaNoToque } from '../state/aberturaNoToque';
+import { comecarMedicaoDaAbertura, marcarNaAbertura } from '../state/medicaoDaAbertura';
 import { reafirmarComandosDeFaixa } from '../lib/comandosDeFaixa';
 import {
   abertura, arrasto, aterrar, cartaoEsc, cartaoEscVisto, cartaoX, cartaoXVisto, cartaoY, cartaoYVisto,
@@ -253,6 +255,14 @@ function BotaoDoTemporizador() {
     </>
   );
 }
+
+/**
+ * O leitor abre no próprio toque (30/11, ver `abrirNoToqueRef`). Falso volta ao de
+ * antes: as molas no efeito do `expanded`, depois do `set` da música nova.
+ */
+const ABRIR_NO_TOQUE = true;
+/** Sem o `playTrack` a abrir até aqui, a abertura do toque volta ao mini. */
+const SEGURANCA_DO_TOQUE_MS = 1500;
 
 export function PlayerRoot() {
   const offline=useOfflineMode();
@@ -777,6 +787,100 @@ export function PlayerRoot() {
   const esperaDaOrigem = useRef<(() => void) | null>(null);
   const tinhaFaixaNaAbertura = useRef(false);
   useEffect(() => () => { esperaDaAbertura.current?.(); esperaDaOrigem.current?.(); }, []);
+
+  /**
+   * A abertura no próprio toque (30/11, `state/aberturaNoToque.ts`; a proposta da
+   * `docs/abertura-do-leitor-maquete.html`, aprovada pelo João). Nos vídeos dele o
+   * leitor começava a abrir ~470 ms depois de o dedo largar e ficava ~100 ms preso no
+   * primeiro fotograma: a música nova e o `expanded` chegavam no mesmo `set`, e as
+   * molas arrancavam neste efeito, o último a correr depois dos efeitos dos filhos
+   * todos (o motor, a capa, a cor...). Agora o `playTrack` chama a `abrirNoToque`
+   * antes de qualquer espera: as molas arrancam já (no iOS a mola nativa vai direta
+   * à thread da interface), e o leitor desenha a música tocada (`previa`) com a capa
+   * PEQUENA da lista, que já está descodificada. A grande, o fundo e o resto trocam
+   * quando a mola assenta (`largarPrevia`). Se o `playTrack` não chegar a abrir
+   * (falhou, outro toque ganhou), a rede de segurança fecha-o.
+   */
+  const [previa, setPrevia] = useState<Track | null>(null);
+  const abertaNoToque = useRef(false);
+  /** A música que tocava no toque: até a nova chegar, o leitor mostra a prévia. */
+  const atualNoToque = useRef<string | null>(null);
+  const segurancaDoToque = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (segurancaDoToque.current) clearTimeout(segurancaDoToque.current); }, []);
+  /** No fim da mola de abrir: a prévia sai e entra o que pesa (a capa grande). */
+  const largarPrevia = () => {
+    if (!usePlayer.getState().expanded) return; // a rede de segurança decide
+    if (segurancaDoToque.current) { clearTimeout(segurancaDoToque.current); segurancaDoToque.current = null; }
+    setPrevia((p) => (p ? null : p));
+  };
+  // As molas de abrir (1) e de fechar (0): o efeito de baixo e a abertura no toque.
+  const arrancarMolas = (alvo: 0 | 1) => {
+    // Molas do iOS (2/10): abrir com um ressalto mínimo, fechar sem nenhum.
+    const mola = alvo ? molaIOS(0.5, 0.82) : molaIOS(0.42, 0.92);
+    const ir = (valor: Animated.Value, para: number) =>
+      Animated.spring(valor, { toValue: para, useNativeDriver: true, ...mola });
+    if (alvo) marcarNaAbertura('molas');
+    // Cada uma por si, NUNCA num `Animated.parallel` (2/10). Fechar pelo X tira a
+    // faixa: a capa desmonta, o `animRaio` fica sem quem o use e o React
+    // Native PÁRA-lhe a animação (o `__detach` de um valor sem filhos) -- e um
+    // `parallel` pára as irmãs com ela. A abertura ficava presa no 1, e a app
+    // de trás recuada e escura.
+    ir(anim, alvo).start(({ finished }) => {
+      if (finished) {
+        setOrigemDaEntrada((o) => (o ? null : o));
+        if (alvo) { marcarNaAbertura('fim'); largarPrevia(); }
+      }
+      // Rede de segurança: sem faixa não há leitor por cima, e uma abertura que
+      // ficasse a meio deixava a app de trás escura e recuada.
+      else if (!usePlayer.getState().current) anim.setValue(0);
+    });
+    ir(animRaio, alvo).start();
+    // O cartão do gesto volta ao repouso (uma volta ou uma aterragem
+    // interrompida a meio) -- à parte, para quem agarrar o cartão não parar a
+    // abertura com ele. Nunca com o dedo lá.
+    if (alvo && !arrastandoRef.current) {
+      Animated.parallel([ir(cartaoX, 0), ir(cartaoY, 0), ir(cartaoEsc, 1), ir(arrasto, 0), ir(aterrar, 0)]).start();
+      const ge = gestoRef.current;
+      ge.baseDx = 0; ge.baseDy = 0; ge.tx = 0; ge.ty = 0; ge.esc = 1; ge.g = 0;
+    }
+  };
+  const abrirNoToqueRef = useRef<(faixa: Track) => boolean>(() => false);
+  abrirNoToqueRef.current = (faixa: Track) => {
+    const st = usePlayer.getState();
+    // Só com o leitor já montado e quieto: a primeira música (sem leitor), a meio de
+    // uma aterragem ou de um gesto, ou com a fila por cima, abre como antes.
+    if (!ABRIR_NO_TOQUE || Platform.OS !== 'ios' || !st.current || st.expanded
+      || aterrandoRef.current || arrastandoRef.current || useFilaNativa.getState().aberta) {
+      comecarMedicaoDaAbertura('efeito');
+      return false;
+    }
+    comecarMedicaoDaAbertura('toque');
+    esperaDaAbertura.current?.();
+    esperaDaAbertura.current = null;
+    abertaNoToque.current = true;
+    atualNoToque.current = `${st.current.source}:${st.current.sourceId}`;
+    pedirFluidez(900);
+    fechadoV.setValue(0);
+    arrancarMolas(1);
+    // Num microtask: a mola entra na fila do módulo nativo antes (o envio também é
+    // um microtask), e o desenho da prévia vem a seguir, já com ela a correr.
+    queueMicrotask(() => setPrevia(faixa));
+    if (segurancaDoToque.current) clearTimeout(segurancaDoToque.current);
+    segurancaDoToque.current = setTimeout(() => {
+      segurancaDoToque.current = null;
+      if (usePlayer.getState().expanded) return;
+      // O `playTrack` não abriu (falhou, ou outro toque ganhou): volta ao mini.
+      abertaNoToque.current = false;
+      setPrevia(null);
+      arrancarMolas(0);
+    }, SEGURANCA_DO_TOQUE_MS);
+    return true;
+  };
+  useEffect(() => registarAberturaNoToque((faixa) => abrirNoToqueRef.current(faixa)), []);
+  // As marcas da medição (state/medicaoDaAbertura.ts): sem medição em curso, nada.
+  useLayoutEffect(() => { if (previa) marcarNaAbertura('previa'); }, [previa]);
+  useLayoutEffect(() => { marcarNaAbertura('faixa'); }, [current?.sourceId]);
+
   useEffect(() => {
     const alvo = expanded && temFaixa ? 1 : 0;
     // Abrir e fechar a 120 Hz (3/10, state/fluidez.ts).
@@ -785,6 +889,12 @@ export function PlayerRoot() {
     esperaDaAbertura.current = null;
     const acabouDeMontar = temFaixa && !tinhaFaixaNaAbertura.current;
     tinhaFaixaNaAbertura.current = temFaixa;
+    // Abriu no toque (30/11): as molas já correm para o 1 desde o dedo. Arrancá-las
+    // outra vez parava-as a meio e perdia a velocidade.
+    if (alvo && abertaNoToque.current) { abertaNoToque.current = false; return; }
+    abertaNoToque.current = false;
+    // A fechar, a prévia sai com ele (senão o "aberto" continuava aceso).
+    if (!alvo) setPrevia((p) => (p ? null : p));
     if (aterrandoRef.current) {
       // A aterrar: o leitor já está fechado, e ela acaba sozinha (com a
       // abertura a 0). Uma faixa que muda a meio não a interrompe.
@@ -795,33 +905,8 @@ export function PlayerRoot() {
       aterrandoRef.current = false;
       setAterrando(false);
     }
-    // Molas do iOS (2/10): abrir com um ressalto mínimo, fechar sem nenhum.
-    // Corre sempre: com tudo já no sítio, as molas acabam logo.
-    const mola = alvo ? molaIOS(0.5, 0.82) : molaIOS(0.42, 0.92);
-    const ir = (valor: Animated.Value, para: number) =>
-      Animated.spring(valor, { toValue: para, useNativeDriver: true, ...mola });
-    // Cada uma por si, NUNCA num `Animated.parallel` (2/10). Fechar pelo X tira a
-    // faixa: a capa desmonta, o `animRaio` fica sem quem o use e o React
-    // Native PÁRA-lhe a animação (o `__detach` de um valor sem filhos) -- e um
-    // `parallel` pára as irmãs com ela. A abertura ficava presa no 1, e a app
-    // de trás recuada e escura.
-    const arrancar = () => {
-      ir(anim, alvo).start(({ finished }) => {
-        if (finished) setOrigemDaEntrada((o) => (o ? null : o));
-        // Rede de segurança: sem faixa não há leitor por cima, e uma abertura que
-        // ficasse a meio deixava a app de trás escura e recuada.
-        else if (!usePlayer.getState().current) anim.setValue(0);
-      });
-      ir(animRaio, alvo).start();
-      // O cartão do gesto volta ao repouso (uma volta ou uma aterragem
-      // interrompida a meio) -- à parte, para quem agarrar o cartão não parar a
-      // abertura com ele. Nunca com o dedo lá.
-      if (alvo && !arrastandoRef.current) {
-        Animated.parallel([ir(cartaoX, 0), ir(cartaoY, 0), ir(cartaoEsc, 1), ir(arrasto, 0), ir(aterrar, 0)]).start();
-        const ge = gestoRef.current;
-        ge.baseDx = 0; ge.baseDy = 0; ge.tx = 0; ge.ty = 0; ge.esc = 1; ge.g = 0;
-      }
-    };
+    // Corre sempre: com tudo já no sítio, as molas acabam logo (`arrancarMolas`).
+    const arrancar = () => arrancarMolas(alvo);
     // O leitor acabou de se montar (a primeira música): as molas esperam que a
     // thread da interface o desenhe (ver `esperaDaAbertura`).
     if (acabouDeMontar && alvo) {
@@ -1140,13 +1225,24 @@ export function PlayerRoot() {
     if (current && !offline) preCarregarCapasGrandes([current]);
   }, [current?.source, current?.sourceId, current?.artworkUrl, offline]);
 
-  const fundo = desfoqueLeve(artSource, 64);
+  // A música que o leitor mostra (30/11): a prévia do toque enquanto a mola corre,
+  // com a capa PEQUENA (a da lista, já descodificada). A grande, que pode chegar a
+  // meio da abertura (o pré-carregamento dela começa com a música), só entra quando
+  // a mola assenta: descodificar 1280 px e voltar a rasterizar as laterais a meio
+  // era um dos travões. Outra música que não a da prévia (outro toque, uma
+  // alternativa) deixa de a mostrar logo.
+  const chaveDoAtual = current ? `${current.source}:${current.sourceId}` : null;
+  const vista: Track | null = previa && current
+    && (chaveDoAtual === `${previa.source}:${previa.sourceId}` || chaveDoAtual === atualNoToque.current) ? previa : current;
+  const emPrevia = !!previa && vista === previa;
+  const artVisto = emPrevia && vista ? (capaParaLista(vista.artworkUrl) ?? capaDeRecurso(vista)) : artSource;
+  const fundo = desfoqueLeve(artVisto, 64);
   // O Poster (16/11): uma foto do artista para esta música (uma por música; sem
   // fotos, a capa) e a cor dela nas bordas de cima e de baixo. Antes do
   // `if (!current)`: são hooks. A cor lê-se de uma versão pequena, em cache.
   const noPoster = Platform.OS === 'ios' && estiloDaCapa === 'poster';
   const fotoDoPoster = useFotoDoPoster(noPoster && ap.posterImagem === 'artista' ? current : null);
-  const imagemDoPoster = fotoDoPoster ?? artSource;
+  const imagemDoPoster = fotoDoPoster ?? artVisto;
   const tomDoPoster = useCorDoAmbiente(noPoster ? (fotoDoPoster ? fotoPequena(fotoDoPoster) : fundo?.uri ?? null) : null);
 
   const onArtError = useCallback(() => {
@@ -1224,7 +1320,7 @@ export function PlayerRoot() {
   // hook. A deteção corre também no Simple; as animações só com a capa 3D à vista.
   // O que se desenha: o leitor aberto continua até ao fim da aterragem, embora
   // a store já o dê por fechado (ver `aterrandoRef`).
-  const aberto = expanded || aterrando;
+  const aberto = expanded || aterrando || !!previa;
   // O "aberto" nos nós, no commit em que muda (A6). Antes do `if (!current)`: é um
   // hook. Na 7.4.1 estava depois, e passar de sem faixa para com faixa (o arranque,
   // ou tocar depois de fechar pelo X) rebentava o leitor ("Rendered more hooks");
@@ -1241,7 +1337,7 @@ export function PlayerRoot() {
   // por faixa, no instante em que ela chega: o `saltoDaFaixa` diz se foi um next
   // ou um prev -- e não se subscreve, que redesenhava o leitor por nada.
   const transicaoDaCapa = useRef<{ chave: string; sentido: Sentido } | null>(null);
-  const chaveDaCapa = current ? `${current.source}:${current.sourceId}` : null;
+  const chaveDaCapa = vista ? `${vista.source}:${vista.sourceId}` : null;
   if (chaveDaCapa && transicaoDaCapa.current?.chave !== chaveDaCapa) {
     transicaoDaCapa.current = {
       chave: chaveDaCapa,
@@ -1492,7 +1588,8 @@ export function PlayerRoot() {
    * "Unknown artist" não é um artista. Aí o nome continua a aparecer, mas não
    * é um botão: levava a uma página vazia.
    */
-  const nomeDoArtista = displayArtist(current);
+  const faixaVista = vista ?? current;
+  const nomeDoArtista = displayArtist(faixaVista);
   const temArtista = !!nomeDoArtista && nomeDoArtista !== 'Unknown artist';
   const nomesDoArtista = temArtista ? artistasDoNome(nomeDoArtista) : [];
   const irParaOArtista = (nome: string) => {
@@ -1967,7 +2064,7 @@ export function PlayerRoot() {
                   versão, e as listas continuam a mostrá-la (tituloNoLeitor). */}
               <TextoQueCabe
                 rola
-                texto={tituloNoLeitor(current)}
+                texto={tituloNoLeitor(faixaVista)}
                 style={[styles.trackTitle, fonteDosTitulos(ap.titulos)]}
                 larguraDisponivel={larguraDoTitulo}
                 aEsquerda={!tituloAoCentro}
@@ -2463,8 +2560,8 @@ export function PlayerRoot() {
           {current ? (
             <Animated.View pointerEvents={aberto ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: aberto ? nos.capaGrandeAberto : 0 }]}>
               <CapaDoLeitor
-                track={current} size={vidFull.w} capaFlutuante={capaFlutuante} capaInteira={capaInteira} capaDaFrente={nos.capaDaFrente} montagem={montagem.animacao}
-                transicao={transicaoDaCapa.current} artSource={artSource} showLyrics={showLyrics}
+                track={faixaVista} size={vidFull.w} capaFlutuante={capaFlutuante} capaInteira={capaInteira} capaDaFrente={nos.capaDaFrente} montagem={montagem.animacao}
+                transicao={transicaoDaCapa.current} artSource={artVisto} showLyrics={showLyrics}
                 setShowLyrics={setShowLyrics} setCapaARodar={setCapaARodar} onArtError={onArtError}
                 escurecerCapa={escurecerCapa} aoGostar={aoGostarPelaCapa} aFlutuar={ap.flutuar} aVista={aberto && !filaAberta}
               />

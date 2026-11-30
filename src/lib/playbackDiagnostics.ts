@@ -312,6 +312,7 @@ export function limparHistorico(): void {
   doStream.length = 0;
   daSaude.length = 0;
   daFila.length = 0;
+  daAbertura.length = 0;
 }
 
 /**
@@ -404,6 +405,24 @@ export function historicoDaSaudeDaApp(): readonly EventoDaSessaoDeAudio[] {
   return daSaude;
 }
 
+/**
+ * A abertura do leitor do iPhone, medida (30/11, state/medicaoDaAbertura.ts):
+ * quando arrancaram as molas depois do toque, e os fotogramas da thread que
+ * desenha. Foi de dois vídeos que se soube que abria tarde e presa; isto diz
+ * onde, no telemóvel de quem manda o relatório.
+ */
+const MAX_DA_ABERTURA = 12;
+const daAbertura: EventoDaSessaoDeAudio[] = [];
+
+export function registarNaAbertura(texto: string, quando: number = Date.now()): void {
+  daAbertura.push({ quando, texto });
+  if (daAbertura.length > MAX_DA_ABERTURA) daAbertura.splice(0, daAbertura.length - MAX_DA_ABERTURA);
+}
+
+export function historicoDaAbertura(): readonly EventoDaSessaoDeAudio[] {
+  return daAbertura;
+}
+
 /** Quantas vezes cada tipo apareceu. É o que torna um padrão visível: seis
  * `bloqueio-bot` seguidos são um problema diferente de seis `indisponivel`. */
 export function resumo(lista: readonly Evento[] = eventos): Record<string, number> {
@@ -436,6 +455,7 @@ export function relatorio(
   saude: readonly EventoDaSessaoDeAudio[] = daSaude,
   fila: readonly EventoDaSessaoDeAudio[] = daFila,
   velocidade: readonly EventoDaSessaoDeAudio[] = daVelocidade,
+  abertura: readonly EventoDaSessaoDeAudio[] = daAbertura,
 ): string {
   const linhas: string[] = [];
   // Em ingles como o resto da UI do desktop — o botao que o gera diz "Export
@@ -460,6 +480,7 @@ export function relatorio(
     if (ctx.stream !== undefined || stream.length) secao(`play while downloading: ${ctx.stream ?? 'unknown'}`, stream);
     if (fila.length) secao('queue decisions (track ended, skipped)', fila);
     if (velocidade.length) secao('speed (asked, synced, applied, what the player really had)', velocidade);
+    if (abertura.length) secao('player opening (from the tap: springs, song, frames)', abertura);
     // A hora diz quando aconteceu, e um crash da abertura anterior é de antes.
     if (saude.length) secao('app health (errors, crashes, hangs)', [...saude].sort((a, b) => a.quando - b.quando));
   };

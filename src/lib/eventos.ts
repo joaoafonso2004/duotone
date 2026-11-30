@@ -99,7 +99,10 @@ export type NomeDeEvento =
   // por grupo de threads, a bateria e o estado térmico. Só números.
   | 'segundo_plano'
   // O mesmo com a app à frente (3/10), de 5 em 5 minutos.
-  | 'primeiro_plano';
+  | 'primeiro_plano'
+  // Uma abertura do leitor do iPhone que se viu lenta (30/11,
+  // state/medicaoDaAbertura.ts): só tempos em ms e o caminho, até 5 por sessão.
+  | 'abertura_lenta';
 
 type Evento = { nome: NomeDeEvento; dados: Record<string, string | number | boolean>; em: string };
 

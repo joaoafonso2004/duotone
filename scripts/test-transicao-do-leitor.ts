@@ -11,6 +11,7 @@ import {
   velocidadeDeAterragem, velocidadeDeVolta, type Geometria,
 } from '../src/lib/transicaoDoLeitor.ts';
 import { depoisDoFotograma } from '../src/lib/fotogramas.ts';
+import { abrirNoToque, registarAberturaNoToque } from '../src/state/aberturaNoToque.ts';
 
 let falhas = 0;
 function caso(nome: string, f: () => void) {
@@ -158,7 +159,7 @@ caso('a aterragem e a abertura não se atropelam (os bugs da 4.1.6)', () => {
   // O cartão volta ao sítio a animar, nunca por baixo do dedo.
   assert.match(leitor, /if \(alvo && !arrastandoRef\.current\) \{\s*Animated\.parallel\(\[ir\(cartaoX, 0\)/);
   // Até ao fim da aterragem desenha-se o leitor aberto (a capa 3D não troca pela miniatura a meio).
-  assert.match(leitor, /const aberto = expanded \|\| aterrando;/);
+  assert.match(leitor, /const aberto = expanded \|\| aterrando \|\| !!previa;/);
   // A capa fica montada enquanto há música, e só aparece aberta (25/10): montá-la
   // no instante de abrir prendia a interface e a abertura saía aos saltos.
   // Aberta, apaga-se só no fim de uma aterragem, já sem pose, pela capa do mini (28/11).
@@ -251,6 +252,44 @@ caso('a primeira música: as molas de abrir esperam que a thread da interface de
   assert.match(leitor, /esperaDaAbertura\.current\?\.\(\);\n\s+esperaDaAbertura\.current = null;/);
   assert.match(leitor, /esperaDaOrigem\.current\?\.\(\);\n\s+esperaDaOrigem\.current = null;/);
   assert.match(leitor, /useEffect\(\(\) => \(\) => \{ esperaDaAbertura\.current\?\.\(\); esperaDaOrigem\.current\?\.\(\); \}, \[\]\);/);
+});
+
+caso('o leitor abre no próprio toque, com a música tocada à vista (30/11)', () => {
+  // Os vídeos do João (30/11): ~470 ms do dedo a largar até a abertura começar, e
+  // ~100 ms presa no primeiro fotograma. As molas arrancavam no efeito do
+  // `expanded`, o último a correr depois dos efeitos dos filhos todos.
+  const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const faixa = { source: 'youtube', sourceId: 'abc', title: 'T', artist: 'A' } as any;
+  assert.equal(abrirNoToque(faixa), false, 'sem leitor registado (o PC), abre como sempre');
+  const pedidas: unknown[] = [];
+  const largar = registarAberturaNoToque((f) => { pedidas.push(f); return true; });
+  assert.equal(abrirNoToque(faixa), true);
+  assert.deepEqual(pedidas, [faixa]);
+  largar();
+  assert.equal(abrirNoToque(faixa), false, 'desregistado, não chama ninguém');
+  registarAberturaNoToque(() => { throw new Error('x'); });
+  assert.equal(abrirNoToque(faixa), false, 'nunca atira para dentro do playTrack');
+
+  const store = ler('src/state/player.ts');
+  // Antes de qualquer espera e de qualquer `set` do playTrack.
+  const pedido = store.indexOf('if (!interno && shouldExpand && !get().expanded) abrirNoToque(track);');
+  assert.ok(pedido > 0, 'o playTrack pede a abertura');
+  assert.ok(pedido < store.indexOf('pauseMountedSourceBeforeChange(anterior, track, get()._yt);'), 'antes de calar o som velho');
+  assert.ok(pedido < store.indexOf('await applyPlaybackAlternative(track)'), 'antes da espera das alternativas');
+
+  const leitor = ler('src/components/PlayerRoot.tsx');
+  // As molas arrancam no toque, e o desenho da prévia vem depois delas (microtask).
+  assert.match(leitor, /fechadoV\.setValue\(0\);\n\s*arrancarMolas\(1\);\n[\s\S]{0,300}queueMicrotask\(\(\) => setPrevia\(faixa\)\);/);
+  // O efeito do `expanded` não as volta a arrancar (perdia a velocidade a meio).
+  assert.match(leitor, /if \(alvo && abertaNoToque\.current\) \{ abertaNoToque\.current = false; return; \}/);
+  // A capa pequena (a da lista) enquanto a mola corre; a grande quando assenta.
+  assert.match(leitor, /const artVisto = emPrevia && vista \? \(capaParaLista\(vista\.artworkUrl\) \?\? capaDeRecurso\(vista\)\) : artSource;/);
+  assert.match(leitor, /if \(alvo\) \{ marcarNaAbertura\('fim'\); largarPrevia\(\); \}/);
+  assert.match(leitor, /track=\{faixaVista\}[\s\S]{0,300}artSource=\{artVisto\}/);
+  // Sem o playTrack a abrir, volta ao mini; e a primeira música abre como antes.
+  assert.match(leitor, /if \(usePlayer\.getState\(\)\.expanded\) return;\n\s*\/\/[^\n]*\n\s*abertaNoToque\.current = false;\n\s*setPrevia\(null\);\n\s*arrancarMolas\(0\);/);
+  assert.match(leitor, /if \(!ABRIR_NO_TOQUE \|\| Platform\.OS !== 'ios' \|\| !st\.current \|\| st\.expanded/);
+  assert.match(leitor, /useEffect\(\(\) => registarAberturaNoToque\(\(faixa\) => abrirNoToqueRef\.current\(faixa\)\), \[\]\);/);
 });
 
 if (falhas) { console.error(`\n${falhas} caso(s) falharam`); process.exit(1); }
