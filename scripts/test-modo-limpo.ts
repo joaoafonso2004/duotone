@@ -173,6 +173,30 @@ caso('o keydown da pagina so entra quando NAO ha ponte do Electron', () => {
   );
 });
 
+console.log('\no modo limpo numa janela (30/11, a variante A da maquete)');
+caso('o F11 abre como ficou: em janela não pede o ecrã inteiro', () => {
+  const ml = fonte.replace(/\r\n/g, '\n');
+  assert.match(ml, /const emJanela = preferirJanela\(\);\n\s*if \(!emJanela\) pedirEcraInteiro\(\);/);
+  assert.match(ml, /lembrarJanela\(emJanela\);/, 'a troca fica para o F11 seguinte');
+  assert.match(ml, /window\.localStorage\.getItem\(LEMBRAR_JANELA\) === '1'/, 'lido sem esperar: o ecrã inteiro só se pede no gesto');
+});
+caso('sair do ecrã inteiro para a janela não fecha o modo limpo', () => {
+  const ml = fonte.replace(/\r\n/g, '\n');
+  assert.match(ml, /!s\.automatico && !s\.emJanela\) useModoLimpo\.setState\(\{ aberto: false \}\)/);
+  // O estado muda ANTES de largar o ecrã inteiro: o aviso chega já com a janela pedida.
+  assert.match(ml, /useModoLimpo\.setState\(\{ emJanela \}\);\n\s*lembrarJanela\(emJanela\);\n\s*if \(emJanela\) largarEcraInteiro\(\); else pedirEcraInteiro\(\);/);
+});
+caso('o interruptor, a tecla F e a barra da janela', () => {
+  const ml = fonte.replace(/\r\n/g, '\n');
+  assert.match(ml, /<Opcao rotulo="Window"/);
+  assert.match(ml, /<Opcao rotulo="Full screen"/);
+  assert.match(ml, /\{automatico \? null : \(/, 'o ecrã ambiente é sempre ecrã inteiro: sem interruptor');
+  assert.match(ml, /document\.addEventListener\('keydown', tecla, true\);/, 'a tecla F no documento, não noutra porta da janela');
+  assert.match(ml, /\{emJanela \? <BarraDaJanela visivel=\{!quieto\} \/> : null\}/);
+  assert.match(ml, /WebkitAppRegion: 'drag'/, 'em janela arrasta-se pela barra de cima');
+  assert.match(ml, /if \(!s\.aberto \|\| s\.automatico\) return;/, 'sozinho não troca');
+});
+
 console.log('\nas texturas enchem o ecra');
 caso('o grao, a vinheta e o fundo nao ficam do tamanho do PNG', () => {
   // No react-native-web uma <Image> com `require` leva a largura e a altura do

@@ -23,6 +23,7 @@ import { rodarReflexo } from './DiscoDeMetal.web';
 import { IconePlayPause } from './IconesDeEstado.web';
 import { COR, FONT } from './tokens.web';
 import { formatTime, marcar, useProcurarAoLargar } from './ui.web';
+import { ALTURA_DA_BARRA_DA_JANELA } from './estilos.web';
 import { valorDaProcura } from '../lib/acessibilidadeDoPc';
 
 const V = View as any;
@@ -57,6 +58,16 @@ const V = View as any;
  * inteiro sem roubar o foco: `desktop/src/ambiente.rs`). Passar o rato por cima
  * volta ao normal. Primeiro o modo limpo aparece por cima da app, na janela; o
  * conteúdo apaga-se enquanto a janela cresce e volta já no tamanho novo.
+ *
+ * ## Numa janela (30/11)
+ *
+ * A ideia de um amigo do João, escolhida na `modo-limpo-em-janela-maquete.html`
+ * (a variante A): o mesmo ecrã sem ecrã inteiro, numa janela que se encolhe, se
+ * encosta a metade do monitor ou fica num canto. Com o rato a mexer, o canto diz
+ * "Window · Full screen" e a tecla F troca. O F11 abre como ficou da última vez
+ * (`LEMBRAR_JANELA`, no aparelho; da primeira, em ecrã inteiro, como antes). Em
+ * janela fica uma barra de título por cima (mover, maximizar, fechar), porque o
+ * ecrã limpo tapa a da app. O ecrã ambiente é sempre em ecrã inteiro.
  */
 export const useModoLimpo = create<{
   aberto: boolean;
@@ -64,7 +75,21 @@ export const useModoLimpo = create<{
   automatico: boolean;
   /** A janela está a mudar de tamanho: o conteúdo apaga-se para não se ver a saltar. */
   aMudar: boolean;
-}>(() => ({ aberto: false, automatico: false, aMudar: false }));
+  /** Na janela e não em ecrã inteiro (30/11). */
+  emJanela: boolean;
+}>(() => ({ aberto: false, automatico: false, aMudar: false, emJanela: false }));
+
+/**
+ * Como o F11 abre: o que ficou da última vez. No aparelho (é do monitor onde se
+ * está), e lido sem esperar: o ecrã inteiro só se pede dentro do gesto.
+ */
+const LEMBRAR_JANELA = 'duotone:modo-limpo-em-janela';
+function preferirJanela(): boolean {
+  try { return window.localStorage.getItem(LEMBRAR_JANELA) === '1'; } catch { return false; }
+}
+function lembrarJanela(sim: boolean): void {
+  try { window.localStorage.setItem(LEMBRAR_JANELA, sim ? '1' : '0'); } catch { /* sem armazenamento: o F11 abre em ecrã inteiro */ }
+}
 
 function pedirEcraInteiro(): void {
   const el = document.documentElement as any;
@@ -82,8 +107,9 @@ function largarEcraInteiro(): void {
 
 export function abrirModoLimpo(): void {
   if (useModoLimpo.getState().aberto) return;
-  pedirEcraInteiro();
-  useModoLimpo.setState({ aberto: true, automatico: false, aMudar: false });
+  const emJanela = preferirJanela();
+  if (!emJanela) pedirEcraInteiro();
+  useModoLimpo.setState({ aberto: true, automatico: false, aMudar: false, emJanela });
 }
 
 export function fecharModoLimpo(): void {
@@ -91,7 +117,22 @@ export function fecharModoLimpo(): void {
   if (!s.aberto) return;
   if (s.automatico) { void sairDoAmbiente(); return; }
   largarEcraInteiro();
-  useModoLimpo.setState({ aberto: false });
+  useModoLimpo.setState({ aberto: false, emJanela: false });
+}
+
+/**
+ * Janela ou ecrã inteiro, sem sair (30/11): o botão do canto e a tecla F. O F11
+ * seguinte abre assim. O ecrã ambiente não troca: é sempre ecrã inteiro.
+ */
+export function alternarJanelaDoModoLimpo(): void {
+  const s = useModoLimpo.getState();
+  if (!s.aberto || s.automatico) return;
+  const emJanela = !s.emJanela;
+  // O estado primeiro: sair do ecrã inteiro avisa (`fullscreenchange`), e esse
+  // aviso fecha o modo limpo quando NÃO foi pedido a janela.
+  useModoLimpo.setState({ emJanela });
+  lembrarJanela(emJanela);
+  if (emJanela) largarEcraInteiro(); else pedirEcraInteiro();
 }
 
 export function alternarModoLimpo(): void {
@@ -243,7 +284,9 @@ export function ModoLimpo() {
     // por cima. O ecrã ambiente não é o do documento: não passa por aqui.
     const mudouEcraInteiro = () => {
       const d = document as any;
-      if (!d.fullscreenElement && !d.webkitFullscreenElement && !useModoLimpo.getState().automatico) useModoLimpo.setState({ aberto: false });
+      const s = useModoLimpo.getState();
+      // Em janela (30/11) sair do ecrã inteiro foi o pedido, e o modo fica.
+      if (!d.fullscreenElement && !d.webkitFullscreenElement && !s.automatico && !s.emJanela) useModoLimpo.setState({ aberto: false });
     };
     document.addEventListener('fullscreenchange', mudouEcraInteiro);
     // O Electron vê as teclas antes da página: com o foco dentro do iframe do
@@ -330,7 +373,7 @@ function EcraLimpo() {
     current: s.current, isPlaying: s.isPlaying,
     prev: s.prev, next: s.next, togglePlay: s.togglePlay,
   })));
-  const { automatico, aMudar } = useModoLimpo(useShallow((s) => ({ automatico: s.automatico, aMudar: s.aMudar })));
+  const { automatico, aMudar, emJanela } = useModoLimpo(useShallow((s) => ({ automatico: s.automatico, aMudar: s.aMudar, emJanela: s.emJanela })));
   const versaoDoCatalogo = useCatalogoDeFaixas((s) => s.versao);
   const { width, height } = useWindowDimensions();
   const [quieto, setQuieto] = useState(false);
@@ -351,6 +394,20 @@ function EcraLimpo() {
     setQuieto(false);
     if (relogio.current) clearTimeout(relogio.current);
     relogio.current = setTimeout(() => setQuieto(true), INACTIVIDADE_MS);
+  }, []);
+
+  // A tecla F troca entre janela e ecrã inteiro (30/11). No documento e não na
+  // janela: o F11 e o Esc têm a porta deles (a ponte ou o `keydown` guardado).
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if ((e.key !== 'f' && e.key !== 'F') || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const a = document.activeElement as HTMLElement | null;
+      if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) return;
+      e.preventDefault();
+      alternarJanelaDoModoLimpo();
+    };
+    document.addEventListener('keydown', tecla, true);
+    return () => document.removeEventListener('keydown', tecla, true);
   }, []);
 
   useEffect(() => {
@@ -437,13 +494,26 @@ function EcraLimpo() {
         style={[StyleSheet.absoluteFill, estilos.textura]}
       />
 
-      <Pressable
-        accessibilityLabel="Leave clean mode"
-        onPress={fecharModoLimpo}
-        style={[estilos.sair, aparece(!quieto)]}
-      >
-        <Ionicons name="contract-outline" size={20} color={COR.textoMedio} />
-      </Pressable>
+      {/* Em janela, a barra de título da janela (30/11): o ecrã limpo tapa a da app. */}
+      {emJanela ? <BarraDaJanela visivel={!quieto} /> : null}
+
+      {/* O canto: janela ou ecrã inteiro (30/11), e sair. Sozinho (o ecrã ambiente) é
+          sempre ecrã inteiro, e o interruptor não aparece. */}
+      <View style={[estilos.canto, emJanela && { top: ALTURA_DA_BARRA_DA_JANELA + 10 }, aparece(!quieto)]} pointerEvents={quieto ? 'none' : 'box-none'}>
+        {automatico ? null : (
+          <View style={estilos.interruptor} accessibilityRole="radiogroup">
+            <Opcao rotulo="Window" icone="browsers-outline" escolhida={emJanela} aoEscolher={() => { if (!emJanela) alternarJanelaDoModoLimpo(); }} />
+            <Opcao rotulo="Full screen" icone="expand-outline" escolhida={!emJanela} aoEscolher={() => { if (emJanela) alternarJanelaDoModoLimpo(); }} />
+          </View>
+        )}
+        <Pressable
+          accessibilityLabel="Leave clean mode"
+          onPress={fecharModoLimpo}
+          style={({ hovered }: any) => [estilos.sair, hovered && { backgroundColor: COR.hover }]}
+        >
+          <Ionicons name="contract-outline" size={20} color={COR.textoMedio} />
+        </Pressable>
+      </View>
 
       {/* Enquanto a janela muda de tamanho (o ecrã ambiente), o conteúdo apaga-se. */}
       <View style={[StyleSheet.absoluteFill, { opacity: aMudar ? 0 : 1, transition: `opacity ${AMBIENTE.mudarMs}ms var(--dt-curva)` } as any]} pointerEvents="box-none">
@@ -529,6 +599,42 @@ function EcraLimpo() {
   );
 }
 
+/** Uma das duas do interruptor do canto (30/11). */
+function Opcao({ rotulo, icone, escolhida, aoEscolher }: { rotulo: string; icone: keyof typeof Ionicons.glyphMap; escolhida: boolean; aoEscolher: () => void }) {
+  return (
+    <Pressable accessibilityRole="radio" accessibilityState={{ checked: escolhida }} accessibilityLabel={rotulo} onPress={aoEscolher}
+      style={({ hovered }: any) => [estilos.opcao, escolhida && estilos.opcaoEscolhida, !escolhida && hovered && { backgroundColor: COR.hover }]}>
+      <Ionicons name={icone} size={14} color={escolhida ? COR.texto : COR.textoMedio} />
+      <Text style={[estilos.opcaoTexto, escolhida && { color: COR.texto }]}>{rotulo}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * A barra de título no modo limpo em janela (30/11): arrastar move a janela, o
+ * duplo clique maximiza, e os três botões de sempre. A zona de arrasto fica
+ * sempre; os botões aparecem com o rato, como os outros controlos.
+ */
+function BarraDaJanela({ visivel }: { visivel: boolean }) {
+  const [maximizada, setMaximizada] = useState(false);
+  useEffect(() => {
+    const ponte = window.duotoneDesktop;
+    void ponte?.isMaximized?.().then(setMaximizada);
+    return ponte?.onMaximizedChange?.(setMaximizada);
+  }, []);
+  const botao = ({ hovered }: any) => [estilos.botaoDaJanela, hovered && { backgroundColor: COR.hover }];
+  return (
+    <V style={estilos.barraDaJanela} onDoubleClick={() => window.duotoneDesktop?.toggleMaximize()}>
+      <View style={{ flex: 1 }} />
+      <View style={[estilos.botoesDaJanela, { opacity: visivel ? 1 : 0, transition: 'opacity 450ms var(--dt-curva)' } as any]}>
+        <Pressable accessibilityLabel="Minimize" onPress={() => window.duotoneDesktop?.minimize()} style={botao}><Ionicons name="remove-outline" size={17} color={COR.textoMedio} /></Pressable>
+        <Pressable accessibilityLabel={maximizada ? 'Restore' : 'Maximize'} onPress={() => window.duotoneDesktop?.toggleMaximize()} style={botao}><Ionicons name={maximizada ? 'copy-outline' : 'square-outline'} size={13} color={COR.textoMedio} /></Pressable>
+        <Pressable accessibilityLabel="Close" onPress={() => window.duotoneDesktop?.close()} style={({ hovered }: any) => [estilos.botaoDaJanela, hovered && { backgroundColor: '#C42B3B' }]}><Ionicons name="close-outline" size={20} color={COR.textoMedio} /></Pressable>
+      </View>
+    </V>
+  );
+}
+
 function Botao({ nome, rotulo, tamanho, aoCarregar }: { nome: keyof typeof Ionicons.glyphMap; rotulo: string; tamanho: number; aoCarregar: () => void }) {
   const caixa = tamanho + 22;
   return (
@@ -583,7 +689,16 @@ const estilos = StyleSheet.create({
   botao: { alignItems: 'center', justifyContent: 'center' },
   botaoTocar: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 
-  sair: { position: 'absolute', top: 20, right: 22, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  canto: { position: 'absolute', top: 20, right: 22, flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 4 },
+  sair: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  // O interruptor do canto (30/11): o mesmo seletor em pílula das Definições.
+  interruptor: { flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(20,20,26,.72)', borderWidth: 1, borderColor: 'rgba(233,234,238,.1)' },
+  opcao: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 30, borderRadius: 999, cursor: 'pointer' } as any,
+  opcaoEscolhida: { backgroundColor: 'rgba(233,234,238,.12)' },
+  opcaoTexto: { fontFamily: FONT.body, fontSize: 12, fontWeight: '600' as any, color: COR.textoMedio },
+  barraDaJanela: { position: 'absolute', top: 0, left: 0, right: 0, height: ALTURA_DA_BARRA_DA_JANELA, flexDirection: 'row', alignItems: 'stretch', zIndex: 5, WebkitAppRegion: 'drag' } as any,
+  botoesDaJanela: { flexDirection: 'row', WebkitAppRegion: 'no-drag' } as any,
+  botaoDaJanela: { width: 46, height: ALTURA_DA_BARRA_DA_JANELA - 1, alignItems: 'center', justifyContent: 'center' },
 
   marca: { position: 'absolute', left: 0, right: 0, bottom: 26, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, opacity: 0.42 },
   marcaTexto: { fontFamily: FONT.display, fontSize: 12, letterSpacing: 4, color: COR.textoMedio, fontWeight: '600' as any },
