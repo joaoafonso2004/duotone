@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Image, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { COR, RAIO } from '../tokens.web';
@@ -121,6 +121,16 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
   aoDesenharRef.current = aoDesenhar;
   const [falhou, setFalhou] = useState(false);
   const [poucoMovimento, setPoucoMovimento] = useState(preferePoucoMovimento);
+  // O tamanho muda sem refazer o renderer (30/11, o João: "quando redimensiono
+  // a janela, a capa pisca preta"). O `lado` estava na `key` do canvas e nas
+  // dependências do efeito: cada passo do redimensionar dava um canvas novo, e
+  // um contexto WebGL opaco (`alpha: false`) mostra preto até ao primeiro
+  // desenho, que esperava pela imagem e por um fotograma. Agora o canvas fica,
+  // o buffer muda de tamanho e volta a desenhar-se na mesma tarefa, antes de o
+  // ecrã se pintar (`useLayoutEffect`).
+  const ladoRef = useRef(lado);
+  ladoRef.current = lado;
+  const redimensionarRef = useRef<((lado: number) => void) | null>(null);
 
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -145,6 +155,11 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
     if (!canvas) return;
 
     const reativo = efetivo === 'reactive';
+    // Um canvas novo só se vê depois do primeiro desenho: até lá o contexto
+    // opaco é um quadrado preto, e por baixo já está a capa.
+    canvas.style.opacity = '0';
+    let visivel = false;
+    const mostrar = () => { if (!visivel) { visivel = true; canvas.style.opacity = '1'; } };
     const r = criarRenderer(canvas, {
       preservarBuffer: !reativo,
       aoPerderContexto: () => setFalhou(true),
@@ -154,13 +169,27 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
       setFalhou(true);
       return;
     }
-    r.redimensionar(lado);
+    r.redimensionar(ladoRef.current);
 
     let vivo = true;
     let raf = 0;
     let captura: Captura | null = null;
     let ultimoDesenho=0;
     let ultimoAndamento=0;
+    /** O último quadro do modo reativo, para o repetir ao mudar de tamanho. */
+    let ultimo = { nivel: 0, batida: 0, agudos: 0, t: 0, limpa: true };
+    const desenharEstatico = () => {
+      if (r.desenhar(NIVEL_ESTATICO, 0, 0, SEMENTE_ESTATICA, ESPETRO_ESTATICO)) { mostrar(); aoDesenharRef.current?.(canvas, false); }
+    };
+    redimensionarRef.current = (novo) => {
+      if (!vivo) return;
+      r.redimensionar(novo);
+      // Mudar o tamanho do buffer apaga-o: o mesmo quadro outra vez, já.
+      if (!r.temTextura()) return;
+      if (!reativo) { desenharEstatico(); return; }
+      const u = ultimo;
+      if (r.desenhar(u.nivel, u.batida, u.agudos, u.t, captura?.espetro() ?? ESPETRO_ESTATICO)) { mostrar(); aoDesenharRef.current?.(canvas, u.limpa); }
+    };
     const visibilidade=()=>captura?.definirAtiva(!document.hidden);
     document.addEventListener('visibilitychange',visibilidade);
 
@@ -177,7 +206,7 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
       }
       if (!reativo) {
         // O glitch congelado le-se pela energia base, num so `drawArrays`.
-        if (r.desenhar(NIVEL_ESTATICO, 0, 0, SEMENTE_ESTATICA, ESPETRO_ESTATICO)) aoDesenharRef.current?.(canvas, false);
+        desenharEstatico();
         return;
       }
       // A mesma captura da capa anterior (11/11): uma música nova não pede outra, que sem um gesto falhava.
@@ -207,7 +236,8 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
         const nivelDoAtaque = batida > 0 ? energiaGrave * batida * 0.18 : 0;
         // Limpa como o shader a ve: sem nivel nem batida, e a capa pixel a pixel.
         const limpa = !(nivelDoAtaque > 0) && !(batida > 0);
-        if (r.desenhar(nivelDoAtaque, batida, agudos, (agora - inicio) / 1000, captura!.espetro())) aoDesenharRef.current?.(canvas, limpa);
+        ultimo = { nivel: nivelDoAtaque, batida, agudos, t: (agora - inicio) / 1000, limpa };
+        if (r.desenhar(nivelDoAtaque, batida, agudos, ultimo.t, captura!.espetro())) { mostrar(); aoDesenharRef.current?.(canvas, limpa); }
         if (agora - ultimoAndamento > MEDIR_ANDAMENTO_CADA_MS) {
           ultimoAndamento = agora;
           const andamento = captura!.andamento();
@@ -223,6 +253,7 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
 
     return () => {
       vivo = false;
+      redimensionarRef.current = null;
       cancelAnimationFrame(raf);
       // "Desligado" tem de desligar a captura, e sair do ecra conta: ficar a
       // analisar som para ninguem ver gasta CPU e mantem aberta uma permissao
@@ -234,7 +265,10 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
       r.destruir();
       aoDesenharRef.current?.(null, true);
     };
-  }, [comCanvas, efetivo, intensidade, uri, lado]);
+  }, [comCanvas, efetivo, intensidade, uri]);
+
+  // Antes de o ecrã se pintar: o buffer novo nunca chega a ver-se vazio.
+  useLayoutEffect(() => { redimensionarRef.current?.(lado); }, [lado]);
 
   const moldura = {
     width: lado,
@@ -281,7 +315,7 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
           elemento vinha nulo. O sintoma era a capa passar a imagem simples ao
           mudar de faixa ou de modo. */}
       {comCanvas && <canvas
-        key={`${efetivo}|${intensidade}|${uri}|${lado}`}
+        key={`${efetivo}|${intensidade}|${uri}`}
         ref={canvasRef}
         // A cópia da capa que voa para o Now Playing deixa este de fora (vooDaCapa.web.ts).
         data-efeito="webgl"
