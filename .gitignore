@@ -42,6 +42,7 @@ test-*.mjs
 !scripts/test-exportacao-ponte.mjs
 !scripts/test-higiene-da-biblioteca-sql.mjs
 !scripts/test-escritas-atomicas-sql.mjs
+!scripts/test-inicio-e-fim-sql.mjs
 !scripts/test-atalhos.mjs
 !scripts/test-mini-leitor.mjs
 !scripts/test-servidor-local.mjs

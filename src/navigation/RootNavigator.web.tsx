@@ -13,6 +13,7 @@ import { nomeDaRota } from '../lib/voltarPara';
 import { alternarDownload, downloadNoMenuDe, podeDescarregar, tocaSemRede } from '../lib/descarregarFaixa';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
 import { RecommendationPreferences } from '../components/RecommendationPreferences';
+import { FolhaDoCorte } from '../components/FolhaDoCorte';
 import React, { ReactNode, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ENDERECO_DA_PRIVACIDADE, ROTULOS } from '../lib/rotulosDasDefinicoes';
@@ -258,6 +259,8 @@ function DesktopShell() {
   const [trackMenuOpen, setTrackMenuOpen] = useState(false);
   const [recommendationTrack,setRecommendationTrack]=useState<Track|null>(null);
   const [recommendationContext,setRecommendationContext]=useState<DiscoveryContext|null>(null);
+  /** O "Start and end" de uma música (1/12, lib/corteDaFaixa.ts), pelo menu dela. */
+  const [corteDe,setCorteDe]=useState<Track|null>(null);
   const [trackMenuContext,setTrackMenuContext]=useState<DiscoveryContext|null>(null);
   const [pontoDoMenu, setPontoDoMenu] = useState<PontoNoEcra>({ x: 0, y: 0 });
   // Partilhar é a MESMA janela em toda a app (5/10, auditoria M2): a
@@ -738,6 +741,7 @@ function DesktopShell() {
       case 'ver-artista': setTrackMenuOpen(false); navigate({ name: 'artist', value: artistasDoNome(nomeDoArtistaDoMenu)[0] ?? nomeDoArtistaDoMenu }); return;
       case 'partilhar': setTrackMenuOpen(false); void openShareDialog({ itemType: 'track', item: t, name: t.title }); return;
       case 'recomendacoes': setTrackMenuOpen(false); setRecommendationTrack(t); setRecommendationContext(trackMenuContext); return;
+      case 'inicio-e-fim': setTrackMenuOpen(false); setCorteDe(t); return;
       case 'nao-interessa':
         setTrackMenuOpen(false);
         void naoInteressa(t).then(() => notify(AVISO_DO_NAO_INTERESSA)).catch((e: any) => avisarErro(mensagemDeErro(e, "Couldn't save this preference.")));
@@ -871,6 +875,7 @@ function DesktopShell() {
     /> : null}
 
     <RecommendationPreferences visible={!!recommendationTrack} track={recommendationTrack} reason={recommendationContext?.reason} onClose={()=>{setRecommendationTrack(null);setRecommendationContext(null);}}/>
+    <FolhaDoCorte visible={!!corteDe} track={corteDe} onClose={()=>setCorteDe(null)}/>
 
     <ShareFriendSheet visible={!!shareTarget} itemType={shareTarget?.itemType ?? 'track'} item={shareTarget?.item ?? null} onClose={() => setShareTarget(null)} />
   </View></RotuloDoVoltar.Provider></DestinosProvider>;

@@ -16,7 +16,7 @@ import { registar as registarEvento } from '../lib/eventos';
 import { baterSessao } from '../lib/sessionSync';
 import { urlsDaCapa } from '../lib/capaDoEcraBloqueado';
 import {
-  deveComecarCrossfade, podeCrossfade, seguemNoMesmoDisco, volumesDoCrossfade,
+  decorridoDaPassagem, deveComecarCrossfade, podeCrossfade, seguemNoMesmoDisco, volumesDoCrossfade,
   intervaloDaPosicao,
 } from '../lib/crossfade';
 import { acaoDoWatchdog, DESISTIR_MS, duracaoParaDetetarOFim, fimPorFaltaDeDados } from '../lib/fimDeFaixa';
@@ -52,7 +52,8 @@ import {
   classificar, mensagem as mensagemDaFalha, recuperacao, registar,
   registarNaFila, registarNoStream, sinalDoErro, type TipoFalha,
 } from '../lib/playbackDiagnostics';
-import { baseDoEq, ganhosEmVigor, usePlayer } from '../state/player';
+import { baseDoEq, corteAoTocar, ganhosEmVigor, usePlayer } from '../state/player';
+import { chegouAoFim, fimComCorte, inicioEmMs, pertoDoFim } from '../lib/corteDaFaixa';
 import { abafoDoRefrao, seguirOAbafo } from '../state/refrao';
 import { useSaudeDaReproducao } from '../state/saudeDaReproducao';
 import { aoTocar as ajusteAoTocar, chaveDaFaixa, compensacaoLinear, ePlano } from '../lib/equalizer';
@@ -546,6 +547,14 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     return doAudio && Number.isFinite(doAudio) && doAudio > 0 ? doAudio : null;
   };
 
+  /**
+   * O início e o fim marcados à mão nesta faixa (1/12, lib/corteDaFaixa.ts), ou
+   * null. Lido a cada vez: uma mudança na folha "Start and end" vale já.
+   */
+  const corteAqui = () => corteAoTocar(track, duracaoDeConfianca());
+  /** Já se saltou para o fim do ficheiro por causa do fim marcado (uma vez por chegada). */
+  const saltouDoFimMarcadoRef = useRef<string | null>(null);
+
   const avisarImpedimentoDoAutomix = (para: string, motivo: string) => {
     const chave = `${track.sourceId} -> ${para}: ${motivo}`;
     if (avisoDoAutomixRef.current === chave) return;
@@ -842,6 +851,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
 
   const reporIntervaloDeTempo = () => {
     const ponto = pontoDaPosicaoRef.current?.sourceId === track.sourceId ? pontoDaPosicaoRef.current : null;
+    const corte = corteAqui();
     const passo = intervaloDaPosicao({
       aPassar: !!passagemRef.current,
       // Os cortes do AutoMix são de uma batida: a 0,25 s ouviam-se aos degraus.
@@ -850,8 +860,10 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       ativa: AppState.currentState === 'active',
       posicaoSegundos: ponto?.posicao ?? null,
       duracaoSegundos: ponto?.duracao ?? null,
-      fimMusicalSegundos: fimMusicalGuardado(track.sourceId),
+      // O fim marcado à mão (1/12) conta como o fim da música.
+      fimMusicalSegundos: fimComCorte(fimMusicalGuardado(track.sourceId), corte),
       duracaoDoFade: fadeParaORitmo(ponto?.duracao ?? null),
+      pertoDoFimMarcado: pertoDoFim(ponto?.posicao, corte),
     });
     const aplicado = intervaloAplicadoRef.current;
     if (aplicado && aplicado.motor === player && aplicado.sourceId === track.sourceId && aplicado.passo === passo) return;
@@ -921,8 +933,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       return;
     }
     // Só perto do fim. Preparar no primeiro segundo deixava um AVPlayerItem
-    // inteiro em memória durante a faixa toda, sem proveito nenhum.
-    const falta = duracao! - lastProgressRef.current.time;
+    // inteiro em memória durante a faixa toda, sem proveito nenhum. O fim é o
+    // marcado à mão, quando há (1/12): a passagem acaba lá.
+    const falta = (corteAqui()?.fimS ?? duracao!) - lastProgressRef.current.time;
     // Com o AutoMix mais cedo: a passagem pode começar uns compassos antes, e
     // o ritmo das duas tem de estar lido antes disso.
     if (falta > passagemS(st) + (st.automix && temAutomixNativo ? 45 : 20)) return;
@@ -979,6 +992,11 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         const margem = compensacaoLinear(ganhosDaSeguinte);
         aplicarEqualizadorNativo(emEspera, ganhosDaSeguinte, comAutomix ? Math.min(margem, MARGEM_QUE_MONTA_O_TAP) : margem);
         if (comAutomix) comTapRef.current.set(emEspera, seguinte.sourceId);
+        // O início marcado DELA (1/12): a passagem fá-la entrar já de lá.
+        const inicioDela = corteAoTocar(seguinte)?.inicioS ?? 0;
+        if (inicioDela > 0) {
+          try { emEspera.currentTime = inicioDela; } catch { /* entra do início */ }
+        }
         seguinteRef.current.ganhos = [...ganhosDaSeguinte];
         seguinteRef.current.pronta = true;
         // Daqui até ao fim da faixa vale a pena saber a posição mais vezes.
@@ -1163,11 +1181,15 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       // A que sai pode estar ainda à velocidade acertada da passagem anterior (31/10).
       const taxaSai = velocidadeQueToca();
       const taxaEntra = seguinteRef.current?.rate ?? 1;
-      const impedimento = impedimentoDoAutomix({
-        duracaoS: duracao, rateSai: taxaSai, rateEntra: taxaEntra,
-        localSai: ficheiroSai.exists, localEntra: ficheiroEntra.exists, hls: !!streamRef.current?.isHls,
-        comVelocidade: temAutomixComVelocidade,
-      });
+      // Com o início ou o fim marcados à mão (1/12) fica o crossfade: o plano
+      // lê o ritmo do princípio e do fim do ficheiro, e esses já não se ouvem.
+      const impedimento = corteAqui() || corteAoTocar(seguinte)
+        ? 'start or end set by hand'
+        : impedimentoDoAutomix({
+          duracaoS: duracao, rateSai: taxaSai, rateEntra: taxaEntra,
+          localSai: ficheiroSai.exists, localEntra: ficheiroEntra.exists, hls: !!streamRef.current?.isHls,
+          comVelocidade: temAutomixComVelocidade,
+        });
       if (impedimento) motivo = impedimento;
       else if (duracao) {
         const sai = await analisarRitmoComDiagnostico(de, ficheiroSai.uri);
@@ -1367,9 +1389,16 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // atrasar, o passo seguinte apanha o atraso em vez de o acumular. No
     // AutoMix conta-se do instante marcado, e antes dele só a que sai mexe
     // (o corte prepara-a uns segundos antes).
+    // Fora do AutoMix conta-se do MESMO fim que a fez começar (1/12): o da
+    // música ou o marcado à mão. Contada do fim do ficheiro, uma passagem
+    // começada antes de um fim marcado ficava com a que entra calada e a que
+    // sai a tocar o que se cortou.
     const decorrido = p.inicioS != null
       ? posicaoSegundos - p.inicioS
-      : duracaoDoFade - (duracaoSegundos - posicaoSegundos);
+      : decorridoDaPassagem({
+        duracaoDoFade, duracaoSegundos, posicaoSegundos,
+        fimMusicalSegundos: fimComCorte(fimMusicalGuardado(track.sourceId), corteAqui()),
+      });
     if (p.inicioS != null && decorrido < -(p.preparacaoS ?? 0)) return;
     if (p.curva) {
       aplicarCurvaNaQueSai(decorrido);
@@ -1625,7 +1654,11 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       // Mede-se quando o ficheiro fica pronto, antes do primeiro som. Começar
       // do zero e acertar aos 4 e 10 s cortava o início da faixa do convidado.
       const posicaoNaSala = posicaoDaSalaParaFaixa(track, jam.sessao, jam.posicaoAgora);
-      const resumeMs = posicaoNaSala ?? st.resumePositionMs;
+      // O início marcado à mão (1/12, lib/corteDaFaixa.ts): uma música que
+      // começa do zero começa nele. Uma posição pedida (a sala, a sessão
+      // restaurada, o "Continue here") ganha-lhe.
+      const inicioMarcado = inicioEmMs(corteAqui());
+      const resumeMs = posicaoNaSala ?? st.resumePositionMs ?? (inicioMarcado > 0 ? inicioMarcado : null);
       // Consome-se aqui, seja qual for o caminho: um fim antigo não decide
       // pela faixa a seguir a esta.
       const semFade = entraSemFade(fimNaturalRef.current, track.sourceId, Date.now(), resumeMs);
@@ -2291,6 +2324,37 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       }
     }, 400);
   };
+  /**
+   * O fim marcado à mão chegou (1/12): o resto do ficheiro salta-se, e é o
+   * `playToEnd` de sempre que avança. Um `ended` direto deixava a música a
+   * tocar o que se cortou enquanto o Radio do fim da fila ia à rede, e no fim
+   * da fila ficava em pausa a meio, com o "play" a tocar o que se cortou.
+   *
+   * A posição conhecida passa logo para o fim: se o AVPlayer encravar ali sem
+   * anunciar o fim, o `fimPorFaltaDeDados` vê-o perto do fim e avança (em vez
+   * de o watchdog o tratar como um stream preso a meio).
+   */
+  const saltarParaOFimDoFicheiro = (duracao: number | null) => {
+    const fim = duracao && Number.isFinite(duracao) && duracao > 1 ? duracao : null;
+    registarNaFila(`${track.sourceId}: end set by hand at ${lastProgressRef.current.time.toFixed(1)}s, skipping to the end of the file`);
+    if (fim) {
+      try {
+        player.currentTime = Math.max(0, fim - 0.05);
+        lastProgressRef.current = { time: fim - 0.05, at: Date.now() };
+        return;
+      } catch {
+        // motor sem fonte -- acaba como o `playToEnd` acabaria
+      }
+    }
+    if (repeatMode === 'one') {
+      try { player.currentTime = corteAqui()?.inicioS ?? 0; } catch { /* motor sem fonte */ }
+      return;
+    }
+    endedRef.current = true;
+    fimNaturalRef.current = { de: track.sourceId, em: Date.now() };
+    onStateChange('ended');
+  };
+
   useEventListener(player, 'timeUpdate', ({ currentTime }) => {
     // Sleep timer verificado aqui porque este evento continua a disparar em
     // background (sessão de áudio ativa) — ao contrário dos setInterval JS,
@@ -2358,6 +2422,20 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // O ritmo dos eventos depende de quanto falta -- ver `reporIntervaloDeTempo`.
     pontoDaPosicaoRef.current = { sourceId: track.sourceId, posicao: currentTime, duracao: duracaoFiavel };
     reporIntervaloDeTempo();
+    // O fim marcado à mão (1/12, lib/corteDaFaixa.ts). Fora de uma passagem
+    // (com crossfade ela já acaba lá), salta-se para o fim do ficheiro e o fim
+    // de sempre faz o resto: o `playToEnd` sabe da fila, do repeat, do fim da
+    // fila e do arranque travado. Uma vez por chegada; recuar volta a armá-lo.
+    // Só a tocar: um salto em pausa para depois do fim não arranca a seguinte.
+    const corte = corteAqui();
+    if (!chegouAoFim(currentTime, corte)) saltouDoFimMarcadoRef.current = null;
+    else if (!passagemRef.current && !endedRef.current && !usePlayer.getState().closing) {
+      if (saltouDoFimMarcadoRef.current !== track.sourceId && wantsPlayRef.current) {
+        saltouDoFimMarcadoRef.current = track.sourceId;
+        saltarParaOFimDoFicheiro(duracaoFiavel);
+      }
+      return;
+    }
     if (passagemRef.current) {
       if (duracaoFiavel) avancarPassagem(currentTime, duracaoFiavel);
     } else if (!usePlayer.getState().closing) {
@@ -2394,8 +2472,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
             seguinteCarregada: true,
             aDecorrer: false,
             // Onde a música acaba mesmo, quando a análise da cauda já correu.
-            // Sem ela conta-se do fim do ficheiro, como sempre.
-            fimMusicalSegundos: fimMusicalGuardado(track.sourceId),
+            // Sem ela conta-se do fim do ficheiro, como sempre. Com um fim
+            // marcado à mão (1/12), é ele, se vier antes.
+            fimMusicalSegundos: fimComCorte(fimMusicalGuardado(track.sourceId), corte),
             mesmoDisco: seguemNoMesmoDisco(track, seguinte),
           })
         ) {
@@ -2437,7 +2516,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       );
       if (repeatMode === 'one') {
         registarNaVelocidade(`play from repeat-one (end) | ${fotoDaVelocidade(player)}`);
-        player.currentTime = 0;
+        // Do início marcado à mão (1/12), que é onde a música começa.
+        player.currentTime = corteAqui()?.inicioS ?? 0;
         player.play();
       } else if (!endedRef.current) {
         endedRef.current = true;

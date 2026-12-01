@@ -19,7 +19,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { aquecerResolvedor, criarRenovacao, definirFetchDoYouTube, definirSondaDaCascata, resolveYouTubeStream } from '../api/ytstream';
 import { YouTubePlayerView } from '../components/YouTubePlayerView';
-import { usePlayer } from '../state/player';
+import { corteAoTocar, usePlayer } from '../state/player';
+import { chegouAoFim, inicioEmMs } from '../lib/corteDaFaixa';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { ritmoDeQuemSigo, useSeguirAmigo } from '../state/seguirAmigo';
 import { velocidadeNaSessao } from '../lib/jam';
@@ -29,7 +30,7 @@ import { volumeParaOMotor } from '../lib/curvaDoVolume';
 import { abafoDoRefrao } from '../state/refrao';
 import { registarNaFila } from '../lib/playbackDiagnostics';
 import {
-  ANTECEDENCIA_DO_PC_S, decorridoDaPassagem, deveComecarCrossfade, devePrepararSeguinte, podeCrossfade, seguemNoMesmoDisco,
+  ANTECEDENCIA_DO_PC_S, decorridoDaPassagem, deveComecarCrossfade, devePrepararSeguinte, fimEfectivo, podeCrossfade, seguemNoMesmoDisco,
   volumesDoCrossfade, type ContextoDoCrossfade,
 } from '../lib/crossfade';
 import { anunciarPassagem, desfazerPassagem } from '../state/passagemAVista';
@@ -338,7 +339,8 @@ const RENOVACOES_POR_FAIXA = 2;
 /** A passagem acabou e pediu o `ended`: a fila tem isto para trocar para a preparada. */
 const ESPERA_PELA_ENTREGA_MS = 3000;
 
-type Seguinte = { sourceId: string; pronta: boolean; rate: number; falhou?: boolean };
+/** `inicioS`: o início marcado à mão dela (1/12), de onde a passagem a faz entrar. */
+type Seguinte = { sourceId: string; pronta: boolean; rate: number; falhou?: boolean; inicioS?: number };
 
 /**
  * O motor de uma faixa. `aoFalhar` passa-a ao IFrame.
@@ -373,6 +375,8 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
   const passagemRef = useRef<{ fade: number } | null>(null);
   /** A passagem acabou e pediu o `ended`; à espera que a loja mude de faixa. */
   const entregaRef = useRef<{ deQual: string } | null>(null);
+  /** Já se saltou para o fim por causa do fim marcado à mão (1/12): uma vez por chegada. */
+  const saltouDoFimMarcadoRef = useRef<string | null>(null);
 
   const progresso = React.useCallback((forcar = false) => {
     const agora = Date.now();
@@ -415,7 +419,8 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     const e = emEspera(g);
     faderEm(g, e, 0);
     try { e.audio.pause(); } catch { /* já parada */ }
-    if (rebobinar) { try { e.audio.currentTime = 0; } catch { /* sem metadados */ } }
+    // De volta ao início dela: o marcado à mão, se tiver (1/12).
+    if (rebobinar) { try { e.audio.currentTime = seguinteRef.current?.inicioS ?? 0; } catch { /* sem metadados */ } }
     faderEm(g, ativa(g), 1);
   }, []);
 
@@ -434,7 +439,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
   /** Carrega a seguinte na voz em espera, calada. Uma falha não se repete: a vez dela vai pelo caminho de sempre. */
   const prepararSeguinte = React.useCallback((t: Track) => {
     const g = oGrafo();
-    const prep: Seguinte = { sourceId: t.sourceId, pronta: false, rate: velocidadeDaFaixa(t) };
+    const prep: Seguinte = { sourceId: t.sourceId, pronta: false, rate: velocidadeDaFaixa(t), inicioS: corteAoTocar(t)?.inicioS ?? 0 };
     seguinteRef.current = prep;
     void caminhoDaFaixa(t.sourceId, null).then((caminho) => {
       if (seguinteRef.current !== prep) return;
@@ -442,6 +447,9 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       faderEm(g, e, 0);
       e.id = prep.sourceId;
       e.audio.src = caminho;
+      // Parada no início marcado à mão dela, se tiver (1/12).
+      const inicio = prep.inicioS ?? 0;
+      if (inicio > 0) e.audio.addEventListener('loadedmetadata', () => { try { e.audio.currentTime = inicio; } catch { /* entra do início */ } }, { once: true });
       e.audio.playbackRate = prep.rate;
       (e.audio as any).preservesPitch = false;
       e.audio.volume = volumeDoMotor(usePlayer.getState().volume);
@@ -485,9 +493,27 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       if (seguinteRef.current || passagemRef.current) largarSeguinte();
       return;
     }
+    // O início e o fim marcados à mão (1/12, lib/corteDaFaixa.ts). O fim conta
+    // como o fim da música: a passagem acaba lá, e sem passagem salta-se para o
+    // fim do ficheiro e o `ended` de sempre faz o resto (a fila, o repeat, o fim
+    // da fila). Só a tocar, e uma vez por chegada.
+    const corte = corteAoTocar(faixaRef.current, duracao > 0 ? duracao : null);
+    const fimQueConta = fimEfectivo({ duracaoSegundos: duracao > 0 ? duracao : null, fimMusicalSegundos: corte?.fimS ?? null });
+    if (!chegouAoFim(posicao, corte)) saltouDoFimMarcadoRef.current = null;
+    else if (!passagemRef.current && !entregaRef.current && st.isPlaying) {
+      const id = faixaRef.current.sourceId;
+      if (saltouDoFimMarcadoRef.current !== id) {
+        saltouDoFimMarcadoRef.current = id;
+        registarNaFila(`${id}: end set by hand at ${posicao.toFixed(1)}s, skipping to the end (PC motor)`);
+        const a = ativa(g).audio;
+        if (duracao > 0) { try { a.currentTime = Math.max(0, duracao - 0.05); } catch { st._onYtStateChange('ended'); } }
+        else st._onYtStateChange('ended');
+      }
+      return;
+    }
     // Longe do fim não há nada a decidir (são ~4 leituras por segundo).
     const fade = st.crossfadeSegundos ?? 0;
-    const longe = duracao > 0 ? duracao - posicao > Math.max(0, fade) + ANTECEDENCIA_DO_PC_S + 2 : fade <= 0;
+    const longe = duracao > 0 ? fimQueConta - posicao > Math.max(0, fade) + ANTECEDENCIA_DO_PC_S + 2 : fade <= 0;
     if (!passagemRef.current && !seguinteRef.current && longe) return;
     const seguinte = st.proximaFaixaParaOMotor();
     const prep = seguinteRef.current;
@@ -503,6 +529,8 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       backendNativo: true,
       seguinteCarregada: !!seguinteRef.current?.pronta,
       aDecorrer: !!passagemRef.current,
+      // O fim marcado à mão é onde a passagem acaba (1/12).
+      fimMusicalSegundos: corte?.fimS ?? null,
       // Duas faixas do mesmo disco entram uma na outra sem fade (24/10).
       mesmoDisco: seguemNoMesmoDisco(faixaRef.current, seguinte),
     };
@@ -517,7 +545,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     // Sem passagem possível (crossfade desligado, o mesmo disco, uma faixa curta)
     // a seguinte prepara-se na mesma: no `ended` troca-se de voz sem carregar
     // nada, e a música seguinte entra logo (21/11; num disco ao vivo, sem buraco).
-    const semPassagem = !podeCrossfade(c) && c.temFaixaSeguinte && !c.repeatUma && posicao > 0 && duracao > 0 && duracao - posicao <= ANTECEDENCIA_DO_PC_S;
+    const semPassagem = !podeCrossfade(c) && c.temFaixaSeguinte && !c.repeatUma && posicao > 0 && duracao > 0 && fimQueConta - posicao <= ANTECEDENCIA_DO_PC_S;
     if (seguinte && !seguinteRef.current && (devePrepararSeguinte(c, ANTECEDENCIA_DO_PC_S) || semPassagem)) prepararSeguinte(seguinte);
     if (seguinte && deveComecarCrossfade(c)) {
       const e = emEspera(g);
@@ -743,7 +771,9 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     const guardada = primeira && st.current?.sourceId === id && st.positionMs > 1500 ? st.positionMs : null;
     const retoma = posicaoDeArranque(st.retomaDoHandoff, id);
     if (retoma != null) usePlayer.setState({ retomaDoHandoff: null });
-    const inicio = (retoma ?? guardada ?? 0) / 1000;
+    // Do zero, começa no início marcado à mão, se houver (1/12, lib/corteDaFaixa.ts).
+    const marcado = inicioEmMs(corteAoTocar(track));
+    const inicio = (retoma ?? guardada ?? marcado) / 1000;
     // A anterior para já, e a voz deixa de ser dela: não toca por cima nem escreve a posição.
     aCarregarRef.current = true;
     voz.id = null;

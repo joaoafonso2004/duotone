@@ -79,6 +79,7 @@ import {
   aoTocar as ajusteAoTocar, chaveDaFaixa, CHAVE_DO_PADRAO, compensacaoLinear, fundirAjustes,
   normalizar as normalizarGanhos, padraoGuardado, PLANO, type Ganhos, type MemoriaDeAjustes,
 } from '../lib/equalizer';
+import { chaveDoCorte, corteDaLinha, duracaoQueConta, inicioEmMs, linhaParaGuardar, type Corte } from '../lib/corteDaFaixa';
 import type { Track } from '../types';
 import {
   contextoDoRadioAutomatico, contextoDoSmartShuffle, contextoParaAnalytics,
@@ -171,6 +172,31 @@ export function registarOuvirJuntos(fn: typeof ouvirJuntos): void { ouvirJuntos 
 let seguindoAmigo: () => boolean = () => false;
 export function registarSeguirAmigo(fn: typeof seguindoAmigo): void { seguindoAmigo = fn; }
 
+/**
+ * O início e o fim que esta faixa tem marcados (1/12, lib/corteDaFaixa.ts), ou
+ * `null`. É isto que os três motores leem ao arrancar e a cada leitura da
+ * posição. Na Jam e a seguir um amigo não vale: a sala ouve a mesma música do
+ * mesmo sítio, e um fim só deste aparelho tirava-o de sincronia.
+ */
+export function corteAoTocar(faixa: Track | null | undefined, duracaoS?: number | null): Corte | null {
+  if (!faixa || ouvirJuntos() || seguindoAmigo()) return null;
+  const linha = usePlayer.getState().ajustesPorFaixa[chaveDoCorte(faixa)];
+  return corteDaLinha(linha, duracaoS ?? faixa.durationSeconds);
+}
+
+/**
+ * Guarda o início e o fim de uma faixa (a folha "Start and end"). Sem corte
+ * (início 0 e sem fim) também se guarda: a reposição tem de chegar ao outro
+ * aparelho. Vai pela mesma fila dos ajustes: offline espera, e o Realtime leva-o.
+ */
+export function guardarCorte(faixa: Track, inicioS: number, fimS: number | null, duracaoS: number | null): void {
+  const chave = chaveDoCorte(faixa);
+  const value = linhaParaGuardar(inicioS, fimS, duracaoS, Date.now());
+  usePlayer.setState({ ajustesPorFaixa: fundirAjustes(usePlayer.getState().ajustesPorFaixa, { [chave]: value }) });
+  const auth = useAuth.getState(), userId = auth.session?.user.id ?? auth.offlineUserId;
+  if (userId) queueTrackAdjustment(userId, chave, value);
+}
+
 /** Contexto sem conteúdo: acompanha a fila apenas em memória. */
 let contextosDaFila=new Map<string,DiscoveryContext>();
 let contextoAtual:DiscoveryContext|null=null;
@@ -243,9 +269,10 @@ function medirEscuta(
   // Uma faixa que não se viu começar -- o handoff, a sessão restaurada no
   // arranque, a seguinte depois de se remover a que tocava. O que já passou
   // conta como ouvido: se foi noutro dispositivo, foi lá que contou.
+  // Com início e fim marcados (1/12), conta o que fica entre os dois.
   const e = escuta && escuta.chave === chave
     ? escuta
-    : comecarEscuta(atual, chave, atual.durationSeconds ? atual.durationSeconds * 1000 : duracaoMs || null, posicaoMs);
+    : comecarEscuta(atual, chave, duracaoQueConta(atual.durationSeconds ? atual.durationSeconds * 1000 : duracaoMs || null, corteAoTocar(atual)), posicaoMs);
   const r = avancarEscuta(e, {
     posicaoMs, instante: Date.now(), ritmo: s.playbackRate, aTocar: s.isPlaying, duracaoMs,
   });
@@ -1548,8 +1575,9 @@ export const usePlayer = create<PlayerState>()(
     // A reprodução já não conta no clique: conta quando se ouve metade, ou
     // quatro minutos, e quem mede é o `_setProgress`. Conta a `track` e não a
     // `playableTrack`, porque a cópia aprendida conta como a original.
-    comecarEscuta(track, trackKey(playableTrack),
-      playableTrack.durationSeconds ? playableTrack.durationSeconds * 1000 : null);
+    // Com início e fim marcados (1/12), a metade é a do que se ouve entre os dois.
+    comecarEscuta(track, trackKey(playableTrack), duracaoQueConta(
+      playableTrack.durationSeconds ? playableTrack.durationSeconds * 1000 : null, corteAoTocar(playableTrack)));
 
     // O que ESTA faixa lembra. Sem registo volta ao padrao, de proposito: o
     // ajuste de uma musica nao pode pingar para a seguinte, senao ouvias tudo
@@ -2031,11 +2059,14 @@ export const usePlayer = create<PlayerState>()(
       if (!recuou) await get().seekTo(0);
       return;
     }
-    const { queue, queueIndex, repeatMode, playTrack, positionMs, seekTo } = get();
+    const { queue, queueIndex, repeatMode, playTrack, positionMs, seekTo, current } = get();
+    // Recomeçar é voltar ao início marcado (1/12, lib/corteDaFaixa.ts): é lá
+    // que a música começa. Os 3 s contam-se a partir dele.
+    const inicio = inicioEmMs(corteAoTocar(current));
     // Comportamento standard (Spotify/Apple Music): com mais de 3s de
     // reprodução, "anterior" recomeça a faixa atual em vez de recuar na fila.
-    if (positionMs > 3000) {
-      await seekTo(0);
+    if (positionMs > inicio + 3000) {
+      await seekTo(inicio);
       return;
     }
     // Com shuffle, "anterior" volta pelo caminho por onde veio — impossível
@@ -2055,7 +2086,7 @@ export const usePlayer = create<PlayerState>()(
         }
       }
       // Sem anterior, recomeça (3/10): o botão não fica morto na primeira.
-      await seekTo(0);
+      await seekTo(inicio);
       return;
     }
     const alvo = saltarAteTocavel(queue, queueIndex, passoLinear(queue.length, -1, repeatMode === 'all'), podeTocarAgora);
@@ -2063,7 +2094,7 @@ export const usePlayer = create<PlayerState>()(
     // Music (3/10). O botão estava apagado e a primeira música nunca se
     // recomeçava por ele, nem passados 3 s.
     if (alvo !== null) await playTrack(queue[alvo], queue, false, true);
-    else await seekTo(0);
+    else await seekTo(inicio);
   },
 
   prepararFecho: async () => {
@@ -2710,9 +2741,10 @@ export const usePlayer = create<PlayerState>()(
     }
     if (s === 'ended') {
       if (ouvirJuntos()) { void comandarJam(jam => jam.avancar(true)); return; }
-      const { repeatMode, _yt } = get();
+      const { repeatMode, _yt, current } = get();
       if (repeatMode === 'one') {
-        _yt?.seek(0);
+        // Repete do início marcado (1/12), que é onde a música começa.
+        _yt?.seek(inicioEmMs(corteAoTocar(current)));
         _yt?.play();
         return;
       }

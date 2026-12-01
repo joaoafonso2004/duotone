@@ -95,6 +95,7 @@ import { PlayerControlRow } from './PlayerControlRow';
 import { accoesDoMenu, PlayerActionsSheet, type PlayerAction } from './PlayerActionsSheet';
 import { RecommendationPreferences } from './RecommendationPreferences';
 import { FolhaSobreAMusica } from './FolhaSobreAMusica';
+import { FolhaDoCorte } from './FolhaDoCorte';
 import { menuDaFaixa, MOTIVOS, type IdDaAcao } from '../lib/menuDaFaixa';
 import { alternarDownload, downloadNoMenuDe, podeDescarregar, tocaSemRede } from '../lib/descarregarFaixa';
 import { MenuFlutuante, type Ancora } from './MenuFlutuante';
@@ -522,6 +523,8 @@ export function PlayerRoot() {
   const [recomendacoesAbertas, setRecomendacoesAbertas] = useState(false);
   /** O About da música que toca (26/11, item 22): pelas reticências do leitor. */
   const [sobreAberto, setSobreAberto] = useState(false);
+  /** O início e o fim da música que toca (1/12, lib/corteDaFaixa.ts): pelas reticências do leitor. */
+  const [corteAberto, setCorteAberto] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
   /**
    * A capa esta a virar para as letras?
@@ -1752,6 +1755,7 @@ export function PlayerRoot() {
       case 'ver-artista': fecharEEntao(abrirArtista); return;
       case 'partilhar': fecharEEntao(() => setPartilhaAberta(true)); return;
       case 'sobre': fecharEEntao(() => setSobreAberto(true)); return;
+      case 'inicio-e-fim': fecharEEntao(() => setCorteAberto(true)); return;
       case 'descarregar': fecharMenu(); void alternarDownload(faixa); return;
       case 'recomendacoes': fecharEEntao(() => setRecomendacoesAbertas(true)); return;
       case 'nao-interessa':
@@ -2777,6 +2781,7 @@ export function PlayerRoot() {
         onClose={() => setRecomendacoesAbertas(false)}
       />
       <FolhaSobreAMusica visible={sobreAberto} track={current} onClose={() => setSobreAberto(false)} />
+      <FolhaDoCorte visible={corteAberto} track={current} onClose={() => setCorteAberto(false)} />
 
       {/* A fila passou a uma folha nativa do iOS (3/10): é o ecrã `Fila` do
           stack, e o que só o leitor sabe fazer chega-lhe pelo

@@ -1,6 +1,7 @@
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { RecommendationPreferences } from './RecommendationPreferences';
 import { FolhaSobreAMusica } from './FolhaSobreAMusica';
+import { FolhaDoCorte } from './FolhaDoCorte';
 import { artistasDoNome, displayArtist, tituloDaFaixa } from '../lib/artistName';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
@@ -87,6 +88,8 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
   const [paraPartilhar, setParaPartilhar] = React.useState<Track | null>(null);
   /** O About de uma música (26/11, item 22): pelas reticências. */
   const [paraSobre, setParaSobre] = React.useState<Track | null>(null);
+  /** O início e o fim de uma música (1/12, lib/corteDaFaixa.ts): pelas reticências. */
+  const [paraCorte, setParaCorte] = React.useState<Track | null>(null);
   const [paraPlaylist, setParaPlaylist] = React.useState<Track | null>(null);
   const lida = useSaved((s) => s.loaded);
   const naLoja = useSaved((s) => (track ? s.keys.has(savedKey(track)) : false));
@@ -138,6 +141,7 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
         return;
       case 'partilhar': setParaPartilhar(t); return;
       case 'sobre': setParaSobre(t); return;
+      case 'inicio-e-fim': setParaCorte(t); return;
       case 'descarregar': void alternarDownload(t); return;
       case 'recomendacoes': setRecommendationTrack(t); return;
       case 'nao-interessa':
@@ -217,6 +221,7 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
         onClose={() => setParaPartilhar(null)}
       />
       <FolhaSobreAMusica visible={!!paraSobre} track={paraSobre} onClose={() => setParaSobre(null)} />
+      <FolhaDoCorte visible={!!paraCorte} track={paraCorte} onClose={() => setParaCorte(null)} />
     </>
   );
 }

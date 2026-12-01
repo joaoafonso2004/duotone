@@ -376,6 +376,12 @@ export type AjusteDaFaixa = {
   rate: number | null;
   /** Ganhos, ou null se ficaram planos. */
   ganhos: Ganhos | null;
+  /**
+   * Só nas linhas do corte (`corte:<fonte>:<id>`, 1/12, lib/corteDaFaixa.ts):
+   * onde a música começa e acaba, em ms. Nas outras não existem.
+   */
+  inicioMs?: number | null;
+  fimMs?: number | null;
   /** Epoch ms do último toque, para o LRU. */
   visto: number;
 };
@@ -385,6 +391,17 @@ export type MemoriaDeAjustes = Record<string, AjusteDaFaixa>;
 /** Teto de faixas lembradas. Acima disto saem as mais antigas: isto vive no
  * AsyncStorage e uma biblioteca grande enchia-o sem que ninguém pedisse. */
 export const MAX_FAIXAS = 300;
+
+/**
+ * Os cortes (o início e o fim de uma música, 1/12) têm o seu teto, e não
+ * competem com o EQ: mexer no EQ de trezentas músicas não pode apagar o 0:30
+ * que se marcou há um ano. Uma linha do corte são uns 60 bytes.
+ */
+export const MAX_CORTES = 1000;
+
+/** O prefixo das chaves do corte -- o mesmo de `lib/corteDaFaixa.ts`, escrito
+ * aqui para este ficheiro continuar sem imports (corre em Node puro). */
+const PREFIXO_DO_CORTE = 'corte:';
 
 export function chaveDaFaixa(faixa: { source: string; sourceId: string }): string {
   return `${faixa.source}:${faixa.sourceId}`;
@@ -486,14 +503,18 @@ export function fundirAjustes(
  */
 export function podar(memoria: MemoriaDeAjustes): MemoriaDeAjustes {
   const chaves = Object.keys(memoria);
-  if (chaves.length <= MAX_FAIXAS) return memoria;
+  // Os cortes contam à parte (1/12): têm o seu teto e não empurram o EQ, nem o EQ a eles.
+  const cortes = chaves.filter((k) => k.startsWith(PREFIXO_DO_CORTE));
+  const faixas = chaves.filter((k) => k !== CHAVE_DO_PADRAO && !k.startsWith(PREFIXO_DO_CORTE));
+  if (faixas.length <= MAX_FAIXAS && cortes.length <= MAX_CORTES) return memoria;
   const padrao = memoria[CHAVE_DO_PADRAO];
-  const ordenadas = chaves
-    .filter((k) => k !== CHAVE_DO_PADRAO)
-    .sort((a, b) => (memoria[b]?.visto ?? 0) - (memoria[a]?.visto ?? 0));
+  const recentes = (lista: string[], teto: number) => lista
+    .sort((a, b) => (memoria[b]?.visto ?? 0) - (memoria[a]?.visto ?? 0))
+    .slice(0, teto);
   const saida: MemoriaDeAjustes = {};
   if (padrao) saida[CHAVE_DO_PADRAO] = padrao;
-  for (const k of ordenadas.slice(0, MAX_FAIXAS)) saida[k] = memoria[k];
+  for (const k of recentes(faixas, MAX_FAIXAS)) saida[k] = memoria[k];
+  for (const k of recentes(cortes, MAX_CORTES)) saida[k] = memoria[k];
   return saida;
 }
 
@@ -564,6 +585,15 @@ export function daPersistencia(cru: string | null | undefined): MemoriaDeAjustes
     const saida: MemoriaDeAjustes = {};
     for (const [k, v] of Object.entries(obj as Record<string, any>)) {
       if (!v || typeof v !== 'object') continue;
+      const visto = typeof v.visto === 'number' ? v.visto : 0;
+      // Uma linha do corte (1/12) não tem velocidade nem EQ: vale pelo início e pelo fim.
+      if (k.startsWith(PREFIXO_DO_CORTE)) {
+        const ms = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.round(x) : null);
+        const inicioMs = ms(v.inicioMs), fimMs = ms(v.fimMs);
+        if (inicioMs === null && fimMs === null) continue;
+        saida[k] = { rate: null, ganhos: null, inicioMs, fimMs, visto };
+        continue;
+      }
       const rate = typeof v.rate === 'number' && Number.isFinite(v.rate) ? v.rate : null;
       const ganhos = Array.isArray(v.ganhos) ? migrarCurvaAntiga(v.ganhos) : null;
       if (rate === null && ganhos === null) continue;

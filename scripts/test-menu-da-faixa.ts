@@ -182,7 +182,8 @@ caso('Not interested vem antes do Recommendations…, nas listas', () => {
   assert.ok(l.indexOf('nao-interessa') < l.indexOf('recomendacoes'));
 });
 caso('No leitor, uma sugestão continua com o menu curto mais o Not interested', () => {
-  assert.deepEqual(ids({ onde: 'leitor', sugestao: true }), ['guardar', 'por-em-playlist', 'sobre', 'partilhar', 'nao-interessa']);
+  // O "Start and end…" (1/12) também está no curto: é ouvir e marcar.
+  assert.deepEqual(ids({ onde: 'leitor', sugestao: true }), ['guardar', 'por-em-playlist', 'sobre', 'inicio-e-fim', 'partilhar', 'nao-interessa']);
 });
 
 caso('About this song (26/11): nas reticências do iPhone, no leitor e nas listas; nem na fila nem no PC', () => {
@@ -197,7 +198,7 @@ caso('About this song (26/11): nas reticências do iPhone, no leitor e nas lista
 
 caso('Na barra do leitor do PC (24/10): Open Now Playing primeiro, sem tocar nem pôr na fila (já está a tocar)', () => {
   const pc = { plataforma: 'pc' as const, podeDescarregar: false };
-  assert.deepEqual(ids({ ...pc, onde: 'barra' }), ['abrir-leitor', 'radio', 'guardar', 'por-em-playlist', 'ver-artista', 'partilhar', 'recomendacoes']);
+  assert.deepEqual(ids({ ...pc, onde: 'barra' }), ['abrir-leitor', 'radio', 'guardar', 'por-em-playlist', 'ver-artista', 'inicio-e-fim', 'partilhar', 'recomendacoes']);
   assert.equal(achar('abrir-leitor', { ...pc, onde: 'barra', semRede: true }).indisponivel, null, 'abrir o leitor não precisa de rede');
   assert.equal(achar('abrir-leitor', { ...pc, onde: 'barra' }).rotulo, 'Open Now Playing');
 });

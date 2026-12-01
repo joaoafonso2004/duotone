@@ -307,6 +307,8 @@ const TESTES = [
   `${TS} scripts/test-higiene-da-biblioteca.ts`,
   'scripts/test-higiene-da-biblioteca-sql.mjs',
   'scripts/test-escritas-atomicas-sql.mjs',
+  'scripts/test-inicio-e-fim-sql.mjs',
+  `${TS} scripts/test-corte-da-faixa.ts`,
   'scripts/test-atalhos.mjs',
   'scripts/test-mini-leitor.mjs',
   'scripts/test-pares-de-plataforma.mjs',

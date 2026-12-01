@@ -39,6 +39,7 @@ export type IdDaAcao =
   | 'por-em-playlist'
   | 'ver-artista'
   | 'sobre'
+  | 'inicio-e-fim'
   | 'partilhar'
   | 'descarregar'
   | 'nao-interessa'
@@ -58,6 +59,7 @@ export const ORDEM: readonly IdDaAcao[] = [
   'por-em-playlist',
   'ver-artista',
   'sobre',
+  'inicio-e-fim',
   'partilhar',
   'descarregar',
   'nao-interessa',
@@ -79,6 +81,7 @@ export type IconeDoMenu =
   | 'albums-outline'
   | 'mic-outline'
   | 'information-circle-outline'
+  | 'cut-outline'
   | 'share-social-outline'
   | 'arrow-down-circle-outline'
   | 'checkmark-circle'
@@ -181,6 +184,10 @@ function aplicaSe(id: IdDaAcao, c: ContextoDoMenu): boolean {
     case 'tirar-do-perfil': return c.onde === 'lista' && !!c.momentoDoPerfil;
     // O About do iPhone (26/11): pelas reticências, no leitor e nas listas. O PC tem a aba dele.
     case 'sobre': return c.plataforma === 'ios' && (c.onde === 'leitor' || c.onde === 'lista');
+    // O início e o fim de uma música (1/12, lib/corteDaFaixa.ts): é coisa de
+    // quem a ouve, por isso também no menu curto do leitor. Não numa linha da
+    // fila, que é sobre a ordem e não sobre a música.
+    case 'inicio-e-fim': return c.onde !== 'fila';
     default: return true;
   }
 }
@@ -206,6 +213,8 @@ function descrever(id: IdDaAcao, c: ContextoDoMenu): AcaoDoMenu {
     case 'por-em-playlist': return acao(c.plataforma === 'pc' ? 'Add to playlist' : 'Add to playlist…', 'albums-outline', semRede);
     case 'ver-artista': return acao('View artist', 'mic-outline', c.temArtista ? null : MOTIVOS.semArtista);
     case 'sobre': return acao('About this song', 'information-circle-outline', null);
+    // Sem rede também: fica neste aparelho e segue para a conta quando a rede voltar.
+    case 'inicio-e-fim': return acao('Start and end…', 'cut-outline', null);
     case 'partilhar': return acao('Share with friends or groups…', 'share-social-outline', semRede);
     // Tirar um download não precisa de rede; fazê-lo sim -- a não ser que o
     // ficheiro já esteja em disco (tocou antes): aí "Download" só o guarda.
@@ -238,7 +247,7 @@ export function menuDaFaixa(c: ContextoDoMenu): AcaoDoMenu[] {
 export const GRUPO: Readonly<Record<IdDaAcao, number>> = {
   'abrir-leitor': 0, 'tocar-agora': 0, 'tocar-a-seguir': 0, 'por-na-fila': 0, 'radio': 0,
   'guardar': 1, 'por-em-playlist': 1,
-  'ver-artista': 2, 'sobre': 2, 'partilhar': 2, 'descarregar': 2,
+  'ver-artista': 2, 'sobre': 2, 'inicio-e-fim': 2, 'partilhar': 2, 'descarregar': 2,
   'nao-interessa': 3, 'recomendacoes': 3,
   'tirar-da-playlist': 4, 'tirar-da-fila': 4, 'tirar-do-perfil': 4,
 };

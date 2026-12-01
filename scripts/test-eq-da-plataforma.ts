@@ -37,9 +37,11 @@ caso('ida e volta nas duas plataformas', () => {
 
 console.log('\nligado');
 const AJUSTES = ler('src/api/ajustes.ts');
-caso('os ajustes por faixa: lidos e escritos por plataforma, e a linha do padrão é uma só', () => {
-  assert.match(AJUSTES, /const id=eDoPadrao\(row\.source\)\?row\.source_id:idDaPlataforma\(row\.source_id\);/);
+caso('os ajustes por faixa: lidos e escritos por plataforma, e as linhas do padrão e do corte são das duas', () => {
+  // O corte (1/12, o início e o fim de uma música) é das duas: a intro é a mesma no iPhone e no PC.
+  assert.match(AJUSTES, /const id=eDoPadrao\(row\.source\)\|\|eDoCorte\(row\.source\)\?row\.source_id:idDaPlataforma\(row\.source_id\);/);
   assert.match(AJUSTES, /source_id:eDoPadrao\(source\)\?id:idNoServidor\(id\)/);
+  assert.match(AJUSTES, /&&!eDoPadrao\(row\.source\)&&!eDoCorte\(row\.source\)&&idDaPlataforma\(row\.source_id\)===null/);
 });
 caso('o aviso do Realtime de uma linha da outra plataforma não relê nada', () => {
   assert.match(ler('src/state/trackAdjustments.ts'), /if\(payload\.eventType!=='DELETE'&&eDaOutraPlataforma\(payload\.new as any\)\)return;/);
