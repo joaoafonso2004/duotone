@@ -2836,6 +2836,18 @@ export const usePlayer = create<PlayerState>()(
       // pela linha das faixas.
       set({ padraoGanhos: ganhos });
       persistEqPadrao(ganhos).catch(() => {});
+      // A música que toca SEM EQ próprio já está a usar o padrão: ouve a mudança
+      // na hora (1/12, o feedback de um amigo: "tens de mudar de música para o
+      // EQ aplicar"). É o que o Recommended já fazia (`_definirRecomendado`). A
+      // promessa do controlo continua: uma música com EQ seu fica com o dela, e
+      // nada se guarda como EQ da música. No carro manda a curva da viagem; na
+      // Jam e a ouvir com um amigo, o `aplicarEqNoMotor` manda a deles.
+      const st = get();
+      if (!segueABase(st) || st.carro) return;
+      const base = baseDoEq(st);
+      if (base.every((v, i) => v === st.eqGanhos[i])) return;
+      set({ eqGanhos: base });
+      void aplicarEqNoMotor(base);
       return;
     }
     // No carro mexe-se na curva da viagem, e a faixa não aprende nada: o que

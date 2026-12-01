@@ -35,12 +35,23 @@ const aoArrancar = (f: Track) => aoTocar(st().ajustesPorFaixa, chaveDaFaixa(f), 
 usePlayer.setState({ current: A, ajustesPorFaixa: {}, padraoGanhos: PLANO, eqGanhos: PLANO, carro: null, eqRecomendado: null, playbackRate: 1, padraoRate: 1 });
 
 console.log('\no padrão desta plataforma');
-await t('escolher um preset como padrão fica no aparelho, vale para as faixas sem EQ próprio e não mexe na que toca', () => {
+await t('escolher um preset como padrão fica no aparelho, vale para as faixas sem EQ próprio e já para a que toca sem EQ seu', () => {
   st().setEqGanhos(BASS, true);
   assert.deepEqual(st().padraoGanhos, BASS);
   assert.deepEqual(guardadas.eqPadrao, BASS, 'persistido na chave desta plataforma');
-  assert.deepEqual(st().eqGanhos, PLANO, 'a faixa que toca só muda na seguinte');
+  // 1/12 (feedback de um amigo): a que toca segue o padrão, por isso ouve-o na hora.
+  assert.deepEqual(st().eqGanhos, BASS, 'a faixa que toca sem EQ próprio muda já');
+  assert.equal(st().ajustesPorFaixa[chaveDaFaixa(A)], undefined, 'e não fica com EQ próprio por isso');
   assert.deepEqual(aoArrancar(B), BASS);
+});
+
+await t('uma faixa com EQ próprio a tocar não muda quando o padrão muda', () => {
+  const C = faixa('c-propria');
+  usePlayer.setState({ current: C, eqGanhos: TREBLE, ajustesPorFaixa: { [chaveDaFaixa(C)]: { rate: null, ganhos: TREBLE, visto: Date.now() } } });
+  st().setEqGanhos(VOCAL, true);
+  assert.deepEqual(st().eqGanhos, TREBLE, 'fica com o dela');
+  st().setEqGanhos(BASS, true);
+  usePlayer.setState({ current: A, eqGanhos: BASS, ajustesPorFaixa: {} });
 });
 
 await t('o padrão já não viaja pela linha das faixas: o outro aparelho fica com o seu', () => {

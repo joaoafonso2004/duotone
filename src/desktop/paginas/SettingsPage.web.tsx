@@ -56,6 +56,7 @@ import { ligarRecomendado, useRecomendado } from '../../state/recomendado';
 import { EscolhaDoModelo, LinhaDoRecomendado } from '../RecomendadoDoEq.web';
 import { usePresets } from '../../state/presets';
 import { chaveDaFaixa, PLANO } from '../../lib/equalizer';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { getCapaMetal3D, getCorNaJanela, getEcraAmbiente, setEcraAmbiente, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, setCapaMetal3D, setCorNaJanela, setCrossfadeSegundos, setDiscordRichPresence, setDisposicaoDoLeitor, setDoisTons, setFundoDoLeitor, setIntensidadeDoSmartShuffle, type CorDoLeitor } from '../../lib/prefs';
 import { lerDisposicaoEscolhida, lerFundoDoLeitor, type DisposicaoEscolhida, type FundoDoLeitor } from '../../lib/leitorDoPc';
 import { definirDisposicaoDoLeitor, definirFundoDoLeitor } from '../aparenciaDoLeitor.web';
@@ -214,6 +215,8 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   }, []);
 
   const [glitch, setGlitch] = useState<GlitchMode>('reactive');
+  /** O Windows pede menos movimento (as animações desligadas): o glitch fica parado. */
+  const movimentoReduzido = useReducedMotion();
   const [effectIntensity, setEffectIntensityState] = useState<EffectIntensity>('normal');
 
   const modo = useTheme((s) => s.mode);
@@ -497,7 +500,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <View style={{ flex: 1, paddingRight: ESP.lg }}>
                       <Text style={styles.settingLabel}>{ROTULOS.equalizador}</Text>
-                      <Text style={styles.settingDescription}>This PC's default, for songs you haven't set on their own. The iPhone has its own. The one playing changes on the next song.</Text>
+                      <Text style={styles.settingDescription}>This PC's default, for songs you haven't set on their own. The iPhone has its own. You hear it right away.</Text>
                       <Efeito texto={efeitos.equalizador} />
                     </View>
                     <ReporEqualizador aoRepor={() => mudarOPadrao(PLANO.slice())} />
@@ -529,7 +532,12 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                 {/* O Cinema não tem a capa grande: o efeito e a capa de metal não fariam nada lá. */}
                 {/* A captura de audio e dita aqui, nao escondida: e o que permite
                     o efeito reagir ao som, e desligar a opcao desliga-a mesmo. */}
-                <Revelar aberto={disposicao !== 'cinema'}>{() => <ChoiceLine label="Now Playing effect" description="Reactive follows the music. Static freezes it. Off shows the plain artwork." value={glitch} choices={[['reactive', 'Reactive'], ['static', 'Static'], ['off', 'Off']]} onChange={changeGlitch} />}</Revelar>
+                {/* Com as animações do Windows desligadas o glitch obedece-lhes e fica
+                    parado (`GlitchArtwork`): a frase diz porquê (1/12, o feedback de um
+                    amigo: "o Reactive não funciona, fica igual ao Static"). */}
+                <Revelar aberto={disposicao !== 'cinema'}>{() => <ChoiceLine label="Now Playing effect" description={movimentoReduzido
+                  ? 'Reactive follows the music. Static freezes it. Off shows the plain artwork. Windows animation effects are off, so Reactive shows as Static.'
+                  : 'Reactive follows the music. Static freezes it. Off shows the plain artwork.'} value={glitch} choices={[['reactive', 'Reactive'], ['static', 'Static'], ['off', 'Off']]} onChange={changeGlitch} />}</Revelar>
                 <Revelar aberto={disposicao !== 'cinema' && glitch !== 'off'}>{() => <ChoiceLine label="Effect strength" value={effectIntensity} choices={[['subtle', 'Subtle'], ['normal', 'Normal'], ['strong', 'Strong']]} onChange={changeEffectIntensity} />}</Revelar>
                 {/* A capa de metal em 3D (5/11): desligada de origem. */}
                 <Revelar aberto={disposicao !== 'cinema'}>{() => <ToggleLine label="3D cover" description="Show the Now Playing artwork as a 3D block that sinks where your mouse is, with light running along its edges. Drag it sideways to turn it to the lyrics." value={capaMetal} onChange={(v) => { setCapaMetalState(v); definirCapaMetal(v); void setCapaMetal3D(v); }} />}</Revelar>

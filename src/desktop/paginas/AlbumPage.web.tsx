@@ -84,8 +84,16 @@ export function AlbumPage({ album, back, navigate, ...props }: {
     return total;
   }, [faixas]);
   const origem = { tipo: 'album' as const, nome: titulo };
-  const capa = album.capa ?? faixas[0]?.artworkUrl ?? null;
-  const atalho = { tipo: 'album' as const, id: album.id, nome: titulo, capa, artista: temArtista ? artista : null };
+  // A capa do disco, e a da primeira música quando essa falha (1/12, o feedback de
+  // um amigo: pelos fixados a capa "aparece um segundo e desaparece", e mesmo pelas
+  // Playlists só carregava 50-60% das vezes). As do disco vêm do servidor de imagens
+  // do Google; as das músicas, do das miniaturas, e essas carregam. A causa ainda
+  // não está provada: isto é a rede de segurança, não a correção.
+  const [capasQueFalharam, setCapasQueFalharam] = useState<ReadonlySet<string>>(() => new Set());
+  const capaDoDisco = album.capa ?? faixas[0]?.artworkUrl ?? null;
+  const capa = [album.capa, faixas[0]?.artworkUrl].find((u): u is string => !!u && !capasQueFalharam.has(u)) ?? null;
+  const capaFalhou = (uri: string) => setCapasQueFalharam((s) => (s.has(uri) ? s : new Set([...s, uri])));
+  const atalho = { tipo: 'album' as const, id: album.id, nome: titulo, capa: capaDoDisco, artista: temArtista ? artista : null };
 
   const tocar = () => { if (faixas.length) props.play(faixas[0], faixas, undefined, origem); };
   const baralhar = () => {
@@ -167,7 +175,7 @@ export function AlbumPage({ album, back, navigate, ...props }: {
       {falhou && !aCarregar ? <Empty icon="alert-circle-outline" title="Album unavailable" body={falhou}
         action={<Button onPress={() => setTentativa((n) => n + 1)}>Try again</Button>} /> : <>
         <View style={styles.detailHero}>
-          <PlaylistArtwork artworks={capa ? [capa] : []} lado={220} />
+          <PlaylistArtwork artworks={capa ? [capa] : []} lado={220} aoFalhar={capaFalhou} />
           <View style={styles.detailHeroBody}>
             <Text style={styles.detailHeroEyebrow}>{olho}</Text>
             <Text numberOfLines={2} style={styles.detailHeroTitle}>{titulo}</Text>

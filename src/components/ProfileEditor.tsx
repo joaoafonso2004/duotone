@@ -141,15 +141,13 @@ export function ProfileEditor({profile,highlights,playlists,onClose,onSaved}:{pr
   const destacadas=(featured?.playlistIds??[]).filter(id=>porId.has(id)&&visiveis[id]);
   const candidatas=playlists.filter(p=>visiveis[p.id]&&!destacadas.includes(p.id));
   const mudarDestaques=(ids:string[])=>{if(featured){setFeatured({...featured,playlistIds:ids});marcar();}};
-  // Os números do perfil para quem não é amigo (10/11). Grava-se logo, como um
-  // interruptor das Definições: não é uma edição do perfil que espera pelo Save.
+  // Os números do perfil para quem não é amigo (10/11). Gravava-se logo, como um
+  // interruptor das Definições, e por isso o Save não acendia e o Cancel não o
+  // desfazia (1/12, o feedback de um amigo: "não dá para dar save"). Agora é um
+  // campo do formulário como os outros: acende o Save e grava com ele.
   // Sem a migração (perfil-limitado.sql) o servidor não diz nada e a linha não aparece.
   const [numerosPublicos,setNumerosPublicos]=useState<boolean|null>(profile.statsPublic??null);
-  const alternarNumeros=(v:boolean)=>{
-    const antes=numerosPublicos;
-    setNumerosPublicos(v);
-    void definirEstatisticasPublicas(v).catch(()=>{setNumerosPublicos(antes);setError("Couldn't change who sees your stats. Please try again.");});
-  };
+  const alternarNumeros=(v:boolean)=>{setNumerosPublicos(v);marcar();};
   const alternarVisivel=(id:string,v:boolean)=>{
     setVisiveis(x=>({...x,[id]:v}));
     // Uma que deixa de aparecer deixa também de estar em destaque.
@@ -190,6 +188,11 @@ export function ProfileEditor({profile,highlights,playlists,onClose,onSaved}:{pr
       // Destaques desconhecidos (não carregaram) não se substituem por uma
       // lista vazia: a RPC antiga altera só a aparência.
       await saveProfileEdits(next,name,username,featured?{...featured,playlistIds:destacadas}:null);
+      // Quem vê os números (o interruptor da privacidade), só se mudou.
+      if(numerosPublicos!==null&&numerosPublicos!==(profile.statsPublic??null)){
+        try{await definirEstatisticasPublicas(numerosPublicos);}
+        catch{throw new Error("Couldn't change who sees your stats. Please try again.");}
+      }
       useSocial.setState(st=>({profileVersion:st.profileVersion+1}));
       const previous=appearanceOf(profile);
       // Só se apagam os ficheiros antigos depois de a referência nova estar gravada.

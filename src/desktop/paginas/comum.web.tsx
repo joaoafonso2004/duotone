@@ -112,7 +112,12 @@ export function useLibraryData(loader: () => Promise<Track[]> = getLibrary) {
   return { tracks, loading, aReler, error, semLista: !!error && !lida, refresh };
 }
 
-export function PlaylistArtwork({ artworks, lado = 200 }: { artworks: string[]; lado?: number }) {
+/**
+ * `aoFalhar` (1/12): a capa única não carregou. Quem tem outra para tentar (a
+ * página do álbum: a da primeira música) passa-lhe a seguinte. Só na capa única:
+ * num mosaico, um quadro vazio não esconde a lista.
+ */
+export function PlaylistArtwork({ artworks, lado = 200, aoFalhar }: { artworks: string[]; lado?: number; aoFalhar?: (uri: string) => void }) {
   // As capas do YouTube vêm como `hqdefault`: 4:3, com as barras pretas DENTRO da
   // imagem, e cortar para quadrado não as tira (cada quarto do mosaico tinha uma
   // faixa preta). O mesmo `capaParaLista` da colagem do iPhone (28/9) troca-as
@@ -131,9 +136,9 @@ export function PlaylistArtwork({ artworks, lado = 200 }: { artworks: string[]; 
     const original = artworks.find(Boolean)!;
     if (capaComBarras(original)) {
       const m = molduraSemBarras(lado);
-      return <View style={moldura}><View {...marcar('mosaico-img')} style={StyleSheet.absoluteFill}><Image source={{ uri: original }} style={{ position: 'absolute', width: m.largura, height: m.altura, left: m.esquerda, top: m.topo }} /></View></View>;
+      return <View style={moldura}><View {...marcar('mosaico-img')} style={StyleSheet.absoluteFill}><Image source={{ uri: original }} onError={aoFalhar ? () => aoFalhar(original) : undefined} style={{ position: 'absolute', width: m.largura, height: m.altura, left: m.esquerda, top: m.topo }} /></View></View>;
     }
-    return <View style={moldura}><View {...marcar('mosaico-img')} style={StyleSheet.absoluteFill}><Image source={{ uri: capas[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" /></View></View>;
+    return <View style={moldura}><View {...marcar('mosaico-img')} style={StyleSheet.absoluteFill}><Image source={{ uri: capas[0] }} onError={aoFalhar ? () => aoFalhar(original) : undefined} style={StyleSheet.absoluteFill} resizeMode="cover" /></View></View>;
   }
 
   // Duas ou mais: quadros com uma linha escura de 2 px entre eles, como na maquete
