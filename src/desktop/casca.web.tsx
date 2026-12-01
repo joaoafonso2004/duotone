@@ -182,8 +182,8 @@ export function injectDesktopDocumentStyles() {
        e o que ela faz, por baixo da etiqueta. Tambem no body, pelo mesmo motivo
        da legenda; o sitio e a seta (--seta) vem do componente. */
     [data-dt~="eq-balao"]{ position: fixed; z-index: 2147483000; pointer-events: none; box-sizing: border-box;
-      padding: 11px 13px; border-radius: 10px; background: ${COR.elevado}; border: 1px solid ${ESTADO.aresta};
-      box-shadow: 0 18px 50px rgba(0,0,0,.6); color: ${COR.textoMedio}; font: 400 12.5px/1.45 ${FONT.body}; }
+      padding: ${ESP.md}px; border-radius: ${RAIO.cartao}px; background: ${COR.elevado}; border: 1px solid ${ESTADO.aresta};
+      box-shadow: 0 18px 50px rgba(0,0,0,.6); color: ${COR.textoMedio}; font: 400 12px/1.5 ${FONT.body}; }
     [data-dt~="eq-balao"] b{ display: block; margin-bottom: 3px; color: ${COR.texto}; font: 700 13px/1.3 ${FONT.display}; }
     [data-dt~="eq-balao"]::before{ content: ""; position: absolute; top: -6px; left: var(--seta, 50%); width: 10px; height: 10px;
       margin-left: -5px; background: ${COR.elevado}; border-left: 1px solid ${ESTADO.aresta}; border-top: 1px solid ${ESTADO.aresta};
