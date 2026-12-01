@@ -524,5 +524,35 @@ console.log('\no artista e o título no sítio certo');
   eq('"Artista (x) - Música (y)" continua a separar', displayArtist({ source: 'youtube', title: 'Isak (BR) - Max Win (Official Video)', artist: 'Uploads' }, voc), 'Isak (BR)');
 }
 
+{
+  console.log('\nas colaborações com " and " (1/12, o B3 do PLANO-FEEDBACK)');
+  // Uma biblioteca com os dois sozinhos e a colaboração deles, e bandas com " and ".
+  const f = (title: string, artist: string) => ({ source: 'youtube', title, artist });
+  const biblioteca = [
+    f('Sakura', 'Voice'), f('Yoru', 'モモイロウサギ'), f('Futari', 'Voice and モモイロウサギ'),
+    f('Copa', 'DORETDEPLATINE'), f('Mi Gente', 'J Balvin'), f('Bajo', 'DORETDEPLATINE and J Balvin'),
+    f('Welcome Home', 'Coheed and Cambria'), f('Lone', 'Cambria'),
+    f('West End Blues', 'Louis Armstrong'), f('Hotter Than That', 'Louis Armstrong And His Orchestra'),
+    f('Little Talks', 'Of Monsters and Men'),
+  ];
+  const voc = aprenderVocabulario(biblioteca);
+  const nomes = (n: string) => artistasDoNome(n, voc).join(' | ');
+  eq('os dois lados sozinhos na biblioteca: parte-se (com japonês)', nomes('Voice and モモイロウサギ'), 'Voice | モモイロウサギ');
+  eq('outra colaboração a sério', nomes('DORETDEPLATINE and J Balvin'), 'DORETDEPLATINE | J Balvin');
+  eq('uma banda fica inteira, mesmo com um lado sozinho', nomes('Coheed and Cambria'), 'Coheed and Cambria');
+  eq('"… And His Orchestra" fica inteira', nomes('Louis Armstrong And His Orchestra'), 'Louis Armstrong And His Orchestra');
+  eq('sem nenhum lado sozinho, inteira', nomes('Of Monsters and Men'), 'Of Monsters and Men');
+  const grupos = agruparPorArtista(biblioteca);
+  const de = (chave: string) => grupos.find((g) => g.chave === chave)?.faixas.length ?? 0;
+  eq('o Voice tem a dele e a dos dois', de('voice'), 2);
+  eq('a モモイロウサギ também', de('モモイロウサギ'), 2);
+  check('e a colaboração já não é um cartão', !grupos.some((g) => /and/i.test(g.nome) && /voice|doretdeplatine/i.test(g.nome)));
+  check('as bandas continuam cartões', grupos.some((g) => g.nome === 'Coheed and Cambria') && grupos.some((g) => g.nome === 'Of Monsters and Men'));
+  eq('na linha do artista, cada um é um link', artistasDaFaixa(biblioteca[2]!, voc).join(' | '), 'Voice | モモイロウサギ');
+  // O nome que o YouTube dá a um vídeo de vários artistas.
+  eq('"X and 3 more" é o X', artistaPrincipal('League of Legends and 3 more'), 'League of Legends');
+  eq('e mostra-se assim', displayArtist(f('Warriors', 'League of Legends and 3 more'), aprenderVocabulario([])), 'League of Legends');
+}
+
 console.log(mau === 0 ? '\n  Todos os casos passaram.\n' : `\n  ${mau} caso(s) a falhar.\n`);
 process.exit(mau === 0 ? 0 : 1);

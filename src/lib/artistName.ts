@@ -245,7 +245,9 @@ function chaveCompacta(nome: string | null | undefined): string {
 
 /** Corta a colaboração e fica o artista principal. */
 export function artistaPrincipal(nome: string): string {
-  return nome.replace(COLABORACAO_RE, '').trim();
+  // "League of Legends and 3 more" (1/12): é o canal que o YouTube dá a um vídeo de
+  // vários artistas. O principal é o primeiro.
+  return nome.replace(/\s+and\s+\d+\s+more$/i, '').replace(COLABORACAO_RE, '').trim();
 }
 
 /** Tira `(LEAK)`, `[FREE]`, `NEW` e companhia da frente do título. */
@@ -299,6 +301,12 @@ export type Vocabulario = {
    */
   readonly fiaveis: ReadonlyMap<string, string>;
   readonly fiaveisCompactas: ReadonlyMap<string, string>;
+  /**
+   * Os artistas que aparecem SOZINHOS numa faixa da biblioteca (1/12, o B3 do
+   * PLANO-FEEDBACK), pela `chaveDeGrupo` (um nome em japonês também conta). É o que
+   * deixa partir "Voice and モモイロウサギ" sem partir "Coheed and Cambria".
+   */
+  readonly sozinhos: ReadonlySet<string>;
 };
 
 export const VOCABULARIO_VAZIO: Vocabulario = {
@@ -306,7 +314,17 @@ export const VOCABULARIO_VAZIO: Vocabulario = {
   porChaveCompacta: new Map(),
   fiaveis: new Map(),
   fiaveisCompactas: new Map(),
+  sozinhos: new Set(),
 };
+
+/**
+ * A chave por que se agrupa um nome mostrado: a `chaveDeArtista`, ou, quando ela
+ * fica vazia (um nome só em japonês, coreano, cirílico...), o próprio nome em
+ * minúsculas. É a do `agruparPorArtista`.
+ */
+export function chaveDeGrupo(nome: string): string {
+  return chaveDeArtista(nome) || nome.trim().toLocaleLowerCase();
+}
 
 export type FaixaParaAprender = { source?: string; title: string; artist: string | null };
 
@@ -365,6 +383,12 @@ function* construirVocabulario(faixas: readonly FaixaParaAprender[]): Generator<
   // chave → grafia → quantas vezes; e, à parte, a grafia fiável se houver.
   const contagens = new Map<string, Map<string, number>>();
   const fiaveis = new Map<string, string>();
+  const sozinhos = new Set<string>();
+  // Um nome que é o artista inteiro de uma faixa (sem lista nem " and "). A semente
+  // não entra: a pergunta é se ESTA biblioteca o tem sozinho.
+  const sozinho = (nome: string | null) => {
+    if (nome && !nome.includes(',') && !/\sand\s/i.test(nome)) sozinhos.add(chaveDeGrupo(nome));
+  };
 
   const registar = (nome: string | null, fiavel: boolean) => {
     if (!nome) return;
@@ -384,11 +408,16 @@ function* construirVocabulario(faixas: readonly FaixaParaAprender[]): Generator<
     if (++lote % 100 === 0) yield;
     if (faixa.source && faixa.source !== 'youtube') {
       // No Spotify o artista já vem fiável da API.
-      registar(artistaPrincipal(clean(faixa.artist ?? '')) || null, true);
+      const daApi = artistaPrincipal(clean(faixa.artist ?? '')) || null;
+      registar(daApi, true);
+      sozinho(daApi);
       continue;
     }
-    registar(nomeDeFonteFiavel(faixa.artist), true);
-    registar(extrairBruto(faixa.title, faixa.artist, VOCABULARIO_VAZIO), false);
+    const doCanal = nomeDeFonteFiavel(faixa.artist);
+    registar(doCanal, true);
+    const doTitulo = extrairBruto(faixa.title, faixa.artist, VOCABULARIO_VAZIO);
+    registar(doTitulo, false);
+    sozinho(doCanal ?? doTitulo);
   }
 
   const porChave = new Map<string, string>();
@@ -434,6 +463,7 @@ function* construirVocabulario(faixas: readonly FaixaParaAprender[]): Generator<
     porChaveCompacta: compactar(porChave),
     fiaveis,
     fiaveisCompactas: compactar(fiaveis),
+    sozinhos,
   };
 }
 
@@ -534,7 +564,7 @@ export function artistasDoNome(
 ): string[] {
   const inteiro = (nome ?? '').trim();
   if (!inteiro) return [];
-  if (!inteiro.includes(',') || conhecidoComSeguranca(inteiro, vocabulario)) return [inteiro];
+  if (conhecidoComSeguranca(inteiro, vocabulario)) return [inteiro];
   const visto = (n: string) => conhecidoComSeguranca(n, vocabulario) || vocabulario.porChave.has(chaveDeArtista(n));
   const fora: string[] = [];
   for (const pedaco of inteiro.split(',').map((p) => p.trim()).filter(Boolean)) {
@@ -544,7 +574,22 @@ export function artistasDoNome(
       fora[fora.length - 1] = junto;
     } else fora.push(pedaco);
   }
-  return fora.length > 1 ? fora : [inteiro];
+  const nomes = fora.flatMap((p) => partirNoAnd(p, vocabulario));
+  return nomes.length > 1 ? nomes : [inteiro];
+}
+
+/**
+ * O " and " de uma colaboração (1/12, o B3 do PLANO-FEEDBACK: "Voice and モモイロウサギ"
+ * era um cartão nos Artists). Parte-se SÓ quando cada lado já é o artista de uma
+ * faixa sozinho na biblioteca (`sozinhos`): "Coheed and Cambria", "Of Monsters and
+ * Men" e "Louis Armstrong And His Orchestra" são um nome só, e nenhum dos lados
+ * aparece sozinho. Um nome inteiro conhecido com segurança também não se parte.
+ */
+function partirNoAnd(nome: string, vocabulario: Vocabulario): string[] {
+  if (!/\sand\s/i.test(nome) || conhecidoComSeguranca(nome, vocabulario)) return [nome];
+  const partes = nome.split(/\s+and\s+/i).map((p) => p.trim()).filter(Boolean);
+  if (partes.length < 2) return [nome];
+  return partes.every((p) => vocabulario.sozinhos.has(chaveDeGrupo(p))) ? partes : [nome];
 }
 
 /** Se a faixa é (também) deste artista: um dos nomes da lista tem esta chave. */
@@ -1141,7 +1186,7 @@ export function agruparPorArtista<T extends FaixaParaAprender>(
     const mostrado = displayArtist(faixa, vocabulario);
     const nomes = artistasDoNome(mostrado, vocabulario);
     for (const nome of nomes.length ? nomes.slice(0, 6) : [mostrado]) {
-      const chave = chaveDeArtista(nome) || nome.toLowerCase();
+      const chave = chaveDeGrupo(nome);
       const grupo = grupos.get(chave);
       if (grupo) { if (grupo.faixas[grupo.faixas.length - 1] !== faixa) grupo.faixas.push(faixa); }
       else grupos.set(chave, { nome, chave, faixas: [faixa] });
