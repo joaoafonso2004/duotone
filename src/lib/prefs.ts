@@ -22,6 +22,8 @@ const KEY_SEARCH_HISTORY = 'pref:searchHistory';
 const MAX_SEARCH_HISTORY = 10;
 const KEY_POT_SERVER_URL = 'pref:potServerUrl';
 const KEY_AUTOPLAY_RADIO = 'pref:autoplayRadio';
+/** "Allow explicit content" (1/12). Ver `getPermitirExplicitas`. */
+const KEY_PERMITIR_EXPLICITAS = 'pref:permitirExplicitas';
 const KEY_ATUALIZAR_IMPORTADAS = 'pref:atualizarImportadas';
 const KEY_CAPA_DO_ECRA_BLOQUEADO = 'pref:capaDoEcraBloqueado';
 const KEY_JAM_AUTO_FILA = 'pref:jamAutoFila';
@@ -143,6 +145,20 @@ export async function getAutoplayRadio(): Promise<boolean> {
 }
 export async function setAutoplayRadio(v: boolean): Promise<void> {
   await setBool(KEY_AUTOPLAY_RADIO, v);
+}
+
+/**
+ * "Allow explicit content" (1/12, `lib/explicitas.ts`). Ligada de origem.
+ * Desligada, a clean onde se conhecem as duas versões, e o Radio e as misturas
+ * saltam as explícitas que se sabem. Da conta (viaja pelo prefsSync): quem a
+ * desliga no iPhone quer o mesmo no PC. Quem a aplica é o `state/explicitas.ts`,
+ * lido no arranque (App.tsx).
+ */
+export async function getPermitirExplicitas(): Promise<boolean> {
+  return getBool(KEY_PERMITIR_EXPLICITAS, true);
+}
+export async function setPermitirExplicitas(v: boolean): Promise<void> {
+  await setBool(KEY_PERMITIR_EXPLICITAS, v);
 }
 
 /**

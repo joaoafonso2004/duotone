@@ -5,6 +5,7 @@ import {
   aplicarTrocas, chaveDoGrupo, gruposDeGemeas, juntarTrocas, paresDoYtMusic, perguntaDoGrupo,
 } from '../lib/versoesClean';
 import type { Track } from '../types';
+import { explicitasPermitidas, semAsMarcadas, trocasNoSentido } from '../lib/explicitas';
 import { useConnectivity } from './connectivity';
 
 /**
@@ -59,12 +60,18 @@ function comOutroVideo(f: Track, id: string): Track {
   return { ...resto, sourceId: id, artworkUrl: capa(id) };
 }
 
-/** Troca as clean pelas explícitas, com os pares dados. Só as do YouTube. */
+const idDoVideo = (f: Track) => (f.source === 'youtube' ? f.sourceId : '');
+
+/**
+ * Troca as clean pelas explícitas, com os pares dados. Só as do YouTube. Com o
+ * "Allow explicit content" desligado (1/12, `lib/explicitas.ts`) é ao
+ * contrário: a explícita conhecida dá lugar à clean.
+ */
 export function trocarClean(faixas: Track[], trocas: Readonly<Record<string, string>>): Track[] {
-  return aplicarTrocas(faixas, trocas, (f) => (f.source === 'youtube' ? f.sourceId : ''), comOutroVideo);
+  return aplicarTrocas(faixas, trocasNoSentido(trocas, explicitasPermitidas()), idDoVideo, comOutroVideo);
 }
 
-/** As clean que já se conhecem saem da lista. Não faz pedido nenhum. */
+/** As clean que já se conhecem saem da lista (ou as explícitas, com a opção desligada). Não faz pedido nenhum. */
 export async function semClean(faixas: Track[]): Promise<Track[]> {
   if (!faixas.length) return faixas;
   return trocarClean(faixas, (await ler()).trocas);
@@ -74,9 +81,22 @@ export async function semClean(faixas: Track[]): Promise<Track[]> {
 export async function semCleanNosResultados<R extends { track: Track }>(resultados: R[]): Promise<R[]> {
   if (!resultados.length) return resultados;
   const { trocas } = await ler();
-  return aplicarTrocas(resultados, trocas,
-    (r) => (r.track.source === 'youtube' ? r.track.sourceId : ''),
+  return aplicarTrocas(resultados, trocasNoSentido(trocas, explicitasPermitidas()),
+    (r) => idDoVideo(r.track),
     (r, id) => ({ ...r, track: comOutroVideo(r.track, id) }));
+}
+
+/**
+ * Para o Radio, o autoplay e as misturas (1/12): com o "Allow explicit content"
+ * desligado, a explícita de um par conhecido troca-se pela clean, e as que o
+ * YouTube Music marcou e não têm clean conhecida saltam-se. Ligado (de origem),
+ * devolve a lista como está. Lê os pares uma vez; o filtro devolvido é síncrono
+ * (o Radio refaz o lote várias vezes).
+ */
+export async function filtroDeExplicitas(): Promise<(faixas: Track[]) => Track[]> {
+  if (explicitasPermitidas()) return (faixas) => faixas;
+  const trocas = trocasNoSentido((await ler()).trocas, false);
+  return (faixas) => semAsMarcadas(aplicarTrocas(faixas, trocas, idDoVideo, comOutroVideo), idDoVideo);
 }
 
 /**

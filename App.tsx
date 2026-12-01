@@ -86,6 +86,7 @@ import { limparPerfisPublicos } from './src/state/perfisPublicos';
 import { iniciarArtistasFavoritos, useArtistasFavoritos } from './src/state/artistasFavoritos';
 import { iniciarNovosLancamentos } from './src/state/novosLancamentos';
 import { useAparencia } from './src/state/aparencia';
+import { lerPermitirExplicitas } from './src/state/explicitas';
 import { carregarArtistasDosVideos } from './src/state/artistasDosVideos';
 import { limparVerificacao } from './src/state/verificacaoDaBiblioteca';
 import { useSaved } from './src/state/saved';
@@ -375,6 +376,8 @@ export default function App() {
     useTheme.getState().loadTheme();
     // A personalização (10/10, state/aparencia.ts): o fundo, as listas e o leitor.
     void useAparencia.getState().carregar();
+    // "Allow explicit content" (1/12, state/explicitas.ts): antes do primeiro lote do Radio.
+    lerPermitirExplicitas();
     // Os artistas de cada vídeo (11/10): corrigem as músicas guardadas com o artista da página.
     void carregarArtistasDosVideos();
     // A escuta privada tem de estar lida antes de alguém publicar: a presença

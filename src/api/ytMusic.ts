@@ -10,6 +10,18 @@ import { FILTROS_DA_PESQUISA, type TipoDePesquisa } from '../lib/pesquisaPorTipo
 import { registarArtistasDoVideo } from '../lib/artistName';
 import { lerReproducoes } from '../lib/ordemDoArtista';
 import { contarPedido, registarPedidoAoYouTube, type TipoDePedido } from '../lib/pedidosAoYouTube';
+import { explicitasDaResposta, explicitasPermitidas, marcarExplicitas } from '../lib/explicitas';
+
+/**
+ * Com o "Allow explicit content" desligado (1/12, `lib/explicitas.ts`), cada
+ * resposta do YouTube Music deixa marcadas as músicas explícitas que traz: as
+ * canções da pesquisa, as páginas de artista e as playlists, e os rádios. Com
+ * a opção ligada (a de origem) não se percorre nada.
+ */
+function comAsMarcas<T>(resposta: T): T {
+  if (resposta && !explicitasPermitidas()) marcarExplicitas(explicitasDaResposta(resposta));
+  return resposta;
+}
 
 /**
  * As visualizações que o rádio do YouTube Music trouxe, por vídeo (16/10): o
@@ -44,7 +56,8 @@ export async function procurarCancoes(pergunta: string, sinal?: AbortSignal): Pr
  */
 export async function cancoesParaImportar(pergunta: string, sinal?: AbortSignal): Promise<ResultadoDaCancao[] | null> {
   const resposta = await pesquisarCancoesCru(pergunta, sinal);
-  return resposta ? resultadosDasCancoes(lerCancoes(resposta)) : null;
+  // Num empate, a explícita; com a opção desligada, a clean (1/12).
+  return resposta ? resultadosDasCancoes(lerCancoes(resposta), explicitasPermitidas()) : null;
 }
 
 /** A resposta inteira da pesquisa de canções, ou `null` se falhou. */
@@ -62,8 +75,8 @@ export async function pesquisarNoYtMusicCru(pergunta: string, tipo: TipoDePesqui
   if (!q) return null;
   try {
     const ponte = typeof window !== 'undefined' ? window.duotoneDesktop?.pesquisarCancoes : undefined;
-    if (ponte) return await contarPedido('ytm-pesquisa', () => ponte({ query: q, clientVersion: VERSAO_DO_CLIENTE, tipo }));
-    return await pedirAoYtMusic('search', { ...corpoDaPesquisa(q), params: FILTROS_DA_PESQUISA[tipo] }, sinal);
+    if (ponte) return comAsMarcas(await contarPedido('ytm-pesquisa', () => ponte({ query: q, clientVersion: VERSAO_DO_CLIENTE, tipo })));
+    return comAsMarcas(await pedirAoYtMusic('search', { ...corpoDaPesquisa(q), params: FILTROS_DA_PESQUISA[tipo] }, sinal));
   } catch {
     return null;
   }
@@ -79,11 +92,11 @@ export async function lerNoYtMusic(browseId: string, sinal?: AbortSignal): Promi
   if (!FORMA_DO_CANAL.test(browseId) && !FORMA_DA_LISTA.test(browseId)) return null;
   try {
     const ponte = typeof window !== 'undefined' ? window.duotoneDesktop?.lerArtistaDoYtMusic : undefined;
-    if (ponte) return await contarPedido('ytm-pagina', () => ponte({ browseId, clientVersion: VERSAO_DO_CLIENTE }));
-    return await pedirAoYtMusic('browse', {
+    if (ponte) return comAsMarcas(await contarPedido('ytm-pagina', () => ponte({ browseId, clientVersion: VERSAO_DO_CLIENTE })));
+    return comAsMarcas(await pedirAoYtMusic('browse', {
       context: { client: { clientName: 'WEB_REMIX', clientVersion: VERSAO_DO_CLIENTE, hl: 'en', gl: 'US' } },
       browseId,
-    }, sinal);
+    }, sinal));
   } catch {
     return null;
   }
@@ -94,11 +107,11 @@ export async function continuarNoYtMusic(token: string, sinal?: AbortSignal): Pr
   if (!FORMA_DA_CONTINUACAO.test(token)) return null;
   try {
     const ponte = typeof window !== 'undefined' ? window.duotoneDesktop?.lerArtistaDoYtMusic : undefined;
-    if (ponte) return await contarPedido('ytm-pagina', () => ponte({ continuation: token, clientVersion: VERSAO_DO_CLIENTE }));
-    return await pedirAoYtMusic('browse', {
+    if (ponte) return comAsMarcas(await contarPedido('ytm-pagina', () => ponte({ continuation: token, clientVersion: VERSAO_DO_CLIENTE })));
+    return comAsMarcas(await pedirAoYtMusic('browse', {
       context: { client: { clientName: 'WEB_REMIX', clientVersion: VERSAO_DO_CLIENTE, hl: 'en', gl: 'US' } },
       continuation: token,
-    }, sinal);
+    }, sinal));
   } catch {
     return null;
   }
@@ -202,6 +215,7 @@ async function lerRadioSemGuardar(mix: MixDoArtista): Promise<Track[]> {
   } catch {
     return [];
   }
+  comAsMarcas(resposta);
   return lerRadioDoYtMusic(resposta).map((c) => {
     const nomes = c.artistas.map((a) => a.nome);
     // De graça: ensina os artistas de cada vídeo ao `displayArtist` (11/10).

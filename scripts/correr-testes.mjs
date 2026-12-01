@@ -407,6 +407,7 @@ const TESTES = [
   `${TS} scripts/test-melhorias-de-uso.ts`,
   `${TS} scripts/test-ecra-bloqueado.ts`,
   `${DUPLOS} scripts/test-versoes-clean.ts`,
+  `${DUPLOS} scripts/test-explicitas.ts`,
   `${TS} scripts/test-menus-do-pc.ts`,
   `${TS} scripts/test-menos-pedidos-app-publica.ts`,
   `${DUPLOS} scripts/test-menos-logs.ts`,

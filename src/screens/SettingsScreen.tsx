@@ -21,6 +21,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, {useEffect, useMemo, useState, useRef } from 'react';
 import { lerMarcaDoRefrao, ligarMarcaDoRefrao, useMarcaDoRefrao } from '../state/refrao';
 import { lerMostrarOutroAparelho, mostrarOutroAparelho, useMostrarOutroAparelho } from '../state/outroAparelho';
+import { lerPermitirExplicitas, permitirExplicitas, usePermitirExplicitas } from '../state/explicitas';
 import {
   CHAVE_DAS_GOSTADAS, contarGostadas, faixasGostadas, lerDescarregarGostadas, ligarDescarregarGostadas,
   tirarDownloadsDasGostadas, useDescarregarGostadas,
@@ -42,7 +43,7 @@ import {
   efeitoDaNormalizacao, efeitoDaQualidade, efeitoDeLimparACache, efeitoDeManterOEcra,
   efeitoDoCrossfade, efeitoDoSmartShuffle, efeitoDoGostoDoSpotify, efeitoDoPadrao, efeitoDoRadio,
   efeitoDoAutomix, efeitoDoRecomendado, efeitoDoTemporizador, efeitoDaMarcaDoRefrao, efeitoDoOutroAparelho,
-  efeitoDasGostadas, efeitoDoIdioma,
+  efeitoDasGostadas, efeitoDoIdioma, efeitoDasExplicitas,
 } from '../lib/efeitoDasDefinicoes';
 import { IDIOMAS, idiomaAtual, idiomaEscolhido, type Idioma } from '../i18n';
 import { escolherIdioma } from '../i18n/escolher';
@@ -384,6 +385,9 @@ export function SettingsScreen({ navigation }: Props) {
   // O PC a tocar (15/11): o aviso, a lingueta e o mini. Ligada de origem.
   const mostrarOutro = useMostrarOutroAparelho((s) => s.mostrar);
   useEffect(lerMostrarOutroAparelho, []);
+  // "Allow explicit content" (1/12): ligada de origem.
+  const comExplicitas = usePermitirExplicitas((s) => s.permitir);
+  useEffect(lerPermitirExplicitas, []);
 
   const toggleAutoplayRadio = async (v: boolean) => {
     setAutoplayRadio(v);
@@ -533,6 +537,7 @@ export function SettingsScreen({ navigation }: Props) {
       loudnessDb: doYouTube ? getLoudnessDb(atual!.sourceId) : null,
     }),
     radio: efeitoDoRadio({ ligado: autoplayRadio, aTocarRadio: radioActivo }),
+    explicitas: efeitoDasExplicitas(comExplicitas),
     ecra: efeitoDeManterOEcra(keepAwakeOn),
     outroAparelho: efeitoDoOutroAparelho({ mostrar: mostrarOutro, outro: 'PC' }),
     idioma: efeitoDoIdioma({
@@ -654,7 +659,7 @@ export function SettingsScreen({ navigation }: Props) {
           rodape={[{ rotulo: ROTULOS.smartShuffle, frase: efeitos.smart }, { rotulo: ROTULOS.crossfade, frase: efeitos.crossfade }]}
           rodapeDoResto={[{ rotulo: ROTULOS.automix, frase: efeitos.automix }, { rotulo: ROTULOS.refraoNaBarra, frase: efeitos.refrao },
             { rotulo: ROTULOS.velocidade, frase: efeitos.velocidade }, { rotulo: ROTULOS.temporizador, frase: efeitos.temporizador },
-            { rotulo: ROTULOS.autoplay, frase: efeitos.radio }]}
+            { rotulo: ROTULOS.autoplay, frase: efeitos.radio }, { rotulo: ROTULOS.explicitas, frase: efeitos.explicitas }]}
           resto={<>
             {/* O AutoMix (25/10): só com o binário que sabe agendar a entrada.
                 Sem ele seria uma opção que não faz nada. */}
@@ -674,6 +679,8 @@ export function SettingsScreen({ navigation }: Props) {
               aoTocar={abrirMenu('temporizador')}
             />
             <LinhaInterruptor icone="radio-outline" rotulo={ROTULOS.autoplay} valor={autoplayRadio} aoMudar={toggleAutoplayRadio} />
+            <LinhaInterruptor icone="alert-circle-outline" rotulo={ROTULOS.explicitas} valor={comExplicitas}
+              aoMudar={(v) => { hapticSelection(); permitirExplicitas(v); }} />
           </>}>
           <Linha icone="sparkles" rotulo={ROTULOS.smartShuffle} valor={valorDe('smart')} chevron aoTocar={abrirMenu('smart')} />
           <Linha icone="swap-horizontal" rotulo={ROTULOS.crossfade} valor={valorDe('crossfade')} chevron aoTocar={abrirMenu('crossfade')} />

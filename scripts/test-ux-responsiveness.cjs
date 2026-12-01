@@ -117,6 +117,8 @@ async function main(){
     '../lib/artistName':{chaveDeArtista:x=>x.toLowerCase(),displayArtist:t=>t.artist},
     '../lib/ultimaEscolha':choice,'./gruposDaBiblioteca':{gruposDaBiblioteca:()=>[{chave:'isak',faixas:seeds}]},
     './player':{usePlayer:{getState:()=>({tocarLista:async(...args)=>calls.push(['play',...args])})}},
+    // "Allow explicit content" ligada (a de origem, 1/12): o filtro deixa tudo como está.
+    './versoesClean':{filtroDeExplicitas:async()=>(faixas)=>faixas},
   });
   assert.equal(await tocarMixDoArtista('Isak',{faixas:seeds}),true,'artista sem Mix usa música relacionada');
   const radio=calls.find(c=>c[0]==='radio');assert.equal(radio[5],'session','não usa gosto global/Flow');

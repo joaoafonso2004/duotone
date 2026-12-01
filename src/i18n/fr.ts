@@ -2705,4 +2705,8 @@ export const FR: Readonly<Record<string, string>> = {
   "Crisp consonants and guitar bite.": "Des consonnes nettes et le mordant des guitares.",
   "Cymbals, hi-hats and “s” sounds; turn down if it hisses.": "Cymbales, charleston et sons « s » ; à baisser si ça siffle.",
   "All the top end at once, shimmer and openness.": "Tous les aigus d'un coup, l'éclat et l'ouverture.",
+  // "Allow explicit content" (1/12, lib/explicitas.ts).
+  "Allow explicit content": "Autoriser le contenu explicite",
+  "Clean versions where both exist · Radio and mixes skip explicit songs where we can tell": "Versions clean quand les deux existent · la Radio et les mix sautent les titres explicites quand on le sait",
+  "Turn off for clean versions where both exist, and Radio and mixes without explicit songs. Your library stays as it is.": "Désactivez pour avoir les versions clean quand les deux existent, et une Radio et des mix sans titres explicites. Votre bibliothèque ne change pas.",
 };

@@ -62,7 +62,8 @@ import { definirDisposicaoDoLeitor, definirFundoDoLeitor } from '../aparenciaDoL
 import { definirDoisTons } from '../doisTons.web';
 import { definirCapaMetal } from '../CapaMetal3D.web';
 import { DURACOES_DO_CROSSFADE, type DuracaoDoCrossfade } from '../../lib/crossfade';
-import { efeitoDaMarcaDoRefrao, efeitoDoCrossfade, efeitoDoDiscord, efeitoDoEcraAmbiente, efeitoDoOutroAparelho, efeitoDoPadrao, efeitoDoRadio, efeitoDoRecomendado, efeitoDoSmartShuffle, efeitoDoTemporizador } from '../../lib/efeitoDasDefinicoes';
+import { efeitoDaMarcaDoRefrao, efeitoDasExplicitas, efeitoDoCrossfade, efeitoDoDiscord, efeitoDoEcraAmbiente, efeitoDoOutroAparelho, efeitoDoPadrao, efeitoDoRadio, efeitoDoRecomendado, efeitoDoSmartShuffle, efeitoDoTemporizador } from '../../lib/efeitoDasDefinicoes';
+import { lerPermitirExplicitas, permitirExplicitas, usePermitirExplicitas } from '../../state/explicitas';
 import { lerMarcaDoRefrao, ligarMarcaDoRefrao, useMarcaDoRefrao } from '../../state/refrao';
 import { lerMostrarOutroAparelho, mostrarOutroAparelho, useMostrarOutroAparelho } from '../../state/outroAparelho';
 import { IDIOMAS, idiomaEscolhido, lerIdioma } from '../../i18n';
@@ -270,7 +271,11 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   // O iPhone a tocar (15/11): o aviso e o botão da barra. Ligada de origem.
   const mostrarOutro = useMostrarOutroAparelho((s) => s.mostrar);
   useEffect(lerMostrarOutroAparelho, []);
+  // "Allow explicit content" (1/12): ligada de origem.
+  const comExplicitas = usePermitirExplicitas((s) => s.permitir);
+  useEffect(lerPermitirExplicitas, []);
   const efeitos = {
+    explicitas: efeitoDasExplicitas(comExplicitas),
     refrao: efeitoDaMarcaDoRefrao({ ligada: marcaDoRefrao }),
     outroAparelho: efeitoDoOutroAparelho({ mostrar: mostrarOutro, outro: 'iPhone' }),
     smart: efeitoDoSmartShuffle({ intensidade: intensidadeSmart, ligado: smartLigado }),
@@ -472,6 +477,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                   onChange={(v) => { const d = Number(v) as DuracaoDoCrossfade; usePlayer.setState({ crossfadeSegundos: d }); void setCrossfadeSegundos(d); }}
                   efeito={efeitos.crossfade} />
                 <ToggleLine label={ROTULOS.autoplay} description="When the queue ends, keep playing music like it instead of stopping." value={autoplayRadio} onChange={(v) => { usePlayer.getState().setAutoplayRadio(v); persistAutoplayRadio(v); }} efeito={efeitos.radio} />
+                <ToggleLine label={ROTULOS.explicitas} description="Turn off for clean versions where both exist, and Radio and mixes without explicit songs. Your library stays as it is." value={comExplicitas} onChange={permitirExplicitas} efeito={efeitos.explicitas} />
                 <ToggleLine label={ROTULOS.refraoNaBarra} description="A thin mark where the chorus starts." value={marcaDoRefrao} onChange={ligarMarcaDoRefrao} efeito={efeitos.refrao} />
                 <ChoiceLine label={ROTULOS.temporizador} value={sleepChoice} choices={[['0', 'Off'], ['15', '15 min'], ['30', '30 min'], ['45', '45 min'], ['60', '60 min'], ['fim', 'End of track']]} onChange={(v) => (v === 'fim' ? usePlayer.getState().setSleepTimerNoFimDaFaixa() : usePlayer.getState().setSleepTimer(Number(v)))} efeito={efeitos.temporizador} />
                 <View style={[styles.settingLine, { flexDirection: 'column', alignItems: 'stretch', gap: ESP.md }]}>

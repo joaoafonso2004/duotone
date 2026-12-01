@@ -73,6 +73,9 @@ const TABELA = [
   // 15/11: escrita pela store (`mostrarOutroAparelho`), lida pela sessão que faz a oferta.
   { opcao: 'Show what your PC/iPhone is playing', escreve: ['setMostrarOutroAparelho'],
     leitores: [['src/lib/sessionSync.ts', /const oferta = mostrarOutro && picked/]] },
+  // 1/12: escrita pela store (`permitirExplicitas`), lida pelo Radio, pela pesquisa e pela importação.
+  { opcao: 'Allow explicit content', escreve: ['setPermitirExplicitas'],
+    leitores: [['src/api/radio.ts', /filterSuggestions\(semExplicitas\(pool\)\)/], ['src/state/versoesClean.ts', /trocasNoSentido\(trocas, explicitasPermitidas\(\)\)/]] },
   { opcao: 'Notifications', escreve: ['setNotificationsEnabled'],
     leitores: [['src/hooks/useInAppNotifications.ts', /getNotificationsEnabled/], ['src/hooks/useDesktopNotifications.ts', /getNotificationsEnabled/]] },
   { opcao: 'Haptic feedback', escreve: ['setHapticsEnabled', 'setHapticsEnabledCache'],

@@ -103,10 +103,13 @@ export type ResultadoDaCancao = {
  * o comparador procura um artista no nome do canal.
  *
  * As explícitas vêm primeiro: num empate com a clean (o mesmo título, a mesma
- * duração), o comparador fica com a primeira.
+ * duração), o comparador fica com a primeira. Com o "Allow explicit content"
+ * desligado (1/12, `lib/explicitas.ts`), é a clean que vem primeiro.
  */
-export function resultadosDasCancoes(cancoes: readonly CancaoDoYtMusic[]): ResultadoDaCancao[] {
-  const ordenadas = [...cancoes.filter((c) => c.explicita), ...cancoes.filter((c) => !c.explicita)];
+export function resultadosDasCancoes(cancoes: readonly CancaoDoYtMusic[], preferirExplicitas = true): ResultadoDaCancao[] {
+  const explicitas = cancoes.filter((c) => c.explicita);
+  const limpas = cancoes.filter((c) => !c.explicita);
+  const ordenadas = preferirExplicitas ? [...explicitas, ...limpas] : [...limpas, ...explicitas];
   return ordenadas.map((c) => {
     const primeiro = c.artista.split(/\s*(?:,|&|\bfeat\.?|\bx\b)\s*/i)[0]?.trim() || c.artista;
     return {

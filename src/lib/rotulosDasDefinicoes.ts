@@ -16,6 +16,8 @@ export const ROTULOS = {
   velocidade: 'Playback speed',
   temporizador: 'Sleep timer',
   autoplay: 'Autoplay similar music',
+  /** As versões explícitas (1/12, `lib/explicitas.ts`): ligada de origem. */
+  explicitas: 'Allow explicit content',
   equalizador: 'Equaliser',
   acento: 'Accent',
   /** A língua da interface (15/11, src/i18n): English por omissão, ou Français. */
