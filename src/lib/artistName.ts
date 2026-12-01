@@ -980,6 +980,56 @@ function comArtistasDoVideo<T extends { source?: string; title: string; artist: 
   return { ...t, artist: conhecidos };
 }
 
+// ------------------------------------------------- o canal que pôs o vídeo --
+
+/**
+ * O canal que pôs cada vídeo encontrado na pesquisa (1/12, o B2 do PLANO-FEEDBACK,
+ * a A da `docs/canais-na-pesquisa-maquete.html`). O YouTube Music não lista os canais
+ * que não são artistas (editoras, canais de uploads): mostra as coisas deles, e o
+ * canal só como quem as pôs. Guarda-se aqui, de graça (a pesquisa já o traz), só em
+ * memória, e a linha diz "via <canal>" quando ele não é nenhum dos artistas.
+ */
+export type CanalDoVideo = { id: string; nome: string };
+const canaisDosVideos = new Map<string, CanalDoVideo>();
+const MAXIMO_DE_CANAIS = 2000;
+const FORMA_DO_CANAL_DO_VIDEO = /^UC[\w-]{22}$/;
+
+export function registarCanalDoVideo(videoId: string, canal: CanalDoVideo): void {
+  const nome = canal.nome.trim();
+  if (!videoId || !FORMA_DO_CANAL_DO_VIDEO.test(canal.id) || !nome) return;
+  if (canaisDosVideos.size >= MAXIMO_DE_CANAIS && !canaisDosVideos.has(videoId)) {
+    canaisDosVideos.delete(canaisDosVideos.keys().next().value!);
+  }
+  canaisDosVideos.set(videoId, { id: canal.id, nome });
+}
+
+/**
+ * O canal a mostrar numa música, ou `null`: só quando quem a pôs não é nenhum dos
+ * artistas dela. Um canal "- Topic" ou VEVO é o próprio artista; "Drake Official" e
+ * "DrakeVEVO" também (`canalConfirma`).
+ */
+export function canalParaMostrar(
+  t: { source?: string; sourceId?: string; title: string; artist: string | null },
+  vocabulario: Vocabulario = vocabularioAprendido(),
+): CanalDoVideo | null {
+  if (!t.sourceId || (t.source && t.source !== 'youtube')) return null;
+  const canal = canaisDosVideos.get(t.sourceId);
+  if (!canal || nomeDeFonteFiavel(canal.nome)) return null;
+  const chave = chaveDeGrupo(canal.nome);
+  const doCanal = artistasDaFaixa(t, vocabulario).some((a) => chaveDeGrupo(a) === chave || canalConfirma(a, canal.nome));
+  return doCanal ? null : canal;
+}
+
+/** A lista dos uploads de um canal (`UC…` → `UU…`): é por ela que a página do canal abre. */
+export function listaDeUploads(canalId: string): string | null {
+  return FORMA_DO_CANAL_DO_VIDEO.test(canalId) ? `UU${canalId.slice(2)}` : null;
+}
+
+/** Uma lista de uploads (`UU…`): a página dela é a de um canal, não a de um álbum. */
+export function eListaDeUploads(id: string): boolean {
+  return /^UU[\w-]{22}$/.test(id);
+}
+
 /**
  * A tradução da interface (15/11, src/i18n) corre sobre o texto que se mostra:
  * um título ou um artista que saem daqui marcam-se, para nunca se traduzirem

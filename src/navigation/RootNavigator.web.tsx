@@ -17,7 +17,7 @@ import { FolhaDoCorte } from '../components/FolhaDoCorte';
 import React, { ReactNode, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ENDERECO_DA_PRIVACIDADE, ROTULOS } from '../lib/rotulosDasDefinicoes';
-import { artistasDoNome, displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { artistasDoNome, canalParaMostrar, displayArtist, listaDeUploads, tituloDaFaixa } from '../lib/artistName';
 import { acaoDaMensagem, foiUmSalto, pedidoDaSessao, type AcaoDeMedia } from '../lib/sessaoDeMedia';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { removeTrackFromPlaylist } from '../api/playlists';
@@ -714,6 +714,7 @@ function DesktopShell() {
    * fila do Now Playing. O Download (25/11) só com a casca em Tauri, que guarda o áudio.
    */
   const nomeDoArtistaDoMenu = trackMenu ? displayArtist(trackMenu) : '';
+  const canalDoMenu = trackMenu ? canalParaMostrar(trackMenu) : null;
   const filaMudou = trackMenuFila === null || !trackMenu || trackMenuFila === indiceDoLeitor
     || filaDoLeitor[trackMenuFila]?.source !== trackMenu.source
     || filaDoLeitor[trackMenuFila]?.sourceId !== trackMenu.sourceId;
@@ -727,6 +728,7 @@ function DesktopShell() {
     podeDescarregar: podeDescarregar(trackMenu),
     download: downloadNoMenuDe(trackMenu),
     temArtista: !!nomeDoArtistaDoMenu && nomeDoArtistaDoMenu !== 'Unknown artist',
+    canal: canalDoMenu?.nome ?? null,
     playlist: trackMenuPlaylist && trackMenuFila === null ? { podeEditar: trackMenuPlaylist.podeEditar } : null,
     fila: trackMenuFila !== null ? { emJam, mudou: filaMudou } : null,
     sugestao: !!trackMenuContext || eSugestao(trackMenu),
@@ -756,6 +758,13 @@ function DesktopShell() {
       // YouTube e o CANAL: com o campo cru abria-se a pagina de um canal de
       // uploads em vez da do artista.
       case 'ver-artista': setTrackMenuOpen(false); navigate({ name: 'artist', value: artistasDoNome(nomeDoArtistaDoMenu)[0] ?? nomeDoArtistaDoMenu }); return;
+      // Quem pôs o vídeo (1/12, o B2): a página dele, com os uploads que parecem música.
+      case 'ver-canal': {
+        setTrackMenuOpen(false);
+        const uploads = canalDoMenu ? listaDeUploads(canalDoMenu.id) : null;
+        if (canalDoMenu && uploads) irPara({ tipo: 'disco', id: uploads, titulo: canalDoMenu.nome, formato: 'Channel' });
+        return;
+      }
       case 'partilhar': setTrackMenuOpen(false); void openShareDialog({ itemType: 'track', item: t, name: t.title }); return;
       case 'recomendacoes': setTrackMenuOpen(false); setRecommendationTrack(t); setRecommendationContext(trackMenuContext); return;
       case 'inicio-e-fim': setTrackMenuOpen(false); setCorteDe(t); return;

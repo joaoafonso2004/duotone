@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { addTracksToPlaylist, createPlaylist } from '../../api/playlists';
 import { guardarMuitasNasGostadas } from '../../api/library';
 import { linhaDeMeta } from '../../components/CabecalhoDaPlaylist';
-import { displayArtist } from '../../lib/artistName';
+import { displayArtist, eListaDeUploads } from '../../lib/artistName';
 import { avisarErro, avisarFeito } from '../../lib/avisoDeRemocao';
 import { eAlbumDoYouTubeMusic, FRASES_DOS_ALBUNS } from '../../lib/albunsGuardados';
 import { estaFixado } from '../../lib/atalhosDaLateral';
@@ -54,6 +54,9 @@ export function AlbumPage({ album, back, navigate, ...props }: {
   const guardado = useAlbumGuardado(album.id);
   const fixado = useAtalhosDaLateral((s) => estaFixado(s.lista, `album:${album.id}`));
   const eDisco = eAlbumDoYouTubeMusic(album.id);
+  // A página de um canal (1/12, o B2): os uploads dele que parecem música. Cada
+  // música é de quem é, por isso não há "o artista" do cabeçalho.
+  const eCanal = eListaDeUploads(album.id);
 
   useEffect(() => { void carregarAlbunsGuardados(); }, []);
   useEffect(() => {
@@ -72,7 +75,7 @@ export function AlbumPage({ album, back, navigate, ...props }: {
 
   // O artista: o das músicas (os do YouTube Music, desde 1/12) e, sem elas, o que
   // veio com o disco. O guardado de antes podia ser o título da primeira música.
-  const artista = (faixas[0] ? displayArtist(faixas[0]) : null) ?? album.artista ?? null;
+  const artista = eCanal ? null : (faixas[0] ? displayArtist(faixas[0]) : null) ?? album.artista ?? null;
   const temArtista = !!artista && artista !== 'Unknown artist';
   const duracao = useMemo(() => {
     if (!faixas.length) return null;
@@ -165,14 +168,14 @@ export function AlbumPage({ album, back, navigate, ...props }: {
     else if (id === 'partilhar') partilhar();
   };
 
-  const olho = [album.formato || 'Album', album.ano].filter(Boolean).join(' · ').toUpperCase();
+  const olho = [album.formato || (eCanal ? 'Channel' : 'Album'), album.ano].filter(Boolean).join(' · ').toUpperCase();
   const meta = aCarregar ? ' ' : linhaDeMeta(faixas.length, duracao);
 
   return <><View style={styles.paginaDaPlaylist}>
     <LavagemDaPlaylist capa={capa} />
     <ContentScroll scrollKey={`album:${album.id}`}>
       <View style={styles.voltarDaPlaylist}><BotaoVoltar onPress={back} /></View>
-      {falhou && !aCarregar ? <Empty icon="alert-circle-outline" title="Album unavailable" body={falhou}
+      {falhou && !aCarregar ? <Empty icon="alert-circle-outline" title={eCanal ? 'Channel unavailable' : 'Album unavailable'} body={falhou}
         action={<Button onPress={() => setTentativa((n) => n + 1)}>Try again</Button>} /> : <>
         <View style={styles.detailHero}>
           <PlaylistArtwork artworks={capa ? [capa] : []} lado={220} aoFalhar={capaFalhou} />
@@ -198,7 +201,8 @@ export function AlbumPage({ album, back, navigate, ...props }: {
         {aCarregar ? <Carregando forma="linhas" quantas={10} /> : <TrackTable plain listKey={`album:${album.id}`} tracks={faixas}
           onPlay={(t) => props.tocarMusica(t, faixas, undefined, origem)}
           onMore={(t, c) => props.more(t, c, { de: origem })}
-          empty={<Empty icon="albums-outline" title="No songs here" body="This album came back empty. Try again in a moment." />} />}
+          empty={<Empty icon="albums-outline" title="No songs here"
+            body={eCanal ? 'Nothing from this channel looks like music.' : 'This album came back empty. Try again in a moment.'} />} />}
       </>}
     </ContentScroll>
   </View>

@@ -38,6 +38,7 @@ export type IdDaAcao =
   | 'guardar'
   | 'por-em-playlist'
   | 'ver-artista'
+  | 'ver-canal'
   | 'sobre'
   | 'inicio-e-fim'
   | 'partilhar'
@@ -58,6 +59,7 @@ export const ORDEM: readonly IdDaAcao[] = [
   'guardar',
   'por-em-playlist',
   'ver-artista',
+  'ver-canal',
   'sobre',
   'inicio-e-fim',
   'partilhar',
@@ -80,6 +82,7 @@ export type IconeDoMenu =
   | 'heart-outline'
   | 'albums-outline'
   | 'mic-outline'
+  | 'tv-outline'
   | 'information-circle-outline'
   | 'cut-outline'
   | 'share-social-outline'
@@ -128,6 +131,11 @@ export interface ContextoDoMenu {
   download: DownloadNoMenu;
   /** Um nome de artista a sério, e não o "Unknown artist" do `displayArtist`. */
   temArtista: boolean;
+  /**
+   * O canal que pôs a música, quando não é o artista dela (1/12, o B2;
+   * `canalParaMostrar`): ganha o "Go to channel".
+   */
+  canal?: string | null;
   /** Presente quando o menu abriu dentro de uma playlist. */
   playlist?: { podeEditar: boolean } | null;
   /** Presente quando o menu abriu numa linha da fila (que não a que toca). */
@@ -176,6 +184,7 @@ function aplicaSe(id: IdDaAcao, c: ContextoDoMenu): boolean {
     case 'radio':
     case 'ver-artista':
     case 'recomendacoes': return c.onde !== 'leitor';
+    case 'ver-canal': return c.onde !== 'leitor' && !!c.canal;
     case 'nao-interessa': return !!c.sugestao;
     // No PC também (25/11), com a casca em Tauri: é ela que diz `podeDescarregar`.
     case 'descarregar': return c.podeDescarregar && c.onde !== 'leitor';
@@ -212,6 +221,7 @@ function descrever(id: IdDaAcao, c: ContextoDoMenu): AcaoDoMenu {
     // No PC abre um painel ao lado (24/10), com a seta: as reticências querem dizer "abre uma folha".
     case 'por-em-playlist': return acao(c.plataforma === 'pc' ? 'Add to playlist' : 'Add to playlist…', 'albums-outline', semRede);
     case 'ver-artista': return acao('View artist', 'mic-outline', c.temArtista ? null : MOTIVOS.semArtista);
+    case 'ver-canal': return acao('Go to channel', 'tv-outline', semRede);
     case 'sobre': return acao('About this song', 'information-circle-outline', null);
     // Sem rede também: fica neste aparelho e segue para a conta quando a rede voltar.
     case 'inicio-e-fim': return acao('Start and end…', 'cut-outline', null);
@@ -247,7 +257,7 @@ export function menuDaFaixa(c: ContextoDoMenu): AcaoDoMenu[] {
 export const GRUPO: Readonly<Record<IdDaAcao, number>> = {
   'abrir-leitor': 0, 'tocar-agora': 0, 'tocar-a-seguir': 0, 'por-na-fila': 0, 'radio': 0,
   'guardar': 1, 'por-em-playlist': 1,
-  'ver-artista': 2, 'sobre': 2, 'inicio-e-fim': 2, 'partilhar': 2, 'descarregar': 2,
+  'ver-artista': 2, 'ver-canal': 2, 'sobre': 2, 'inicio-e-fim': 2, 'partilhar': 2, 'descarregar': 2,
   'nao-interessa': 3, 'recomendacoes': 3,
   'tirar-da-playlist': 4, 'tirar-da-fila': 4, 'tirar-do-perfil': 4,
 };

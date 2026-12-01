@@ -6,7 +6,7 @@ import React, { ReactNode, createContext, useCallback, useContext, useEffect, us
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { colors } from '../theme';
 import type { Track } from '../types';
-import { artistasDaFaixa, artistasDoNome, displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { artistasDaFaixa, artistasDoNome, canalParaMostrar, displayArtist, listaDeUploads, tituloDaFaixa, type CanalDoVideo } from '../lib/artistName';
 import { LIMIAR_ARRASTO_PX } from '../lib/reorder';
 import { BrilhoInteligente, EstrelaInteligente } from '../components/BrilhoInteligente';
 import { usePlayer } from '../state/player';
@@ -958,7 +958,7 @@ export function useProcurarAoLargar(): { arrasto: number | null; comecar: (event
  */
 function ArtistaDaLinha({ track }: { track: Track }) {
   return <View style={ui.colunaDoArtista}>
-    <ArtistasLigados nome={displayArtist(track)} nomes={artistasDaFaixa(track)} style={ui.trackSource} />
+    <ArtistasLigados nome={displayArtist(track)} nomes={artistasDaFaixa(track)} canal={canalParaMostrar(track)} style={ui.trackSource} />
   </View>;
 }
 
@@ -971,10 +971,15 @@ function ArtistaDaLinha({ track }: { track: Track }) {
  * artista ("Unknown artist") não é link nenhum. O realce de cada nome é CSS:
  * `artista` dentro de uma linha, `artista-ligado` fora delas (`foraDaLinha`).
  */
-export function ArtistasLigados({ nome, nomes: daFaixa, style, foraDaLinha = false, numberOfLines = 1, aoAbrir, aoEntrar, aoSair }: {
+export function ArtistasLigados({ nome, nomes: daFaixa, canal = null, style, foraDaLinha = false, numberOfLines = 1, aoAbrir, aoEntrar, aoSair }: {
   nome: string;
   /** Todos os artistas da faixa (`artistasDaFaixa`, 1/12); sem eles, os do `nome`. */
   nomes?: readonly string[];
+  /**
+   * Quem pôs o vídeo, quando não é o artista (1/12, o B2; `canalParaMostrar`):
+   * "· via <canal>", e o nome abre a página do canal (os uploads dele, só música).
+   */
+  canal?: CanalDoVideo | null;
   style?: any;
   foraDaLinha?: boolean;
   numberOfLines?: number;
@@ -988,12 +993,19 @@ export function ArtistasLigados({ nome, nomes: daFaixa, style, foraDaLinha = fal
   if (!temArtista) return <Text numberOfLines={numberOfLines} style={style}>{nome}</Text>;
   const abrir = aoAbrir ?? ((n: string) => irPara({ tipo: 'artista', nome: n }));
   const nomes = daFaixa?.length ? daFaixa : artistasDoNome(nome);
+  const uploads = canal ? listaDeUploads(canal.id) : null;
   return <Text numberOfLines={numberOfLines} style={style}>
     {nomes.map((n, i) => <React.Fragment key={`${i}:${n}`}>
       {i > 0 ? ', ' : null}
       <Text accessibilityRole="link" accessibilityLabel={`View ${n}`} onPress={() => abrir(n)}
         {...({ onMouseEnter: aoEntrar, onMouseLeave: aoSair } as any)} {...marcar(foraDaLinha ? 'artista-ligado' : 'artista')}>{n}</Text>
     </React.Fragment>)}
+    {canal && uploads ? <>
+      <Text style={{ opacity: 0.75 }}>{' · via '}</Text>
+      <Text accessibilityRole="link" accessibilityLabel={`Go to channel, ${canal.nome}`}
+        onPress={() => irPara({ tipo: 'disco', id: uploads, titulo: canal.nome, formato: 'Channel' })}
+        {...marcar(foraDaLinha ? 'artista-ligado' : 'artista')}>{canal.nome}</Text>
+    </> : null}
   </Text>;
 }
 

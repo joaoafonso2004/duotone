@@ -14,7 +14,7 @@ import { SkeletonDeFaixas } from '../components/Skeleton';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
 import { TrackRow } from '../components/TrackRow';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
-import { displayArtist, extractArtist } from '../lib/artistName';
+import { displayArtist, eListaDeUploads, extractArtist } from '../lib/artistName';
 import { avisarErro, avisarFeito } from '../lib/avisoDeRemocao';
 import { FRASES_DOS_ALBUNS } from '../lib/albunsGuardados';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
@@ -93,7 +93,10 @@ export function AlbumScreen({ route }: Props) {
   }, [p.id]);
 
   const origem: OrigemDaFila = useMemo(() => ({ tipo: 'album', nome: titulo }), [titulo]);
-  const artista = p.artista ?? (faixas?.[0] ? displayArtist(faixas[0]) : null);
+  // Um canal (1/12, o B2: os uploads dele que parecem música) não tem "o artista":
+  // cada música é de quem é. E não se guarda como um álbum.
+  const eCanal = eListaDeUploads(p.id);
+  const artista = eCanal ? null : p.artista ?? (faixas?.[0] ? displayArtist(faixas[0]) : null);
 
   const tocar = (aleatorio: boolean) => {
     if (!faixas?.length) return;
@@ -156,10 +159,10 @@ export function AlbumScreen({ route }: Props) {
         onLayout={(e) => setFimDoTitulo(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>{titulo}</Text>
       <Text numberOfLines={1} style={[type.caption, styles.meta]}>{linhaDoAlbum({ ...p, artista }, faixas ? faixas.length : null)}</Text>
       <View style={styles.accoes}>
-        <Pressable onPress={() => void alternarGuardado()} disabled={aGuardar} hitSlop={10} accessibilityRole="button"
+        {!eCanal ? <Pressable onPress={() => void alternarGuardado()} disabled={aGuardar} hitSlop={10} accessibilityRole="button"
           accessibilityLabel={guardado ? FRASES_DOS_ALBUNS.guardado : FRASES_DOS_ALBUNS.guardar} style={styles.redondo}>
           <Ionicons name={guardado ? 'heart' : 'heart-outline'} size={22} color={guardado ? theme.color : colors.text} />
-        </Pressable>
+        </Pressable> : <View style={styles.redondo} />}
         <PlayDeMetal lado={LADO_DO_PLAY} label={`Play ${titulo}`} onPress={() => tocar(false)} desligado={!faixas?.length} ocupado={!faixas} />
         <Pressable onPress={() => tocar(true)} disabled={!faixas?.length} hitSlop={10} accessibilityRole="button" accessibilityLabel="Shuffle" style={styles.redondo}>
           <Ionicons name="shuffle" size={22} color={colors.text} />

@@ -2,7 +2,7 @@ import { useOfflineMode } from '../hooks/useOfflineMode';
 import { RecommendationPreferences } from './RecommendationPreferences';
 import { FolhaSobreAMusica } from './FolhaSobreAMusica';
 import { FolhaDoCorte } from './FolhaDoCorte';
-import { artistasDoNome, displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { artistasDoNome, canalParaMostrar, displayArtist, listaDeUploads, tituloDaFaixa } from '../lib/artistName';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { useWindowDimensions } from 'react-native';
@@ -99,6 +99,8 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
   React.useEffect(() => { if (visible && track) garantirGuardadas(); }, [visible, track]);
 
   const nomeDoArtista = track ? displayArtist(track) : '';
+  // Quem pôs o vídeo, quando não é o artista (1/12, o B2): "Go to channel".
+  const canal = track ? canalParaMostrar(track) : null;
   const menu: AcaoDoMenu[] = track ? menuDaFaixa({
     plataforma: 'ios',
     onde: 'lista',
@@ -108,6 +110,7 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
     podeDescarregar: podeDescarregar(track),
     download: downloadNoMenuDe(track),
     temArtista: !!nomeDoArtista && nomeDoArtista !== 'Unknown artist',
+    canal: canal?.nome ?? null,
     playlist: playlist ? { podeEditar: playlist.podeEditar } : null,
     sugestao: !!discoveryContext || eSugestao(track),
     emJam,
@@ -139,6 +142,11 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
         // Com vários artistas, o primeiro (30/11); os outros pelo nome no leitor.
         irParaNoIphone({ tipo: 'artista', nome: artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista });
         return;
+      case 'ver-canal': {
+        const uploads = canal ? listaDeUploads(canal.id) : null;
+        if (canal && uploads) irParaNoIphone({ tipo: 'disco', id: uploads, titulo: canal.nome, formato: 'Channel' });
+        return;
+      }
       case 'partilhar': setParaPartilhar(t); return;
       case 'sobre': setParaSobre(t); return;
       case 'inicio-e-fim': setParaCorte(t); return;

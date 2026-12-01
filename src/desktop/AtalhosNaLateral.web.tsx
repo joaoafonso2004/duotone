@@ -10,7 +10,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { getLibrary } from '../api/library';
 import { listPlaylists } from '../api/playlists';
 import { FriendAvatar } from '../components/FriendAvatar';
-import { agruparPorArtista, displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { agruparPorArtista, displayArtist, eListaDeUploads, tituloDaFaixa } from '../lib/artistName';
 import { chaveDoAtalho, estaFixado, MAXIMO_DE_ATALHOS, type Atalho } from '../lib/atalhosDaLateral';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
 import { capaComBarras, molduraSemBarras } from '../lib/modoLimpo';
@@ -210,7 +210,7 @@ function nomeDoAtalho(a: Atalho): string {
 function subtituloDoAtalho(a: Atalho, online: ReadonlySet<string>): string {
   switch (a.tipo) {
     case 'playlist': return 'Playlist';
-    case 'album': return a.artista ? `Album · ${a.artista}` : 'Album';
+    case 'album': return eListaDeUploads(a.id) ? 'Channel' : a.artista ? `Album · ${a.artista}` : 'Album';
     case 'artista': return 'Artist';
     case 'amigo': return online.has(a.id) ? 'Friend · Online' : 'Friend';
     case 'faixa': return `Song · ${displayArtist(a.faixa as Track)}`;

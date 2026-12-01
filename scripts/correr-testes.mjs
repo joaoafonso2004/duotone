@@ -269,6 +269,7 @@ const TESTES = [
   `${RESOLVER} scripts/test-resumo-do-mes.ts`,
   `${TS} scripts/test-rascunho.ts`,
   `${TS} scripts/test-menu-da-faixa.ts`,
+  `${TS} scripts/test-canal-do-video.ts`,
   `${TS} scripts/test-menu-do-amigo.ts`,
   'scripts/test-add-to-playlist-pc.mjs',
   'scripts/test-botao-direito-pc.mjs',

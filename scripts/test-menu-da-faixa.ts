@@ -35,6 +35,8 @@ const SITIOS: [string, Partial<ContextoDoMenu>][] = [
   ['fila do PC', { plataforma: 'pc', podeDescarregar: false, onde: 'fila', fila: { emJam: false, mudou: false } }],
   ['barra do leitor do PC', { plataforma: 'pc', podeDescarregar: false, onde: 'barra' }],
   ['capa do Now Playing do PC', { plataforma: 'pc', podeDescarregar: false, onde: 'leitor' }],
+  ['pesquisa do iPhone, posta por um canal', { canal: 'Santuarius Records Rap' }],
+  ['pesquisa do PC, posta por um canal', { plataforma: 'pc', podeDescarregar: false, canal: 'Santuarius Records Rap' }],
 ];
 
 console.log('\na mesma coisa em todo o lado');
@@ -250,6 +252,22 @@ caso('sem rede fica à vista, apagado, a dizer porquê', () => {
 caso('é o resto do menu de sempre, mais uma linha (não a folha antiga)', () => {
   assert.deepEqual(ids({ momentoDoPerfil: true }).filter((id) => id !== 'tirar-do-perfil'), ids());
   assert.equal(GRUPO['tirar-do-perfil'], GRUPO['tirar-da-playlist']);
+});
+
+console.log('\no canal que pôs a música (1/12, o B2)');
+caso('"Go to channel" só quando quem a pôs não é o artista', () => {
+  assert.ok(!ids().includes('ver-canal'));
+  assert.ok(!ids({ canal: null }).includes('ver-canal'));
+  for (const plataforma of ['ios', 'pc'] as const) {
+    const tem = ids({ plataforma, canal: 'Santuarius Records Rap' });
+    assert.equal(tem[tem.indexOf('ver-artista') + 1], 'ver-canal', `logo a seguir ao "View artist" (${plataforma})`);
+  }
+  assert.equal(achar('ver-canal', { canal: 'X' }).rotulo, 'Go to channel');
+  assert.equal(GRUPO['ver-canal'], GRUPO['ver-artista']);
+});
+caso('não no leitor (não tem o "View artist" também), e sem rede apagado', () => {
+  assert.ok(!ids({ onde: 'leitor', canal: 'X' }).includes('ver-canal'));
+  assert.equal(achar('ver-canal', { canal: 'X', semRede: true }).indisponivel, MOTIVOS.semRede);
 });
 
 if (falhas) {
