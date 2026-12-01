@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { lerAparencia, PADRAO } from '../src/lib/aparencia.ts';
+import { comVidroDeOrigem, lerAparencia, PADRAO, VIDRO_DE_ORIGEM } from '../src/lib/aparencia.ts';
 import { FR } from '../src/i18n/fr.ts';
 
 let falhas = 0;
@@ -13,21 +13,57 @@ function caso(nome: string, fn: () => void): void {
 }
 const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
-caso('de origem, a app fica como estava: sem vidro e sem o fundo da música', () => {
-  assert.equal(PADRAO.vidro, false);
+caso('de origem: o vidro ligado (1/12) e sem o fundo da música', () => {
+  assert.equal(PADRAO.vidro, true, 'o João, 1/12: o Liquid Glass de origem');
   assert.equal(PADRAO.fundoDaMusica, false);
-  assert.equal(lerAparencia({}).vidro, false, 'uma aparência guardada antes disto');
+  assert.equal(lerAparencia({}).vidro, true, 'uma aparência sem o vidro guardado fica com o de origem');
   assert.equal(lerAparencia({ vidro: true, fundoDaMusica: true }).vidro, true);
-  assert.equal(lerAparencia({ vidro: 'sim' }).vidro, false, 'um valor estragado fica o de origem');
+  assert.equal(lerAparencia({ vidro: false }).vidro, false, 'ler não liga nada: isso é do comVidroDeOrigem, ao carregar');
+  assert.equal(lerAparencia({ vidro: 'sim' }).vidro, true, 'um valor estragado fica o de origem');
   assert.equal(lerAparencia({ fundoDaMusica: true }).fundoDaMusica, true);
 });
 
-caso('o Glass blur: uma barra de 0 a 100, a 0 de origem (28/11, "faz uma draggable bar")', () => {
-  assert.equal(PADRAO.desfocadoDoVidro, 0, 'de origem, o vidro limpo');
-  assert.equal(lerAparencia({}).desfocadoDoVidro, 0, 'uma aparência guardada antes disto');
+caso('o vidro de origem para quem já tinha a app: liga-o uma vez, e não mexe em quem já o usa (1/12)', () => {
+  assert.deepEqual(VIDRO_DE_ORIGEM, { vidro: true, opacidadeDoVidro: 15, desfocadoDoVidro: 5 }, '15 % de opacidade, 5 % de desfocado');
+  assert.equal(PADRAO.opacidadeDoVidro, 15);
+  assert.equal(PADRAO.desfocadoDoVidro, 5);
+  // Com o vidro desligado (o de origem de antes): passa a ligado, a 15 e 5.
+  const desligado = { vidro: false, opacidadeDoVidro: 0, desfocadoDoVidro: 0, play: 'anel' };
+  const ligado = comVidroDeOrigem(desligado, lerAparencia(desligado));
+  assert.equal(ligado.vidro, true);
+  assert.equal(ligado.opacidadeDoVidro, 15);
+  assert.equal(ligado.desfocadoDoVidro, 5);
+  assert.equal(ligado.play, 'anel', 'o resto fica como estava');
+  assert.equal(ligado.vidroDeOrigem, true, 'e guarda-se que já passou');
+  // Quem já usava o vidro: nada muda, nem a opacidade nem o desfocado que afinou.
+  const meu = { vidro: true, opacidadeDoVidro: 40, desfocadoDoVidro: 0 };
+  const lidoMeu = lerAparencia(meu);
+  assert.equal(comVidroDeOrigem(meu, lidoMeu), lidoMeu, 'a mesma aparência: não se guarda nada');
+  assert.equal(lidoMeu.opacidadeDoVidro, 40);
+  assert.equal(lidoMeu.desfocadoDoVidro, 0);
+  // O vidro de 27/11, antes das barras: fica como o via (0 e 0), não a 15 e 5.
+  const antigo = lerAparencia({ vidro: true });
+  assert.equal(antigo.opacidadeDoVidro, 0);
+  assert.equal(antigo.desfocadoDoVidro, 0);
+  assert.equal(comVidroDeOrigem({ vidro: true }, antigo), antigo);
+  // Desligado DEPOIS de passar por aqui: fica desligado.
+  const depois = { vidro: false, vidroDeOrigem: true };
+  const lidoDepois = lerAparencia(depois);
+  assert.equal(comVidroDeOrigem(depois, lidoDepois), lidoDepois);
+  assert.equal(lidoDepois.vidro, false);
+  // A store só o aplica ao carregar, e guarda logo; um preset (restaurar) não passa por aqui.
+  const store = ler('src/state/aparencia.ts');
+  assert.match(store, /const comVidro = comVidroDeOrigem\(guardado, lida\);\n\s+set\(comVidro\);\n\s+if \(comVidro !== lida\) guardar\(comVidro\);/);
+  assert.match(store, /restaurar: \(a\) => \{\n\s+set\(lerAparencia\(a\)\);/, 'um preset com o vidro desligado continua desligado');
+});
+
+caso('o Glass blur: uma barra de 0 a 100, a 5 de origem (28/11, "faz uma draggable bar"; 5 desde 1/12)', () => {
+  assert.equal(PADRAO.desfocadoDoVidro, 5, 'de origem, quase limpo');
+  assert.equal(lerAparencia({}).desfocadoDoVidro, 5, 'sem o vidro guardado, o de origem');
+  assert.equal(lerAparencia({ vidro: false }).desfocadoDoVidro, 0, 'guardada com o vidro e sem a barra: o 0 de então');
   assert.equal(lerAparencia({ desfocadoDoVidro: 62.6 }).desfocadoDoVidro, 63);
   assert.equal(lerAparencia({ desfocadoDoVidro: 500 }).desfocadoDoVidro, 100);
-  assert.equal(lerAparencia({ desfocadoDoVidro: 'sim' }).desfocadoDoVidro, 0, 'um valor estragado fica o de origem');
+  assert.equal(lerAparencia({ desfocadoDoVidro: 'sim' }).desfocadoDoVidro, 5, 'um valor estragado fica o de origem');
   const p = ler('src/screens/PersonalizarScreen.tsx');
   assert.match(p, /\{temLiquidGlass && ap\.vidro \? \(\n\s+<LinhaAlta icone="aperture-outline" rotulo="Glass blur">\n\s+<Deslizador valor=\{ap\.desfocadoDoVidro\}/,
     'só com o Liquid Glass ligado, a seguir à opacidade');
@@ -55,11 +91,12 @@ caso('o Liquid Glass é o vidro do sistema, só no iOS 26, e só com a opção',
 });
 
 caso('a opacidade do vidro: uma barra que se arrasta, e cada peça de vidro a lê (28/11)', () => {
-  // De origem, 0: o vidro transparente com o desfocado por trás, sem escuro (28/11).
-  assert.equal(PADRAO.opacidadeDoVidro, 0, 'de origem, o vidro transparente');
+  // De origem era 0 (28/11, o vidro transparente); 15 desde 1/12.
+  assert.equal(PADRAO.opacidadeDoVidro, 15, 'de origem, um pouco de escuro por baixo');
   assert.equal(lerAparencia({ opacidadeDoVidro: 37.4 }).opacidadeDoVidro, 37);
   assert.equal(lerAparencia({ opacidadeDoVidro: 140 }).opacidadeDoVidro, 100);
-  assert.equal(lerAparencia({ opacidadeDoVidro: 'muito' }).opacidadeDoVidro, 0);
+  assert.equal(lerAparencia({ opacidadeDoVidro: 'muito' }).opacidadeDoVidro, 15);
+  assert.equal(lerAparencia({ vidro: true, opacidadeDoVidro: 'muito' }).opacidadeDoVidro, 0, 'guardada com o vidro: o 0 de então');
   const p = ler('src/screens/PersonalizarScreen.tsx');
   assert.match(p, /\{temLiquidGlass && ap\.vidro \? \(\n\s+<LinhaAlta icone="contrast-outline" rotulo="Glass opacity">\n\s+<Deslizador valor=\{ap\.opacidadeDoVidro\}/);
   assert.match(p, /aoMudar=\{\(v\) => mudar\('opacidadeDoVidro', v\)\}/);

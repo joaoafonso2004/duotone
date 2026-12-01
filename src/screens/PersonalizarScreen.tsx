@@ -97,7 +97,7 @@ export function PersonalizarScreen({ navigation }: Props) {
     fundoApp: s.fundoApp, listas: s.listas, rotulos: s.rotulos, topo: s.topo, titulo: s.titulo, barra: s.barra,
     play: s.play, metalNoPlay: s.metalNoPlay, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
     titulos: s.titulos, tamanhoDasLetras: s.tamanhoDasLetras, abrirNasLetras: s.abrirNasLetras, molaNaLetra: s.molaNaLetra,
-    vidro: s.vidro, opacidadeDoVidro: s.opacidadeDoVidro, desfocadoDoVidro: s.desfocadoDoVidro, fundoDaMusica: s.fundoDaMusica,
+    vidro: s.vidro, vidroDeOrigem: s.vidroDeOrigem, opacidadeDoVidro: s.opacidadeDoVidro, desfocadoDoVidro: s.desfocadoDoVidro, fundoDaMusica: s.fundoDaMusica,
     secoesDaHome: s.secoesDaHome, escondidasDaHome: s.escondidasDaHome,
   })));
   const capa = useCapaIOS((s) => s.style);
