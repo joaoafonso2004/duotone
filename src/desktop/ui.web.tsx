@@ -1209,6 +1209,7 @@ type ContextoDaLinha = {
   comArtista: boolean;
   showTime: boolean;
   savedKeys: ReadonlySet<string>;
+  nasPlaylists: ReadonlySet<string>;
   listKey?: string;
   aoTeclar: (e: any, index: number) => void;
   aoFocar: (index: number) => void;
@@ -1218,12 +1219,14 @@ type ContextoDaLinha = {
   aoMenu: (e: any, track: Track, escolhida: boolean) => void;
 };
 
-export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = false, plain = false, listKey, contexto, ordenacao, colunaDoArtista = true, caraDaLinha, larguraDaCara = 34, divisoria, reordenar, saltoParaAtual = false, removerVarias = null, saoGostadas = false }: {
+export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = false, nasPlaylists = EMPTY_KEYS, plain = false, listKey, contexto, ordenacao, colunaDoArtista = true, caraDaLinha, larguraDaCara = 34, divisoria, reordenar, saltoParaAtual = false, removerVarias = null, saoGostadas = false }: {
   tracks: Track[]; onPlay: (track: Track, discoveryContext?: DiscoveryContext) => void; onMore?: (track: Track, discoveryContext?: DiscoveryContext) => void; empty?: ReactNode;
   /** Marcar as que já estão na biblioteca. Só em listas que misturam
    * guardadas e não guardadas (pesquisa) — na tabela de Songs seria um
    * coração em todas as linhas. */
   showSavedBadge?: boolean;
+  /** As que só estão numa playlist tua (1/12, a página do artista): uma marca de lista ao lado de onde iria o coração. */
+  nasPlaylists?: ReadonlySet<string>;
   /** Lista aberta, sem o aspeto de uma caixa dentro da página. */
   plain?: boolean;
   /** Identidade da lista (o destino de reordenar e o arrastar dizem de onde vem a música). */
@@ -1377,8 +1380,8 @@ export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = fal
   };
   const aoMenu = useCallback((e: any, track: Track, escolhida: boolean) => menu.current(e, track, escolhida), []);
   const ctx = useMemo<ContextoDaLinha>(() => ({
-    onPlay, onMore, contexto, caraDaLinha, larguraDaCara, plain, comArtista, showTime, savedKeys, listKey, aoTeclar, aoFocar, aoCarregar, aoMenu,
-  }), [onPlay, onMore, contexto, caraDaLinha, larguraDaCara, plain, comArtista, showTime, savedKeys, listKey, aoTeclar, aoFocar, aoCarregar, aoMenu]);
+    onPlay, onMore, contexto, caraDaLinha, larguraDaCara, plain, comArtista, showTime, savedKeys, nasPlaylists, listKey, aoTeclar, aoFocar, aoCarregar, aoMenu,
+  }), [onPlay, onMore, contexto, caraDaLinha, larguraDaCara, plain, comArtista, showTime, savedKeys, nasPlaylists, listKey, aoTeclar, aoFocar, aoCarregar, aoMenu]);
   // Para o reordenar: quantas linhas ficaram de fora, em cima.
   const inicioDaJanela = useRef(0);
   inicioDaJanela.current = janela.inicio;
@@ -1428,7 +1431,7 @@ export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = fal
 const LinhaDaTabela = React.memo(function LinhaDaTabela({ track, index, aTocar, escolhida, focavel, entrar, ctx }: {
   track: Track; index: number; aTocar: boolean; escolhida: boolean; focavel: boolean; entrar: boolean; ctx: ContextoDaLinha;
 }) {
-  const { onMore, contexto, caraDaLinha, larguraDaCara, plain, comArtista, showTime, savedKeys, listKey, aoTeclar, aoFocar, aoCarregar, aoMenu } = ctx;
+  const { onMore, contexto, caraDaLinha, larguraDaCara, plain, comArtista, showTime, savedKeys, nasPlaylists, listKey, aoTeclar, aoFocar, aoCarregar, aoMenu } = ctx;
   // 40 e não 48: as linhas passaram de 56 para 52 (25/9), e uma biblioteca de
   // milhares de faixas lê-se melhor com mais linhas à vista.
   const artworkSize = 40;
@@ -1467,9 +1470,10 @@ const LinhaDaTabela = React.memo(function LinhaDaTabela({ track, index, aTocar, 
         <Artwork track={track} size={artworkSize} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={[ui.trackTitle, aTocar && ui.trackTitleATocar]}>{tituloDaFaixa(track)}</Text>
-          {(!comArtista || contexto || descarregada || savedKeys.has(`${track.source}:${track.sourceId}`)) && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
+          {(!comArtista || contexto || descarregada || savedKeys.has(`${track.source}:${track.sourceId}`) || nasPlaylists.has(`${track.source}:${track.sourceId}`)) && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
             {!comArtista && <Text numberOfLines={1} style={ui.trackSource}>{displayArtist(track)}</Text>}
             {savedKeys.has(`${track.source}:${track.sourceId}`) && <Ionicons name="heart" size={10} color={COR.texto} />}
+            {nasPlaylists.has(`${track.source}:${track.sourceId}`) && <Ionicons name="list" size={11} color={COR.texto} accessibilityLabel="In your playlists" />}
             {/* Descarregada (25/11, ouvir sem rede): o ↓ do iPhone, ao lado do coração. */}
             {descarregada && <Ionicons name="arrow-down-circle" size={11} color={COR.texto} accessibilityLabel="Downloaded" />}
             {contexto?<>{!comArtista && <Text style={ui.discoveryDot}>·</Text>}<Text numberOfLines={1} style={ui.discoveryReason}>{contexto(track).reason}</Text></>:null}

@@ -41,7 +41,7 @@ import { marcarArtistaAberto } from '../state/novosLancamentos';
 import { hapticSelection } from '../lib/haptics';
 import { chaveDeArtista, displayArtist, eDoArtista, tituloDaFaixa } from '../lib/artistName';
 import { detalheDaLinha, infoDaPesquisa, infoDe, modosComDados, ordenarMusicasDoArtista } from '../lib/ordemDoArtista';
-import { discografia, fasDoArtista, legendaDoDisco, metaDoAlbum, musicasAVista, musicasDoArtista, MUSICAS_NA_GRELHA } from '../lib/musicasDoArtista';
+import { discografia, fasDoArtista, legendaDoDisco, metaDoAlbum, musicasAVista, musicasDoArtista, MUSICAS_NA_GRELHA, tuasPrimeiro } from '../lib/musicasDoArtista';
 import { chaveDoTitulo } from '../lib/albunsDoArtista';
 import { getOrdemDoArtista, setOrdemDoArtista, type OrdemDoArtista } from '../lib/prefs';
 import { useAuth } from '../state/auth';
@@ -215,8 +215,12 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // fonte certa responder: a pesquisa pelo nome chega antes do canal, e
   // mostrá-la para a trocar a seguir mudava a lista debaixo do dedo.
   // A mesma música do single e do álbum entra uma vez (30/11, `tituloDe`).
-  const musicas = useMemo(() => ordenar(musicasDoArtista(tracks, aCarregarOutras ? [] : otherTracks, (t) => tituloDaFaixa(t))),
-    [tracks, otherTracks, aCarregarOutras, ordenar]);
+  // As tuas em cima (1/12, o B1, como no PC): as gostadas e as das tuas playlists.
+  const musicas = useMemo(() => {
+    const tuas = new Set(tracks.map((t) => `${t.source}:${t.sourceId}`));
+    return tuasPrimeiro(ordenar(musicasDoArtista(tracks, aCarregarOutras ? [] : otherTracks, (t) => tituloDaFaixa(t))),
+      (t) => tuas.has(`${t.source}:${t.sourceId}`));
+  }, [tracks, otherTracks, aCarregarOutras, ordenar]);
   // O botão só aparece quando muda alguma coisa na lista (ou ainda a chegar).
   const mostrarOrdem = type === 'artist' && (aCarregarOutras
     || modosComDados(musicas, infoDaFaixa).length > 0);

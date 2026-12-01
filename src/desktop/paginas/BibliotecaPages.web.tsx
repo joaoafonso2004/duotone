@@ -22,7 +22,7 @@ import { addTracksToPlaylist, createPlaylist } from '../../api/playlists';
 import { getTopArtists } from '../../api/plays';
 import { addSearchHistoryEntry, clearSearchHistory, getOrdemDasGostadas, getOrdemDoArtista, getSearchHistory, setOrdemDasGostadas, setOrdemDoArtista, type OrdemDoArtista } from '../../lib/prefs';
 import { detalheDaLinha, infoDaPesquisa, infoDe, modosComDados, ordenarMusicasDoArtista } from '../../lib/ordemDoArtista';
-import { discografia, legendaDoDisco, metaDoArtista, musicasDoArtista } from '../../lib/musicasDoArtista';
+import { discografia, legendaDoDisco, metaDoArtista, musicasDoArtista, tuasPrimeiro } from '../../lib/musicasDoArtista';
 import { useCorDoAmbiente } from '../../hooks/useCorDoAmbiente';
 import { degradeDaCorDaCapa } from '../../lib/profileImageCrop';
 import { useFotoDoArtista, useVizinhancaDoArtista } from '../../hooks/useVizinhancaDoArtista';
@@ -977,8 +977,15 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
   // outras só entram quando a fonte certa responder (a pesquisa pelo nome chega
   // antes do canal, e trocar uma pela outra mudava a lista debaixo do rato).
   // A mesma música do single e do álbum entra uma vez (30/11, `tituloDe`).
-  const musicas = useMemo(() => ordenarMusicasDoArtista(musicasDoArtista(tracks, aProcurarMusicas ? [] : outrasSemRepetir, (t) => tituloDaFaixa(t)), ordem, infoDaFaixa),
-    [tracks, outrasSemRepetir, aProcurarMusicas, ordem, infoDaFaixa]);
+  // As tuas em cima (1/12, o B1): as gostadas e as das tuas playlists, e depois o resto.
+  const musicas = useMemo(() => tuasPrimeiro(
+    ordenarMusicasDoArtista(musicasDoArtista(tracks, aProcurarMusicas ? [] : outrasSemRepetir, (t) => tituloDaFaixa(t)), ordem, infoDaFaixa),
+    (t) => chavesDaBiblioteca.has(`${t.source}:${t.sourceId}`)),
+    [tracks, outrasSemRepetir, aProcurarMusicas, ordem, infoDaFaixa, chavesDaBiblioteca]);
+  // As que só estão numa playlist: a linha diz porque estão em cima (o coração é das gostadas).
+  const guardadas = useSaved((s) => s.keys);
+  const soNasPlaylists = useMemo(() => new Set(tracks.map((t) => `${t.source}:${t.sourceId}`).filter((k) => !guardadas.has(k))),
+    [tracks, guardadas]);
   // O botão só aparece quando muda alguma coisa na lista (ou ainda a chegar).
   const mostrarOrdem = aProcurarMusicas || modosComDados(musicas, infoDaFaixa).length > 0;
   const detalheDaFaixa = useCallback((t: Track) => {
@@ -1098,7 +1105,7 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
             {/* Todas, sem botão, numa lista só pela ordem escolhida: as tuas com o
                 coração, e as outras dele entram quando chegarem. A tabela monta ao rolar. */}
             {aProcurarMusicas && !musicas.length ? <Carregando forma="linhas" quantas={5} /> : <>
-              <TrackTable plain colunaDoArtista={false} showSavedBadge tracks={musicasFiltradas} listKey={`artista:${chaveDoArtista}`}
+              <TrackTable plain colunaDoArtista={false} showSavedBadge nasPlaylists={soNasPlaylists} tracks={musicasFiltradas} listKey={`artista:${chaveDoArtista}`}
                 caraDaLinha={detalheDaFaixa} larguraDaCara={96}
                 onPlay={(t) => props.tocarMusica(t, musicas, undefined, { tipo: 'artista', nome: name })} onMore={(t, c) => props.more(t, c, { de: { tipo: 'artista', nome: name } })}
                 empty={filtro.trim() ? <Empty icon="search" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(filtro, 'songs')} />

@@ -815,6 +815,7 @@ export const FR: Readonly<Record<string, string>> = {
   "This album came back empty. Try again in a moment.": "Cet album est revenu vide. Réessayez dans un instant.",
   "Playlists, albums, songs, artists, friends": "Playlists, albums, titres, artistes, amis",
   "Restart now": "Redémarrer maintenant",
+  "In your playlists": "Dans vos playlists",
   // O vidro do Windows (1/12).
   "Window effect": "Effet de fenêtre",
   "Window strength": "Intensité de la fenêtre",

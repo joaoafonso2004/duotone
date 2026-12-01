@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   discografia, fasDoArtista, legendaDoDisco, metaDoAlbum, metaDoArtista, musicasAVista, musicasDoArtista,
-  MUSICAS_A_VISTA, MUSICAS_NA_GRELHA, parecidosAVista, tituloParaComparar,
+  MUSICAS_A_VISTA, MUSICAS_NA_GRELHA, parecidosAVista, tituloParaComparar, tuasPrimeiro,
 } from '../src/lib/musicasDoArtista.ts';
 import { ordenarMusicasDoArtista } from '../src/lib/ordemDoArtista.ts';
 
@@ -131,7 +131,7 @@ caso('doze na grelha do iPhone (todas no "›") e todas no PC, e o Play toca a p
     'iPhone: uma linha (da grelha ou da folha) toca a página toda');
   // No PC estão todas na tabela (que monta ao rolar), sem "See all", com um
   // filtro em memória, numa lista só (16/11: sem a linha "More from" entre as tuas e as dele).
-  assert.match(pc, /<TrackTable plain colunaDoArtista=\{false\} showSavedBadge tracks=\{musicasFiltradas\}/);
+  assert.match(pc, /<TrackTable plain colunaDoArtista=\{false\} showSavedBadge nasPlaylists=\{soNasPlaylists\} tracks=\{musicasFiltradas\}/);
   assert.match(pc, /correspondeAPesquisa\(q, tituloDaFaixa\(t\), displayArtist\(t\), t\.album\)/);
   assert.doesNotMatch(pc, /divisoria=|tuasNaLista/);
   assert.doesNotMatch(pc, /See all \$\{musicas\.length\} songs|MUSICAS_A_VISTA_NO_PC|setTodas/);
@@ -155,7 +155,7 @@ caso('uma lista só, pela ordem escolhida, e as dele só quando a fonte certa re
   assert.match(iphone, /if \(lidaPara\.current !== `\$\{type\}:\$\{name\}`\) setLoading\(true\);/, 'ao voltar, sem esqueleto nem pedir o canal outra vez');
   assert.match(pc, /ordenarMusicasDoArtista\(musicasDoArtista\(tracks, aProcurarMusicas \? \[\] : outrasSemRepetir, \(t\) => tituloDaFaixa\(t\)\), ordem, infoDaFaixa\)/);
   assert.match(iphone, /<TrackRow track=\{t\} showSavedBadge acompanharATocar mostrarDuracao=\{false\}/, 'iPhone: as tuas marcadas');
-  assert.match(pc, /<TrackTable plain colunaDoArtista=\{false\} showSavedBadge tracks=\{musicasFiltradas\}/, 'PC: as tuas marcadas');
+  assert.match(pc, /<TrackTable plain colunaDoArtista=\{false\} showSavedBadge nasPlaylists=\{soNasPlaylists\} tracks=\{musicasFiltradas\}/, 'PC: as tuas marcadas');
 });
 caso('nenhum cabeçalho diz "0 songs" ou "0 saved tracks"', () => {
   assert.match(iphone, /const tuas = !loading && tracks\.length > 0 \? `\$\{tracks\.length\} in your library` : null;/);
@@ -238,6 +238,21 @@ caso('as tuas também se juntam (a gostada e a da playlist), e sem duração ou 
 caso('as duas páginas dão o título ao juntar (PC e iPhone)', () => {
   assert.match(ler('src/desktop/paginas/BibliotecaPages.web.tsx'), /musicasDoArtista\(tracks, aProcurarMusicas \? \[\] : outrasSemRepetir, \(t\) => tituloDaFaixa\(t\)\)/);
   assert.match(ler('src/screens/LibraryGroupScreen.tsx'), /musicasDoArtista\(tracks, aCarregarOutras \? \[\] : otherTracks, \(t\) => tituloDaFaixa\(t\)\)/);
+});
+
+caso('as tuas em cima, e depois o resto, cada grupo pela ordem escolhida (1/12, o B1)', () => {
+  // O João: "abrir a página normal do artista, os que já tens em playlist ou favoritos em cima e depois o resto".
+  const lista = ['a', 'B', 'c', 'D', 'e'];
+  const tuas = new Set(['B', 'D']);
+  assert.deepEqual(tuasPrimeiro(lista, (t) => tuas.has(t)), ['B', 'D', 'a', 'c', 'e']);
+  assert.deepEqual(tuasPrimeiro(lista, () => false), lista, 'sem tuas, a ordem de sempre');
+  assert.deepEqual(tuasPrimeiro([] as string[], () => true), []);
+  const lerFicheiro = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const pc = lerFicheiro('src/desktop/paginas/BibliotecaPages.web.tsx');
+  assert.match(pc, /const musicas = useMemo\(\(\) => tuasPrimeiro\(\n\s*ordenarMusicasDoArtista\(musicasDoArtista\(tracks,/, 'o PC ordena e põe as tuas em cima');
+  assert.match(pc, /\(t\) => chavesDaBiblioteca\.has\(`\$\{t\.source\}:\$\{t\.sourceId\}`\)\),/, 'as tuas são as da biblioteca (gostadas e playlists)');
+  assert.match(lerFicheiro('src/desktop/ui.web.tsx'), /nasPlaylists\.has\(`\$\{track\.source\}:\$\{track\.sourceId\}`\) && <Ionicons name="list" size=\{11\} color=\{COR\.texto\} accessibilityLabel="In your playlists" \/>/, 'a marca das que só estão numa playlist');
+  assert.match(lerFicheiro('src/screens/LibraryGroupScreen.tsx'), /return tuasPrimeiro\(ordenar\(musicasDoArtista\(tracks, aCarregarOutras \? \[\] : otherTracks, \(t\) => tituloDaFaixa\(t\)\)\),/, 'o iPhone também');
 });
 
 if (falhas) { console.error(`\n  ${falhas} caso(s) falharam.\n`); process.exit(1); }
