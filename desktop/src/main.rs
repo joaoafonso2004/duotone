@@ -26,6 +26,7 @@ mod saude;
 mod servidor;
 mod sessao;
 mod spotify;
+mod vidro;
 mod webview;
 
 use std::{path::PathBuf, sync::Mutex};
@@ -169,6 +170,7 @@ fn main() {
             arranque::arranque_ler, arranque::arranque_definir, barra::barra_estado, barra::barra_tirar_acao, notificacoes::notificacao_mensagem, notificacoes::notificacao_por_ler, atualizacao::atualizacao_procurar, spotify::spotify_ligado, sessao::sessao_de_media_definir, spotify::spotify_entrar, spotify::spotify_sair, spotify::spotify_consultar, atualizacao::atualizacao_descarga, atualizacao::atualizacao_instalar, ponte::saude_ler, ponte::segundos_sem_interacao, saude::diagnostico_recursos,
             mini::mini_alternar, mini::mini_esta_aberto, mini::mini_estado, mini::mini_modo_limpo,
             ambiente::ambiente_ler, ambiente::ambiente_ecra,
+            vidro::vidro_ler, vidro::vidro_definir, vidro::vidro_reiniciar,
             mini::mini_pronto, mini::mini_pega, mini::mini_lista, mini::mini_ignorar_rato, mini::mini_comando,
             rede::yt_pesquisa, rede::ytmusic_pesquisa, rede::yt_mix, rede::yt_refrao, rede::ytmusic_artista, rede::ytmusic_radio, rede::ytmusic_letra,
             rede::catalogo_pedir, rede::supabase_pedir, rede::spotify_embed, rede::apple_playlist, rede::deezer_link,
@@ -233,8 +235,14 @@ fn main() {
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(960.0, 640.0)
                 .decorations(false)
-                .visible(false)
-                .background_color(tauri::window::Color(9, 9, 13, 255))
+                .visible(false);
+            // O vidro do Windows (1/12, vidro.rs): com um efeito guardado, a janela nasce
+            // transparente e com ele; sem nenhum, opaca e escura, como sempre foi.
+            construtor = match vidro::ao_criar(app.handle()) {
+                Some(efeitos) => construtor.transparent(true).effects(efeitos),
+                None => construtor.background_color(tauri::window::Color(9, 9, 13, 255)),
+            };
+            construtor = construtor
                 // Sem a sessão de média do próprio WebView2: a da app é a nativa (sessao.rs).
                 .additional_browser_args(webview::ARGUMENTOS)
                 .initialization_script(webview::SCRIPT_DO_ARRANQUE)

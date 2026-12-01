@@ -123,6 +123,10 @@
     // inteiro sem gesto do utilizador e sem roubar o foco a quem trabalha noutra janela.
     estadoDoAmbiente: () => pedir('ambiente_ler', {}),
     ecraAmbiente: (ligado) => pedir('ambiente_ecra', { ligado: ligado === true }).then(() => undefined),
+    // O vidro do Windows (1/12, desktop/src/vidro.rs): Off, Mica ou Acrylic.
+    estadoDoVidro: () => pedir('vidro_ler', {}),
+    definirVidro: (efeito) => pedir('vidro_definir', { efeito: String(efeito) }),
+    reiniciarParaOVidro: () => pedir('vidro_reiniciar', {}).then(() => undefined),
     // O 1.º bocado buscado antes do clique (o rato parado em cima da música).
     adiantarAudio: (id, url, tamanho, mime) => pedir('audio_adiantar', { id, url, tamanho, mime }),
     audioNaCache: (id) => pedir('audio_na_cache', { id }),

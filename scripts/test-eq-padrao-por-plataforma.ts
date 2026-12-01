@@ -136,7 +136,8 @@ await t('no PC, o que a casca leu no arranque volta a ler-se quando chega da con
   const NAV = ler('src/navigation/RootNavigator.web.tsx');
   assert.match(NAV, /window\.addEventListener\('duotone:prefs-restauradas', voltarALer\);/);
   const corpo = NAV.slice(NAV.indexOf('const voltarALer = () => {'), NAV.indexOf("window.addEventListener('duotone:prefs-restauradas'"));
-  for (const lida of ['getDoisTons', 'getCapaMetal3D', 'getDisposicaoDoLeitor', 'getFundoDoLeitor', 'getCorNaJanela', 'getDiscordRichPresence', "'pref:panelOpacity'"]) {
+  // A opacidade da janela saiu (1/12): o vidro é do aparelho e não vem da conta.
+  for (const lida of ['getDoisTons', 'getCapaMetal3D', 'getDisposicaoDoLeitor', 'getFundoDoLeitor', 'getCorNaJanela', 'getDiscordRichPresence']) {
     assert.ok(corpo.includes(lida), 'volta a ler ' + lida);
   }
 });

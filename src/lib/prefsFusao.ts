@@ -25,6 +25,9 @@ export const DE_FORA = new Set([
   // antes, que era um só, e o Recommended dos auscultadores ligados a ESTE aparelho.
   'pref:eqPadrao',
   'pref:eqRecomendado',
+  // O vidro da janela do PC (1/12, lib/vidroDaJanela.ts): um Windows 10 não tem o Mica de um 11.
+  'pref:efeitoDaJanela',
+  'pref:forcaDaJanela',
   'pref:eqModelosDasSaidas',
 ]);
 

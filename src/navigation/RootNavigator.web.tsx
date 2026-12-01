@@ -76,6 +76,7 @@ import { ProfilePage, StatsPage } from '../desktop/paginas/ProfilePage.web';
 
 import { AlbunsGuardadosPage, ArtistPage, ArtistsPage, MisturaPage, SearchPage, SongsPage } from '../desktop/paginas/BibliotecaPages.web';
 import { AlbumPage } from '../desktop/paginas/AlbumPage.web';
+import { CHAVE_DA_FORCA, CHAVE_DO_VIDRO_NA_PAGINA, FORCA_DE_ORIGEM, camadas, lerEfeito, lerForca, type EfeitoDaJanela } from '../lib/vidroDaJanela';
 
 import { PlaylistPage, PlaylistsPage } from '../desktop/paginas/PlaylistPages.web';
 
@@ -347,7 +348,14 @@ function DesktopShell() {
     }
   };
 
-  const [panelOpacity, setPanelOpacity] = useState(0.72);
+  // O vidro do Windows (1/12, lib/vidroDaJanela.ts): o efeito vem da casca do Tauri
+  // (é ela que o guarda e o pede ao Windows), a força é do aparelho. Sem vidro, a
+  // superfície de sempre (72%), que era o "Window" antigo e não se notava.
+  const [vidro, setVidro] = useState<{ efeito: EfeitoDaJanela; forca: number; transparente: boolean }>(
+    { efeito: 'off', forca: FORCA_DE_ORIGEM, transparente: false });
+  const camada = camadas(vidro.efeito, vidro.forca, vidro.transparente);
+  // Até a casca responder, fica o que a página pôs antes do primeiro desenho.
+  const [vidroLido, setVidroLido] = useState(false);
   // Diálogos usam o destino estável. A animação CSS vive no componente
   // minúsculo abaixo e deixa de redesenhar toda a aplicação dez vezes.
 
@@ -508,25 +516,34 @@ function DesktopShell() {
       void getDisposicaoDoLeitor().then(definirDisposicaoDoLeitor); void getFundoDoLeitor().then(definirFundoDoLeitor);
       void getCorNaJanela().then(setCorDoLeitor);
       void getDiscordRichPresence().then(setDiscordOn);
-      void AsyncStorage.getItem('pref:panelOpacity').then((val) => { if (val) setPanelOpacity(Number(val)); });
     };
     window.addEventListener('duotone:prefs-restauradas', voltarALer);
     return () => window.removeEventListener('duotone:prefs-restauradas', voltarALer);
   }, []);
 
+  // O vidro: lê-se ao abrir e cada vez que as Definições o mudam.
   useEffect(() => {
-    AsyncStorage.getItem('pref:panelOpacity').then((val) => {
-      if (val) setPanelOpacity(Number(val));
-    });
-  }, []);
-
-  useEffect(() => {
-    const handleOpacity = (e: any) => {
-      if (e.detail) setPanelOpacity(Number(e.detail));
+    let vivo = true;
+    const ler = async () => {
+      const estado = await window.duotoneDesktop?.estadoDoVidro?.().catch(() => null);
+      const forca = lerForca(await AsyncStorage.getItem(CHAVE_DA_FORCA).catch(() => null));
+      if (!vivo) return;
+      setVidro({ efeito: lerEfeito(estado?.ativo), forca, transparente: !!estado?.transparente });
+      setVidroLido(true);
     };
-    window.addEventListener('duotone:panel-opacity', handleOpacity);
-    return () => window.removeEventListener('duotone:panel-opacity', handleOpacity);
+    void ler();
+    const aoMudar = () => { void ler(); };
+    window.addEventListener('duotone:vidro-da-janela', aoMudar);
+    return () => { vivo = false; window.removeEventListener('duotone:vidro-da-janela', aoMudar); };
   }, []);
+  // A página larga o fundo com o vidro à vista (a regra `html[data-vidro]` da casca), e
+  // lembra-o para o próximo arranque não abrir opaco (`injectDesktopDocumentStyles`).
+  useEffect(() => {
+    if (!vidroLido) return;
+    if (camada.vidro) document.documentElement.dataset.vidro = '1';
+    else delete document.documentElement.dataset.vidro;
+    try { localStorage.setItem(CHAVE_DO_VIDRO_NA_PAGINA, camada.vidro ? '1' : '0'); } catch { /* fica opaco no arranque */ }
+  }, [camada.vidro, vidroLido]);
 
   // O `irPara` de toda a casca (5/10, lib/destinos.ts): os componentes
   // partilhados e os que vivem fundo na árvore (a barra do leitor, a coluna do
@@ -844,12 +861,12 @@ function DesktopShell() {
   // Definicoes. Era `rgba(18,18,24)` a martelo, fora de qualquer paleta.
   // Vai na `superficie` inteira (9/11): a lateral, a página E o leitor, sem
   // moldura nem fios entre eles.
-  const bgStyle = { backgroundColor: `rgba(12, 12, 16, ${panelOpacity})` };
+  const bgStyle = { backgroundColor: `rgba(12, 12, 16, ${camada.superficie})` };
 
   // O nome da página que está atrás (5/10, lib/voltarPara.ts). Com o Now
   // Playing por cima, o voltar fecha-o e mostra a página de baixo.
   const rotuloDoVoltar = nomeDaRota(nowPlayingOpen ? route : history.current[history.current.length - 1]);
-  return <DestinosProvider value={irPara}><RotuloDoVoltar.Provider value={rotuloDoVoltar}><View style={[styles.root, { backgroundColor: 'transparent' }]}>{corNaJanela && <FundoDaCapa onde="janela" aApagar={aApagarACor} uri={currentTrack?.artworkUrl ?? null} foto={fotoDoFundo} cinema={cinemaNoLeitor} />}{corDoArtistaMontada && fotoDaCor && <FundoDaCapa onde="janela" aApagar={corDoArtistaApaga} uri={fotoNoTamanho(fotoDaCor, 250)} />}{corDaConversaMontada && <FundoDaCapa onde="janela" aApagar={corDaConversaApaga} uri={ultimaCapaDaConversa.current} />}<ThemeCssSync panelOpacity={panelOpacity}/><CompassoNoCss/><V style={[styles.superficie, (corNaJanela && !aApagarACor) || (corDoArtistaMontada && !corDoArtistaApaga) || (corDaConversaMontada && !corDaConversaApaga) ? { backgroundColor: 'transparent' } : bgStyle]} {...(aApagarACor || corDoArtistaApaga || corDaConversaApaga ? marcar('main-a-voltar') : {})}><View style={styles.main}><View style={styles.sidebar}><Sidebar route={rotaDaLateral} navigate={navigate} notify={notify} voltar={back} leitorAberto={leitorNaLateral} /><SeparadorDaLateral /></View><View style={styles.colunaDaPagina}><TitleBar comPainel semMarca /><PainelDoLeitor more={more} notify={notify} sobre={saidaDoLeitor.montado?<View pointerEvents={saidaDoLeitor.aSair?'none':'auto'} {...marcar('np-camada', saidaDoLeitor.aSair?'np-a-sair':'')} style={[StyleSheet.absoluteFill,{zIndex:35,backgroundColor:'transparent'}]}><BarreiraDeErros onde="pagina:now-playing-painel"><NowPlayingPage fundoNaJanela={corNaJanela} share={openShareDialog} play={play} tocarMusica={tocarMusica} notify={notify} more={more} currentIsSaved={currentIsSaved} toggleSaveCurrent={toggleSaveCurrent} navigate={navigate} back={back} aoAdicionarAPlaylist={abrirPlaylistsSozinhas} /></BarreiraDeErros></View>:null}><View style={styles.content} {...marcar('conteudo-da-pagina')}><View style={{ flex: 1, minHeight: 0 }} {...marcar('pagina-sob-o-leitor', nowPlayingOpen?'escondida':'')}><TransicaoDePagina chave={JSON.stringify(route)} aSair={aMudarDePagina} volta={chegouDeVolta}><BarreiraDeErros onde={`pagina:${route.name}`} chave={JSON.stringify(route)}>{page}</BarreiraDeErros></TransicaoDePagina></View><BarraDaSelecao notify={notify} /></View></PainelDoLeitor></View></View><PlayerBar currentIsSaved={currentIsSaved} toggleSaveCurrent={toggleSaveCurrent} onJam={() => void abrirJam()} discordLigado={discordLigado} onAviso={notify} aoMenuDaFaixa={() => { if (currentTrack) void more(currentTrack, undefined, { leitor: 'barra' }); }} /></V><HandoffBanner /><NotificationBanner onOpen={abrirSocial} /><ModoLimpo /><BoasVindasPc /><PaletaDoPc aberta={paletaAberta} aoFechar={fecharPaleta} navigate={navigate} tocarMusica={tocarMusica} abrirJam={() => void abrirJam()} />{toast && <Toast message={toast.texto} tipo={toast.tipo} onDone={() => setToast('')} />}<Saida aberto={!!avisoComDesfazer}>{() => <AvisoComDesfazer aviso={avisoComDesfazer!} />}</Saida><CamadaDoArrasto /><PreEscutaDoRefrao />
+  return <DestinosProvider value={irPara}><RotuloDoVoltar.Provider value={rotuloDoVoltar}><View style={[styles.root, { backgroundColor: 'transparent' }]}><View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: camada.capa }]}>{corNaJanela && <FundoDaCapa onde="janela" aApagar={aApagarACor} uri={currentTrack?.artworkUrl ?? null} foto={fotoDoFundo} cinema={cinemaNoLeitor} />}{corDoArtistaMontada && fotoDaCor && <FundoDaCapa onde="janela" aApagar={corDoArtistaApaga} uri={fotoNoTamanho(fotoDaCor, 250)} />}{corDaConversaMontada && <FundoDaCapa onde="janela" aApagar={corDaConversaApaga} uri={ultimaCapaDaConversa.current} />}</View><ThemeCssSync panelOpacity={camada.superficie}/><CompassoNoCss/><V style={[styles.superficie, (corNaJanela && !aApagarACor) || (corDoArtistaMontada && !corDoArtistaApaga) || (corDaConversaMontada && !corDaConversaApaga) ? { backgroundColor: 'transparent' } : bgStyle]} {...(aApagarACor || corDoArtistaApaga || corDaConversaApaga ? marcar('main-a-voltar') : {})}><View style={styles.main}><View style={styles.sidebar}><Sidebar route={rotaDaLateral} navigate={navigate} notify={notify} voltar={back} leitorAberto={leitorNaLateral} /><SeparadorDaLateral /></View><View style={styles.colunaDaPagina}><TitleBar comPainel semMarca /><PainelDoLeitor more={more} notify={notify} sobre={saidaDoLeitor.montado?<View pointerEvents={saidaDoLeitor.aSair?'none':'auto'} {...marcar('np-camada', saidaDoLeitor.aSair?'np-a-sair':'')} style={[StyleSheet.absoluteFill,{zIndex:35,backgroundColor:'transparent'}]}><BarreiraDeErros onde="pagina:now-playing-painel"><NowPlayingPage fundoNaJanela={corNaJanela} share={openShareDialog} play={play} tocarMusica={tocarMusica} notify={notify} more={more} currentIsSaved={currentIsSaved} toggleSaveCurrent={toggleSaveCurrent} navigate={navigate} back={back} aoAdicionarAPlaylist={abrirPlaylistsSozinhas} /></BarreiraDeErros></View>:null}><View style={styles.content} {...marcar('conteudo-da-pagina')}><View style={{ flex: 1, minHeight: 0 }} {...marcar('pagina-sob-o-leitor', nowPlayingOpen?'escondida':'')}><TransicaoDePagina chave={JSON.stringify(route)} aSair={aMudarDePagina} volta={chegouDeVolta}><BarreiraDeErros onde={`pagina:${route.name}`} chave={JSON.stringify(route)}>{page}</BarreiraDeErros></TransicaoDePagina></View><BarraDaSelecao notify={notify} /></View></PainelDoLeitor></View></View><PlayerBar currentIsSaved={currentIsSaved} toggleSaveCurrent={toggleSaveCurrent} onJam={() => void abrirJam()} discordLigado={discordLigado} onAviso={notify} aoMenuDaFaixa={() => { if (currentTrack) void more(currentTrack, undefined, { leitor: 'barra' }); }} /></V><HandoffBanner /><NotificationBanner onOpen={abrirSocial} /><ModoLimpo /><BoasVindasPc /><PaletaDoPc aberta={paletaAberta} aoFechar={fecharPaleta} navigate={navigate} tocarMusica={tocarMusica} abrirJam={() => void abrirJam()} />{toast && <Toast message={toast.texto} tipo={toast.tipo} onDone={() => setToast('')} />}<Saida aberto={!!avisoComDesfazer}>{() => <AvisoComDesfazer aviso={avisoComDesfazer!} />}</Saida><CamadaDoArrasto /><PreEscutaDoRefrao />
     <JanelaDoJam open={jamOpen} onClose={fecharJam} notify={notify} />
     
     {/* O menu de uma faixa abre no cursor (5/10, auditoria M1): era um

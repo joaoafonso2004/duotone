@@ -109,8 +109,11 @@ const TABELA = [
     leitores: [['src/state/theme.ts', /mode === 'cover'/]] },
   { opcao: 'Artwork style (iPhone)', escreve: [],
     leitores: [['src/components/PlayerRoot.tsx', /useCapaIOS\(\(s\) => s\.style\)/]] },
-  { opcao: 'Glass transparency', escreve: [],
-    leitores: [['src/navigation/RootNavigator.web.tsx', /duotone:panel-opacity/]] },
+  // O vidro do Windows (1/12): o efeito, a casca do Tauri pede-o ao Windows; a força, a casca da página pinta-a.
+  { opcao: 'Window effect', escreve: [],
+    leitores: [['desktop/src/vidro.rs', /janela\.set_effects\(configuracao\(efeito\)\)/]] },
+  { opcao: 'Window strength', escreve: [],
+    leitores: [['src/navigation/RootNavigator.web.tsx', /rgba\(12, 12, 16, \$\{camada\.superficie\}\)/]] },
   { opcao: 'Start with Windows', escreve: [],
     leitores: [['electron/main.cjs', /setLoginItemSettings/]] },
   { opcao: 'Import from Spotify', escreve: [],

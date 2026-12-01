@@ -259,6 +259,7 @@ const TESTES = [
   `${TS} scripts/test-grupos-de-mensagens.ts`,
   `${TS} scripts/test-atalhos-da-lateral.ts`,
   `${TS} scripts/test-pagina-do-album.ts`,
+  `${TS} scripts/test-vidro-da-janela.ts`,
   `${TS} scripts/test-recursos-da-app.ts`,
   `${TS} scripts/test-tempo-ate-ao-som.ts`,
   'scripts/test-arranque-com-windows.mjs',

@@ -124,6 +124,13 @@ declare global {
       /** Põe ou tira o ecrã inteiro do ecrã ambiente: sem gesto, por cima da barra
        *  de tarefas desse monitor, e sem roubar o foco. */
       ecraAmbiente?: (ligado: boolean) => Promise<void>;
+      /** O vidro do Windows (1/12, só no Tauri: `desktop/src/vidro.rs`): o que este
+       *  Windows tem, o efeito guardado, e se a janela nasceu transparente. */
+      estadoDoVidro?: () => Promise<{ suportados: string[]; ativo: string; transparente: boolean }>;
+      /** Guarda o efeito e aplica-o; `aplicado: false` quer dizer "depois de reiniciar". */
+      definirVidro?: (efeito: string) => Promise<{ aplicado: boolean }>;
+      /** Reabre a app, para a janela nascer transparente. */
+      reiniciarParaOVidro?: () => Promise<void>;
       minimize(): void;
       toggleMaximize(): void;
       close(): void;

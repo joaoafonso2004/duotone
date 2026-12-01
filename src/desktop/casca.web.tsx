@@ -1,6 +1,7 @@
 import { useSaidaDaBarra } from './saidaDaBarra.web';
 import { closePlayerSmoothly, confirmaSwipe } from '../lib/closePlayer';
 import { ICONES } from '../lib/icones';
+import { CHAVE_DO_VIDRO_NA_PAGINA } from '../lib/vidroDaJanela';
 import { FriendAvatar } from '../components/FriendAvatar';
 import { getPublicProfiles } from '../api/profiles';
 import { useSocial } from '../state/social';
@@ -73,6 +74,15 @@ const V = View as any;
 export function injectDesktopDocumentStyles() {
   if (document.getElementById('duotone-desktop-css')) return;
 
+  // O vidro antes do primeiro desenho (1/12): a janela mostra-se quando a página
+  // carrega, e a casca lê o efeito mais tarde (o RootNavigator). Só com a ponte do
+  // Tauri, a única casca cuja janela o mostra; a resposta dela confirma ou desfaz.
+  try {
+    if (window.duotoneDesktop?.definirVidro && localStorage.getItem(CHAVE_DO_VIDRO_NA_PAGINA) === '1') {
+      document.documentElement.dataset.vidro = '1';
+    }
+  } catch { /* sem localStorage, como antes */ }
+
   // As fontes sao embutidas (assets/fonts); as @font-face vivem nos tokens,
   // porque a janela do mini leitor tambem precisa delas (20/10).
   const fontes = document.createElement('style');
@@ -84,6 +94,9 @@ export function injectDesktopDocumentStyles() {
   style.id = 'duotone-desktop-css';
   style.textContent = `
     html,body,#root{width:100%;height:100%;margin:0;overflow:hidden;background:#060608}
+    /* O vidro do Windows (1/12, lib/vidroDaJanela.ts): a página larga o fundo e o
+       material do sistema vê-se por baixo da superfície. Nunca um backdrop-filter. */
+    html[data-vidro],html[data-vidro] body,html[data-vidro] #root{background:transparent}
     *{box-sizing:border-box}
     /* Declarar no body NAO chega: o react-native-web poe a stack dele em cada
        <Text>. Por isso os estilos usam FONT.* explicitamente (ver tokens).

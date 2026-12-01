@@ -16,6 +16,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CHAVE_DA_FORCA, FORCA_DE_ORIGEM, FORCAS, FRASES_DO_VIDRO, lerEfeito, lerForca, opcoesDoEfeito, type EfeitoDaJanela } from '../../lib/vidroDaJanela';
 import { APP_VERSION } from '../../lib/buildInfo';
 import { EVENTO_PROCURAR_ATUALIZACAO } from '../../lib/avisoDeVersao';
 import { checkForUpdate, PORTFOLIO_URL } from '../../lib/updates';
@@ -161,7 +162,11 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   };
   const [duration, setDurationState] = useState(true);
   const [rewind, setRewindState] = useState(false);
-   const [opacity, setOpacity] = useState('0.72');
+   // O vidro do Windows (1/12, lib/vidroDaJanela.ts): só na casca do Tauri, que diz o
+  // que este Windows tem, o efeito guardado e se a janela já o mostra.
+  const [vidro, setVidro] = useState<{ suportados: string[]; efeito: EfeitoDaJanela; transparente: boolean } | null>(null);
+  const [forcaDoVidro, setForcaDoVidro] = useState(FORCA_DE_ORIGEM);
+  const [aReiniciar, setAReiniciar] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   // A conta (27/9): o "Sign out", o "Reset password" e o email viviam no perfil
   // antigo e sumiram quando ele passou a ser o SocialProfileView (3/9) -- o PC
@@ -309,23 +314,43 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
     Promise.all([
       getShowTrackDuration(),
       getShowRewindButton(),
-      AsyncStorage.getItem('pref:panelOpacity'),
+      AsyncStorage.getItem(CHAVE_DA_FORCA),
       getGlitchMode(),
       getEffectIntensity(),
     ]).then(([a, b, opacityVal, modoGlitch, intensidade]) => {
       setDurationState(a);
       setRewindState(b);
-      if (opacityVal) setOpacity(opacityVal);
+      setForcaDoVidro(lerForca(opacityVal));
       setGlitch(modoGlitch);
       setEffectIntensityState(intensidade);
     });
   }, []);
 
-  const changeOpacity = async (val: string) => {
-    setOpacity(val);
-    await AsyncStorage.setItem('pref:panelOpacity', val);
-    window.dispatchEvent(new CustomEvent('duotone:panel-opacity', { detail: val }));
+  useEffect(() => {
+    let vivo = true;
+    void window.duotoneDesktop?.estadoDoVidro?.()
+      .then((e) => { if (vivo && e) setVidro({ suportados: e.suportados, efeito: lerEfeito(e.ativo), transparente: e.transparente }); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+  const mudarEfeito = async (val: string) => {
+    const efeito = lerEfeito(val);
+    try {
+      await window.duotoneDesktop?.definirVidro?.(efeito);
+      setVidro((v) => (v ? { ...v, efeito } : v));
+      window.dispatchEvent(new CustomEvent('duotone:vidro-da-janela'));
+    } catch (e) {
+      avisarErro(mensagemDeErro(e, "Couldn't change the window effect."));
+    }
   };
+  const mudarForca = async (val: string) => {
+    const forca = lerForca(val);
+    setForcaDoVidro(forca);
+    await AsyncStorage.setItem(CHAVE_DA_FORCA, String(forca));
+    window.dispatchEvent(new CustomEvent('duotone:vidro-da-janela'));
+  };
+  // Ligar o efeito com a janela opaca (nasceu sem ele): só se vê depois de reiniciar.
+  const vidroPorReiniciar = !!vidro && vidro.efeito !== 'off' && !vidro.transparente;
 
   const changeGlitch = async (val: string) => {
     const modo = val as GlitchMode;
@@ -546,7 +571,16 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                 {/* As capas a dois tons (30/10): desligadas de origem. */}
                 <ToggleLine label="Two-tone covers" description="Show covers on shelves and grids in two tones until you hover them or keep the song." value={doisTons} onChange={(v) => { setDoisTonsState(v); definirDoisTons(v); void setDoisTons(v); }} />
                 <ChoiceLine label={ROTULOS.acento} value={modo} choices={[['steel', 'Steel'], ['cover', 'Follow the cover']]} onChange={(v) => void setMode(v as any)} />
-                <ChoiceLine label="Window" value={opacity} choices={[['0.95', 'Solid'], ['0.72', 'Default'], ['0.55', 'Translucent'], ['0.35', 'Clear']]} onChange={changeOpacity} />
+                {/* O vidro do Windows (1/12): o "Window" antigo mudava a superfície de 95 a
+                    35% sobre um fundo quase preto e não se via. Só na casca do Tauri. */}
+                {vidro ? <ChoiceLine label="Window effect"
+                  description={vidroPorReiniciar ? FRASES_DO_VIDRO.reiniciar : vidro.suportados.includes('mica') ? FRASES_DO_VIDRO.efeito : FRASES_DO_VIDRO.soAcrylic}
+                  value={vidro.efeito} choices={opcoesDoEfeito(vidro.suportados)} onChange={(v) => void mudarEfeito(v)} /> : null}
+                {vidroPorReiniciar ? <View style={{ paddingHorizontal: 17, paddingBottom: 12, alignItems: 'flex-start' }}>
+                  <Button secondary icon="refresh" ocupado={aReiniciar} onPress={() => { setAReiniciar(true); void window.duotoneDesktop?.reiniciarParaOVidro?.().catch(() => setAReiniciar(false)); }}>Restart now</Button>
+                </View> : null}
+                <Revelar aberto={!!vidro && vidro.efeito !== 'off'}>{() => <ChoiceLine label="Window strength" description={FRASES_DO_VIDRO.forca}
+                  value={String(forcaDoVidro)} choices={FORCAS.map(([v, n]) => [v, n] as [string, string])} onChange={(v) => void mudarForca(v)} />}</Revelar>
                 <ToggleLine label={ROTULOS.duracao} description="Show a time column in track lists." value={duration} onChange={(v) => { setDurationState(v); setShowTrackDuration(v); setShowTrackDurationCache(v); }} />
                 <ToggleLine label={ROTULOS.recuo} description="Show a rewind button in the player." value={rewind} onChange={(v) => { setRewindState(v); setShowRewindButton(v); usePlayer.getState().setShowRewindButton(v); }} />
               </SettingsCard>}
