@@ -3,7 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { seloDoPerfil } from '../src/lib/seloDoPerfil.ts';
+import { SELO_DA_COROA, seloDoPerfil } from '../src/lib/seloDoPerfil.ts';
 
 let falhas = 0;
 function caso(nome: string, f: () => void) {
@@ -21,6 +21,21 @@ caso('o OG mostra-se; sem selo, ou um valor estranho, nada', () => {
   assert.equal(seloDoPerfil({ selo: 'og' }), null, 'só maiúsculas');
   assert.equal(seloDoPerfil({ selo: 'LEGENDARY' }), null, 'curto: é uma etiqueta');
   assert.equal(seloDoPerfil({ selo: '<b>' }), null);
+});
+
+caso('a coroa da conta do João (1/12): um selo como os outros, que o servidor aceita', () => {
+  assert.equal(SELO_DA_COROA, 'CROWN');
+  assert.equal(seloDoPerfil({ selo: SELO_DA_COROA }), 'CROWN');
+  assert.match(SELO_DA_COROA, /^[A-Z0-9]{1,6}$/, 'a regra do selos-do-perfil.sql');
+});
+caso('a coroa desenha-se na mesma moeda de prata, gravada, no lugar das letras (a A, "moeda de prata")', () => {
+  const selo = ler('src/components/SeloDoPerfil.tsx');
+  assert.match(selo, /const coroa = selo === SELO_DA_COROA;/);
+  assert.match(selo, /\{coroa\n\s*\/\/[^\n]*\n\s*\? <MaterialCommunityIcons name="crown" [^\n]*color=\{estilos\.texto\.color\} style=\{estilos\.gravado\} \/>\n\s*: <Text style=\{\[estilos\.texto,/);
+  assert.match(selo, /accessibilityLabel=\{coroa \? 'Crown' : selo\}/);
+  assert.match(ler('src/i18n/fr.ts'), /"Crown": "Couronne",/);
+  // Prata, como o OG: nada de ouro (a B ficou de fora).
+  assert.doesNotMatch(selo, /ouro|gold|#d4a/i);
 });
 
 console.log('\nquem o dá');

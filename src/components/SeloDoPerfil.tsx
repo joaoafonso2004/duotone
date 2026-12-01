@@ -1,7 +1,9 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { colors } from '../theme';
+import { SELO_DA_COROA } from '../lib/seloDoPerfil';
 
 /**
  * A etiqueta ao lado do nome no perfil (30/11): "OG" para os amigos que o João
@@ -14,6 +16,10 @@ import { colors } from '../theme';
  * Onde (30/11, a `docs/selo-og-onde-maquete.html`, o 1): na FOTO, uma moeda no
  * canto de baixo à direita, como o visto de uma conta verificada, com um aro
  * escuro a separá-la da foto (`forma="moeda"`). O nome fica com a largura toda.
+ *
+ * A coroa (1/12, só a conta do João): a mesma moeda de prata, com uma coroa
+ * gravada a escuro no lugar das letras (a A da `docs/coroa-maquete.html`, "moeda
+ * de prata, A"). O selo dela é `SELO_DA_COROA`.
  */
 
 /** O metal da maquete: mais vivo do que o do disco, para ler pequeno ao lado do nome. */
@@ -29,18 +35,22 @@ export function SeloDoPerfil({ selo, tamanho = 13, forma = 'pilula' }: {
   forma?: 'pilula' | 'moeda';
 }) {
   const moeda = forma === 'moeda';
+  const coroa = selo === SELO_DA_COROA;
   const altura = Math.round(tamanho * (moeda ? 2.3 : 1.9));
   const raio = altura / 2;
   const aro = moeda ? 2.5 : 0;
   return (
-    <View accessibilityRole="text" accessibilityLabel={selo}
+    <View accessibilityRole="text" accessibilityLabel={coroa ? 'Crown' : selo}
       style={[estilos.sombra, { height: altura + aro * 2, borderRadius: raio + aro, padding: aro }, moeda && { backgroundColor: ARO_DA_MOEDA }]}>
       <View style={[estilos.pilula, { height: altura, borderRadius: raio },
         moeda ? { width: altura } : { paddingHorizontal: Math.round(tamanho * 0.72) }]}>
         <LinearGradient colors={CORES_DO_SELO} locations={PARAGENS_DO_SELO} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         {/* As arestas: acesa em cima, escura em baixo (o `inset` da maquete). */}
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, estilos.arestas, { borderRadius: raio }]} />
-        <Text style={[estilos.texto, { fontSize: tamanho, letterSpacing: tamanho * 0.01 }]}>{selo}</Text>
+        {coroa
+          // Gravada como as letras: o escuro delas e a luz por baixo.
+          ? <MaterialCommunityIcons name="crown" size={Math.round(altura * 0.64)} color={estilos.texto.color} style={estilos.gravado} />
+          : <Text style={[estilos.texto, { fontSize: tamanho, letterSpacing: tamanho * 0.01 }]}>{selo}</Text>}
       </View>
     </View>
   );
@@ -65,6 +75,12 @@ const estilos = StyleSheet.create({
   texto: {
     color: '#17181d',
     fontWeight: '900',
+    includeFontPadding: false,
+    textShadowColor: 'rgba(255,255,255,0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 0,
+  } as any,
+  gravado: {
     includeFontPadding: false,
     textShadowColor: 'rgba(255,255,255,0.55)',
     textShadowOffset: { width: 0, height: 1 },

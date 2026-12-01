@@ -802,6 +802,7 @@ export const FR: Readonly<Record<string, string>> = {
   "Friends’ music activity": "Activité musicale des amis",
   "Friends' progress bars": "Barres de progression des amis",
   "Full screen": "Plein écran",
+  "Crown": "Couronne",
   "from": "de",
   "From": "De",
   "From a file": "Depuis un fichier",

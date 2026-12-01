@@ -7,6 +7,12 @@
  * servidor já o obriga, e isto é a mesma regra do lado de cá, para um valor
  * estranho nunca chegar ao ecrã. Sem imports: `scripts/test-selo-do-perfil.ts`.
  */
+/**
+ * A coroa da conta do João (1/12): o selo com este valor desenha uma coroa na
+ * moeda, e não as letras. Cabe na regra do servidor (`^[A-Z0-9]{1,6}$`).
+ */
+export const SELO_DA_COROA = 'CROWN';
+
 export function seloDoPerfil(p: { selo?: string | null } | null | undefined): string | null {
   const s = typeof p?.selo === 'string' ? p.selo.trim() : '';
   return /^[A-Z0-9]{1,6}$/.test(s) ? s : null;
