@@ -255,7 +255,8 @@ assert.match(ler('src/components/FundoDoPoster.tsx'), /\{mono \? <ImagemRN sourc
 assert.match(leitor, /frenteTransparente=\{!!capaDaFrente\}/, 'a face da frente transparente');
 assert.match(leitor, /const corDosControlos = ap\.controlos === 'branco' \? colors\.text : theme\.color;/, 'os controlos brancos');
 assert.match(leitor, /\[styles\.playAnel, \{ borderColor: corDosControlos \}\]/, 'o anel do play');
-assert.match(leitor, /color=\{saved \? corDosControlos : colors\.text\}/, 'o coração');
+// O coração da prévia do toque é o da música tocada (1/12, `coracaoAceso`).
+assert.match(leitor, /color=\{coracaoAceso \? corDosControlos : colors\.text\}/, 'o coração');
 assert.match(leitor, /color=\{shuffle \? corDosControlos : colors\.textTertiary\}/, 'o shuffle');
 assert.match(leitor, /color=\{repeatMode === 'off' \? colors\.textTertiary : corDosControlos\}/, 'o repeat');
 assert.match(leitor, /showLyrics === paraAsLetras && \{ backgroundColor: corDosControlos, opacity: 1 \}/, 'os pontos');

@@ -116,7 +116,7 @@ import { registarNaSessaoDeAudio } from '../lib/playbackDiagnostics';
 import { apresentarErro } from '../lib/erroDeReproducao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { limparOrigem, origemValida, type RectanguloDaCapa } from '../state/origemDaCapa';
-import { registarAberturaNoToque } from '../state/aberturaNoToque';
+import { avisarQueAssentou, registarAberturaNoToque } from '../state/aberturaNoToque';
 import { comecarMedicaoDaAbertura, marcarNaAbertura } from '../state/medicaoDaAbertura';
 import { reafirmarComandosDeFaixa } from '../lib/comandosDeFaixa';
 import {
@@ -126,7 +126,7 @@ import {
 } from '../state/transicaoDoLeitor';
 import { PanGestureHandler, State, type PanGestureHandlerStateChangeEvent } from 'react-native-gesture-handler';
 import {
-  cartaoDoArrasto, deLadoInverso, destinoNoMini, deveFechar, molaIOS, velocidadeDeAterragem, velocidadeDeVolta,
+  cartaoDoArrasto, deLadoInverso, destinoNoMini, deveFechar, molaIOS, tempoAteAssentar, velocidadeDeAterragem, velocidadeDeVolta,
   type Geometria,
 } from '../lib/transicaoDoLeitor';
 import { useAlturaDosSeparadores } from '../state/doca';
@@ -263,6 +263,15 @@ function BotaoDoTemporizador() {
 const ABRIR_NO_TOQUE = true;
 /** Sem o `playTrack` a abrir até aqui, a abertura do toque volta ao mini. */
 const SEGURANCA_DO_TOQUE_MS = 1500;
+/** A mola de abrir (resposta em s, amortecimento): a do toque e a do efeito do `expanded`. */
+const MOLA_DE_ABRIR = { resposta: 0.5, amortecimento: 0.82 } as const;
+/**
+ * Quando a folha assenta à vista depois de as molas arrancarem (~320 ms: a mola a
+ * menos de 1,5 % do sítio). É aí que a música nova entra na store (1/12).
+ */
+const ASSENTA_EM_MS = tempoAteAssentar(MOLA_DE_ABRIR.resposta, MOLA_DE_ABRIR.amortecimento);
+/** Se a prévia não chegar ao ecrã até aqui (contado do toque), as molas arrancam na mesma. */
+const ESPERA_MAXIMA_DA_PREVIA_MS = 250;
 
 export function PlayerRoot() {
   const offline=useOfflineMode();
@@ -816,6 +825,26 @@ export function PlayerRoot() {
   const atualNoToque = useRef<string | null>(null);
   const segurancaDoToque = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (segurancaDoToque.current) clearTimeout(segurancaDoToque.current); }, []);
+  /**
+   * As molas do toque esperam pela prévia no ecrã (1/12, o vídeo do João a 60 fps
+   * e as medições da 7.6.0). A folha só se vê quando a prévia chega (o `aberto`), e
+   * a mola, arrancada no dedo, corria às escondidas: o primeiro fotograma já vinha a
+   * ~60 % do caminho. Agora arranca no fotograma a seguir ao da prévia, e a folha
+   * sobe desde baixo. A rede (`ESPERA_MAXIMA_DA_PREVIA_MS`) arranca-as na mesma.
+   */
+  const molasNaPrevia = useRef(false);
+  const fotogramaDaPrevia = useRef<(() => void) | null>(null);
+  const redeDaPrevia = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Quando a folha assenta à vista, a música nova entra na store (`avisarQueAssentou`). */
+  const relogioDoAssentar = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const largarEsperasDoToque = () => {
+    molasNaPrevia.current = false;
+    fotogramaDaPrevia.current?.();
+    fotogramaDaPrevia.current = null;
+    if (redeDaPrevia.current) { clearTimeout(redeDaPrevia.current); redeDaPrevia.current = null; }
+    if (relogioDoAssentar.current) { clearTimeout(relogioDoAssentar.current); relogioDoAssentar.current = null; }
+  };
+  useEffect(() => () => largarEsperasDoToque(), []);
   /** No fim da mola de abrir: a prévia sai e entra o que pesa (a capa grande). */
   const largarPrevia = () => {
     if (!usePlayer.getState().expanded) return; // a rede de segurança decide
@@ -825,7 +854,7 @@ export function PlayerRoot() {
   // As molas de abrir (1) e de fechar (0): o efeito de baixo e a abertura no toque.
   const arrancarMolas = (alvo: 0 | 1) => {
     // Molas do iOS (2/10): abrir com um ressalto mínimo, fechar sem nenhum.
-    const mola = alvo ? molaIOS(0.5, 0.82) : molaIOS(0.42, 0.92);
+    const mola = alvo ? molaIOS(MOLA_DE_ABRIR.resposta, MOLA_DE_ABRIR.amortecimento) : molaIOS(0.42, 0.92);
     const ir = (valor: Animated.Value, para: number) =>
       Animated.spring(valor, { toValue: para, useNativeDriver: true, ...mola });
     if (alvo) marcarNaAbertura('molas');
@@ -884,15 +913,19 @@ export function PlayerRoot() {
     atualNoToque.current = st.current ? `${st.current.source}:${st.current.sourceId}` : null;
     pedirFluidez(900);
     fechadoV.setValue(0);
-    arrancarMolas(1);
-    // Num microtask: a mola entra na fila do módulo nativo antes (o envio também é
-    // um microtask), e o desenho da prévia vem a seguir, já com ela a correr.
+    // As molas arrancam quando a prévia estiver no ecrã (`arrancarNaPrevia`), e não
+    // já: até lá a folha não se vê, e a mola corria às escondidas (1/12).
+    largarEsperasDoToque();
+    molasNaPrevia.current = true;
+    redeDaPrevia.current = setTimeout(arrancarNaPrevia, ESPERA_MAXIMA_DA_PREVIA_MS);
     queueMicrotask(() => setPrevia(faixa));
     if (segurancaDoToque.current) clearTimeout(segurancaDoToque.current);
     segurancaDoToque.current = setTimeout(() => {
       segurancaDoToque.current = null;
       if (usePlayer.getState().expanded) return;
       // O `playTrack` não abriu (falhou, ou outro toque ganhou): volta ao mini.
+      largarEsperasDoToque();
+      avisarQueAssentou();
       abertaNoToque.current = false;
       entrouNoToque.current = false;
       setPrevia(null);
@@ -900,9 +933,34 @@ export function PlayerRoot() {
     }, SEGURANCA_DO_TOQUE_MS);
     return true;
   };
+  /**
+   * A prévia já está no ecrã: as molas de abrir arrancam, e daqui a
+   * `ASSENTA_EM_MS` (a mola a menos de 1,5 % do sítio) a folha diz que assentou.
+   * Só então o `playTrack` põe a música nova na store, com o motor, o ecrã
+   * bloqueado e os ~37 componentes que a leem: era esse trabalho, aos ~250 ms, que
+   * parava a thread que desenha ~300 ms com a folha quase no sítio (1/12).
+   */
+  const arrancarNaPrevia = () => {
+    if (!molasNaPrevia.current) return;
+    molasNaPrevia.current = false;
+    fotogramaDaPrevia.current?.();
+    fotogramaDaPrevia.current = null;
+    if (redeDaPrevia.current) { clearTimeout(redeDaPrevia.current); redeDaPrevia.current = null; }
+    pedirFluidez(900);
+    arrancarMolas(1);
+    if (relogioDoAssentar.current) clearTimeout(relogioDoAssentar.current);
+    relogioDoAssentar.current = setTimeout(() => { relogioDoAssentar.current = null; avisarQueAssentou(); }, ASSENTA_EM_MS);
+  };
   useEffect(() => registarAberturaNoToque((faixa) => abrirNoToqueRef.current(faixa)), []);
   // As marcas da medição (state/medicaoDaAbertura.ts): sem medição em curso, nada.
-  useLayoutEffect(() => { if (previa) marcarNaAbertura('previa'); }, [previa]);
+  useLayoutEffect(() => {
+    if (!previa) return;
+    marcarNaAbertura('previa');
+    // No fotograma seguinte ao da prévia: o commit já chegou à thread que desenha.
+    if (molasNaPrevia.current && !fotogramaDaPrevia.current) {
+      fotogramaDaPrevia.current = depoisDoFotograma(() => { fotogramaDaPrevia.current = null; arrancarNaPrevia(); });
+    }
+  }, [previa]);
   useLayoutEffect(() => { marcarNaAbertura('faixa'); }, [current?.sourceId]);
 
   useEffect(() => {
@@ -1262,6 +1320,12 @@ export function PlayerRoot() {
   const vista: Track | null = previa && (!current
     || chaveDoAtual === `${previa.source}:${previa.sourceId}` || chaveDoAtual === atualNoToque.current) ? previa : current;
   const emPrevia = !!previa && vista === previa;
+  // A prévia ANTES de a música nova entrar na store (1/12: só entra quando a folha
+  // assenta). O coração e a barra são os da música tocada, e não os da que estava;
+  // e o coração não guarda nada, que a `current` ainda é a outra.
+  const previaSemAStore = emPrevia && !!previa && chaveDoAtual !== `${previa.source}:${previa.sourceId}`;
+  const previaGuardada = useSaved((s) => (previa ? s.keys.has(savedKey(previa)) : false));
+  const coracaoAceso = previaSemAStore ? previaGuardada : saved;
   const artVisto = emPrevia && vista ? (capaParaLista(vista.artworkUrl) ?? capaDeRecurso(vista)) : artSource;
   const fundo = desfoqueLeve(artVisto, 64);
   // O Poster (16/11): uma foto do artista para esta música (uma por música; sem
@@ -1291,7 +1355,11 @@ export function PlayerRoot() {
   // Dois toques na capa gostam (7/10): só gostam, nunca tiram (`deveGuardar`).
   // Por um ref, para a capa memorizada receber sempre a mesma função.
   const gostarPelaCapa = useRef<() => void>(() => {});
-  gostarPelaCapa.current = () => { if (deveGuardar(saved)) void saveCurrentToLibrary(); else hapticImpact(); };
+  gostarPelaCapa.current = () => {
+    // Na prévia do toque a `current` ainda é a música de antes (1/12): não se guarda essa.
+    if (previaSemAStore) return;
+    if (deveGuardar(saved)) void saveCurrentToLibrary(); else hapticImpact();
+  };
   const aoGostarPelaCapa = useCallback(() => gostarPelaCapa.current(), []);
 
   const saveCurrentToLibrary = async () => {
@@ -1712,17 +1780,17 @@ export function PlayerRoot() {
   const coracaoDoTitulo = (
     <Toque
       escala={ESCALA.icone}
-      onPress={saveCurrentToLibrary}
+      onPress={previaSemAStore ? undefined : saveCurrentToLibrary}
       style={styles.ladoDoTitulo}
       accessibilityRole="button"
-      accessibilityLabel={saved ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
+      accessibilityLabel={coracaoAceso ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
     >
       <NaCorDosControlos>{(corDosControlos) => (
       <StateIcon
-        pulsar={saved}
-        name={saved ? 'heart' : 'heart-outline'}
+        pulsar={coracaoAceso}
+        name={coracaoAceso ? 'heart' : 'heart-outline'}
         size={22}
-        color={saved ? corDosControlos : colors.text}
+        color={coracaoAceso ? corDosControlos : colors.text}
       />
       )}</NaCorDosControlos>
     </Toque>
@@ -1872,7 +1940,7 @@ export function PlayerRoot() {
         onHandlerStateChange={aoMudarOGesto}
       >
       <Animated.View
-        pointerEvents={expanded && !aterrando ? 'auto' : 'none'}
+        pointerEvents={(expanded || previaSemAStore) && !aterrando ? 'auto' : 'none'}
         style={[
           styles.full,
           {
@@ -2166,7 +2234,8 @@ export function PlayerRoot() {
           {/* A barra vive com os controlos, a 20 pt da fila de botões: é do
               transporte que ela fala, e colada ao título deixava-o sem ar. */}
           <Animated.View style={[styles.controls, { opacity: ESCADA[3].opacidade, transform: [{ translateY: ESCADA[3].subir }] }]}>
-            <BarraDoLeitor onSeek={seekTo} onScrubbingChange={setScrubbing} grossa={ap.barra === 'grossa'} />
+            <BarraDoLeitor onSeek={seekTo} onScrubbingChange={setScrubbing} grossa={ap.barra === 'grossa'}
+              previaMs={previaSemAStore && previa ? (previa.durationSeconds ?? 0) * 1000 : null} />
               <PlayerControlRow>
               {/* Três estados: apagado, ligado, e inteligente — este último
                   com uma estrelinha ao canto, que é como o Spotify o mostra e
@@ -2329,6 +2398,10 @@ export function PlayerRoot() {
             </PlayerControlRow>
           </Animated.View>
         </ScrollView>
+        {/* A prévia do toque antes de a música entrar na store (1/12, ~350 ms): os
+            toques param aqui. Os botões agiriam na música de antes, e sem isto
+            passavam para a lista por trás. */}
+        {previaSemAStore ? <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} /> : null}
       </Animated.View>
       </PanGestureHandler>
 
@@ -2727,7 +2800,10 @@ export function PlayerRoot() {
  * leitor inteiro -- capa 3D, letras, controlos --, também com o leitor fechado
  * e com o ecrã bloqueado.
  */
-function BarraDoLeitor(props: Pick<React.ComponentProps<typeof ProgressBar>, 'onSeek' | 'onScrubbingChange' | 'grossa'>) {
+function BarraDoLeitor({ previaMs = null, ...props }: Pick<React.ComponentProps<typeof ProgressBar>, 'onSeek' | 'onScrubbingChange' | 'grossa'> & {
+  /** A prévia do toque antes de a música entrar na store (1/12): a duração DELA, do zero. */
+  previaMs?: number | null;
+}) {
   const positionMs = usePlayer((s) => s.positionMs);
   const durationMs = usePlayer((s) => s.durationMs);
   const ritmo = usePlayer((s) => s.playbackRate);
@@ -2740,6 +2816,10 @@ function BarraDoLeitor(props: Pick<React.ComponentProps<typeof ProgressBar>, 'on
   const faixa = usePlayer((s) => s.current?.sourceId ?? null);
   // A risca do refrão (25/10): só com a opção ligada, e só pede com o leitor aberto.
   const refraoS = usePontoNaBarra(usePlayer((s) => s.current), aberto);
+  if (previaMs != null) {
+    // A da música antiga (a posição, o refrão) não se mostra por baixo da nova.
+    return <ProgressBar positionMs={0} durationMs={previaMs} aTocar={false} ritmo={ritmo} faixa={faixa} aVista={aberto} refraoS={null} {...props} />;
+  }
   return <ProgressBar positionMs={positionMs} durationMs={durationMs} aTocar={aVista} ritmo={ritmo} faixa={faixa} aVista={aberto} refraoS={refraoS} {...props} />;
 }
 

@@ -1,6 +1,6 @@
 import { proximaFaixa, decisaoDeControlo, restoDaLista, restoBaralhado, baralhada, type PonteJam } from '../lib/jam';
 import { faixasParaAdiantar } from '../lib/adiantarFaixas';
-import { abrirNoToque } from './aberturaNoToque';
+import { abrirNoToque, esperarQueAssente } from './aberturaNoToque';
 import { juntarSessao, partirSessao, SUFIXO_DA_FILA } from '../lib/sessaoPartida';
 import { passoLinear, primeiraTocavelAoRestaurar, saltarAteTocavel } from '../lib/filaSemRede';
 import { retomaDoHandoff, type RetomaDoHandoff } from '../lib/handoff';
@@ -1426,7 +1426,7 @@ export const usePlayer = create<PlayerState>()(
     // O leitor do iPhone abre no próprio toque (30/11, state/aberturaNoToque.ts):
     // antes de qualquer espera e de qualquer `set`, com esta música à vista. Sem
     // quem o abra (o PC, ou a primeira música), abre como sempre, no `set` dela.
-    if (!interno && shouldExpand && !get().expanded) abrirNoToque(track);
+    const abriuNoToque = !interno && shouldExpand && !get().expanded ? abrirNoToque(track) : false;
     // De onde vem a fila, decidido AGORA: o `queue` que chegou comparado com o
     // da store antes dos awaits, que a podem mudar. Ver lib/origemDaFila.ts.
     const chamada={interno,mesmaFila:!!queue&&queue===get().queue};
@@ -1492,6 +1492,15 @@ export const usePlayer = create<PlayerState>()(
     // só neste dispositivo não pode trocar a faixa por baixo da sincronização.
     const playableTrack = ouvirJuntos() ? track : await applyPlaybackAlternative(track).catch(() => track);
     if (requestId !== playRequestId) return;
+    // Aberto no toque (1/12): a música nova só entra quando a folha assenta à vista.
+    // Era este `set` (o motor a trocar de fonte, o ecrã bloqueado, os componentes
+    // que leem a `current`) que, aos ~110 ms, parava a thread que desenha ~300 ms a
+    // partir dos ~250 ms, com a folha quase no sítio (as medições da 7.6.0). A
+    // prévia mostra a música tocada até lá; o som velho já se calou no gesto.
+    if (abriuNoToque) {
+      await esperarQueAssente();
+      if (requestId !== playRequestId) return;
+    }
     // Durante a resolução ainda se via a fila antiga. Uma procura iniciada
     // nesse intervalo também não pertence à lista que vai ser instalada.
     if (listaNova) invalidarPedidosDoSmartShuffle();
