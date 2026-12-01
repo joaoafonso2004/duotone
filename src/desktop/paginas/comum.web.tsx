@@ -8,7 +8,7 @@
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { garantirCatalogo } from '../../state/catalogoDeFaixas';
 import { getLibrary } from '../../api/library';
 import type { ProfilePlayEntry } from '../../api/plays';
@@ -113,6 +113,29 @@ export function useLibraryData(loader: () => Promise<Track[]> = getLibrary) {
 }
 
 /**
+ * Uma capa SEM Referer (1/12), um `<img>` a sério: o `Image` do react-native-web
+ * não deixa mudar a política, e as capas dos álbuns e das playlists do YouTube
+ * Music vêm do `yt3/lh3.googleusercontent.com`, que responde 429 aos pedidos com o
+ * Referer da app (medido a 29/9; ver `CapaSemReferer` nas Biblioteca). No Tauri
+ * quem o devia tirar é o filtro do `webview.rs`, que nunca se provou (a P12 do
+ * PLANO-TAURI): a grelha dos Artists, que a ia provar, já não usava o `Image`.
+ *
+ * Era o que o amigo do João viu (feedback de 1/12): a capa do álbum "aparece um
+ * segundo e desaparece" pelos fixados, e pelas Playlists carregava 50-60% das
+ * vezes. No `Image` do RNW um pedido novo que falhe põe a imagem em ERRORED e
+ * tira-a, mesmo que estivesse à vista a partir da cache (a dos fixados, que
+ * pedem o mesmo endereço). Um `<img>` não volta a pedir a cada desenho, e um
+ * `onError` novo não o faz recarregar.
+ */
+function ImagemSemReferer({ uri, estilo, aoFalhar }: {
+  uri: string; estilo: React.CSSProperties; aoFalhar?: () => void;
+}) {
+  return <img src={uri} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false}
+    onError={aoFalhar} style={{ display: 'block', objectFit: 'cover', ...estilo }} />;
+}
+const ENCHER: React.CSSProperties = { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' };
+
+/**
  * `aoFalhar` (1/12): a capa única não carregou. Quem tem outra para tentar (a
  * página do álbum: a da primeira música) passa-lhe a seguinte. Só na capa única:
  * num mosaico, um quadro vazio não esconde a lista.
@@ -136,9 +159,9 @@ export function PlaylistArtwork({ artworks, lado = 200, aoFalhar }: { artworks: 
     const original = artworks.find(Boolean)!;
     if (capaComBarras(original)) {
       const m = molduraSemBarras(lado);
-      return <View style={moldura}><View {...marcar('mosaico-img')} style={StyleSheet.absoluteFill}><Image source={{ uri: original }} onError={aoFalhar ? () => aoFalhar(original) : undefined} style={{ position: 'absolute', width: m.largura, height: m.altura, left: m.esquerda, top: m.topo }} /></View></View>;
+      return <View style={moldura}><View {...marcar('mosaico-img')} style={StyleSheet.absoluteFill}><ImagemSemReferer uri={original} aoFalhar={aoFalhar ? () => aoFalhar(original) : undefined} estilo={{ position: 'absolute', width: m.largura, height: m.altura, left: m.esquerda, top: m.topo }} /></View></View>;
     }
-    return <View style={moldura}><View {...marcar('mosaico-img')} style={StyleSheet.absoluteFill}><Image source={{ uri: capas[0] }} onError={aoFalhar ? () => aoFalhar(original) : undefined} style={StyleSheet.absoluteFill} resizeMode="cover" /></View></View>;
+    return <View style={moldura}><View {...marcar('mosaico-img')} style={StyleSheet.absoluteFill}><ImagemSemReferer uri={capas[0]} aoFalhar={aoFalhar ? () => aoFalhar(original) : undefined} estilo={ENCHER} /></View></View>;
   }
 
   // Duas ou mais: quadros com uma linha escura de 2 px entre eles, como na maquete
@@ -187,7 +210,7 @@ function QuadroDoMosaico({ uri, onde }: { uri: string | null; onde: keyof typeof
     <View {...MARCAS_DOS_QUADROS[onde]} style={styles.playlistArtCell}>
       {uri ? (
         <View {...marcar('mosaico-img')} style={StyleSheet.absoluteFill}>
-          <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          <ImagemSemReferer uri={uri} estilo={ENCHER} />
         </View>
       ) : <Ionicons name="musical-note" size={26} color={COR.textoFraco} />}
     </View>

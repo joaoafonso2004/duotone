@@ -309,6 +309,7 @@ const TESTES = [
   'scripts/test-escritas-atomicas-sql.mjs',
   'scripts/test-inicio-e-fim-sql.mjs',
   `${TS} scripts/test-corte-da-faixa.ts`,
+  `${TS} scripts/test-capas-sem-referer.ts`,
   'scripts/test-atalhos.mjs',
   'scripts/test-mini-leitor.mjs',
   'scripts/test-pares-de-plataforma.mjs',

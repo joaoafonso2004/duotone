@@ -6,7 +6,7 @@ import { MenuDoArtista } from './MenuDoArtista.web';
 import { refDoAlvo } from './Arrastar.web';
 import { alvoDaPlaylist, alvoDoAmigo } from './alvosDeLargar.web';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { getLibrary } from '../api/library';
 import { listPlaylists } from '../api/playlists';
 import { FriendAvatar } from '../components/FriendAvatar';
@@ -246,9 +246,12 @@ function Miniatura({ a, online }: { a: Atalho; online: boolean }) {
   const redondo = a.tipo === 'artista';
   const icone = a.tipo === 'playlist' ? 'musical-notes' : a.tipo === 'artista' ? 'person' : a.tipo === 'album' ? 'albums' : 'musical-note';
   return <View style={{ width: 32, height: 32, borderRadius: redondo ? 16 : 6, overflow: 'hidden', backgroundColor: COR.elevado, alignItems: 'center', justifyContent: 'center' }}>
+    {/* Sem Referer (1/12): as capas dos álbuns e das playlists do YouTube Music vêm do
+        googleusercontent, que recusa (429) o Referer da app, e o `Image` do RNW não
+        deixa mudar a política. Ver o `ImagemSemReferer` em paginas/comum.web.tsx. */}
     {capa ? (capaComBarras(capa)
-      ? (() => { const m = molduraSemBarras(32); return <Image source={{ uri: capa }} style={{ position: 'absolute', width: m.largura, height: m.altura, left: m.esquerda, top: m.topo }} />; })()
-      : <Image source={{ uri: capa }} style={{ width: 32, height: 32 }} />)
+      ? (() => { const m = molduraSemBarras(32); return <img src={capa} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false} style={{ position: 'absolute', width: m.largura, height: m.altura, left: m.esquerda, top: m.topo, objectFit: 'cover' }} />; })()
+      : <img src={capa} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false} style={{ width: 32, height: 32, objectFit: 'cover', display: 'block' }} />)
       : <Ionicons name={icone} size={14} color={COR.textoFraco} />}
   </View>;
 }
