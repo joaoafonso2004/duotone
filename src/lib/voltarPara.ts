@@ -15,6 +15,7 @@ export type RotaComNome =
   | { name: 'playlist'; id: string; title: string }
   | { name: 'pasta-de-playlists'; nome: string }
   | { name: 'mistura'; id: string; titulo: string }
+  | { name: 'album'; id: string; titulo: string }
   | { name: 'stats'; userId?: string }
   | { name: 'voces-os-dois'; userId: string; nome?: string }
   | { name: 'retrospetiva'; ano?: number; userId?: string };
@@ -39,6 +40,7 @@ export function nomeDaRota(rota: RotaComNome | null | undefined): string {
     : r.name === 'playlist' ? r.title
     : r.name === 'pasta-de-playlists' ? r.nome
     : r.name === 'mistura' ? r.titulo
+    : r.name === 'album' ? r.titulo
     : NOMES[r.name] ?? 'Back';
   const limpo = (nome ?? '').trim() || NOMES[r.name] || 'Back';
   return limpo.length > MAXIMO_DO_NOME ? `${limpo.slice(0, MAXIMO_DO_NOME - 1).trimEnd()}…` : limpo;

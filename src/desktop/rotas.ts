@@ -30,6 +30,9 @@ export type Route =
   | { name: 'import' }
   /** Os álbuns guardados (15/11): a grelha que a pasta das Playlists abre. */
   | { name: 'albuns' }
+  /** Um álbum do YouTube Music (1/12, a A da `docs/feedback-musica-maquete.html`):
+   *  uma página, como as playlists, em vez da janela pequena. */
+  | { name: 'album'; id: string; titulo: string; capa?: string | null; artista?: string | null; ano?: string | null; formato?: string | null }
   /** Uma pasta de playlists (16/11): a página das Playlists, só com as dela. */
   | { name: 'pasta-de-playlists'; nome: string }
   | { name: 'stats';userId?:string }

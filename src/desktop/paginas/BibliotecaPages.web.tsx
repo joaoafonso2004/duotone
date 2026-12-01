@@ -1155,23 +1155,12 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
   </>;
 }
 
-/**
- * O diálogo de um álbum (a playlist `OLAK5uy_...`): tocar e guardar como
- * playlist. Nasceu na página do artista e serve também os álbuns da pesquisa
- * por tipo (29/9).
- */
-export function useDialogoDoAlbum(props: CommonPageProps) {
-  const [albumAberto, setAlbumAberto] = useState<YtRecommendedPlaylist | null>(null);
-  const [faixasDoAlbum, setFaixasDoAlbum] = useState<Track[]>([]);
-  const [aCarregarAlbum, setACarregarAlbum] = useState(false);
-  const [aGuardarAlbum, setAGuardarAlbum] = useState(false);
-  const pedidoDeAlbum = useRef(0);
-  const fecharAlbum = useCallback(() => { pedidoDeAlbum.current++; setAlbumAberto(null); }, []);
-
-  /** As faixas de um álbum: uma ida ao YouTube Music, a mesma da pré-visualização. */
-  const faixasDe = async (album: YtRecommendedPlaylist): Promise<Track[]> => {
-    const resultado = await fetchYouTubePlaylistById(album.id);
-    return resultado.items.map((item) => ({
+/** As faixas de um álbum: uma ida ao YouTube Music, a mesma da pré-visualização. */
+export async function faixasDoDisco(id: string): Promise<{ titulo: string; faixas: Track[] }> {
+  const resultado = await fetchYouTubePlaylistById(id);
+  return {
+    titulo: resultado.title,
+    faixas: resultado.items.map((item) => ({
       source: 'youtube' as const,
       sourceId: item.videoId,
       title: item.title,
@@ -1179,92 +1168,32 @@ export function useDialogoDoAlbum(props: CommonPageProps) {
       album: resultado.title,
       artworkUrl: item.thumbnail,
       durationSeconds: item.durationSeconds ?? null,
-    }));
+    })),
   };
+}
 
+/**
+ * Os álbuns (a playlist `OLAK5uy_...`). Abriam numa janela pequena, sem durações;
+ * desde 1/12 (a A da `docs/feedback-musica-maquete.html`) `abrirAlbum` vai para a
+ * página do álbum (`AlbumPage`, pelo destino `disco`). Ficam aqui o tocar, baralhar,
+ * pôr na fila e guardar sem abrir, dos menus dos lançamentos e dos discos.
+ */
+export function useDialogoDoAlbum(props: CommonPageProps) {
+  const { irPara } = useDestinos();
+  const fecharAlbum = useCallback(() => {}, []);
+  const faixasDe = async (album: YtRecommendedPlaylist): Promise<Track[]> => (await faixasDoDisco(album.id)).faixas;
+
+  // A página do álbum (1/12). O que se sabe do disco vai com ele: o tipo e o ano
+  // (os da página do artista e os guardados) e o artista, quando é conhecido.
   const abrirAlbum = async (album: YtRecommendedPlaylist) => {
-    const pedido = ++pedidoDeAlbum.current;
-    setAlbumAberto(album);
-    setFaixasDoAlbum([]);
-    setACarregarAlbum(true);
-    try {
-      const faixas = await faixasDe(album);
-      if (pedido !== pedidoDeAlbum.current) return;
-      setFaixasDoAlbum(faixas);
-    } catch (e: any) {
-      if (pedido !== pedidoDeAlbum.current) return;
-      avisarErro(mensagemDeErro(e, "Couldn't load this album."));
-      setAlbumAberto(null);
-    } finally {
-      if (pedido === pedidoDeAlbum.current) setACarregarAlbum(false);
-    }
+    const extra = album as Partial<AlbumDaPagina> & { artista?: string | null };
+    irPara({
+      tipo: 'disco', id: album.id, titulo: album.title, capa: album.artworkUrl ?? null,
+      artista: extra.artista ?? null, ano: extra.ano ?? null, formato: extra.tipo ?? null,
+    });
   };
 
-  const guardarAlbum = async () => {
-    if (!albumAberto || !faixasDoAlbum.length || aGuardarAlbum) return;
-    setAGuardarAlbum(true);
-    try {
-      const playlist = await createPlaylist(albumAberto.title);
-      await addTracksToPlaylist(playlist.id, faixasDoAlbum);
-      props.notify(`Saved “${albumAberto.title}” with ${faixasDoAlbum.length} tracks.`);
-      window.dispatchEvent(new CustomEvent('duotone:refresh-playlists'));
-      setAlbumAberto(null);
-    } catch (e: any) {
-      avisarErro(mensagemDeErro(e, "Couldn't save this album."));
-    } finally {
-      setAGuardarAlbum(false);
-    }
-  };
-
-  // O coração dos álbuns (15/11): guarda o aberto na pasta dos álbuns. Um álbum
-  // da página do artista traz o tipo e o ano (AlbumDaPagina); o artista é o da
-  // primeira música, que num álbum é dele.
-  const guardados = useAlbunsGuardados((s) => s.ids);
-  const [aAlternar, setAAlternar] = useState(false);
-  const eAlbumAberto = !!albumAberto && eAlbumDoYouTubeMusic(albumAberto.id);
-  const albumGuardado = !!albumAberto && guardados.has(albumAberto.id);
-  const alternarGuardado = async () => {
-    if (!albumAberto || aAlternar) return;
-    setAAlternar(true);
-    const extra = albumAberto as Partial<AlbumDaPagina>;
-    try {
-      const feito = await alternarAlbumGuardado(
-        { id: albumAberto.id, title: albumAberto.title, artworkUrl: albumAberto.artworkUrl, tipo: extra.tipo ?? 'Album', ano: extra.ano ?? null },
-        faixasDoAlbum[0] ? displayArtist(faixasDoAlbum[0]) : null,
-      );
-      props.notify(feito === 'guardado' ? FRASES_DOS_ALBUNS.feitoGuardar : FRASES_DOS_ALBUNS.feitoTirar);
-    } catch (e) {
-      avisarErro(mensagemDeErro(e, "Couldn't update your library."));
-    } finally {
-      setAAlternar(false);
-    }
-  };
-
-  const tocarAlbum = () => {
-    if (!faixasDoAlbum.length) return;
-    props.play(faixasDoAlbum[0], faixasDoAlbum, undefined, { tipo: 'album', nome: albumAberto?.title ?? '' });
-    setAlbumAberto(null);
-  };
-
-  const dialogoDoAlbum = <>
-    <Dialog open={!!albumAberto} title={albumAberto?.title || 'Album'} onClose={fecharAlbum} width={720}>
-      {aCarregarAlbum ? <Carregando forma="linhas" quantas={5} /> : <>
-        <View style={artistStyles.albumDialogActions}>
-          <Button icon="play" onPress={tocarAlbum} disabled={!faixasDoAlbum.length}>Play</Button>
-          {eAlbumAberto ? <Button secondary marcado={albumGuardado} icon={albumGuardado ? 'heart' : 'heart-outline'} onPress={() => void alternarGuardado()} disabled={!faixasDoAlbum.length} ocupado={aAlternar}>
-            {albumGuardado ? FRASES_DOS_ALBUNS.guardado : FRASES_DOS_ALBUNS.guardar}
-          </Button> : null}
-          <Button secondary icon="download-outline" onPress={() => void guardarAlbum()} disabled={!faixasDoAlbum.length} ocupado={aGuardarAlbum}>
-            {aGuardarAlbum ? 'Saving…' : 'Save as playlist'}
-          </Button>
-          <Text style={artistStyles.albumDialogMeta}>{faixasDoAlbum.length} {faixasDoAlbum.length === 1 ? 'track' : 'tracks'}</Text>
-        </View>
-        <ScrollView style={artistStyles.albumDialogList}>
-          <TrackTable plain colunaDoArtista={false} tracks={faixasDoAlbum} onPlay={(t) => props.tocarMusica(t, faixasDoAlbum, undefined, { tipo: 'album', nome: albumAberto?.title ?? '' })} onMore={(t, c) => props.more(t, c, { de: { tipo: 'album', nome: albumAberto?.title ?? '' } })} />
-        </ScrollView>
-      </>}
-    </Dialog>
-  </>;
+  const dialogoDoAlbum = null;
   /**
    * Tocar, baralhar ou pôr na fila sem abrir, e guardar como playlist: o menu
    * de um lançamento novo (20/10), como o de uma playlist (`tocarSemAbrir`).

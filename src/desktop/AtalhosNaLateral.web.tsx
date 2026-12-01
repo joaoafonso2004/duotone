@@ -19,6 +19,7 @@ import { useMisturaDoDia } from '../state/misturaDoDia';
 import { usePlaylists } from '../state/playlists';
 import { usePlayer } from '../state/player';
 import { useSocial } from '../state/social';
+import { carregarAlbunsGuardados, useAlbunsGuardados } from '../state/albunsGuardados';
 import type { Playlist, Track } from '../types';
 import type { Route } from './rotas';
 import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from './tokens.web';
@@ -67,6 +68,7 @@ export function AtalhosNaLateral({ navigate, notify, compacta = false }: { navig
   const abrir = (a: Atalho) => {
     switch (a.tipo) {
       case 'playlist': navigate({ name: 'playlist', id: a.id, title: a.nome }); break;
+      case 'album': navigate({ name: 'album', id: a.id, titulo: a.nome, capa: a.capa ?? null, artista: a.artista ?? null }); break;
       case 'artista': navigate({ name: 'artist', value: a.nome }); break;
       case 'amigo': navigate({ name: 'social', friendId: a.id }); break;
       case 'faixa': void usePlayer.getState().tocarMusica(a.faixa as Track, [a.faixa as Track], false, undefined, { tipo: 'prateleira', nome: 'Pinned' }); break;
@@ -199,7 +201,7 @@ async function tocarMisturaDoDia(): Promise<void> {
 
 function nomeDoAtalho(a: Atalho): string {
   switch (a.tipo) {
-    case 'playlist': case 'artista': case 'amigo': return a.nome;
+    case 'playlist': case 'artista': case 'amigo': case 'album': return a.nome;
     case 'faixa': return tituloDaFaixa(a.faixa as Track);
     case 'mistura-do-dia': return 'Daily mix';
   }
@@ -208,6 +210,7 @@ function nomeDoAtalho(a: Atalho): string {
 function subtituloDoAtalho(a: Atalho, online: ReadonlySet<string>): string {
   switch (a.tipo) {
     case 'playlist': return 'Playlist';
+    case 'album': return a.artista ? `Album · ${a.artista}` : 'Album';
     case 'artista': return 'Artist';
     case 'amigo': return online.has(a.id) ? 'Friend · Online' : 'Friend';
     case 'faixa': return `Song · ${displayArtist(a.faixa as Track)}`;
@@ -217,7 +220,7 @@ function subtituloDoAtalho(a: Atalho, online: ReadonlySet<string>): string {
 
 function capaDoAtalho(a: Atalho): string | null {
   switch (a.tipo) {
-    case 'playlist': case 'artista': return a.capa ?? null;
+    case 'playlist': case 'artista': case 'album': return a.capa ?? null;
     case 'faixa': return a.faixa.artworkUrl ?? (a.faixa.source === 'youtube' ? `https://i.ytimg.com/vi/${a.faixa.sourceId}/mqdefault.jpg` : null);
     default: return null;
   }
@@ -241,7 +244,7 @@ function Miniatura({ a, online }: { a: Atalho; online: boolean }) {
   }
   const capa = daLista ?? capaDoAtalho(a);
   const redondo = a.tipo === 'artista';
-  const icone = a.tipo === 'playlist' ? 'musical-notes' : a.tipo === 'artista' ? 'person' : 'musical-note';
+  const icone = a.tipo === 'playlist' ? 'musical-notes' : a.tipo === 'artista' ? 'person' : a.tipo === 'album' ? 'albums' : 'musical-note';
   return <View style={{ width: 32, height: 32, borderRadius: redondo ? 16 : 6, overflow: 'hidden', backgroundColor: COR.elevado, alignItems: 'center', justifyContent: 'center' }}>
     {capa ? (capaComBarras(capa)
       ? (() => { const m = molduraSemBarras(32); return <Image source={{ uri: capa }} style={{ position: 'absolute', width: m.largura, height: m.altura, left: m.esquerda, top: m.topo }} />; })()
@@ -250,8 +253,8 @@ function Miniatura({ a, online }: { a: Atalho; online: boolean }) {
   </View>;
 }
 
-type Filtro = 'tudo' | 'playlist' | 'faixa' | 'artista' | 'amigo';
-const FILTROS: [Filtro, string][] = [['tudo', 'All'], ['playlist', 'Playlists'], ['faixa', 'Songs'], ['artista', 'Artists'], ['amigo', 'Friends']];
+type Filtro = 'tudo' | 'playlist' | 'album' | 'faixa' | 'artista' | 'amigo';
+const FILTROS: [Filtro, string][] = [['tudo', 'All'], ['playlist', 'Playlists'], ['album', 'Albums'], ['faixa', 'Songs'], ['artista', 'Artists'], ['amigo', 'Friends']];
 /** Por categoria, sem pesquisa: o resto encontra-se escrevendo. */
 const POR_CATEGORIA = 40;
 
@@ -264,6 +267,8 @@ function EscolherAtalho({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
   const lista = useAtalhosDaLateral((s) => s.lista);
   const amigos = useSocial((s) => s.friends);
   const [texto, setTexto] = useState('');
+  // Os álbuns guardados (1/12): os mesmos da pasta Albums das Playlists.
+  const albuns = useAlbunsGuardados((s) => s.albuns);
   const [filtro, setFiltro] = useState<Filtro>('tudo');
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [faixas, setFaixas] = useState<Track[]>([]);
@@ -274,6 +279,7 @@ function EscolherAtalho({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
     let vivo = true;
     setTexto(''); setAviso('');
     void listPlaylists().then((p) => { if (vivo) setPlaylists(p); }).catch(() => {});
+    void carregarAlbunsGuardados();
     void lerFaixas(getLibrary).then((f) => { if (vivo) setFaixas(f); }).catch(() => {});
     return () => { vivo = false; };
   }, [aberto]);
@@ -289,6 +295,10 @@ function EscolherAtalho({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
     if (filtro === 'tudo' || filtro === 'playlist') {
       saida.push(...playlists.filter((p) => casa(p.name)).slice(0, POR_CATEGORIA)
         .map((p): Atalho => ({ tipo: 'playlist', id: p.id, nome: p.name, capa: p.artworks?.[0] ?? null })));
+    }
+    if (filtro === 'tudo' || filtro === 'album') {
+      saida.push(...albuns.filter((a) => casa(a.titulo, a.artista)).slice(0, POR_CATEGORIA)
+        .map((a): Atalho => ({ tipo: 'album', id: a.id, nome: a.titulo, capa: a.capa ?? null, artista: a.artista ?? null })));
     }
     if (filtro === 'tudo' || filtro === 'artista') {
       saida.push(...artistas.filter((g) => casa(g.nome)).slice(0, POR_CATEGORIA)
@@ -306,7 +316,7 @@ function EscolherAtalho({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
         })));
     }
     return saida;
-  }, [texto, filtro, playlists, artistas, amigos, faixas]);
+  }, [texto, filtro, playlists, albuns, artistas, amigos, faixas]);
 
   const alternar = (a: Atalho) => {
     const ok = useAtalhosDaLateral.getState().alternar(a);
@@ -316,7 +326,7 @@ function EscolherAtalho({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
   return (
     <Dialog open={aberto} title="Pin to sidebar" width={520} onClose={aoFechar}>
       <View style={{ paddingHorizontal: ESP.lg, gap: ESP.md }}>
-        <Field icon="search" placeholder="Playlists, songs, artists, friends" value={texto} onChangeText={setTexto} autoFocus />
+        <Field icon="search" placeholder="Playlists, albums, songs, artists, friends" value={texto} onChangeText={setTexto} autoFocus />
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
           {FILTROS.map(([id, nome]) => (
             <Pressable key={id} onPress={() => setFiltro(id)}

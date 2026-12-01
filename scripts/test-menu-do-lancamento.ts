@@ -58,7 +58,9 @@ caso('o cartão de um lançamento abre o menu no clique direito', () => {
 });
 caso('o que o menu faz é o mesmo da pré-visualização do álbum', () => {
   assert.match(home, /const faixasDe = async \(album: YtRecommendedPlaylist\): Promise<Track\[\]> =>/);
-  assert.match(home, /const faixas = await faixasDe\(album\);\n\s+if \(pedido !== pedidoDeAlbum\.current\) return;/, 'a pré-visualização usa as mesmas faixas');
+  // A página do álbum (1/12) e o menu leem as faixas pela mesma função.
+  assert.match(home, /\(await faixasDoDisco\(album\.id\)\)\.faixas;/, 'o menu usa as faixas do disco');
+  assert.match(readFileSync(new URL('../src/desktop/paginas/AlbumPage.web.tsx', import.meta.url), 'utf8'), /faixasDoDisco\(album\.id\)\.then/, 'e a página também');
   assert.match(home, /if \(modo === 'baralhar'\) await leitor\.playShuffled\(/, 'baralhar é o playShuffled (Fisher-Yates)');
 });
 caso('as pesquisas recentes só aparecem com a caixa em foco', () => {

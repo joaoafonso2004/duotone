@@ -87,13 +87,14 @@ caso('iPhone: a pasta à cabeça da grelha, o ecrã dos álbuns, o coração e o
   assert.match(artista, /album=\{albumAberto\}/);
 });
 
-caso('PC: a pasta, a rota, o coração no diálogo e o menu', () => {
+caso('PC: a pasta, a rota, o coração na página do álbum e o menu', () => {
   const playlists = ler('src/desktop/paginas/PlaylistPages.web.tsx');
   assert.match(playlists, /\{comPasta \? <PastaDosAlbuns albuns=\{albuns\} lado=\{ladoDoCartao\} onPress=\{\(\) => navigate\(\{ name: 'albuns' \}\)\} \/> : null\}/);
   assert.match(ler('src/desktop/rotas.ts'), /\| \{ name: 'albuns' \}/);
   assert.match(ler('src/navigation/RootNavigator.web.tsx'), /case 'albuns': page = <AlbunsGuardadosPage back=\{back\} \{\.\.\.common\} \/>/);
   const biblioteca = ler('src/desktop/paginas/BibliotecaPages.web.tsx');
-  assert.match(biblioteca, /\{eAlbumAberto \? <Button secondary marcado=\{albumGuardado\}/);
+  // O coração vive na página do álbum desde 1/12 (era a janela pequena).
+  assert.match(ler('src/desktop/paginas/AlbumPage.web.tsx'), /\{eDisco \? <Button secondary marcado=\{guardado\}/);
   assert.match(biblioteca, /guardado: eAlbumDoYouTubeMusic\(menu\.d\.id\) \? guardados\.has\(menu\.d\.id\) : undefined/);
   assert.match(ler('src/lib/voltarPara.ts'), /albuns: 'Albums'/);
 });

@@ -124,7 +124,7 @@ function AuraDaPlaylist({ capa }: { capa: string | null }) {
  * e a desfazer-se para baixo e para a direita. A mesma ideia das Liked Songs
  * (`Page lavagem`) e da cor do artista. Fica por trás e não rola, como a da `Page`.
  */
-function LavagemDaPlaylist({ capa }: { capa: string | null }) {
+export function LavagemDaPlaylist({ capa }: { capa: string | null }) {
   const cor = useCorDoAmbiente(capaParaLista(capa));
   if (!cor) return null;
   return <View {...marcar('lavagem-da-playlist', 'fundo-da-pagina')} pointerEvents="none" aria-hidden style={[styles.lavagemDaPlaylist,
