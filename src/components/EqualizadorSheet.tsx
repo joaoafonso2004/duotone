@@ -117,7 +117,7 @@ export function EqualizadorSheet({ visible, onClose }: { visible: boolean; onClo
       </Text>
       <View pointerEvents="none">
         <BarraVelocidade titulo="Speed" valor={velocidadePresa?.ritmo ?? 1} aoMudar={() => {}} />
-        <Equalizador ganhos={ganhos} aoMudar={() => {}} semPresets moldura />
+        <Equalizador ganhos={ganhos} aoMudar={() => {}} semPresets moldura soVer />
       </View>
     </BottomSheet>
   );

@@ -21,13 +21,80 @@
 
 /**
  * Dez controlos: prateleiras largas nas pontas e oito bandas de presença no
- * meio. A ordem é a da UI, não uma ordenação estrita por frequência: BASS é
- * uma região inteira, não um pico estreito em 32 Hz.
+ * meio. **Esta é a ordem dos ganhos** -- a que se guarda, a que se sincroniza e
+ * a do Swift (`DuotoneEq.frequencias`) --, e não a do ecrã: a prateleira de
+ * graves (105 Hz) vem antes do pico de 64 Hz. O ecrã mostra-as por frequência
+ * (`ORDEM_NO_ECRA`). Mudar esta ordem trocava os ganhos de todos os EQ guardados.
  */
 export const BANDAS: readonly number[] = [105, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 10000];
+/** Os ids de cada banda, na ordem dos ganhos. Já não se mostram (1/12, opção B):
+ * o ecrã diz a frequência (`BANDAS_NO_ECRA`). Ficam para o código e os testes. */
 export const ETIQUETAS_BANDAS: readonly string[] = [
   'BASS', 'SUB', 'PUNCH', 'WARM', 'BODY', 'MIDS', 'PRES', 'CLEAR', 'AIR', 'TREBLE',
 ];
+
+/**
+ * A ordem do ecrã (1/12, opção B de `docs/eq-iphone-maquete.html`): o índice
+ * no ecrã dá o índice da banda em `BANDAS`. Por frequência, da esquerda para a
+ * direita: 64 Hz, a prateleira de graves (105), 125 … 8k, e a de agudos (10k).
+ *
+ * Só muda o que se vê. Os ganhos continuam na ordem de `BANDAS`, e quem
+ * desenha lê `ganhos[ORDEM_NO_ECRA[i]]` na coluna `i`.
+ */
+export const ORDEM_NO_ECRA: readonly number[] = [1, 0, 2, 3, 4, 5, 6, 7, 8, 9];
+
+/** Os ganhos pela ordem do ecrã (para desenhar a onda). */
+export function ganhosNoEcra(ganhos: readonly number[]): Ganhos {
+  const g = normalizar(ganhos);
+  return ORDEM_NO_ECRA.map((b) => g[b]);
+}
+
+export type BandaNoEcra = {
+  /** O índice em `BANDAS` (e nos ganhos). */
+  banda: number;
+  /** A etiqueta por baixo da coluna: a frequência, curta ("64", "1k"). */
+  etiqueta: string;
+  /** As pontas são prateleiras: sobem tudo o que está para lá delas (◣ ◢). */
+  prateleira: 'graves' | 'agudos' | null;
+  /** O nome e a frequência, por cima da frase ("Below 105 Hz · Bass"). Também
+   * é o nome do deslizador para o leitor de ecrã. */
+  titulo: string;
+  /** O que a banda faz, numa linha. */
+  frase: string;
+};
+
+/** O símbolo de cada prateleira, colado à etiqueta: ◣105 e 10k◢. */
+export const SIMBOLO_DA_PRATELEIRA = { graves: '◣', agudos: '◢' } as const;
+
+/**
+ * As dez colunas, pela ordem do ecrã. Os textos são os que o João escolheu a
+ * 1/12; cada um tem a entrada em `src/i18n/fr.ts`.
+ */
+export const BANDAS_NO_ECRA: readonly BandaNoEcra[] = [
+  { banda: 1, etiqueta: '64', prateleira: null, titulo: '64 Hz · Sub',
+    frase: 'Sub-bass you feel more than hear.' },
+  { banda: 0, etiqueta: '105', prateleira: 'graves', titulo: 'Below 105 Hz · Bass',
+    frase: 'All the low end at once, from the kick to the bassline.' },
+  { banda: 2, etiqueta: '125', prateleira: null, titulo: '125 Hz · Punch',
+    frase: 'The thump of kick drums and basslines.' },
+  { banda: 3, etiqueta: '250', prateleira: null, titulo: '250 Hz · Body',
+    frase: 'Thickness in voices and guitars; too much sounds muddy.' },
+  { banda: 4, etiqueta: '500', prateleira: null, titulo: '500 Hz · Box',
+    frase: 'Midrange weight; turn down for a hollow, boxy sound.' },
+  { banda: 5, etiqueta: '1k', prateleira: null, titulo: '1 kHz · Vocals',
+    frase: 'The centre of voices and main instruments.' },
+  { banda: 6, etiqueta: '2k', prateleira: null, titulo: '2 kHz · Edge',
+    frase: 'Helps lyrics cut through; too much is tiring.' },
+  { banda: 7, etiqueta: '4k', prateleira: null, titulo: '4 kHz · Clarity',
+    frase: 'Crisp consonants and guitar bite.' },
+  { banda: 8, etiqueta: '8k', prateleira: null, titulo: '8 kHz · Brightness',
+    frase: 'Cymbals, hi-hats and “s” sounds; turn down if it hisses.' },
+  { banda: 9, etiqueta: '10k', prateleira: 'agudos', titulo: 'Above 10 kHz · Air',
+    frase: 'All the top end at once, shimmer and openness.' },
+];
+
+/** A frase de quando nenhuma banda está a ser tocada (iPhone). */
+export const FRASE_EM_REPOUSO = 'Touch a band to see what it does';
 
 /**
  * O limite em dB para cada lado.
@@ -262,11 +329,14 @@ export function perfilDe(ganhos: readonly number[]): Perfil | null {
  * largura, com as bandas a meio de dez colunas iguais -- a mesma grelha dos
  * deslizadores.
  *
- * **Não é a resposta do filtro** (essa é a `respostaDb`). A ordem das bandas
- * no ecrã não é a das frequências -- BASS vem antes de SUB --, e a curva real
- * não passaria pelos pontos que o dedo arrasta. Isto é um Catmull-Rom: passa
- * em todos os pontos e dobra suave entre eles, que é o que se lê como "a
- * forma do som". Antes do primeiro ponto e depois do último fica direita.
+ * **Não é a resposta do filtro** (essa é a `respostaDb`): as pontas são
+ * prateleiras e a 105 Hz fica ao lado dos 125, por isso a curva real não
+ * passaria pelos pontos que o dedo arrasta. Isto é um Catmull-Rom: passa em
+ * todos os pontos e dobra suave entre eles, que é o que se lê como "a forma do
+ * som". Antes do primeiro ponto e depois do último fica direita.
+ *
+ * Recebe os ganhos na ordem de `BANDAS` e desenha-os pela do ecrã
+ * (`ORDEM_NO_ECRA`, 1/12): a coluna `i` passa em `ganhos[ORDEM_NO_ECRA[i]]`.
  *
  * Presa dentro da caixa: entre dois vizinhos muito diferentes o Catmull-Rom
  * passa um pouco do mais alto, e não pode sair por cima dos deslizadores.
@@ -276,7 +346,7 @@ export function ondaDoEqualizador(
   largura: number,
   altura: number,
 ): (x: number) => number {
-  const g = normalizar(ganhos);
+  const g = ganhosNoEcra(ganhos);
   const n = g.length;
   const coluna = largura / n;
   const ys = g.map((v) => (1 - (v + GANHO_MAXIMO) / (GANHO_MAXIMO * 2)) * altura);

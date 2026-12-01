@@ -2,10 +2,10 @@ import {AdjustmentSyncStatus} from '../components/AdjustmentSyncStatus';
 import { useAdjustmentSync } from '../state/trackAdjustments';
 import { useConnectivity } from '../state/connectivity';
 import {SelectionPill} from '../components/SelectionPill';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import {
-  BANDAS, ETIQUETAS_BANDAS, GANHO_MAXIMO, chaveDaFaixa, normalizar, ondaDoEqualizador, PERFIS, PLANO, type Ganhos,
+  BANDAS_NO_ECRA, GANHO_MAXIMO, SIMBOLO_DA_PRATELEIRA, chaveDaFaixa, normalizar, ondaDoEqualizador, PERFIS, PLANO, type Ganhos,
 } from '../lib/equalizer';
 import {
   criarPreset, limparNome, novoIdDePreset, podeGuardarComoPreset, presetDosGanhos, presetsVisiveis,
@@ -21,6 +21,8 @@ import { useEdicaoDoPreset } from '../hooks/useEdicaoDoPreset';
 import { avisarFeito } from '../lib/avisoDeRemocao';
 import { COR, ESP, ESTADO, RAIO, TIPO } from './tokens.web';
 import { Button, Field } from './ui.web';
+
+const { createPortal } = require('react-dom') as { createPortal: (filho: React.ReactNode, onde: Element) => React.ReactElement };
 
 /**
  * O painel do equalizador: os presets, a curva das dez bandas e a velocidade,
@@ -50,20 +52,77 @@ export const pillPalette={fill:COR.metalSuave,text:COR.texto,muted:COR.textoMedi
 const METAL = 'radial-gradient(circle at 35% 30%, #fff, #C9CBD1 60%, #8E9199)';
 /** Uma ação em texto, como o Save e o Clear da fila. */
 const textoDeAcao = { ...TIPO.corpo, fontSize: 13, fontWeight: '600', color: COR.textoMedio } as any;
-const nomeDaBanda = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 const comSinal = (v: number) => (v > 0 ? `+${v}` : String(v));
 /** A altura de um ganho no gráfico: +12 em cima, -12 em baixo. */
 const alturaDe = (v: number) => FOLGA + (1 - (v + GANHO_MAXIMO) / (GANHO_MAXIMO * 2)) * UTIL;
+/** O balão do que a banda faz: a largura, e quanto fica longe da etiqueta. */
+const LARGURA_DO_BALAO = 250;
+const AFASTAMENTO_DO_BALAO = 10;
+/** A altura que se conta para o virar para cima quando não cabe por baixo. */
+const ALTURA_PREVISTA_DO_BALAO = 84;
+const ID_DO_BALAO = 'duotone-eq-balao';
+
+type PosicaoDoBalao = { x: number; y: number; seta: number; emCima: boolean };
+
+/**
+ * Onde fica o balão (1/12): por baixo da etiqueta da banda, centrado nela e
+ * preso dentro da janela; se não couber por baixo, por cima da curva. A seta
+ * aponta sempre para o meio da coluna, mesmo com o balão encostado a um lado.
+ */
+function posicaoDoBalao(etiqueta: DOMRect, curva: DOMRect): PosicaoDoBalao {
+  const margem = 8;
+  const centro = etiqueta.left + etiqueta.width / 2;
+  const x = Math.max(margem, Math.min(window.innerWidth - LARGURA_DO_BALAO - margem, centro - LARGURA_DO_BALAO / 2));
+  const emCima = etiqueta.bottom + AFASTAMENTO_DO_BALAO + ALTURA_PREVISTA_DO_BALAO > window.innerHeight;
+  return {
+    x,
+    y: emCima ? curva.top - AFASTAMENTO_DO_BALAO : etiqueta.bottom + AFASTAMENTO_DO_BALAO,
+    seta: centro - x,
+    emCima,
+  };
+}
 
 function CurvaDoEqualizador({ ganhos, aoMudarBanda }: {
   ganhos: readonly number[];
   aoMudarBanda: (banda: number, valor: number) => void;
 }) {
-  // A banda com o rato, o foco ou o arrasto: é a que mostra o valor.
+  // A COLUNA (no ecrã) com o rato, o foco ou o arrasto: é a que mostra o
+  // valor e o balão. As colunas vão por frequência (`BANDAS_NO_ECRA`); a banda
+  // de cada uma, nos ganhos, é `coluna.banda`.
   const [ativa, setAtiva] = useState<number | null>(null);
   const aArrastar = useRef<number | null>(null);
   const mudar = useRef(aoMudarBanda);
   mudar.current = aoMudarBanda;
+  const curvaRef = useRef<HTMLDivElement | null>(null);
+  const rotulosRef = useRef<HTMLDivElement | null>(null);
+  const [balao, setBalao] = useState<PosicaoDoBalao | null>(null);
+
+  // O balão vive no `body` (como as legendas do useDicas.web.ts): nenhum
+  // cartão com `overflow` o corta, e não fica por baixo do que vem a seguir.
+  // Mede-se ao mudar de coluna; ao rolar o que contém a curva, esconde-se até
+  // o rato voltar a entrar. Só esse: a letra que rola sozinha atrás do diálogo
+  // não pode apagar o balão de quem está com o rato numa banda.
+  useLayoutEffect(() => {
+    const etiqueta = ativa === null ? null : rotulosRef.current?.children[ativa];
+    if (!etiqueta || !curvaRef.current) { setBalao(null); return; }
+    setBalao(posicaoDoBalao(etiqueta.getBoundingClientRect(), curvaRef.current.getBoundingClientRect()));
+  }, [ativa]);
+  useEffect(() => {
+    if (ativa === null) return;
+    const aoRolar = (e: Event) => {
+      const curva = curvaRef.current;
+      const alvo = e.target as Node | null;
+      if (!curva || !alvo?.contains?.(curva) || aArrastar.current !== null) return;
+      setAtiva(null);
+    };
+    const aoSair = () => { if (aArrastar.current === null) setAtiva(null); };
+    document.addEventListener('scroll', aoRolar, true);
+    window.addEventListener('blur', aoSair);
+    return () => {
+      document.removeEventListener('scroll', aoRolar, true);
+      window.removeEventListener('blur', aoSair);
+    };
+  }, [ativa]);
 
   const { linha, area } = useMemo(() => {
     const y = ondaDoEqualizador(ganhos, LARGURA_DO_DESENHO, UTIL);
@@ -73,7 +132,7 @@ function CurvaDoEqualizador({ ganhos, aoMudarBanda }: {
     return { linha: d, area: `${d}L${LARGURA_DO_DESENHO},${zero} L0,${zero} Z` };
   }, [ganhos]);
 
-  const arrastar = (e: any, banda: number) => {
+  const arrastar = (e: any, banda: number, coluna: number) => {
     e.preventDefault?.();
     const r = e.currentTarget.getBoundingClientRect();
     const mover = (ev: any) => {
@@ -83,11 +142,13 @@ function CurvaDoEqualizador({ ganhos, aoMudarBanda }: {
       // Em cima é +12, em baixo é −12, de meio em meio dB.
       mudar.current(banda, Math.round((1 - f * 2) * GANHO_MAXIMO * 2) / 2);
     };
-    aArrastar.current = banda;
-    setAtiva(banda);
+    aArrastar.current = coluna;
+    setAtiva(coluna);
     mover(e);
-    const largar = () => {
+    const largar = (ev: any) => {
       aArrastar.current = null;
+      // Largado fora da curva: o balão e o valor não ficam presos no ecrã.
+      if (!curvaRef.current?.contains(ev?.target as Node)) setAtiva(null);
       window.removeEventListener('mousemove', mover);
       window.removeEventListener('mouseup', largar);
     };
@@ -95,9 +156,11 @@ function CurvaDoEqualizador({ ganhos, aoMudarBanda }: {
     window.addEventListener('mouseup', largar);
   };
 
+  const colunaAtiva = ativa === null ? null : BANDAS_NO_ECRA[ativa] ?? null;
+
   return (
     <View>
-      <div style={{ position: 'relative', height: ALTURA } as any}>
+      <div ref={curvaRef} style={{ position: 'relative', height: ALTURA } as any}>
         <svg aria-hidden viewBox={`0 0 ${LARGURA_DO_DESENHO} ${ALTURA}`} preserveAspectRatio="none" width="100%" height={ALTURA}
           style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' } as any}>
           {/* O zero: uma só linha a atravessar as dez bandas. */}
@@ -107,26 +170,29 @@ function CurvaDoEqualizador({ ganhos, aoMudarBanda }: {
           <path d={linha} fill="none" stroke={COR.texto} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         </svg>
         <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, display: 'flex' } as any}>
-          {BANDAS.map((hz, i) => {
-            const valor = ganhos[i] ?? 0;
+          {BANDAS_NO_ECRA.map((coluna, i) => {
+            const banda = coluna.banda;
+            const valor = ganhos[banda] ?? 0;
             const y = alturaDe(valor);
             const acesa = ativa === i;
             return (
               <div
-                key={hz}
+                key={coluna.etiqueta}
                 role="slider"
-                aria-label={`${ETIQUETAS_BANDAS[i]} band`}
+                aria-label={coluna.titulo}
+                aria-describedby={acesa ? ID_DO_BALAO : undefined}
                 aria-valuemin={-GANHO_MAXIMO}
                 aria-valuemax={GANHO_MAXIMO}
                 aria-valuenow={valor}
                 aria-valuetext={`${comSinal(valor)} dB`}
                 tabIndex={0}
                 onKeyDown={(e: any) => {
-                  if (e.key === 'ArrowUp') { e.preventDefault(); aoMudarBanda(i, Math.min(GANHO_MAXIMO, valor + 0.5)); }
-                  if (e.key === 'ArrowDown') { e.preventDefault(); aoMudarBanda(i, Math.max(-GANHO_MAXIMO, valor - 0.5)); }
+                  if (e.key === 'ArrowUp') { e.preventDefault(); aoMudarBanda(banda, Math.min(GANHO_MAXIMO, valor + 0.5)); }
+                  if (e.key === 'ArrowDown') { e.preventDefault(); aoMudarBanda(banda, Math.max(-GANHO_MAXIMO, valor - 0.5)); }
+                  if (e.key === 'Escape' && aArrastar.current === null) setAtiva(null);
                 }}
-                onDoubleClick={() => aoMudarBanda(i, 0)}
-                onMouseDown={(e: any) => arrastar(e, i)}
+                onDoubleClick={() => aoMudarBanda(banda, 0)}
+                onMouseDown={(e: any) => arrastar(e, banda, i)}
                 onMouseEnter={() => { if (aArrastar.current === null) setAtiva(i); }}
                 onMouseLeave={() => { if (aArrastar.current === null) setAtiva(null); }}
                 onFocus={() => setAtiva(i)}
@@ -151,14 +217,39 @@ function CurvaDoEqualizador({ ganhos, aoMudarBanda }: {
           })}
         </div>
       </div>
-      <View style={{ flexDirection: 'row', marginTop: 2 }}>
-        {BANDAS.map((hz, i) => (
-          <Text key={hz} numberOfLines={1} style={[TIPO.legenda, { flex: 1, textAlign: 'center',
-            color: ativa === i ? COR.texto : COR.textoMedio, fontWeight: ativa === i ? '600' : '400' }]}>
-            {nomeDaBanda(ETIQUETAS_BANDAS[i]!)}
-          </Text>
+      {/* As frequências (1/12, opção B), com ◣/◢ nas prateleiras. Passar o
+          rato numa também abre o balão: é aí que os olhos procuram o nome. */}
+      <div ref={rotulosRef} style={{ display: 'flex', marginTop: 2 } as any}>
+        {BANDAS_NO_ECRA.map((coluna, i) => (
+          <div
+            key={coluna.etiqueta}
+            aria-hidden
+            onMouseEnter={() => { if (aArrastar.current === null) setAtiva(i); }}
+            onMouseLeave={() => { if (aArrastar.current === null) setAtiva(null); }}
+            style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'center', cursor: 'default' } as any}
+          >
+            <Text numberOfLines={1} style={[TIPO.legenda, { textAlign: 'center', fontVariant: ['tabular-nums'],
+              color: ativa === i ? COR.texto : COR.textoMedio, fontWeight: ativa === i ? '600' : '400' }]}>
+              {coluna.prateleira === 'graves' ? <Text style={{ color: COR.textoFraco }}>{SIMBOLO_DA_PRATELEIRA.graves}</Text> : null}
+              {coluna.etiqueta}
+              {coluna.prateleira === 'agudos' ? <Text style={{ color: COR.textoFraco }}>{SIMBOLO_DA_PRATELEIRA.agudos}</Text> : null}
+            </Text>
+          </div>
         ))}
-      </View>
+      </div>
+      {colunaAtiva && balao && typeof document !== 'undefined' ? createPortal(
+        <div
+          id={ID_DO_BALAO}
+          role="tooltip"
+          data-dt="eq-balao"
+          data-em-cima={balao.emCima ? '' : undefined}
+          style={{ left: balao.x, top: balao.y, width: LARGURA_DO_BALAO, ['--seta' as any]: `${balao.seta}px` } as any}
+        >
+          <b>{colunaAtiva.titulo}</b>
+          <span>{colunaAtiva.frase}</span>
+        </div>,
+        document.body,
+      ) : null}
     </View>
   );
 }

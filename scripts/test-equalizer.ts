@@ -1,6 +1,7 @@
 import {
   aoTocar,
   BANDAS,
+  BANDAS_NO_ECRA,
   chaveDaFaixa,
   CHAVE_DO_PADRAO,
   compensacaoDb,
@@ -10,12 +11,14 @@ import {
   ETIQUETAS_BANDAS,
   fundirAjustes,
   GANHO_MAXIMO,
+  ganhosNoEcra,
   ganhosPorOmissao,
   guardar,
   MAX_FAIXAS,
   migrarCurvaAntiga,
   normalizar,
   ondaDoEqualizador,
+  ORDEM_NO_ECRA,
   padraoGuardado,
   perfilDe,
   perfilPorId,
@@ -38,8 +41,44 @@ console.log('\nas bandas');
 check('sao dez', BANDAS.length === 10);
 check('as pontas sao shelves de bass e treble',
   BANDAS[0] === 105 && TIPOS[0] === 'lowshelf' && BANDAS[9] === 10000 && TIPOS[9] === 'highshelf');
-check('a UI usa nomes perceptivos em vez de frequencias',
+// A ordem dos ganhos nao muda (1/12, opcao B): e a do Swift e a de tudo o que
+// esta guardado. So o ecra passa a ir por frequencia.
+check('os ids das bandas continuam na ordem dos ganhos',
   ETIQUETAS_BANDAS.join(',') === 'BASS,SUB,PUNCH,WARM,BODY,MIDS,PRES,CLEAR,AIR,TREBLE');
+check('a ordem dos ganhos e a de sempre',
+  BANDAS.join(',') === '105,64,125,250,500,1000,2000,4000,8000,10000');
+
+console.log('\no ecra, por frequencia (1/12)');
+check('o mapa do ecra passa por cada banda uma vez',
+  ORDEM_NO_ECRA.length === BANDAS.length && [...ORDEM_NO_ECRA].sort((a, b) => a - b).join(',') === '0,1,2,3,4,5,6,7,8,9');
+check('64 Hz primeiro, depois a prateleira de graves, e o resto como estava',
+  ORDEM_NO_ECRA.join(',') === '1,0,2,3,4,5,6,7,8,9');
+check('da esquerda para a direita, a frequencia sobe',
+  ORDEM_NO_ECRA.every((b, i) => i === 0 || BANDAS[b] > BANDAS[ORDEM_NO_ECRA[i - 1]]));
+check('as colunas sao as do mapa', BANDAS_NO_ECRA.length === 10 && BANDAS_NO_ECRA.every((c, i) => c.banda === ORDEM_NO_ECRA[i]));
+check('as etiquetas sao as frequencias',
+  BANDAS_NO_ECRA.map((c) => c.etiqueta).join(',') === '64,105,125,250,500,1k,2k,4k,8k,10k');
+check('as etiquetas batem com as frequencias dos filtros',
+  BANDAS_NO_ECRA.every((c) => {
+    const hz = c.etiqueta.endsWith('k') ? Number(c.etiqueta.slice(0, -1)) * 1000 : Number(c.etiqueta);
+    return hz === BANDAS[c.banda];
+  }));
+check('so as pontas sao prateleiras, e batem com os filtros',
+  BANDAS_NO_ECRA.every((c) => c.prateleira === (TIPOS[c.banda] === 'lowshelf' ? 'graves' : TIPOS[c.banda] === 'highshelf' ? 'agudos' : null)));
+check('a prateleira de graves e a segunda, a de agudos a ultima',
+  BANDAS_NO_ECRA[1].prateleira === 'graves' && BANDAS_NO_ECRA[9].prateleira === 'agudos');
+check('cada coluna diz o nome e o que faz',
+  BANDAS_NO_ECRA.every((c) => / · [A-Z][a-z]+$/.test(c.titulo) && c.frase.length > 10 && c.frase.length <= 60),
+  BANDAS_NO_ECRA.filter((c) => c.frase.length > 60).map((c) => c.titulo).join(', '));
+check('os nomes sao os escolhidos',
+  BANDAS_NO_ECRA.map((c) => c.titulo.split(' · ')[1]).join(',') === 'Sub,Bass,Punch,Body,Box,Vocals,Edge,Clarity,Brightness,Air');
+check('as prateleiras dizem que apanham tudo para la',
+  BANDAS_NO_ECRA[1].titulo.startsWith('Below 105 Hz') && BANDAS_NO_ECRA[9].titulo.startsWith('Above 10 kHz'));
+{
+  const g = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  check('os ganhos no ecra seguem o mapa', ganhosNoEcra(g).join(',') === '2,1,3,4,5,6,7,8,9,10');
+  check('e o original nao se mexe', g.join(',') === '1,2,3,4,5,6,7,8,9,10');
+}
 
 console.log('\nnormalizar');
 check('o plano sao dez zeros', PLANO.length === 10 && ePlano(PLANO));
@@ -286,9 +325,12 @@ check('e uma edicao antiga nao ressuscita',
   const largura = 340, altura = 150, coluna = largura / BANDAS.length;
   const ganhos = [4.5, 0, 6, 0, -20, 20, 0, 0, 0, 5.5];
   const onda = ondaDoEqualizador(ganhos, largura, altura);
-  const noPonto = ganhos.every((g, i) =>
-    Math.abs(onda((i + 0.5) * coluna) - (1 - (g + GANHO_MAXIMO) / (GANHO_MAXIMO * 2)) * altura) < 1e-6);
-  check('a onda passa em todos os pontos das bandas', noPonto);
+  // Pela ordem do ecra: a coluna i passa no ganho da banda ORDEM_NO_ECRA[i].
+  const noPonto = ORDEM_NO_ECRA.every((b, i) =>
+    Math.abs(onda((i + 0.5) * coluna) - (1 - (ganhos[b] + GANHO_MAXIMO) / (GANHO_MAXIMO * 2)) * altura) < 1e-6);
+  check('a onda passa em todos os pontos das bandas, pela ordem do ecra', noPonto);
+  check('a primeira coluna e a dos 64 Hz, nao a prateleira',
+    Math.abs(onda(coluna / 2) - altura / 2) < 1e-6 && Math.abs(onda(1.5 * coluna) - (1 - (4.5 + GANHO_MAXIMO) / (GANHO_MAXIMO * 2)) * altura) < 1e-6);
   let dentro = true;
   for (let x = -10; x <= largura + 10; x += 0.5) {
     const y = onda(x);

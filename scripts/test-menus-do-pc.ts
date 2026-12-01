@@ -60,10 +60,23 @@ caso('as dez bandas são uma curva, desenhada pela mesma onda do iPhone', () => 
   assert.match(eq, /strokeDasharray="2 5" vectorEffect="non-scaling-stroke"/, 'uma só linha do zero');
 });
 caso('cada banda continua a ser um slider: arrasto na vertical, setas de meio dB, duplo clique a zero', () => {
-  assert.match(eq, /role="slider"\n\s+aria-label=\{`\$\{ETIQUETAS_BANDAS\[i\]\} band`\}/);
-  assert.match(eq, /if \(e\.key === 'ArrowUp'\) \{ e\.preventDefault\(\); aoMudarBanda\(i, Math\.min\(GANHO_MAXIMO, valor \+ 0\.5\)\); \}/);
-  assert.match(eq, /onDoubleClick=\{\(\) => aoMudarBanda\(i, 0\)\}/);
+  // Por ordem de frequência (1/12, opção B): a coluna escreve o ganho da SUA banda.
+  assert.match(eq, /\{BANDAS_NO_ECRA\.map\(\(coluna, i\) => \{\n\s+const banda = coluna\.banda;\n\s+const valor = ganhos\[banda\] \?\? 0;/);
+  assert.match(eq, /role="slider"\n\s+aria-label=\{coluna\.titulo\}\n\s+aria-describedby=\{acesa \? ID_DO_BALAO : undefined\}/);
+  assert.match(eq, /if \(e\.key === 'ArrowUp'\) \{ e\.preventDefault\(\); aoMudarBanda\(banda, Math\.min\(GANHO_MAXIMO, valor \+ 0\.5\)\); \}/);
+  assert.match(eq, /onDoubleClick=\{\(\) => aoMudarBanda\(banda, 0\)\}/);
   assert.match(eq, /mudar\.current\(banda, Math\.round\(\(1 - f \* 2\) \* GANHO_MAXIMO \* 2\) \/ 2\);/);
+  assert.doesNotMatch(eq, /ETIQUETAS_BANDAS/, 'as etiquetas são as frequências, não BASS/SUB/PUNCH');
+});
+caso('as etiquetas são as frequências, e o balão diz o que cada banda faz', () => {
+  assert.match(eq, /\{coluna\.prateleira === 'graves' \? <Text style=\{\{ color: COR\.textoFraco \}\}>\{SIMBOLO_DA_PRATELEIRA\.graves\}<\/Text> : null\}\n\s+\{coluna\.etiqueta\}/);
+  assert.match(eq, /<b>\{colunaAtiva\.titulo\}<\/b>\n\s+<span>\{colunaAtiva\.frase\}<\/span>/);
+  assert.match(eq, /role="tooltip"\n\s+data-dt="eq-balao"/, 'o balão é uma marca com regra na casca, sem className');
+  assert.match(eq, /document\.body,\n\s+\) : null\}/, 'no body, para nenhum cartão o cortar');
+  assert.doesNotMatch(eq, /className/);
+  const casca = ler('src/desktop/casca.web.tsx');
+  assert.match(casca, /\[data-dt~="eq-balao"\]\{ position: fixed; z-index: 2147483000; pointer-events: none;/);
+  assert.match(casca, /\[data-dt~="eq-balao"\]::before\{[^}]*left: var\(--seta, 50%\)/, 'a seta aponta para a coluna');
 });
 caso('tudo numa vista: sem abas, a velocidade numa linha por baixo da curva, e um só rodapé', () => {
   assert.doesNotMatch(eq, /Tab|aba ===|setAba/, 'o João: "tudo numa aba e não em abas separadas"');

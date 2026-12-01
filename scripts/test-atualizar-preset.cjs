@@ -83,6 +83,8 @@ for (const plataforma of ['ios', 'windows']) {
     '../state/trackAdjustments': { useAdjustmentSync: (f) => f({ status: 'saved' }) }, '../state/connectivity': { useConnectivity: (f) => f({ offline: false }) },
     './RecomendadoDoEq.web': { EscolhaDoModelo: 'Modelo', LinhaDoRecomendado: 'Recomendado' }, './BarraVelocidade.web': { BarraVelocidade: 'Velocidade' },
     './tokens.web': { COR: {}, ESP: {}, ESTADO: {}, RAIO: {}, TIPO: {} }, './ui.web': { Button: 'Button', Field: 'Input', ui: {} },
+    // O balão do que cada banda faz vai para o body por um portal (1/12).
+    'react-dom': { createPortal: (filho) => filho },
   });
   const iphone = carregar('src/components/EqualizadorSheet.tsx', {
     ...comuns, './AdjustmentSyncStatus': { AdjustmentSyncStatus: 'Sync' }, '@expo/vector-icons/Ionicons': 'Icon',
