@@ -24,7 +24,13 @@ assert.equal((yt.match(/if \(eMix\(id\)\) \{/g) ?? []).length, 1, 'a leitura rec
 assert.match(yt, /const editorial = id\.startsWith\('RDCLAK5uy_'\);/);
 // Todas pelo YouTube Music primeiro (30/9, grátis); a Data API só quando ele
 // falha ou não chega ao fim de uma lista de pessoas.
-assert.match(yt, /const key = `playlist:ytm:v1:\$\{id\}`;/);
+// v2 (1/12): com a duração e os artistas de um álbum.
+assert.match(yt, /const key = `playlist:ytm:v2:\$\{id\}`;/);
+// O álbum: o artista do cabeçalho nas músicas sem artista, registado, e a duração.
+const ytm = readFileSync(new URL('../src/api/ytMusic.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+assert.match(ytm, /const doAlbum = id\.startsWith\('OLAK5uy_'\) \? pagina\.artista : null;/);
+assert.match(ytm, /if \(nomes\.length\) registarArtistasDoVideo\(c\.videoId, nomes\);/);
+assert.match(ytm, /durationSeconds: c\.duracaoSec,/);
 assert.match(yt, /const lida = await lerPlaylistPeloYtMusic\(id\);\n\s+if \(lida\?\.itens\.length && \(lida\.completa \|\| editorial\)\) \{/);
 
 console.log('Importar playlist do YouTube: passou.');

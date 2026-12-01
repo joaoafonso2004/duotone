@@ -82,7 +82,7 @@ export function AlbumScreen({ route }: Props) {
       if (res.title && !p.titulo) setTitulo(res.title.replace(/^(Album|Single|EP)\s+[-–]\s+/i, ''));
       setFaixas(res.items.map((i) => ({
         source: 'youtube' as const, sourceId: i.videoId, title: i.title,
-        artist: extractArtist(i.title, i.channel || null), album: null, artworkUrl: i.thumbnail, durationSeconds: null,
+        artist: extractArtist(i.title, i.channel || null), album: null, artworkUrl: i.thumbnail, durationSeconds: i.durationSeconds ?? null,
       })));
     }).catch((e) => {
       if (!vivo) return;

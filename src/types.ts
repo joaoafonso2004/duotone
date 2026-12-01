@@ -58,4 +58,6 @@ export interface YtPlaylistItem {
   title: string;
   channel: string;
   thumbnail: string | null;
+  /** A duração que o YouTube Music dá (1/12: era deitada fora, e um álbum mostrava "—"). */
+  durationSeconds?: number | null;
 }

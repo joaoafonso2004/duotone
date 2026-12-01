@@ -508,5 +508,21 @@ console.log('\no artista e o título no sítio certo');
   eq('os do YouTube Music ganham ao título', artistasDaFaixa({ source: 'youtube', sourceId: 'vid-lista', title: 'Kodak Black - Endless Nights', artist: 'Kodak Black' } as any, aprenderVocabulario([])).join(' | '), 'Kodak Black | Gunna | Roddy Ricch');
 }
 
+{
+  console.log('\num álbum com títulos em duas línguas (1/12, "Farewell Concert" dos Folk Crusaders)');
+  const voc = aprenderVocabulario([]);
+  const kitsune = { source: 'youtube', sourceId: 'pezBejT0Yys', title: 'きつね (Live at Osaka Festival Hall 1968) - Kitsune (Live at Osaka Festival Hall 1968)', artist: 'The Folk Crusaders' };
+  eq('o mesmo parêntese dos dois lados: o traço não é "Artista - Música"', displayArtist(kitsune, voc), 'The Folk Crusaders');
+  eq('e o título fica inteiro', tituloDaFaixa(kitsune, voc), kitsune.title);
+  // Guardada antes, com o japonês no campo do artista: os artistas do YouTube Music
+  // do vídeo (registados ao ler o álbum) ganham ao que o título dava.
+  const guardada = { ...kitsune, sourceId: 'DALeT7ctqKM', title: 'ヨルダン河 (Live at Osaka Festival Hall 1968) - Jordan\'s River (Live at Osaka Festival Hall 1968)', artist: 'ヨルダン河 (Live at Osaka Festival Hall 1968)' };
+  check('sem o YouTube Music, ainda o japonês (o que estava guardado)', displayArtist(guardada, aprenderVocabulario([])) !== 'The Folk Crusaders');
+  registarArtistasDoVideo('DALeT7ctqKM', ['The Folk Crusaders']);
+  eq('com os artistas do vídeo, o artista certo', displayArtist(guardada, aprenderVocabulario([])), 'The Folk Crusaders');
+  // Um parêntese diferente de cada lado não é um título em duas línguas.
+  eq('"Artista (x) - Música (y)" continua a separar', displayArtist({ source: 'youtube', title: 'Isak (BR) - Max Win (Official Video)', artist: 'Uploads' }, voc), 'Isak (BR)');
+}
+
 console.log(mau === 0 ? '\n  Todos os casos passaram.\n' : `\n  ${mau} caso(s) a falhar.\n`);
 process.exit(mau === 0 ? 0 : 1);

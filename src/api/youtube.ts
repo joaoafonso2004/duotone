@@ -233,7 +233,8 @@ export async function searchYouTubePlaylists(
 
 export async function fetchYouTubePlaylistById(id: string): Promise<YtPlaylistImport> {
   const editorial = id.startsWith('RDCLAK5uy_');
-  const key = `playlist:ytm:v1:${id}`;
+  // v2 (1/12): as de antes não tinham a duração nem os artistas de um álbum.
+  const key = `playlist:ytm:v2:${id}`;
   // Só a chave de agora (10/11): a antiga (`playlist:v2:`, da Data API) deixou de
   // se escrever a 30/9 e vale um dia, por isso pedi-la era sempre um pedido sem
   // resposta, um por cada playlist ou álbum aberto.

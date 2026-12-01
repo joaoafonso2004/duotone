@@ -187,6 +187,19 @@ function semSufixoDeVersao(s: string): string {
   return saida || s.trim();
 }
 
+/**
+ * Um título em duas línguas (1/12): "きつね (Live at Osaka Festival Hall 1968) -
+ * Kitsune (Live at Osaka Festival Hall 1968)", o original e a tradução com O MESMO
+ * parêntese no fim. Nenhum dos lados é o artista: o traço não é "Artista - Música".
+ */
+function tituloEmDuasLinguas(texto: string): boolean {
+  const lados = separarNoTraco(texto);
+  if (!lados) return false;
+  const fim = (s: string) => s.match(/\s*[([]([^()[\]]{3,})[)\]]\s*$/)?.[1]?.trim().toLowerCase() ?? null;
+  const a = fim(lados[0]);
+  return !!a && a === fim(lados[1]);
+}
+
 /** O que vem depois de um " | " num lado do traço: "Rizky Febian, Adrian Khalif | Lirik Lagu". */
 function semCauda(s: string): string {
   return s.replace(/\s+\|{1,2}\s.*$/, '').trim() || s.trim();
@@ -636,7 +649,7 @@ function extrairBruto(
   // O número de faixa sai antes de tudo: é numeração de um rip, não nome.
   const limpo = title ? limparPrefixoDeUpload(title).replace(NUMERO_DE_FAIXA_RE, '') : null;
   if (limpo) {
-    const lados = separarNoTraco(limpo);
+    const lados = tituloEmDuasLinguas(limpo) ? null : separarNoTraco(limpo);
     const m = lados ? [limpo, lados[0], lados[1]] as const : null;
     if (m) {
       const inteiraAEsquerda = clean(m[1]);
@@ -712,8 +725,9 @@ function extrairBruto(
     if (encontrado && !eAMusicaDoCanal(encontrado, semConvidados, channel, vocabulario)) return encontrado;
   }
 
-  // 4) Variante comum sem espaços em volta do traço: `Artista-Música`.
-  if (limpo) {
+  // 4) Variante comum sem espaços em volta do traço: `Artista-Música`. Não num
+  // título em duas línguas: lá o traço não separa artista nenhum.
+  if (limpo && !tituloEmDuasLinguas(limpo)) {
     const antesDoTraco = artistaAntesDeTracoColado(limpo, channel, vocabulario);
     if (antesDoTraco) return antesDoTraco;
   }
@@ -954,7 +968,22 @@ function calcularArtista(
     const nome = artistaPrincipal(clean(t.artist ?? ''));
     return canonizar(nome, vocabulario) ?? nome ?? t.artist ?? 'Unknown artist';
   }
-  return extractArtist(t.title, t.artist, vocabulario) ?? t.artist ?? 'Unknown artist';
+  const doTitulo = extractArtist(t.title, t.artist, vocabulario) ?? t.artist ?? 'Unknown artist';
+  // Os artistas que o YouTube Music deu a ESTE vídeo (1/12): se o artista saiu do
+  // PRÓPRIO título e não é nenhum deles, o título enganou (um título em duas
+  // línguas, um ao contrário que nada denunciava), e ganha o primeiro deles. Um
+  // nome que não está no título (o canal de quem fez upload) fica, como a 11/10.
+  const id = (t as { sourceId?: string }).sourceId;
+  const doVideo = id ? artistasDosVideos.get(id) : undefined;
+  const chaveDoTitulo = chaveDeArtista(doTitulo);
+  if (doVideo && (!chaveDoTitulo || ` ${chaveDeArtista(t.title)} `.includes(` ${chaveDoTitulo} `))) {
+    const nomes = doVideo.split(' & ');
+    const chaves = nomes.map(chaveDeArtista);
+    if (!artistasDoNome(doTitulo, vocabulario).some((n) => chaves.includes(chaveDeArtista(n)))) {
+      return canonizar(nomes[0]!, vocabulario) ?? nomes[0]!;
+    }
+  }
+  return doTitulo;
 }
 
 /**

@@ -123,6 +123,11 @@ export async function lerPlaylistPeloYtMusic(id: string): Promise<{
   if (!primeira) return null;
   let pagina = lerPaginaDaPlaylist(primeira);
   const titulo = pagina.titulo;
+  // Num álbum (`OLAK5uy_`) as músicas do artista dele não trazem artista: é o do
+  // cabeçalho (1/12, "Farewell Concert" dos Folk Crusaders, de títulos "きつね (…) -
+  // Kitsune (…)" que a app lia como "Artista - Música"). Numa playlist o cabeçalho é
+  // o dono, e não serve.
+  const doAlbum = id.startsWith('OLAK5uy_') ? pagina.artista : null;
   const vistos = new Set<string>();
   const itens: YtPlaylistItem[] = [];
   let completa = false;
@@ -132,11 +137,15 @@ export async function lerPlaylistPeloYtMusic(id: string): Promise<{
       if (vistos.has(c.videoId)) continue;
       vistos.add(c.videoId);
       novas++;
+      const nomes = c.artistas.length ? c.artistas.map((a) => a.nome) : doAlbum ? [doAlbum] : [];
+      // De graça: os artistas do YouTube Music ganham ao título (`displayArtist`).
+      if (nomes.length) registarArtistasDoVideo(c.videoId, nomes);
       itens.push({
         videoId: c.videoId,
         title: c.titulo,
-        channel: c.artistas.map((a) => a.nome).join(' & '),
+        channel: nomes.join(' & '),
         thumbnail: `https://i.ytimg.com/vi/${c.videoId}/hqdefault.jpg`,
+        durationSeconds: c.duracaoSec,
       });
     }
     if (!pagina.continuacao) { completa = true; break; }

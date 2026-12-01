@@ -1178,7 +1178,7 @@ export function useDialogoDoAlbum(props: CommonPageProps) {
       artist: extractArtist(item.title, item.channel || null),
       album: resultado.title,
       artworkUrl: item.thumbnail,
-      durationSeconds: null,
+      durationSeconds: item.durationSeconds ?? null,
     }));
   };
 

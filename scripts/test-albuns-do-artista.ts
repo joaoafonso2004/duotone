@@ -123,6 +123,17 @@ assert.ok(editorial.cancoes.every((c) => c.duracaoSec && c.duracaoSec > 60), 'co
 assert.ok(editorial.continuacao && FORMA_DA_CONTINUACAO.test(editorial.continuacao), 'e a página seguinte');
 assert.equal(lerPaginaDaPlaylist({}).continuacao, null);
 assert.equal(lerPaginaDaPlaylist({}).titulo, null);
+// O artista no cabeçalho de um álbum (1/12): o primeiro canal de lá. A forma é a
+// do cabeçalho das playlists (o `straplineTextOne` do musicResponsiveHeaderRenderer).
+const cabecalhoDeAlbum = { contents: [{ musicResponsiveHeaderRenderer: {
+  title: { runs: [{ text: 'Farewell Concert' }] },
+  straplineTextOne: { runs: [{ text: 'The Folk Crusaders', navigationEndpoint: { browseEndpoint: { browseId: 'UC0123456789abcdefghijkl' } } }] },
+  subtitle: { runs: [{ text: 'Album' }, { text: ' • ' }, { text: '1968' }] },
+} }] };
+assert.equal(lerPaginaDaPlaylist(cabecalhoDeAlbum).artista, 'The Folk Crusaders');
+assert.equal(lerPaginaDaPlaylist({}).artista, null, 'sem cabeçalho, sem artista');
+assert.equal(lerPaginaDaPlaylist({ contents: [{ musicResponsiveHeaderRenderer: { title: { runs: [{ text: 'x' }] },
+  straplineTextOne: { runs: [{ text: 'Album' }] } } }] }).artista, null, 'só um canal (UC…) é artista');
 assert.ok(!FORMA_DA_CONTINUACAO.test('"><script>'), 'só a forma de um token');
 const ytm = ler_('src/api/ytMusic.ts');
 assert.match(ytm, /const PAGINAS_DA_PLAYLIST = 50;/, 'até 5000 músicas, o teto da Data API');
