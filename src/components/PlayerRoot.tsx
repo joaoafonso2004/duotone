@@ -803,6 +803,19 @@ export function PlayerRoot() {
    */
   const [previa, setPrevia] = useState<Track | null>(null);
   const abertaNoToque = useRef(false);
+  /**
+   * O leitor fica montado sem música (1/12, o vídeo do João). Fechado pelo X, o
+   * leitor desmontava-se todo, e a música seguinte voltava a montá-lo inteiro no
+   * toque (o leitor, a capa 3D, o motor): ~650 ms do dedo à capa, com o mini sem capa
+   * pelo meio, e o `app_events` com as molas aos 394 ms e o JavaScript preso 340 ms.
+   * Agora fica montado com a última música, escondido e parado (`parado`), e a
+   * seguinte abre no toque como as outras. Só a primeira de todas (sem nenhuma
+   * antes) monta como antes.
+   */
+  const ultimaRef = useRef<Track | null>(null);
+  if (current) ultimaRef.current = current;
+  /** A abertura no toque foi a de uma música sem outra a tocar: o voo da linha não corre. */
+  const entrouNoToque = useRef(false);
   /** A música que tocava no toque: até a nova chegar, o leitor mostra a prévia. */
   const atualNoToque = useRef<string | null>(null);
   const segurancaDoToque = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -852,7 +865,7 @@ export function PlayerRoot() {
     // (30/11: na 7.5.1 todas as aberturas do João foram pelo caminho antigo, e não
     // se sabia porquê).
     const motivo = !ABRIR_NO_TOQUE ? 'desligado' : Platform.OS !== 'ios' ? 'plataforma'
-      : !st.current ? 'sem-faixa' : st.expanded ? 'ja-aberto'
+      : !st.current && !ultimaRef.current ? 'sem-leitor' : st.expanded ? 'ja-aberto'
       : arrastandoRef.current ? 'a-arrastar' : useFilaNativa.getState().aberta ? 'fila-aberta' : null;
     if (motivo) {
       comecarMedicaoDaAbertura('efeito', motivo);
@@ -871,6 +884,7 @@ export function PlayerRoot() {
     esperaDaAbertura.current?.();
     esperaDaAbertura.current = null;
     abertaNoToque.current = true;
+    entrouNoToque.current = !st.current;
     atualNoToque.current = st.current ? `${st.current.source}:${st.current.sourceId}` : null;
     pedirFluidez(900);
     fechadoV.setValue(0);
@@ -884,6 +898,7 @@ export function PlayerRoot() {
       if (usePlayer.getState().expanded) return;
       // O `playTrack` não abriu (falhou, ou outro toque ganhou): volta ao mini.
       abertaNoToque.current = false;
+      entrouNoToque.current = false;
       setPrevia(null);
       arrancarMolas(0);
     }, SEGURANCA_DO_TOQUE_MS);
@@ -950,6 +965,9 @@ export function PlayerRoot() {
     const entrou = temAgora && !tinhaFaixa.current;
     tinhaFaixa.current = temAgora;
     if (!entrou) { limparOrigem(); return; }
+    // Aberta no toque com o leitor parado (1/12): as molas correm desde o dedo, do
+    // mini. O voo pô-las-ia a -1 a meio da abertura.
+    if (entrouNoToque.current) { entrouNoToque.current = false; limparOrigem(); return; }
 
     const origem = origemValida(H);
     limparOrigem();
@@ -1245,8 +1263,8 @@ export function PlayerRoot() {
   // era um dos travões. Outra música que não a da prévia (outro toque, uma
   // alternativa) deixa de a mostrar logo.
   const chaveDoAtual = current ? `${current.source}:${current.sourceId}` : null;
-  const vista: Track | null = previa && current
-    && (chaveDoAtual === `${previa.source}:${previa.sourceId}` || chaveDoAtual === atualNoToque.current) ? previa : current;
+  const vista: Track | null = previa && (!current
+    || chaveDoAtual === `${previa.source}:${previa.sourceId}` || chaveDoAtual === atualNoToque.current) ? previa : current;
   const emPrevia = !!previa && vista === previa;
   const artVisto = emPrevia && vista ? (capaParaLista(vista.artworkUrl) ?? capaDeRecurso(vista)) : artSource;
   const fundo = desfoqueLeve(artVisto, 64);
@@ -1358,31 +1376,41 @@ export function PlayerRoot() {
     };
   }
 
+  // O que o leitor desenha: a música, a do toque, ou a última, com ele parado
+  // (`ultimaRef`, 1/12). Parado, está escondido e sem toques, e o motor não monta.
+  const faixaDoLeitor = current ?? previa ?? ultimaRef.current;
+  const parado = !current && !previa;
+
   // Sem faixa não há leitor -- mas pode haver SESSÃO. Entrar numa sessão e
   // ficar à espera que o anfitrião escolha a primeira música é um estado
   // normal, e nesse a barra é a única coisa no ecrã que explica o que se passa.
   // Devolver `null` aqui deixava o convidado a olhar para uma app que parecia
-  // não ter reagido ao convite.
-  if (!current) {
+  // não ter reagido ao convite. Com o leitor parado é a mesma barra (`barraSemMusica`).
+  const barraSemMusica = (
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        left: spacing.xl,
+        right: spacing.xl,
+        bottom: TAB_BAR_BASE + insets.bottom + 8,
+      }}
+    >
+      <BarraDaSessao aoAbrir={() => setSessaoAberta(true)} />
+    </View>
+  );
+  if (!faixaDoLeitor) {
     return (
-      <View
-        pointerEvents="box-none"
-        style={{
-          position: 'absolute',
-          left: spacing.xl,
-          right: spacing.xl,
-          bottom: TAB_BAR_BASE + insets.bottom + 8,
-        }}
-      >
-        <BarraDaSessao aoAbrir={() => setSessaoAberta(true)} />
+      <>
+        {barraSemMusica}
         <FolhaDaSessao visivel={sessaoAberta} aoFechar={() => setSessaoAberta(false)} />
         {reafirmar}
         <SessaoDoHandoff current={current} isPlaying={isPlaying} />
-      </View>
+      </>
     );
   }
 
-  const isYt = current.source === 'youtube';
+  const isYt = faixaDoLeitor.source === 'youtube';
   const atQueueEnd =
     repeatMode === 'off' &&
     !shuffle &&
@@ -1601,7 +1629,7 @@ export function PlayerRoot() {
    * "Unknown artist" não é um artista. Aí o nome continua a aparecer, mas não
    * é um botão: levava a uma página vazia.
    */
-  const faixaVista = vista ?? current;
+  const faixaVista = vista ?? faixaDoLeitor;
   const nomeDoArtista = displayArtist(faixaVista);
   const temArtista = !!nomeDoArtista && nomeDoArtista !== 'Unknown artist';
   const nomesDoArtista = temArtista ? artistasDoNome(nomeDoArtista) : [];
@@ -1649,15 +1677,15 @@ export function PlayerRoot() {
     plataforma: 'ios',
     onde: 'leitor',
     semRede: offline,
-    tocaSemRede: tocaSemRede(current),
+    tocaSemRede: tocaSemRede(faixaDoLeitor),
     guardada: saved,
-    podeDescarregar: podeDescarregar(current),
-    download: downloadNoMenuDe(current),
+    podeDescarregar: podeDescarregar(faixaDoLeitor),
+    download: downloadNoMenuDe(faixaDoLeitor),
     temArtista,
-    sugestao: eSugestao(current),
+    sugestao: eSugestao(faixaDoLeitor),
   });
   const fazerNaFaixa = (id: IdDaAcao) => {
-    const faixa = current;
+    const faixa = faixaDoLeitor;
     switch (id) {
       case 'guardar': fecharMenu(); void saveCurrentToLibrary(); return;
       case 'por-em-playlist': fecharEEntao(() => setPlaylistOpen(true)); return;
@@ -1793,12 +1821,12 @@ export function PlayerRoot() {
         </Toque>
       );
       case 'descarregar': {
-        const estado = downloadNoMenuDe(current);
-        const pode = podeDescarregar(current);
+        const estado = downloadNoMenuDe(faixaDoLeitor);
+        const pode = podeDescarregar(faixaDoLeitor);
         return (
           <Toque key={b} escala={ESCALA.icone} accessibilityRole="button" disabled={!pode}
             accessibilityLabel={estado === 'descarregada' ? 'Remove download' : estado === 'a-descarregar' ? 'Cancel download' : 'Download'}
-            onPress={() => { hapticSelection(); void alternarDownload(current); }}
+            onPress={() => { hapticSelection(); if (current) void alternarDownload(current); }}
             style={[styles.utilityIconBtn, !pode && { opacity: 0.4 }]}>
             <NaCorDosControlos>{(corDosControlos) => (
             <Ionicons name={estado === 'descarregada' ? 'checkmark-circle' : estado === 'a-descarregar' ? 'close-circle-outline' : 'arrow-down-circle-outline'}
@@ -1835,7 +1863,9 @@ export function PlayerRoot() {
   }));
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <>
+    <View style={[StyleSheet.absoluteFill, parado && styles.parado]} pointerEvents={parado ? 'none' : 'box-none'}
+      accessibilityElementsHidden={parado} importantForAccessibility={parado ? 'no-hide-descendants' : 'auto'}>
       {reafirmar}
       <SessaoDoHandoff current={current} isPlaying={isPlaying} />
       {/* ===================== OVERLAY EXPANDIDO ===================== */}
@@ -2324,9 +2354,9 @@ export function PlayerRoot() {
             {isYt ? (
               // slot — o WebView flutua exatamente por cima desta área
               <View style={[styles.miniVideoSlot, vidro && styles.miniArtNoVidro]} />
-            ) : current.artworkUrl ? (
+            ) : faixaDoLeitor.artworkUrl ? (
               <Image
-                source={{ uri: current.artworkUrl }}
+                source={{ uri: faixaDoLeitor.artworkUrl }}
                 style={[styles.miniArt, vidro && styles.miniArtNoVidro]}
                 contentFit="cover"
               />
@@ -2341,11 +2371,11 @@ export function PlayerRoot() {
                 numberOfLines={1}
                 style={[type.body, { fontWeight: '600', fontSize: 13.5 }]}
               >
-                {tituloDaFaixa(current)}
+                {tituloDaFaixa(faixaDoLeitor)}
               </Text>
               {/* O artista, e não "Downloading…": ver a nota no leitor grande. */}
               <Text numberOfLines={1} style={[type.caption, { fontSize: 11 }]}>
-                {displayArtist(current)}
+                {displayArtist(faixaDoLeitor)}
               </Text>
             </View>
 
@@ -2420,7 +2450,6 @@ export function PlayerRoot() {
           <BarraDaSessao soAvisos aoAbrir={() => setSessaoAberta(true)} />
         </Animated.View>
       ) : null}
-      <FolhaDaSessao visivel={sessaoAberta} aoFechar={() => setSessaoAberta(false)} />
 
       {/* ===================== A SOMBRA DA CAPA =====================
           Numa placa POR TRAS da moldura, e nao na propria moldura.
@@ -2439,7 +2468,7 @@ export function PlayerRoot() {
           Faz o MESMO voo da moldura (o `vooDaMoldura`), e so aparece com o
           leitor aberto: uma sombra debaixo da capa de 48 px do mini-player
           nao se veria e ainda pintava por baixo da barra. */}
-      {current ? (
+      {faixaDoLeitor ? (
         <Animated.View
           pointerEvents="none"
           style={[
@@ -2461,7 +2490,7 @@ export function PlayerRoot() {
       ) : null}
 
       {/* ============ FRAME DE VÍDEO YOUTUBE (flutuante, nunca desmonta) ============ */}
-      {current ? (
+      {faixaDoLeitor ? (
         <PanGestureHandler
           enabled={!aberto && !shouldHide}
           activeOffsetX={12}
@@ -2493,7 +2522,7 @@ export function PlayerRoot() {
             backgroundColor: aberto ? 'transparent' : '#000',
           }}
         >
-          {isYt && <View style={[StyleSheet.absoluteFill,{overflow:'hidden',borderRadius:20,opacity:aberto?0:1}]}><YouTubePlayerView track={current} /></View>}
+          {isYt && current && <View style={[StyleSheet.absoluteFill,{overflow:'hidden',borderRadius:20,opacity:aberto?0:1}]}><YouTubePlayerView track={current} /></View>}
 
           {/* Fundo preto opaco para tapar quaisquer controlos, logos ou botões do YouTube (WebView)
               de brilharem por trás quando a capa de álbum diminui de opacidade ao pulsar. */}
@@ -2526,7 +2555,7 @@ export function PlayerRoot() {
                   aberto, onde ela não se vê. */}
               <OcultacaoDaCapa
                 chave={chaveDaCapa} sentido={transicaoDaCapa.current?.sentido === -1 ? -1 : 1} lado={vidFull.w}
-                capa={origemDaEntrada?.uri || capaParaLista(artSource) || null} corDe={current.artworkUrl ?? null}
+                capa={origemDaEntrada?.uri || capaParaLista(artSource) || null} corDe={faixaDoLeitor.artworkUrl ?? null}
                 ligada={!origemDaEntrada && !aberto}
               >
                 <Image
@@ -2570,7 +2599,7 @@ export function PlayerRoot() {
               skip e sem letras (`aVista`). */}
           {/* No fim de uma aterragem apaga-se pela capa do mini, que está por baixo
               (`capaGrandeAberto`). */}
-          {current ? (
+          {faixaDoLeitor ? (
             <Animated.View pointerEvents={aberto ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: aberto ? nos.capaGrandeAberto : 0 }]}>
               <CapaDoLeitor
                 track={faixaVista} size={vidFull.w} capaFlutuante={capaFlutuante} capaInteira={capaInteira} capaDaFrente={nos.capaDaFrente} montagem={montagem.animacao}
@@ -2690,6 +2719,9 @@ export function PlayerRoot() {
         onClose={() => setEqVisible(false)}
       />
     </View>
+    {parado ? barraSemMusica : null}
+    <FolhaDaSessao visivel={sessaoAberta} aoFechar={() => setSessaoAberta(false)} />
+    </>
   );
 }
 
@@ -2794,6 +2826,8 @@ function PreenchimentoDoMini() {
 }
 
 const styles = StyleSheet.create({
+  // O leitor sem música (1/12): montado, mas não se vê (`ultimaRef`).
+  parado: { opacity: 0 },
   bodyScroll: { flex: 1 },
   staticBody: {
     /**

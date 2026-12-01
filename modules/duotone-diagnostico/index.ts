@@ -10,11 +10,14 @@ const nativo = requireOptionalNativeModule<{
   estadoDeEnergia?(): { termico?: unknown; poupanca?: unknown };
   definirFluidez?(alta: boolean): void;
   medirFotogramas?(ms: number): void;
-  lerFotogramas?(): { quadros?: unknown; perdidos?: unknown; maiorMs?: unknown; primeiroMs?: unknown; periodoMs?: unknown };
+  lerFotogramas?(): { quadros?: unknown; perdidos?: unknown; maiorMs?: unknown; maiorEmMs?: unknown; primeiroMs?: unknown; periodoMs?: unknown };
 }>('DuotoneDiagnostico');
 
-/** Os fotogramas da thread principal numa janela de tempo (30/11). */
-export type Fotogramas = { quadros: number; perdidos: number; maiorMs: number; primeiroMs: number; periodoMs: number };
+/**
+ * Os fotogramas da thread principal numa janela de tempo (30/11). `maiorEmMs`: quando
+ * acabou o pior intervalo (1/12; -1 num binário anterior).
+ */
+export type Fotogramas = { quadros: number; perdidos: number; maiorMs: number; maiorEmMs: number; primeiroMs: number; periodoMs: number };
 
 /**
  * Começa a contar os fotogramas da thread principal durante `ms`
@@ -37,7 +40,7 @@ export function lerFotogramas(): Fotogramas | null {
     const f = nativo?.lerFotogramas?.();
     if (!f) return null;
     const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : -1);
-    return { quadros: n(f.quadros), perdidos: n(f.perdidos), maiorMs: n(f.maiorMs), primeiroMs: n(f.primeiroMs), periodoMs: n(f.periodoMs) };
+    return { quadros: n(f.quadros), perdidos: n(f.perdidos), maiorMs: n(f.maiorMs), maiorEmMs: n(f.maiorEmMs), primeiroMs: n(f.primeiroMs), periodoMs: n(f.periodoMs) };
   } catch {
     return null;
   }

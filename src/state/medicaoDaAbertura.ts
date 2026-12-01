@@ -1,6 +1,7 @@
 import { lerFotogramas, medirFotogramas } from '../../modules/duotone-diagnostico';
 import { registarNaAbertura } from '../lib/playbackDiagnostics';
 import { registar } from '../lib/eventos';
+import { ouvirTrocas } from '../lib/trocaDeFonte';
 import {
   JANELA_DA_MEDICAO_MS, aberturaLenta, dadosDaAbertura, linhaDaAbertura, marcarEtapa, novaMedicao,
   type CaminhoDaAbertura, type EtapaDaAbertura, type MedicaoDaAbertura,
@@ -17,6 +18,10 @@ import {
 
 const MAXIMO_DE_EVENTOS = 5;
 let enviados = 0;
+
+// A troca de fonte no motor (1/12): o pedido e a resposta, para os juntar ao pior
+// fotograma. Sem medição em curso, `marcarNaAbertura` não faz nada.
+ouvirTrocas((fase) => marcarNaAbertura(fase === 'pedida' ? 'fonte' : 'item'));
 
 type EmCurso = {
   inicio: number;

@@ -82,6 +82,19 @@ export type OpcoesDaTroca = {
   prazoMs?: number;
 };
 
+/**
+ * Quem quer saber quando uma troca chega ao motor e quando ele responde (1/12: a
+ * medição da abertura do leitor, `state/medicaoDaAbertura.ts`). Um só ouvinte; um
+ * ouvinte que atire nunca parte a troca.
+ */
+let aoTrocar: ((fase: 'pedida' | 'feita') => void) | null = null;
+export function ouvirTrocas(fn: ((fase: 'pedida' | 'feita') => void) | null): void {
+  aoTrocar = fn;
+}
+function avisar(fase: 'pedida' | 'feita'): void {
+  try { aoTrocar?.(fase); } catch { /* medir nunca parte a troca */ }
+}
+
 /** Só para testes: esquece a cadeia de um motor. */
 export function limparCadeia(motor: Motor): void {
   cadeias.delete(motor);
@@ -103,8 +116,9 @@ export async function trocarFonte(
     if (desistir?.()) return;
     let prazo: ReturnType<typeof setTimeout> | undefined;
     try {
+      avisar('pedida');
       await Promise.race([
-        motor.replaceAsync(fonte).then(() => undefined),
+        motor.replaceAsync(fonte).then(() => { avisar('feita'); }),
         new Promise<never>((_, rejeitar) => {
           prazo = setTimeout(() => rejeitar(new Error(TROCA_SEM_RESPOSTA)), prazoMs);
         }),

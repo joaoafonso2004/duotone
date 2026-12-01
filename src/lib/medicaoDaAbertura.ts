@@ -8,10 +8,14 @@
  *  - `molas`: as molas de abrir arrancaram;
  *  - `previa`: o leitor desenhou a música tocada (só no caminho do toque);
  *  - `faixa`: a música nova chegou ao leitor (o `set` do `playTrack`);
+ *  - `fonte` e `item` (1/12): a troca de fonte pedida ao motor nativo, e a resposta
+ *    dele (o item novo no AVPlayer). Na 7.5.1 a thread que desenha ficava presa
+ *    ~270 ms a meio da abertura no toque, e não se sabia o que corria nesse instante;
  *  - `fim`: a mola assentou;
  *  - `jsMaiorMs`: o maior buraco entre fotogramas do JavaScript na janela;
  *  - `ui`: os fotogramas da thread que desenha (o medidor nativo): o primeiro
- *    (quanto tardou a thread a responder), os perdidos e o pior intervalo.
+ *    (quanto tardou a thread a responder), os perdidos e o pior intervalo, e
+ *    desde quando (`maiorEmMs` é o fim dele: o começo é `maiorEmMs - maiorMs`).
  *
  * `caminho`: "toque" (as molas arrancam no toque, desde 30/11) ou "efeito" (o
  * de antes: a primeira música, ou o toque recusado).
@@ -25,6 +29,8 @@ export type FotogramasDaAbertura = {
   quadros: number;
   perdidos: number;
   maiorMs: number;
+  /** Quando acabou o pior intervalo (1/12). Ausente ou negativo num binário anterior. */
+  maiorEmMs?: number;
   primeiroMs: number;
   periodoMs: number;
 };
@@ -39,12 +45,14 @@ export type MedicaoDaAbertura = {
   molas: number | null;
   previa: number | null;
   faixa: number | null;
+  fonte: number | null;
+  item: number | null;
   fim: number | null;
   jsMaiorMs: number;
   ui: FotogramasDaAbertura | null;
 };
 
-export type EtapaDaAbertura = 'molas' | 'previa' | 'faixa' | 'fim';
+export type EtapaDaAbertura = 'molas' | 'previa' | 'faixa' | 'fonte' | 'item' | 'fim';
 
 /** Quanto dura a janela da medição (a mola de abrir assenta em ~0,6 s). */
 export const JANELA_DA_MEDICAO_MS = 1000;
@@ -62,7 +70,7 @@ export const LIMITES_DA_ABERTURA = {
 } as const;
 
 export function novaMedicao(caminho: CaminhoDaAbertura, motivo: string | null = null): MedicaoDaAbertura {
-  return { caminho, motivo, molas: null, previa: null, faixa: null, fim: null, jsMaiorMs: 0, ui: null };
+  return { caminho, motivo, molas: null, previa: null, faixa: null, fonte: null, item: null, fim: null, jsMaiorMs: 0, ui: null };
 }
 
 /** Marca uma etapa (só a primeira vez conta). Devolve a medição, mudada ou não. */
@@ -83,6 +91,12 @@ export function aberturaLenta(m: MedicaoDaAbertura): boolean {
 
 const ms = (v: number | null) => (v == null ? '—' : `${Math.round(v)} ms`);
 
+/** Desde quando a thread que desenha esteve presa no pior intervalo (`null` sem o dado). */
+export function piorDesde(ui: FotogramasDaAbertura | null): number | null {
+  if (!ui || ui.maiorEmMs == null || ui.maiorEmMs < 0 || ui.maiorMs < 0) return null;
+  return Math.max(0, Math.round(ui.maiorEmMs - ui.maiorMs));
+}
+
 /** A linha do relatório de reprodução (em inglês, como o resto do relatório). */
 export function linhaDaAbertura(m: MedicaoDaAbertura): string {
   const partes = [
@@ -90,10 +104,13 @@ export function linhaDaAbertura(m: MedicaoDaAbertura): string {
     `springs ${ms(m.molas)}`,
   ];
   if (m.caminho === 'toque') partes.push(`preview ${ms(m.previa)}`);
-  partes.push(`song ${ms(m.faixa)}`, `settled ${ms(m.fim)}`, `JS worst gap ${ms(m.jsMaiorMs)}`);
+  partes.push(`song ${ms(m.faixa)}`);
+  if (m.fonte != null || m.item != null) partes.push(`source ${ms(m.fonte)} · item ${ms(m.item)}`);
+  partes.push(`settled ${ms(m.fim)}`, `JS worst gap ${ms(m.jsMaiorMs)}`);
   const ui = m.ui;
+  const desde = piorDesde(ui);
   partes.push(ui && ui.quadros > 0
-    ? `UI first frame ${ms(ui.primeiroMs)}, ${ui.quadros} frames, ${ui.perdidos} dropped, worst ${ms(ui.maiorMs)}`
+    ? `UI first frame ${ms(ui.primeiroMs)}, ${ui.quadros} frames, ${ui.perdidos} dropped, worst ${ms(ui.maiorMs)}${desde != null ? ` from ${desde} ms` : ''}`
     : 'UI frames unknown (older build)');
   return `${aberturaLenta(m) ? 'SLOW ' : ''}open: ${partes.join(' · ')}`;
 }
@@ -102,12 +119,14 @@ export function linhaDaAbertura(m: MedicaoDaAbertura): string {
 export function dadosDaAbertura(m: MedicaoDaAbertura): Record<string, string | number> {
   const d: Record<string, string | number> = { caminho: m.caminho, js_maior_ms: Math.round(m.jsMaiorMs) };
   if (m.motivo) d.motivo = m.motivo;
-  for (const k of ['molas', 'previa', 'faixa', 'fim'] as const) if (m[k] != null) d[`${k}_ms`] = m[k]!;
+  for (const k of ['molas', 'previa', 'faixa', 'fonte', 'item', 'fim'] as const) if (m[k] != null) d[`${k}_ms`] = m[k]!;
   if (m.ui && m.ui.quadros > 0) {
     d.ui_quadros = m.ui.quadros;
     d.ui_perdidos = m.ui.perdidos;
     d.ui_maior_ms = Math.round(m.ui.maiorMs);
     d.ui_primeiro_ms = Math.round(m.ui.primeiroMs);
+    const desde = piorDesde(m.ui);
+    if (desde != null) d.ui_maior_desde_ms = desde;
   }
   return d;
 }

@@ -163,7 +163,7 @@ caso('a aterragem e a abertura não se atropelam (os bugs da 4.1.6)', () => {
   // A capa fica montada enquanto há música, e só aparece aberta (25/10): montá-la
   // no instante de abrir prendia a interface e a abertura saía aos saltos.
   // Aberta, apaga-se só no fim de uma aterragem, já sem pose, pela capa do mini (28/11).
-  assert.match(leitor, /\{current \? \(\s*<Animated\.View pointerEvents=\{aberto \? 'auto' : 'none'\} style=\{\[StyleSheet\.absoluteFill, \{ opacity: aberto \? nos\.capaGrandeAberto : 0 \}\]\}>\s*<CapaDoLeitor/);
+  assert.match(leitor, /\{faixaDoLeitor \? \(\s*<Animated\.View pointerEvents=\{aberto \? 'auto' : 'none'\} style=\{\[StyleSheet\.absoluteFill, \{ opacity: aberto \? nos\.capaGrandeAberto : 0 \}\]\}>\s*<CapaDoLeitor/);
   assert.match(leitor, /aFlutuar=\{ap\.flutuar\} aVista=\{aberto && !filaAberta\}/);
   assert.match(leitor, /aFlutuar=\{aFlutuar && aVista\} aVista=\{aVista\}/, 'fechada não flutua');
   assert.match(ler('src/components/CapaFlutuante3D.tsx'), /if \(!recuo \|\| !foreground \|\| !aVista \|\| luasNoEcra\(\)\) return;/, 'fechada não recua no skip');
@@ -200,13 +200,13 @@ caso('a aterragem e a abertura não se atropelam (os bugs da 4.1.6)', () => {
   assert.match(cubo, /\{letras\?<LyricsView key=\{letras\.chave\}/);
 });
 
-caso('nenhum hook do PlayerRoot depois do `if (!current)` (a 7.4.1 deixava o leitor sem abrir)', () => {
+caso('nenhum hook do PlayerRoot depois do return sem leitor (a 7.4.1 deixava o leitor sem abrir)', () => {
   // Um hook depois do return muda o número de hooks entre "sem faixa" e "com faixa":
   // o React rebenta ("Rendered more hooks") e a BarreiraDeErros discreta esconde o
   // leitor 1,5 s e, à terceira, de vez. Foi o fechadoV da A6 (29/11).
   const leitor = readFileSync(new URL('../src/components/PlayerRoot.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const inicio = leitor.indexOf('export function PlayerRoot() {');
-  const retorno = leitor.indexOf('\n  if (!current) {\n', inicio);
+  const retorno = leitor.indexOf('\n  if (!faixaDoLeitor) {\n', inicio);
   const fim = leitor.indexOf('\n}\n', retorno);
   assert.ok(inicio >= 0 && retorno > inicio && fim > retorno, 'o PlayerRoot e o return sem faixa');
   const depois = leitor.slice(retorno, fim).split('\n').filter((l) => /^ {2}(?:const [^=]+= )?use[A-Z]\w*\(/.test(l));
@@ -287,13 +287,37 @@ caso('o leitor abre no próprio toque, com a música tocada à vista (30/11)', (
   assert.match(leitor, /if \(alvo\) \{ marcarNaAbertura\('fim'\); largarPrevia\(\); \}/);
   assert.match(leitor, /track=\{faixaVista\}[\s\S]{0,300}artSource=\{artVisto\}/);
   // Sem o playTrack a abrir, volta ao mini; e a primeira música abre como antes.
-  assert.match(leitor, /if \(usePlayer\.getState\(\)\.expanded\) return;\n\s*\/\/[^\n]*\n\s*abertaNoToque\.current = false;\n\s*setPrevia\(null\);\n\s*arrancarMolas\(0\);/);
-  assert.match(leitor, /const motivo = !ABRIR_NO_TOQUE \? 'desligado' : Platform\.OS !== 'ios' \? 'plataforma'\n\s*: !st\.current \? 'sem-faixa' : st\.expanded \? 'ja-aberto'/);
+  assert.match(leitor, /if \(usePlayer\.getState\(\)\.expanded\) return;\n\s*\/\/[^\n]*\n\s*abertaNoToque\.current = false;\n\s*entrouNoToque\.current = false;\n\s*setPrevia\(null\);\n\s*arrancarMolas\(0\);/);
+  assert.match(leitor, /const motivo = !ABRIR_NO_TOQUE \? 'desligado' : Platform\.OS !== 'ios' \? 'plataforma'\n\s*: !st\.current && !ultimaRef\.current \? 'sem-leitor' : st\.expanded \? 'ja-aberto'/);
   // A meio da aterragem (fechou-se a arrastar e tocou-se logo noutra) abre na mesma
   // no toque: a aterragem deixa de contar, como no efeito do `expanded` (30/11).
   assert.match(leitor, /if \(aAterrar\) \{\n\s*aterragemRef\.current\+\+;\n\s*aterrandoRef\.current = false;\n\s*setAterrando\(false\);\n\s*\}/);
   assert.doesNotMatch(leitor, /\|\| aterrandoRef\.current \|\| arrastandoRef\.current/, 'a aterragem já não recusa');
   assert.match(leitor, /useEffect\(\(\) => registarAberturaNoToque\(\(faixa\) => abrirNoToqueRef\.current\(faixa\)\), \[\]\);/);
+});
+
+caso('sem música o leitor fica montado, parado, e a seguinte abre no toque (1/12)', () => {
+  // O vídeo do João (1/12): depois do X o leitor desmontava-se, e a música seguinte
+  // montava-o inteiro no toque: ~650 ms do dedo à capa, com o mini sem capa.
+  const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const leitor = ler('src/components/PlayerRoot.tsx');
+  assert.match(leitor, /const ultimaRef = useRef<Track \| null>\(null\);\n\s*if \(current\) ultimaRef\.current = current;/);
+  assert.match(leitor, /const faixaDoLeitor = current \?\? previa \?\? ultimaRef\.current;\n\s*const parado = !current && !previa;/);
+  // Parado: não se vê, não recebe toques nem o VoiceOver, e o motor não monta.
+  assert.match(leitor, /style=\{\[StyleSheet\.absoluteFill, parado && styles\.parado\]\} pointerEvents=\{parado \? 'none' : 'box-none'\}\n\s*accessibilityElementsHidden=\{parado\}/);
+  assert.match(leitor, /parado: \{ opacity: 0 \},/);
+  assert.match(leitor, /\{isYt && current && <View[^\n]*<YouTubePlayerView track=\{current\} \/>/);
+  // A barra da Jam sem música continua lá, e a folha dela é uma só.
+  assert.match(leitor, /\{parado \? barraSemMusica : null\}\n\s*<FolhaDaSessao /);
+  assert.equal(leitor.match(/<FolhaDaSessao /g)?.length, 2, 'uma no return sem leitor, outra fora da raiz');
+  // A prévia sem música na store, e o voo da linha não corre com as molas a meio.
+  assert.match(leitor, /const vista: Track \| null = previa && \(!current\n/);
+  assert.match(leitor, /entrouNoToque\.current = !st\.current;/);
+  assert.match(leitor, /if \(entrouNoToque\.current\) \{ entrouNoToque\.current = false; limparOrigem\(\); return; \}/);
+  // O que o leitor desenha é a do leitor; o que age é a da store.
+  assert.match(leitor, /const faixaVista = vista \?\? faixaDoLeitor;/);
+  assert.match(leitor, /if \(current\) void alternarDownload\(current\);/);
+  assert.doesNotMatch(leitor, /current\.artworkUrl|tituloDaFaixa\(current\)|displayArtist\(current\)/);
 });
 
 if (falhas) { console.error(`\n${falhas} caso(s) falharam`); process.exit(1); }

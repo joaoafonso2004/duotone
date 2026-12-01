@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  LIMITES_DA_ABERTURA, aberturaLenta, dadosDaAbertura, linhaDaAbertura, marcarEtapa, novaMedicao,
+  LIMITES_DA_ABERTURA, aberturaLenta, dadosDaAbertura, linhaDaAbertura, marcarEtapa, novaMedicao, piorDesde,
   type MedicaoDaAbertura,
 } from '../src/lib/medicaoDaAbertura.ts';
 
@@ -68,6 +68,34 @@ caso('o evento leva só números e o caminho', () => {
     ui_quadros: 118, ui_perdidos: 1, ui_maior_ms: 18, ui_primeiro_ms: 9,
   });
   for (const v of Object.values(d)) assert.ok(typeof v === 'number' || v === 'toque' || v === 'efeito');
+});
+
+console.log('\nquando a thread que desenha ficou presa, e o motor (1/12)');
+caso('o pior intervalo diz desde quando, e só num binário que o mede', () => {
+  const presa: MedicaoDaAbertura = {
+    ...boa(), faixa: 84, fonte: 120, item: 410,
+    ui: { quadros: 74, perdidos: 2, maiorMs: 285, maiorEmMs: 400, primeiroMs: 8, periodoMs: 8.3 },
+  };
+  assert.equal(piorDesde(presa.ui), 115);
+  assert.equal(piorDesde(boa().ui), null, 'um binário anterior não tem o instante');
+  assert.equal(piorDesde({ ...boa().ui!, maiorEmMs: -1 }), null);
+  assert.equal(piorDesde({ ...boa().ui!, maiorMs: 300, maiorEmMs: 100 }), 0, 'nunca antes do toque');
+  const linha = linhaDaAbertura(presa);
+  assert.match(linha, / · song 84 ms · source 120 ms · item 410 ms · settled 560 ms · /);
+  assert.match(linha, /worst 285 ms from 115 ms$/);
+  assert.doesNotMatch(linhaDaAbertura(boa()), /source|from/, 'sem troca nem instante, a linha de antes');
+  const d = dadosDaAbertura(presa);
+  assert.equal(d.fonte_ms, 120);
+  assert.equal(d.item_ms, 410);
+  assert.equal(d.ui_maior_desde_ms, 115);
+});
+caso('o medidor nativo, a ponte e a troca de fonte dizem-no', () => {
+  const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const swift = ler('modules/duotone-diagnostico/ios/DuotoneMedidorDeFotogramas.swift');
+  assert.match(swift, /maiorEmMs = \(l\.timestamp - pedidoEm\) \* 1000/);
+  assert.match(swift, /"maiorEmMs": \(maiorEmMs \* 10\)\.rounded\(\) \/ 10,/);
+  assert.match(ler('modules/duotone-diagnostico/index.ts'), /maiorEmMs: n\(f\.maiorEmMs\)/);
+  assert.match(ler('src/state/medicaoDaAbertura.ts'), /ouvirTrocas\(\(fase\) => marcarNaAbertura\(fase === 'pedida' \? 'fonte' : 'item'\)\);/);
 });
 
 console.log('\nquem mede');

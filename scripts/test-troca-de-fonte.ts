@@ -234,6 +234,30 @@ await verificar('as trocas de fonte usam o motor activo AGORA, não o do closure
   );
 });
 
+await verificar('a troca avisa quem mede: pedida ao motor e feita, e um ouvinte que atira não a parte (1/12)', async () => {
+  const { ouvirTrocas } = await import('../src/lib/trocaDeFonte.ts');
+  const fases: string[] = [];
+  let soltar: () => void = () => {};
+  const motor = { replaceAsync: () => new Promise<void>((r) => { soltar = r; }) };
+  ouvirTrocas((f) => { fases.push(f); });
+  try {
+    const troca = trocarFonte(motor, { uri: 'a' });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(fases, ['pedida'], 'pedida quando chega ao motor, antes da resposta');
+    soltar();
+    await troca;
+    assert.deepEqual(fases, ['pedida', 'feita']);
+    ouvirTrocas(() => { throw new Error('x'); });
+    const outra = trocarFonte(motor, { uri: 'b' });
+    await new Promise((r) => setTimeout(r, 0));
+    soltar();
+    await outra;
+  } finally {
+    ouvirTrocas(null);
+    limparCadeia(motor);
+  }
+});
+
 if (falhas > 0) {
   console.error(`\n${falhas} teste(s) falharam`);
   process.exit(1);

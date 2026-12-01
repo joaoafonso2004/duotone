@@ -12,7 +12,9 @@ import QuartzCore
  *  - `primeiroMs`: do pedido (no JavaScript) ao primeiro tique na thread
  *    principal. Grande quer dizer a thread ocupada quando a transição arrancou;
  *  - os intervalos entre tiques: um `perdido` é um intervalo maior do que 1,5
- *    vezes o período pedido, e o `maiorMs` é o pior.
+ *    vezes o período pedido, e o `maiorMs` é o pior;
+ *  - `maiorEmMs` (1/12): do pedido ao fim do pior intervalo. Diz QUANDO a thread
+ *    ficou presa, para o juntar ao que a app fazia nesse instante.
  *
  * Pede 120 Hz para si (não mexe no relógio das animações: o seletor é outro, e a
  * troca do `DuotoneFluidez` deixa-o passar). Sem pedido, não existe relógio.
@@ -28,6 +30,7 @@ final class DuotoneMedidorDeFotogramas: NSObject {
   private var quadros = 0
   private var perdidos = 0
   private var maiorMs: Double = 0
+  private var maiorEmMs: Double = -1
   private var primeiroMs: Double = -1
   private var periodoMs: Double = 0
 
@@ -41,6 +44,7 @@ final class DuotoneMedidorDeFotogramas: NSObject {
     quadros = 0
     perdidos = 0
     maiorMs = 0
+    maiorEmMs = -1
     primeiroMs = -1
     periodoMs = 0
     trinco.unlock()
@@ -63,7 +67,10 @@ final class DuotoneMedidorDeFotogramas: NSObject {
     if periodo > 0 { periodoMs = periodoMs == 0 ? periodo : min(periodoMs, periodo) }
     if ultimo > 0 {
       let intervalo = (l.timestamp - ultimo) * 1000
-      if intervalo > maiorMs { maiorMs = intervalo }
+      if intervalo > maiorMs {
+        maiorMs = intervalo
+        maiorEmMs = (l.timestamp - pedidoEm) * 1000
+      }
       let esperado = periodoMs > 0 ? periodoMs : 1000.0 / 60.0
       if intervalo > esperado * 1.5 { perdidos += 1 }
     }
@@ -85,6 +92,7 @@ final class DuotoneMedidorDeFotogramas: NSObject {
       "quadros": quadros,
       "perdidos": perdidos,
       "maiorMs": (maiorMs * 10).rounded() / 10,
+      "maiorEmMs": (maiorEmMs * 10).rounded() / 10,
       "primeiroMs": (primeiroMs * 10).rounded() / 10,
       "periodoMs": (periodoMs * 10).rounded() / 10,
     ]
