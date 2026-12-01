@@ -32,7 +32,7 @@ import { closePlayerSmoothly, confirmaSwipe } from '../lib/closePlayer';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
 import { useFotoDoPoster } from '../hooks/useFotoDoPoster';
-import { artistasDoNome, displayArtist, tituloDaFaixa, tituloNoLeitor } from '../lib/artistName';
+import { artistasDaFaixa, displayArtist, tituloDaFaixa, tituloNoLeitor } from '../lib/artistName';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -487,10 +487,6 @@ export function PlayerRoot() {
   const [playlistOpen, setPlaylistOpen] = useState(false);
   // O temporizador nos botões de baixo (15/11): o menu abre junto ao dedo.
   const [menuDoSono, setMenuDoSono] = useState<Ancora | null>(null);
-  // Vários artistas no nome (30/11, "DaBoii, OHGEESY, Fenix Flexin"): tocar no
-  // nome abre este menu, e o escolhido abre depois de ele fechar.
-  const [menuDosArtistas, setMenuDosArtistas] = useState<Ancora | null>(null);
-  const artistaEscolhido = useRef<string | null>(null);
   // O tempo do temporizador não se lê aqui (A5): mudava a cada segundo e redesenhava o
   // leitor inteiro. O botão lê-o sozinho (`BotaoDoTemporizador`), e o ✓ do menu lê-o
   // quando o menu abre.
@@ -1632,7 +1628,9 @@ export function PlayerRoot() {
   const faixaVista = vista ?? faixaDoLeitor;
   const nomeDoArtista = displayArtist(faixaVista);
   const temArtista = !!nomeDoArtista && nomeDoArtista !== 'Unknown artist';
-  const nomesDoArtista = temArtista ? artistasDoNome(nomeDoArtista) : [];
+  // Todos os artistas (1/12): cada um é um toque na linha do artista, separados
+  // por vírgulas (era um menu "Artists" a 30/11; o João quer-os à vista).
+  const nomesDoArtista = temArtista ? artistasDaFaixa(faixaVista) : [];
   const irParaOArtista = (nome: string) => {
     if (!navigationRef.isReady()) return;
     setExpanded(false);
@@ -1641,14 +1639,8 @@ export function PlayerRoot() {
   const abrirArtista = () => {
     if (!temArtista || !navigationRef.isReady()) return;
     hapticSelection();
-    if (nomesDoArtista.length > 1) { setMenuDosArtistas(ancoraDoUltimoToque({ largura: W, altura: H })); return; }
-    irParaOArtista(nomeDoArtista);
+    irParaOArtista(nomesDoArtista[0] ?? nomeDoArtista);
   };
-  const accoesDosArtistas: PlayerAction[] = nomesDoArtista.map((nome) => ({
-    label: nome,
-    icon: 'person-outline' as const,
-    onPress: () => { artistaEscolhido.current = nome; setMenuDosArtistas(null); },
-  }));
 
   // upNext is now handled inside QueueSheet
 
@@ -2123,6 +2115,18 @@ export function PlayerRoot() {
                   maneira de o dizer -- quem desistiu da app por isso (13/9)
                   lia que tinha de fazer download de cada música. Que a faixa
                   ainda não está pronta já o diz a capa, a respirar. */}
+              {nomesDoArtista.length > 1 ? (
+                // Vários artistas (1/12): cada nome leva à página dele, numa linha
+                // de texto só (até duas), com as vírgulas entre eles.
+                <Text numberOfLines={2}
+                  style={[styles.trackArtist, styles.artistaDoTitulo, styles.variosArtistas, !tituloAoCentro && styles.variosAEsquerda]}>
+                  {nomesDoArtista.map((n, i) => <React.Fragment key={`${i}:${n}`}>
+                    {i > 0 ? ', ' : null}
+                    <Text accessibilityRole="link" accessibilityLabel={`View ${n}`}
+                      onPress={() => { hapticSelection(); irParaOArtista(n); }}>{n}</Text>
+                  </React.Fragment>)}
+                </Text>
+              ) : (
               <Toque
                 escala={ESCALA.cartao}
                 onPress={abrirArtista}
@@ -2138,6 +2142,7 @@ export function PlayerRoot() {
                   larguraDisponivel={larguraDoTitulo}
                 />
               </Toque>
+              )}
             </View>
             {/* As reticências vivem aqui e não no cabeçalho: no canto de cima
                 estavam no ponto mais longe do polegar, e longe daquilo sobre que
@@ -2673,15 +2678,6 @@ export function PlayerRoot() {
         track={current}
         onClose={() => setPlaylistOpen(false)}
       />
-      {/* Qual dos artistas (30/11). */}
-      <MenuFlutuante
-        visivel={menuDosArtistas !== null}
-        ancora={menuDosArtistas}
-        aoFechar={() => setMenuDosArtistas(null)}
-        aoFechado={() => { const nome = artistaEscolhido.current; artistaEscolhido.current = null; if (nome) irParaOArtista(nome); }}
-        titulo="Artists"
-        accoes={accoesDosArtistas}
-      />
       {/* O temporizador dos botões de baixo (15/11). */}
       <MenuFlutuante
         visivel={menuDoSono !== null}
@@ -3044,6 +3040,9 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     maxWidth: '100%',
   },
+  // Os vários artistas (1/12): ao centro como o título, ou à esquerda com ele.
+  variosArtistas: { textAlign: 'center', lineHeight: 19 },
+  variosAEsquerda: { alignSelf: 'flex-start', textAlign: 'left' },
   actionsBtnActive: {
     backgroundColor: 'rgba(255,255,255,0.05)',
     borderColor: colors.border,

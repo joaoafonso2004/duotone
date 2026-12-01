@@ -109,7 +109,10 @@ function pareceTitulo(nome: string): boolean {
  * Era uma regex que apanhava o primeiro traço onde quer que estivesse, e em
  * `Rich The Kid "Plug" Feat. Kodak Black (WSHH Exclusive - Official Music Video)`
  * o artista saía `Rich The Kid "Plug"` e o título `Official Music Video)` (9/10).
- * O lado esquerdo tem 2 a 60 caracteres, como na regex de antes.
+ * O lado esquerdo tem 2 a 60 caracteres, como na regex de antes, ou até 150
+ * numa LISTA (com vírgulas): "Young Stoner Life, Young Thug, iyrus, Lito The
+ * Plug, Biggs money, Yung Kayo, Lil Unky - Bvlgari" não se separava, e o título
+ * ficava com os sete artistas à frente (1/12).
  */
 function separarNoTraco(texto: string): [string, string] | null {
   let fundo = 0;
@@ -121,7 +124,7 @@ function separarNoTraco(texto: string): [string, string] | null {
       && /\s/.test(texto[i - 1] ?? '') && /\s/.test(texto[i + 1] ?? '')) {
       const esquerda = texto.slice(0, i).trim();
       const direita = texto.slice(i + 1).trim();
-      if (esquerda.length > 60) return null;
+      if (esquerda.length > (esquerda.includes(',') ? 150 : 60)) return null;
       if (esquerda.length >= 2 && direita) return [esquerda, direita];
     }
   }
@@ -182,6 +185,16 @@ function semSufixoDeVersao(s: string): string {
   }
   // Se nao sobrar nada, o nome ERA o parentesis: fica como estava.
   return saida || s.trim();
+}
+
+/** O que vem depois de um " | " num lado do traço: "Rizky Febian, Adrian Khalif | Lirik Lagu". */
+function semCauda(s: string): string {
+  return s.replace(/\s+\|{1,2}\s.*$/, '').trim() || s.trim();
+}
+
+/** Um parêntese por fechar no fim (um título cortado a meio: "MC Luuky (DJ Japa NK"). */
+function semParenteseAberto(s: string): string {
+  return s.replace(/\s*[([][^)\]]*$/, '').trim() || s.trim();
 }
 
 function clean(s: string): string {
@@ -248,6 +261,8 @@ const KNOWN_ARTISTS = [
   'Selena Gomez', 'Camila Cabello', 'Halsey', 'Khalid', 'SZA',
   'Doja Cat', 'Cardi B', 'Megan Thee Stallion', 'Nicki Minaj',
   'Lil Nas X', 'DaBaby', 'Roddy Ricch', 'Jack Harlow', 'Kid Cudi',
+  // Com vírgula E "&" no nome: sem estar aqui partia-se em "Earth" e "Wind" (1/12).
+  'Earth, Wind & Fire',
 ];
 
 // -------------------------------------------------------- o vocabulário ----
@@ -452,6 +467,43 @@ function primeiroDaLista(nome: string, vocabulario: Vocabulario): string {
 }
 
 /**
+ * O artista de um lado do traço, já limpo: sem convidados, sem o sufixo de
+ * versão, sem a cauda depois de um " | " nem um parêntese por fechar, e o
+ * principal (o primeiro da lista, se é ele o conhecido). Um nome inteiro
+ * conhecido com segurança não se corta no "&" ("Earth, Wind & Fire", 1/12).
+ * É o mesmo para decidir de que lado está o artista (`extrairBruto`) e para o
+ * tirar do título (`calcularTitulo`): os dois têm de dar a mesma chave.
+ */
+function artistaDoLado(lado: string, vocabulario: Vocabulario): string {
+  const limpo = clean(semParenteseAberto(semCauda(semSufixoDeVersao(lado))));
+  if (conhecidoComSeguranca(limpo, vocabulario)) return limpo;
+  return primeiroDaLista(artistaPrincipal(limpo), vocabulario);
+}
+
+/**
+ * TODOS os nomes de um lado do traço (1/12): a lista partida nas vírgulas como no
+ * `artistasDoNome` (o "Tyler, The Creator" fica inteiro), e o último pedaço
+ * partido no "&"/"and"/"e"/"y" ("Nuno Ribeiro, Calema & Mariza" são três). Um par
+ * sozinho ("Simon & Garfunkel") e um nome conhecido não se partem.
+ */
+function nomesDoLado(lado: string, vocabulario: Vocabulario): string[] {
+  const limpo = clean(semParenteseAberto(semCauda(semSufixoDeVersao(lado.replace(FEAT_ENTRE_PARENTESES_RE, '')))));
+  if (!limpo) return [];
+  if (conhecidoComSeguranca(limpo, vocabulario)) return [limpo];
+  const nomes = artistasDoNome(limpo, vocabulario);
+  if (nomes.length > 1) {
+    const ultimo = nomes[nomes.length - 1]!;
+    if (!conhecidoComSeguranca(ultimo, vocabulario)) {
+      const partes = ultimo.split(/\s+(?:&|and|e|y)\s+/i).map((p) => p.trim());
+      if (partes.length === 2 && partes.every((p) => p.length >= 2)) nomes.splice(nomes.length - 1, 1, ...partes);
+    }
+  }
+  // Numa lista, o que vem de um parêntese em diante já não é nome: "Jacson Zeran
+  // (Lirik Lagu) Sampe kapan…".
+  return nomes.length > 1 ? nomes.map((n) => n.replace(/\s+[([].*$/, '').trim() || n) : nomes;
+}
+
+/**
  * Os artistas de um nome mostrado, um a um (30/11, o João: "DaBoii, OHGEESY,
  * Fenix Flexin" abria uma página só para os três, com a única música que têm
  * juntos). A lista mostra-se inteira no sítio do artista, cada nome leva à
@@ -587,7 +639,9 @@ function extrairBruto(
     const lados = separarNoTraco(limpo);
     const m = lados ? [limpo, lados[0], lados[1]] as const : null;
     if (m) {
-      const esquerda = primeiroDaLista(artistaPrincipal(clean(m[1])), vocabulario);
+      const inteiraAEsquerda = clean(m[1]);
+      const esquerda = conhecidoComSeguranca(inteiraAEsquerda, vocabulario)
+        ? inteiraAEsquerda : primeiroDaLista(artistaPrincipal(inteiraAEsquerda), vocabulario);
       const direita = artistaPrincipal(clean(m[2]));
       const esquerdaServe = esquerda.length >= 2 && !/^\d+$/.test(esquerda);
 
@@ -599,8 +653,8 @@ function extrairBruto(
       // que faltava num caso real: em `poster boy - Zhollis (Perfectly
       // Slowed)` o lado direito ficava `Zhollis (Perfectly Slowed)`, não
       // casava com `Zhollis`, e a app ficava com a MÚSICA no lugar do artista.
-      const direitaNua = primeiroDaLista(artistaPrincipal(clean(semSufixoDeVersao(m[2]))), vocabulario);
-      const esquerdaNua = primeiroDaLista(artistaPrincipal(clean(semSufixoDeVersao(m[1]))), vocabulario);
+      const direitaNua = artistaDoLado(m[2], vocabulario);
+      const esquerdaNua = artistaDoLado(m[1], vocabulario);
       if (conhecidoComSeguranca(direitaNua, vocabulario)
         && !conhecidoComSeguranca(esquerdaNua, vocabulario)) {
         return direitaNua;
@@ -617,6 +671,23 @@ function extrairBruto(
       // e isto apanha os casos que o vocabulário ainda não conhece.
       if (pareceTitulo(esquerda) && !pareceTitulo(direitaNua) && direitaNua.length >= 2) {
         return direitaNua;
+      }
+      // Uma LISTA de artistas à direita (1/12, o João: "quando a música tem muitos
+      // cantores, troca o título com o artista"): "FANTASMA - Kadu Martins, Ana
+      // Laura Lopes, MC Leozin…" no canal "Kadu Martins". A lista inteira nunca é
+      // conhecida nem é o canal, e as regras de cima falhavam: pergunta-se por CADA
+      // nome dela. Um é o canal (ou é conhecido) e nenhum do lado esquerdo o é: o
+      // título está ao contrário. Sem um desses sinais fica como está ("Stevie
+      // Wonder - Signed, Sealed, Delivered" é um título com vírgulas).
+      const nomesADireita = nomesDoLado(m[2], vocabulario);
+      if (nomesADireita.length > 1 && !pareceTitulo(direitaNua)) {
+        const nomesAEsquerda = nomesDoLado(m[1], vocabulario);
+        const doCanal = (n: string) => canalConfirma(n, channel);
+        const conhecido = (n: string) => conhecidoComSeguranca(n, vocabulario);
+        if ((nomesADireita.some(doCanal) && !nomesAEsquerda.some(doCanal))
+          || (nomesADireita.some(conhecido) && !nomesAEsquerda.some(conhecido))) {
+          return direitaNua;
+        }
       }
       // Se ambos os lados parecem título, não se inventa um artista aqui:
       // deixa-se seguir para as regras do canal, que ao menos é uma fonte.
@@ -926,8 +997,10 @@ function calcularTitulo(
   const chaveDoArtista = artista && artista !== 'Unknown artist' ? chaveDeArtista(artista) : '';
   const m = separarNoTraco(texto);
   if (m && chaveDoArtista) {
-    const esquerda = chaveDeArtista(primeiroDaLista(artistaPrincipal(clean(m[0])), vocabulario));
-    const direita = chaveDeArtista(primeiroDaLista(artistaPrincipal(clean(semSufixoDeVersao(m[1]))), vocabulario));
+    const inteiraAEsquerda = clean(m[0]);
+    const esquerda = chaveDeArtista(conhecidoComSeguranca(inteiraAEsquerda, vocabulario)
+      ? inteiraAEsquerda : primeiroDaLista(artistaPrincipal(inteiraAEsquerda), vocabulario));
+    const direita = chaveDeArtista(artistaDoLado(m[1], vocabulario));
     if (esquerda === chaveDoArtista) texto = m[1].trim();
     else if (direita === chaveDoArtista) texto = m[0].trim();
   } else if (!m && chaveDoArtista) {
@@ -951,6 +1024,38 @@ function calcularTitulo(
   }
 
   return texto || bruto;
+}
+
+/**
+ * TODOS os artistas de uma faixa, para os mostrar um a um (1/12, o João: "cada um
+ * dos artistas clicável separadamente, separados com vírgulas").
+ *
+ * O `displayArtist` continua a ser O artista (o principal, ou a lista que ele já
+ * dava): é a chave das estatísticas, do Radio, das letras e do scrobbling, e não
+ * muda. Isto junta-lhe o que ele corta, sempre do MESMO lado do título e só se o
+ * primeiro nome bater com o dele: o "& Mariza" do fim de "Nuno Ribeiro, Calema &
+ * Mariza", os que o `primeiroDaLista` deixou ("Post Malone, Tyla Yaweh"). Os
+ * artistas que o YouTube Music deu ao vídeo ganham ao título.
+ */
+export function artistasDaFaixa(
+  t: { source?: string; title: string; artist: string | null },
+  vocabulario: Vocabulario = vocabularioAprendido(),
+): string[] {
+  const principal = displayArtist(t, vocabulario);
+  const base = artistasDoNome(principal, vocabulario);
+  if (!principal || principal === 'Unknown artist' || (t.source && t.source !== 'youtube')) return base;
+  const chave = chaveDeArtista(base[0]);
+  const mais = (nomes: readonly string[]) => nomes.length > base.length && chaveDeArtista(nomes[0]) === chave;
+  const id = (t as { sourceId?: string }).sourceId;
+  const doVideo = id ? artistasDosVideos.get(id)?.split(' & ') : undefined;
+  if (doVideo && mais(doVideo)) return [base[0]!, ...doVideo.slice(1)];
+  const m = separarNoTraco(limparPrefixoDeUpload(t.title ?? '').replace(NUMERO_DE_FAIXA_RE, '').trim());
+  if (!m) return base;
+  for (const lado of m) {
+    const nomes = nomesDoLado(lado, vocabulario);
+    if (mais(nomes)) return [base[0]!, ...nomes.slice(1)];
+  }
+  return base;
 }
 
 /**

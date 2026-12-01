@@ -33,7 +33,7 @@ import type { Track } from '../../types';
 import { CoracaoAnimado } from '../../components/CoracaoAnimado';
 import { useCoracaoAoCarregar } from '../../hooks/useCoracaoAoCarregar';
 import { useCorDoAmbiente } from '../../hooks/useCorDoAmbiente';
-import { artistasDoNome, displayArtist, tituloDaFaixa } from '../../lib/artistName';
+import { artistasDaFaixa, artistasDoNome, displayArtist, tituloDaFaixa } from '../../lib/artistName';
 import { comCatalogo, garantirCatalogo, useCatalogoDeFaixas } from '../../state/catalogoDeFaixas';
 
 
@@ -287,10 +287,12 @@ export function NowPlayingPage({
   // O nome do artista (abre a página dele) e os seis ícones: os mesmos no
   // Classic e no Cinema.
   // Vários artistas (30/11): cada nome leva à página dele.
-  const variosArtistas = temArtista && artistasDoNome(nomeDoArtista).length > 1;
+  // Todos os artistas da faixa (1/12): o "& X" do fim e o resto da lista também.
+  const nomesDaFaixa = temArtista ? artistasDaFaixa(track) : [];
+  const variosArtistas = nomesDaFaixa.length > 1;
   const artista = variosArtistas ? (
     <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
-      <ArtistasLigados nome={nomeDoArtista} style={styles.npArtista} foraDaLinha numberOfLines={2}
+      <ArtistasLigados nome={nomeDoArtista} nomes={nomesDaFaixa} style={styles.npArtista} foraDaLinha numberOfLines={2}
         aoAbrir={(n) => navigate({ name: 'artist', value: n })} />
     </View>
   ) : (

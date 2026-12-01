@@ -6,7 +6,7 @@ import React, { ReactNode, createContext, useCallback, useContext, useEffect, us
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { colors } from '../theme';
 import type { Track } from '../types';
-import { artistasDoNome, displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { artistasDaFaixa, artistasDoNome, displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { LIMIAR_ARRASTO_PX } from '../lib/reorder';
 import { BrilhoInteligente, EstrelaInteligente } from '../components/BrilhoInteligente';
 import { usePlayer } from '../state/player';
@@ -958,7 +958,7 @@ export function useProcurarAoLargar(): { arrasto: number | null; comecar: (event
  */
 function ArtistaDaLinha({ track }: { track: Track }) {
   return <View style={ui.colunaDoArtista}>
-    <ArtistasLigados nome={displayArtist(track)} style={ui.trackSource} />
+    <ArtistasLigados nome={displayArtist(track)} nomes={artistasDaFaixa(track)} style={ui.trackSource} />
   </View>;
 }
 
@@ -971,8 +971,10 @@ function ArtistaDaLinha({ track }: { track: Track }) {
  * artista ("Unknown artist") não é link nenhum. O realce de cada nome é CSS:
  * `artista` dentro de uma linha, `artista-ligado` fora delas (`foraDaLinha`).
  */
-export function ArtistasLigados({ nome, style, foraDaLinha = false, numberOfLines = 1, aoAbrir, aoEntrar, aoSair }: {
+export function ArtistasLigados({ nome, nomes: daFaixa, style, foraDaLinha = false, numberOfLines = 1, aoAbrir, aoEntrar, aoSair }: {
   nome: string;
+  /** Todos os artistas da faixa (`artistasDaFaixa`, 1/12); sem eles, os do `nome`. */
+  nomes?: readonly string[];
   style?: any;
   foraDaLinha?: boolean;
   numberOfLines?: number;
@@ -985,7 +987,7 @@ export function ArtistasLigados({ nome, style, foraDaLinha = false, numberOfLine
   const temArtista = !!nome && nome !== 'Unknown artist';
   if (!temArtista) return <Text numberOfLines={numberOfLines} style={style}>{nome}</Text>;
   const abrir = aoAbrir ?? ((n: string) => irPara({ tipo: 'artista', nome: n }));
-  const nomes = artistasDoNome(nome);
+  const nomes = daFaixa?.length ? daFaixa : artistasDoNome(nome);
   return <Text numberOfLines={numberOfLines} style={style}>
     {nomes.map((n, i) => <React.Fragment key={`${i}:${n}`}>
       {i > 0 ? ', ' : null}

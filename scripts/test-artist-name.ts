@@ -4,6 +4,7 @@ import {
   aprenderVocabulario,
   artistaPrincipal,
   artistasDoNome,
+  artistasDaFaixa,
   eDoArtista,
   canonizar,
   chaveDeArtista,
@@ -445,6 +446,66 @@ console.log('\no artista e o título no sítio certo');
   check('e não há um cartão dos três', !grupos.some((g) => g.chave === 'daboii ohgeesy fenix flexin'));
   check('a página do OHGEESY aceita-a', eDoArtista(crestside, 'ohgeesy', voc));
   check('a de outro não', !eDoArtista(crestside, 'slimmy b', voc));
+}
+
+{
+  console.log('\nmuitos cantores: o título ao contrário com uma LISTA, e todos os nomes (1/12)');
+  // Títulos reais do catálogo partilhado, com o canal que lá está. A lista inteira
+  // nunca é conhecida nem é o canal, e a app ficava com a música no lugar do artista.
+  const casos = [
+    ['Fuck It Up - Disco Lines, SIDEPIECE, Mike Sherm (Official Visualizer)', 'Disco Lines', 'Disco Lines, SIDEPIECE, Mike Sherm', 'Fuck It Up'],
+    ['FANTASMA - Kadu Martins, Ana Laura Lopes, MC Leozin, MC Menor DN, Gordão do PC (Lyric Vídeo)', 'Kadu Martins', 'Kadu Martins, Ana Laura Lopes, MC Leozin, MC Menor DN, Gordão do PC', 'FANTASMA'],
+    ['JET NA BEIRA MAR - MC Ryan SP, MC Meno K, Boladin 211, MC Brinquedo, MC Rick, MC Luuky (DJ Japa NK', 'Mc Brinquedo', 'MC Ryan SP, MC Meno K, Boladin 211, MC Brinquedo, MC Rick, MC Luuky', 'JET NA BEIRA MAR'],
+    ['Alamak - Rizky Febian, Adrian Khalif | Lirik Lagu', 'Rizky Febian', 'Rizky Febian, Adrian Khalif', 'Alamak'],
+    ['BOYM - Maduming Kwarto, Just Hush & Oj River', 'Maduming Kwarto', 'Maduming Kwarto, Just Hush', 'BOYM'],
+  ] as const;
+  const faixas = casos.map(([title, artist]) => ({ source: 'youtube', title, artist }));
+  const voc = aprenderVocabulario(faixas);
+  for (const [i, [, canal, artista, titulo]] of casos.entries()) {
+    eq(`"${titulo}" (canal ${canal}): o artista`, displayArtist(faixas[i]!, voc), artista);
+    eq(`"${titulo}": o título`, tituloDaFaixa(faixas[i]!, voc), titulo);
+  }
+  // Pelo vocabulário: a lista à direita tem um nome conhecido e a esquerda não.
+  const vocTravis = aprenderVocabulario([]);
+  eq('"… - Travis Scott, James Blake" num canal de uploads', displayArtist({ source: 'youtube', title: 'stop trying to be god - Travis Scott, James Blake', artist: 'out here vibin' }, vocTravis), 'Travis Scott');
+  // Os do lado certo não viram: títulos com vírgulas e listas à esquerda.
+  const certos = [
+    ["Stevie Wonder - Signed, Sealed, Delivered I'm Yours", 'Stevie Wonder', 'Stevie Wonder'],
+    ['Stephen Sanchez - LOVE, LOVE, LOVE (Official Lyric Video)', 'Stephen Sanchez', 'Stephen Sanchez'],
+    ["Jeff Buckley - Lover, You Should've Come Over", 'Jeff Buckley Music', 'Jeff Buckley'],
+    ['Martinwhite, Cachirula, Santa Fe Klan, NEMJ - CHINGON 2 (Video Oficial)', 'Martinwhite', 'Martinwhite, Cachirula, Santa Fe Klan, NEMJ'],
+  ] as const;
+  const fc = certos.map(([title, artist]) => ({ source: 'youtube', title, artist }));
+  const vocC = aprenderVocabulario(fc);
+  for (const [i, [title, , artista]] of certos.entries()) eq(`"${title}" fica do lado certo`, displayArtist(fc[i]!, vocC), artista);
+  // Uma lista com mais de 60 letras separa-se do título.
+  const ysl = { source: 'youtube', title: 'Young Stoner Life, Young Thug, iyrus, Lito The Plug, Biggs money, Yung Kayo, Lil Unky - Bvlgari', artist: 'Young Stoner Life' };
+  eq('a lista comprida separa-se do título', tituloDaFaixa(ysl, aprenderVocabulario([ysl])), 'Bvlgari');
+  // "Earth, Wind & Fire" é UM nome (a semente), e não "Earth" e "Wind".
+  const ewf = { source: 'youtube', title: "Earth, Wind & Fire - Let's Groove (Official HD Video)", artist: 'Earth Wind & Fire' };
+  const vocE = aprenderVocabulario([ewf]);
+  eq('"Earth, Wind & Fire" fica inteiro', displayArtist(ewf, vocE), 'Earth, Wind & Fire');
+  eq('e é um só para mostrar', artistasDaFaixa(ewf, vocE).join(' | '), 'Earth, Wind & Fire');
+
+  // Todos os nomes para mostrar, cada um a levar à página dele.
+  const todos = (title: string, artist: string, v = aprenderVocabulario([{ source: 'youtube', title, artist }])) =>
+    artistasDaFaixa({ source: 'youtube', title, artist }, v).join(' | ');
+  eq('o "& X" do fim de uma lista entra', todos('Nuno Ribeiro, Calema & Mariza - Maria Joana', 'Nuno Ribeiro'), 'Nuno Ribeiro | Calema | Mariza');
+  eq('o resto da lista que o principal deixa', todos('Post Malone, Tyla Yaweh - Tommy Lee (Lyrics)', 'Post Malone, Tyla Yaweh', aprenderVocabulario([])), 'Post Malone | Tyla Yaweh');
+  eq('o "Tyler, The Creator" inteiro, e o último do "&"', todos('Tyler, The Creator, GloRilla, Sexyy Red & Lil Wayne - Sticky (Official Audio)', 'Tyler, The Creator'), 'Tyler, The Creator | GloRilla | Sexyy Red | Lil Wayne');
+  eq('ao contrário também, sem o lixo depois do parêntese', todos('JANG BALIKAN - Wizz Baker, Toton Caribo & Jacson Zeran (Lirik Lagu) Sampe kapan ko mo toki sa terus', 'Wizz Baker'), 'Wizz Baker | Toton Caribo | Jacson Zeran');
+  eq('um artista só é um só', todos('Stevie Wonder - Signed, Sealed, Delivered', 'Stevie Wonder'), 'Stevie Wonder');
+  // Onde se mostram: cada nome é um toque (iPhone) ou um link (PC), com vírgulas.
+  const { readFileSync } = await import('node:fs');
+  const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const leitor = ler('src/components/PlayerRoot.tsx');
+  check('iPhone: o leitor usa todos os artistas', /const nomesDoArtista = temArtista \? artistasDaFaixa\(faixaVista\) : \[\];/.test(leitor));
+  check('iPhone: cada nome um toque, com vírgulas', /\{i > 0 \? ', ' : null\}\n\s*<Text accessibilityRole="link" accessibilityLabel=\{`View \$\{n\}`\}\n\s*onPress=\{\(\) => \{ hapticSelection\(\); irParaOArtista\(n\); \}\}>\{n\}<\/Text>/.test(leitor));
+  check('iPhone: o menu "Artists" saiu', !/titulo="Artists"/.test(leitor));
+  check('PC: as linhas usam todos os artistas', /<ArtistasLigados nome=\{displayArtist\(track\)\} nomes=\{artistasDaFaixa\(track\)\}/.test(ler('src/desktop/ui.web.tsx')));
+  check('PC: o Now Playing também', /const nomesDaFaixa = temArtista \? artistasDaFaixa\(track\) : \[\];/.test(ler('src/desktop/paginas/NowPlayingPage.web.tsx')));
+  registarArtistasDoVideo('vid-lista', ['Kodak Black', 'Gunna', 'Roddy Ricch']);
+  eq('os do YouTube Music ganham ao título', artistasDaFaixa({ source: 'youtube', sourceId: 'vid-lista', title: 'Kodak Black - Endless Nights', artist: 'Kodak Black' } as any, aprenderVocabulario([])).join(' | '), 'Kodak Black | Gunna | Roddy Ricch');
 }
 
 console.log(mau === 0 ? '\n  Todos os casos passaram.\n' : `\n  ${mau} caso(s) a falhar.\n`);

@@ -69,7 +69,7 @@ function ensaiar(inicial) {
     '../../components/CoracaoAnimado': { CoracaoAnimado: 'Coracao' },
     '../../hooks/useCoracaoAoCarregar': { useCoracaoAoCarregar: () => ({}) },
     '../../hooks/useCorDoAmbiente': { useCorDoAmbiente: () => null },
-    '../../lib/artistName': { displayArtist: t => t.artist, tituloDaFaixa: t => t.title, artistasDoNome: n => (n ? [n] : []) },
+    '../../lib/artistName': { displayArtist: t => t.artist, tituloDaFaixa: t => t.title, artistasDoNome: n => (n ? [n] : []), artistasDaFaixa: t => (t && t.artist ? [t.artist] : []) },
     '../../state/catalogoDeFaixas': { useCatalogoDeFaixas: sel => sel({ versao: 0 }), comCatalogo: t => t, garantirCatalogo: noop },
     '../../lib/frasesDosEstados': { FRASES_DOS_ESTADOS: { nadaATocar: { titulo: 'Nothing playing', corpo: 'Choose a song' } } },
   };
