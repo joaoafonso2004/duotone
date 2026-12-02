@@ -222,6 +222,12 @@ console.log('\no Swift e o motor do PC usam isto');
     num('tetoDb') === TETO_DB && num('antecipacaoMs') === ANTECIPACAO_MS && num('segurarMs') === SEGURAR_MS && num('soltarMs') === SOLTAR_MS,
     `${num('tetoDb')} ${num('antecipacaoMs')} ${num('segurarMs')} ${num('soltarMs')}`);
   check('o Swift puro só importa a Foundation (compila no Linux do CI)', /^import Foundation\n/.test(puro) && !/import (AVFoundation|CoreAudio|Darwin)/.test(puro));
+  // Em Swift os comentários de bloco aninham-se: um "Puro/*.swift" dentro de um
+  // comentário abre outro e o ficheiro não compila (apanhado pelo CI a 2/12).
+  const teste = ler('scripts/swift/teste-limitador.swift');
+  const abreDentro = (s: string) => /[^\s/]\/\*/.test(s);
+  check('nenhum "/*" a meio de um comentário nos .swift do limiter',
+    !abreDentro(puro) && !abreDentro(teste) && !abreDentro(ler('modules/duotone-audio/ios/DuotoneEq.swift')));
   const eq = ler('modules/duotone-audio/ios/DuotoneEq.swift');
   check('o tap usa o LimitadorDoEq, e o de antes saiu',
     /private var limitador = LimitadorDoEq\(\)/.test(eq) && !/ganhoParaOPico|coeficienteDeRelease/.test(eq));
