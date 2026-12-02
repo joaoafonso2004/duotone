@@ -81,7 +81,14 @@ fn tecla_do_modo_limpo(codigo: u32) -> Option<&'static str> {
 /// os mesmos): os que o wry põe por omissão (sem o menu mini, os PDF e o SmartScreen)
 /// e, a mais, sem a sessão de média do próprio WebView2 (a da app é a de `sessao.rs`:
 /// com as duas, o Windows mostrava o `msedgewebview2.exe` e o "tocar" não chegava, P4).
-pub const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,HardwareMediaKeyHandling";
+///
+/// E as animações não dependem das definições do Windows (pedido do João, 2/12): com
+/// "Efeitos de animação" desligado (Acessibilidade › Efeitos visuais), o Chromium
+/// punha a página em `prefers-reduced-motion: reduce` e a app parava as suas (o CSS,
+/// o `useReducedMotion`, o `AccessibilityInfo` do RNW), e a roda do rato perdia o
+/// deslizar suave. `--force-prefers-no-reduced-motion` e `--enable-smooth-scrolling`
+/// passam por cima da leitura do sistema (os dois existem no runtime 158).
+pub const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,HardwareMediaKeyHandling --force-prefers-no-reduced-motion --enable-smooth-scrolling";
 
 pub fn configurar(janela: &tauri::WebviewWindow) {
     let (para_o_ecra, para_as_teclas) = (janela.clone(), janela.clone());

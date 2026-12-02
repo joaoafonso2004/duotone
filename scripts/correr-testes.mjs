@@ -330,6 +330,7 @@ const TESTES = [
   `${DUPLOS} scripts/test-eq-padrao-por-plataforma.ts`,
   `${TS} scripts/test-eq-nativo.ts`,
   `${TS} scripts/test-limitador.ts`,
+  'scripts/test-animacoes-sem-o-windows.mjs',
   `${TS} scripts/test-smart-shuffle.ts`,
   `${TS} scripts/test-escolha-da-sugestao.ts`,
   `${RESOLVER} scripts/test-identidade-da-musica.ts`,
