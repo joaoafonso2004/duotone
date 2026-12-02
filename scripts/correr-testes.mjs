@@ -121,6 +121,8 @@ const TESTES = [
   `${TS} scripts/test-crossfade.ts`,
   `${TS} scripts/test-ritmo.ts`,
   `${RESOLVER} scripts/test-automix.ts`,
+  `${RESOLVER} scripts/test-automix-no-pc.ts`,
+  `${RESOLVER} scripts/test-croma-da-janela.ts`,
   `${RESOLVER} scripts/test-acerto-que-fica.ts`,
   `${TS} scripts/test-avisos-do-pc.ts`,
   `${TS} scripts/test-frases-dos-estados.ts`,

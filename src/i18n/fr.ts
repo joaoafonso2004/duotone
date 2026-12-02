@@ -262,6 +262,7 @@ export const FR: Readonly<Record<string, string>> = {
   "Best day": "Meilleur jour",
   "Black": "Noir",
   "Blend the end of a song into the next one.": "Fond la fin d'un titre dans le suivant.",
+  "Blend songs like a DJ, on the beat when the tempos match.": "Enchaîne les titres comme un DJ, sur le temps quand les tempos s'accordent.",
   "Bluetooth · connected now": "Bluetooth · connecté",
   "Blurred artwork": "Pochette floutée",
   "Bright": "Lumineux",
