@@ -13,7 +13,7 @@
  * Só o que se lê da resposta e o corpo do pedido; quem pede é
  * `api/ytMusic.ts` (no PC, pelo processo principal). Sem imports: testado em
  * Node puro com uma resposta real recortada
- * (`scripts/fixtures/ytmusic-cancoes.json`, `scripts/test-cancoes-yt-music.ts`).
+ * (`scripts/fixtures/ytmusic-cancoes.json`, `scripts/test-cancoes-primeiro.ts`).
  */
 
 /** O filtro "Songs" da pesquisa do YouTube Music (só canções, sem vídeos). */

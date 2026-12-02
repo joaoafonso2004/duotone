@@ -34,7 +34,7 @@
  * comandos do Windows a chegarem à página.
  *
  * Aqui só se valida o pedido e se escreve o script; quem injeta é o main.cjs.
- * Testado em scripts/test-sessao-de-media.cjs.
+ * Testado em scripts/test-sessao-de-media.ts.
  */
 
 const ACOES = Object.freeze(['play', 'pause', 'previoustrack', 'nexttrack', 'seekto', 'stop']);

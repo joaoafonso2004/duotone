@@ -6,7 +6,7 @@
  * capas da Home (`Shelf grelha`) já fazia; as Playlists tinham cartões de 200
  * fixos e, maximizada, a linha deixava ~120 px vazios à direita.
  *
- * Função pura -- ver scripts/test-grelha-de-cartoes.ts.
+ * Função pura -- ver scripts/test-oito-defeitos-do-pc.ts.
  */
 export function grelhaQueEnche(
   largura: number, minimo: number, espaco: number, { minColunas = 1, maxColunas = Infinity } = {},

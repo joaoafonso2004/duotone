@@ -7,7 +7,7 @@
  * mais alto do que o ecrã saía pelo fundo. Mais alto do que a zona segura,
  * fica com a altura dela e rola por dentro (`altura` < `natural`).
  *
- * Sem imports: `scripts/test-menus-do-iphone.ts`.
+ * Sem imports: `scripts/test-coracao-e-menus.ts`.
  */
 export type ZonaDoEcra = { altura: number; topo: number; fundo: number };
 export type AncoraDoMenu = { y: number; height: number };

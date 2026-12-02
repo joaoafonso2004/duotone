@@ -231,7 +231,7 @@ public class DuotoneRemoteCommandsModule: Module {
   private func aoMudarRota(_ nota: Notification) {
     // Qualquer mudanca, e nao so a saida que desapareceu: ligar o CarPlay ou o
     // Bluetooth do carro tambem e uma, e e ela que poe o preset do carro
-    // (src/hooks/useModoCarro.ts). Este evento nao pausa nem toca nada.
+    // (src/state/carro.ts). Este evento nao pausa nem toca nada.
     sendEvent("onAudioOutputChanged", ["saida": saidaAtual()])
 
     guard

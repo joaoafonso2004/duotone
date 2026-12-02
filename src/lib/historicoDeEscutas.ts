@@ -15,7 +15,7 @@ import type { PlayRow } from './listeningStats';
  *   - uma faixa pode mudar de capa ou ser corrigida no catálogo: ao fim de uma
  *     semana relê-se tudo.
  *
- * Sem imports que corram: `scripts/test-historico-de-escutas.ts`.
+ * Sem imports que corram: `scripts/test-menos-egress.ts`.
  */
 
 /** Ao fim disto relê-se o período inteiro (capas e faixas corrigidas). */

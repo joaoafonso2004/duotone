@@ -4,7 +4,7 @@
  * da Duotone (`electron/sessaoDeMedia.cjs`) e as ações voltam à página por
  * `postMessage`. Aqui: o pedido que a página manda, e que mensagens aceita.
  *
- * Sem imports de runtime: `scripts/test-sessao-de-media.cjs`.
+ * Sem imports de runtime: `scripts/test-sessao-de-media.ts`.
  */
 
 export type AcaoDeMedia = 'play' | 'pause' | 'previoustrack' | 'nexttrack' | 'seekto' | 'stop';
