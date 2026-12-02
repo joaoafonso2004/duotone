@@ -297,7 +297,9 @@ final class EstadoDoTap {
     os_unfair_lock_unlock(cadeado)
   }
 
-  func preparar(taxa: Float, canais: Int, maxFrames: Int) {
+  /// `maxFrames` tem valor por omissão para o `scripts/test-velocidade-nativa.mjs`
+  /// (o CI do iPhone compila este ficheiro à parte e chama o `preparar` sem ele).
+  func preparar(taxa: Float, canais: Int, maxFrames: Int = 4096) {
     self.canais = max(1, canais)
     self.taxa = max(1, taxa)
     // A memoria do limiter para o maior bloco que o tap pode receber: aqui, e

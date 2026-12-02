@@ -234,6 +234,14 @@ console.log('\no Swift e o motor do PC usam isto');
   check('a reserva é o maxFrames do prepare (nada se aloca na thread de áudio)',
     /tapPrepare: MTAudioProcessingTapPrepareCallback = \{ tap, maxFrames, formato in/.test(eq)
     && /maxFrames: Int\(maxFrames\)/.test(eq) && /limitador\.preparar\(taxa: self\.taxa, maxFrames:/.test(eq));
+  // O CI do iPhone compila o DuotoneEq.swift à parte (test-velocidade-nativa.mjs) e
+  // chama `preparar(taxa:canais:)`: sem o Puro e sem o valor por omissão, a build da
+  // 7.7.2 partiu ali ("cannot find 'LimitadorDoEq' in scope").
+  const velocidade = ler('scripts/test-velocidade-nativa.mjs');
+  check('o teste nativo do EQ compila também o Puro/ (onde vive o limiter)',
+    /modules\/duotone-audio\/ios\/Puro\//.test(velocidade) && /\.\.\.ficheirosDoPuro, fonteEq/.test(velocidade));
+  check('e o preparar aceita a chamada sem maxFrames',
+    /func preparar\(taxa: Float, canais: Int, maxFrames: Int = \d+\)/.test(eq));
   check('as duas saídas do tap (planar e entrelaçada) passam por ele',
     (eq.match(/limitador\.calcularGanhos\(frames: quantas\)/g) ?? []).length === 2);
   const wf = ler('.github/workflows/swift-puro.yml');

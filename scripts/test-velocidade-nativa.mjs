@@ -150,6 +150,10 @@ assert.equal(process.platform, 'darwin', 'Este teste usa o KVO do macOS e corre 
 const compilado = spawnSync('swiftc', ['-swift-version', '5', fonte, '-o', binario], { stdio: 'inherit' });
 assert.equal(compilado.status, 0, 'O teste Swift não compilou');
 assert.equal(spawnSync(binario, [], { stdio: 'inherit' }).status, 0, 'O transporte nativo da velocidade falhou');
-const compiladoEq = spawnSync('swiftc', ['-swift-version', '5', new URL('../modules/duotone-audio/ios/DuotoneEq.swift', import.meta.url).pathname, fonteEq, '-o', binarioEq], { stdio: 'inherit' });
+// O EQ usa o limiter de `Puro/` (2/12): os .swift de lá entram também, senão o
+// `LimitadorDoEq` não existe (partiu a build da 7.7.2 aqui).
+const puroDoEq = new URL('../modules/duotone-audio/ios/Puro/', import.meta.url);
+const ficheirosDoPuro = fs.readdirSync(puroDoEq).filter((f) => f.endsWith('.swift')).map((f) => new URL(f, puroDoEq).pathname);
+const compiladoEq = spawnSync('swiftc', ['-swift-version', '5', new URL('../modules/duotone-audio/ios/DuotoneEq.swift', import.meta.url).pathname, ...ficheirosDoPuro, fonteEq, '-o', binarioEq], { stdio: 'inherit' });
 assert.equal(compiladoEq.status, 0, 'O teste do EQ Swift real não compilou');
 assert.equal(spawnSync(binarioEq, [], { stdio: 'inherit' }).status, 0, 'O EQ perdeu o preset ao preparar novamente');
