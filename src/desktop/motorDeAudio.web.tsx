@@ -35,6 +35,7 @@ import {
 } from '../lib/crossfade';
 import { anunciarPassagem, desfazerPassagem } from '../state/passagemAVista';
 import { aoTocar as ajusteAoTocar, chaveDaFaixa } from '../lib/equalizer';
+import { codigoDoWorklet, NOME_DO_WORKLET } from '../lib/limitador';
 import { arredondar as arredondarRate } from '../lib/playbackRate';
 import { anotarPrimeiroSom } from '../state/tempoAteAoSom';
 import { primeiraNota } from '../lib/tocarEnquantoDescarrega';
@@ -155,9 +156,41 @@ function ligarResolverComORato(): void {
 type Voz = { audio: HTMLAudioElement; fader: GainNode; id: string | null };
 type Grafo = {
   ctx: AudioContext; vozes: [Voz, Voz]; ativa: 0 | 1; filtros: BiquadFilterNode[]; margem: GainNode; limitador: DynamicsCompressorNode;
+  /**
+   * O limiter a sério (`lib/limitador.ts`, 2/12), num AudioWorklet. Até o módulo
+   * carregar (milissegundos, por um Blob), ou se falhar, fica o `limitador` de
+   * antes, o compressor, que deixava os picos de um reforço passar de 0 dBFS.
+   */
+  limitadorNovo?: AudioWorkletNode;
+  /** Se o EQ tem alguma banda fora do zero (o limiter só atua assim). */
+  eqAtivo: boolean;
   /** A saída para o glitch, criada no primeiro pedido (`fluxoDoSom`). */
   destino?: MediaStreamAudioDestinationNode;
 };
+
+/** O último nó antes da saída: o limiter novo quando já carregou. */
+const saidaDoGrafo = (g: Grafo): AudioNode => g.limitadorNovo ?? g.limitador;
+
+/**
+ * Carrega o limiter novo e põe-no no lugar do compressor. Cinco milissegundos de
+ * atraso (a antecipação), sempre, com o EQ ligado ou não: ligar e desligar o EQ
+ * não salta som.
+ */
+function instalarLimitadorNovo(g: Grafo): void {
+  const ctx = g.ctx;
+  if (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') return;
+  const url = URL.createObjectURL(new Blob([codigoDoWorklet()], { type: 'text/javascript' }));
+  ctx.audioWorklet.addModule(url).then(() => {
+    const no = new AudioWorkletNode(ctx, NOME_DO_WORKLET, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+    no.parameters.get('ativo')?.setValueAtTime(g.eqAtivo ? 1 : 0, ctx.currentTime);
+    g.margem.connect(no);
+    no.connect(ctx.destination);
+    if (g.destino) no.connect(g.destino);
+    g.margem.disconnect(g.limitador);
+    g.limitador.disconnect();
+    g.limitadorNovo = no;
+  }).catch(() => { /* fica o compressor */ }).finally(() => URL.revokeObjectURL(url));
+}
 let grafo: Grafo | null = null;
 function oGrafo(): Grafo {
   if (grafo) return grafo;
@@ -187,7 +220,8 @@ function oGrafo(): Grafo {
     fader.connect(filtros[0]);
     return { audio, fader, id: null };
   };
-  grafo = { ctx, vozes: [voz(1), voz(0)], ativa: 0, filtros, margem, limitador };
+  grafo = { ctx, vozes: [voz(1), voz(0)], ativa: 0, filtros, margem, limitador, eqAtivo: false };
+  instalarLimitadorNovo(grafo);
   // A ponte (ponte.js) manda o EQ e o tom para aqui.
   (window as any).__duotoneMotor = {
     aplicarEqualizador: async (ajuste: any) => {
@@ -199,8 +233,10 @@ function oGrafo(): Grafo {
       g.filtros.forEach((f, i) => f.gain.setTargetAtTime(Number(ganhos[i]) || 0, t, 0.02));
       g.margem.gain.setTargetAtTime(Number.isFinite(comp) && comp > 0 && comp <= 1 ? comp : 1, t, 0.02);
       const ativo = ganhos.some((v) => Math.abs(Number(v) || 0) >= 0.05);
+      g.eqAtivo = ativo;
       g.limitador.ratio.setTargetAtTime(ativo ? 20 : 1, t, 0.02);
-      return { ok: true, margem: comp };
+      g.limitadorNovo?.parameters.get('ativo')?.setValueAtTime(ativo ? 1 : 0, t);
+      return { ok: true, margem: comp, limitador: g.limitadorNovo ? 'antecipado' : 'compressor' };
     },
     naoEsticarOTempo: async () => {
       for (const v of grafo!.vozes) (v.audio as any).preservesPitch = false;
@@ -216,7 +252,7 @@ function oGrafo(): Grafo {
       const g = grafo!;
       if (!g.destino) {
         g.destino = g.ctx.createMediaStreamDestination();
-        g.limitador.connect(g.destino);
+        saidaDoGrafo(g).connect(g.destino);
       }
       return g.destino.stream.clone();
     },
