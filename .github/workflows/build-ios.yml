@@ -2,7 +2,9 @@ name: Build iOS (.ipa sem assinatura)
 
 # Dois modos, o mesmo build:
 #
-#   push para main/Testing  -> .ipa como artefacto, para testar
+#   push para builds        -> .ipa como artefacto, para testar (2/12: o main
+#                              é o ramo de trabalho e já não dispara builds;
+#                              uma build de teste: git push origin main:builds)
 #   push de uma tag ios-v*  -> .ipa publicado como Release, e o portfólio
 #                              atualiza-se sozinho a seguir
 #
@@ -11,7 +13,7 @@ name: Build iOS (.ipa sem assinatura)
 on:
   workflow_dispatch:
   push:
-    branches: [main, Testing]
+    branches: [builds]
     tags: ['ios-v*']
 
 permissions:

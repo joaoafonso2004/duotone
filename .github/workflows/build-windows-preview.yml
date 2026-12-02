@@ -3,7 +3,8 @@ name: Build Windows Preview (Tauri)
 # A Duotone Preview: a casca nova em Tauri (desktop/), com o motor só de áudio.
 # Corre AO LADO da Duotone (Electron) e não a substitui (ver o build-windows.yml).
 #
-#   push para main/Testing   -> instalador da Preview como artefacto, para testar
+#   push para builds         -> instalador da Preview como artefacto, para testar
+#                               (2/12: o main já não dispara builds, ver o build-ios.yml)
 #   workflow_dispatch        -> o mesmo, a pedido (em qualquer ramo, mas o GitHub
 #                               só mostra o botão depois de este ficheiro estar na main)
 #
@@ -13,7 +14,7 @@ on:
   workflow_dispatch:
   push:
     # Os mesmos ramos do build-windows.yml, para um push dar sempre os dois .exe.
-    branches: [main, Testing]
+    branches: [builds]
 
 permissions:
   contents: read

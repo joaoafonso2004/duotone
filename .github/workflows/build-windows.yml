@@ -2,7 +2,8 @@ name: Build Windows (.exe)
 
 # Espelha o build-ios.yml, do lado do PC:
 #
-#   push para main/Testing   -> .exe como artefacto, para testar
+#   push para builds         -> .exe como artefacto, para testar (2/12: o main
+#                               já não dispara builds, ver o build-ios.yml)
 #   workflow_dispatch        -> o mesmo, a pedido
 #   push de uma tag win-v*   -> .exe publicado como Release
 #
@@ -14,9 +15,9 @@ on:
   workflow_dispatch:
   push:
     # Os mesmos ramos do build-ios.yml. Faltavam aqui, e a assimetria enganava:
-    # um push para Testing dava .ipa e nao dava .exe, o que se le como "a build
+    # um push para um ramo de builds dava .ipa e nao dava .exe, o que se le como "a build
     # de Windows falhou" quando na verdade nunca chegou a ser pedida.
-    branches: [main, Testing]
+    branches: [builds]
     # A partir da 7.0.0 a Duotone para Windows é em Tauri (release-windows-tauri.yml):
     # estas tags ficam para as versões em Electron, a ponte 6.2.0 incluída.
     tags: ['win-v*', '!win-v[7-9].*', '!win-v[1-9][0-9].*']
