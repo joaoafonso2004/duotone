@@ -57,9 +57,12 @@ await usePlayer.getState().skipUnavailableTrack('a');
 await usePlayer.getState().skipUnavailableTrack('b');
 assert.equal(usePlayer.getState().current?.sourceId, 'c', 'o PC continua a saltar');
 
-// 6. O motor do iPhone pede o limite nos três sítios onde salta, e resolve de novo no Try again.
+// 6. O motor do iPhone pede o limite nos quatro sítios onde salta (o quarto, de
+// 2/12: o download falhou e o HLS disse idade ou removido), e resolve de novo no Try again.
 const motor = readFileSync(new URL('../src/components/YouTubePlayerView.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-assert.equal((motor.match(/skipUnavailableTrack\(track\.sourceId, \{ limitar: true \}\)/g) ?? []).length, 3);
+assert.equal((motor.match(/skipUnavailableTrack\(track\.sourceId, \{ limitar: true \}\)/g) ?? []).length, 4);
+assert.equal((motor.match(/skipUnavailableTrack\(track\.sourceId(?!, \{ limitar: true \}\))/g) ?? []).length, 0,
+  'nenhum salto sem o limite');
 assert.match(motor, /\}, \[track\.sourceId, tentativaDaFaixa\]\);/);
 const leitor = readFileSync(new URL('../src/components/PlayerRoot.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 assert.match(leitor, /if \(st\.maquina\.fase === 'falhou'\) st\.tentarDeNovo\(\); else void st\.togglePlay\(\);/);

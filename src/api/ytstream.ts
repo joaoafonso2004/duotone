@@ -527,6 +527,7 @@ export async function resolveYouTubeHls(
 ): Promise<YtStream> {
   const visitorData = await getVisitorData();
   const erros: string[] = [];
+  const tipos: TipoFalha[] = [];
   for (const client of [VISIONOS_CLIENT, IOS_CLIENT]) {
     try {
       const data = await requestPlayer(videoId, client, visitorData);
@@ -550,9 +551,13 @@ export async function resolveYouTubeHls(
       };
     } catch (e: any) {
       erros.push(`${client.clientName}: ${e?.message ?? String(e)}`);
+      tipos.push(classificar(sinalDoErro(e)));
     }
   }
-  throw new Error(`HLS: ${erros.join(' | ')}`);
+  const erro: any = new Error(`HLS: ${erros.join(' | ')}`);
+  // Quem chama decide por isto se ainda vale o embed (ver `abrirHls`).
+  erro.tipoConsolidado = consolidar(tipos);
+  throw erro;
 }
 
 /** Faz um pedido /player com um cliente específico e devolve a resposta JSON
@@ -803,7 +808,16 @@ async function resolverStreamSemMemo(
     erro.tipoConsolidado = consolidar([...tipos, classificar(sinalDoErro(e))]);
     throw erro;
   });
-  const stream = streamFromPlayerResponse(data, quality, codec);
+  let stream: YtStream;
+  try {
+    stream = streamFromPlayerResponse(data, quality, codec);
+  } catch (e: any) {
+    // O IOS respondeu, mas sem nada que tocar (ex.: idade). O veredito leva o
+    // que os outros clientes já disseram: sem isto valia só esta razão, e a 2/12
+    // um "Sign in to confirm your age" do VISIONOS perdia-se.
+    e.tipoConsolidado = consolidar([...tipos, classificar(sinalDoErro(e))]);
+    throw e;
+  }
   stream.client = 'IOS';
   stream.resolverNote = errors.join(' | ');
 

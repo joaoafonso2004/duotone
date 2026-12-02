@@ -64,7 +64,10 @@ const TEXTO: [RegExp, TipoFalha][] = [
   // contem "load failed", e um 403 do CDN aparecia como "no connection" --
   // sem ir ao embed nem contar para o aviso do bloqueio (22/9).
   [/offline|sem liga|network request failed|\bload failed|fetch failed|err_internet/i, 'sem-rede'],
-  [/idade|age.?restrict|confirm your age|sign in to confirm/i, 'restrito-idade'],
+  // Sem `sign in to confirm` sozinho: o bloqueio de bot diz "Sign in to
+  // confirm you're not a bot", e caía aqui como idade (saltava em vez de ir
+  // ao embed).
+  [/idade|age.?restrict|confirm your age|inappropriate for some|inadequad/i, 'restrito-idade'],
   [/pa[ií]s|regi[aã]o|region|not available in your country|geo/i, 'restrito-regiao'],
   [/bot|login_required|inicia sess[aã]o|sign in|403/i, 'bloqueio-bot'],
   [/privado|private|removido|removed|apagado|deleted|indispon[ií]vel|unavailable|not playable|copyright|terminated/i, 'indisponivel'],
@@ -98,8 +101,14 @@ export function classificar(sinal: Sinal): TipoFalha {
     if (st === 'AGE_VERIFICATION_REQUIRED' || st === 'CONTENT_CHECK_REQUIRED') return 'restrito-idade';
     // LOGIN_REQUIRED é ambíguo: tanto aparece em vídeos com idade como no
     // bloqueio de bot sem PO Token. O `reason` desempata quando existe.
+    // O cliente IOS dá "This video may be inappropriate for some users." num
+    // vídeo com idade (2/12): sem o "inappropriate" era bloqueio, a faixa ia
+    // ao embed (que também não a toca) e a fila ficou parada 10 minutos com o
+    // ecrã bloqueado. E o "confirm" sozinho apanhava o "confirm you're not a
+    // bot" -- por isso o bot desempata primeiro.
     if (st === 'LOGIN_REQUIRED') {
-      if (mensagem && /idade|age|confirm/i.test(mensagem)) return 'restrito-idade';
+      if (mensagem && !/\bbot\b/i.test(mensagem)
+        && /idade|\bage\b|age.?restrict|inappropriate|inadequad/i.test(mensagem)) return 'restrito-idade';
       return 'bloqueio-bot';
     }
     if (st === 'UNPLAYABLE' || st === 'ERROR' || st === 'LIVE_STREAM_OFFLINE') {

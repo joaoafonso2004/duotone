@@ -49,7 +49,7 @@ import { automixAVista } from '../lib/duasLuas';
 import { anunciarPassagem, desfazerPassagem } from '../state/passagemAVista';
 import { comecarArranque, marcarResolver } from '../lib/arranqueDaFaixa';
 import {
-  classificar, mensagem as mensagemDaFalha, recuperacao, registar,
+  classificar, consolidar, mensagem as mensagemDaFalha, recuperacao, registar,
   registarNaFila, registarNoStream, sinalDoErro, type TipoFalha,
 } from '../lib/playbackDiagnostics';
 import { baseDoEq, corteAoTocar, ganhosEmVigor, usePlayer } from '../state/player';
@@ -1585,11 +1585,14 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    * também onde o motor ia ANTES da troca: a resolução leva um instante, e o
    * stream pode ter continuado a tocar o que já tinha chegado.
    * Devolve `null` se não houver HLS, se o motor o recusar ou se a faixa já
-   * não for esta.
+   * não for esta; aí `falhaDoHlsRef` diz porquê, para quem chama não mandar
+   * ao embed um vídeo que o HLS já disse que ninguém toca (idade, removido).
    */
+  const falhaDoHlsRef = useRef<TipoFalha | null>(null);
   const abrirHls = async (ainda: () => boolean): Promise<{ hls: YtStream; ia: number } | null> => {
     let hls: YtStream;
     let ia = 0;
+    falhaDoHlsRef.current = null;
     try {
       const qualidade = await getAudioQuality();
       let prazo: ReturnType<typeof setTimeout> | undefined;
@@ -1615,13 +1618,15 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         metadata: metadadosDoEcraBloqueado(track),
       }, { desistir: () => !ainda() });
     } catch (e: any) {
+      const tipo: TipoFalha = e?.tipoConsolidado ?? classificar(sinalDoErro(e));
+      falhaDoHlsRef.current = tipo;
       if (ainda()) {
         registar({
           quando: Date.now(),
           videoId: track.sourceId,
           titulo: track.title,
           fase: 'hls',
-          tipo: classificar(sinalDoErro(e)),
+          tipo,
           detalhe: `build=${BUILD_ID} :: ${e?.message ?? 'unknown'}`,
         });
       }
@@ -1939,7 +1944,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // removido acabava classificado como problema de rede e caía no embed,
         // que também não o ia tocar. Agora manda o sinal estruturado, e quando
         // a cascata inteira falhou o veredito já vem decidido do resolver.
-        const tipo: TipoFalha = e?.tipoConsolidado ?? classificar(sinalDoErro(e));
+        let tipo: TipoFalha = e?.tipoConsolidado ?? classificar(sinalDoErro(e));
 
         // O detalhe técnico vai para o relatório, não para o ecrã.
         const clientInfo = stream?.client
@@ -1963,18 +1968,26 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         if (resolverDesde !== null && !stream) {
           registarEvento('resolvedor', { ok: false, tipo, ms: Date.now() - resolverDesde });
         }
-        const plano = recuperacao(tipo);
+        let plano = recuperacao(tipo);
         // O HLS antes do embed (ver `abrirHls`). Quem vai saltar (o vídeo
         // morreu) e quem está sem rede não chegam aqui.
-        if (plano.embed && await abrirHls(alive)) {
-          registarEvento('caiu_no_hls', { motivo: tipo, fase: 'resolver' });
-          // Um stream que tenha chegado a abrir já não serve a ninguém.
-          fecharTransmissao();
-          beginPlayback('hls');
-          // Toca no motor nativo, com o ecrã bloqueado: o aviso de que a música
-          // vai parar deixa de ser verdade.
-          useSaudeDaReproducao.getState().observar({ tipo: 'nativo' });
-          return;
+        if (plano.embed) {
+          if (await abrirHls(alive)) {
+            registarEvento('caiu_no_hls', { motivo: tipo, fase: 'resolver' });
+            // Um stream que tenha chegado a abrir já não serve a ninguém.
+            fecharTransmissao();
+            beginPlayback('hls');
+            // Toca no motor nativo, com o ecrã bloqueado: o aviso de que a música
+            // vai parar deixa de ser verdade.
+            useSaudeDaReproducao.getState().observar({ tipo: 'nativo' });
+            return;
+          }
+          // O HLS pode saber mais do que a cascata: se diz idade ou removido,
+          // o embed também não toca -- salta-se em vez de ficar parado nele.
+          if (falhaDoHlsRef.current) {
+            tipo = consolidar([tipo, falhaDoHlsRef.current]);
+            plano = recuperacao(tipo);
+          }
         }
         if (!alive()) return;
         useSaudeDaReproducao.getState().observar({ tipo: 'falha', falha: tipo, videoId: track.sourceId });
@@ -2161,7 +2174,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       // Era aqui que o 403 ao fim de ~1 MB (a porta fechada, ago 2026) caía no
       // embed: com o `[build ...]` no ecrã e sem entrar no relatório. Passa
       // pelo mesmo caminho do resolver -- classificar, registar, uma frase.
-      const tipo = classificar(sinalDoErro(e));
+      let tipo = classificar(sinalDoErro(e));
+      let saltar = false;
       // O PO Token entra no detalhe: sem ele, o relatório de 22/9 não dizia se
       // o corte era de um token que falhou ou de um que nem chegou a existir.
       const potInfo = stream.hasPoToken
@@ -2200,6 +2214,12 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           useSaudeDaReproducao.getState().observar({ tipo: 'nativo' });
           return true;
         }
+        // Como no resolver: o HLS disse que o vídeo não toca em lado nenhum
+        // (idade, removido), e o embed também não o ia tocar.
+        if (falhaDoHlsRef.current) {
+          const comOHls = consolidar([tipo, falhaDoHlsRef.current]);
+          if (recuperacao(comOHls).saltar) { tipo = comOHls; saltar = true; }
+        }
       }
 
       largarTransmissao();
@@ -2209,11 +2229,18 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         titulo: track.title,
         fase: 'download',
         tipo,
-        detalhe: `${detalhe} -> embed`,
+        detalhe: `${detalhe} -> ${saltar ? 'skip' : 'embed'}`,
       });
-      registarEvento('caiu_no_embed', { motivo: tipo, fase: 'download' });
       useSaudeDaReproducao.getState().observar({ tipo: 'falha', falha: tipo, videoId: track.sourceId });
       setError(mensagemDaFalha(tipo));
+      if (saltar) {
+        if (!endedRef.current) {
+          endedRef.current = true;
+          void skipUnavailableTrack(track.sourceId, { limitar: true });
+        }
+        return true;
+      }
+      registarEvento('caiu_no_embed', { motivo: tipo, fase: 'download' });
       setBackend('webview');
     }
     return true;
