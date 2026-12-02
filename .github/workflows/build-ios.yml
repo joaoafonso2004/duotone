@@ -113,8 +113,21 @@ jobs:
         env:
           CI: 1
 
+      # O pod install descarrega o Hermes e as dependências do React Native
+      # (repo1.maven.org, que agora redireciona para repo.reactnative.dev). A
+      # 2/12 a ligação do runner caiu a meio duas vezes seguidas (12 KB/s, depois
+      # "Connection reset by peer") e a release da 7.7.4 do iPhone falhou sem
+      # nada de errado no código. Até três tentativas.
       - name: Instalar pods
-        run: cd ios && pod install
+        timeout-minutes: 60
+        run: |
+          cd ios
+          for tentativa in 1 2 3; do
+            if pod install; then exit 0; fi
+            echo "::warning::pod install falhou (tentativa $tentativa de 3)"
+            sleep 30
+          done
+          exit 1
 
       - name: Confirmar a proteção da velocidade no módulo compilado
         run: node scripts/verificar-velocidade-ios.mjs
