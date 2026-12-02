@@ -102,8 +102,9 @@ check('indisponivel procura outra copia', recuperacao('indisponivel').alternativ
 check('embed bloqueado procura outra copia', recuperacao('embed-bloqueado').alternativa === true);
 check('bloqueio de bot vai ao embed', recuperacao('bloqueio-bot').embed === true);
 check('bloqueio de bot NAO salta', recuperacao('bloqueio-bot').saltar === false);
-check('idade salta e nao procura copia',
-  recuperacao('restrito-idade').saltar === true && recuperacao('restrito-idade').alternativa === false);
+check('idade procura outra copia (a idade e do video), sem embed',
+  recuperacao('restrito-idade').saltar === true && recuperacao('restrito-idade').alternativa === true
+  && recuperacao('restrito-idade').embed === false);
 check('sem formato vai ao embed', recuperacao('sem-formato').embed === true);
 
 console.log('\nsinal a partir do Error do resolver');

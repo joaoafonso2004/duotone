@@ -2457,7 +2457,7 @@ export const FR: Readonly<Record<string, string>> = {
   "this friend": "cet ami",
   "This speaker": "Ce haut-parleur",
   "This track did not start. Retrying another way…": "Ce titre n'a pas démarré. Nouvel essai par un autre moyen…",
-  "This track is age-restricted. Skipping.": "Ce titre est soumis à une limite d'âge. Titre ignoré.",
+  "This track is age-restricted. Looking for another copy…": "Ce titre est soumis à une limite d'âge. Recherche d'une autre copie…",
   "This upload cannot be played here. Looking for another copy…": "Cette vidéo ne peut pas être lue ici. Recherche d'une autre copie…",
   "This upload is gone. Looking for another copy…": "Cette vidéo n'existe plus. Recherche d'une autre copie…",
   "three new tracks for every one of yours": "trois nouveaux titres pour chacun des vôtres",

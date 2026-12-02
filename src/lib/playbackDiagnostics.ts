@@ -225,9 +225,11 @@ export function recuperacao(tipo: TipoFalha): Recuperacao {
     case 'sem-formato':
     case 'cdn-recusou':
       return { saltar: false, embed: true, alternativa: false };
-    // Nem outra cópia resolve: a conta é que não tem idade confirmada.
+    // A idade é do VÍDEO (2/12): a canção do YouTube Music ao lado quase
+    // nunca a tem, por isso vale procurar outra cópia (`api/copiaDaFaixa.ts`).
+    // O embed não serve: também pede a conta com idade confirmada.
     case 'restrito-idade':
-      return { saltar: true, embed: false, alternativa: false };
+      return { saltar: true, embed: false, alternativa: true };
     case 'tempo-esgotado':
     case 'desconhecido':
       return { saltar: false, embed: true, alternativa: false };
@@ -249,7 +251,7 @@ export function mensagem(tipo: TipoFalha): string {
     case 'embed-bloqueado':
       return 'This upload cannot be played here. Looking for another copy…';
     case 'restrito-idade':
-      return 'This track is age-restricted. Skipping.';
+      return 'This track is age-restricted. Looking for another copy…';
     case 'restrito-regiao':
       return 'Not available in your country. Looking for another copy…';
     case 'bloqueio-bot':

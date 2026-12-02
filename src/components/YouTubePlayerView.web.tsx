@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { pesquisarFaixas } from '../api/search';
-import { pickBest } from '../lib/trackMatch';
+import { procurarCopia } from '../api/copiaDaFaixa';
 import { rememberPlaybackAlternative } from '../lib/playbackAlternatives';
 import {
   classificar, deveAvisarArranquePreso, mensagem as mensagemDaFalha,
@@ -115,29 +114,12 @@ async function recoverUnavailableVideo(track: Track, tipo: TipoFalha) {
   state._setBuffering(true);
 
   try {
-    // O título original é a consulta mais restrita possível. A escolha não é
-    // simplesmente o primeiro resultado: reutiliza a pontuação do importador,
-    // que penaliza live, remix, slowed, karaoke, instrumental, etc.
-    const candidates = (await pesquisarFaixas(run.original.title))
-      .filter((candidate) => !run.failedIds.has(candidate.sourceId));
-    const match = pickBest(
-      candidates.map((candidate) => ({
-        id: candidate.sourceId,
-        title: candidate.title,
-        channel: candidate.artist ?? '',
-        durationSec: candidate.durationSeconds,
-      })),
-      {
-        title: run.original.title,
-        artist: run.original.artist ?? '',
-        durationSec: run.original.durationSeconds,
-      }
-    );
-    const alternative = match.best
-      ? candidates.find((candidate) => candidate.sourceId === match.best?.id)
-      : null;
+    // A mesma procura do iPhone (`api/copiaDaFaixa.ts`): as canções do YouTube
+    // Music primeiro, os vídeos depois, e a pontuação do importador, que
+    // penaliza live, remix, slowed, karaoke, instrumental, etc.
+    const alternative = await procurarCopia(run.original, run.failedIds);
 
-    if (match.confident && alternative) {
+    if (alternative) {
       run.replacements += 1;
       recoveryByVideoId.set(alternative.sourceId, run);
       if (usePlayer.getState().replaceUnavailableTrack(track.sourceId, alternative)) {

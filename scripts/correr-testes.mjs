@@ -169,6 +169,7 @@ const TESTES = [
   `${TS} scripts/test-listening-stats.ts`,
   `${RESOLVER} scripts/test-retrospetiva.ts`,
   `${TS} scripts/test-playback-diagnostics.ts`,
+  `${RESOLVER} scripts/test-copia-da-faixa.ts`,
   'scripts/test-renovacao-e-hls.mjs',
   `${TS} scripts/test-tocar-enquanto-descarrega.ts`,
   `${TS} scripts/test-saude-da-app.ts`,

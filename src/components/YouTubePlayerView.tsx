@@ -50,8 +50,10 @@ import { anunciarPassagem, desfazerPassagem } from '../state/passagemAVista';
 import { comecarArranque, marcarResolver } from '../lib/arranqueDaFaixa';
 import {
   classificar, consolidar, mensagem as mensagemDaFalha, recuperacao, registar,
-  registarNaFila, registarNoStream, sinalDoErro, type TipoFalha,
+  registarNaFila, registarNoStream, rotulo as rotuloDaFalha, sinalDoErro, type TipoFalha,
 } from '../lib/playbackDiagnostics';
+import { procurarCopia } from '../api/copiaDaFaixa';
+import { applyPlaybackAlternative, rememberPlaybackAlternative } from '../lib/playbackAlternatives';
 import { baseDoEq, corteAoTocar, ganhosEmVigor, usePlayer } from '../state/player';
 import { chegouAoFim, fimComCorte, inicioEmMs, pertoDoFim } from '../lib/corteDaFaixa';
 import { abafoDoRefrao, seguirOAbafo } from '../state/refrao';
@@ -103,6 +105,28 @@ const aAdiantar = new Map<string, Adiantamento>();
 let pouparNoRelatorio: string = 'nada';
 /** O mesmo, para a app escondida (3/10): só a mudança vai para o relatório. */
 let escondidaNoRelatorio = false;
+/**
+ * As cópias postas no lugar de um vídeo com idade (2/12). Uma destas que
+ * também falhe salta, sem procurar a cópia da cópia: insistir acabava num
+ * remix ou noutra gravação (a mesma regra do PC, `recoverUnavailableVideo`).
+ */
+const copiasPostas = new Set<string>();
+
+/**
+ * Procura a cópia de uma faixa com idade (ver `api/copiaDaFaixa.ts`). Só a
+ * idade: um "removido" pode ser o limite de pedidos do YouTube disfarçado
+ * ("This content isn't available"), e aí uma pesquisa por faixa só o piorava.
+ */
+async function copiaParaAIdade(faixa: Track, tipo: TipoFalha): Promise<Track | null> {
+  if (tipo !== 'restrito-idade' || copiasPostas.has(faixa.sourceId)) return null;
+  if (useConnectivity.getState().offline) return null;
+  const copia = await procurarCopia(faixa).catch(() => null);
+  if (copia) copiasPostas.add(copia.sourceId);
+  registarNaFila(copia
+    ? `${faixa.sourceId}: ${rotuloDaFalha(tipo)}, another copy found (${copia.sourceId})`
+    : `${faixa.sourceId}: ${rotuloDaFalha(tipo)}, no safe copy found`);
+  return copia;
+}
 
 /**
  * Quanto dura a passagem neste aparelho. Com o AutoMix ligado (e um binário
@@ -124,11 +148,16 @@ function passagemS(st: { automix: boolean; crossfadeSegundos: number }): number 
 /** Resolve e descarrega uma faixa por conta. Nunca rejeita: falhar aqui é só
  * não ganhar tempo, e a reprodução tenta por si quando chegar a vez dela. */
 async function adiantarFaixa(
-  faixa: Track,
+  daFila: Track,
   prioridade: Extract<Prioridade, 'seguinte' | 'adiantar'>,
   abandonada: () => boolean,
+  eCopia = false,
 ): Promise<void> {
+  // A cópia aprendida (2/12) é a que vai tocar (`playTrack`), por isso é essa
+  // que se adianta.
+  const faixa = eCopia ? daFila : await applyPlaybackAlternative(daFila).catch(() => daFila);
   try {
+    if (faixa !== daFila && cachedAudioFile(faixa.sourceId).exists) return;
     const quality = await getAudioQuality();
     const { uri: uriLocal, stream } = await resolverEDescarregar(
       faixa.sourceId, quality, faixa.durationSeconds, { prioridade, shouldAbort: abandonada },
@@ -147,9 +176,18 @@ async function adiantarFaixa(
       void analisarRitmoDaFaixa(faixa.sourceId, uriLocal);
     }
   } catch (err: any) {
-    if (err?.message !== DOWNLOAD_ABORTED) {
-      console.warn('[Smart Cache] Falha ao adiantar música:', err);
-    }
+    if (err?.message === DOWNLOAD_ABORTED) return;
+    console.warn('[Smart Cache] Falha ao adiantar música:', err);
+    // Uma que vem aí com idade: a cópia procura-se JÁ, com a app viva e com
+    // tempo. Na vez dela, com o ecrã bloqueado, a app podia já não acordar
+    // (2/12: a fila ficou parada 10 min). Fica aprendida, e a vez dela toca
+    // a cópia já em disco.
+    if (eCopia || abandonada()) return;
+    const tipo: TipoFalha = err?.tipoConsolidado ?? classificar(sinalDoErro(err));
+    const copia = await copiaParaAIdade(faixa, tipo);
+    if (!copia || abandonada()) return;
+    await rememberPlaybackAlternative(faixa.sourceId, copia.sourceId).catch(() => {});
+    await adiantarFaixa(copia, prioridade, abandonada, true);
   }
 }
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
@@ -1589,6 +1627,24 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    * ao embed um vídeo que o HLS já disse que ninguém toca (idade, removido).
    */
   const falhaDoHlsRef = useRef<TipoFalha | null>(null);
+
+  /**
+   * Põe a cópia de uma faixa com idade no lugar dela, na fila, e fica
+   * aprendida para a próxima vez (`rememberPlaybackAlternative`, como no PC).
+   * `true` se tratou do caso: a cópia entrou, ou a faixa mudou entretanto.
+   */
+  const tocarCopia = async (tipo: TipoFalha, ainda: () => boolean): Promise<boolean> => {
+    const copia = await copiaParaAIdade(track, tipo);
+    if (!ainda()) return true;
+    if (!copia) {
+      // O "Looking for another copy…" já não é verdade: vai saltar.
+      if (tipo === 'restrito-idade') setError('No safe equivalent was found. Skipping this track.');
+      return false;
+    }
+    if (!usePlayer.getState().replaceUnavailableTrack(track.sourceId, copia)) return false;
+    void rememberPlaybackAlternative(track.sourceId, copia.sourceId).catch(() => {});
+    return true;
+  };
   const abrirHls = async (ainda: () => boolean): Promise<{ hls: YtStream; ia: number } | null> => {
     let hls: YtStream;
     let ia = 0;
@@ -1997,6 +2053,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // antes só cabia truncado.
         setError(mensagemDaFalha(tipo));
 
+        // Com idade, a mesma música noutro upload (2/12) antes de saltar.
+        if (plano.alternativa && await tocarCopia(tipo, alive)) return;
+
         if (plano.saltar) {
           if (!endedRef.current) {
             endedRef.current = true;
@@ -2234,6 +2293,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       useSaudeDaReproducao.getState().observar({ tipo: 'falha', falha: tipo, videoId: track.sourceId });
       setError(mensagemDaFalha(tipo));
       if (saltar) {
+        if (await tocarCopia(tipo, ainda)) return true;
         if (!endedRef.current) {
           endedRef.current = true;
           void skipUnavailableTrack(track.sourceId, { limitar: true });
