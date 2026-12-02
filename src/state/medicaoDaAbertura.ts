@@ -3,7 +3,7 @@ import { registarNaAbertura } from '../lib/playbackDiagnostics';
 import { registar } from '../lib/eventos';
 import { ouvirTrocas } from '../lib/trocaDeFonte';
 import {
-  JANELA_DA_MEDICAO_MS, aberturaLenta, dadosDaAbertura, linhaDaAbertura, marcarEtapa, novaMedicao,
+  JANELA_DA_MEDICAO_MS, PRAZO_DO_SOM_MS, aberturaLenta, dadosDaAbertura, linhaDaAbertura, marcarEtapa, novaMedicao,
   type CaminhoDaAbertura, type EtapaDaAbertura, type MedicaoDaAbertura,
 } from '../lib/medicaoDaAbertura';
 
@@ -30,6 +30,8 @@ type EmCurso = {
   ultimoRaf: number;
   fecho: ReturnType<typeof setTimeout>;
   comUi: boolean;
+  /** A janela acabou e só falta o som (2/12): ele fecha a medição quando chegar. */
+  aEsperaDoSom: boolean;
 };
 let emCurso: EmCurso | null = null;
 
@@ -40,9 +42,21 @@ export function comecarMedicaoDaAbertura(caminho: CaminhoDaAbertura, motivo: str
   if (emCurso) terminar();
   const inicio = agora();
   const comUi = medirFotogramas(JANELA_DA_MEDICAO_MS);
+  // No fim da janela, sem o som ainda (uma música que descarrega), espera-se por ele
+  // até ao prazo: é ele que diz quanto se esperou para ouvir (2/12).
+  const fechar = () => {
+    if (emCurso !== estado) return;
+    const passou = agora() - inicio;
+    if (estado.m.som == null && passou < PRAZO_DO_SOM_MS) {
+      estado.aEsperaDoSom = true;
+      estado.fecho = setTimeout(fechar, PRAZO_DO_SOM_MS - passou);
+      return;
+    }
+    terminar();
+  };
   const estado: EmCurso = {
-    inicio, m: novaMedicao(caminho, motivo), raf: 0, ultimoRaf: inicio, comUi,
-    fecho: setTimeout(() => { if (emCurso === estado) terminar(); }, JANELA_DA_MEDICAO_MS + 250),
+    inicio, m: novaMedicao(caminho, motivo), raf: 0, ultimoRaf: inicio, comUi, aEsperaDoSom: false,
+    fecho: setTimeout(fechar, JANELA_DA_MEDICAO_MS + 250),
   };
   // O maior buraco entre fotogramas do JavaScript: um JS ocupado não chega aqui.
   const laco = () => {
@@ -59,7 +73,10 @@ export function comecarMedicaoDaAbertura(caminho: CaminhoDaAbertura, motivo: str
 /** Uma etapa da abertura em curso. Sem medição em curso, não faz nada. */
 export function marcarNaAbertura(etapa: EtapaDaAbertura): void {
   if (!emCurso) return;
+  // O som só conta depois de a música nova entrar: antes disso, um "a tocar" é da de antes.
+  if (etapa === 'som' && emCurso.m.faixa == null) return;
   emCurso.m = marcarEtapa(emCurso.m, etapa, agora() - emCurso.inicio);
+  if (etapa === 'som' && emCurso.aEsperaDoSom) terminar();
 }
 
 function terminar(): void {

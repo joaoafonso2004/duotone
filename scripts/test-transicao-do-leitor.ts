@@ -320,7 +320,10 @@ caso('as molas do toque arrancam com a prévia no ecrã, e a música nova só en
   const leitor = ler('src/components/PlayerRoot.tsx');
   // No fotograma a seguir ao da prévia, e com rede se ela não chegar.
   assert.match(leitor, /fotogramaDaPrevia\.current = depoisDoFotograma\(\(\) => \{ fotogramaDaPrevia\.current = null; arrancarNaPrevia\(\); \}\);/);
-  assert.match(leitor, /pedirFluidez\(900\);\n\s*arrancarMolas\(1\);\n\s*if \(relogioDoAssentar\.current\) clearTimeout\(relogioDoAssentar\.current\);\n\s*relogioDoAssentar\.current = setTimeout\(\(\) => \{ relogioDoAssentar\.current = null; avisarQueAssentou\(\); \}, ASSENTA_EM_MS\);/);
+  assert.match(leitor, /pedirFluidez\(900\);\n\s*arrancarMolas\(1\);\n\s*if \(relogioDoAssentar\.current\) clearTimeout\(relogioDoAssentar\.current\);\n\s*relogioDoAssentar\.current = setTimeout\(\(\) => \{ relogioDoAssentar\.current = null; avisarQueAssentou\(\); \}, MUSICA_ENTRA_EM_MS\);/);
+  // 2/12: a música entra ~170 ms antes de a folha assentar. O pesado vem ~265 ms depois
+  // dela (as medições da 7.7.0), por isso cai com a folha parada, e o som chega mais cedo.
+  assert.match(leitor, /const ANTECIPACAO_DA_MUSICA_MS = 170;\nconst MUSICA_ENTRA_EM_MS = Math\.max\(0, ASSENTA_EM_MS - ANTECIPACAO_DA_MUSICA_MS\);/);
   // No toque já não há `arrancarMolas(1)`: só o pedido da prévia.
   const toque = leitor.slice(leitor.indexOf('abrirNoToqueRef.current = (faixa: Track) => {'), leitor.indexOf('const arrancarNaPrevia = () => {'));
   assert.doesNotMatch(toque, /arrancarMolas\(1\)/);

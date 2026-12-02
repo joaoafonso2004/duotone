@@ -271,6 +271,18 @@ const MOLA_DE_ABRIR = { resposta: 0.5, amortecimento: 0.82 } as const;
  * menos de 1,5 % do sítio). É aí que a música nova entra na store (1/12).
  */
 const ASSENTA_EM_MS = tempoAteAssentar(MOLA_DE_ABRIR.resposta, MOLA_DE_ABRIR.amortecimento);
+/**
+ * Quanto antes de a folha assentar entra a música nova (2/12, o João: "notei a
+ * demora extra a começar a música"). As quatro aberturas da 7.7.0 no iPhone dele:
+ * do aviso à música no leitor ~112-137 ms, e daí ao momento pesado (a thread que
+ * desenha presa ~180-240 ms) ~117-136 ms, ~265 ms ao todo. A entrar no assentar,
+ * o pesado caía ~270 ms depois de a folha parar, e era esse o tempo que o som
+ * perdia. A ~170 ms antes, o pesado continua a cair depois de a folha parar (com
+ * ~60-100 ms de folga) e o som chega ~170 ms mais cedo. Se a medição mostrar o
+ * `ui_maior_desde_ms` antes do assentar (molas + ~320 ms), volta-se ao assentar.
+ */
+const ANTECIPACAO_DA_MUSICA_MS = 170;
+const MUSICA_ENTRA_EM_MS = Math.max(0, ASSENTA_EM_MS - ANTECIPACAO_DA_MUSICA_MS);
 /** Se a prévia não chegar ao ecrã até aqui (contado do toque), as molas arrancam na mesma. */
 const ESPERA_MAXIMA_DA_PREVIA_MS = 250;
 
@@ -938,10 +950,11 @@ export function PlayerRoot() {
   };
   /**
    * A prévia já está no ecrã: as molas de abrir arrancam, e daqui a
-   * `ASSENTA_EM_MS` (a mola a menos de 1,5 % do sítio) a folha diz que assentou.
-   * Só então o `playTrack` põe a música nova na store, com o motor, o ecrã
-   * bloqueado e os ~37 componentes que a leem: era esse trabalho, aos ~250 ms, que
-   * parava a thread que desenha ~300 ms com a folha quase no sítio (1/12).
+   * `MUSICA_ENTRA_EM_MS` (~170 ms antes de a folha assentar, 2/12) o `playTrack`
+   * põe a música nova na store, com o motor, o ecrã bloqueado e os ~37 componentes
+   * que a leem: era esse trabalho, aos ~250 ms, que parava a thread que desenha
+   * ~300 ms com a folha quase no sítio (1/12). Ele só pesa ~265 ms depois de começar,
+   * por isso a folha já parou quando pesa.
    */
   const arrancarNaPrevia = () => {
     if (!molasNaPrevia.current) return;
@@ -952,7 +965,7 @@ export function PlayerRoot() {
     pedirFluidez(900);
     arrancarMolas(1);
     if (relogioDoAssentar.current) clearTimeout(relogioDoAssentar.current);
-    relogioDoAssentar.current = setTimeout(() => { relogioDoAssentar.current = null; avisarQueAssentou(); }, ASSENTA_EM_MS);
+    relogioDoAssentar.current = setTimeout(() => { relogioDoAssentar.current = null; avisarQueAssentou(); }, MUSICA_ENTRA_EM_MS);
   };
   useEffect(() => registarAberturaNoToque((faixa) => abrirNoToqueRef.current(faixa)), []);
   // As marcas da medição (state/medicaoDaAbertura.ts): sem medição em curso, nada.
@@ -965,6 +978,11 @@ export function PlayerRoot() {
     }
   }, [previa]);
   useLayoutEffect(() => { marcarNaAbertura('faixa'); }, [current?.sourceId]);
+  // O som da música nova (2/12): a primeira confirmação do motor de que está a tocar.
+  // Pelo `subscribe` e não por um seletor: não redesenha o leitor.
+  useEffect(() => usePlayer.subscribe?.((s, antes) => {
+    if (s.playbackConfirmed && !antes.playbackConfirmed) marcarNaAbertura('som');
+  }), []);
 
   useEffect(() => {
     const alvo = expanded && temFaixa ? 1 : 0;

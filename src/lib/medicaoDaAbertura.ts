@@ -11,6 +11,10 @@
  *  - `fonte` e `item` (1/12): a troca de fonte pedida ao motor nativo, e a resposta
  *    dele (o item novo no AVPlayer). Na 7.5.1 a thread que desenha ficava presa
  *    ~270 ms a meio da abertura no toque, e não se sabia o que corria nesse instante;
+ *  - `som` (2/12): o motor começou a tocar a música nova (o AVPlayer em `.playing`,
+ *    a confirmação `a-tocar`). É o atraso que se ouve: o João notou-o na 7.7.0, e a
+ *    medição só ia até ao `item`. Pode chegar depois da janela: espera-se por ele até
+ *    `PRAZO_DO_SOM_MS`;
  *  - `fim`: a mola assentou;
  *  - `jsMaiorMs`: o maior buraco entre fotogramas do JavaScript na janela;
  *  - `ui`: os fotogramas da thread que desenha (o medidor nativo): o primeiro
@@ -47,15 +51,18 @@ export type MedicaoDaAbertura = {
   faixa: number | null;
   fonte: number | null;
   item: number | null;
+  som: number | null;
   fim: number | null;
   jsMaiorMs: number;
   ui: FotogramasDaAbertura | null;
 };
 
-export type EtapaDaAbertura = 'molas' | 'previa' | 'faixa' | 'fonte' | 'item' | 'fim';
+export type EtapaDaAbertura = 'molas' | 'previa' | 'faixa' | 'fonte' | 'item' | 'som' | 'fim';
 
 /** Quanto dura a janela da medição (a mola de abrir assenta em ~0,6 s). */
 export const JANELA_DA_MEDICAO_MS = 1000;
+/** Até quando a medição espera pelo som, contado do toque (uma música que ainda descarrega). */
+export const PRAZO_DO_SOM_MS = 5000;
 
 /**
  * A partir de quanto uma abertura é lenta (e vai para o `app_events`). Um
@@ -67,10 +74,12 @@ export const LIMITES_DA_ABERTURA = {
   primeiroMs: 50,
   perdidos: 3,
   maiorMs: 50,
+  /** O som da música nova (2/12): na 7.6.0 chegava aos ~0,3-0,6 s do toque, na 7.7.0 aos ~0,9-1,0. */
+  somMs: 800,
 } as const;
 
 export function novaMedicao(caminho: CaminhoDaAbertura, motivo: string | null = null): MedicaoDaAbertura {
-  return { caminho, motivo, molas: null, previa: null, faixa: null, fonte: null, item: null, fim: null, jsMaiorMs: 0, ui: null };
+  return { caminho, motivo, molas: null, previa: null, faixa: null, fonte: null, item: null, som: null, fim: null, jsMaiorMs: 0, ui: null };
 }
 
 /** Marca uma etapa (só a primeira vez conta). Devolve a medição, mudada ou não. */
@@ -79,9 +88,10 @@ export function marcarEtapa(m: MedicaoDaAbertura, etapa: EtapaDaAbertura, ms: nu
   return { ...m, [etapa]: Math.max(0, Math.round(ms)) };
 }
 
-/** Se a abertura se viu lenta: as molas tarde, ou a thread que desenha presa. */
+/** Se a abertura se viu lenta: as molas tarde, a thread que desenha presa, ou o som tarde (2/12). */
 export function aberturaLenta(m: MedicaoDaAbertura): boolean {
   if (m.molas == null || m.molas > LIMITES_DA_ABERTURA.molasMs) return true;
+  if (m.som != null && m.som > LIMITES_DA_ABERTURA.somMs) return true;
   const ui = m.ui;
   if (!ui || ui.quadros <= 0) return false;
   return ui.primeiroMs > LIMITES_DA_ABERTURA.primeiroMs
@@ -106,6 +116,7 @@ export function linhaDaAbertura(m: MedicaoDaAbertura): string {
   if (m.caminho === 'toque') partes.push(`preview ${ms(m.previa)}`);
   partes.push(`song ${ms(m.faixa)}`);
   if (m.fonte != null || m.item != null) partes.push(`source ${ms(m.fonte)} · item ${ms(m.item)}`);
+  if (m.som != null) partes.push(`sound ${ms(m.som)}`);
   partes.push(`settled ${ms(m.fim)}`, `JS worst gap ${ms(m.jsMaiorMs)}`);
   const ui = m.ui;
   const desde = piorDesde(ui);
@@ -119,7 +130,7 @@ export function linhaDaAbertura(m: MedicaoDaAbertura): string {
 export function dadosDaAbertura(m: MedicaoDaAbertura): Record<string, string | number> {
   const d: Record<string, string | number> = { caminho: m.caminho, js_maior_ms: Math.round(m.jsMaiorMs) };
   if (m.motivo) d.motivo = m.motivo;
-  for (const k of ['molas', 'previa', 'faixa', 'fonte', 'item', 'fim'] as const) if (m[k] != null) d[`${k}_ms`] = m[k]!;
+  for (const k of ['molas', 'previa', 'faixa', 'fonte', 'item', 'som', 'fim'] as const) if (m[k] != null) d[`${k}_ms`] = m[k]!;
   if (m.ui && m.ui.quadros > 0) {
     d.ui_quadros = m.ui.quadros;
     d.ui_perdidos = m.ui.perdidos;

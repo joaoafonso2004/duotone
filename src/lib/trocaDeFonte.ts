@@ -62,7 +62,33 @@ export const TROCA_SEM_RESPOSTA = 'troca de fonte sem resposta';
 /** Quanto se espera por uma troca antes de deixar a seguinte passar. */
 export const PRAZO_DA_TROCA_MS = 20_000;
 
-type Motor = { replaceAsync(fonte: unknown): Promise<unknown> };
+type Motor = { replaceAsync(fonte: unknown): Promise<unknown>; bufferOptions?: unknown };
+
+/**
+ * Se o motor espera pelo buffer antes de tocar esta fonte (2/12, o João: "notei a
+ * demora extra a começar a música"). O AVPlayer, por omissão
+ * (`automaticallyWaitsToMinimizeStalling`), atrasa o arranque para não engasgar a
+ * meio: numa fonte da rede faz sentido, num ficheiro que já está todo em disco só
+ * atrasa o som. As fontes `file:` não esperam; as da rede (o HLS, o recurso)
+ * esperam, como sempre. Se o "tocar enquanto descarrega" voltar (um ficheiro que
+ * cresce), esse caminho tem de esperar.
+ */
+export function esperaPeloBuffer(fonte: unknown): boolean {
+  const uri = (fonte as { uri?: unknown } | null)?.uri;
+  return !(typeof uri === 'string' && uri.startsWith('file:'));
+}
+
+/** O que cada motor tem posto, para só mexer quando muda. */
+const esperaDoMotor = new WeakMap<Motor, boolean>();
+
+function acertarOBuffer(motor: Motor, fonte: unknown): void {
+  const espera = esperaPeloBuffer(fonte);
+  if (esperaDoMotor.get(motor) === espera) return;
+  try {
+    motor.bufferOptions = { waitsToMinimizeStalling: espera };
+    esperaDoMotor.set(motor, espera);
+  } catch { /* um binário sem a opção toca como antes */ }
+}
 
 /**
  * A última troca pedida a cada motor. `WeakMap` porque a chave é o motor: se
@@ -116,6 +142,7 @@ export async function trocarFonte(
     if (desistir?.()) return;
     let prazo: ReturnType<typeof setTimeout> | undefined;
     try {
+      acertarOBuffer(motor, fonte);
       avisar('pedida');
       await Promise.race([
         motor.replaceAsync(fonte).then(() => { avisar('feita'); }),

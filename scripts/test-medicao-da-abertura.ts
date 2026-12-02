@@ -98,6 +98,25 @@ caso('o medidor nativo, a ponte e a troca de fonte dizem-no', () => {
   assert.match(ler('src/state/medicaoDaAbertura.ts'), /ouvirTrocas\(\(fase\) => marcarNaAbertura\(fase === 'pedida' \? 'fonte' : 'item'\)\);/);
 });
 
+console.log('\no som (2/12)');
+caso('o som vai para o relatório e para o evento, e tarde é uma abertura lenta', () => {
+  const m: MedicaoDaAbertura = { ...boa(), som: 950 };
+  assert.match(linhaDaAbertura(m), /sound 950 ms/);
+  assert.equal(dadosDaAbertura(m).som_ms, 950);
+  assert.equal(aberturaLenta(m), true, 'acima de 800 ms');
+  assert.equal(aberturaLenta({ ...boa(), som: 400 }), false);
+  assert.equal(aberturaLenta(boa()), false, 'sem o som medido, não decide');
+  assert.equal(LIMITES_DA_ABERTURA.somMs, 800);
+});
+caso('o som só conta depois da música nova, espera-se por ele depois da janela, e o leitor marca-o', () => {
+  const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const estado = ler('src/state/medicaoDaAbertura.ts');
+  assert.match(estado, /if \(etapa === 'som' && emCurso\.m\.faixa == null\) return;/, 'um "a tocar" antes é da música de antes');
+  assert.match(estado, /if \(estado\.m\.som == null && passou < PRAZO_DO_SOM_MS\) \{/);
+  assert.match(estado, /if \(etapa === 'som' && emCurso\.aEsperaDoSom\) terminar\(\);/);
+  assert.match(ler('src/components/PlayerRoot.tsx'), /if \(s\.playbackConfirmed && !antes\.playbackConfirmed\) marcarNaAbertura\('som'\);/);
+});
+
 console.log('\nquem mede');
 caso('o estado mede, o relatório tem a secção e o evento tem nome', () => {
   const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
