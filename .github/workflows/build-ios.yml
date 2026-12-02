@@ -259,7 +259,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PORTFOLIO_DISPATCH_TOKEN }}
           PORTFOLIO_REPO: joaoafonso2004/Portfolio
+        # 2/12 (7.7.4): o portfólio leu a lista de releases 21 s depois de esta
+        # ser publicada e ainda viu a 7.7.3 (a API do GitHub guarda as listas
+        # até ~60 s). Espera-se antes de avisar.
         run: |
+          sleep 75
           gh api -X POST "repos/$PORTFOLIO_REPO/dispatches" \
             -f event_type=release-published \
             -F "client_payload[platform]=ios" \

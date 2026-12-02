@@ -181,7 +181,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PORTFOLIO_DISPATCH_TOKEN }}
           PORTFOLIO_REPO: joaoafonso2004/Portfolio
+        # A lista de releases da API pode vir sem esta durante ~60 s (2/12: no
+        # iPhone da 7.7.4 o portfólio ficou na anterior). Espera-se antes de avisar.
         run: |
+          sleep 75
           gh api -X POST "repos/$PORTFOLIO_REPO/dispatches" \
             -f event_type=release-published \
             -F "client_payload[platform]=windows" \
