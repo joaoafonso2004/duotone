@@ -120,7 +120,8 @@ caso('o som só conta depois da música nova, espera-se por ele depois da janela
 
 console.log('\na folha no pior fotograma (2/12, "verifica que a animação não fica a travar")');
 caso('a conta da mola é a do leitor, e diz se o encravamento se viu', () => {
-  const leitor = readFileSync(new URL('../src/components/PlayerRoot.tsx', import.meta.url), 'utf8');
+  // Normalizado: o CI do Windows faz checkout com CRLF (a 7.7.5 apanhou-o na cópia CRLF).
+  const leitor = readFileSync(new URL('../src/components/PlayerRoot.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.match(leitor, new RegExp(`const MOLA_DE_ABRIR = \\{ resposta: ${MOLA_MEDIDA.resposta}, amortecimento: ${MOLA_MEDIDA.amortecimento} \\} as const;`), 'a mesma mola');
   // A troca para a capa grande (no repouso da mola de abrir, ~712 ms de mola) já é com a folha a menos de meio ponto.
   assert.ok(restoDaMolaPct(712) < 0.06, `aos 712 ms: ${restoDaMolaPct(712).toFixed(3)}%`);
