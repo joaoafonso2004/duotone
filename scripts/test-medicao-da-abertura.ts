@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  LIMITES_DA_ABERTURA, aberturaLenta, dadosDaAbertura, linhaDaAbertura, marcarEtapa, novaMedicao, piorDesde,
-  type MedicaoDaAbertura,
+  LIMITES_DA_ABERTURA, MOLA_MEDIDA, aberturaLenta, dadosDaAbertura, folhaNoPiorFotograma, linhaDaAbertura, marcarEtapa,
+  novaMedicao, piorDesde, restoDaMolaPct, type MedicaoDaAbertura,
 } from '../src/lib/medicaoDaAbertura.ts';
 
 let falhas = 0;
@@ -82,7 +82,8 @@ caso('o pior intervalo diz desde quando, e só num binário que o mede', () => {
   assert.equal(piorDesde({ ...boa().ui!, maiorMs: 300, maiorEmMs: 100 }), 0, 'nunca antes do toque');
   const linha = linhaDaAbertura(presa);
   assert.match(linha, / · song 84 ms · source 120 ms · item 410 ms · settled 560 ms · /);
-  assert.match(linha, /worst 285 ms from 115 ms$/);
+  // E onde estava a folha nesse instante (2/12): aqui a meio, a ver-se.
+  assert.match(linha, /worst 285 ms from 115 ms \(sheet \d+\.\d\d% from rest then\)$/);
   assert.doesNotMatch(linhaDaAbertura(boa()), /source|from/, 'sem troca nem instante, a linha de antes');
   const d = dadosDaAbertura(presa);
   assert.equal(d.fonte_ms, 120);
@@ -115,6 +116,28 @@ caso('o som só conta depois da música nova, espera-se por ele depois da janela
   assert.match(estado, /if \(estado\.m\.som == null && passou < PRAZO_DO_SOM_MS\) \{/);
   assert.match(estado, /if \(etapa === 'som' && emCurso\.aEsperaDoSom\) terminar\(\);/);
   assert.match(ler('src/components/PlayerRoot.tsx'), /if \(s\.playbackConfirmed && !antes\.playbackConfirmed\) marcarNaAbertura\('som'\);/);
+});
+
+console.log('\na folha no pior fotograma (2/12, "verifica que a animação não fica a travar")');
+caso('a conta da mola é a do leitor, e diz se o encravamento se viu', () => {
+  const leitor = readFileSync(new URL('../src/components/PlayerRoot.tsx', import.meta.url), 'utf8');
+  assert.match(leitor, new RegExp(`const MOLA_DE_ABRIR = \\{ resposta: ${MOLA_MEDIDA.resposta}, amortecimento: ${MOLA_MEDIDA.amortecimento} \\} as const;`), 'a mesma mola');
+  // A troca para a capa grande (no repouso da mola de abrir, ~712 ms de mola) já é com a folha a menos de meio ponto.
+  assert.ok(restoDaMolaPct(712) < 0.06, `aos 712 ms: ${restoDaMolaPct(712).toFixed(3)}%`);
+  // Os encravamentos do relatório da 7.7.1 (molas aos 89, preso desde os 409): a folha a meio do ressalto.
+  assert.ok(restoDaMolaPct(320) > 1, 'aos 320 ms ainda falta mais de 1 %');
+  const presa = { ...novaMedicao('toque'), molas: 89, faixa: 335, capa: 790,
+    ui: { quadros: 90, perdidos: 5, maiorMs: 227, maiorEmMs: 636, primeiroMs: 6, periodoMs: 8.3 } };
+  assert.equal(folhaNoPiorFotograma(presa)!.toFixed(2), restoDaMolaPct(409 - 89).toFixed(2));
+  const linha = linhaDaAbertura(presa);
+  assert.match(linha, /HD cover 790 ms/);
+  assert.match(linha, /worst 227 ms from 409 ms \(sheet \d+\.\d\d% from rest then\)/);
+  assert.equal(dadosDaAbertura(presa).capa_ms, 790);
+  assert.equal(typeof dadosDaAbertura(presa).folha_no_pior_cpct, 'number');
+  // Sem toque (o caminho antigo) não se diz nada da folha.
+  assert.equal(folhaNoPiorFotograma({ ...presa, caminho: 'efeito' }), null);
+  // O leitor marca a troca quando a prévia sai.
+  assert.match(leitor, /marcarNaAbertura\('capa'\);\n\s*setPrevia\(\(p\) => \(p \? null : p\)\);/);
 });
 
 console.log('\nquem mede');

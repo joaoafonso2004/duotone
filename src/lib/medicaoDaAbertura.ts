@@ -15,6 +15,8 @@
  *    a confirmação `a-tocar`). É o atraso que se ouve: o João notou-o na 7.7.0, e a
  *    medição só ia até ao `item`. Pode chegar depois da janela: espera-se por ele até
  *    `PRAZO_DO_SOM_MS`;
+ *  - `capa` (2/12): a prévia saiu e entrou a capa grande (e o fundo dela), quando a
+ *    mola de abrir assenta (`REPOUSO_DA_ABERTURA` do PlayerRoot: meio ponto);
  *  - `fim`: a mola assentou;
  *  - `jsMaiorMs`: o maior buraco entre fotogramas do JavaScript na janela;
  *  - `ui`: os fotogramas da thread que desenha (o medidor nativo): o primeiro
@@ -52,12 +54,13 @@ export type MedicaoDaAbertura = {
   fonte: number | null;
   item: number | null;
   som: number | null;
+  capa: number | null;
   fim: number | null;
   jsMaiorMs: number;
   ui: FotogramasDaAbertura | null;
 };
 
-export type EtapaDaAbertura = 'molas' | 'previa' | 'faixa' | 'fonte' | 'item' | 'som' | 'fim';
+export type EtapaDaAbertura = 'molas' | 'previa' | 'faixa' | 'fonte' | 'item' | 'som' | 'capa' | 'fim';
 
 /** Quanto dura a janela da medição (a mola de abrir assenta em ~0,6 s). */
 export const JANELA_DA_MEDICAO_MS = 1000;
@@ -79,7 +82,7 @@ export const LIMITES_DA_ABERTURA = {
 } as const;
 
 export function novaMedicao(caminho: CaminhoDaAbertura, motivo: string | null = null): MedicaoDaAbertura {
-  return { caminho, motivo, molas: null, previa: null, faixa: null, fonte: null, item: null, som: null, fim: null, jsMaiorMs: 0, ui: null };
+  return { caminho, motivo, molas: null, previa: null, faixa: null, fonte: null, item: null, som: null, capa: null, fim: null, jsMaiorMs: 0, ui: null };
 }
 
 /** Marca uma etapa (só a primeira vez conta). Devolve a medição, mudada ou não. */
@@ -101,6 +104,35 @@ export function aberturaLenta(m: MedicaoDaAbertura): boolean {
 
 const ms = (v: number | null) => (v == null ? '—' : `${Math.round(v)} ms`);
 
+/**
+ * A mola de abrir do leitor (`MOLA_DE_ABRIR` do PlayerRoot: resposta em s,
+ * amortecimento). O `test-medicao-da-abertura.ts` confirma que são as mesmas.
+ */
+export const MOLA_MEDIDA = { resposta: 0.5, amortecimento: 0.82 } as const;
+
+/**
+ * Quanto falta à folha para o sítio, em % do caminho, `msDeMola` depois de as
+ * molas arrancarem (2/12, "verifica que a animação não fica a travar"). Com o
+ * pior fotograma dá se o encravamento se VIU: com a folha a menos de ~0,06 %
+ * (meio ponto num ecrã de ~850 pt) não há nada a mexer que se veja parar.
+ */
+export function restoDaMolaPct(msDeMola: number, mola: { resposta: number; amortecimento: number } = MOLA_MEDIDA): number {
+  if (!Number.isFinite(msDeMola) || msDeMola <= 0) return 100;
+  const w = (2 * Math.PI) / mola.resposta;
+  const z = Math.min(Math.max(mola.amortecimento, 0), 0.999);
+  const wd = w * Math.sqrt(1 - z * z);
+  const k = z / Math.sqrt(1 - z * z);
+  const t = msDeMola / 1000;
+  return Math.abs(Math.exp(-z * w * t) * (Math.cos(wd * t) + k * Math.sin(wd * t))) * 100;
+}
+
+/** A folha, em % do caminho, quando começou o pior fotograma (só no caminho do toque). */
+export function folhaNoPiorFotograma(m: MedicaoDaAbertura): number | null {
+  const desde = piorDesde(m.ui);
+  if (m.caminho !== 'toque' || desde == null || m.molas == null) return null;
+  return restoDaMolaPct(desde - m.molas);
+}
+
 /** Desde quando a thread que desenha esteve presa no pior intervalo (`null` sem o dado). */
 export function piorDesde(ui: FotogramasDaAbertura | null): number | null {
   if (!ui || ui.maiorEmMs == null || ui.maiorEmMs < 0 || ui.maiorMs < 0) return null;
@@ -117,11 +149,14 @@ export function linhaDaAbertura(m: MedicaoDaAbertura): string {
   partes.push(`song ${ms(m.faixa)}`);
   if (m.fonte != null || m.item != null) partes.push(`source ${ms(m.fonte)} · item ${ms(m.item)}`);
   if (m.som != null) partes.push(`sound ${ms(m.som)}`);
+  if (m.capa != null) partes.push(`HD cover ${ms(m.capa)}`);
   partes.push(`settled ${ms(m.fim)}`, `JS worst gap ${ms(m.jsMaiorMs)}`);
   const ui = m.ui;
   const desde = piorDesde(ui);
+  const folha = folhaNoPiorFotograma(m);
   partes.push(ui && ui.quadros > 0
     ? `UI first frame ${ms(ui.primeiroMs)}, ${ui.quadros} frames, ${ui.perdidos} dropped, worst ${ms(ui.maiorMs)}${desde != null ? ` from ${desde} ms` : ''}`
+      + (folha != null ? ` (sheet ${folha.toFixed(2)}% from rest then)` : '')
     : 'UI frames unknown (older build)');
   return `${aberturaLenta(m) ? 'SLOW ' : ''}open: ${partes.join(' · ')}`;
 }
@@ -130,7 +165,7 @@ export function linhaDaAbertura(m: MedicaoDaAbertura): string {
 export function dadosDaAbertura(m: MedicaoDaAbertura): Record<string, string | number> {
   const d: Record<string, string | number> = { caminho: m.caminho, js_maior_ms: Math.round(m.jsMaiorMs) };
   if (m.motivo) d.motivo = m.motivo;
-  for (const k of ['molas', 'previa', 'faixa', 'fonte', 'item', 'som', 'fim'] as const) if (m[k] != null) d[`${k}_ms`] = m[k]!;
+  for (const k of ['molas', 'previa', 'faixa', 'fonte', 'item', 'som', 'capa', 'fim'] as const) if (m[k] != null) d[`${k}_ms`] = m[k]!;
   if (m.ui && m.ui.quadros > 0) {
     d.ui_quadros = m.ui.quadros;
     d.ui_perdidos = m.ui.perdidos;
@@ -138,6 +173,9 @@ export function dadosDaAbertura(m: MedicaoDaAbertura): Record<string, string | n
     d.ui_primeiro_ms = Math.round(m.ui.primeiroMs);
     const desde = piorDesde(m.ui);
     if (desde != null) d.ui_maior_desde_ms = desde;
+    // Em centésimas de %: 6 = meio ponto, o limite do que se vê.
+    const folha = folhaNoPiorFotograma(m);
+    if (folha != null) d.folha_no_pior_cpct = Math.round(folha * 100);
   }
   return d;
 }

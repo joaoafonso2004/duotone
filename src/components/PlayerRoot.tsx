@@ -286,12 +286,17 @@ const MUSICA_ENTRA_EM_MS = Math.max(0, ASSENTA_EM_MS - ANTECIPACAO_DA_MUSICA_MS)
 /** Se a prévia não chegar ao ecrã até aqui (contado do toque), as molas arrancam na mesma. */
 const ESPERA_MAXIMA_DA_PREVIA_MS = 250;
 /**
- * Quando a folha pára À VISTA (menos de meio ponto do sítio, ~710 ms de mola). É
- * aí que a prévia sai e entram a capa grande e o fundo dela (2/12, vídeo do João:
- * "o tempo que demora a capa a ficar em HD e o fundo"). Esperava-se pelo fim da
- * mola do React Native, que só a dá por parada aos ~1,1-1,3 s.
+ * O repouso da mola de ABRIR: a menos de meio ponto do sítio (0,0006 de ~850 pt) e
+ * quase parada (2/12, vídeo do João: "o tempo que demora a capa a ficar em HD e o
+ * fundo"). É no fim dela que a prévia sai e entram a capa grande e o fundo. Com o
+ * limiar de origem do React Native (0,001 e 0,001/s) a mola só acabava aos ~838 ms
+ * de mola; com este acaba aos ~712, já parada à vista (o salto final é < 0,5 pt).
+ *
+ * Pela MOLA e não por um relógio: depois de um fotograma preso o motor nativo só
+ * avança 64 ms (`MAX_DELTA_TIME` do RCTSpringAnimation), por isso a seguir a um
+ * encravamento a folha ainda está no ressalto quando o relógio já diz que parou.
  */
-const PARADA_A_VISTA_EM_MS = tempoAteAssentar(MOLA_DE_ABRIR.resposta, MOLA_DE_ABRIR.amortecimento, 0.0006);
+const REPOUSO_DA_ABERTURA = { restDisplacementThreshold: 0.0006, restSpeedThreshold: 0.02 } as const;
 
 export function PlayerRoot() {
   const offline=useOfflineMode();
@@ -859,30 +864,33 @@ export function PlayerRoot() {
   const redeDaPrevia = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Quando a folha assenta à vista, a música nova entra na store (`avisarQueAssentou`). */
   const relogioDoAssentar = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Quando a folha pára à vista, a prévia sai (`PARADA_A_VISTA_EM_MS`). */
-  const relogioDaParada = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** A mola de abrir já assentou (e a prévia saiu, se a música já estava na store). */
+  const molaDeAbrirAssentou = useRef(false);
   const largarEsperasDoToque = () => {
     molasNaPrevia.current = false;
     fotogramaDaPrevia.current?.();
     fotogramaDaPrevia.current = null;
     if (redeDaPrevia.current) { clearTimeout(redeDaPrevia.current); redeDaPrevia.current = null; }
     if (relogioDoAssentar.current) { clearTimeout(relogioDoAssentar.current); relogioDoAssentar.current = null; }
-    if (relogioDaParada.current) { clearTimeout(relogioDaParada.current); relogioDaParada.current = null; }
   };
   useEffect(() => () => largarEsperasDoToque(), []);
   /** No fim da mola de abrir: a prévia sai e entra o que pesa (a capa grande). */
   const largarPrevia = () => {
     if (!usePlayer.getState().expanded) return; // a rede de segurança decide
     if (segurancaDoToque.current) { clearTimeout(segurancaDoToque.current); segurancaDoToque.current = null; }
+    // No relatório, ao lado do pior fotograma (2/12): a troca para a capa grande não
+    // pode cair com a folha ainda a mexer.
+    marcarNaAbertura('capa');
     setPrevia((p) => (p ? null : p));
   };
   // As molas de abrir (1) e de fechar (0): o efeito de baixo e a abertura no toque.
   const arrancarMolas = (alvo: 0 | 1) => {
     // Molas do iOS (2/10): abrir com um ressalto mínimo, fechar sem nenhum.
-    const mola = alvo ? molaIOS(MOLA_DE_ABRIR.resposta, MOLA_DE_ABRIR.amortecimento) : molaIOS(0.42, 0.92);
+    const mola = alvo ? { ...molaIOS(MOLA_DE_ABRIR.resposta, MOLA_DE_ABRIR.amortecimento), ...REPOUSO_DA_ABERTURA } : molaIOS(0.42, 0.92);
     const ir = (valor: Animated.Value, para: number) =>
       Animated.spring(valor, { toValue: para, useNativeDriver: true, ...mola });
     if (alvo) marcarNaAbertura('molas');
+    molaDeAbrirAssentou.current = false;
     // Cada uma por si, NUNCA num `Animated.parallel` (2/10). Fechar pelo X tira a
     // faixa: a capa desmonta, o `animRaio` fica sem quem o use e o React
     // Native PÁRA-lhe a animação (o `__detach` de um valor sem filhos) -- e um
@@ -891,7 +899,7 @@ export function PlayerRoot() {
     ir(anim, alvo).start(({ finished }) => {
       if (finished) {
         setOrigemDaEntrada((o) => (o ? null : o));
-        if (alvo) { marcarNaAbertura('fim'); largarPrevia(); }
+        if (alvo) { molaDeAbrirAssentou.current = true; marcarNaAbertura('fim'); largarPrevia(); }
       }
       // Rede de segurança: sem faixa não há leitor por cima, e uma abertura que
       // ficasse a meio deixava a app de trás escura e recuada.
@@ -979,11 +987,6 @@ export function PlayerRoot() {
     arrancarMolas(1);
     if (relogioDoAssentar.current) clearTimeout(relogioDoAssentar.current);
     relogioDoAssentar.current = setTimeout(() => { relogioDoAssentar.current = null; avisarQueAssentou(); }, MUSICA_ENTRA_EM_MS);
-    // A capa grande e o fundo dela quando a folha pára à vista. Se a música ainda
-    // não entrou (o `largarPrevia` só larga com o leitor aberto na store), fica o
-    // fim da mola, como antes.
-    if (relogioDaParada.current) clearTimeout(relogioDaParada.current);
-    relogioDaParada.current = setTimeout(() => { relogioDaParada.current = null; largarPrevia(); }, PARADA_A_VISTA_EM_MS);
   };
   useEffect(() => registarAberturaNoToque((faixa) => abrirNoToqueRef.current(faixa)), []);
   // As marcas da medição (state/medicaoDaAbertura.ts): sem medição em curso, nada.
@@ -1012,7 +1015,13 @@ export function PlayerRoot() {
     tinhaFaixaNaAbertura.current = temFaixa;
     // Abriu no toque (30/11): as molas já correm para o 1 desde o dedo. Arrancá-las
     // outra vez parava-as a meio e perdia a velocidade.
-    if (alvo && abertaNoToque.current) { abertaNoToque.current = false; return; }
+    if (alvo && abertaNoToque.current) {
+      abertaNoToque.current = false;
+      // A música entrou depois de a mola assentar (2/12): a prévia sai agora, que o
+      // fim da mola já passou e não a vai largar.
+      if (molaDeAbrirAssentou.current) largarPrevia();
+      return;
+    }
     abertaNoToque.current = false;
     // A fechar, a prévia sai com ele (senão o "aberto" continuava aceso).
     if (!alvo) setPrevia((p) => (p ? null : p));

@@ -283,10 +283,11 @@ caso('o leitor abre no próprio toque, com a música tocada à vista (30/11)', (
   // A prévia pede-se no toque; as molas arrancam quando ela está no ecrã (1/12).
   assert.match(leitor, /fechadoV\.setValue\(0\);\n[\s\S]{0,300}molasNaPrevia\.current = true;\n\s*redeDaPrevia\.current = setTimeout\(arrancarNaPrevia, ESPERA_MAXIMA_DA_PREVIA_MS\);\n\s*queueMicrotask\(\(\) => setPrevia\(faixa\)\);/);
   // O efeito do `expanded` não as volta a arrancar (perdia a velocidade a meio).
-  assert.match(leitor, /if \(alvo && abertaNoToque\.current\) \{ abertaNoToque\.current = false; return; \}/);
+  // (2/12: e se a mola já assentou antes de a música entrar, a prévia sai aí.)
+  assert.match(leitor, /if \(alvo && abertaNoToque\.current\) \{\n\s*abertaNoToque\.current = false;\n[\s\S]{0,200}if \(molaDeAbrirAssentou\.current\) largarPrevia\(\);\n\s*return;\n\s*\}/);
   // A capa pequena (a da lista) enquanto a mola corre; a grande quando assenta.
   assert.match(leitor, /const artVisto = emPrevia && vista \? \(capaParaLista\(vista\.artworkUrl\) \?\? capaDeRecurso\(vista\)\) : artSource;/);
-  assert.match(leitor, /if \(alvo\) \{ marcarNaAbertura\('fim'\); largarPrevia\(\); \}/);
+  assert.match(leitor, /if \(alvo\) \{ molaDeAbrirAssentou\.current = true; marcarNaAbertura\('fim'\); largarPrevia\(\); \}/);
   assert.match(leitor, /track=\{faixaVista\}[\s\S]{0,300}artSource=\{artVisto\}/);
   // Sem o playTrack a abrir, volta ao mini; e a primeira música abre como antes.
   assert.match(leitor, /if \(usePlayer\.getState\(\)\.expanded\) return;\n\s*\/\/[^\n]*\n\s*largarEsperasDoToque\(\);\n\s*avisarQueAssentou\(\);\n\s*abertaNoToque\.current = false;\n\s*entrouNoToque\.current = false;\n\s*setPrevia\(null\);\n\s*arrancarMolas\(0\);/);
@@ -309,7 +310,7 @@ caso('a mola de abrir assenta à vista aos ~320 ms, e não aos ~690 do repouso d
   const leitor = readFileSync(new URL('../src/components/PlayerRoot.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   // A mesma mola nos dois sítios: a que arranca e a que se conta.
   assert.match(leitor, /const ASSENTA_EM_MS = tempoAteAssentar\(MOLA_DE_ABRIR\.resposta, MOLA_DE_ABRIR\.amortecimento\);/);
-  assert.match(leitor, /const mola = alvo \? molaIOS\(MOLA_DE_ABRIR\.resposta, MOLA_DE_ABRIR\.amortecimento\)/);
+  assert.match(leitor, /const mola = alvo \? \{ \.\.\.molaIOS\(MOLA_DE_ABRIR\.resposta, MOLA_DE_ABRIR\.amortecimento\), \.\.\.REPOUSO_DA_ABERTURA \}/);
 });
 
 caso('as molas do toque arrancam com a prévia no ecrã, e a música nova só entra quando a folha assenta (1/12)', () => {
@@ -345,7 +346,22 @@ caso('as molas do toque arrancam com a prévia no ecrã, e a música nova só en
   tem('deveGuardar(guardadaAgora)', 'o duplo toque lê o mesmo coração que se vê');
   // A capa grande e o fundo dela quando a folha pára à vista (~710 ms), e não no fim da
   // mola do React Native; a grande começa a chegar no toque; o fundo com o raio da grande.
-  tem('relogioDaParada.current = setTimeout(() => { relogioDaParada.current = null; largarPrevia(); }, PARADA_A_VISTA_EM_MS);', 'a prévia sai quando a folha pára à vista');
+  // Pela mola nativa e não por um relógio: depois de um fotograma preso ela só avança
+  // 64 ms, e o relógio largava a prévia com a folha ainda no ressalto.
+  tem('const REPOUSO_DA_ABERTURA = { restDisplacementThreshold: 0.0006, restSpeedThreshold: 0.02 } as const;', 'o repouso da abertura a meio ponto');
+  tem('{ ...molaIOS(MOLA_DE_ABRIR.resposta, MOLA_DE_ABRIR.amortecimento), ...REPOUSO_DA_ABERTURA }', 'a mola de abrir usa esse repouso');
+  tem("if (alvo) { molaDeAbrirAssentou.current = true; marcarNaAbertura('fim'); largarPrevia(); }", 'a prévia sai no fim da mola');
+  tem('if (molaDeAbrirAssentou.current) largarPrevia();', 'e quando a música chega depois de a mola assentar');
+  assert.ok(!leitor.includes('setTimeout(() => { relogioDaParada'), 'nenhum relógio a largar a prévia');
+  // O repouso escolhido acaba a mola aos ~712 ms de mola, com o salto final abaixo de meio ponto.
+  {
+    const w = (2 * Math.PI) / 0.5, z = 0.82, wd = w * Math.sqrt(1 - z * z), k = z / Math.sqrt(1 - z * z);
+    const x = (t: number) => Math.exp(-z * w * t) * (Math.cos(wd * t) + k * Math.sin(wd * t));
+    const v = (t: number) => (x(t + 1e-5) - x(t - 1e-5)) / 2e-5;
+    let ultimo = 0;
+    for (let ms = 0; ms < 3000; ms++) if (Math.abs(x(ms / 1000)) > 0.0006 || Math.abs(v(ms / 1000)) > 0.02) ultimo = ms;
+    assert.ok(ultimo + 1 <= 720 && ultimo + 1 >= 690, `a mola de abrir assenta aos ${ultimo + 1} ms`);
+  }
   tem('if (!offline) preCarregarCapasGrandes([faixa]);', 'a capa grande pedida no toque');
   tem('const fundo = desfoqueLeve(vista ? (candidatasDaCapaGrande(vista)[0] ?? artVisto) : artVisto, 64);', 'o fundo sempre com o raio da grande');
   assert.match(leitor, /onPress=\{previaSemAStore \? undefined : saveCurrentToLibrary\}/);
