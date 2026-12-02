@@ -27,6 +27,8 @@ export function paginaEmbutida(html) {
 }
 
 export function modulo(html) {
+  // Um clone com CRLF (o CI do Windows) dá o mesmo módulo que um com LF.
+  html = html.replace(/\r\n/g, '\n');
   const sha = createHash('sha1').update(html).digest('hex').slice(0, 12);
   return [
     '// GERADO por scripts/gerar-historia-do-ano.mjs a partir de src/wrapped/historia.html.',

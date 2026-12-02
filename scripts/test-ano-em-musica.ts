@@ -114,7 +114,7 @@ assert.equal(dentro.musicas[0].titulo, perigoso.musicas[0]!.titulo, 'e o título
 
 // --- O gerado está em dia com a página, e não vai à rede
 const gerado = readFileSync('src/wrapped/historiaDoAno.gerado.ts', 'utf8');
-assert.equal(gerado, modulo(html), 'historiaDoAno.gerado.ts atrasado: corre node scripts/gerar-historia-do-ano.mjs');
+assert.equal(gerado.replace(/\r\n/g, '\n'), modulo(html), 'historiaDoAno.gerado.ts atrasado: corre node scripts/gerar-historia-do-ano.mjs');
 assert.ok(!/https?:\/\//.test(gerado), 'a página embutida não pede nada à rede (as fontes vão dentro)');
 
 console.log('ano em música: ok');
