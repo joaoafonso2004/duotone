@@ -315,7 +315,7 @@ assert.equal(lerAparencia({}).metalNoPlay, true, 'guarda-se que já leu, ao guar
   assert.match(ler('src/desktop/DiscoDeMetal.web.ts'), /#c4c7ce 0%, #8f929b 48%, #5c5f68 100%/, 'e o PC continua com as mesmas');
   assert.ok(readFileSync(new URL('../assets/reflexo-do-disco@3x.png', import.meta.url)).length > 10000, 'o laço do gerador');
 }
-assert.match(doLeitor, /<NoMetal ligado=\{ap\.play === 'metal'\} lado=\{LADO_DO_PLAY\} aTocar=\{isPlaying\}>/, 'o play do Now Playing (62, em lib/medidasDoLeitor.ts)');
+assert.match(doLeitor, /<NoMetal ligado=\{ap\.play === 'metal'\} lado=\{LADO_DO_PLAY\} aTocar=\{aTocarNoBotao\}>/, 'o play do Now Playing (62, em lib/medidasDoLeitor.ts)');
 assert.match(doLeitor, /<NoMetal ligado=\{ap\.play === 'metal'\} lado=\{32\} aTocar=\{isPlaying\}>/, 'e o do mini');
 assert.match(ler('src/screens/PersonalizarScreen.tsx'), /nomes: \['Metal', 'Filled', 'Ring', 'Icon'\], valores: \['metal', 'cheio', 'anel', 'icone'\]/);
 assert.match(ler('src/i18n/fr.ts'), /"Metal": "Métal",/);

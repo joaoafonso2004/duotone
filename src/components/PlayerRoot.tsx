@@ -9,7 +9,7 @@ import { LADO_DO_PLAY, MARGEM_DA_CAPA, RAIO_DA_CAPA, TETO_DA_CAPA } from '../lib
 import { depoisDoFotograma } from '../lib/fotogramas';
 import { useMontagemDaCapa, type AnimacaoDaMontagem } from '../hooks/useMontagemDaCapa';
 import type { Track } from '../types';
-import { capaDeRecurso, desfoqueLeve } from '../lib/capaGrande';
+import { candidatasDaCapaGrande, capaDeRecurso, desfoqueLeve } from '../lib/capaGrande';
 import { capaGrande, marcarCapaFalhada, ouvirCapasGrandes, preCarregarCapasGrandes } from '../state/capasGrandes';
 import { partilharRelatorioDoArranque } from '../lib/partilharRelatorioDoArranque';
 import { ModoCarro } from './ModoCarro';
@@ -285,6 +285,13 @@ const ANTECIPACAO_DA_MUSICA_MS = 170;
 const MUSICA_ENTRA_EM_MS = Math.max(0, ASSENTA_EM_MS - ANTECIPACAO_DA_MUSICA_MS);
 /** Se a prévia não chegar ao ecrã até aqui (contado do toque), as molas arrancam na mesma. */
 const ESPERA_MAXIMA_DA_PREVIA_MS = 250;
+/**
+ * Quando a folha pára À VISTA (menos de meio ponto do sítio, ~710 ms de mola). É
+ * aí que a prévia sai e entram a capa grande e o fundo dela (2/12, vídeo do João:
+ * "o tempo que demora a capa a ficar em HD e o fundo"). Esperava-se pelo fim da
+ * mola do React Native, que só a dá por parada aos ~1,1-1,3 s.
+ */
+const PARADA_A_VISTA_EM_MS = tempoAteAssentar(MOLA_DE_ABRIR.resposta, MOLA_DE_ABRIR.amortecimento, 0.0006);
 
 export function PlayerRoot() {
   const offline=useOfflineMode();
@@ -852,12 +859,15 @@ export function PlayerRoot() {
   const redeDaPrevia = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Quando a folha assenta à vista, a música nova entra na store (`avisarQueAssentou`). */
   const relogioDoAssentar = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Quando a folha pára à vista, a prévia sai (`PARADA_A_VISTA_EM_MS`). */
+  const relogioDaParada = useRef<ReturnType<typeof setTimeout> | null>(null);
   const largarEsperasDoToque = () => {
     molasNaPrevia.current = false;
     fotogramaDaPrevia.current?.();
     fotogramaDaPrevia.current = null;
     if (redeDaPrevia.current) { clearTimeout(redeDaPrevia.current); redeDaPrevia.current = null; }
     if (relogioDoAssentar.current) { clearTimeout(relogioDoAssentar.current); relogioDoAssentar.current = null; }
+    if (relogioDaParada.current) { clearTimeout(relogioDaParada.current); relogioDaParada.current = null; }
   };
   useEffect(() => () => largarEsperasDoToque(), []);
   /** No fim da mola de abrir: a prévia sai e entra o que pesa (a capa grande). */
@@ -934,6 +944,9 @@ export function PlayerRoot() {
     molasNaPrevia.current = true;
     redeDaPrevia.current = setTimeout(arrancarNaPrevia, ESPERA_MAXIMA_DA_PREVIA_MS);
     queueMicrotask(() => setPrevia(faixa));
+    // A capa grande começa a chegar já (2/12), e não quando a música entra na store
+    // (~0,3 s depois): troca quando a folha pára, e tem de lá estar.
+    if (!offline) preCarregarCapasGrandes([faixa]);
     if (segurancaDoToque.current) clearTimeout(segurancaDoToque.current);
     segurancaDoToque.current = setTimeout(() => {
       segurancaDoToque.current = null;
@@ -966,6 +979,11 @@ export function PlayerRoot() {
     arrancarMolas(1);
     if (relogioDoAssentar.current) clearTimeout(relogioDoAssentar.current);
     relogioDoAssentar.current = setTimeout(() => { relogioDoAssentar.current = null; avisarQueAssentou(); }, MUSICA_ENTRA_EM_MS);
+    // A capa grande e o fundo dela quando a folha pára à vista. Se a música ainda
+    // não entrou (o `largarPrevia` só larga com o leitor aberto na store), fica o
+    // fim da mola, como antes.
+    if (relogioDaParada.current) clearTimeout(relogioDaParada.current);
+    relogioDaParada.current = setTimeout(() => { relogioDaParada.current = null; largarPrevia(); }, PARADA_A_VISTA_EM_MS);
   };
   useEffect(() => registarAberturaNoToque((faixa) => abrirNoToqueRef.current(faixa)), []);
   // As marcas da medição (state/medicaoDaAbertura.ts): sem medição em curso, nada.
@@ -1346,9 +1364,24 @@ export function PlayerRoot() {
   // e o coração não guarda nada, que a `current` ainda é a outra.
   const previaSemAStore = emPrevia && !!previa && chaveDoAtual !== `${previa.source}:${previa.sourceId}`;
   const previaGuardada = useSaved((s) => (previa ? s.keys.has(savedKey(previa)) : false));
-  const coracaoAceso = previaSemAStore ? previaGuardada : saved;
+  // O coração da música atual lido NO render, do conjunto local (2/12, vídeo do
+  // João: cheio na prévia, vazio ~0,35 s quando a música entrava, cheio outra vez).
+  // O `saved` só mudava num efeito, num segundo render que esperava pelo trabalho
+  // pesado da troca. Sem rede, ou com o conjunto por ler, fica o `saved` de sempre.
+  const guardadaNoConjunto = useSaved((s) => (current && s.loaded ? s.keys.has(savedKey(current)) : null));
+  const guardadaAgora = !offline && guardadaNoConjunto != null ? guardadaNoConjunto : saved;
+  const coracaoAceso = previaSemAStore ? previaGuardada : guardadaAgora;
+  // O play da música tocada: na prévia a intenção já é tocar (2/12, o mesmo vídeo:
+  // mostrava o ▶ de antes durante a abertura e só depois o ⏸, e a troca ficava presa
+  // no trabalho pesado). Assim o botão não muda quando a música entra.
+  const aTocarNoBotao = isPlaying || previaSemAStore;
   const artVisto = emPrevia && vista ? (capaParaLista(vista.artworkUrl) ?? capaDeRecurso(vista)) : artSource;
-  const fundo = desfoqueLeve(artVisto, 64);
+  // O fundo desfoca-se SEMPRE como o da capa grande (2/12, vídeo do João: o fundo
+  // só aparecia com a HD). O `desfoqueLeve` usa a miniatura de 320 px nos dois
+  // casos, mas o raio dependia da que se lhe dava: 64 com a pequena (na prévia, ou
+  // enquanto a grande não chega), 16 com a grande. Era a mesma imagem desfocada de
+  // outra maneira, com 450 ms de fade, à vista no fim da abertura e a cada skip.
+  const fundo = desfoqueLeve(vista ? (candidatasDaCapaGrande(vista)[0] ?? artVisto) : artVisto, 64);
   // O Poster (16/11): uma foto do artista para esta música (uma por música; sem
   // fotos, a capa) e a cor dela nas bordas de cima e de baixo. Antes do
   // `if (!current)`: são hooks. A cor lê-se de uma versão pequena, em cache.
@@ -1379,14 +1412,14 @@ export function PlayerRoot() {
   gostarPelaCapa.current = () => {
     // Na prévia do toque a `current` ainda é a música de antes (1/12): não se guarda essa.
     if (previaSemAStore) return;
-    if (deveGuardar(saved)) void saveCurrentToLibrary(); else hapticImpact();
+    if (deveGuardar(guardadaAgora)) void saveCurrentToLibrary(); else hapticImpact();
   };
   const aoGostarPelaCapa = useCallback(() => gostarPelaCapa.current(), []);
 
   const saveCurrentToLibrary = async () => {
     if(offline){avisarInfo("You're offline", 'Connect to the internet to change your Liked Songs.');return;}
     if (!current) return;
-    const wasSaved = saved;
+    const wasSaved = guardadaAgora;
     setSaved(!wasSaved); // otimista
     // O conjunto global também, já: é dele que vem a marca de "já guardada"
     // nas listas e na pesquisa, que ficavam à espera do servidor.
@@ -1759,7 +1792,7 @@ export function PlayerRoot() {
     onde: 'leitor',
     semRede: offline,
     tocaSemRede: tocaSemRede(faixaDoLeitor),
-    guardada: saved,
+    guardada: guardadaAgora,
     podeDescarregar: podeDescarregar(faixaDoLeitor),
     download: downloadNoMenuDe(faixaDoLeitor),
     temArtista,
@@ -2314,18 +2347,18 @@ export function PlayerRoot() {
               <Toque
                 escala={ESCALA.botao}
                 accessibilityRole="button"
-                accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
+                accessibilityLabel={aTocarNoBotao ? 'Pause' : 'Play'}
                 onPress={togglePlay}
                 style={[styles.playBtn, ap.play === 'anel' && [styles.playAnel, { borderColor: corDosControlos }], ap.play === 'icone' && styles.playIcone, ap.play === 'metal' && styles.playMetal]}
               >
                 {/* O metal (23/11, de origem): o disco de metal escovado do PC, com o laço de luz. */}
-                <NoMetal ligado={ap.play === 'metal'} lado={LADO_DO_PLAY} aTocar={isPlaying}>
+                <NoMetal ligado={ap.play === 'metal'} lado={LADO_DO_PLAY} aTocar={aTocarNoBotao}>
                 {/* `trocar`: play e pause sao o mesmo botao, e cruzam-se no
                     sitio. Nao `pulsar`: quem carrega no play ja esta a olhar
                     para ele, nao precisa de aviso. */}
                 <StateIcon
                   trocar
-                  name={isPlaying ? 'pause' : 'play'}
+                  name={aTocarNoBotao ? 'pause' : 'play'}
                   size={ap.play === 'icone' ? 44 : 27}
                   color={ap.play === 'cheio' ? colors.bg : ap.play === 'metal' ? COR_DO_ICONE_NO_METAL : colors.text}
                   /**
@@ -2347,7 +2380,7 @@ export function PlayerRoot() {
                    * 202, contra os 256 do centro da caixa. Sao 10,4% do tamanho
                    * a menos, e e isso que se devolve.
                    */
-                  style={!isPlaying ? { transform: [{ translateX: (ap.play === 'icone' ? 44 : 27) * 0.104 }] } : undefined}
+                  style={!aTocarNoBotao ? { transform: [{ translateX: (ap.play === 'icone' ? 44 : 27) * 0.104 }] } : undefined}
                 />
                 </NoMetal>
               </Toque>
@@ -2484,15 +2517,15 @@ export function PlayerRoot() {
               escala={ESCALA.icone}
               hitSlop={8}
               onPress={saveCurrentToLibrary}
-              accessibilityLabel={saved ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
+              accessibilityLabel={guardadaAgora ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
               style={styles.miniBtn}
             >
               <NaCorDoTema>{(theme) => (
               <StateIcon
-                pulsar={saved}
-                name={saved ? 'heart' : 'heart-outline'}
+                pulsar={guardadaAgora}
+                name={guardadaAgora ? 'heart' : 'heart-outline'}
                 size={19}
-                color={saved ? theme.color : colors.textSecondary}
+                color={guardadaAgora ? theme.color : colors.textSecondary}
               />
               )}</NaCorDoTema>
             </Toque>

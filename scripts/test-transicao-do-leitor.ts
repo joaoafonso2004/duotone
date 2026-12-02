@@ -335,10 +335,22 @@ caso('as molas do toque arrancam com a prévia no ecrã, e a música nova só en
   assert.match(store, /if \(abriuNoToque\) \{\n\s*await esperarQueAssente\(\);\n\s*if \(requestId !== playRequestId\) return;\n\s*\}/);
   // A prévia mostra o coração e a barra da música tocada, e não guarda a de antes.
   assert.match(leitor, /const previaSemAStore = emPrevia && !!previa && chaveDoAtual !== `\$\{previa\.source\}:\$\{previa\.sourceId\}`;/);
-  assert.match(leitor, /const coracaoAceso = previaSemAStore \? previaGuardada : saved;/);
+  const tem = (trecho: string, msg: string) => assert.ok(leitor.includes(trecho), msg);
+  tem('const coracaoAceso = previaSemAStore ? previaGuardada : guardadaAgora;', 'o coração da prévia, depois o da música');
+  // 2/12: o coração lido no render (do conjunto local), e o play já a tocar na prévia:
+  // nenhum dos dois muda quando a música entra na store.
+  tem('const guardadaNoConjunto = useSaved((s) => (current && s.loaded ? s.keys.has(savedKey(current)) : null));', 'o coração lido no render');
+  tem('const aTocarNoBotao = isPlaying || previaSemAStore;', 'o play já a tocar na prévia');
+  tem("name={aTocarNoBotao ? 'pause' : 'play'}", 'o ícone do play segue a prévia');
+  tem('deveGuardar(guardadaAgora)', 'o duplo toque lê o mesmo coração que se vê');
+  // A capa grande e o fundo dela quando a folha pára à vista (~710 ms), e não no fim da
+  // mola do React Native; a grande começa a chegar no toque; o fundo com o raio da grande.
+  tem('relogioDaParada.current = setTimeout(() => { relogioDaParada.current = null; largarPrevia(); }, PARADA_A_VISTA_EM_MS);', 'a prévia sai quando a folha pára à vista');
+  tem('if (!offline) preCarregarCapasGrandes([faixa]);', 'a capa grande pedida no toque');
+  tem('const fundo = desfoqueLeve(vista ? (candidatasDaCapaGrande(vista)[0] ?? artVisto) : artVisto, 64);', 'o fundo sempre com o raio da grande');
   assert.match(leitor, /onPress=\{previaSemAStore \? undefined : saveCurrentToLibrary\}/);
   assert.match(leitor, /previaMs=\{previaSemAStore && previa \? \(previa\.durationSeconds \?\? 0\) \* 1000 : null\}/);
-  assert.match(leitor, /if \(previaSemAStore\) return;\n\s*if \(deveGuardar\(saved\)\)/);
+  assert.match(leitor, /if \(previaSemAStore\) return;\n\s*if \(deveGuardar\(guardadaAgora\)\)/);
   // Os toques param na folha enquanto a música nova não entra.
   assert.match(leitor, /pointerEvents=\{\(expanded \|\| previaSemAStore\) && !aterrando \? 'auto' : 'none'\}/);
   assert.match(leitor, /\{previaSemAStore \? <View style=\{StyleSheet\.absoluteFill\} onStartShouldSetResponder=\{\(\) => true\} \/> : null\}/);
