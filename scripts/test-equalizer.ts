@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   aoTocar,
   BANDAS,
@@ -7,6 +8,7 @@ import {
   compensacaoDb,
   compensacaoLinear,
   daPersistencia,
+  definirPreAmpAutomatico,
   ePlano,
   ETIQUETAS_BANDAS,
   fundirAjustes,
@@ -24,6 +26,7 @@ import {
   perfilPorId,
   PERFIS,
   picoDb,
+  preAmpAutomatico,
   PLANO,
   podar,
   respostaDb,
@@ -173,6 +176,34 @@ check('sem atenuacao, o bright levanta os agudos',
   (respostaDb(bright, 8000) + compensacaoDb(bright)).toFixed(1));
 check('e o bass nao baixa onde a curva nao mexe',
   Math.abs(respostaDb(bass, 1000) + compensacaoDb(bass)) < 0.1);
+
+console.log('\no Auto pre-amp (2/12): desligado de origem; ligado, baixa pelo pico da curva');
+{
+  const grelha = Array.from({ length: 241 }, (_, i) => 20 * Math.pow(2, (i / 240) * Math.log2(1000)));
+  const topo = (g: readonly number[]) => Math.max(...grelha.map((f) => respostaDb(g, f) + compensacaoDb(g, true)));
+  check('desligado de origem', preAmpAutomatico() === false && compensacaoDb(bass) === 0);
+  check('ligado, baixa exatamente o pico da curva', compensacaoDb(bass, true) === -picoDb(bass), String(compensacaoDb(bass, true)));
+  check('o ponto mais reforçado fica ao nível do original (nada passa de 0 dB)',
+    [bass, bright, BANDAS.map((_, i) => (i === 0 ? GANHO_MAXIMO : 0)), BANDAS.map(() => GANHO_MAXIMO)].every((g) => topo(g) <= 0.1),
+    topo(bass).toFixed(2));
+  check('a diferença entre graves e médios é a mesma de sem pre-amp',
+    Math.abs((respostaDb(bass, 60) - respostaDb(bass, 1000)) - ((respostaDb(bass, 60) + compensacaoDb(bass, true)) - (respostaDb(bass, 1000) + compensacaoDb(bass, true)))) < 1e-9);
+  check('uma curva só a cortar não baixa nada', compensacaoDb(BANDAS.map(() => -6), true) === 0);
+  check('o plano também não', compensacaoDb(PLANO, true) === 0);
+  check('+20 em tudo baixa pelo menos 20 dB', compensacaoDb(BANDAS.map(() => GANHO_MAXIMO), true) <= -GANHO_MAXIMO);
+  definirPreAmpAutomatico(true);
+  const ligado = compensacaoLinear(bass);
+  definirPreAmpAutomatico(false);
+  check('o interruptor muda o que os motores recebem, e volta',
+    ligado < 1 && Math.abs(ligado - Math.pow(10, -picoDb(bass) / 20)) < 1e-9 && compensacaoLinear(bass) === 1,
+    ligado.toFixed(3));
+  const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  check('o motor do iPhone reaplica a margem quando o interruptor muda',
+    /\}, \[backend, player, eqGanhos, preAmpAutomatico\]\);/.test(ler('src/components/YouTubePlayerView.tsx')));
+  check('a store liga o cálculo e reaplica no PC',
+    /setPreAmpAutomatico: \(v\) => \{\n\s*definirPreAmpAutomatico\(v\);\n\s*set\(\{ preAmpAutomatico: v \}\);\n\s*void aplicarEqNoMotor\(ganhosEmVigor\(get\(\)\)\);/.test(ler('src/state/player.ts')));
+  check('é do aparelho, como o EQ padrão', /'pref:preAmpAutomatico',/.test(ler('src/lib/prefsFusao.ts')));
+}
 
 console.log('\nmemoria por faixa');
 const agora = Date.UTC(2026, 7, 29, 12, 0, 0);

@@ -43,7 +43,7 @@ import {
   efeitoDaNormalizacao, efeitoDaQualidade, efeitoDeLimparACache, efeitoDeManterOEcra,
   efeitoDoCrossfade, efeitoDoSmartShuffle, efeitoDoGostoDoSpotify, efeitoDoPadrao, efeitoDoRadio,
   efeitoDoAutomix, efeitoDoRecomendado, efeitoDoTemporizador, efeitoDaMarcaDoRefrao, efeitoDoOutroAparelho,
-  efeitoDasGostadas, efeitoDoIdioma, efeitoDasExplicitas,
+  efeitoDasGostadas, efeitoDoIdioma, efeitoDasExplicitas, efeitoDoPreAmp,
 } from '../lib/efeitoDasDefinicoes';
 import { IDIOMAS, idiomaAtual, idiomaEscolhido, type Idioma } from '../i18n';
 import { escolherIdioma } from '../i18n/escolher';
@@ -71,6 +71,7 @@ import {
   setNotificationsEnabled as persistNotifications,
   setKeepAwake as persistKeepAwake,
   setVolumeNormalization as persistVolumeNormalization,
+  setPreAmpAutomatico as persistPreAmpAutomatico,
   setHapticsEnabled,
   setHapticsEnabledCache,
   setShowRewindButton as persistShowRewindButton,
@@ -223,6 +224,7 @@ export function SettingsScreen({ navigation }: Props) {
   const setAutoplayRadio = usePlayer((s) => s.setAutoplayRadio);
   const volumeNormalization = usePlayer((s) => s.volumeNormalization);
   const setVolumeNormalization = usePlayer((s) => s.setVolumeNormalization);
+  const preAmpAutomatico = usePlayer((s) => s.preAmpAutomatico);
   const setShowRewindButton = usePlayer((s) => s.setShowRewindButton);
   // O padrao, e nao a velocidade da faixa a tocar: e isso que este controlo
   // define, e mostrar a outra fazia a barra saltar a cada mudanca de musica.
@@ -367,6 +369,12 @@ export function SettingsScreen({ navigation }: Props) {
     setVolumeNormalization(v);
     hapticSelection();
     await persistVolumeNormalization(v);
+  };
+  // O "Auto pre-amp" (2/12): ouve-se já, na música que toca.
+  const togglePreAmp = async (v: boolean) => {
+    usePlayer.getState().setPreAmpAutomatico(v);
+    hapticSelection();
+    await persistPreAmpAutomatico(v);
   };
 
   // O AutoMix (25/10): na store, porque o leitor lê-o a cada tique.
@@ -538,6 +546,7 @@ export function SettingsScreen({ navigation }: Props) {
     }),
     radio: efeitoDoRadio({ ligado: autoplayRadio, aTocarRadio: radioActivo }),
     explicitas: efeitoDasExplicitas(comExplicitas),
+    preAmp: efeitoDoPreAmp(preAmpAutomatico),
     ecra: efeitoDeManterOEcra(keepAwakeOn),
     outroAparelho: efeitoDoOutroAparelho({ mostrar: mostrarOutro, outro: 'PC' }),
     idioma: efeitoDoIdioma({
@@ -688,9 +697,10 @@ export function SettingsScreen({ navigation }: Props) {
 
         <GrupoQueAbre titulo="Sound" aberto={abertas.has('sound')} aoAlternar={() => alternar('sound')} aoMedir={medir('sound')}
           rodape={[{ rotulo: ROTULOS.equalizador, frase: efeitos.equalizador }, { rotulo: 'Audio quality', frase: efeitos.qualidade }]}
-          rodapeDoResto={[{ rotulo: 'Even out volume', frase: efeitos.normalizacao }, { rotulo: 'Presets', frase: resumoDosPresets(memoriaDosPresets) }]}
+          rodapeDoResto={[{ rotulo: 'Even out volume', frase: efeitos.normalizacao }, { rotulo: ROTULOS.preAmp, frase: efeitos.preAmp ?? 'Lowers the whole song by your biggest boost, so boosts stay clean instead of compressed. Songs sound quieter.' }, { rotulo: 'Presets', frase: resumoDosPresets(memoriaDosPresets) }]}
           resto={<>
             <LinhaInterruptor icone="volume-medium" rotulo="Even out volume" valor={volumeNormalization} aoMudar={toggleVolumeNormalization} />
+            <LinhaInterruptor icone="trending-down-outline" rotulo={ROTULOS.preAmp} valor={preAmpAutomatico} aoMudar={togglePreAmp} />
             <Linha icone="list" rotulo="Presets" valor={String(presetsNaFila.length)} chevron aoTocar={() => setPresetsOpen(true)} />
           </>}>
           <Linha icone="options" rotulo={ROTULOS.equalizador} valor={valorDoEq} chevron aoTocar={() => setEqAberto(true)} />

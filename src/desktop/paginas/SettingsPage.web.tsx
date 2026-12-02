@@ -58,13 +58,13 @@ import { EscolhaDoModelo, LinhaDoRecomendado } from '../RecomendadoDoEq.web';
 import { usePresets } from '../../state/presets';
 import { chaveDaFaixa, PLANO } from '../../lib/equalizer';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { getCapaMetal3D, getCorNaJanela, getEcraAmbiente, setEcraAmbiente, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, setCapaMetal3D, setCorNaJanela, setCrossfadeSegundos, setDiscordRichPresence, setDisposicaoDoLeitor, setDoisTons, setFundoDoLeitor, setIntensidadeDoSmartShuffle, type CorDoLeitor } from '../../lib/prefs';
+import { getCapaMetal3D, getCorNaJanela, getEcraAmbiente, setEcraAmbiente, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, setCapaMetal3D, setCorNaJanela, setCrossfadeSegundos, setDiscordRichPresence, setDisposicaoDoLeitor, setDoisTons, setFundoDoLeitor, setIntensidadeDoSmartShuffle, setPreAmpAutomatico as guardarPreAmpAutomatico, type CorDoLeitor } from '../../lib/prefs';
 import { lerDisposicaoEscolhida, lerFundoDoLeitor, type DisposicaoEscolhida, type FundoDoLeitor } from '../../lib/leitorDoPc';
 import { definirDisposicaoDoLeitor, definirFundoDoLeitor } from '../aparenciaDoLeitor.web';
 import { definirDoisTons } from '../doisTons.web';
 import { definirCapaMetal } from '../CapaMetal3D.web';
 import { DURACOES_DO_CROSSFADE, type DuracaoDoCrossfade } from '../../lib/crossfade';
-import { efeitoDaMarcaDoRefrao, efeitoDasExplicitas, efeitoDoCrossfade, efeitoDoDiscord, efeitoDoEcraAmbiente, efeitoDoOutroAparelho, efeitoDoPadrao, efeitoDoRadio, efeitoDoRecomendado, efeitoDoSmartShuffle, efeitoDoTemporizador } from '../../lib/efeitoDasDefinicoes';
+import { efeitoDaMarcaDoRefrao, efeitoDasExplicitas, efeitoDoPreAmp, efeitoDoCrossfade, efeitoDoDiscord, efeitoDoEcraAmbiente, efeitoDoOutroAparelho, efeitoDoPadrao, efeitoDoRadio, efeitoDoRecomendado, efeitoDoSmartShuffle, efeitoDoTemporizador } from '../../lib/efeitoDasDefinicoes';
 import { lerPermitirExplicitas, permitirExplicitas, usePermitirExplicitas } from '../../state/explicitas';
 import { lerMarcaDoRefrao, ligarMarcaDoRefrao, useMarcaDoRefrao } from '../../state/refrao';
 import { lerMostrarOutroAparelho, mostrarOutroAparelho, useMostrarOutroAparelho } from '../../state/outroAparelho';
@@ -282,8 +282,11 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   // "Allow explicit content" (1/12): ligada de origem.
   const comExplicitas = usePermitirExplicitas((s) => s.permitir);
   useEffect(lerPermitirExplicitas, []);
+  // O "Auto pre-amp" (2/12): de cada aparelho, desligado de origem.
+  const preAmpAutomatico = usePlayer((s) => s.preAmpAutomatico);
   const efeitos = {
     explicitas: efeitoDasExplicitas(comExplicitas),
+    preAmp: efeitoDoPreAmp(preAmpAutomatico),
     refrao: efeitoDaMarcaDoRefrao({ ligada: marcaDoRefrao }),
     outroAparelho: efeitoDoOutroAparelho({ mostrar: mostrarOutro, outro: 'iPhone' }),
     smart: efeitoDoSmartShuffle({ intensidade: intensidadeSmart, ligado: smartLigado }),
@@ -543,6 +546,8 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                     />
                   )}
                 </View>
+                <ToggleLine label={ROTULOS.preAmp} description="Lowers the whole song by your biggest boost, so boosts stay clean instead of compressed. Songs sound quieter."
+                  value={preAmpAutomatico} onChange={(v) => { usePlayer.getState().setPreAmpAutomatico(v); void guardarPreAmpAutomatico(v); }} efeito={efeitos.preAmp} />
                 <GestorDePresets ganhosIniciais={padraoGanhos} />
               </SettingsCard>}
 

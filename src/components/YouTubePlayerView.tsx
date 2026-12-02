@@ -292,6 +292,8 @@ const ARRANQUE_A_VIGIAR_MS = 4000;
 export function YouTubePlayerView({ track }: { track: Track }) {
   // No carro, a curva do carro e não a da faixa (ver `carro` na store).
   const eqGanhos = usePlayer(ganhosEmVigor);
+  // O "Auto pre-amp" (2/12): muda a margem do EQ sem mudar os ganhos.
+  const preAmpAutomatico = usePlayer((s) => s.preAmpAutomatico);
   const registerYtControls = usePlayer((s) => s.registerYtControls);
   const onStateChange = usePlayer((s) => s._onYtStateChange);
   const setProgress = usePlayer((s) => s._setProgress);
@@ -631,7 +633,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       return;
     }
     aplicarEqualizadorNativo(player, eqGanhos, compensacaoLinear(eqGanhos));
-  }, [backend, player, eqGanhos]);
+    // O "Auto pre-amp" (2/12) muda a margem sem mudar os ganhos: também reaplica.
+  }, [backend, player, eqGanhos, preAmpAutomatico]);
 
   // O módulo nativo preserva reprodução/pausa e evita reavaliar o buffer
   // durante uma alteração com áudio disponível. Não reinstala o tap do EQ.

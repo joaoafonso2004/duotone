@@ -163,6 +163,14 @@ export function efeitoDoRadio(e: { ligado: boolean; aTocarRadio: boolean }): str
  * sozinha. Desligada, diz o que faz e até onde: só onde se sabe qual é a
  * explícita, e nunca na biblioteca de quem ouve.
  */
+/**
+ * O "Auto pre-amp" (2/12, `lib/equalizer.ts`). Desligado, a descrição chega
+ * (é como sempre foi); ligado, diz o que se ouve e o que fazer.
+ */
+export function efeitoDoPreAmp(ligado: boolean): string | null {
+  return ligado ? 'Boosts lower the whole song · nothing gets compressed, turn the volume up' : null;
+}
+
 export function efeitoDasExplicitas(permitir: boolean): string | null {
   if (permitir) return null;
   return 'Clean versions where both exist · Radio and mixes skip explicit songs where we can tell';

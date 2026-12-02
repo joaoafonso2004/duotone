@@ -22,6 +22,8 @@ const KEY_SEARCH_HISTORY = 'pref:searchHistory';
 const MAX_SEARCH_HISTORY = 10;
 const KEY_POT_SERVER_URL = 'pref:potServerUrl';
 const KEY_AUTOPLAY_RADIO = 'pref:autoplayRadio';
+/** O "Auto pre-amp" (2/12). Ver `getPreAmpAutomatico`. */
+const KEY_PRE_AMP_AUTOMATICO = 'pref:preAmpAutomatico';
 /** "Allow explicit content" (1/12). Ver `getPermitirExplicitas`. */
 const KEY_PERMITIR_EXPLICITAS = 'pref:permitirExplicitas';
 const KEY_ATUALIZAR_IMPORTADAS = 'pref:atualizarImportadas';
@@ -154,6 +156,17 @@ export async function setAutoplayRadio(v: boolean): Promise<void> {
  * desliga no iPhone quer o mesmo no PC. Quem a aplica é o `state/explicitas.ts`,
  * lido no arranque (App.tsx).
  */
+export async function getPreAmpAutomaticoGuardado(): Promise<boolean> {
+  return getBool(KEY_PRE_AMP_AUTOMATICO, false);
+}
+/**
+ * O "Auto pre-amp" (2/12, `lib/equalizer.ts`): desligado de origem. Do aparelho,
+ * como o EQ padrão (`prefsFusao`): os auscultadores de um não são os do outro.
+ */
+export async function setPreAmpAutomatico(v: boolean): Promise<void> {
+  await setBool(KEY_PRE_AMP_AUTOMATICO, v);
+}
+
 export async function getPermitirExplicitas(): Promise<boolean> {
   return getBool(KEY_PERMITIR_EXPLICITAS, true);
 }

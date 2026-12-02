@@ -76,6 +76,9 @@ const TABELA = [
   // 1/12: escrita pela store (`permitirExplicitas`), lida pelo Radio, pela pesquisa e pela importação.
   { opcao: 'Allow explicit content', escreve: ['setPermitirExplicitas'],
     leitores: [['src/api/radio.ts', /filterSuggestions\(semExplicitas\(pool\)\)/], ['src/state/versoesClean.ts', /trocasNoSentido\(trocas, explicitasPermitidas\(\)\)/]] },
+  // 2/12: escrita pela store do leitor (`setPreAmpAutomatico`), lida pelo cálculo da margem que vai aos motores.
+  { opcao: 'Auto pre-amp', escreve: ['setPreAmpAutomatico'],
+    leitores: [['src/lib/equalizer.ts', /if \(!preAmp\) return 0;/], ['App.tsx', /getPreAmpAutomaticoGuardado\(\)/]] },
   { opcao: 'Notifications', escreve: ['setNotificationsEnabled'],
     leitores: [['src/hooks/useInAppNotifications.ts', /getNotificationsEnabled/], ['src/hooks/useDesktopNotifications.ts', /getNotificationsEnabled/]] },
   { opcao: 'Haptic feedback', escreve: ['setHapticsEnabled', 'setHapticsEnabledCache'],

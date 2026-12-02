@@ -76,7 +76,7 @@ import {
 } from '../lib/playbackMachine';
 import { arredondar as arredondarRate, RATE_NORMAL } from '../lib/playbackRate';
 import {
-  aoTocar as ajusteAoTocar, chaveDaFaixa, CHAVE_DO_PADRAO, compensacaoLinear, fundirAjustes,
+  aoTocar as ajusteAoTocar, chaveDaFaixa, CHAVE_DO_PADRAO, compensacaoLinear, definirPreAmpAutomatico, fundirAjustes,
   normalizar as normalizarGanhos, padraoGuardado, PLANO, type Ganhos, type MemoriaDeAjustes,
 } from '../lib/equalizer';
 import { chaveDoCorte, corteDaLinha, duracaoQueConta, inicioEmMs, linhaParaGuardar, type Corte } from '../lib/corteDaFaixa';
@@ -462,6 +462,11 @@ interface PlayerState {
    * o salto de volume entre uploads é o defeito mais audível da fonte.
    * Ver lib/loudness.ts. */
   volumeNormalization: boolean;
+  /**
+   * O "Auto pre-amp" (2/12, `lib/equalizer.ts`): o master baixa pelo pico da curva.
+   * Aqui para o motor do iPhone voltar a aplicar o EQ quando muda.
+   */
+  preAmpAutomatico: boolean;
   /** Segundos de passagem entre faixas. 0 desliga. Vive aqui e nao so nas
    * preferencias porque o player le-o a cada tique, dentro de um intervalo. */
   crossfadeSegundos: number;
@@ -721,6 +726,8 @@ interface PlayerState {
 
   setAutoplayRadio: (v: boolean) => void;
   setVolumeNormalization: (v: boolean) => void;
+  /** Liga ou desliga o "Auto pre-amp" e ouve-se já (quem chama guarda-o). */
+  setPreAmpAutomatico: (v: boolean) => void;
   /** Acrescenta faixas do rádio à fila, se fizer sentido agora. Devolve se
    * chegou mesmo a acrescentar. Chamado de dois sítios: em antecipação
    * (useAutoplayRadio, para não haver silêncio) e no `next()` como rede de
@@ -1389,6 +1396,7 @@ export const usePlayer = create<PlayerState>()(
   radioMode: 'off', radioTipo: 'musica', radioContext: [], radioOwner: null, radioStopped: false, radioError: null,
   radioListeningSession: null,
   volumeNormalization: true,
+  preAmpAutomatico: false,
   crossfadeSegundos: 0,
   automix: false,
   intensidadeSmartShuffle: 'normal',
@@ -2242,6 +2250,12 @@ export const usePlayer = create<PlayerState>()(
   },
 
   setVolumeNormalization: (v) => set({ volumeNormalization: v }),
+  // O PC reaplica aqui (o nó `margem` do grafo); o iPhone, no efeito do motor que lê isto.
+  setPreAmpAutomatico: (v) => {
+    definirPreAmpAutomatico(v);
+    set({ preAmpAutomatico: v });
+    void aplicarEqNoMotor(ganhosEmVigor(get()));
+  },
 
   extendQueueWithRadio: async () => {
     if (ouvirJuntos() || seguindoAmigo()) return false;

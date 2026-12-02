@@ -19,6 +19,8 @@ export const ROTULOS = {
   /** As versões explícitas (1/12, `lib/explicitas.ts`): ligada de origem. */
   explicitas: 'Allow explicit content',
   equalizador: 'Equaliser',
+  /** O "Auto pre-amp" (2/12, `lib/equalizer.ts`): desligado de origem, de cada aparelho. */
+  preAmp: 'Auto pre-amp',
   acento: 'Accent',
   /** A língua da interface (15/11, src/i18n): English por omissão, ou Français. */
   idioma: 'Language',

@@ -25,6 +25,7 @@ import {
   getAutoplayRadio,
   getCapaDoEcraBloqueadoADoisTons,
   getKeepAwake,
+  getPreAmpAutomaticoGuardado,
   getRepeatMode,
   getShowRewindButton,
   getShuffle,
@@ -425,6 +426,8 @@ export default function App() {
     // "Manter o ecrã ligado" só era aplicado pelo useEffect do ecrã de
     // Definições. Depois de reiniciar a app o interruptor aparecia ligado
     // mas o ecrã apagava na mesma, até se visitar esse ecrã.
+    // O "Auto pre-amp" (2/12): antes da primeira música, para ela já vir com a margem.
+    void getPreAmpAutomaticoGuardado().then((ligado) => { if (ligado) usePlayer.getState().setPreAmpAutomatico(true); });
     getKeepAwake().then((on) => {
       // No desktop isto assenta na Wake Lock API do browser, que pode
       // recusar; falhar a manter o ecrã ligado não pode partir o arranque.

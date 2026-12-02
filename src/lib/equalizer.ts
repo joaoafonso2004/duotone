@@ -108,8 +108,9 @@ export const FRASE_EM_REPOUSO = 'Touch a band to see what it does';
  * O que 20 dB custa, e que nao se pode prometer: a partir de certo ponto o
  * reforco empurra os picos para alem da saida digital, e quem os segura e o
  * limiter (-0,1 dBFS). Ele evita o estalo, nao evita que a musica soe
- * comprimida. Por isso o master NAO e atenuado para dar espaco: baixar tudo
- * para caber e o que faz um "bass boost" soar so a volume mais baixo (ver
+ * comprimida. Por isso, de origem, o master NAO e atenuado para dar espaco:
+ * baixar tudo para caber e o que faz um "bass boost" soar so a volume mais
+ * baixo. Quem prefere o som limpo liga o "Auto pre-amp" (2/12, ver
  * `compensacaoDb`).
  */
 export const GANHO_MAXIMO = 20;
@@ -271,15 +272,38 @@ export function ganhoDeProgramaDb(ganhos: readonly number[]): number {
 }
 
 /**
- * O EQ já não baixa o master para fingir reforço. Frequências não tocadas ficam
- * a 0 dB; o limiter dos motores protege apenas picos que excedam a saída.
- * Mantêm-se estas funções para a ponte entre versões continuar compatível.
+ * O "Auto pre-amp" (2/12, das Definições › Sound, de cada aparelho, desligado de
+ * origem). Pedido por um amigo do João que percebe de som: a ±20 dB, sem margem,
+ * o limiter (-0,1 dBFS) segura os picos e a música soa comprimida.
  */
-export function compensacaoDb(_ganhos: readonly number[]): number {
-  return 0;
+let preAmpLigado = false;
+export function definirPreAmpAutomatico(ligado: boolean): void {
+  preAmpLigado = ligado;
+}
+export function preAmpAutomatico(): boolean {
+  return preAmpLigado;
 }
 
-/** Mantido para compatibilidade com a ponte nativa/Web Audio; devolve unidade. */
+/**
+ * Quanto o master baixa antes do limiter, em dB (zero ou negativo).
+ *
+ * Desligado (de origem), 0: as frequências reforçadas sobem mesmo, e o limiter
+ * dos motores segura os picos que passem da saída. É mais alto, e com reforços
+ * grandes comprime. Ligado, baixa tudo pelo pico da curva (`picoDb`, o ponto
+ * onde a cascata mais levanta, que pode passar do maior controlo): o ponto mais
+ * reforçado fica ao nível do original, o resto desce, e o limiter não trabalha.
+ * Uma curva só com cortes não baixa nada.
+ *
+ * Vai para os dois motores pelo `compensacaoLinear`: a `margem` do `DuotoneEq`
+ * no iPhone (aplicada à entrada, com rampa) e o nó `margem` do grafo no PC.
+ */
+export function compensacaoDb(ganhos: readonly number[], preAmp: boolean = preAmpLigado): number {
+  if (!preAmp) return 0;
+  const pico = picoDb(ganhos);
+  return pico > 0 ? -pico : 0;
+}
+
+/** A `compensacaoDb` como multiplicador de amplitude (1 sem pre-amp), o que os motores recebem. */
 export function compensacaoLinear(ganhos: readonly number[]): number {
   return Math.pow(10, compensacaoDb(ganhos) / 20);
 }

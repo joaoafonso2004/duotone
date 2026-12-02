@@ -36,6 +36,7 @@ export const DEFINICOES: readonly DefinicaoProcuravel[] = [
   { rotulo: 'Audio quality', palavras: 'bitrate high data', iphone: 'sound' },
   { rotulo: 'Even out volume', palavras: 'normalise normalize loudness', iphone: 'sound' },
   { rotulo: ROTULOS.equalizador, palavras: 'eq equalizer bass treble', iphone: 'sound', pc: 'som' },
+  { rotulo: ROTULOS.preAmp, palavras: 'pre-amp preamp preamplifier gain headroom clipping limiter compression eq equalizer', iphone: 'sound', pc: 'som' },
   { rotulo: 'Presets', palavras: 'eq equaliser curves', iphone: 'sound' },
   { rotulo: 'Customise', palavras: 'customize theme look liquid glass background play button', iphone: 'appearance' },
   { rotulo: ROTULOS.acento, palavras: 'colour color cover theme', iphone: 'appearance', pc: 'aspeto' },
