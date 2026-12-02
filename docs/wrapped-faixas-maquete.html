@@ -2,1165 +2,171 @@
 <html lang="pt-PT">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Your 2026 · faixas de metal</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@500;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  A maquete mostra a story VERDADEIRA: a página src/wrapped/historia.html, a mesma que a
+  app carrega (numa WebView no iPhone, num iframe no PC), aqui com os dados de exemplo.
+  Abrir com um servidor na raiz do repositório (as fontes vêm de ../assets/fonts):
+    python -m http.server 8123 --directory .   →   http://localhost:8123/docs/wrapped-faixas-maquete.html
+-->
 <style>
-@property --shx { syntax: '<percentage>'; inherits: false; initial-value: 110%; }
-
-:root {
-  --bg: #060608;
-  --texto: #E9EAEE;
-  --t2: rgba(233,234,238,.62);
-  --t3: rgba(233,234,238,.52);
-  --apagado: #A5A6AB;
-  --display: 'Archivo', system-ui, sans-serif;
-  --corpo: 'Public Sans', system-ui, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, monospace;
-  --metal: radial-gradient(circle at 50% 36%, #c4c7ce 0%, #8f929b 48%, #5c5f68 100%);
-  --arestas: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.25), 0 4px 10px rgba(0,0,0,.4);
-}
+@font-face { font-family: 'Archivo'; font-weight: 100 900; font-stretch: 62% 125%; src: url('../assets/fonts/archivo-largura-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Public Sans'; font-weight: 100 900; src: url('../assets/fonts/publicsans-latin.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 400 800; src: url('../assets/fonts/jetbrainsmono-latin.woff2') format('woff2'); }
+:root { --texto: #E9EAEE; --t2: rgba(233,234,238,.62); --t3: rgba(233,234,238,.52); --apagado: #A5A6AB; }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--texto); font-family: var(--corpo); -webkit-font-smoothing: antialiased; }
+html, body { margin: 0; background: #060608; color: var(--texto); font-family: 'Public Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; cursor: pointer; }
-
-/* ---------------------------------------------------------------- o palco */
 .palco { min-height: 100vh; display: flex; gap: 56px; justify-content: center; align-items: flex-start; padding: 28px 24px; }
 .moldura { flex: none; position: sticky; top: 24px; }
+
+/* o iPhone */
 .telefone { width: 414px; height: 868px; border-radius: 60px; padding: 12px; transform-origin: top left;
   background: linear-gradient(145deg, #2b2c33, #0c0c0f 60%, #1b1c21);
   box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.13), inset 0 0 0 5px #050506, 0 40px 90px rgba(0,0,0,.65); }
-.ecra { position: relative; width: 390px; height: 844px; border-radius: 48px; overflow: hidden; background: var(--bg);
-  --H: 844px; --c1: #8B5CF6; --c2: #EC4899; --px: 0; --py: 0;
-  --c1t: color-mix(in srgb, var(--c1) 70%, #fff);
-  --brilho: color-mix(in srgb, var(--c1) 55%, transparent);
-  touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; isolation: isolate; }
-canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
-.camada { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.camada button, .camada .tocavel { pointer-events: auto; }
+.telefone iframe { width: 390px; height: 844px; border: 0; border-radius: 48px; display: block; background: #060608; }
 
-/* ---------------------------------------------------------------- topo da story */
-.topo { position: absolute; left: 0; right: 0; top: 0; z-index: 3; padding: 54px 14px 0; pointer-events: none;
-  background: linear-gradient(rgba(6,6,8,.78) 0, rgba(6,6,8,.5) 60%, rgba(6,6,8,0)); padding-bottom: 26px; }
-.topo .tema { text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 12px rgba(0,0,0,.9); }
-.barras { display: flex; gap: 4px; padding: 0 4px; }
-.barras i { flex: 1; height: 2.5px; border-radius: 2px; background: rgba(255,255,255,.18); overflow: hidden; }
-.barras i b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8f929b, #e9eaee); box-shadow: 0 0 6px rgba(255,255,255,.5); }
-.linha { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding: 0 2px; }
-.marca { width: 36px; height: 22px; display: grid; place-items: center; }
-.tema { display: flex; align-items: center; gap: 8px; font: 600 12.5px/1 var(--corpo); color: var(--texto); max-width: 220px; white-space: nowrap; overflow: hidden; }
-.tema span { overflow: hidden; text-overflow: ellipsis; }
-.tema em { font-style: normal; color: var(--t2); font-weight: 500; }
-.eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 11px; flex: none; }
-.eq b { width: 2.5px; background: var(--c1t); border-radius: 1px; animation: eq 1s ease-in-out infinite; }
-.eq b:nth-child(2) { animation-delay: -.35s; } .eq b:nth-child(3) { animation-delay: -.7s; }
-@keyframes eq { 0%,100% { height: 3px } 50% { height: 11px } }
-.parado .eq b { animation-play-state: paused; }
+/* o PC: a janela da Duotone, com a story por cima (o mesmo PalcoDaHistoria.web.tsx) */
+.janela { width: 1180px; height: 760px; border-radius: 12px; overflow: hidden; position: relative; transform-origin: top left;
+  background: #0b0b0f; box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 40px 90px rgba(0,0,0,.65); }
+.janela .barra { height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: #0a0a0d; border-bottom: 1px solid rgba(255,255,255,.06); font: 700 12px 'Archivo'; color: var(--t2); }
+.janela .app { position: absolute; inset: 34px 0 0; display: grid; grid-template-columns: 230px 1fr; }
+.janela .lado { background: #09090c; border-right: 1px solid rgba(255,255,255,.05); padding: 18px 14px; }
+.janela .lado i { display: block; height: 10px; border-radius: 4px; background: rgba(255,255,255,.06); margin: 0 0 14px; }
+.janela .conteudo { padding: 28px; }
+.janela .conteudo i { display: block; height: 120px; border-radius: 12px; background: rgba(255,255,255,.04); margin-bottom: 16px; }
+.janela .fundo { position: absolute; inset: 34px 0 0; background: rgba(0,0,0,.85); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.janela .fila { display: flex; align-items: center; gap: 20px; }
+.janela .seta { width: 44px; height: 44px; border-radius: 22px; border: 0; background: rgba(255,255,255,.1); display: grid; place-items: center; color: #fff; }
+.janela .seta:hover { background: rgba(255,255,255,.18); }
+.janela .cartao { width: 368px; height: 654px; border-radius: 22px; overflow: hidden; background: #060608; }
+.janela .cartao iframe { width: 100%; height: 100%; border: 0; display: block; }
+.janela .teclas { margin-top: 18px; font-size: 11px; letter-spacing: 1px; color: rgba(233,234,238,.5); }
 
-/* o disco de metal do play da app (DiscoDeMetal), aqui como pausa da story */
-.disco { pointer-events: auto; position: relative; width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0;
-  background: var(--metal); box-shadow: var(--arestas); overflow: hidden; isolation: isolate; display: grid; place-items: center; color: #15161a; }
-.disco::before { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: -1; opacity: .6; mix-blend-mode: screen;
-  background: repeating-radial-gradient(circle, #fff 0 .6px, rgba(255,255,255,.78) .6px 1.3px);
-  -webkit-mask-image: conic-gradient(from 0deg, transparent 0deg, #fff 45deg, transparent 90deg, transparent 180deg, #fff 225deg, transparent 270deg);
-          mask-image: conic-gradient(from 0deg, transparent 0deg, #fff 45deg, transparent 90deg, transparent 180deg, #fff 225deg, transparent 270deg);
-  transform: rotate(calc(var(--px) * 60deg)); }
-.disco:hover { background: linear-gradient(rgba(255,255,255,.08), rgba(255,255,255,.08)), var(--metal); }
-
-.dica { position: absolute; left: 0; right: 0; bottom: 30px; z-index: 3; text-align: center; font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--t2); text-shadow: 0 1px 8px rgba(0,0,0,.9); transition: opacity .4s; pointer-events: none; }
-.dica.some { opacity: 0; }
-
-/* ---------------------------------------------------------------- a tipografia das páginas */
-.pagina { position: absolute; inset: 0; }
-.lin { position: absolute; left: 0; right: 0; transform: translateY(-50%); text-align: center; padding: 0 26px; }
-/* a entrada usa translate/scale (e não transform) para não estragar a centragem de quem já usa transform */
-.ap { opacity: 0; translate: 0 26px; scale: .97; filter: blur(10px);
-  transition: opacity .7s ease var(--d, 0s), translate 1s cubic-bezier(.16,1,.3,1) var(--d, 0s), scale 1s cubic-bezier(.16,1,.3,1) var(--d, 0s), filter .8s ease var(--d, 0s); }
-.on .ap { opacity: 1; translate: 0 0; scale: 1; filter: none; }
-.sai .ap { opacity: 0 !important; translate: 0 -18px !important; scale: .98 !important; filter: blur(8px) !important; transition-duration: .26s !important; transition-delay: 0s !important; }
-
-.k { font: 800 12.5px/1.25 var(--display); font-stretch: 125%; letter-spacing: .16em; text-transform: uppercase; color: var(--c1t); text-shadow: 0 1px 10px rgba(0,0,0,.85); }
-.t { font: 800 27px/1.06 var(--display); font-stretch: 125%; letter-spacing: -.012em; color: var(--c1t); text-wrap: balance; }
-.t.claro { color: var(--texto); }
-.n { font: 900 78px/.95 var(--display); font-stretch: 125%; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.n.grande { font-size: 128px; }
-.b { font: 500 15px/1.45 var(--corpo); color: rgba(233,234,238,.8); text-wrap: balance; }
-.b strong { color: var(--c1t); font-weight: 700; }
-.b.fraco { color: var(--t3); font-size: 13.5px; }
-
-/* o cromado: claro em cima, a linha do horizonte a meio, a cor da página por baixo; a luz passa e o horizonte segue o dedo */
-.cr { display: inline-block; color: transparent; -webkit-background-clip: text; background-clip: text; padding: .06em .04em;
-  background-image:
-    linear-gradient(102deg, transparent 42%, rgba(255,255,255,.95) 50%, transparent 58%),
-    linear-gradient(180deg, #ffffff 0%, #eceef2 22%, #a6aab3 44%, #1f2128 50%, #3d4049 56%, var(--c1t) 80%, #fafbfd 100%);
-  background-size: 300% 100%, 100% 150%; background-repeat: no-repeat;
-  background-position: var(--shx) 0, 0 calc(50% - var(--py) * 45%);
-  animation: luz 4.2s cubic-bezier(.45,0,.2,1) infinite; animation-delay: var(--sd, .9s); }
-@keyframes luz { 0% { --shx: 110% } 45%, 100% { --shx: -10% } }
-.cr.leve { background-image:
-    linear-gradient(102deg, transparent 42%, rgba(255,255,255,.95) 50%, transparent 58%),
-    linear-gradient(180deg, #ffffff 0%, #e6e8ed 38%, #a4a8b1 52%, #d3d6dc 66%, var(--c1t) 95%); }
-.brilha { filter: drop-shadow(0 0 22px var(--brilho)) drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
-
-/* a abertura: o 2026 tem um contorno escuro por trás, como um selo */
-.ano { position: relative; display: inline-block; }
-.ano .n { position: relative; font-size: 112px; }
-.ano .n.sombra { position: absolute; inset: 0; padding: .06em .04em; color: #0b0912; -webkit-text-stroke: 14px color-mix(in srgb, var(--c1) 28%, #07060c); filter: drop-shadow(0 0 26px var(--brilho)); }
-
-/* as placas de metal das perguntas (nada de pílulas: retângulos de metal escovado) */
-.opcoes { position: absolute; left: 22px; right: 22px; display: grid; gap: 10px; transform: translateY(-50%); }
-.opcoes.tres { grid-template-columns: repeat(3, 1fr); }
-.placa { pointer-events: auto; position: relative; min-height: 50px; padding: 8px 10px; border-radius: 14px; border: 0; overflow: hidden;
-  background:
-    repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.02)),
-    rgba(10,10,14,.78);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.24), 0 10px 26px rgba(0,0,0,.45);
-  font: 800 14.5px/1.15 var(--display); font-stretch: 112%; letter-spacing: .01em; color: var(--texto);
-  transition: transform .25s cubic-bezier(.2,.9,.1,1), opacity .4s, background .3s, color .3s; }
-.placa:hover { box-shadow: inset 0 0 0 1px rgba(255,255,255,.3), inset 0 1px 0 rgba(255,255,255,.3), 0 10px 26px rgba(0,0,0,.45); }
-.placa:active { transform: scale(.97); }
-.placa.metal, .placa.escolhida { color: #121318;
-  background:
-    repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 1px, rgba(0,0,0,.04) 1px 2px, transparent 2px 4px),
-    linear-gradient(180deg, #dfe1e6 0%, #b3b6be 46%, #8f929b 54%, #c8cad1 100%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(0,0,0,.3), 0 0 26px var(--brilho), 0 8px 20px rgba(0,0,0,.4); }
-.placa.fora { opacity: .22; transform: scale(.97); }
-.respondido .placa { pointer-events: none; }
-
-/* géneros: as etiquetas gravadas nas faixas */
-.etq { position: absolute; left: 0; top: 0; white-space: nowrap; font: 800 12px/1 var(--display); font-stretch: 112%; letter-spacing: .06em; text-transform: uppercase;
-  color: rgba(12,10,16,.8); text-shadow: 0 1px 0 rgba(255,255,255,.35); opacity: 0; transition: opacity .6s; will-change: transform; }
-.etq.ve { opacity: 1; }
-
-/* a música do ano: a capa no rótulo do disco */
-.rotulo { position: absolute; left: 50%; border-radius: 50%; transform: translate(-50%, -50%); overflow: hidden;
-  box-shadow: 0 0 0 2px rgba(0,0,0,.55), 0 6px 18px rgba(0,0,0,.5); }
-.rotulo .gira { position: absolute; inset: 0; border-radius: 50%; animation: gira 4.5s linear infinite; }
-.rotulo .gira::after { content: ''; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #060608; box-shadow: inset 0 1px 1px rgba(255,255,255,.3); }
-.rotulo .gira::before { content: 'ISAK · 2026'; position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font: 700 7.5px/1 var(--mono); letter-spacing: .25em; color: rgba(255,255,255,.75); }
-@keyframes gira { to { transform: rotate(360deg); } }
-.t2 { font: 900 34px/1.02 var(--display); font-stretch: 118%; letter-spacing: -.02em; }
-.lista5 { position: absolute; left: 34px; right: 34px; margin: 0; padding: 0; list-style: none; counter-reset: n 1; }
-.lista5 li { display: flex; align-items: baseline; gap: 12px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.07); font: 600 13.5px/1.2 var(--corpo); color: var(--texto); }
-.lista5 li::before { counter-increment: n; content: counter(n); font: 800 12px/1 var(--display); font-stretch: 125%; color: var(--c1t); width: 14px; }
-.lista5 li em { font-style: normal; color: var(--t3); font-weight: 500; margin-left: auto; white-space: nowrap; }
-
-/* os artistas: nome por cima da barra, minutos na ponta */
-.fila { position: absolute; left: 24px; right: 24px; transform: translateY(-50%); display: flex; align-items: baseline; gap: 12px; }
-.fila .pos { font: 900 15px/1 var(--display); font-stretch: 125%; color: var(--c1t); width: 16px; }
-.fila .nome { font: 800 22px/1 var(--display); font-stretch: 120%; letter-spacing: -.01em; color: var(--texto); transition: filter .6s, opacity .6s; }
-.fila .nome.oculto { filter: blur(7px); opacity: .7; }
-.minutos { position: absolute; transform: translateY(-50%); font: 700 11.5px/1 var(--mono); color: var(--t2); white-space: nowrap; transition: opacity .6s; }
-.minutos.oculto { opacity: 0; }
-
-/* o n.º 1 */
-.foto { position: absolute; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center;
-  font: 900 46px/1 var(--display); font-stretch: 125%; color: rgba(255,255,255,.9); letter-spacing: -.02em;
-  box-shadow: 0 0 60px var(--brilho), 0 10px 30px rgba(0,0,0,.6); }
-.nome1 { font: 900 58px/.92 var(--display); font-stretch: 125%; letter-spacing: -.035em; }
-
-/* descobertas: as caras novas */
-.caras { position: absolute; left: 50%; transform: translate(-50%, -50%); display: flex; }
-.caras span { width: 38px; height: 38px; border-radius: 50%; margin-left: -9px; box-shadow: 0 0 0 2.5px #060608; display: grid; place-items: center; font: 800 11px/1 var(--display); font-stretch: 125%; color: rgba(255,255,255,.85); }
-.caras span:first-child { margin-left: 0; box-shadow: 0 0 0 2.5px #060608, 0 0 22px var(--brilho); }
-
-/* meses */
-.mes { position: absolute; transform: translate(-50%, -50%); font: 700 10.5px/1 var(--mono); color: var(--t3); }
-.mes.alto { color: var(--c1t); }
-.etiqueta-mes { position: absolute; transform: translate(-50%, -50%); font: 700 12px/1 var(--mono); color: var(--c1t); white-space: nowrap; text-shadow: 0 0 14px var(--brilho); }
-
-/* o cartão final */
-.cartao { position: absolute; left: 22px; right: 22px; transform: translateY(-50%); border-radius: 22px; padding: 18px 18px 14px; overflow: hidden;
-  background: linear-gradient(180deg, rgba(20,20,28,.96), rgba(10,10,14,.97));
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), inset 0 1px 0 rgba(255,255,255,.22), 0 0 50px var(--brilho), 0 24px 60px rgba(0,0,0,.6); }
-.cartao .faixas { height: 14px; margin: -18px -18px 14px; background:
-    linear-gradient(180deg, transparent 0 2px, #e9eaee 2px 3px, #5c5f68 3px 5px, transparent 5px 6px, #c4c7ce 6px 7px, #8f929b 7px 9px, transparent 9px 10px, var(--c1t) 10px 11px, color-mix(in srgb, var(--c1) 60%, #000) 11px 13px, transparent 13px); }
-.c-topo { display: flex; align-items: flex-end; justify-content: space-between; }
-.c-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
-.cartao h6 { margin: 0 0 6px; font: 700 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--t3); }
-.cartao ol { margin: 0; padding: 0; list-style: none; counter-reset: c; }
-.cartao li { counter-increment: c; display: flex; gap: 7px; font: 600 12.5px/1.6 var(--corpo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cartao li::before { content: counter(c); font: 800 11px/1.8 var(--display); font-stretch: 125%; color: var(--c1t); width: 9px; flex: none; }
-.c-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.08); }
-.c-nums b { font: 900 24px/1 var(--display); font-stretch: 118%; letter-spacing: -.02em; }
-.c-pe { display: flex; justify-content: space-between; margin-top: 16px; font: 700 10px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--t3); }
-.acoes { position: absolute; left: 22px; right: 22px; transform: translateY(-50%); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-
-/* ---------------------------------------------------------------- o painel ao lado */
+/* o painel */
 .painel { width: 420px; max-width: 100%; padding-top: 8px; }
-.painel h1 { margin: 0; font: 900 30px/1.05 var(--display); font-stretch: 118%; letter-spacing: -.02em; }
-.painel h2 { margin: 30px 0 10px; font: 700 11px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--t3); }
-.painel p { font: 400 14.5px/1.6 var(--corpo); color: rgba(233,234,238,.78); margin: 12px 0 0; }
+.painel h1 { margin: 0; font: 900 30px/1.05 'Archivo'; font-stretch: 118%; letter-spacing: -.02em; }
+.painel h2 { margin: 30px 0 10px; font: 700 11px/1 'JetBrains Mono'; letter-spacing: .16em; text-transform: uppercase; color: var(--t3); }
+.painel p { font: 400 14.5px/1.6 'Public Sans'; color: rgba(233,234,238,.78); margin: 12px 0 0; }
 .painel p b { color: var(--texto); }
-.painel code { font: 500 12.5px var(--mono); color: var(--texto); }
-.lista { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid rgba(255,255,255,.07); }
-.lista li { border-top: 1px solid rgba(255,255,255,.07); }
-.lista button { position: relative; width: 100%; display: flex; gap: 14px; align-items: baseline; padding: 10px 0; border: 0; background: none; text-align: left; font: 650 15px/1.2 var(--corpo); color: var(--apagado); }
-.lista button span { font: 700 11px var(--mono); color: var(--t3); width: 18px; }
-.lista button:hover { color: var(--texto); }
-.lista button.ativa { color: var(--texto); }
-.lista button.ativa::after { content: ''; position: absolute; left: 32px; right: 0; bottom: -1px; height: 2px; border-radius: 2px;
-  background: linear-gradient(90deg, #5c5f68, #e9eaee 40%, #8f929b); box-shadow: 0 0 10px rgba(233,234,238,.45); }
-.nota { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: #101016; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
-.nota p { margin: 0; font-size: 14px; }
-.teclas { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 16px; }
-.teclas button { border: 0; background: none; padding: 4px 0; font: 650 14px var(--corpo); color: var(--apagado); border-bottom: 1px solid rgba(255,255,255,.14); }
-.teclas button:hover { color: var(--texto); border-bottom-color: rgba(233,234,238,.6); }
-
-@media (max-width: 860px) {
-  .palco { flex-direction: column; align-items: center; gap: 28px; }
-  .moldura { position: relative; top: 0; }
-}
-@media (max-width: 520px) {
-  .palco { padding: 0; gap: 0; }
-  .moldura { width: 100vw !important; height: 100dvh !important; }
-  .telefone { width: 100vw; height: 100dvh; border-radius: 0; padding: 0; background: none; box-shadow: none; transform: none !important; }
-  .ecra { width: 100vw; height: 100dvh; border-radius: 0; }
-  .topo { padding-top: max(14px, env(safe-area-inset-top)); }
-  .painel { padding: 28px 16px 60px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cr { animation: none; }
-  .ap { transition-duration: .3s; filter: none; translate: none; scale: none; }
-}
+.painel code { font: 500 12.5px 'JetBrains Mono'; color: var(--texto); }
+/* seletores em texto com a linha de aço por baixo do ativo (nada de pílulas) */
+.vistas { display: flex; gap: 22px; margin-top: 20px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.vistas button { position: relative; border: 0; background: none; padding: 10px 0; font: 650 15px 'Public Sans'; color: var(--apagado); }
+.vistas button.ativa { color: var(--texto); }
+.vistas button.ativa::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #5c5f68, #e9eaee 40%, #8f929b); box-shadow: 0 0 10px rgba(233,234,238,.45); }
+.teclas2 { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 16px; }
+.teclas2 button { border: 0; background: none; padding: 4px 0; font: 650 14px 'Public Sans'; color: var(--apagado); border-bottom: 1px solid rgba(255,255,255,.14); }
+.teclas2 button:hover { color: var(--texto); border-bottom-color: rgba(233,234,238,.6); }
+.partilha { margin-top: 14px; border-radius: 16px; background: #101016; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); padding: 14px; display: grid; place-items: center; min-height: 120px; }
+.partilha img { width: 100%; max-width: 300px; border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.1); }
+.partilha span { font: 600 12px 'JetBrains Mono'; color: var(--t3); letter-spacing: .08em; text-transform: uppercase; }
+.lista { margin: 0; padding-left: 18px; }
+.lista li { font: 400 14px/1.6 'Public Sans'; color: rgba(233,234,238,.78); }
+@media (max-width: 900px) { .palco { flex-direction: column; align-items: center; } .moldura { position: relative; top: 0; } }
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <linearGradient id="g-aco" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f4f5f8"/><stop offset=".45" stop-color="#a6aab3"/><stop offset=".52" stop-color="#3d4049"/><stop offset="1" stop-color="#c4c7ce"/>
-    </linearGradient>
-  </defs>
-</svg>
-
 <main class="palco">
-  <div class="moldura" id="moldura">
-    <div class="telefone" id="telefone">
-      <div class="ecra" id="ecra">
-        <canvas id="gl"></canvas>
-        <div class="camada" id="camada"></div>
-        <div class="topo">
-          <div class="barras" id="barras"></div>
-          <div class="linha">
-            <span class="marca" aria-hidden="true">
-              <svg viewBox="0 0 40 24" width="34" height="21"><circle cx="14.5" cy="12" r="8.5" fill="none" stroke="url(#g-aco)" stroke-width="3"/><circle cx="25.5" cy="12" r="8.5" fill="none" stroke="#B9A6FF" stroke-width="3"/></svg>
-            </span>
-            <span class="tema"><i class="eq"><b></b><b></b><b></b></i><span id="tema"></span></span>
-            <button class="disco" id="pausa" aria-label="Pause">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path id="icone" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
-            </button>
-          </div>
-        </div>
-        <div class="dica" id="dica">Tap to start</div>
-      </div>
-    </div>
-  </div>
-
+  <div class="moldura" id="moldura"></div>
   <aside class="painel">
     <h1>Your 2026, em faixas de metal</h1>
-    <p>Refeita à volta das <b>faixas</b>, como o Wrapped do Spotify mas em metal: cada página tem o seu movimento, que nunca pára e apanha a luz do rato (no iPhone, do giroscópio). O metal é o do play da app (<code>#c4c7ce</code>, <code>#8f929b</code>, <code>#5c5f68</code>) e reflete a cor da página por baixo.</p>
-    <p>Os números já não ficam soltos: onde dá, <b>as faixas são os dados</b>. Os géneros são as faixas, os artistas e os meses são barras de cromo, a música do ano é o disco.</p>
-    <div class="teclas">
-      <button id="b-ant">← Anterior</button>
-      <button id="b-seg">Seguinte →</button>
+    <p>Esta é a <b>story verdadeira</b>: a página <code>src/wrapped/historia.html</code>, a mesma que a app carrega, aqui com os números de exemplo. Na app entram as tuas escutas.</p>
+    <nav class="vistas" id="vistas">
+      <button data-v="iphone" class="ativa">iPhone</button>
+      <button data-v="pc">PC</button>
+    </nav>
+    <div class="teclas2">
       <button id="b-reco">Recomeçar</button>
+      <button id="b-fim">Ir para o cartão</button>
+      <button id="b-img">Ver a imagem partilhada</button>
     </div>
 
-    <h2>As páginas</h2>
-    <ol class="lista" id="lista"></ol>
-    <div class="nota"><p id="nota"></p></div>
+    <h2>A imagem que se partilha</h2>
+    <div class="partilha" id="partilha"><span>Carrega em Share no cartão final</span></div>
+    <p>Sai 1080 × 1920 (o tamanho das Stories do Instagram), com as faixas da última página, o símbolo e o cartão. No iPhone abre a folha de partilha; no PC fica guardada como PNG.</p>
 
-    <h2>Como se mexe</h2>
-    <p>Toca à direita para avançar e à esquerda para voltar; <b>mantém o dedo</b> para parar e o metal abranda até quase parar. Nas perguntas, a story espera pela resposta. Setas e espaço no teclado.</p>
+    <h2>O que mudou nesta volta</h2>
+    <ul class="lista">
+      <li>O símbolo da Duotone (as duas luas) na abertura, no topo de cada página e no cartão, em vez dos dois aros.</li>
+      <li>Os minutos dos artistas encostados à ponta da barra, centrados com ela.</li>
+      <li>"Save playlist" guarda as 50 mais ouvidas do ano como playlist.</li>
+      <li>Sem "Top 8% dos ouvintes": pedia uma função nova no Supabase. No lugar, os dias em que ouviste.</li>
+    </ul>
 
     <h2>Na app</h2>
-    <p>No PC (Tauri) isto é WebGL tal e qual. No iPhone precisa do <code>react-native-skia</code>, que ainda não está no projeto: é uma dependência nativa nova (pesa alguns MB e pede build nova). Os sombreadores passam quase linha a linha para SkSL.</p>
-    <p>Os números são os mesmos da maquete anterior (<code>wrapped-maquete.html</code>), que continua lá com a tabela de onde vem cada um.</p>
+    <p>Aparece sozinha <b>uma vez</b>: em dezembro a do ano que está a acabar, e de 1 a 7 de janeiro a do ano que acabou. Depois revê-se no <b>Year in review</b> ("Watch your 2026"). O resumo do mês espera que ela feche.</p>
+    <p>A idade musical e os géneros vêm do catálogo de faixas (o ano do álbum e o género do Deezer). Quando o catálogo conhece menos de 30% do que ouviste, essas páginas não aparecem. A pergunta da idade só aparece quando há o ano anterior para comparar.</p>
   </aside>
 </main>
 
 <script>
 'use strict';
-
-// ============================================================ o sombreador das faixas
-const FRAG = `#version 300 es
-precision highp float;
-out vec4 fragColor;
-uniform vec2 R;
-uniform float T;
-uniform vec2 P;
-uniform int S;
-uniform float IN;
-uniform float PULSE;
-uniform float IRID;
-uniform float K;
-uniform float Q;
-uniform float SW;
-uniform vec3 C1;
-uniform vec3 C2;
-uniform float D[12];
-
-const float PI = 3.14159265;
-const vec3 HI = vec3(0.769, 0.780, 0.808);
-const vec3 MID = vec3(0.561, 0.573, 0.608);
-const vec3 LO = vec3(0.361, 0.373, 0.408);
-const vec3 GEN[6] = vec3[6](
-  vec3(1.00, 0.45, 0.38), vec3(0.68, 0.55, 1.00), vec3(0.35, 0.82, 0.97),
-  vec3(0.74, 0.95, 0.38), vec3(1.00, 0.74, 0.32), vec3(0.96, 0.52, 0.82));
-vec2 gP;
-float gFloor = 1.0;
-
-float sq(float x) { return x * x; }
-float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
-float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
-float eo(float x) { x = clamp(x, 0.0, 1.0); return 1.0 - (1.0 - x) * (1.0 - x) * (1.0 - x); }
-
-// O estúdio que o cromo reflete: céu claro, a linha escura do horizonte, a cor da página no chão,
-// a segunda cor numa parede e duas caixas de luz. Roda com o dedo, por isso os reflexos escorregam.
-vec3 env(vec3 r) {
-  vec3 q = r;
-  q.xz = rot(q.xz, P.x * 0.45);
-  q.yz = rot(q.yz, -0.38 - P.y * 0.3);
-  float y = q.y, x = q.x;
-  vec3 c = mix(vec3(0.03, 0.031, 0.04), LO * 0.6, ss(-0.15, 0.25, y));
-  c = mix(c, HI, ss(0.2, 0.85, y));
-  c = mix(c, vec3(1.04), ss(0.84, 1.0, y));
-  c *= 1.0 - 0.8 * exp(-sq((y - 0.06) * 10.0));
-  c += C1 * 1.2 * gFloor * ss(0.0, -0.7, y);
-  c += C2 * 0.8 * ss(0.3, 0.95, -x) * ss(-0.5, 0.3, y);
-  c += vec3(0.95) * ss(0.09, 0.0, abs(x - 0.6)) * ss(-0.25, 0.15, y);
-  c += vec3(0.5) * ss(0.05, 0.0, abs(x + 0.4)) * ss(-0.1, 0.35, y);
-  return c;
-}
-
-// n: a normal; id: o número da faixa; al: a coordenada de través (para o escovado);
-// bl: desfoque 0..1; tint/ta: anodizado.
-vec3 metal(vec3 n, float id, float al, float bl, vec3 tint, float ta) {
-  n = normalize(n);
-  vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
-  vec3 c = env(r);
-  vec3 L = normalize(vec3(P.x * 0.9 - 0.2, P.y * 0.9 + 0.4, 0.8));
-  float sp = max(dot(r, L), 0.0);
-  c += vec3(1.0, 0.985, 0.97) * (pow(sp, mix(140.0, 16.0, bl)) * 1.9 + pow(sp, 7.0) * 0.18);
-  float g = clamp(1.0 - n.z, 0.0, 1.0);
-  vec3 film = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + g * 1.3 + id * 0.25 + T * 0.03));
-  c = mix(c, c * (0.35 + film * 1.4), IRID * ss(0.0, 0.75, g));
-  c = mix(c, c * tint * 1.7 + tint * 0.05, ta);
-  c *= 0.93 + 0.07 * hash(vec2(floor(al * 900.0), floor(id) + 7.0));
-  float band = exp(-sq((gP.x * 0.55 + gP.y - SW) * 9.0));
-  c += band * 0.6 * (0.35 + 0.65 * g);
-  return c;
-}
-
-// Um tubo: s é a coordenada das faixas (uma faixa por unidade); devolve a cobertura e o corte (-1..1).
-vec2 tube(float s, float gap, float aa) {
-  float u = fract(s) * 2.0 - 1.0;
-  float w = 1.0 - gap;
-  float uu = u / w;
-  float e = aa * 2.0 / w + 1e-4;
-  float a = 1.0 - ss(1.0 - e, 1.0, abs(uu));
-  return vec2(a, clamp(uu, -1.0, 1.0));
-}
-vec3 tn(vec2 dir, float uu) { return vec3(dir * uu, sqrt(max(0.0, 1.0 - uu * uu))); }
-
-// Uma trança de n tubos ao longo de uma onda. head: até onde já entrou (da esquerda).
-void ribbons(inout vec3 col, vec2 p, vec2 c, float ang, float amp, float fq, float sp, float ph,
-             float n, float w, float gap, float bl, float head, float glow) {
-  vec2 q = rot(p - c, -ang);
-  float t = T * sp + ph;
-  float a1 = q.x * fq + t, a2 = q.x * fq * 1.9 - t * 1.3 + 1.7;
-  float yc = amp * (sin(a1) + 0.45 * sin(a2));
-  float dy = amp * fq * (cos(a1) + 0.855 * cos(a2));
-  float k = inversesqrt(1.0 + dy * dy);
-  float d = (q.y - yc) * k;
-  float s = d / w + n * 0.5;
-  float aa = fwidth(s) * 1.2 + bl;
-  float id = floor(s);
-  vec2 tb = tube(s, gap, aa);
-  float ins = step(0.0, s) * (1.0 - step(n, s));
-  float hx = head - clamp(id, 0.0, n) * 0.03;
-  float vis = ss(hx + 0.04, hx - 0.04, q.x);
-  float a = tb.x * ins * vis;
-  float od = max(max(-s, s - n), 0.0) * w;
-  col += C1 * glow * exp(-od * 16.0) * vis * (1.0 - a);
-  vec2 dir = rot(vec2(-dy, 1.0) * k, ang);
-  col = mix(col, metal(tn(dir, tb.y), id, d, bl, vec3(1.0), 0.0), a);
-}
-
-// Um anel de cromo (a marca: dois anéis).
-void ringT(inout vec3 col, vec2 p, vec2 c, float rad, float hw, float id, vec3 tint, float ta, float glow, float mask) {
-  vec2 v = p - c; float r = length(v);
-  float d = (r - rad) / hw;
-  float fw = fwidth(d);
-  float a = (1.0 - ss(1.0 - fw * 1.5, 1.0 + fw * 0.5, abs(d))) * mask;
-  col += C1 * glow * exp(-abs(r - rad) * 28.0) * (1.0 - a);
-  col = mix(col, metal(tn(v / max(r, 1e-4), clamp(d, -1.0, 1.0)), id, r, 0.0, tint, ta), a);
-}
-
-// 0 · a abertura
-void intro(inout vec3 col, vec2 p) {
-  float e = eo(IN);
-  ribbons(col, p, vec2(-0.05, 0.385), -0.32, 0.035, 7.0, 0.45, 0.0, 6.0, 0.021, 0.2, 0.0, mix(-0.9, 0.95, e), 0.18);
-  ribbons(col, p, vec2(0.06, -0.415), -0.32, 0.045, 5.5, -0.38, 2.0, 5.0, 0.027, 0.22, 0.35, mix(-0.9, 0.95, e), 0.18);
-  float y0 = 0.03;
-  vec2 cA = vec2(mix(-0.5, -0.072, e), y0), cB = vec2(mix(0.5, 0.072, e), y0);
-  float rad = 0.13, hw = 0.017;
-  ringT(col, p, cA, rad, hw, 0.0, vec3(1.0), 0.0, 0.25, 1.0);
-  ringT(col, p, cB, rad, hw, 1.0, C2, 0.62, 0.25, 1.0);
-  ringT(col, p, cA, rad, hw, 0.0, vec3(1.0), 0.0, 0.0, step(y0, p.y));
-}
-
-// 1 · mercúrio: duas poças de metal líquido nos cantos
-float fieldB(vec2 p) {
-  float f = 0.0;
-  for (int i = 0; i < 10; i++) {
-    float fi = float(i);
-    float sd = i < 5 ? 1.0 : -1.0;
-    float j = mod(fi, 5.0);
-    vec2 b = sd * vec2(-0.25 + j * 0.072, 0.44 - 0.05 * sin(j * 2.3 + 0.5) - j * 0.014);
-    b += 0.04 * vec2(sin(T * 0.42 + fi * 1.9), cos(T * 0.35 + fi * 2.7));
-    float rr = (0.078 + 0.028 * sin(fi * 3.1 + 1.0)) * mix(0.15, 1.0, eo(IN)) * (1.0 + PULSE * 0.15);
-    f += rr * rr / max(dot(p - b, p - b), 1e-6);
-  }
-  return f;
-}
-float hB(vec2 p) { float f = fieldB(p); return sqrt(max(0.0, 1.0 - 1.0 / max(f, 1e-4))); }
-void blobs(inout vec3 col, vec2 p) {
-  float f = fieldB(p);
-  float fw = fwidth(f);
-  float a = ss(1.0 - fw, 1.0 + fw, f);
-  col += C1 * 0.09 * ss(0.72, 1.0, f) * (1.0 - a);
-  col += C2 * 0.05 * ss(0.35, 0.8, f) * (1.0 - a);
-  if (f > 0.85) {
-    float e = 1.5 / R.y;
-    float hx = hB(p + vec2(e, 0.0)) - hB(p - vec2(e, 0.0));
-    float hy = hB(p + vec2(0.0, e)) - hB(p - vec2(0.0, e));
-    vec3 n = normalize(vec3(-hx, -hy, 2.0 * e / 0.13));
-    // a superfície treme como líquido onde é mais plana
-    float hc = sqrt(max(0.0, 1.0 - 1.0 / max(f, 1e-4)));
-    n.xy += 0.22 * ss(0.35, 0.95, hc) * vec2(sin(p.y * 38.0 + T * 1.5 + p.x * 9.0), cos(p.x * 34.0 - T * 1.2 + p.y * 7.0));
-    gFloor = 0.22;
-    col = mix(col, metal(n, 0.0, 0.0, 0.0, vec3(1.0), 0.0), a);
-  }
-}
-
-// 2 · ondas de cromo a sair do topo e do fundo
-void ripples(inout vec3 col, vec2 p) {
-  vec2 c = p.y > 0.0 ? vec2(0.0, 0.74) : vec2(0.0, -0.76);
-  vec2 v = p - c; float r = length(v);
-  float w = 0.06;
-  float s = (r - T * 0.03 - PULSE * 0.12) / w;
-  float rmax = mix(0.08, 0.5, eo(IN));
-  float bl = ss(0.28, 0.5, r) * 0.7;
-  float aa = fwidth(s) * 1.2 + bl * 0.5;
-  float id = floor(s);
-  vec2 tb = tube(s, 0.42, aa);
-  float fade = ss(rmax, rmax - 0.1, r) * ss(0.06, 0.14, r);
-  float a = tb.x * fade;
-  col += C1 * (0.1 + PULSE * 0.25) * fade * (1.0 - a);
-  col = mix(col, metal(tn(v / max(r, 1e-4), tb.y), id, r, bl, C2, 0.0), a);
-}
-
-// 3 · géneros: cada faixa é um género, da largura da sua parte
-void genres(inout vec3 col, vec2 p) {
-  vec2 c = vec2(0.0, -0.04); float ang = 0.42, amp = 0.028, fq = 6.5, sp = 0.35, W = 0.32;
-  vec2 q = rot(p - c, -ang);
-  float t = T * sp;
-  float a1 = q.x * fq + t, a2 = q.x * fq * 1.9 - t * 1.3 + 1.7;
-  float yc = amp * (sin(a1) + 0.45 * sin(a2));
-  float dy = amp * fq * (cos(a1) + 0.855 * cos(a2));
-  float k = inversesqrt(1.0 + dy * dy);
-  float s = (q.y - yc) * k / W + 0.5;
-  float fw = fwidth(s);
-  float cum = 0.0, a = 0.0, uu = 0.0, id = -1.0;
-  for (int i = 0; i < 6; i++) {
-    float wi = D[i];
-    if (s >= cum && s < cum + wi) {
-      id = float(i);
-      float u = ((s - cum) / wi) * 2.0 - 1.0;
-      float gu = min(0.4, 0.016 / wi);
-      uu = u / (1.0 - gu);
-      float e = 2.0 * fw / (wi * (1.0 - gu)) + 1e-4;
-      a = 1.0 - ss(1.0 - e, 1.0, abs(uu));
-      uu = clamp(uu, -1.0, 1.0);
-    }
-    cum += wi;
-  }
-  float head = mix(-0.8, 0.95, eo(IN));
-  float vis = ss(head - max(id, 0.0) * 0.04 + 0.04, head - max(id, 0.0) * 0.04 - 0.04, q.x);
-  a *= vis;
-  float od = max(max(-s, s - 1.0), 0.0) * W;
-  col += mix(C1, C2, step(0.5, s)) * 0.2 * exp(-od * 14.0) * ss(head + 0.04, head - 0.04, q.x) * (1.0 - a);
-  if (id >= 0.0) {
-    vec2 dir = rot(vec2(-dy, 1.0) * k, ang);
-    col = mix(col, metal(tn(dir, uu), id, s * W, 0.0, GEN[int(id)], 0.78), a);
-  }
-}
-
-// 4 · o disco: metal escovado em círculo, como o play da app (o gradiente e o laço de luz)
-void vinyl(inout vec3 col, vec2 p) {
-  vec2 c = vec2(0.0, 0.06);
-  vec2 v = p - c; float r = length(v);
-  float R0 = 0.24 * mix(0.7, 1.0, eo(IN));
-  float fw = fwidth(r);
-  float a = (1.0 - ss(R0 - fw, R0 + fw, r)) * ss(0.0, 0.25, IN);
-  col += C1 * 0.3 * exp(-max(r - R0, 0.0) * 11.0) * (1.0 - a) * IN;
-  float th = atan(v.y, v.x);
-  float rg = length(p - (c + vec2(0.0, R0 * 0.28))) / (R0 * 1.25);
-  vec3 base = rg < 0.48 ? mix(HI, MID, rg / 0.48) : mix(MID, LO, (rg - 0.48) / 0.52);
-  base = mix(base, LO * 0.75, ss(1.0, 1.3, rg));
-  float la = PI * 0.25 + P.x * 0.9 + T * 0.05;
-  float lobe = pow(max(0.0, cos(2.0 * (th - la))), 7.0);
-  float gr = 0.82 + 0.18 * sin(r * 2.0 * PI / 0.0042);
-  gr = mix(1.0, gr, ss(1.2, 0.4, fwidth(r / 0.0042)));
-  vec3 m = base * gr * 0.85 + vec3(1.0) * lobe * 0.55 * gr + C1 * 0.28 * lobe * ss(0.1, 0.24, r);
-  for (int i = 0; i < 4; i++) {
-    float rgp = R0 * (0.5 + 0.12 * float(i));
-    m = mix(m, m * 0.35, 0.8 * exp(-sq((r - rgp) / 0.0022)));
-    m += vec3(0.35) * exp(-sq((r - rgp - 0.004) / 0.002)) * lobe;
-  }
-  float spk = hash(vec2(floor(r * 700.0), floor(mod(th - T * 1.4, 2.0 * PI) * 60.0)));
-  m += vec3(1.0) * step(0.985, spk) * 0.3 * (0.3 + lobe);
-  float rim = ss(R0 - 0.012, R0, r);
-  m = mix(m, metal(tn(v / max(r, 1e-4), rim * 2.0 - 1.0), 0.0, r, 0.0, vec3(1.0), 0.0), rim);
-  float lr = 0.088;
-  float la2 = 1.0 - ss(0.006 - fw, 0.006 + fw, abs(r - lr));
-  m = mix(m, metal(tn(v / max(r, 1e-4), clamp((r - lr) / 0.006, -1.0, 1.0)), 1.0, r, 0.0, C1, 0.35), la2);
-  m = mix(m, vec3(0.02), step(r, lr - 0.006));
-  col = mix(col, m, a);
-}
-
-// 5 · os artistas: barras de cromo com os minutos; a do n.º 1 treme escondida até adivinhares
-void hbars(inout vec3 col, vec2 p) {
-  float x0 = -0.5 * R.x / R.y - 0.03;
-  for (int i = 0; i < 5; i++) {
-    float fi = float(i);
-    float yc = 0.2 - fi * 0.092;
-    float st = eo(clamp(IN * 1.7 - (4.0 - fi) * 0.12, 0.0, 1.0));
-    float L = D[i] * st;
-    if (i == 0) L = mix(D[0] * (0.42 + 0.1 * sin(T * 2.3)), D[0], Q) * st;
-    float xe = x0 + max(L, 0.0001);
-    float hw = 0.0165;
-    vec2 dv = p - vec2(clamp(p.x, x0, xe), yc);
-    float dl = length(dv);
-    float fw = fwidth(dl);
-    float a = 1.0 - ss(hw - fw, hw + fw, dl);
-    float uu = clamp(dl / hw, 0.0, 1.0);
-    vec2 dir = dl > 1e-5 ? dv / dl : vec2(0.0, 1.0);
-    float one = i == 0 ? 1.0 : 0.0;
-    col += C1 * (0.12 + one * (0.2 + PULSE * 0.4)) * exp(-max(dl - hw, 0.0) * 40.0) * (1.0 - a) * st;
-    col = mix(col, metal(tn(dir, uu), fi, p.y, 0.0, mix(vec3(1.0), C1, one), one * (0.25 + 0.5 * Q)), a);
-  }
-}
-
-// 6 · o n.º 1: um sol de raios de cromo a rodar por trás da foto
-void rays(inout vec3 col, vec2 p) {
-  vec2 c = vec2(0.0, 0.13);
-  vec2 v = p - c; float r = length(v);
-  float th = atan(v.y, v.x);
-  float N = 16.0;
-  float s = th / (2.0 * PI) * N * 2.0 + T * 0.25 + PULSE * 1.5;
-  float bl = ss(0.22, 0.6, r) * 0.55;
-  float aa = (N * 2.0 / (2.0 * PI)) / max(r, 1e-3) / R.y * 1.3;
-  float id = floor(s);
-  vec2 tb = tube(s, 0.12, aa + bl * 0.4);
-  float on = 1.0 - mod(id, 2.0);
-  float rOut = mix(0.13, 0.85, eo(IN));
-  float fade = ss(0.115, 0.14, r) * ss(rOut, rOut - 0.15, r) * ss(0.02, 0.13, p.y);
-  float a = tb.x * on * fade;
-  col += C1 * 0.16 * fade * (1.0 - a) * (1.0 - on * 0.5);
-  col = mix(col, metal(tn(vec2(-v.y, v.x) / max(r, 1e-4), tb.y), id, th * 0.08, bl, C2, 0.28), a);
-  float fr = fwidth(r);
-  float ra = (1.0 - ss(0.007 - fr, 0.007 + fr, abs(r - 0.109))) * ss(0.0, 0.3, IN);
-  col = mix(col, metal(tn(v / max(r, 1e-4), clamp((r - 0.109) / 0.007, -1.0, 1.0)), 2.0, r, 0.0, C2, 0.3), ra);
-}
-
-// 7 · descobertas: dois panos de metal líquido, em cima e em baixo
-void sheet(inout vec3 col, vec2 p) {
-  float e = eo(IN);
-  float eT = 0.5 - 0.2 * e + 0.025 * sin(p.x * 11.0 + T * 0.9);
-  float eB = -0.5 + 0.27 * e + 0.03 * sin(p.x * 9.0 - T * 0.8 + 1.0);
-  float ph = p.y * 15.0 + 2.4 * sin(p.x * 4.5 + T * 0.55) + T * 0.9;
-  float ph2 = p.y * 9.0 - 1.6 * sin(p.x * 6.5 - T * 0.4) - T * 0.5 + p.x * 3.0;
-  float A = 0.022, B = 0.014;
-  float hx = A * cos(ph) * 2.4 * 4.5 * cos(p.x * 4.5 + T * 0.55) + B * cos(ph2) * (-1.6 * 6.5 * cos(p.x * 6.5 - T * 0.4) + 3.0);
-  float hy = A * cos(ph) * 15.0 + B * cos(ph2) * 9.0;
-  vec3 n = normalize(vec3(-hx, -hy, 1.0));
-  float fw = 1.5 / R.y;
-  float aT = ss(eT - fw, eT + fw, p.y);
-  float aB = 1.0 - ss(eB - fw, eB + fw, p.y);
-  float a = max(aT, aB);
-  col += C1 * 0.3 * (exp(-max(eT - p.y, 0.0) * 16.0) * (1.0 - aT) + exp(-max(p.y - eB, 0.0) * 16.0) * (1.0 - aB));
-  float de = min(abs(p.y - eT), abs(p.y - eB));
-  float bev = ss(0.022, 0.0, de);
-  n = normalize(mix(n, vec3(0.0, p.y > 0.0 ? -1.0 : 1.0, 0.45), bev * 0.85));
-  col = mix(col, metal(n, 0.0, 0.0, 0.1, vec3(1.0), 0.0), a);
-}
-
-// 8 · a coruja: uma espiral de cromo à volta de uma lua de cromo
-void spiral(inout vec3 col, vec2 p) {
-  vec2 c = vec2(0.085, 0.25);
-  vec2 v = p - c; float r = length(v); float th = atan(v.y, v.x);
-  float arms = 4.0, tw = 2.4;
-  float s = th / (2.0 * PI) * arms + log(max(r, 1e-3)) * tw - T * 0.16;
-  float gs = sqrt(sq(arms / (2.0 * PI)) + tw * tw) / max(r, 1e-3);
-  float bl = ss(0.16, 0.5, r) * 0.6;
-  float aa = gs / R.y * 1.3 + bl * 0.5;
-  float id = floor(s);
-  vec2 tb = tube(s, 0.38, aa);
-  float rOut = mix(0.07, 0.62, eo(IN));
-  float fade = ss(0.07, 0.1, r) * ss(rOut, rOut - 0.2, r) * ss(-0.12, 0.06, p.y);
-  float a = tb.x * fade;
-  col += C1 * 0.14 * fade * (1.0 - a);
-  vec2 gd = normalize((arms / (2.0 * PI)) * vec2(-v.y, v.x) + tw * v);
-  col = mix(col, metal(tn(gd, tb.y), id, r, bl, C2, 0.0), a);
-  float mr = 0.058 * mix(0.3, 1.0, eo(IN));
-  float fr = fwidth(r);
-  float ma = 1.0 - ss(mr - fr, mr + fr, r);
-  col += C1 * 0.5 * exp(-max(r - mr, 0.0) * 28.0) * (1.0 - ma);
-  vec2 mv = v / mr;
-  col = mix(col, metal(vec3(mv, sqrt(max(0.0, 1.0 - dot(mv, mv)))), 2.0, 0.0, 0.0, vec3(1.0), 0.0), ma);
-}
-
-// 9 · mês a mês: doze barras de cromo com reflexo no chão; o maior mês anodizado
-void vbars(inout vec3 col, vec2 p) {
-  float Wd = 0.4, slot = Wd / 12.0, base = -0.16, hw = slot * 0.32;
-  float fi = clamp(floor((p.x + Wd * 0.5) / slot), 0.0, 11.0);
-  float h = D[int(fi)] * 0.36 * eo(clamp(IN * 1.8 - fi * 0.06, 0.0, 1.0));
-  float cx = -Wd * 0.5 + (fi + 0.5) * slot;
-  float hi = abs(fi - K) < 0.5 ? 1.0 : 0.0;
-  float refl = p.y < base ? 1.0 : 0.0;
-  float py = refl > 0.5 ? 2.0 * base - p.y : p.y;
-  vec2 dv = vec2(p.x, py) - vec2(cx, clamp(py, base + hw, base + max(h, 2.0 * hw) - hw));
-  float dl = length(dv);
-  float fw = 1.8 / R.y;
-  float a = (1.0 - ss(hw - fw, hw + fw, dl)) * step(0.002, h);
-  float uu = clamp(dl / hw, 0.0, 1.0);
-  vec2 dir = dl > 1e-5 ? dv / dl : vec2(1.0, 0.0);
-  if (refl > 0.5) { a *= 0.24 * ss(0.12, 0.0, base - p.y); dir.y = -dir.y; }
-  // o brilho do maior mês, calculado à parte para não cortar nas fronteiras
-  float kx = -Wd * 0.5 + (K + 0.5) * slot;
-  float kh = D[int(clamp(K, 0.0, 11.0))] * 0.36 * eo(clamp(IN * 1.8 - K * 0.06, 0.0, 1.0));
-  vec2 kd = p - vec2(kx, clamp(p.y, base + hw, base + max(kh, 2.0 * hw) - hw));
-  col += C1 * (0.5 + PULSE * 0.4) * exp(-max(length(kd) - hw, 0.0) * 22.0) * (1.0 - a) * step(0.0, K) * step(0.002, kh);
-  col = mix(col, metal(tn(dir, uu), fi, p.x, 0.0, mix(vec3(1.0), C1, hi), hi * 0.72), a);
-}
-
-// 10 · o fim: duas tranças a emoldurar o cartão
-void finale(inout vec3 col, vec2 p) {
-  float e = eo(IN);
-  ribbons(col, p, vec2(0.0, 0.47), -0.18, 0.03, 6.0, 0.4, 0.5, 5.0, 0.02, 0.2, 0.0, mix(-0.9, 0.95, e), 0.2);
-  ribbons(col, p, vec2(0.0, -0.465), -0.18, 0.04, 5.0, -0.35, 2.5, 6.0, 0.022, 0.2, 0.25, mix(-0.9, 0.95, e), 0.2);
-}
-
-void main() {
-  vec2 p = (gl_FragCoord.xy - 0.5 * R) / R.y;
-  gP = p;
-  vec3 col = vec3(0.024, 0.024, 0.031);
-  col += C2 * 0.045 * ss(0.8, 0.0, length(p - vec2(0.0, 0.05)));
-  col += C1 * 0.035 * ss(0.9, 0.1, length(p - vec2(0.0, -0.3)));
-  if (S == 0) intro(col, p);
-  else if (S == 1) blobs(col, p);
-  else if (S == 2) ripples(col, p);
-  else if (S == 3) genres(col, p);
-  else if (S == 4) vinyl(col, p);
-  else if (S == 5) hbars(col, p);
-  else if (S == 6) rays(col, p);
-  else if (S == 7) sheet(col, p);
-  else if (S == 8) spiral(col, p);
-  else if (S == 9) vbars(col, p);
-  else finale(col, p);
-  col *= 1.0 - 0.35 * ss(0.38, 0.75, length(p * vec2(1.7, 1.0)));
-  col += (hash(gl_FragCoord.xy + fract(T * 7.13) * 311.0) - 0.5) * 0.05;
-  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-}`;
-
-// ============================================================ os dados (os da maquete anterior)
-const CAPAS = {
-  calipo: 'radial-gradient(circle at 60% 40%,#F4E3B5 0,#D8A64B 30%,transparent 60%),linear-gradient(160deg,#5B3A1A,#1E120A)',
-  fomdj: 'radial-gradient(circle at 50% 55%,#111 0 18%,transparent 19%),linear-gradient(135deg,#E8E8E8,#9A9A9A)',
-  dancing: 'radial-gradient(ellipse at 52% 52%,#F7C35A 0,#E0602A 16%,transparent 30%),radial-gradient(circle at 50% 45%,#141414 0 36%,transparent 37%),linear-gradient(170deg,#3E9BB0,#15485A)',
-};
-const FOTOS = {
-  carti: 'radial-gradient(circle at 50% 38%,#2A2A2A 0 30%,transparent 31%),linear-gradient(160deg,#C8202B,#5A0A10)',
-  gunnr: 'radial-gradient(circle at 50% 42%,#111 0 36%,transparent 37%),linear-gradient(170deg,#3E9BB0,#15485A)',
-  novos: ['linear-gradient(160deg,#5FD3C6,#1E5F66)', 'linear-gradient(160deg,#B48AE8,#4A2A7A)', 'linear-gradient(135deg,#9CFF4A,#2E7A12)', 'linear-gradient(160deg,#F2D49A,#8A6A3A)'],
-};
-const ARTISTAS = [
-  { nome: 'Playboi Carti', min: 3912 },
-  { nome: 'Isak', min: 2870 },
-  { nome: 'Yeat', min: 2104 },
-  { nome: 'GUNNR', min: 1688 },
-  { nome: 'Lil Uzi Vert', min: 1402 },
-];
-const MUSICAS = [
-  ['Calipo De Cerveja', 'Isak'], ['FOMDJ', 'Playboi Carti'], ['dancingwiththestars', 'GUNNR'],
-  ['Bar Da Praia', 'Isak'], ['Futsal Shuffle 2020', 'Lil Uzi Vert'],
-];
-const MESES = [3420, 1980, 4310, 3640, 4050, 3780, 4620, 5940, 4180, 3950, 4560, 3782]; // somam 48,212
-const GENEROS = [['Rap/Hip Hop', 58], ['Pop', 13], ['Electro', 11], ['Alternative', 9], ['R&B', 5], ['Reggaeton', 4]];
-// A largura das faixas é a parte de cada género, com um mínimo para a etiqueta caber.
-const LARG_GEN = (() => { const l = GENEROS.map(([, v]) => Math.max(v, 7)); const s = l.reduce((a, b) => a + b, 0); return l.map((v) => v / s); })();
-const MAX_BARRA = 0.33;
-
-// ============================================================ as páginas
-const at = (y) => `top:calc((0.5 - ${y}) * var(--H))`;
-const lin = (y, dentro, d = 0) => `<div class="lin" style="${at(y)}"><div class="ap" style="--d:${d}s">${dentro}</div></div>`;
-const fmt = (n) => Math.round(n).toLocaleString('en-US');
-
-const PAGINAS = [
-  {
-    id: 'abertura', nome: 'A abertura: os dois anéis', S: 0, c1: '#8B5CF6', c2: '#EC4899', irid: 0.45, dur: 6200,
-    som: ['Calipo De Cerveja', 'Isak'], dica: 'Tap to start',
-    nota: 'Os dois anéis da marca entram de lados opostos e encaixam um no outro (o segundo em lilás anodizado). Por cima e por baixo, duas tranças de faixas cromadas entram a ondular.',
-    html: () => `
-      ${lin(0.25, '<div class="k">Your</div>', 0.2)}
-      ${lin(0.03, '<div class="ano"><span class="n sombra" aria-hidden="true">2026</span><span class="n cr brilha">2026</span></div>', 0.55)}
-      ${lin(-0.165, '<div class="k">in music</div>', 0.8)}
-      ${lin(-0.228, '<div class="b">14,860 plays. Let\'s see what stuck.</div>', 1.0)}`,
-  },
-  {
-    id: 'minutos', nome: 'Os minutos: mercúrio', S: 1, c1: '#B7F34A', c2: '#3FD0FF', irid: 0.3, dur: 7200,
-    som: ['FOMDJ', 'Playboi Carti'],
-    nota: 'Duas poças de metal líquido nos cantos, que respiram e se juntam e separam. O número conta até 48,212, cromado com o verde da página no reflexo de baixo.',
-    html: () => `
-      ${lin(0.14, '<div class="t">Relentless</div>', 0.15)}
-      ${lin(0.048, '<div class="n cr brilha" data-conta="48212">0</div>', 0.35)}
-      ${lin(-0.045, '<div class="t">minutes listened</div>', 0.6)}
-      ${lin(-0.135, '<div class="b">You\'re in the top <strong>8%</strong> of Duotone listeners.<br>That\'s <strong>33 days</strong> of nonstop music.</div>', 0.9)}`,
-  },
-  {
-    id: 'idade', nome: 'A idade musical: as ondas', S: 2, c1: '#9B8CFF', c2: '#A6F05A', irid: 0.5, dur: 5200, quiz: true,
-    som: ['Futsal Shuffle 2020', 'Lil Uzi Vert'],
-    nota: 'Ondas de cromo a sair do topo e do fundo, desfocadas ao longe. Primeiro adivinhas; ao responder, as ondas dão um pulso e o 27 desce até 24.',
-    html: () => `
-      ${lin(0.2, '<div class="t" id="idT">Your listening age<br>last year was</div>', 0.15)}
-      ${lin(0.065, '<div class="n grande cr brilha" id="idN">27</div>', 0.4)}
-      ${lin(-0.05, '<div class="b" id="idQ">But what about this year?</div>', 0.65)}
-      <div class="opcoes" style="${at(-0.19)}">
-        <div class="ap" style="--d:.8s"><button class="placa" data-op="younger" style="width:100%">Younger</button></div>
-        <div class="ap" style="--d:.9s"><button class="placa" data-op="same" style="width:100%">The same</button></div>
-        <div class="ap" style="--d:1s"><button class="placa" data-op="older" style="width:100%">Older</button></div>
-      </div>
-      ${lin(-0.16, '<div class="b fraco" id="idF"></div>', 0)}`,
-    enter(el) {
-      el.querySelectorAll('[data-op]').forEach((b) => b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (el.classList.contains('respondido')) return;
-        el.classList.add('respondido');
-        el.querySelectorAll('[data-op]').forEach((o) => o.classList.add(o === b ? 'escolhida' : 'fora'));
-        const certo = b.dataset.op === 'younger';
-        setTimeout(() => {
-          st.PULSE = 1;
-          trocar(el.querySelector('#idT'), 'This year, your<br>listening age is');
-          contar(el.querySelector('#idN'), 24, 1100, 27);
-          trocar(el.querySelector('#idQ'), 'Younger by three. Most of what you played came out <strong>around 2020</strong>.');
-          el.querySelector('.opcoes').style.transition = 'opacity .5s';
-          el.querySelector('.opcoes').style.opacity = '.0';
-          const f = el.querySelector('#idF');
-          f.innerHTML = certo ? 'You called it.' : 'Not quite. You went younger.';
-          f.parentElement.style.setProperty('--d', '.5s');
-          responder();
-        }, 380);
-      }));
-    },
-  },
-  {
-    id: 'generos', nome: 'Os géneros: as faixas', S: 3, c1: '#FF7A66', c2: '#8B5CF6', irid: 0.22, dur: 7600,
-    som: ['dancingwiththestars', 'GUNNR'], D: LARG_GEN,
-    nota: 'As faixas são os géneros: cada uma tem a largura da sua parte, anodizada na sua cor, com o nome gravado em cima. Ondulam, e as etiquetas vão com elas.',
-    html: () => `
-      ${lin(0.35, '<div class="k">You moved through</div>', 0.1)}
-      ${lin(0.298, '<div class="t claro"><span class="cr brilha" style="font-size:40px;font-weight:900">17</span> genres</div>', 0.3)}
-      <div class="etqs">${GENEROS.map(([g, v], i) => `<span class="etq" data-i="${i}">${g} · ${v}%</span>`).join('')}</div>
-      ${lin(-0.4, '<div class="b">But <strong>Rap/Hip Hop</strong> never left the building:<br><strong>58%</strong> of your year.</div>', 1.1)}`,
-  },
-  {
-    id: 'musica', nome: 'A música do ano: o disco', S: 4, c1: '#E8B04B', c2: '#FF7A45', irid: 0.28, dur: 7600,
-    som: ['Calipo De Cerveja', 'Isak'],
-    nota: 'Um disco de metal escovado em círculo, com o mesmo gradiente e o mesmo laço de luz do play da app, a girar com a capa no rótulo. O laço segue o dedo.',
-    html: () => `
-      ${lin(0.35, '<div class="k">Your song of the year</div>', 0.1)}
-      <div class="rotulo" style="${at(0.06)};width:calc(.164 * var(--H));height:calc(.164 * var(--H))"><div class="gira" style="background:${CAPAS.calipo}"></div></div>
-      ${lin(-0.226, '<div class="t2 cr brilha" style="font-size:30px;font-stretch:110%;white-space:nowrap">Calipo De Cerveja</div>', 0.5)}
-      ${lin(-0.27, '<div class="b">Isak · <strong>312 plays</strong> · first one on Feb 11</div>', 0.7)}
-      <ol class="lista5 ap" style="${at(-0.296)};--d:1s">${MUSICAS.slice(1).map(([m, a]) => `<li>${m}<em>${a}</em></li>`).join('')}</ol>`,
-  },
-  {
-    id: 'artistas', nome: 'Os artistas: as barras', S: 5, c1: '#FF5FB0', c2: '#6C8CFF', irid: 0.35, dur: 2600, quiz: true,
-    som: ['Bar Da Praia', 'Isak'], D: ARTISTAS.map((a) => (a.min / ARTISTAS[0].min) * MAX_BARRA),
-    nota: 'Barras de cromo com os minutos de cada artista, a entrar do n.º 5 para cima. A do n.º 1 fica a tremer, sem nome, até adivinhares; ao responder estica até ao fim.',
-    html: () => `
-      ${lin(0.35, '<div class="k">Your top artists</div>', 0.1)}
-      ${ARTISTAS.map((a, i) => {
-        const yc = 0.2 - i * 0.092;
-        const atraso = 0.25 + (4 - i) * 0.12;
-        const nome = i === 0 ? '<span class="nome oculto" id="um">Playboi Carti</span>' : `<span class="nome">${a.nome}</span>`;
-        return `<div class="fila ap" style="${at(yc + 0.036)};--d:${atraso}s"><span class="pos">${i + 1}</span>${nome}</div>
-          <div class="minutos ${i === 0 ? 'oculto' : ''}" ${i === 0 ? 'id="umMin"' : ''} style="${at(yc)};left:calc(${((a.min / ARTISTAS[0].min) * MAX_BARRA - 0.03).toFixed(4)} * var(--H) + 12px)">${fmt(a.min)} min</div>`;
-      }).join('')}
-      ${lin(-0.255, '<div class="k" id="umQ">Who was your #1?</div>', 1.0)}
-      <div class="opcoes tres" style="${at(-0.325)}">
-        <div class="ap" style="--d:1.1s"><button class="placa" data-op="travis" style="width:100%">Travis Scott</button></div>
-        <div class="ap" style="--d:1.2s"><button class="placa" data-op="carti" style="width:100%">Playboi Carti</button></div>
-        <div class="ap" style="--d:1.3s"><button class="placa" data-op="ken" style="width:100%">Ken Carson</button></div>
-      </div>
-      ${lin(-0.405, '<div class="b fraco" id="umF"></div>', 0)}`,
-    enter(el) {
-      el.querySelectorAll('[data-op]').forEach((b) => b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (el.classList.contains('respondido')) return;
-        el.classList.add('respondido');
-        el.querySelectorAll('[data-op]').forEach((o) => o.classList.add(o === b ? 'escolhida' : 'fora'));
-        const certo = b.dataset.op === 'carti';
-        setTimeout(() => {
-          st.Qt = 1; st.PULSE = 1;
-          el.querySelector('#um').classList.remove('oculto');
-          el.querySelector('#umMin').classList.remove('oculto');
-          el.querySelector('#umF').innerHTML = certo ? 'You knew it.' : 'It was Playboi Carti, by a mile.';
-          responder();
-        }, 380);
-      }));
-    },
-  },
-  {
-    id: 'um', nome: 'O n.º 1: o sol de cromo', S: 6, c1: '#FF4545', c2: '#FFB547', irid: 0.3, dur: 7600,
-    som: ['FOMDJ', 'Playboi Carti'],
-    nota: 'Um sol de raios de cromo a rodar por trás da foto, em vermelho e ouro, com um aro de metal à volta da foto. Os raios desfocam ao longe.',
-    html: () => `
-      <div class="foto ap" style="${at(0.13)};--d:.15s;width:calc(.2 * var(--H));height:calc(.2 * var(--H));background:${FOTOS.carti}">PC</div>
-      ${lin(0.0, '<div class="k">Your #1 artist</div>', 0.3)}
-      ${lin(-0.066, '<div class="nome1 cr brilha">Playboi</div>', 0.45)}
-      ${lin(-0.129, '<div class="nome1 cr brilha" style="--sd:1.05s">Carti</div>', 0.55)}
-      ${lin(-0.212, '<div class="t" style="font-size:21px"><span data-conta="3912" data-atraso="900">0</span> minutes together</div>', 0.8)}
-      ${lin(-0.268, '<div class="b">Top <strong>4%</strong> of Playboi Carti listeners on Duotone.</div>', 1.0)}
-      ${lin(-0.322, '<div class="b fraco">First play Jan 3 · Biggest month March</div>', 1.15)}`,
-  },
-  {
-    id: 'descobertas', nome: 'As descobertas: os panos', S: 7, c1: '#57E3B5', c2: '#4FA3FF', irid: 0.5, dur: 7000,
-    som: ['dancingwiththestars', 'GUNNR'],
-    nota: 'Dois panos de metal líquido, em cima e em baixo, a ondular devagar, com a bainha a apanhar a cor da página. O número fica no meio.',
-    html: () => `
-      ${lin(0.215, '<div class="k">You found</div>', 0.1)}
-      ${lin(0.12, '<div class="n grande cr brilha" data-conta="143">0</div>', 0.3)}
-      ${lin(0.02, '<div class="t">new artists</div>', 0.55)}
-      ${lin(-0.065, '<div class="b">Your best find: <strong>GUNNR</strong>.<br>1,688 minutes since May 3.</div>', 0.8)}
-      <div class="caras ap" style="${at(-0.15)};--d:1s"><span style="background:${FOTOS.gunnr}">GU</span>${FOTOS.novos.map((f) => `<span style="background:${f}"></span>`).join('')}</div>`,
-  },
-  {
-    id: 'coruja', nome: 'A personalidade: a espiral', S: 8, c1: '#5B7CFF', c2: '#B48AE8', irid: 0.45, dur: 7000,
-    som: ['Night, Blooming Jasmine', 'GUNNR'],
-    nota: 'Uma espiral de cromo a rodar à volta de uma lua de cromo (uma esfera que reflete o estúdio e a cor da página).',
-    html: () => `
-      ${lin(-0.015, '<div class="k">Your listening personality</div>', 0.2)}
-      ${lin(-0.09, '<div class="t2 cr brilha" style="font-size:40px;font-stretch:115%">The Night Owl</div>', 0.45)}
-      ${lin(-0.18, '<div class="b">Most of your plays happened <strong>at 11 pm</strong>.<br>Your latest one: <strong>4:52 am</strong>.</div>', 0.75)}
-      ${lin(-0.27, '<div class="b fraco">The world goes quiet. You turn it up.</div>', 1.0)}`,
-  },
-  {
-    id: 'meses', nome: 'Mês a mês: as barras', S: 9, c1: '#FF9F43', c2: '#FFD39A', irid: 0.3, dur: 7400, K: 7,
-    som: ['Bar Da Praia', 'Isak'], D: MESES.map((m) => m / Math.max(...MESES)),
-    nota: 'Doze barras de cromo a subir, uma a uma, com reflexo no chão. Agosto vai anodizado em laranja e a brilhar.',
-    html: () => {
-      const Wd = 0.4, slot = Wd / 12, letras = 'JFMAMJJASOND';
-      return `
-      ${lin(0.355, '<div class="k">Your year, month by month</div>', 0.1)}
-      ${lin(0.285, '<div class="t claro">August was<br>the loudest</div>', 0.3)}
-      <div class="etiqueta-mes ap" style="${at(0.222)};left:calc(50% + ${(-Wd / 2 + 7.5 * slot).toFixed(4)} * var(--H));--d:1.2s">5,940 min</div>
-      ${MESES.map((_, i) => `<div class="mes ${i === 7 ? 'alto' : ''}" style="${at(-0.185)};left:calc(50% + ${(-Wd / 2 + (i + 0.5) * slot).toFixed(4)} * var(--H))">${letras[i]}</div>`).join('')}
-      ${lin(-0.3, '<div class="b">You never went a month under<br><strong>1,980 minutes</strong>.</div>', 1.0)}`;
-    },
-  },
-  {
-    id: 'fim', nome: 'O fim: o cartão', S: 10, c1: '#8B5CF6', c2: '#57E3B5', irid: 0.45, dur: 99999,
-    som: ['Calipo De Cerveja', 'Isak'],
-    nota: 'O cartão para partilhar, entre duas tranças de faixas. Os botões são placas de metal, não pílulas.',
-    html: () => `
-      <div class="cartao ap" style="${at(0.04)};--d:.15s">
-        <div class="faixas"></div>
-        <div class="c-topo"><div><div class="k" style="color:var(--t2)">Your</div><div class="n cr brilha" style="font-size:66px;margin-top:2px">2026</div></div><svg viewBox="0 0 40 24" width="62" height="37"><circle cx="14.5" cy="12" r="8.5" fill="none" stroke="url(#g-aco)" stroke-width="2.6"/><circle cx="25.5" cy="12" r="8.5" fill="none" stroke="#B9A6FF" stroke-width="2.6"/></svg></div>
-        <div class="c-cols">
-          <div><h6>Top artists</h6><ol>${ARTISTAS.map((a) => `<li>${a.nome}</li>`).join('')}</ol></div>
-          <div><h6>Top songs</h6><ol>${MUSICAS.map(([m]) => `<li>${m}</li>`).join('')}</ol></div>
-        </div>
-        <div class="c-nums">
-          <div><h6>Minutes</h6><b class="cr leve">48,212</b></div>
-          <div><h6>Top genre</h6><b class="cr leve" style="font-size:19px">Rap/Hip Hop</b></div>
-          <div><h6>Listening age</h6><b class="cr leve">24</b></div>
-          <div><h6>New artists</h6><b class="cr leve">143</b></div>
-        </div>
-        <div class="c-pe"><span>duotone</span><span>2026</span></div>
-      </div>
-      <div class="acoes ap" style="${at(-0.33)};--d:.5s"><button class="placa metal">Share</button><button class="placa">Save playlist</button></div>`,
-  },
-];
-
-// ============================================================ o WebGL
-const ecra = document.getElementById('ecra');
-const camada = document.getElementById('camada');
-const cv = document.getElementById('gl');
-const gl = cv.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false });
-let prog = null; const U = {};
-if (gl) {
-  const sh = (tipo, src) => { const s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(s)); } return s; };
-  prog = gl.createProgram();
-  gl.attachShader(prog, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }'));
-  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
-  gl.useProgram(prog);
-  const buf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const la = gl.getAttribLocation(prog, 'a');
-  gl.enableVertexAttribArray(la);
-  gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
-  ['R', 'T', 'P', 'S', 'IN', 'PULSE', 'IRID', 'K', 'Q', 'SW', 'C1', 'C2'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
-  U.D = gl.getUniformLocation(prog, 'D[0]');
-} else {
-  ecra.style.background = 'radial-gradient(circle at 30% 10%, #2a2440, #060608 60%)';
-}
-
-const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-const st = { T: 0, IN: 0, PULSE: 0, IRID: 0.4, K: -1, Q: 0, Qt: 0, SW: -3, S: 0, C1: hex('#8B5CF6'), C2: hex('#EC4899'), D: new Float32Array(12) };
-const P = [0, 0], alvoP = [0, 0];
-
-function medir() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = Math.round(ecra.clientWidth * dpr), h = Math.round(ecra.clientHeight * dpr);
-  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  ecra.style.setProperty('--H', `${ecra.clientHeight}px`);
-}
-
-function desenhar() {
-  if (!gl) return;
-  gl.viewport(0, 0, cv.width, cv.height);
-  gl.uniform2f(U.R, cv.width, cv.height);
-  gl.uniform1f(U.T, st.T);
-  gl.uniform2f(U.P, P[0], P[1]);
-  gl.uniform1i(U.S, st.S);
-  gl.uniform1f(U.IN, st.IN);
-  gl.uniform1f(U.PULSE, st.PULSE);
-  gl.uniform1f(U.IRID, st.IRID);
-  gl.uniform1f(U.K, st.K);
-  gl.uniform1f(U.Q, st.Q);
-  gl.uniform1f(U.SW, st.SW);
-  gl.uniform3fv(U.C1, st.C1);
-  gl.uniform3fv(U.C2, st.C2);
-  gl.uniform1fv(U.D, st.D);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-}
-
-// ============================================================ a story
-const barras = document.getElementById('barras');
-barras.innerHTML = PAGINAS.map(() => '<i><b></b></i>').join('');
-const enchimentos = [...barras.querySelectorAll('b')];
-const tema = document.getElementById('tema');
-const dica = document.getElementById('dica');
-const lista = document.getElementById('lista');
-const nota = document.getElementById('nota');
-lista.innerHTML = PAGINAS.map((p, i) => `<li><button data-i="${i}"><span>${String(i + 1).padStart(2, '0')}</span>${p.nome}</button></li>`).join('');
-lista.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) ir(+b.dataset.i); });
-
-let idx = 0, decorrido = 0, dur = 6000, aEsperar = false, ocupado = false, parado = false, segurar = false, escala = 1;
-let tw = null, swT0 = 0, ultimoMov = -1e9, giro = false;
-const reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const easeIn = (k) => k * k;
-const easeOut = (k) => 1 - Math.pow(1 - k, 3);
-
-function animarIN(para, ms, ease, depois) { tw = { de: st.IN, para, t0: performance.now(), ms: Math.max(1, ms), ease, depois }; }
-
-function contar(el, alvo, ms = 1700, de = 0) {
-  const t0 = performance.now();
-  const passo = (t) => {
-    const k = Math.min(1, (t - t0) / ms);
-    const e = 1 - Math.pow(1 - k, 4);
-    el.textContent = fmt(de + (alvo - de) * e);
-    if (k < 1) requestAnimationFrame(passo);
-  };
-  requestAnimationFrame(passo);
-}
-
-function trocar(el, html) {
-  el.style.transition = 'opacity .25s, filter .25s';
-  el.style.opacity = '0'; el.style.filter = 'blur(6px)';
-  setTimeout(() => { el.innerHTML = html; el.style.opacity = '1'; el.style.filter = 'none'; }, 260);
-}
-
-function responder() { aEsperar = false; decorrido = 0; }
-
-function montar(n) {
-  idx = n;
-  const pg = PAGINAS[n];
-  st.S = pg.S; st.C1 = hex(pg.c1); st.C2 = hex(pg.c2); st.IRID = pg.irid; st.K = pg.K ?? -1;
-  st.Q = 0; st.Qt = 0; st.PULSE = 0;
-  st.D.fill(0); (pg.D || []).forEach((v, i) => { st.D[i] = v; });
-  ecra.style.setProperty('--c1', pg.c1); ecra.style.setProperty('--c2', pg.c2);
-  camada.innerHTML = `<div class="pagina p-${pg.id}">${pg.html()}</div>`;
-  const el = camada.firstElementChild;
-  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
-  el.querySelectorAll('[data-conta]').forEach((c) => setTimeout(() => contar(c, +c.dataset.conta), +(c.dataset.atraso || 650)));
-  tema.innerHTML = `${pg.som[0]} <em>· ${pg.som[1]}</em>`;
-  decorrido = 0; dur = pg.dur; aEsperar = !!pg.quiz;
-  dica.textContent = pg.dica || 'Tap to continue';
-  dica.classList.toggle('some', n !== 0);
-  etiquetas = pg.id === 'generos' ? [...el.querySelectorAll('.etq')] : null;
-  if (pg.enter) pg.enter(el);
-  lista.querySelectorAll('button').forEach((b, i) => b.classList.toggle('ativa', i === n));
-  nota.textContent = pg.nota;
-}
-
-function ir(n) {
-  if (n < 0 || n >= PAGINAS.length || ocupado) return;
-  ocupado = true;
-  const el = camada.firstElementChild;
-  if (el) el.classList.add('sai');
-  animarIN(0, st.IN > 0.05 ? 300 : 1, easeIn, () => {
-    montar(n);
-    swT0 = performance.now();
-    ocupado = false;
-    animarIN(1, 1400, easeOut, null);
-  });
-}
-
-// ---- as etiquetas dos géneros seguem a mesma onda do sombreador
-let etiquetas = null;
-const GEN = { cx: 0, cy: -0.04, ang: 0.42, amp: 0.028, fq: 6.5, sp: 0.35, W: 0.32 };
-const MEIO_GEN = (() => { let c = 0; return LARG_GEN.map((w) => { const m = c + w / 2; c += w; return m; }); })();
-function posicionarEtiquetas() {
-  if (!etiquetas) return;
-  const H = ecra.clientHeight, W = ecra.clientWidth;
-  const t = st.T * GEN.sp;
-  const cabeca = -0.8 + 1.75 * easeOut(Math.min(1, st.IN));
-  etiquetas.forEach((e, i) => {
-    const qx = -0.075 + i * 0.012;
-    const a1 = qx * GEN.fq + t, a2 = qx * GEN.fq * 1.9 - t * 1.3 + 1.7;
-    const yc = GEN.amp * (Math.sin(a1) + 0.45 * Math.sin(a2));
-    const dy = GEN.amp * GEN.fq * (Math.cos(a1) + 0.855 * Math.cos(a2));
-    const k = 1 / Math.sqrt(1 + dy * dy);
-    const d = (MEIO_GEN[i] - 0.5) * GEN.W;
-    const fx = qx - dy * k * d, fy = yc + k * d;
-    const c = Math.cos(GEN.ang), s = Math.sin(GEN.ang);
-    const sx = GEN.cx + c * fx - s * fy, sy = GEN.cy + s * fx + c * fy;
-    const ang = GEN.ang + Math.atan(dy);
-    const px = W / 2 + sx * H, py = H / 2 - sy * H;
-    const tam = Math.max(9.5, Math.min(21, LARG_GEN[i] * GEN.W * H * 0.42));
-    e.style.fontSize = `${tam}px`;
-    e.style.transform = `translate(${px}px, ${py}px) translate(-50%, -50%) rotate(${-ang}rad)`;
-    e.classList.toggle('ve', cabeca - i * 0.04 > qx + 0.12);
-  });
-}
-
-// ---- toques: direita avança, esquerda volta, segurar pára
-let tToque = 0, xToque = 0, temporizador = 0;
-ecra.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('button')) return;
-  pedirGiro();
-  tToque = performance.now(); xToque = e.clientX;
-  temporizador = setTimeout(() => { segurar = true; ecra.classList.add('parado'); }, 230);
-});
-const soltar = (e) => {
-  if (!tToque) return;
-  clearTimeout(temporizador);
-  const foi = segurar;
-  segurar = false; ecra.classList.toggle('parado', parado);
-  tToque = 0;
-  if (foi || e.type === 'pointercancel') return;
-  const r = ecra.getBoundingClientRect();
-  if ((xToque - r.left) / r.width < 0.3) ir(idx - 1); else ir(idx + 1);
-};
-ecra.addEventListener('pointerup', soltar);
-ecra.addEventListener('pointercancel', soltar);
-ecra.addEventListener('pointermove', (e) => {
-  const r = ecra.getBoundingClientRect();
-  alvoP[0] = ((e.clientX - r.left) / r.width) * 2 - 1;
-  alvoP[1] = -(((e.clientY - r.top) / r.height) * 2 - 1);
-  ultimoMov = performance.now();
-});
-document.getElementById('pausa').addEventListener('click', (e) => {
-  e.stopPropagation();
-  parado = !parado;
-  ecra.classList.toggle('parado', parado);
-  document.getElementById('icone').setAttribute('d', parado ? 'M7.381 4v16l13.856-8z' : 'M6 4h4v16H6zM14 4h4v16h-4z');
-});
-document.getElementById('b-ant').addEventListener('click', () => ir(idx - 1));
-document.getElementById('b-seg').addEventListener('click', () => ir(idx + 1));
-document.getElementById('b-reco').addEventListener('click', () => ir(0));
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); ir(idx + 1); }
-  else if (e.key === 'ArrowLeft') ir(idx - 1);
-  else if (e.key === 'r' || e.key === 'R') ir(0);
-});
-
-// ---- no iPhone, a luz segue o giroscópio
-let giroPedido = false;
-function pedirGiro() {
-  if (giroPedido) return; giroPedido = true;
-  const D = window.DeviceOrientationEvent;
-  if (D && typeof D.requestPermission === 'function') D.requestPermission().then((r) => { if (r === 'granted') ligarGiro(); }).catch(() => {});
-  else if (D) ligarGiro();
-}
-function ligarGiro() {
-  window.addEventListener('deviceorientation', (e) => {
-    if (e.gamma == null) return;
-    giro = true;
-    alvoP[0] = Math.max(-1, Math.min(1, e.gamma / 30));
-    alvoP[1] = Math.max(-1, Math.min(1, (e.beta - 45) / 30));
-  });
-}
-
-// ---- o telefone cabe sempre no ecrã do PC
+const HISTORIA = '../src/wrapped/historia.html';
 const moldura = document.getElementById('moldura');
-const telefone = document.getElementById('telefone');
+let vista = 'iphone';
+let frame = null;
+
+function montar() {
+  if (vista === 'iphone') {
+    moldura.innerHTML = `<div class="telefone" id="caixa"><iframe src="${HISTORIA}" title="Your 2026" allow="clipboard-write"></iframe></div>`;
+  } else {
+    moldura.innerHTML = `<div class="janela" id="caixa">
+      <div class="barra"><svg viewBox="-1.45 -1.04 2.9 2.08" width="22" height="16"><path d="M0.0586 -0.8928 A1 1 0 1 0 0.0586 0.8928 A1.067 1.067 0 0 1 0.0586 -0.8928Z" fill="#8f929b"/><path d="M-0.0586 -0.8928 A1 1 0 1 1 -0.0586 0.8928 A1.067 1.067 0 0 0 -0.0586 -0.8928Z" fill="#c4c7ce"/></svg>Duotone</div>
+      <div class="app"><div class="lado"><i></i><i style="width:70%"></i><i style="width:80%"></i><i style="width:60%"></i></div><div class="conteudo"><i></i><i></i><i></i></div></div>
+      <div class="fundo">
+        <div class="fila">
+          <button class="seta" data-c="anterior" aria-label="Previous"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <div class="cartao"><iframe src="${HISTORIA}?modo=pc" title="Your 2026"></iframe></div>
+          <button class="seta" data-c="seguinte" aria-label="Next page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+        <div class="teclas">←  →   ·   SPACE PAUSES   ·   ESC CLOSES</div>
+      </div>
+    </div>`;
+    moldura.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => frame.contentWindow.historia.comando(b.dataset.c)));
+  }
+  frame = moldura.querySelector('iframe');
+  encaixar();
+}
+
 function encaixar() {
-  if (window.innerWidth <= 520) { moldura.style.width = ''; moldura.style.height = ''; medir(); return; }
-  const k = Math.min(1, (window.innerHeight - 56) / 868);
-  telefone.style.transform = `scale(${k})`;
-  moldura.style.width = `${414 * k}px`; moldura.style.height = `${868 * k}px`;
-  medir();
+  const caixa = document.getElementById('caixa');
+  if (!caixa) return;
+  const [l, a] = vista === 'iphone' ? [414, 868] : [1180, 760];
+  const k = Math.min(1, (window.innerHeight - 56) / a, vista === 'pc' ? (window.innerWidth - 520) / l : 1);
+  caixa.style.transform = `scale(${Math.max(0.4, k)})`;
+  moldura.style.width = `${l * Math.max(0.4, k)}px`; moldura.style.height = `${a * Math.max(0.4, k)}px`;
 }
 window.addEventListener('resize', encaixar);
 
-// ---- o ciclo
-let antes = performance.now();
-function ciclo(agora) {
-  const dt = Math.min(0.05, (agora - antes) / 1000); antes = agora;
-  const alvoEsc = (segurar ? 0.1 : parado ? 0.3 : 1) * (reduz ? 0.35 : 1);
-  escala += (alvoEsc - escala) * Math.min(1, dt * 5);
-  st.T += dt * escala;
-  if (tw) {
-    const k = Math.min(1, (agora - tw.t0) / tw.ms);
-    st.IN = tw.de + (tw.para - tw.de) * tw.ease(k);
-    if (k >= 1) { const f = tw.depois; tw = null; if (f) f(); }
-  }
-  st.Q += (st.Qt - st.Q) * Math.min(1, dt * 3.2);
-  st.PULSE *= Math.exp(-dt * 2.2);
-  if (swT0) { const k = (agora - swT0) / 1150; st.SW = k > 1 ? -3 : -1.05 + 2.2 * easeOut(k); }
-  if (agora - ultimoMov > 2500 && !giro) { const t = agora / 1000; alvoP[0] = 0.45 * Math.sin(t * 0.37); alvoP[1] = 0.3 * Math.cos(t * 0.29); }
-  P[0] += (alvoP[0] - P[0]) * Math.min(1, dt * 4);
-  P[1] += (alvoP[1] - P[1]) * Math.min(1, dt * 4);
-  ecra.style.setProperty('--px', P[0].toFixed(3));
-  ecra.style.setProperty('--py', P[1].toFixed(3));
-  if (!parado && !segurar && !aEsperar && !ocupado && idx < PAGINAS.length - 1) {
-    decorrido += dt * 1000;
-    if (decorrido >= dur) ir(idx + 1);
-  }
-  enchimentos.forEach((b, i) => { b.style.width = i < idx ? '100%' : i > idx ? '0%' : `${Math.min(100, (decorrido / dur) * 100)}%`; });
-  posicionarEtiquetas();
-  desenhar();
-  requestAnimationFrame(ciclo);
+// O que a story manda para fora (na app vai para o React Native; aqui fica no painel).
+window.addEventListener('message', (e) => {
+  if (!frame || e.source !== frame.contentWindow) return;
+  const m = e.data && e.data.duotoneAno;
+  if (!m) return;
+  if (m.tipo === 'partilhar') mostrarImagem(m.imagem);
+  else if (m.tipo === 'guardarLista') setTimeout(() => frame.contentWindow.postMessage({ duotoneAnoLista: true }, '*'), 700);
+  else if (m.tipo === 'fechar') frame.contentWindow.location.reload();
+});
+function mostrarImagem(src) {
+  document.getElementById('partilha').innerHTML = `<img alt="A imagem partilhada" src="${src}">`;
 }
 
-encaixar();
-montar(0);
-swT0 = performance.now();
-animarIN(1, 1600, easeOut, null);
-requestAnimationFrame(ciclo);
+document.getElementById('vistas').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.dataset.v === vista) return;
+  vista = b.dataset.v;
+  document.querySelectorAll('#vistas button').forEach((x) => x.classList.toggle('ativa', x === b));
+  montar();
+});
+document.getElementById('b-reco').addEventListener('click', () => frame.contentWindow.location.reload());
+document.getElementById('b-fim').addEventListener('click', () => frame.contentWindow.historia.comando('fim'));
+document.getElementById('b-img').addEventListener('click', async () => {
+  document.getElementById('partilha').innerHTML = '<span>A fazer a imagem…</span>';
+  mostrarImagem(await frame.contentWindow.historia.imagem('jpeg'));
+});
+montar();
 </script>
 </body>
 </html>
