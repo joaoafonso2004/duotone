@@ -280,17 +280,8 @@ const ASSENTA_EM_MS = tempoAteAssentar(MOLA_DE_ABRIR.resposta, MOLA_DE_ABRIR.amo
  * perdia. A ~170 ms antes, o pesado continua a cair depois de a folha parar (com
  * ~60-100 ms de folga) e o som chega ~170 ms mais cedo. Se a medição mostrar o
  * `ui_maior_desde_ms` antes do assentar (molas + ~320 ms), volta-se ao assentar.
- *
- * VOLTOU A 0 (2/12, depois da 7.7.4; o João: "a app estava a encravar durante a
- * animação de novo"). O relatório da 7.7.1: onze aberturas com a thread que desenha
- * presa ~180-260 ms a começar 320-578 ms depois das molas. O "assentar" (1,5 %) não
- * conta com o ressalto: com o amortecimento 0,82 a folha passa ~9 pt do sítio e volta,
- * e só fica a menos de meio ponto aos ~710 ms. O encravamento apanhava-a a meio do
- * ressalto (até 18 pt por andar) e a mola saltava no fim. A entrar no assentar (a
- * 7.7.0, "super smooth"), o pesado cai aos ~585 ms de mola, com a folha quase parada.
- * O som volta a chegar ~170 ms mais tarde; adiantá-lo tem de ser por outro lado.
  */
-const ANTECIPACAO_DA_MUSICA_MS = 0;
+const ANTECIPACAO_DA_MUSICA_MS = 170;
 const MUSICA_ENTRA_EM_MS = Math.max(0, ASSENTA_EM_MS - ANTECIPACAO_DA_MUSICA_MS);
 /** Se a prévia não chegar ao ecrã até aqui (contado do toque), as molas arrancam na mesma. */
 const ESPERA_MAXIMA_DA_PREVIA_MS = 250;
