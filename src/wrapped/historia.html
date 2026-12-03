@@ -21,8 +21,6 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: 'Public Sans'; font-weight: 100 900; font-display: block;
   src: url('../../assets/fonts/publicsans-latin.woff2') format('woff2'); }
-@font-face { font-family: 'JetBrains Mono'; font-weight: 400 800; font-display: block;
-  src: url('../../assets/fonts/jetbrainsmono-latin.woff2') format('woff2'); }
 @property --shx { syntax: '<percentage>'; inherits: false; initial-value: 110%; }
 
 :root {
@@ -31,7 +29,9 @@
   --t3: rgba(233,234,238,.52);
   --display: 'Archivo', system-ui, sans-serif;
   --corpo: 'Public Sans', system-ui, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* As letras pequenas são as do "PLAYING FROM" do leitor: a do sistema no iPhone (SF Pro) e,
+     no PC, a Public Sans do texto da app (o -apple-system não existe no Windows). */
+  --rotulo: -apple-system, BlinkMacSystemFont, 'Public Sans', sans-serif;
   --metal: radial-gradient(circle at 50% 36%, #c4c7ce 0%, #8f929b 48%, #5c5f68 100%);
   --arestas: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.25), 0 4px 10px rgba(0,0,0,.4);
 }
@@ -66,7 +66,7 @@ canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
           mask-image: conic-gradient(from 0deg, transparent 0deg, #fff 45deg, transparent 90deg, transparent 180deg, #fff 225deg, transparent 270deg);
   transform: rotate(calc(var(--px) * 60deg)); }
 .fechar { pointer-events: auto; width: 34px; height: 34px; border: 0; padding: 0; background: none; display: grid; place-items: center; color: #fff; filter: drop-shadow(0 1px 4px rgba(0,0,0,.8)); }
-.dica { position: absolute; left: 0; right: 0; bottom: calc(var(--sb) + 22px); z-index: 3; text-align: center; font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--t2); text-shadow: 0 1px 8px rgba(0,0,0,.9); transition: opacity .4s; pointer-events: none; }
+.dica { position: absolute; left: 0; right: 0; bottom: calc(var(--sb) + 22px); z-index: 3; text-align: center; font: 600 11px/1 var(--rotulo); letter-spacing: .11em; text-transform: uppercase; color: var(--t2); text-shadow: 0 1px 8px rgba(0,0,0,.9); transition: opacity .4s; pointer-events: none; }
 .dica.some { opacity: 0; }
 
 /* ---------------------------------------------------------------- a tipografia */
@@ -140,7 +140,7 @@ canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
 .fila .pos { font: 900 15px/1 var(--display); font-stretch: 125%; color: var(--c1t); width: 16px; flex: none; }
 .fila .nome { font: 800 22px/1 var(--display); font-stretch: 120%; letter-spacing: -.01em; color: var(--texto); transition: filter .6s, opacity .6s; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fila .nome.oculto { filter: blur(7px); opacity: .7; }
-.minutos { position: absolute; transform: translateY(-50%); font: 700 11.5px/1 var(--mono); color: var(--t2); white-space: nowrap; transition: opacity .6s; }
+.minutos { position: absolute; transform: translateY(-50%); font: 600 11.5px/1 var(--rotulo); letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--t2); white-space: nowrap; transition: opacity .6s; }
 .minutos.oculto { opacity: 0; }
 .foto { position: absolute; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; background-size: cover; background-position: center;
   font: 900 46px/1 var(--display); font-stretch: 125%; color: rgba(255,255,255,.9); letter-spacing: -.02em;
@@ -149,9 +149,9 @@ canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
 .caras { position: absolute; left: 50%; transform: translate(-50%, -50%); display: flex; }
 .caras span { width: 38px; height: 38px; border-radius: 50%; margin-left: -9px; box-shadow: 0 0 0 2.5px #060608; display: grid; place-items: center; background-size: cover; background-position: center; font: 800 11px/1 var(--display); font-stretch: 125%; color: rgba(255,255,255,.85); }
 .caras span:first-child { margin-left: 0; box-shadow: 0 0 0 2.5px #060608, 0 0 22px var(--brilho); }
-.mes { position: absolute; transform: translate(-50%, -50%); font: 700 10.5px/1 var(--mono); color: var(--t3); }
+.mes { position: absolute; transform: translate(-50%, -50%); font: 600 11px/1 var(--rotulo); letter-spacing: .06em; color: var(--t3); }
 .mes.alto { color: var(--c1t); }
-.etiqueta-mes { position: absolute; transform: translate(-50%, -50%); font: 700 12px/1 var(--mono); color: var(--c1t); white-space: nowrap; text-shadow: 0 0 14px var(--brilho); }
+.etiqueta-mes { position: absolute; transform: translate(-50%, -50%); font: 600 12px/1 var(--rotulo); letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--c1t); white-space: nowrap; text-shadow: 0 0 14px var(--brilho); }
 
 .cartao { position: absolute; left: 22px; right: 22px; transform: translateY(-50%); border-radius: 22px; padding: 18px 18px 14px; overflow: hidden;
   background: linear-gradient(180deg, rgba(20,20,28,.96), rgba(10,10,14,.97));
@@ -165,20 +165,20 @@ canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
 .c-simbolo { flex: 1; display: flex; justify-content: center; }
 .c-simbolo .simbolo { translate: 0 -1.5px; flex: none; }
 .c-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
-.cartao h6 { margin: 0 0 6px; font: 700 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--t3); }
+.cartao h6 { margin: 0 0 6px; font: 600 10.5px/1 var(--rotulo); letter-spacing: .11em; text-transform: uppercase; color: var(--t3); }
 .cartao ol { margin: 0; padding: 0; list-style: none; counter-reset: c; }
 .cartao li { counter-increment: c; display: flex; gap: 7px; font: 600 12.5px/1.6 var(--corpo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cartao li::before { content: counter(c); font: 800 11px/1.8 var(--display); font-stretch: 125%; color: var(--c1t); width: 9px; flex: none; }
 .cartao li span { overflow: hidden; text-overflow: ellipsis; }
 .c-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.08); }
 .c-nums b { font: 900 24px/1 var(--display); font-stretch: 118%; letter-spacing: -.02em; white-space: nowrap; }
-.c-pe { display: flex; justify-content: space-between; margin-top: 16px; font: 700 10px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--t3); }
+.c-pe { display: flex; justify-content: space-between; margin-top: 16px; font: 600 10.5px/1 var(--rotulo); letter-spacing: .11em; text-transform: uppercase; color: var(--t3); }
 .acoes { position: absolute; left: 22px; right: 22px; transform: translateY(-50%); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
 /* a pré-visualização da imagem (só quando não há app por fora: a maquete) */
 .previa { position: absolute; inset: 0; z-index: 9; background: rgba(6,6,8,.92); display: grid; place-items: center; padding: 70px 24px 40px; pointer-events: auto; cursor: default; }
 .previa img { max-width: 100%; max-height: calc(100% - 70px); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.1); }
-.previa p { margin: 14px 0 0; text-align: center; font: 600 12px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--t2); }
+.previa p { margin: 14px 0 0; text-align: center; font: 600 11px/1.4 var(--rotulo); letter-spacing: .11em; text-transform: uppercase; color: var(--t2); }
 .aviso { position: absolute; left: 50%; bottom: calc(var(--sb) + 80px); z-index: 8; transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; background: rgba(20,20,28,.95); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); font: 600 13px/1.2 var(--corpo); white-space: nowrap; opacity: 0; transition: opacity .3s; pointer-events: none; }
 .aviso.ve { opacity: 1; }
 
@@ -1259,7 +1259,9 @@ async function imagemParaPartilhar(tipo) {
   x.textBaseline = 'top';
   y += 66 + 16;
   const colL = (L - 36 - 14) / 2;
-  const titulo = (t, xx, yy) => { fonte(700, 10, '"JetBrains Mono"', false); x.fillStyle = 'rgba(233,234,238,0.52)'; try { x.letterSpacing = `${0.14 * 10 * k}px`; } catch { /* */ } x.fillText(t, xx * k, yy * k); try { x.letterSpacing = '0px'; } catch { /* */ } };
+  // As letras pequenas: as do "PLAYING FROM" (a do sistema no iPhone, a Public Sans no PC).
+  const ROTULO = '-apple-system, BlinkMacSystemFont, "Public Sans", sans-serif';
+  const titulo = (t, xx, yy) => { fonte(600, 10.5, ROTULO, false); x.fillStyle = 'rgba(233,234,238,0.52)'; try { x.letterSpacing = `${0.11 * 10.5 * k}px`; } catch { /* */ } x.fillText(t, xx * k, yy * k); try { x.letterSpacing = '0px'; } catch { /* */ } };
   titulo('TOP ARTISTS', X, y); titulo('TOP SONGS', X + colL + 14, y);
   y += 18;
   const linhas = (lista, xx) => lista.forEach((t, i) => {
@@ -1284,7 +1286,10 @@ async function imagemParaPartilhar(tipo) {
   });
   y += 2 * BLOCO + 8;
   titulo('DUOTONE', X, y);
-  fonte(700, 10, '"JetBrains Mono"', false); x.textAlign = 'right'; x.fillStyle = 'rgba(233,234,238,0.52)'; x.fillText(String(A.ano), (X0 + L - 18) * k, y * k); x.textAlign = 'left';
+  fonte(600, 10.5, ROTULO, false); x.textAlign = 'right'; x.fillStyle = 'rgba(233,234,238,0.52)';
+  try { x.letterSpacing = `${0.11 * 10.5 * k}px`; } catch { /* sem letterSpacing */ }
+  x.fillText(String(A.ano), (X0 + L - 18) * k, y * k); x.textAlign = 'left';
+  try { x.letterSpacing = '0px'; } catch { /* idem */ }
   return tipo === 'png' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.92);
 }
 async function partilhar(botao) {
