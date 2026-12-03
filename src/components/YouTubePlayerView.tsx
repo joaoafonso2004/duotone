@@ -1629,6 +1629,27 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   const falhaDoHlsRef = useRef<TipoFalha | null>(null);
 
   /**
+   * O último recurso, o embed. Mas o embed não toca com a app escondida (o ecrã
+   * bloqueado), e o vigia do arranque só empurra, nunca salta: mandar para lá
+   * uma faixa nessa altura parava a fila até alguém abrir a app (3/12, o
+   * relatório do calito na 7.7.1: 10 minutos parado). Escondida, salta, com o
+   * limite de duas falhas seguidas (`limitar`), para um bloqueio geral não varrer
+   * a fila; à frente, o embed, como sempre.
+   */
+  const irParaOEmbed = (motivo: string, fase?: string) => {
+    registarEvento('caiu_no_embed', fase ? { motivo, fase } : { motivo });
+    if (AppState.currentState === 'background') {
+      registarNaFila(`${track.sourceId}: app hidden, the fallback player can't play with the screen locked: skipped (${motivo})`);
+      if (!endedRef.current) {
+        endedRef.current = true;
+        void skipUnavailableTrack(track.sourceId, { limitar: true });
+      }
+      return;
+    }
+    setBackend('webview');
+  };
+
+  /**
    * Põe a cópia de uma faixa com idade no lugar dela, na fila, e fica
    * aprendida para a próxima vez (`rememberPlaybackAlternative`, como no PC).
    * `true` se tratou do caso: a cópia entrou, ou a faixa mudou entretanto.
@@ -2064,8 +2085,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           return;
         }
         if (plano.embed) {
-          registarEvento('caiu_no_embed', { motivo: tipo });
-          setBackend('webview');
+          irParaOEmbed(tipo);
           return;
         }
         // Sem rede: não saltar (percorria a fila toda em segundos) nem cair no
@@ -2300,8 +2320,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         }
         return true;
       }
-      registarEvento('caiu_no_embed', { motivo: tipo, fase: 'download' });
-      setBackend('webview');
+      irParaOEmbed(tipo, 'download');
     }
     return true;
   };
@@ -2670,8 +2689,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           detalhe: `build=${BUILD_ID} :: ${error?.message ?? 'unknown'}`,
         });
         setError(mensagemDaFalha(tipo));
-        registarEvento('caiu_no_embed', { motivo: 'erro_de_reproducao' });
-        setBackend('webview');
+        irParaOEmbed('erro_de_reproducao');
       }
     });
   });

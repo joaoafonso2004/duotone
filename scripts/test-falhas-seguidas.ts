@@ -60,7 +60,14 @@ assert.equal(usePlayer.getState().current?.sourceId, 'c', 'o PC continua a salta
 // 6. O motor do iPhone pede o limite nos quatro sítios onde salta (o quarto, de
 // 2/12: o download falhou e o HLS disse idade ou removido), e resolve de novo no Try again.
 const motor = readFileSync(new URL('../src/components/YouTubePlayerView.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-assert.equal((motor.match(/skipUnavailableTrack\(track\.sourceId, \{ limitar: true \}\)/g) ?? []).length, 4);
+assert.equal((motor.match(/skipUnavailableTrack\(track\.sourceId, \{ limitar: true \}\)/g) ?? []).length, 5);
+// Com a app escondida o embed não toca (3/12, o relatório do calito na 7.7.1: a fila parada
+// 10 minutos com o ecrã bloqueado): os três caminhos para o embed passam pelo irParaOEmbed,
+// que, escondida, salta com o limite em vez de ficar lá parado.
+assert.equal((motor.match(/setBackend\('webview'\)/g) ?? []).length, 1, 'só o irParaOEmbed manda para o embed');
+assert.match(motor, /const irParaOEmbed = \(motivo: string, fase\?: string\) => \{/);
+assert.equal((motor.match(/irParaOEmbed\(/g) ?? []).length, 3, 'os três caminhos (resolver, download, erro do motor)');
+assert.match(motor, /if \(AppState\.currentState === 'background'\) \{\n\s+registarNaFila\(`\$\{track\.sourceId\}: app hidden, the fallback player can't play with the screen locked: skipped/);
 assert.equal((motor.match(/skipUnavailableTrack\(track\.sourceId(?!, \{ limitar: true \}\))/g) ?? []).length, 0,
   'nenhum salto sem o limite');
 assert.match(motor, /\}, \[track\.sourceId, tentativaDaFaixa\]\);/);
