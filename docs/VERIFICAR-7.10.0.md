@@ -13,6 +13,7 @@ No iPhone há Swift novo: a Live Activity no carro (`dd99f68f`, `modules/duotone
 - `622074ed`: o Social. Passado o fim previsto da música (mais 20 s), sem outra anunciada, o amigo fica Online.
 - `c53f78cf` (só Windows): as setas das prateleiras andam; o volume é uma barra uniforme.
 - `dd99f68f` e `04b2b389` (só iPhone): o carro.
+- `6c745b91`: importar uma playlist ensina só os artistas com página de artista; sem nenhum, o do cabeçalho do álbum.
 
 ## iPhone e Windows
 
@@ -34,4 +35,4 @@ No iPhone há Swift novo: a Live Activity no carro (`dd99f68f`, `modules/duotone
 1. **As setas** das prateleiras da Home andam para a esquerda e para a direita.
 2. **O volume**: a barra tem a mesma altura de ponta a ponta.
 
-Testes: typecheck e a suite inteira no commit da 7.10.0, numa cópia dos ficheiros com CRLF. Sem `cargo test` (a casca não mudou desde a 7.9.0). Nada visto num iPhone a sério, no carro, nem na app instalada.
+Testes: typecheck e a suite inteira (435) numa cópia dos ficheiros com CRLF, até ao `890990dd`. Três testes antigos que liam o código como texto ou tinham duplos a menos estavam partidos pelas mudanças de 3/12, e foram corrigidos (`6c745b91`, `30b0539f`, `890990dd`). Sem `cargo test` (a casca não mudou desde a 7.9.0). Nada visto num iPhone a sério, no carro, nem na app instalada.
