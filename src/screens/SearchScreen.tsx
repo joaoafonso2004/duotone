@@ -53,6 +53,8 @@ import { EmptyState } from '../components/EmptyState';
 import { SkeletonDeFaixas, SkeletonDePrateleira } from '../components/Skeleton';
 import { AmigosAOuvir } from '../components/AmigosAOuvir';
 import { CartaoDaMisturaDoDia } from '../components/CartaoDaMisturaDoDia';
+import { CartaoDoAno } from '../components/CartaoDoAno';
+import { useAnoNaHome } from '../components/HistoriaDoAno';
 import { BotaoDoRefrao } from '../components/BotaoDoRefrao';
 import { NovosLancamentos } from '../components/NovosLancamentos';
 import { legendaDoLancamento } from '../lib/novosLancamentos';
@@ -248,6 +250,8 @@ export function SearchScreen() {
   ]).map((r) => comCapasDaPlaylist(r, playlists)), [recentes, atalhos, playlists]);
   const secoesDaHome = useAparencia(useShallow((s) => secoesVisiveis(s)));
   const temMisturaDoDia = useMisturaDoDia((s) => !(s.estado === 'vazio' || (s.estado === 'pronto' && s.faixas.length === 0)));
+  // "Your 2026" (3/12/2026): na época, um cartão por cima da Daily mix.
+  const temAno = useAnoNaHome((s) => s.ano !== null);
   // O mesmo `destinoDoRecente` do "Jump back in" do PC (lib/destinos.ts).
   // Entrar pelo quadrado (24/11): o que abre uma página da pilha abre a partir da
   // capa do atalho; as Liked Songs são um separador e mudam como sempre.
@@ -689,7 +693,9 @@ export function SearchScreen() {
       // a capa grande e os artistas dela. Some quando não há mix. Sem título
       // por cima (4/10): o cartão já diz "Your Daily mix".
       case 'misturaDoDia': return (
-        <View style={{ paddingHorizontal: spacing.xl, marginTop: temMisturaDoDia ? spacing.xl : 0 }}>
+        <View style={{ paddingHorizontal: spacing.xl, marginTop: temMisturaDoDia || temAno ? spacing.xl : 0 }}>
+          {/* "Your 2026" (3/12/2026): depois de aparecer uma vez, a story fica aqui, por cima da Daily mix. */}
+          <CartaoDoAno style={temMisturaDoDia ? { marginBottom: spacing.md } : undefined} />
           <CartaoDaMisturaDoDia
             destaque
             aoAbrir={(capa) => entrarPeloQuadrado(capa?.no ?? null, {

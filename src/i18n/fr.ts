@@ -2209,6 +2209,11 @@ export const FR: Readonly<Record<string, string>> = {
   "Your username identifies your account and can't be changed.": "Votre nom d'utilisateur identifie votre compte et ne peut pas être modifié.",
   "Your week": "Votre semaine",
   "Your year, month by month": "Votre année, mois par mois",
+  // O cartão "Your 2026" da Home (3/12/2026, CartaoDoAno) e o botão do Year in review.
+  "Your year in music": "Votre année en musique",
+  "Your {0}, your year in music": "Votre {0}, votre année en musique",
+  "Your minutes, top artists and song of the year.": "Vos minutes, vos artistes top et le titre de l'année.",
+  "Watch your {0}": "Voir votre {0}",
   "Yours": "À vous",
   "YOURS": "À VOUS",
   "YouTube mix": "Mix YouTube",

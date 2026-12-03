@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  anoAMostrar, calcularAnoEmMusica, faixasParaOCatalogo, generosDoAno, idadeMusical, MINIMO_DE_ESCUTAS_DO_ANO,
+  anoAMostrar, anoDaEstacao, calcularAnoEmMusica, escutasDoAno, faixasParaOCatalogo, generosDoAno, idadeMusical, MINIMO_DE_ESCUTAS_DO_ANO,
   paginaComDados, personalidade, type InfoDoCatalogo,
 } from '../src/lib/anoEmMusica.ts';
 import type { PlayRow } from '../src/lib/listeningStats.ts';
@@ -23,6 +23,12 @@ assert.equal(anoAMostrar(new Date(2026, 11, 2), '2026'), null, 'uma vez por ano'
 assert.equal(anoAMostrar(new Date(2027, 0, 2), '2026'), null, 'vista em dezembro, não volta em janeiro');
 assert.equal(anoAMostrar(new Date(2027, 11, 2), '2026'), 2027, 'o ano seguinte volta a mostrar');
 
+// --- O cartão da Home (3/12/2026): em dezembro o ano que acaba, em janeiro o que acabou
+assert.equal(anoDaEstacao(new Date(2026, 11, 3)), 2026);
+assert.equal(anoDaEstacao(new Date(2027, 0, 31, 23)), 2026, 'janeiro inteiro, e não só a primeira semana');
+assert.equal(anoDaEstacao(new Date(2027, 1, 1)), null, 'em fevereiro sai da Home');
+assert.equal(anoDaEstacao(new Date(2026, 10, 30)), null, 'novembro, ainda não');
+
 // --- As contas
 const linha = (mes: number, dia: number, hora: number, titulo: string, artista: string, ano = 2026, seg = 180): PlayRow => ({
   playedAt: new Date(ano, mes, dia, hora, 7).toISOString(), source: 'youtube', sourceId: `${artista}:${titulo}`,
@@ -38,6 +44,10 @@ for (let i = 0; i < 9; i++) rows.push(linha(7, 4 + i, 2, `Nova ${i}`, `Novo ${i}
 rows.push(linha(7, 20, 4, 'Tardia', 'Isak'));
 rows.push(linha(2, 9, 23, 'Sem nome', 'Unknown Artist'));
 const r = calcularAnoEmMusica(rows, 2026, { agora: new Date(2026, 11, 2) });
+// O cartão decide pela mesma conta que a story (sem ela, mostrava um cartão que não abre nada).
+assert.equal(escutasDoAno(rows, 2025), 2);
+assert.equal(escutasDoAno(rows, 2025) >= MINIMO_DE_ESCUTAS_DO_ANO, calcularAnoEmMusica(rows, 2025) !== null);
+assert.equal(escutasDoAno(rows, 2026) >= MINIMO_DE_ESCUTAS_DO_ANO, true);
 assert.ok(r, 'há ano');
 const d = r!.dados;
 assert.equal(d.plays, rows.filter((x) => x.playedAt.startsWith('2026') || new Date(x.playedAt).getFullYear() === 2026).length);

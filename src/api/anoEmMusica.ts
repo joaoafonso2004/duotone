@@ -2,7 +2,8 @@ import { lerReproducoes } from './listeningStats';
 import { lerCatalogoDeFaixas } from './catalogoDeFaixas';
 import { fotoDoArtista } from './catalogo';
 import {
-  artistasParaFotos, calcularAnoEmMusica, faixasParaOCatalogo, type AnoEmMusica, type InfoDoCatalogo,
+  artistasParaFotos, calcularAnoEmMusica, escutasDoAno, faixasParaOCatalogo, MINIMO_DE_ESCUTAS_DO_ANO,
+  type AnoEmMusica, type InfoDoCatalogo,
 } from '../lib/anoEmMusica';
 
 /** Não esperar mais do que isto por um extra: sem ele a página só perde o que dele depende. */
@@ -40,3 +41,11 @@ export async function lerAnoEmMusica(ano: number): Promise<AnoEmMusica | null | 
   return calcularAnoEmMusica(rows, ano, { catalogo, fotos: new Map(fotos) });
 }
 
+/**
+ * Há story deste ano? Para o cartão da Home, sem catálogo nem fotos: só as escutas do
+ * ano, do histórico guardado no aparelho (só desce o que é novo).
+ */
+export async function haAnoEmMusica(ano: number): Promise<boolean> {
+  const { rows, unavailable } = await lerReproducoes(new Date(ano, 0, 1).getTime());
+  return !unavailable && escutasDoAno(rows, ano) >= MINIMO_DE_ESCUTAS_DO_ANO;
+}

@@ -72,6 +72,24 @@ export function anoAMostrar(agora: Date, vistoEm: string | null): number | null 
   return vistoEm === String(ano) ? null : ano;
 }
 
+/**
+ * O ano cujo cartão fica na Home (3/12/2026, pedido do João: depois de aparecer uma vez,
+ * fica na Home como a Daily mix, por cima dela): em dezembro o ano que está a acabar, em
+ * janeiro o que acabou. Fora disso, nenhum.
+ */
+export function anoDaEstacao(agora: Date): number | null {
+  if (agora.getMonth() === 11) return agora.getFullYear();
+  if (agora.getMonth() === 0) return agora.getFullYear() - 1;
+  return null;
+}
+
+/** Quantas escutas o ano tem (para saber se há story sem fazer as contas todas). */
+export function escutasDoAno(rows: readonly PlayRow[], ano: number): number {
+  let n = 0;
+  for (const r of rows) if (doAno(r, ano)) n++;
+  return n;
+}
+
 export const escaparHtml = (s: unknown): string =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
