@@ -141,7 +141,7 @@ assert.deepEqual(modosComDados([lista[3]], (t) => ({ reproducoes: 5, ano: null }
 // Ligado nas duas páginas de artista, com o botão das duas ordens. No iPhone
 // o botão vive na folha com a lista inteira (23/10, MusicasDoArtistaSheet).
 for (const [pagina, botao] of [
-  ['../src/screens/LibraryGroupScreen.tsx', '../src/components/MusicasDoArtistaSheet.tsx'],
+  ['../src/screens/LibraryGroupScreen.tsx', '../src/lib/ordemDoArtista.ts'],
   ['../src/desktop/paginas/BibliotecaPages.web.tsx', '../src/desktop/paginas/BibliotecaPages.web.tsx'],
 ]) {
   const fonte = readFileSync(new URL(pagina, import.meta.url), 'utf8');

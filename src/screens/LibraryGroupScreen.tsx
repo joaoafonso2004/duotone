@@ -41,7 +41,8 @@ import { MINI_PLAYER_HEIGHT, spacing } from '../theme';
 import { marcarArtistaAberto } from '../state/novosLancamentos';
 import { hapticSelection } from '../lib/haptics';
 import { chaveDeArtista, displayArtist, eDoArtista, tituloDaFaixa } from '../lib/artistName';
-import { comAnoDoCatalogo, detalheDaLinha, infoDaPesquisa, infoDe, modosComDados, ordenarMusicasDoArtista } from '../lib/ordemDoArtista';
+import { comAnoDoCatalogo, detalheDaLinha, infoDaPesquisa, infoDe, modosComDados, OPCOES_DA_ORDEM, ordenarMusicasDoArtista } from '../lib/ordemDoArtista';
+import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { discografia, fasDoArtista, legendaDoDisco, metaDoAlbum, musicasAVista, musicasDoArtista, MUSICAS_NA_GRELHA } from '../lib/musicasDoArtista';
 import { chaveDoTitulo } from '../lib/albunsDoArtista';
 import { getOrdemDoArtista, setOrdemDoArtista, type OrdemDoArtista } from '../lib/prefs';
@@ -194,7 +195,8 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // o ano vêm da página do canal, sem pedidos a mais. Nas duas abas de músicas.
   const [ordem, setOrdem] = useState<OrdemDoArtista>('ouvidas');
   useEffect(() => { void getOrdemDoArtista().then(setOrdem).catch(() => {}); }, []);
-  const escolherOrdem = (o: OrdemDoArtista) => { hapticSelection(); setOrdem(o); void setOrdemDoArtista(o).catch(() => {}); };
+  // A vibração é do `SeletorDeTexto` (na página e na folha): aqui não se repete.
+  const escolherOrdem = (o: OrdemDoArtista) => { setOrdem(o); void setOrdemDoArtista(o).catch(() => {}); };
   // Sem lista no canal, as visualizações e a idade dos vídeos da pesquisa
   // (15/10): sem elas os dois botões davam a mesma lista.
   const infoDaBusca = useMemo(() => (doCanal ? null : infoDaPesquisa(ytTracks.map((t) => ({
@@ -433,7 +435,10 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
 
           {/* As secções entram em cascata quando a foto pousa (3/12, o resto do item 3 do plano de 25/11). */}
           <LinhaEmCascata indice={0}>
-            <CabecalhoDaSeccao titulo={semDiscografia ? 'Songs' : 'Top Songs'} aoCarregar={!waiting && musicas.length ? () => { hapticSelection(); setVerTodas(true); } : undefined} />
+            {/* "Songs" e a ordem na mesma linha (3/12, G4, variante A de docs/artista-ordem-ios-maquete.html):
+                "Top Songs" com Newest escolhido dizia uma coisa e mostrava outra. É a mesma ordem da folha. */}
+            <CabecalhoDaSeccao titulo="Songs" aoCarregar={!waiting && musicas.length ? () => { hapticSelection(); setVerTodas(true); } : undefined}
+              direita={mostrarOrdem ? <SeletorDeTexto tamanho="pequeno" rotulo="Sort" opcoes={OPCOES_DA_ORDEM} valor={ordem} aoEscolher={escolherOrdem} /> : undefined} />
           </LinhaEmCascata>
           <LinhaEmCascata indice={1}>
             {waiting ? <SkeletonDeFaixas linhas={4} />
@@ -442,7 +447,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
               // página acabava nas Top Songs (23/10, Dave Blunts): as músicas
               // vão todas, numa lista, em vez de doze numa grelha.
               : semDiscografia ? musicas.map((t) => <React.Fragment key={`${t.source}:${t.sourceId}`}>{linhaDaGrelha(t)}</React.Fragment>)
-              : <GrelhaDeMusicas musicas={musicasAVista(musicas, false, MUSICAS_NA_GRELHA)} renderLinha={linhaDaGrelha} />}
+              : <GrelhaDeMusicas musicas={musicasAVista(musicas, false, MUSICAS_NA_GRELHA)} renderLinha={linhaDaGrelha} voltaAoInicio={ordem} />}
           </LinhaEmCascata>
 
           {pagina?.maisRecente ? <LinhaEmCascata indice={2}><LancamentoEmDestaque album={pagina.maisRecente} aoAbrir={abrirDisco} aoSegurar={setDiscoComMenu} /></LinhaEmCascata> : null}

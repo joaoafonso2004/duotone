@@ -25,6 +25,8 @@
 
 export type ModoDoArtista = 'ouvidas' | 'recentes';
 export const MODOS_DO_ARTISTA: readonly ModoDoArtista[] = ['ouvidas', 'recentes'];
+/** O seletor do iPhone (`SeletorDeTexto`), na página (3/12, G4) e na folha See all. */
+export const OPCOES_DA_ORDEM = [{ id: 'ouvidas', label: 'Most played' }, { id: 'recentes', label: 'Newest' }] as const;
 export type InfoDaMusica = {
   reproducoes: number | null;
   ano: number | null;

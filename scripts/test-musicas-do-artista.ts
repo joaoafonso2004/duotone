@@ -92,8 +92,11 @@ const pc = ler('src/desktop/paginas/BibliotecaPages.web.tsx');
 caso('uma página por secções, sem separadores, nos dois lados', () => {
   // iPhone (23/10, docs/artista-ios-maquete.html): Top Songs numa grelha, o
   // último lançamento em destaque, a discografia, os parecidos e o About.
-  assert.match(iphone, /<CabecalhoDaSeccao titulo=\{semDiscografia \? 'Songs' : 'Top Songs'\} aoCarregar=/);
-  assert.match(iphone, /<GrelhaDeMusicas musicas=\{musicasAVista\(musicas, false, MUSICAS_NA_GRELHA\)\} renderLinha=\{linhaDaGrelha\} \/>/);
+  // 3/12 (G4, variante A): "Songs" com a ordem na mesma linha, e a grelha volta ao início ao trocar.
+  assert.match(iphone, /<CabecalhoDaSeccao titulo="Songs" aoCarregar=/);
+  assert.match(iphone, /direita=\{mostrarOrdem \? <SeletorDeTexto tamanho="pequeno" rotulo="Sort" opcoes=\{OPCOES_DA_ORDEM\} valor=\{ordem\} aoEscolher=\{escolherOrdem\} \/> : undefined\}/);
+  assert.match(iphone, /<GrelhaDeMusicas musicas=\{musicasAVista\(musicas, false, MUSICAS_NA_GRELHA\)\} renderLinha=\{linhaDaGrelha\} voltaAoInicio=\{ordem\} \/>/);
+  assert.match(ler('src/components/SeccoesDoArtista.tsx'), /lista\.current\?\.scrollToOffset\(\{ offset: 0, animated: true \}\);\n\s+setPagina\(0\);\n\s+\}, \[voltaAoInicio\]\);/);
   // 8/11: os discos ganharam o toque longo (o menu do disco, `test-menu-do-lancamento.ts`).
   assert.match(iphone, /<LancamentoEmDestaque album=\{pagina\.maisRecente\} aoAbrir=\{abrirDisco\} aoSegurar=\{setDiscoComMenu\} \/>/);
   assert.match(iphone, /<DiscosDoArtista titulo="Albums" discos=\{discos\.albuns\}/);

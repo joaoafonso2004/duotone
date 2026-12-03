@@ -58,6 +58,7 @@ const mocks = {
     LancamentoEmDestaque: 'Latest', ParecidosDoArtista: 'Similar', PilulaDeVidro: 'GlassPill', SobreOArtista: 'About',
   },
   '../components/MusicasDoArtistaSheet': { MusicasDoArtistaSheet: 'SongsSheet' },
+  '../components/SeletorDeTexto': { SeletorDeTexto: 'TextTabs' },
   // Voltar até ao quadrado de onde abriu (24/11): aqui, o goBack de sempre.
   '../components/PaginaDoQuadrado': { useVoltarDaPagina: () => () => {}, LinhaEmCascata: ({ children }) => children },
   // Um disco abre a página do álbum (26/11, item 15 do plano de melhorias).
@@ -88,6 +89,7 @@ const mocks = {
   '../lib/ordemDoArtista': {
     detalheDaLinha: () => null, infoDe: () => null, ordenarMusicasDoArtista: lista => lista, comAnoDoCatalogo: (i) => i,
     infoDaPesquisa: () => ({ porVideo: {}, porTitulo: {} }), modosComDados: () => [],
+    OPCOES_DA_ORDEM: [{ id: 'ouvidas', label: 'Most played' }, { id: 'recentes', label: 'Newest' }],
   },
   '../lib/albunsDoArtista': { chaveDoTitulo: x => x },
   '../lib/frasesDosEstados': { FRASES_DOS_ESTADOS: { artistaSemMusicas: { titulo: 'No songs yet', corpo: "We couldn't find songs by this artist." } } },
@@ -147,8 +149,11 @@ async function main() {
   await flush();
   // Uma página só (23/10): nada de separadores, e as Top Songs com o "›".
   assert.equal(nodes(tree).filter(n => n.props?.accessibilityRole === 'tab').length, 0, 'sem separadores');
-  const topo = find(n => n.type === 'SectionHeader' && n.props.titulo === 'Top Songs');
-  assert.ok(topo, 'o título "Top Songs"');
+  const topo = find(n => n.type === 'SectionHeader' && n.props.titulo === 'Songs');
+  assert.ok(topo, 'o título "Songs" (3/12: com Newest, "Top Songs" mentia)');
+  // A ordem na mesma linha enquanto a lista chega; sem nada que ordenar, sai.
+  assert.equal(topo.props.direita?.type, 'TextTabs', 'o seletor da ordem à direita do título');
+  assert.deepEqual(topo.props.direita.props.opcoes.map((o) => o.label), ['Most played', 'Newest']);
   // A lista aparece uma vez, inteira (27/11): à espera do canal, o esqueleto.
   // As tuas antes dele eram reordenadas a seguir (o João: "tudo se altera várias vezes").
   assert.ok(!grelha(), 'sem a grelha antes do canal');
@@ -161,6 +166,7 @@ async function main() {
   const heroi = find(n => n.type === 'ArtistHero');
   assert.equal(heroi.props.fas, '5.1M fans'); assert.equal(heroi.props.tuas, '2 in your library');
   resolverPagina(page); await flush();
+  assert.equal(find(n => n.type === 'SectionHeader' && n.props.titulo === 'Songs').props.direita, undefined, 'sem nada que ordenar (o duplo do modosComDados), o seletor sai');
   const todas = ['saved-a', 'saved-b', 'more-a', 'more-b', 'more-c', 'more-d', 'more-e'];
   assert.deepEqual(ids(grelha().props.musicas), todas, 'as tuas primeiro, depois as dele, na grelha (até 12)');
   assert.ok(!find(n => n.type === 'Skeleton' || n.type === 'ShelfSkeleton'), 'chegaram: sem esqueletos');
@@ -176,7 +182,7 @@ async function main() {
   assert.deepEqual(ids(calls.at(-1)[2]), todas, 'tocar uma linha usa a mesma fila');
   // O "›" das Top Songs abre a folha com todas: tocar uma, ou todas baralhadas.
   assert.equal(folha().props.visible, false);
-  find(n => n.type === 'SectionHeader' && n.props.titulo === 'Top Songs').props.aoCarregar(); render();
+  find(n => n.type === 'SectionHeader' && n.props.titulo === 'Songs').props.aoCarregar(); render();
   assert.equal(folha().props.visible, true, 'a folha abriu');
   assert.deepEqual(ids(folha().props.musicas), todas);
   folha().props.aoTocar(more[2]); assert.deepEqual(ids(calls.at(-1)[2]), todas, 'da folha, a fila é a página toda');
