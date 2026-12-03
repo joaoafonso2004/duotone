@@ -99,7 +99,8 @@ caso('uma página por secções, sem separadores, nos dois lados', () => {
   assert.match(iphone, /<DiscosDoArtista titulo="Albums" discos=\{discos\.albuns\}/);
   assert.match(iphone, /<DiscosDoArtista titulo="Singles & EPs" discos=\{discos\.singles\} aoAbrir=\{abrirDisco\} aoSegurar=\{setDiscoComMenu\} lado=\{136\} \/>/);
   assert.match(iphone, /<ParecidosDoArtista nomes=\{vizinhanca\.parecidos\}/);
-  assert.match(iphone, /\{fas \? <SobreOArtista foto=\{capaDoArtista\} fas=\{fas\} numeros=\{numerosDoArtista\} \/> : null\}/, 'o About só com os fãs');
+  // 3/12: cada secção entra em cascata (`LinhaEmCascata`); o About é a última.
+  assert.match(iphone, /\{fas \? <LinhaEmCascata indice=\{6\}><SobreOArtista foto=\{capaDoArtista\} fas=\{fas\} numeros=\{numerosDoArtista\} \/><\/LinhaEmCascata> : null\}/, 'o About só com os fãs');
   assert.doesNotMatch(iphone, /UltimoLancamento|See all songs|setTodas/, 'iPhone: a caixa colada aos botões e o botão grande saíram');
   // Sem discografia, as músicas vão todas numa lista (23/10, a página acabava nas Top Songs).
   assert.match(iphone, /const semDiscografia = canalRespondeu && !aCarregarOutras && !pagina\?\.maisRecente && !discos\.albuns\.length && !discos\.singles\.length;/);
