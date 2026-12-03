@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquete: o cartão "Your 2026" holográfico</title>
+<!--
+  Maquete (3/12/2026): o cartão "Your 2026" da Home em WebGL, com o sombreador da story
+  (src/wrapped/historia.html): o cromo reflete um estúdio que roda com a inclinação, a
+  película iridescente muda com o ângulo, e uma faixa de luz varre o cartão. O quadrado
+  passa a ser uma imagem holográfica: uma folha de arco-íris com anéis, raios e purpurina,
+  e o símbolo da Duotone em cromo a flutuar por cima (com sombra e paralaxe).
+
+  O cartão flutua: balança sozinho devagar, inclina com o rato (PC) ou com o telemóvel
+  (iPhone, giroscópio) — e as cores andam com ele.
+-->
+<style>
+@font-face { font-family: 'Archivo'; font-weight: 100 900; font-stretch: 62% 125%; src: url('../assets/fonts/archivo-largura-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Public Sans'; font-weight: 100 900; src: url('../assets/fonts/publicsans-latin.woff2') format('woff2'); }
+:root {
+  --fundo: #060608; --painel: #0C0C10; --elevado: #14141A; --hover: #1C1C24;
+  --texto: #E9EAEE; --medio: #9DA0AA; --fraco: #84868F;
+  --linha: rgba(233,234,238,0.10); --suave: rgba(233,234,238,0.055); --metalSuave: rgba(233,234,238,0.12);
+  --ios: -apple-system, 'SF Pro Text', 'Public Sans', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--fundo); color: var(--texto); font-family: 'Public Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { padding: 32px 36px 60px; }
+h1 { font: 800 26px/1.1 'Archivo'; font-stretch: 112%; letter-spacing: -.01em; margin: 0 0 8px; }
+.notas { max-width: 880px; color: var(--medio); font-size: 14px; line-height: 1.55; margin: 0 0 18px; }
+.notas strong { color: var(--texto); font-weight: 600; }
+
+/* os controlos da maquete */
+.controlos { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 0 0 28px; }
+.grupo { display: flex; align-items: center; gap: 10px; }
+.grupo > span { font: 600 11px/1 'Public Sans'; letter-spacing: 1.2px; text-transform: uppercase; color: var(--fraco); }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--elevado); box-shadow: inset 0 0 0 1px var(--suave); }
+.seg button { border: 0; background: transparent; color: var(--medio); font: 600 13px/1 'Public Sans'; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--metalSuave); color: var(--texto); box-shadow: inset 0 0 0 1px rgba(233,234,238,.28); }
+.botao { border: 0; border-radius: 999px; padding: 9px 16px; font: 600 13px/1 'Public Sans'; cursor: pointer; background: var(--elevado); color: var(--texto); box-shadow: inset 0 0 0 1px var(--linha); }
+.botao[disabled] { opacity: .45; cursor: default; }
+#estadoGiro { color: var(--fraco); font-size: 12.5px; }
+
+.mesa { display: flex; flex-wrap: wrap; gap: 44px; align-items: flex-start; }
+.legendaMesa { font: 600 11px/1 'Public Sans'; letter-spacing: 1.2px; text-transform: uppercase; color: var(--fraco); margin: 0 0 12px; }
+
+/* ------------------------------------------------------------------ o iPhone */
+.iphone { width: 390px; height: 800px; border-radius: 54px; background: var(--fundo); position: relative; overflow: hidden;
+  box-shadow: 0 0 0 10px #15151a, 0 0 0 11px #2a2a31, 0 30px 80px rgba(0,0,0,.6); font-family: var(--ios); }
+.estado { height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 6px 32px 0 38px; font: 600 16px/1 var(--ios); }
+.estado i { display: inline-block; width: 26px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px rgba(233,234,238,.7); position: relative; }
+.estado i::after { content: ''; position: absolute; inset: 2.5px 6px 2.5px 2.5px; background: var(--texto); border-radius: 1.5px; }
+.ilha { position: absolute; left: 50%; top: 11px; width: 124px; height: 36px; margin-left: -62px; border-radius: 20px; background: #000; }
+.pesquisa { margin: 8px 20px 0; height: 40px; border-radius: 12px; background: #14141C; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: rgba(233,234,238,.52); font: 400 16px/1 var(--ios); }
+.pesquisa svg { width: 17px; height: 17px; }
+.ios-seccao { padding: 20px 20px 0; }
+
+/* o lugar não mexe (é por ele que se mede o rato); o cartão dentro dele é que flutua */
+.lugar { position: relative; perspective: 900px; }
+.cartao { position: relative; overflow: hidden; transform-style: flat; will-change: transform; background: #0a0a0e; }
+.cartao canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cartao.sem-gl { background: linear-gradient(120deg, #2a1a5e, #140d2c 45%, #08070d); }
+
+.cartao.ios { height: 180px; border-radius: 16px; }
+.ios .quadrado { position: absolute; left: 16px; top: 16px; width: 148px; height: 148px; border-radius: 10px; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.22); }
+.ios .textos { position: absolute; left: 176px; right: 16px; top: 16px; display: flex; flex-direction: column; gap: 4px; }
+.ios .rotulo { font: 600 11px/1.3 var(--ios); letter-spacing: 1.2px; text-transform: uppercase; color: rgba(255,255,255,.62); }
+.ios .titulo { font: 800 28px/1.1 var(--ios); color: #fff; white-space: nowrap; }
+.ios .legenda { font: 400 13px/1.35 var(--ios); color: rgba(255,255,255,.78); }
+
+/* o "2026" com a mesma película do quadrado: o tom anda com a inclinação (--h) */
+.cartao[data-ano-holo="1"] .ano { background: linear-gradient(100deg,
+    hsl(calc(var(--h, 0) * 1deg) 85% 80%), hsl(calc((var(--h, 0) + 70) * 1deg) 90% 76%) 45%, hsl(calc((var(--h, 0) + 150) * 1deg) 85% 82%));
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* o play de metal: o escovado roda com a luz */
+.play-metal { position: absolute; right: 16px; bottom: 16px; width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: pointer; padding: 0;
+  background: conic-gradient(from calc(200deg + var(--px, 0) * 50deg), #f4f5f7, #9a9ca3, #e9eaee, #6d6f76, #f4f5f7, #a3a5ab, #f4f5f7);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.85), inset 0 -2px 4px rgba(0,0,0,.35), 0 6px 16px rgba(0,0,0,.45);
+  display: grid; place-items: center; }
+.play-metal svg { width: 18px; height: 18px; margin-left: 3px; fill: #1d1d22; }
+
+/* a Daily mix por baixo, como está */
+.mix { height: 180px; border-radius: 16px; background: #1D1D28; position: relative; overflow: hidden; margin-top: 12px; }
+.mix .capas { position: absolute; left: 16px; top: 16px; width: 148px; height: 148px; border-radius: 10px; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; }
+.mix .capas b:nth-child(1) { background: linear-gradient(135deg, #3b3f4a, #15161b); }
+.mix .capas b:nth-child(2) { background: linear-gradient(135deg, #5a4a3a, #1f1a15); }
+.mix .capas b:nth-child(3) { background: linear-gradient(135deg, #2f4a52, #11191c); }
+.mix .capas b:nth-child(4) { background: linear-gradient(135deg, #4c3550, #1a121c); }
+.mix .textos { position: absolute; left: 176px; right: 16px; top: 16px; display: flex; flex-direction: column; gap: 4px; }
+.mix .rotulo { font: 600 11px/1.3 var(--ios); letter-spacing: 1.2px; text-transform: uppercase; color: rgba(233,234,238,.62); }
+.mix .titulo { font: 800 24px/1.1 var(--ios); }
+.mix .legenda { font: 400 13px/1.35 var(--ios); color: rgba(233,234,238,.62); }
+.prateleira { padding: 26px 20px 0; }
+.prateleira h3 { margin: 0 0 12px; font: 700 20px/1 var(--ios); }
+.prateleira .fila { display: flex; gap: 12px; }
+.prateleira .fila b { width: 120px; height: 120px; border-radius: 8px; flex: none; background: linear-gradient(135deg, #24242e, #111116); }
+
+/* ------------------------------------------------------------------ o PC */
+.janela { width: 1120px; height: 640px; border-radius: 12px; overflow: hidden; background: var(--fundo); box-shadow: 0 0 0 1px var(--linha), 0 30px 80px rgba(0,0,0,.55); display: grid; grid-template-rows: 36px 1fr; }
+.barraJanela { display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 14px; font: 600 12px/1 'Public Sans'; color: var(--medio); }
+.barraJanela .ctl { display: flex; height: 100%; }
+.barraJanela .ctl span { width: 46px; display: grid; place-items: center; color: var(--fraco); }
+.corpo { display: grid; grid-template-columns: 236px 1fr; min-height: 0; }
+.lateral { background: var(--painel); border-right: 1px solid var(--suave); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; }
+.lateral a { display: block; padding: 9px 12px; border-radius: 6px; color: var(--medio); font: 600 13.5px/1 'Public Sans'; text-decoration: none; }
+.lateral a.ativo { background: var(--metalSuave); color: var(--texto); }
+.principal { padding: 22px 28px; overflow: hidden; }
+.pilula { height: 44px; border-radius: 22px; background: var(--elevado); box-shadow: inset 0 0 0 1px var(--suave); display: flex; align-items: center; gap: 10px; padding: 0 18px; color: var(--fraco); font: 500 14px/1 'Public Sans'; max-width: 520px; margin-bottom: 24px; }
+.pilula kbd { margin-left: auto; font: 600 11px/1 'Public Sans'; color: var(--fraco); padding: 5px 7px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--linha); }
+.linhaPC { display: flex; flex-wrap: wrap; gap: 16px; }
+.cartao.pc { flex-basis: 100%; height: 164px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--suave); }
+.pc .quadrado { position: absolute; left: 16px; top: 16px; width: 132px; height: 132px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.pc .texto { position: absolute; left: 164px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.pc .rotulo { font: 600 11px/1.2 'Public Sans'; letter-spacing: 1.2px; text-transform: uppercase; color: rgba(233,234,238,.62); }
+.pc .titulo { font: 700 22px/1.15 'Archivo'; letter-spacing: -.4px; margin-top: 2px; }
+.pc .legenda { font: 400 14px/1.4 'Public Sans'; color: var(--medio); }
+.pc .assistir { align-self: flex-start; margin-top: 12px; border: 0; border-radius: 6px; padding: 9px 14px; background: var(--texto); color: var(--fundo); font: 600 13px/1 'Public Sans'; display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+.pc .assistir svg { width: 12px; height: 12px; fill: currentColor; }
+.cartaoPC { flex: 1; min-width: 300px; height: 164px; border-radius: 14px; background: var(--painel); box-shadow: inset 0 0 0 1px var(--suave); position: relative; }
+.cartaoPC .q { position: absolute; left: 16px; top: 16px; width: 132px; height: 132px; border-radius: 8px; background: linear-gradient(135deg, #2b2c33, #111115); }
+.cartaoPC .t { position: absolute; left: 164px; top: 34px; right: 16px; display: flex; flex-direction: column; gap: 4px; }
+.cartaoPC .t small { font: 600 11px/1 'Public Sans'; letter-spacing: 1.2px; text-transform: uppercase; color: var(--fraco); }
+.cartaoPC .t strong { font: 700 22px/1.15 'Archivo'; letter-spacing: -.4px; }
+.cartaoPC .t span { color: var(--medio); font-size: 14px; }
+.prateleiraPC { margin-top: 28px; }
+.prateleiraPC h3 { margin: 0 0 12px; font: 700 18px/1 'Archivo'; }
+.prateleiraPC .fila { display: flex; gap: 16px; }
+.prateleiraPC .fila b { width: 150px; height: 150px; border-radius: 8px; background: linear-gradient(135deg, #22222a, #101014); }
+
+@media (prefers-reduced-motion: reduce) { .cartao { transition: none; } }
+</style>
+</head>
+<body>
+
+<h1>O "Your 2026" holográfico</h1>
+<p class="notas">
+  O cartão da Home passa a ser <strong>WebGL, com o sombreador da story</strong>: as fitas de cromo refletem um estúdio que roda com a inclinação, e uma faixa de luz varre o cartão de tempos a tempos.
+  O quadrado passa a ser uma <strong>imagem holográfica</strong>: uma folha de arco-íris com anéis, raios e purpurina, e o símbolo da Duotone em cromo por cima, a flutuar com sombra.
+  O cartão <strong>flutua</strong>: parado balança devagar sozinho; no PC inclina com o rato, no iPhone com o telemóvel. <strong>As cores mudam com esse movimento.</strong>
+  No PC a base é metal (sem roxo) e o arco-íris fica só na luz: no quadrado e na aresta.
+</p>
+
+<div class="controlos">
+  <div class="grupo"><span>Holograma</span>
+    <div class="seg" data-grupo="holo"><button data-valor="0.55">Subtle</button><button data-valor="1" aria-pressed="true">Medium</button><button data-valor="1.45">Strong</button></div></div>
+  <div class="grupo"><span>Movimento</span>
+    <div class="seg" data-grupo="mov"><button data-valor="0.5">Subtle</button><button data-valor="1" aria-pressed="true">Normal</button><button data-valor="1.6">Strong</button></div></div>
+  <div class="grupo"><span>O "2026"</span>
+    <div class="seg" data-grupo="ano"><button data-valor="1" aria-pressed="true">Holographic</button><button data-valor="0">White</button></div></div>
+  <div class="grupo"><button class="botao" id="giro">Use the phone's motion</button><span id="estadoGiro"></span></div>
+</div>
+
+<div class="mesa">
+  <div>
+    <p class="legendaMesa">iPhone · Home</p>
+    <div class="iphone">
+      <div class="ilha"></div>
+      <div class="estado"><span>9:41</span><i></i></div>
+      <div class="pesquisa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Songs, artists, playlists</div>
+      <div class="ios-seccao">
+        <div class="lugar">
+          <div class="cartao ios" data-plataforma="ios" data-ano-holo="1">
+            <canvas></canvas>
+            <div class="quadrado"></div>
+            <div class="textos">
+              <div class="rotulo">Your year in music</div>
+              <div class="titulo">Your <span class="ano">2026</span></div>
+              <div class="legenda">Your minutes, top artists and song of the year.</div>
+            </div>
+            <button class="play-metal" aria-label="Watch your 2026"><svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z"/></svg></button>
+          </div>
+        </div>
+        <div class="mix">
+          <div class="capas"><b></b><b></b><b></b><b></b></div>
+          <div class="textos"><div class="rotulo">Your Daily mix</div><div class="titulo">Daily mix</div><div class="legenda">Isak, Playboi Carti, Ken Carson and more</div></div>
+          <button class="play-metal" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z"/></svg></button>
+        </div>
+      </div>
+      <div class="prateleira"><h3>Jump back in</h3><div class="fila"><b></b><b></b><b></b></div></div>
+    </div>
+  </div>
+
+  <div>
+    <p class="legendaMesa">Windows · Home</p>
+    <div class="janela">
+      <div class="barraJanela"><span>Duotone</span><div class="ctl"><span>—</span><span>▢</span><span>✕</span></div></div>
+      <div class="corpo">
+        <nav class="lateral"><a class="ativo">Home</a><a>Search</a><a>Library</a><a>Liked Songs</a><a>Artists</a><a>Social</a></nav>
+        <main class="principal">
+          <div class="pilula"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search<kbd>Ctrl F</kbd></div>
+          <div class="linhaPC">
+            <div class="lugar" style="flex-basis:100%">
+              <div class="cartao pc" data-plataforma="pc" data-ano-holo="1">
+                <canvas></canvas>
+                <div class="quadrado"></div>
+                <div class="texto">
+                  <div class="rotulo">Your year in music</div>
+                  <div class="titulo">Your <span class="ano">2026</span></div>
+                  <div class="legenda">Your minutes, top artists and song of the year.</div>
+                  <button class="assistir"><svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z"/></svg>Watch your 2026</button>
+                </div>
+              </div>
+            </div>
+            <div class="cartaoPC"><div class="q"></div><div class="t"><small>Continue</small><strong>Hino</strong><span>Isak · from Liked Songs</span></div></div>
+            <div class="cartaoPC"><div class="q"></div><div class="t"><small>Your Daily mix</small><strong>Daily mix</strong><span>50 songs</span></div></div>
+          </div>
+          <div class="prateleiraPC"><h3>Jump back in</h3><div class="fila"><b></b><b></b><b></b><b></b><b></b></div></div>
+        </main>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ============================================================ o sombreador (o da story, para um cartão)
+const FRAG = `#version 300 es
+precision highp float;
+out vec4 fragColor;
+uniform vec2 R;      // o canvas, em px do aparelho
+uniform float T;
+uniform vec2 P;      // a inclinação do cartão (-1..1): rato, giroscópio, ou a flutuação sozinha
+uniform vec4 Q;      // o quadrado: x, y (de baixo), largura, altura (px)
+uniform float RQ;    // raio do quadrado (px)
+uniform float RC;    // raio do cartão (px)
+uniform vec3 C1;     // o chão do estúdio (roxo no iPhone, metal no PC)
+uniform vec3 C2;     // a parede
+uniform float HOLO;  // quanto arco-íris
+uniform float SW;    // a faixa de luz que varre
+uniform float DPR;
+uniform vec4 FA;     // fitas: centro x, altura da de cima, altura da de baixo, ângulo
+uniform float XS;    // onde as fitas começam (x)
+uniform float FW;    // o passo de cada fita
+
+const vec3 HI = vec3(0.769, 0.780, 0.808);
+const vec3 LO = vec3(0.361, 0.373, 0.408);
+
+float sq(float x) { return x * x; }
+float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
+vec3 arco(float h) { return 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + h)); }
+float caixa(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
+
+// O estúdio que o cromo reflete (o da story): roda com a inclinação, e os reflexos escorregam.
+vec3 env(vec3 r) {
+  vec3 q = r;
+  q.xz = rot(q.xz, P.x * 0.55);
+  q.yz = rot(q.yz, -0.38 - P.y * 0.4);
+  float y = q.y, x = q.x;
+  vec3 c = mix(vec3(0.03, 0.031, 0.04), LO * 0.6, ss(-0.15, 0.25, y));
+  c = mix(c, HI, ss(0.2, 0.85, y));
+  c = mix(c, vec3(1.04), ss(0.84, 1.0, y));
+  c *= 1.0 - 0.8 * exp(-sq((y - 0.06) * 10.0));
+  c += C1 * 1.2 * ss(0.0, -0.7, y);
+  c += C2 * 0.8 * ss(0.3, 0.95, -x) * ss(-0.5, 0.3, y);
+  c += vec3(0.95) * ss(0.09, 0.0, abs(x - 0.6)) * ss(-0.25, 0.15, y);
+  c += vec3(0.5) * ss(0.05, 0.0, abs(x + 0.4)) * ss(-0.1, 0.35, y);
+  return c;
+}
+
+vec3 metal(vec3 n, float id, float irid) {
+  n = normalize(n);
+  vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
+  vec3 c = env(r);
+  vec3 L = normalize(vec3(P.x * 0.9 - 0.2, P.y * 0.9 + 0.4, 0.8));
+  float sp = max(dot(r, L), 0.0);
+  c += vec3(1.0, 0.985, 0.97) * (pow(sp, 90.0) * 1.7 + pow(sp, 7.0) * 0.16);
+  float g = clamp(1.0 - n.z, 0.0, 1.0);
+  vec3 film = arco(g * 1.3 + id * 0.25 + T * 0.03 + P.x * 0.35 - P.y * 0.25);
+  c = mix(c, c * (0.35 + film * 1.4), irid * ss(0.0, 0.75, g));
+  return c;
+}
+
+// As fitas de cromo (as da abertura da story), a espreitar pelas bordas.
+void fitas(inout vec3 col, vec2 p, vec2 c, float ang, float amp, float fq, float sp, float ph, float n) {
+  float w = FW;
+  vec2 q = rot(p - c, -ang);
+  float t = T * sp + ph;
+  float a1 = q.x * fq + t, a2 = q.x * fq * 1.9 - t * 1.3 + 1.7;
+  float yc = amp * (sin(a1) + 0.45 * sin(a2));
+  float dy = amp * fq * (cos(a1) + 0.855 * cos(a2));
+  float k = inversesqrt(1.0 + dy * dy);
+  float d = (q.y - yc) * k;
+  float s = d / w + n * 0.5;
+  float aa = fwidth(s) * 1.2;
+  float id = floor(s);
+  float u = fract(s) * 2.0 - 1.0;
+  float ww = 0.78;
+  float uu = u / ww;
+  float e = aa * 2.0 / ww + 1e-4;
+  float a = 1.0 - ss(1.0 - e, 1.0, abs(uu));
+  uu = clamp(uu, -1.0, 1.0);
+  float ins = step(0.0, s) * (1.0 - step(n, s));
+  float vis = ss(XS - 0.08, XS + 0.08, p.x);
+  a *= ins * vis;
+  float od = max(max(-s, s - n), 0.0) * w;
+  col += C1 * 0.18 * exp(-od * 16.0) * vis * (1.0 - a);
+  vec2 dir = rot(vec2(-dy, 1.0) * k, ang);
+  vec3 nn = vec3(dir * uu, sqrt(max(0.0, 1.0 - uu * uu)));
+  col = mix(col, metal(nn, id, 0.4), a);
+}
+
+// O símbolo da Duotone (medido no assets/icon.png, como na story): duas luas.
+float lua(vec2 q, out vec2 g) {
+  vec2 a = q - vec2(-0.392, 0.0); float la = length(a);
+  vec2 b = q - vec2(0.643, 0.0); float lb = length(b);
+  float d1 = la - 1.0, d2 = 1.067 - lb, d3 = q.x + 0.014;
+  float d = max(max(d1, d2), d3);
+  g = d == d1 ? a / max(la, 1e-4) : (d == d2 ? -b / max(lb, 1e-4) : vec2(1.0, 0.0));
+  return d;
+}
+float simboloD(vec2 q0) {
+  vec2 g;
+  float d0 = lua(q0, g);
+  float d1 = lua(vec2(-q0.x, q0.y), g);
+  return min(d0, d1);
+}
+
+// A imagem holográfica: a folha de arco-íris e o símbolo em cromo a flutuar por cima.
+void holograma(inout vec3 col, vec2 fc) {
+  vec2 c = Q.xy + Q.zw * 0.5;
+  float sd = caixa(fc - c, Q.zw * 0.5, RQ);
+  vec2 uv = (fc - Q.xy) / Q.zw;
+  vec2 q = uv * 2.0 - 1.0;
+  // A cor da luz depende do ângulo: é o que faz o arco-íris andar com a inclinação.
+  float h0 = P.x * 0.85 - P.y * 0.6 + T * 0.012;
+  if (sd > 0.0) {
+    // a luz da folha a cair no cartão à volta
+    col += arco(h0 + 0.2) * 0.10 * HOLO * exp(-sd / (16.0 * DPR));
+    return;
+  }
+  float r = length(q), an = atan(q.y, q.x);
+  float h = h0 + uv.x * 0.55 + uv.y * 0.35 + 0.05 * sin(an * 12.0 + r * 5.0) + 0.04 * sin(r * 58.0 - P.x * 6.0);
+  vec3 rb = arco(h);
+  // a faixa onde a luz bate na folha: corre pela diagonal quando se inclina
+  float banda = exp(-sq((dot(q, vec2(0.86, 0.5)) - (P.x * 1.3 - P.y * 0.9)) * 2.3));
+  vec3 prata = mix(vec3(0.30, 0.31, 0.34), vec3(0.62, 0.63, 0.67), uv.y);
+  // anéis e raios gravados (um holograma de autocolante)
+  float aneis = 0.5 + 0.5 * cos(r * 62.0 - P.x * 8.0 + P.y * 5.0);
+  float raios = 0.5 + 0.5 * cos(an * 28.0 + P.x * 2.5);
+  float relevo = mix(0.82, 1.12, aneis * 0.55 + raios * 0.45);
+  vec3 folha = prata * (0.42 + 0.4 * banda) + rb * (0.1 + 0.95 * banda) * HOLO;
+  folha *= relevo;
+  folha += vec3(1.0) * pow(banda, 8.0) * 0.28;
+  // purpurina: cada grão acende quando o ângulo lhe acerta
+  vec2 cel = floor(fc / (2.6 * DPR));
+  float g1 = hash(cel), g2 = hash(cel + 17.3);
+  float acende = pow(max(0.0, sin(g2 * 60.0 + P.x * 13.0 - P.y * 10.0 + T * 0.7)), 34.0);
+  folha += step(0.9, g1) * acende * (0.5 + 0.9 * banda) * mix(vec3(1.0), arco(g2 + h), 0.55) * 1.3 * HOLO;
+
+  // o símbolo flutua por cima: sobe para o lado da inclinação, e a sombra foge para o outro
+  float rr = Q.z * 0.2;
+  vec2 leva = vec2(P.x, P.y) * 3.0 * DPR;
+  float dS = simboloD((fc - c + leva * 1.3 + vec2(0.0, 4.0 * DPR)) / rr);
+  folha *= 1.0 - 0.6 * (1.0 - ss(-0.05, 0.45, dS));
+  float dL = simboloD((fc - c - leva) / rr);
+  folha *= 1.0 - 0.75 * ss(0.09, 0.0, dL) * step(0.0, dL);
+  for (int k = 0; k < 2; k++) {
+    float lado = k == 0 ? 1.0 : -1.0;
+    vec2 q0 = (fc - c - leva) / rr;
+    vec2 qq = vec2(q0.x * lado, q0.y);
+    vec2 g; float d = lua(qq, g);
+    g.x *= lado;
+    float fw = fwidth(d);
+    float a = 1.0 - ss(-fw, fw, d);
+    float bev = ss(-0.14, 0.0, d);
+    vec3 n = normalize(vec3(g * bev * 1.8 + vec2(-P.x, -P.y) * 0.12, 1.0));
+    vec3 tom = k == 0 ? mix(vec3(0.36, 0.37, 0.41), vec3(0.63, 0.64, 0.68), ss(-1.4, 0.0, q0.x))
+                      : mix(vec3(0.70, 0.71, 0.74), vec3(0.83, 0.84, 0.86), ss(0.0, 1.4, q0.x));
+    vec3 face = tom * 0.3 + metal(n, float(k), 0.7) * 0.72;
+    face += rb * 0.12 * HOLO * (0.3 + banda);
+    face += vec3(1.0) * exp(-sq((q0.x * 0.45 + q0.y * 0.3 - P.x * 0.9 + P.y * 0.4) * 2.2)) * 0.2;
+    folha = mix(folha, face, a);
+  }
+  // a aresta do quadrado apanha a luz
+  folha = mix(folha, folha * 1.35 + 0.06, ss(-2.5 * DPR, -0.4 * DPR, sd) * 0.6);
+  float aq = 1.0 - ss(-0.8 * DPR, 0.4 * DPR, sd);
+  col = mix(col, folha, aq);
+}
+
+void main() {
+  vec2 fc = gl_FragCoord.xy;
+  vec2 p = (fc - 0.5 * R) / R.y;
+  float asp = R.x / R.y;
+  vec3 col = vec3(0.024, 0.024, 0.031);
+  col += C1 * 0.16 * ss(1.1, 0.0, length(p - vec2(-0.35 * asp + P.x * 0.15, 0.35 + P.y * 0.1)));
+  col += C2 * 0.07 * ss(1.0, 0.0, length(p - vec2(0.42 * asp, -0.45)));
+  fitas(col, p, vec2(FA.x, FA.y), -FA.w, 0.016, 7.0, 0.35, 0.0, 5.0);
+  fitas(col, p, vec2(FA.x, FA.z), FA.w, 0.02, 5.5, -0.3, 2.0, 4.0);
+  holograma(col, fc);
+  // a aresta do cartão: um fio de arco-íris que muda com o ângulo
+  float dC = caixa(fc - 0.5 * R, 0.5 * R, RC);
+  float fio = exp(-abs(dC + 1.0 * DPR) / (0.9 * DPR));
+  col += arco(p.x * 0.25 + p.y * 0.4 + P.x * 0.7 - P.y * 0.5) * fio * 0.38 * HOLO;
+  // a faixa de luz que varre (como a da story ao mudar de página)
+  col += exp(-sq((p.x * 0.55 + p.y - SW) * 6.0)) * 0.16;
+  col *= 1.0 - 0.22 * ss(0.5, 1.3, length(p * vec2(1.0 / max(asp, 1.0) * 1.6, 1.0)));
+  col += (hash(fc + fract(T * 7.13) * 311.0) - 0.5) * 0.035;
+  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+
+const VERT = '#version 300 es\nin vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const NOMES = ['R', 'T', 'P', 'Q', 'RQ', 'RC', 'C1', 'C2', 'HOLO', 'SW', 'DPR', 'FA', 'XS', 'FW'];
+const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const opcoes = { holo: 1, mov: 1, ano: 1 };
+
+function montar(cartao) {
+  const cv = cartao.querySelector('canvas');
+  const gl = cv.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false });
+  if (!gl) { cartao.classList.add('sem-gl'); cv.remove(); return null; }
+  const sh = (tipo, src) => {
+    const s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'a');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = {};
+  NOMES.forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+  const pc = cartao.dataset.plataforma === 'pc';
+  return {
+    cartao, cv, gl, U, pc, lugar: cartao.parentElement, quadrado: cartao.querySelector('.quadrado'),
+    P: [0, 0], alvo: [0, 0], ultimoRato: -1e9, semente: pc ? 1.7 : 0, sw: -9, swT0: performance.now() + (pc ? 900 : 300),
+    C1: pc ? [0.30, 0.31, 0.34] : hex('#8B5CF6'), C2: pc ? [0.22, 0.23, 0.26] : hex('#EC4899'), visivel: true,
+  };
+}
+
+const cartoes = [...document.querySelectorAll('.cartao')].map(montar).filter(Boolean);
+
+// O rato (PC) ou o dedo: a inclinação segue a posição sobre o cartão, como o brilho da Home do PC.
+for (const c of cartoes) {
+  const zona = c.lugar.closest('.iphone, .janela') ?? c.lugar;
+  zona.addEventListener('pointermove', (e) => {
+    const r = c.lugar.getBoundingClientRect();
+    const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+    const ny = -(((e.clientY - r.top) / r.height) * 2 - 1);
+    // longe do cartão, a força cai: o cartão só "olha" para o rato quando ele anda perto
+    const perto = Math.max(0, 1 - Math.max(0, Math.hypot(nx * 0.6, ny * 0.35) - 0.9));
+    c.alvo[0] = Math.max(-1, Math.min(1, nx)) * perto;
+    c.alvo[1] = Math.max(-1, Math.min(1, ny)) * perto;
+    c.ultimoRato = performance.now();
+  });
+  zona.addEventListener('pointerleave', () => { c.ultimoRato = performance.now() - 1200; });
+}
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    const c = cartoes.find((x) => x.lugar === e.target); if (c) c.visivel = e.isIntersecting;
+  }));
+  cartoes.forEach((c) => io.observe(c.lugar));
+}
+
+// O giroscópio (no iPhone): a inclinação do telemóvel, a partir de como se segurava ao ligar.
+let giro = null;
+const botaoGiro = document.getElementById('giro');
+const estadoGiro = document.getElementById('estadoGiro');
+if (!('DeviceOrientationEvent' in window)) { botaoGiro.disabled = true; estadoGiro.textContent = 'Sem giroscópio neste aparelho: abre no iPhone.'; }
+botaoGiro.addEventListener('click', async () => {
+  try {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const r = await DeviceOrientationEvent.requestPermission();
+      if (r !== 'granted') { estadoGiro.textContent = 'Sem autorização.'; return; }
+    }
+  } catch { estadoGiro.textContent = 'O iOS só deixa por https.'; return; }
+  let base = null;
+  window.addEventListener('deviceorientation', (e) => {
+    if (e.beta == null || e.gamma == null) return;
+    if (!base) base = { b: e.beta, g: e.gamma };
+    giro = [Math.max(-1, Math.min(1, (e.gamma - base.g) / 22)), Math.max(-1, Math.min(1, -(e.beta - base.b) / 22))];
+  });
+  estadoGiro.textContent = 'Ligado: inclina o telemóvel.';
+  botaoGiro.disabled = true;
+});
+
+// Os controlos da maquete.
+document.querySelectorAll('.seg').forEach((seg) => seg.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  opcoes[seg.dataset.grupo] = Number(b.dataset.valor);
+  if (seg.dataset.grupo === 'ano') cartoes.forEach((c) => { c.cartao.dataset.anoHolo = b.dataset.valor; });
+}));
+
+function medir(c) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = c.cartao.clientWidth, h = c.cartao.clientHeight;
+  const W = Math.round(w * dpr), H = Math.round(h * dpr);
+  if (c.cv.width !== W || c.cv.height !== H) { c.cv.width = W; c.cv.height = H; }
+  const q = c.quadrado;
+  const raioQ = parseFloat(getComputedStyle(q).borderTopLeftRadius) || 8;
+  const raioC = parseFloat(getComputedStyle(c.cartao).borderTopLeftRadius) || 14;
+  return { dpr, W, H, w, h, Q: [q.offsetLeft * dpr, (h - q.offsetTop - q.offsetHeight) * dpr, q.offsetWidth * dpr, q.offsetHeight * dpr], raioQ: raioQ * dpr, raioC: raioC * dpr };
+}
+
+const easeOut = (k) => 1 - Math.pow(1 - k, 3);
+let antes = performance.now();
+const t0 = antes;
+function ciclo(agora) {
+  const dt = Math.min(0.05, (agora - antes) / 1000); antes = agora;
+  const t = (agora - t0) / 1000;
+  for (const c of cartoes) {
+    // de onde vem a inclinação: o rato (até 2 s depois de parar), o giroscópio, ou a flutuação sozinha
+    let alvo = c.alvo;
+    if (agora - c.ultimoRato > 2000) {
+      if (giro) alvo = giro;
+      else {
+        const amp = reduz ? 0.15 : 1;
+        alvo = [0.5 * amp * Math.sin(t * 0.37 + c.semente), 0.32 * amp * Math.cos(t * 0.29 + c.semente * 1.3)];
+      }
+    }
+    c.P[0] += (alvo[0] - c.P[0]) * Math.min(1, dt * 4);
+    c.P[1] += (alvo[1] - c.P[1]) * Math.min(1, dt * 4);
+    if (!c.visivel) continue;
+
+    // o cartão flutua: inclina com P e sobe e desce devagar
+    const mov = opcoes.mov * (c.pc ? 0.45 : 1);
+    const bob = reduz ? 0 : Math.sin(t * 1.15 + c.semente) * 2.2 * opcoes.mov;
+    const rx = c.P[1] * 6 * mov, ry = c.P[0] * 8 * mov;
+    c.cartao.style.transform = `translateY(${bob.toFixed(2)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    c.cartao.style.boxShadow = `${(-c.P[0] * 10 * mov).toFixed(1)}px ${(14 + c.P[1] * 8 * mov - bob).toFixed(1)}px 36px rgba(0,0,0,.55)` + (c.pc ? ', inset 0 0 0 1px rgba(233,234,238,.055)' : '');
+    c.cartao.style.setProperty('--h', ((c.P[0] * 0.85 - c.P[1] * 0.6 + t * 0.012) * 360).toFixed(1));
+    c.cartao.style.setProperty('--px', c.P[0].toFixed(3));
+
+    // a faixa de luz: ao chegar, e depois de 7 em 7 s
+    const m = medir(c);
+    const asp = m.w / m.h;
+    const ext = asp * 0.3 + 0.75;
+    if (agora >= c.swT0) {
+      const k = (agora - c.swT0) / 1400;
+      if (k >= 1) { c.swT0 = agora + 7000; c.sw = -9; } else c.sw = -ext + 2 * ext * easeOut(k);
+    }
+
+    const { gl, U } = c;
+    gl.viewport(0, 0, m.W, m.H);
+    gl.uniform2f(U.R, m.W, m.H);
+    gl.uniform1f(U.T, t);
+    gl.uniform2f(U.P, c.P[0], c.P[1]);
+    gl.uniform4f(U.Q, ...m.Q);
+    gl.uniform1f(U.RQ, m.raioQ);
+    gl.uniform1f(U.RC, m.raioC);
+    gl.uniform3fv(U.C1, c.C1);
+    gl.uniform3fv(U.C2, c.C2);
+    gl.uniform1f(U.HOLO, opcoes.holo);
+    gl.uniform1f(U.SW, c.sw);
+    gl.uniform1f(U.DPR, m.dpr);
+    // as fitas: no iPhone a partir do texto, a espreitar no canto de cima e no de baixo; no PC, na metade da direita
+    if (c.pc) {
+      gl.uniform4f(U.FA, asp * 0.3, 0.36, -0.4, 0.1);
+      gl.uniform1f(U.XS, asp * 0.06);
+      gl.uniform1f(U.FW, 0.05);
+    } else {
+      gl.uniform4f(U.FA, asp * 0.22, 0.6, -0.5, 0.14);
+      gl.uniform1f(U.XS, -0.05);
+      gl.uniform1f(U.FW, 0.05);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  requestAnimationFrame(ciclo);
+}
+requestAnimationFrame(ciclo);
+</script>
+</body>
+</html>
