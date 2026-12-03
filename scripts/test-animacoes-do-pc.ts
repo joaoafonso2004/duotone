@@ -484,9 +484,10 @@ caso('um menu aberto pelo rato não deixa o contorno do teclado no cartão onde 
 });
 caso('as prateleiras param no começo de um cartão: setas, arrasto e trackpad', () => {
   const ui = emLf('src/desktop/ui.web.tsx');
-  assert.match(ui, /el\.scrollTo\(\{ left: alvo, behavior: rolarSuave\(\) \? 'smooth' : 'auto' \}\);/, 'as setas');
+  // 3/12: `el.scroll`, não `el.scrollTo` (o react-native-web troca o deste nó pelo dele, que ignora o left).
+  assert.match(ui, /el\.scroll\(\{ left: alvo, behavior: rolarSuave\(\) \? 'smooth' : 'auto' \}\);/, 'as setas');
   assert.ok(!/el\.scrollBy\(/.test(ui), 'já não andam um salto qualquer');
-  assert.match(ui, /el\.scrollTo\(\{ left: pertoDe\(paragensDaPrateleira\(el\), el\.scrollLeft\), behavior:/, 'o largar de um arrasto');
+  assert.match(ui, /el\.scroll\(\{ left: pertoDe\(paragensDaPrateleira\(el\), el\.scrollLeft\), behavior:/, 'o largar de um arrasto');
   assert.match(ui, /if \(!arrastou\.current\) el\.style\.scrollSnapType = 'none';/, 'a arrastar, segue o rato');
   assert.match(CASCA_LF, /\[data-carrossel\]\{ scroll-snap-type: x mandatory; \}\n\s*\[data-carrossel\] > div > \*\{ scroll-snap-align: start; \}/, 'o trackpad e a roda');
 });
