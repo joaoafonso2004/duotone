@@ -396,6 +396,7 @@ const TESTES = [
   'scripts/test-versao-coerente.mjs',
   `${TS} scripts/test-migracoes.ts`,
   `${TS} scripts/test-alarme-da-extracao.ts`,
+  `${TS} scripts/test-setas-e-volume-do-pc.ts`,
   `${TS} scripts/test-selo-do-perfil.ts`,
   `${TS} scripts/test-deslizar-para-a-fila.ts`,
   `${TS} scripts/test-pesquisa-por-tipo.ts`,
