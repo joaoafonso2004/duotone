@@ -1108,6 +1108,7 @@ window.historia = {
     else if (c === 'anterior') ir(idx - 1);
     else if (c === 'pausa') alternarPausa();
     else if (c === 'fim') ir(PAGINAS.length - 1);
+    else if (c === 'comecar') comecar();
   },
   listaGuardada(ok) {
     const b = document.getElementById('guardarLista');
@@ -1338,7 +1339,7 @@ function ciclo(agora) {
   st.P[1] += (alvoP[1] - st.P[1]) * Math.min(1, dt * 4);
   ecra.style.setProperty('--px', st.P[0].toFixed(3));
   ecra.style.setProperty('--py', st.P[1].toFixed(3));
-  if (!parado && !segurar && !aEsperar && !ocupado && idx < PAGINAS.length - 1) {
+  if (!parado && !segurar && !aEsperar && !ocupado && !aComecar && idx < PAGINAS.length - 1) {
     decorrido += dt * 1000;
     if (decorrido >= dur) ir(idx + 1);
   }
@@ -1350,8 +1351,18 @@ function ciclo(agora) {
 
 medir();
 montar(0);
-swT0 = performance.now();
-animarIN(1, 1600, easeOut, null);
+// A passagem da app (3/12): com "aguardar", a página fica às escuras (o fundo da
+// abertura, sem as fitas nem o símbolo) até a app mandar "comecar", quando a tapa
+// já se abriu. Assim a abertura começa à vista, e o relógio da primeira página também.
+let aComecar = !!A.aguardar;
+function comecar() {
+  if (!aComecar) return;
+  aComecar = false;
+  decorrido = 0;
+  swT0 = performance.now();
+  animarIN(1, 1600, easeOut, null);
+}
+if (!aComecar) { swT0 = performance.now(); animarIN(1, 1600, easeOut, null); }
 requestAnimationFrame(ciclo);
 enviar({ tipo: 'pronta' });
 </script>

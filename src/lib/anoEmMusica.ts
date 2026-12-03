@@ -53,6 +53,8 @@ export interface DadosDoAno {
   lista: boolean;
   modo: 'telefone' | 'pc';
   margens: { topo: number; baixo: number } | null;
+  /** A página espera às escuras pelo "comecar" da passagem (3/12, PassagemDaHistoria). */
+  aguardar?: boolean;
 }
 
 export interface AnoEmMusica {
