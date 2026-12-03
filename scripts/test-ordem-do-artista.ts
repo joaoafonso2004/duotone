@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  detalheDaLinha, infoDaPesquisa, infoDasMusicas, infoDe, lerIdade, lerReproducoes, modosComDados, ordenarMusicasDoArtista,
+  comAnoDoCatalogo, detalheDaLinha, infoDaPesquisa, infoDasMusicas, infoDe, lerIdade, lerReproducoes, modosComDados, ordenarMusicasDoArtista,
   textoDasReproducoes,
 } from '../src/lib/ordemDoArtista.ts';
 import { chaveDoTitulo, lerAlbunsDoCanal, lerMusicasDoCanal } from '../src/lib/albunsDoArtista.ts';
@@ -14,6 +14,22 @@ assert.equal(lerReproducoes('472M plays'), 472_000_000);
 assert.equal(lerReproducoes('57K plays'), 57_000);
 assert.equal(lerReproducoes('1,234 plays'), 1234);
 assert.equal(lerReproducoes('950 views'), 950);
+// 3/12: o singular e o "No views" (davam null, e a música ia para o fim).
+assert.equal(lerReproducoes('1 view'), 1);
+assert.equal(lerReproducoes('1 play'), 1);
+assert.equal(lerReproducoes('No views'), 0);
+assert.equal(lerReproducoes('2.6B views'), 2_600_000_000);
+// O caso do ecrã (3/12): a união por uma ordem só; as sem número no fim, nunca no meio.
+{
+  const vistas: Record<string, number | null> = { tua1: 40_000, tua2: null, dele1: 2_600_000_000, dele2: 900_000, tua3: 12_000_000 };
+  const ordem = ordenarMusicasDoArtista(Object.keys(vistas), 'ouvidas', (k) => ({ reproducoes: vistas[k]!, ano: null }));
+  assert.deepEqual(ordem, ['dele1', 'tua3', 'dele2', 'tua1', 'tua2']);
+}
+// Sem ano na página, o do catálogo; o da página ganha.
+assert.deepEqual(comAnoDoCatalogo(null, 2019), { reproducoes: null, ano: 2019 });
+assert.deepEqual(comAnoDoCatalogo({ reproducoes: 5, ano: 2020 }, 2019), { reproducoes: 5, ano: 2020 });
+assert.deepEqual(comAnoDoCatalogo({ reproducoes: 5, ano: null }, 2019), { reproducoes: 5, ano: 2019 });
+assert.equal(comAnoDoCatalogo(null, null), null);
 assert.equal(lerReproducoes('Album'), null);
 assert.equal(lerReproducoes(null), null);
 assert.equal(textoDasReproducoes(2_400_000_000), '2.4B plays');

@@ -79,14 +79,14 @@ const mocks = {
   }) },
   '../components/TrackActionsSheet': { TrackActionsSheet: 'Actions' }, '../components/TrackRow': { TrackRow: 'TrackRow' },
   '../components/YtPlaylistRecommendationSheet': { YtPlaylistRecommendationSheet: 'AlbumSheet' }, '../components/ShareFriendSheet': { ShareFriendSheet: 'Share' },
-  '../state/catalogoDeFaixas': { comCatalogo: x => x }, '../api/library': { getLibrary: async () => library },
+  '../state/catalogoDeFaixas': { comCatalogo: x => x, anoDoCatalogoDe: () => null, useCatalogoDeFaixas: (sel) => sel({ versao: 0 }) }, '../api/library': { getLibrary: async () => library },
   '../lib/cacheDaBiblioteca': { lerFaixas: async read => read() }, '../api/catalogo': { fotoDoArtista: async () => 'catalogo.jpg', fotoJaConhecida: () => undefined },
   '../api/albunsDoArtista': { paginaDoArtista: () => paginaPromise }, '../api/search': { pesquisarMusica: async () => ({ faixas: more, continuacao: null, detalhes: {} }) },
   '../state/artistasFavoritos': { useArtistasFavoritos: Object.assign(selector => selector({ chaves: new Set(), alternar() {} }), { getState: () => ({ carregar: async () => {} }) }) },
   '../state/novosLancamentos': { marcarArtistaAberto() {} },
   // A ordem tem o seu teste (test-ordem-do-artista.ts): aqui fica a da lista.
   '../lib/ordemDoArtista': {
-    detalheDaLinha: () => null, infoDe: () => null, ordenarMusicasDoArtista: lista => lista,
+    detalheDaLinha: () => null, infoDe: () => null, ordenarMusicasDoArtista: lista => lista, comAnoDoCatalogo: (i) => i,
     infoDaPesquisa: () => ({ porVideo: {}, porTitulo: {} }), modosComDados: () => [],
   },
   '../lib/albunsDoArtista': { chaveDoTitulo: x => x },

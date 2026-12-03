@@ -12,6 +12,7 @@ import { MusicasDoArtistaSheet } from '../components/MusicasDoArtistaSheet';
 import { LinhaEmCascata, useVoltarDaPagina } from '../components/PaginaDoQuadrado';
 import { useVizinhancaDoArtista } from '../hooks/useVizinhancaDoArtista';
 import { gruposDaBiblioteca } from '../state/gruposDaBiblioteca';
+import { anoDoCatalogoDe, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
@@ -40,8 +41,8 @@ import { MINI_PLAYER_HEIGHT, spacing } from '../theme';
 import { marcarArtistaAberto } from '../state/novosLancamentos';
 import { hapticSelection } from '../lib/haptics';
 import { chaveDeArtista, displayArtist, eDoArtista, tituloDaFaixa } from '../lib/artistName';
-import { detalheDaLinha, infoDaPesquisa, infoDe, modosComDados, ordenarMusicasDoArtista } from '../lib/ordemDoArtista';
-import { discografia, fasDoArtista, legendaDoDisco, metaDoAlbum, musicasAVista, musicasDoArtista, MUSICAS_NA_GRELHA, tuasPrimeiro } from '../lib/musicasDoArtista';
+import { comAnoDoCatalogo, detalheDaLinha, infoDaPesquisa, infoDe, modosComDados, ordenarMusicasDoArtista } from '../lib/ordemDoArtista';
+import { discografia, fasDoArtista, legendaDoDisco, metaDoAlbum, musicasAVista, musicasDoArtista, MUSICAS_NA_GRELHA } from '../lib/musicasDoArtista';
 import { chaveDoTitulo } from '../lib/albunsDoArtista';
 import { getOrdemDoArtista, setOrdemDoArtista, type OrdemDoArtista } from '../lib/prefs';
 import { useAuth } from '../state/auth';
@@ -199,8 +200,12 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   const infoDaBusca = useMemo(() => (doCanal ? null : infoDaPesquisa(ytTracks.map((t) => ({
     videoId: t.sourceId, titulo: tituloDaFaixa(t), ...detalhesDaPesquisa[t.sourceId],
   })), chaveDoTitulo)), [doCanal, ytTracks, detalhesDaPesquisa]);
-  const infoDaFaixa = useCallback((t: Track) => (pagina ? infoDe(pagina.info, t.sourceId, tituloDaFaixa(t), chaveDoTitulo) : null)
-    ?? (infoDaBusca ? infoDe(infoDaBusca, t.sourceId, tituloDaFaixa(t), chaveDoTitulo) : null), [pagina, infoDaBusca]);
+  // Sem ano na página do canal, o do catálogo (3/12, `comAnoDoCatalogo`).
+  const versaoDoCatalogo = useCatalogoDeFaixas((s) => s.versao);
+  const infoDaFaixa = useCallback((t: Track) => comAnoDoCatalogo((pagina ? infoDe(pagina.info, t.sourceId, tituloDaFaixa(t), chaveDoTitulo) : null)
+    ?? (infoDaBusca ? infoDe(infoDaBusca, t.sourceId, tituloDaFaixa(t), chaveDoTitulo) : null), anoDoCatalogoDe(t)),
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a versão do catálogo muda o ano que o `anoDoCatalogoDe` lê
+  [pagina, infoDaBusca, versaoDoCatalogo]);
   const ordenar = useCallback((lista: Track[]) => (type === 'artist' ? ordenarMusicasDoArtista(lista, ordem, infoDaFaixa) : lista),
     [type, ordem, infoDaFaixa]);
   const otherTracks = useMemo(() => {
@@ -215,12 +220,11 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // fonte certa responder: a pesquisa pelo nome chega antes do canal, e
   // mostrá-la para a trocar a seguir mudava a lista debaixo do dedo.
   // A mesma música do single e do álbum entra uma vez (30/11, `tituloDe`).
-  // As tuas em cima (1/12, o B1, como no PC): as gostadas e as das tuas playlists.
-  const musicas = useMemo(() => {
-    const tuas = new Set(tracks.map((t) => `${t.source}:${t.sourceId}`));
-    return tuasPrimeiro(ordenar(musicasDoArtista(tracks, aCarregarOutras ? [] : otherTracks, (t) => tituloDaFaixa(t))),
-      (t) => tuas.has(`${t.source}:${t.sourceId}`));
-  }, [tracks, otherTracks, aCarregarOutras, ordenar]);
+  // Uma ordem só, para a lista toda (3/12, como no PC): as tuas em cima (1/12) partiam o
+  // "Most played" e o "Newest" em dois. O coração marca as tuas; as sem número no fim.
+  const musicas = useMemo(
+    () => ordenar(musicasDoArtista(tracks, aCarregarOutras ? [] : otherTracks, (t) => tituloDaFaixa(t))),
+    [tracks, otherTracks, aCarregarOutras, ordenar]);
   // O botão só aparece quando muda alguma coisa na lista (ou ainda a chegar).
   const mostrarOrdem = type === 'artist' && (aCarregarOutras
     || modosComDados(musicas, infoDaFaixa).length > 0);

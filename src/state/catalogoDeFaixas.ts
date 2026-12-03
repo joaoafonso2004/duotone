@@ -180,6 +180,12 @@ export function anoDaFaixa(faixa: Track | null | undefined): number | null {
  * remix guardado no lugar da original não se mostra (nem o ano nem o género
  * dele). A faixa fica como se adivinhou, que era o que acontecia sem catálogo.
  */
+/** O ano do álbum que o catálogo deu à faixa, ou `null` (3/12, o "Newest" da página do artista). */
+export function anoDoCatalogoDe(faixa: Track): number | null {
+  const ano = achadoDe(faixa)?.ano;
+  return typeof ano === 'number' && ano > 0 ? ano : null;
+}
+
 /** O artista que o catálogo deu à faixa, ou `null` (3/12, o leitor dos artistas que contam). */
 export function artistaDoCatalogoDe(faixa: Track): string | null {
   return achadoDe(faixa)?.artista || null;

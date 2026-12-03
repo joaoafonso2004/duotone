@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   discografia, fasDoArtista, legendaDoDisco, metaDoAlbum, metaDoArtista, musicasAVista, musicasDoArtista,
-  MUSICAS_A_VISTA, MUSICAS_NA_GRELHA, parecidosAVista, tituloParaComparar, tuasPrimeiro,
+  MUSICAS_A_VISTA, MUSICAS_NA_GRELHA, parecidosAVista, tituloParaComparar,
 } from '../src/lib/musicasDoArtista.ts';
 import { ordenarMusicasDoArtista } from '../src/lib/ordemDoArtista.ts';
 
@@ -241,19 +241,18 @@ caso('as duas páginas dão o título ao juntar (PC e iPhone)', () => {
   assert.match(ler('src/screens/LibraryGroupScreen.tsx'), /musicasDoArtista\(tracks, aCarregarOutras \? \[\] : otherTracks, \(t\) => tituloDaFaixa\(t\)\)/);
 });
 
-caso('as tuas em cima, e depois o resto, cada grupo pela ordem escolhida (1/12, o B1)', () => {
-  // O João: "abrir a página normal do artista, os que já tens em playlist ou favoritos em cima e depois o resto".
-  const lista = ['a', 'B', 'c', 'D', 'e'];
-  const tuas = new Set(['B', 'D']);
-  assert.deepEqual(tuasPrimeiro(lista, (t) => tuas.has(t)), ['B', 'D', 'a', 'c', 'e']);
-  assert.deepEqual(tuasPrimeiro(lista, () => false), lista, 'sem tuas, a ordem de sempre');
-  assert.deepEqual(tuasPrimeiro([] as string[], () => true), []);
+caso('uma ordem só para a lista toda (3/12; as tuas em cima, de 1/12, partiam a ordem em duas)', () => {
+  // O João: "algumas com views mais altas abaixo das views mais baixas".
   const lerFicheiro = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const pc = lerFicheiro('src/desktop/paginas/BibliotecaPages.web.tsx');
-  assert.match(pc, /const musicas = useMemo\(\(\) => tuasPrimeiro\(\n\s*ordenarMusicasDoArtista\(musicasDoArtista\(tracks,/, 'o PC ordena e põe as tuas em cima');
-  assert.match(pc, /\(t\) => chavesDaBiblioteca\.has\(`\$\{t\.source\}:\$\{t\.sourceId\}`\)\),/, 'as tuas são as da biblioteca (gostadas e playlists)');
+  assert.match(pc, /\(\) => ordenarMusicasDoArtista\(musicasDoArtista\(tracks, aProcurarMusicas \? \[\] : outrasSemRepetir, \(t\) => tituloDaFaixa\(t\)\), ordem, infoDaFaixa\),/, 'o PC ordena a união');
   assert.match(lerFicheiro('src/desktop/ui.web.tsx'), /nasPlaylists\.has\(`\$\{track\.source\}:\$\{track\.sourceId\}`\) && <Ionicons name="list" size=\{11\} color=\{COR\.texto\} accessibilityLabel="In your playlists" \/>/, 'a marca das que só estão numa playlist');
-  assert.match(lerFicheiro('src/screens/LibraryGroupScreen.tsx'), /return tuasPrimeiro\(ordenar\(musicasDoArtista\(tracks, aCarregarOutras \? \[\] : otherTracks, \(t\) => tituloDaFaixa\(t\)\)\),/, 'o iPhone também');
+  const ios = lerFicheiro('src/screens/LibraryGroupScreen.tsx');
+  assert.match(ios, /\(\) => ordenar\(musicasDoArtista\(tracks, aCarregarOutras \? \[\] : otherTracks, \(t\) => tituloDaFaixa\(t\)\)\),/, 'o iPhone também');
+  for (const f of [pc, ios]) {
+    assert.doesNotMatch(f, /tuasPrimeiro/);
+    assert.match(f, /comAnoDoCatalogo\(/, 'sem ano na página, o do catálogo');
+  }
 });
 
 if (falhas) { console.error(`\n  ${falhas} caso(s) falharam.\n`); process.exit(1); }
