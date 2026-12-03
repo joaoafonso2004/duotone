@@ -91,7 +91,8 @@ const usadas = new Set<string>();
 for (const f of FICHEIROS) {
   const s = readFileSync(f, 'utf8');
   for (const m of s.matchAll(/marcar\(([^)]*)\)/g)) {
-    for (const nome of m[1].matchAll(/'([^']+)'/g)) usadas.add(nome[1]);
+    // `''` é um nome vazio (fica de fora), e não o princípio do nome seguinte (3/12).
+    for (const nome of m[1].matchAll(/'([^']*)'/g)) if (nome[1]) usadas.add(nome[1]);
   }
   // Um elemento do DOM a sério (um <img>, um <div>) leva o atributo direto:
   // o `dataSet` é do RNW e num elemento do DOM não chega a lado nenhum.
@@ -308,8 +309,9 @@ caso('as boas-vindas e o modo limpo entram e saem a apagar-se', () => {
   assert.match(bv, /return <Saida aberto=\{aberto\}>\{\(\) => <Conteudo aoFechar=\{fechar\} \/>\}<\/Saida>;/);
   assert.match(bv, /<View style=\{s\.fundo\} \{\.\.\.marcar\('veu', aSair \? 'a-sair' : ''\)\}>\n\s*<View style=\{s\.cartao\} \{\.\.\.marcar\('dialogo', aSair \? 'a-sair' : ''\)\}>/);
   const ml = emLf('src/desktop/ModoLimpo.web.tsx');
-  assert.match(ml, /return <Saida aberto=\{aberto\}>\{\(\) => <EcraLimpo \/>\}<\/Saida>;/);
-  assert.match(ml, /\{\.\.\.marcar\('veu', aSair \? 'a-sair' : ''\)\} style=\{\[estilos\.fundo,/);
+  // A saída do ecrã ambiente é mais lenta e leva a marca `suave` (3/12).
+  assert.match(ml, /return <Saida aberto=\{aberto\} ms=\{saidaSuave \? AMBIENTE\.saidaMs : SAIDA_MS\}>\{\(\) => <EcraLimpo \/>\}<\/Saida>;/);
+  assert.match(ml, /\{\.\.\.marcar\('veu', aSair \? 'a-sair' : '', aSair && saidaSuave \? 'suave' : ''\)\} style=\{\[estilos\.fundo,/);
 });
 caso('as opções que aparecem no meio das Definições abrem e fecham o lugar', () => {
   const r = emLf('src/desktop/Revelar.web.tsx');

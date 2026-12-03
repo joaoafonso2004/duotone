@@ -2,6 +2,7 @@ import { useSaidaDaBarra } from './saidaDaBarra.web';
 import { closePlayerSmoothly, confirmaSwipe } from '../lib/closePlayer';
 import { ICONES } from '../lib/icones';
 import { CHAVE_DO_VIDRO_NA_PAGINA } from '../lib/vidroDaJanela';
+import { AMBIENTE } from '../lib/ecraAmbiente';
 import { FriendAvatar } from '../components/FriendAvatar';
 import { getPublicProfiles } from '../api/profiles';
 import { useSocial } from '../state/social';
@@ -923,6 +924,8 @@ export function injectDesktopDocumentStyles() {
        e lá dentro nada mais mexe. */
     [data-dt~="a-sair"]{ pointer-events: none !important; }
     [data-dt~="veu"][data-dt~="a-sair"]{ animation: dt-desaparecer var(--dt-sair-ms) var(--dt-sair) both; }
+    /* O ecrã ambiente a sair (3/12): dissolve-se devagar para a app, já no tamanho certo. */
+    [data-dt~="veu"][data-dt~="a-sair"][data-dt~="suave"]{ animation: dt-desaparecer ${AMBIENTE.saidaMs}ms var(--dt-curva) both; }
     [data-dt~="dialogo"][data-dt~="a-sair"]{ animation: dt-dialogo-sai var(--dt-sair-ms) var(--dt-sair) both; }
     [data-dt~="aviso"][data-dt~="a-sair"], [data-dt~="barra-da-selecao"][data-dt~="a-sair"]{
       animation: dt-descer var(--dt-sair-ms) var(--dt-sair) both; }

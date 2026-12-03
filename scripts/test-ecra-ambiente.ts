@@ -103,6 +103,24 @@ caso('sai a encolher a janela com o modo limpo ainda por cima, e só depois o ap
   const sair = ml.slice(ml.indexOf('async function sairDoAmbiente'), ml.indexOf('function appOcupada'));
   assert.ok(sair.indexOf('ecraAmbiente?.(false)') < sair.indexOf('aberto: false, automatico: false'));
 });
+caso('sai sem piscar: apaga tudo, espera a janela assentar e dois fotogramas, e dissolve-se devagar (3/12)', () => {
+  const sair = ml.slice(ml.indexOf('async function sairDoAmbiente'), ml.indexOf('function appOcupada'));
+  const ordem = ['aMudar: true', 'esperar(AMBIENTE.mudarMs)', 'const encolheu = quandoAJanelaAssentar();', 'ecraAmbiente?.(false)',
+    'await encolheu;', 'await doisFotogramas();', 'saidaSuave: true', 'aberto: false, automatico: false'];
+  let antes = -1;
+  for (const passo of ordem) {
+    const i = sair.indexOf(passo, antes + 1);
+    assert.ok(i > antes, `fora de ordem: ${passo}`);
+    antes = i;
+  }
+  assert.doesNotMatch(sair, /esperar\(40\)/, 'nada de esperas fixas a adivinhar o fim do resize');
+  const entrar = ml.slice(ml.indexOf('async function entrarNoAmbiente'), ml.indexOf('async function sairDoAmbiente'));
+  assert.ok(entrar.indexOf('const cresceu = quandoAJanelaAssentar();') < entrar.indexOf('ponte.ecraAmbiente(true)'), 'ouve o resize antes de o pedir');
+  assert.ok(entrar.indexOf('await cresceu;') < entrar.lastIndexOf('aMudar: false'), 'o conteúdo volta com a janela já assente');
+  assert.match(ml, /<Saida aberto=\{aberto\} ms=\{saidaSuave \? AMBIENTE\.saidaMs : SAIDA_MS\}>/);
+  assert.match(ler('src/desktop/casca.web.tsx'), /\[data-dt~="veu"\]\[data-dt~="a-sair"\]\[data-dt~="suave"\]\{ animation: dt-desaparecer \$\{AMBIENTE\.saidaMs\}ms/);
+  assert.ok(AMBIENTE.saidaMs >= 300 && AMBIENTE.assentarNoMaximoMs <= 1200, 'devagar, mas sem prender a app');
+});
 caso('o F11 e o Esc também saem do ecrã ambiente, pela casca', () => {
   assert.match(ml, /if \(s\.automatico\) \{ void sairDoAmbiente\(\); return; \}/);
 });
