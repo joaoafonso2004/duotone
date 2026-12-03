@@ -8,8 +8,9 @@
   Maquete (3/12/2026): o cartão "Your 2026" da Home em WebGL, com o sombreador da story
   (src/wrapped/historia.html): o cromo reflete um estúdio que roda com a inclinação, a
   película iridescente muda com o ângulo, e uma faixa de luz varre o cartão. O quadrado
-  passa a ser uma imagem holográfica: uma folha de arco-íris com anéis, raios e purpurina,
-  e o símbolo da Duotone em cromo a flutuar por cima (com sombra e paralaxe).
+  passa a ser uma imagem holográfica suave (3/12, o João: "demasiado brilhante e rgb, algo
+  soft sem partículas"): uma folha de prata perolada, com a cor em tons pastel que mudam
+  com o ângulo, e o símbolo da Duotone em cromo a flutuar por cima (com sombra e paralaxe).
 
   O cartão flutua: balança sozinho devagar, inclina com o rato (PC) ou com o telemóvel
   (iPhone, giroscópio) — e as cores andam com ele.
@@ -70,7 +71,7 @@ h1 { font: 800 26px/1.1 'Archivo'; font-stretch: 112%; letter-spacing: -.01em; m
 
 /* o "2026" com a mesma película do quadrado: o tom anda com a inclinação (--h) */
 .cartao[data-ano-holo="1"] .ano { background: linear-gradient(100deg,
-    hsl(calc(var(--h, 0) * 1deg) 85% 80%), hsl(calc((var(--h, 0) + 70) * 1deg) 90% 76%) 45%, hsl(calc((var(--h, 0) + 150) * 1deg) 85% 82%));
+    hsl(calc(var(--h, 0) * 1deg) 30% 86%), hsl(calc((var(--h, 0) + 70) * 1deg) 32% 82%) 45%, hsl(calc((var(--h, 0) + 150) * 1deg) 30% 88%));
   -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* o play de metal: o escovado roda com a luz */
@@ -136,9 +137,9 @@ h1 { font: 800 26px/1.1 'Archivo'; font-stretch: 112%; letter-spacing: -.01em; m
 <h1>O "Your 2026" holográfico</h1>
 <p class="notas">
   O cartão da Home passa a ser <strong>WebGL, com o sombreador da story</strong>: as fitas de cromo refletem um estúdio que roda com a inclinação, e uma faixa de luz varre o cartão de tempos a tempos.
-  O quadrado passa a ser uma <strong>imagem holográfica</strong>: uma folha de arco-íris com anéis, raios e purpurina, e o símbolo da Duotone em cromo por cima, a flutuar com sombra.
+  O quadrado passa a ser uma <strong>imagem holográfica suave</strong>: prata perolada, com a cor em tons pastel que mudam com o ângulo, sem partículas, e o símbolo da Duotone em cromo por cima, a flutuar com sombra.
   O cartão <strong>flutua</strong>: parado balança devagar sozinho; no PC inclina com o rato, no iPhone com o telemóvel. <strong>As cores mudam com esse movimento.</strong>
-  No PC a base é metal (sem roxo) e o arco-íris fica só na luz: no quadrado e na aresta.
+  No PC a base é metal (sem roxo) e a cor fica só na luz: no quadrado e na aresta.
 </p>
 
 <div class="controlos">
@@ -242,6 +243,8 @@ float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
 vec3 arco(float h) { return 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + h)); }
+// O perolado: o arco-íris quase sem saturação (tons pastel à volta de um cinzento claro).
+vec3 perola(float h) { return mix(vec3(0.78), arco(h), 0.3); }
 float caixa(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
 
 // O estúdio que o cromo reflete (o da story): roda com a inclinação, e os reflexos escorregam.
@@ -267,7 +270,7 @@ vec3 metal(vec3 n, float id, float irid) {
   vec3 c = env(r);
   vec3 L = normalize(vec3(P.x * 0.9 - 0.2, P.y * 0.9 + 0.4, 0.8));
   float sp = max(dot(r, L), 0.0);
-  c += vec3(1.0, 0.985, 0.97) * (pow(sp, 90.0) * 1.7 + pow(sp, 7.0) * 0.16);
+  c += vec3(1.0, 0.985, 0.97) * (pow(sp, 60.0) * 0.9 + pow(sp, 7.0) * 0.1);
   float g = clamp(1.0 - n.z, 0.0, 1.0);
   vec3 film = arco(g * 1.3 + id * 0.25 + T * 0.03 + P.x * 0.35 - P.y * 0.25);
   c = mix(c, c * (0.35 + film * 1.4), irid * ss(0.0, 0.75, g));
@@ -297,10 +300,10 @@ void fitas(inout vec3 col, vec2 p, vec2 c, float ang, float amp, float fq, float
   float vis = ss(XS - 0.08, XS + 0.08, p.x);
   a *= ins * vis;
   float od = max(max(-s, s - n), 0.0) * w;
-  col += C1 * 0.18 * exp(-od * 16.0) * vis * (1.0 - a);
+  col += C1 * 0.1 * exp(-od * 16.0) * vis * (1.0 - a);
   vec2 dir = rot(vec2(-dy, 1.0) * k, ang);
   vec3 nn = vec3(dir * uu, sqrt(max(0.0, 1.0 - uu * uu)));
-  col = mix(col, metal(nn, id, 0.4), a);
+  col = mix(col, metal(nn, id, 0.15) * 0.68, a);
 }
 
 // O símbolo da Duotone (medido no assets/icon.png, como na story): duas luas.
@@ -329,27 +332,23 @@ void holograma(inout vec3 col, vec2 fc) {
   float h0 = P.x * 0.85 - P.y * 0.6 + T * 0.012;
   if (sd > 0.0) {
     // a luz da folha a cair no cartão à volta
-    col += arco(h0 + 0.2) * 0.10 * HOLO * exp(-sd / (16.0 * DPR));
+    col += perola(h0 + 0.2) * 0.035 * HOLO * exp(-sd / (18.0 * DPR));
     return;
   }
   float r = length(q), an = atan(q.y, q.x);
-  float h = h0 + uv.x * 0.55 + uv.y * 0.35 + 0.05 * sin(an * 12.0 + r * 5.0) + 0.04 * sin(r * 58.0 - P.x * 6.0);
-  vec3 rb = arco(h);
+  float h = h0 + uv.x * 0.45 + uv.y * 0.3 + 0.03 * sin(an * 6.0 + r * 3.0);
+  vec3 rb = perola(h);
   // a faixa onde a luz bate na folha: corre pela diagonal quando se inclina
-  float banda = exp(-sq((dot(q, vec2(0.86, 0.5)) - (P.x * 1.3 - P.y * 0.9)) * 2.3));
-  vec3 prata = mix(vec3(0.30, 0.31, 0.34), vec3(0.62, 0.63, 0.67), uv.y);
+  float banda = exp(-sq((dot(q, vec2(0.86, 0.5)) - (P.x * 1.3 - P.y * 0.9)) * 1.2));
+  vec3 prata = mix(vec3(0.30, 0.31, 0.34), vec3(0.50, 0.51, 0.55), uv.y);
   // anéis e raios gravados (um holograma de autocolante)
   float aneis = 0.5 + 0.5 * cos(r * 62.0 - P.x * 8.0 + P.y * 5.0);
   float raios = 0.5 + 0.5 * cos(an * 28.0 + P.x * 2.5);
-  float relevo = mix(0.82, 1.12, aneis * 0.55 + raios * 0.45);
-  vec3 folha = prata * (0.42 + 0.4 * banda) + rb * (0.1 + 0.95 * banda) * HOLO;
+  float relevo = mix(0.97, 1.03, aneis * 0.5 + raios * 0.5);
+  // a cor tinge a prata (não a substitui): mais tinta onde a luz bate
+  vec3 tinta = mix(vec3(1.0), rb * 1.28, clamp(HOLO * (0.35 + 0.45 * banda), 0.0, 1.0));
+  vec3 folha = prata * tinta * (0.78 + 0.3 * banda);
   folha *= relevo;
-  folha += vec3(1.0) * pow(banda, 8.0) * 0.28;
-  // purpurina: cada grão acende quando o ângulo lhe acerta
-  vec2 cel = floor(fc / (2.6 * DPR));
-  float g1 = hash(cel), g2 = hash(cel + 17.3);
-  float acende = pow(max(0.0, sin(g2 * 60.0 + P.x * 13.0 - P.y * 10.0 + T * 0.7)), 34.0);
-  folha += step(0.9, g1) * acende * (0.5 + 0.9 * banda) * mix(vec3(1.0), arco(g2 + h), 0.55) * 1.3 * HOLO;
 
   // o símbolo flutua por cima: sobe para o lado da inclinação, e a sombra foge para o outro
   float rr = Q.z * 0.2;
@@ -370,13 +369,13 @@ void holograma(inout vec3 col, vec2 fc) {
     vec3 n = normalize(vec3(g * bev * 1.8 + vec2(-P.x, -P.y) * 0.12, 1.0));
     vec3 tom = k == 0 ? mix(vec3(0.36, 0.37, 0.41), vec3(0.63, 0.64, 0.68), ss(-1.4, 0.0, q0.x))
                       : mix(vec3(0.70, 0.71, 0.74), vec3(0.83, 0.84, 0.86), ss(0.0, 1.4, q0.x));
-    vec3 face = tom * 0.3 + metal(n, float(k), 0.7) * 0.72;
-    face += rb * 0.12 * HOLO * (0.3 + banda);
-    face += vec3(1.0) * exp(-sq((q0.x * 0.45 + q0.y * 0.3 - P.x * 0.9 + P.y * 0.4) * 2.2)) * 0.2;
+    vec3 face = tom * 0.4 + metal(n, float(k), 0.2) * 0.5;
+    face *= mix(vec3(1.0), rb * 1.2, 0.18 * HOLO);
+    face += vec3(1.0) * exp(-sq((q0.x * 0.45 + q0.y * 0.3 - P.x * 0.9 + P.y * 0.4) * 2.2)) * 0.08;
     folha = mix(folha, face, a);
   }
   // a aresta do quadrado apanha a luz
-  folha = mix(folha, folha * 1.35 + 0.06, ss(-2.5 * DPR, -0.4 * DPR, sd) * 0.6);
+  folha = mix(folha, folha * 1.15 + 0.02, ss(-2.5 * DPR, -0.4 * DPR, sd) * 0.5);
   float aq = 1.0 - ss(-0.8 * DPR, 0.4 * DPR, sd);
   col = mix(col, folha, aq);
 }
@@ -386,19 +385,19 @@ void main() {
   vec2 p = (fc - 0.5 * R) / R.y;
   float asp = R.x / R.y;
   vec3 col = vec3(0.024, 0.024, 0.031);
-  col += C1 * 0.16 * ss(1.1, 0.0, length(p - vec2(-0.35 * asp + P.x * 0.15, 0.35 + P.y * 0.1)));
-  col += C2 * 0.07 * ss(1.0, 0.0, length(p - vec2(0.42 * asp, -0.45)));
+  col += C1 * 0.11 * ss(1.1, 0.0, length(p - vec2(-0.35 * asp + P.x * 0.15, 0.35 + P.y * 0.1)));
+  col += C2 * 0.04 * ss(1.0, 0.0, length(p - vec2(0.42 * asp, -0.45)));
   fitas(col, p, vec2(FA.x, FA.y), -FA.w, 0.016, 7.0, 0.35, 0.0, 5.0);
   fitas(col, p, vec2(FA.x, FA.z), FA.w, 0.02, 5.5, -0.3, 2.0, 4.0);
   holograma(col, fc);
   // a aresta do cartão: um fio de arco-íris que muda com o ângulo
   float dC = caixa(fc - 0.5 * R, 0.5 * R, RC);
   float fio = exp(-abs(dC + 1.0 * DPR) / (0.9 * DPR));
-  col += arco(p.x * 0.25 + p.y * 0.4 + P.x * 0.7 - P.y * 0.5) * fio * 0.38 * HOLO;
+  col += perola(p.x * 0.25 + p.y * 0.4 + P.x * 0.7 - P.y * 0.5) * fio * 0.1 * HOLO;
   // a faixa de luz que varre (como a da story ao mudar de página)
-  col += exp(-sq((p.x * 0.55 + p.y - SW) * 6.0)) * 0.16;
+  col += exp(-sq((p.x * 0.55 + p.y - SW) * 3.0)) * 0.05;
   col *= 1.0 - 0.22 * ss(0.5, 1.3, length(p * vec2(1.0 / max(asp, 1.0) * 1.6, 1.0)));
-  col += (hash(fc + fract(T * 7.13) * 311.0) - 0.5) * 0.035;
+  col += (hash(fc) - 0.5) * 0.008; // só para não haver degraus no gradiente (parado: não cintila)
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 
