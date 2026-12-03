@@ -93,6 +93,7 @@ const TESTES = [
   `${RESOLVER} scripts/test-pesquisa-paginada.ts`,
   `${TS} scripts/test-artist-name.ts`,
   `${RESOLVER} scripts/test-artistas-que-contam.ts`,
+  `${RESOLVER} scripts/test-preencher-artistas.ts`,
   `${TS} scripts/test-titulo-que-e-a-musica.ts`,
   `${TS} scripts/test-titulo-que-rola.ts`,
   `${TS} scripts/test-spotify-csv.ts`,

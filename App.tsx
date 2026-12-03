@@ -90,6 +90,7 @@ import { iniciarNovosLancamentos } from './src/state/novosLancamentos';
 import { useAparencia } from './src/state/aparencia';
 import { lerPermitirExplicitas } from './src/state/explicitas';
 import { carregarArtistasDosVideos } from './src/state/artistasDosVideos';
+import { ligarPreenchimentoDosArtistas } from './src/state/preencherArtistas';
 import { limparVerificacao } from './src/state/verificacaoDaBiblioteca';
 import { useSaved } from './src/state/saved';
 import { lerDescarregarGostadas } from './src/state/gostadasNoAparelho';
@@ -381,7 +382,8 @@ export default function App() {
     // "Allow explicit content" (1/12, state/explicitas.ts): antes do primeiro lote do Radio.
     lerPermitirExplicitas();
     // Os artistas de cada vídeo (11/10): corrigem as músicas guardadas com o artista da página.
-    void carregarArtistasDosVideos();
+    // Depois de lidos, o preenchimento devagar dos que faltam (3/12, state/preencherArtistas.ts).
+    void carregarArtistasDosVideos().then(ligarPreenchimentoDosArtistas);
     // A escuta privada tem de estar lida antes de alguém publicar: a presença
     // espera por ela, e o indicador do leitor mostra-a desde o primeiro ecrã.
     void garantirPrivacidade();
