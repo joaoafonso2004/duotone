@@ -129,6 +129,17 @@ caso('a cascata quando a capa pousa: cada linha a sua janela, a mesma animação
   }
 });
 
+caso('a página do artista também: as secções entram uma a uma depois da foto (3/12)', () => {
+  const g = ler('src/screens/LibraryGroupScreen.tsx');
+  const artista = g.slice(g.indexOf("if (type === 'artist') {"), g.indexOf('// O álbum da biblioteca'));
+  const indices = [...artista.matchAll(/<LinhaEmCascata indice=\{(\d)\}>/g)].map((m) => Number(m[1]));
+  for (let i = 0; i <= 6; i++) assert.ok(indices.includes(i), `falta a secção ${i}`);
+  assert.ok(Math.max(...indices) < CASCATA.linhas, 'todas dentro da cascata');
+  assert.ok(artista.indexOf('<CapaDoArtista') < artista.indexOf('<LinhaEmCascata'), 'a foto é onde o quadrado pousa: não entra em cascata');
+  assert.match(artista, /<LinhaEmCascata indice=\{2\}><LancamentoEmDestaque/);
+  assert.match(artista, /<LinhaEmCascata indice=\{6\}><SobreOArtista/);
+});
+
 console.log('\nvoltar a deslizar, a encolher para o cartão (26/11, item 7)');
 caso('largar: depois de 22 % da largura volta, antes reabre; um gesto rápido conta', () => {
   assert.equal(decidirVolta(ecra.width * 0.21, 0, ecra.width), false);

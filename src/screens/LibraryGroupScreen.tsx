@@ -427,22 +427,27 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
           <FundoDaCorDoArtista foto={capaDoArtista} altura={alturaDaCapaDoArtista(width)} />
           <CapaDoArtista nome={name} foto={capaDoArtista} fas={fas} tuas={tuas} accoes={accoes} aoMedirNome={setFimDoNome} />
 
-          <CabecalhoDaSeccao titulo={semDiscografia ? 'Songs' : 'Top Songs'} aoCarregar={!waiting && musicas.length ? () => { hapticSelection(); setVerTodas(true); } : undefined} />
-          {waiting ? <SkeletonDeFaixas linhas={4} />
-            : !musicas.length ? <EmptyState icon="musical-notes-outline" title={FRASES_DOS_ESTADOS.artistaSemMusicas.titulo} subtitle={FRASES_DOS_ESTADOS.artistaSemMusicas.corpo} />
-            // Sem discografia (um artista sem página no catálogo de música), a
-            // página acabava nas Top Songs (23/10, Dave Blunts): as músicas
-            // vão todas, numa lista, em vez de doze numa grelha.
-            : semDiscografia ? musicas.map((t) => <React.Fragment key={`${t.source}:${t.sourceId}`}>{linhaDaGrelha(t)}</React.Fragment>)
-            : <GrelhaDeMusicas musicas={musicasAVista(musicas, false, MUSICAS_NA_GRELHA)} renderLinha={linhaDaGrelha} />}
+          {/* As secções entram em cascata quando a foto pousa (3/12, o resto do item 3 do plano de 25/11). */}
+          <LinhaEmCascata indice={0}>
+            <CabecalhoDaSeccao titulo={semDiscografia ? 'Songs' : 'Top Songs'} aoCarregar={!waiting && musicas.length ? () => { hapticSelection(); setVerTodas(true); } : undefined} />
+          </LinhaEmCascata>
+          <LinhaEmCascata indice={1}>
+            {waiting ? <SkeletonDeFaixas linhas={4} />
+              : !musicas.length ? <EmptyState icon="musical-notes-outline" title={FRASES_DOS_ESTADOS.artistaSemMusicas.titulo} subtitle={FRASES_DOS_ESTADOS.artistaSemMusicas.corpo} />
+              // Sem discografia (um artista sem página no catálogo de música), a
+              // página acabava nas Top Songs (23/10, Dave Blunts): as músicas
+              // vão todas, numa lista, em vez de doze numa grelha.
+              : semDiscografia ? musicas.map((t) => <React.Fragment key={`${t.source}:${t.sourceId}`}>{linhaDaGrelha(t)}</React.Fragment>)
+              : <GrelhaDeMusicas musicas={musicasAVista(musicas, false, MUSICAS_NA_GRELHA)} renderLinha={linhaDaGrelha} />}
+          </LinhaEmCascata>
 
-          {pagina?.maisRecente ? <LancamentoEmDestaque album={pagina.maisRecente} aoAbrir={abrirDisco} aoSegurar={setDiscoComMenu} /> : null}
-          {!canalRespondeu ? <SkeletonDePrateleira /> : <>
-            <DiscosDoArtista titulo="Albums" discos={discos.albuns} aoAbrir={abrirDisco} aoSegurar={setDiscoComMenu} />
-            <DiscosDoArtista titulo="Singles & EPs" discos={discos.singles} aoAbrir={abrirDisco} aoSegurar={setDiscoComMenu} lado={136} />
+          {pagina?.maisRecente ? <LinhaEmCascata indice={2}><LancamentoEmDestaque album={pagina.maisRecente} aoAbrir={abrirDisco} aoSegurar={setDiscoComMenu} /></LinhaEmCascata> : null}
+          {!canalRespondeu ? <LinhaEmCascata indice={3}><SkeletonDePrateleira /></LinhaEmCascata> : <>
+            <LinhaEmCascata indice={3}><DiscosDoArtista titulo="Albums" discos={discos.albuns} aoAbrir={abrirDisco} aoSegurar={setDiscoComMenu} /></LinhaEmCascata>
+            <LinhaEmCascata indice={4}><DiscosDoArtista titulo="Singles & EPs" discos={discos.singles} aoAbrir={abrirDisco} aoSegurar={setDiscoComMenu} lado={136} /></LinhaEmCascata>
           </>}
-          <ParecidosDoArtista nomes={vizinhanca.parecidos} aoAbrir={(n, f) => navigation.push('LibraryGroup', { type: 'artist', name: n, capa: f })} />
-          {fas ? <SobreOArtista foto={capaDoArtista} fas={fas} numeros={numerosDoArtista} /> : null}
+          <LinhaEmCascata indice={5}><ParecidosDoArtista nomes={vizinhanca.parecidos} aoAbrir={(n, f) => navigation.push('LibraryGroup', { type: 'artist', name: n, capa: f })} /></LinhaEmCascata>
+          {fas ? <LinhaEmCascata indice={6}><SobreOArtista foto={capaDoArtista} fas={fas} numeros={numerosDoArtista} /></LinhaEmCascata> : null}
         </Animated.ScrollView>
 
         {folhas}

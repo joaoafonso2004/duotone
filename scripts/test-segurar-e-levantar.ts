@@ -99,5 +99,14 @@ caso('os cartões levantam-se como são, sem a placa das linhas (Playlists, Home
   assert.match(ler('src/screens/AlbunsGuardadosScreen.tsx'), /levantar\(e\.currentTarget, \([\s\S]{0,700}\), \{ semFundo: true \}\);\n\s+setComMenu\(item\);/);
 });
 
+caso('as pastas e os amigos também (3/12, o resto do item 2 do plano)', () => {
+  const pl = ler('src/screens/PlaylistsScreen.tsx');
+  assert.match(pl, /levantar\(quadrados\.get\(`pasta:\$\{celula\.pasta\.nome\}`\) \?\? null, <QuadradoDaPasta capas=\{celula\.pasta\.capas\} lado=\{cardSize\} \/>, \{ semFundo: true \}\);\n\s+setOpcoesDaPasta\(celula\.pasta\.nome\);/);
+  assert.match(ler('src/components/PastaDePlaylists.tsx'), /<View ref=\{quadradoRef\} collapsable=\{false\}>\n\s+<QuadradoDaPasta capas=\{capas\} lado=\{lado\} \/>/, 'a cópia é o mesmo quadrado do cartão');
+  const so = ler('src/components/SocialOverview.tsx');
+  assert.ok(so.indexOf('levantar(e.currentTarget, (') > 0 && so.indexOf('levantar(e.currentTarget, (') < so.indexOf('props.onFriendMenu(c.id,'), 'a cópia antes do menu');
+  assert.doesNotMatch(so, /levantar\(e\.currentTarget, \([\s\S]{0,900}\), \{ semFundo: true \}\)/, 'uma linha leva a placa, como as músicas');
+});
+
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }
 console.log('\ntudo certo');
