@@ -2,7 +2,7 @@ import {
   corpoDaPesquisa, lerCancoes, resultadosDasCancoes, VERSAO_DO_CLIENTE, type CancaoDoYtMusic, type ResultadoDaCancao,
 } from '../lib/cancoesDoYtMusic';
 import {
-  FORMA_DA_CONTINUACAO, FORMA_DA_LISTA, FORMA_DO_CANAL, lerPaginaDaPlaylist, lerRadioDoYtMusic, type MixDoArtista,
+  FORMA_DA_CONTINUACAO, FORMA_DA_LISTA, FORMA_DO_CANAL, lerPaginaDaPlaylist, lerRadioDoYtMusic, nomesDosArtistas, type MixDoArtista,
 } from '../lib/albunsDoArtista';
 import type { Track, YtPlaylistItem } from '../types';
 import { lerLetra, separadorDaLetra, VERSAO_DO_ANDROID_MUSIC, type LetraDoYtMusic } from '../lib/letrasDoYtMusic';
@@ -152,7 +152,8 @@ export async function lerPlaylistPeloYtMusic(id: string): Promise<{
       novas++;
       const nomes = c.artistas.length ? c.artistas.map((a) => a.nome) : doAlbum ? [doAlbum] : [];
       // De graça: os artistas do YouTube Music ganham ao título (`displayArtist`).
-      if (nomes.length) registarArtistasDoVideo(c.videoId, nomes);
+      if (c.artistas.length) registarArtistasDoVideo(c.videoId, nomesDosArtistas(c.artistas));
+      else if (doAlbum) registarArtistasDoVideo(c.videoId, [doAlbum]);
       itens.push({
         videoId: c.videoId,
         title: c.titulo,
@@ -218,8 +219,9 @@ async function lerRadioSemGuardar(mix: MixDoArtista): Promise<Track[]> {
   comAsMarcas(resposta);
   return lerRadioDoYtMusic(resposta).map((c) => {
     const nomes = c.artistas.map((a) => a.nome);
-    // De graça: ensina os artistas de cada vídeo ao `displayArtist` (11/10).
-    registarArtistasDoVideo(c.videoId, nomes);
+    // De graça: ensina os artistas de cada vídeo ao `displayArtist` (11/10), sem
+    // o canal de quem o pôs (3/12: um vídeo de leaks dava o canal como artista).
+    registarArtistasDoVideo(c.videoId, nomesDosArtistas(c.artistas));
     const n = lerReproducoes(c.reproducoes);
     if (n != null) {
       reproducoesDoRadio.set(c.videoId, n);

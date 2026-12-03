@@ -387,7 +387,9 @@ console.log('\no artista e o título no sítio certo');
   eq('a guardada com o convidado mostra o principal', displayArtist(guardada, voc), 'Playboi Carti');
   eq('e o título fica', tituloDaFaixa(guardada, voc), 'wokeuplikethis*');
   eq('a guardada com o principal fica', displayArtist({ ...guardada, artist: 'Playboi Carti' }, voc), 'Playboi Carti');
-  eq('um artista que não é do vídeo não se troca', displayArtist({ ...guardada, artist: 'Carti Fan Uploads' }, voc), 'Carti Fan Uploads');
+  // 3/12: o canal de quem pôs o vídeo já não vem nos artistas do YouTube Music
+  // (`nomesDosArtistas`), por isso os do vídeo ganham ao canal (era 'Carti Fan Uploads').
+  eq('o canal de uploads perde para os artistas do vídeo', displayArtist({ ...guardada, artist: 'Carti Fan Uploads' }, voc), 'Playboi Carti');
   eq('sem o vídeo conhecido fica como estava', displayArtist({ ...guardada, sourceId: 'outro' }, voc), 'Lil Uzi Vert');
   eq('a faixa nova da página (todos, o principal primeiro)', displayArtist({ ...guardada, artist: 'Playboi Carti & Lil Uzi Vert' }, voc), 'Playboi Carti');
   eq('registar o mesmo outra vez não muda nada', registarArtistasDoVideo('wokeup', ['Playboi Carti', 'Lil Uzi Vert']), false);

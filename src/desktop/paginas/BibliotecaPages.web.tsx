@@ -32,6 +32,7 @@ import { agruparPorArtista, chaveDeArtista, displayArtist, eDoArtista, extractAr
 import { useArtistasFavoritos } from '../../state/artistasFavoritos';
 import { ArtistFavoritesSyncStatus } from '../../components/ArtistFavoritesSyncStatus';
 import { comCatalogo, garantirCatalogo, useCatalogoDeFaixas } from '../../state/catalogoDeFaixas';
+import { agruparOsQueContam } from '../../state/gruposDaBiblioteca';
 import { ordenarArtistas, ordenarFaixas } from '../../lib/ordenacao';
 import { useAuth } from '../../state/auth';
 import { correspondeAPesquisa } from '../../lib/searchText';
@@ -612,10 +613,11 @@ let rankingGuardado: { conta: string | undefined; mapa: Map<string, number>; jog
  * da biblioteca inteira e percorre-a toda, e só muda quando a biblioteca (a
  * mesma lista da cache) ou o catálogo mudam.
  */
-let gruposGuardados: { faixas: readonly Track[]; versao: unknown; grupos: ReturnType<typeof agruparPorArtista<Track>> } | null = null;
+let gruposGuardados: { faixas: readonly Track[]; versao: unknown; grupos: ReturnType<typeof agruparOsQueContam> } | null = null;
 function gruposDaBiblioteca(faixas: readonly Track[], versao: unknown) {
   if (gruposGuardados && gruposGuardados.faixas === faixas && gruposGuardados.versao === versao) return gruposGuardados.grupos;
-  const grupos = agruparPorArtista(faixas.map(comCatalogo));
+  // Só os artistas que contam (3/12): o canal de quem pôs o vídeo não tem cartão.
+  const grupos = agruparOsQueContam(faixas);
   gruposGuardados = { faixas, versao, grupos };
   return grupos;
 }

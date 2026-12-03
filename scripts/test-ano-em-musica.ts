@@ -44,6 +44,7 @@ for (let i = 0; i < 9; i++) rows.push(linha(7, 4 + i, 2, `Nova ${i}`, `Novo ${i}
 rows.push(linha(7, 20, 4, 'Tardia', 'Isak'));
 rows.push(linha(2, 9, 23, 'Sem nome', 'Unknown Artist'));
 const r = calcularAnoEmMusica(rows, 2026, { agora: new Date(2026, 11, 2) });
+// (as 2 de 2025 começam o histórico a 1/6/2025: as descobertas de 2026 já estão fora do primeiro mês)
 // O cartão decide pela mesma conta que a story (sem ela, mostrava um cartão que não abre nada).
 assert.equal(escutasDoAno(rows, 2025), 2);
 assert.equal(escutasDoAno(rows, 2025) >= MINIMO_DE_ESCUTAS_DO_ANO, calcularAnoEmMusica(rows, 2025) !== null);
@@ -57,7 +58,7 @@ assert.equal(d.musicas[0]!.plays, 40);
 assert.equal(d.artistas[0]!.nome, 'Isak');
 assert.equal(d.artistas[0]!.plays, 41);
 assert.ok(!d.artistas.some((a) => a.nome === 'Unknown Artist'), 'o "Unknown Artist" não é artista');
-assert.equal(d.descobertas!.total, 11, 'Isak, Carti e os nove novos; o Antigo já vinha de 2025');
+assert.equal(d.descobertas!.total, 2, 'Isak e Carti; os nove novos têm uma escuta cada (3/12), e o Antigo já vinha de 2025');
 assert.equal(d.descobertas!.melhor!.nome, 'Isak');
 assert.equal(d.personalidade.tipo, 'The Night Owl');
 assert.match(d.personalidade.linha, /at 11 pm/);
@@ -94,11 +95,36 @@ const pedidas = faixasParaOCatalogo(rows, 2026);
 assert.ok(pedidas.some((p) => p.sourceId === 'Antigo:Velha'), 'pergunta também pelo ano anterior');
 assert.equal(new Set(pedidas.map((p) => `${p.source}:${p.sourceId}`)).size, pedidas.length, 'sem repetidas');
 
-// --- A personalidade, regra a regra
-const base = { hora: 15, ultimaDaNoite: null, parteDoUm: 0.1, nomeDoUm: 'X', novos: 5, artistasUnicos: 100, faixaMaisTocada: { titulo: 'T', plays: 20 }, diasComMusica: 100, diasDoAno: 336 };
-assert.equal(personalidade({ ...base, hora: 7 }).tipo, 'The Early Bird');
+// --- As descobertas (3/12): fora do começo do histórico, e com escutas que cheguem
+{
+  const h: PlayRow[] = [];
+  // O histórico começa a 8/7: o que se ouvia no primeiro mês não é descoberta.
+  for (let i = 0; i < 30; i++) h.push(linha(6, 8 + (i % 20), 15, 'Antes', 'Ja Ouvia'));
+  for (let i = 0; i < 10; i++) h.push(linha(8, 10 + i, 15, 'Nova a sério', 'Descoberta'));
+  for (let i = 0; i < 2; i++) h.push(linha(8, 12, 15, 'Passou no Radio', 'De Passagem'));
+  for (let i = 0; i < 12; i++) h.push(linha(9, 1 + i, 15, 'Leak', 'canal de uploads'));
+  const semLeitor = calcularAnoEmMusica(h, 2026, { agora: new Date(2026, 11, 2) })!.dados;
+  assert.deepEqual([semLeitor.descobertas!.total, semLeitor.descobertas!.melhor!.nome], [2, 'canal de uploads'], 'sem o leitor, o canal conta');
+  const comLeitor = calcularAnoEmMusica(h, 2026, {
+    agora: new Date(2026, 11, 2), artistaDe: (r) => (r.artist === 'canal de uploads' ? null : r.artist),
+  })!.dados;
+  assert.deepEqual([comLeitor.descobertas!.total, comLeitor.descobertas!.melhor!.nome], [1, 'Descoberta'], 'com o leitor, só o artista');
+  assert.ok(!comLeitor.artistas.some((a) => a.nome === 'canal de uploads'), 'e o canal não é artista do ano');
+}
+
+// --- A personalidade, por pontuação (3/12)
+const base = {
+  hora: 15, ultimaDaNoite: null, parteDoUm: 0.1, nomeDoUm: 'X', novos: 5, artistasUnicos: 100,
+  faixaMaisTocada: { titulo: 'T', plays: 20 }, diasComMusica: 100, diasDoAno: 336, parteDaNoite: 0.1, parteDaManha: 0.1,
+};
+assert.equal(personalidade({ ...base, hora: 7, parteDaManha: 0.35 }).tipo, 'The Early Bird');
+assert.equal(personalidade({ ...base, hora: 7 }).tipo, 'The Free Spirit', 'o pico às 7 h com 10 % das escutas de manhã não chega');
 assert.equal(personalidade({ ...base, parteDoUm: 0.3 }).tipo, 'The Loyalist');
 assert.equal(personalidade({ ...base, novos: 60 }).tipo, 'The Explorer');
+assert.equal(personalidade({ ...base, novos: 10, artistasUnicos: 12 }).tipo, 'The Free Spirit', 'poucas descobertas não fazem um Explorer');
+// O caso do João: as descobertas já não passam sempre; ganha o que mais se destaca.
+assert.equal(personalidade({ ...base, novos: 40, artistasUnicos: 100, faixaMaisTocada: { titulo: 'T', plays: 374 } }).tipo, 'The Replayer');
+assert.equal(personalidade({ ...base, novos: 80, artistasUnicos: 100, faixaMaisTocada: { titulo: 'T', plays: 160 } }).tipo, 'The Explorer');
 assert.equal(personalidade({ ...base, faixaMaisTocada: { titulo: '<b>', plays: 200 } }).tipo, 'The Replayer');
 assert.ok(!personalidade({ ...base, faixaMaisTocada: { titulo: '<b>', plays: 200 } }).linha.includes('<b>'), 'o título vai escapado');
 assert.equal(personalidade({ ...base, diasComMusica: 300 }).tipo, 'The Daily Ritual');

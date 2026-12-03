@@ -18,8 +18,8 @@ const track = id => ({source:'youtube',sourceId:id,title:id,artist:'Isak'});
 const seeds=[track('saved-a'),track('saved-b')], generated=[track('radio-a')];
 let version=0, grouping=0;
 const groups = load('src/state/gruposDaBiblioteca.ts',{
-  './catalogoDeFaixas':{comCatalogo:t=>({...t,title:t.title+' resolved'}),useCatalogoDeFaixas:{getState:()=>({versao:version})}},
-  '../lib/artistName':{agruparPorArtista:tracks=>{grouping++;return [{chave:'isak',faixas:tracks}];}},
+  './catalogoDeFaixas':{comCatalogo:t=>({...t,title:t.title+' resolved'}),artistaDoCatalogoDe:()=>null,useCatalogoDeFaixas:{getState:()=>({versao:version})}},
+  '../lib/artistName':{agruparPorArtista:tracks=>{grouping++;return [{chave:'isak',faixas:tracks}];},criarLeitorDeArtistas:()=>()=>({nomes:['Isak'],conta:true})},
 }).gruposDaBiblioteca;
 const initial=groups(seeds);
 assert.equal(groups(seeds),initial,'o detalhe reutiliza o agrupamento da lista');

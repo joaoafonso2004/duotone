@@ -6,6 +6,8 @@ import {
   MINIMO_DE_ESCUTAS_DO_ANO, type AnoEmMusica, type InfoDoCatalogo,
 } from '../lib/anoEmMusica';
 import { chaveDeArtista, displayArtist, nomesDeConfianca, tituloDaFaixa } from '../lib/artistName';
+import { artistaDasEscutas } from '../lib/artistasDasEscutas';
+import type { FaixaResolvida } from './catalogo';
 import { lembrarNoAparelho } from '../lib/catalogoNoAparelho';
 import type { PlayRow } from '../lib/listeningStats';
 import type { Track } from '../types';
@@ -41,13 +43,13 @@ export async function lerAnoEmMusica(ano: number): Promise<AnoEmMusica | null | 
   // story depois de ela abrir (`fotosEmFalta`, HistoriaDoAno). O catálogo pergunta
   // outra vez pelas faixas que o aparelho guardou sem género nem ano.
   const [lidas, fotos] = await Promise.all([
-    comTempo(lerCatalogoDeFaixas(faixasParaOCatalogo(rows, ano), { refrescarSemGeneroEAno: true }), 8000, new Map()),
-    Promise.all(artistasParaFotos(rows, ano).map(async (nome) =>
+    comTempo(lerCatalogoDeFaixas(faixasParaOCatalogo(rows, ano), { refrescarSemGeneroEAno: true }), 8000, new Map<string, FaixaResolvida>()),
+    Promise.all(artistasParaFotos(rows, ano, artistaDasEscutas(rows)).map(async (nome) =>
       [nome.toLowerCase(), await comTempo(fotoDoArtista(nome), 2500, null)] as const)),
   ]);
   const catalogo = new Map<string, InfoDoCatalogo>();
   for (const [k, f] of lidas) catalogo.set(k, { genero: f.genero ?? null, ano: f.ano ?? null });
-  return calcularAnoEmMusica(rows, ano, { catalogo, fotos: new Map(fotos) });
+  return calcularAnoEmMusica(rows, ano, { catalogo, fotos: new Map(fotos), artistaDe: artistaDasEscutas(rows, lidas) });
 }
 
 /**
@@ -120,7 +122,7 @@ export async function completarGeneroEAno(rows: readonly PlayRow[], ano: number,
 export async function prepararAnoEmMusica(ano: number, parar: () => boolean): Promise<void> {
   const { rows, unavailable } = await lerReproducoes(new Date(ano, 0, 1).getTime());
   if (unavailable || escutasDoAno(rows, ano) < MINIMO_DE_ESCUTAS_DO_ANO) return;
-  for (const nome of artistasParaFotos(rows, ano)) {
+  for (const nome of artistasParaFotos(rows, ano, artistaDasEscutas(rows))) {
     if (parar()) return;
     await fotoDoArtista(nome).catch(() => null);
   }

@@ -860,6 +860,16 @@ function construirPaginas() {
     });
   }
   const pc = A.modo === 'pc';
+  // Os quatro números do cartão (3/12): o que falta (o género ou a idade, sem catálogo que
+  // chegue; as descobertas, num ano sem nenhuma) dá o lugar ao seguinte, sem "—".
+  const numerosDoCartao = () => [
+    ['Minutes', fmt(A.minutos)],
+    A.generos && A.generos[0] ? ['Top genre', esc(A.generos[0][0]), A.generos[0][0].length > 11 ? 15 : 19] : null,
+    A.idade ? ['Listening age', esc(A.idade.atual)] : null,
+    desc ? ['New artists', fmt(desc.total)] : null,
+    ['Days', fmt(A.diasComMusica)],
+    ['Plays', fmt(A.plays)],
+  ].filter(Boolean).slice(0, 4);
   p.push({
     id: 'fim', S: 10, c1: '#8B5CF6', c2: '#57E3B5', irid: 0.45, dur: 99999,
     html: () => `
@@ -871,12 +881,8 @@ function construirPaginas() {
           <div><h6>Top artists</h6><ol>${arts.slice(0, 5).map((a) => `<li><span>${esc(a.nome)}</span></li>`).join('')}</ol></div>
           <div><h6>Top songs</h6><ol>${(A.musicas || []).slice(0, 5).map((m) => `<li><span>${esc(m.titulo)}</span></li>`).join('')}</ol></div>
         </div>
-        <div class="c-nums">
-          <div><h6>Minutes</h6><b class="cr leve">${fmt(A.minutos)}</b></div>
-          <div><h6>Top genre</h6><b class="cr leve" style="font-size:${A.generos && A.generos[0] && A.generos[0][0].length > 11 ? 15 : 19}px">${A.generos && A.generos[0] ? esc(A.generos[0][0]) : '—'}</b></div>
-          <div><h6>Listening age</h6><b class="cr leve">${A.idade ? esc(A.idade.atual) : '—'}</b></div>
-          <div><h6>New artists</h6><b class="cr leve">${desc ? fmt(desc.total) : '—'}</b></div>
-        </div>
+        <div class="c-nums">${numerosDoCartao().map(([rotulo, valor, tamanho]) =>
+          `<div><h6>${rotulo}</h6><b class="cr leve"${tamanho ? ` style="font-size:${tamanho}px"` : ''}>${valor}</b></div>`).join('')}</div>
         <div class="c-pe"><span>duotone</span><span>${A.ano}</span></div>
       </div>
       <div class="acoes ap" style="${at(-0.33)};--d:.5s">
