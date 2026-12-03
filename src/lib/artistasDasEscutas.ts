@@ -40,3 +40,39 @@ export function artistaDasEscutas(rows: readonly PlayRow[], catalogo?: ReadonlyM
   };
 }
 
+
+/** Um artista do perfil: o nome, as escutas com peso e uma capa recente. */
+export type ArtistaDoPerfil = { name: string; plays: number; artworkUrl: string | null };
+
+/** Escutas para o perfil chegar a ser do aparelho (abaixo disto vale o do servidor). */
+export const ESCUTAS_PARA_O_PERFIL = 50;
+
+/**
+ * Os artistas mais ouvidos, só os que CONTAM (3/12, plano D3): a Home, as misturas, a
+ * descoberta e os Artists bebiam do `get_top_artists`, que agrupa pelo `tracks.artist`
+ * (o canal de quem pôs o vídeo), e era daí que vinham âncoras como "999music" e uma
+ * Home fora do gosto. Os pesos são os do servidor (`supabase/top-artists.sql`): os
+ * últimos 30 dias valem 4, até 180 dias 2, o resto 1.
+ */
+export function topArtistasQueContam(rows: readonly PlayRow[], agora: number, limite: number): ArtistaDoPerfil[] {
+  const artistaDe = rows.some((r) => r.artistaQueConta === undefined) ? artistaDasEscutas(rows) : null;
+  const porChave = new Map<string, { nomes: Map<string, number>; plays: number; capa: string | null; capaEm: number }>();
+  for (const r of rows) {
+    const nome = artistaDe ? artistaDe(r) : r.artistaQueConta;
+    if (!nome || nome.toLowerCase() === 'unknown artist') continue;
+    const k = chaveDeArtista(nome);
+    if (!k) continue;
+    const em = Date.parse(r.playedAt);
+    const idade = Number.isFinite(em) ? agora - em : Infinity;
+    const peso = idade <= 30 * 86_400_000 ? 4 : idade <= 180 * 86_400_000 ? 2 : 1;
+    const a = porChave.get(k) ?? { nomes: new Map<string, number>(), plays: 0, capa: null, capaEm: -Infinity };
+    a.plays += peso;
+    a.nomes.set(nome, (a.nomes.get(nome) ?? 0) + 1);
+    if (r.artworkUrl && em > a.capaEm) { a.capa = r.artworkUrl; a.capaEm = em; }
+    porChave.set(k, a);
+  }
+  return [...porChave.values()]
+    .map((a) => ({ name: [...a.nomes].sort((x, y) => y[1] - x[1])[0]![0], plays: a.plays, artworkUrl: a.capa }))
+    .sort((x, y) => y.plays - x.plays || x.name.localeCompare(y.name))
+    .slice(0, limite);
+}

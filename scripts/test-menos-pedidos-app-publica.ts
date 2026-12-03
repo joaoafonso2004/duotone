@@ -40,8 +40,10 @@ await caso('sem conta lida não se guarda nada, e uma leitura falhada não fica'
   assert.match(plays, /if \(!conta\) return lerTopArtists\(limit\);/);
   assert.match(plays, /if \(!lista\.length && topEmMemoria\.get\(chave\)\?\.pedido === pedido\) topEmMemoria\.delete\(chave\);/);
 });
-await caso('o pedido em si é o de sempre', () => {
-  assert.match(plays, /async function lerTopArtists\(limit: number\): Promise<TopArtist\[\]> \{\n\s+try \{\n\s+const \{ data, error \} = await supabase\.rpc\('get_top_artists', \{ limit_val: limit \}\);/);
+await caso('o pedido em si é o de sempre, depois do perfil do aparelho (3/12)', () => {
+  // Primeiro o histórico guardado no aparelho, sem pedido (`topArtistasQueContam`); o
+  // servidor só para quem ainda não o tem.
+  assert.match(plays, /async function lerTopArtists\(limit: number\): Promise<TopArtist\[\]> \{[\s\S]*?const rows = await escutasNoAparelho\(\);[\s\S]*?const \{ data, error \} = await supabase\.rpc\('get_top_artists', \{ limit_val: limit \}\);/);
 });
 
 console.log('\nas playlists e os álbuns');

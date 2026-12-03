@@ -44,7 +44,7 @@ async function fixture() {
       trackIsSuppressed: () => false, artistasPreferidos: () => [], artistWeight: () => 1 },
     './library': { getLibrary: async () => library, getLibraryKeys: async () => new Set() },
     '../lib/cacheDaBiblioteca': { lerFaixas: fn => fn() },
-    './plays': {}, './perfilDeRecomendacoes': {},
+    './plays': {}, './listeningStats': { escutasNoAparelho: async () => null }, './perfilDeRecomendacoes': {},
     './afinidade': { paresDeArtistaEPlaylist: async () => ({ pares: [], faixas: [] }) },
     './catalogo': {
       vizinhancaConfirmada: async name => {

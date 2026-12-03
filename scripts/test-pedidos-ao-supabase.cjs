@@ -304,7 +304,7 @@ async function main() {
       './library': { upsertTrack: async () => { throw Error('um a um, não'); },
         upsertTracks: async (faixas) => { pedidos.push(['upsert_catalog_tracks', faixas.length]);
           return new Map(faixas.map((f) => [`${f.source}:${f.sourceId}`, `id-${f.sourceId}`])); } },
-      '../lib/artistasSemente': {}, '../lib/gostoDoSpotify': {}, '../lib/prefs': {}, '../lib/artistName': {},
+      '../lib/artistasSemente': {}, '../lib/gostoDoSpotify': {}, '../lib/prefs': {}, '../lib/artistName': {}, '../lib/artistasDasEscutas': {}, './listeningStats': {},
     }, { setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout() {} });
     const faixa = (id) => ({ source: 'youtube', sourceId: id, title: id, artist: 'A' });
     await plays.registarInicioDaFaixa(faixa('a'));
@@ -347,7 +347,7 @@ async function main() {
       './library': { upsertTrack: async () => { throw Error('um a um, não'); },
         upsertTracks: async (faixas) => { pedidos.push(['upsert_catalog_tracks', faixas.length]);
           return new Map(faixas.map((f) => [`${f.source}:${f.sourceId}`, `id-${f.sourceId}`])); } },
-      '../lib/artistasSemente': {}, '../lib/gostoDoSpotify': {}, '../lib/prefs': {}, '../lib/artistName': {},
+      '../lib/artistasSemente': {}, '../lib/gostoDoSpotify': {}, '../lib/prefs': {}, '../lib/artistName': {}, '../lib/artistasDasEscutas': {}, './listeningStats': {},
     }, { setTimeout: () => 1, clearTimeout() {}, console: { ...console, error() {}, warn() {} } });
     const faixa = (id) => ({ source: 'youtube', sourceId: id, title: id, artist: 'A' });
     assert.equal(plays.INICIOS_ESPERAM_MS, 10 * 60_000, 'as começadas esperam o mesmo que as escutas');
@@ -490,7 +490,7 @@ async function main() {
       '../lib/supabase': { supabase: { rpc: async (nome, args) => { chamadas.push([nome, args]); return { error: erro }; } } },
       '../lib/idDaConta': { idDaConta: async () => 'eu' },
       '../lib/idsNoCatalogo': { idGuardado: async () => null, guardarId: async () => {}, esquecerId: async () => {} },
-      './library': {}, '../lib/artistasSemente': {}, '../lib/gostoDoSpotify': {}, '../lib/prefs': {}, '../lib/artistName': {},
+      './library': {}, '../lib/artistasSemente': {}, '../lib/gostoDoSpotify': {}, '../lib/prefs': {}, '../lib/artistName': {}, '../lib/artistasDasEscutas': {}, './listeningStats': {},
     }, { setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout() {},
       console: { ...console, error() {} } });
     const f = (id, extra = {}) => ({ source: 'youtube', sourceId: id, title: ` ${id} `, artist: 'A', durationSeconds: 200.6, ...extra });

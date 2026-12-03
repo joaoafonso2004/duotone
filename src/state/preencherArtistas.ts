@@ -7,7 +7,7 @@ import {
   gastar, INTERVALO_MS, restamHoje, videosAResolver, type Orcamento,
 } from '../lib/preencherArtistas';
 import { lerArtistasPartilhados, partilharArtistas } from '../api/artistasDosVideos';
-import { lerReproducoes } from '../api/listeningStats';
+import { escutasNoAparelho } from '../api/listeningStats';
 import { artistasDoVideoNoYtMusic } from '../api/ytMusic';
 import { useConnectivity } from './connectivity';
 
@@ -16,7 +16,8 @@ import { useConnectivity } from './connectivity';
  * ao abrir a app e outra sempre que ela volta ao primeiro plano (no máximo uma a cada
  * 10 minutos). Primeiro a tabela partilhada, depois o YouTube Music, um vídeo a cada
  * 15 s, só com a app à vista, com rede e fora do recuo do YouTube, e até 120 por dia.
- * Uma falha para a volta: não há novas tentativas seguidas.
+ * Uma falha para a volta: não há novas tentativas seguidas. As escutas são as que já
+ * estão no aparelho (`escutasNoAparelho`): nenhum pedido ao Supabase por elas.
  */
 const CHAVE_VISTOS = 'artistas-dos-videos:vistos:v1';
 const CHAVE_ORCAMENTO = 'artistas-dos-videos:orcamento:v1';
@@ -59,8 +60,9 @@ async function volta(): Promise<void> {
   try {
     if (!(await idDaConta())) return;
     if (restamHoje(orcamento, Date.now()) <= 0) return;
-    const { rows, unavailable } = await lerReproducoes(null);
-    if (unavailable || !rows.length) return;
+    // Só o histórico já guardado no aparelho: o preenchimento não pede escutas ao Supabase.
+    const rows = await escutasNoAparelho();
+    if (!rows?.length) return;
     const candidatos = videosAResolver(rows, { conhecidos: artistasDosVideosConhecidos(), vistos });
     if (!candidatos.length) return;
 

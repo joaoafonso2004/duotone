@@ -6,9 +6,10 @@
  * Correr: node --experimental-strip-types --import ./scripts/registar-resolver.mjs scripts/test-artistas-que-contam.ts
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { agruparPorArtista, criarLeitorDeArtistas, registarArtistasDoVideo, type FaixaParaLer } from '../src/lib/artistName.ts';
 import { lerRadioDoYtMusic, nomesDosArtistas } from '../src/lib/albunsDoArtista.ts';
-import { artistaDasEscutas } from '../src/lib/artistasDasEscutas.ts';
+import { artistaDasEscutas, topArtistasQueContam } from '../src/lib/artistasDasEscutas.ts';
 import { computeStats, type PlayRow } from '../src/lib/listeningStats.ts';
 
 let falhas = 0;
@@ -166,6 +167,29 @@ caso('as estatísticas contam só o artista que conta (o canal de uploads fica d
   assert.deepEqual(nomes, ['Juice WRLD']);
   // Sem a marca (uma leitura antiga), conta o artista mostrado, como antes.
   assert.ok(computeStats(rows, 'all', agora).topArtists.some((a) => a.name === '999music'));
+});
+
+caso('o perfil da Home: só os artistas que contam, os recentes a pesar mais (D3)', () => {
+  const agora = Date.parse('2026-12-03T12:00:00Z');
+  const dias = (n: number) => new Date(agora - n * 86_400_000).toISOString();
+  const r = (title: string, canal: string, sourceId: string, quando: string): PlayRow =>
+    ({ source: 'youtube', sourceId, title, artist: canal, canal, playedAt: quando, durationSeconds: 180 } as PlayRow);
+  const rows: PlayRow[] = [
+    // Muito ouvido há um ano: pesa 1 cada.
+    ...Array.from({ length: 9 }, () => r('Juice WRLD - Orlando', 'Juice WRLD', 'p1', dias(300))),
+    // Ouvido esta semana: pesa 4 cada (3 x 4 = 12 > 9).
+    ...Array.from({ length: 3 }, () => r('Yeat - Talk', 'Yeat', 'p2', dias(2))),
+    // Um canal de uploads, muito ouvido: não entra.
+    ...Array.from({ length: 20 }, () => r('Attachments', '999music', 'p3', dias(1))),
+  ];
+  const top = topArtistasQueContam(rows, agora, 10);
+  assert.deepEqual(top.map((a) => [a.name, a.plays]), [['Yeat', 12], ['Juice WRLD', 9]]);
+  // O getTopArtists usa-o antes do servidor; o preenchimento e a descoberta só leem o aparelho.
+  const ler = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+  assert.match(ler('src/api/plays.ts'), /const rows = await escutasNoAparelho\(\);\n\s*if \(rows && rows\.length >= ESCUTAS_PARA_O_PERFIL\)/);
+  assert.match(ler('src/state/preencherArtistas.ts'), /const rows = await escutasNoAparelho\(\);/);
+  assert.doesNotMatch(ler('src/state/preencherArtistas.ts'), /lerReproducoes/);
+  assert.match(ler('src/api/descoberta.ts'), /\.\.\.ouvidasHaPouco, \.\.\.aEvitar\(historico, dia, dias\)/);
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

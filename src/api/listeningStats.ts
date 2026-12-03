@@ -172,6 +172,30 @@ function comArtistasQueContam(l: Leitura): Leitura {
   return { ...l, rows: l.rows.map((r) => ({ ...r, artistaQueConta: artistaDe(r) })) };
 }
 
+/**
+ * As escutas da própria conta que JÁ estão no aparelho, sem ir à rede (3/12): o perfil
+ * da Home (`getTopArtists`), a descoberta e o preenchimento dos artistas leem daqui, e
+ * não custam pedidos. `null` sem histórico guardado (quem o lê é a story do ano, que a
+ * Home já pede, e as estatísticas).
+ */
+const marcadasPorHistorico = new WeakMap<HistoricoGuardado, PlayRow[]>();
+export async function escutasNoAparelho(): Promise<PlayRow[] | null> {
+  try {
+    const conta = await idDaConta();
+    if (!conta) return null;
+    const h = await historicoGuardado(conta);
+    if (!h) return null;
+    let rows = marcadasPorHistorico.get(h);
+    if (!rows) {
+      rows = comArtistasQueContam({ rows: descompactar(h), truncated: false, unavailable: false }).rows;
+      marcadasPorHistorico.set(h, rows);
+    }
+    return rows;
+  } catch {
+    return null;
+  }
+}
+
 /** O histórico em bruto, às páginas. `start` a null lê tudo.
  *
  * Vive separado da agregação porque há mais do que uma: as estatísticas

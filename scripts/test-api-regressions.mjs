@@ -15,6 +15,8 @@ const POR_OMISSAO = {
   'src/lib/playCounts.ts': { contagensNoAparelho: async () => [] },
   // As capas à escolha (26/11) vão ao Storage e ao seletor de imagens: aqui ficam as das músicas.
   'src/api/capasDasPlaylists.ts': { assinarCapas: async (lista) => lista, apagarCapas: async () => {} },
+  // O histórico guardado no aparelho (3/12, o perfil e as ouvidas há pouco): aqui não há.
+  'src/api/listeningStats.ts': { escutasNoAparelho: async () => null },
 };
 
 function ambiente(fetch, substituicoes = {}) {
