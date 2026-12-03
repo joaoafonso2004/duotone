@@ -495,7 +495,8 @@ t('o Opus em MP4 e lido por AVFoundation, em janelas e so de ficheiros locais', 
   assert.match(corpo, /leitor\.status == \.completed/);
   assert.doesNotMatch(corpo, /try AVAudioFile\(/);
   const v = readFileSync(new URL('../src/components/YouTubePlayerView.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  assert.match(v, /for \(const faixa of \[track, seguinte\]\)/);
+  // 3/12: a atual, a seguinte e a de depois (para um plano à última hora com a fila mexida).
+  assert.match(v, /for \(const faixa of \[track, \.\.\.seguintes\]\)/);
   assert.match(v, /if \(ficheiro\.exists\) await analisarRitmoDaFaixa/);
   assert.match(v, /automix without a plan: \$\{motivo\}/);
 });
