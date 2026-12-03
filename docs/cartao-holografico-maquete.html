@@ -7,10 +7,12 @@
 <!--
   Maquete (3/12/2026): o cartão "Your 2026" da Home em WebGL, com o sombreador da story
   (src/wrapped/historia.html): o cromo reflete um estúdio que roda com a inclinação, a
-  película iridescente muda com o ângulo, e uma faixa de luz varre o cartão. O quadrado
-  passa a ser uma imagem holográfica suave (3/12, o João: "demasiado brilhante e rgb, algo
-  soft sem partículas"): uma folha de prata perolada, com a cor em tons pastel que mudam
-  com o ângulo, e o símbolo da Duotone em cromo a flutuar por cima (com sombra e paralaxe).
+  película muda com o ângulo, e uma faixa de luz varre o cartão.
+
+  3/12, o João: primeiro "demasiado brilhante e rgb, algo soft sem partículas", depois "só
+  tenho o holográfico no efeito, nos cantos". O holográfico passou do quadrado para as fitas
+  que espreitam nos cantos (as do cartão da app, FaixasDeMetal), em tons pastel que andam ao
+  longo de cada fita e mudam com a inclinação. O quadrado é o da app (o logótipo no escuro).
 
   O cartão flutua: balança sozinho devagar, inclina com o rato (PC) ou com o telemóvel
   (iPhone, giroscópio) — e as cores andam com ele.
@@ -63,16 +65,13 @@ h1 { font: 800 26px/1.1 'Archivo'; font-stretch: 112%; letter-spacing: -.01em; m
 .cartao.sem-gl { background: linear-gradient(120deg, #2a1a5e, #140d2c 45%, #08070d); }
 
 .cartao.ios { height: 180px; border-radius: 16px; }
-.ios .quadrado { position: absolute; left: 16px; top: 16px; width: 148px; height: 148px; border-radius: 10px; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.22); }
+.ios .quadrado { position: absolute; left: 16px; top: 16px; width: 148px; height: 148px; border-radius: 10px; overflow: hidden;
+  background: linear-gradient(180deg, #1D1D28, #060608); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.16); display: grid; place-items: center; }
+.ios .quadrado img { width: 96px; height: 96px; object-fit: contain; }
 .ios .textos { position: absolute; left: 176px; right: 16px; top: 16px; display: flex; flex-direction: column; gap: 4px; }
 .ios .rotulo { font: 600 11px/1.3 var(--ios); letter-spacing: 1.2px; text-transform: uppercase; color: rgba(255,255,255,.62); }
 .ios .titulo { font: 800 28px/1.1 var(--ios); color: #fff; white-space: nowrap; }
 .ios .legenda { font: 400 13px/1.35 var(--ios); color: rgba(255,255,255,.78); }
-
-/* o "2026" com a mesma película do quadrado: o tom anda com a inclinação (--h) */
-.cartao[data-ano-holo="1"] .ano { background: linear-gradient(100deg,
-    hsl(calc(var(--h, 0) * 1deg) 30% 86%), hsl(calc((var(--h, 0) + 70) * 1deg) 32% 82%) 45%, hsl(calc((var(--h, 0) + 150) * 1deg) 30% 88%));
-  -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* o play de metal: o escovado roda com a luz */
 .play-metal { position: absolute; right: 16px; bottom: 16px; width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: pointer; padding: 0;
@@ -111,7 +110,9 @@ h1 { font: 800 26px/1.1 'Archivo'; font-stretch: 112%; letter-spacing: -.01em; m
 .pilula kbd { margin-left: auto; font: 600 11px/1 'Public Sans'; color: var(--fraco); padding: 5px 7px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--linha); }
 .linhaPC { display: flex; flex-wrap: wrap; gap: 16px; }
 .cartao.pc { flex-basis: 100%; height: 164px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--suave); }
-.pc .quadrado { position: absolute; left: 16px; top: 16px; width: 132px; height: 132px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.pc .quadrado { position: absolute; left: 16px; top: 16px; width: 132px; height: 132px; border-radius: 8px; overflow: hidden;
+  background: #060608; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); display: grid; place-items: center; }
+.pc .quadrado img { width: 84px; height: 84px; object-fit: contain; }
 .pc .texto { position: absolute; left: 164px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 .pc .rotulo { font: 600 11px/1.2 'Public Sans'; letter-spacing: 1.2px; text-transform: uppercase; color: rgba(233,234,238,.62); }
 .pc .titulo { font: 700 22px/1.15 'Archivo'; letter-spacing: -.4px; margin-top: 2px; }
@@ -136,19 +137,17 @@ h1 { font: 800 26px/1.1 'Archivo'; font-stretch: 112%; letter-spacing: -.01em; m
 
 <h1>O "Your 2026" holográfico</h1>
 <p class="notas">
-  O cartão da Home passa a ser <strong>WebGL, com o sombreador da story</strong>: as fitas de cromo refletem um estúdio que roda com a inclinação, e uma faixa de luz varre o cartão de tempos a tempos.
-  O quadrado passa a ser uma <strong>imagem holográfica suave</strong>: prata perolada, com a cor em tons pastel que mudam com o ângulo, sem partículas, e o símbolo da Duotone em cromo por cima, a flutuar com sombra.
-  O cartão <strong>flutua</strong>: parado balança devagar sozinho; no PC inclina com o rato, no iPhone com o telemóvel. <strong>As cores mudam com esse movimento.</strong>
-  No PC a base é metal (sem roxo) e a cor fica só na luz: no quadrado e na aresta.
+  O cartão da Home passa a ser <strong>WebGL, com o sombreador da story</strong>, mas o <strong>holográfico fica só nas fitas dos cantos</strong>: as mesmas que o cartão da app já tem a espreitar no canto de cima e no de baixo, à direita.
+  Cada fita é cromo com uma película em <strong>tons pastel</strong> que corre ao longo dela e de fita para fita, sem partículas. O quadrado, o título e a aresta ficam como estão na app.
+  O cartão <strong>flutua</strong>: parado balança devagar sozinho; no PC inclina com o rato, no iPhone com o telemóvel. <strong>A cor das fitas muda com esse movimento.</strong>
+  No PC o fundo é metal (sem roxo); a cor vive só nas fitas, como luz.
 </p>
 
 <div class="controlos">
-  <div class="grupo"><span>Holograma</span>
+  <div class="grupo"><span>Holográfico</span>
     <div class="seg" data-grupo="holo"><button data-valor="0.55">Subtle</button><button data-valor="1" aria-pressed="true">Medium</button><button data-valor="1.45">Strong</button></div></div>
   <div class="grupo"><span>Movimento</span>
     <div class="seg" data-grupo="mov"><button data-valor="0.5">Subtle</button><button data-valor="1" aria-pressed="true">Normal</button><button data-valor="1.6">Strong</button></div></div>
-  <div class="grupo"><span>O "2026"</span>
-    <div class="seg" data-grupo="ano"><button data-valor="1" aria-pressed="true">Holographic</button><button data-valor="0">White</button></div></div>
   <div class="grupo"><button class="botao" id="giro">Use the phone's motion</button><span id="estadoGiro"></span></div>
 </div>
 
@@ -161,9 +160,9 @@ h1 { font: 800 26px/1.1 'Archivo'; font-stretch: 112%; letter-spacing: -.01em; m
       <div class="pesquisa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Songs, artists, playlists</div>
       <div class="ios-seccao">
         <div class="lugar">
-          <div class="cartao ios" data-plataforma="ios" data-ano-holo="1">
+          <div class="cartao ios" data-plataforma="ios">
             <canvas></canvas>
-            <div class="quadrado"></div>
+            <div class="quadrado"><img src="../assets/auth-logo.png" alt=""></div>
             <div class="textos">
               <div class="rotulo">Your year in music</div>
               <div class="titulo">Your <span class="ano">2026</span></div>
@@ -192,9 +191,9 @@ h1 { font: 800 26px/1.1 'Archivo'; font-stretch: 112%; letter-spacing: -.01em; m
           <div class="pilula"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search<kbd>Ctrl F</kbd></div>
           <div class="linhaPC">
             <div class="lugar" style="flex-basis:100%">
-              <div class="cartao pc" data-plataforma="pc" data-ano-holo="1">
+              <div class="cartao pc" data-plataforma="pc">
                 <canvas></canvas>
-                <div class="quadrado"></div>
+                <div class="quadrado"><img src="../assets/auth-logo.png" alt=""></div>
                 <div class="texto">
                   <div class="rotulo">Your year in music</div>
                   <div class="titulo">Your <span class="ano">2026</span></div>
@@ -277,7 +276,25 @@ vec3 metal(vec3 n, float id, float irid) {
   return c;
 }
 
-// As fitas de cromo (as da abertura da story), a espreitar pelas bordas.
+// O cromo holográfico das fitas: o reflexo do estúdio, e por cima uma película em tons pastel
+// que corre ao longo da fita (x), de fita para fita (id), com a curvatura do tubo (g) e com a
+// inclinação (P). Sem partículas: a cor é contínua.
+vec3 holoMetal(vec3 n, float id, float x) {
+  n = normalize(n);
+  vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
+  vec3 c = env(r);
+  float L = dot(c, vec3(0.3, 0.59, 0.11));
+  float g = clamp(1.0 - n.z, 0.0, 1.0);
+  float h = x * 0.32 + id * 0.11 + g * 0.35 + P.x * 0.75 - P.y * 0.5 + T * 0.01;
+  vec3 tom = mix(vec3(1.0), arco(h) * 1.35, clamp(0.42 * HOLO, 0.0, 0.7));
+  c = mix(c, vec3(L) * tom, 0.85);
+  vec3 Ld = normalize(vec3(P.x * 0.9 - 0.2, P.y * 0.9 + 0.4, 0.8));
+  float sp = max(dot(r, Ld), 0.0);
+  c += vec3(1.0) * (pow(sp, 60.0) * 0.6 + pow(sp, 7.0) * 0.06);
+  return c * 0.85;
+}
+
+// As fitas (as da abertura da story, e as do cartão da app), a espreitar nos cantos.
 void fitas(inout vec3 col, vec2 p, vec2 c, float ang, float amp, float fq, float sp, float ph, float n) {
   float w = FW;
   vec2 q = rot(p - c, -ang);
@@ -303,7 +320,7 @@ void fitas(inout vec3 col, vec2 p, vec2 c, float ang, float amp, float fq, float
   col += C1 * 0.1 * exp(-od * 16.0) * vis * (1.0 - a);
   vec2 dir = rot(vec2(-dy, 1.0) * k, ang);
   vec3 nn = vec3(dir * uu, sqrt(max(0.0, 1.0 - uu * uu)));
-  col = mix(col, metal(nn, id, 0.15) * 0.68, a);
+  col = mix(col, holoMetal(nn, id, q.x), a);
 }
 
 // O símbolo da Duotone (medido no assets/icon.png, como na story): duas luas.
@@ -322,64 +339,6 @@ float simboloD(vec2 q0) {
   return min(d0, d1);
 }
 
-// A imagem holográfica: a folha de arco-íris e o símbolo em cromo a flutuar por cima.
-void holograma(inout vec3 col, vec2 fc) {
-  vec2 c = Q.xy + Q.zw * 0.5;
-  float sd = caixa(fc - c, Q.zw * 0.5, RQ);
-  vec2 uv = (fc - Q.xy) / Q.zw;
-  vec2 q = uv * 2.0 - 1.0;
-  // A cor da luz depende do ângulo: é o que faz o arco-íris andar com a inclinação.
-  float h0 = P.x * 0.85 - P.y * 0.6 + T * 0.012;
-  if (sd > 0.0) {
-    // a luz da folha a cair no cartão à volta
-    col += perola(h0 + 0.2) * 0.035 * HOLO * exp(-sd / (18.0 * DPR));
-    return;
-  }
-  float r = length(q), an = atan(q.y, q.x);
-  float h = h0 + uv.x * 0.45 + uv.y * 0.3 + 0.03 * sin(an * 6.0 + r * 3.0);
-  vec3 rb = perola(h);
-  // a faixa onde a luz bate na folha: corre pela diagonal quando se inclina
-  float banda = exp(-sq((dot(q, vec2(0.86, 0.5)) - (P.x * 1.3 - P.y * 0.9)) * 1.2));
-  vec3 prata = mix(vec3(0.30, 0.31, 0.34), vec3(0.50, 0.51, 0.55), uv.y);
-  // anéis e raios gravados (um holograma de autocolante)
-  float aneis = 0.5 + 0.5 * cos(r * 62.0 - P.x * 8.0 + P.y * 5.0);
-  float raios = 0.5 + 0.5 * cos(an * 28.0 + P.x * 2.5);
-  float relevo = mix(0.97, 1.03, aneis * 0.5 + raios * 0.5);
-  // a cor tinge a prata (não a substitui): mais tinta onde a luz bate
-  vec3 tinta = mix(vec3(1.0), rb * 1.28, clamp(HOLO * (0.35 + 0.45 * banda), 0.0, 1.0));
-  vec3 folha = prata * tinta * (0.78 + 0.3 * banda);
-  folha *= relevo;
-
-  // o símbolo flutua por cima: sobe para o lado da inclinação, e a sombra foge para o outro
-  float rr = Q.z * 0.2;
-  vec2 leva = vec2(P.x, P.y) * 3.0 * DPR;
-  float dS = simboloD((fc - c + leva * 1.3 + vec2(0.0, 4.0 * DPR)) / rr);
-  folha *= 1.0 - 0.6 * (1.0 - ss(-0.05, 0.45, dS));
-  float dL = simboloD((fc - c - leva) / rr);
-  folha *= 1.0 - 0.75 * ss(0.09, 0.0, dL) * step(0.0, dL);
-  for (int k = 0; k < 2; k++) {
-    float lado = k == 0 ? 1.0 : -1.0;
-    vec2 q0 = (fc - c - leva) / rr;
-    vec2 qq = vec2(q0.x * lado, q0.y);
-    vec2 g; float d = lua(qq, g);
-    g.x *= lado;
-    float fw = fwidth(d);
-    float a = 1.0 - ss(-fw, fw, d);
-    float bev = ss(-0.14, 0.0, d);
-    vec3 n = normalize(vec3(g * bev * 1.8 + vec2(-P.x, -P.y) * 0.12, 1.0));
-    vec3 tom = k == 0 ? mix(vec3(0.36, 0.37, 0.41), vec3(0.63, 0.64, 0.68), ss(-1.4, 0.0, q0.x))
-                      : mix(vec3(0.70, 0.71, 0.74), vec3(0.83, 0.84, 0.86), ss(0.0, 1.4, q0.x));
-    vec3 face = tom * 0.4 + metal(n, float(k), 0.2) * 0.5;
-    face *= mix(vec3(1.0), rb * 1.2, 0.18 * HOLO);
-    face += vec3(1.0) * exp(-sq((q0.x * 0.45 + q0.y * 0.3 - P.x * 0.9 + P.y * 0.4) * 2.2)) * 0.08;
-    folha = mix(folha, face, a);
-  }
-  // a aresta do quadrado apanha a luz
-  folha = mix(folha, folha * 1.15 + 0.02, ss(-2.5 * DPR, -0.4 * DPR, sd) * 0.5);
-  float aq = 1.0 - ss(-0.8 * DPR, 0.4 * DPR, sd);
-  col = mix(col, folha, aq);
-}
-
 void main() {
   vec2 fc = gl_FragCoord.xy;
   vec2 p = (fc - 0.5 * R) / R.y;
@@ -389,11 +348,6 @@ void main() {
   col += C2 * 0.04 * ss(1.0, 0.0, length(p - vec2(0.42 * asp, -0.45)));
   fitas(col, p, vec2(FA.x, FA.y), -FA.w, 0.016, 7.0, 0.35, 0.0, 5.0);
   fitas(col, p, vec2(FA.x, FA.z), FA.w, 0.02, 5.5, -0.3, 2.0, 4.0);
-  holograma(col, fc);
-  // a aresta do cartão: um fio de arco-íris que muda com o ângulo
-  float dC = caixa(fc - 0.5 * R, 0.5 * R, RC);
-  float fio = exp(-abs(dC + 1.0 * DPR) / (0.9 * DPR));
-  col += perola(p.x * 0.25 + p.y * 0.4 + P.x * 0.7 - P.y * 0.5) * fio * 0.1 * HOLO;
   // a faixa de luz que varre (como a da story ao mudar de página)
   col += exp(-sq((p.x * 0.55 + p.y - SW) * 3.0)) * 0.05;
   col *= 1.0 - 0.22 * ss(0.5, 1.3, length(p * vec2(1.0 / max(asp, 1.0) * 1.6, 1.0)));
@@ -556,11 +510,11 @@ function ciclo(agora) {
     gl.uniform1f(U.DPR, m.dpr);
     // as fitas: no iPhone a partir do texto, a espreitar no canto de cima e no de baixo; no PC, na metade da direita
     if (c.pc) {
-      gl.uniform4f(U.FA, asp * 0.3, 0.36, -0.4, 0.1);
+      gl.uniform4f(U.FA, asp * 0.3, 0.5, -0.5, 0.12);
       gl.uniform1f(U.XS, asp * 0.06);
       gl.uniform1f(U.FW, 0.05);
     } else {
-      gl.uniform4f(U.FA, asp * 0.22, 0.6, -0.5, 0.14);
+      gl.uniform4f(U.FA, asp * 0.22, 0.6, -0.5, 0.2);
       gl.uniform1f(U.XS, -0.05);
       gl.uniform1f(U.FW, 0.05);
     }
