@@ -80,6 +80,43 @@ caso('as caras: a inicial maiúscula e a cor da pessoa, sempre a mesma', () => {
   assert.match(corDaPessoa('qualquer'), /^#[0-9a-f]{6}$/);
 });
 
+console.log('\nno carro');
+const faixa = { tipo: 'faixa' as const, titulo: 'Low Orbit', artista: 'Hania Rani', juntou: null, cores: ['#4a6a8a', '#7a3b5a'] as [string, string] };
+caso('a seguinte: o título, o artista, as duas cores e o "Up next"', () => {
+  const e = estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: faixa }, agora)!;
+  assert.ok(e, 'no carro há atividade mesmo sem mais nada');
+  assert.equal(e.seguinteRotulo, 'Up next');
+  assert.equal(e.seguinteTitulo, 'Low Orbit');
+  assert.equal(e.seguinteLinha, 'Hania Rani');
+  assert.deepEqual(e.seguinteCores, ['#4a6a8a', '#7a3b5a']);
+  assert.equal(e.velhaEmS, null, 'não se sabe quando acaba a música: não fica velha');
+  assert.equal(e.jamTitulo, null); assert.equal(e.temporizadorTitulo, null); assert.equal(e.misturaTitulo, null);
+});
+caso('numa Jam diz quem a juntou, menos se fui eu', () => {
+  const ana = estadoDaAtividade({ jam, temporizador: null, mistura: null, seguinte: { ...faixa, juntou: { nome: 'Ana', souEu: false } } }, agora)!;
+  assert.equal(ana.seguinteLinha, 'Hania Rani · Added by Ana');
+  assert.equal(ana.jamTitulo, 'Jam with Ana and Rui', 'a Jam fica');
+  const eu = estadoDaAtividade({ jam, temporizador: null, mistura: null, seguinte: { ...faixa, juntou: { nome: 'You', souEu: true } } }, agora)!;
+  assert.equal(eu.seguinteLinha, 'Hania Rani');
+  const semArtista = estadoDaAtividade({ jam, temporizador: null, mistura: null, seguinte: { ...faixa, artista: null, juntou: { nome: 'Rui', souEu: false } } }, agora)!;
+  assert.equal(semArtista.seguinteLinha, 'Added by Rui');
+  const nada = estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { ...faixa, artista: null } }, agora)!;
+  assert.equal(nada.seguinteLinha, null);
+});
+caso('sem seguinte diz porquê, e a atividade aguenta até sair do carro', () => {
+  for (const [tipo, rotulo] of [['repetir', 'On repeat'], ['baralhar', 'Shuffle on'], ['nada', 'Nothing up next']] as const) {
+    const e = estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { tipo } }, agora)!;
+    assert.ok(e, tipo);
+    assert.equal(e.seguinteRotulo, rotulo);
+    assert.equal(e.seguinteTitulo, null); assert.equal(e.seguinteLinha, null); assert.deepEqual(e.seguinteCores, []);
+  }
+});
+caso('fora do carro, nada da seguinte (e sem mais nada, nenhuma atividade)', () => {
+  assert.equal(estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: null }, agora), null);
+  const e = estadoDaAtividade({ jam, temporizador: null, mistura: null }, agora)!;
+  assert.equal(e.seguinteRotulo, null); assert.equal(e.seguinteTitulo, null); assert.deepEqual(e.seguinteCores, []);
+});
+
 console.log('\nem francês');
 caso('os textos montados traduzem-se (os nomes e os títulos ficam)', () => {
   const t = criarTradutor(FR);
@@ -92,6 +129,13 @@ caso('os textos montados traduzem-se (os nomes e os títulos ficam)', () => {
   assert.equal(e.misturaTitulo, 'Enchaînement vers Low Orbit');
   assert.equal(t('Jam with Ana, Rui and 2 more'), 'Jam avec Ana, Rui et 2 autres');
   assert.equal(t('Your Jam'), 'Votre Jam');
+  const carro = estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { ...faixa, juntou: { nome: 'Ana', souEu: false } } }, agora, t)!;
+  assert.equal(carro.seguinteRotulo, 'À suivre');
+  assert.equal(carro.seguinteTitulo, 'Low Orbit', 'o título da música não se traduz');
+  assert.equal(carro.seguinteLinha, 'Hania Rani · Ajouté par Ana');
+  for (const [tipo, rotulo] of [['repetir', 'En boucle'], ['baralhar', 'Aléatoire activé'], ['nada', 'Rien à suivre']] as const) {
+    assert.equal(estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { tipo } }, agora, t)!.seguinteRotulo, rotulo);
+  }
 });
 
 console.log('\no Swift');
@@ -104,6 +148,7 @@ caso('a app e a extensão têm o MESMO tipo, com os campos do JavaScript', () =>
   const doJs: (keyof EstadoDaAtividade)[] = [
     'jamTitulo', 'jamLinha', 'jamOuvintes', 'jamCaras', 'temporizadorTitulo', 'temporizadorLinha', 'temporizadorInicio',
     'temporizadorFim', 'misturaTitulo', 'misturaLinha', 'misturaCurta', 'misturaCores',
+    'seguinteRotulo', 'seguinteTitulo', 'seguinteLinha', 'seguinteCores',
   ];
   assert.deepEqual(campos, doJs);
   const modulo = ler('modules/duotone-atividade/ios/DuotoneAtividadeModule.swift');
@@ -117,6 +162,15 @@ caso('a app e a extensão têm o MESMO tipo, com os campos do JavaScript', () =>
   assert.match(gancho, /a !== 'active' \|\| !falhou\.current/);
   assert.doesNotMatch(gancho, /setInterval/, 'nada corre por segundo');
   assert.match(ler('App.tsx'), /<AtividadeAoVivo \/>/);
+  // No carro: o mesmo "carro" do equalizador, e a seguinte pela `proximaFaixa`, nunca a da fila crua.
+  assert.match(gancho, /estaNoCarro\(saida, memoriaDosPresets\)/);
+  assert.match(gancho, /\.proximaFaixa\(\)/);
+  assert.doesNotMatch(gancho, /queue\[\w*queueIndex \+ 1\]/);
+  // O cartão pequeno: o painel do CarPlay (iOS 26) e o relógio; antes do 18, como era.
+  const vista = ler('targets/controlos/AtividadeDoDuotone.swift');
+  assert.match(vista, /if #available\(iOS 18\.0, \*\) \{\n\s*return configuracao\.supplementalActivityFamilies\(\[\.small\]\)/);
+  assert.match(vista, /@Environment\(\\\.activityFamily\)/);
+  assert.match(vista, /case \.small:\n\s*CartaoPequeno/);
 });
 
 console.log(falhas ? `\n  ${falhas} caso(s) falharam.\n` : '\n  Todos os casos passaram.\n');
