@@ -40,7 +40,9 @@ assert.ok(doTauri.length > 5, 'a ponte do Tauri tem de ter chaves');
 const SO_DO_TAURI = new Set(['pedirAoInnerTube', 'aquecerLigacoes', 'sondarAudio', 'registarAudio', 'adiantarAudio', 'audioNaCache', 'canalDasAtualizacoes',
   'descarregarAudio', 'cancelarDownloadDeAudio', 'tirarDownloadDeAudio', 'audioNoDisco', 'estadoDoAmbiente', 'ecraAmbiente',
   // O vidro do Windows (1/12): o Electron nunca o teve.
-  'estadoDoVidro', 'definirVidro', 'reiniciarParaOVidro']);
+  'estadoDoVidro', 'definirVidro', 'reiniciarParaOVidro',
+  // A partilha da Lyra (3/12): chegou depois de o Electron deixar de sair.
+  'lerPartilhaDaLyra']);
 assert.match(ponte, /canalDasAtualizacoes: '__CANAL_DAS_ATUALIZACOES__',/);
 assert.match(ler('desktop/src/ponte.rs'), /\.replace\("__CANAL_DAS_ATUALIZACOES__", crate::canal::ATUALIZACAO_ENTRADA\)/, 'a casca põe o canal da identidade');
 for (const chave of doTauri) assert.ok(doElectron.has(chave) || SO_DO_TAURI.has(chave), `"${chave}" não existe no preload do Electron (erro de nome?)`);

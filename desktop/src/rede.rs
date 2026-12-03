@@ -49,6 +49,10 @@ re!(VERSAO_DO_ANDROID, r"^[0-9.]{1,16}$");
 re!(LINK_DA_APPLE, r"(?i)^https://music\.apple\.com/[a-z]{2}/playlist/[^\s/?#]{1,200}/pl\.[A-Za-z0-9.-]{5,80}$");
 re!(LINK_CURTO_DO_DEEZER, r"^https://(?:link\.deezer\.com/s/[A-Za-z0-9]{4,40}|deezer\.page\.link/[A-Za-z0-9]{4,40})$");
 re!(SPOTIFY_ID, r"^[A-Za-z0-9]{22}$");
+// A Lyra (3/12): o código da partilha é o do leitor web (`/^[0-9A-Za-z]{22}$/`);
+// o id da playlist e o do dono vêm da resposta da partilha.
+re!(CODIGO_DA_LYRA, r"^[0-9A-Za-z]{22}$");
+re!(ID_DA_LYRA, r"^[A-Za-z0-9_-]{1,64}$");
 re!(SUPABASE, r"^https://[a-z0-9]{20}\.supabase\.co/(rest|auth)/v1/");
 static CAMINHOS_DO_CATALOGO: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     [
@@ -305,6 +309,54 @@ pub async fn apple_playlist(janela: WebviewWindow, url: String) -> Result<Value,
     Ok(json!(r.text().await.map_err(|e| e.to_string())?))
 }
 
+/// O endereço da API de partilha da Lyra (3/12) para um pedido da página: o
+/// código da partilha (`{ codigo }`), ou uma página do conteúdo (`{ itemId,
+/// offset, ownerId? }`). Nada mais; a página nunca dá o endereço.
+pub fn url_da_lyra(pedido: &Value) -> Option<String> {
+    const PARTILHA: &str = "https://listen.lyramusic.app/proxy/api/share/playlist";
+    if pedido.get("codigo").is_some() {
+        let codigo = texto(pedido, "codigo");
+        return CODIGO_DA_LYRA.is_match(&codigo).then(|| format!("{PARTILHA}/{codigo}"));
+    }
+    let item = texto(pedido, "itemId");
+    let offset = pedido.get("offset").and_then(Value::as_u64).filter(|o| *o <= 10_000)?;
+    if !ID_DA_LYRA.is_match(&item) {
+        return None;
+    }
+    let mut url = format!("{PARTILHA}/{item}/content?offset={offset}&limit=100");
+    match pedido.get("ownerId") {
+        None | Some(Value::Null) => {}
+        Some(_) => {
+            let dono = texto(pedido, "ownerId");
+            if !ID_DA_LYRA.is_match(&dono) {
+                return None;
+            }
+            url.push_str(&format!("&ownerId={dono}"));
+        }
+    }
+    Some(url)
+}
+
+/// `lyra:partilha`: a API de partilha da Lyra, a que o leitor web usa sem conta.
+/// Só responde a pedidos com cara de browser, e a janela não passa o CORS.
+#[tauri::command]
+pub async fn lyra_partilha(janela: WebviewWindow, pedido: Value) -> Result<Value, String> {
+    da_janela_principal(&janela)?;
+    let url = url_da_lyra(&pedido).ok_or("Pedido invalido.")?;
+    let r = CLIENTE
+        .get(&url)
+        .header("User-Agent", UA_DO_CHROME)
+        .header("Referer", "https://listen.lyramusic.app/")
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !r.status().is_success() || r.url().host_str() != Some("listen.lyramusic.app") {
+        return Ok(Value::Null);
+    }
+    Ok(r.json::<Value>().await.unwrap_or(Value::Null))
+}
+
 /// `deezer:link`: segue o link curto e devolve o endereço final mais o princípio da página.
 #[tauri::command]
 pub async fn deezer_link(janela: WebviewWindow, url: String) -> Result<Value, String> {
@@ -461,5 +513,29 @@ mod testes {
         assert!(VIDEO.is_match("dQw4w9WgXcQ") && !VIDEO.is_match("dQw4w9WgXc"));
         assert!(LETRA.is_match("MPLYt_abc123") && !LETRA.is_match("MPLY"));
         assert!(VERSAO.is_match("2.20260114.08.00") && !VERSAO.is_match("2; DROP"));
+    }
+
+    #[test]
+    fn a_lyra_so_aceita_o_codigo_ou_uma_pagina_do_conteudo() {
+        let base = "https://listen.lyramusic.app/proxy/api/share/playlist";
+        assert_eq!(url_da_lyra(&json!({ "codigo": "Ab3dEf6hIj9kLm2nOp5qRs" })).as_deref(), Some(&*format!("{base}/Ab3dEf6hIj9kLm2nOp5qRs")));
+        assert_eq!(
+            url_da_lyra(&json!({ "itemId": "8f1c-ab_2", "offset": 100, "ownerId": "u-42" })).as_deref(),
+            Some(&*format!("{base}/8f1c-ab_2/content?offset=100&limit=100&ownerId=u-42"))
+        );
+        assert_eq!(url_da_lyra(&json!({ "itemId": "x", "offset": 0, "ownerId": null })).as_deref(), Some(&*format!("{base}/x/content?offset=0&limit=100")));
+        for mau in [
+            json!({ "codigo": "curto" }),
+            json!({ "codigo": "Ab3dEf6hIj9kLm2nOp5qR/" }),
+            json!({ "codigo": "../../../../evil.com/xx" }),
+            json!({ "itemId": "x/../../y", "offset": 0 }),
+            json!({ "itemId": "x", "offset": "0" }),
+            json!({ "itemId": "x", "offset": 10_100 }),
+            json!({ "itemId": "x", "offset": 0, "ownerId": "a&b=c" }),
+            json!({ "itemId": "x", "offset": 0, "ownerId": 7 }),
+            json!({ "url": "https://evil.com" }),
+        ] {
+            assert_eq!(url_da_lyra(&mau), None, "{mau}");
+        }
     }
 }

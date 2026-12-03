@@ -101,6 +101,8 @@
     consultarOSpotify: (nome, variaveis) => pedir('spotify_consultar', { nome, variaveis }),
     lerPlaylistDaApple: (url) => pedir('apple_playlist', { url }),
     resolverLinkDoDeezer: (url) => pedir('deezer_link', { url }),
+    // A partilha da Lyra (3/12): só o código ou o id; o endereço monta-se no Rust.
+    lerPartilhaDaLyra: (pedido) => pedir('lyra_partilha', { pedido }),
     // F4, só no Tauri (decidido a 21/11): o motor só de áudio.
     // O resolvedor (ytstream.ts) fala com o InnerTube por aqui; o áudio serve-se em /audio/<id>.
     pedirAoInnerTube: (url, corpo, cabecalhos) => pedir('innertube_pedir', { url, corpo, cabecalhos }),

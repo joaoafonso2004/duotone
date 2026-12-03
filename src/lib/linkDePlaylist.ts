@@ -208,9 +208,12 @@ const decodificarEntidades = (s: string) =>
 // (`listen.lyramusic.app/proxy/api/share/…`, lido no código do leitor a 3/12):
 //   1. `/playlist/<código>`  -> { itemType: 3, itemId, ownerId, name, itemsCount }
 //   2. `/playlist/<itemId>/content?offset&limit=100&ownerId` -> { name,
-//      thumbnailUrl, totalCount, tracks: [{ name, artists: [{ name }],
-//      duration (s), providerType (0 Lyra, 1 YouTube, 2 Deezer), providerId }] }
-// As faixas do YouTube trazem o vídeo: entram direto, sem pesquisa.
+//      thumbnailUrl, totalCount, tracks: [{ id, name, artists: [{ name }],
+//      duration (s), providerType, providerId, sourceType, sourceId }] }
+// Os números são os do leitor (conferidos a 3/12 no módulo dos tipos):
+// providerType 0 YouTube, 1 interna, 2 Deezer, … 6 Spotify; sourceType 0 YouTube,
+// 1 ficheiro. Uma faixa do YouTube traz o vídeo no `providerId`; uma do catálogo
+// traz no `sourceId` o vídeo que a Lyra toca. Com o vídeo, entra direto.
 
 const ID_DA_LYRA = /^[A-Za-z0-9_-]{1,64}$/;
 const VIDEO_DO_YOUTUBE = /^[A-Za-z0-9_-]{11}$/;
@@ -232,9 +235,18 @@ export function lerPartilhaDaLyra(json: unknown): { itemId: string; ownerId: str
   };
 }
 
+/** O vídeo do YouTube de uma faixa da Lyra: o próprio item, ou a fonte que ela toca. */
+function videoDaFaixaDaLyra(f: any): string | null {
+  const doYouTube = (t: unknown) => t === 0 || t === 'youtube';
+  if (doYouTube(f?.providerType) && typeof f?.providerId === 'string' && VIDEO_DO_YOUTUBE.test(f.providerId)) return f.providerId;
+  // Sem `sourceType` o leitor assume o YouTube (`sourceType ?? 0`).
+  if (doYouTube(f?.sourceType ?? 0) && typeof f?.sourceId === 'string' && VIDEO_DO_YOUTUBE.test(f.sourceId)) return f.sourceId;
+  return null;
+}
+
 /**
- * Uma página do conteúdo (passo 2). As faixas do YouTube levam o vídeo no
- * `uri` (`youtube:<id>`); as outras levam `lyra:<id>` e vão ao comparador.
+ * Uma página do conteúdo (passo 2). As faixas com vídeo levam-no no `uri`
+ * (`youtube:<id>`); as outras levam `lyra:<id>` e vão ao comparador.
  */
 export function lerConteudoDaLyra(json: unknown): (PlaylistLida & { total: number | null }) | null {
   const o = json as any;
@@ -246,8 +258,7 @@ export function lerConteudoDaLyra(json: unknown): (PlaylistLida & { total: numbe
     const artist = Array.isArray(f?.artists)
       ? f.artists.map((a: any) => (typeof a?.name === 'string' ? a.name.trim() : '')).filter(Boolean).join(', ')
       : '';
-    const video = (f?.providerType === 1 || f?.providerType === 'youtube') && typeof f?.providerId === 'string' && VIDEO_DO_YOUTUBE.test(f.providerId)
-      ? f.providerId : null;
+    const video = videoDaFaixaDaLyra(f);
     faixas.push({
       title,
       artist,

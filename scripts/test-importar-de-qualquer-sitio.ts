@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  lerFaixasDoDeezer, lerLink, lerPaginaDaApple, lerPlaylistDoDeezer, servicoSemLeitura,
+  lerConteudoDaLyra, lerFaixasDoDeezer, lerLink, lerPaginaDaApple, lerPartilhaDaLyra, lerPlaylistDoDeezer, servicoSemLeitura,
 } from '../src/lib/linkDePlaylist.ts';
 import { lerLinhaDeTexto, lerListaDeMusicas } from '../src/lib/listaDeMusicas.ts';
 import { entradaDaImportacao, notaDoCorte } from '../src/lib/entradaDaImportacao.ts';
@@ -271,6 +271,59 @@ await caso('PC: cada uma é um botão que pesquisa ali mesmo, com ▶ e +, e a s
   // A aberta fica no mesmo índice: quando a dela sai, a seguinte ocupa-o e pesquisa.
   assert.match(b, /<PesquisaNaLinha key=\{`\$\{i\}:\$\{n\}`\} titulo=\{n\}/);
   assert.match(b, /if \(verFaltas && !faltaram\.length\) setVerFaltas\(false\);/, 'a última fecha a lista');
+});
+
+console.log('\na Lyra (3/12, montada a partir do código do leitor web dela, sem uma playlist real)');
+await caso('o link da partilha: listen.lyramusic.app/playlist/<22>, como o leitor o aceita', () => {
+  assert.deepEqual(lerLink('Ouve isto https://listen.lyramusic.app/playlist/Ab3dEf6hIj9kLm2nOp5qRs?x=1'), { tipo: 'lyra', codigo: 'Ab3dEf6hIj9kLm2nOp5qRs' });
+  assert.equal(lerLink('https://listen.lyramusic.app/playlist/Ab3dEf6hIj9kLm2nOp5qR'), null, '21 letras não é um código');
+  assert.equal(lerLink('https://listen.lyramusic.app/album/Ab3dEf6hIj9kLm2nOp5qRs'), null, 'só as playlists');
+});
+await caso('a partilha: itemType 3 é uma playlist; os outros tipos e os ids estranhos não', () => {
+  assert.deepEqual(lerPartilhaDaLyra({ itemType: 3, itemId: '8f1c-ab_2', ownerId: 'u-42', name: ' Treino ', itemsCount: 120 }),
+    { itemId: '8f1c-ab_2', ownerId: 'u-42', nome: 'Treino', total: 120 });
+  assert.equal(lerPartilhaDaLyra({ itemType: 0, itemId: 'x' }), null, '0 é uma faixa');
+  assert.equal(lerPartilhaDaLyra({ itemType: 3, itemId: '../x' }), null);
+  assert.equal(lerPartilhaDaLyra({ itemType: 3, itemId: 'x', ownerId: 'a&b' })!.ownerId, null);
+});
+await caso('o conteúdo: providerType 0 é o YouTube, e do catálogo vale o vídeo que a Lyra toca (sourceId)', () => {
+  const c = lerConteudoDaLyra({
+    name: 'Treino', thumbnailUrl: 'https://img/x.jpg', totalCount: 5,
+    tracks: [
+      { id: 't1', name: 'Do YouTube', artists: [{ name: 'A' }, { name: 'B' }], duration: 201, providerType: 0, providerId: 'dQw4w9WgXcQ' },
+      { id: 't2', name: 'Do Deezer', artists: [{ name: 'C' }], duration: 180, providerType: 2, providerId: '3135556', sourceId: 'abcdefghijk' },
+      { id: 't3', name: 'Interna', artists: [], providerType: 1, providerId: 'zzzzzzzzzzz' },
+      { id: 't4', name: 'Ficheiro', artists: [], providerType: 2, providerId: '1', sourceType: 1, sourceId: 'abcdefghijk' },
+      { id: 't5', name: '  ', providerType: 0, providerId: 'dQw4w9WgXcQ' },
+    ],
+  })!;
+  assert.deepEqual(c.faixas.map((f) => f.uri), ['youtube:dQw4w9WgXcQ', 'youtube:abcdefghijk', 'lyra:t3', 'lyra:t4']);
+  assert.deepEqual([c.faixas[0].artist, c.faixas[0].durationMs], ['A, B', 201000]);
+  assert.deepEqual([c.nome, c.capa, c.total], ['Treino', 'https://img/x.jpg', 5]);
+  assert.equal(lerConteudoDaLyra({ error: { code: 'InternalServerError' } }), null, 'o erro da API (um código que não existe)');
+});
+await caso('com todas a trazer o vídeo entram direto; com uma sem ele vão todas ao comparador', async () => {
+  const conteudo = (uris: (string | null)[]) => ({ nome: 'L', capa: null, faixas: uris.map((u, i) => ({ ...linha(`l${i}`), uri: u })), total: uris.length });
+  let procurou = 0;
+  const { deps } = duplo({
+    lerLyra: async (codigo) => (codigo === 'todas' ? conteudo(['youtube:aaaaaaaaaaa', 'youtube:bbbbbbbbbbb']) : codigo === 'mistura' ? conteudo(['youtube:aaaaaaaaaaa', 'lyra:t2']) : null),
+    resolver: async (linhas) => { procurou += linhas.length; return linhas.map((_, i) => ({ track: faixa(`r${i}`), confident: true })); },
+  });
+  const direta = await lerPlaylist({ tipo: 'lyra', codigo: 'todas' }, deps);
+  await importarLeitura(direta, 'playlist', deps, () => {});
+  assert.equal(procurou, 0);
+  const mista = await lerPlaylist({ tipo: 'lyra', codigo: 'mistura' }, deps);
+  await importarLeitura(mista, 'playlist', deps, () => {});
+  assert.equal(procurou, 2);
+  await assert.rejects(lerPlaylist({ tipo: 'lyra', codigo: 'nada' }, deps), (e: any) => e.motivo === 'privada-ou-mudou');
+});
+await caso('no PC vai pela casca, que só aceita o código ou o id e monta o endereço', () => {
+  const api = ler('src/api/playlistPorLink.ts');
+  assert.match(api, /const p = ponte\(\)\?\.lerPartilhaDaLyra;\n\s+if \(p\) return p\(pedido\);/);
+  assert.match(ler('desktop/src/ponte.js'), /lerPartilhaDaLyra: \(pedido\) => pedir\('lyra_partilha', \{ pedido \}\),/);
+  const rede = ler('desktop/src/rede.rs');
+  assert.match(rede, /pub async fn lyra_partilha\(janela: WebviewWindow, pedido: Value\)[\s\S]{0,120}da_janela_principal\(&janela\)\?;\n\s+let url = url_da_lyra\(&pedido\)/);
+  assert.match(rede, /r\.url\(\)\.host_str\(\) != Some\("listen\.lyramusic\.app"\)/);
 });
 
 console.log(falhas ? `\n  ${falhas} falha(s)` : '\n  Importar de qualquer sítio: todos os casos passaram.');

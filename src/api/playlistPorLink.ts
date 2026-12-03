@@ -87,12 +87,20 @@ async function lerApple(url: string): Promise<PlaylistLida | null> {
 
 /**
  * Uma playlist partilhada da Lyra (3/12), pela API de partilha que o leitor web
- * usa sem conta. Só responde a pedidos com cara de browser. No PC ainda não há
- * caminho pela casca (a janela não passa o CORS): lá falha às claras.
+ * usa sem conta. Só responde a pedidos com cara de browser. No PC a janela não
+ * passa o CORS: vai pela casca (`lyra_partilha`), que só aceita o código ou o
+ * id e monta o endereço do seu lado.
  */
-const PARTILHA_DA_LYRA = 'https://listen.lyramusic.app/proxy/api/share';
+const PARTILHA_DA_LYRA = 'https://listen.lyramusic.app/proxy/api/share/playlist';
 
-async function pedirALyra(caminho: string): Promise<any> {
+type PedidoALyra = { codigo: string } | { itemId: string; offset: number; ownerId: string | null };
+
+async function pedirALyra(pedido: PedidoALyra): Promise<any> {
+  const p = ponte()?.lerPartilhaDaLyra;
+  if (p) return p(pedido);
+  const caminho = 'codigo' in pedido
+    ? `/${pedido.codigo}`
+    : `/${encodeURIComponent(pedido.itemId)}/content?offset=${pedido.offset}&limit=100${pedido.ownerId ? `&ownerId=${encodeURIComponent(pedido.ownerId)}` : ''}`;
   return comPrazo(10000, async (signal) => {
     const r = await fetch(`${PARTILHA_DA_LYRA}${caminho}`, { signal, headers: { ...COMO_UM_BROWSER, Referer: 'https://listen.lyramusic.app/' } });
     return r.ok ? r.json() : null;
@@ -100,10 +108,9 @@ async function pedirALyra(caminho: string): Promise<any> {
 }
 
 async function lerLyra(codigo: string): Promise<PlaylistLida | null> {
-  const partilha = lerPartilhaDaLyra(await pedirALyra(`/playlist/${codigo}`));
+  const partilha = lerPartilhaDaLyra(await pedirALyra({ codigo }));
   if (!partilha) return null;
-  const dono = partilha.ownerId ? `&ownerId=${encodeURIComponent(partilha.ownerId)}` : '';
-  const pagina = (offset: number) => pedirALyra(`/playlist/${encodeURIComponent(partilha.itemId)}/content?offset=${offset}&limit=100${dono}`);
+  const pagina = (offset: number) => pedirALyra({ itemId: partilha.itemId, offset, ownerId: partilha.ownerId });
   const primeira = lerConteudoDaLyra(await pagina(0));
   if (!primeira) return null;
   const faixas: LinhaDaPlaylist[] = [...primeira.faixas];
