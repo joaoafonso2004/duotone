@@ -23,6 +23,7 @@ export const PalcoDaHistoria = forwardRef<ControloDoPalco, PropsDoPalco>(functio
   useImperativeHandle(ref, () => ({
     listaGuardada(ok: boolean) { frame.current?.contentWindow?.postMessage({ duotoneAnoLista: ok }, '*'); },
     comecar() { comando('comecar'); },
+    fotos(mapa: Record<string, string>) { frame.current?.contentWindow?.postMessage({ duotoneAnoFotos: mapa }, '*'); },
   }), [comando]);
   useEffect(() => {
     const ouvir = (e: MessageEvent) => {

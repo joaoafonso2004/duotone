@@ -149,5 +149,24 @@ caso('o eclipse: um círculo só com cor, escalado no relógio nativo, com a tax
   assert.match(passagem, /const AURA = Platform\.OS === 'web' \? 'rgba\(233,234,238,0\.22\)'/);
 });
 
+console.log('\nas fotos e o catálogo da story (3/12)');
+caso('as fotos que não chegam a tempo entram quando chegarem, pelos dois palcos', () => {
+  assert.ok(historia.includes('for (const nome of fotosEmFalta(ano.dados)) {'));
+  assert.ok(historia.includes('palco.current?.fotos({ [nome.toLowerCase()]: url })'));
+  assert.ok(ler('src/components/PalcoDaHistoria.tsx').includes('window.historia && window.historia.fotos(${JSON.stringify(mapa)})'));
+  assert.ok(ler('src/components/PalcoDaHistoria.web.tsx').includes("postMessage({ duotoneAnoFotos: mapa }, '*')"));
+});
+caso('com o cartão na Home, adianta-se uma vez por sessão, depois do arranque e com a app à frente', () => {
+  assert.match(historia, /if \(anoNaHome === null \|\| preparado\) return;\n\s+preparado = true;/);
+  assert.ok(historia.includes("prepararAnoEmMusica(anoNaHome, () => AppState.currentState === 'background')"));
+  assert.ok(historia.includes('const PREPARAR_DEPOIS_MS = 25_000;'));
+});
+caso('a story pede o catálogo refrescado e espera pouco pelas fotos; o completar vai aos bocados', () => {
+  const api = ler('src/api/anoEmMusica.ts');
+  assert.ok(api.includes('lerCatalogoDeFaixas(faixasParaOCatalogo(rows, ano), { refrescarSemGeneroEAno: true })'));
+  assert.ok(api.includes('comTempo(fotoDoArtista(nome), 2500, null)'));
+  assert.match(api, /if \(i > 0 && i % 5 === 0\) \{\n\s+await new Promise\(\(r\) => setTimeout\(r, 3000\)\);/, 'a fila do Deezer não fica só dele');
+});
+
 if (falhas) { console.error(`\n  ${falhas} caso(s) falharam.`); process.exit(1); }
 console.log('\ncartão do ano: ok');

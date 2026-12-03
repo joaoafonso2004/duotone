@@ -64,7 +64,8 @@ await caso('a leitura passa primeiro pelo aparelho, e só guarda as faltas de lo
   assert.match(api, /await lerDoAparelho\(pedidas\.map\(/);
   assert.match(api, /if \(!aPerguntar\.has\(chaveDoCatalogo\(c\.source, c\.sourceId\)\)\) continue;/);
   assert.match(api, /if \(error \|\| !data\) continue;\n\s+for \(const id of unicos\.slice\(i, i \+ LOTE\)\) respondidas\.push/);
-  assert.match(api, /if \(respondidas\.length\) void guardarRespostaNoAparelho\(doServidor, respondidas\);/);
+  // 3/12: as refrescadas (sem género nem ano) só entram com resposta nova, e nunca como falta.
+  assert.match(api, /const respondidasNovas = respondidas\.filter\(\(k\) => !aRefrescar\.has\(k\) \|\| novas\.has\(k\)\);\n\s+if \(respondidasNovas\.length\) void guardarRespostaNoAparelho\(novas, respondidasNovas\);/);
 });
 await caso('as escritas saem num lote, e não uma por faixa', () => {
   const api = ler('src/api/catalogoDeFaixas.ts');

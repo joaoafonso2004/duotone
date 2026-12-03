@@ -45,7 +45,11 @@ export interface DadosDoAno {
   musicas: { titulo: string; artista: string; plays: number; capa: string | null; primeira: string }[];
   artistas: { nome: string; minutos: number; plays: number; foto: string | null; primeira: string; mesMaior: string }[];
   iscas: string[];
-  descobertas: { total: number; melhor: { nome: string; minutos: number; desde: string; foto: string | null } | null; caras: (string | null)[] } | null;
+  descobertas: {
+    total: number; melhor: { nome: string; minutos: number; desde: string; foto: string | null } | null; caras: (string | null)[];
+    /** De quem é cada cara (3/12): as fotos que chegam depois de a story abrir encontram o seu lugar. */
+    nomesDasCaras?: string[];
+  } | null;
   personalidade: { tipo: string; linha: string; frase: string };
   meses: number[];
   mesMaior: number;
@@ -147,6 +151,61 @@ export function faixasParaOCatalogo(rows: readonly PlayRow[], ano: number): { so
     }
   }
   return out;
+}
+
+/** O peso de uma faixa nas contas da cobertura (o tempo ouvido, ou 3 min por escuta). */
+const pesoDa = (f: { seg: number; plays: number }) => f.seg || f.plays * 180;
+
+/** As faixas do ano que o catálogo pode completar, da que pesa mais para a que pesa menos. */
+export function faixasParaCompletar(rows: readonly PlayRow[], ano: number): {
+  source: string; sourceId: string; title: string; artist: string | null; durationSeconds: number | null; peso: number;
+}[] {
+  return faixasDoAno(rows, ano).slice(0, FAIXAS_PARA_O_CATALOGO).filter((f) => f.sourceId)
+    .map((f) => ({ source: f.source, sourceId: f.sourceId, title: f.title, artist: f.artist, durationSeconds: f.durationSeconds, peso: pesoDa(f) }))
+    .sort((a, b) => b.peso - a.peso);
+}
+
+/** Quanto do peso das faixas perguntadas o catálogo já cobre com o género ou o ano. */
+export const ALVO_DE_COBERTURA = 0.6;
+
+/**
+ * Que faixas vale a pena completar (3/12/2026): as que pesam mais, sem género nem
+ * ano (e que o catálogo não diz que não existem), até o que já se sabe chegar ao
+ * `alvo` do peso das perguntadas, ou até ao `maximo`. Medido nesse dia: numa conta
+ * com 14 122 escutas no ano, 73 % das escutas das 400 mais ouvidas eram de faixas
+ * no catálogo SEM género nem ano (resolvidas antes de as colunas existirem), e a
+ * story ficava sem o "Top genre" e sem a idade musical.
+ */
+export function escolherParaCompletar<F extends { source: string; sourceId: string; peso: number }>(
+  faixas: readonly F[],
+  catalogo: ReadonlyMap<string, { genero?: string | null; ano?: number | null; semEdicao?: boolean }>,
+  o: { alvo?: number; maximo?: number } = {},
+): F[] {
+  const alvo = o.alvo ?? ALVO_DE_COBERTURA;
+  const maximo = o.maximo ?? 120;
+  const total = faixas.reduce((s, f) => s + f.peso, 0);
+  if (!total) return [];
+  const sabe = (f: F) => { const c = catalogo.get(`${f.source}:${f.sourceId}`); return !!(c?.genero || c?.ano); };
+  let coberto = faixas.reduce((s, f) => s + (sabe(f) ? f.peso : 0), 0);
+  const escolhidas: F[] = [];
+  for (const f of faixas) {
+    if (coberto / total >= alvo || escolhidas.length >= maximo) break;
+    if (sabe(f) || catalogo.get(`${f.source}:${f.sourceId}`)?.semEdicao) continue;
+    escolhidas.push(f);
+    // Conta-se como se fosse resolver: o que interessa é parar a tempo.
+    coberto += f.peso;
+  }
+  return escolhidas;
+}
+
+/** Os artistas da story cuja foto ainda não chegou (as que vêm depois de ela abrir). */
+export function fotosEmFalta(d: Pick<DadosDoAno, 'artistas' | 'descobertas'>): string[] {
+  const nomes = new Set<string>();
+  for (const a of d.artistas ?? []) if (!a.foto) nomes.add(a.nome);
+  const desc = d.descobertas;
+  if (desc?.melhor && !desc.melhor.foto) nomes.add(desc.melhor.nome);
+  (desc?.nomesDasCaras ?? []).forEach((n, i) => { if (!desc?.caras?.[i]) nomes.add(n); });
+  return [...nomes];
 }
 
 type Artista = { nome: string; plays: number; seg: number; primeira: number; porMes: number[] };
@@ -345,6 +404,7 @@ export function calcularAnoEmMusica(
     total: novos.length,
     melhor: { nome: novos[0]!.nome, minutos: Math.round(novos[0]!.seg / 60), desde: dataCurta(est.get(novos[0]!.nome.toLowerCase())!), foto: foto(novos[0]!.nome) },
     caras: novos.slice(1, 5).map((a) => foto(a.nome)),
+    nomesDasCaras: novos.slice(1, 5).map((a) => a.nome),
   } : null;
 
   // --- os meses: em ano corrente, o mês em curso não conta para o "mais calmo"

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  anoAMostrar, anoDaEstacao, calcularAnoEmMusica, escutasDoAno, faixasParaOCatalogo, generosDoAno, idadeMusical, MINIMO_DE_ESCUTAS_DO_ANO,
+  anoAMostrar, anoDaEstacao, calcularAnoEmMusica, escolherParaCompletar, escutasDoAno, faixasParaCompletar, faixasParaOCatalogo, fotosEmFalta, generosDoAno, idadeMusical, MINIMO_DE_ESCUTAS_DO_ANO,
   paginaComDados, personalidade, type InfoDoCatalogo,
 } from '../src/lib/anoEmMusica.ts';
 import type { PlayRow } from '../src/lib/listeningStats.ts';
@@ -121,6 +121,45 @@ assert.ok(blocoDados.includes('$&'), 'o "$&" fica como está');
 assert.ok(!blocoDados.includes(' '), 'nem parte a linha do JavaScript');
 const dentro = JSON.parse(blocoDados.slice(blocoDados.indexOf('=') + 1).trim().replace(/;$/, ''));
 assert.equal(dentro.musicas[0].titulo, perigoso.musicas[0]!.titulo, 'e o título chega inteiro');
+
+// --- Completar o género e o ano (3/12): as que pesam mais, sem género nem ano, até ao alvo
+{
+  const fx = (id: string, peso: number) => ({ source: 'youtube', sourceId: id, peso });
+  const faixas = [fx('a', 50), fx('b', 30), fx('c', 10), fx('d', 6), fx('e', 4)];
+  const cat = new Map<string, { genero?: string | null; ano?: number | null; semEdicao?: boolean }>([
+    ['youtube:b', { genero: 'Rap/Hip Hop', ano: 2024 }],
+    ['youtube:c', { genero: null, ano: null, semEdicao: true }],
+  ]);
+  // Sabe-se 30 de 100. Com o alvo de 60 %, basta a "a" (50): 80 %.
+  assert.deepEqual(escolherParaCompletar(faixas, cat).map((f) => f.sourceId), ['a']);
+  // Com o alvo a 95 %: a "c" não existe no Deezer (fica de fora), seguem-se a "d" e a "e".
+  assert.deepEqual(escolherParaCompletar(faixas, cat, { alvo: 0.95 }).map((f) => f.sourceId), ['a', 'd', 'e']);
+  assert.deepEqual(escolherParaCompletar(faixas, cat, { alvo: 0.95, maximo: 2 }).map((f) => f.sourceId), ['a', 'd'], 'o máximo manda');
+  assert.deepEqual(escolherParaCompletar(faixas, new Map([['youtube:a', { ano: 2001 }], ['youtube:b', { ano: 2002 }]])), [],
+    'já coberto (o ano também conta): nada a fazer');
+  assert.deepEqual(escolherParaCompletar([], cat), []);
+  const doAno = faixasParaCompletar(rows, 2026);
+  assert.ok(doAno.length > 0 && doAno.every((f, i) => i === 0 || doAno[i - 1]!.peso >= f.peso), 'da que pesa mais para a que pesa menos');
+  assert.ok(doAno.every((f) => f.sourceId), 'só com id');
+}
+
+// --- As fotos que chegam depois (3/12): quem ainda não tem, e de quem é cada cara
+{
+  const r2 = calcularAnoEmMusica(rows, 2026, { agora: new Date(2026, 11, 2), fotos: new Map([['isak', 'https://f/isak.jpg']]) })!;
+  const falta = fotosEmFalta(r2.dados);
+  assert.ok(!falta.includes('Isak'), 'quem tem foto não está em falta');
+  assert.ok(falta.includes('Playboi Carti'), 'o resto do topo está');
+  const desc = r2.dados.descobertas;
+  assert.ok(desc && Array.isArray(desc.nomesDasCaras) && desc.nomesDasCaras.length === desc.caras.length, 'cada cara sabe de quem é');
+  for (const n of desc!.nomesDasCaras!) assert.ok(falta.includes(n), `a cara de ${n} sem foto está em falta`);
+}
+{
+  const pagina = readFileSync('src/wrapped/historia.html', 'utf8').replace(/\r\n/g, '\n');
+  assert.match(pagina, /class="foto ap" data-foto="\$\{esc\(String\(a\.nome\)\.toLowerCase\(\)\)\}"/, 'o n.º 1 diz de quem é a foto');
+  assert.match(pagina, /<span data-foto="\$\{esc\(String\(desc\.melhor\.nome\)\.toLowerCase\(\)\)\}"/, 'a melhor descoberta também');
+  assert.ok(pagina.includes("return typeof u === 'string' && /^https:\\/\\//.test(u) ? u : null;"), 'só fotos https');
+  assert.match(pagina, /else if \(e\.data && e\.data\.duotoneAnoFotos\) window\.historia\.fotos\(e\.data\.duotoneAnoFotos\);/);
+}
 
 // --- O gerado está em dia com a página, e não vai à rede
 const gerado = readFileSync('src/wrapped/historiaDoAno.gerado.ts', 'utf8');

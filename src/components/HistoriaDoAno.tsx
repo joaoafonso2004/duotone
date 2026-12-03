@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, useWindowDimensions } from 'react-native';
+import { AppState, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
-import { haAnoEmMusica, lerAnoEmMusica } from '../api/anoEmMusica';
+import { haAnoEmMusica, lerAnoEmMusica, prepararAnoEmMusica } from '../api/anoEmMusica';
+import { fotoDoArtista } from '../api/catalogo';
 import { addTracksToPlaylist, createPlaylist } from '../api/playlists';
-import { anoAMostrar, anoDaEstacao, paginaComDados, type AnoEmMusica } from '../lib/anoEmMusica';
+import { anoAMostrar, anoDaEstacao, fotosEmFalta, paginaComDados, type AnoEmMusica } from '../lib/anoEmMusica';
 import { avisarErro, avisarInfo } from '../lib/avisoDeRemocao';
 import { partilharImagem } from '../lib/partilharImagem';
 import { getAnoVistoEm, setAnoVistoEm } from '../lib/prefs';
@@ -47,6 +48,13 @@ const sinalizar = (tipo: 'abrir' | 'pousar') => useSinalDoCartao.setState((s) =>
 const ESTREIA_MS = 1900;
 /** Uma story que não diz "pronta" (uma WebView presa) abre-se na mesma ao fim disto. */
 const PRONTA_NO_MAXIMO_MS = 6000;
+/**
+ * Com o cartão na Home, o que a story vai precisar adianta-se uma vez por sessão
+ * (`prepararAnoEmMusica`: as fotos e o género e o ano das faixas que mais pesam),
+ * depois de o arranque da app ter usado a fila do Deezer.
+ */
+const PREPARAR_DEPOIS_MS = 25_000;
+let preparado = false;
 
 type Sessao = { ano: number; estreia: boolean; n: number };
 
@@ -71,6 +79,17 @@ export function HistoriaDoAno() {
   const [ano, setAno] = useState<AnoEmMusica | null>(null);
   const [falhou, setFalhou] = useState(false);
   const pedidoAtual = useRef(0);
+
+  // O cartão está na Home: adiantar as fotos e o catálogo, uma vez, com a app à frente.
+  const anoNaHome = useAnoNaHome((s) => s.ano);
+  useEffect(() => {
+    if (anoNaHome === null || preparado) return;
+    preparado = true;
+    const t = setTimeout(() => {
+      void prepararAnoEmMusica(anoNaHome, () => AppState.currentState === 'background').catch(() => {});
+    }, PREPARAR_DEPOIS_MS);
+    return () => clearTimeout(t);
+  }, [anoNaHome]);
 
   // Sozinha, uma vez por conta. Marca-se como vista ao MOSTRAR. Depois, o cartão da Home.
   useEffect(() => {
@@ -234,6 +253,12 @@ function StoryDoAno({ sessao, ano, falhou, aoTerminar }: {
     if (msg.tipo === 'pronta') {
       pronta.current = true;
       revelarSePuder();
+      // As fotos que não chegaram a tempo entram quando chegarem, uma a uma.
+      if (ano) {
+        for (const nome of fotosEmFalta(ano.dados)) {
+          void fotoDoArtista(nome).then((url) => { if (url) palco.current?.fotos({ [nome.toLowerCase()]: url }); }).catch(() => {});
+        }
+      }
     } else if (msg.tipo === 'fechar') {
       fechar();
     } else if (msg.tipo === 'partilhar' && ano && typeof msg.imagem === 'string' && msg.imagem.startsWith('data:image/')) {

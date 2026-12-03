@@ -3,7 +3,12 @@ import { Modal, StatusBar, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { DentroDeUmModal, useModalDoRNAberto } from './dentroDeUmModal';
 
-export type ControloDoPalco = { listaGuardada(ok: boolean): void; comecar(): void };
+export type ControloDoPalco = {
+  listaGuardada(ok: boolean): void;
+  comecar(): void;
+  /** As fotos dos artistas que chegam depois de a story abrir (nome em minúsculas → URL). */
+  fotos(mapa: Record<string, string>): void;
+};
 export type PropsDoPalco = {
   /** `null`: ainda a carregar (ou já a fechar): o palco fica, sem a página. */
   html: string | null;
@@ -33,6 +38,9 @@ export const PalcoDaHistoria = forwardRef<ControloDoPalco, PropsDoPalco>(functio
     },
     comecar() {
       web.current?.injectJavaScript("window.historia && window.historia.comando('comecar'); true;");
+    },
+    fotos(mapa: Record<string, string>) {
+      web.current?.injectJavaScript(`window.historia && window.historia.fotos(${JSON.stringify(mapa)}); true;`);
     },
   }), []);
   const aoReceber = (e: WebViewMessageEvent) => {
