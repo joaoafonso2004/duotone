@@ -1,4 +1,5 @@
 import {
+  afastarAsUltimas,
   reconcileOrder,
   shuffleKeys,
   stepIndex,
@@ -118,6 +119,19 @@ check('chaves fora da fila sao ignoradas', upcomingIndexes(['youtube:c', 'youtub
   }
   check('20 faixas tocam todas uma vez', new Set(tocadas).size === 20, `${new Set(tocadas).size} unicas em ${tocadas.length}`);
   check('a ordem esgota-se no fim', stepIndex(reconcileOrder(ord, grande, i), grande, i, 1) === null);
+}
+
+// 3/12: uma volta nova não começa pelas que acabaram de tocar.
+{
+  const antiga = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const nova = ['f', 'e', 'd', 'a', 'b', 'c'];
+  const r = afastarAsUltimas(nova, antiga);
+  check('a cabeça (a que toca) fica', r[0] === 'f', r.join());
+  check('as que acabaram de tocar vão para o fim', r.slice(1, 3).every((k) => !['d', 'e'].includes(k)), r.join());
+  check('nenhuma se perde nem se duplica', [...r].sort().join() === [...nova].sort().join(), r.join());
+  check('numa lista muito curta não mexe', afastarAsUltimas(['a', 'b', 'c'], ['c', 'b', 'a']).join() === 'a,b,c');
+  const quatro = afastarAsUltimas(['x', 'd', 'a', 'b'], ['a', 'b', 'c', 'd']);
+  check('lista de 4: a última da volta anterior não vem logo a seguir', quatro[1] !== 'd', quatro.join());
 }
 
 console.log(bad ? `\n  ${bad} falha(s)` : `\n  Todos os casos passaram.`);

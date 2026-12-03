@@ -6,6 +6,7 @@ import {
   deveSugerir,
   escolherSugestao,
   foiSugeridaRecentemente,
+  intervaloParaALista,
   juntarHistoricos,
   lerHistoricoDoSmartShuffle,
   modoDeShuffle,
@@ -144,6 +145,13 @@ check('cada modo tem rotulo proprio',
 check('nenhum rotulo e um identificador',
   modos.every((m) => !/^[a-z]+$/.test(rotuloDoModo(m))),
   modos.map(rotuloDoModo).join(' | '));
+
+// 3/12, "only 3 to 4 songs show and just stay on repeat": numa lista curta as sugestões vêm mais vezes.
+check('lista de 4: a cada música', intervaloParaALista(A_CADA, 4) === 1);
+check('lista de 5: a cada música', intervaloParaALista(A_CADA, 5) === 1);
+check('lista de 10: a cada duas', intervaloParaALista(A_CADA, 10) === 2);
+check('lista de 13 ou mais: a intensidade escolhida', intervaloParaALista(A_CADA, 13) === A_CADA && intervaloParaALista(6, 400) === 6);
+check('"muitas" (2) continua a valer numa lista média', intervaloParaALista(2, 10) === 2);
 
 console.log(mau === 0 ? '\n  Todos os casos passaram.\n' : `\n  ${mau} caso(s) a falhar.\n`);
 process.exit(mau === 0 ? 0 : 1);

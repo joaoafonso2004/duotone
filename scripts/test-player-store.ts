@@ -268,15 +268,48 @@ eq('e fica a seguir à que está a tocar', ids()[usePlayer.getState().queueIndex
 // de se sugerir, faltam quatro faixas para a proxima.
 eq('o contador da sugestão foi reposto', usePlayer.getState().desdeASugestao, 0);
 
-preparar({
-  shuffle: true, shuffleInteligente: true, desdeASugestao: 1,
-  shuffleOrder: fila('a', 'b', 'c', 'd').map(trackKey),
-});
+// Numa lista de 14 (a de 4 é curta e sugere a cada música, ver abaixo).
+{
+  const longa = fila('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n');
+  preparar({
+    current: longa[0], queue: longa, shuffle: true, shuffleInteligente: true, desdeASugestao: 1,
+    shuffleOrder: longa.map(trackKey),
+  });
+}
 controlo.candidatas = [faixa('nova')];
 await usePlayer.getState().next();
 await esperarUmTique();
 check('cedo demais não sugere nada', !ids().includes('nova'));
 eq('e nem foi à rede', controlo.chamadas.candidatas, 0);
+
+// 3/12 ("only 3 to 4 songs show and just stay on repeat"): numa lista curta as
+// sugestões vêm mais vezes -- com 4 músicas, a cada música.
+preparar({
+  shuffle: true, shuffleInteligente: true, desdeASugestao: 1,
+  shuffleOrder: fila('a', 'b', 'c', 'd').map(trackKey),
+});
+controlo.candidatas = [faixa('curta')];
+await usePlayer.getState().next();
+await esperarUmTique();
+check('numa lista de 4, sugere já à segunda', ids().includes('curta'), ids().join(','));
+
+// E com repeat, cada volta traz sugestões novas: as da volta que acabou saem da
+// fila (fica a que toca), e a volta nova não começa pelas que acabaram de tocar.
+{
+  const q = fila('a', 'b', 'c', 'd');
+  preparar({
+    current: faixa('s-velha'), queue: [...q, faixa('s-velha'), faixa('s-outra')], queueIndex: 4,
+    shuffle: true, shuffleInteligente: true, repeatMode: 'all', desdeASugestao: 0,
+    sugeridas: ['youtube:s-velha', 'youtube:s-outra'],
+    shuffleOrder: ['youtube:a', 'youtube:b', 'youtube:s-outra', 'youtube:c', 'youtube:d', 'youtube:s-velha'],
+  });
+  controlo.candidatas = [faixa('s-nova')];
+  await usePlayer.getState().next();
+  const depois = ids();
+  check('a sugestão da volta que acabou sai da fila', !depois.includes('s-outra'), depois.join(','));
+  check('a que tocava fica', depois.includes('s-velha'), depois.join(','));
+  check('a volta nova não começa pela que tocou antes desta', atual() !== 'd', String(atual()));
+}
 
 preparar({
   shuffle: true, shuffleInteligente: false, desdeASugestao: 9,
