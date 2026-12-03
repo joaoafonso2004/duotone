@@ -151,9 +151,11 @@ export async function lerPlaylistPeloYtMusic(id: string): Promise<{
       vistos.add(c.videoId);
       novas++;
       const nomes = c.artistas.length ? c.artistas.map((a) => a.nome) : doAlbum ? [doAlbum] : [];
-      // De graça: os artistas do YouTube Music ganham ao título (`displayArtist`).
-      if (c.artistas.length) registarArtistasDoVideo(c.videoId, nomesDosArtistas(c.artistas));
-      else if (doAlbum) registarArtistasDoVideo(c.videoId, [doAlbum]);
+      // De graça: os artistas do YouTube Music ganham ao título (`displayArtist`). Só os
+      // com página de artista (3/12); sem nenhum, o do cabeçalho do álbum.
+      const provados = nomesDosArtistas(c.artistas);
+      const ensinar = provados.length ? provados : doAlbum ? [doAlbum] : [];
+      if (ensinar.length) registarArtistasDoVideo(c.videoId, ensinar);
       itens.push({
         videoId: c.videoId,
         title: c.titulo,

@@ -33,7 +33,9 @@ assert.match(yt, /const key = `playlist:ytm:v2:\$\{id\}`;/);
 // O álbum: o artista do cabeçalho nas músicas sem artista, registado, e a duração.
 const ytm = readFileSync(new URL('../src/api/ytMusic.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 assert.match(ytm, /const doAlbum = id\.startsWith\('OLAK5uy_'\) \? pagina\.artista : null;/);
-assert.match(ytm, /if \(nomes\.length\) registarArtistasDoVideo\(c\.videoId, nomes\);/);
+// 3/12: só os nomes com página de artista ensinam (o canal de quem pôs o vídeo não);
+// sem nenhum, o artista do cabeçalho do álbum.
+assert.match(ytm, /const provados = nomesDosArtistas\(c\.artistas\);\n\s+const ensinar = provados\.length \? provados : doAlbum \? \[doAlbum\] : \[\];\n\s+if \(ensinar\.length\) registarArtistasDoVideo\(c\.videoId, ensinar\);/);
 assert.match(ytm, /durationSeconds: c\.duracaoSec,/);
 assert.match(yt, /const lida = uploads \? null : await lerPlaylistPeloYtMusic\(id\);\n\s+if \(lida\?\.itens\.length && \(lida\.completa \|\| editorial\)\) \{/);
 
