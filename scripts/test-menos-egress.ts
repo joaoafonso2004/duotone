@@ -132,7 +132,13 @@ function mundo(opcoes: {
   const stubs: Record<string, unknown> = {
     'src/lib/supabase.ts': { supabase },
     'src/lib/idDaConta.ts': { idDaConta: async () => 'eu' },
-    'src/lib/artistName.ts': { displayArtist: (t: { artist: string | null }) => t.artist },
+    // 3/12: as leituras das escutas juntam o artista que conta (`lib/artistasDasEscutas.ts`);
+    // aqui conta sempre o que vem na linha, que estes casos são sobre os pedidos.
+    'src/lib/artistName.ts': {
+      displayArtist: (t: { artist: string | null }) => t.artist,
+      chaveDeArtista: (s: string | null | undefined) => (s ?? '').trim().toLowerCase(),
+      criarLeitorDeArtistas: () => (t: { artist: string | null }) => ({ nomes: t.artist ? [t.artist] : [], origem: 'fonte', conta: !!t.artist }),
+    },
     '@react-native-async-storage/async-storage': asyncStorage,
   };
   const modulos = new Map<string, { exports: any }>();
