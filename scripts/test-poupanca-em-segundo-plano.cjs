@@ -189,7 +189,7 @@ async function main() {
       '../lib/profileMedia': { clearProfileMediaCache() {} }, '../api/profiles': { getSocialConversations: async () => [] },
       '../lib/appVisibility': a.visibilidade, '../lib/inAppNotifications': a.carregar('src/lib/inAppNotifications.ts'),
       '../lib/recuperacaoDaInbox': a.carregar('src/lib/recuperacaoDaInbox.ts'),
-      '../lib/socialActivity': a.carregar('src/lib/socialActivity.ts'),
+      '../lib/socialActivity': a.carregar('src/lib/socialActivity.ts', { './socialPresence': a.carregar('src/lib/socialPresence.ts') }),
       '../api/conversationPreviews': { getConversationPreviews: async () => ({ activity: {}, previews: {}, complete: true }) },
       './connectivity': { useConnectivity: { getState: () => ({ offline: false }) } },
     });

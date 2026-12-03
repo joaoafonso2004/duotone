@@ -89,7 +89,7 @@ function social(plataforma, oQueMudou) {
     '../lib/appVisibility': { appEstaVisivel: () => ambiente.visivel, intervaloComAppVisivel: () => () => {} },
     '../lib/inAppNotifications': load('src/lib/inAppNotifications.ts'),
     '../lib/recuperacaoDaInbox': load('src/lib/recuperacaoDaInbox.ts'),
-    '../lib/socialActivity': load('src/lib/socialActivity.ts'),
+    '../lib/socialActivity': load('src/lib/socialActivity.ts', { './socialPresence': load('src/lib/socialPresence.ts') }),
     '../api/conversationPreviews': { getConversationPreviews: async () => { c.previews++; return { activity: {}, previews: {}, complete: true }; } },
     './connectivity': { useConnectivity: { getState: () => ({ offline: false }) } },
   }, { document, window, setInterval: () => 0, clearInterval() {}, console: { warn() {} } });

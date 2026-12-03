@@ -152,7 +152,7 @@ async function main() {
       },
     },'../lib/inAppNotifications':core,
     '../lib/recuperacaoDaInbox':load('src/lib/recuperacaoDaInbox.ts'),
-    '../lib/socialActivity':load('src/lib/socialActivity.ts'),
+    '../lib/socialActivity':load('src/lib/socialActivity.ts',{'./socialPresence':load('src/lib/socialPresence.ts')}),
     '../api/conversationPreviews':{getConversationPreviews:async()=>({activity:{},previews:{},complete:true})},
     './connectivity':{useConnectivity:{getState:()=>({offline:false})}},
   },{setInterval:(cb,ms)=>{intervals.set(ms,cb);return ms;},clearInterval:id=>intervals.delete(id),

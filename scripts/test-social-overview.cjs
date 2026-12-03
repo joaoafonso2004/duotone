@@ -14,7 +14,7 @@ function load(file, mocks = {}) {
   }, module, module.exports);
   return module.exports;
 }
-const core = load('src/lib/socialActivity.ts');
+const core = load('src/lib/socialActivity.ts', { './socialPresence': load('src/lib/socialPresence.ts') });
 const now = Date.parse('2026-10-05T05:00:00Z');
 const iso = diff => new Date(now + diff).toISOString();
 const track = { source: 'youtube', sourceId: 'a', title: 'Song', artist: 'Artist', artworkUrl: 'cover', album: null, durationSeconds: 180 };

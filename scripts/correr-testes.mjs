@@ -351,6 +351,7 @@ const TESTES = [
   `${TS} scripts/test-alvos.ts`,
   `${TS} scripts/test-social.ts`,
   `${TS} scripts/test-presenca-ativa.ts`,
+  `${RESOLVER} scripts/test-estado-do-amigo.ts`,
   'scripts/test-api-regressions.mjs',
   'scripts/check-desktop-integration.mjs',
   // A versão ponte (Electron -> Tauri): a exportação antes de qualquer instalador.
