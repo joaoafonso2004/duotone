@@ -61,6 +61,10 @@ await comoAparelho('pc-de-b', B);
 // Ao microssegundo e em texto de largura fixa: em Date (milissegundos), duas
 // marcas seguidas numa máquina carregada saíam iguais e o teste falhava (11/11).
 const marcaDeC = async () => (await db.query(`select to_char(mudou_em, 'YYYYMMDDHH24MISSUS') as m from public.mudancas_da_conta where user_id = '${C}' and dominio = 'mensagens'`)).rows[0]?.m;
+// Nem ao microssegundo chegava: no Mac do CI duas escritas seguidas no PGlite
+// saíam com a mesma marca, e a 7.8.1 do iPhone parou aqui (3/12). A marca que C
+// já tiver recua uma hora: só uma marca nova a pode passar.
+await db.exec(`update public.mudancas_da_conta set mudou_em = mudou_em - interval '1 hour' where user_id = '${C}';`);
 const antes = await marcaDeC();
 await db.exec(`insert into public.shared_items (sender_id, group_id, message) values ('${B}', '${g}', 'grupo');`);
 const depois = await marcaDeC();
