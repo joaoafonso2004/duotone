@@ -249,6 +249,19 @@ jobs:
           echo "::error::A release $TAG ficou sem $ASSET."
           exit 1
 
+      # O aviso no Discord (scripts/avisar-discord.mjs): o que mudou e se é
+      # obrigatória. Sem o secret DISCORD_WEBHOOK_URL não faz nada.
+      - name: Avisar no Discord
+        if: steps.vars.outputs.release == 'true'
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PLATAFORMA: ios
+          VERSAO: ${{ steps.vars.outputs.version }}
+          NOTAS: ${{ steps.notes.outputs.body }}
+          RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.vars.outputs.tag }}
+        run: node scripts/avisar-discord.mjs
+
       # Um release criado com o GITHUB_TOKEN não dispara o evento
       # `release: published` -- é uma proteção do GitHub contra workflows
       # recursivos. Por isso avisa-se o portfólio aqui, em vez de contar com

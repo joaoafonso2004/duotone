@@ -176,6 +176,18 @@ jobs:
             --verify-tag
           echo "Publicado $TAG."
 
+      # O aviso no Discord (scripts/avisar-discord.mjs): o que mudou e se é
+      # obrigatória. Sem o secret DISCORD_WEBHOOK_URL não faz nada.
+      - name: Avisar no Discord
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PLATAFORMA: windows
+          VERSAO: ${{ steps.vars.outputs.version }}
+          NOTAS: ${{ steps.notes.outputs.body }}
+          RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.vars.outputs.tag }}
+        run: node scripts/avisar-discord.mjs
+
       - name: Avisar o portfólio
         continue-on-error: true
         env:

@@ -36,6 +36,7 @@ const TESTES = [
   'scripts/test-eq-do-jam-sql.mjs',
   'scripts/test-o-que-mudou-sql.mjs',
   'scripts/test-versao-minima-sql.mjs',
+  'scripts/test-aviso-discord.mjs',
   'scripts/test-presenca-ao-vivo-sql.mjs',
   'scripts/test-registar-escutas-sql.mjs',
   'scripts/test-limpar-filas-e-cache-sql.mjs',

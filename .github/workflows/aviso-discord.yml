@@ -1,0 +1,42 @@
+name: Aviso no Discord (à mão)
+
+# Reenviar (ou testar) o aviso de uma versão já publicada no Discord.
+# Os workflows de release avisam sozinhos; este é para quando o aviso falhou
+# ou para experimentar o webhook. Actions -> "Aviso no Discord" -> Run workflow,
+# com a tag (ex.: ios-v7.8.1 ou win-v7.8.1).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag da release (ios-vX.Y.Z ou win-vX.Y.Z)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Ler a release e avisar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            ios-v*) export PLATAFORMA=ios VERSAO="${TAG#ios-v}" ;;
+            win-v*) export PLATAFORMA=windows VERSAO="${TAG#win-v}" ;;
+            *) echo "::error::A tag $TAG não é ios-v* nem win-v*."; exit 1 ;;
+          esac
+          NOTAS=$(gh release view "$TAG" --json body --jq .body)
+          RELEASE_URL=$(gh release view "$TAG" --json url --jq .url)
+          export NOTAS RELEASE_URL
+          node scripts/avisar-discord.mjs
