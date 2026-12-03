@@ -6,7 +6,7 @@ import { addTracksToPlaylist, createPlaylist } from './playlists';
 import { guardarMuitasNasGostadas } from './library';
 import { importSpotifyCsv } from '../lib/spotifyImport';
 import {
-  lerEmbedDoSpotify, lerFaixasDoDeezer, lerLink, lerPaginaDaApple, lerPlaylistDoDeezer, urlDoEmbed,
+  lerConteudoDaLyra, lerEmbedDoSpotify, lerFaixasDoDeezer, lerLink, lerPaginaDaApple, lerPartilhaDaLyra, lerPlaylistDoDeezer, urlDoEmbed,
   type LinhaDaPlaylist, type PlaylistLida,
 } from '../lib/linkDePlaylist';
 import { MAXIMO_POR_IMPORTACAO, type Dependencias } from '../lib/importacaoPorLink';
@@ -85,6 +85,37 @@ async function lerApple(url: string): Promise<PlaylistLida | null> {
   return html ? lerPaginaDaApple(html) : null;
 }
 
+/**
+ * Uma playlist partilhada da Lyra (3/12), pela API de partilha que o leitor web
+ * usa sem conta. Só responde a pedidos com cara de browser. No PC ainda não há
+ * caminho pela casca (a janela não passa o CORS): lá falha às claras.
+ */
+const PARTILHA_DA_LYRA = 'https://listen.lyramusic.app/proxy/api/share';
+
+async function pedirALyra(caminho: string): Promise<any> {
+  return comPrazo(10000, async (signal) => {
+    const r = await fetch(`${PARTILHA_DA_LYRA}${caminho}`, { signal, headers: { ...COMO_UM_BROWSER, Referer: 'https://listen.lyramusic.app/' } });
+    return r.ok ? r.json() : null;
+  });
+}
+
+async function lerLyra(codigo: string): Promise<PlaylistLida | null> {
+  const partilha = lerPartilhaDaLyra(await pedirALyra(`/playlist/${codigo}`));
+  if (!partilha) return null;
+  const dono = partilha.ownerId ? `&ownerId=${encodeURIComponent(partilha.ownerId)}` : '';
+  const pagina = (offset: number) => pedirALyra(`/playlist/${encodeURIComponent(partilha.itemId)}/content?offset=${offset}&limit=100${dono}`);
+  const primeira = lerConteudoDaLyra(await pagina(0));
+  if (!primeira) return null;
+  const faixas: LinhaDaPlaylist[] = [...primeira.faixas];
+  const total = Math.min(primeira.total ?? partilha.total ?? faixas.length, MAXIMO_POR_IMPORTACAO);
+  while (faixas.length < total) {
+    const mais = lerConteudoDaLyra(await pagina(faixas.length));
+    if (!mais || !mais.faixas.length) break;
+    faixas.push(...mais.faixas);
+  }
+  return { nome: primeira.nome || partilha.nome, capa: primeira.capa, faixas, total: primeira.total ?? partilha.total ?? undefined };
+}
+
 export const dependenciasReais: Dependencias = {
   lerSpotify: async (id) => {
     // No PC a janela tem o `webSecurity` ligado e o Spotify não manda CORS:
@@ -110,6 +141,7 @@ export const dependenciasReais: Dependencias = {
   lerDeezer,
   resolverDeezerCurto,
   lerApple,
+  lerLyra,
   resolver: async (linhas, aoAvancar, sinal) => {
     const r = await importSpotifyCsv({
       rows: linhas,
