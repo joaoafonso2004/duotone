@@ -313,7 +313,9 @@ type Backend = 'resolving' | 'native' | 'webview';
  */
 function metadadosDoEcraBloqueado(track: Track) {
   return {
-    title: track.title,
+    // O título limpo e o artista que conta (3/12, o Now Playing do carro): como em toda
+    // a app, `tituloDaFaixa` + `displayArtist`. Era o título cru do vídeo.
+    title: tituloDaFaixa(track),
     artist: displayArtist(track),
     // A capa vai SEMPRE, mesmo havendo módulo nativo. Tirá-la daqui deixou o
     // ecrã de bloqueio sem imagem nenhuma quando o nosso caminho falhou --

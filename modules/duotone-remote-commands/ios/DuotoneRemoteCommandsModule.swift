@@ -36,6 +36,11 @@ public class DuotoneRemoteCommandsModule: Module {
   /** As fontes da faixa que toca: mudar de estilo volta a desenhá-la. */
   private var ultimasUrls: [String] = []
   /**
+   * A terceira linha do Now Playing (o campo do álbum), 3/12: de onde vem a música
+   * ("From Liked Songs", "From Radio"), como o topo do leitor. Vazia, sai o campo.
+   */
+  private var linhaDoAlbum = ""
+  /**
    * Sem gestão de cor, para as contas serem as do CSS do PC (que filtra em
    * sRGB, sem passar para linear).
    */
@@ -91,6 +96,22 @@ public class DuotoneRemoteCommandsModule: Module {
     Function("setCommandsEnabled") { (next: Bool, previous: Bool) in
       DispatchQueue.main.async { [weak self] in
         self?.apply(next: next, previous: previous)
+      }
+    }
+
+    // A linha de origem no campo do álbum (3/12, o Now Playing do carro).
+    Function("setAlbumLine") { (texto: String) in
+      DispatchQueue.main.async { [weak self] in
+        guard let self = self else { return }
+        self.linhaDoAlbum = texto
+        self.escreverLinhaDoAlbum()
+        // O expo-video reescreve o Now Playing numa Task que espera pelo ficheiro:
+        // reafirma-se, como o tipo de áudio.
+        for atraso in [0.5, 1.5, 4.0] {
+          DispatchQueue.main.asyncAfter(deadline: .now() + atraso) { [weak self] in
+            self?.escreverLinhaDoAlbum()
+          }
+        }
       }
     }
 
@@ -295,7 +316,22 @@ public class DuotoneRemoteCommandsModule: Module {
    * YouTube, que se declaram vídeo, não. Fica escrito como número (o `rawValue`):
    * o enum cru no dicionário é o que o expo-video diz que rebenta.
    */
+  /** Escreve a linha de origem se o Now Playing não a tiver (só escreve quando muda). */
+  private func escreverLinhaDoAlbum() {
+    let centro = MPNowPlayingInfoCenter.default()
+    guard var info = centro.nowPlayingInfo, !info.isEmpty else { return }
+    let atual = info[MPMediaItemPropertyAlbumTitle] as? String ?? ""
+    if atual == linhaDoAlbum { return }
+    if linhaDoAlbum.isEmpty {
+      info.removeValue(forKey: MPMediaItemPropertyAlbumTitle)
+    } else {
+      info[MPMediaItemPropertyAlbumTitle] = linhaDoAlbum
+    }
+    centro.nowPlayingInfo = info
+  }
+
   private func marcarComoAudio() {
+    escreverLinhaDoAlbum()
     let centro = MPNowPlayingInfoCenter.default()
     guard var info = centro.nowPlayingInfo, !info.isEmpty else { return }
     let audio = MPNowPlayingInfoMediaType.audio.rawValue
