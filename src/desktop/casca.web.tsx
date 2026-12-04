@@ -148,20 +148,26 @@ export function injectDesktopDocumentStyles() {
       height: 12px;
       border-radius: 6px;
       background-color: #FFF;
-      transform: translate(-50%, -50%) scale(0);
+      transform: translate(-50%, var(--pega-y, -50%)) scale(0);
       transition: transform var(--dt-normal) var(--dt-curva);
       box-shadow: 0 2px 6px rgba(0,0,0,0.4);
       pointer-events: none;
     }
     [data-dt~="calha"]:hover [data-dt~="pega"] {
-      transform: translate(-50%, -50%) scale(1);
+      transform: translate(-50%, var(--pega-y, -50%)) scale(1);
     }
+    /* A pega das barras de 3 px (a da musica e a do volume, 4/12): 12 px com
+       uma barra de 3 nao tem centro comum em pixeis inteiros, e a pega ficava
+       meio pixel acima. Com 13 px, assente no topo da calha de 14, e a barra
+       em 5..8 (o marginBottom de 1 no estilo), as duas centram-se em 6,5. */
+    [data-dt~="pega-fina"]{ width: 13px; height: 13px; border-radius: 7px; top: 0; --pega-y: 0px; }
     /* O volume e uma barra uniforme, igual a da musica (3/12, pedido do Joao:
        a cunha de 4/11, que crescia de 2 px para 6 px, caiu). */
     /* A risca do refrao (25/10, so com a opcao ligada): dois pixeis meio
-       apagados; com o rato na barra acende e diz "Chorus". */
-    [data-dt~="marca-do-refrao"]{ position: absolute; top: 50%; width: 2px; height: 8px; border-radius: 1px;
-      transform: translate(-50%, -50%); background-color: rgba(233,234,238,.42); pointer-events: none;
+       apagados; com o rato na barra acende e diz "Chorus". Em 3..10, centrada
+       na barra de 5..8 como a pega (4/12). */
+    [data-dt~="marca-do-refrao"]{ position: absolute; top: 3px; width: 2px; height: 7px; border-radius: 1px;
+      transform: translateX(-50%); background-color: rgba(233,234,238,.42); pointer-events: none;
       transition: background-color var(--dt-rapido) var(--dt-curva); }
     [data-dt~="marca-rotulo"]{ position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
       opacity: 0; transition: opacity var(--dt-rapido) var(--dt-curva); white-space: nowrap; }
@@ -172,7 +178,7 @@ export function injectDesktopDocumentStyles() {
        arrasto nao foca (o mousedown faz preventDefault), por isso isto e so
        do teclado. */
     [role="slider"]:focus-visible{ outline: 2px solid var(--accent-color, #E9EAEE); outline-offset: 4px; border-radius: ${RAIO.ctrl}px; }
-    [role="slider"]:focus-visible [data-dt~="pega"]{ transform: translate(-50%, -50%) scale(1); }
+    [role="slider"]:focus-visible [data-dt~="pega"]{ transform: translate(-50%, var(--pega-y, -50%)) scale(1); }
     [role="slider"]:focus-visible [data-dt~="cheio"]{ background: var(--accent-color, #E9EAEE)!important; }
     /* O dialogo recebe o foco ao abrir (para o leitor de ecra ler o titulo);
        o anel e dos controlos la dentro, nao da caixa. */
@@ -1260,7 +1266,7 @@ function BarraDeProgresso() {
       onKeyDown={teclar} onMouseDown={comecar} onTouchStart={comecar} style={styles.progressHit} {...marcar('calha')}>
       <V style={styles.progressTrack}><V style={[styles.progressFill, { width: `${ratio * 100}%` }]} {...marcar('cheio')} /></V>
       {refraoS != null && durationMs > 0 ? <V {...marcar('marca-do-refrao')} aria-hidden style={{ left: `${Math.min(100, (refraoS * 1000 / durationMs) * 100)}%` }}><Text {...marcar('marca-rotulo')} style={styles.marcaDoRefraoRotulo}>Chorus</Text></V> : null}
-      <V {...marcar('pega')} style={{ left: `${ratio * 100}%` }} />
+      <V {...marcar('pega', 'pega-fina')} style={{ left: `${ratio * 100}%` }} />
     </V>
     <Text style={styles.timeText}>{formatTime(durationMs / 1000)}</Text>
   </V>;
@@ -1321,7 +1327,7 @@ function BarraDoVolume() {
     <V role="slider" aria-label="Volume" aria-valuemin={0} aria-valuemax={100} aria-valuenow={volume}
       aria-valuetext={volume === 0 ? 'Muted' : `${volume}%`} tabIndex={0} onKeyDown={teclar}
       onMouseDown={startDragVolume} onTouchStart={startDragVolume} style={styles.volumeHit}>
-      <V style={styles.volumeTrack}><V style={[styles.volumeFill, { width: `${volume}%` }]} {...marcar('cheio')} /></V><V {...marcar('pega')} style={{ left: `${volume}%` }} />
+      <V style={styles.volumeTrack}><V style={[styles.volumeFill, { width: `${volume}%` }]} {...marcar('cheio')} /></V><V {...marcar('pega', 'pega-fina')} style={{ left: `${volume}%` }} />
     </V>
   </V>;
 }

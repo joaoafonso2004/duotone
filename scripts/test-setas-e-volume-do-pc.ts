@@ -52,5 +52,25 @@ caso('o volume é uma barra uniforme, como a da música', () => {
   assert.equal(altura('volumeFill'), altura('progressFill'));
 });
 
+caso('a pega fica no centro da barra de 3 px, sem meio píxel (4/12)', () => {
+  // 12 px com uma barra de 3 não têm centro comum em píxeis inteiros: a pega
+  // ficava meio píxel acima. Pega de 13 no topo da calha de 14, barra em 5..8.
+  const casca = ler('src/desktop/casca.web.tsx');
+  const estilos = ler('src/desktop/estilos.web.ts');
+  assert.match(casca, /\[data-dt~="pega-fina"\]\{ width: 13px; height: 13px; border-radius: 7px; top: 0; --pega-y: 0px; \}/);
+  assert.equal((casca.match(/marcar\('pega', 'pega-fina'\)/g) ?? []).length, 2, 'a da música e a do volume');
+  assert.equal((casca.match(/translate\(-50%, var\(--pega-y, -50%\)\) scale\(/g) ?? []).length, 3, 'parada, no hover e com o foco');
+  assert.doesNotMatch(casca, /translate\(-50%, -50%\) scale\(/);
+  for (const nome of ['progress', 'volume']) {
+    const calha = Number(new RegExp(`${nome}Hit: \\{[^}]*height: (\\d+)`).exec(estilos)?.[1]);
+    const m = new RegExp(`${nome}Track: \\{ height: (\\d+), marginBottom: (\\d+),`).exec(estilos);
+    assert.ok(m, `${nome}Track com o marginBottom`);
+    const [barra, abaixo] = [Number(m![1]), Number(m![2])];
+    const topo = (calha - barra - abaixo) / 2;
+    assert.ok(Number.isInteger(topo), `${nome}: a barra começa num píxel inteiro`);
+    assert.equal(topo + barra / 2, 13 / 2, `${nome}: o centro da barra é o da pega`);
+  }
+});
+
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }
 console.log('\ntudo certo');
