@@ -1,5 +1,6 @@
 import ActivityKit
 import SwiftUI
+import UIKit
 import WidgetKit
 
 /**
@@ -11,8 +12,10 @@ import WidgetKit
  * juntou a música), o temporizador (a contagem desenhada pelo próprio iOS, sem gastar
  * bateria) e a passagem do AutoMix (as duas capas em eclipse, pelas cores delas).
  *
- * No carro (3/12) junta a música seguinte. No iOS 26 a atividade aparece no painel do
- * CarPlay, e no relógio na Smart Stack: os dois usam o cartão pequeno (`.small`).
+ * No carro (3/12) junta a música seguinte, com a capa dela (4/12: era o eclipse das cores
+ * das duas capas, e no painel do CarPlay saía uma mancha preta). No iOS 26 a atividade
+ * aparece no painel do CarPlay, e no relógio na Smart Stack: os dois usam o cartão
+ * pequeno (`.small`).
  *
  * Não lê nada da app: tudo vem no estado (`DuotoneAtividadeAttributes`), já escrito e
  * traduzido pelo JavaScript. Tocar abre a app.
@@ -131,7 +134,7 @@ private struct CartaoDoDuotone: View {
       if let rotulo = estado.seguinteRotulo {
         HStack(spacing: 10) {
           if let titulo = estado.seguinteTitulo {
-            EclipseDasCapas(cores: estado.seguinteCores, lado: 34)
+            CapaDaSeguinte(capa: estado.seguinteCapa, lado: 34)
             Textos(titulo: titulo, linha: estado.seguinteLinha)
             Spacer(minLength: 0)
             Text(rotulo).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
@@ -251,7 +254,7 @@ private struct IconeDoMomento: View {
     case .temporizador: AnelDoTemporizador(estado: estado, lado: lado)
     case .seguinte:
       if estado.seguinteTitulo != nil {
-        EclipseDasCapas(cores: estado.seguinteCores, lado: lado)
+        CapaDaSeguinte(capa: estado.seguinteCapa, lado: lado)
       } else {
         SimboloDoDuotone(lado: lado * 0.8)
       }
@@ -306,7 +309,7 @@ private struct DireitaDoMomento: View {
           Text(rotulo).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
         }
       } else if estado.seguinteTitulo != nil {
-        EclipseDasCapas(cores: estado.seguinteCores, lado: 18)
+        CapaDaSeguinte(capa: estado.seguinteCapa, lado: 18)
       } else {
         SimboloDoDuotone(lado: 16)
       }
@@ -365,6 +368,35 @@ private struct EclipseDasCapas: View {
         .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 1).frame(width: lado * 0.78, height: lado * 0.78).offset(x: lado * 0.14))
     }
     .frame(width: lado, height: lado)
+  }
+}
+
+/**
+ * A capa da seguinte (4/12): a miniatura que vem no estado, com os cantos redondos;
+ * sem ela (a capa não chegou, ou não coube nos 4 KB), uma nota num quadrado claro.
+ */
+private struct CapaDaSeguinte: View {
+  let capa: String?
+  let lado: CGFloat
+
+  var body: some View {
+    let canto = lado * 0.2
+    if let capa, let dados = Data(base64Encoded: capa), let imagem = UIImage(data: dados) {
+      Image(uiImage: imagem)
+        .resizable()
+        .aspectRatio(contentMode: .fill)
+        .frame(width: lado, height: lado)
+        .clipShape(RoundedRectangle(cornerRadius: canto, style: .continuous))
+    } else {
+      RoundedRectangle(cornerRadius: canto, style: .continuous)
+        .fill(Color.white.opacity(0.16))
+        .frame(width: lado, height: lado)
+        .overlay(
+          Image(systemName: "music.note")
+            .font(.system(size: lado * 0.45, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.85))
+        )
+    }
   }
 }
 

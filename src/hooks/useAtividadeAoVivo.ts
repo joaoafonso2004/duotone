@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { atividadeNativa } from '../../modules/duotone-atividade';
+import { capaPequena } from '../../modules/duotone-remote-commands';
 import { traduzir } from '../i18n';
 import {
   chaveDaAtividade, estadoDaAtividade, type JamParaAtividade, type MisturaParaAtividade, type SeguinteParaAtividade,
   type TemporizadorParaAtividade,
 } from '../lib/atividadeAoVivo';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { capasDaFaixaPartilhada } from '../lib/capaDoEcraBloqueado';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
 import { corCaracteristica, corDoAmbiente } from '../lib/corDaCapa';
 import { estaNoCarro } from '../lib/presetsDoEqualizador';
@@ -116,20 +118,22 @@ export function useAtividadeAoVivo(): void {
   // "Para no fim desta música": não há seguinte, e o temporizador já o diz.
   const seguinteFaixa = atual && !noFimDaFaixa ? usePlayer.getState().proximaFaixa() : null;
 
-  // As cores do eclipse (a que toca atrás, a seguinte à frente): das capas, uma vez por par.
-  const par = atual && seguinteFaixa ? `${atual.sourceId}>${seguinteFaixa.sourceId}` : '';
-  const faixasDoPar = useRef<[Track | null, Track | null]>([null, null]);
-  faixasDoPar.current = [atual, seguinteFaixa];
-  const [coresDoPar, setCoresDoPar] = useState<{ par: string; cores: [string, string] } | null>(null);
+  // A capa da seguinte em miniatura (4/12): era o eclipse das cores das duas capas, e
+  // no painel do CarPlay saía uma mancha preta. Uma vez por música, e só no carro (o
+  // nativo guarda as que já fez); a do `mqdefault`, a mais leve, sem as barras.
+  const idDaSeguinte = seguinteFaixa?.sourceId ?? '';
+  const faixaSeguinte = useRef<Track | null>(null);
+  faixaSeguinte.current = seguinteFaixa;
+  const [capaDaSeguinte, setCapaDaSeguinte] = useState<{ id: string; capa: string | null } | null>(null);
   useEffect(() => {
-    if (!par) return;
+    const faixa = faixaSeguinte.current;
+    if (!idDaSeguinte || !faixa) return;
     let vivo = true;
-    const [de, para] = faixasDoPar.current;
-    void Promise.all([corDaCapaDe(de, SEM_COR[0]), corDaCapaDe(para, SEM_COR[1])]).then(([a, b]) => {
-      if (vivo) setCoresDoPar({ par, cores: [a, b] });
+    void capaPequena(capasDaFaixaPartilhada(faixa)).then((capa) => {
+      if (vivo) setCapaDaSeguinte({ id: idDaSeguinte, capa });
     });
     return () => { vivo = false; };
-  }, [par]);
+  }, [idDaSeguinte]);
 
   let seguinte: SeguinteParaAtividade | null = null;
   if (atual && !noFimDaFaixa) {
@@ -141,7 +145,7 @@ export function useAtividadeAoVivo(): void {
         titulo: tituloDaFaixa(seguinteFaixa),
         artista: artista && artista !== 'Unknown artist' ? artista : null,
         juntou: juntouId ? { nome: nomeDe(juntouId), souEu: juntouId === euId } : null,
-        cores: coresDoPar?.par === par ? coresDoPar.cores : [SEM_COR[0], SEM_COR[1]],
+        capa: capaDaSeguinte?.id === idDaSeguinte ? capaDaSeguinte.capa : null,
       };
     } else if (sessao) {
       seguinte = { tipo: 'nada' };

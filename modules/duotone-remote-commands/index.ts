@@ -119,6 +119,21 @@ export function definirLinhaDoAlbum(texto: string): void {
   if (typeof native?.setAlbumLine === 'function') native.setAlbumLine(texto);
 }
 
+/**
+ * A capa em miniatura para a Live Activity (4/12): um JPEG em base64, até 2600
+ * caracteres, porque a extensão não vai à rede. Fontes por ordem. `null` sem capa,
+ * ou num binário anterior (aí o cartão mostra a nota).
+ */
+export async function capaPequena(urls: string[]): Promise<string | null> {
+  if (typeof native?.capaPequena !== 'function' || !urls.length) return null;
+  try {
+    const capa = await native.capaPequena(urls);
+    return typeof capa === 'string' && capa ? capa : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Há módulo nativo para a capa? Sem ele deixamos o expo-video tratar dela. */
 export function temCapaNativa(): boolean {
   return !!native?.setArtwork;

@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  chaveDaAtividade, corDaPessoa, curtaDaLegenda, estadoDaAtividade, inicial, type EstadoDaAtividade,
+  chaveDaAtividade, corDaPessoa, curtaDaLegenda, estadoDaAtividade, inicial, LIMITE_DA_CAPA, type EstadoDaAtividade,
 } from '../src/lib/atividadeAoVivo.ts';
 import { FR } from '../src/i18n/fr.ts';
 import { criarTradutor } from '../src/i18n/motor.ts';
@@ -81,14 +81,14 @@ caso('as caras: a inicial maiúscula e a cor da pessoa, sempre a mesma', () => {
 });
 
 console.log('\nno carro');
-const faixa = { tipo: 'faixa' as const, titulo: 'Low Orbit', artista: 'Hania Rani', juntou: null, cores: ['#4a6a8a', '#7a3b5a'] as [string, string] };
-caso('a seguinte: o título, o artista, as duas cores e o "Up next"', () => {
+const faixa = { tipo: 'faixa' as const, titulo: 'Low Orbit', artista: 'Hania Rani', juntou: null, capa: '/9j/4AAQSkZJRg==' };
+caso('a seguinte: o título, o artista, a capa e o "Up next"', () => {
   const e = estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: faixa }, agora)!;
   assert.ok(e, 'no carro há atividade mesmo sem mais nada');
   assert.equal(e.seguinteRotulo, 'Up next');
   assert.equal(e.seguinteTitulo, 'Low Orbit');
   assert.equal(e.seguinteLinha, 'Hania Rani');
-  assert.deepEqual(e.seguinteCores, ['#4a6a8a', '#7a3b5a']);
+  assert.equal(e.seguinteCapa, '/9j/4AAQSkZJRg==');
   assert.equal(e.velhaEmS, null, 'não se sabe quando acaba a música: não fica velha');
   assert.equal(e.jamTitulo, null); assert.equal(e.temporizadorTitulo, null); assert.equal(e.misturaTitulo, null);
 });
@@ -108,13 +108,22 @@ caso('sem seguinte diz porquê, e a atividade aguenta até sair do carro', () =>
     const e = estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { tipo } }, agora)!;
     assert.ok(e, tipo);
     assert.equal(e.seguinteRotulo, rotulo);
-    assert.equal(e.seguinteTitulo, null); assert.equal(e.seguinteLinha, null); assert.deepEqual(e.seguinteCores, []);
+    assert.equal(e.seguinteTitulo, null); assert.equal(e.seguinteLinha, null); assert.equal(e.seguinteCapa, null);
   }
+});
+caso('a capa da seguinte (4/12): sem ela, nada; grande de mais para os 4 KB do iOS, nada', () => {
+  assert.equal(estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { ...faixa, capa: null } }, agora)!.seguinteCapa, null);
+  const cabe = 'A'.repeat(LIMITE_DA_CAPA);
+  assert.equal(estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { ...faixa, capa: cabe } }, agora)!.seguinteCapa, cabe);
+  assert.equal(estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { ...faixa, capa: cabe + 'A' } }, agora)!.seguinteCapa, null);
+  // O estado inteiro, com a capa no limite e uma Jam, fica abaixo dos 4 KB.
+  const cheio = estadoDaAtividade({ jam, temporizador: { inicioMs: agora, fimMs: agora + 60_000 }, mistura: null, seguinte: { ...faixa, capa: cabe, titulo: 'T'.repeat(80), artista: 'A'.repeat(80), juntou: { nome: 'N'.repeat(40), souEu: false } } }, agora)!;
+  assert.ok(Buffer.byteLength(JSON.stringify(cheio)) < 3800, `${Buffer.byteLength(JSON.stringify(cheio))} bytes`);
 });
 caso('fora do carro, nada da seguinte (e sem mais nada, nenhuma atividade)', () => {
   assert.equal(estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: null }, agora), null);
   const e = estadoDaAtividade({ jam, temporizador: null, mistura: null }, agora)!;
-  assert.equal(e.seguinteRotulo, null); assert.equal(e.seguinteTitulo, null); assert.deepEqual(e.seguinteCores, []);
+  assert.equal(e.seguinteRotulo, null); assert.equal(e.seguinteTitulo, null); assert.equal(e.seguinteCapa, null);
 });
 
 console.log('\nem francês');
@@ -148,7 +157,7 @@ caso('a app e a extensão têm o MESMO tipo, com os campos do JavaScript', () =>
   const doJs: (keyof EstadoDaAtividade)[] = [
     'jamTitulo', 'jamLinha', 'jamOuvintes', 'jamCaras', 'temporizadorTitulo', 'temporizadorLinha', 'temporizadorInicio',
     'temporizadorFim', 'misturaTitulo', 'misturaLinha', 'misturaCurta', 'misturaCores',
-    'seguinteRotulo', 'seguinteTitulo', 'seguinteLinha', 'seguinteCores',
+    'seguinteRotulo', 'seguinteTitulo', 'seguinteLinha', 'seguinteCapa',
   ];
   assert.deepEqual(campos, doJs);
   const modulo = ler('modules/duotone-atividade/ios/DuotoneAtividadeModule.swift');
@@ -171,6 +180,17 @@ caso('a app e a extensão têm o MESMO tipo, com os campos do JavaScript', () =>
   assert.match(vista, /if #available\(iOS 18\.0, \*\) \{\n\s*return configuracao\.supplementalActivityFamilies\(\[\.small\]\)/);
   assert.match(vista, /@Environment\(\\\.activityFamily\)/);
   assert.match(vista, /case \.small:\n\s*CartaoPequeno/);
+  // A seguinte com a capa (4/12), não o eclipse das cores, que no CarPlay saía preto.
+  assert.equal((vista.match(/CapaDaSeguinte\(capa: estado\.seguinteCapa, lado: /g) ?? []).length, 3, 'o cartão, o pequeno e a ilha');
+  assert.doesNotMatch(vista, /seguinteCores/);
+  assert.match(vista, /Data\(base64Encoded: capa\), let imagem = UIImage\(data: dados\)/);
+  assert.match(vista, /Image\(systemName: "music\.note"\)/, 'sem capa, a nota');
+  const comandos = ler('modules/duotone-remote-commands/ios/DuotoneRemoteCommandsModule.swift');
+  assert.match(comandos, /AsyncFunction\("capaPequena"\)/);
+  assert.match(comandos, new RegExp(`texto\\.count <= ${LIMITE_DA_CAPA}`), 'o nativo e o JavaScript com o mesmo limite');
+  assert.match(comandos, /self\.emMiniatura\(self\.semBarras\(imagem\)\)/, 'sem as barras do YouTube');
+  assert.match(ler('modules/duotone-remote-commands/index.ts'), /typeof native\?\.capaPequena !== 'function'/, 'um binário anterior não a tem');
+  assert.match(gancho, /capaPequena\(capasDaFaixaPartilhada\(faixa\)\)/);
 });
 
 console.log(falhas ? `\n  ${falhas} caso(s) falharam.\n` : '\n  Todos os casos passaram.\n');

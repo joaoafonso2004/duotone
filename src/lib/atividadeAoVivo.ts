@@ -34,8 +34,12 @@ export type EstadoDaAtividade = {
   /** A música seguinte, e o artista dela com quem a juntou numa Jam ("Added by Ana"). */
   seguinteTitulo: string | null;
   seguinteLinha: string | null;
-  /** A cor da que toca e a da seguinte: o mesmo eclipse da passagem. */
-  seguinteCores: string[];
+  /**
+   * A capa da seguinte em miniatura (4/12): um JPEG em base64, que a extensão desenha
+   * sem ir à rede. Era o eclipse das cores das duas capas, e no painel do CarPlay saía
+   * uma mancha preta. Sem ela, a nota.
+   */
+  seguinteCapa: string | null;
   /** Quando o que se mostra deixa de ser verdade (o iOS marca-a como velha). */
   velhaEmS: number | null;
 };
@@ -77,8 +81,8 @@ export type SeguinteParaAtividade =
     artista: string | null;
     /** Quem a juntou, numa Jam. */
     juntou: { nome: string; souEu: boolean } | null;
-    /** A cor da que toca e a da seguinte. */
-    cores: [string, string];
+    /** A capa em miniatura (`capaPequena`), ou nada. */
+    capa: string | null;
   }
   /** Repeat "one": volta a mesma. */
   | { tipo: 'repetir' }
@@ -116,6 +120,12 @@ function tituloDaJam(outros: PessoaDaJam[], t: (s: string) => string): string {
   if (nomes.length === 2) return t(`Jam with ${nomes[0]} and ${nomes[1]}`);
   return t(`Jam with ${nomes[0]}, ${nomes[1]} and ${nomes.length - 2} more`);
 }
+
+/**
+ * O maior que a miniatura da capa pode ser: o iOS recusa um estado acima de 4 KB, e
+ * o resto dele (os textos, a Jam) cabe no que sobra. Maior, vai sem capa.
+ */
+export const LIMITE_DA_CAPA = 2600;
 
 const ROTULO_DA_SEGUINTE = { faixa: 'Up next', repetir: 'On repeat', baralhar: 'Shuffle on', nada: 'Nothing up next' } as const;
 
@@ -170,7 +180,7 @@ export function estadoDaAtividade(
     seguinteRotulo: seguinte ? t(ROTULO_DA_SEGUINTE[seguinte.tipo]) : null,
     seguinteTitulo: faixa ? faixa.titulo : null,
     seguinteLinha: faixa ? linhaDaSeguinte(faixa, t) : null,
-    seguinteCores: faixa ? [...faixa.cores] : [],
+    seguinteCapa: faixa?.capa && faixa.capa.length <= LIMITE_DA_CAPA ? faixa.capa : null,
     // Uns segundos depois do fim: o iOS escurece-a se a app não chegar a tempo de a mudar.
     velhaEmS: velhas.length ? ate(Math.min(...velhas) / 1000 + 5) : null,
   };

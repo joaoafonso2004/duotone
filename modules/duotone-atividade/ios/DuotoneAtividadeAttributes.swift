@@ -8,8 +8,8 @@ import Foundation
  * iOS liga a atividade que a app começa à vista do alvo pelo nome do tipo e pela
  * forma do estado. Sem App Group (o widget de 1/10 partiu aí): tudo o que a vista
  * desenha vem aqui dentro, já escrito pelo JavaScript (`src/lib/atividadeAoVivo.ts`),
- * na língua da app. As capas vão como cores, porque a extensão não lê os ficheiros
- * da app.
+ * na língua da app. As capas da passagem vão como cores, e a da seguinte numa
+ * miniatura dentro do estado, porque a extensão não lê os ficheiros da app.
  */
 struct DuotoneAtividadeAttributes: ActivityAttributes {
   public struct ContentState: Codable, Hashable {
@@ -28,11 +28,15 @@ struct DuotoneAtividadeAttributes: ActivityAttributes {
     var misturaLinha: String?
     var misturaCurta: String?
     var misturaCores: [String]
-    /** No carro (3/12): "Up next" (ou porque não há seguinte), a seguinte, a linha dela, e a cor da que toca e a da seguinte. */
+    /**
+     * No carro (3/12): "Up next" (ou porque não há seguinte), a seguinte, a linha dela, e
+     * a capa dela em miniatura (4/12: um JPEG em base64, até 2600 caracteres, porque a
+     * extensão não vai à rede; sem ela, a nota).
+     */
     var seguinteRotulo: String?
     var seguinteTitulo: String?
     var seguinteLinha: String?
-    var seguinteCores: [String]
+    var seguinteCapa: String?
   }
 
   /** Fixo: o nome que o iOS mostra nas definições das atividades. */

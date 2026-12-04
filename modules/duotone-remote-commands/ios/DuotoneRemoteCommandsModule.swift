@@ -122,6 +122,23 @@ public class DuotoneRemoteCommandsModule: Module {
       }
     }
 
+    /**
+     * A capa em miniatura para a Live Activity (4/12): a extensão não vai à rede nem
+     * lê os ficheiros da app (sem App Group), por isso a imagem vai DENTRO do estado
+     * da atividade, em JPEG e base64. O iOS recusa um estado acima de 4 KB: a
+     * miniatura fica até 2600 caracteres, e sem caber vem `null` (o cartão mostra a
+     * nota). Fontes por ordem; fica a primeira que responder.
+     */
+    AsyncFunction("capaPequena") { (urls: [String], promise: Promise) in
+      DispatchQueue.main.async { [weak self] in
+        guard let self = self else {
+          promise.resolve()
+          return
+        }
+        self.miniatura(urls, indice: 0, promise: promise)
+      }
+    }
+
     /** "original" ou "duotone". A capa que está a tocar redesenha-se já. */
     Function("setArtworkStyle") { (estilo: String) in
       DispatchQueue.main.async { [weak self] in
@@ -448,6 +465,68 @@ public class DuotoneRemoteCommandsModule: Module {
     }
     capaTask = task
     task.resume()
+  }
+
+  // MARK: - A miniatura da Live Activity
+
+  /** Só na thread principal. A chave é o endereço que respondeu. */
+  private var miniaturas: [String: String] = [:]
+
+  private func miniatura(_ urls: [String], indice: Int, promise: Promise) {
+    guard indice < urls.count, let url = URL(string: urls[indice]) else {
+      promise.resolve()
+      return
+    }
+    let chave = urls[indice]
+    if let guardada = miniaturas[chave] {
+      promise.resolve(guardada)
+      return
+    }
+    URLSession.shared.dataTask(with: url) { [weak self] dados, resposta, _ in
+      guard let self = self else {
+        promise.resolve()
+        return
+      }
+      let codigo = (resposta as? HTTPURLResponse)?.statusCode ?? 0
+      guard codigo == 200, let dados = dados, let imagem = UIImage(data: dados) else {
+        DispatchQueue.main.async {
+          self.miniatura(urls, indice: indice + 1, promise: promise)
+        }
+        return
+      }
+      // Sem as barras do YouTube, como a do ecrã bloqueado; fora da thread principal.
+      let texto = self.emMiniatura(self.semBarras(imagem))
+      DispatchQueue.main.async {
+        guard let texto = texto else {
+          promise.resolve()
+          return
+        }
+        if self.miniaturas.count > 30 { self.miniaturas.removeAll() }
+        self.miniaturas[chave] = texto
+        promise.resolve(texto)
+      }
+    }.resume()
+  }
+
+  /**
+   * A imagem num quadrado pequeno, em JPEG e base64, até 2600 caracteres: tenta a
+   * maior que caiba, cada vez mais pequena e mais comprimida. `nil` se nem assim.
+   */
+  private func emMiniatura(_ imagem: UIImage) -> String? {
+    let tentativas: [(CGFloat, CGFloat)] = [(64, 0.55), (56, 0.5), (48, 0.5), (40, 0.45), (32, 0.4)]
+    for (lado, qualidade) in tentativas {
+      let tamanho = CGSize(width: lado, height: lado)
+      let formato = UIGraphicsImageRendererFormat.default()
+      formato.scale = 1
+      formato.opaque = true
+      let pequena = UIGraphicsImageRenderer(size: tamanho, format: formato).image { _ in
+        imagem.draw(in: CGRect(origin: .zero, size: tamanho))
+      }
+      guard let dados = pequena.jpegData(compressionQuality: qualidade) else { continue }
+      let texto = dados.base64EncodedString()
+      if texto.count <= 2600 { return texto }
+    }
+    return nil
   }
 
   private func escreverCapa(_ arte: MPMediaItemArtwork?) {
