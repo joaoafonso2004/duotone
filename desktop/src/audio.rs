@@ -20,8 +20,8 @@ use std::{
     fs,
     io::{self, Read, Seek, SeekFrom, Write},
     path::PathBuf,
-    sync::{atomic::{AtomicU64, Ordering}, LazyLock, Mutex},
-    time::Duration,
+    sync::{atomic::{AtomicU64, Ordering}, Arc, Condvar, LazyLock, Mutex},
+    time::{Duration, Instant},
 };
 
 use serde_json::{json, Value};
@@ -58,29 +58,92 @@ pub fn fonte_para_servir(id: &str) -> Result<Fonte, u16> {
 /// cima de uma música, e o clique toca daqui sem esperar pelo googlevideo (o
 /// 1.º bocado chegou a levar 980 ms só em cabeçalhos). Poucos e em memória: o
 /// mais antigo sai primeiro, e cada um serve uma vez, ao mesmo URL.
+///
+/// A lista tem também os que ainda estão a chegar (6/12): o clique que chega a
+/// meio lê o que já cá está e segue o resto, em vez de pedir os mesmos 256 KB
+/// outra vez. Os dois pedidos iguais dividiam a rede: no registo, 729 ms até ao
+/// som de média, contra 122 com o adiantado já pronto.
 const ADIANTADOS_MAX: usize = 6;
-/// (id, url, bytes)
-type Adiantado = (String, String, Vec<u8>);
-static ADIANTADOS: LazyLock<Mutex<Vec<Adiantado>>> = LazyLock::new(|| Mutex::new(Vec::new()));
-static A_ADIANTAR: LazyLock<Mutex<std::collections::HashSet<String>>> = LazyLock::new(|| Mutex::new(Default::default()));
+/// Quanto o clique espera por bytes novos de um adiantado parado antes de ir à rede.
+const PACIENCIA_DO_ADIANTADO: Duration = Duration::from_secs(3);
 
-pub fn guardar_adiantado(id: &str, url: &str, bytes: Vec<u8>) {
-    let mut lista = ADIANTADOS.lock().unwrap();
-    lista.retain(|(i, _, _)| i != id);
-    lista.push((id.to_string(), url.to_string(), bytes));
-    while lista.len() > ADIANTADOS_MAX {
-        lista.remove(0);
+pub struct Adiantado {
+    id: String,
+    url: String,
+    /// Os bytes pedidos: o 1.º bocado, ou a música toda se for mais curta.
+    esperado: u64,
+    chegada: Mutex<Chegada>,
+    chegou: Condvar,
+}
+
+#[derive(Default)]
+struct Chegada {
+    bytes: Vec<u8>,
+    /// O pedido acabou, inteiro ou não: não vem mais nada.
+    acabou: bool,
+}
+
+impl Adiantado {
+    fn juntar(&self, pedaco: &[u8]) {
+        self.chegada.lock().unwrap().bytes.extend_from_slice(pedaco);
+        self.chegou.notify_all();
+    }
+    fn acabar(&self) {
+        self.chegada.lock().unwrap().acabou = true;
+        self.chegou.notify_all();
+    }
+    /// (KB que já cá estão, se está inteiro)
+    fn quanto(&self) -> (usize, bool) {
+        let n = self.chegada.lock().unwrap().bytes.len();
+        (n / 1024, n as u64 == self.esperado)
+    }
+    /// Copia para `saida` o que há a partir de `de`, à espera de bytes novos até
+    /// `paciencia`. `None`: não vem mais nada (acabou, ou parou).
+    fn ler(&self, de: usize, saida: &mut [u8], paciencia: Duration) -> Option<usize> {
+        let limite = Instant::now() + paciencia;
+        let mut c = self.chegada.lock().unwrap();
+        while c.bytes.len() <= de && !c.acabou {
+            let agora = Instant::now();
+            if agora >= limite {
+                return None;
+            }
+            c = self.chegou.wait_timeout(c, limite - agora).unwrap().0;
+        }
+        if c.bytes.len() <= de {
+            return None;
+        }
+        let n = (c.bytes.len() - de).min(saida.len());
+        saida[..n].copy_from_slice(&c.bytes[de..de + n]);
+        Some(n)
     }
 }
 
-pub fn tirar_adiantado(id: &str, url: &str) -> Option<Vec<u8>> {
+static ADIANTADOS: LazyLock<Mutex<Vec<Arc<Adiantado>>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+
+/// Um adiantado novo para (id, url), já na lista. `None` se já lá há um, pronto ou a chegar.
+fn comecar_adiantado(id: &str, url: &str, esperado: u64) -> Option<Arc<Adiantado>> {
     let mut lista = ADIANTADOS.lock().unwrap();
-    let i = lista.iter().position(|(i, u, _)| i == id && u == url)?;
-    Some(lista.remove(i).2)
+    if lista.iter().any(|a| a.id == id && a.url == url) {
+        return None;
+    }
+    lista.retain(|a| a.id != id);
+    let novo = Arc::new(Adiantado { id: id.to_string(), url: url.to_string(), esperado, chegada: Mutex::default(), chegou: Condvar::new() });
+    lista.push(novo.clone());
+    while lista.len() > ADIANTADOS_MAX {
+        lista.remove(0);
+    }
+    Some(novo)
 }
 
-fn ja_adiantado(id: &str, url: &str) -> bool {
-    ADIANTADOS.lock().unwrap().iter().any(|(i, u, _)| i == id && u == url)
+/// O adiantado de (id, url) com `esperado` bytes, pronto ou a chegar. Serve uma vez.
+fn tirar_adiantado(id: &str, url: &str, esperado: u64) -> Option<Arc<Adiantado>> {
+    let mut lista = ADIANTADOS.lock().unwrap();
+    let i = lista.iter().position(|a| a.id == id && a.url == url && a.esperado == esperado)?;
+    Some(lista.remove(i))
+}
+
+fn largar_adiantado(a: &Arc<Adiantado>) {
+    ADIANTADOS.lock().unwrap().retain(|x| !Arc::ptr_eq(x, a));
 }
 
 /// O googlevideo recusou `url`: marca a fonte, se ainda for essa (a página pode já ter renovado).
@@ -285,12 +348,39 @@ pub fn proximo_bocado(pos: u64, fim: u64, primeiro: bool) -> (u64, u64) {
 struct DoGooglevideo {
     id: String,
     fonte: Fonte,
+    /// O próximo byte a entregar.
     pos: u64,
     fim: u64,
+    /// O próximo bocado é dos pequenos e entrega-se à medida que chega.
     primeiro: bool,
-    buffer: Vec<u8>,
-    lido: usize,
+    bocado: Bocado,
     copia: Option<(fs::File, PathBuf, PathBuf)>,
+}
+
+/// De onde vêm os bytes do bocado que se está a entregar.
+enum Bocado {
+    /// Nenhum: o próximo `read` abre outro, ou acaba.
+    Nenhum,
+    /// Um bocado de 1 MB, inteiro em memória.
+    Memoria { bytes: Vec<u8>, lido: usize },
+    /// O 1.º bocado a chegar do googlevideo, entregue à medida que chega.
+    Rede(Box<AChegar>),
+    /// O 1.º bocado adiantado pelo rato parado, pronto ou ainda a chegar.
+    Adiantado(Arc<Adiantado>),
+}
+
+/// O 1.º bocado aberto na rede. Até 6/12 esperava-se pelos 256 KB inteiros antes
+/// de dar um byte ao `<audio>`, e o som com eles: nas músicas lentas era mais de
+/// 1 s entre os cabeçalhos e o "inteiro" (no registo, o som saía sempre depois).
+struct AChegar {
+    resposta: reqwest::blocking::Response,
+    /// O último byte deste bocado.
+    ate: u64,
+    do_inicio: bool,
+    recebidos: u64,
+    t0: Instant,
+    cabecalhos_ms: u128,
+    primeiro_byte_ms: u128,
 }
 
 impl DoGooglevideo {
@@ -305,28 +395,26 @@ impl DoGooglevideo {
         } else {
             None
         };
-        Self { id: id.to_string(), fonte, pos: inicio, fim, primeiro: true, buffer: Vec::new(), lido: 0, copia }
+        Self { id: id.to_string(), fonte, pos: inicio, fim, primeiro: true, bocado: Bocado::Nenhum, copia }
     }
 
-    fn encher(&mut self) -> io::Result<()> {
+    /// Abre o bocado que começa em `pos`.
+    fn abrir(&mut self) -> io::Result<Bocado> {
         let (a, b) = proximo_bocado(self.pos, self.fim, self.primeiro);
-        self.primeiro = false;
-        // O 1.º bocado já adiantado (o rato parado em cima da música): sai da memória.
+        let primeiro = std::mem::replace(&mut self.primeiro, false);
+        // O 1.º bocado adiantado (o rato parado em cima da música), mesmo a meio de chegar.
         if a == 0 {
-            if let Some(bytes) = tirar_adiantado(&self.id, &self.fonte.url).filter(|v| v.len() as u64 == b + 1) {
-                crate::registo::linha(&format!("áudio: 1.º bocado de {} KB da memória (adiantado)", bytes.len() / 1024));
-                self.buffer = bytes;
-                self.lido = 0;
-                self.pos += self.buffer.len() as u64;
-                if let Some((f, _, _)) = self.copia.as_mut() {
-                    if f.write_all(&self.buffer).is_err() {
-                        self.copia = None;
-                    }
-                }
-                return Ok(());
+            if let Some(ad) = tirar_adiantado(&self.id, &self.fonte.url, b + 1) {
+                let (kb, inteiro) = ad.quanto();
+                crate::registo::linha(&if inteiro {
+                    format!("áudio: 1.º bocado de {kb} KB da memória (adiantado)")
+                } else {
+                    format!("áudio: 1.º bocado adiantado ainda a chegar ({kb} KB já cá): segue-se esse")
+                });
+                return Ok(Bocado::Adiantado(ad));
             }
         }
-        let t0 = std::time::Instant::now();
+        let t0 = Instant::now();
         let r = CLIENTE.get(&self.fonte.url).header("Range", format!("bytes={a}-{b}")).send().map_err(io::Error::other)?;
         let cabecalhos_ms = t0.elapsed().as_millis();
         let estado = r.status().as_u16();
@@ -338,46 +426,122 @@ impl DoGooglevideo {
             }
             return Err(io::Error::other(format!("googlevideo HTTP {estado}")));
         }
-        self.buffer = r.bytes().map_err(io::Error::other)?.to_vec();
-        self.lido = 0;
-        // A medida do "resto" do clique ao som (21/11: 200 a 1 578 ms depois de resolver).
-        if a == 0 {
-            crate::registo::linha(&format!("áudio: 1.º bocado de {} KB: cabeçalhos aos {cabecalhos_ms} ms, inteiro aos {} ms", self.buffer.len() / 1024, t0.elapsed().as_millis()));
+        // Só o 1.º à medida que chega: os de 1 MB vêm inteiros, para o googlevideo
+        // não ficar à espera quando o `<audio>` pára de ler (já tem o que quer à frente).
+        if primeiro {
+            return Ok(Bocado::Rede(Box::new(AChegar { resposta: r, ate: b, do_inicio: a == 0, recebidos: 0, t0, cabecalhos_ms, primeiro_byte_ms: 0 })));
         }
-        if self.buffer.is_empty() {
+        let bytes = r.bytes().map_err(io::Error::other)?.to_vec();
+        if bytes.is_empty() {
             return Err(io::Error::other("bocado vazio"));
         }
-        self.pos += self.buffer.len() as u64;
+        Ok(Bocado::Memoria { bytes, lido: 0 })
+    }
+
+    /// `n` bytes saíram para o `<audio>`: avança, e vão também para a cópia.
+    fn entregue(&mut self, bytes: &[u8]) -> usize {
+        self.pos += bytes.len() as u64;
         if let Some((f, _, _)) = self.copia.as_mut() {
-            if f.write_all(&self.buffer).is_err() {
+            if f.write_all(bytes).is_err() {
                 self.copia = None;
             }
         }
-        Ok(())
+        bytes.len()
+    }
+
+    /// Chegou ao fim: a cópia inteira passa a cache.
+    fn fechar_copia(&mut self) {
+        if let Some((f, temp, final_)) = self.copia.take() {
+            drop(f);
+            if fs::metadata(&temp).map(|m| m.len()).unwrap_or(0) == self.fonte.tamanho && fs::rename(&temp, &final_).is_ok() {
+                crate::registo::linha(&format!("áudio: na cache {}", final_.display()));
+            } else {
+                let _ = fs::remove_file(&temp);
+            }
+        }
     }
 }
 
 impl Read for DoGooglevideo {
     fn read(&mut self, saida: &mut [u8]) -> io::Result<usize> {
-        if self.lido >= self.buffer.len() {
-            if self.pos > self.fim {
-                // Chegou ao fim: a cópia inteira passa a cache.
-                if let Some((f, temp, final_)) = self.copia.take() {
-                    drop(f);
-                    if fs::metadata(&temp).map(|m| m.len()).unwrap_or(0) == self.fonte.tamanho && fs::rename(&temp, &final_).is_ok() {
-                        crate::registo::linha(&format!("áudio: na cache {}", final_.display()));
+        if saida.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            match std::mem::replace(&mut self.bocado, Bocado::Nenhum) {
+                Bocado::Nenhum => {
+                    if self.pos > self.fim {
+                        self.fechar_copia();
+                        return Ok(0);
+                    }
+                    self.bocado = self.abrir()?;
+                }
+                Bocado::Memoria { bytes, lido } => {
+                    if lido >= bytes.len() {
+                        continue;
+                    }
+                    let n = (bytes.len() - lido).min(saida.len());
+                    saida[..n].copy_from_slice(&bytes[lido..lido + n]);
+                    self.bocado = Bocado::Memoria { bytes, lido: lido + n };
+                    return Ok(self.entregue(&saida[..n]));
+                }
+                Bocado::Rede(mut c) => {
+                    let falta = (c.ate + 1).saturating_sub(self.pos).min(saida.len() as u64) as usize;
+                    if falta == 0 {
+                        continue;
+                    }
+                    let n = c.resposta.read(&mut saida[..falta])?;
+                    if n == 0 {
+                        if c.recebidos == 0 {
+                            return Err(io::Error::other("bocado vazio"));
+                        }
+                        // Veio curto: o resto pede-se outra vez, também à medida que chega.
+                        self.primeiro = true;
+                        continue;
+                    }
+                    if c.recebidos == 0 {
+                        c.primeiro_byte_ms = c.t0.elapsed().as_millis();
+                    }
+                    c.recebidos += n as u64;
+                    let n = self.entregue(&saida[..n]);
+                    if self.pos > c.ate {
+                        // A medida do "resto" do clique ao som (21/11: 200 a 1 578 ms depois de resolver).
+                        if c.do_inicio {
+                            crate::registo::linha(&format!(
+                                "áudio: 1.º bocado de {} KB: cabeçalhos aos {} ms, 1.º byte aos {} ms, inteiro aos {} ms (entregue à medida que chega)",
+                                c.recebidos / 1024,
+                                c.cabecalhos_ms,
+                                c.primeiro_byte_ms,
+                                c.t0.elapsed().as_millis()
+                            ));
+                        }
+                        // Ler o fim da resposta devolve a ligação ao cliente, para o bocado seguinte.
+                        let _ = c.resposta.read(&mut [0u8; 1]);
                     } else {
-                        let _ = fs::remove_file(&temp);
+                        self.bocado = Bocado::Rede(c);
+                    }
+                    return Ok(n);
+                }
+                Bocado::Adiantado(ad) => {
+                    let de = self.pos as usize;
+                    match ad.ler(de, saida, PACIENCIA_DO_ADIANTADO) {
+                        Some(n) => {
+                            if ((de + n) as u64) < ad.esperado {
+                                self.bocado = Bocado::Adiantado(ad);
+                            }
+                            return Ok(self.entregue(&saida[..n]));
+                        }
+                        None => {
+                            // Parou ou veio curto: o resto do 1.º bocado vai à rede.
+                            if (de as u64) < ad.esperado {
+                                crate::registo::linha(&format!("áudio: o adiantado parou aos {} KB; o resto vai à rede", de / 1024));
+                                self.primeiro = true;
+                            }
+                        }
                     }
                 }
-                return Ok(0);
             }
-            self.encher()?;
         }
-        let n = (self.buffer.len() - self.lido).min(saida.len());
-        saida[..n].copy_from_slice(&self.buffer[self.lido..self.lido + n]);
-        self.lido += n;
-        Ok(n)
     }
 }
 
@@ -490,20 +654,30 @@ pub fn audio_adiantar(janela: WebviewWindow, id: String, url: String, tamanho: u
     }
     let fonte = validar(&id, &url, tamanho, &mime)?;
     FONTES.lock().unwrap().insert(id.clone(), fonte);
-    if na_cache(&id).is_some() || ja_adiantado(&id, &url) || !A_ADIANTAR.lock().unwrap().insert(id.clone()) {
+    if na_cache(&id).is_some() {
         return Ok(());
     }
+    let esperado = PRIMEIRO_BOCADO.min(tamanho);
+    let Some(ad) = comecar_adiantado(&id, &url, esperado) else { return Ok(()) };
     std::thread::spawn(move || {
-        let fim = PRIMEIRO_BOCADO.min(tamanho) - 1;
-        let t0 = std::time::Instant::now();
-        let resposta = CLIENTE.get(&url).header("Range", format!("bytes=0-{fim}")).send();
-        match resposta {
-            Ok(r) if r.status().as_u16() == 206 || r.status().as_u16() == 200 => {
-                if let Ok(bytes) = r.bytes() {
-                    if bytes.len() as u64 == fim + 1 {
-                        crate::registo::linha(&format!("áudio: 1.º bocado de {id} adiantado em {} ms", t0.elapsed().as_millis()));
-                        guardar_adiantado(&id, &url, bytes.to_vec());
+        let t0 = Instant::now();
+        match CLIENTE.get(&url).header("Range", format!("bytes=0-{}", esperado - 1)).send() {
+            Ok(mut r) if r.status().as_u16() == 206 || r.status().as_u16() == 200 => {
+                // Aos pedaços, para o clique que chegue a meio os ir lendo.
+                let mut pedaco = vec![0u8; 16 * 1024];
+                let mut recebidos = 0u64;
+                while recebidos < esperado {
+                    let max = ((esperado - recebidos) as usize).min(pedaco.len());
+                    match r.read(&mut pedaco[..max]) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => {
+                            ad.juntar(&pedaco[..n]);
+                            recebidos += n as u64;
+                        }
                     }
+                }
+                if recebidos == esperado {
+                    crate::registo::linha(&format!("áudio: 1.º bocado de {id} adiantado em {} ms", t0.elapsed().as_millis()));
                 }
             }
             Ok(r) => {
@@ -515,7 +689,11 @@ pub fn audio_adiantar(janela: WebviewWindow, id: String, url: String, tamanho: u
             }
             Err(_) => {}
         }
-        A_ADIANTAR.lock().unwrap().remove(&id);
+        ad.acabar();
+        // Um que não chegou inteiro não fica à espera de um clique.
+        if !ad.quanto().1 {
+            largar_adiantado(&ad);
+        }
     });
     Ok(())
 }
@@ -637,19 +815,129 @@ mod testes {
         assert!(validar("dQw4w9WgXcQ", bom, 10, "video/mp4").is_err(), "só áudio");
     }
 
+    /// Um adiantado já inteiro, como o deixaria a thread do `audio_adiantar`.
+    fn adiantado_inteiro(id: &str, url: &str, bytes: &[u8]) {
+        let a = comecar_adiantado(id, url, bytes.len() as u64).expect("novo");
+        a.juntar(bytes);
+        a.acabar();
+    }
+    fn tudo(a: &Adiantado) -> Vec<u8> {
+        a.chegada.lock().unwrap().bytes.clone()
+    }
+
     #[test]
     fn os_adiantados_servem_uma_vez_ao_mesmo_url() {
         let (url, outro) = ("https://rr1---sn-a.googlevideo.com/v?a=1", "https://rr1---sn-a.googlevideo.com/v?a=2");
-        guardar_adiantado("adiantadoA1", url, vec![1, 2, 3]);
-        assert_eq!(tirar_adiantado("adiantadoA1", outro), None, "outro URL (renovado) não serve");
-        assert_eq!(tirar_adiantado("adiantadoA1", url), Some(vec![1, 2, 3]));
-        assert_eq!(tirar_adiantado("adiantadoA1", url), None, "só uma vez");
+        adiantado_inteiro("adiantadoA1", url, &[1, 2, 3]);
+        assert!(comecar_adiantado("adiantadoA1", url, 3).is_none(), "o mesmo não se pede duas vezes");
+        assert!(tirar_adiantado("adiantadoA1", outro, 3).is_none(), "outro URL (renovado) não serve");
+        assert!(tirar_adiantado("adiantadoA1", url, 9).is_none(), "outro tamanho de bocado não serve");
+        assert_eq!(tirar_adiantado("adiantadoA1", url, 3).map(|a| tudo(&a)), Some(vec![1, 2, 3]));
+        assert!(tirar_adiantado("adiantadoA1", url, 3).is_none(), "só uma vez");
         // Só os últimos ADIANTADOS_MAX ficam.
         for i in 0..ADIANTADOS_MAX + 2 {
-            guardar_adiantado(&format!("adiantadoB{i}"), url, vec![i as u8]);
+            adiantado_inteiro(&format!("adiantadoB{i}"), url, &[i as u8]);
         }
-        assert_eq!(tirar_adiantado("adiantadoB0", url), None, "o mais antigo saiu");
-        assert!(tirar_adiantado(&format!("adiantadoB{}", ADIANTADOS_MAX + 1), url).is_some());
+        assert!(tirar_adiantado("adiantadoB0", url, 1).is_none(), "o mais antigo saiu");
+        assert!(tirar_adiantado(&format!("adiantadoB{}", ADIANTADOS_MAX + 1), url, 1).is_some());
+    }
+
+    #[test]
+    fn o_clique_segue_o_adiantado_que_ainda_esta_a_chegar() {
+        let url = "https://rr1---sn-a.googlevideo.com/v?a=chegar";
+        let a = comecar_adiantado("aChegarAbc", url, 6).expect("novo");
+        a.juntar(&[1, 2]);
+        // O clique chega agora: tira-o a meio, lê o que já cá está.
+        let lido = tirar_adiantado("aChegarAbc", url, 6).expect("a meio também serve");
+        let mut saida = [0u8; 8];
+        assert_eq!(lido.ler(0, &mut saida, Duration::from_millis(10)), Some(2));
+        assert_eq!(&saida[..2], &[1, 2]);
+        // O resto chega depois, de outra thread, e o clique espera por ele.
+        let thread = {
+            let a = a.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(30));
+                a.juntar(&[3, 4, 5, 6]);
+                a.acabar();
+            })
+        };
+        assert_eq!(lido.ler(2, &mut saida, Duration::from_secs(5)), Some(4));
+        assert_eq!(&saida[..4], &[3, 4, 5, 6]);
+        thread.join().unwrap();
+        assert_eq!(lido.ler(6, &mut saida, Duration::from_secs(5)), None, "acabou: não vem mais nada");
+    }
+
+    /// Um "googlevideo" local que dá 16 KB já e o resto só quando o teste o soltar
+    /// (ou ao fim de 5 s, para um leitor que espere pelo bocado inteiro falhar em vez de pendurar).
+    struct Devagar {
+        dados: Vec<u8>,
+        pos: usize,
+        espera: Option<std::sync::mpsc::Receiver<()>>,
+    }
+    impl Read for Devagar {
+        fn read(&mut self, s: &mut [u8]) -> io::Result<usize> {
+            const JA: usize = 16 * 1024;
+            if self.pos == JA {
+                if let Some(e) = self.espera.take() {
+                    let _ = e.recv_timeout(Duration::from_secs(5));
+                }
+            }
+            let limite = if self.pos < JA { JA } else { self.dados.len() };
+            let n = (limite - self.pos).min(s.len());
+            s[..n].copy_from_slice(&self.dados[self.pos..self.pos + n]);
+            self.pos += n;
+            Ok(n)
+        }
+    }
+
+    #[test]
+    fn o_primeiro_bocado_sai_antes_de_chegar_inteiro() {
+        let dados: Vec<u8> = (0..PRIMEIRO_BOCADO).map(|i| (i % 251) as u8).collect();
+        let servidor = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let porta = servidor.server_addr().to_ip().unwrap().port();
+        let (soltar, espera) = std::sync::mpsc::channel::<()>();
+        let enviados = dados.clone();
+        let googlevideo = std::thread::spawn(move || {
+            let pedido = servidor.recv().unwrap();
+            let corpo = Devagar { dados: enviados, pos: 0, espera: Some(espera) };
+            let _ = pedido.respond(tiny_http::Response::new(206.into(), vec![], corpo, Some(PRIMEIRO_BOCADO as usize), None));
+        });
+        // A partir de 1 MB: sem cópia para a cache e sem linha no registo, só o 1.º bocado.
+        let inicio = 1_000_000;
+        let fonte = Fonte { url: format!("http://127.0.0.1:{porta}/videoplayback"), tamanho: 4_000_000, mime: "audio/webm".into(), expirada: false };
+        let mut leitor = DoGooglevideo::novo("aoChegarAbc", fonte, inicio, inicio + PRIMEIRO_BOCADO - 1);
+        let mut saida = vec![0u8; 64 * 1024];
+        let t0 = Instant::now();
+        let n = leitor.read(&mut saida).unwrap();
+        assert!(n > 0 && t0.elapsed() < Duration::from_secs(3), "os 1.ºs bytes saem antes do bocado inteiro ({n} bytes aos {:?})", t0.elapsed());
+        let mut lidos = saida[..n].to_vec();
+        soltar.send(()).unwrap();
+        loop {
+            let n = leitor.read(&mut saida).unwrap();
+            if n == 0 {
+                break;
+            }
+            lidos.extend_from_slice(&saida[..n]);
+        }
+        assert_eq!(lidos.len(), dados.len());
+        assert!(lidos == dados, "os mesmos bytes, pela mesma ordem");
+        googlevideo.join().unwrap();
+    }
+
+    #[test]
+    fn um_adiantado_parado_desiste_ao_fim_da_paciencia() {
+        let a = comecar_adiantado("paradoAbcde", "https://rr1---sn-a.googlevideo.com/v?a=parado", 6).expect("novo");
+        a.juntar(&[9]);
+        let mut saida = [0u8; 4];
+        let t0 = Instant::now();
+        assert_eq!(a.ler(1, &mut saida, Duration::from_millis(50)), None, "sem bytes novos: vai à rede");
+        assert!(t0.elapsed() >= Duration::from_millis(50));
+        // Acabou curto: também não vem mais nada, e não espera.
+        a.acabar();
+        assert_eq!(a.ler(1, &mut saida, Duration::from_secs(5)), None);
+        assert_eq!(a.quanto(), (0, false));
+        largar_adiantado(&a);
+        assert!(tirar_adiantado("paradoAbcde", "https://rr1---sn-a.googlevideo.com/v?a=parado", 6).is_none(), "largado");
     }
 
     #[test]
