@@ -9,7 +9,8 @@
  * A paleta de cores fixas do plano NÃO entra: as oito cores saíram a 4/9
  * ("uma paleta de arco-íris não é identidade nenhuma") e ficou o steel e a cor
  * da capa, que continuam nas Definições. O vinil e a barra em onda também
- * saíram (10/10).
+ * saíram (10/10); a onda voltou a 7/12 (item 11 do plano de melhorias), desligada
+ * de origem.
  *
  * Puro, sem imports: `scripts/test-aparencia.ts`.
  */
@@ -59,7 +60,8 @@ export type Aparencia = {
   topo: 'marca' | 'origem';
   /** O título do leitor ao centro ou à esquerda (como no Apple Music). */
   titulo: 'centro' | 'esquerda';
-  barra: 'fina' | 'grossa';
+  /** A barra de progresso: a linha fina, a grossa, ou a onda da música (7/12, item 11). */
+  barra: 'fina' | 'grossa' | 'onda';
   /**
    * O botão de play do leitor. `metal` (23/11, o de origem) é o disco de metal
    * escovado do PC, com o laço de luz a rodar (`components/DiscoDeMetal.tsx`).
@@ -246,7 +248,7 @@ const VALORES: { [K in ChaveComValores]: readonly Aparencia[K][] } = {
   listas: ['comfortable', 'compact'],
   topo: ['marca', 'origem'],
   titulo: ['centro', 'esquerda'],
-  barra: ['fina', 'grossa'],
+  barra: ['fina', 'grossa', 'onda'],
   play: ['metal', 'cheio', 'anel', 'icone'],
   controlos: ['destaque', 'branco'],
   posterImagem: ['artista', 'capa'],

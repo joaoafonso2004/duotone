@@ -117,6 +117,27 @@ export function definirTomDaVelocidade(mantemTom: boolean): void {
   try { nativo?.definirTomDaVelocidade?.(mantemTom); } catch {}
 }
 
+// ---------------------------------------------- a forma do som (7/12) ----
+
+/** Este binário sabe ler a forma do som de uma faixa (item 11, a barra em onda)? */
+export const temFormaDaOnda = typeof nativo?.formaDaOnda === 'function';
+
+/**
+ * O RMS em dB de cada um dos `barras` bocados iguais do ficheiro (ver
+ * `formaDaOnda` no Swift). Lista vazia sem módulo, sem ficheiro que se leia ou
+ * fora do iOS: a barra fica a linha. Quem decide as alturas é o
+ * `src/lib/formaDaOnda.ts`.
+ */
+export async function formaDaOndaNativa(uri: string, barras: number): Promise<number[]> {
+  try {
+    if (!temFormaDaOnda) return [];
+    const niveis = await nativo.formaDaOnda(uri, barras);
+    return Array.isArray(niveis) && niveis.every((x) => typeof x === 'number' && Number.isFinite(x)) ? niveis : [];
+  } catch {
+    return [];
+  }
+}
+
 // ------------------------------------------------- o AutoMix (25/10) ----
 
 /**

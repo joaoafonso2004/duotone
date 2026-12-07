@@ -31,6 +31,7 @@ import { useAuth } from '../state/auth';
 import { closePlayerSmoothly, confirmaSwipe } from '../lib/closePlayer';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useRespirarComABatida } from '../hooks/useRespirarComABatida';
+import { useOndaDaFaixa } from '../state/formaDaOnda';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
 import { useFotoDoPoster } from '../hooks/useFotoDoPoster';
 import { artistasDaFaixa, displayArtist, tituloDaFaixa, tituloNoLeitor } from '../lib/artistName';
@@ -2309,7 +2310,7 @@ export function PlayerRoot() {
           {/* A barra vive com os controlos, a 20 pt da fila de botões: é do
               transporte que ela fala, e colada ao título deixava-o sem ar. */}
           <Animated.View style={[styles.controls, { opacity: ESCADA[3].opacidade, transform: [{ translateY: ESCADA[3].subir }] }]}>
-            <BarraDoLeitor onSeek={seekTo} onScrubbingChange={setScrubbing} grossa={ap.barra === 'grossa'}
+            <BarraDoLeitor onSeek={seekTo} onScrubbingChange={setScrubbing} grossa={ap.barra === 'grossa'} emOnda={ap.barra === 'onda'}
               previaMs={previaSemAStore && previa ? (previa.durationSeconds ?? 0) * 1000 : null} />
               <PlayerControlRow>
               {/* Três estados: apagado, ligado, e inteligente — este último
@@ -2878,9 +2879,11 @@ export function PlayerRoot() {
  * leitor inteiro -- capa 3D, letras, controlos --, também com o leitor fechado
  * e com o ecrã bloqueado.
  */
-function BarraDoLeitor({ previaMs = null, ...props }: Pick<React.ComponentProps<typeof ProgressBar>, 'onSeek' | 'onScrubbingChange' | 'grossa'> & {
+function BarraDoLeitor({ previaMs = null, emOnda = false, ...props }: Pick<React.ComponentProps<typeof ProgressBar>, 'onSeek' | 'onScrubbingChange' | 'grossa'> & {
   /** A prévia do toque antes de a música entrar na store (1/12): a duração DELA, do zero. */
   previaMs?: number | null;
+  /** A barra em onda (7/12, item 11): com a onda lida, as barrinhas; antes, a linha. */
+  emOnda?: boolean;
 }) {
   const positionMs = usePlayer((s) => s.positionMs);
   const durationMs = usePlayer((s) => s.durationMs);
@@ -2894,11 +2897,14 @@ function BarraDoLeitor({ previaMs = null, ...props }: Pick<React.ComponentProps<
   const faixa = usePlayer((s) => s.current?.sourceId ?? null);
   // A risca do refrão (25/10): só com a opção ligada, e só pede com o leitor aberto.
   const refraoS = usePontoNaBarra(usePlayer((s) => s.current), aberto);
+  const onda = useOndaDaFaixa(faixa, emOnda, aberto);
+  const corDoTema = useTheme((s) => s.theme.color);
   if (previaMs != null) {
     // A da música antiga (a posição, o refrão) não se mostra por baixo da nova.
     return <ProgressBar positionMs={0} durationMs={previaMs} aTocar={false} ritmo={ritmo} faixa={faixa} aVista={aberto} refraoS={null} {...props} />;
   }
-  return <ProgressBar positionMs={positionMs} durationMs={durationMs} aTocar={aVista} ritmo={ritmo} faixa={faixa} aVista={aberto} refraoS={refraoS} {...props} />;
+  return <ProgressBar positionMs={positionMs} durationMs={durationMs} aTocar={aVista} ritmo={ritmo} faixa={faixa} aVista={aberto} refraoS={refraoS}
+    onda={onda} corDoRefrao={corDoTema} {...props} />;
 }
 
 /**

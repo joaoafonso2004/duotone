@@ -2780,5 +2780,7 @@ export const FR: Readonly<Record<string, string>> = {
   // A capa respira com a batida (7/12, item 10).
   "Beat pulse": "Pulsation",
   "Stronger": "Plus forte",
+  // A barra em onda (7/12, item 11).
+  "Waveform": "Forme d'onde",
   "The artwork pulses with the beat once Duotone knows it, and stays still with Reduce Motion.": "La pochette pulse au rythme dès que Duotone le connaît, et reste immobile avec Réduire les animations.",
 };

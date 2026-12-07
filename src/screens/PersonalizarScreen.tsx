@@ -30,6 +30,7 @@ import {
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { CAPA_FLUTUANTE, ondaSeno } from '../lib/capaFlutuante3D';
 import { LINHAS_DE_EXEMPLO, linhasDaLetraNaPrevia } from '../lib/letraDaPrevia';
+import { ONDA_DE_EXEMPLO } from '../lib/formaDaOnda';
 import { LADO_DO_PLAY, MARGEM_DA_CAPA, RAIO_DA_CAPA, TETO_DA_CAPA } from '../lib/medidasDoLeitor';
 import { appEstaVisivel, ouvirVisibilidade } from '../lib/appVisibility';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -63,7 +64,7 @@ const ESCOLHAS = {
   titulos: { rotulo: 'Titles', icone: 'text-outline', nomes: ['Default', 'Serif', 'Mono'], valores: ['padrao', 'serif', 'mono'] },
   topo: { rotulo: 'Top', icone: 'albums-outline', nomes: ['Duotone', 'Playing from'], valores: ['marca', 'origem'] },
   titulo: { rotulo: 'Title', icone: 'reorder-three-outline', nomes: ['Centred', 'Left'], valores: ['centro', 'esquerda'] },
-  barra: { rotulo: 'Progress bar', icone: 'remove-outline', nomes: ['Thin', 'Thick'], valores: ['fina', 'grossa'] },
+  barra: { rotulo: 'Progress bar', icone: 'remove-outline', nomes: ['Thin', 'Thick', 'Waveform'], valores: ['fina', 'grossa', 'onda'] },
   play: { rotulo: 'Play button', icone: 'play-circle-outline', nomes: ['Metal', 'Filled', 'Ring', 'Icon'], valores: ['metal', 'cheio', 'anel', 'icone'] },
   controlos: { rotulo: 'Controls', icone: 'color-palette-outline', nomes: ['Accent colour', 'White'], valores: ['destaque', 'branco'] },
   posterImagem: { rotulo: 'Poster image', icone: 'person-outline', nomes: ['Artist photos', 'Artwork'], valores: ['artista', 'capa'] },
@@ -552,10 +553,20 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
           <Ionicons name="ellipsis-horizontal" size={24} color={corDosControlos} />
         </View>
 
-        {/* A barra, branca como a do leitor, com os tempos por baixo. */}
+        {/* A barra, branca como a do leitor, com os tempos por baixo. Em onda (item 11),
+            a de exemplo: 40 % acesa, como a linha. */}
+        {ap.barra === 'onda' ? (
+          <View style={[styles.ondaDaPrevia, { top: yBarra - 12 }]}>
+            {ONDA_DE_EXEMPLO.map((h, k) => (
+              <View key={k} style={[styles.barraDaOndaDaPrevia, { height: Math.max(2, Math.round(h * 28)) },
+                k / (ONDA_DE_EXEMPLO.length - 1) <= 0.4 && styles.barraAcesaDaPrevia]} />
+            ))}
+          </View>
+        ) : (
         <View style={[styles.barraDoLeitor, { top: yBarra, height: grossa ? 8 : 4, borderRadius: grossa ? 4 : 2 }]}>
           <View style={[styles.feitoDoLeitor, { borderRadius: grossa ? 4 : 2 }]} />
         </View>
+        )}
         <View style={[styles.temposDoLeitor, { top: yBarra + (grossa ? 16 : 12) }]}>
           <Text style={styles.tempoDoLeitor}>1:02</Text>
           <Text style={styles.tempoDoLeitor}>-2:11</Text>
@@ -973,6 +984,9 @@ const styles = StyleSheet.create({
   barraDoLeitor: { position: 'absolute', left: 24, right: 24, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
   // Branca, como a do leitor (ProgressBar): a cor do destaque não lhe chega.
   feitoDoLeitor: { width: '40%', height: '100%', backgroundColor: colors.text },
+  ondaDaPrevia: { position: 'absolute', left: 24, right: 24, height: 28, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  barraDaOndaDaPrevia: { flex: 1, borderRadius: 1.5, backgroundColor: 'rgba(255,255,255,0.26)' },
+  barraAcesaDaPrevia: { backgroundColor: colors.text },
   temposDoLeitor: { position: 'absolute', left: 24, right: 24, flexDirection: 'row', justifyContent: 'space-between' },
   tempoDoLeitor: { fontSize: 12, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
   playDoLeitor: { width: LADO_DO_PLAY, height: LADO_DO_PLAY, borderRadius: LADO_DO_PLAY / 2, alignItems: 'center', justifyContent: 'center' },

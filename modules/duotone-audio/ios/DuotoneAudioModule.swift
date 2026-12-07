@@ -284,8 +284,100 @@ public class DuotoneAudioModule: Module {
     return [3, saida[0], saida[1]] + notas + Array(saida[2...])
   }
 
+  /**
+   * A forma do som da faixa inteira (7/12, item 11 do plano de melhorias: a barra
+   * de progresso em onda). O ficheiro divide-se em `barras` bocados iguais no
+   * tempo, e cada um da o seu RMS em dB (mono, a media dos canais; `chaoDb` no
+   * silencio). NAO decide alturas: isso vive no src/lib/formaDaOnda.ts, onde ha
+   * testes.
+   *
+   * Le o ficheiro todo, em blocos (nunca o PCM inteiro em memoria), com o mesmo
+   * AVAssetReader do ritmo (le tambem o Opus em MP4). Uma amostra em cada quatro
+   * chega para a altura de uma barra, e sao um quarto das contas. Uma vez por
+   * musica: o resultado guarda-se no aparelho.
+   */
+  private static func formaDaOnda(_ url: URL, barras: Int) throws -> [Double] {
+    guard url.isFileURL, barras > 0, barras <= 512 else { return [] }
+    let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    let total = CMTimeGetSeconds(asset.duration)
+    guard total.isFinite, total > 0, let pista = asset.tracks(withMediaType: .audio).first else { return [] }
+    let leitor = try AVAssetReader(asset: asset)
+    let fonte = AVAssetReaderTrackOutput(track: pista, outputSettings: [
+      AVFormatIDKey: kAudioFormatLinearPCM,
+      AVLinearPCMIsFloatKey: true,
+      AVLinearPCMBitDepthKey: 32,
+      AVLinearPCMIsBigEndianKey: false,
+      AVLinearPCMIsNonInterleaved: false
+    ])
+    fonte.alwaysCopiesSampleData = false
+    guard leitor.canAdd(fonte) else { return [] }
+    leitor.add(fonte)
+    guard leitor.startReading() else { return [] }
+    defer { leitor.cancelReading() }
+    let chao = DuotoneAudioModule.chaoDb
+    let porBarra = total / Double(barras)
+    let passo = 4
+    var somas = [Double](repeating: 0, count: barras)
+    var contas = [Int](repeating: 0, count: barras)
+    var taxa = 0.0
+
+    while let buffer = fonte.copyNextSampleBuffer() {
+      guard let formato = CMSampleBufferGetFormatDescription(buffer),
+            let descricao = CMAudioFormatDescriptionGetStreamBasicDescription(formato),
+            let bloco = CMSampleBufferGetDataBuffer(buffer) else { return [] }
+      let formatoPCM = descricao.pointee
+      let numeroDeCanais = Int(formatoPCM.mChannelsPerFrame)
+      let tempo = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(buffer))
+      guard formatoPCM.mSampleRate > 0, numeroDeCanais > 0, tempo.isFinite,
+            formatoPCM.mBitsPerChannel == 32,
+            formatoPCM.mFormatFlags & kAudioFormatFlagIsFloat != 0,
+            formatoPCM.mFormatFlags & kAudioFormatFlagIsNonInterleaved == 0 else { return [] }
+      let bytes = CMBlockBufferGetDataLength(bloco)
+      let quadros = CMSampleBufferGetNumSamples(buffer)
+      guard quadros > 0, bytes == quadros * numeroDeCanais * MemoryLayout<Float>.size else { return [] }
+      var amostras = [Float](repeating: 0, count: quadros * numeroDeCanais)
+      let copiou = amostras.withUnsafeMutableBytes {
+        CMBlockBufferCopyDataBytes(bloco, atOffset: 0, dataLength: bytes, destination: $0.baseAddress!)
+      }
+      guard copiou == kCMBlockBufferNoErr else { return [] }
+      if taxa == 0 { taxa = formatoPCM.mSampleRate }
+      guard taxa == formatoPCM.mSampleRate else { return [] }
+      var i = 0
+      while i < quadros {
+        let instante = tempo + Double(i) / taxa
+        let k = min(barras - 1, max(0, Int(instante / porBarra)))
+        var x = 0.0
+        for canal in 0..<numeroDeCanais {
+          x += Double(amostras[i * numeroDeCanais + canal])
+        }
+        x /= Double(numeroDeCanais)
+        somas[k] += x * x
+        contas[k] += 1
+        i += passo
+      }
+    }
+    // Uma leitura interrompida nao fica guardada como a onda da musica.
+    guard leitor.status == .completed else { return [] }
+    return (0..<barras).map { (k: Int) -> Double in
+      guard contas[k] > 0 else { return chao }
+      let media = somas[k] / Double(contas[k])
+      return media > 0 ? max(chao, 10 * log10(media)) : chao
+    }
+  }
+
   public func definition() -> ModuleDefinition {
     Name("DuotoneAudio")
+
+    /** Ver `formaDaOnda`. Assincrona: le o ficheiro do disco, fora da thread principal. */
+    AsyncFunction("formaDaOnda") { (uri: String, barras: Int) -> [Double] in
+      guard let url = URL(string: uri) else { return [] }
+      do {
+        return try DuotoneAudioModule.formaDaOnda(url, barras: barras)
+      } catch {
+        // Sem onda, a barra fica a linha de sempre.
+        return []
+      }
+    }
 
     /** Ver `niveisDaCauda`. Assincrona: le do disco. */
     AsyncFunction("analisarCauda") { (uri: String, segundos: Double, porBloco: Double) -> [Double] in

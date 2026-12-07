@@ -260,7 +260,9 @@ assert.match(leitor, /color=\{coracaoAceso \? corDosControlos : colors\.text\}/,
 assert.match(leitor, /color=\{shuffle \? corDosControlos : colors\.textTertiary\}/, 'o shuffle');
 assert.match(leitor, /color=\{repeatMode === 'off' \? colors\.textTertiary : corDosControlos\}/, 'o repeat');
 assert.match(leitor, /showLyrics === paraAsLetras && \{ backgroundColor: corDosControlos, opacity: 1 \}/, 'os pontos');
-assert.equal((leitor.match(/theme\.color/g) ?? []).length, 3, 'o destaque: nos controlos (se escolhido), no mini-player e no aviso de erro');
+// E no refrão da barra em onda (7/12, item 11: "o refrão na cor do tema").
+assert.equal((leitor.match(/theme\.color/g) ?? []).length, 4, 'o destaque: nos controlos (se escolhido), no mini-player, no aviso de erro e no refrão da onda');
+assert.match(leitor, /const corDoTema = useTheme\(\(s\) => s\.theme\.color\);/);
 assert.match(ler('src/lib/capaFlutuante3D.ts'), /atual === 'poster'\) return atual/, 'o Poster guardado lê-se');
 assert.match(ler('src/components/ArtworkLyricsCube.tsx'), /frenteTransparente\?null:<Animated\.View/, 'sem o véu escuro a rodar');
 const fundoDoPoster = ler('src/components/FundoDoPoster.tsx');

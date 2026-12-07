@@ -15,6 +15,7 @@ import {
 } from '../lib/arrastarBarra';
 import { hapticImpact, hapticSelection } from '../lib/haptics';
 import { segurarFluidez } from '../state/fluidez';
+import { barrasDoRefrao } from '../lib/formaDaOnda';
 
 /** O deslizar da barra até ao ponto tocado (um toque salta, mas vê-se ir). */
 const DESLIZAR_MS = 280;
@@ -93,7 +94,17 @@ interface Props {
   grossa?: boolean;
   /** Onde começa o refrão, em segundos (25/10): só com a opção ligada. */
   refraoS?: number | null;
+  /**
+   * A onda da música (7/12, item 11: "Progress bar" › Waveform): as alturas de 0 a 1
+   * de cada barrinha (`lib/formaDaOnda.ts`). Com ela, a barra é a onda; sem ela, a linha.
+   */
+  onda?: readonly number[] | null;
+  /** A cor das barrinhas do refrão (a do tema). */
+  corDoRefrao?: string;
 }
+
+/** A altura da onda: a da área de toque toda, para o leitor não mudar de sítio. */
+const ALTURA_DA_ONDA = 4 + 2 * 12;
 
 /**
  * A área de toque invisível por cima e por baixo da pista. Exportada porque o
@@ -165,7 +176,7 @@ function useTempoRestante(): [boolean, () => void] {
  * Um gesto com `Animated.event` nativo não entrega os movimentos ao JavaScript,
  * e por isso são dois e não um.
  */
-export function ProgressBar({ positionMs, durationMs, aTocar = false, ritmo = 1, onSeek, onScrubbingChange, faixa = null, aVista = true, grossa = false, refraoS = null }: Props) {
+export function ProgressBar({ positionMs, durationMs, aTocar = false, ritmo = 1, onSeek, onScrubbingChange, faixa = null, aVista = true, grossa = false, refraoS = null, onda = null, corDoRefrao = colors.text }: Props) {
   const [width, setWidth] = useState(0);
   const reduzido = useReducedMotion();
   /**
@@ -364,6 +375,24 @@ export function ProgressBar({ positionMs, durationMs, aTocar = false, ritmo = 1,
     }),
   }), [agarrado, reduzido]);
 
+  // A onda (item 11): as barrinhas apagadas por baixo, e as mesmas acesas numa janela
+  // que anda com a música, pelo MESMO `translateX` nativo do preenchimento (a de
+  // dentro anda ao contrário e fica parada à vista). Só se refazem com a música.
+  const emOnda = !!onda && onda.length > 0;
+  const duracaoS = Math.round(durationMs / 1000);
+  const barrasDaOnda = useMemo(() => {
+    if (!onda || !onda.length) return null;
+    const refrao = barrasDoRefrao(refraoS, duracaoS, onda.length);
+    const altura = (h: number) => ({ height: Math.max(2, Math.round(h * ALTURA_DA_ONDA)) });
+    return {
+      apagadas: onda.map((h, k) => (
+        <View key={k} style={[styles.barraDaOnda, altura(h), refrao[k] && { backgroundColor: corDoRefrao, opacity: 0.6 }]} />
+      )),
+      acesas: onda.map((h, k) => <View key={k} style={[styles.barraDaOnda, styles.barraAcesa, altura(h)]} />),
+    };
+  }, [onda, refraoS, duracaoS, corDoRefrao]);
+  const recuoDaOnda = useMemo(() => Animated.multiply(avancoDoPreenchimento, -1), [avancoDoPreenchimento]);
+
   const shownMs = segundoArrastado != null ? segundoArrastado * 1000 : positionMs;
   const nomeDoRitmo = RITMOS[ritmoVisto].nome;
   const [restante, alternarRestante] = useTempoRestante();
@@ -401,21 +430,39 @@ export function ProgressBar({ positionMs, durationMs, aTocar = false, ritmo = 1,
               {/* A pista e o botao sao IRMAOS e nao pai/filho: a pista engorda por
                   `scaleY`, e se o botao vivesse la dentro engordava com ela. */}
               <View style={styles.pista} onLayout={onLayout}>
+                {emOnda && barrasDaOnda ? (
+                  <>
+                    {/* A mesma altura da linha na caixa: a onda ocupa a área de toque. */}
+                    <View style={styles.track} />
+                    <View pointerEvents="none" style={styles.onda}>{barrasDaOnda.apagadas}</View>
+                    <View pointerEvents="none" style={styles.janelaDaOnda}>
+                      <Animated.View style={[styles.janelaQueAnda, { width, transform: [{ translateX: avancoDoPreenchimento }] }]}>
+                        <Animated.View style={[styles.ondaAcesa, { width, transform: [{ translateX: recuoDaOnda }] }]}>
+                          {barrasDaOnda.acesas}
+                        </Animated.View>
+                      </Animated.View>
+                    </View>
+                  </>
+                ) : (
                 <Animated.View style={[styles.track, grossa && styles.trackGrossa, { transform: [{ scaleY: espessura }] }]}>
                   <Animated.View style={[styles.fill, grossa && styles.fillGrossa, { width, transform: [{ translateX: avancoDoPreenchimento }] }]} />
                 </Animated.View>
+                )}
                 {/* A risca do refrão (25/10, "Chorus on the progress bar"):
-                    fina e meio apagada, por baixo do botão. */}
-                {refraoS != null && durationMs > 0 ? (
+                    fina e meio apagada, por baixo do botão. Na onda, o refrão são as barrinhas na cor. */}
+                {!emOnda && refraoS != null && durationMs > 0 ? (
                   <View pointerEvents="none" style={[styles.marcaDoRefrao, grossa && styles.marcaDoRefraoGrossa,
                     { left: `${Math.min(100, (refraoS * 1000 / durationMs) * 100)}%` }]} />
                 ) : null}
+                {/* Na onda não há botão (a maquete): a parte acesa diz onde se está. */}
+                {!emOnda ? (
                 <Animated.View
                   style={[
                     styles.knob,
                     { transform: [{ translateX: avancoDoBotao }, { scale: tamanhoDoBotao }] },
                   ]}
                 />
+                ) : null}
               </View>
             </Animated.View>
           </PanGestureHandler>
@@ -499,6 +546,18 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.42)',
   },
   marcaDoRefraoGrossa: { height: 12 },
+  // A onda por cima e por baixo da linha, na área de toque (`ALTURA_DA_ONDA`).
+  onda: {
+    position: 'absolute', left: 0, right: 0, top: (4 - ALTURA_DA_ONDA) / 2, height: ALTURA_DA_ONDA,
+    flexDirection: 'row', alignItems: 'center', gap: 2,
+  },
+  janelaDaOnda: {
+    position: 'absolute', left: 0, right: 0, top: (4 - ALTURA_DA_ONDA) / 2, height: ALTURA_DA_ONDA, overflow: 'hidden',
+  },
+  janelaQueAnda: { height: ALTURA_DA_ONDA, overflow: 'hidden' },
+  ondaAcesa: { height: ALTURA_DA_ONDA, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  barraDaOnda: { flex: 1, borderRadius: 1.5, backgroundColor: 'rgba(255,255,255,0.26)' },
+  barraAcesa: { backgroundColor: colors.text },
   fillGrossa: { borderRadius: 4 },
   fill: {
     position: 'absolute',
