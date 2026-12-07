@@ -24,7 +24,7 @@
  */
 import { batidaSegura, type Ritmo } from './ritmo';
 
-export type IntensidadeDoRespirar = 'nao' | 'subtil' | 'forte';
+export type IntensidadeDoRespirar = 'nao' | 'leve' | 'subtil' | 'forte';
 
 /** Um bocado da faixa com uma grelha de confiança, em segundos da faixa. */
 export type Trecho = {
@@ -38,10 +38,11 @@ export type Trecho = {
 
 /**
  * Quanto cresce, em fração: em cada batida e no tempo forte. O `forte` é o da
- * maquete (1,4 % e 2,8 %); o `subtil`, o de origem de quem a ligar, pouco mais de
- * metade.
+ * maquete (1,4 % e 2,8 %); o `subtil` (0,8 %) e o `leve` (0,5 %, quase só se sente)
+ * são as variantes A e B da maquete de 7/12, que o João quis as duas no Customise.
  */
 export const AMPLITUDES: Record<Exclude<IntensidadeDoRespirar, 'nao'>, { batida: number; forte: number }> = {
+  leve: { batida: 0.005, forte: 0.01 },
   subtil: { batida: 0.008, forte: 0.016 },
   forte: { batida: 0.014, forte: 0.028 },
 };

@@ -111,10 +111,11 @@ export type Aparencia = {
   /**
    * A capa grande do leitor respira com a batida (7/12, item 10 do plano de
    * melhorias): cresce um nada em cada batida e um pouco mais no tempo forte.
-   * DESLIGADA de origem e muito subtil (pedido do João); `forte` é a da maquete.
+   * DESLIGADA de origem e muito subtil (pedido do João), em três intensidades
+   * (`leve` 0,5 %, `subtil` 0,8 %, `forte` 1,4 %, a da maquete).
    * Só no iPhone (`hooks/useRespirarComABatida.ts`).
    */
-  respirar: 'nao' | 'subtil' | 'forte';
+  respirar: 'nao' | 'leve' | 'subtil' | 'forte';
   /**
    * O Liquid Glass do iOS 26 (27/11, pedido do João): a barra de baixo, o mini
    * leitor e os botões do leitor em vidro nativo (`expo-glass-effect`). LIGADO de
@@ -255,7 +256,7 @@ const VALORES: { [K in ChaveComValores]: readonly Aparencia[K][] } = {
   fundoLeitor: ['capa', 'cor', 'gradiente', 'preto'],
   titulos: ['padrao', 'serif', 'mono'],
   tamanhoDasLetras: ['p', 'm', 'g'],
-  respirar: ['nao', 'subtil', 'forte'],
+  respirar: ['nao', 'leve', 'subtil', 'forte'],
 };
 
 /**

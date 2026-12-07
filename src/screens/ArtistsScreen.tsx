@@ -206,18 +206,17 @@ export function ArtistsScreen() {
         columnWrapperStyle={{ gap: 12 }} contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingTop: cab.espaco, paddingBottom: separadores + insets.bottom + MINI_PLAYER_HEIGHT + 32 }}
         ListHeaderComponent={<>
           <ArtistFavoritesSyncStatus />
+          {/* Todos ou só os favoritos (7/12, o "separador" dos favoritos que o amigo pediu): em
+              grande e com o fio, como os espaços da gaveta (a variante 3B que o João escolheu). */}
+          <SeletorDeTexto rotulo="Show" style={styles.vistas}
+            opcoes={[{ id: 'todos', label: 'All' }, { id: 'favoritos', label: 'Favourites' }] as const}
+            valor={vista} aoEscolher={(v) => { escolheuVista.current = true; setVista(v); void setVistaDosArtistas(v).catch(() => {}); }} />
           {!searchQuery.trim() && vista === 'todos' && repeated.length > 0 && <View style={styles.shelf}>
             <Text style={type.title}>On repeat</Text>
             <FlatList horizontal data={repeated} keyExtractor={a => chaveDeArtista(a.name)} showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ gap: 14 }} renderItem={({ item }) => renderArtist(item, true)} />
           </View>}
           <View style={styles.orderRow}>
-            {/* Todos ou só os favoritos (7/12): o "separador" dos favoritos que o amigo pediu. */}
-            <View style={{ flex: 1 }}>
-              <SeletorDeTexto tamanho="pequeno" rotulo="Show"
-                opcoes={[{ id: 'todos', label: 'Your artists' }, { id: 'favoritos', label: 'Favourites' }] as const}
-                valor={vista} aoEscolher={(v) => { escolheuVista.current = true; setVista(v); void setVistaDosArtistas(v).catch(() => {}); }} />
-            </View>
             {/* A ordem: texto com a linha de luz (28/11, E6 da análise do iPhone). */}
             <SeletorDeTexto tamanho="pequeno" rotulo="Sort"
               opcoes={[{ id: 'az', label: 'A–Z', acessivel: 'A to Z' }, { id: 'played_most', label: 'Most played' }] as const}
@@ -248,5 +247,6 @@ const styles = StyleSheet.create({
   search: { paddingHorizontal: spacing.xl, marginBottom: spacing.md },
   searchButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   shelf: { gap: 18, marginTop: 4 },
-  orderRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 24, minHeight: 44 },
+  orderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, marginBottom: 24, minHeight: 44 },
+  vistas: { marginBottom: 16 },
 });

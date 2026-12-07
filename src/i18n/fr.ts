@@ -2772,7 +2772,6 @@ export const FR: Readonly<Record<string, string>> = {
   "Open Settings": "Ouvrir les Réglages",
   // Os Artists só com os favoritos e a ordem por álbum (7/12).
   "Favourites": "Favoris",
-  "All artists": "Tous les artistes",
   "Show artists": "Afficher les artistes",
   "Show": "Afficher",
   "No favourite artists yet": "Aucun artiste favori pour l'instant",
@@ -2780,6 +2779,7 @@ export const FR: Readonly<Record<string, string>> = {
   // A capa respira com a batida (7/12, item 10).
   "Beat pulse": "Pulsation",
   "Stronger": "Plus forte",
+  "Faint": "Légère",
   // A barra em onda (7/12, item 11).
   "Waveform": "Forme d'onde",
   "The artwork pulses with the beat once Duotone knows it, and stays still with Reduce Motion.": "La pochette pulse au rythme dès que Duotone le connaît, et reste immobile avec Réduire les animations.",

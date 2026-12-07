@@ -74,7 +74,7 @@ const ESCOLHAS = {
   },
   brilho: { rotulo: 'Background brightness', icone: 'sunny-outline', nomes: ['Darker', 'Dark', 'Default', 'Light', 'Lighter'], valores: [10, 30, 50, 70, 90] },
   // A capa respira com a batida (7/12, item 10): desligada de origem.
-  respirar: { rotulo: 'Beat pulse', icone: 'pulse-outline', nomes: ['Off', 'Subtle', 'Stronger'], valores: ['nao', 'subtil', 'forte'] },
+  respirar: { rotulo: 'Beat pulse', icone: 'pulse-outline', nomes: ['Off', 'Faint', 'Subtle', 'Stronger'], valores: ['nao', 'leve', 'subtil', 'forte'] },
   tamanhoDasLetras: { rotulo: 'Text size', icone: 'text-outline', nomes: ['Small', 'Medium', 'Large'], valores: ['p', 'm', 'g'] },
 } as const;
 type ChaveDeEscolha = keyof typeof ESCOLHAS;
@@ -561,6 +561,7 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
               <View key={k} style={[styles.barraDaOndaDaPrevia, { height: Math.max(2, Math.round(h * 28)) },
                 k / (ONDA_DE_EXEMPLO.length - 1) <= 0.4 && styles.barraAcesaDaPrevia]} />
             ))}
+            <View style={styles.cursorDaPrevia} />
           </View>
         ) : (
         <View style={[styles.barraDoLeitor, { top: yBarra, height: grossa ? 8 : 4, borderRadius: grossa ? 4 : 2 }]}>
@@ -987,6 +988,8 @@ const styles = StyleSheet.create({
   ondaDaPrevia: { position: 'absolute', left: 24, right: 24, height: 28, flexDirection: 'row', alignItems: 'center', gap: 2 },
   barraDaOndaDaPrevia: { flex: 1, borderRadius: 1.5, backgroundColor: 'rgba(255,255,255,0.26)' },
   barraAcesaDaPrevia: { backgroundColor: colors.text },
+  // A risca de onde se está, como no leitor (`ProgressBar`, 2C).
+  cursorDaPrevia: { position: 'absolute', left: '40%', top: -3, width: 2, height: 34, marginLeft: -1, borderRadius: 1, backgroundColor: '#FFFFFF' },
   temposDoLeitor: { position: 'absolute', left: 24, right: 24, flexDirection: 'row', justifyContent: 'space-between' },
   tempoDoLeitor: { fontSize: 12, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
   playDoLeitor: { width: LADO_DO_PLAY, height: LADO_DO_PLAY, borderRadius: LADO_DO_PLAY / 2, alignItems: 'center', justifyContent: 'center' },

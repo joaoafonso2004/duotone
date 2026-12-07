@@ -86,6 +86,8 @@ assert.ok(ONDA_DE_EXEMPLO.every((h) => h >= ALTURA_MINIMA && h <= 1));
   assert.match(barra, /transform: \[\{ translateX: avancoDoPreenchimento \}\] \}\]\}>\s*<Animated\.View style=\{\[styles\.ondaAcesa, \{ width, transform: \[\{ translateX: recuoDaOnda \}\] \}\]\}>/);
   assert.match(barra, /const recuoDaOnda = useMemo\(\(\) => Animated\.multiply\(avancoDoPreenchimento, -1\)/);
   assert.match(barra, /\{!emOnda \? \(\s*<Animated\.View\s*style=\{\[\s*styles\.knob/);
+  // A risca de onde se está (2C): o mesmo valor nativo do botão, e só na onda.
+  assert.match(barra, /\{emOnda \? \(\s*<Animated\.View pointerEvents="none" style=\{\[styles\.cursorDaOnda, \{ transform: \[\{ translateX: avancoDoBotao \}\] \}\]\} \/>/);
   assert.match(barra, /const ALTURA_DA_ONDA = 4 \+ 2 \* 12;/, 'a onda cabe na área de toque: o leitor não mexe');
   assert.match(ler('src/screens/PersonalizarScreen.tsx'), /nomes: \['Thin', 'Thick', 'Waveform'\], valores: \['fina', 'grossa', 'onda'\]/);
 }

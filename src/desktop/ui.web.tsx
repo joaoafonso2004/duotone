@@ -1103,6 +1103,25 @@ export function Chips<T extends string>({ opcoes, valor, aoMudar, rotulo }: {
 }
 
 /**
+ * As vistas de uma página em texto (7/12, os Artists na variante 3B): a linha de aço
+ * por baixo da escolhida (`ESTADO.linhaEscolhida`) e o fio a toda a largura, como as
+ * abas do painel do leitor. O João não quer pílulas como seletores.
+ */
+export function AbasEmTexto<T extends string>({ opcoes, valor, aoMudar, rotulo }: {
+  opcoes: readonly { id: T; rotulo: string }[]; valor: T; aoMudar: (id: T) => void; rotulo: string;
+}) {
+  return <View accessibilityRole={'tablist' as any} accessibilityLabel={rotulo} style={ui.abasEmTexto}>
+    {opcoes.map((o) => {
+      const aberta = o.id === valor;
+      return <Pressable key={o.id} accessibilityRole="tab" accessibilityState={{ selected: aberta }}
+        onPress={() => aoMudar(o.id)} style={[ui.abaEmTexto, aberta && ESTADO.linhaEscolhida]}>
+        {({ hovered, focused }: any) => <Text style={[ui.abaEmTextoTexto, (aberta || hovered || focused) && { color: COR.texto }]}>{o.rotulo}</Text>}
+      </Pressable>;
+    })}
+  </View>;
+}
+
+/**
  * Que linhas da tabela existem agora (7/11, `lib/janelaDaTabela.ts`): as que se
  * veem e uma margem de cada lado. Mede o que precisa ao montar e a cada render
  * (a altura de uma linha, onde começam as linhas dentro do scroll, a divisória),
@@ -1784,6 +1803,10 @@ export const ui = StyleSheet.create({
   chips: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 3, borderRadius: 16, borderWidth: 1, borderColor: COR.linha, backgroundColor: 'rgba(233,234,238,0.04)' },
   chip: { height: 24, paddingHorizontal: 12, borderRadius: 12, justifyContent: 'center' },
   chipTexto: { fontFamily: FONT.body, fontSize: 12, fontWeight: '600', color: COR.textoMedio },
+  abasEmTexto: { flexDirection: 'row', alignItems: 'stretch', gap: 26, height: 40, marginBottom: ESP.md,
+    boxShadow: 'inset 0 -1px 0 rgba(233,234,238,.07)' } as any,
+  abaEmTexto: { justifyContent: 'flex-end', paddingBottom: 11 },
+  abaEmTextoTexto: { fontFamily: FONT.display, fontSize: 16, fontWeight: '650' as any, color: COR.textoMedio },
   // Redondo e discreto: e um atalho, nao um controlo do formulario.
   fieldLimpar: { width: 22, height: 22, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   // A marca de modo (o "1" do repeat) vive no canto, como a estrelinha do

@@ -454,7 +454,12 @@ export function ProgressBar({ positionMs, durationMs, aTocar = false, ritmo = 1,
                   <View pointerEvents="none" style={[styles.marcaDoRefrao, grossa && styles.marcaDoRefraoGrossa,
                     { left: `${Math.min(100, (refraoS * 1000 / durationMs) * 100)}%` }]} />
                 ) : null}
-                {/* Na onda não há botão (a maquete): a parte acesa diz onde se está. */}
+                {/* Na onda não há botão (a maquete), e sim uma risca fina onde se está
+                    (7/12, a variante 2C que o João escolheu): o ponto exato ao arrastar.
+                    Anda com o MESMO valor nativo do botão. */}
+                {emOnda ? (
+                  <Animated.View pointerEvents="none" style={[styles.cursorDaOnda, { transform: [{ translateX: avancoDoBotao }] }]} />
+                ) : null}
                 {!emOnda ? (
                 <Animated.View
                   style={[
@@ -558,6 +563,12 @@ const styles = StyleSheet.create({
   ondaAcesa: { height: ALTURA_DA_ONDA, flexDirection: 'row', alignItems: 'center', gap: 2 },
   barraDaOnda: { flex: 1, borderRadius: 1.5, backgroundColor: 'rgba(255,255,255,0.26)' },
   barraAcesa: { backgroundColor: colors.text },
+  // A risca de onde se está: 3 pt acima e abaixo da onda, com o brilho da linha de luz.
+  cursorDaOnda: {
+    position: 'absolute', left: 0, top: (4 - ALTURA_DA_ONDA) / 2 - 3, width: 2, height: ALTURA_DA_ONDA + 6, marginLeft: -1,
+    borderRadius: 1, backgroundColor: '#FFFFFF',
+    shadowColor: '#FFFFFF', shadowOpacity: 0.6, shadowRadius: 3, shadowOffset: { width: 0, height: 0 },
+  },
   fillGrossa: { borderRadius: 4 },
   fill: {
     position: 'absolute',

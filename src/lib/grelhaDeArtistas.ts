@@ -13,9 +13,13 @@ export const OPCOES_DOS_ARTISTAS: readonly { id: OrdemDosArtistas; rotulo: strin
   { id: 'recent', rotulo: 'Recently added' },
 ];
 
-/** Todos ou só os favoritos (7/12, o feedback de um amigo: "a new tab for favorited artists"). */
+/**
+ * Todos ou só os favoritos (7/12, o feedback de um amigo: "a new tab for favorited
+ * artists"). Em texto e em grande nas duas plataformas (a variante 3B que o João
+ * escolheu): "All · Favourites", por cima da pesquisa e da ordem.
+ */
 export const VISTAS_DOS_ARTISTAS: readonly { id: 'todos' | 'favoritos'; rotulo: string }[] = [
-  { id: 'todos', rotulo: 'All artists' },
+  { id: 'todos', rotulo: 'All' },
   { id: 'favoritos', rotulo: 'Favourites' },
 ];
 

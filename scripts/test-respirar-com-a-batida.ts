@@ -25,6 +25,7 @@ function janela(primeiro: number, fortes: number, extra: Partial<Ritmo> = {}): R
 
 // Desligada de origem, e o que se guarda lê-se.
 assert.equal(PADRAO.respirar, 'nao');
+assert.equal(lerAparencia({ respirar: 'leve' }).respirar, 'leve');
 assert.equal(lerAparencia({ respirar: 'subtil' }).respirar, 'subtil');
 assert.equal(lerAparencia({ respirar: 'forte' }).respirar, 'forte');
 assert.equal(lerAparencia({ respirar: 'muito' }).respirar, 'nao');
@@ -88,7 +89,7 @@ assert.equal(posicaoAgoraMs({ positionMs: 1000, positionAt: 4000, isPlaying: fal
 
 // A curva: o tempo forte maior, subtil abaixo do da maquete, sempre a voltar a 1 antes da batida seguinte.
 for (const periodoMs of [333, 500, 857]) {
-  for (const intensidade of ['subtil', 'forte'] as const) {
+  for (const intensidade of ['leve', 'subtil', 'forte'] as const) {
     const { inputRange: x, outputRange: y } = curvaDoPulso(periodoMs, intensidade);
     for (let i = 1; i < x.length; i++) assert.ok(x[i]! > x[i - 1]!, 'a entrada sobe sempre');
     assert.equal(x[0], 0);
@@ -101,6 +102,8 @@ for (const periodoMs of [333, 500, 857]) {
   }
 }
 assert.ok(AMPLITUDES.subtil.forte < AMPLITUDES.forte.forte && AMPLITUDES.forte.forte === 0.028, 'o mais forte é o da maquete');
+// As três da maquete de 7/12, todas no Customise: B 0,5 %, A 0,8 % e a forte 1,4 %.
+assert.deepEqual([AMPLITUDES.leve.batida, AMPLITUDES.subtil.batida, AMPLITUDES.forte.batida], [0.005, 0.008, 0.014]);
 assert.equal(repousoDe(4.05, 500), 4, 'a subir, volta ao início da batida');
 assert.equal(repousoDe(4.5, 500), 5, 'depois do pico, segue até ao fim dela');
 
@@ -116,6 +119,7 @@ assert.equal(repousoDe(4.5, 500), 5, 'depois do pico, segue até ao fim dela');
   assert.doesNotMatch(hook, /(pedir|segurar)Fluidez\(/, 'a 60 Hz chega');
   assert.match(hook, /usePlayer\.subscribe\(/, 'o seek acerta a volta');
   assert.match(ler('src/screens/PersonalizarScreen.tsx'), /\{linha\('respirar'\)\}/);
+  assert.match(ler('src/screens/PersonalizarScreen.tsx'), /nomes: \['Off', 'Faint', 'Subtle', 'Stronger'\], valores: \['nao', 'leve', 'subtil', 'forte'\]/);
 }
 
 console.log('A capa respira: só onde a batida é de confiança, sem deriva, e desligada de origem.');

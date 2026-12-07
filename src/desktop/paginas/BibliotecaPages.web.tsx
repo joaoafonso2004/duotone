@@ -54,7 +54,7 @@ import { useSaved } from '../../state/saved';
 import type { Track } from '../../types';
 import { crescer, faltaMostrar, PRIMEIRO_LOTE, quantosMostrar } from '../../lib/grelhaQueCresce';
 import { ALTURA_DA_BARRA_DA_JANELA, styles } from '../estilos.web';
-import { BotaoVoltar,
+import { AbasEmTexto, BotaoVoltar,
   Artwork, Button, ContentScroll, Dialog, Empty, Field, IconButton, marcar, Page,
   capaDaFaixa, Chips, PrateleiraDeMisturas, Separadores, Shelf, ShelfDeLancamentos, TrackTable, type ColunaOrdenavel,
 } from '../ui.web';
@@ -721,10 +721,11 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
   };
   return <Page title="Artists" subtitle={data.semLista ? undefined : resumoDosArtistas(artists.length, ordemDaGrelha)}>
     <ArtistFavoritesSyncStatus />
+    {/* Todos ou só os favoritos em texto, por cima da pesquisa e da ordem (7/12, 3B). */}
+    {data.semLista ? null : <AbasEmTexto rotulo="Show artists" valor={vista} opcoes={VISTAS_DOS_ARTISTAS} aoMudar={mudarVista} />}
     <View style={styles.songsToolbar}>
       <View style={styles.songsSearch}><Field icon="search" placeholder="Search artists" value={query} onChangeText={setQuery} /></View>
       {data.semLista ? null : <Text style={styles.songsResultCount}>{query ? `${filteredArtists.length} of ` : ''}{artists.length} {artists.length === 1 ? 'artist' : 'artists'}</Text>}
-      {data.semLista ? null : <Chips rotulo="Show artists" valor={vista} opcoes={VISTAS_DOS_ARTISTAS} aoMudar={mudarVista} />}
       {data.semLista ? null : <Chips rotulo="Sort artists" valor={ordemDaGrelha} opcoes={OPCOES_DOS_ARTISTAS} aoMudar={setOrdemDaGrelha} />}
     </View>
     <ContentScroll scrollKey="artists" aoChegarAoFim={mostrarMais}>{data.loading ? <Carregando forma="grelha" quantas={12} aoTentar={() => void data.refresh()} /> : data.semLista ? <Empty icon="alert-circle-outline" title="Couldn't load your library" body="Check your connection. Nothing was removed: your songs are still saved." action={<Button onPress={() => void data.refresh()}>Try again</Button>} /> : filteredArtists.length ? <>
