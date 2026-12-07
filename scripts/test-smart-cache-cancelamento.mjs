@@ -40,6 +40,8 @@ function leitor(atual, proximas, adiantadas) {
     pouparNoRelatorio: 'nada', registarNaFila: () => {},
     // A app à frente (3/10): escondida, só a seguinte.
     appAFrente: true, escondidaNoRelatorio: false,
+    // Fora do carro (7/12): no carro adianta quatro, mesmo escondida.
+    noCarro: false, noCarroNoRelatorio: false,
     verificarCancelamentos: () => {
       for (const pedido of pedidos.values()) if (pedido.abandonado) pedido.controller.abort();
     },

@@ -36,6 +36,9 @@ import { inicioDoSom, primeiraNota, type OrigemDoSom } from '../lib/tocarEnquant
 import { anotarTransmissao, ligacaoParaTransmitir } from '../state/saudeDoStream';
 import { diagnosticoDoStream } from '../../modules/duotone-stream';
 import { quantasAdiantar, quantoPoupar } from '../lib/adiantarFaixas';
+import { estaNoCarro } from '../lib/presetsDoEqualizador';
+import { useSaidaDeAudio } from '../state/carro';
+import { usePresets } from '../state/presets';
 import { estadoDeEnergia } from '../../modules/duotone-diagnostico';
 import { preCarregarCapasGrandes } from '../state/capasGrandes';
 import type { Prioridade } from '../lib/filaDeDownloads';
@@ -105,6 +108,7 @@ const aAdiantar = new Map<string, Adiantamento>();
 let pouparNoRelatorio: string = 'nada';
 /** O mesmo, para a app escondida (3/10): só a mudança vai para o relatório. */
 let escondidaNoRelatorio = false;
+let noCarroNoRelatorio = false;
 /**
  * As cópias postas no lugar de um vídeo com idade (2/12). Uma destas que
  * também falhe salta, sem procurar a cópia da cópia: insistir acabava num
@@ -2903,6 +2907,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     const sub = AppState.addEventListener('change', (estado) => setAppAFrente(estado !== 'background'));
     return () => sub.remove();
   }, []);
+  // No carro, quatro mesmo escondida (7/12, `ADIANTAR_NO_CARRO`): túneis e estradas sem
+  // rede. O mesmo "carro" do preset do equalizador (o CarPlay, ou o Bluetooth marcado).
+  const noCarro = useSaidaDeAudio((st) => estaNoCarro(st.saida, usePresets.getState().memoria));
   // A 5.4.0 so analisava as que acabavam de descarregar. As que ja estavam
   // em disco chegavam ao fim sem ritmo. Le a atual e so a seguinte, cedo,
   // sem criar outro download nem antecipar o AVPlayerItem do crossfade.
@@ -2924,10 +2931,14 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   }, [automix, backend, track.sourceId, queue, queueIndex, shuffle, percursoDoShuffle, repeatMode, sessaoJam]);
   useEffect(() => {
     const energia = estadoDeEnergia();
-    const quantas = quantasAdiantar(emDadosMoveis, energia, appAFrente);
+    const quantas = quantasAdiantar(emDadosMoveis, energia, appAFrente, noCarro);
+    if (noCarro !== noCarroNoRelatorio) {
+      noCarroNoRelatorio = noCarro;
+      registarNaFila(noCarro ? `smart cache: in the car, ${quantas} ahead` : `smart cache: out of the car (${quantas} ahead)`);
+    }
     if (!appAFrente !== escondidaNoRelatorio) {
       escondidaNoRelatorio = !appAFrente;
-      registarNaFila(appAFrente ? `smart cache: app open again (${quantas} ahead)` : 'smart cache: app hidden, only the next track ahead');
+      registarNaFila(appAFrente ? `smart cache: app open again (${quantas} ahead)` : `smart cache: app hidden, ${quantas === 1 ? 'only the next track' : `${quantas} tracks`} ahead`);
     }
     // Para se medir no aparelho: o relatório diz quando passou a poupar e
     // quando voltou ao normal (só a mudança, o anel é pequeno).
@@ -3000,7 +3011,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       // O setup seguinte decide o que deixou de servir. Um abort() aqui não
       // pode ser desfeito ao repor abandonado=false na faixa que passou a tocar.
     };
-  }, [track.sourceId, backend, queue, queueIndex, shuffle, percursoDoShuffle, repeatMode, sessaoJam, filaJam, emDadosMoveis, appAFrente]);
+  }, [track.sourceId, backend, queue, queueIndex, shuffle, percursoDoShuffle, repeatMode, sessaoJam, filaJam, emDadosMoveis, appAFrente, noCarro]);
 
   // Registar os controlos do backend ativo na store (play/pause/seek).
   useEffect(() => {

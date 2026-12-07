@@ -19,6 +19,14 @@
 
 export const ADIANTAR_EM_WIFI = 3;
 export const ADIANTAR_EM_DADOS_MOVEIS = 2;
+/**
+ * No carro (7/12, pedido do João): quatro, com a app escondida ou não, em dados móveis
+ * ou não. Lá a rede falha em túneis e estradas sem cobertura, e uma só adiantada parava
+ * a música à segunda que não chegou. O iPhone costuma estar a carregar, e o download já
+ * não corre no JavaScript (4/10, em Swift): o que levou a regra da app escondida a só a
+ * seguinte (3/10) pesa pouco aqui. Uns 15 a 20 MB de cada vez.
+ */
+export const ADIANTAR_NO_CARRO = 4;
 
 /**
  * O que o iOS diz do aparelho (`ProcessInfo`: `thermalState` e
@@ -52,11 +60,13 @@ export function quantoPoupar(e: EnergiaDoAparelho): 'nada' | 'algum' | 'tudo' {
  * de um núcleo a tocar com o ecrã desligado, metade no JavaScript, e os três
  * downloads desse tempo eram todos com a app escondida -- o download e o Opus
  * correm no JavaScript. A seguinte fica (é a que se ouve, e o crossfade
- * depende dela); as outras esperam que se volte à app.
+ * depende dela); as outras esperam que se volte à app. No carro, não
+ * (`ADIANTAR_NO_CARRO`).
  */
-export function quantasAdiantar(dadosMoveis: boolean, energia: EnergiaDoAparelho = null, aFrente = true): number {
-  if (!aFrente) return 1;
-  const normal = dadosMoveis ? ADIANTAR_EM_DADOS_MOVEIS : ADIANTAR_EM_WIFI;
+export function quantasAdiantar(dadosMoveis: boolean, energia: EnergiaDoAparelho = null, aFrente = true, noCarro = false): number {
+  // O aquecimento e o modo de poupança mandam também no carro (o tablier ao sol).
+  if (!aFrente && !noCarro) return 1;
+  const normal = noCarro ? ADIANTAR_NO_CARRO : dadosMoveis ? ADIANTAR_EM_DADOS_MOVEIS : ADIANTAR_EM_WIFI;
   const poupar = quantoPoupar(energia);
   if (poupar === 'tudo') return 1;
   return poupar === 'algum' ? Math.max(1, normal - 1) : normal;

@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import {
-  ADIANTAR_EM_DADOS_MOVEIS, ADIANTAR_EM_WIFI, faixasParaAdiantar, podeDescarregarOpcionais, quantasAdiantar,
+  ADIANTAR_EM_DADOS_MOVEIS, ADIANTAR_EM_WIFI, ADIANTAR_NO_CARRO, faixasParaAdiantar, podeDescarregarOpcionais, quantasAdiantar,
 } from '../src/lib/adiantarFaixas.ts';
 
 let falhas = 0;
@@ -32,6 +32,22 @@ caso('três em Wi-Fi, menos em dados móveis', () => {
   assert.equal(quantasAdiantar(true), ADIANTAR_EM_DADOS_MOVEIS);
   assert.ok(ADIANTAR_EM_DADOS_MOVEIS < ADIANTAR_EM_WIFI, 'dados móveis não pode adiantar mais do que Wi-Fi');
   assert.ok(ADIANTAR_EM_DADOS_MOVEIS >= 1, 'a seguinte tem de estar sempre pronta: o crossfade depende dela');
+});
+
+caso('no carro, quatro mesmo com a app escondida e em dados móveis (7/12)', () => {
+  assert.equal(ADIANTAR_NO_CARRO, 4);
+  assert.ok(ADIANTAR_NO_CARRO > ADIANTAR_EM_WIFI, 'o carro adianta mais do que o normal: é por causa da rede que falha');
+  for (const dados of [false, true]) {
+    for (const aFrente of [false, true]) {
+      assert.equal(quantasAdiantar(dados, null, aFrente, true), ADIANTAR_NO_CARRO, `dados=${dados} aFrente=${aFrente}`);
+    }
+  }
+  // Fora do carro, a regra de sempre.
+  assert.equal(quantasAdiantar(true, null, false, false), 1);
+  // O aquecimento e a poupança mandam também no carro.
+  assert.equal(quantasAdiantar(true, { termico: 'fair', poupanca: false }, false, true), ADIANTAR_NO_CARRO - 1);
+  assert.equal(quantasAdiantar(true, { termico: 'serious', poupanca: false }, false, true), 1);
+  assert.equal(quantasAdiantar(false, { termico: 'nominal', poupanca: true }, true, true), 1);
 });
 
 console.log('\nquente ou em modo de poupança (2/10)');
