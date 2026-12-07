@@ -273,6 +273,7 @@ const TESTES = [
   `${TS} scripts/test-decadas.ts`,
   `${TS} scripts/test-preferencias.ts`,
   `${TS} scripts/test-generos.ts`,
+  `${TS} scripts/test-pesos-por-genero.ts`,
   `${RESOLVER} scripts/test-resumo-do-mes.ts`,
   `${RESOLVER} scripts/test-ano-em-musica.ts`,
   `${TS} scripts/test-cartao-do-ano.ts`,

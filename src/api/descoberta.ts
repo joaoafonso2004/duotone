@@ -44,6 +44,8 @@ import {
   ancorasDoLote, ANCORAS_DA_MIX, conhecidasDoLote, ENTRADAS_DO_MIX_VALEM_MS, entradasDoAparelho, FRACAO_DE_NOVAS_NO_MIX,
 } from '../lib/mixDoRadio';
 import type { AncoraDoDia } from '../lib/misturaDoDia';
+import { generosDeTopo, generosDosArtistas, pesarPorGenero } from '../lib/pesosPorGenero';
+import { chaveDoGenero } from '../lib/generos';
 import type { Track } from '../types';
 
 /**
@@ -1088,10 +1090,66 @@ async function escolherAlvos(
   const retratoParaAlvos = soContexto
     ? retratoFiavel
     : new Map([...retratoFiavel, ...apoioFiavel]);
-  const alvos = alvosDeProcura(retratoParaAlvos, soContexto ? [] : vizinhos, quantosAlvos)
-    .map((chave) => ({ nome: nomePorChave.get(chave) ?? chave, peso: pesoDe(chave), provas: provasDe(chave) }))
+  // Os pesos por género (7/12, D3): fora de uma sessão, os dois géneros que mais se
+  // ouvem levam ~70 % do sorteio e dos lugares, os outros artistas que se ouvem ~20 %
+  // e os vizinhos das playlists ~10 % (`lib/pesosPorGenero.ts`). O Smart Shuffle, o
+  // rádio e a Jam (`contextoDaSessao`) ficam como estavam.
+  // Duas vezes: no sorteio (as âncoras dos géneros de topo saem mais) e nos lugares
+  // das que saíram (cada lado leva a sua parte deles, senão um artista de outro género
+  // com muitas escutas levava mais lugares do que cada um dos de topo).
+  const generos = contextoDaSessao ? null : generosDasAncoras([...contexto, ...biblioteca], escutas);
+  const doSorteio = generos ? pesosDoLado(generos, [
+    ...[...retratoParaAlvos].map(([chave, pontos]) => ({ chave, pontos, doPerfil: true })),
+    ...vizinhos.map((v) => ({ chave: v.chave, pontos: v.pontos, doPerfil: false })),
+  ]) : null;
+  const sorteadas = alvosDeProcura(
+    doSorteio ? new Map([...retratoParaAlvos].map(([k, p]) => [k, doSorteio.get(k) ?? p])) : retratoParaAlvos,
+    soContexto ? [] : doSorteio ? vizinhos.map((v) => ({ ...v, pontos: doSorteio.get(v.chave) ?? v.pontos })) : vizinhos,
+    quantosAlvos,
+  );
+  const dosLugares = generos ? pesosDoLado(generos, sorteadas.map((chave) => ({
+    chave, pontos: pesoDe(chave), doPerfil: retratoParaAlvos.has(chave),
+  }))) : null;
+  const alvos = sorteadas
+    .map((chave) => ({ nome: nomePorChave.get(chave) ?? chave, peso: dosLugares?.get(chave) ?? pesoDe(chave), provas: provasDe(chave) }))
     .filter((a) => a.nome);
   return { alvos, afinidade };
+}
+
+/**
+ * O género de uma faixa pelo catálogo (`state/catalogoDeFaixas`), registado por
+ * quem o tem (`state/recomendacoes.ts`): importá-lo aqui puxava a store do catálogo
+ * para todos os testes que carregam a descoberta. Sem registo, não há pesos por género.
+ */
+let generoDaFaixa: (t: Track) => string | null = () => null;
+export function registarGeneroDaFaixa(f: (t: Track) => string | null): void { generoDaFaixa = f; }
+
+type GenerosDasAncoras = { generoDe: Map<string, string>; topo: string[] };
+
+/** O género de cada artista e os de topo pelas escutas, ou `null` sem géneros conhecidos. */
+function generosDasAncoras(
+  faixas: readonly Track[],
+  escutas: ReadonlyMap<string, number> | undefined,
+): GenerosDasAncoras | null {
+  if (!escutas?.size) return null;
+  const generoDe = generosDosArtistas(
+    faixas,
+    (t) => { const nome = displayArtist(t); return nome && nome !== 'Unknown artist' ? chaveDeArtista(nome) : null; },
+    (t) => { const g = generoDaFaixa(t); return g ? chaveDoGenero(g) : null; },
+  );
+  const topo = generosDeTopo(escutas, generoDe);
+  return topo.length ? { generoDe, topo } : null;
+}
+
+/** Os pontos de cada candidato com a parte do seu lado (`pesarPorGenero`). */
+function pesosDoLado(
+  g: GenerosDasAncoras,
+  candidatos: readonly { chave: string; pontos: number; doPerfil: boolean }[],
+): Map<string, number> {
+  const novos = pesarPorGenero(candidatos, g.generoDe, g.topo);
+  const saida = new Map<string, number>();
+  candidatos.forEach((c, i) => { if (!saida.has(c.chave)) saida.set(c.chave, novos[i]!); });
+  return saida;
 }
 
 

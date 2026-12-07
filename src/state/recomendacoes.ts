@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { Platform } from 'react-native';
 import { getLibrary } from '../api/library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
-import { descobertasDoDia, descobertasPorAncora, flowDoDia, taparBuracosComOYouTube } from '../api/descoberta';
+import { descobertasDoDia, descobertasPorAncora, flowDoDia, registarGeneroDaFaixa, taparBuracosComOYouTube } from '../api/descoberta';
 import { nuncaLancadas } from '../api/naoLancado';
 import { favoritasDeAmigos } from '../api/social';
 import {
@@ -23,6 +23,9 @@ import { misturasPorDecada } from '../lib/decadas';
 import { misturasPorGenero } from '../lib/generos';
 import { anoDaFaixa, encherDoPartilhado, generoDaFaixa } from './catalogoDeFaixas';
 import { espacadasPorArtista, misturarPorFamiliaridade } from '../lib/contextoDaDescoberta';
+
+// Os pesos por género nas descobertas (7/12, D3): o género vem do catálogo, que a descoberta não importa.
+registarGeneroDaFaixa(generoDaFaixa);
 
 /**
  * As prateleiras de recomendações, fora do ecrã que as mostra.
