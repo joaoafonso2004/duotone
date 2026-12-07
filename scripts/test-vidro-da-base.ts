@@ -188,7 +188,8 @@ caso('a capa do mini nunca pisca ao pousar, e os cantos recortam-se na descida (
   assert.match(leitor, /const raioDaCapaGrande = capaFlutuante \? CAPA_FLUTUANTE\.raio : capaInteira \? 0 : 20;/);
   assert.match(leitor, /raio=\{capaFlutuante \? CAPA_FLUTUANTE\.raio : capaInteira \? 0 : 20\} pose3D=\{pose3D\}/, 'o mesmo raio que o cubo tem');
   // A grande apaga-se pela do mini, que está por baixo dela.
-  assert.match(leitor, /<Animated\.View pointerEvents=\{aberto \? 'auto' : 'none'\} style=\{\[StyleSheet\.absoluteFill, \{ opacity: aberto \? nos\.capaGrandeAberto : 0 \}\]\}>\n\s+<CapaDoLeitor/);
+  // A escala da batida (item 10, 7/12) vai na mesma caixa, e só com a opção.
+  assert.match(leitor, /<Animated\.View pointerEvents=\{aberto \? 'auto' : 'none'\} style=\{\[StyleSheet\.absoluteFill, \{ opacity: aberto \? nos\.capaGrandeAberto : 0 \},\s*(?:\/\/[^\n]*\n\s*)?respiracao \? \{ transform: \[\{ scale: respiracao \}\] \} : null\]\}>\n\s+<CapaDoLeitor/);
   assert.ok(leitor.indexOf('styles.capaDoMiniNaMoldura, {') < leitor.indexOf('<CapaDoLeitor\n'), 'a do mini por baixo da grande');
   const transicao = ler('src/state/transicaoDoLeitor.ts');
   assert.match(transicao, /aterrar\.interpolate\(\{ inputRange: \[0, 1 \/ 1\.6\], outputRange: \[1, 0\], extrapolate: 'clamp' \}\)/);
