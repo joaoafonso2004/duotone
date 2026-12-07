@@ -9,9 +9,14 @@ import { requireOptionalNativeModule } from 'expo';
  */
 const nativo = requireOptionalNativeModule('DuotoneIntents');
 
-export type ComandoDeIntent = 'tocar' | 'pausar' | 'seguinte' | 'anterior';
+export type ComandoDeIntent =
+  | 'tocar' | 'pausar' | 'seguinte' | 'anterior'
+  /** A Daily mix e as Liked Songs baralhadas pela Siri (7/12). */
+  | 'misturaDoDia' | 'baralharGostadas'
+  /** O botão do cartão "Up next" da Live Activity (7/12). */
+  | 'saltarSeguinte';
 
-const COMANDOS: ComandoDeIntent[] = ['tocar', 'pausar', 'seguinte', 'anterior'];
+const COMANDOS: ComandoDeIntent[] = ['tocar', 'pausar', 'seguinte', 'anterior', 'misturaDoDia', 'baralharGostadas', 'saltarSeguinte'];
 
 /** Regista quem trata dos comandos da Siri. Devolve o unsubscribe. */
 export function addIntentListener(

@@ -37,6 +37,8 @@ struct DuotoneAtividadeAttributes: ActivityAttributes {
     var seguinteTitulo: String?
     var seguinteLinha: String?
     var seguinteCapa: String?
+    /** Quando a seguinte começa (7/12, segundos desde 1970): a contagem é o iOS que a desenha. */
+    var seguinteEm: Double?
   }
 
   /** Fixo: o nome que o iOS mostra nas definições das atividades. */

@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -16,6 +17,10 @@ import WidgetKit
  * das duas capas, e no painel do CarPlay saía uma mancha preta). No iOS 26 a atividade
  * aparece no painel do CarPlay, e no relógio na Smart Stack: os dois usam o cartão
  * pequeno (`.small`).
+ *
+ * A seguinte diz quanto falta para começar (7/12, a contagem é o iOS que a desenha) e,
+ * no ecrã bloqueado, tem um botão para a tirar da fila (iOS 17; fora de uma Jam, cuja
+ * fila é de todos). No CarPlay a atividade não se toca: lá, só a contagem.
  *
  * Não lê nada da app: tudo vem no estado (`DuotoneAtividadeAttributes`), já escrito e
  * traduzido pelo JavaScript. Tocar abre a app.
@@ -137,7 +142,13 @@ private struct CartaoDoDuotone: View {
             CapaDaSeguinte(capa: estado.seguinteCapa, lado: 34)
             Textos(titulo: titulo, linha: estado.seguinteLinha)
             Spacer(minLength: 0)
-            Text(rotulo).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+            VStack(alignment: .trailing, spacing: 2) {
+              Text(rotulo).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+              if let intervalo = intervaloDaSeguinte(estado) {
+                ContagemDaSeguinte(intervalo: intervalo, tamanho: 12, largura: 48, aDireita: true)
+              }
+            }
+            BotaoDeSaltar(estado: estado)
           } else {
             SimboloDoDuotone(lado: 30)
             Textos(titulo: rotulo, linha: nil)
@@ -177,7 +188,13 @@ private struct CartaoPequeno: View {
           }
         case .seguinte:
           if let titulo = estado.seguinteTitulo {
-            LinhaPequena(texto: estado.seguinteRotulo)
+            HStack(spacing: 4) {
+              LinhaPequena(texto: estado.seguinteRotulo)
+              if let intervalo = intervaloDaSeguinte(estado) {
+                Text("·").font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.7))
+                ContagemDaSeguinte(intervalo: intervalo, tamanho: 12.5, largura: 44, aDireita: false)
+              }
+            }
             TituloPequeno(texto: titulo)
             LinhaPequena(texto: estado.seguinteLinha)
           } else {
@@ -306,7 +323,12 @@ private struct DireitaDoMomento: View {
     case .seguinte:
       if grande {
         if estado.seguinteTitulo != nil, let rotulo = estado.seguinteRotulo {
-          Text(rotulo).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+          VStack(alignment: .trailing, spacing: 2) {
+            Text(rotulo).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+            if let intervalo = intervaloDaSeguinte(estado) {
+              ContagemDaSeguinte(intervalo: intervalo, tamanho: 12, largura: 48, aDireita: true)
+            }
+          }
         }
       } else if estado.seguinteTitulo != nil {
         CapaDaSeguinte(capa: estado.seguinteCapa, lado: 18)
@@ -332,6 +354,59 @@ private func intervaloDoTemporizador(_ e: DuotoneAtividadeAttributes.ContentStat
   let fimEm = Date(timeIntervalSince1970: fim)
   let inicioEm = Date(timeIntervalSince1970: min(e.temporizadorInicio ?? fim, fim))
   return inicioEm...fimEm
+}
+
+/**
+ * Até a seguinte começar (7/12). `nil` sem hora (parada, a carregar, numa Jam) ou já
+ * passada: o intervalo nunca pode ir ao contrário (o Swift parava aí).
+ */
+private func intervaloDaSeguinte(_ e: DuotoneAtividadeAttributes.ContentState) -> ClosedRange<Date>? {
+  guard let s = e.seguinteEm else { return nil }
+  let fim = Date(timeIntervalSince1970: s)
+  let agora = Date()
+  guard fim > agora else { return nil }
+  return agora...fim
+}
+
+/** A contagem até à seguinte ("1:42"), que o iOS desenha sozinho, sem acordar a app. */
+private struct ContagemDaSeguinte: View {
+  let intervalo: ClosedRange<Date>
+  let tamanho: CGFloat
+  /** O texto do iOS ocupa a largura toda que lhe derem: fica preso a esta. */
+  let largura: CGFloat
+  let aDireita: Bool
+
+  var body: some View {
+    Text(timerInterval: intervalo, countsDown: true)
+      .font(.system(size: tamanho, weight: .semibold)).monospacedDigit()
+      .foregroundStyle(.white.opacity(0.7))
+      .multilineTextAlignment(aDireita ? .trailing : .leading)
+      .frame(maxWidth: largura, alignment: aDireita ? .trailing : .leading)
+  }
+}
+
+/**
+ * Tirar a seguinte da fila (7/12), sem abrir a app: o intent corre no processo dela
+ * (`SaltarASeguinte.swift`). Só no iOS 17 (os botões nas atividades) e fora de uma Jam.
+ */
+private struct BotaoDeSaltar: View {
+  let estado: DuotoneAtividadeAttributes.ContentState
+
+  var body: some View {
+    if estado.jamTitulo == nil {
+      if #available(iOS 17.0, *) {
+        Button(intent: SaltarASeguinteNoDuotone()) {
+          Image(systemName: "xmark")
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(.white.opacity(0.85))
+            .frame(width: 30, height: 30)
+            .background(Circle().fill(Color.white.opacity(0.16)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Skip next song")
+      }
+    }
+  }
 }
 
 /** O anel que se esvazia até ao fim do temporizador (o iOS desenha-o, sem a app). */

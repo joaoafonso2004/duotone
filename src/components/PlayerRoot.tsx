@@ -112,6 +112,8 @@ import {
 } from '../../modules/duotone-remote-commands';
 import { addIntentListener } from '../../modules/duotone-intents';
 import { accaoParaComando } from '../lib/comandosDaSiri';
+import { executarAtalhoDoIcone } from '../state/atalhosDoIcone';
+import { saltarASeguinte } from '../state/saltarASeguinte';
 import { descreverSaida, deveRetomar, type Saida } from '../lib/interrupcaoDeAudio';
 import { registarNaSessaoDeAudio } from '../lib/playbackDiagnostics';
 import { apresentarErro } from '../lib/erroDeReproducao';
@@ -771,6 +773,11 @@ export function PlayerRoot() {
         if (accao === 'tocar' || accao === 'pausar') void st.togglePlay();
         else if (accao === 'seguinte') void st.next();
         else if (accao === 'anterior') void st.prev();
+        else if (accao === 'saltar-seguinte') saltarASeguinte();
+        // A Siri a tocar sem abrir a app (7/12): as mesmas ações das rápidas do ícone.
+        else if (accao === 'continuar' || accao === 'mistura-do-dia' || accao === 'baralhar-gostadas') {
+          void executarAtalhoDoIcone(accao, (titulo, detalhe) => { avisarInfo(titulo, detalhe); }).catch(() => {});
+        }
       }),
     []
   );

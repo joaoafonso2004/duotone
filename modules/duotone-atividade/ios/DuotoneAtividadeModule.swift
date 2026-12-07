@@ -79,6 +79,8 @@ struct EstadoDaAtividade: Record {
   @Field var seguinteLinha: String?
   /** A capa da seguinte em miniatura (JPEG em base64), ou nada. */
   @Field var seguinteCapa: String?
+  /** Quando a seguinte começa (segundos desde 1970), para a contagem; sem ela, sem contagem. */
+  @Field var seguinteEm: Double?
   /** Quando o que se mostra deixa de ser verdade (segundos desde 1970): o fim do temporizador ou da passagem. */
   @Field var velhaEmS: Double?
 
@@ -88,7 +90,8 @@ struct EstadoDaAtividade: Record {
       temporizadorTitulo: temporizadorTitulo, temporizadorLinha: temporizadorLinha,
       temporizadorInicio: temporizadorInicio, temporizadorFim: temporizadorFim,
       misturaTitulo: misturaTitulo, misturaLinha: misturaLinha, misturaCurta: misturaCurta, misturaCores: misturaCores,
-      seguinteRotulo: seguinteRotulo, seguinteTitulo: seguinteTitulo, seguinteLinha: seguinteLinha, seguinteCapa: seguinteCapa
+      seguinteRotulo: seguinteRotulo, seguinteTitulo: seguinteTitulo, seguinteLinha: seguinteLinha, seguinteCapa: seguinteCapa,
+      seguinteEm: seguinteEm
     )
   }
 

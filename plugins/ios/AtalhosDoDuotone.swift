@@ -21,23 +21,88 @@ internal import DuotoneIntents
  * no Duotone" passa a funcionar sem a pessoa ir aos Atalhos criar seja o que
  * for. É a diferença entre uma funcionalidade que existe e uma que é usada.
  *
- * Só o "tocar" abre a app, e por uma razão simples: com a app fechada não há
- * nada a tocar, por isso pausar ou saltar não têm o que fazer -- e responder
- * "não está a tocar" é a resposta CERTA, não uma falha. Abrir a app para
- * descobrir isso seria interromper a pessoa para não fazer nada.
+ * Pausar ou saltar com a app fechada não têm o que fazer -- e responder "não
+ * está a tocar" é a resposta CERTA, não uma falha. Abrir a app para descobrir
+ * isso seria interromper a pessoa para não fazer nada.
+ *
+ * Tocar já NÃO abre a app (7/12, pedido do João: no carro, com o iPhone
+ * bloqueado, a Siri pedia para o desbloquear). Os três que tocam (retomar, a
+ * Daily mix, as Liked Songs baralhadas) dizem ao sistema que começam música
+ * (`AudioStartingIntent`, o do iOS 16; o `AudioPlaybackIntent` que o substituiu é
+ * do 17, e a app ainda instala no 16.4): o iOS arranca a app em segundo plano,
+ * se for preciso, e deixa-a tocar. O intent espera que o JavaScript comece a
+ * ouvir (a ponte guarda o comando até lá). Por ver no iPhone.
  */
 
+/** Uns 8 s: o arranque a frio da app escondida (a Siri desiste de um intent que demora muito). */
+private let ESPERA_PELA_APP_S: Double = 8
+
+/** Sem resposta da app: a Siri diz isto (e cala-se quando corre bem, para não falar por cima da música). */
 @available(iOS 16.4, *)
-struct TocarNoDuotone: AppIntent {
+private enum FalhaAoTocar: Error, CustomLocalizedStringResourceConvertible {
+  case semApp
+
+  var localizedStringResource: LocalizedStringResource { "Abre o Duotone para tocar." }
+}
+
+@available(iOS 16.4, *)
+private func tocarSemAbrir(_ comando: ComandoDeIntent) async throws {
+  if PonteDeIntents.partilhada.enviar(comando, guardarSeFechado: true) { return }
+  // A app estava fechada: o iOS acabou de a arrancar, escondida. A ponte entrega o
+  // comando guardado assim que o JavaScript ouvir.
+  if await PonteDeIntents.partilhada.esperarLigacao(segundos: ESPERA_PELA_APP_S) { return }
+  throw FalhaAoTocar.semApp
+}
+
+@available(iOS 16.4, *)
+struct TocarNoDuotone: AudioStartingIntent {
   static var title: LocalizedStringResource = "Tocar"
   static var description = IntentDescription("Retoma a música onde ficou.")
-  /// Sem app não há leitor: esta é a única que precisa mesmo de a abrir.
-  static var openAppWhenRun: Bool = true
+  static var openAppWhenRun: Bool = false
 
   func perform() async throws -> some IntentResult {
-    // Se a app ainda estiver a arrancar, a ponte guarda o comando e entrega-o
-    // assim que o leitor existir.
-    PonteDeIntents.partilhada.enviar(.tocar, guardarSeFechado: true)
+    try await tocarSemAbrir(.tocar)
+    return .result()
+  }
+}
+
+@available(iOS 16.4, *)
+struct TocarMisturaDoDiaNoDuotone: AudioStartingIntent {
+  static var title: LocalizedStringResource = "Daily mix"
+  static var description = IntentDescription("Toca a Daily mix de hoje.")
+  static var openAppWhenRun: Bool = false
+
+  func perform() async throws -> some IntentResult {
+    try await tocarSemAbrir(.misturaDoDia)
+    return .result()
+  }
+}
+
+@available(iOS 16.4, *)
+struct BaralharGostadasNoDuotone: AudioStartingIntent {
+  static var title: LocalizedStringResource = "Shuffle Liked Songs"
+  static var description = IntentDescription("Baralha as Liked Songs.")
+  static var openAppWhenRun: Bool = false
+
+  func perform() async throws -> some IntentResult {
+    try await tocarSemAbrir(.baralharGostadas)
+    return .result()
+  }
+}
+
+/**
+ * O botão do cartão "Up next" da Live Activity (7/12): tira a seguinte da fila sem
+ * abrir a app. Um `LiveActivityIntent` corre no processo da APP (é aqui que está o
+ * leitor); a cópia do alvo dos botões (`targets/controlos/SaltarASeguinte.swift`) só
+ * deixa a vista fazer o botão, e tem o MESMO nome e o mesmo título.
+ */
+@available(iOS 17.0, *)
+public struct SaltarASeguinteNoDuotone: LiveActivityIntent {
+  public static var title: LocalizedStringResource = "Skip next song"
+  public init() {}
+
+  public func perform() async throws -> some IntentResult {
+    PonteDeIntents.partilhada.enviar(.saltarSeguinte)
     return .result()
   }
 }
@@ -125,6 +190,24 @@ struct AtalhosDoDuotone: AppShortcutsProvider {
       ],
       shortTitle: "Anterior",
       systemImageName: "backward.fill"
+    )
+    AppShortcut(
+      intent: TocarMisturaDoDiaNoDuotone(),
+      phrases: [
+        "Tocar a Daily mix no \(.applicationName)",
+        "Play Daily mix on \(.applicationName)",
+      ],
+      shortTitle: "Daily mix",
+      systemImageName: "sparkles"
+    )
+    AppShortcut(
+      intent: BaralharGostadasNoDuotone(),
+      phrases: [
+        "Baralhar as gostadas no \(.applicationName)",
+        "Shuffle Liked Songs on \(.applicationName)",
+      ],
+      shortTitle: "Shuffle Liked Songs",
+      systemImageName: "shuffle"
     )
   }
 }

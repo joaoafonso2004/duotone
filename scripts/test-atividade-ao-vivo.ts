@@ -9,7 +9,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  chaveDaAtividade, corDaPessoa, curtaDaLegenda, estadoDaAtividade, inicial, LIMITE_DA_CAPA, type EstadoDaAtividade,
+  chaveDaAtividade, corDaPessoa, curtaDaLegenda, estadoDaAtividade, inicial, LIMITE_DA_CAPA, mudouAContagem, quandoComecaASeguinte,
+  type EstadoDaAtividade,
 } from '../src/lib/atividadeAoVivo.ts';
 import { FR } from '../src/i18n/fr.ts';
 import { criarTradutor } from '../src/i18n/motor.ts';
@@ -117,8 +118,39 @@ caso('a capa da seguinte (4/12): sem ela, nada; grande de mais para os 4 KB do i
   assert.equal(estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { ...faixa, capa: cabe } }, agora)!.seguinteCapa, cabe);
   assert.equal(estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { ...faixa, capa: cabe + 'A' } }, agora)!.seguinteCapa, null);
   // O estado inteiro, com a capa no limite e uma Jam, fica abaixo dos 4 KB.
-  const cheio = estadoDaAtividade({ jam, temporizador: { inicioMs: agora, fimMs: agora + 60_000 }, mistura: null, seguinte: { ...faixa, capa: cabe, titulo: 'T'.repeat(80), artista: 'A'.repeat(80), juntou: { nome: 'N'.repeat(40), souEu: false } } }, agora)!;
+  const cheio = estadoDaAtividade({ jam, temporizador: { inicioMs: agora, fimMs: agora + 60_000 }, mistura: null, seguinte: { ...faixa, capa: cabe, titulo: 'T'.repeat(80), artista: 'A'.repeat(80), juntou: { nome: 'N'.repeat(40), souEu: false }, comecaEmMs: agora + 90_000 } }, agora)!;
   assert.ok(Buffer.byteLength(JSON.stringify(cheio)) < 3800, `${Buffer.byteLength(JSON.stringify(cheio))} bytes`);
+});
+caso('a contagem até à seguinte (7/12): em segundos, e só com uma hora que ainda não passou', () => {
+  const com = estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { ...faixa, comecaEmMs: agora + 102_400 } }, agora)!;
+  assert.equal(com.seguinteEm, Math.round((agora + 102_400) / 1000));
+  assert.equal(com.velhaEmS, null, 'a contagem não marca a atividade como velha');
+  for (const comecaEmMs of [null, undefined, agora, agora - 5000]) {
+    assert.equal(estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { ...faixa, comecaEmMs } }, agora)!.seguinteEm, null, String(comecaEmMs));
+  }
+  for (const tipo of ['repetir', 'baralhar', 'nada'] as const) {
+    assert.equal(estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: { tipo } }, agora)!.seguinteEm, null, tipo);
+  }
+});
+caso('quando começa a seguinte: o fim da que toca, à velocidade dela; nada parada ou a carregar', () => {
+  const base = { aTocar: true, aCarregar: false, posicaoMs: 60_000, posicaoEm: agora, fimMs: 200_000, velocidade: 1 };
+  assert.equal(quandoComecaASeguinte(base), agora + 140_000);
+  assert.equal(quandoComecaASeguinte({ ...base, velocidade: 2 }), agora + 70_000, 'a 2x acaba em metade do tempo');
+  assert.equal(quandoComecaASeguinte({ ...base, velocidade: 0 }), agora + 140_000, 'velocidade desconhecida conta como 1x');
+  assert.equal(quandoComecaASeguinte({ ...base, posicaoMs: 250_000 }), agora, 'passada do fim: já');
+  assert.equal(quandoComecaASeguinte({ ...base, aTocar: false }), null, 'em pausa o iOS contava sozinho');
+  assert.equal(quandoComecaASeguinte({ ...base, aCarregar: true }), null);
+  assert.equal(quandoComecaASeguinte({ ...base, fimMs: null }), null);
+  assert.equal(quandoComecaASeguinte({ ...base, fimMs: 0 }), null);
+});
+caso('só uma mudança a sério manda outra atualização (3 s), e a pausa ou o recomeço sempre', () => {
+  assert.equal(mudouAContagem(agora, agora + 400), false, 'os solavancos da posição');
+  assert.equal(mudouAContagem(agora, agora + 2999), false);
+  assert.equal(mudouAContagem(agora, agora + 3000), true, 'um salto na barra');
+  assert.equal(mudouAContagem(agora, agora - 30_000), true);
+  assert.equal(mudouAContagem(agora, null), true, 'a pausa');
+  assert.equal(mudouAContagem(null, agora), true, 'o recomeço');
+  assert.equal(mudouAContagem(null, null), false);
 });
 caso('fora do carro, nada da seguinte (e sem mais nada, nenhuma atividade)', () => {
   assert.equal(estadoDaAtividade({ jam: null, temporizador: null, mistura: null, seguinte: null }, agora), null);
@@ -157,7 +189,7 @@ caso('a app e a extensão têm o MESMO tipo, com os campos do JavaScript', () =>
   const doJs: (keyof EstadoDaAtividade)[] = [
     'jamTitulo', 'jamLinha', 'jamOuvintes', 'jamCaras', 'temporizadorTitulo', 'temporizadorLinha', 'temporizadorInicio',
     'temporizadorFim', 'misturaTitulo', 'misturaLinha', 'misturaCurta', 'misturaCores',
-    'seguinteRotulo', 'seguinteTitulo', 'seguinteLinha', 'seguinteCapa',
+    'seguinteRotulo', 'seguinteTitulo', 'seguinteLinha', 'seguinteCapa', 'seguinteEm',
   ];
   assert.deepEqual(campos, doJs);
   const modulo = ler('modules/duotone-atividade/ios/DuotoneAtividadeModule.swift');
@@ -191,6 +223,36 @@ caso('a app e a extensão têm o MESMO tipo, com os campos do JavaScript', () =>
   assert.match(comandos, /self\.emMiniatura\(self\.semBarras\(imagem\)\)/, 'sem as barras do YouTube');
   assert.match(ler('modules/duotone-remote-commands/index.ts'), /typeof native\?\.capaPequena !== 'function'/, 'um binário anterior não a tem');
   assert.match(gancho, /capaPequena\(capasDaFaixaPartilhada\(faixa\)\)/);
+  // A contagem (7/12): o iOS conta; a posição ouve-se fora do React, e só um salto a sério atualiza.
+  assert.match(vista, /Text\(timerInterval: intervalo, countsDown: true\)/);
+  assert.match(vista, /guard fim > agora else \{ return nil \}\n\s*return agora\.\.\.fim/, 'o intervalo nunca vai ao contrário');
+  assert.equal((vista.match(/if let intervalo = intervaloDaSeguinte\(estado\)/g) ?? []).length, 3, 'o cartão, o pequeno e a ilha');
+  assert.match(gancho, /usePlayer\.subscribe\(/);
+  assert.match(gancho, /if \(!mudouAContagem\(ultimo, agora\)\) return;/);
+  assert.match(gancho, /comecaEmMs: sessao \? null : comecaASeguinte/, 'numa Jam, sem contagem');
+  assert.match(gancho, /corteAoTocar\(c\)\?\.fimS/, 'o fim marcado à mão conta');
+});
+
+console.log('\no botão de saltar a seguinte (7/12)');
+caso('o botão: só no iOS 17, fora de uma Jam, e o intent nos dois alvos com o mesmo nome e título', () => {
+  const vista = ler('targets/controlos/AtividadeDoDuotone.swift');
+  assert.match(vista, /if estado\.jamTitulo == nil \{\n\s*if #available\(iOS 17\.0, \*\) \{\n\s*Button\(intent: SaltarASeguinteNoDuotone\(\)\)/);
+  assert.equal((vista.match(/BotaoDeSaltar\(estado: estado\)/g) ?? []).length, 1, 'só no cartão do ecrã bloqueado: no CarPlay não se toca');
+  const doAlvo = ler('targets/controlos/SaltarASeguinte.swift');
+  const daApp = ler('plugins/ios/AtalhosDoDuotone.swift');
+  const declaracao = /@available\(iOS 17\.0, \*\)\npublic struct SaltarASeguinteNoDuotone: LiveActivityIntent \{\n\s*public static var title: LocalizedStringResource = "([^"]+)"/;
+  const tituloDoAlvo = declaracao.exec(doAlvo)?.[1];
+  assert.ok(tituloDoAlvo, 'a cópia do alvo dos botões');
+  assert.equal(declaracao.exec(daApp)?.[1], tituloDoAlvo, 'a da app, com o mesmo título');
+  assert.match(daApp, /PonteDeIntents\.partilhada\.enviar\(\.saltarSeguinte\)/, 'a da app é a que faz');
+  assert.doesNotMatch(doAlvo, /PonteDeIntents/, 'a extensão não tem o leitor');
+  // O leitor: a seguinte é a `proximaFaixa`, tirada pela posição no `upcomingQueue`; numa Jam, nada.
+  const saltar = ler('src/state/saltarASeguinte.ts');
+  assert.match(saltar, /\.proximaFaixa\(\)/);
+  assert.match(saltar, /\.upcomingQueue\(\)/);
+  assert.match(saltar, /useOuvirJuntos\.getState\(\)\.sessao\) return false/);
+  assert.doesNotMatch(saltar, /queueIndex \+ 1/);
+  assert.match(ler('src/components/PlayerRoot.tsx'), /accao === 'saltar-seguinte'\) saltarASeguinte\(\)/);
 });
 
 console.log(falhas ? `\n  ${falhas} caso(s) falharam.\n` : '\n  Todos os casos passaram.\n');

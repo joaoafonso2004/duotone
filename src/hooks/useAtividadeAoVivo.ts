@@ -4,8 +4,8 @@ import { atividadeNativa } from '../../modules/duotone-atividade';
 import { capaPequena } from '../../modules/duotone-remote-commands';
 import { traduzir } from '../i18n';
 import {
-  chaveDaAtividade, estadoDaAtividade, type JamParaAtividade, type MisturaParaAtividade, type SeguinteParaAtividade,
-  type TemporizadorParaAtividade,
+  chaveDaAtividade, estadoDaAtividade, mudouAContagem, quandoComecaASeguinte, type JamParaAtividade, type MisturaParaAtividade,
+  type SeguinteParaAtividade, type TemporizadorParaAtividade,
 } from '../lib/atividadeAoVivo';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { capasDaFaixaPartilhada } from '../lib/capaDoEcraBloqueado';
@@ -16,7 +16,7 @@ import { useSaidaDeAudio } from '../state/carro';
 import { usePassagemAVista } from '../state/passagemAVista';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { garantirPerfis, usePerfisPublicos } from '../state/perfisPublicos';
-import { usePlayer } from '../state/player';
+import { corteAoTocar, usePlayer } from '../state/player';
 import { usePresets } from '../state/presets';
 import { useSocial } from '../state/social';
 import type { Track } from '../types';
@@ -135,6 +135,35 @@ export function useAtividadeAoVivo(): void {
     return () => { vivo = false; };
   }, [idDaSeguinte]);
 
+  // Quando começa a seguinte (7/12): o iOS conta sozinho até lá. A posição ouve-se fora
+  // do React e só uma mudança a sério (um salto, a pausa, a troca) chega aqui: nada por
+  // segundo, e uma atualização da atividade por acontecimento.
+  const [comecaASeguinte, setComecaASeguinte] = useState<number | null>(null);
+  useEffect(() => {
+    if (!noCarro) { setComecaASeguinte(null); return; }
+    const calcular = (s: ReturnType<typeof usePlayer.getState>) => {
+      const c = s.current;
+      if (!c) return null;
+      // O fim marcado à mão, senão a duração da faixa (nunca a do motor: no ecrã bloqueado dava 2x).
+      const fimMarcado = corteAoTocar(c)?.fimS;
+      const fim = fimMarcado ? fimMarcado * 1000 : c.durationSeconds ? c.durationSeconds * 1000 : s.durationMs || 0;
+      // Com o crossfade a seguinte entra uns segundos antes (o AutoMix decide a hora dele, e mostra a passagem).
+      const cruzamento = s.automix ? 0 : Math.max(0, s.crossfadeSegundos || 0) * 1000;
+      const fimMs = fim > cruzamento ? fim - cruzamento : fim || null;
+      return quandoComecaASeguinte({
+        aTocar: s.isPlaying, aCarregar: s.buffering, posicaoMs: s.positionMs, posicaoEm: s.positionAt, fimMs, velocidade: s.playbackRate,
+      });
+    };
+    let ultimo = calcular(usePlayer.getState());
+    setComecaASeguinte(ultimo);
+    return usePlayer.subscribe((s) => {
+      const agora = calcular(s);
+      if (!mudouAContagem(ultimo, agora)) return;
+      ultimo = agora;
+      setComecaASeguinte(agora);
+    });
+  }, [noCarro]);
+
   let seguinte: SeguinteParaAtividade | null = null;
   if (atual && !noFimDaFaixa) {
     if (seguinteFaixa) {
@@ -146,6 +175,8 @@ export function useAtividadeAoVivo(): void {
         artista: artista && artista !== 'Unknown artist' ? artista : null,
         juntou: juntouId ? { nome: nomeDe(juntouId), souEu: juntouId === euId } : null,
         capa: capaDaSeguinte?.id === idDaSeguinte ? capaDaSeguinte.capa : null,
+        // Numa Jam a seguinte entra quando o anfitrião a põe: sem contagem.
+        comecaEmMs: sessao ? null : comecaASeguinte,
       };
     } else if (sessao) {
       seguinte = { tipo: 'nada' };

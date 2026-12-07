@@ -40,6 +40,11 @@ export type EstadoDaAtividade = {
    * uma mancha preta. Sem ela, a nota.
    */
   seguinteCapa: string | null;
+  /**
+   * Quando a seguinte começa (7/12), em segundos desde 1970: o iOS desenha a contagem
+   * ("1:42") sem a app. Sem ela (parada, a carregar), sem contagem.
+   */
+  seguinteEm: number | null;
   /** Quando o que se mostra deixa de ser verdade (o iOS marca-a como velha). */
   velhaEmS: number | null;
 };
@@ -83,6 +88,8 @@ export type SeguinteParaAtividade =
     juntou: { nome: string; souEu: boolean } | null;
     /** A capa em miniatura (`capaPequena`), ou nada. */
     capa: string | null;
+    /** Quando começa (Date.now), pela `quandoComecaASeguinte`; sem ela, sem contagem. */
+    comecaEmMs?: number | null;
   }
   /** Repeat "one": volta a mesma. */
   | { tipo: 'repetir' }
@@ -181,9 +188,39 @@ export function estadoDaAtividade(
     seguinteTitulo: faixa ? faixa.titulo : null,
     seguinteLinha: faixa ? linhaDaSeguinte(faixa, t) : null,
     seguinteCapa: faixa?.capa && faixa.capa.length <= LIMITE_DA_CAPA ? faixa.capa : null,
+    seguinteEm: faixa?.comecaEmMs && faixa.comecaEmMs > agoraMs ? ate(faixa.comecaEmMs / 1000) : null,
     // Uns segundos depois do fim: o iOS escurece-a se a app não chegar a tempo de a mudar.
     velhaEmS: velhas.length ? ate(Math.min(...velhas) / 1000 + 5) : null,
   };
+}
+
+/**
+ * Quando começa a seguinte (7/12), em Date.now: o fim da que toca (o fim marcado, se o
+ * há), à velocidade dela, a contar do instante da última posição. `null` parada ou a
+ * carregar (a contagem mentia: o iOS conta sozinho e não sabe da pausa), ou sem duração.
+ */
+export function quandoComecaASeguinte(e: {
+  aTocar: boolean;
+  aCarregar: boolean;
+  posicaoMs: number;
+  /** O instante (Date.now) da `posicaoMs`. */
+  posicaoEm: number;
+  fimMs: number | null;
+  velocidade: number;
+}): number | null {
+  if (!e.aTocar || e.aCarregar || !e.fimMs || e.fimMs <= 0 || !Number.isFinite(e.posicaoEm)) return null;
+  const v = e.velocidade > 0 ? e.velocidade : 1;
+  return e.posicaoEm + Math.max(0, e.fimMs - e.posicaoMs) / v;
+}
+
+/**
+ * Só uma mudança a sério manda outra atualização (cada uma acorda a extensão): a posição
+ * chega aos solavancos e a conta mexe uns ms a cada amostra. Três segundos apanham um
+ * salto na barra, uma pausa, a velocidade e a troca de música.
+ */
+export function mudouAContagem(antes: number | null, agora: number | null): boolean {
+  if (antes === null || agora === null) return antes !== agora;
+  return Math.abs(agora - antes) >= 3000;
 }
 
 /** Duas atividades iguais não se mandam duas vezes (cada atualização acorda a extensão). */

@@ -9,7 +9,12 @@ import type { ComandoDeIntent } from '../../modules/duotone-intents';
  * `togglePlay`, que é o que os botões da app usam. Quem carrega num botão vê o
  * estado antes de carregar; quem fala com a Siri não vê nada.
  */
-export type AccaoDoLeitor = 'tocar' | 'pausar' | 'seguinte' | 'anterior' | 'nada';
+export type AccaoDoLeitor =
+  | 'tocar' | 'pausar' | 'seguinte' | 'anterior' | 'nada'
+  /** As ações rápidas do ícone (`state/atalhosDoIcone.ts`), pela Siri (7/12). */
+  | 'continuar' | 'mistura-do-dia' | 'baralhar-gostadas'
+  /** O botão do cartão "Up next" (7/12): tira a seguinte da fila. */
+  | 'saltar-seguinte';
 
 export interface EstadoDoLeitor {
   aTocar: boolean;
@@ -20,9 +25,13 @@ export function accaoParaComando(
   comando: ComandoDeIntent,
   estado: EstadoDoLeitor
 ): AccaoDoLeitor {
-  // Sem faixa aberta não há nada para retomar, pausar ou saltar. Abrir uma à
-  // sorte seria pôr música a tocar que ninguém pediu.
-  if (!estado.temFaixa) return 'nada';
+  // Pedir uma lista toca-a, haja o que houver (é o que se pediu).
+  if (comando === 'misturaDoDia') return 'mistura-do-dia';
+  if (comando === 'baralharGostadas') return 'baralhar-gostadas';
+  // Sem faixa aberta não há nada para pausar ou saltar. "Tocar" retoma a sessão
+  // guardada (7/12): com a app arrancada escondida pela Siri, a faixa ainda não foi
+  // lida do disco, e o "continuar" espera por ela (ou avisa que não há nada).
+  if (!estado.temFaixa) return comando === 'tocar' ? 'continuar' : 'nada';
 
   switch (comando) {
     case 'tocar':
@@ -33,6 +42,8 @@ export function accaoParaComando(
       return 'seguinte';
     case 'anterior':
       return 'anterior';
+    case 'saltarSeguinte':
+      return 'saltar-seguinte';
     default:
       return 'nada';
   }
