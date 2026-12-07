@@ -2777,4 +2777,8 @@ export const FR: Readonly<Record<string, string>> = {
   "Show": "Afficher",
   "No favourite artists yet": "Aucun artiste favori pour l'instant",
   "Tap the heart on an artist to keep them here.": "Touchez le cœur d'un artiste pour le garder ici.",
+  // A capa respira com a batida (7/12, item 10).
+  "Beat pulse": "Pulsation",
+  "Stronger": "Plus forte",
+  "The artwork pulses with the beat once Duotone knows it, and stays still with Reduce Motion.": "La pochette pulse au rythme dès que Duotone le connaît, et reste immobile avec Réduire les animations.",
 };

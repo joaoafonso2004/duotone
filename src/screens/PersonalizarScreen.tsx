@@ -72,6 +72,8 @@ const ESCOLHAS = {
     nomes: ['Blurred artwork', 'Artwork colour', 'Gradient', 'Black'], valores: ['capa', 'cor', 'gradiente', 'preto'],
   },
   brilho: { rotulo: 'Background brightness', icone: 'sunny-outline', nomes: ['Darker', 'Dark', 'Default', 'Light', 'Lighter'], valores: [10, 30, 50, 70, 90] },
+  // A capa respira com a batida (7/12, item 10): desligada de origem.
+  respirar: { rotulo: 'Beat pulse', icone: 'pulse-outline', nomes: ['Off', 'Subtle', 'Stronger'], valores: ['nao', 'subtil', 'forte'] },
   tamanhoDasLetras: { rotulo: 'Text size', icone: 'text-outline', nomes: ['Small', 'Medium', 'Large'], valores: ['p', 'm', 'g'] },
 } as const;
 type ChaveDeEscolha = keyof typeof ESCOLHAS;
@@ -96,7 +98,7 @@ export function PersonalizarScreen({ navigation }: Props) {
   const ap = useAparencia(useShallow((s) => ({
     fundoApp: s.fundoApp, listas: s.listas, rotulos: s.rotulos, topo: s.topo, titulo: s.titulo, barra: s.barra,
     play: s.play, metalNoPlay: s.metalNoPlay, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
-    titulos: s.titulos, tamanhoDasLetras: s.tamanhoDasLetras, abrirNasLetras: s.abrirNasLetras, molaNaLetra: s.molaNaLetra,
+    titulos: s.titulos, tamanhoDasLetras: s.tamanhoDasLetras, abrirNasLetras: s.abrirNasLetras, molaNaLetra: s.molaNaLetra, respirar: s.respirar,
     vidro: s.vidro, vidroDeOrigem: s.vidroDeOrigem, opacidadeDoVidro: s.opacidadeDoVidro, desfocadoDoVidro: s.desfocadoDoVidro, fundoDaMusica: s.fundoDaMusica,
     secoesDaHome: s.secoesDaHome, escondidasDaHome: s.escondidasDaHome,
   })));
@@ -354,7 +356,8 @@ export function PersonalizarScreen({ navigation }: Props) {
         <Grupo titulo="Now Playing" rodape={capa === 'poster' ? (ap.posterImagem === 'artista'
           ? 'A different photo of the artist for each song, while there are photos. Without them, the artwork.'
           : 'The artwork is the background and fades into its own colour.')
-          : capa === 'floating' && !ap.flutuar ? 'The 3D artwork stays still.' : null}>
+          : capa === 'floating' && !ap.flutuar ? 'The 3D artwork stays still.'
+          : ap.respirar !== 'nao' ? 'The artwork pulses with the beat once Duotone knows it, and stays still with Reduce Motion.' : null}>
           <Linha icone="square-outline" rotulo="Artwork" valor={nomeDaCapa} chevron aoTocar={setMenuDaCapa} />
           {capa === 'poster' ? linha('posterImagem') : null}
           {capa === 'poster' ? (
@@ -368,6 +371,7 @@ export function PersonalizarScreen({ navigation }: Props) {
           {capa === 'floating' ? (
             <LinhaInterruptor icone="cube-outline" rotulo="Float" valor={ap.flutuar} aoMudar={(v) => mudar('flutuar', v)} />
           ) : null}
+          {linha('respirar')}
           {/* Com o Poster o fundo é a capa: o fundo e o brilho não se aplicam. */}
           {capa !== 'poster' ? linha('fundoLeitor') : null}
           {capa !== 'poster' && ap.fundoLeitor !== 'preto' ? linha('brilho') : null}

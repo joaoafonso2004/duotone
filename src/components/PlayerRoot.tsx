@@ -30,6 +30,7 @@ import { readLikedSongsCache } from '../lib/likedSongsCache';
 import { useAuth } from '../state/auth';
 import { closePlayerSmoothly, confirmaSwipe } from '../lib/closePlayer';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useRespirarComABatida } from '../hooks/useRespirarComABatida';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
 import { useFotoDoPoster } from '../hooks/useFotoDoPoster';
 import { artistasDaFaixa, displayArtist, tituloDaFaixa, tituloNoLeitor } from '../lib/artistName';
@@ -1336,6 +1337,9 @@ export function PlayerRoot() {
 
   const [showLyrics, setShowLyrics] = useState(false);
   const [modoCarro, setModoCarro] = useState(false);
+  // A capa respira com a batida (7/12, item 10 do plano de melhorias): uma opção do
+  // Customise, desligada de origem. Só com o leitor aberto e a capa à frente.
+  const respiracao = useRespirarComABatida(expanded && !showLyrics && !filaAberta && !modoCarro);
   // A largura da linha do título, entre o coração e as reticências. O título
   // e o artista desvanecem contra ela (ver TextoQueCabe).
   const [larguraDoTitulo, setLarguraDoTitulo] = useState(0);
@@ -2749,7 +2753,9 @@ export function PlayerRoot() {
           {/* No fim de uma aterragem apaga-se pela capa do mini, que está por baixo
               (`capaGrandeAberto`). */}
           {faixaDoLeitor ? (
-            <Animated.View pointerEvents={aberto ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: aberto ? nos.capaGrandeAberto : 0 }]}>
+            <Animated.View pointerEvents={aberto ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: aberto ? nos.capaGrandeAberto : 0 },
+              // A batida na caixa toda (item 10): no 3D o cubo, no Float por cima da flutuação.
+              respiracao ? { transform: [{ scale: respiracao }] } : null]}>
               <CapaDoLeitor
                 track={faixaVista} size={vidFull.w} capaFlutuante={capaFlutuante} capaInteira={capaInteira} capaDaFrente={nos.capaDaFrente} montagem={montagem.animacao}
                 transicao={transicaoDaCapa.current} artSource={artVisto} showLyrics={showLyrics}

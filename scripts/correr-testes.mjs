@@ -133,6 +133,7 @@ const TESTES = [
   `${TS} scripts/test-orbita.ts`,
   `${RESOLVER} scripts/test-luz.ts`,
   `${RESOLVER} scripts/test-compasso.ts`,
+  `${RESOLVER} scripts/test-respirar-com-a-batida.ts`,
   `${RESOLVER} scripts/test-duas-luas.ts`,
   `${TS} scripts/test-uma-so-luz.ts`,
   `${TS} scripts/test-linhas-da-letra.ts`,
