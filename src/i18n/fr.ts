@@ -2758,4 +2758,16 @@ export const FR: Readonly<Record<string, string>> = {
   "Skipping the parts of this song that aren’t music": "Les parties sans musique de ce titre sont sautées",
   "Intros and outros marked by the community · a start and end you set yourself wins": "Intros et fins repérées par la communauté · un début et une fin choisis par vous l’emportent",
   "The parts that aren’t music are skipped for you. Reset plays the whole song.": "Les parties sans musique sont sautées pour vous. Réinitialiser lit le titre en entier.",
+  // "What's playing?" (7/12, state/reconhecerMusica.ts).
+  "What's playing?": "Qu’est-ce qui passe ?",
+  "Find the song playing around you": "Trouver le titre qui passe autour de vous",
+  "Listening…": "À l’écoute…",
+  "Hold your phone near the music.": "Approchez votre téléphone de la musique.",
+  "This exact song isn't in Duotone yet.": "Ce titre exact n’est pas encore dans Duotone.",
+  "No match": "Aucun résultat",
+  "Couldn't listen": "Écoute impossible",
+  "Try again closer to the music, or when it's louder.": "Réessayez plus près de la musique, ou quand elle est plus forte.",
+  "Microphone is off": "Le micro est désactivé",
+  "Allow Duotone to use the microphone to find songs around you.": "Autorisez Duotone à utiliser le micro pour trouver les titres autour de vous.",
+  "Open Settings": "Ouvrir les Réglages",
 };

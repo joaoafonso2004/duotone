@@ -24,6 +24,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "CADisableMinimumFrameDurationOnPhone": true,
         "NSSupportsLiveActivities": true,
+        "NSMicrophoneUsageDescription": "Duotone listens for a few seconds to find the song playing around you.",
         "UIApplicationShortcutItems": [
           {
             "UIApplicationShortcutItemType": "com.joao.duotone.continuar",

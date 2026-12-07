@@ -62,6 +62,8 @@ import { EscolherArtistas } from '../components/EscolherArtistas';
 import { PillButton } from '../components/PillButton';
 import { MenuFlutuante, type Ancora } from '../components/MenuFlutuante';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
+import { FolhaDoReconhecimento } from '../components/FolhaDoReconhecimento';
+import { podeReconhecer } from '../state/reconhecerMusica';
 import { addTracksToPlaylist, createPlaylist } from '../api/playlists';
 import type { Playlist } from '../types';
 import type { Mistura } from '../lib/misturas';
@@ -213,6 +215,8 @@ export function SearchScreen() {
   
   // Search focus state
   const [isFocused, setIsFocused] = useState(false);
+  // "What's playing?" (7/12, state/reconhecerMusica.ts): o ouvido ao lado da pesquisa.
+  const [aReconhecer, setAReconhecer] = useState(false);
 
   const hasFeedback=useRecommendationFeedback(s=>s.items.length>0);
   const recs = useRecomendacoes();
@@ -832,6 +836,17 @@ export function SearchScreen() {
                   <Text style={[type.body, { color: corDoTema }]}>Cancel</Text>
                 </Pressable>
               </EntradaPelaDireita>
+            ) : podeReconhecer() ? (
+              // Ouvir a música que toca à volta (7/12): só com o módulo do microfone e com rede.
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Find the song playing around you"
+                hitSlop={10}
+                onPress={() => { hapticSelection(); setAReconhecer(true); }}
+                style={({ pressed }) => [styles.botaoDeOuvir, pressed && { opacity: 0.5 }]}
+              >
+                <Ionicons name="ear-outline" size={22} color={colors.text} />
+              </Pressable>
             ) : null}
           </View>
           {query.trim().length >= 2 ? (
@@ -1136,6 +1151,11 @@ export function SearchScreen() {
         item={playlistAPartilhar}
         onClose={() => setPlaylistAPartilhar(null)}
       />
+      <FolhaDoReconhecimento
+        visible={aReconhecer}
+        onClose={() => setAReconhecer(false)}
+        aoPesquisar={(texto) => { setQuery(texto); }}
+      />
 
     </Screen>
     </ArrastoDaGaveta>
@@ -1221,6 +1241,8 @@ const styles = StyleSheet.create({
   },
   capaPorTipo: { width: 52, height: 52, borderRadius: radii.sm, backgroundColor: colors.surface },
   linhaDaPesquisa: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  // O ouvido (7/12): o alvo de toque mínimo do iOS, à altura da caixa.
+  botaoDeOuvir: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   controls: {
     paddingHorizontal: spacing.xl,
     gap: spacing.md,
