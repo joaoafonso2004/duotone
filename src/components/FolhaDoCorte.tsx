@@ -7,6 +7,7 @@ import { chaveDoCorte, corteDaLinha, limitarFim, limitarInicio, relogioDoCorte, 
 import { hapticSelection } from '../lib/haptics';
 import { guardarCorte, usePlayer } from '../state/player';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
+import { useCorteSemMusica } from '../state/partesSemMusica';
 import { useTheme } from '../state/theme';
 import { colors, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
@@ -53,7 +54,9 @@ function Conteudo({ track }: { track: Track }) {
 
   // A duração de sempre (`track.durationSeconds`); na que toca, a do motor serve se faltar.
   const duracaoS = track.durationSeconds || (duracaoDaLoja > 0 ? duracaoDaLoja / 1000 : 0) || null;
-  const corte = corteDaLinha(linha, duracaoS);
+  // Sem início e fim escolhidos à mão, os que saltam as partes sem música (7/12).
+  const automatico = useCorteSemMusica(track, duracaoS);
+  const corte = corteDaLinha(linha, duracaoS) ?? automatico;
   const inicioS = corte?.inicioS ?? 0;
   const fimS = corte?.fimS ?? duracaoS ?? 0;
   const posicaoS = posicaoMs != null ? posicaoMs / 1000 : null;
@@ -131,7 +134,10 @@ function Conteudo({ track }: { track: Track }) {
           </View>
 
           <Text style={styles.nota}>
-            {emJam ? 'Saved to your account. Not used while you\'re in a Jam.' : 'Saved to your account, on all your devices.'}
+            {emJam ? 'Saved to your account. Not used while you\'re in a Jam.'
+              // As partes sem música (7/12): o que a barra mostra é o que se salta sozinho.
+              : automatico ? 'The parts that aren’t music are skipped for you. Reset plays the whole song.'
+              : 'Saved to your account, on all your devices.'}
           </Text>
         </>
       )}

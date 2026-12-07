@@ -76,6 +76,9 @@ const TABELA = [
   // 1/12: escrita pela store (`permitirExplicitas`), lida pelo Radio, pela pesquisa e pela importação.
   { opcao: 'Allow explicit content', escreve: ['setPermitirExplicitas'],
     leitores: [['src/api/radio.ts', /filterSuggestions\(semExplicitas\(pool\)\)/], ['src/state/versoesClean.ts', /trocasNoSentido\(trocas, explicitasPermitidas\(\)\)/]] },
+  // 7/12: escrita pela store (`saltarPartesSemMusica`), lida pelo corte que os três motores leem ao arrancar.
+  { opcao: 'Skip non-music parts', escreve: ['setSaltarPartesSemMusica'],
+    leitores: [['src/state/partesSemMusica.ts', /if \(!ligado\) return null;/], ['src/state/player.ts', /if \(!linha\) return corteSemMusica\(faixa/]] },
   // 2/12: escrita pela store do leitor (`setPreAmpAutomatico`), lida pelo cálculo da margem que vai aos motores.
   { opcao: 'Auto pre-amp', escreve: ['setPreAmpAutomatico'],
     leitores: [['src/lib/equalizer.ts', /if \(!preAmp\) return 0;/], ['App.tsx', /getPreAmpAutomaticoGuardado\(\)/]] },

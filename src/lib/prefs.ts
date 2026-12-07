@@ -26,6 +26,8 @@ const KEY_AUTOPLAY_RADIO = 'pref:autoplayRadio';
 const KEY_PRE_AMP_AUTOMATICO = 'pref:preAmpAutomatico';
 /** "Allow explicit content" (1/12). Ver `getPermitirExplicitas`. */
 const KEY_PERMITIR_EXPLICITAS = 'pref:permitirExplicitas';
+/** "Skip non-music parts" (7/12). Ver `getSaltarPartesSemMusica`. */
+const KEY_SALTAR_PARTES_SEM_MUSICA = 'pref:saltarPartesSemMusica';
 const KEY_ATUALIZAR_IMPORTADAS = 'pref:atualizarImportadas';
 const KEY_CAPA_DO_ECRA_BLOQUEADO = 'pref:capaDoEcraBloqueado';
 const KEY_JAM_AUTO_FILA = 'pref:jamAutoFila';
@@ -172,6 +174,17 @@ export async function getPermitirExplicitas(): Promise<boolean> {
 }
 export async function setPermitirExplicitas(v: boolean): Promise<void> {
   await setBool(KEY_PERMITIR_EXPLICITAS, v);
+}
+
+/**
+ * Saltar as intros e os finais que não são música (7/12, `state/partesSemMusica.ts`).
+ * Ligada de origem; do aparelho.
+ */
+export async function getSaltarPartesSemMusica(): Promise<boolean> {
+  return getBool(KEY_SALTAR_PARTES_SEM_MUSICA, true);
+}
+export async function setSaltarPartesSemMusica(v: boolean): Promise<void> {
+  await setBool(KEY_SALTAR_PARTES_SEM_MUSICA, v);
 }
 
 /**

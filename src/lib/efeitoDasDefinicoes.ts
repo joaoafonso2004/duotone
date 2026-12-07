@@ -176,6 +176,16 @@ export function efeitoDasExplicitas(permitir: boolean): string | null {
   return 'Clean versions where both exist · Radio and mixes skip explicit songs where we can tell';
 }
 
+/**
+ * "Skip non-music parts" (7/12): diz quando está a saltar na música que toca, e de
+ * onde vêm as marcas. A interface não nomeia o serviço: "the community".
+ */
+export function efeitoDasPartesSemMusica(e: { ligado: boolean; nestaMusica: boolean }): string | null {
+  if (!e.ligado) return null;
+  if (e.nestaMusica) return 'Skipping the parts of this song that aren’t music';
+  return 'Intros and outros marked by the community · a start and end you set yourself wins';
+}
+
 // ---------------------------------------------------------------------------
 // O resto
 // ---------------------------------------------------------------------------

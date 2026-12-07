@@ -22,6 +22,7 @@ import React, {useEffect, useMemo, useState, useRef } from 'react';
 import { lerMarcaDoRefrao, ligarMarcaDoRefrao, useMarcaDoRefrao } from '../state/refrao';
 import { lerMostrarOutroAparelho, mostrarOutroAparelho, useMostrarOutroAparelho } from '../state/outroAparelho';
 import { lerPermitirExplicitas, permitirExplicitas, usePermitirExplicitas } from '../state/explicitas';
+import { saltarPartesSemMusica, useCorteSemMusica, usePartesSemMusica } from '../state/partesSemMusica';
 import {
   CHAVE_DAS_GOSTADAS, contarGostadas, faixasGostadas, lerDescarregarGostadas, ligarDescarregarGostadas,
   tirarDownloadsDasGostadas, useDescarregarGostadas,
@@ -43,7 +44,7 @@ import {
   efeitoDaNormalizacao, efeitoDaQualidade, efeitoDeLimparACache, efeitoDeManterOEcra,
   efeitoDoCrossfade, efeitoDoSmartShuffle, efeitoDoGostoDoSpotify, efeitoDoPadrao, efeitoDoRadio,
   efeitoDoAutomix, efeitoDoRecomendado, efeitoDoTemporizador, efeitoDaMarcaDoRefrao, efeitoDoOutroAparelho,
-  efeitoDasGostadas, efeitoDoIdioma, efeitoDasExplicitas, efeitoDoPreAmp,
+  efeitoDasGostadas, efeitoDoIdioma, efeitoDasExplicitas, efeitoDasPartesSemMusica, efeitoDoPreAmp,
 } from '../lib/efeitoDasDefinicoes';
 import { IDIOMAS, idiomaAtual, idiomaEscolhido, type Idioma } from '../i18n';
 import { escolherIdioma } from '../i18n/escolher';
@@ -396,6 +397,9 @@ export function SettingsScreen({ navigation }: Props) {
   // "Allow explicit content" (1/12): ligada de origem.
   const comExplicitas = usePermitirExplicitas((s) => s.permitir);
   useEffect(lerPermitirExplicitas, []);
+  // "Skip non-music parts" (7/12): ligada de origem; lida no arranque (App.tsx).
+  const semMusica = usePartesSemMusica((s) => s.ligado);
+  const semMusicaNestaMusica = !!useCorteSemMusica(atual);
 
   const toggleAutoplayRadio = async (v: boolean) => {
     setAutoplayRadio(v);
@@ -546,6 +550,7 @@ export function SettingsScreen({ navigation }: Props) {
     }),
     radio: efeitoDoRadio({ ligado: autoplayRadio, aTocarRadio: radioActivo }),
     explicitas: efeitoDasExplicitas(comExplicitas),
+    semMusica: efeitoDasPartesSemMusica({ ligado: semMusica, nestaMusica: semMusicaNestaMusica }),
     preAmp: efeitoDoPreAmp(preAmpAutomatico),
     ecra: efeitoDeManterOEcra(keepAwakeOn),
     outroAparelho: efeitoDoOutroAparelho({ mostrar: mostrarOutro, outro: 'PC' }),
@@ -668,7 +673,8 @@ export function SettingsScreen({ navigation }: Props) {
           rodape={[{ rotulo: ROTULOS.smartShuffle, frase: efeitos.smart }, { rotulo: ROTULOS.crossfade, frase: efeitos.crossfade }]}
           rodapeDoResto={[{ rotulo: ROTULOS.automix, frase: efeitos.automix }, { rotulo: ROTULOS.refraoNaBarra, frase: efeitos.refrao },
             { rotulo: ROTULOS.velocidade, frase: efeitos.velocidade }, { rotulo: ROTULOS.temporizador, frase: efeitos.temporizador },
-            { rotulo: ROTULOS.autoplay, frase: efeitos.radio }, { rotulo: ROTULOS.explicitas, frase: efeitos.explicitas }]}
+            { rotulo: ROTULOS.autoplay, frase: efeitos.radio }, { rotulo: ROTULOS.explicitas, frase: efeitos.explicitas },
+            { rotulo: ROTULOS.semMusica, frase: efeitos.semMusica ?? 'Start songs after spoken intros and stop before outros that aren’t music.' }]}
           resto={<>
             {/* O AutoMix (25/10): só com o binário que sabe agendar a entrada.
                 Sem ele seria uma opção que não faz nada. */}
@@ -690,6 +696,8 @@ export function SettingsScreen({ navigation }: Props) {
             <LinhaInterruptor icone="radio-outline" rotulo={ROTULOS.autoplay} valor={autoplayRadio} aoMudar={toggleAutoplayRadio} />
             <LinhaInterruptor icone="alert-circle-outline" rotulo={ROTULOS.explicitas} valor={comExplicitas}
               aoMudar={(v) => { hapticSelection(); permitirExplicitas(v); }} />
+            <LinhaInterruptor icone="cut-outline" rotulo={ROTULOS.semMusica} valor={semMusica}
+              aoMudar={(v) => { hapticSelection(); saltarPartesSemMusica(v); }} />
           </>}>
           <Linha icone="sparkles" rotulo={ROTULOS.smartShuffle} valor={valorDe('smart')} chevron aoTocar={abrirMenu('smart')} />
           <Linha icone="swap-horizontal" rotulo={ROTULOS.crossfade} valor={valorDe('crossfade')} chevron aoTocar={abrirMenu('crossfade')} />

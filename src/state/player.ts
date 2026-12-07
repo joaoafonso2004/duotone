@@ -181,8 +181,17 @@ export function registarSeguirAmigo(fn: typeof seguindoAmigo): void { seguindoAm
 export function corteAoTocar(faixa: Track | null | undefined, duracaoS?: number | null): Corte | null {
   if (!faixa || ouvirJuntos() || seguindoAmigo()) return null;
   const linha = usePlayer.getState().ajustesPorFaixa[chaveDoCorte(faixa)];
+  // Sem início e fim escolhidos à mão, os que saltam as partes sem música (7/12).
+  if (!linha) return corteSemMusica(faixa, duracaoS ?? faixa.durationSeconds);
   return corteDaLinha(linha, duracaoS ?? faixa.durationSeconds);
 }
+
+/**
+ * "Skip non-music parts" (7/12, `state/partesSemMusica.ts`): registado no arranque,
+ * sem a store importar quem vai buscar as marcas.
+ */
+let corteSemMusica: (faixa: Track, duracaoS: number | null | undefined) => Corte | null = () => null;
+export function registarCorteSemMusica(fn: typeof corteSemMusica): void { corteSemMusica = fn; }
 
 /**
  * Guarda o início e o fim de uma faixa (a folha "Start and end"). Sem corte

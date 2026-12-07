@@ -2752,4 +2752,10 @@ export const FR: Readonly<Record<string, string>> = {
   "Allow explicit content": "Autoriser le contenu explicite",
   "Clean versions where both exist · Radio and mixes skip explicit songs where we can tell": "Versions clean quand les deux existent · la Radio et les mix sautent les titres explicites quand on le sait",
   "Turn off for clean versions where both exist, and Radio and mixes without explicit songs. Your library stays as it is.": "Désactivez pour avoir les versions clean quand les deux existent, et une Radio et des mix sans titres explicites. Votre bibliothèque ne change pas.",
+  // "Skip non-music parts" (7/12, state/partesSemMusica.ts).
+  "Skip non-music parts": "Sauter les parties sans musique",
+  "Start songs after spoken intros and stop before outros that aren’t music.": "Commencer les titres après les intros parlées et s’arrêter avant les fins qui ne sont pas de la musique.",
+  "Skipping the parts of this song that aren’t music": "Les parties sans musique de ce titre sont sautées",
+  "Intros and outros marked by the community · a start and end you set yourself wins": "Intros et fins repérées par la communauté · un début et une fin choisis par vous l’emportent",
+  "The parts that aren’t music are skipped for you. Reset plays the whole song.": "Les parties sans musique sont sautées pour vous. Réinitialiser lit le titre en entier.",
 };

@@ -89,6 +89,7 @@ import { iniciarArtistasFavoritos, useArtistasFavoritos } from './src/state/arti
 import { iniciarNovosLancamentos } from './src/state/novosLancamentos';
 import { useAparencia } from './src/state/aparencia';
 import { lerPermitirExplicitas } from './src/state/explicitas';
+import { ligarPartesSemMusica } from './src/state/partesSemMusica';
 import { carregarArtistasDosVideos } from './src/state/artistasDosVideos';
 import { ligarPreenchimentoDosArtistas } from './src/state/preencherArtistas';
 import { ligarLinhaDoCarro } from './src/state/linhaDoCarro';
@@ -382,6 +383,9 @@ export default function App() {
     void useAparencia.getState().carregar();
     // "Allow explicit content" (1/12, state/explicitas.ts): antes do primeiro lote do Radio.
     lerPermitirExplicitas();
+    // "Skip non-music parts" (7/12, state/partesSemMusica.ts): a opção, as marcas
+    // guardadas, e as da música que toca e da seguinte a cada troca.
+    ligarPartesSemMusica();
     // Os artistas de cada vídeo (11/10): corrigem as músicas guardadas com o artista da página.
     // Depois de lidos, o preenchimento devagar dos que faltam (3/12, state/preencherArtistas.ts).
     void carregarArtistasDosVideos().then(ligarPreenchimentoDosArtistas);

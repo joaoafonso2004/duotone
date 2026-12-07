@@ -65,8 +65,9 @@ import { definirDoisTons } from '../doisTons.web';
 import { definirCapaMetal } from '../CapaMetal3D.web';
 import { DURACOES_DO_CROSSFADE, type DuracaoDoCrossfade } from '../../lib/crossfade';
 import { haMotorSoDeAudio } from '../motorDeAudio.web';
-import { efeitoDaMarcaDoRefrao, efeitoDasExplicitas, efeitoDoAutomix, efeitoDoPreAmp, efeitoDoCrossfade, efeitoDoDiscord, efeitoDoEcraAmbiente, efeitoDoOutroAparelho, efeitoDoPadrao, efeitoDoRadio, efeitoDoRecomendado, efeitoDoSmartShuffle, efeitoDoTemporizador } from '../../lib/efeitoDasDefinicoes';
+import { efeitoDaMarcaDoRefrao, efeitoDasExplicitas, efeitoDasPartesSemMusica, efeitoDoAutomix, efeitoDoPreAmp, efeitoDoCrossfade, efeitoDoDiscord, efeitoDoEcraAmbiente, efeitoDoOutroAparelho, efeitoDoPadrao, efeitoDoRadio, efeitoDoRecomendado, efeitoDoSmartShuffle, efeitoDoTemporizador } from '../../lib/efeitoDasDefinicoes';
 import { lerPermitirExplicitas, permitirExplicitas, usePermitirExplicitas } from '../../state/explicitas';
+import { saltarPartesSemMusica, useCorteSemMusica, usePartesSemMusica } from '../../state/partesSemMusica';
 import { lerMarcaDoRefrao, ligarMarcaDoRefrao, useMarcaDoRefrao } from '../../state/refrao';
 import { lerMostrarOutroAparelho, mostrarOutroAparelho, useMostrarOutroAparelho } from '../../state/outroAparelho';
 import { IDIOMAS, idiomaEscolhido, lerIdioma } from '../../i18n';
@@ -285,10 +286,14 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   // "Allow explicit content" (1/12): ligada de origem.
   const comExplicitas = usePermitirExplicitas((s) => s.permitir);
   useEffect(lerPermitirExplicitas, []);
+  // "Skip non-music parts" (7/12): ligada de origem; lida no arranque (App.tsx).
+  const semMusica = usePartesSemMusica((s) => s.ligado);
+  const semMusicaNestaMusica = !!useCorteSemMusica(atual);
   // O "Auto pre-amp" (2/12): de cada aparelho, desligado de origem.
   const preAmpAutomatico = usePlayer((s) => s.preAmpAutomatico);
   const efeitos = {
     explicitas: efeitoDasExplicitas(comExplicitas),
+    semMusica: efeitoDasPartesSemMusica({ ligado: semMusica, nestaMusica: semMusicaNestaMusica }),
     preAmp: efeitoDoPreAmp(preAmpAutomatico),
     refrao: efeitoDaMarcaDoRefrao({ ligada: marcaDoRefrao }),
     outroAparelho: efeitoDoOutroAparelho({ mostrar: mostrarOutro, outro: 'iPhone' }),
@@ -517,6 +522,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                 ) : null}
                 <ToggleLine label={ROTULOS.autoplay} description="When the queue ends, keep playing music like it instead of stopping." value={autoplayRadio} onChange={(v) => { usePlayer.getState().setAutoplayRadio(v); persistAutoplayRadio(v); }} efeito={efeitos.radio} />
                 <ToggleLine label={ROTULOS.explicitas} description="Turn off for clean versions where both exist, and Radio and mixes without explicit songs. Your library stays as it is." value={comExplicitas} onChange={permitirExplicitas} efeito={efeitos.explicitas} />
+                <ToggleLine label={ROTULOS.semMusica} description="Start songs after spoken intros and stop before outros that aren’t music." value={semMusica} onChange={saltarPartesSemMusica} efeito={efeitos.semMusica} />
                 <ToggleLine label={ROTULOS.refraoNaBarra} description="A thin mark where the chorus starts." value={marcaDoRefrao} onChange={ligarMarcaDoRefrao} efeito={efeitos.refrao} />
                 <ChoiceLine label={ROTULOS.temporizador} value={sleepChoice} choices={[['0', 'Off'], ['15', '15 min'], ['30', '30 min'], ['45', '45 min'], ['60', '60 min'], ['fim', 'End of track']]} onChange={(v) => (v === 'fim' ? usePlayer.getState().setSleepTimerNoFimDaFaixa() : usePlayer.getState().setSleepTimer(Number(v)))} efeito={efeitos.temporizador} />
                 <View style={[styles.settingLine, { flexDirection: 'column', alignItems: 'stretch', gap: ESP.md }]}>

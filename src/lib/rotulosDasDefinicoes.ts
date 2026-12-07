@@ -18,6 +18,8 @@ export const ROTULOS = {
   autoplay: 'Autoplay similar music',
   /** As versões explícitas (1/12, `lib/explicitas.ts`): ligada de origem. */
   explicitas: 'Allow explicit content',
+  /** As intros e os finais que não são música (7/12, `state/partesSemMusica.ts`): ligada de origem. */
+  semMusica: 'Skip non-music parts',
   equalizador: 'Equaliser',
   /** O "Auto pre-amp" (2/12, `lib/equalizer.ts`): desligado de origem, de cada aparelho. */
   preAmp: 'Auto pre-amp',
