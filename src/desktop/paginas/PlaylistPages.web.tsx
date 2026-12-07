@@ -49,6 +49,7 @@ import { capaParaLista } from '../../lib/capaDoEcraBloqueado';
 
 import { Carregando } from '../Carregando.web';
 import { ordenarFaixas } from '../../lib/ordenacao';
+import { albumDaFaixa, garantirCatalogo, useCatalogoDeFaixas } from '../../state/catalogoDeFaixas';
 import { getOrdemDaPlaylist, setOrdemDaPlaylist } from '../../lib/prefs';
 import { displayArtist, tituloDaFaixa } from '../../lib/artistName';
 import type { CommonPageProps, Route, ShareTarget } from '../rotas';
@@ -71,9 +72,9 @@ import { atualizarDaOrigem, esquecerOrigem } from '../../state/origemDasPlaylist
 // que não existe no tipo comum de View do React Native.
 const View = NativeView as any;
 
-type Ordenacao = 'default' | 'title' | 'artist' | 'recent' | 'duration';
+type Ordenacao = 'default' | 'title' | 'artist' | 'album' | 'recent' | 'duration';
 const NOMES_DA_ORDENACAO: Record<Ordenacao, string> = {
-  default: 'Playlist order', title: 'Title', artist: 'Artist', recent: 'Recently added', duration: 'Duration',
+  default: 'Playlist order', title: 'Title', artist: 'Artist', album: 'Album', recent: 'Recently added', duration: 'Duration',
 };
 type PlaylistGuardada = { tracks: PlaylistTrack[]; ownerId: string; name: string; pessoas?: PessoaDaPlaylist[]; em?: number };
 const cacheDePlaylist = new Map<string, PlaylistGuardada>();
@@ -528,13 +529,18 @@ export function PlaylistPage({ id, title, back, share, navigate, abrirPessoas = 
       avisarErro(mensagemDeErro(e, "Couldn't move the song."));
     });
   };
+  // Por álbum, os álbuns vêm do catálogo: pedem-se só quando se escolhe esta ordem.
+  const versaoDoCatalogo = useCatalogoDeFaixas((s) => (sortMode === 'album' ? s.versao : 0));
+  useEffect(() => { if (sortMode === 'album' && tracks.length) void garantirCatalogo(tracks).catch(() => {}); }, [sortMode, tracks]);
   const filteredTracks = useMemo(() => {
+    void versaoDoCatalogo;
     const filtradas = tracks.filter(t => correspondeAPesquisa(query, t.title, t.artist));
     if (sortMode === 'default') return filtradas;
     if (sortMode === 'recent') return [...filtradas].sort((a, b) => (b.position ?? 0) - (a.position ?? 0));
     // Pelo que se VÊ (título limpo, artista a sério), como as Liked Songs.
-    return ordenarFaixas(filtradas, sortMode, { titulo: (t) => tituloDaFaixa(t), artista: (t) => displayArtist(t) });
-  }, [tracks, query, sortMode]);
+    // Por álbum (7/12): o do catálogo, que o upload do YouTube quase nunca traz.
+    return ordenarFaixas(filtradas, sortMode, { titulo: (t) => tituloDaFaixa(t), artista: (t) => displayArtist(t), album: albumDaFaixa });
+  }, [tracks, query, sortMode, versaoDoCatalogo]);
   // As colunas da tabela ordenam o mesmo estado que o botão. O botão continua,
   // porque tem duas ordens que não são colunas: a da playlist e "Recently added".
   const colunaAtiva: ColunaOrdenavel | null =

@@ -8,12 +8,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLibrary } from '../api/library';
 import { faixasEmCache, lerFaixas, ouvirFaixas } from '../lib/cacheDaBiblioteca';
 import { chaveDeArtista } from '../lib/artistName';
-import { gruposDaBiblioteca } from '../state/gruposDaBiblioteca';
+import { cartoesDosArtistas, gruposDaBiblioteca } from '../state/gruposDaBiblioteca';
 import { garantirCatalogo, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
 import { ordenarArtistas } from '../lib/ordenacao';
 import { getTopArtists } from '../api/plays';
 import { correspondeAPesquisa } from '../lib/searchText';
-import { getOrdemDosArtistas, setOrdemDosArtistas, type OrdemDosArtistas } from '../lib/prefs';
+import { getOrdemDosArtistas, getVistaDosArtistas, setOrdemDosArtistas, setVistaDosArtistas, type OrdemDosArtistas, type VistaDosArtistas } from '../lib/prefs';
 import { EmptyState } from '../components/EmptyState';
 import { Input } from '../components/Input';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
@@ -81,9 +81,13 @@ export function ArtistsScreen() {
   const [ranking, setRanking] = useState<Map<string, number>>(new Map());
   const [order, setOrder] = useState<OrdemDosArtistas>('played_most');
   const choseOrder = useRef(false);
+  // Todos ou só os favoritos (7/12): "a new tab for favorited artists".
+  const [vista, setVista] = useState<VistaDosArtistas>('todos');
+  const escolheuVista = useRef(false);
   useEffect(() => {
     let alive = true;
     void getOrdemDosArtistas().then(v => { if (alive && !choseOrder.current) setOrder(v); }).catch(() => {});
+    void getVistaDosArtistas().then(v => { if (alive && !escolheuVista.current) setVista(v); }).catch(() => {});
     return () => { alive = false; };
   }, []);
   // O ranking vive FORA do foco: é uma RPC, e com o paginador basta deslizar
@@ -121,7 +125,8 @@ export function ArtistsScreen() {
   const artists = useMemo<ArtistGroup[]>(() => {
     // A versão invalida a projeção quando o catálogo confirma metadados.
     void catalogVersion;
-    return ordenarArtistas(gruposDaBiblioteca(tracks), ranking, favoritos).map(g => ({
+    // Sem quem só aparece como convidado ("(feat. X)"), a não ser que seja favorito (7/12).
+    return ordenarArtistas(cartoesDosArtistas(gruposDaBiblioteca(tracks), favoritos), ranking, favoritos).map(g => ({
       name: g.nome, chave: g.chave,
       artworkUrl: g.faixas.find(t => t.artworkUrl)?.artworkUrl ?? null, count: g.faixas.length,
     }));
@@ -132,7 +137,7 @@ export function ArtistsScreen() {
     [artists, ranking],
   );
   const filtered = useMemo(() => {
-    const found = artists.filter(a => correspondeAPesquisa(searchQuery.trim(), a.name));
+    const found = artists.filter(a => (vista === 'todos' || favoritos.has(a.chave)) && correspondeAPesquisa(searchQuery.trim(), a.name));
     if (order !== 'az') return found;
     // Alfabético continua a pôr os favoritos primeiro: favoritar é para os ter
     // à mão, e uma ordem que os ignorasse desfazia o gesto.
@@ -141,7 +146,7 @@ export function ArtistsScreen() {
       const fb = favoritos.has(b.chave) ? 0 : 1;
       return fa !== fb ? fa - fb : a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
     });
-  }, [artists, searchQuery, order, favoritos]);
+  }, [artists, searchQuery, order, favoritos, vista]);
   const cardWidth = (width - spacing.xl * 2 - 24) / 3;
   // A cor da capa, como o resto dos corações (3/10): era o roxo antigo.
   const corDoTema = useTheme((s) => s.destino.color);
@@ -201,19 +206,27 @@ export function ArtistsScreen() {
         columnWrapperStyle={{ gap: 12 }} contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingTop: cab.espaco, paddingBottom: separadores + insets.bottom + MINI_PLAYER_HEIGHT + 32 }}
         ListHeaderComponent={<>
           <ArtistFavoritesSyncStatus />
-          {!searchQuery.trim() && repeated.length > 0 && <View style={styles.shelf}>
+          {!searchQuery.trim() && vista === 'todos' && repeated.length > 0 && <View style={styles.shelf}>
             <Text style={type.title}>On repeat</Text>
             <FlatList horizontal data={repeated} keyExtractor={a => chaveDeArtista(a.name)} showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ gap: 14 }} renderItem={({ item }) => renderArtist(item, true)} />
           </View>}
-          <View style={styles.orderRow}><Text style={[type.body, { flex: 1, fontWeight: '600' }]}>Your artists</Text>
+          <View style={styles.orderRow}>
+            {/* Todos ou só os favoritos (7/12): o "separador" dos favoritos que o amigo pediu. */}
+            <View style={{ flex: 1 }}>
+              <SeletorDeTexto tamanho="pequeno" rotulo="Show"
+                opcoes={[{ id: 'todos', label: 'Your artists' }, { id: 'favoritos', label: 'Favourites' }] as const}
+                valor={vista} aoEscolher={(v) => { escolheuVista.current = true; setVista(v); void setVistaDosArtistas(v).catch(() => {}); }} />
+            </View>
             {/* A ordem: texto com a linha de luz (28/11, E6 da análise do iPhone). */}
             <SeletorDeTexto tamanho="pequeno" rotulo="Sort"
               opcoes={[{ id: 'az', label: 'A–Z', acessivel: 'A to Z' }, { id: 'played_most', label: 'Most played' }] as const}
               valor={order} aoEscolher={(value) => { choseOrder.current = true; setOrder(value); void setOrdemDosArtistas(value).catch(() => {}); }} />
           </View>
         </>}
-        ListEmptyComponent={<EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(searchQuery, 'artists')} />}
+        ListEmptyComponent={vista === 'favoritos' && !searchQuery.trim()
+          ? <EmptyState icon="heart-outline" title="No favourite artists yet" subtitle="Tap the heart on an artist to keep them here." />
+          : <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(searchQuery, 'artists')} />}
         renderItem={({ item }) => renderArtist(item)} />}
   </Screen>;
 }

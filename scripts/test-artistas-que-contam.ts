@@ -12,6 +12,7 @@ import { lerRadioDoYtMusic, nomesDosArtistas } from '../src/lib/albunsDoArtista.
 import { artistaDasEscutas, topArtistasQueContam } from '../src/lib/artistasDasEscutas.ts';
 import { computeStats, type PlayRow } from '../src/lib/listeningStats.ts';
 
+const ler2 = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 let falhas = 0;
 function caso(nome: string, fn: () => void): void {
   try { fn(); console.log(`  ok    ${nome}`); }
@@ -190,6 +191,60 @@ caso('o perfil da Home: só os artistas que contam, os recentes a pesar mais (D3
   assert.match(ler('src/state/preencherArtistas.ts'), /const rows = await escutasNoAparelho\(\);/);
   assert.doesNotMatch(ler('src/state/preencherArtistas.ts'), /lerReproducoes/);
   assert.match(ler('src/api/descoberta.ts'), /\.\.\.ouvidasHaPouco, \.\.\.aEvitar\(historico, dia, dias\)/);
+});
+
+caso('quem só aparece num "(feat. X)" não tem cartão; uma lista antes do traço é de todos (7/12)', () => {
+  const lib = [
+    f('Rich Brian - Drive Safe (feat. Convidado Raro)', 'Rich Brian'),
+    f('Rich Brian - Kids', 'Rich Brian'),
+    f('Futuro Teste, Juice Teste - Jet Lag (Audio) ft. Young Teste', 'Futuro Teste'),
+  ];
+  registarArtistasDoVideo(lib[0]!.sourceId!, ['Rich Brian', 'Convidado Raro']);
+  registarArtistasDoVideo(lib[2]!.sourceId!, ['Futuro Teste', 'Juice Teste', 'Young Teste']);
+  const lerLib = criarLeitorDeArtistas(lib);
+  assert.deepEqual(lerLib(lib[0]!).convidados, ['convidado raro']);
+  const jetLag = lerLib(lib[2]!);
+  assert.ok(!jetLag.convidados.includes('juice teste'), 'o segundo da lista do título é dono');
+  const grupos = agruparPorArtista(lib, {
+    nomesDe: (t) => { const l = lerLib(t); return l.conta ? l.nomes : []; },
+    convidadosDe: (t) => lerLib(t).convidados,
+  });
+  const de = (nome: string) => grupos.find((g) => g.nome === nome);
+  assert.equal(de('Convidado Raro')?.principais, 0, 'só convidado');
+  assert.equal(de('Rich Brian')?.principais, 2);
+  assert.equal(de('Juice Teste')?.principais, 1);
+  // A grelha dos Artists tira-os, a não ser que sejam favoritos.
+  const g = ler2('src/state/gruposDaBiblioteca.ts');
+  assert.match(g, /convidadosDe: \(c\) => ler\(cruas\.get\(c\) \?\? c\)\.convidados/);
+  assert.match(g, /grupos\.filter\(\(g\) => \(g\.principais \?\? 1\) > 0 \|\| favoritos\.has\(g\.chave\)\)/);
+  assert.match(ler2('src/screens/ArtistsScreen.tsx'), /cartoesDosArtistas\(gruposDaBiblioteca\(tracks\), favoritos\)/);
+  assert.match(ler2('src/desktop/paginas/BibliotecaPages.web.tsx'), /cartoesDosArtistas\(gruposDaBiblioteca\(data\.tracks, versaoDoCatalogo\), favoritos\)/);
+});
+
+caso('uma música lida como artista não tem cartão; com o outro lado confirmado, é dele (7/12)', () => {
+  const lib = [
+    // O artista confirmado pelo YouTube Music (não pelo vocabulário: o título ao
+    // contrário não se troca sozinho).
+    f('Save Your Tears (Official Video)', 'xo uploads'),
+    // Um título ao contrário, num canal de letras.
+    f('Luzes Cegas - O Semana (Lyrics)', 'letras sempre'),
+    // A mesma música noutra faixa: "Luzes Cegas" é o nome de uma música da biblioteca.
+    f('Luzes Cegas', 'Vibes Uploads'),
+    // E outra ao contrário sem ninguém confirmado do outro lado.
+    f('Estrela Nova - Banda Ninguem (Lyrics)', 'letras sempre'),
+    f('Estrela Nova', 'Lyric Vibes'),
+    // Um artista lido do título sem música com o nome dele: fica.
+    f('EDEN - drugs', 'SheepUploads'),
+  ];
+  registarArtistasDoVideo(lib[0]!.sourceId!, ['O Semana']);
+  const lerLib = criarLeitorDeArtistas(lib);
+  const trocada = lerLib(lib[1]!);
+  assert.deepEqual(trocada.nomes, ['O Semana'], 'o outro lado é o artista confirmado');
+  assert.equal(trocada.conta, true);
+  const semDono = lerLib(lib[3]!);
+  assert.equal(semDono.conta, false, '"Estrela Nova" é uma música, não um artista');
+  assert.equal(lerLib(lib[5]!).conta, true);
+  assert.deepEqual(lerLib(lib[5]!).nomes, ['EDEN']);
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

@@ -63,4 +63,22 @@ assert.deepEqual(
   ['Ouvido', 'Grande', 'Pequeno'],
 );
 
+// Por álbum (7/12): os álbuns de A a Z, cada um junto e pela ordem em que estava; o
+// artista separa dois álbuns com o mesmo nome; sem álbum, no fim, pela ordem de antes.
+{
+  const fx = (title: string, artist: string, album: string | null) => ({ title, artist, album, durationSeconds: 100 });
+  const lista = [
+    fx('Faixa 2', 'B', 'Zeta'), fx('Solta', 'A', null), fx('Faixa 1', 'A', 'alfa'),
+    fx('Faixa 1', 'B', 'Zeta'), fx('Faixa 3', 'A', 'Alfa'), fx('Hits 1', 'Y', 'Greatest Hits'),
+    fx('Hits 2', 'X', 'Greatest Hits'), fx('Outra solta', 'C', '  '),
+  ];
+  assert.deepEqual(
+    ordenarFaixas(lista, 'album').map((t) => `${t.album?.trim() || '-'}:${t.title}`),
+    ['alfa:Faixa 1', 'Alfa:Faixa 3', 'Greatest Hits:Hits 2', 'Greatest Hits:Hits 1', 'Zeta:Faixa 2', 'Zeta:Faixa 1', '-:Solta', '-:Outra solta'],
+  );
+  // O álbum pode vir de fora (o catálogo).
+  const doCatalogo = new Map([['Solta', 'Beta']]);
+  assert.equal(ordenarFaixas(lista, 'album', { album: (t) => doCatalogo.get(t.title) ?? t.album }).findIndex((t) => t.title === 'Solta'), 2);
+}
+
 console.log('Ordenação: mesma regra de texto, faixas e artistas nas duas plataformas.');

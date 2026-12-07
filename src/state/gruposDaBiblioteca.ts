@@ -30,5 +30,16 @@ export function agruparOsQueContam(faixas: readonly Track[]): Grupos {
   const vistas = faixas.map((f) => { const c = comCatalogo(f); cruas.set(c, f); return c; });
   return agruparPorArtista(vistas, {
     nomesDe: (c) => { const l = ler(cruas.get(c) ?? c); return l.conta ? l.nomes : []; },
+    // Quem só entra como convidado ("(feat. X)") fica com `principais` a zero (7/12).
+    convidadosDe: (c) => ler(cruas.get(c) ?? c).convidados,
   });
+}
+
+/**
+ * Os cartões da grelha dos Artists (7/12, o feedback de um amigo): sem quem só
+ * aparece como convidado nas músicas da biblioteca, a não ser que seja favorito.
+ * A página de um convidado continua a abrir (pela música, ou pela pesquisa).
+ */
+export function cartoesDosArtistas<G extends { chave: string; principais?: number }>(grupos: readonly G[], favoritos: ReadonlySet<string>): G[] {
+  return grupos.filter((g) => (g.principais ?? 1) > 0 || favoritos.has(g.chave));
 }

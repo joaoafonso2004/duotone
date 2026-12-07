@@ -3,6 +3,8 @@ import { useNotificationOverlay } from '../hooks/useNotificationOverlay';
 import { ListaAnimada } from '../components/ListaAnimada';
 import { menuDaPlaylist } from '../lib/menuDaPlaylist';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { ordenarFaixas } from '../lib/ordenacao';
+import { albumDaFaixa, garantirCatalogo, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
 import { avisarRemocao, avisarErro, avisarFeito, avisarInfo } from '../lib/avisoDeRemocao';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { faixasDaPlaylistSemRede } from '../api/playlistSnapshot';
@@ -276,7 +278,11 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
     return libraryTracks.filter((t) => correspondeAPesquisa(addSearchQuery, t.title, displayArtist(t)));
   }, [libraryTracks, addSearchQuery]);
 
+  // Por álbum, os álbuns vêm do catálogo: pedem-se só quando se escolhe esta ordem.
+  const versaoDoCatalogo = useCatalogoDeFaixas((s) => (sortMode === 'album' ? s.versao : 0));
+  useEffect(() => { if (sortMode === 'album' && tracks.length) void garantirCatalogo(tracks).catch(() => {}); }, [sortMode, tracks]);
   const sortedTracks = useMemo(() => {
+    void versaoDoCatalogo;
     const getPlayKey = (t: Track) => `${t.source}:${t.sourceId}`;
     switch (sortMode) {
       case 'title':
@@ -297,10 +303,13 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         });
       case 'duration':
         return [...tracks].sort((a, b) => (a.durationSeconds ?? 0) - (b.durationSeconds ?? 0));
+      case 'album':
+        // Por álbum (7/12): cada álbum junto, pela ordem da playlist; sem álbum, no fim.
+        return ordenarFaixas([...tracks].sort((a, b) => a.position - b.position), 'album', { artista: (t) => displayArtist(t), album: albumDaFaixa });
       default:
         return [...tracks].sort((a, b) => a.position - b.position);
     }
-  }, [tracks, sortMode, playCounts]);
+  }, [tracks, sortMode, playCounts, versaoDoCatalogo]);
 
   const visibleTracks = useMemo(
     () => sortedTracks.filter((t) => correspondeAPesquisa(playlistSearchQuery, t.title, displayArtist(t))),
@@ -1171,6 +1180,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
           [
             { label: 'Default order', value: 'default', icon: 'list-outline' },
             { label: 'Title', value: 'title', icon: 'text-outline' },
+            { label: 'Album', value: 'album', icon: 'disc-outline' },
             { label: 'Recently added', value: 'recent', icon: 'time-outline' },
             { label: 'Recently played', value: 'played_recent', icon: 'play-outline' },
             { label: 'Most played', value: 'played_most', icon: 'stats-chart-outline' },

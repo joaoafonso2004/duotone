@@ -92,7 +92,8 @@ caso('a barra tem as opções de ordem, e o título diz como está ordenado', ()
   assert.match(grelha, /subtitle=\{data\.semLista \? undefined : resumoDosArtistas\(artists\.length, ordemDaGrelha\)\}/);
 });
 caso('a ordem por escuta é a que já havia (favoritos primeiro), e as outras partem dela', () => {
-  assert.match(grelha, /const porEscuta = useMemo\(\s*\(\) => ordenarArtistas\(gruposDaBiblioteca\(data\.tracks, versaoDoCatalogo\), ranking, favoritos\)/);
+  // Sem quem só aparece como convidado, a não ser que seja favorito (7/12).
+  assert.match(grelha, /const porEscuta = useMemo\(\s*(?:\/\/[^\n]*\n\s*)?\(\) => ordenarArtistas\(cartoesDosArtistas\(gruposDaBiblioteca\(data\.tracks, versaoDoCatalogo\), favoritos\), ranking, favoritos\)/);
   assert.match(grelha, /ordenarGrelhaDeArtistas\(porEscuta, ordemDaGrelha, posicoes\)/);
 });
 caso('as reproduções vêm do MESMO pedido do ranking: nenhum pedido novo', () => {
@@ -100,8 +101,8 @@ caso('as reproduções vêm do MESMO pedido do ranking: nenhum pedido novo', () 
   assert.match(grelha, /const plays = new Map\(tops\.map\(\(a\) => \[chaveDeArtista\(a\.name\), a\.plays\] as \[string, number\]\)\);/);
   assert.match(grelha, /rankingGuardado = \{ conta, mapa, jogadas: plays, em: Date\.now\(\) \};/);
 });
-caso('o cartão em destaque só com a ordem por escuta e sem pesquisa, e antes da grelha', () => {
-  assert.match(grelha, /\{!query && ordemDaGrelha === 'plays' && destaque \? <ArtistaEmRepeticao /);
+caso('o cartão em destaque só com a ordem por escuta, sem pesquisa e em todos os artistas, e antes da grelha', () => {
+  assert.match(grelha, /\{!query && vista === 'todos' && ordemDaGrelha === 'plays' && destaque \? <ArtistaEmRepeticao /);
   assert.ok(grelha.indexOf('<ArtistaEmRepeticao') < grelha.indexOf('<View style={styles.playlistGrid}>'));
 });
 caso('o Play do destaque toca as músicas dele da biblioteca, com a origem "artista"', () => {

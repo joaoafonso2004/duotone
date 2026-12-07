@@ -554,11 +554,11 @@ export async function setRefraoNaBarra(v: boolean): Promise<void> {
  * tem a do artista, o iPhone as das escutas.
  */
 export type OrdemDaPlaylist =
-  'default' | 'title' | 'artist' | 'recent' | 'played_recent' | 'played_most' | 'duration';
+  'default' | 'title' | 'artist' | 'recent' | 'played_recent' | 'played_most' | 'duration' | 'album';
 
 const KEY_ORDEM_PLAYLIST = 'prefs:ordemDaPlaylist';
 const ORDENS: readonly OrdemDaPlaylist[] =
-  ['default', 'title', 'artist', 'recent', 'played_recent', 'played_most', 'duration'];
+  ['default', 'title', 'artist', 'recent', 'played_recent', 'played_most', 'duration', 'album'];
 
 export async function getOrdemDaPlaylist(): Promise<OrdemDaPlaylist> {
   const v = await AsyncStorage.getItem(KEY_ORDEM_PLAYLIST);
@@ -783,6 +783,18 @@ export async function getOrdemDosArtistas(): Promise<OrdemDosArtistas> {
 }
 export async function setOrdemDosArtistas(value: OrdemDosArtistas): Promise<void> {
   await AsyncStorage.setItem('pref:ordemDosArtistas', value);
+}
+
+/**
+ * Os Artists com todos ou só os favoritos (7/12, o feedback de um amigo: "a new tab
+ * for favorited artists"). Do aparelho, como a ordem; as duas plataformas.
+ */
+export type VistaDosArtistas = 'todos' | 'favoritos';
+export async function getVistaDosArtistas(): Promise<VistaDosArtistas> {
+  return await AsyncStorage.getItem('pref:vistaDosArtistas') === 'favoritos' ? 'favoritos' : 'todos';
+}
+export async function setVistaDosArtistas(value: VistaDosArtistas): Promise<void> {
+  await AsyncStorage.setItem('pref:vistaDosArtistas', value);
 }
 
 /**

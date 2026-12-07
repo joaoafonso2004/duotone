@@ -24,7 +24,7 @@ export function compararTexto(a: string, b: string): number {
   return (a ?? '').localeCompare(b ?? '', undefined, { sensitivity: 'base' });
 }
 
-export type OrdemDeFaixas = 'title' | 'artist' | 'duration';
+export type OrdemDeFaixas = 'title' | 'artist' | 'duration' | 'album';
 
 export function ordenarFaixas<T extends { title: string; artist: string | null; durationSeconds?: number | null }>(
   faixas: readonly T[],
@@ -35,11 +35,24 @@ export function ordenarFaixas<T extends { title: string; artist: string | null; 
    * ordenar pelo `title` do upload punha "Juice WRLD - X" nos J com o ecrã a
    * dizer "X". Por parâmetro para este ficheiro continuar sem imports.
    */
-  texto: { titulo?: (t: T) => string; artista?: (t: T) => string } = {},
+  texto: { titulo?: (t: T) => string; artista?: (t: T) => string; album?: (t: T) => string | null } = {},
 ): T[] {
   const titulo = texto.titulo ?? ((t: T) => t.title);
   const artista = texto.artista ?? ((t: T) => t.artist ?? '');
   const copia = [...faixas];
+  if (modo === 'album') {
+    // Por álbum (7/12, o pedido de um amigo): os álbuns de A a Z, cada um com as
+    // suas juntas e pela ordem em que estavam (o sort é estável), o artista a
+    // separar dois álbuns com o mesmo nome. Sem álbum conhecido, no fim.
+    const album = texto.album ?? ((t: T) => (t as { album?: string | null }).album ?? null);
+    const chave = new Map<T, string | null>(copia.map((t) => [t, album(t)?.trim() || null] as [T, string | null]));
+    return copia.sort((a, b) => {
+      const x = chave.get(a) ?? null;
+      const y = chave.get(b) ?? null;
+      if (!x || !y) return x === y ? 0 : x ? -1 : 1;
+      return compararTexto(x, y) || compararTexto(artista(a), artista(b));
+    });
+  }
   if (modo === 'duration') {
     // Sem duração conhecida vai para o fim, e não para a frente como faria um
     // zero: uma faixa por medir não é a mais curta da biblioteca.

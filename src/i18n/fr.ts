@@ -2770,4 +2770,11 @@ export const FR: Readonly<Record<string, string>> = {
   "Microphone is off": "Le micro est désactivé",
   "Allow Duotone to use the microphone to find songs around you.": "Autorisez Duotone à utiliser le micro pour trouver les titres autour de vous.",
   "Open Settings": "Ouvrir les Réglages",
+  // Os Artists só com os favoritos e a ordem por álbum (7/12).
+  "Favourites": "Favoris",
+  "All artists": "Tous les artistes",
+  "Show artists": "Afficher les artistes",
+  "Show": "Afficher",
+  "No favourite artists yet": "Aucun artiste favori pour l'instant",
+  "Tap the heart on an artist to keep them here.": "Touchez le cœur d'un artiste pour le garder ici.",
 };

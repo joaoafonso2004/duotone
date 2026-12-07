@@ -13,6 +13,12 @@ export const OPCOES_DOS_ARTISTAS: readonly { id: OrdemDosArtistas; rotulo: strin
   { id: 'recent', rotulo: 'Recently added' },
 ];
 
+/** Todos ou só os favoritos (7/12, o feedback de um amigo: "a new tab for favorited artists"). */
+export const VISTAS_DOS_ARTISTAS: readonly { id: 'todos' | 'favoritos'; rotulo: string }[] = [
+  { id: 'todos', rotulo: 'All artists' },
+  { id: 'favoritos', rotulo: 'Favourites' },
+];
+
 type Faixa = { source: string; sourceId: string; durationSeconds?: number | null };
 type Grupo = { nome: string; chave: string; faixas: readonly Faixa[] };
 

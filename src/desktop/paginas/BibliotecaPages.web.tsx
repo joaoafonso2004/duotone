@@ -20,7 +20,7 @@ import { tocarMixDoArtista } from '../../state/mixDoArtista';
 import { pesquisarMusica, type DetalheDaPesquisa } from '../../api/search';
 import { addTracksToPlaylist, createPlaylist } from '../../api/playlists';
 import { getTopArtists } from '../../api/plays';
-import { addSearchHistoryEntry, clearSearchHistory, getOrdemDasGostadas, getOrdemDoArtista, getSearchHistory, setOrdemDasGostadas, setOrdemDoArtista, type OrdemDoArtista } from '../../lib/prefs';
+import { addSearchHistoryEntry, clearSearchHistory, getOrdemDasGostadas, getOrdemDoArtista, getSearchHistory, getVistaDosArtistas, setOrdemDasGostadas, setOrdemDoArtista, setVistaDosArtistas, type OrdemDoArtista, type VistaDosArtistas } from '../../lib/prefs';
 import { comAnoDoCatalogo, detalheDaLinha, infoDaPesquisa, infoDe, modosComDados, ordenarMusicasDoArtista } from '../../lib/ordemDoArtista';
 import { discografia, legendaDoDisco, metaDoArtista, musicasDoArtista } from '../../lib/musicasDoArtista';
 import { useCorDoAmbiente } from '../../hooks/useCorDoAmbiente';
@@ -32,7 +32,7 @@ import { agruparPorArtista, chaveDeArtista, displayArtist, eDoArtista, extractAr
 import { useArtistasFavoritos } from '../../state/artistasFavoritos';
 import { ArtistFavoritesSyncStatus } from '../../components/ArtistFavoritesSyncStatus';
 import { anoDoCatalogoDe, comCatalogo, garantirCatalogo, useCatalogoDeFaixas } from '../../state/catalogoDeFaixas';
-import { agruparOsQueContam } from '../../state/gruposDaBiblioteca';
+import { agruparOsQueContam, cartoesDosArtistas } from '../../state/gruposDaBiblioteca';
 import { ordenarArtistas, ordenarFaixas } from '../../lib/ordenacao';
 import { useAuth } from '../../state/auth';
 import { correspondeAPesquisa } from '../../lib/searchText';
@@ -42,7 +42,7 @@ import { EntradasDaHome } from '../EntradasDaHome.web';
 import { ArtistaEmRepeticao, RetratoDoArtista } from '../RetratosDosArtistas.web';
 import { guardarRetrato, NOME_DO_RETRATO, retratoDe, viajar } from '../viagem.web';
 import { RETRATO } from '../../lib/retratosQueViajam';
-import { artistaEmDestaque, OPCOES_DOS_ARTISTAS, ordenarGrelhaDeArtistas, posicoesDaBiblioteca, resumoDosArtistas, type OrdemDosArtistas } from '../../lib/grelhaDeArtistas';
+import { artistaEmDestaque, OPCOES_DOS_ARTISTAS, ordenarGrelhaDeArtistas, posicoesDaBiblioteca, resumoDosArtistas, VISTAS_DOS_ARTISTAS, type OrdemDosArtistas } from '../../lib/grelhaDeArtistas';
 import { CapaDuotone } from '../duotone.web';
 import { useMusicSearch } from '../../hooks/useMusicSearch';
 import { estadoDaPesquisa, FRASES_DA_PESQUISA } from '../../lib/estadoDaPesquisa';
@@ -643,6 +643,15 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
   const [jogadas, setJogadas] = useState<Map<string, number>>(() => { const g = rankingGuardado; return g && g.conta === conta ? g.jogadas : new Map(); });
   // A ordem da grelha (30/10): não se guarda entre visitas, como a das Playlists.
   const [ordemDaGrelha, setOrdemDaGrelha] = useState<OrdemDosArtistas>('plays');
+  // Todos ou só os favoritos (7/12, o feedback de um amigo), guardado no aparelho.
+  const [vista, setVista] = useState<VistaDosArtistas>('todos');
+  const escolheuVista = useRef(false);
+  useEffect(() => {
+    let vivo = true;
+    void getVistaDosArtistas().then((v) => { if (vivo && !escolheuVista.current) setVista(v); }).catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+  const mudarVista = (v: VistaDosArtistas) => { escolheuVista.current = true; setVista(v); void setVistaDosArtistas(v).catch(() => {}); };
   // O retrato de cada cartão regista-se em `viagem.web.ts`: é o que parte quando se
   // abre um artista (`viajar`) e onde chega a volta (`voltarViajando`).
   useEffect(() => {
@@ -668,7 +677,8 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
   useEffect(() => { void useArtistasFavoritos.getState().carregar(); }, []);
   const comNovidade = useNovosLancamentos((s) => s.comNovidade);
   const porEscuta = useMemo(
-    () => ordenarArtistas(gruposDaBiblioteca(data.tracks, versaoDoCatalogo), ranking, favoritos),
+    // Sem quem só aparece como convidado ("(feat. X)"), a não ser que seja favorito (7/12).
+    () => ordenarArtistas(cartoesDosArtistas(gruposDaBiblioteca(data.tracks, versaoDoCatalogo), favoritos), ranking, favoritos),
     [data.tracks, ranking, versaoDoCatalogo, favoritos],
   );
   const posicoes = useMemo(() => posicoesDaBiblioteca(data.tracks), [data.tracks]);
@@ -687,8 +697,9 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
     // diferentes nas duas plataformas, porque aqui era um pedaço da chave
     // canónica e lá o comparador de pesquisa sem acentos.
     const q = query.trim();
-    return q ? artists.filter((artist) => correspondeAPesquisa(q, artist.nome)) : artists;
-  }, [artists, query]);
+    const daVista = vista === 'favoritos' ? artists.filter((artist) => favoritos.has(artist.chave)) : artists;
+    return q ? daVista.filter((artist) => correspondeAPesquisa(q, artist.nome)) : daVista;
+  }, [artists, query, vista, favoritos]);
   // Uma pesquisa nova começa outra vez no primeiro lote: o que interessa está
   // em cima, e quem procurou não quer ver setecentos cartões.
   const primeiraPesquisa = useRef(true);
@@ -713,10 +724,11 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
     <View style={styles.songsToolbar}>
       <View style={styles.songsSearch}><Field icon="search" placeholder="Search artists" value={query} onChangeText={setQuery} /></View>
       {data.semLista ? null : <Text style={styles.songsResultCount}>{query ? `${filteredArtists.length} of ` : ''}{artists.length} {artists.length === 1 ? 'artist' : 'artists'}</Text>}
+      {data.semLista ? null : <Chips rotulo="Show artists" valor={vista} opcoes={VISTAS_DOS_ARTISTAS} aoMudar={mudarVista} />}
       {data.semLista ? null : <Chips rotulo="Sort artists" valor={ordemDaGrelha} opcoes={OPCOES_DOS_ARTISTAS} aoMudar={setOrdemDaGrelha} />}
     </View>
     <ContentScroll scrollKey="artists" aoChegarAoFim={mostrarMais}>{data.loading ? <Carregando forma="grelha" quantas={12} aoTentar={() => void data.refresh()} /> : data.semLista ? <Empty icon="alert-circle-outline" title="Couldn't load your library" body="Check your connection. Nothing was removed: your songs are still saved." action={<Button onPress={() => void data.refresh()}>Try again</Button>} /> : filteredArtists.length ? <>
-      {!query && ordemDaGrelha === 'plays' && destaque ? <ArtistaEmRepeticao nome={destaque.grupo.nome} faixas={destaque.grupo.faixas} jogadas={destaque.jogadas}
+      {!query && vista === 'todos' && ordemDaGrelha === 'plays' && destaque ? <ArtistaEmRepeticao nome={destaque.grupo.nome} faixas={destaque.grupo.faixas} jogadas={destaque.jogadas}
         aoTocar={() => tocarArtista(destaque.grupo.nome, destaque.grupo.faixas)} aoMontar={guardarRetrato(RETRATO.artistaEmDestaque(destaque.grupo.chave))}
         aoAbrir={() => viajar(retratoDe(RETRATO.artistaEmDestaque(destaque.grupo.chave)), () => navigate({ name: 'artist', value: destaque.grupo.nome }))} /> : null}
       <View style={styles.playlistGrid}>{visiveis.map(({ nome, chave, faixas }) => { const favorito = favoritos.has(chave); return (
@@ -752,7 +764,9 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
         <Text numberOfLines={1} style={[styles.playlistTitle, { textAlign: 'center' }]}>{nome}</Text>
         <Text style={[styles.playlistMeta, { textAlign: 'center' }]}>{faixas.length} {faixas.length === 1 ? 'track' : 'tracks'}</Text>
       </Pressable>
-    ); })}</View></> : query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'artists')} /> : <Empty icon="mic-outline" title="No artists yet" body="Artists are collected automatically from the tracks in your library." />}</ContentScroll>
+    ); })}</View></> : query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'artists')} />
+      : vista === 'favoritos' && artists.length ? <Empty icon="heart-outline" title="No favourite artists yet" body="Tap the heart on an artist to keep them here." />
+      : <Empty icon="mic-outline" title="No artists yet" body="Artists are collected automatically from the tracks in your library." />}</ContentScroll>
     {menuDoArtista}
   </Page>;
 }

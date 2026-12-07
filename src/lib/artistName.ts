@@ -1223,6 +1223,11 @@ export type GrupoDeArtista<T> = {
   /** A chave canónica por que se agrupou. */
   chave: string;
   faixas: T[];
+  /**
+   * Em quantas das faixas é o artista delas, e não um convidado (7/12). Zero: só
+   * aparece como convidado ("(feat. X)"), e a grelha dos Artists não o mostra.
+   */
+  principais: number;
 };
 
 /**
@@ -1241,6 +1246,8 @@ export function agruparPorArtista<T extends FaixaParaAprender>(
      * (o canal de quem pôs o vídeo não é artista). Sem isto, o nome mostrado.
      */
     nomesDe?: (t: T) => readonly string[];
+    /** As chaves dos nomes que são só convidados nesta faixa (`LeituraDoArtista.convidados`). */
+    convidadosDe?: (t: T) => readonly string[];
   } = {},
 ): GrupoDeArtista<T>[] {
   const vocabulario = o.nomesDe ? null : aprenderVocabulario(faixas);
@@ -1256,11 +1263,14 @@ export function agruparPorArtista<T extends FaixaParaAprender>(
       const lidos = artistasDoNome(mostrado, vocabulario!);
       nomes = lidos.length ? lidos.slice(0, 6) : [mostrado];
     }
+    const convidados = o.convidadosDe?.(faixa) ?? [];
     for (const nome of nomes) {
       const chave = chaveDeGrupo(nome);
+      const principal = convidados.includes(chave) ? 0 : 1;
       const grupo = grupos.get(chave);
-      if (grupo) { if (grupo.faixas[grupo.faixas.length - 1] !== faixa) grupo.faixas.push(faixa); }
-      else grupos.set(chave, { nome, chave, faixas: [faixa] });
+      if (grupo) {
+        if (grupo.faixas[grupo.faixas.length - 1] !== faixa) { grupo.faixas.push(faixa); grupo.principais += principal; }
+      } else grupos.set(chave, { nome, chave, faixas: [faixa], principais: principal });
     }
   }
 
@@ -1471,6 +1481,12 @@ export type LeituraDoArtista = {
   origem: OrigemDoArtista;
   /** Se conta como artista. `false`: mostra-se, mas não entra nas contas. */
   conta: boolean;
+  /**
+   * As chaves dos nomes que só são CONVIDADOS nesta faixa (7/12): os que não vêm do
+   * artista dela, mas do título ou dos artistas do vídeo ("(feat. X)"). Um artista
+   * que só aparece assim na biblioteca não tem cartão nos Artists.
+   */
+  convidados: string[];
 };
 
 export type FaixaParaLer = FaixaParaAprender & { sourceId?: string };
@@ -1520,7 +1536,7 @@ export function criarLeitorDeArtistas(
   o: { artistaDoCatalogo?: ArtistaDoCatalogo; vocabulario?: Vocabulario } = {},
 ): (t: FaixaParaLer) => LeituraDoArtista {
   const vocabulario = o.vocabulario ?? aprenderVocabulario(faixas);
-  type Base = { mostrado: string; nomes: string[]; origem: OrigemDoArtista };
+  type Base = { mostrado: string; nomes: string[]; origem: OrigemDoArtista; convidados: Set<string> };
   const bases = new Map<string, Base>();
   const chaveDaLeitura = (t: FaixaParaLer) => `${t.source ?? 'youtube'}|${t.sourceId ?? ''}|${t.title}|${t.artist ?? ''}`;
 
@@ -1544,7 +1560,11 @@ export function criarLeitorDeArtistas(
       origem = 'titulo';
     }
     nomes = nomes.slice(0, 6);
-    const b = { mostrado, nomes, origem };
+    // Os convidados: quem está num "(feat. X)", "ft. X" ou "with X" do título, e não é
+    // o primeiro. Uma lista antes do traço ("Future, Juice WRLD - Jet Lag") é de todos.
+    const doTitulo = new Set(convidadosDoTitulo(t.title ?? '').flatMap((n) => [chaveDeGrupo(n), chaveDeGrupo(canonizar(n, vocabulario) ?? n)]));
+    const convidados = new Set(nomes.slice(1).map(chaveDeGrupo).filter((c) => doTitulo.has(c)));
+    const b = { mostrado, nomes, origem, convidados };
     bases.set(k, b);
     return b;
   };
@@ -1554,12 +1574,22 @@ export function criarLeitorDeArtistas(
   type Canal = { titulos: Set<string>; deOutros: boolean };
   const canais = new Map<string, Canal>();
   const confirmar = (nome: string) => { const k = chaveDeGrupo(nome); if (k) confirmados.add(k); };
+  // Os nomes que uma fonte que não é o título confirma (7/12): a API de outra fonte,
+  // um canal oficial, o YouTube Music ou o catálogo. E os títulos de cada faixa, para
+  // saber quando um "artista" lido do título é, afinal, o nome de uma música.
+  const fortes = new Map<string, string>();
+  const tornarForte = (nome: string) => { const kf = chaveDeGrupo(nome); if (kf && !fortes.has(kf)) fortes.set(kf, nome); };
+  const titulos = new Map<string, number>();
+  const tituloDe = (t: FaixaParaLer) => chaveDeGrupo(tituloDaFaixa(t, vocabulario));
   for (const t of faixas) {
     const b = base(t);
     if (b.origem !== 'canal' && b.origem !== 'nenhuma') b.nomes.forEach(confirmar);
+    if (b.origem === 'fonte' || b.origem === 'oficial' || b.origem === 'video') b.nomes.forEach(tornarForte);
+    const kt = tituloDe(t);
+    if (kt) titulos.set(kt, (titulos.get(kt) ?? 0) + 1);
     for (const n of convidadosDoTitulo(t.title ?? '')) confirmar(canonizar(n, vocabulario) ?? n);
     const doCatalogo = o.artistaDoCatalogo?.(t);
-    if (doCatalogo) artistasDoNome(doCatalogo, vocabulario).forEach(confirmar);
+    if (doCatalogo) artistasDoNome(doCatalogo, vocabulario).forEach((n) => { confirmar(n); tornarForte(n); });
     if ((t.source && t.source !== 'youtube') || !t.artist) continue;
     const kc = chaveDeGrupo(artistaPrincipal(t.artist));
     if (!kc) continue;
@@ -1594,8 +1624,27 @@ export function criarLeitorDeArtistas(
   };
 
   const leituras = new Map<string, LeituraDoArtista>();
-  const comChaves = (nomes: string[], origem: OrigemDoArtista, conta: boolean): LeituraDoArtista =>
-    ({ nomes, chaves: nomes.map(chaveDeGrupo), origem, conta });
+  const comChaves = (nomes: string[], origem: OrigemDoArtista, conta: boolean, convidados?: ReadonlySet<string>): LeituraDoArtista => {
+    const chaves = nomes.map(chaveDeGrupo);
+    // O primeiro nunca é convidado: é de quem é a faixa.
+    return { nomes, chaves, origem, conta, convidados: convidados ? chaves.filter((c, i) => i > 0 && convidados.has(c)) : [] };
+  };
+
+  /**
+   * O "artista" lido do título que é o nome de OUTRA música da biblioteca, sem nada
+   * forte que o confirme (7/12, "songs show up in the artists tab"): um título ao
+   * contrário ("Blinding Lights - The Weeknd", num canal de letras) dava o cartão
+   * "Blinding Lights". Se o outro lado do traço é um artista confirmado, é ele;
+   * senão, a faixa fica sem cartão.
+   */
+  const musicaLidaComoArtista = (t: FaixaParaLer, b: Base): LeituraDoArtista | null => {
+    const k0 = b.nomes.length ? chaveDeGrupo(b.nomes[0]!) : '';
+    if (!k0 || fortes.has(k0)) return null;
+    const proprio = tituloDe(t);
+    if ((titulos.get(k0) ?? 0) - (proprio === k0 ? 1 : 0) <= 0) return null;
+    const certo = proprio ? fortes.get(proprio) : undefined;
+    return certo ? comChaves([certo], 'titulo', true) : comChaves(b.nomes, 'titulo', false, b.convidados);
+  };
 
   return (t: FaixaParaLer): LeituraDoArtista => {
     const k = chaveDaLeitura(t);
@@ -1607,16 +1656,16 @@ export function criarLeitorDeArtistas(
       const doCatalogo = o.artistaDoCatalogo?.(t);
       leitura = doCatalogo ? comChaves(artistasDoNome(doCatalogo, vocabulario).slice(0, 6), 'catalogo', true) : comChaves([], 'nenhuma', false);
     } else if (b.origem !== 'canal') {
-      leitura = comChaves(b.nomes, b.origem, true);
+      leitura = (b.origem === 'titulo' ? musicaLidaComoArtista(t, b) : null) ?? comChaves(b.nomes, b.origem, true, b.convidados);
     } else {
       const certos = b.nomes.filter((n) => confirmados.has(chaveDeGrupo(n)) || confirmadoPeloCatalogo(n));
       const doCatalogo = o.artistaDoCatalogo?.(t);
       const colado = certos.length ? null : confirmadoColadoNoTitulo(t.title ?? '');
-      if (certos.length) leitura = comChaves(certos, 'canal', true);
+      if (certos.length) leitura = comChaves(certos, 'canal', true, b.convidados);
       else if (colado) leitura = comChaves([colado], 'titulo', true);
-      else if (t.artist && canalEDoArtista(t.artist)) leitura = comChaves(b.nomes, 'canal', true);
+      else if (t.artist && canalEDoArtista(t.artist)) leitura = comChaves(b.nomes, 'canal', true, b.convidados);
       else if (doCatalogo) leitura = comChaves(artistasDoNome(doCatalogo, vocabulario).slice(0, 6), 'catalogo', true);
-      else leitura = comChaves(b.nomes, 'canal', false);
+      else leitura = comChaves(b.nomes, 'canal', false, b.convidados);
     }
     leituras.set(k, leitura);
     return leitura;

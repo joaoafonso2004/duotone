@@ -186,6 +186,12 @@ export function anoDoCatalogoDe(faixa: Track): number | null {
   return typeof ano === 'number' && ano > 0 ? ano : null;
 }
 
+/** O álbum da faixa: o do catálogo, ou o que veio com ela, ou `null` (7/12, ordenar por álbum). */
+export function albumDaFaixa(faixa: Track): string | null {
+  const a = achadoDe(faixa)?.album ?? faixa.album;
+  return typeof a === 'string' && a.trim() ? a.trim() : null;
+}
+
 /** O artista que o catálogo deu à faixa, ou `null` (3/12, o leitor dos artistas que contam). */
 export function artistaDoCatalogoDe(faixa: Track): string | null {
   return achadoDe(faixa)?.artista || null;
