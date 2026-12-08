@@ -169,7 +169,7 @@ console.log('\no iPhone');
 caso('o módulo é opcional e o botão só aparece com ele e com rede', () => {
   assert.match(ler('modules/duotone-escuta/index.ts'), /requireOptionalNativeModule<Nativo>\('DuotoneEscuta'\)/);
   assert.match(ler('src/state/reconhecerMusica.ts'), /return haEscuta\(\) && !useConnectivity\.getState\(\)\.offline;/);
-  assert.match(ler('src/screens/SearchScreen.tsx'), /\) : podeReconhecer\(\) \? \(/);
+  assert.match(ler('src/screens/SearchScreen.tsx'), /<View style=\{styles\.direitaDaHome\}>\s*\{podeReconhecer\(\) \? \(/);
   assert.match(ler('app.json'), /"NSMicrophoneUsageDescription": "Duotone listens for a few seconds to find the song playing around you\."/);
 });
 caso('a sessão de áudio volta à de antes, e os auscultadores Bluetooth não passam a microfone', () => {

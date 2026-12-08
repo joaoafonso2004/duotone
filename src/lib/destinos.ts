@@ -101,7 +101,8 @@ const NO_PC: Tabela<RotaDoPc> = {
 const NO_IPHONE: Tabela<RotaDoIphone> = {
   inicio: () => ({ onde: 'separador', ecra: 'Search' }),
   gostadas: () => ({ onde: 'separador', ecra: 'Songs' }),
-  artistas: () => ({ onde: 'separador', ecra: 'Artists' }),
+  // Os artistas vivem na Library desde 8/12 (o separador deles é o Discover).
+  artistas: () => ({ onde: 'separador', ecra: 'Playlists', params: { screen: 'Playlists', params: { ficha: 'artistas' } } }),
   playlists: () => ({ onde: 'separador', ecra: 'Playlists' }),
   social: () => ({ onde: 'separador', ecra: 'Social' }),
   perfil: (d) => (d.userId ? { onde: 'pilha', ecra: 'FriendProfile', params: { userId: d.userId } } : { onde: 'separador', ecra: 'Profile' }),

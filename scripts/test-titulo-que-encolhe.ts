@@ -91,7 +91,8 @@ caso('a capa fica descoberta no topo em iPhones com e sem recorte', () => {
 
 caso('o Screen usa a geometria e os ecrãs principais encolhem', () => {
   assert.match(readFileSync('src/components/Screen.tsx', 'utf8'), /geometriaDoTitulo/);
-  for (const f of ['SongsScreen', 'ArtistsScreen', 'PlaylistsScreen', 'SearchScreen', 'SettingsScreen',
+  // Os artistas vivem na Library desde 8/12 (ArtistsScreen é a lista dela, com o `cab` das Playlists).
+  for (const f of ['SongsScreen', 'PlaylistsScreen', 'SearchScreen', 'SettingsScreen',
     'PlaylistDetailScreen', 'LibraryGroupScreen', 'SocialScreen', 'ImportYouTubeScreen'])
     assert.match(readFileSync(`src/screens/${f}.tsx`, 'utf8'), /useCabecalhoQueEncolhe/, `${f} não liga o scroll`);
 });
@@ -116,7 +117,7 @@ caso('a barra das páginas com capa é opaca, com a cor da página (29/11)', () 
 caso('a Home sem o ↻: atualiza-se a puxar (29/11, E17)', () => {
   const home = readFileSync('src/screens/SearchScreen.tsx', 'utf8');
   assert.doesNotMatch(home, /accessibilityLabel="Refresh recommendations"/);
-  assert.match(home, /right=\{<BotaoDasMensagens /);
+  assert.match(home, /right=\{\s*<View style=\{styles\.direitaDaHome\}>[\s\S]*?<BotaoDasMensagens /, 'as conversas ficam à direita, com o ouvido e a lupa (8/12)');
   assert.match(home, /refreshControl=\{puxar\}/, 'o puxar continua');
 });
 

@@ -110,8 +110,8 @@ caso('as Definições estão à vista no perfil, e não no "⋯"', () => {
 });
 
 console.log('\nícones e rótulos (N3, N6, N9, T8)');
-caso('Artists usa o microfone nos dois lados', () => {
-  assert.match(ler('src/navigation/BarraDeSeparadores.tsx'), /Artists: ICONES\.artistas/);
+caso('Artists usa o microfone nos dois lados (no iPhone, o separador é o Discover desde 8/12)', () => {
+  assert.match(ler('src/navigation/BarraDeSeparadores.tsx'), /Discover: ICONES\.descobrir/);
   assert.match(ler('src/desktop/rotas.ts'), /icon: `\$\{ICONES\.artistas\}-outline`/);
 });
 caso('o coração nos dois lados; "Songs" no separador do iPhone, "Liked Songs" na lateral do PC (N1/N2, 1/11; o separador a 28/11)', () => {

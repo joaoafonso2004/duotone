@@ -66,6 +66,11 @@ function faixasDe(l: Lancamento): Promise<Track[]> {
   return pedido;
 }
 
+/** As músicas de um lançamento, para a carta do Discover que está à frente (8/12). Guardadas na sessão. */
+export function faixasDoLancamento(l: Lancamento): Promise<Track[]> {
+  return faixasDe(l);
+}
+
 /**
  * A música de um lançamento novo para este lote, ou `null`. `podeEntrar` é o
  * crivo do Radio (fila, ouvidas há pouco, memória de 30 dias, "não me

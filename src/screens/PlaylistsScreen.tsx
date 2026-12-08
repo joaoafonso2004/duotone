@@ -9,6 +9,7 @@ import {
   Animated,
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -26,6 +27,12 @@ import {
 import { metaDaPlaylist } from '../lib/playlistColaborativa';
 import { ArtworkCollage } from '../components/ArtworkCollage';
 import { PastaDosAlbuns } from '../components/PastaDosAlbuns';
+import { Ficha } from '../components/FichasDaHome';
+import { Input } from '../components/Input';
+import { FICHAS_DA_BIBLIOTECA, type FichaDaBiblioteca } from '../lib/fichasDaBiblioteca';
+import { FRASES_DOS_ALBUNS } from '../lib/albunsGuardados';
+import { ArtistasDaBiblioteca } from './ArtistsScreen';
+import { GrelhaDosAlbuns } from './AlbunsGuardadosScreen';
 import { PastaDePlaylists, QuadradoDaPasta } from '../components/PastaDePlaylists';
 import {
   FRASES_DAS_PASTAS, grelhaComPastas, limparNomeDaPasta, nomeDePastaNova, nomesDasPastas, playlistsDaPasta, type ItemDaGrelha,
@@ -84,6 +91,22 @@ export function PlaylistsScreen() {
   // playlists dela, empurrado por cima das Playlists.
   const route = useRoute<any>();
   const pastaAberta = route.name === 'PastaDePlaylists' ? route.params?.nome ?? null : null;
+  // A Library (8/12): Playlists · Artists · Albums. Os artistas vivem aqui desde que
+  // o separador deles passou a ser o Discover; um destino "artistas" abre nesta ficha.
+  const [ficha, setFicha] = useState<FichaDaBiblioteca>('playlists');
+  const fichaPedida: FichaDaBiblioteca | undefined = route.params?.ficha;
+  useEffect(() => { if (fichaPedida && !pastaAberta) setFicha(fichaPedida); }, [fichaPedida, pastaAberta]);
+  const [procurarArtistas, setProcurarArtistas] = useState(false);
+  const [procura, setProcura] = useState('');
+  const [nArtistas, setNArtistas] = useState(0);
+  const naRaiz = !pastaAberta;
+  const escolherFicha = (f: FichaDaBiblioteca) => {
+    if (f === ficha) return;
+    setFicha(f);
+    setProcurarArtistas(false);
+    setProcura('');
+    cab.repor();
+  };
   const insets = useSafeAreaInsets();
   // A barra dos separadores MEDIDA (auditoria 1.3), não um 49 à mão.
   const separadores = useAlturaDosSeparadores();
@@ -332,11 +355,32 @@ export function PlaylistsScreen() {
   return (
     <Screen
       encolhe={cab}
-      title={pastaAberta ?? 'Playlists'}
+      title={pastaAberta ?? 'Library'}
       subtitle={pastaAberta ? FRASES_DAS_PASTAS.quantas(celulas.length)
+        : ficha === 'artistas' ? (nArtistas ? `${nArtistas} ${nArtistas === 1 ? 'artist' : 'artists'}` : undefined)
+        : ficha === 'albuns' ? FRASES_DOS_ALBUNS.guardados(albuns.length)
         : loading?'Loading…':loadError?undefined:`${playlists.length} ${playlists.length === 1 ? 'playlist' : 'playlists'}`}
       onBack={pastaAberta ? voltar : undefined}
-      right={offline || pastaAberta ? undefined :
+      fixo={naRaiz ? (
+        <View style={styles.fichas}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.filaDasFichas}>
+            {FICHAS_DA_BIBLIOTECA.map((f) => <Ficha key={f.id} rotulo={f.rotulo} on={ficha === f.id} aoTocar={() => escolherFicha(f.id)} />)}
+          </ScrollView>
+          {ficha === 'artistas' && procurarArtistas ? (
+            <View style={styles.procura}>
+              <Input icon="search" placeholder="Search artists" autoFocus value={procura} onChangeText={setProcura} onClear={() => setProcura('')} />
+            </View>
+          ) : null}
+        </View>
+      ) : undefined}
+      right={naRaiz && ficha === 'artistas' ? (nArtistas ?
+        <Pressable accessibilityRole="button" accessibilityLabel={procurarArtistas ? 'Close search' : 'Search artists'} hitSlop={10}
+          style={{ marginBottom: 4 }}
+          onPress={() => { setProcurarArtistas(!procurarArtistas); if (procurarArtistas) setProcura(''); }}>
+          <Ionicons name={procurarArtistas ? 'close' : 'search-outline'} size={26} color={colors.text} />
+        </Pressable> : undefined)
+        : naRaiz && ficha === 'albuns' ? undefined
+        : offline || pastaAberta ? undefined :
         <Pressable
           hitSlop={10}
           onPress={() => setAddMenuOpen(true)}
@@ -347,6 +391,11 @@ export function PlaylistsScreen() {
       }
     >
 
+      {naRaiz && ficha === 'artistas' ? (
+        <ArtistasDaBiblioteca cab={cab} topo={topo} procura={procura} aoContar={setNArtistas} />
+      ) : naRaiz && ficha === 'albuns' ? (
+        <GrelhaDosAlbuns cab={cab} topo={topo} />
+      ) : <>
       {/* O cabeçalho flutua por cima (3/10): tudo o que não é a lista começa
           por baixo dele. */}
       {(loading || semNadaNaGrelha) && <View style={{ height: cab.espaco }} />}
@@ -463,6 +512,7 @@ export function PlaylistsScreen() {
           }}
         />
       )}
+      </>}
 
       {/* O toque longo (e o •••), 28/9: tocar sem abrir, partilhar, editar o
           nome e a ordem juntos (o Rename passou a ser o Edit) e apagar. Com o
@@ -655,6 +705,10 @@ function descricaoDosDownloads(n: number): string {
 }
 
 const styles = StyleSheet.create({
+  // As fichas da Library (8/12), presas por baixo do título como a pesquisa da Home.
+  fichas: { paddingBottom: spacing.sm },
+  filaDasFichas: { gap: spacing.sm, paddingHorizontal: spacing.xl, alignItems: 'center' },
+  procura: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
   semRede: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.xl, paddingBottom: spacing.md },
   downloads: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,

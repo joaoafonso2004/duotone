@@ -23,7 +23,7 @@ import { botaoEscolhido, rotasComBotao, selecaoDoVidro, SIMBOLOS_DOS_SEPARADORES
 const ICONES_DOS_SEPARADORES: Record<string, keyof typeof Ionicons.glyphMap> = {
   Search: 'home',
   Songs: ICONES.gostadas,
-  Artists: ICONES.artistas,
+  Discover: ICONES.descobrir,
   Playlists: ICONES.playlists,
   Profile: ICONES.perfil,
 };
@@ -40,7 +40,7 @@ const ICONES_DOS_SEPARADORES: Record<string, keyof typeof Ionicons.glyphMap> = {
  * do nome, e o "Artists" ficava empurrado para a direita do meio. A página continua
  * a chamar-se "Liked Songs", e a lateral do PC também.
  */
-const NOMES_DOS_SEPARADORES: Record<string, string> = { Search: 'Home', Songs: 'Songs' };
+const NOMES_DOS_SEPARADORES: Record<string, string> = { Search: 'Home', Songs: 'Songs', Playlists: 'Library' };
 
 const TAMANHO = 24;
 

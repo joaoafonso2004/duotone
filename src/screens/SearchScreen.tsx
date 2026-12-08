@@ -35,7 +35,6 @@ import { YtPlaylistRecommendationSheet } from '../components/YtPlaylistRecommend
 import { ORDEM_DAS_PRATELEIRAS, temRecomendacoes, useRecomendacoes, type NomeDaPrateleira } from '../state/recomendacoes';
 import { useRecentes } from '../state/recentes';
 import { entrarPeloQuadrado } from '../state/vooDoQuadrado';
-import { useMisturaDoDia } from '../state/misturaDoDia';
 import { capasDaFila, chaveDoRecente, comCapasDaPlaylist, recentesParaMostrar, type Recente } from '../lib/recentes';
 import { usePlaylists } from '../state/playlists';
 import { Toque } from '../components/Toque';
@@ -51,10 +50,8 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { useSaved } from '../state/saved';
 import { EmptyState } from '../components/EmptyState';
 import { SkeletonDeFaixas, SkeletonDePrateleira } from '../components/Skeleton';
-import { AmigosAOuvir } from '../components/AmigosAOuvir';
-import { CartaoDaMisturaDoDia } from '../components/CartaoDaMisturaDoDia';
-import { CartaoDoAno } from '../components/CartaoDoAno';
-import { useAnoNaHome } from '../components/HistoriaDoAno';
+import { FeitoParaHoje } from '../components/FeitoParaHoje';
+import { FichasDaHome, type FichaDaHome } from '../components/FichasDaHome';
 import { BotaoDoRefrao } from '../components/BotaoDoRefrao';
 import { NovosLancamentos } from '../components/NovosLancamentos';
 import { legendaDoLancamento } from '../lib/novosLancamentos';
@@ -108,6 +105,15 @@ function paginasDe<T>(lista: readonly T[], n: number): T[][] {
   for (let i = 0; i < lista.length; i += n) saida.push(lista.slice(i, i + n));
   return saida;
 }
+
+/** A Home A (8/12): o que sobe para a primeira linha e o Jump back in, fora da lista de baixo. */
+const NA_PRIMEIRA_LINHA = new Set<SecaoDaHome>(['voltar', 'misturaDoDia', 'descobrir', 'lancamentos']);
+/** A ficha Mixes: as misturas (a Daily mix e o Discover daily vão na primeira linha). */
+const DAS_MISTURAS = new Set<SecaoDaHome>(['estilos', 'radios', 'generos', 'decadas', 'playlists']);
+/** A ficha New: os lançamentos dos teus artistas (a prateleira inteira) e os Rare finds. */
+const DO_NOVO = new Set<SecaoDaHome>(['lancamentos', 'raros']);
+/** Os atalhos do Jump back in na Home A: quatro, duas linhas. */
+const ATALHOS_NA_HOME = 4;
 
 export function SearchScreen() {
   // A1 (28/11, análise do iPhone): com o leitor aberto por cima, esta página não
@@ -215,6 +221,10 @@ export function SearchScreen() {
   
   // Search focus state
   const [isFocused, setIsFocused] = useState(false);
+  // A Home A (8/12): a pesquisa é uma lupa no topo, e o campo só aparece depois de
+  // lhe tocar; até lá, por baixo do título ficam as fichas (All, Your 2026, Mixes, New).
+  const [pesquisaAberta, setPesquisaAberta] = useState(false);
+  const [ficha, setFicha] = useState<FichaDaHome>('tudo');
   // "What's playing?" (7/12, state/reconhecerMusica.ts): o ouvido ao lado da pesquisa.
   const [aReconhecer, setAReconhecer] = useState(false);
 
@@ -253,9 +263,18 @@ export function SearchScreen() {
     })),
   ]).map((r) => comCapasDaPlaylist(r, playlists)), [recentes, atalhos, playlists]);
   const secoesDaHome = useAparencia(useShallow((s) => secoesVisiveis(s)));
-  const temMisturaDoDia = useMisturaDoDia((s) => !(s.estado === 'vazio' || (s.estado === 'pronto' && s.faixas.length === 0)));
-  // "Your 2026" (3/12/2026): na época, um cartão por cima da Daily mix.
-  const temAno = useAnoNaHome((s) => s.ano !== null);
+  // A Home A (8/12, `docs/home-direta-maquete.html`): a Daily mix, o Discover daily e
+  // os lançamentos sobem para a primeira linha ("Made for you today", capas grandes),
+  // o Jump back in vem a seguir com quatro, e o resto fica pela ordem do Customise.
+  // As fichas filtram: Mixes (as misturas) e New (os lançamentos e os Rare finds).
+  const oQueHoje = useMemo(() => ({
+    misturaDoDia: secoesDaHome.includes('misturaDoDia') && ficha !== 'novo',
+    descobrir: secoesDaHome.includes('descobrir') && ficha !== 'novo',
+    lancamentos: secoesDaHome.includes('lancamentos') && ficha === 'tudo',
+  }), [secoesDaHome, ficha]);
+  const secoesAbaixo = useMemo(() => secoesDaHome.filter((s) => (
+    ficha === 'tudo' ? !NA_PRIMEIRA_LINHA.has(s) : ficha === 'misturas' ? DAS_MISTURAS.has(s) : DO_NOVO.has(s)
+  )), [secoesDaHome, ficha]);
   // O mesmo `destinoDoRecente` do "Jump back in" do PC (lib/destinos.ts).
   // Entrar pelo quadrado (24/11): o que abre uma página da pilha abre a partir da
   // capa do atalho; as Liked Songs são um separador e mudam como sempre.
@@ -653,7 +672,8 @@ export function SearchScreen() {
             <Text accessibilityRole="header" style={styles.sectionTitle}>Jump back in</Text>
           </View>
           <View style={[styles.atalhos, { marginTop: spacing.sm }]}>
-            {paraVoltar.map((r) => (
+            {/* Quatro na Home A (8/12): desce para depois da primeira linha e encolhe. */}
+            {paraVoltar.slice(0, ATALHOS_NA_HOME).map((r) => (
               <Toque
                 key={r.chave}
                 acende
@@ -693,22 +713,9 @@ export function SearchScreen() {
           </View>
         </View>
       );
-      // A Daily mix: a lista que se toca sem escolher nada. Em destaque (3/10):
-      // a capa grande e os artistas dela. Some quando não há mix. Sem título
-      // por cima (4/10): o cartão já diz "Your Daily mix".
-      case 'misturaDoDia': return (
-        <View style={{ paddingHorizontal: spacing.xl, marginTop: temMisturaDoDia || temAno ? spacing.xl : 0 }}>
-          {/* "Your 2026" (3/12/2026): depois de aparecer uma vez, a story fica aqui, por cima da Daily mix. */}
-          <CartaoDoAno style={temMisturaDoDia ? { marginBottom: spacing.md } : undefined} />
-          <CartaoDaMisturaDoDia
-            destaque
-            aoAbrir={(capa) => entrarPeloQuadrado(capa?.no ?? null, {
-              capas: [capa?.uri], raio: radii.md, destino: 'titulo',
-              navegar: (voo) => navigation.navigate('Prateleira', { titulo: 'Daily mix', fonte: { tipo: 'doDia' }, ...(voo ? { voo } : {}) }),
-            })}
-          />
-        </View>
-      );
+      // A Daily mix: desde 8/12 (a Home A) é uma capa da primeira linha
+      // (`FeitoParaHoje`), e o "Your 2026" uma ficha do topo (`FichasDaHome`).
+      case 'misturaDoDia': return null;
       // Os novos lançamentos dos teus artistas (10/10): mudam todos os dias. Um
       // álbum abre a mesma folha dos álbuns da página do artista.
       // Um álbum abre numa página (26/11, item 15 do plano de melhorias), e não numa folha.
@@ -803,7 +810,11 @@ export function SearchScreen() {
       encolhe={cab}
       // O campo de pesquisa vive no cabeçalho (3/10): fica preso por baixo da
       // barra compacta e não perde o foco quando a lista por baixo muda.
-      fixo={
+      fixo={!pesquisaAberta && !isFocused && query.length === 0 ? (
+        <View style={styles.controls}>
+          <FichasDaHome valor={ficha} aoEscolher={(f) => { setFicha(f); topoDaPagina.current?.scrollTo?.({ y: 0, animated: false }); }} />
+        </View>
+      ) : (
         <View style={styles.controls}>
           {/* "Cancel" enquanto se pesquisa, como em qualquer pesquisa do iOS
               (16/10, I5 de docs/ui-seguinte.html): fecha o teclado, limpa e
@@ -817,7 +828,8 @@ export function SearchScreen() {
                 onChangeText={setQuery}
                 onClear={() => setQuery('')}
                 onFocus={() => setIsFocused(true)}
-                onBlur={() => setIsFocused(false)}
+                onBlur={() => { setIsFocused(false); if (!query.trim()) setPesquisaAberta(false); }}
+                autoFocus={pesquisaAberta}
                 autoCapitalize="none"
                 autoCorrect={false}
                 returnKeyType="search"
@@ -831,22 +843,11 @@ export function SearchScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Cancel search"
                   hitSlop={10}
-                  onPress={() => { hapticSelection(); Keyboard.dismiss(); setQuery(''); setIsFocused(false); }}
+                  onPress={() => { hapticSelection(); Keyboard.dismiss(); setQuery(''); setIsFocused(false); setPesquisaAberta(false); }}
                 >
                   <Text style={[type.body, { color: corDoTema }]}>Cancel</Text>
                 </Pressable>
               </EntradaPelaDireita>
-            ) : podeReconhecer() ? (
-              // Ouvir a música que toca à volta (7/12): só com o módulo do microfone e com rede.
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Find the song playing around you"
-                hitSlop={10}
-                onPress={() => { hapticSelection(); setAReconhecer(true); }}
-                style={({ pressed }) => [styles.botaoDeOuvir, pressed && { opacity: 0.5 }]}
-              >
-                <Ionicons name="ear-outline" size={22} color={colors.text} />
-              </Pressable>
             ) : null}
           </View>
           {query.trim().length >= 2 ? (
@@ -857,10 +858,36 @@ export function SearchScreen() {
               valor={tipo} aoEscolher={setTipo} />
           ) : null}
         </View>
-      }
+      )}
       // Só as mensagens (29/11, E17 da análise do iPhone, o João): o ↻ que estava ao
       // lado fazia o mesmo que puxar a Home para baixo (`puxar`, as recomendações e o Social).
-      right={<BotaoDasMensagens onPress={() => irPara({ tipo: 'social' })} />}>
+      // A Home A (8/12): a lupa abre o campo; o ouvido (7/12) veio do lado do campo.
+      right={
+        <View style={styles.direitaDaHome}>
+          {podeReconhecer() ? (
+            // Ouvir a música que toca à volta (7/12): só com o módulo do microfone e com rede.
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Find the song playing around you"
+              hitSlop={6}
+              onPress={() => { hapticSelection(); setAReconhecer(true); }}
+              style={({ pressed }) => [styles.botaoDeOuvir, pressed && { opacity: 0.5 }]}
+            >
+              <Ionicons name="ear-outline" size={22} color={colors.text} />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Search"
+            hitSlop={6}
+            onPress={() => { hapticSelection(); setPesquisaAberta(true); }}
+            style={({ pressed }) => [styles.botaoDeOuvir, pressed && { opacity: 0.5 }]}
+          >
+            <Ionicons name="search" size={22} color={colors.text} />
+          </Pressable>
+          <BotaoDasMensagens onPress={() => irPara({ tipo: 'social' })} />
+        </View>
+      }>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
@@ -892,7 +919,10 @@ export function SearchScreen() {
                   comeca onde sempre comecou -- e por isso que isto pode viver
                   no sitio mais caro do ecra sem custar nada nos dias em que
                   nao ha ninguem online. */}
-              <AmigosAOuvir />
+              {/* Os amigos a ouvir saíram do topo (8/12, a Home A): o João escolhe
+                  na maquete de 8/12 (docs/amigos-e-letra-maquete.html) onde voltam. */}
+              {ficha === 'tudo' || ficha === 'misturas' ? <FeitoParaHoje mostrar={oQueHoje} /> : null}
+              {ficha === 'tudo' && secoesDaHome.includes('voltar') ? blocoDaHome('voltar') : null}
               {/* A grelha de atalhos, a cabeca da pagina.
                   ------------------------------------------------------------
                   Sao os mesmos mixes que estao nas prateleiras la em baixo, e a
@@ -904,7 +934,7 @@ export function SearchScreen() {
                   So aparece com mixes: uma grelha com um quadrado sozinho nao e
                   uma grelha, e no primeiro dia de uma conta nova nao ha mixes
                   nenhuns. */}
-              {secoesDaHome.map((secao) => <React.Fragment key={secao}>{blocoDaHome(secao)}</React.Fragment>)}
+              {secoesAbaixo.map((secao) => <React.Fragment key={secao}>{blocoDaHome(secao)}</React.Fragment>)}
               {/* O vazio deixa de ser so uma frase.
                   ------------------------------------------------------------
                   Dizia "comeca a ouvir musica" a quem acabou de instalar a
@@ -1243,6 +1273,7 @@ const styles = StyleSheet.create({
   linhaDaPesquisa: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   // O ouvido (7/12): o alvo de toque mínimo do iOS, à altura da caixa.
   botaoDeOuvir: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  direitaDaHome: { flexDirection: 'row', alignItems: 'center' },
   controls: {
     paddingHorizontal: spacing.xl,
     gap: spacing.md,

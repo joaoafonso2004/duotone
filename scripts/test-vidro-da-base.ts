@@ -95,8 +95,9 @@ caso('a opacidade: um fundo escuro por baixo do vidro, nada a 0', () => {
   assert.equal(fundoDoVidro(Number.NaN), null);
 });
 caso('a barra do sistema: os botões sem o Social, e o escolhido pela chave', () => {
-  const rotas = ['Search', 'Songs', 'Artists', 'Playlists', 'Profile', 'Social'].map((name) => ({ key: `${name}-k`, name }));
-  assert.deepEqual(rotasComBotao(rotas).map((r) => r.name), ['Search', 'Songs', 'Artists', 'Playlists', 'Profile']);
+  // O Discover no lugar dos Artists (8/12).
+  const rotas = ['Search', 'Songs', 'Discover', 'Playlists', 'Profile', 'Social'].map((name) => ({ key: `${name}-k`, name }));
+  assert.deepEqual(rotasComBotao(rotas).map((r) => r.name), ['Search', 'Songs', 'Discover', 'Playlists', 'Profile']);
   assert.equal(botaoEscolhido(rotas, 3), 3);
   assert.equal(botaoEscolhido(rotas, 5), -1, 'no Social, nenhum');
   assert.equal(botaoEscolhido(rotas, 9), -1);

@@ -1,9 +1,9 @@
-import { useFocusEffect, useNavigation, useScrollToTop } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLibrary } from '../api/library';
 import { faixasEmCache, lerFaixas, ouvirFaixas } from '../lib/cacheDaBiblioteca';
@@ -15,8 +15,7 @@ import { getTopArtists } from '../api/plays';
 import { correspondeAPesquisa } from '../lib/searchText';
 import { getOrdemDosArtistas, getVistaDosArtistas, setOrdemDosArtistas, setVistaDosArtistas, type OrdemDosArtistas, type VistaDosArtistas } from '../lib/prefs';
 import { EmptyState } from '../components/EmptyState';
-import { Input } from '../components/Input';
-import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
+import type { CabecalhoQueEncolhe } from '../components/Screen';
 import { SkeletonDeArtistas } from '../components/Skeleton';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { colors, MINI_PLAYER_HEIGHT, spacing, type } from '../theme';
@@ -59,25 +58,30 @@ function ImagemDoArtista({ nome, capa, lado, aoSaber }: { nome: string; capa: st
     </View>
     : <View style={[styles.fallback, { width: lado, height: lado, borderRadius: lado / 2 }]}><Ionicons name="person" size={30} color={colors.textTertiary} /></View>;
 }
-export function ArtistsScreen() {
-  // Tocar no separador onde ja se esta volta ao topo (3/10, como no iOS).
-  const topo = useRef<any>(null);
-  useScrollToTop(topo);
-  const cab = useCabecalhoQueEncolhe();
+/**
+ * Os artistas da Library (8/12, `docs/sem-artists-maquete.html`): eram um separador
+ * (a grelha de fotos grandes e o "On repeat"), que passou a ser o Discover. Aqui
+ * são uma lista, com a foto redonda, o coração dos favoritos, All · Favourites e a
+ * ordem A–Z ou Most played. Um artista abre como antes: pela pesquisa da Home, por
+ * um nome numa música, ou por aqui.
+ */
+export function ArtistasDaBiblioteca({ cab, topo, procura, aoContar }: {
+  cab: CabecalhoQueEncolhe;
+  topo: React.RefObject<any>;
+  procura: string;
+  aoContar: (n: number) => void;
+}) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   // A barra dos separadores MEDIDA (auditoria 1.3), não um 49 à mão.
   const separadores = useAlturaDosSeparadores();
-  const { width } = useWindowDimensions();
   const userId = useAuth(s => s.session?.user.id);
   // O que o arranque já aqueceu (`hooks/useAquecerSeccoes.ts`): com a biblioteca
-  // na mão, os Artists abrem desenhados em vez de mostrarem o esqueleto para
+  // na mão, os artistas abrem desenhados em vez de mostrarem o esqueleto para
   // desenhar, um segundo depois, a mesma lista de sempre.
   const aquecidas = faixasEmCache(getLibrary);
   const [tracks, setTracks] = useState<Track[]>(aquecidas ?? []);
   const [loading, setLoading] = useState(!aquecidas);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
   const [ranking, setRanking] = useState<Map<string, number>>(new Map());
   const [order, setOrder] = useState<OrdemDosArtistas>('played_most');
   const choseOrder = useRef(false);
@@ -90,8 +94,7 @@ export function ArtistsScreen() {
     void getVistaDosArtistas().then(v => { if (alive && !escolheuVista.current) setVista(v); }).catch(() => {});
     return () => { alive = false; };
   }, []);
-  // O ranking vive FORA do foco: é uma RPC, e com o paginador basta deslizar
-  // por cima deste separador para o focar. A ordem de quem se ouve não muda
+  // O ranking vive FORA do foco: é uma RPC. A ordem de quem se ouve não muda
   // entre duas visitas à mesma página; a biblioteca muda, e é essa que recarrega.
   useEffect(() => {
     let alive = true;
@@ -105,15 +108,14 @@ export function ArtistsScreen() {
     let alive = true;
     if (!userId) { setTracks([]); setLoading(false); return; }
     // Pela cache: a biblioteca muda quando ELE a muda, e até lá duas visitas
-    // seguidas ao separador não são duas consultas ao Supabase.
+    // seguidas não são duas consultas ao Supabase.
     void lerFaixas(getLibrary).then(items => {
       if (!alive) return;
       setTracks(items); void garantirCatalogo(items);
     }).catch(() => {}).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [userId]));
-  // O que o aquecimento traz com a página já montada: pinta-se logo, em vez de
-  // esperar pelo foco (o navegador monta tudo no arranque).
+  // O que o aquecimento traz com a página já montada: pinta-se logo.
   useEffect(() => ouvirFaixas((leitor, items) => {
     if (leitor !== getLibrary || !userId) return;
     setTracks(items); setLoading(false); void garantirCatalogo(items);
@@ -131,13 +133,10 @@ export function ArtistsScreen() {
       artworkUrl: g.faixas.find(t => t.artworkUrl)?.artworkUrl ?? null, count: g.faixas.length,
     }));
   }, [tracks, catalogVersion, ranking, favoritos]);
+  useEffect(() => { aoContar(artists.length); }, [artists.length, aoContar]);
   // Memorizado: sem isto, cada tecla da pesquisa varria os 753 artistas outra vez.
-  const repeated = useMemo(
-    () => artists.filter(a => ranking.has(chaveDeArtista(a.name))).slice(0, 10),
-    [artists, ranking],
-  );
   const filtered = useMemo(() => {
-    const found = artists.filter(a => (vista === 'todos' || favoritos.has(a.chave)) && correspondeAPesquisa(searchQuery.trim(), a.name));
+    const found = artists.filter(a => (vista === 'todos' || favoritos.has(a.chave)) && correspondeAPesquisa(procura.trim(), a.name));
     if (order !== 'az') return found;
     // Alfabético continua a pôr os favoritos primeiro: favoritar é para os ter
     // à mão, e uma ordem que os ignorasse desfazia o gesto.
@@ -146,107 +145,84 @@ export function ArtistsScreen() {
       const fb = favoritos.has(b.chave) ? 0 : 1;
       return fa !== fb ? fa - fb : a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
     });
-  }, [artists, searchQuery, order, favoritos, vista]);
-  const cardWidth = (width - spacing.xl * 2 - 24) / 3;
-  // A cor da capa, como o resto dos corações (3/10): era o roxo antigo.
+  }, [artists, procura, order, favoritos, vista]);
+  // A cor da capa, como o resto dos corações (3/10).
   const corDoTema = useTheme((s) => s.destino.color);
   // Um lançamento novo que ainda não se foi ver (10/10, state/novosLancamentos.ts).
   const comNovidade = useNovosLancamentos((s) => s.comNovidade);
-  // A imagem que cada cartão está a mostrar: a página do artista abre com ela.
+  // A imagem que cada linha está a mostrar: a página do artista abre com ela.
   const imagens = useRef(new Map<string, string | null>()).current;
-  // O círculo de cada cartão: a página do artista abre a partir dele (24/11, entrar pelo quadrado).
+  // O círculo de cada linha: a página do artista abre a partir dele (24/11, entrar pelo quadrado).
   const circulos = useRef(new Map<string, View | null>()).current;
-  const renderArtist = (artist: ArtistGroup, shelf = false) => {
-    const side = shelf ? 86 : Math.min(120, cardWidth);
+  const renderArtist = (artist: ArtistGroup) => {
     const novidade = comNovidade.has(artist.chave);
+    const favorito = favoritos.has(artist.chave);
     return <Pressable accessibilityRole="button" accessibilityLabel={`${artist.name}, ${artist.count} songs${novidade ? ', new release' : ''}`}
       onPress={() => {
         const capa = imagens.get(artist.chave) ?? artist.artworkUrl;
-        entrarPeloQuadrado(circulos.get(`${shelf ? 's' : 'g'}:${artist.chave}`) ?? null, {
+        entrarPeloQuadrado(circulos.get(artist.chave) ?? null, {
           forma: 'circulo', capas: [capa], destino: 'larga',
           navegar: (voo) => navigation.navigate('LibraryGroup', { type: 'artist', name: artist.name, capa, ...(voo ? { voo } : {}) }),
         });
       }}
-      style={({ pressed }) => [styles.card, { width: shelf ? 94 : cardWidth, opacity: pressed ? 0.6 : 1 }]}>
-      <View ref={(v) => { circulos.set(`${shelf ? 's' : 'g'}:${artist.chave}`, v); }} collapsable={false}>
-        <ImagemDoArtista nome={artist.name} capa={artist.artworkUrl} lado={side} aoSaber={(imagem) => { imagens.set(artist.chave, imagem); }} />
+      style={({ pressed }) => [styles.linha, pressed && { opacity: 0.6 }]}>
+      <View ref={(v) => { circulos.set(artist.chave, v); }} collapsable={false}>
+        <ImagemDoArtista nome={artist.name} capa={artist.artworkUrl} lado={LADO_DA_FOTO} aoSaber={(imagem) => { imagens.set(artist.chave, imagem); }} />
+        {novidade && <View pointerEvents="none" style={[styles.pontoNovo, { backgroundColor: corDoTema }]} />}
       </View>
-      {novidade && <View pointerEvents="none" style={[styles.pontoNovo, { backgroundColor: corDoTema, left: ((shelf ? 94 : cardWidth) - side) / 2 + side * 0.08 }]} />}
-      {/* Na prateleira de cima não: são círculos de 86 e já dizem quem se
-          ouve mais. A estrela vive na grelha, que é a lista toda. */}
-      {!shelf && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: favoritos.has(artist.chave) }}
-          accessibilityLabel={favoritos.has(artist.chave) ? `Unfavourite ${artist.name}` : `Favourite ${artist.name}`}
-          hitSlop={8}
-          onPress={() => { hapticSelection(); alternarFavorito(artist.chave); }}
-          style={[styles.estrela, { left: (cardWidth + side) / 2 - 30 }]}>
-          {/* O MESMO coração das músicas (como no PC, 20/9): guardar é um
-              gesto só em toda a app. Era uma estrela roxa. */}
-          <Ionicons name={favoritos.has(artist.chave) ? 'heart' : 'heart-outline'} size={15}
-            color={favoritos.has(artist.chave) ? corDoTema : colors.textSecondary} />
-        </Pressable>
-      )}
-      <Text numberOfLines={2} style={styles.name}>{artist.name}</Text>
-      {!shelf && <Text style={type.caption}>{artist.count} {artist.count === 1 ? 'song' : 'songs'}</Text>}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={styles.name}>{artist.name}</Text>
+        <Text numberOfLines={1} style={type.caption}>{artist.count} {artist.count === 1 ? 'song' : 'songs'}</Text>
+      </View>
+      {/* O MESMO coração das músicas (como no PC, 20/9): guardar é um gesto só em toda a app. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: favorito }}
+        accessibilityLabel={favorito ? `Unfavourite ${artist.name}` : `Favourite ${artist.name}`}
+        hitSlop={10}
+        onPress={() => { hapticSelection(); alternarFavorito(artist.chave); }}
+        style={styles.coracao}>
+        <Ionicons name={favorito ? 'heart' : 'heart-outline'} size={20} color={favorito ? corDoTema : colors.textTertiary} />
+      </Pressable>
     </Pressable>;
   };
-  // O título encolhe ao rolar (3/10): a pesquisa fica presa por baixo da barra.
-  return <Screen encolhe={cab} title="Artists" fixo={searchOpen ? <View style={styles.search}><Input icon="search" placeholder="Search artists" autoFocus
-      value={searchQuery} onChangeText={setSearchQuery} onClear={() => setSearchQuery('')} /></View> : undefined} subtitle={`${artists.length} ${artists.length === 1 ? 'artist' : 'artists'}`}
-    right={artists.length ? <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? 'Close search' : 'Search artists'}
-      style={styles.searchButton} onPress={() => { setSearchOpen(!searchOpen); if (searchOpen) setSearchQuery(''); }}>
-      <Ionicons name={searchOpen ? 'close' : 'search-outline'} size={24} color={colors.text} /></Pressable> : undefined}>
-    {loading ? <View style={{ paddingTop: cab.espaco }}><SkeletonDeArtistas /></View> : !artists.length ? <View style={{ flex: 1, paddingTop: cab.espaco }}><EmptyState icon="mic-outline" title="No artists yet"
-      subtitle="Save songs to your library and their artists show up here." /></View> :
-      <Animated.FlatList ref={topo} data={filtered} onScroll={cab.onScroll} scrollEventThrottle={cab.scrollEventThrottle}
-        scrollIndicatorInsets={{ top: cab.espaco }} numColumns={3} keyExtractor={a => chaveDeArtista(a.name)}
-        keyboardShouldPersistTaps="handled" initialNumToRender={15} windowSize={7}
-        columnWrapperStyle={{ gap: 12 }} contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingTop: cab.espaco, paddingBottom: separadores + insets.bottom + MINI_PLAYER_HEIGHT + 32 }}
-        ListHeaderComponent={<>
-          <ArtistFavoritesSyncStatus />
-          {/* Todos ou só os favoritos (7/12, o "separador" dos favoritos que o amigo pediu): em
-              grande e com o fio, como os espaços da gaveta (a variante 3B que o João escolheu). */}
-          <SeletorDeTexto rotulo="Show" style={styles.vistas}
-            opcoes={[{ id: 'todos', label: 'All' }, { id: 'favoritos', label: 'Favourites' }] as const}
-            valor={vista} aoEscolher={(v) => { escolheuVista.current = true; setVista(v); void setVistaDosArtistas(v).catch(() => {}); }} />
-          {!searchQuery.trim() && vista === 'todos' && repeated.length > 0 && <View style={styles.shelf}>
-            <Text style={type.title}>On repeat</Text>
-            <FlatList horizontal data={repeated} keyExtractor={a => chaveDeArtista(a.name)} showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 14 }} renderItem={({ item }) => renderArtist(item, true)} />
-          </View>}
-          <View style={styles.orderRow}>
-            {/* A ordem: texto com a linha de luz (28/11, E6 da análise do iPhone). */}
-            <SeletorDeTexto tamanho="pequeno" rotulo="Sort"
-              opcoes={[{ id: 'az', label: 'A–Z', acessivel: 'A to Z' }, { id: 'played_most', label: 'Most played' }] as const}
-              valor={order} aoEscolher={(value) => { choseOrder.current = true; setOrder(value); void setOrdemDosArtistas(value).catch(() => {}); }} />
-          </View>
-        </>}
-        ListEmptyComponent={vista === 'favoritos' && !searchQuery.trim()
-          ? <EmptyState icon="heart-outline" title="No favourite artists yet" subtitle="Tap the heart on an artist to keep them here." />
-          : <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(searchQuery, 'artists')} />}
-        renderItem={({ item }) => renderArtist(item)} />}
-  </Screen>;
+  const fundo = separadores + insets.bottom + MINI_PLAYER_HEIGHT + 32;
+  if (loading) return <View style={{ paddingTop: cab.espaco, paddingHorizontal: spacing.xl }}><SkeletonDeArtistas /></View>;
+  if (!artists.length) return <View style={{ flex: 1, paddingTop: cab.espaco }}><EmptyState icon="mic-outline" title="No artists yet"
+    subtitle="Save songs to your library and their artists show up here." /></View>;
+  return <Animated.FlatList ref={topo} data={filtered} onScroll={cab.onScroll} scrollEventThrottle={cab.scrollEventThrottle}
+    scrollIndicatorInsets={{ top: cab.espaco }} keyExtractor={a => chaveDeArtista(a.name)}
+    keyboardShouldPersistTaps="handled" initialNumToRender={15} windowSize={7}
+    contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingTop: cab.espaco + spacing.sm, paddingBottom: fundo }}
+    ListHeaderComponent={<>
+      <ArtistFavoritesSyncStatus />
+      <View style={styles.orderRow}>
+        {/* Todos ou só os favoritos (7/12) e a ordem, texto com a linha de luz (28/11, E6). */}
+        <SeletorDeTexto tamanho="pequeno" rotulo="Show"
+          opcoes={[{ id: 'todos', label: 'All' }, { id: 'favoritos', label: 'Favourites' }] as const}
+          valor={vista} aoEscolher={(v) => { escolheuVista.current = true; setVista(v); void setVistaDosArtistas(v).catch(() => {}); }} />
+        <SeletorDeTexto tamanho="pequeno" rotulo="Sort"
+          opcoes={[{ id: 'az', label: 'A–Z', acessivel: 'A to Z' }, { id: 'played_most', label: 'Most played' }] as const}
+          valor={order} aoEscolher={(value) => { choseOrder.current = true; setOrder(value); void setOrdemDosArtistas(value).catch(() => {}); }} />
+      </View>
+    </>}
+    ListEmptyComponent={vista === 'favoritos' && !procura.trim()
+      ? <EmptyState icon="heart-outline" title="No favourite artists yet" subtitle="Tap the heart on an artist to keep them here." />
+      : <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura, 'artists')} />}
+    renderItem={({ item }) => renderArtist(item)} />;
 }
+/** O lado da foto redonda de cada linha. */
+const LADO_DA_FOTO = 52;
 const styles = StyleSheet.create({
-  card: { alignItems: 'center', gap: 5, marginBottom: 20 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 7 },
   /** O fio à volta da foto de um artista: a borda do círculo vê-se mesmo numa foto escura no topo. */
   contorno: { borderWidth: 1, borderColor: colors.borderStrong },
-  /** A estrela encostada à direita do círculo do artista; o `left` é
-   * calculado na linha, porque o lado do cartão muda com a largura do ecrã. */
+  /** Um lançamento novo por ver: o ponto no canto da foto. */
   pontoNovo: {
-    position: 'absolute', top: 2, width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: colors.bg,
+    position: 'absolute', top: 0, left: 0, width: 13, height: 13, borderRadius: 6.5, borderWidth: 2, borderColor: colors.bg,
   },
-  estrela: {
-    position: 'absolute', top: -2, width: 28, height: 28, borderRadius: 14,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceHigh,
-  },
-  name: { ...type.body, fontSize: 14, fontWeight: '600', textAlign: 'center' },
+  coracao: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  name: { ...type.body, fontSize: 16, fontWeight: '600' },
   fallback: { backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
-  search: { paddingHorizontal: spacing.xl, marginBottom: spacing.md },
-  searchButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  shelf: { gap: 18, marginTop: 4 },
-  orderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, marginBottom: 24, minHeight: 44 },
-  vistas: { marginBottom: 16 },
+  orderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: spacing.sm, minHeight: 44 },
 });

@@ -742,8 +742,8 @@ function MolduraDaPrevia({ acesa, children }: { acesa: boolean; children: React.
 
 /** Os separadores da barra de baixo, pela ordem da app, com os nomes que se veem. */
 const SEPARADORES_DA_PREVIA = [
-  { icone: 'home', nome: 'Home' }, { icone: 'heart', nome: 'Songs' }, { icone: 'mic', nome: 'Artists' },
-  { icone: 'albums', nome: 'Playlists' }, { icone: 'person', nome: 'Profile' },
+  { icone: 'home', nome: 'Home' }, { icone: 'heart', nome: 'Songs' }, { icone: 'compass', nome: 'Discover' },
+  { icone: 'albums', nome: 'Library' }, { icone: 'person', nome: 'Profile' },
 ] as const;
 
 /**

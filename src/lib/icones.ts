@@ -11,6 +11,8 @@
 export const ICONES = {
   gostadas: 'heart',
   artistas: 'mic',
+  /** O Discover (8/12): o separador das músicas novas, no lugar dos Artists. */
+  descobrir: 'compass',
   playlists: 'albums',
   perfil: 'person',
   social: 'people',

@@ -277,7 +277,8 @@ assert.match(ler('src/components/LyricsView.tsx'), /tamanhoEscolhido=useAparenci
 assert.match(ler('src/components/LyricsView.tsx'), /tamanhoDasLetras\(tamanhoEscolhido\)/, 'o tamanho das letras usa a escala comum');
 const home = ler('src/screens/SearchScreen.tsx');
 assert.match(home, /useAparencia\(useShallow\(\(s\) => secoesVisiveis\(s\)\)\)/, 'a Home lê as secções');
-assert.match(home, /secoesDaHome\.map\(\(secao\) => <React\.Fragment key=\{secao\}>\{blocoDaHome\(secao\)\}<\/React\.Fragment>\)/);
+assert.match(home, /secoesAbaixo\.map\(\(secao\) => <React\.Fragment key=\{secao\}>\{blocoDaHome\(secao\)\}<\/React\.Fragment>\)/);
+assert.match(home, /const secoesAbaixo = useMemo\(\(\) => secoesDaHome\.filter\(/, 'o resto da Home segue a ordem do Customise (8/12)');
 for (const x of SECOES_DA_HOME) assert.match(home, new RegExp(`case '${x}': return`), `a Home desenha "${x}"`);
 assert.match(ler('src/screens/SettingsScreen.tsx'), /opcoes: ESTILOS_DA_CAPA\.map/, 'o Full também nas Definições');
 const personalizar = ler('src/screens/PersonalizarScreen.tsx');

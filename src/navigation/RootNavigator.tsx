@@ -43,7 +43,8 @@ import { PreEscutaDoRefrao } from '../components/PreEscutaDoRefrao';
 import { Doca } from '../components/Doca';
 import { FundoDasPaginas } from '../components/FundoDasPaginas';
 import { atualizarDoca } from '../state/doca';
-import { ArtistsScreen } from '../screens/ArtistsScreen';
+import { DescobrirScreen } from '../screens/DescobrirScreen';
+import type { FichaDaBiblioteca } from '../lib/fichasDaBiblioteca';
 import { AuthScreen } from '../screens/AuthScreen';
 import { ImportYouTubeScreen } from '../screens/ImportYouTubeScreen';
 import { ListeningStatsScreen } from '../screens/ListeningStatsScreen';
@@ -88,7 +89,7 @@ import { PersonalizarScreen } from '../screens/PersonalizarScreen';
 import { CamadaDaOrbita } from '../components/CamadaDaOrbita';
 import { CamadaDoQuadrado } from '../components/CamadaDoQuadrado';
 import { PaginaDoQuadrado } from '../components/PaginaDoQuadrado';
-const OnlineArtists=withInternet(ArtistsScreen,'Artists');
+const OnlineDescobrir=withInternet(DescobrirScreen,'Discover');
 const OnlineImportYouTube=withInternet(ImportYouTubeScreen,'ImportYouTube');
 const OnlineListeningStats=withInternet(ListeningStatsScreen,'ListeningStats');
 const OnlineRetrospetiva=withInternet(RetrospetivaScreen,'Retrospetiva');
@@ -122,7 +123,8 @@ export type PilhaParamList = {
   Conversa: {kind:'friend'|'group';id:string};
   /** A pagina sobre ti e um amigo. Ver `screens/VocesOsDoisScreen.tsx`. */
   VocesOsDois: { userId: string; nome?: string };
-  Playlists: undefined;
+  /** `ficha` (8/12): a Library abre nesta ficha (os Artists, por um destino). */
+  Playlists: { ficha?: FichaDaBiblioteca } | undefined;
   /** Os álbuns guardados (15/11): a grelha que a pasta das Playlists abre. */
   AlbunsGuardados: undefined;
   /** Um álbum numa página (26/11, item 15 do plano de melhorias): era uma folha. */
@@ -133,7 +135,7 @@ export type PilhaParamList = {
   /** `voo` (24/11): abriu por um quadrado, e a página espera a capa pousar (`PaginaDoQuadrado`). */
   PlaylistDetail: { id: string; name: string; editar?: boolean; pessoas?: boolean; voo?: string };
   ImportYouTube: undefined;
-  Artists: undefined;
+  Discover: undefined;
   /** `capa`: a imagem que se tocou para abrir o artista; a página abre com ela (23/10). */
   LibraryGroup: { type: 'album' | 'artist'; name: string; capa?: string | null; voo?: string };
   /**
@@ -175,7 +177,7 @@ export type RootStackParamList = PilhaParamList & {
 export type TabsParamList = {
   Search: NavigatorScreenParams<PilhaParamList> | undefined;
   Songs: NavigatorScreenParams<PilhaParamList> | undefined;
-  Artists: NavigatorScreenParams<PilhaParamList> | undefined;
+  Discover: NavigatorScreenParams<PilhaParamList> | undefined;
   Playlists: NavigatorScreenParams<PilhaParamList> | undefined;
   Profile: NavigatorScreenParams<PilhaParamList> | undefined;
   /**
@@ -266,7 +268,7 @@ function ecrasDaPilha() {
   );
 }
 
-type RaizDaPilha = 'Search' | 'Songs' | 'Artists' | 'Playlists' | 'Profile' | 'Social';
+type RaizDaPilha = 'Search' | 'Songs' | 'Discover' | 'Playlists' | 'Profile' | 'Social';
 
 /** A pilha de um separador: a secção na raiz e todos os detalhes por cima. */
 function pilhaDoSeparador(raiz: RaizDaPilha, componente: React.ComponentType<any>) {
@@ -284,7 +286,7 @@ function pilhaDoSeparador(raiz: RaizDaPilha, componente: React.ComponentType<any
 
 const PilhaDaHome = pilhaDoSeparador('Search', SearchScreen);
 const PilhaDasSongs = pilhaDoSeparador('Songs', SongsScreen);
-const PilhaDosArtists = pilhaDoSeparador('Artists', OnlineArtists);
+const PilhaDoDiscover = pilhaDoSeparador('Discover', OnlineDescobrir);
 const PilhaDasPlaylists = pilhaDoSeparador('Playlists', PlaylistsScreen);
 const PilhaDoPerfil = pilhaDoSeparador('Profile', ProfileScreen);
 const PilhaDoSocial = pilhaDoSeparador('Social', SocialScreen);
@@ -338,7 +340,7 @@ function Tabs() {
     >
       <Tab.Screen name="Search" component={PilhaDaHome} />
       <Tab.Screen name="Songs" component={PilhaDasSongs} />
-      <Tab.Screen name="Artists" component={PilhaDosArtists} />
+      <Tab.Screen name="Discover" component={PilhaDoDiscover} />
       <Tab.Screen name="Playlists" component={PilhaDasPlaylists} />
       <Tab.Screen name="Profile" component={PilhaDoPerfil} />
       {/* Depois do Perfil, e escondido da barra: e o destino do arrastar para

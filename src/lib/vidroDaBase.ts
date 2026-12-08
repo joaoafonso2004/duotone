@@ -114,7 +114,7 @@ export const DESFOCADO_DO_VIDRO = { tint: 'systemUltraThinMaterialDark' } as con
 export const SIMBOLOS_DOS_SEPARADORES: Record<string, readonly [string, string]> = {
   Search: ['house', 'house.fill'],
   Songs: ['heart', 'heart.fill'],
-  Artists: ['music.mic', 'music.mic'],
+  Discover: ['safari', 'safari.fill'],
   Playlists: ['square.stack', 'square.stack.fill'],
   Profile: ['person', 'person.fill'],
 };

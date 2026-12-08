@@ -9,7 +9,7 @@ import React, { useCallback, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '../components/EmptyState';
-import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
+import { Screen, useCabecalhoQueEncolhe, type CabecalhoQueEncolhe } from '../components/Screen';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
 import { YtPlaylistRecommendationSheet } from '../components/YtPlaylistRecommendationSheet';
@@ -33,10 +33,26 @@ import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
  * abre o menu de um disco, com "Remove from library".
  */
 export function AlbunsGuardadosScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const cab = useCabecalhoQueEncolhe();
+  const albuns = useAlbunsGuardados((s) => s.albuns);
+  return (
+    <Screen
+      encolhe={cab}
+      title={FRASES_DOS_ALBUNS.pasta}
+      subtitle={FRASES_DOS_ALBUNS.guardados(albuns.length)}
+      onBack={() => navigation.goBack()}
+    >
+      <GrelhaDosAlbuns cab={cab} />
+    </Screen>
+  );
+}
+
+/** A grelha dos álbuns guardados: a página deles e a ficha Albums da Library (8/12). */
+export function GrelhaDosAlbuns({ cab, topo }: { cab: CabecalhoQueEncolhe; topo?: React.RefObject<any> }) {
   // Os vazios dizem para onde ir (25/11, item 14 do plano de melhorias).
   const { irPara } = useDestinos();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const cab = useCabecalhoQueEncolhe();
   const insets = useSafeAreaInsets();
   const separadores = useAlturaDosSeparadores();
   const { width } = useWindowDimensions();
@@ -66,12 +82,6 @@ export function AlbunsGuardadosScreen() {
 
   return (
     <>
-      <Screen
-        encolhe={cab}
-        title={FRASES_DOS_ALBUNS.pasta}
-        subtitle={FRASES_DOS_ALBUNS.guardados(albuns.length)}
-        onBack={() => navigation.goBack()}
-      >
         {albuns.length === 0 ? (
           <>
             <View style={{ height: cab.espaco }} />
@@ -80,6 +90,7 @@ export function AlbunsGuardadosScreen() {
           </>
         ) : (
           <Animated.FlatList
+            ref={topo}
             data={albuns}
             keyExtractor={(a) => a.id}
             numColumns={2}
@@ -130,7 +141,6 @@ export function AlbunsGuardadosScreen() {
             }}
           />
         )}
-      </Screen>
 
       <TrackActionsSheet
         visible={!!comMenu}
