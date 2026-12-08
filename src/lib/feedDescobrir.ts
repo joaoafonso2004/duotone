@@ -294,6 +294,16 @@ export function puxouParaRefrescar(i: number, dy: number, vy: number): boolean {
 }
 
 /**
+ * O nome do cartão em duas partes (8/12, a A1 de `docs/discover-moldura-maquete.html`):
+ * o "(feat. …)" do fim fica à parte, para se mostrar mais apagado. O nome vai até
+ * duas linhas e nunca é cortado a meio (era "Forever Ever (ft. Young Thug &…").
+ */
+export function partesDoTitulo(titulo: string): { nome: string; convidado: string | null } {
+  const m = /^(.+?)\s*([([](?:feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]])\s*$/i.exec(titulo);
+  return m ? { nome: m[1], convidado: m[2] } : { nome: titulo, convidado: null };
+}
+
+/**
  * O nome que o cartão mostra (8/12, o João: "os nomes das músicas estão a mudar
  * quando faço scroll"). Um lançamento entrava com o nome do disco e trocava para o
  * da música quando o disco acabava de ser lido. Um single mostra sempre o nome do

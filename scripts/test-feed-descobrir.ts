@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { capaQuadradaGrande } from '../src/lib/capaGrande.ts';
 import {
   ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS,
-  naoVistasPrimeiro, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
+  naoVistasPrimeiro, partesDoTitulo, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
 } from '../src/lib/feedDescobrir.ts';
 import { FICHAS_DA_BIBLIOTECA } from '../src/lib/fichasDaBiblioteca.ts';
 
@@ -151,26 +151,59 @@ caso('a seguinte vem preparada (8/12): depois de a da frente soar, e larga-se ao
 caso('o verso da letra só do lrclib: nenhum pedido ao YouTube por carta', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
   assert.match(ecra, /await fetchLyrics\(id\.title, id\.artist, t\.durationSeconds \?\? undefined\);/, 'sem o videoId não vai ao YouTube Music');
-  assert.match(ecra, /if \(!aFrente \|\| !faixa \|\| !k \|\| letrasDasCartas\.has\(k\)\) return;/, 'só da carta à frente');
-  assert.match(ecra, /const ALTURA_DO_VERSO = 50;/, 'o lugar fica, com ou sem letra');
+  // A da frente e a de trás (8/12, A1): a de trás chega à frente já arrumada, com ou sem letra.
+  assert.match(ecra, /if \(!ler \|\| !faixa \|\| !k \|\| letrasDasCartas\.has\(k\)\) return;/, 'só quando se pede');
+  assert.match(ecra, /lerLetra=\{focado && \(k === indice \|\| k === indice \+ 1\)\}/, 'a da frente e a de trás');
 });
-caso('o cartão (variante C): a capa da largura do cartão, a pílula em cima dela, o nome, o refrão, o verso e os botões em baixo', () => {
+caso('o cartão (A1 · Menos peças, 8/12): a capa emoldurada, o nome, o artista com de onde vem, a letra e os botões', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
-  const capa = ecra.indexOf('<DissolverEmBaixo desde={0.7}>');
-  const porque = ecra.indexOf("style={[styles.porque, { maxWidth: largura - 28 }]}");
+  const capa = ecra.indexOf('<View style={[styles.capa, { width: lado, height: lado }]}>');
   const titulo = ecra.indexOf('style={styles.titulo}');
-  const refrao = ecra.indexOf('<View style={styles.linhaDoRefrao}>');
-  const verso = ecra.indexOf('<Verso faixa={faixa}');
+  const sub = ecra.indexOf('<View style={styles.sub}>');
+  const porque = ecra.indexOf('<View pointerEvents="none" style={styles.porque}>');
+  const verso = ecra.indexOf('<Verso linhas={letra.linhas}');
   const botoes = ecra.indexOf('<View style={styles.botoes}>');
   const inteira = ecra.indexOf('>Play song</Text>');
-  assert.ok(capa > 0 && capa < porque && porque < titulo && titulo < refrao && refrao < verso && verso < botoes && botoes < inteira, 'a ordem da maquete');
-  assert.match(ecra, /const PROPORCAO_DA_CAPA = 352 \/ 365;/, 'a capa da maquete: 365 × 352');
-  assert.match(ecra, /<DiscoDePlay lado=\{38\} \/>/, 'o play do botão segue o "Play button" do Customise');
+  assert.ok(capa > 0 && capa < titulo && titulo < sub && sub < porque && porque < verso && verso < botoes && botoes < inteira, 'a ordem da maquete');
+  // A capa é quadrada, com a largura de dentro do cartão (presa a 96 %, num Pro Max sobrava espaço).
+  assert.match(ecra, /const capa = Math\.round\(Math\.max\(140, Math\.min\(largura - 2 \* PAD, alto - PAD - ABAIXO_DA_CAPA\)\)\);/);
+  assert.doesNotMatch(ecra, /PROPORCAO_DA_CAPA|DissolverEmBaixo/, 'a capa já não se dissolve no cartão');
+  assert.match(ecra, /borderCurve: 'continuous'/, 'sem a luz à volta, os cantos contínuos');
+  // O nome vai até duas linhas, com o "(feat. …)" apagado; nunca cortado a meio.
+  assert.match(ecra, /<Text numberOfLines=\{2\} maxFontSizeMultiplier=\{ESCALA_MAXIMA\.fixa\} style=\{styles\.titulo\}>/);
+  assert.match(ecra, /\{partes\.convidado \? <Text style=\{styles\.convidado\}>/);
+  // A letra: linhas inteiras (sem numberOfLines), a que se canta e até quatro das seguintes.
+  const versoSrc = ecra.slice(ecra.indexOf('function Verso('), ecra.indexOf('function Abas('));
+  assert.doesNotMatch(versoSrc, /numberOfLines/, 'sem reticências');
+  assert.match(versoSrc, /vem = linhas\.slice\(e\.indice \+ 1, e\.indice \+ 1 \+ LINHAS_QUE_VEM\)/);
+  assert.match(ecra, /verso: \{ flex: 1,/, 'a letra fica com o espaço que sobra');
+  // Sem letra, o nome vai para o meio, a deslizar.
+  assert.match(ecra, /const semLetra = letra\.lida && !letra\.linhas;\n\s+useSemSalto\(semLetra\);/);
+  // Os quatro ícones soltos e o Play branco, o único cheio.
+  assert.match(ecra, /\{icone\('add-circle-outline', 'Add to playlist'/);
+  assert.match(ecra, /\{icone\('list', 'Add to queue'/);
+  assert.match(ecra, /\{icone\('paper-plane-outline', 'Share'/);
   assert.match(ecra, /accessibilityLabel="Play the whole song"/);
+  assert.doesNotMatch(ecra, /rotuloDoBotao|CHORUS/, 'sem rótulos nem a linha do CHORUS');
   assert.doesNotMatch(ecra, /Swipe up for the next one/, 'o cartão de trás já diz que há mais');
   assert.doesNotMatch(ecra, /pagingEnabled|FlatList/, 'uma pilha, e não uma lista que rola');
-  assert.match(ecra, /depois = linhas\[e\.indice \+ 1\]\?\.text \|\| null;/, 'o verso que vem, apagado por baixo');
   assert.match(ler('src/i18n/fr.ts'), /"Play song": "/);
+  assert.match(ler('src/i18n/fr.ts'), /"Add to queue": "/);
+});
+caso('o nome em duas partes: o "(feat. …)" do fim fica à parte', () => {
+  assert.deepEqual(partesDoTitulo('Forever Ever (ft. Young Thug & Reese LaFlare)'), { nome: 'Forever Ever', convidado: '(ft. Young Thug & Reese LaFlare)' });
+  assert.deepEqual(partesDoTitulo('Paper Planes in June (feat. Isla Moreau)'), { nome: 'Paper Planes in June', convidado: '(feat. Isla Moreau)' });
+  assert.deepEqual(partesDoTitulo('Dreams [with Ana]'), { nome: 'Dreams', convidado: '[with Ana]' });
+  assert.deepEqual(partesDoTitulo('Picheleiro'), { nome: 'Picheleiro', convidado: null });
+  assert.deepEqual(partesDoTitulo('Feather (Remix)'), { nome: 'Feather (Remix)', convidado: null }, 'só os convidados');
+});
+caso('as abas: centradas, com a risca da largura da palavra (estavam tortas)', () => {
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.doesNotMatch(ecra, /marginHorizontal: '20%'/, 'a percentagem saía da linha inteira');
+  assert.match(ecra, /filaDasAbas: \{ flexDirection: 'row', gap: 30 \}/);
+  assert.match(ecra, /const \{ x: ax, width \} = e\.nativeEvent\.layout;/, 'mede-se cada palavra');
+  assert.match(ecra, /const escala = useMemo\(\(\) => Animated\.multiply\(w, 1 \/ RISCA_BASE\), \[w\]\);/, 'uma risca só, no driver nativo');
+  assert.match(ecra, /<Abas aba=\{aba\} aoEscolher=\{escolherAba\}/);
 });
 caso('a pilha: o de trás espreita, o da frente sai por cima, e o dedo na horizontal é do pager', () => {
   // Para cima, o seguinte; para baixo, o anterior; nas pontas fica.
@@ -191,12 +224,14 @@ caso('a pilha: o de trás espreita, o da frente sai por cima, e o dedo na horizo
   assert.match(ecra, /accessibilityElementsHidden=\{!naFrenteDaPilha\}/, 'o VoiceOver só lê o da frente');
   assert.match(ecra, /\{ name: 'seguinte', label: 'Next track' \}, \{ name: 'anterior', label: 'Previous track' \}/, 'e passa pelas ações');
 });
-caso('a luz dá a volta ao cartão nos 15 s, feita de Views (sem react-native-svg)', () => {
+caso('os 15 s vivem no Play: o botão enche-se (saiu a luz que dava a volta)', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
-  assert.match(ecra, /<LuzDaVolta largura=\{largura\} altura=\{altura\} progresso=\{enche\} \/>/);
+  assert.doesNotMatch(ecra, /LuzDaVolta/, 'partia-se nos cantos redondos');
   assert.doesNotMatch(ecra, /from 'react-native-svg'/, 'um módulo nativo novo pedia outra build');
-  assert.match(ecra, /const comprimentos = \[deitado, arco, em_pe, arco, deitado, arco, em_pe, arco\];/, 'a ordem da maquete, no sentido dos ponteiros');
+  assert.match(ecra, /<Animated\.View pointerEvents="none" style=\{\[styles\.encheDoPlay, \{ transform: \[\{ scaleX: enche \}\] \}\]\} \/>/);
+  assert.match(ecra, /encheDoPlay: \{[^}]*transformOrigin: 'left' \}/, 'enche da esquerda para a direita');
   assert.match(ecra, /Animated\.timing\(enche, \{ toValue: 1, duration: falta, easing: Easing\.linear, useNativeDriver: true \}\)/, 'por um prazo absoluto, no driver nativo');
+  assert.match(ecra, /\{comContagem \? <Contagem ate=\{ate\}/, 'a contagem lá dentro, onde cabe');
 });
 caso('dois toques na capa só guardam, com o coração; um toque espera a janela do duplo', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
