@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Os amigos na Home: o que abre ao tocar (8/12)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* O tema das maquetes de 8/12. Telemóveis no tamanho real do iPhone (393 × 852 pt), encolhidos. */
+:root{
+  --fundo:#060608; --superficie:#14141C; --texto:#E9EAEE; --medio:#A5A6AB; --fraco:#7E808A; --linha:rgba(233,234,238,.08);
+  --tema:#6E9BE0; --vivo:#7fd0b4;
+  --f-titulo:"Space Grotesk", Inter, system-ui, sans-serif;
+  --f-corpo:Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-app:-apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+  --metal:linear-gradient(145deg,#eceef2,#9a9da6 55%,#5d6068);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--fundo); color:var(--texto); font-family:var(--f-corpo); font-size:15px; line-height:1.6; margin:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); padding-block:44px 80px}
+main{max-width:1280px; margin:0 auto; display:flex; flex-direction:column; gap:40px}
+h1{font-family:var(--f-titulo); margin:0; letter-spacing:-.01em; text-wrap:balance; font-size:34px; line-height:1.15}
+p{margin:0}
+.selo{font-family:var(--f-mono); font-size:12px; color:var(--fraco); letter-spacing:.06em; text-transform:uppercase}
+.cabeca{display:flex; flex-direction:column; gap:12px; max-width:74ch}
+.cabeca p{color:var(--medio)} .cabeca b{color:var(--texto); font-weight:600}
+.tres{display:flex; flex-wrap:wrap; gap:30px; justify-content:space-between}
+.fig{display:flex; flex-direction:column; gap:10px; width:282px; margin:0}
+.fig .leg{font-size:13.5px; color:var(--medio)} .fig .leg b{color:var(--texto)}
+.passo{font:700 11px var(--f-mono); letter-spacing:.06em; text-transform:uppercase; color:var(--tema)}
+.pergunta{font-size:14px; color:var(--texto); border-left:2px solid var(--tema); padding-left:12px; max-width:74ch}
+.acao{appearance:none; border:1px solid var(--linha); background:var(--superficie); color:var(--texto); font:600 13px var(--f-corpo); border-radius:999px; padding:7px 14px; cursor:pointer; align-self:flex-start}
+button:focus-visible{outline:2px solid var(--tema); outline-offset:3px}
+@media (max-width:760px){ .tres{justify-content:center} }
+
+/* o telemóvel */
+.tel{width:282px; height:606px; flex:none}
+.tel .corpo{width:411px; height:870px; border-radius:62px; padding:9px; background:#1b1b20; box-shadow:0 0 0 1px rgba(255,255,255,.07), 0 28px 56px rgba(0,0,0,.5); transform:scale(.686); transform-origin:0 0}
+.ecra{position:relative; width:393px; height:852px; border-radius:54px; overflow:hidden; background:linear-gradient(180deg,#11151d 0%, #0a0b10 45%, #07070a); font-family:var(--f-app); color:var(--texto); user-select:none}
+.estado{position:absolute; inset:0 0 auto; height:54px; display:flex; align-items:center; justify-content:space-between; padding:6px 34px 0 44px; font:600 17px var(--f-app); z-index:60; pointer-events:none}
+.ilha{position:absolute; left:50%; top:11px; width:124px; height:36px; margin-left:-62px; border-radius:20px; background:#000; z-index:61}
+.vista{position:absolute; inset:0; padding:60px 0 0; overflow:hidden}
+.capa{position:relative; overflow:hidden; border-radius:6px; background:var(--c,#333); flex:none; display:block}
+.capa::after{content:""; position:absolute; inset:0; background:radial-gradient(120% 90% at 20% 15%, rgba(255,255,255,.26), transparent 55%), linear-gradient(160deg, transparent 40%, rgba(0,0,0,.45))}
+.mosaico{display:grid; grid-template-columns:1fr 1fr} .mosaico i{display:block; background:var(--c)}
+.titulo{display:flex; align-items:center; justify-content:space-between; padding:0 18px; margin-bottom:10px}
+.titulo b{font:800 32px var(--f-app); letter-spacing:-.02em}
+.direita{display:flex; gap:16px; align-items:center}
+.ic{width:24px; height:24px; border-radius:12px; border:2px solid #c9ccd3; opacity:.85; position:relative}
+.ic.lupa::after{content:""; position:absolute; width:9px; height:2px; background:#c9ccd3; right:-5px; bottom:1px; transform:rotate(45deg)}
+.ic.conv{border-radius:7px}
+.fichas{display:flex; gap:8px; overflow:hidden; padding:0 18px; align-items:center}
+.ficha{flex:none; height:34px; border-radius:17px; padding:0 14px; display:flex; align-items:center; font:600 14px var(--f-app); background:#1c1d24; border:1px solid var(--linha); color:#dfe1e7}
+.ficha.on{background:var(--tema); color:#06101f; border-color:transparent}
+.ficha.ano{background:linear-gradient(#1c1d24,#1c1d24) padding-box, linear-gradient(90deg,#9b8cf2,#6fd3e6,#e98fd0) border-box; border:1.5px solid transparent}
+.sec{font:800 22px/1.2 var(--f-app); letter-spacing:-.01em; padding:0 18px; margin-top:20px}
+.fila-h{display:flex; gap:14px; padding:10px 18px 0; overflow:hidden}
+.cartao{width:150px; flex:none}
+.cartao .capa{width:150px; height:150px}
+.cartao .k{font:500 12.5px var(--f-app); color:var(--fraco); margin-top:7px}
+.cartao .n{font:700 14px/1.25 var(--f-app); margin-top:1px}
+.grelha{display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:10px 18px 0}
+.tile{height:52px; border-radius:7px; background:#17181f; display:flex; align-items:center; gap:10px; overflow:hidden; font:700 13.5px var(--f-app)}
+.tile .capa{width:52px; height:52px; border-radius:0}
+.av{width:var(--t,28px); height:var(--t,28px); border-radius:50%; background:var(--c); flex:none; box-shadow:0 0 0 2px #0b0c11; display:block}
+.anel{box-shadow:0 0 0 2px var(--vivo), 0 0 0 4px #0b0c11}
+.barras{display:inline-flex; gap:2px; align-items:flex-end; height:12px; flex:none}
+.barras i{width:3px; background:var(--vivo); border-radius:1px; animation:subir 1s ease-in-out infinite}
+.barras i:nth-child(2){animation-delay:-.4s} .barras i:nth-child(3){animation-delay:-.7s}
+@keyframes subir{0%,100%{height:4px}50%{height:12px}}
+
+/* a base: o mini e os separadores */
+.base{position:absolute; left:10px; right:10px; bottom:20px; display:flex; flex-direction:column; gap:8px; z-index:30}
+.mini{height:62px; border-radius:31px; background:rgba(28,30,38,.92); border:1px solid rgba(255,255,255,.08); display:flex; align-items:center; gap:10px; padding:0 16px 0 9px; box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.mini .capa{width:44px; height:44px; border-radius:22px}
+.mini .t{flex:1; min-width:0; font:600 15px var(--f-app)} .mini .t small{display:block; font:400 13px var(--f-app); color:var(--medio)}
+.play{width:38px; height:38px; border-radius:50%; background:var(--metal); position:relative; box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 4px 10px rgba(0,0,0,.5); flex:none}
+.play::after{content:""; position:absolute; left:13px; top:12px; width:4px; height:14px; background:#141418; box-shadow:8px 0 0 #141418}
+.tabs{height:62px; border-radius:31px; background:rgba(22,24,31,.94); border:1px solid rgba(255,255,255,.07); display:flex; justify-content:space-around; align-items:center; font:500 11px var(--f-app); color:var(--medio)}
+.tabs span{display:flex; flex-direction:column; align-items:center; gap:3px}
+.tabs span::before{content:""; width:20px; height:20px; border-radius:5px; border:2px solid currentColor; opacity:.8}
+.tabs .ativo{color:var(--tema)}
+/* "Listening along with X · Leave" (o BarraDeSeguir de sempre) */
+.seguir{height:40px; border-radius:20px; background:rgba(20,22,28,.94); border:1px solid rgba(127,208,180,.25); display:flex; align-items:center; gap:9px; padding:0 14px 0 6px; font:600 13.5px var(--f-app)}
+.seguir .av{--t:28px}
+.seguir span.t{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.seguir b{color:var(--tema); font-weight:700}
+
+/* a pílula (H2) */
+.h2{margin:12px 18px 0; display:flex; align-items:center}
+.pilula{max-width:100%; height:38px; border-radius:19px; background:#13151b; border:1px solid var(--linha); display:inline-flex; align-items:center; gap:9px; padding:0 5px 0 5px; cursor:pointer; transition:transform .15s, background .15s}
+.pilula:active,.pilula.premida{transform:scale(.97); background:#1b1d25}
+.pilula .av{--t:28px}
+.pilula .tx{min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font:400 14px var(--f-app); color:var(--medio)} .pilula .tx b{font-weight:700; color:var(--texto)}
+.ouvir{width:30px; height:30px; border-radius:15px; display:grid; place-items:center; color:var(--vivo); flex:none; cursor:pointer; margin-left:1px}
+.ouvir:hover{background:rgba(127,208,180,.12)}
+
+/* a folha do amigo (FolhaDoAmigo, a de sempre) */
+.veu{position:absolute; inset:0; background:rgba(0,0,0,.5); z-index:40; opacity:0; transition:opacity .3s; pointer-events:none}
+.folha{position:absolute; left:0; right:0; bottom:0; height:760px; border-radius:38px 38px 0 0; background:#191a21; border-top:1px solid rgba(255,255,255,.08); z-index:50; padding:10px 22px 0; display:flex; flex-direction:column; gap:14px; transform:translateY(105%); transition:transform .42s cubic-bezier(.2,.9,.25,1)}
+.aberta .veu{opacity:1; pointer-events:auto} .aberta .folha{transform:none}
+.pega{width:38px; height:5px; border-radius:3px; background:#4a4c55; align-self:center; margin-bottom:4px}
+.f-topo{display:flex; align-items:center; gap:10px}
+.f-topo .av{--t:30px}
+.f-topo .quem{flex:1; min-width:0; font:400 15px var(--f-app); color:var(--medio); display:flex; align-items:center; gap:8px; white-space:nowrap}
+.f-topo .quem b{color:var(--texto); font-weight:700}
+.f-topo .ponto{width:7px; height:7px; border-radius:4px; background:var(--vivo)}
+.f-topo .msg{display:flex; align-items:center; gap:6px; height:32px; padding:0 12px; border-radius:16px; background:#24262f; font:600 13.5px var(--f-app)}
+.f-capa{width:220px; height:220px; border-radius:16px; align-self:center; margin-top:4px}
+.f-nome{text-align:center} .f-nome b{display:block; font:800 21px var(--f-app); letter-spacing:-.3px} .f-nome span{font:400 15px var(--f-app); color:var(--medio)}
+.f-barra{height:4px; border-radius:2px; background:rgba(255,255,255,.16); position:relative} .f-barra i{position:absolute; inset:0 64% 0 0; background:#fff; border-radius:2px}
+.f-tempos{display:flex; justify-content:space-between; font:500 12px var(--f-app); color:var(--fraco); margin-top:-8px}
+.f-principal{height:50px; border-radius:25px; background:var(--tema); color:#06101f; display:flex; align-items:center; justify-content:center; gap:8px; font:700 16px var(--f-app)}
+.f-accoes{display:flex; gap:10px} .f-accoes span{flex:1; height:42px; border-radius:21px; background:#24262f; display:flex; align-items:center; justify-content:center; gap:6px; font:600 14px var(--f-app)}
+.f-reacoes{display:flex; justify-content:space-around; font-size:24px}
+.f-sec{font:700 15px var(--f-app); color:var(--medio)}
+.f-prox{display:flex; align-items:center; gap:12px; font:500 15px var(--f-app)} .f-prox .capa{width:44px; height:44px; border-radius:6px} .f-prox small{display:block; color:var(--fraco); font-size:13px}
+@media (prefers-reduced-motion: reduce){ .barras i{animation:none; height:9px} .folha,.veu{transition:none} }
+</style>
+</head>
+<body>
+<main>
+
+<header class="cabeca">
+  <span class="selo">Duotone · iPhone · 8/12/2026</span>
+  <h1>Os amigos na Home: o que abre ao tocar</h1>
+  <p>A pílula (a H2) tem <b>dois toques</b>, como a linha de uma música tem a linha e o botão. <b>Tocar na pílula</b> abre a folha do amigo que a app já tem (a mesma que o Social abre): o que ele está a ouvir em grande, onde vai, o Listen along, tocar, guardar, reagir e as próximas dele. <b>Tocar nos auscultadores</b> salta a folha e segue-o logo. Segurar abre o perfil. O primeiro telemóvel funciona: toca na pílula ou nos auscultadores.</p>
+</header>
+
+<div class="tres">
+  <!-- 1: a Home, ao vivo -->
+  <figure class="fig">
+    <span class="passo">1 · A Home (toca aqui)</span>
+    <div class="tel">
+      <div class="corpo"><div class="ecra" id="vivo">
+        <div class="ilha"></div><div class="estado"><span>02:50</span><span>5G</span></div>
+        <div class="vista">
+          <div class="titulo"><b>Home</b><div class="direita"><span class="ic"></span><span class="ic lupa"></span><span class="ic conv"></span></div></div>
+          <div class="fichas"><span class="ficha on">All</span><span class="ficha ano">Your 2026</span><span class="ficha">Mixes</span><span class="ficha">New</span></div>
+          <div class="h2"><span class="pilula" id="pilula" role="button" tabindex="0" aria-label="RATON is listening to Patek. Opens what they are playing">
+            <span class="av anel" style="--c:#1d2229"></span><span class="tx"><b>RATON</b> Patek</span><span class="barras"><i></i><i></i><i></i></span>
+            <span class="ouvir" id="ouvir" role="button" tabindex="0" aria-label="Listen along with RATON">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6"/></svg>
+            </span>
+          </span></div>
+          <div class="sec">Made for you today</div>
+          <div class="fila-h">
+            <div class="cartao"><div class="capa mosaico" style="--c:#2a2c36"><i style="--c:#6d4b46"></i><i style="--c:#3a4fa8"></i><i style="--c:#7a6f60"></i><i style="--c:#3c4a3a"></i></div><div class="k">Daily mix</div><div class="n">Your Daily mix</div></div>
+            <div class="cartao"><div class="capa" style="--c:#2f6f8f"></div><div class="k">Mix</div><div class="n">Discover daily</div></div>
+          </div>
+          <div class="sec">Jump back in</div>
+          <div class="grelha"><div class="tile"><div class="capa" style="--c:#2a2c36"></div>Liked Songs</div><div class="tile"><div class="capa" style="--c:#6d4b46"></div>Heavy rotation</div></div>
+        </div>
+        <div class="base" id="base-vivo">
+          <div class="mini" id="mini-vivo"><div class="capa" style="--c:#8a5a3a"></div><div class="t">Swim<small>Chase Atlantic</small></div><span class="play"></span></div>
+          <div class="tabs"><span class="ativo">Home</span><span>Songs</span><span>Discover</span><span>Library</span><span>Profile</span></div>
+        </div>
+        <div class="veu" id="veu"></div>
+        <div class="folha" id="folha-viva"></div>
+      </div></div>
+    </div>
+    <button class="acao" type="button" id="repor">Repor</button>
+    <figcaption class="leg">A pílula com o amigo que está à vista nesse momento (roda de 5 em 5 s). Na app real, o toque e os auscultadores têm cada um o seu alvo de 44 pt.</figcaption>
+  </figure>
+
+  <!-- 2: a folha -->
+  <figure class="fig">
+    <span class="passo">2 · Tocar na pílula</span>
+    <div class="tel">
+      <div class="corpo"><div class="ecra aberta">
+        <div class="ilha"></div><div class="estado"><span>02:50</span><span>5G</span></div>
+        <div class="vista">
+          <div class="titulo"><b>Home</b><div class="direita"><span class="ic"></span><span class="ic lupa"></span><span class="ic conv"></span></div></div>
+          <div class="fichas"><span class="ficha on">All</span><span class="ficha ano">Your 2026</span><span class="ficha">Mixes</span></div>
+        </div>
+        <div class="veu"></div>
+        <div class="folha" data-folha></div>
+      </div></div>
+    </div>
+    <figcaption class="leg"><b>Abre a folha do amigo</b> (a que já existe, sem nada novo): quem e a <b>Message</b> em cima, a capa grande, a música e o artista, a barra a andar com a posição dele, o <b>Listen along</b>, Play · Save · Queue, as reações (vão para a conversa com a música) e "Up next for RATON". Desliza para baixo para fechar.</figcaption>
+  </figure>
+
+  <!-- 3: os auscultadores -->
+  <figure class="fig">
+    <span class="passo">3 · Tocar nos auscultadores</span>
+    <div class="tel">
+      <div class="corpo"><div class="ecra">
+        <div class="ilha"></div><div class="estado"><span>02:51</span><span>5G</span></div>
+        <div class="vista">
+          <div class="titulo"><b>Home</b><div class="direita"><span class="ic"></span><span class="ic lupa"></span><span class="ic conv"></span></div></div>
+          <div class="fichas"><span class="ficha on">All</span><span class="ficha ano">Your 2026</span><span class="ficha">Mixes</span><span class="ficha">New</span></div>
+          <div class="sec">Made for you today</div>
+          <div class="fila-h">
+            <div class="cartao"><div class="capa mosaico" style="--c:#2a2c36"><i style="--c:#6d4b46"></i><i style="--c:#3a4fa8"></i><i style="--c:#7a6f60"></i><i style="--c:#3c4a3a"></i></div><div class="k">Daily mix</div><div class="n">Your Daily mix</div></div>
+            <div class="cartao"><div class="capa" style="--c:#2f6f8f"></div><div class="k">Mix</div><div class="n">Discover daily</div></div>
+          </div>
+          <div class="sec">Jump back in</div>
+          <div class="grelha"><div class="tile"><div class="capa" style="--c:#2a2c36"></div>Liked Songs</div><div class="tile"><div class="capa" style="--c:#6d4b46"></div>Heavy rotation</div></div>
+        </div>
+        <div class="base">
+          <div class="seguir"><span class="av anel" style="--c:#1d2229"></span><span class="t">Listening along with RATON</span><b>Leave</b></div>
+          <div class="mini"><div class="capa" style="--c:#8f2f3a"></div><div class="t">Patek<small>Future</small></div><span class="play"></span></div>
+          <div class="tabs"><span class="ativo">Home</span><span>Songs</span><span>Discover</span><span>Library</span><span>Profile</span></div>
+        </div>
+      </div></div>
+    </div>
+    <figcaption class="leg"><b>Segue-o logo</b>, sem folha: a música dele entra na posição dele, e a barra de sempre diz "Listening along with RATON · <b>Leave</b>" por cima do mini. A pílula sai da Home enquanto o segues (já estás com ele); volta quando saíres.</figcaption>
+  </figure>
+</div>
+
+<p class="pergunta">Assim (a pílula abre a folha, os auscultadores seguem logo), ou preferes que a pílula inteira siga logo e a folha fique só no segurar?</p>
+
+</main>
+<script>
+(() => {
+  // A folha do amigo, igual nos telemóveis 1 e 2 (a FolhaDoAmigo da app).
+  const folha = `
+    <div class="pega"></div>
+    <div class="f-topo"><span class="av anel" style="--c:#1d2229"></span><span class="quem"><span><b>RATON</b> is listening</span><span class="ponto"></span></span>
+      <span class="msg"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Message</span></div>
+    <span class="capa f-capa" style="--c:#8f2f3a"></span>
+    <div class="f-nome"><b>Patek</b><span>Future</span></div>
+    <div class="f-barra"><i></i></div>
+    <div class="f-tempos"><span>1:12</span><span>3:05</span></div>
+    <div class="f-principal"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6"/></svg>Listen along</div>
+    <div class="f-accoes"><span>▶ Play</span><span>♡ Save</span><span>＋ Queue</span></div>
+    <div class="f-reacoes"><span>🔥</span><span>😍</span><span>😂</span><span>🤯</span><span>👏</span></div>
+    <div class="f-sec">Up next for RATON</div>
+    <div class="f-prox"><span class="capa" style="--c:#4b3f6b"></span><span>Mask Off<small>Future</small></span></div>`;
+  document.querySelectorAll('[data-folha], #folha-viva').forEach((f) => { f.innerHTML = folha; });
+
+  // O telemóvel 1 funciona: a pílula abre a folha, os auscultadores seguem logo.
+  const ecra = document.getElementById('vivo');
+  const base = document.getElementById('base-vivo');
+  const h2 = ecra.querySelector('.h2');
+  const miniDeAntes = document.getElementById('mini-vivo').outerHTML;
+  const abrir = () => ecra.classList.add('aberta');
+  const fechar = () => ecra.classList.remove('aberta');
+  const seguir = (e) => {
+    e.stopPropagation();
+    h2.style.display = 'none';
+    base.innerHTML = `<div class="seguir"><span class="av anel" style="--c:#1d2229"></span><span class="t">Listening along with RATON</span><b>Leave</b></div>
+      <div class="mini"><div class="capa" style="--c:#8f2f3a"></div><div class="t">Patek<small>Future</small></div><span class="play"></span></div>
+      <div class="tabs"><span class="ativo">Home</span><span>Songs</span><span>Discover</span><span>Library</span><span>Profile</span></div>`;
+  };
+  const repor = () => {
+    fechar();
+    h2.style.display = '';
+    base.innerHTML = `${miniDeAntes}<div class="tabs"><span class="ativo">Home</span><span>Songs</span><span>Discover</span><span>Library</span><span>Profile</span></div>`;
+  };
+  const pilula = document.getElementById('pilula');
+  const ouvir = document.getElementById('ouvir');
+  pilula.addEventListener('click', abrir);
+  pilula.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
+  ouvir.addEventListener('click', seguir);
+  ouvir.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); seguir(e); } });
+  document.getElementById('veu').addEventListener('click', fechar);
+  document.getElementById('folha-viva').addEventListener('click', (e) => { if (e.target.closest('.f-principal')) { fechar(); seguir(e); } });
+  document.getElementById('repor').addEventListener('click', repor);
+})();
+</script>
+</body>
+</html>
