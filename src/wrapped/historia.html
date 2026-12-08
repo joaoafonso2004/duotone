@@ -647,7 +647,10 @@ const ANFITRIAO = !!(window.ReactNativeWebView || (window.parent && window.paren
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
-const url = (u) => (u ? `url("${String(u).replace(/["\\\n]/g, '')}")` : 'none');
+// Com plicas, nunca aspas (8/12): o url() vai para dentro de style="…", e uma aspa
+// fechava o atributo no "url(" e a foto nunca entrava. Só as que chegavam com a
+// página já à vista (pelo el.style) apareciam.
+const url = (u) => (u ? `url('${String(u).replace(/[\\\n\r]/g, '').replace(/'/g, '%27').replace(/"/g, '%22')}')` : 'none');
 const iniciais = (nome) => esc(String(nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase());
 const FUNDOS = ['linear-gradient(160deg,#C8202B,#5A0A10)', 'linear-gradient(170deg,#3E9BB0,#15485A)', 'linear-gradient(160deg,#5FD3C6,#1E5F66)', 'linear-gradient(160deg,#B48AE8,#4A2A7A)', 'linear-gradient(135deg,#9CFF4A,#2E7A12)', 'linear-gradient(160deg,#F2D49A,#8A6A3A)'];
 const fundoDe = (foto, i) => (foto ? `background-image:${url(foto)}` : `background:${FUNDOS[i % FUNDOS.length]}`);

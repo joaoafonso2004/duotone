@@ -185,6 +185,16 @@ assert.equal(dentro.musicas[0].titulo, perigoso.musicas[0]!.titulo, 'e o título
   assert.match(pagina, /<span data-foto="\$\{esc\(String\(desc\.melhor\.nome\)\.toLowerCase\(\)\)\}"/, 'a melhor descoberta também');
   assert.ok(pagina.includes("return typeof u === 'string' && /^https:\\/\\//.test(u) ? u : null;"), 'só fotos https');
   assert.match(pagina, /else if \(e\.data && e\.data\.duotoneAnoFotos\) window\.historia\.fotos\(e\.data\.duotoneAnoFotos\);/);
+  // 8/12: o url() vai para dentro de style="…". Com aspas, o atributo fechava no
+  // "url(" e nenhuma foto (nem a capa do disco) entrava ao desenhar a página.
+  const linha = (nome: string) => pagina.split('\n').find((l) => l.startsWith(`const ${nome} = `))!;
+  const fundoDe = new Function(`${linha('url')}\n${linha('FUNDOS')}\n${linha('fundoDe')}\nreturn fundoDe;`)() as (f: string | null, i: number) => string;
+  for (const f of ['https://cdn.exemplo/a.jpg', `https://cdn.exemplo/a"b'c.jpg`]) {
+    const estilo = fundoDe(f, 0);
+    assert.ok(!estilo.includes('"'), `sem aspas dentro do style: ${estilo}`);
+    assert.match(estilo, /^background-image:url\('https:\/\/cdn\.exemplo\/a[^']*\.jpg'\)$/);
+  }
+  assert.doesNotMatch(pagina, /style="[^"]*url\("/, 'nenhum style com url("…")');
 }
 
 // --- O gerado está em dia com a página, e não vai à rede
