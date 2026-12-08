@@ -32,7 +32,7 @@ export type ActividadeDoDiscord = {
   type: 0 | 2;
   details: string;
   state?: string;
-  assets?: { large_image?: string; large_text?: string };
+  assets?: { large_image?: string; large_text?: string; small_image?: string; small_text?: string };
   timestamps?: { start?: number; end?: number };
   party?: { id: string; size: [number, number] };
   secrets?: { join: string };
@@ -44,6 +44,11 @@ const MAX_TEXTO = 128;
 const MIN_TEXTO = 2;
 const MAX_IMAGEM = 300;
 const PREFIXO_JAM = 'duotone-jam:';
+/**
+ * O símbolo da Duotone (8/12): sem ele o Discord mostrava um "?" no lugar do logo.
+ * Vem do repositório público, como a capa vem do URL dela: nada se carrega no portal.
+ */
+export const LOGO_DA_DUOTONE = 'https://raw.githubusercontent.com/joaoafonso2004/duotone/main/assets/icon.png';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
@@ -117,10 +122,15 @@ export function presencaDaFaixa(
 
   const capa = faixa.artworkUrl ?? '';
   if (/^https:\/\//.test(capa) && capa.length <= MAX_IMAGEM) {
-    actividade.assets = { large_image: capa };
-    // O `large_text` é o que aparece ao passar o rato pela capa.
-    const album = texto(faixa.album) || nome;
-    if (album) actividade.assets.large_text = album;
+    // A capa em grande e o símbolo da Duotone no canto. O `large_text` é o que
+    // aparece ao passar o rato pela capa.
+    actividade.assets = {
+      large_image: capa, large_text: texto(faixa.album) || nome,
+      small_image: LOGO_DA_DUOTONE, small_text: 'Duotone',
+    };
+  } else {
+    // Sem capa que o Discord aceite, o símbolo em grande (era um "?").
+    actividade.assets = { large_image: LOGO_DA_DUOTONE, large_text: 'Duotone' };
   }
 
   /**

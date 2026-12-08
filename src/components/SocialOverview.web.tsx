@@ -122,7 +122,7 @@ function QuemOuve({ amigo, agora, aoAbrir, aoTrack, aoMenu }: {
       accessibilityLabel={sigo ? `Stop listening along with ${amigo.name}` : `Listen along with ${amigo.name}`}
       onPress={() => { if (sigo) useSeguirAmigo.getState().parar(null); else void ouvirJunto(amigo); }}
       style={styles.ouvintePlay}>
-      <View {...marcar('vira')} style={styles.vira}><Ionicons name={sigo ? 'close' : 'play'} size={sigo ? 14 : 12} color={COR.fundo}/></View>
+      <View {...marcar('vira')} style={styles.vira}><Ionicons name={sigo ? 'close' : 'play'} size={sigo ? 14 : 12} color={COR.fundo} style={sigo ? undefined : { marginLeft: 3 }}/></View>
     </Pressable> : null}
   </View>;
 }

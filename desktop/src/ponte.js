@@ -55,8 +55,12 @@
 
   const ponte = {
     platform: 'win32',
-    // Sem Discord na casca em Tauri (o João tirou-o a 22/11): nem o id da aplicação,
-    // nem a presença, nem o Join. As Definições escondem a opção.
+    // O Discord (desktop/src/discord.rs): de volta a 8/12 só com a presença, "A ouvir"
+    // com a capa e o símbolo (o Discord mostrava "Jogando Duotone" com um "?"). Sem o
+    // Join (tirado a 22/11): não há `onDiscordJoin`, e por isso a página nunca manda
+    // o segredo de um Jam.
+    discordApplicationId: '1547625164328538133',
+    definirPresencaNoDiscord: (clientId, actividade) => invoke('discord_presenca', { clientId, actividade }).catch(() => false),
     // F5, o arranque com o Windows (desktop/src/arranque.rs). Na Preview nunca se liga sozinho.
     getStartup: () => invoke('arranque_ler'),
     setStartup: (enabled, mode) => pedir('arranque_definir', { enabled, mode }),

@@ -188,7 +188,10 @@ export function AmigosNaLateral({ navigate, notify, compacta = false }: { naviga
                   onPress={(e: any) => { e?.stopPropagation?.(); void ouvirComAmigo(a, sessoes.get(a.friendId)); }}
                   style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: COR.texto, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Ionicons name={sessoes.has(a.friendId) ? ICONES.jam : 'play'} size={12} color={COR.fundo} />
+                  {/* O triângulo ao centro pela caixa fica 1,3 px à esquerda à vista (o peso dele
+                      está a um terço da base): a margem empurra-o 1,5 px (8/12, o print do João). */}
+                  <Ionicons name={sessoes.has(a.friendId) ? ICONES.jam : 'play'} size={12} color={COR.fundo}
+                    style={sessoes.has(a.friendId) ? undefined : { marginLeft: 3 }} />
                 </Pressable>
               ) : null}
             </Pressable>

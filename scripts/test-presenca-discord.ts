@@ -1,7 +1,7 @@
 // A presenca do Discord, em Node puro.
 import assert from 'node:assert/strict';
 import {
-  presencaDaFaixa, presencaMudou, segredoDiscordDaSessao, sessaoDoSegredoDiscord,
+  LOGO_DA_DUOTONE, presencaDaFaixa, presencaMudou, segredoDiscordDaSessao, sessaoDoSegredoDiscord,
 } from '../src/lib/presencaDoDiscord.ts';
 import { createRequire } from 'node:module';
 
@@ -36,14 +36,19 @@ verificar('o essencial: tipo "a ouvir", titulo e artista', () => {
   assert.equal(p.state, '2hollis');
 });
 
-verificar('a capa entra pelo URL, sem carregar nada no portal', () => {
+verificar('a capa entra pelo URL, sem carregar nada no portal, e o simbolo no canto', () => {
   const p = presencaDaFaixa(f(), aTocar, titulo, artista)!;
   assert.equal(p.assets?.large_image, 'https://i.ytimg.com/vi/abc123/mqdefault.jpg');
+  // 8/12: sem logo, o Discord mostrava um "?".
+  assert.equal(p.assets?.small_image, LOGO_DA_DUOTONE);
+  assert.match(LOGO_DA_DUOTONE, /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/duotone\/main\/assets\/icon\.png$/);
 });
 
-verificar('capa http ou gigante nao entra, para nao deitar a presenca abaixo', () => {
-  assert.equal(presencaDaFaixa(f({ artworkUrl: 'http://inseguro/x.jpg' }), aTocar, titulo, artista)!.assets, undefined);
-  assert.equal(presencaDaFaixa(f({ artworkUrl: 'https://x/' + 'a'.repeat(320) }), aTocar, titulo, artista)!.assets, undefined);
+verificar('capa http ou gigante nao entra, para nao deitar a presenca abaixo: fica o simbolo', () => {
+  for (const artworkUrl of ['http://inseguro/x.jpg', 'https://x/' + 'a'.repeat(320)]) {
+    const assets = presencaDaFaixa(f({ artworkUrl }), aTocar, titulo, artista)!.assets;
+    assert.deepEqual(assets, { large_image: LOGO_DA_DUOTONE, large_text: 'Duotone' });
+  }
 });
 
 verificar('a tocar leva barra; em pausa NAO leva', () => {

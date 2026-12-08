@@ -239,9 +239,11 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   /** A casca e outra arvore: o aviso passa por evento, como o glitch. */
   const avisarDiscord=(on:boolean)=>
     window.dispatchEvent(new CustomEvent('duotone:discord',{detail:{on}}));
-  /** A casca em Tauri não tem Discord (o João tirou-o a 22/11): a opção só
-   * aparece onde a casca o publica, para não ficar um interruptor que nada faz. */
+  /** A opção só aparece onde a casca publica a presença, para não ficar um
+   * interruptor que nada faz. A do Tauri tem-na desde 8/12, mas sem o Join (tirado
+   * a 22/11): aí a frase não promete o Jam. */
   const temDiscord=!!window.duotoneDesktop?.definirPresencaNoDiscord;
+  const discordComJoin=!!window.duotoneDesktop?.onDiscordJoin;
   const padraoGanhos = usePlayer((s) => s.padraoGanhos);
   const memoriaDosPresets = usePresets((s) => s.memoria);
   const presetsNaFila = useMemo(() => presetsVisiveis(memoriaDosPresets), [memoriaDosPresets]);
@@ -634,7 +636,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                     fica embutida; pedir um client id a cada pessoa impedia o Join,
                     porque todos os participantes têm de usar a mesma aplicação. */}
                 {temDiscord && <ToggleLine label="Discord status"
-                  description="Show what you're listening to on Discord. Friends can join your Jam from there."
+                  description={discordComJoin ? "Show what you're listening to on Discord. Friends can join your Jam from there." : "Show what you're listening to on Discord."}
                   value={discordOn} onChange={(v)=>{setDiscordOn(v);void setDiscordRichPresence(v);avisarDiscord(v);}}
                   efeito={efeitos.discord} />}
               </SettingsCard>}

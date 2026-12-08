@@ -1750,6 +1750,7 @@ export const FR: Readonly<Record<string, string>> = {
   "Show remaining time": "Afficher le temps restant",
   "Show the Now Playing artwork as a 3D block that sinks where your mouse is, with light running along its edges. Drag it sideways to turn it to the lyrics.": "Affiche la pochette d'En cours de lecture comme un bloc 3D qui s'enfonce sous la souris, avec une lumière le long des bords. Faites-le glisser sur le côté pour passer aux paroles.",
   "Show total time": "Afficher la durée totale",
+  "Show what you're listening to on Discord.": "Affiche ce que vous écoutez sur Discord.",
   "Show what you're listening to on Discord. Friends can join your Jam from there.": "Affiche ce que vous écoutez sur Discord. Vos amis peuvent rejoindre votre Jam depuis là.",
   "Show what your iPhone is playing": "Afficher ce que joue votre iPhone",
   "Show what your PC is playing": "Afficher ce que joue votre PC",

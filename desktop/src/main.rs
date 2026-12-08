@@ -14,6 +14,7 @@ mod audio;
 mod barra;
 mod canal;
 mod chaves;
+mod discord;
 mod janela;
 mod migracao;
 mod mini;
@@ -176,6 +177,7 @@ fn main() {
             rede::catalogo_pedir, rede::supabase_pedir, rede::spotify_embed, rede::apple_playlist, rede::deezer_link, rede::lyra_partilha,
             rede::innertube_pedir, rede::innertube_aquecer, rede::googlevideo_sondar, audio::audio_registar, audio::audio_adiantar, audio::audio_na_cache,
             audio::audio_descarregar, audio::audio_cancelar_download, audio::audio_tirar_download, audio::audio_no_disco,
+            discord::discord_presenca,
         ])
         .on_window_event(|janela, evento| {
             // O fechar do Windows (Alt+F4, a barra de tarefas) faz o mesmo que o X da app.
