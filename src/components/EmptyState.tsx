@@ -3,11 +3,11 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { poseDoVazio } from '../lib/luz';
 import { colors, spacing, type } from '../theme';
-import { DiscosDoVazio } from './DiscosDoVazio';
+import { SimboloDoVazio } from './SimboloDoVazio';
 import { PillButton } from './PillButton';
 
 interface Props {
-  /** Diz a pose dos discos (`poseDoVazio`): o coração é o par, a pesquisa a procura, sem rede o eclipse. */
+  /** Diz a pose do símbolo (`poseDoVazio`): sem rede ou numa falha (o eclipse) fica apagado. */
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
   subtitle?: string;
@@ -21,14 +21,14 @@ interface Props {
 }
 
 /**
- * Um vazio (ou uma falha no sítio do conteúdo): os dois discos do símbolo numa
- * pose própria do estado (C10, 1/11), o título e a frase. Era um ícone num
- * círculo cinzento.
+ * Um vazio (ou uma falha no sítio do conteúdo): o símbolo da Duotone
+ * (`SimboloDoVazio`, 8/12), o título e a frase. Era um ícone num círculo
+ * cinzento, e depois dois discos soltos (C10, 1/11).
  */
 export function EmptyState({ icon, title, subtitle, acoes, children }: Props) {
   return (
     <View style={styles.wrap}>
-      <DiscosDoVazio pose={poseDoVazio(icon)} />
+      <SimboloDoVazio pose={poseDoVazio(icon)} />
       <Text style={[type.headline, { textAlign: 'center' }]}>{title}</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       {acoes?.length ? (

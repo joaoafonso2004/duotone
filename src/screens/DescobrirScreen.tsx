@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useIsFocused, useScrollToTop } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ActivityIndicator, Animated, AppState, Easing, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View,
   type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent,
@@ -18,6 +18,7 @@ import { musicaDoAmigo } from '../lib/amigosNaLateral';
 import { artistaPrincipal, chaveDeArtista, displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { avisarFeito } from '../lib/avisoDeRemocao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
+import { capaQuadradaGrande } from '../lib/capaGrande';
 import { contextoDaPrateleira } from '../lib/contextoDaDescoberta';
 import {
   ABAS_DO_FEED, acabouPorSi, cartasDoNovo, cartasDosAmigos, cartasParaTi, faixaDaCarta, posicaoDoRefraoMs, textoDaContagem,
@@ -31,10 +32,12 @@ import type { LyricLine } from '../lib/lyricsParser';
 import { PRE_ESCUTA_S } from '../lib/refrao';
 import { useDestinos } from '../navigation/destinos';
 import { generoDaFaixa } from '../state/catalogoDeFaixas';
+import { capaGrande, ouvirCapasGrandes, preCarregarCapasGrandes } from '../state/capasGrandes';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { pedirFluidez } from '../state/fluidez';
 import { chaveDoArtistaPrincipal, faixasDoLancamento } from '../state/lancamentosNoRadio';
 import { useNovosLancamentos } from '../state/novosLancamentos';
+import { lerOuvidasDosAmigos, useOuvidasDosAmigos } from '../state/ouvidasDosAmigos';
 import { usePlayer } from '../state/player';
 import { useRecomendacoes } from '../state/recomendacoes';
 import { ouvirRefrao, pararRefrao, prepararRefrao, temRefrao, useRefrao } from '../state/refrao';
@@ -78,6 +81,25 @@ function useAppAtiva(): boolean {
     return () => s.remove();
   }, []);
   return ativa;
+}
+
+/**
+ * Quanto tempo o Discover tem de ficar à frente antes de tocar (8/12, o João: "Se
+ * eu estiver a fazer scroll entre abas, e tiver uma música a tocar, e passar no
+ * discover, a música atual é interrompida"). Passar por ele a deslizar entre
+ * separadores não mexe na música; parar nele, sim.
+ */
+export const ASSENTAR_MS = 900;
+
+/** Verdadeiro só depois de `ligado` ficar verdadeiro `ms` seguidos; falso logo que deixa de estar. */
+function useAssente(ligado: boolean, ms: number): boolean {
+  const [assente, setAssente] = useState(false);
+  useEffect(() => {
+    if (!ligado) { setAssente(false); return; }
+    const t = setTimeout(() => setAssente(true), ms);
+    return () => clearTimeout(t);
+  }, [ligado, ms]);
+  return ligado && assente;
 }
 
 /** O relógio da carta à frente, por prazos absolutos (4 vezes por segundo, e só enquanto soa). */
@@ -149,6 +171,9 @@ export function DescobrirScreen() {
   const leitorAberto = usePlayer((s) => s.expanded);
   const focado = useIsFocused() && !leitorAberto;
   const ativa = useAppAtiva();
+  // O som (e os pedidos que o preparam) só com o separador parado à frente: a
+  // deslizar entre separadores, o Discover passa sem tocar. Calar é logo.
+  const assente = useAssente(focado && ativa, ASSENTAR_MS);
 
   const [aba, setAba] = useState<AbaDoFeed>('paraTi');
   const [altura, setAltura] = useState(0);
@@ -165,6 +190,10 @@ export function DescobrirScreen() {
   const dosAmigos = useRecomendacoes((s) => s.amigos);
   const lancamentos = useNovosLancamentos((s) => s.itens);
   const amigos = useSocial((s) => s.friends);
+  const ouvidas = useOuvidasDosAmigos((s) => s.ouvidas);
+  const ouvidasLidas = useOuvidasDosAmigos((s) => s.lidasEm > 0);
+  const aLerOuvidas = useOuvidasDosAmigos((s) => s.aLer);
+  const aceites = useMemo(() => amigos.filter((a) => a.status === 'accepted'), [amigos]);
   // As cartas de uma aba ficam como estavam enquanto se está nela: uma lista que
   // mudasse por baixo (a presença dos amigos, as descobertas a chegar) trocava a
   // carta que está à frente. Tocar na aba onde já se está volta a montá-la.
@@ -186,15 +215,28 @@ export function DescobrirScreen() {
     else if (aba === 'novo') novas = cartasDoNovo(lancamentos);
     else {
       const aOuvir: MusicaDeAmigo[] = [];
-      for (const a of amigos) {
-        const m = a.status === 'accepted' ? musicaDoAmigo(a) : null;
+      for (const a of aceites) {
+        const m = musicaDoAmigo(a);
         if (m) aOuvir.push({ friendId: a.friendId, nome: a.name || a.username, avatarUrl: a.avatarUrl, musica: m });
       }
-      novas = cartasDosAmigos(aOuvir, NOMES);
+      const guardadas = useSaved.getState().keys;
+      novas = cartasDosAmigos(aOuvir, NOMES, ouvidas, {
+        amigosDeAgora: new Set(aceites.map((a) => a.friendId)),
+        guardada: (t) => guardadas.has(savedKey(t)),
+      });
+      // Só fica fixa com as recentes já lidas: senão a primeira carta (quem está a
+      // ouvir agora) prendia a aba sem as outras.
+      if (!ouvidasLidas) return novas;
     }
     if (novas.length) fixas.set(aba, novas);
     return novas;
-  }, [aba, descobrir, raros, dosAmigos, lancamentos, amigos, revisao, fixas]);
+  }, [aba, descobrir, raros, dosAmigos, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas]);
+
+  // As recentes dos amigos: só com a aba Friends à frente (e parada), guardadas 15 min.
+  useEffect(() => {
+    if (aba !== 'amigos' || !assente) return;
+    void lerOuvidasDosAmigos(aceites.map((a) => ({ friendId: a.friendId, nome: a.name || a.username, avatarUrl: a.avatarUrl })));
+  }, [aba, assente, aceites]);
 
   // As músicas de um lançamento: só da carta à frente e da seguinte (a preparada),
   // uma ida ao YouTube Music por disco (guardada na sessão, `faixasDoLancamento`).
@@ -216,18 +258,26 @@ export function DescobrirScreen() {
   }, [resolvidas, aLer]);
   useEffect(() => {
     const l = carta?.lancamento;
-    if (!l || !focado || resolvidas.has(carta.chave)) return;
+    if (!l || !assente || resolvidas.has(carta.chave)) return;
     lerLancamento(carta);
-  }, [carta, focado, resolvidas, lerLancamento]);
+  }, [carta, assente, resolvidas, lerLancamento]);
 
-  // A pré-escuta da carta à frente: só com o separador à frente e a app aberta.
+  // As capas grandes (8/12, o João: "não está em HD"): a da frente e a seguinte, as
+  // mesmas do leitor (1280 px, `state/capasGrandes`). Até chegarem, a pequena.
+  useEffect(() => {
+    if (!focado) return;
+    const doVideo = (c: CartaDoFeed | null, f: Track | null) => (f?.source === 'youtube' && !capaQuadradaGrande(c?.capa) ? [f] : []);
+    preCarregarCapasGrandes([...doVideo(carta, faixa), ...doVideo(cartaSeguinte, faixaSeguinte)]);
+  }, [focado, carta, faixa, cartaSeguinte, faixaSeguinte]);
+
+  // A pré-escuta da carta à frente: só com o separador parado à frente e a app aberta.
   const doFeed = useRef<string | null>(null);
   useEffect(() => {
-    if (!focado || !ativa || calada || !faixa || !temRefrao(faixa)) return;
+    if (!assente || calada || !faixa || !temRefrao(faixa)) return;
     if (useRefrao.getState().faixa?.sourceId === faixa.sourceId) return;
     doFeed.current = faixa.sourceId;
     ouvirRefrao(faixa);
-  }, [focado, ativa, calada, faixa]);
+  }, [assente, calada, faixa]);
   // Sair do separador (ou esconder a app) cala a do feed; a de outro sítio fica.
   useEffect(() => {
     if (focado && ativa) return;
@@ -246,7 +296,7 @@ export function DescobrirScreen() {
   // Entre uma carta e a seguinte a preparada fica: é ela que vai tocar (no fim dos
   // 15 s a da frente pára antes de a seguinte chegar). Só se larga ao sair.
   const somAFrente = useRefrao((s) => !!faixa && s.faixa?.sourceId === faixa.sourceId && s.ate != null);
-  const podePreparar = focado && ativa && (somAFrente || calada || !faixa || !temRefrao(faixa));
+  const podePreparar = assente && (somAFrente || calada || !faixa || !temRefrao(faixa));
   useEffect(() => {
     if (!focado || !ativa) { prepararRefrao(null); return; }
     if (!podePreparar) return;
@@ -303,12 +353,18 @@ export function DescobrirScreen() {
     ? { icon: 'compass-outline' as const, title: 'Nothing new yet', subtitle: 'Play a few songs and new music for you shows up here.' }
     : aba === 'novo'
       ? { icon: 'disc-outline' as const, title: 'No new releases yet', subtitle: 'New songs from the artists you play show up here.' }
-      : { icon: 'people-outline' as const, title: 'No friends listening right now', subtitle: 'When a friend plays something, it shows up here.' };
+      : aceites.length === 0
+        ? { icon: 'people-outline' as const, title: 'No friends yet', subtitle: 'Add friends to see what they play.', acoes: [{ rotulo: 'Find friends', aoTocar: () => irPara({ tipo: 'social' }) }] }
+        : { icon: 'people-outline' as const, title: 'Nothing from your friends yet', subtitle: 'Songs your friends play show up here.' };
+  // A ler as recentes dos amigos pela primeira vez: nada, em vez de um vazio que não é verdade.
+  const aCarregar = aba === 'amigos' && cartas.length === 0 && !ouvidasLidas && (aLerOuvidas || aceites.length > 0);
 
   return (
     <View style={styles.raiz} onLayout={(e: LayoutChangeEvent) => setAltura(Math.round(e.nativeEvent.layout.height))}>
       {cartas.length === 0 ? (
-        <View style={{ flex: 1, paddingTop: emCima, justifyContent: 'center' }}><EmptyState {...vazio} /></View>
+        <View style={{ flex: 1, paddingTop: emCima, justifyContent: 'center' }}>
+          {aCarregar ? <ActivityIndicator color={colors.textTertiary} /> : <EmptyState {...vazio} />}
+        </View>
       ) : altura > 0 ? (
         <FlatList
           ref={lista}
@@ -426,7 +482,14 @@ function Carta({
   aoTocarNaCapa: () => void; aoTocarInteira: () => void; aoArtista: () => void;
   aoGuardar: (t: Track) => void; aoPlaylist: (t: Track) => void; aoFila: (t: Track) => void; aoPartilhar: (t: Track) => void;
 }) {
-  const capa = carta.capa ? capaParaLista(carta.capa) : faixa?.source === 'youtube' ? `https://i.ytimg.com/vi/${faixa.sourceId}/hqdefault.jpg` : null;
+  // A capa grande (8/12, o João: "não está em HD... deves ter usado a fonte errada"):
+  // era a miniatura de 320 px das listas, esticada a ~290 pt. Um disco do YouTube
+  // Music é quadrado e pede-se a 1080; um vídeo, a do leitor (1280 px, a pequena
+  // enquanto não chega). O fundo desfocado fica com a pequena (`desfoqueLeve`).
+  const quadrada = capaQuadradaGrande(carta.capa);
+  const grande = useSyncExternalStore(ouvirCapasGrandes, () => (!quadrada && faixa?.source === 'youtube' ? capaGrande(faixa) : null));
+  const pequena = carta.capa ? capaParaLista(carta.capa) : faixa?.source === 'youtube' ? `https://i.ytimg.com/vi/${faixa.sourceId}/mqdefault.jpg` : null;
+  const capa = quadrada ?? grande ?? pequena;
   const guardada = useSaved((s) => (faixa ? s.keys.has(savedKey(faixa)) : false));
   const minha = useRefrao((s) => !!faixa && s.faixa?.sourceId === faixa.sourceId);
   const ate = useRefrao((s) => (faixa && s.faixa?.sourceId === faixa.sourceId ? s.ate : null));
@@ -461,7 +524,7 @@ function Carta({
     <View style={{ height: altura, overflow: 'hidden' }}>
       {/* A luz da capa por trás (o "bg" da maquete): a capa desfocada, apagada em
           cima e a fundir-se no preto por baixo do botão. */}
-      {capa ? <Image source={{ uri: capa }} contentFit="cover" blurRadius={40} style={StyleSheet.absoluteFill} /> : null}
+      {pequena ? <Image source={{ uri: pequena }} contentFit="cover" blurRadius={40} style={StyleSheet.absoluteFill} /> : null}
       <View style={[StyleSheet.absoluteFill, styles.veu]} />
       <LinearGradient colors={[colors.bg, 'rgba(6,6,8,0)']} locations={[0, 0.3]} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['rgba(6,6,8,0)', colors.bg]} locations={[0.5, 0.86]} style={StyleSheet.absoluteFill} />

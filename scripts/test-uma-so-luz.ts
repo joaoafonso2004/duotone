@@ -96,11 +96,15 @@ caso('as páginas que eram uma roda: a playlist, as estatísticas, a retrospetiv
   }
 });
 
-console.log('\nos vazios: os discos numa pose, nas duas');
-caso('o Empty do PC e o EmptyState do iPhone desenham os discos', () => {
-  assert.match(ler('src/desktop/ui.web.tsx'), /<DiscosDoVazio pose=\{poseDoVazio\(icon\)\} \/>/);
-  assert.match(ler('src/components/EmptyState.tsx'), /<DiscosDoVazio pose=\{poseDoVazio\(icon\)\} \/>/);
-  assert.match(ler('src/components/DiscosDoVazio.tsx'), /importantForAccessibility="no-hide-descendants"/, 'é decoração: não chega ao VoiceOver');
+console.log('\nos vazios: o símbolo da Duotone, nas duas');
+caso('o Empty do PC e o EmptyState do iPhone mostram o símbolo', () => {
+  assert.match(ler('src/desktop/ui.web.tsx'), /<SimboloDoVazio pose=\{poseDoVazio\(icon\)\} \/>/);
+  assert.match(ler('src/components/EmptyState.tsx'), /<SimboloDoVazio pose=\{poseDoVazio\(icon\)\} \/>/);
+  const simbolo = ler('src/components/SimboloDoVazio.tsx');
+  assert.match(simbolo, /importantForAccessibility="no-hide-descendants"/, 'é decoração: não chega ao VoiceOver');
+  // 8/12, o João: o símbolo da Duotone, e não dois discos soltos.
+  assert.match(simbolo, /assets\/simbolo\.png/);
+  assert.doesNotMatch(simbolo, /LinearGradient|borderRadius/, 'sem discos desenhados à mão');
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

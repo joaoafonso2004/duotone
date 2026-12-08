@@ -60,6 +60,20 @@ export function capaDeRecurso(t: FaixaComCapa): string | null {
   return lista[lista.length - 1] ?? null;
 }
 
+/**
+ * Uma capa quadrada do YouTube Music (a de um disco ou de uma música do catálogo,
+ * `lh3.googleusercontent.com/…=w120-h120-l90-rj`) pedida grande (8/12, o Discover:
+ * a carta mostrava-a a ~290 pt com a de 120 px). O servidor das imagens dá o tamanho
+ * que se lhe pede no fim do endereço. `null` quando não é uma dessas (um vídeo:
+ * aí é a `candidatasDaCapaGrande`).
+ */
+export function capaQuadradaGrande(url: string | null | undefined, lado = 1080): string | null {
+  if (!url || !/^https:\/\/lh\d\.googleusercontent\.com\//.test(url)) return null;
+  if (/=w\d+-h\d+/.test(url)) return url.replace(/=w\d+-h\d+/, `=w${lado}-h${lado}`);
+  if (/=s\d+/.test(url)) return url.replace(/=s\d+/, `=s${lado}`);
+  return null;
+}
+
 /** Largura, em píxeis, de cada miniatura do YouTube. */
 const LARGURAS: Record<string, number> = {
   maxresdefault: 1280, hq720: 1280, sddefault: 640, hqdefault: 480, mqdefault: 320,

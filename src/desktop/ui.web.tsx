@@ -33,7 +33,7 @@ import { criarPilhaDeCamadas, dentesDaTecla, focoAoTab, teclaNaLista } from '../
 import { useDestinos } from '../navigation/destinos';
 import { duracaoDoAviso, type TipoDeAviso } from '../lib/avisoDeRemocao';
 import { direcaoDoAviso, poseDoVazio } from '../lib/luz';
-import { DiscosDoVazio } from '../components/DiscosDoVazio';
+import { SimboloDoVazio } from '../components/SimboloDoVazio';
 import { varrerLuz } from './Luz.web';
 // Sem tipos instalados para o react-dom (como no Arrastar.web.tsx).
 const { flushSync } = require('react-dom') as { flushSync: <R>(fn: () => R) => R };
@@ -332,11 +332,11 @@ export function ContentScroll({ children, scrollKey, aoChegarAoFim }: {
 }
 
 /**
- * Um vazio (ou uma falha no sítio do conteúdo): os dois discos do símbolo numa
- * pose que sai do ícone (C10, 1/11: `poseDoVazio`), o título e a frase.
+ * Um vazio (ou uma falha no sítio do conteúdo): o símbolo da Duotone
+ * (`SimboloDoVazio`, 8/12; apagado sem rede, `poseDoVazio`), o título e a frase.
  */
 export function Empty({ icon, title, body, action }: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string; action?: ReactNode }) {
-  return <View style={ui.empty}><DiscosDoVazio pose={poseDoVazio(icon)} /><Text style={ui.emptyTitle}>{title}</Text><Text style={ui.emptyBody}>{body}</Text>{action}</View>;
+  return <View style={ui.empty}><SimboloDoVazio pose={poseDoVazio(icon)} /><Text style={ui.emptyTitle}>{title}</Text><Text style={ui.emptyBody}>{body}</Text>{action}</View>;
 }
 
 /**

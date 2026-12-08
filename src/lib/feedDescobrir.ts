@@ -191,8 +191,29 @@ export type MusicaDeAmigo = {
   musica: { source: Track['source']; sourceId: string; title: string; artist: string | null; artworkUrl: string | null; durationSeconds: number | null };
 };
 
-/** Friends: o que os amigos estão a ouvir agora, uma carta por música. */
-export function cartasDosAmigos(amigos: readonly MusicaDeAmigo[], nome: Nome): CartaDoFeed[] {
+/** Uma música que um amigo tocou há pouco (`get_social_profile_tracks` pelo último play). */
+export type OuvidaDeAmigo = {
+  friendId: string;
+  nome: string;
+  avatarUrl?: string | null;
+  /** O último play dele desta música (ms). */
+  quando: number;
+  faixa: Track;
+};
+
+/**
+ * Friends: primeiro o que os amigos estão a ouvir agora (a presença), e depois o
+ * que tocaram há pouco (8/12, o João: "devia ter as músicas tocadas por eles").
+ * As recentes alternam entre amigos (cada um pela ordem dos seus plays, e os
+ * amigos pela ordem do último play), para quem ouve mais não encher a aba; só
+ * entram as dos amigos de agora (`amigosDeAgora`) e não as que já são tuas.
+ */
+export function cartasDosAmigos(
+  amigos: readonly MusicaDeAmigo[],
+  nome: Nome,
+  recentes: readonly OuvidaDeAmigo[] = [],
+  opcoes?: { amigosDeAgora?: ReadonlySet<string>; guardada?: (t: Track) => boolean },
+): CartaDoFeed[] {
   const vistas = new Set<string>();
   const saida: CartaDoFeed[] = [];
   for (const a of amigos) {
@@ -202,6 +223,29 @@ export function cartasDosAmigos(amigos: readonly MusicaDeAmigo[], nome: Nome): C
     vistas.add(chave);
     const t: Track = { source: m.source, sourceId: m.sourceId, title: m.title, artist: m.artist, album: null, artworkUrl: m.artworkUrl, durationSeconds: m.durationSeconds };
     saida.push({ ...daFaixa(t, `${a.nome} is playing this`, nome, 'amigo'), avatar: a.avatarUrl ?? null, quem: a.nome });
+  }
+  // As recentes, por amigo e pela ordem dos plays.
+  const porAmigo = new Map<string, OuvidaDeAmigo[]>();
+  for (const o of recentes) {
+    if (!o.faixa.sourceId || (opcoes?.amigosDeAgora && !opcoes.amigosDeAgora.has(o.friendId))) continue;
+    if (opcoes?.guardada?.(o.faixa)) continue;
+    const lista = porAmigo.get(o.friendId) ?? [];
+    lista.push(o);
+    porAmigo.set(o.friendId, lista);
+  }
+  const filas = [...porAmigo.values()]
+    .map((l) => [...l].sort((a, b) => b.quando - a.quando))
+    .sort((a, b) => b[0].quando - a[0].quando);
+  while (saida.length < MAX_CARTAS && filas.some((f) => f.length)) {
+    for (const fila of filas) {
+      const o = fila.shift();
+      if (!o) continue;
+      const chave = `${o.faixa.source}:${o.faixa.sourceId}`;
+      if (vistas.has(chave)) continue;
+      vistas.add(chave);
+      saida.push({ ...daFaixa(o.faixa, `${o.nome} played this`, nome, 'amigo'), avatar: o.avatarUrl ?? null, quem: o.nome });
+      if (saida.length >= MAX_CARTAS) break;
+    }
   }
   return saida.slice(0, MAX_CARTAS);
 }

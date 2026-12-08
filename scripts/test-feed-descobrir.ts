@@ -2,6 +2,7 @@
 // e o separador no lugar dos Artists, com os artistas na Library.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { capaQuadradaGrande } from '../src/lib/capaGrande.ts';
 import {
   ABAS_DO_FEED, acabouPorSi, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS,
   posicaoDoRefraoMs, textoDaContagem, variar,
@@ -137,13 +138,13 @@ caso('o feed só soa à frente: cala-se ao sair, com a app escondida e com o lei
   assert.match(ecra, /if \(focado && ativa\) return;\n\s+const f = useRefrao\.getState\(\)\.faixa;\n\s+if \(f && f\.sourceId === doFeed\.current\) pararRefrao\(\);/);
   assert.match(ecra, /if \(acabouPorSi\(era\.ate, Date\.now\(\)\)\) seguinte\.current\(\);/);
   // Só a carta à frente pede as músicas de um lançamento.
-  assert.match(ecra, /if \(!l \|\| !focado \|\| resolvidas\.has\(carta\.chave\)\) return;/);
+  assert.match(ecra, /if \(!l \|\| !assente \|\| resolvidas\.has\(carta\.chave\)\) return;/);
   // A variedade com o género do catálogo, o artista principal e sem as guardadas.
   assert.match(ecra, /cartasParaTi\(\{ descobrir, amigos: dosAmigos, raros \}, NOMES, \{\n\s+generoDe: generoDaFaixa,/);
 });
 caso('a seguinte vem preparada (8/12): depois de a da frente soar, e larga-se ao sair', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
-  assert.match(ecra, /const podePreparar = focado && ativa && \(somAFrente \|\| calada \|\| !faixa \|\| !temRefrao\(faixa\)\);/);
+  assert.match(ecra, /const podePreparar = assente && \(somAFrente \|\| calada \|\| !faixa \|\| !temRefrao\(faixa\)\);/);
   assert.match(ecra, /if \(!focado \|\| !ativa\) \{ prepararRefrao\(null\); return; \}\n\s+if \(!podePreparar\) return;/, 'entre cartas fica: é ela que vai tocar');
   assert.match(ecra, /if \(cartaSeguinte\?\.lancamento && !faixaSeguinte\) \{ lerLancamento\(cartaSeguinte\); return; \}\n\s+prepararRefrao\(faixaSeguinte\);/);
 });
@@ -167,6 +168,60 @@ caso('o desenho da maquete (variante A): o trilho ao lado da capa, a pílula, o 
   assert.match(ecra, /<Contagem ate=\{ate\} aPreparar=\{aFrente && minha && ate == null\} \/>/);
   assert.match(ecra, /<DiscoDePlay lado=\{30\} \/>/, 'o play do botão segue o "Play button" do Customise');
   assert.doesNotMatch(ecra, /\{primeira \? <Text/, 'a dica em todas, como na maquete');
+});
+
+console.log('\n8/12, depois do print do Discover');
+caso('Friends: quem ouve agora primeiro, e depois o que os amigos tocaram, a alternar entre eles', () => {
+  const m = { source: 'youtube' as const, sourceId: 'agora', title: 'Agora', artist: 'X', artworkUrl: null, durationSeconds: 200 };
+  const o = (friendId: string, nomeDele: string, id: string, quando: number) => ({ friendId, nome: nomeDele, quando, faixa: t(id) });
+  const recentes = [
+    o('1', 'Rui', 'r1', 100), o('1', 'Rui', 'r2', 300), o('1', 'Rui', 'r3', 200),
+    o('2', 'Ana', 'a1', 250), o('2', 'Ana', 'agora', 400), o('2', 'Ana', 'guardada', 500),
+    o('9', 'Ex', 'e1', 999),
+  ];
+  const c = cartasDosAmigos([{ friendId: '1', nome: 'Rui', musica: m }], nome, recentes, {
+    amigosDeAgora: new Set(['1', '2']),
+    guardada: (x) => x.sourceId === 'guardada',
+  });
+  // A da presença; depois a Ana (o último play dela é o mais recente) e o Rui à vez,
+  // cada um do mais recente para o mais antigo; sem a repetida, a tua e a de quem já não é amigo.
+  assert.deepEqual(c.map((x) => x.faixa?.sourceId), ['agora', 'r2', 'a1', 'r3', 'r1']);
+  assert.equal(c[0].porque, 'Rui is playing this');
+  assert.equal(c[1].porque, 'Rui played this');
+  assert.equal(c[2].porque, 'Ana played this');
+  assert.equal(c[2].quem, 'Ana');
+  assert.equal(c[2].tipo, 'amigo');
+  assert.equal(cartasDosAmigos([], nome, Array.from({ length: 80 }, (_, i) => o('1', 'Rui', `x${i}`, i))).length, MAX_CARTAS);
+});
+caso('Friends: as recentes só com a aba aberta, um pedido por amigo (até 8) e guardadas 15 min', () => {
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /if \(aba !== 'amigos' \|\| !assente\) return;\n\s+void lerOuvidasDosAmigos\(/);
+  assert.match(ecra, /if \(!ouvidasLidas\) return novas;/, 'a aba só fica fixa com as recentes lidas');
+  const st = ler('src/state/ouvidasDosAmigos.ts');
+  assert.match(st, /getSocialProfileTracks\(a\.friendId, true\)/, 'o mesmo RPC da página do amigo, pelo último play');
+  assert.match(st, /amigos\.slice\(0, AMIGOS_A_CONSULTAR\)/);
+  assert.match(st, /const VALIDADE_MS = 15 \* 60_000;/);
+  assert.doesNotMatch(ecra, /No friends listening right now/, 'o vazio já não diz "a ouvir agora"');
+});
+caso('passar pelo Discover a deslizar entre separadores não mexe na música: só soa parado', () => {
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /export const ASSENTAR_MS = 900;/);
+  assert.match(ecra, /const assente = useAssente\(focado && ativa, ASSENTAR_MS\);/);
+  assert.match(ecra, /if \(!assente \|\| calada \|\| !faixa \|\| !temRefrao\(faixa\)\) return;\n\s+if \(useRefrao\.getState\(\)\.faixa\?\.sourceId === faixa\.sourceId\) return;\n\s+doFeed\.current = faixa\.sourceId;\n\s+ouvirRefrao\(faixa\);/);
+  // Calar continua a ser logo (com o separador ou a app a sair).
+  assert.match(ecra, /if \(focado && ativa\) return;\n\s+const f = useRefrao\.getState\(\)\.faixa;/);
+});
+caso('a capa das cartas em HD: a grande do leitor, ou o disco quadrado a 1080', () => {
+  assert.equal(capaQuadradaGrande('https://lh3.googleusercontent.com/abc=w120-h120-l90-rj'), 'https://lh3.googleusercontent.com/abc=w1080-h1080-l90-rj');
+  assert.equal(capaQuadradaGrande('https://lh3.googleusercontent.com/abc=s120'), 'https://lh3.googleusercontent.com/abc=s1080');
+  assert.equal(capaQuadradaGrande('https://i.ytimg.com/vi/abc/mqdefault.jpg'), null);
+  assert.equal(capaQuadradaGrande(null), null);
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /const capa = quadrada \?\? grande \?\? pequena;/);
+  assert.match(ecra, /useSyncExternalStore\(ouvirCapasGrandes, \(\) => \(!quadrada && faixa\?\.source === 'youtube' \? capaGrande\(faixa\) : null\)\)/);
+  assert.match(ecra, /preCarregarCapasGrandes\(\[\.\.\.doVideo\(carta, faixa\), \.\.\.doVideo\(cartaSeguinte, faixaSeguinte\)\]\);/, 'a da frente e a seguinte');
+  assert.match(ecra, /\{pequena \? <Image source=\{\{ uri: pequena \}\} contentFit="cover" blurRadius=\{40\}/, 'o fundo desfocado fica com a pequena');
+  assert.doesNotMatch(ecra, /hqdefault/, 'nunca a 4:3 com barras');
 });
 
 console.log(falhas ? `\n${falhas} falharam` : '\ntudo bem');
