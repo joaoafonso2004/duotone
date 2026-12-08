@@ -43,6 +43,21 @@ const RETOMA_A_MEIO_MS = 1500;
 export const FADE_DE_ARRANQUE_MS = 250;
 export const FADE_DE_RETOMA_MS = 1000;
 
+/**
+ * Pausar e retomar com o som gradual (8/12, o João: "o áudio a vir do 0 e a baixar
+ * para 0"). A pausa desce em 300 ms e só então pára; a retoma sobe do 0 em 450 ms.
+ * Curtos de propósito: o botão tem de parecer que responde, e o resto do tempo é
+ * a música a sair ou a entrar, não uma espera. Nas duas plataformas.
+ */
+export const FADE_DA_PAUSA_MS = 300;
+export const FADE_DO_PLAY_MS = 450;
+
+/** A curva dos dois (o `smoothstep`): começa e acaba devagar, sem degrau nas pontas. */
+export function curvaDoFade(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+}
+
 export function duracaoDoFade(retomaEmMs: number | null): number {
   return retomaEmMs != null && retomaEmMs > RETOMA_A_MEIO_MS ? FADE_DE_RETOMA_MS : FADE_DE_ARRANQUE_MS;
 }

@@ -12,7 +12,7 @@ import { AddToPlaylistSheet } from '../components/AddToPlaylistSheet';
 import { EmptyState } from '../components/EmptyState';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
 import { musicaDoAmigo } from '../lib/amigosNaLateral';
-import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { artistaPrincipal, chaveDeArtista, displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { avisarFeito } from '../lib/avisoDeRemocao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { contextoDaPrateleira } from '../lib/contextoDaDescoberta';
@@ -23,6 +23,7 @@ import {
 import { alternarGuardada } from '../lib/guardarFaixa';
 import { hapticSelection } from '../lib/haptics';
 import { useDestinos } from '../navigation/destinos';
+import { generoDaFaixa } from '../state/catalogoDeFaixas';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { chaveDoArtistaPrincipal, faixasDoLancamento } from '../state/lancamentosNoRadio';
 import { useNovosLancamentos } from '../state/novosLancamentos';
@@ -86,6 +87,7 @@ export function DescobrirScreen() {
 
   const descobrir = useRecomendacoes((s) => s.descobrir);
   const raros = useRecomendacoes((s) => s.nuncaLancado);
+  const dosAmigos = useRecomendacoes((s) => s.amigos);
   const lancamentos = useNovosLancamentos((s) => s.itens);
   const amigos = useSocial((s) => s.friends);
   // As cartas de uma aba ficam como estavam enquanto se está nela: uma lista que
@@ -98,7 +100,14 @@ export function DescobrirScreen() {
     const ja = fixas.get(aba);
     if (ja?.length) return ja;
     let novas: CartaDoFeed[];
-    if (aba === 'paraTi') novas = cartasParaTi(descobrir, raros, NOMES);
+    if (aba === 'paraTi') {
+      const guardadas = useSaved.getState().keys;
+      novas = cartasParaTi({ descobrir, amigos: dosAmigos, raros }, NOMES, {
+        generoDe: generoDaFaixa,
+        artistaDe: (t) => chaveDeArtista(artistaPrincipal(displayArtist(t))),
+        guardada: (t) => guardadas.has(savedKey(t)),
+      });
+    }
     else if (aba === 'novo') novas = cartasDoNovo(lancamentos);
     else {
       const aOuvir: MusicaDeAmigo[] = [];
@@ -110,7 +119,7 @@ export function DescobrirScreen() {
     }
     if (novas.length) fixas.set(aba, novas);
     return novas;
-  }, [aba, descobrir, raros, lancamentos, amigos, revisao, fixas]);
+  }, [aba, descobrir, raros, dosAmigos, lancamentos, amigos, revisao, fixas]);
 
   // As músicas de um lançamento: só da carta à frente, uma ida ao YouTube Music
   // por disco (guardada na sessão, `faixasDoLancamento`).

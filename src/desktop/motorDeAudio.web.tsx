@@ -20,6 +20,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { aquecerResolvedor, criarRenovacao, definirFetchDoYouTube, definirSondaDaCascata, resolveYouTubeStream } from '../api/ytstream';
 import { YouTubePlayerView } from '../components/YouTubePlayerView';
 import { corteAoTocar, usePlayer } from '../state/player';
+import { FADE_DA_PAUSA_MS, FADE_DO_PLAY_MS } from '../lib/fadeDeEntrada';
 import { chegouAoFim, inicioEmMs } from '../lib/corteDaFaixa';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { ritmoDeQuemSigo, useSeguirAmigo } from '../state/seguirAmigo';
@@ -955,11 +956,44 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
         if (faixaRef.current.sourceId === id) aoFalhar(id, `audio error ${codigo}; renovação: ${String(err)}`);
       }
     };
+    // A pausa e a retoma graduais (8/12, lib/fadeDeEntrada.ts): pelo fader da voz
+    // ativa, que é um ganho do grafo (o volume da pessoa fica no `<audio>`). Sem isto
+    // numa passagem, que é a curva dela a mandar nos dois faders.
+    let pausaPendente: ReturnType<typeof setTimeout> | null = null;
+    const rampaDoFader = (v: Voz, de: number, para: number, ms: number) => {
+      const t = g.ctx.currentTime;
+      v.fader.gain.cancelScheduledValues(t);
+      v.fader.gain.setValueAtTime(de, t);
+      v.fader.gain.linearRampToValueAtTime(para, t + ms / 1000);
+    };
     st.registerYtControls({
-      play: () => { void g.ctx.resume(); ativa(g).audio.play().catch(() => {}); },
+      play: () => {
+        void g.ctx.resume();
+        const v = ativa(g);
+        const aMeioDaPausa = pausaPendente != null;
+        if (pausaPendente) { clearTimeout(pausaPendente); pausaPendente = null; }
+        // Só sobe do 0 se estava parada (ou a meio da descida): um play repetido com
+        // ela a tocar não abre um buraco no som.
+        if (!passagemRef.current && (aMeioDaPausa || v.audio.paused)) rampaDoFader(v, aMeioDaPausa ? v.fader.gain.value : 0, 1, FADE_DO_PLAY_MS);
+        v.audio.play().catch(() => {});
+      },
       // A pausa suspende a passagem: a que entra fica parada onde ia.
       // Primeiro cala, depois repõe os faders: ao contrário, a que sai subia um instante antes de parar.
-      pause: () => { ativa(g).audio.pause(); if (passagemRef.current) abortarPassagem(false); },
+      pause: () => {
+        const v = ativa(g);
+        if (passagemRef.current || v.audio.paused) { v.audio.pause(); if (passagemRef.current) abortarPassagem(false); return; }
+        // O som desce e só então a voz pára; depois o fader volta ao 1, com ela parada.
+        const id = v.id;
+        rampaDoFader(v, v.fader.gain.value, 0, FADE_DA_PAUSA_MS);
+        if (pausaPendente) clearTimeout(pausaPendente);
+        pausaPendente = setTimeout(() => {
+          pausaPendente = null;
+          // Uma música nova entretanto (ou um play): não é com ela.
+          if (v.id !== id || usePlayer.getState().isPlaying) { if (!passagemRef.current) faderEm(g, v, 1); return; }
+          v.audio.pause();
+          faderEm(g, v, 1);
+        }, FADE_DA_PAUSA_MS);
+      },
       seek: (ms: number) => { try { ativa(g).audio.currentTime = ms / 1000; } catch { /* sem metadados ainda */ } },
       setVolume: (vol: number) => { for (const v of g.vozes) v.audio.volume = volumeDoMotor(vol); },
     });

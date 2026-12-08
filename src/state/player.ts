@@ -801,40 +801,66 @@ function podeTocarAgora(t: Track): boolean {
 // poder voltar até 30 s atrás. Com a app à frente fica nos 3 s.
 const ESCRITA_A_FRENTE_MS = 3000;
 const ESCRITA_EM_SEGUNDO_PLANO_MS = 30_000;
+/** Escreve já o que está à espera (ver `gravarSessaoJa`). */
+let escreverSessaoPendente: (() => void) | null = null;
+/**
+ * A app vai para segundo plano (o `App.tsx`): o retrato pendente vai já para o
+ * disco. Daqui o iOS pode matá-la sem aviso, e a janela de 3 s (ou de 30 s)
+ * perdia o último estado (8/12, o João: fechava o leitor, matava a app, e ao
+ * abrir voltava a última música no mini).
+ */
+export function gravarSessaoJa(): void {
+  escreverSessaoPendente?.();
+}
 function deferredJsonStorage(): PersistStorage<any> {
   let pendingName: string | null = null;
   let pendingValue: StorageValue<any> | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** A fila da última escrita que chegou ao disco (referência, não conteúdo). */
   let filaNoDisco: unknown = undefined;
+  /** O último retrato tinha música: o seguinte sem ela é um fecho. */
+  let tinhaFaixa = false;
+  const escrever = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    const key = pendingName;
+    const v = pendingValue;
+    pendingName = null;
+    pendingValue = null;
+    if (key && v != null) {
+      // Só aqui — uma vez por janela — se serializa, e a fila só se
+      // ela mudou. Fila primeiro: a sessão nunca aponta para uma fila
+      // que ainda não está no disco.
+      const partes = partirSessao(v as any, filaNoDisco);
+      const fila = partes.fila == null ? Promise.resolve()
+        : AsyncStorage.setItem(key + SUFIXO_DA_FILA, partes.fila).then(() => { filaNoDisco = partes.filaEscrita; });
+      fila.then(() => AsyncStorage.setItem(key, partes.sessao)).catch(() => {});
+    }
+  };
+  escreverSessaoPendente = escrever;
   return {
     getItem: async (name: string) => {
       const [raw, fila] = await Promise.all([
         AsyncStorage.getItem(name), AsyncStorage.getItem(name + SUFIXO_DA_FILA),
       ]);
-      return juntarSessao(raw, fila) as StorageValue<any> | null;
+      const v = juntarSessao(raw, fila) as StorageValue<any> | null;
+      // A sessão guardada tinha música: fechar o mini logo a seguir (o primeiro
+      // `set` depois de hidratar) também é um fecho, e escreve-se já.
+      if ((v as any)?.state?.current) tinhaFaixa = true;
+      return v;
     },
     setItem: (name: string, value: StorageValue<any>) => {
       pendingName = name;
       pendingValue = value;
-      if (!timer) {
-        timer = setTimeout(() => {
-          timer = null;
-          const key = pendingName;
-          const v = pendingValue;
-          pendingName = null;
-          pendingValue = null;
-          if (key && v != null) {
-            // Só aqui — uma vez por janela — se serializa, e a fila só se
-            // ela mudou. Fila primeiro: a sessão nunca aponta para uma fila
-            // que ainda não está no disco.
-            const partes = partirSessao(v as any, filaNoDisco);
-            const fila = partes.fila == null ? Promise.resolve()
-              : AsyncStorage.setItem(key + SUFIXO_DA_FILA, partes.fila).then(() => { filaNoDisco = partes.filaEscrita; });
-            fila.then(() => AsyncStorage.setItem(key, partes.sessao)).catch(() => {});
-          }
-        }, emSegundoPlano() ? ESCRITA_EM_SEGUNDO_PLANO_MS : ESCRITA_A_FRENTE_MS);
-      }
+      // Fechar o leitor (havia música e deixou de haver) escreve já: é raro, e é a
+      // escrita que não se pode perder (sem ela a app abria com a música de antes no
+      // mini). Só na passagem: um `set` antes de a sessão hidratar também vem sem
+      // música, e escrevê-lo já apagava a guardada.
+      const temFaixa = !!(value as any)?.state?.current;
+      const fechou = tinhaFaixa && !temFaixa;
+      tinhaFaixa = temFaixa;
+      if (fechou) { escrever(); return; }
+      if (!timer) timer = setTimeout(escrever, emSegundoPlano() ? ESCRITA_EM_SEGUNDO_PLANO_MS : ESCRITA_A_FRENTE_MS);
     },
     removeItem: (name: string) => {
       if (pendingName === name) {

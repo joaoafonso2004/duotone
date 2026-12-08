@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { duracaoDoFade, entraSemFade, FADE_DE_ARRANQUE_MS, FADE_DE_RETOMA_MS, JANELA_DO_FIM_NATURAL_MS } from '../src/lib/fadeDeEntrada.ts';
+import { curvaDoFade, duracaoDoFade, entraSemFade, FADE_DA_PAUSA_MS, FADE_DE_ARRANQUE_MS, FADE_DE_RETOMA_MS, FADE_DO_PLAY_MS, JANELA_DO_FIM_NATURAL_MS } from '../src/lib/fadeDeEntrada.ts';
 
 const agora = 1_000_000;
 const fim = { de: 'a', em: agora - 800 };
@@ -44,4 +44,27 @@ assert.ok(FADE_DE_ARRANQUE_MS <= 300, 'mais do que isto e o skip volta a parecer
   assert.match(leitor, /fadeIn\(duracaoDoFade\(resumeMs\)\)/, 'o arranque usa a duração curta');
 }
 console.log('fade de entrada: a duração passou.');
+
+// Pausar e retomar com o som gradual (8/12): desce ao 0 e só então pára; sobe do 0.
+assert.equal(curvaDoFade(0), 0);
+assert.equal(curvaDoFade(1), 1);
+assert.equal(curvaDoFade(0.5), 0.5);
+assert.equal(curvaDoFade(-1), 0, 'fora do intervalo fica nas pontas');
+assert.equal(curvaDoFade(2), 1);
+assert.ok(curvaDoFade(0.1) < 0.1 && curvaDoFade(0.9) > 0.9, 'devagar nas pontas, sem degrau');
+assert.ok(FADE_DA_PAUSA_MS <= 400 && FADE_DO_PLAY_MS <= 600, 'mais do que isto e o botão parece não responder');
+{
+  const ler = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+  const ios = ler('src/components/YouTubePlayerView.tsx');
+  assert.match(ios, /deslizarMotor\(0, FADE_DA_PAUSA_MS\);\n\s+pausaPendenteRef\.current = setTimeout\(\(\) => \{/, 'iPhone: desce e só no prazo pára');
+  assert.match(ios, /if \(wantsPlayRef\.current \|\| nativeTrackIdRef\.current !== faixaDaPausa\) return;/, 'um play ou outra música a meio desiste da pausa');
+  assert.match(ios, /try \{ player\.pause\(\); player\.volume = volumeDeSempre\(\); \}/, 'parado, o volume volta (um play de fora não retoma calado)');
+  assert.match(ios, /if \(gradual\) deslizarMotor\(volumeDeSempre\(\), FADE_DO_PLAY_MS\);/, 'iPhone: a retoma sobe');
+  assert.match(ios, /const gradual = !passagemRef\.current && !mantidoVivoRef\.current && !usePlayer\.getState\(\)\.closing;/, 'nunca numa passagem nem no fecho');
+  const pc = ler('src/desktop/motorDeAudio.web.tsx');
+  assert.match(pc, /rampaDoFader\(v, v\.fader\.gain\.value, 0, FADE_DA_PAUSA_MS\);/, 'PC: o fader desce');
+  assert.match(pc, /if \(!passagemRef\.current && \(aMeioDaPausa \|\| v\.audio\.paused\)\) rampaDoFader\(v, aMeioDaPausa \? v\.fader\.gain\.value : 0, 1, FADE_DO_PLAY_MS\);/, 'PC: sobe do 0 só se estava parada');
+  assert.match(pc, /if \(v\.id !== id \|\| usePlayer\.getState\(\)\.isPlaying\) \{ if \(!passagemRef\.current\) faderEm\(g, v, 1\); return; \}/);
+}
+console.log('pausa e retoma graduais: passou.');
 

@@ -68,7 +68,7 @@ import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { velocidadeNaSessao } from '../lib/jam';
 import { ritmoDeQuemSigo, useSeguirAmigo } from '../state/seguirAmigo';
 import { useArranqueTravado } from '../hooks/useArranqueTravado';
-import { duracaoDoFade, entraSemFade, FADE_DE_RETOMA_MS, JANELA_DO_FIM_NATURAL_MS, type FimNatural } from '../lib/fadeDeEntrada';
+import { curvaDoFade, duracaoDoFade, entraSemFade, FADE_DA_PAUSA_MS, FADE_DE_RETOMA_MS, FADE_DO_PLAY_MS, JANELA_DO_FIM_NATURAL_MS, type FimNatural } from '../lib/fadeDeEntrada';
 
 /**
  * Quanto se espera por uma resolucao antes de a dar por perdida.
@@ -805,6 +805,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
 
   // Intervalo do fade-in entre faixas.
   const fadeIntervalRef = useRef<any>(null);
+  /** A pausa gradual (8/12): o som desce e só no fim o motor pára (ver `pause`). */
+  const pausaPendenteRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Teto de volume desta faixa: 1.0 normalmente, menos quando a normalização
   // está ligada e a faixa é mais alta do que a referência do YouTube. Em ref
@@ -842,6 +844,27 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       player.volume = vol;
     }, duracaoMs / passos);
   };
+
+  /**
+   * Leva o volume do motor a `para` em `ms`, pela curva do fade e por um relógio
+   * absoluto (8/12, a pausa e a retoma graduais). Pelo `fadeIntervalRef`: quem não
+   * mexe no volume a meio de um fade (o abafo do refrão, a normalização) também
+   * não mexe a meio deste, e um fade novo substitui-o.
+   */
+  const deslizarMotor = (para: number, ms: number) => {
+    if (fadeIntervalRef.current) clearInterval(fadeIntervalRef.current);
+    let de = 0;
+    try { de = player.volume; } catch { return; }
+    const inicio = Date.now();
+    fadeIntervalRef.current = setInterval(() => {
+      if (usePlayer.getState().closing) { clearInterval(fadeIntervalRef.current); fadeIntervalRef.current = null; return; }
+      const t = Math.min(1, (Date.now() - inicio) / ms);
+      try { player.volume = de + (para - de) * curvaDoFade(t); } catch { /* motor sem fonte */ }
+      if (t >= 1) { clearInterval(fadeIntervalRef.current); fadeIntervalRef.current = null; }
+    }, 20);
+  };
+  /** O volume de sempre desta faixa: o teto da normalização, com o abafo do refrão. */
+  const volumeDeSempre = () => ceilingRef.current * abafoDoRefrao();
 
   /**
    * Cala a faixa que sai e deixa-a a TOCAR (ver `mantidoVivoRef`). Devolve se
@@ -3019,6 +3042,17 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     if (backend === 'native') {
       registerYtControls({
         play: () => {
+          // A retoma gradual (8/12): do 0 ao volume de sempre. Uma pausa a meio da
+          // descida desiste e o som volta a subir de onde ia. Sem isto numa passagem
+          // (a curva dela manda nos dois motores), no fecho e na que sai calada.
+          const pausaAMeio = pausaPendenteRef.current != null;
+          if (pausaPendenteRef.current) { clearTimeout(pausaPendenteRef.current); pausaPendenteRef.current = null; }
+          const gradual = !passagemRef.current && !mantidoVivoRef.current && !usePlayer.getState().closing;
+          if (gradual && !pausaAMeio) {
+            let parado = true;
+            try { parado = !player.playing; } catch { /* motor sem fonte */ }
+            if (parado) { try { player.volume = 0; } catch { /* motor sem fonte */ } }
+          }
           wantsPlayRef.current = true;
           // Reinicia o cronómetro do watchdog — sem isto, retomar depois de
           // uma pausa longa disparava o fallback de download por engano.
@@ -3030,6 +3064,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           ),aplicarVelocidadeNativa);
           registarNaVelocidade(`play | ${fotoDaVelocidade(player)}`);
           setTimeout(() => registarNaVelocidade(`+0.5 s after play: ${fotoDaVelocidade(player)}`), 500);
+          if (gradual) deslizarMotor(volumeDeSempre(), FADE_DO_PLAY_MS);
           // Passagem suspensa: os dois motores voltam juntos, de onde iam.
           if (passagemRef.current) {
             registarNaVelocidade(`play resumes a suspended crossfade | ${fotoDaVelocidade(motorEmEspera)}`);
@@ -3057,6 +3092,26 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         pause: () => {
           wantsPlayRef.current = false;
           mantidoVivoRef.current = null;
+          // A pausa gradual (8/12): o som desce até ao 0 e só então o motor pára.
+          // O prazo é à parte do fade (que outros caminhos podem cancelar): a pausa
+          // acontece sempre, a não ser que um play chegue antes. Depois o volume
+          // volta ao de sempre, com o motor parado: um play de fora (o ecrã
+          // bloqueado, os AirPods) não pode retomar calado.
+          let aTocar = false;
+          try { aTocar = player.playing && player.volume > 0.02; } catch { /* motor sem fonte */ }
+          if (aTocar && !passagemRef.current && !usePlayer.getState().closing) {
+            const faixaDaPausa = nativeTrackIdRef.current;
+            if (pausaPendenteRef.current) clearTimeout(pausaPendenteRef.current);
+            deslizarMotor(0, FADE_DA_PAUSA_MS);
+            pausaPendenteRef.current = setTimeout(() => {
+              pausaPendenteRef.current = null;
+              if (wantsPlayRef.current || nativeTrackIdRef.current !== faixaDaPausa) return;
+              if (fadeIntervalRef.current) { clearInterval(fadeIntervalRef.current); fadeIntervalRef.current = null; }
+              try { player.pause(); player.volume = volumeDeSempre(); } catch { /* motor sem fonte */ }
+              registarNaVelocidade(`pause (after the fade) | ${fotoDaVelocidade(player)}`);
+            }, FADE_DA_PAUSA_MS);
+            return;
+          }
           player.pause();
           registarNaVelocidade(`pause | ${fotoDaVelocidade(player)}`);
           setTimeout(() => registarNaVelocidade(`+0.5 s after pause: ${fotoDaVelocidade(player)}`), 500);
@@ -3123,7 +3178,15 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           ),
       });
     }
-    return () => registerYtControls(null);
+    return () => {
+      // Uma pausa gradual a meio quando o motor muda: pára já, como antes.
+      if (pausaPendenteRef.current) {
+        clearTimeout(pausaPendenteRef.current);
+        pausaPendenteRef.current = null;
+        if (!wantsPlayRef.current) { try { player.pause(); player.volume = ceilingRef.current * abafoDoRefrao(); } catch { /* motor sem fonte */ } }
+      }
+      registerYtControls(null);
+    };
   }, [backend, player, registerYtControls]);
 
   const webviewSkippedRef = useRef(false);

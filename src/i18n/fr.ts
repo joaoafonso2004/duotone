@@ -2808,4 +2808,5 @@ export const FR: Readonly<Record<string, string>> = {
   "New single": "Nouveau single",
   "New album": "Nouvel album",
   "New EP": "Nouvel EP",
+  "Loved by your friends": "Adoré par vos amis",
 };

@@ -19,6 +19,12 @@ assert.match(social, /void aSair\.then\(\(\) => \{/, 'só volta a ligar depois d
 const leitor = ler('src/state/player.ts');
 assert.match(leitor, /emSegundoPlano\(\) \? ESCRITA_EM_SEGUNDO_PLANO_MS : ESCRITA_A_FRENTE_MS/);
 assert.match(ler('App.tsx'), /definirEmSegundoPlano\(\(\) => AppState\.currentState === 'background'\);/);
+// 2b. Fechar o leitor escreve já, e sair da app despeja o que está à espera (8/12):
+//     sem isto, matar a app nos 3 s (ou 30 s) a seguir abria-a com a música de antes no mini.
+assert.match(leitor, /const fechou = tinhaFaixa && !temFaixa;/, 'só na passagem de com música para sem música');
+assert.match(leitor, /if \(fechou\) \{ escrever\(\); return; \}/);
+assert.match(leitor, /if \(\(v as any\)\?\.state\?\.current\) tinhaFaixa = true;/, 'fechar o mini logo ao abrir também conta');
+assert.match(ler('App.tsx'), /if \(estado === 'active'\) pedirLimpezaDoAudio\(\);\r?\n(\s*\/\/.*\r?\n)*\s*else gravarSessaoJa\(\);/, 'inactive e background despejam a sessão');
 
 // 3. O batimento do handoff só leva a fila quando ela muda.
 const sessoes = ler('src/api/playerSessions.ts');

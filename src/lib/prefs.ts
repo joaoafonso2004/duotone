@@ -797,6 +797,16 @@ export async function setVistaDosArtistas(value: VistaDosArtistas): Promise<void
   await AsyncStorage.setItem('pref:vistaDosArtistas', value);
 }
 
+/** A ficha da Library onde se estava (8/12): volta a ela ao abrir a app. */
+export type FichaGuardadaDaBiblioteca = 'playlists' | 'artistas' | 'albuns';
+export async function getFichaDaBiblioteca(): Promise<FichaGuardadaDaBiblioteca> {
+  const v = await AsyncStorage.getItem('pref:fichaDaBiblioteca');
+  return v === 'artistas' || v === 'albuns' ? v : 'playlists';
+}
+export async function setFichaDaBiblioteca(value: FichaGuardadaDaBiblioteca): Promise<void> {
+  await AsyncStorage.setItem('pref:fichaDaBiblioteca', value);
+}
+
 /**
  * Ao mudar a velocidade, o tom acompanha (falso) ou fica onde esta (verdadeiro)?
  *

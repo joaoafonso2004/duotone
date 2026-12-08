@@ -30,6 +30,7 @@ import { PastaDosAlbuns } from '../components/PastaDosAlbuns';
 import { Ficha } from '../components/FichasDaHome';
 import { Input } from '../components/Input';
 import { FICHAS_DA_BIBLIOTECA, type FichaDaBiblioteca } from '../lib/fichasDaBiblioteca';
+import { getFichaDaBiblioteca, setFichaDaBiblioteca } from '../lib/prefs';
 import { FRASES_DOS_ALBUNS } from '../lib/albunsGuardados';
 import { ArtistasDaBiblioteca } from './ArtistsScreen';
 import { GrelhaDosAlbuns } from './AlbunsGuardadosScreen';
@@ -93,16 +94,32 @@ export function PlaylistsScreen() {
   const pastaAberta = route.name === 'PastaDePlaylists' ? route.params?.nome ?? null : null;
   // A Library (8/12): Playlists · Artists · Albums. Os artistas vivem aqui desde que
   // o separador deles passou a ser o Discover; um destino "artistas" abre nesta ficha.
+  // A última ficha fica guardada no aparelho (8/12, o João: "mesmo desligando a app"):
+  // ao abrir, a Library volta a ela. Um destino que peça outra ganha.
   const [ficha, setFicha] = useState<FichaDaBiblioteca>('playlists');
+  const escolheuFicha = useRef(false);
+  useEffect(() => {
+    if (pastaAberta) return;
+    let vivo = true;
+    void getFichaDaBiblioteca().then((f) => { if (vivo && !escolheuFicha.current) setFicha(f); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [pastaAberta]);
   const fichaPedida: FichaDaBiblioteca | undefined = route.params?.ficha;
-  useEffect(() => { if (fichaPedida && !pastaAberta) setFicha(fichaPedida); }, [fichaPedida, pastaAberta]);
+  useEffect(() => {
+    if (!fichaPedida || pastaAberta) return;
+    escolheuFicha.current = true;
+    setFicha(fichaPedida);
+    void setFichaDaBiblioteca(fichaPedida).catch(() => {});
+  }, [fichaPedida, pastaAberta]);
   const [procurarArtistas, setProcurarArtistas] = useState(false);
   const [procura, setProcura] = useState('');
   const [nArtistas, setNArtistas] = useState(0);
   const naRaiz = !pastaAberta;
   const escolherFicha = (f: FichaDaBiblioteca) => {
     if (f === ficha) return;
+    escolheuFicha.current = true;
     setFicha(f);
+    void setFichaDaBiblioteca(f).catch(() => {});
     setProcurarArtistas(false);
     setProcura('');
     cab.repor();

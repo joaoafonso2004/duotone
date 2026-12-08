@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ABAS_DO_FEED, acabouPorSi, cartasDoNovo, cartasDosAmigos, cartasParaTi, faixaDaCarta, MAX_CARTAS,
+  ABAS_DO_FEED, acabouPorSi, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS, variar,
 } from '../src/lib/feedDescobrir.ts';
 import { FICHAS_DA_BIBLIOTECA } from '../src/lib/fichasDaBiblioteca.ts';
 
@@ -16,15 +16,45 @@ const t = (id: string, artist = 'A') => ({ source: 'youtube' as const, sourceId:
 const nome = { titulo: (x: { title: string }) => x.title, artista: (x: { artist: string | null }) => x.artist ?? '' };
 
 console.log('as cartas');
-caso('For you: duas descobertas e um Rare find, sem repetir', () => {
-  const c = cartasParaTi([t('a'), t('b'), t('c'), t('d')], [t('r1'), t('b'), t('r2')], nome);
-  assert.deepEqual(c.map((x) => x.faixa?.sourceId), ['a', 'b', 'r1', 'c', 'd', 'r2']);
-  assert.equal(c[2].porque, 'Rare find · new to you');
+caso('For you: as três fontes pelo padrão, sem repetir, e uma vazia passa a vez', () => {
+  const c = cartasParaTi({ descobrir: [t('a'), t('b'), t('c'), t('d')], amigos: [t('f1'), t('b')], raros: [t('r1'), t('r2')] }, nome);
+  assert.deepEqual(c.map((x) => x.faixa?.sourceId), ['a', 'b', 'f1', 'r1', 'c', 'd', 'r2']);
+  assert.equal(c[2].porque, 'Loved by your friends');
+  assert.equal(c[3].porque, 'Rare find · new to you');
   assert.equal(c[0].porque, 'Close to artists you play');
 });
-caso('For you tem teto', () => {
+caso('For you tem teto e salta o que já é teu', () => {
   const muitas = Array.from({ length: 100 }, (_, i) => t(`x${i}`));
-  assert.equal(cartasParaTi(muitas, muitas, nome).length, MAX_CARTAS);
+  assert.equal(cartasParaTi({ descobrir: muitas, amigos: muitas, raros: muitas }, nome).length, MAX_CARTAS);
+  const pistas = { generoDe: () => null, artistaDe: (x: { sourceId: string }) => x.sourceId, guardada: (x: { sourceId: string }) => x.sourceId === 'b' };
+  const c = cartasParaTi({ descobrir: [t('a'), t('b'), t('c')], amigos: [], raros: [] }, nome, pistas);
+  assert.deepEqual(c.map((x) => x.faixa?.sourceId), ['a', 'c']);
+});
+
+console.log('\na variedade (8/12: não só um tipo de música)');
+const comGenero = (id: string, artista: string, genero: string | null) => ({ ...t(id, artista), genero });
+const pistasDe = { generoDe: (x: any) => x.genero ?? null, artistaDe: (x: any) => x.artist ?? '' };
+const cartasDe = (xs: any[]) => xs.map((x) => ({ chave: x.sourceId, porque: '', titulo: x.title, artista: x.artist, capa: null, faixa: x }));
+caso('o mesmo artista nunca a menos de seis cartas, quando há alternativa', () => {
+  const xs = [comGenero('1', 'A', null), comGenero('2', 'A', null), comGenero('3', 'B', null), comGenero('4', 'C', null),
+    comGenero('5', 'D', null), comGenero('6', 'E', null), comGenero('7', 'F', null), comGenero('8', 'G', null)];
+  const r = variar(cartasDe(xs), pistasDe).map((c) => c.faixa!.artist);
+  const i = r.indexOf('A'), j = r.lastIndexOf('A');
+  assert.ok(j - i >= ESPACO_DO_ARTISTA, `A em ${i} e ${j}: ${r.join(',')}`);
+});
+caso('nunca três do mesmo género seguidas, quando há outro', () => {
+  const xs = ['1', '2', '3', '4', '5'].map((id) => comGenero(id, `t${id}`, 'trap')).concat([comGenero('6', 'r', 'rnb'), comGenero('7', 's', 'rock')]);
+  const r = variar(cartasDe(xs), pistasDe).map((c) => (c.faixa as any).genero);
+  for (let i = 2; i < 5; i++) assert.ok(!(r[i] === 'trap' && r[i - 1] === 'trap' && r[i - 2] === 'trap'), r.join(','));
+});
+caso('nenhum género passa de metade do feed: o que sobra vai para o fim', () => {
+  const xs = Array.from({ length: 8 }, (_, i) => comGenero(`t${i}`, `a${i}`, 'trap'))
+    .concat(Array.from({ length: 4 }, (_, i) => comGenero(`o${i}`, `b${i}`, i % 2 ? 'rnb' : 'drill')));
+  const r = variar(cartasDe(xs), pistasDe).map((c) => (c.faixa as any).genero);
+  const primeiras = r.slice(0, 8);
+  assert.ok(primeiras.filter((g) => g === 'trap').length <= 6, r.join(','));
+  assert.deepEqual(r.slice(-2), ['trap', 'trap'], 'o excesso vai para o fim, sem se perder');
+  assert.equal(r.length, 12);
 });
 caso('New: uma carta por lançamento, sem música até chegar à frente', () => {
   const l = { id: 'OLAK1', titulo: 'Disco', tipo: 'Album', ano: '2026', capa: 'c.jpg', artista: 'Yeat', chave: 'yeat' };
@@ -72,6 +102,12 @@ caso('o destino "artistas" abre a Library na ficha Artists', () => {
   assert.match(bib, /<ArtistasDaBiblioteca cab=\{cab\} topo=\{topo\}/);
   assert.match(bib, /<GrelhaDosAlbuns cab=\{cab\} topo=\{topo\} \/>/);
 });
+caso('a Library lembra-se da ficha onde se estava, mesmo depois de fechar a app', () => {
+  const bib = ler('src/screens/PlaylistsScreen.tsx');
+  assert.match(bib, /getFichaDaBiblioteca\(\)\.then\(\(f\) => \{ if \(vivo && !escolheuFicha\.current\) setFicha\(f\); \}\)/, 'lê ao abrir, sem passar por cima de uma escolha');
+  assert.equal(bib.match(/void setFichaDaBiblioteca\(/g)?.length, 2, 'guarda ao tocar numa ficha e quando um destino a pede');
+  assert.match(ler('src/lib/prefs.ts'), /return v === 'artistas' \|\| v === 'albuns' \? v : 'playlists';/, 'um valor estranho volta às Playlists');
+});
 caso('o feed só soa à frente: cala-se ao sair, com a app escondida e com o leitor aberto', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
   assert.match(ecra, /const focado = useIsFocused\(\) && !leitorAberto;/);
@@ -79,6 +115,8 @@ caso('o feed só soa à frente: cala-se ao sair, com a app escondida e com o lei
   assert.match(ecra, /if \(acabouPorSi\(era\.ate, Date\.now\(\)\)\) seguinte\.current\(\);/);
   // Só a carta à frente pede as músicas de um lançamento.
   assert.match(ecra, /if \(!l \|\| !focado \|\| resolvidas\.has\(carta\.chave\)\) return;/);
+  // A variedade com o género do catálogo, o artista principal e sem as guardadas.
+  assert.match(ecra, /cartasParaTi\(\{ descobrir, amigos: dosAmigos, raros \}, NOMES, \{\n\s+generoDe: generoDaFaixa,/);
 });
 
 console.log(falhas ? `\n${falhas} falharam` : '\ntudo bem');

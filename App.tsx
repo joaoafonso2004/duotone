@@ -62,7 +62,7 @@ import { startTrackAdjustmentSync } from './src/state/trackAdjustments';
 import { iniciarPresets } from './src/state/presets';
 import { iniciarModoCarro } from './src/state/carro';
 import { iniciarRecomendado } from './src/state/recomendado';
-import { definirEmSegundoPlano, definirGuardarEscutaPorEnviar, definirPodeTocarSemRede, definirScrobbler, usePlayer } from './src/state/player';
+import { definirEmSegundoPlano, definirGuardarEscutaPorEnviar, definirPodeTocarSemRede, definirScrobbler, gravarSessaoJa, usePlayer } from './src/state/player';
 import { carregarScrobbling, scrobblerDoListenBrainz } from './src/state/scrobbling';
 import { guardarEscutaPorEnviar, instalarEnvioDeEscutas } from './src/state/escutasPorEnviar';
 import { ouveSemRedeNesteAparelho, tocaSemRede } from './src/lib/descarregarFaixa';
@@ -328,6 +328,9 @@ export default function App() {
     const hidratacoes: (() => void)[] = [];
     const regresso = AppState.addEventListener('change', (estado) => {
       if (estado === 'active') pedirLimpezaDoAudio();
+      // Daqui o iOS pode matar a app (do seletor de apps, que só passa pelo
+      // 'inactive'): a sessão do leitor vai já para o disco (8/12).
+      else gravarSessaoJa();
     });
     acompanharDownloads(); // também os downloads feitos antes de abrir o leitor
     init();

@@ -42,26 +42,124 @@ function daFaixa(t: Track, porque: string, nome: Nome): CartaDoFeed {
   return { chave: `${t.source}:${t.sourceId}`, porque, titulo: nome.titulo(t), artista: nome.artista(t), capa: t.artworkUrl, faixa: t };
 }
 
+/** De onde vem uma carta do For you. */
+export type FonteParaTi = 'descobrir' | 'amigos' | 'raros';
+
 /**
- * For you: as descobertas (artistas vizinhos) e os Rare finds (o que os teus nunca
- * lançaram), duas e uma, sem repetir a mesma música.
+ * A ordem das fontes em cada seis cartas (8/12, o João: "que eu não seja
+ * recomendado apenas um tipo de música do género que eu ouço"). As descobertas já
+ * trazem ~30 % de fora dos teus dois géneros de topo (`lib/pesosPorGenero.ts`); as
+ * favoritas dos amigos são o gosto de outras pessoas, a maior fonte de variedade que
+ * a app tem; os Rare finds são dos teus artistas, por isso entram menos. Uma fonte
+ * vazia passa a vez à seguinte.
  */
-export function cartasParaTi(descobrir: readonly Track[], raros: readonly Track[], nome: Nome): CartaDoFeed[] {
+export const PADRAO_PARA_TI: readonly FonteParaTi[] = ['descobrir', 'descobrir', 'amigos', 'raros', 'descobrir', 'amigos'];
+
+const PORQUE: Record<FonteParaTi, string> = {
+  descobrir: 'Close to artists you play',
+  amigos: 'Loved by your friends',
+  raros: 'Rare find · new to you',
+};
+
+/** O que ajuda a variar: o género (do catálogo, quando se sabe), o artista, e o que já é teu. */
+export type Pistas = {
+  generoDe: (t: Track) => string | null;
+  artistaDe: (t: Track) => string;
+  /** Já está nas Liked Songs: um feed de descoberta não a mostra. */
+  guardada: (t: Track) => boolean;
+};
+
+/** Sem cartas do mesmo artista a menos disto. */
+export const ESPACO_DO_ARTISTA = 6;
+/** No máximo isto do mesmo género seguidas (quando o género se sabe). */
+export const SEGUIDAS_DO_GENERO = 2;
+/** Nenhum género passa desta fração do feed (os que sobram vão para o fim). */
+export const TETO_DO_GENERO = 0.5;
+
+/**
+ * For you: as três fontes pelo padrão, sem repetir a mesma música nem as que já
+ * são tuas, e depois a variedade (`variar`): o mesmo artista nunca a menos de seis
+ * cartas, nunca três do mesmo género seguidas, e nenhum género com mais de metade.
+ */
+export function cartasParaTi(
+  fontes: { descobrir: readonly Track[]; amigos: readonly Track[]; raros: readonly Track[] },
+  nome: Nome,
+  pistas?: Pistas,
+): CartaDoFeed[] {
   const vistas = new Set<string>();
-  const saida: CartaDoFeed[] = [];
-  const meter = (t: Track | undefined, porque: string) => {
-    if (!t || saida.length >= MAX_CARTAS) return;
-    const chave = `${t.source}:${t.sourceId}`;
-    if (vistas.has(chave)) return;
-    vistas.add(chave);
-    saida.push(daFaixa(t, porque, nome));
+  const filas: Record<FonteParaTi, Track[]> = {
+    descobrir: [...fontes.descobrir], amigos: [...fontes.amigos], raros: [...fontes.raros],
   };
-  for (let i = 0, j = 0; (i < descobrir.length || j < raros.length) && saida.length < MAX_CARTAS;) {
-    meter(descobrir[i++], 'Close to artists you play');
-    meter(descobrir[i++], 'Close to artists you play');
-    meter(raros[j++], 'Rare find · new to you');
+  const tirar = (f: FonteParaTi): Track | null => {
+    const fila = filas[f];
+    while (fila.length) {
+      const t = fila.shift()!;
+      const chave = `${t.source}:${t.sourceId}`;
+      if (vistas.has(chave) || pistas?.guardada(t)) continue;
+      vistas.add(chave);
+      return t;
+    }
+    return null;
+  };
+  const saida: { carta: CartaDoFeed; faixa: Track }[] = [];
+  const limite = MAX_CARTAS * 2;
+  for (let i = 0; saida.length < limite; i++) {
+    const vez = PADRAO_PARA_TI[i % PADRAO_PARA_TI.length];
+    // A da vez, ou a primeira das outras que ainda tenha.
+    const ordem = [vez, ...(['descobrir', 'amigos', 'raros'] as const).filter((f) => f !== vez)];
+    let achou = false;
+    for (const f of ordem) {
+      const t = tirar(f);
+      if (t) { saida.push({ carta: daFaixa(t, PORQUE[f], nome), faixa: t }); achou = true; break; }
+    }
+    if (!achou) break;
   }
-  return saida;
+  const cartas = saida.map((x) => x.carta);
+  return (pistas ? variar(cartas, pistas) : cartas).slice(0, MAX_CARTAS);
+}
+
+/**
+ * A variedade, numa passagem gulosa que mexe o menos possível na ordem: em cada
+ * lugar fica a primeira carta (das oito seguintes) que não repete um artista das
+ * últimas seis nem faz três do mesmo género seguidas. Sem nenhuma que sirva,
+ * larga-se primeiro a regra do género e depois a do artista. No fim, o teto: o que
+ * passar de metade num género vai para o fim, pela mesma ordem.
+ */
+export function variar(cartas: readonly CartaDoFeed[], pistas: Pick<Pistas, 'generoDe' | 'artistaDe'>): CartaDoFeed[] {
+  const generoDe = (c: CartaDoFeed) => (c.faixa ? pistas.generoDe(c.faixa) : null);
+  const artistaDe = (c: CartaDoFeed) => (c.faixa ? pistas.artistaDe(c.faixa) : c.artista);
+  const resto = [...cartas];
+  const saida: CartaDoFeed[] = [];
+  const serve = (c: CartaDoFeed, comGenero: boolean) => {
+    const a = artistaDe(c);
+    if (a && saida.slice(-ESPACO_DO_ARTISTA).some((x) => artistaDe(x) === a)) return false;
+    if (!comGenero) return true;
+    const g = generoDe(c);
+    if (!g) return true;
+    const ultimas = saida.slice(-SEGUIDAS_DO_GENERO);
+    return !(ultimas.length === SEGUIDAS_DO_GENERO && ultimas.every((x) => generoDe(x) === g));
+  };
+  while (resto.length) {
+    const janela = resto.slice(0, 8);
+    let i = janela.findIndex((c) => serve(c, true));
+    if (i < 0) i = janela.findIndex((c) => serve(c, false));
+    if (i < 0) i = 0;
+    saida.push(resto.splice(i, 1)[0]);
+  }
+  // O teto de cada género, contado só nas cartas de género conhecido.
+  const conhecidas = saida.filter((c) => generoDe(c)).length;
+  const teto = Math.max(SEGUIDAS_DO_GENERO, Math.ceil(conhecidas * TETO_DO_GENERO));
+  const contas = new Map<string, number>();
+  const dentro: CartaDoFeed[] = [];
+  const fim: CartaDoFeed[] = [];
+  for (const c of saida) {
+    const g = generoDe(c);
+    if (!g) { dentro.push(c); continue; }
+    const n = (contas.get(g) ?? 0) + 1;
+    contas.set(g, n);
+    (n > teto ? fim : dentro).push(c);
+  }
+  return [...dentro, ...fim];
 }
 
 /** New: os lançamentos dos teus artistas, pela ordem da prateleira (os novos primeiro). */
