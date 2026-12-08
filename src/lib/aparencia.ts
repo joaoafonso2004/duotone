@@ -117,6 +117,13 @@ export type Aparencia = {
    */
   respirar: 'nao' | 'leve' | 'subtil' | 'forte';
   /**
+   * A linha da letra por baixo da capa do leitor (8/12, a L1 de
+   * `docs/amigos-e-letra-maquete.html`): desligada, uma linha (a de origem) ou duas.
+   * Só aparece com letra sincronizada; nunca no Poster. Só no iPhone
+   * (`components/LetraSobACapa.tsx`, as contas em `lib/letraSobACapa.ts`).
+   */
+  letraSobACapa: 'nao' | 'uma' | 'duas';
+  /**
    * O Liquid Glass do iOS 26 (27/11, pedido do João): a barra de baixo, o mini
    * leitor e os botões do leitor em vidro nativo (`expo-glass-effect`). LIGADO de
    * origem desde 1/12 (pedido do João), a 15 % de opacidade e 5 % de desfocado
@@ -169,7 +176,7 @@ export const PADRAO: Aparencia = {
   fundoApp: 'dark', listas: 'comfortable', rotulos: true,
   topo: 'marca', titulo: 'centro', barra: 'fina', play: 'metal', metalNoPlay: true, controlos: 'destaque', posterImagem: 'artista', posterMono: false,
   botoes: ['fila', 'visibilidade', 'eq'], flutuar: true, fundoLeitor: 'capa', brilho: 50,
-  titulos: 'padrao', tamanhoDasLetras: 'm', abrirNasLetras: false, molaNaLetra: false, respirar: 'nao',
+  titulos: 'padrao', tamanhoDasLetras: 'm', abrirNasLetras: false, molaNaLetra: false, respirar: 'nao', letraSobACapa: 'uma',
   ...VIDRO_DE_ORIGEM, vidroDeOrigem: true, fundoDaMusica: false, capaQueVoa: false,
   secoesDaHome: [...SECOES_DA_HOME], escondidasDaHome: [],
 };
@@ -265,6 +272,7 @@ const VALORES: { [K in ChaveComValores]: readonly Aparencia[K][] } = {
   titulos: ['padrao', 'serif', 'mono'],
   tamanhoDasLetras: ['p', 'm', 'g'],
   respirar: ['nao', 'leve', 'subtil', 'forte'],
+  letraSobACapa: ['nao', 'uma', 'duas'],
 };
 
 /**

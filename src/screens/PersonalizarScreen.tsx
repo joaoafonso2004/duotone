@@ -30,6 +30,7 @@ import {
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { CAPA_FLUTUANTE, ondaSeno } from '../lib/capaFlutuante3D';
 import { LINHAS_DE_EXEMPLO, linhasDaLetraNaPrevia } from '../lib/letraDaPrevia';
+import { ALTURA_DA_LINHA_SOB_A_CAPA, linhasGuardadas } from '../lib/letraSobACapa';
 import { ONDA_DE_EXEMPLO } from '../lib/formaDaOnda';
 import { LADO_DO_PLAY, MARGEM_DA_CAPA, RAIO_DA_CAPA, TETO_DA_CAPA } from '../lib/medidasDoLeitor';
 import { appEstaVisivel, ouvirVisibilidade } from '../lib/appVisibility';
@@ -75,6 +76,8 @@ const ESCOLHAS = {
   brilho: { rotulo: 'Background brightness', icone: 'sunny-outline', nomes: ['Darker', 'Dark', 'Default', 'Light', 'Lighter'], valores: [10, 30, 50, 70, 90] },
   // A capa respira com a batida (7/12, item 10): desligada de origem.
   respirar: { rotulo: 'Beat pulse', icone: 'pulse-outline', nomes: ['Off', 'Faint', 'Subtle', 'Stronger'], valores: ['nao', 'leve', 'subtil', 'forte'] },
+  // A linha da letra por baixo da capa (8/12, a L1): uma linha de origem.
+  letraSobACapa: { rotulo: 'Lyrics under artwork', icone: 'reorder-two-outline', nomes: ['Off', 'One line', 'Two lines'], valores: ['nao', 'uma', 'duas'] },
   tamanhoDasLetras: { rotulo: 'Text size', icone: 'text-outline', nomes: ['Small', 'Medium', 'Large'], valores: ['p', 'm', 'g'] },
 } as const;
 type ChaveDeEscolha = keyof typeof ESCOLHAS;
@@ -99,7 +102,7 @@ export function PersonalizarScreen({ navigation }: Props) {
   const ap = useAparencia(useShallow((s) => ({
     fundoApp: s.fundoApp, listas: s.listas, rotulos: s.rotulos, topo: s.topo, titulo: s.titulo, barra: s.barra,
     play: s.play, metalNoPlay: s.metalNoPlay, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
-    titulos: s.titulos, tamanhoDasLetras: s.tamanhoDasLetras, abrirNasLetras: s.abrirNasLetras, molaNaLetra: s.molaNaLetra, respirar: s.respirar,
+    titulos: s.titulos, tamanhoDasLetras: s.tamanhoDasLetras, abrirNasLetras: s.abrirNasLetras, molaNaLetra: s.molaNaLetra, respirar: s.respirar, letraSobACapa: s.letraSobACapa,
     vidro: s.vidro, vidroDeOrigem: s.vidroDeOrigem, opacidadeDoVidro: s.opacidadeDoVidro, desfocadoDoVidro: s.desfocadoDoVidro, fundoDaMusica: s.fundoDaMusica, capaQueVoa: s.capaQueVoa,
     secoesDaHome: s.secoesDaHome, escondidasDaHome: s.escondidasDaHome,
   })));
@@ -361,7 +364,8 @@ export function PersonalizarScreen({ navigation }: Props) {
           ? 'A different photo of the artist for each song, while there are photos. Without them, the artwork.'
           : 'The artwork is the background and fades into its own colour.')
           : capa === 'floating' && !ap.flutuar ? 'The 3D artwork stays still.'
-          : ap.respirar !== 'nao' ? 'The artwork pulses with the beat once Duotone knows it, and stays still with Reduce Motion.' : null}>
+          : ap.respirar !== 'nao' ? 'The artwork pulses with the beat once Duotone knows it, and stays still with Reduce Motion.'
+          : ap.letraSobACapa !== 'nao' ? 'When the song has synced lyrics, the line being sung shows under the artwork. Tap it to open the lyrics.' : null}>
           <Linha icone="square-outline" rotulo="Artwork" valor={nomeDaCapa} chevron aoTocar={setMenuDaCapa} />
           {capa === 'poster' ? linha('posterImagem') : null}
           {capa === 'poster' ? (
@@ -376,6 +380,8 @@ export function PersonalizarScreen({ navigation }: Props) {
             <LinhaInterruptor icone="cube-outline" rotulo="Float" valor={ap.flutuar} aoMudar={(v) => mudar('flutuar', v)} />
           ) : null}
           {linha('respirar')}
+          {/* Com o Poster a letra já está por cima da foto: a linha não aparece. */}
+          {capa !== 'poster' ? linha('letraSobACapa') : null}
           {/* Com o Poster o fundo é a capa: o fundo e o brilho não se aplicam. */}
           {capa !== 'poster' ? linha('fundoLeitor') : null}
           {capa !== 'poster' && ap.fundoLeitor !== 'preto' ? linha('brilho') : null}
@@ -469,7 +475,11 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
   // A capa 3D a flutuar como no leitor, a 60 Hz e só com a Customise à frente.
   const flutuacao = useFlutuacaoDaPrevia(capa === 'floating' && ap.flutuar && !naLetra);
   const topoDaCapa = topo + 44 + (capa === 'full' ? 0 : 20);
-  const yTitulo = H * 0.64;
+  // A linha da letra por baixo da capa (8/12): por baixo dos pontos, e o título
+  // desce o que ela precisar, como no leitor (o lugar guardado).
+  const nLinhas = poster || naLetra ? 0 : linhasGuardadas(ap.letraSobACapa);
+  const topoDaLinha = topoDaCapa + ladoDaCapa + 22;
+  const yTitulo = Math.max(H * 0.64, nLinhas ? topoDaLinha + nLinhas * ALTURA_DA_LINHA_SOB_A_CAPA + 34 : 0);
   const yBarra = H * 0.725;
   const yControlos = H * 0.825;
   const yBotoes = H * 0.93;
@@ -544,6 +554,8 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
               : <View style={[StyleSheet.absoluteFill, { borderRadius: capa === 'full' ? 0 : RAIO_DA_CAPA, backgroundColor: corDoTema }]} />}
           </Animated.View>
         )}
+
+        {nLinhas ? <LinhaSobACapaNaPrevia faixa={faixa} duas={nLinhas === 2} top={topoDaLinha} /> : null}
 
         {/* O título e o artista, com o coração e as reticências (à esquerda, os dois à direita). */}
         <View style={[styles.linhaDoTitulo, { top: yTitulo - 26 }]}>
@@ -660,6 +672,22 @@ function VersoDaLetra({ lado, raio, uri, tamanho, faixa }: {
           <Text key={i} numberOfLines={2} style={[styles.linhaDaLetra, t, { opacity: i === 1 ? 1 : 0.4 }]}>{linha}</Text>
         ))}
       </View>
+    </View>
+  );
+}
+
+/** A linha da letra por baixo da capa, na prévia: a da música que toca, ou a de exemplo. */
+function LinhaSobACapaNaPrevia({ faixa, duas, top }: { faixa: Track | null; duas: boolean; top: number }) {
+  const chave = faixa ? lyricsCacheKey(faixa) : null;
+  const entrada = useLyrics((s) => (chave ? s.entries[chave] : undefined));
+  const linhas = useMemo(
+    () => linhasDaLetraNaPrevia(entrada, usePlayer.getState().positionMs) ?? LINHAS_DE_EXEMPLO,
+    [entrada],
+  );
+  return (
+    <View pointerEvents="none" style={[styles.linhaSobACapa, { top }]}>
+      <Text numberOfLines={1} style={styles.textoSobACapa}>{linhas[1]}</Text>
+      {duas ? <Text numberOfLines={1} style={[styles.textoSobACapa, { opacity: 0.4 }]}>{linhas[2]}</Text> : null}
     </View>
   );
 }
@@ -984,6 +1012,8 @@ const styles = StyleSheet.create({
   arestaDaCapa: { borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.6)', transform: [{ translateX: -9 }, { translateY: 9 }] },
   linhaDoTitulo: { position: 'absolute', left: 24, right: 24, height: 52, flexDirection: 'row', alignItems: 'center', gap: 14 },
   tituloDoLeitor: { fontSize: 22, fontWeight: '700', color: colors.text },
+  linhaSobACapa: { position: 'absolute', left: 32, right: 32 },
+  textoSobACapa: { color: 'rgba(255,255,255,0.94)', fontSize: 17, lineHeight: ALTURA_DA_LINHA_SOB_A_CAPA, fontWeight: '700', textAlign: 'center' },
   artistaDoLeitor: { fontSize: 15, color: colors.textSecondary, marginTop: 2 },
   barraDoLeitor: { position: 'absolute', left: 24, right: 24, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
   // Branca, como a do leitor (ProgressBar): a cor do destaque não lhe chega.

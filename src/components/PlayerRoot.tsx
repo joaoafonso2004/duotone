@@ -3,6 +3,7 @@ import { DiscoDaOcultacao, OcultacaoDaCapa, useOcultacao } from './OcultacaoDaCa
 import { sentidoDaTransicao, type Sentido } from '../lib/transicaoDaCapa';
 import { pausouDeForaHaPouco } from '../lib/pausaDeFora';
 import { CapaFlutuante3D } from './CapaFlutuante3D';
+import { LetraSobACapa } from './LetraSobACapa';
 import { CapaComLuas, LegendaDaPassagem, useLegendaDaPassagem } from './DuasLuas';
 import { CAPA_FLUTUANTE } from '../lib/capaFlutuante3D';
 import { LADO_DO_PLAY, MARGEM_DA_CAPA, RAIO_DA_CAPA, TETO_DA_CAPA } from '../lib/medidasDoLeitor';
@@ -331,6 +332,7 @@ export function PlayerRoot() {
     topo: s.topo, titulo: s.titulo, barra: s.barra, play: s.play, controlos: s.controlos, botoes: s.botoes,
     posterImagem: s.posterImagem, posterMono: s.posterMono,
     flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho, titulos: s.titulos, abrirNasLetras: s.abrirNasLetras,
+    letraSobACapa: s.letraSobACapa,
   })));
   // O Liquid Glass (27/11): os botões de baixo numa cápsula de vidro. Só com a opção e o iOS 26.
   const vidro = useVidro();
@@ -1479,6 +1481,10 @@ export function PlayerRoot() {
     current?.sourceId ?? null,
     Platform.OS === 'ios' && estiloDaCapaCarregado && estiloDaCapa === 'floating' && aberto,
   );
+  // Tocar na linha da letra por baixo da capa abre o verso (como os pontos; presa, não).
+  const presaRef = useRef(montagem.preso);
+  presaRef.current = montagem.preso;
+  const abrirAsLetrasPelaLinha = useCallback(() => { if (!presaRef.current) setShowLyrics(true); }, []);
 
   // O "Recuo subtil" do skip (lib/transicaoDaCapa.ts). O sentido lê-se UMA vez
   // por faixa, no instante em que ela chega: o `saltoDaFaixa` diz se foi um next
@@ -2182,6 +2188,20 @@ export function PlayerRoot() {
             </Toque>
           ) : null}
         </Animated.View>
+
+        {/* A linha da letra por baixo da capa (8/12, a L1 "No chão"): parada, por
+            baixo da capa e da sombra dela, e o lugar guardado com ou sem letra (o
+            nome não salta). Tocar abre o verso da capa. Nunca no Poster (a letra já
+            está por cima da foto); apaga-se com o verso aberto, a fila e o carro. */}
+        {Platform.OS === 'ios' && ap.letraSobACapa !== 'nao' && !capaPoster && faixaDoLeitor ? (
+          <Animated.View style={{ opacity: ESCADA[1].opacidade, transform: [{ translateY: ESCADA[1].subir }] }}>
+            <LetraSobACapa
+              track={faixaVista} modo={ap.letraSobACapa} reduzido={reducedMotion}
+              escondida={!aberto || showLyrics || filaAberta || modoCarro}
+              aoTocar={abrirAsLetrasPelaLinha}
+            />
+          </Animated.View>
+        ) : null}
 
         <ScrollView
           style={styles.bodyScroll}

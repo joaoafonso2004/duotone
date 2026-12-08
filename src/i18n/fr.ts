@@ -2782,6 +2782,11 @@ export const FR: Readonly<Record<string, string>> = {
   "Beat pulse": "Pulsation",
   "Stronger": "Plus forte",
   "Faint": "Légère",
+  // A linha da letra por baixo da capa (8/12, a L1).
+  "Lyrics under artwork": "Paroles sous la pochette",
+  "One line": "Une ligne",
+  "Two lines": "Deux lignes",
+  "When the song has synced lyrics, the line being sung shows under the artwork. Tap it to open the lyrics.": "Quand la chanson a des paroles synchronisées, la ligne chantée s'affiche sous la pochette. Touchez-la pour ouvrir les paroles.",
   // A barra em onda (7/12, item 11).
   "Waveform": "Forme d'onde",
   "The artwork pulses with the beat once Duotone knows it, and stays still with Reduce Motion.": "La pochette pulse au rythme dès que Duotone le connaît, et reste immobile avec Réduire les animations.",
