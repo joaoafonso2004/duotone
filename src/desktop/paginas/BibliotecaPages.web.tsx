@@ -362,9 +362,10 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
         </>}
     </ContentScroll>
     {/* O topo: as fichas (ou, a pesquisar, Songs · Artists · Albums · Playlists) e a
-        pesquisa. Ganha fundo depois do primeiro ecrã (`--palco-topo`). */}
+        pesquisa, sem fundo: por trás fica a sala. O que sobe apaga-se antes de lá chegar
+        (a máscara do rolo do palco, na casca). Tinha uma faixa escura meio transparente,
+        e via-se o texto das prateleiras a passar por baixo (8/12, o João: "sombras feias"). */}
     <View {...marcar('palco-topo')} style={estilosDoPalco.topo}>
-      <View {...marcar('palco-topo-fundo')} pointerEvents="none" style={estilosDoPalco.topoFundo} />
       {semPesquisa ? <FichasDoPalco valor={ficha} aoEscolher={escolherFicha} />
         : <Separadores opcoes={[['musicas', 'Songs'], ['artistas', 'Artists'], ['albuns', 'Albums'], ['playlists', 'Playlists']] as const}
           valor={tipo} aoMudar={setTipo} />}
@@ -389,9 +390,6 @@ const estilosDoPalco = StyleSheet.create({
   raiz: { flex: 1, minWidth: 0, minHeight: 0, position: 'relative' },
   topo: { position: 'absolute', top: 0, left: 0, right: 0, height: ALTURA_DO_TOPO, zIndex: 5,
     flexDirection: 'row', alignItems: 'center', gap: ESP.sm, paddingHorizontal: ESP.xxxl },
-  // O fundo do topo desce um pouco abaixo dele, a esbater-se: as prateleiras passam por baixo sem um corte.
-  topoFundo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: -32,
-    backgroundImage: 'linear-gradient(180deg, rgba(7,7,11,.96), rgba(7,7,11,.88) 55%, rgba(7,7,11,0))' } as any,
   pesquisa: { width: 320, position: 'relative' },
   recentes: { position: 'absolute', top: 52, right: 0, width: 420, padding: ESP.lg, borderRadius: RAIO.superficie,
     backgroundColor: COR.painel, borderWidth: 1, borderColor: COR.linha, boxShadow: '0 18px 40px rgba(0,0,0,.5)', zIndex: 10 } as any,

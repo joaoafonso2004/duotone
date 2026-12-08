@@ -113,15 +113,14 @@ export function paraOShader(p: PaletaDaSala): number[] {
 }
 
 /**
- * Ao rolar (y em píxeis): o véu da sala (0 a 1, escurece para as prateleiras se lerem),
- * o palco a apagar-se e o fundo do topo, que só aparece depois de sair do primeiro ecrã.
+ * Ao rolar (y em píxeis): o véu da sala (0 a 1, escurece para as prateleiras se lerem)
+ * e o palco a apagar-se. O topo não ganha fundo (8/12): o rolo apaga-se antes dele.
  */
-export function rolarDoPalco(y: number): { veu: number; heroi: number; fundoDoTopo: number; subida: number } {
+export function rolarDoPalco(y: number): { veu: number; heroi: number; subida: number } {
   const k = Math.min(1, Math.max(0, y) / 300);
   return {
     veu: limitar(y / 420, 0, 1),
     heroi: limitar(1 - k * 1.1, 0, 1),
-    fundoDoTopo: limitar((y - 120) / 160, 0, 1),
     subida: Math.max(0, y) * 0.35,
   };
 }

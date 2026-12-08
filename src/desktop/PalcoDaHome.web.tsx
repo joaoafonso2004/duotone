@@ -324,10 +324,9 @@ export function useRatoNasCapas(raiz: React.RefObject<HTMLElement | null>, faixa
 }
 
 /**
- * O rolar da Home: o palco sobe e apaga-se, o topo ganha fundo depois do primeiro ecrã,
- * e a sala escurece (`veu`). Escreve variáveis de CSS na raiz (o CSS faz o resto), um
- * fotograma por evento, sem passar pelo React. `cheio`: a pesquisar, a sala fica escura
- * e o topo com fundo, haja o rolar que houver.
+ * O rolar da Home: o palco sobe e apaga-se, e a sala escurece (`veu`). Escreve variáveis de CSS na raiz (o CSS faz o resto), um
+ * fotograma por evento, sem passar pelo React. `cheio`: a pesquisar, a sala fica escura,
+ * haja o rolar que houver.
  */
 export function useRolarDoPalco(raiz: React.RefObject<HTMLElement | null>, cheio: boolean): void {
   useEffect(() => {
@@ -340,7 +339,6 @@ export function useRolarDoPalco(raiz: React.RefObject<HTMLElement | null>, cheio
       const r = rolarDoPalco(rolo.scrollTop);
       el.style.setProperty('--palco-heroi', String(r.heroi));
       el.style.setProperty('--palco-subida', `${r.subida}px`);
-      el.style.setProperty('--palco-topo', String(cheio ? 1 : r.fundoDoTopo));
       const veu = cheio ? 1 : r.veu;
       if (Math.abs(useSalaDoPalco.getState().veu - veu) > 0.01 || (veu === 0 && useSalaDoPalco.getState().veu !== 0)) useSalaDoPalco.setState({ veu });
     };

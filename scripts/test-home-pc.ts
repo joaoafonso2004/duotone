@@ -170,13 +170,15 @@ caso('o título do palco encolhe num nome comprido', () => {
   assert.equal(letraDoTitulo('Ondas'), 56);
   assert.ok(letraDoTitulo('A Very Long Song Title (feat. Someone Else)') < letraDoTitulo('Ondas'));
 });
-caso('ao rolar: o palco apaga-se, o topo ganha fundo depois do primeiro ecrã e a sala escurece', () => {
-  assert.deepEqual(rolarDoPalco(0), { veu: 0, heroi: 1, fundoDoTopo: 0, subida: 0 });
+caso('ao rolar: o palco apaga-se e a sala escurece', () => {
+  assert.deepEqual(rolarDoPalco(0), { veu: 0, heroi: 1, subida: 0 });
   const longe = rolarDoPalco(2000);
   assert.equal(longe.veu, 1);
   assert.equal(longe.heroi, 0);
-  assert.equal(longe.fundoDoTopo, 1);
-  assert.equal(rolarDoPalco(100).fundoDoTopo, 0, 'no primeiro ecrã o topo fica sem fundo');
+  // O topo sem a faixa escura meio transparente (8/12, o João: "sombras feias"): via-se
+  // o texto das prateleiras a passar por baixo. O rolo apaga-se antes de lá chegar.
+  assert.doesNotMatch(CASCA + ler('src/desktop/paginas/BibliotecaPages.web.tsx'), /palco-topo-fundo|--palco-topo\b/);
+  assert.match(CASCA, /\[data-dt~="palco"\] \[data-dt~="rolo-da-pagina"\]\{\n\s+-webkit-mask-image: linear-gradient\(180deg, transparent 52px, #000 76px, #000 calc\(100% - 40px\), transparent\);/);
   for (let y = 0; y < 600; y += 40) assert.ok(rolarDoPalco(y + 40).veu >= rolarDoPalco(y).veu);
   assert.match(PALCO, /el\.style\.setProperty\('--palco-heroi', String\(r\.heroi\)\);/);
 });

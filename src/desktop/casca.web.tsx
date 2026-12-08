@@ -365,12 +365,15 @@ export function injectDesktopDocumentStyles() {
     /* O Palco da Home (8/12, desktop/PalcoDaHome.web.tsx e SalaDoPalco.web.tsx). A sala
        acende como a cor na janela (a "sala" é a dela só atrás da página); o desenho
        enche a camada. Ao rolar, o código escreve as variáveis na raiz (--palco-*): o
-       palco sobe devagar e apaga-se, e o topo ganha fundo depois do primeiro ecrã. */
+       palco sobe devagar e apaga-se. O topo não tem fundo: o rolo apaga-se em cima, dos
+       52 aos 76 px (o topo tem 60 e o palco começa abaixo), e em baixo como as outras. */
     [data-dt~="sala"]{ animation: dt-np-fundo 450ms var(--dt-curva) both; }
     [data-dt~="sala-tela"]{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     [data-dt~="palco"]{ isolation: isolate; }
     [data-dt~="palco-topo"]{ pointer-events: auto; }
-    [data-dt~="palco-topo-fundo"]{ opacity: var(--palco-topo, 0); }
+    [data-dt~="palco"] [data-dt~="rolo-da-pagina"]{
+      -webkit-mask-image: linear-gradient(180deg, transparent 52px, #000 76px, #000 calc(100% - 40px), transparent);
+      mask-image: linear-gradient(180deg, transparent 52px, #000 76px, #000 calc(100% - 40px), transparent); }
     [data-dt~="palco-heroi"]{ opacity: var(--palco-heroi, 1); transform-origin: 0 50%; will-change: opacity, transform;
       transform: translateY(var(--palco-subida, 0px)) scale(calc(.95 + .05 * var(--palco-heroi, 1))); }
     [data-dt~="palco-capa"]{ transition: transform 150ms linear; will-change: transform; }
