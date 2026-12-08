@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useIsFocused } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, LayoutAnimation, StyleSheet, Text, View } from 'react-native';
 import { FriendAvatar } from './FriendAvatar';
 import { Toque } from './Toque';
 import { musicaDoAmigo } from '../lib/amigosNaLateral';
@@ -25,6 +25,19 @@ const ALTURA = 48;
 const CAPA = 34;
 const CARA = 17;
 const TROCA_MS = 450;
+const APARECER_MS = 320;
+/**
+ * A linha a chegar e a ir (8/12, o João: "só dá snap"): o primeiro amigo a ouvir
+ * fazia-a nascer de uma vez e a Home saltava 60 pt para baixo, e o último a parar
+ * fazia-a sumir. Agora a altura abre e a linha desvanece, e o que está por baixo
+ * desce ou sobe com ela (o mesmo `LayoutAnimation` dos grupos das Definições).
+ */
+const APARECER_E_SUMIR = {
+  duration: APARECER_MS,
+  create: { type: LayoutAnimation.Types.easeOut, property: LayoutAnimation.Properties.opacity },
+  update: { type: LayoutAnimation.Types.easeOut },
+  delete: { type: LayoutAnimation.Types.easeOut, property: LayoutAnimation.Properties.opacity },
+};
 
 /**
  * Os amigos na Home A do iPhone (8/12, a H1 "A cara na capa" que o João escolheu em
@@ -100,10 +113,25 @@ export function AmigosNaHome({ aVista = true }: {
     transform: [{ translateY: entra.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
   }), [entra]);
 
-  if (!amigo || aSeguir) return null;
-  const faixa = musicaDoAmigo(amigo);
-  if (!faixa) return null;
-  const nome = amigo.name || amigo.username;
+  // Aparecer e sumir com o layout animado: o commit que muda a altura vem um desenho
+  // depois, com o `configureNext` já pedido. Ao sumir, desenha-se o último à vista.
+  const faixaAgora = amigo && !aSeguir ? musicaDoAmigo(amigo) : null;
+  const aparece = !!faixaAgora;
+  const [mostrar, setMostrar] = useState(aparece);
+  const ultimo = useRef<{ amigo: NonNullable<typeof amigo>; faixa: NonNullable<typeof faixaAgora> } | null>(null);
+  if (amigo && faixaAgora) ultimo.current = { amigo, faixa: faixaAgora };
+  useEffect(() => {
+    if (aparece === mostrar) return;
+    if (!reduzido) {
+      pedirFluidez(APARECER_MS + 150);
+      LayoutAnimation.configureNext(APARECER_E_SUMIR);
+    }
+    setMostrar(aparece);
+  }, [aparece, mostrar, reduzido]);
+
+  if (!mostrar || !ultimo.current) return null;
+  const { amigo: amigoAVista, faixa } = aparece ? { amigo: amigo!, faixa: faixaAgora! } : ultimo.current;
+  const nome = amigoAVista.name || amigoAVista.username;
   const titulo = tituloDaFaixa(faixa);
   const artista = displayArtist(faixa);
   const capa = capaParaLista(faixa.artworkUrl);
@@ -111,14 +139,14 @@ export function AmigosNaHome({ aVista = true }: {
   const seguir = async () => {
     hapticSelection();
     const jams = await jamsDosAmigos().catch(() => new Map<string, string>());
-    await ouvirComAmigo(amigo, jams.get(amigo.friendId));
+    await ouvirComAmigo(amigoAVista, jams.get(amigoAVista.friendId));
   };
 
   return (
     <Toque
       escala={ESCALA.cartao}
-      onPress={() => { hapticSelection(); abrirFolhaDoAmigo(amigo.friendId); }}
-      onLongPress={() => { hapticSelection(); irPara({ tipo: 'perfil', userId: amigo.friendId }); }}
+      onPress={() => { hapticSelection(); abrirFolhaDoAmigo(amigoAVista.friendId); }}
+      onLongPress={() => { hapticSelection(); irPara({ tipo: 'perfil', userId: amigoAVista.friendId }); }}
       accessibilityRole="button"
       accessibilityLabel={`${nome} is listening to ${titulo} by ${artista}`}
       accessibilityHint="Opens what they are playing. Touch and hold for their profile."
@@ -129,7 +157,7 @@ export function AmigosNaHome({ aVista = true }: {
           {capa ? <Image source={{ uri: capa }} style={styles.capa} contentFit="cover" transition={150} />
             : <View style={[styles.capa, styles.semCapa]}><Ionicons name="musical-notes" size={15} color={colors.textTertiary} /></View>}
           <View style={styles.cara}>
-            <FriendAvatar avatarUrl={amigo.avatarUrl} name={nome} size={CARA} />
+            <FriendAvatar avatarUrl={amigoAVista.avatarUrl} name={nome} size={CARA} />
           </View>
         </View>
         <Text numberOfLines={1} style={styles.texto}>

@@ -531,6 +531,15 @@ export function injectDesktopDocumentStyles() {
     [data-dt~="amigo-ouvir"]{ opacity: 0; transition: opacity var(--dt-rapido) var(--dt-curva), transform var(--dt-rapido) var(--dt-curva); }
     [data-dt~="amigo"]:hover [data-dt~="amigo-ouvir"], [data-dt~="amigo-ouvir"]:focus-visible{ opacity: 1; }
     [data-dt~="amigo-ouvir"]:hover{ transform: scale(1.08); }
+    /* A caixa dos amigos chega e vai sem saltar (8/12, o João: "só dá snap"): a altura
+       abre de 0 até à dela (o interpolate-size deixa animar até ao auto) e desvanece, e
+       os atalhos de baixo descem com ela. A sair, fecha em 220 ms (o SAIR_MS da caixa); o
+       "from" da opacidade porque o a-sair genérico das páginas a põe em .35. */
+    [data-dt~="amigos-caixa"]{ overflow: hidden; interpolate-size: allow-keywords; animation: dt-amigos-abre 300ms var(--dt-entrada) both; }
+    [data-dt~="amigos-caixa"][data-dt~="a-sair"]{ animation: dt-amigos-fecha 220ms var(--dt-sair) both; pointer-events: none; }
+    @keyframes dt-amigos-abre{ from{ height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; } }
+    @keyframes dt-amigos-fecha{ from{ opacity: 1; } to{ height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; } }
+    @media (prefers-reduced-motion: reduce){ [data-dt~="amigos-caixa"], [data-dt~="amigos-caixa"][data-dt~="a-sair"]{ animation: none; } }
     /* Os atalhos fixados (26/9): o × só com o rato na linha. */
     [data-dt~="atalho"]{ transition: background-color var(--dt-rapido) var(--dt-curva); cursor: pointer; }
     [data-dt~="atalho"]:hover{ background-color: ${COR.hover}; }

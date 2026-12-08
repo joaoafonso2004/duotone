@@ -49,4 +49,14 @@ assert.equal((lateral.match(/const faixa = musicaDoAmigo\(a\);/g) ?? []).length,
 assert.doesNotMatch(lateral, /const faixa = a\.currentlyPlaying/);
 assert.match(readFileSync(new URL('../src/desktop/MenuDoAmigo.web.tsx', import.meta.url), 'utf8'), /faixaDoAmigo\(musicaDoAmigo\(amigo\)\)/, 'o menu do amigo');
 assert.match(readFileSync(new URL('../src/state/ouvirComAmigo.ts', import.meta.url), 'utf8'), /if \(!musicaDoAmigo\(amigo\)\) return;/, 'o "ouvir com" segue quem ouve no bolso');
+// 8/12 (o João: "só dá snap"): a caixa abre e fecha em altura; ao fechar mostra os últimos.
+const lateralN = lateral.replace(/\r\n/g, '\n');
+assert.match(lateralN, /const \{ montado, aSair \} = useSaida\(temAlguem, SAIR_MS\);/, 'a caixa espera pela saída');
+assert.match(lateralN, /if \(temAlguem\) ultimos\.current = atuais;/, 'guarda os últimos à vista');
+assert.match(lateralN, /if \(!montado \|\| !visiveis\.length\) return menus;/);
+assert.equal((lateralN.match(/\{\.\.\.caixa\}/g) ?? []).length, 2, 'larga e na régua');
+const casca = readFileSync(new URL('../src/desktop/casca.web.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+assert.match(casca, /\[data-dt~="amigos-caixa"\]\{ overflow: hidden; interpolate-size: allow-keywords; animation: dt-amigos-abre 300ms var\(--dt-entrada\) both; \}/);
+assert.match(casca, /\[data-dt~="amigos-caixa"\]\[data-dt~="a-sair"\]\{ animation: dt-amigos-fecha 220ms var\(--dt-sair\) both; pointer-events: none; \}/);
+assert.match(lateralN, /const SAIR_MS = 220;/, 'o mesmo tempo da animação de saída');
 console.log('Amigos na lateral: passou.');

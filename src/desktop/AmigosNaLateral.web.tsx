@@ -1,7 +1,7 @@
 import { useFlip } from './useFlip.web';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ICONES } from '../lib/icones';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { sessoesDeAmigos } from '../api/ouvirJuntos';
 import type { Friendship } from '../api/social';
@@ -19,6 +19,7 @@ import { ConfirmarRemoverAmigo, MenuDoAmigo } from './MenuDoAmigo.web';
 import { refDoAlvo } from './Arrastar.web';
 import { alvoDoAmigo } from './alvosDeLargar.web';
 import { SeparadorDosAmigos } from './SeparadorDosAmigos.web';
+import { useSaida } from './useSaida.web';
 
 /**
  * Os amigos que estão na app, por baixo da tua conta (26/9, pedido do João:
@@ -35,6 +36,12 @@ import { SeparadorDosAmigos } from './SeparadorDosAmigos.web';
  * desaparece"): a caixa cresce até `--dt-amigos` da zona que divide com os atalhos (45 % de origem)
  * e daí em diante as linhas rolam por baixo do título, que fica. A pega no fundo dela
  * (`SeparadorDosAmigos.web.tsx`) muda essa divisão, como as das barras mudam as larguras.
+ *
+ * **A caixa chega e vai sem saltar** (8/12, o João: "só dá snap"): o primeiro amigo
+ * online fazia-a nascer de uma vez e os atalhos fixados saltavam para baixo, e o último
+ * a sair fazia-a sumir. Agora a altura abre e fecha (`amigos-caixa` no casca.web.tsx) e,
+ * a sair, mostra os últimos que lá estavam até fechar (`useSaida`). Dentro dela, as
+ * linhas já entravam e trocavam a deslizar (`useFlip`).
  */
 export function AmigosNaLateral({ navigate, notify, compacta = false }: { navigate: (r: Route) => void; notify: (texto: string) => void;
   /** Na régua de ícones da lateral (31/10): só as caras, com o nome e a música numa legenda. */
@@ -44,7 +51,12 @@ export function AmigosNaLateral({ navigate, notify, compacta = false }: { naviga
   const [menu, setMenu] = useState<{ amigoId: string; rato: { x: number; y: number } } | null>(null);
   const [aRemover, setARemover] = useState<Friendship | null>(null);
   const fecharMenu = useCallback(() => setMenu(null), []);
-  const { visiveis, resto, online } = useMemo(() => amigosNaLateral(amigos), [amigos]);
+  const atuais = useMemo(() => amigosNaLateral(amigos), [amigos]);
+  const temAlguem = atuais.visiveis.length > 0;
+  const { montado, aSair } = useSaida(temAlguem, SAIR_MS);
+  const ultimos = useRef(atuais);
+  if (temAlguem) ultimos.current = atuais;
+  const { visiveis, resto, online } = temAlguem ? atuais : ultimos.current;
   // Os amigos entram, saem e trocam de lugar a deslizar, e não aos saltos (22/11, useFlip).
   const lista = useFlip<any>();
   const aOuvir = visiveis.filter((a) => musicaDoAmigo(a)).length;
@@ -79,13 +91,14 @@ export function AmigosNaLateral({ navigate, notify, compacta = false }: { naviga
     </>
   );
 
-  if (!visiveis.length) return menus;
+  if (!montado || !visiveis.length) return menus;
+  const caixa = marcar('amigos-caixa', aSair ? 'a-sair' : '');
   const agora = agoraNoServidor();
 
   // A régua (31/10): uma cara por amigo, com o ponto verde; o nome e a música ficam na legenda.
   if (compacta) {
     return (
-      <View ref={lista} style={[CAIXA, { paddingTop: ESP.md, paddingBottom: ESP.sm }]}>
+      <View ref={lista} {...caixa} style={[CAIXA, { paddingTop: ESP.md, paddingBottom: ESP.sm }]}>
         {/* Sem o indicador: na régua de 72 px empurrava as caras para fora do eixo dos ícones. */}
         <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', gap: 6 }}>
           {visiveis.map((a) => {
@@ -114,7 +127,7 @@ export function AmigosNaLateral({ navigate, notify, compacta = false }: { naviga
   }
 
   return (
-    <View ref={lista} style={[CAIXA, { paddingHorizontal: ESP.md, paddingTop: ESP.md, paddingBottom: ESP.sm }]}>
+    <View ref={lista} {...caixa} style={[CAIXA, { paddingHorizontal: ESP.md, paddingTop: ESP.md, paddingBottom: ESP.sm }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: ESP.sm, paddingBottom: ESP.sm }}>
         <Text style={{ ...TIPO.micro, color: COR.textoFraco }}>FRIENDS</Text>
         <Text style={{ ...TIPO.micro, color: COR.textoFraco }}>{online} ONLINE</Text>
@@ -199,3 +212,5 @@ export function AmigosNaLateral({ navigate, notify, compacta = false }: { naviga
  * apertar, encolhe antes dos atalhos. O título fica; as linhas rolam.
  */
 const CAIXA = { maxHeight: 'var(--dt-amigos, 45%)', flexShrink: 1 } as any;
+/** O fecho da caixa, o mesmo do `dt-amigos-fecha` no casca.web.tsx. */
+const SAIR_MS = 220;
