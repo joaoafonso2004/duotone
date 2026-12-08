@@ -52,6 +52,7 @@ import { EmptyState } from '../components/EmptyState';
 import { SkeletonDeFaixas, SkeletonDePrateleira } from '../components/Skeleton';
 import { FeitoParaHoje } from '../components/FeitoParaHoje';
 import { FichasDaHome, type FichaDaHome } from '../components/FichasDaHome';
+import { AmigosNaHome } from '../components/AmigosNaHome';
 import { BotaoDoRefrao } from '../components/BotaoDoRefrao';
 import { NovosLancamentos } from '../components/NovosLancamentos';
 import { legendaDoLancamento } from '../lib/novosLancamentos';
@@ -919,8 +920,9 @@ export function SearchScreen() {
                   comeca onde sempre comecou -- e por isso que isto pode viver
                   no sitio mais caro do ecra sem custar nada nos dias em que
                   nao ha ninguem online. */}
-              {/* Os amigos a ouvir saíram do topo (8/12, a Home A): o João escolhe
-                  na maquete de 8/12 (docs/amigos-e-letra-maquete.html) onde voltam. */}
+              {/* Os amigos a ouvir (8/12, a H1 "A cara na capa"): uma linha com um
+                  amigo de cada vez, só no All e só quando alguém está a ouvir. */}
+              {ficha === 'tudo' ? <AmigosNaHome aVista={!modoPesquisa} /> : null}
               {ficha === 'tudo' || ficha === 'misturas' ? <FeitoParaHoje mostrar={oQueHoje} /> : null}
               {ficha === 'tudo' && secoesDaHome.includes('voltar') ? blocoDaHome('voltar') : null}
               {/* A grelha de atalhos, a cabeca da pagina.

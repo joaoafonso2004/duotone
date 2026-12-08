@@ -2782,6 +2782,9 @@ export const FR: Readonly<Record<string, string>> = {
   "Beat pulse": "Pulsation",
   "Stronger": "Plus forte",
   "Faint": "Légère",
+  // Os amigos na Home (8/12, a H1).
+  "{0} is listening to {1} by {2}": "{0} écoute {1} de {2}",
+  "Opens what they are playing. Touch and hold for their profile.": "Ouvre ce que cette personne écoute. Maintenez pour voir son profil.",
   // A linha da letra por baixo da capa (8/12, a L1).
   "Lyrics under artwork": "Paroles sous la pochette",
   "One line": "Une ligne",
