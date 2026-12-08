@@ -96,5 +96,19 @@ caso('os quatro menus passam a capa e tratam as duas ações', () => {
     assert.match(t, /=== 'tirar-capa'\) void tirarCapaDaPlaylist\(/, f);
   }
 });
+caso('a paleta do Ctrl+F (PC, 8/12): o do cartão, sem o que abre um diálogo da página das Playlists', () => {
+  const paleta = { ...base, plataforma: 'pc' as const, onde: 'paleta' as const, capa: 'tem' as const, fixada: false };
+  assert.deepEqual(ids(paleta), ['tocar', 'baralhar', 'fila', 'partilhar', 'fixar', 'capa', 'tirar-capa', 'colaboradores']);
+  for (const fora of ['editar', 'pasta', 'apagar', 'sair'] as const) {
+    assert.ok(!ids(paleta).includes(fora), fora);
+    assert.ok(!ids({ ...paleta, minha: false, colaboro: true }).includes(fora), `${fora} (colaborador)`);
+  }
+  // O grupo da conta continua a abrir com um fio.
+  assert.equal(menuDaPlaylist(paleta).find((a) => a.id === 'capa')?.inicioDeGrupo, true);
+  const t = readFileSync(new URL('../src/desktop/PaletaDoPc.web.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(t, /menuDaPlaylist\(\{ plataforma: 'pc', onde: 'paleta',/);
+  assert.match(t, /=== 'capa'\) void mudarCapaDaPlaylist\(/);
+  assert.match(t, /=== 'tirar-capa'\) void tirarCapaDaPlaylist\(/);
+});
 if (falhas) { console.log(`\n${falhas} caso(s) falharam.`); process.exit(1); }
 console.log('\n  Todos os casos passaram.');

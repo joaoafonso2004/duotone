@@ -82,6 +82,12 @@ caso('a partilha do PC diz o que vai, pesquisa e escolhe várias antes de enviar
   assert.match(pc, /shareItem\(paraAmigos,/, 'os amigos vão numa só inserção');
   assert.ok(!/onPress=\{\(\) => (handleShare|enviar)\(d\)\}/.test(pc), 'uma linha não pode enviar sozinha');
 });
+// 8/12, o João não gostava da janela "Sent to …" que ficava 1,4 s no lugar da folha.
+caso('a partilha do PC fecha ao enviar, e o aviso de baixo diz a quem foi', () => {
+  const pc = ler('src/components/ShareFriendSheet.web.tsx');
+  assert.match(pc, /setEstado\('escolher'\);\n\s+onClose\(\);\n[^\n]*\n\s+avisarFeito\(`Sent to \$\{nomes\(escolhidosDestinos\)\}`, oQue \|\| undefined\);/);
+  assert.doesNotMatch(pc, /It’s in their chats|'enviado'|fecharDepois/);
+});
 // 11/10: o iPhone ficou com a folha antiga (mandava a quem se tocava). Agora é o mesmo fluxo.
 caso('a partilha do iPhone também diz o que vai, pesquisa e escolhe várias antes de enviar', () => {
   const ios = ler('src/components/ShareFriendSheet.tsx');

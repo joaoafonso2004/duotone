@@ -87,8 +87,8 @@ function precisaDeConfirmar(g: PlaylistGuardada, eu: string | null | undefined):
 }
 export const invalidarCacheDaPlaylist = (id: string) => { cacheDePlaylist.delete(id); };
 
-/** Tocar, baralhar ou pôr na fila sem abrir a playlist (o mesmo do toque longo no iPhone). */
-async function tocarSemAbrir(p: Playlist, modo: 'tocar' | 'baralhar' | 'fila', notify: (s: string) => void): Promise<void> {
+/** Tocar, baralhar ou pôr na fila sem abrir a playlist (o mesmo do toque longo no iPhone). Também da paleta do Ctrl+F. */
+export async function tocarSemAbrir(p: Playlist, modo: 'tocar' | 'baralhar' | 'fila', notify: (s: string) => void): Promise<void> {
   try {
     const faixas = await getPlaylistTracks(p.id);
     if (!faixas.length) return;

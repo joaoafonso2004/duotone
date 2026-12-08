@@ -76,6 +76,20 @@ caso('no Ctrl+F (sem Ctrl+K), por cima de tudo, e a do servidor só no "See all"
   assert.doesNotMatch(paleta, /backdrop-filter|backdropFilter/);
 });
 
+caso('o botão direito numa linha abre o menu dessa coisa (8/12): música, artista e playlist, também nas recentes', () => {
+  const paleta = ler('src/desktop/PaletaDoPc.web.tsx');
+  assert.match(paleta, /onContextMenu=\{\(e: any\) => menuDaLinha\(item, e\)\}/);
+  // A música: o menu da casca, que abre onde se clicou, com a pesquisa como origem.
+  assert.match(paleta, /if \(v\.tipo === 'musica'\) void more\(v\.track, undefined, \{ de: \{ tipo: 'pesquisa', nome: procura\.trim\(\) \} \}\);/);
+  // O artista e a playlist, também quando vêm das recentes.
+  assert.match(paleta, /: r\?\.tipo === 'artista' \? \{ nome: r\.nome, capa: r\.capas\[0\] \?\? null \} : null;/);
+  assert.match(paleta, /: r\?\.tipo === 'playlist' \? r\.id : null;/);
+  // Fecha a paleta; os menus de artista e playlist ficam montados depois do fecho.
+  assert.match(paleta, /if \(v\.tipo !== 'musica' && !artista && !lista\) return;\n\s+aoFechar\(\);/);
+  assert.match(paleta, /if \(!montado\) return menus;/);
+  assert.match(ler('src/navigation/RootNavigator.web.tsx'), /<PaletaDoPc aberta=\{paletaAberta\}.*? more=\{more\} share=\{openShareDialog\} \/>/);
+});
+
 caso('os textos novos em francês', () => {
   for (const t of ['Open the mini player', 'Open Sound settings', 'Sleep timer…', 'Go to Now Playing', 'Search or run an action…',
     'Nothing found', 'Actions', 'See all results for “{0}”', 'to move', 'to open', 'to close', 'to go back']) assert.ok(FR[t], t);

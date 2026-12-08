@@ -6,19 +6,27 @@ import { chaveDeArtista, displayArtist, tituloDaFaixa } from '../lib/artistName'
 import { faixasEmCache, lerFaixas } from '../lib/cacheDaBiblioteca';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { destinoDoRecente } from '../lib/destinos';
+import { estaFixado } from '../lib/atalhosDaLateral';
+import { avisarFeito, avisarInfo } from '../lib/avisoDeRemocao';
 import { ICONES } from '../lib/icones';
+import { menuDaPlaylist, type IdDaAcaoDaPlaylist } from '../lib/menuDaPlaylist';
 import {
   ACOES_DA_PALETA, ESCOLHAS_DO_TEMPORIZADOR, listaDaPaleta, moverNaPaleta,
   type AcaoDaPaleta, type ItemDaPaleta,
 } from '../lib/paletaDoPc';
 import type { OrigemDaFila } from '../lib/origemDaFila';
 import { useDestinos } from '../navigation/destinos';
+import { useAtalhosDaLateral } from '../state/atalhosDaLateral';
+import { mudarCapaDaPlaylist, situacaoDaCapa, tirarCapaDaPlaylist } from '../state/capasDasPlaylists';
 import { usePlayer } from '../state/player';
 import { usePlaylists } from '../state/playlists';
 import { useRecentes } from '../state/recentes';
-import type { Track } from '../types';
+import type { Playlist, Track } from '../types';
+import { MenuDeContexto, pontoDoEvento, type PontoNoEcra } from './MenuDeContexto.web';
+import { useMenuDoArtista } from './MenuDoArtista.web';
+import { tocarSemAbrir } from './paginas/PlaylistPages.web';
 import { definirSeccaoDasDefinicoes } from './paginas/SettingsPage.web';
-import type { Route } from './rotas';
+import type { OrigemDoMenu, Route, ShareTarget } from './rotas';
 import { SAIDA_MS } from './Saida.web';
 import { COR, FONT, flutuante, RAIO, TIPO } from './tokens.web';
 import { Artwork, marcar } from './ui.web';
@@ -43,13 +51,19 @@ const P = Pressable as any;
  * mostra Songs, Artists, Playlists e Actions; sem texto, as recentes e as ações. As
  * setas escolhem, o Enter abre, o Esc fecha. A procura é local (`lib/paletaDoPc.ts`);
  * a do servidor só no "See all results", que leva à página da pesquisa.
+ *
+ * O botão direito numa linha (8/12, o João) abre o menu que essa coisa tem no resto
+ * da app: o de uma música (`more`, o da casca), o de um artista e o de uma playlist
+ * (também nas recentes). A paleta fecha e o menu abre no rato.
  */
-export function PaletaDoPc({ aberta, aoFechar, navigate, tocarMusica, abrirJam }: {
+export function PaletaDoPc({ aberta, aoFechar, navigate, tocarMusica, abrirJam, more, share }: {
   aberta: boolean;
   aoFechar: () => void;
   navigate: (r: Route) => void;
   tocarMusica: (track: Track, queue?: Track[], discoveryContext?: undefined, origem?: OrigemDaFila) => void;
   abrirJam: () => void;
+  more: (track: Track, discoveryContext?: undefined, origem?: OrigemDoMenu) => unknown;
+  share: (alvo: ShareTarget) => void;
 }) {
   const { montado, aSair } = useSaida(aberta, SAIDA_MS);
   const { irPara } = useDestinos();
@@ -156,6 +170,45 @@ export function PaletaDoPc({ aberta, aoFechar, navigate, tocarMusica, abrirJam }
     }
   }, [aoFechar, tocarMusica, navigate, recentes, irPara, abrirJam, procura]);
 
+  // Os menus do botão direito. Os de artista e playlist vivem aqui, num portal por cima
+  // de tudo, e por isso ficam abertos depois de a paleta fechar.
+  const { abrirMenuDoArtista, menuDoArtista } = useMenuDoArtista(avisarInfo);
+  const [menuDaLista, setMenuDaLista] = useState<{ p: Playlist; ponto: PontoNoEcra } | null>(null);
+  const fixados = useAtalhosDaLateral((s) => s.lista);
+  const menuDaLinha = (item: ItemDaPaleta<Valor>, e: any) => {
+    // As ações, o temporizador e o "See all" não têm menu: o do navegador também não.
+    e?.preventDefault?.();
+    const v = item.valor;
+    const r = v.tipo === 'recente' ? recentes[v.indice] : null;
+    const artista = v.tipo === 'artista' ? { nome: v.nome }
+      : r?.tipo === 'artista' ? { nome: r.nome, capa: r.capas[0] ?? null } : null;
+    const idDaLista = v.tipo === 'playlist' ? v.id : r?.tipo === 'playlist' ? r.id : null;
+    const lista = idDaLista ? playlists.find((p) => p.id === idDaLista) ?? null : null;
+    if (v.tipo !== 'musica' && !artista && !lista) return;
+    aoFechar();
+    if (v.tipo === 'musica') void more(v.track, undefined, { de: { tipo: 'pesquisa', nome: procura.trim() } });
+    else if (artista) abrirMenuDoArtista(artista, e);
+    else if (lista) setMenuDaLista({ p: lista, ponto: pontoDoEvento(e) });
+  };
+  // As mesmas ações do cartão das Playlists (`PlaylistPages.web.tsx`), menos as que abrem
+  // um diálogo de lá (`onde: 'paleta'` no `menuDaPlaylist`).
+  const fazerNaLista = (p: Playlist, id: IdDaAcaoDaPlaylist) => {
+    if (id === 'tocar' || id === 'baralhar' || id === 'fila') void tocarSemAbrir(p, id, (t) => avisarFeito(t));
+    else if (id === 'partilhar') share({ itemType: 'playlist', item: { id: p.id, name: p.name }, name: p.name });
+    else if (id === 'fixar') useAtalhosDaLateral.getState().alternar({ tipo: 'playlist', id: p.id, nome: p.name, capa: p.artworks?.[0] ?? null });
+    else if (id === 'capa') void mudarCapaDaPlaylist(p.id);
+    else if (id === 'tirar-capa') void tirarCapaDaPlaylist(p.id);
+    else if (id === 'colaboradores') navigate({ name: 'playlist', id: p.id, title: p.name, pessoas: true });
+  };
+  const menus = <>
+    {menuDoArtista}
+    {menuDaLista ? <MenuDeContexto rato={menuDaLista.ponto} rotulo={`Options for ${menuDaLista.p.name}`}
+      linhas={menuDaPlaylist({ plataforma: 'pc', onde: 'paleta', temFaixas: menuDaLista.p.trackCount > 0, minha: !menuDaLista.p.souColaborador,
+        colaboro: !!menuDaLista.p.souColaborador, fixada: estaFixado(fixados, `playlist:${menuDaLista.p.id}`), capa: situacaoDaCapa(menuDaLista.p) })
+        .map((a) => ({ id: a.id, rotulo: a.rotulo, icone: a.icone, perigo: a.destrutiva, inicioDeGrupo: a.inicioDeGrupo }))}
+      aoEscolher={(id) => fazerNaLista(menuDaLista.p, id as IdDaAcaoDaPlaylist)} aoFechar={() => setMenuDaLista(null)} /> : null}
+  </>;
+
   // As teclas na CAPTURA: o TextInput do react-native-web não deixa as teclas subir.
   const estado = useRef({ itens, atual, noTemporizador });
   estado.current = { itens, atual, noTemporizador };
@@ -185,9 +238,9 @@ export function PaletaDoPc({ aberta, aoFechar, navigate, tocarMusica, abrirJam }
     el?.scrollIntoView?.({ block: 'nearest' });
   }, [atual]);
 
-  if (!montado) return null;
+  if (!montado) return menus;
   let grupoAntes: string | null = null;
-  return (
+  return (<>
     <View pointerEvents={aSair ? 'none' : 'auto'} style={styles.camada} {...marcar('veu', aSair ? 'a-sair' : '')}>
       <P style={StyleSheet.absoluteFill} onPress={aoFechar} focusable={false} aria-hidden />
       <View role="dialog" aria-modal aria-label="Search and actions" style={styles.caixa} {...marcar('dialogo', aSair ? 'a-sair' : '')}>
@@ -216,6 +269,7 @@ export function PaletaDoPc({ aberta, aoFechar, navigate, tocarMusica, abrirJam }
               <React.Fragment key={item.chave}>
                 {cabecalho ? <Text style={styles.grupo}>{cabecalho}</Text> : null}
                 <P role="option" aria-selected={i === atual} onHoverIn={() => setAtual(i)} onPress={() => escolher(item)}
+                  onContextMenu={(e: any) => menuDaLinha(item, e)}
                   style={[styles.linha, i === atual && styles.linhaAtual]} dataSet={{ paletaLinha: String(i) }}>
                   {item.icone ? (
                     <View style={styles.icone}><Ionicons name={item.icone as any} size={15} color={COR.texto} /></View>
@@ -239,7 +293,8 @@ export function PaletaDoPc({ aberta, aoFechar, navigate, tocarMusica, abrirJam }
         </View>
       </View>
     </View>
-  );
+    {menus}
+  </>);
 }
 
 const styles = StyleSheet.create({

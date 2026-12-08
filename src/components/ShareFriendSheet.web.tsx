@@ -7,6 +7,7 @@ import {
   type ChatGroup, type Friendship,
 } from '../api/social';
 import { tipoDoAlbumPartilhado } from '../lib/albumPartilhado';
+import { avisarFeito } from '../lib/avisoDeRemocao';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { ordenarConversas } from '../lib/ordemDasConversas';
@@ -14,7 +15,7 @@ import { correspondeAPesquisa } from '../lib/searchText';
 import { usePlaylists } from '../state/playlists';
 import { useSocial } from '../state/social';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
-import { Field, marcar } from '../desktop/ui.web';
+import { Field } from '../desktop/ui.web';
 import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from '../desktop/tokens.web';
 import { BottomSheet } from './BottomSheet';
 import { FriendAvatar } from './FriendAvatar';
@@ -46,6 +47,9 @@ const chaveDe = (d: Destino) => (d.kind === 'group' ? `g:${d.id}` : d.id);
  * primeiro, várias pessoas marcadas de uma vez e a mensagem para todas no fim.
  * Os amigos e os grupos vêm da store do Social (já carregada pela lateral);
  * só se pedem à rede se ela estiver vazia. O iPhone continua com a sua folha.
+ *
+ * Enviado, a folha fecha logo e o aviso de baixo diz a quem foi (8/12, o João: não
+ * gostava da janela "Sent to …" / "It's in their chats" que ficava 1,4 s no lugar dela).
  */
 export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFriendSheetProps) {
   const social = useSocial(useShallow((s) => ({ friends: s.friends, groups: s.groups, activity: s.activity })));
@@ -59,13 +63,11 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
   const [procura, setProcura] = useState('');
   const [mensagem, setMensagem] = useState('');
   const [escolhidos, setEscolhidos] = useState<string[]>([]);
-  const [estado, setEstado] = useState<'escolher' | 'a-enviar' | 'enviado'>('escolher');
-  const [feito, setFeito] = useState('');
+  const [estado, setEstado] = useState<'escolher' | 'a-enviar'>('escolher');
   const [erro, setErro] = useState('');
   const [sugerida, setSugerida] = useState(false);
   const [aAbrir, setAAbrir] = useState(false);
   const campo = useRef<any>(null);
-  const fecharDepois = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // A store do Social já tem tudo quando a app arrancou com conta. Se ainda
   // estiver vazia (abriu-se a partilha antes de ela carregar), pede-se uma vez.
@@ -88,7 +90,6 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
     return () => { vivo = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
-  useEffect(() => () => { if (fecharDepois.current) clearTimeout(fecharDepois.current); }, []);
 
   const amigos = (vazia && deFora ? deFora.friends : social.friends).filter((f) => f.status === 'accepted');
   const grupos = vazia && deFora ? deFora.groups : social.groups;
@@ -140,9 +141,10 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
     if (resultados[0].status === 'rejected') falharam.push(...escolhidosDestinos.filter((d) => d.kind === 'friend'));
     paraGrupos.forEach((g, i) => { if (resultados[i + 1].status === 'rejected') falharam.push(g); });
     if (falharam.length === 0) {
-      setFeito(`Sent to ${nomes(escolhidosDestinos)}`);
-      setEstado('enviado');
-      fecharDepois.current = setTimeout(onClose, 1400);
+      setEstado('escolher');
+      onClose();
+      const oQue = itemType === 'track' ? (item ? tituloDaFaixa(item) : '') : item?.name ?? item?.titulo ?? '';
+      avisarFeito(`Sent to ${nomes(escolhidosDestinos)}`, oQue || undefined);
       return;
     }
     // Fica só quem falhou marcado, para tentar outra vez.
@@ -208,14 +210,7 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
 
   return (
     <BottomSheet visible={visible} onClose={onClose} titulo={titulo}>
-      {estado === 'enviado' ? (
-        <View style={s.feito} {...marcar('pagina')}>
-          <View style={s.visto}><Ionicons name="checkmark" size={22} color={COR.ok} /></View>
-          <Text style={s.feitoTitulo}>{feito}</Text>
-          <Text style={s.sub}>It’s in their chats.</Text>
-        </View>
-      ) : (
-        <View style={{ minHeight: 0, flexShrink: 1 }}>
+      <View style={{ minHeight: 0, flexShrink: 1 }}>
           <OQueVai itemType={itemType} item={item} playlists={playlists} />
 
           <Field
@@ -304,8 +299,7 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
               )}
             </Pressable>
           ) : null}
-        </View>
-      )}
+      </View>
     </BottomSheet>
   );
 }
@@ -413,10 +407,4 @@ const s = StyleSheet.create({
     borderRadius: RAIO.cartao, borderWidth: 1, borderColor: COR.linha,
   },
   secundarioTexto: { ...TIPO.legenda, fontWeight: '600', color: COR.textoMedio },
-  feito: { alignItems: 'center', gap: 10, paddingTop: ESP.xl, paddingBottom: ESP.lg },
-  visto: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(127,176,105,0.15)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  feitoTitulo: { fontFamily: FONT.display, fontSize: 15, fontWeight: '700', color: COR.texto, textAlign: 'center' },
 });

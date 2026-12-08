@@ -35,8 +35,12 @@ export type AcaoDaPlaylist = {
 
 export type SituacaoDaPlaylist = {
   plataforma: 'ios' | 'pc';
-  /** No cartão da lista (toque longo, "•••", clique direito) ou dentro dela ("⋯"). */
-  onde: 'cartao' | 'pagina';
+  /**
+   * No cartão da lista (toque longo, "•••", clique direito) ou dentro dela ("⋯"). A
+   * `paleta` é o botão direito no Ctrl+F do PC (8/12): o do cartão, sem o que abre um
+   * diálogo da página das Playlists (mudar o nome, a pasta, apagar e sair).
+   */
+  onde: 'cartao' | 'pagina' | 'paleta';
   temFaixas: boolean;
   /** É de quem abre o menu: pode editar, juntar e apagar. */
   minha: boolean;
@@ -70,8 +74,8 @@ function acoesDoDownload(d: DownloadDaPlaylist): AcaoDaPlaylist[] {
 
 export function menuDaPlaylist(s: SituacaoDaPlaylist): AcaoDaPlaylist[] {
   const acoes: AcaoDaPlaylist[] = [];
-  // Tocar sem abrir: só no cartão. Lá dentro há os botões grandes.
-  if (s.onde === 'cartao' && s.temFaixas) {
+  // Tocar sem abrir: só no cartão (e na paleta). Lá dentro há os botões grandes.
+  if (s.onde !== 'pagina' && s.temFaixas) {
     acoes.push(
       { id: 'tocar', rotulo: 'Play', icone: 'play-outline' },
       { id: 'baralhar', rotulo: 'Shuffle', icone: 'shuffle' },
@@ -93,7 +97,7 @@ export function menuDaPlaylist(s: SituacaoDaPlaylist): AcaoDaPlaylist[] {
     const grupo: AcaoDaPlaylist[] = [];
     // No iPhone o Edit muda o nome E a ordem; no PC só o nome. Quem colabora
     // edita a ordem e o que sai (só no iPhone), o nome é do dono.
-    if (s.minha || s.plataforma === 'ios') {
+    if ((s.minha || s.plataforma === 'ios') && s.onde !== 'paleta') {
       grupo.push({ id: 'editar', rotulo: s.plataforma === 'ios' ? 'Edit playlist' : 'Rename…', icone: 'pencil-outline' });
     }
     // A capa é do dono, como o nome.
@@ -105,7 +109,8 @@ export function menuDaPlaylist(s: SituacaoDaPlaylist): AcaoDaPlaylist[] {
     // As pastas (16/11, lib/pastasDePlaylists.ts): só as minhas mudam de pasta.
     if (s.minha && s.onde === 'cartao') grupo.push({ id: 'pasta', rotulo: 'Move to folder…', icone: 'folder-outline' });
     grupo.push({ id: 'colaboradores', rotulo: s.minha ? 'Collaborators…' : 'People in this playlist', icone: 'person-add-outline' });
-    if (s.minha) grupo.push({ id: 'apagar', rotulo: 'Delete playlist', icone: 'trash-outline', destrutiva: true });
+    if (s.onde === 'paleta') { /* apagar e sair pedem a confirmação da página das Playlists */ }
+    else if (s.minha) grupo.push({ id: 'apagar', rotulo: 'Delete playlist', icone: 'trash-outline', destrutiva: true });
     else grupo.push({ id: 'sair', rotulo: 'Leave playlist', icone: 'exit-outline', destrutiva: true });
     grupo[0] = { ...grupo[0], inicioDeGrupo: true };
     acoes.push(...grupo);
