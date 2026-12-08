@@ -798,7 +798,17 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    * som). Uma paragem destas logo no arranque, sem pausa pedida, resolve-se já:
    * volta ao 0 e toca. Uma vez por faixa; o empurrão continua por trás.
    */
-  const arranqueRef = useRef<{ run: number; em: number; repetido: boolean } | null>(null);
+  const arranqueRef = useRef<{
+    run: number; em: number; repetido: boolean;
+    /**
+     * Onde a música começou, em segundos (8/12): o 0, ou o início marcado à mão, o
+     * fim da intro sem música, a sala da Jam. A paragem do arranque mede-se a partir
+     * daqui; medida a partir do 0, uma música que começa nos 12 s parecia já ir a
+     * meio, e a pausa de fora julgava-a uma pausa do ecrã bloqueado (a 8.0.0 parava
+     * na seguinte com o ecrã bloqueado).
+     */
+    inicioS: number;
+  } | null>(null);
 
   // [duration-debug] log único por faixa do player.duration (o valor que o
   // expo-video envia para o Lock Screen) — remover depois de validar.
@@ -1817,7 +1827,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       descarregarRef.current = { ativo: false, at: Date.now() };
       nativeTrackIdRef.current = track.sourceId;
       wantsPlayRef.current = autoplay;
-      arranqueRef.current = autoplay ? { run: runId, em: Date.now(), repetido: false } : null;
+      const inicioDoArranqueS = resumeMs != null && (mesmaNaSala || resumeMs > 1500) ? resumeMs / 1000 : 0;
+      arranqueRef.current = autoplay ? { run: runId, em: Date.now(), repetido: false, inicioS: inicioDoArranqueS } : null;
       if (autoplay) {
         registarNaVelocidade(`play at track start/crossfade (motorActivo()) | ${fotoDaVelocidade(motorActivo())}`);
         tocarNaVelocidade(motorActivo(),(ritmoDeQuemSigo() ?? velocidadeNaSessao(st.playbackRate,!!useOuvirJuntos.getState().sessao)),aplicarVelocidadeNativa);
@@ -2406,6 +2417,10 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     const duracaoDaFaixa = track.durationSeconds;
     // Medido no instante do evento: depois da espera já não diz nada.
     const msDesdeOUltimoAvanco = Date.now() - lastProgressRef.current.at;
+    // Onde esta música começou (o 0, ou o início marcado, ou o fim da intro): perto
+    // dele é um arranque que encravou, e não uma pausa de quem ouve.
+    const a = arranqueRef.current;
+    const inicioS = a && a.run === run ? a.inicioS : 0;
     setTimeout(() => {
       if (!isMountedRef.current || run !== runIdRef.current) return;
       let aTocar = aTocarAgora;
@@ -2423,7 +2438,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       const st = usePlayer.getState();
       if (!aTocarAgora && pausaDeFora({
         queriaTocar: wantsPlayRef.current && st.isPlaying, motorAtivoEDestaFaixa, aTocar, estadoNativo,
-        posicaoS, duracaoS: duracaoDaFaixa ?? duracao, msDesdeOUltimoAvanco, entregaAMeio: !!entregaRef.current,
+        posicaoS, inicioS, duracaoS: duracaoDaFaixa ?? duracao, msDesdeOUltimoAvanco, entregaAMeio: !!entregaRef.current,
       })) {
         registarNaVelocidade(`paused outside the app (lock screen, Control Center, headphones) -> pause | ${fotoDaVelocidade(motor)}`);
         marcarPausaDeFora();
@@ -2449,13 +2464,14 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       let m: ReturnType<typeof motorActivo>;
       try { m = motorActivo(); } catch { return; }
       try {
-        if (m.playing || m.status !== 'readyToPlay' || (m.currentTime || 0) > 1) return;
+        // Perto de onde começou (o 0, ou o início marcado, ou o fim da intro).
+        if (m.playing || m.status !== 'readyToPlay' || (m.currentTime || 0) > a.inicioS + 1) return;
       } catch { return; }
       a.repetido = true;
       registarNaFila(`${track.sourceId}: stopped right after starting, played again (engine ${(m.currentTime || 0).toFixed(1)}s)`);
       try {
         const sala = useOuvirJuntos.getState();
-        m.currentTime = (posicaoDaSalaParaFaixa(track, sala.sessao, sala.posicaoAgora) ?? 0) / 1000;
+        m.currentTime = (posicaoDaSalaParaFaixa(track, sala.sessao, sala.posicaoAgora) ?? a.inicioS * 1000) / 1000;
         tocarNaVelocidade(m, ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate, !!useOuvirJuntos.getState().sessao), aplicarVelocidadeNativa);
       } catch {
         // motor largado -- o empurrão do arranque travado continua por trás
@@ -3137,6 +3153,10 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           // desapareceu -- e a faixa atual continua.
           abortarPassagem();
           player.currentTime = ms / 1000;
+          // Um salto logo no arranque (as marcas da intro que chegam tarde): a
+          // música passa a começar ali, para os vigias do arranque.
+          const a = arranqueRef.current;
+          if (a && a.run === runIdRef.current && Date.now() - a.em <= ARRANQUE_A_VIGIAR_MS) a.inicioS = ms / 1000;
         },
         motorParado: () => {
           // Pronto e sem tocar: não está à espera de dados, ninguém o vai pôr

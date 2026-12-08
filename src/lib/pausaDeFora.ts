@@ -38,6 +38,12 @@ export function estadoDoMotor(estadoNativo: string): 0 | 1 | 2 | null {
  * a app queria tocar, o motor que parou é o ativo e é desta faixa, está
  * PAUSADO (0, não à espera), a música ia a andar até há pouco (não é um
  * arranque nem uma troca de fonte depois de encravar), e longe do fim.
+ *
+ * O arranque mede-se a partir de onde a música começou (`inicioS`, 8/12): o 0,
+ * o início marcado à mão, o fim da intro sem música ou a posição da Jam. Medido a
+ * partir do 0, o AVPlayer que encrava logo depois de trocar de item (status 0, o
+ * mesmo de uma pausa) numa música que começa nos 12 s parecia uma pausa do ecrã
+ * bloqueado, e a app parava ao passar à seguinte (o relato de 8/12, na 8.0.0).
  */
 export function pausaDeFora(e: {
   queriaTocar: boolean;
@@ -45,13 +51,15 @@ export function pausaDeFora(e: {
   aTocar: boolean;
   estadoNativo: string;
   posicaoS: number;
+  /** Onde a música começou, em segundos (0 sem corte nem posição pedida). */
+  inicioS?: number;
   duracaoS: number | null;
   msDesdeOUltimoAvanco: number;
   entregaAMeio: boolean;
 }): boolean {
   if (!e.queriaTocar || !e.motorAtivoEDestaFaixa || e.aTocar || e.entregaAMeio) return false;
   if (estadoDoMotor(e.estadoNativo) !== 0) return false;
-  if (e.posicaoS <= 1) return false;
+  if (e.posicaoS <= (e.inicioS ?? 0) + 1) return false;
   if (e.duracaoS && e.posicaoS > e.duracaoS - 2) return false;
   return e.msDesdeOUltimoAvanco < ANDAVA_HA_MENOS_DE_MS;
 }
