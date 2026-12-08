@@ -25,24 +25,30 @@ export function useAvisosDoSocial(): number {
 export function BotaoDasMensagens({ onPress }: { onPress: () => void }) {
   const avisos = useAvisosDoSocial();
   return (
+    // A mesma caixa de 44 pt, o mesmo tamanho e a mesma cor do ouvido e da lupa ao
+    // lado (8/12, o João: "botões mal posicionados e opacidades diferentes"): sem
+    // caixa ficava mais perto da lupa, e a cinzento parecia apagado.
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={avisos ? `Friends and chats, ${avisos} new` : 'Friends and chats'}
-      hitSlop={12}
+      hitSlop={6}
       onPress={onPress}
-      style={({ pressed }) => pressed && { opacity: 0.6 }}
+      style={({ pressed }) => [styles.caixa, pressed && { opacity: 0.5 }]}
     >
-      <Ionicons name="chatbubbles-outline" size={23} color={colors.textSecondary} />
-      {avisos > 0 ? (
-        <View style={styles.emblema}>
-          <Text style={styles.numero}>{avisos > 99 ? '99+' : avisos}</Text>
-        </View>
-      ) : null}
+      <View>
+        <Ionicons name="chatbubbles-outline" size={22} color={colors.text} />
+        {avisos > 0 ? (
+          <View style={styles.emblema}>
+            <Text style={styles.numero}>{avisos > 99 ? '99+' : avisos}</Text>
+          </View>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  caixa: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   emblema: {
     position: 'absolute', right: -8, top: -6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
     backgroundColor: colors.danger, justifyContent: 'center', borderWidth: 2, borderColor: colors.bg,

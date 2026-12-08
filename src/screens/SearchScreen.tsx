@@ -884,7 +884,8 @@ export function SearchScreen() {
             onPress={() => { hapticSelection(); setPesquisaAberta(true); }}
             style={({ pressed }) => [styles.botaoDeOuvir, pressed && { opacity: 0.5 }]}
           >
-            <Ionicons name="search" size={22} color={colors.text} />
+            {/* A versão de contorno, com o traço do ouvido e das conversas (8/12). */}
+            <Ionicons name="search-outline" size={22} color={colors.text} />
           </Pressable>
           <BotaoDasMensagens onPress={() => irPara({ tipo: 'social' })} />
         </View>
@@ -1275,7 +1276,9 @@ const styles = StyleSheet.create({
   linhaDaPesquisa: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   // O ouvido (7/12): o alvo de toque mínimo do iOS, à altura da caixa.
   botaoDeOuvir: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  direitaDaHome: { flexDirection: 'row', alignItems: 'center' },
+  // Três caixas de 44 pt com o ícone de 22 ao centro: o mesmo espaço entre os três, e
+  // o último encosta à margem da direita como o botão da gaveta encosta à da esquerda.
+  direitaDaHome: { flexDirection: 'row', alignItems: 'center', marginRight: -11 },
   controls: {
     paddingHorizontal: spacing.xl,
     gap: spacing.md,
