@@ -456,8 +456,10 @@ export function SearchScreen() {
     { largura = 120, lista = false, largas = false, selo }:
       { largura?: number; lista?: boolean; largas?: boolean; selo?: string } = {},
   ) => {
-    // Chegou e veio vazia: a seccao desaparece, sem deixar um titulo orfao.
-    if (chegou && data.length === 0) return null;
+    // Chegou e veio vazia: a seccao desaparece, sem deixar um titulo orfao. Com
+    // a carga acabada e nada a chegar (falhou, e não havia cópia), também: um
+    // esqueleto que já não espera por nada ficava em "Still loading…" (8/12).
+    if ((chegou || recs.estado === 'pronto') && data.length === 0) return null;
     // A primeira seccao e uma LISTA e as outras carrosseis, de proposito: seis
     // prateleiras da mesma forma leem-se como um rolo so, e a mudanca de forma
     // e o que diz "isto aqui e outra coisa" sem precisar de o escrever.

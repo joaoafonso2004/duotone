@@ -23,6 +23,7 @@ import { misturasPorDecada } from '../lib/decadas';
 import { misturasPorGenero } from '../lib/generos';
 import { anoDaFaixa, encherDoPartilhado, generoDaFaixa } from './catalogoDeFaixas';
 import { espacadasPorArtista, misturarPorFamiliaridade } from '../lib/contextoDaDescoberta';
+import { diaDe } from '../lib/misturaDoDia';
 
 // Os pesos por género nas descobertas (7/12, D3): o género vem do catálogo, que a descoberta não importa.
 registarGeneroDaFaixa(generoDaFaixa);
@@ -133,6 +134,18 @@ let rawShelves:Partial<Record<'descobrir'|'nuncaLancado'|'amigos'|'ouvirDeNovo'|
 let rawMixes:Mistura[]=[];
 
 /**
+ * Os Rare finds são do DIA (8/12, o João: "odeio quando abro a app e não está tudo
+ * já pronto"). São a prateleira mais lenta (as folhas dos trackers e uma pesquisa
+ * por faixa): refeitos a cada arranque, chegavam segundos depois das outras e
+ * trocavam por baixo de quem já os via. Como o Discover daily, a lista de hoje fica
+ * no aparelho, na cópia da Home, e só se refaz no dia seguinte ou no refrescar.
+ * Uma lista vazia não se fixa: seria fixar o silêncio durante um dia.
+ */
+let rarosDeHoje: { dia: number; faixas: Track[] } | null = null;
+/** A leitura da cópia da Home: o `carregar` espera por ela antes de decidir os Rare finds. */
+let copiaLida: Promise<void> = Promise.resolve();
+
+/**
  * Uma espera de rede com PRAZO: passado o tempo, segue com o `recurso`.
  *
  * As playlists da Pesquisa esperavam por quatro idas à rede seguidas
@@ -209,6 +222,7 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
     rawMixes=[];
     libraryKeys=new Set();
     emCurso = null;
+    rarosDeHoje = null;
     // Trocar de conta recomeça também as voltas: são um estado da sessão de
     // quem estava a usar a app, e não da app.
     voltasDeRefresco = 0;
@@ -416,9 +430,18 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
         // As ocultadas entram também aqui, e não só no `filterSuggestions`:
         // esse tira o upload exato, e aqui sai também outra versão da mesma
         // música -- é o que o "New to you" promete.
-        publicar(nuncaLancadas(POR_PRATELEIRA, lib,
-          useRecommendationFeedback.getState().items.filter((p) => p.kind === 'track')),
-        (nuncaLancado) => ({ nuncaLancado })),
+        // Os de hoje, se já os houver (ver `rarosDeHoje`): só se pede à rede
+        // no primeiro arranque do dia e no refrescar.
+        publicar(copiaLida.then(() => {
+          const hoje = diaDe();
+          if (!forcar && rarosDeHoje?.dia === hoje) return rarosDeHoje.faixas;
+          return nuncaLancadas(POR_PRATELEIRA, lib,
+            useRecommendationFeedback.getState().items.filter((p) => p.kind === 'track'))
+            .then((faixas) => {
+              if (atual === geracao && faixas.length > 0) rarosDeHoje = { dia: hoje, faixas };
+              return faixas;
+            });
+        }), (nuncaLancado) => ({ nuncaLancado })),
       ])).catch(() => {}),
     ])).then(() => {
       if (atual !== geracao) return;
@@ -475,25 +498,41 @@ export function refreshSuggestionPreferences():void {
 /**
  * As prateleiras da Home NO APARELHO (10/11): abrir a app sem rede mostrava a
  * Home sem secções. A última Home pronta fica guardada por conta e entra ao
- * arrancar se a store ainda estiver vazia, com o estado 'vazio' -- assim o
- * `carregar` corre quando houver rede e substitui-a, como sempre.
+ * arrancar, sem mexer no estado -- o `carregar` corre na mesma e substitui-a
+ * prateleira a prateleira, como sempre.
+ *
+ * Entra o que a rede AINDA NÃO TROUXE nesta sessão, esteja ela a carregar ou não
+ * (8/12, o Rare finds em "Still loading…" com rede). Só entrava com o estado
+ * 'vazio', e a Home pede as prateleiras ao montar, antes de esta leitura acabar:
+ * com rede, a cópia ia fora quase sempre, e a prateleira mais lenta ficava à
+ * vista a carregar. O que já chegou da rede ganha sempre à cópia.
  */
 const COPIA_DA_HOME = (userId: string) => `duotone:home:${userId}`;
 
 export function iniciarCopiaDaHome(userId: string): () => void {
   let vivo = true;
-  void (async () => {
+  const atual = geracao;
+  copiaLida = (async () => {
     try {
       const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
       const texto = await AsyncStorage.getItem(COPIA_DA_HOME(userId));
-      if (!vivo || !texto || useRecomendacoes.getState().estado !== 'vazio') return;
+      if (!vivo || !texto || atual !== geracao) return;
       const c = JSON.parse(texto);
       if (!c || typeof c !== 'object') return;
-      for (const nome of ORDEM_DAS_PRATELEIRAS) if (Array.isArray(c[nome])) rawShelves[nome] = c[nome];
-      rawMixes = Array.isArray(c.misturas) ? c.misturas : [];
+      if (!rarosDeHoje && c.diaDosRaros === diaDe() && Array.isArray(c.nuncaLancado) && c.nuncaLancado.length > 0) {
+        rarosDeHoje = { dia: c.diaDosRaros, faixas: c.nuncaLancado };
+      }
+      let entrou = false;
+      for (const nome of ORDEM_DAS_PRATELEIRAS) {
+        if (rawShelves[nome] === undefined && Array.isArray(c[nome])) { rawShelves[nome] = c[nome]; entrou = true; }
+      }
+      const misturasDaCopia = !useRecomendacoes.getState().misturasProntas
+        && Array.isArray(c.misturas) && c.misturas.length > 0;
+      if (misturasDaCopia) rawMixes = c.misturas;
+      if (!entrou && !misturasDaCopia) return;
       useRecomendacoes.setState({
-        ...arrumarPrateleiras(), misturas: arrumarMisturas(), misturasProntas: rawMixes.length > 0,
-        prontas: ORDEM_DAS_PRATELEIRAS.filter((nome) => Array.isArray(c[nome])),
+        ...arrumarPrateleiras(),
+        ...(misturasDaCopia ? { misturas: arrumarMisturas(), misturasProntas: true } : {}),
       });
     } catch { /* uma cópia partida é como não haver cópia */ }
   })();
@@ -505,6 +544,8 @@ export function iniciarCopiaDaHome(userId: string): () => void {
       if (!vivo) return;
       const copia: Record<string, unknown> = { misturas: rawMixes };
       for (const nome of ORDEM_DAS_PRATELEIRAS) if (rawShelves[nome]) copia[nome] = rawShelves[nome];
+      // O dia só vai com a lista que o tem: a de hoje é a mesma lista (o mesmo array).
+      if (rarosDeHoje && rawShelves.nuncaLancado === rarosDeHoje.faixas) copia.diaDosRaros = rarosDeHoje.dia;
       void import('@react-native-async-storage/async-storage')
         .then((m) => m.default.setItem(COPIA_DA_HOME(userId), JSON.stringify(copia)))
         .catch(() => { /* sem espaço: fica a da memória */ });

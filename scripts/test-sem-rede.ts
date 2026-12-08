@@ -80,10 +80,30 @@ caso('as conversas: as últimas 60, pela ordem, e a mensagem por enviar não se 
   // O rascunho vive no `drafts` do Social, que só se limpa ao trocar de conta.
   assert.match(ler('src/state/social.ts'), /conversation:null,drafts:\{\} \}\);\n\s+\/\/ A cópia do aparelho entra já/);
 });
-caso('a Home: entra com o estado "vazio", para a rede a substituir', () => {
+caso('a Home: a cópia entra sem mexer no estado, para a rede a substituir', () => {
   const r = ler('src/state/recomendacoes.ts');
-  assert.match(r, /if \(!vivo \|\| !texto \|\| useRecomendacoes\.getState\(\)\.estado !== 'vazio'\) return;/);
-  assert.doesNotMatch(r.slice(r.indexOf('export function iniciarCopiaDaHome')), /estado: 'pronto'/);
+  const copia = r.slice(r.indexOf('export function iniciarCopiaDaHome'));
+  assert.doesNotMatch(copia, /estado: 'pronto'/);
+  // Com a rede já a carregar também (8/12): só ficava com o estado 'vazio', e a Home
+  // pede as prateleiras ao montar, antes de a leitura acabar.
+  assert.doesNotMatch(copia, /estado !== 'vazio'/);
+  assert.match(copia, /if \(!vivo \|\| !texto \|\| atual !== geracao\) return;/);
+  // O que a rede já trouxe ganha à cópia; as misturas só se ainda não há.
+  assert.match(copia, /if \(rawShelves\[nome\] === undefined && Array\.isArray\(c\[nome\]\)\)/);
+  assert.match(copia, /const misturasDaCopia = !useRecomendacoes\.getState\(\)\.misturasProntas/);
+});
+caso('os Rare finds são do dia: não se refazem a cada arranque', () => {
+  const r = ler('src/state/recomendacoes.ts');
+  // O carregar espera pela cópia antes de decidir, e só vai à rede sem a lista de hoje.
+  assert.match(r, /publicar\(copiaLida\.then\(\(\) => \{\n\s+const hoje = diaDe\(\);\n\s+if \(!forcar && rarosDeHoje\?\.dia === hoje\) return rarosDeHoje\.faixas;/);
+  assert.match(r, /if \(atual === geracao && faixas\.length > 0\) rarosDeHoje = \{ dia: hoje, faixas \};/);
+  assert.match(r, /copiaLida = \(async \(\) => \{/);
+  assert.match(r, /if \(!rarosDeHoje && c\.diaDosRaros === diaDe\(\) && Array\.isArray\(c\.nuncaLancado\) && c\.nuncaLancado\.length > 0\)/);
+  assert.match(r, /if \(rarosDeHoje && rawShelves\.nuncaLancado === rarosDeHoje\.faixas\) copia\.diaDosRaros = rarosDeHoje\.dia;/);
+  // Trocar de conta esquece-os.
+  assert.match(r, /emCurso = null;\n\s+rarosDeHoje = null;/);
+  // Uma prateleira que não chegou com a carga acabada não fica em "Still loading…".
+  assert.match(ler('src/screens/SearchScreen.tsx'), /if \(\(chegou \|\| recs\.estado === 'pronto'\) && data\.length === 0\) return null;/);
 });
 
 if (falhas) { console.error(`\n${falhas} caso(s) falharam.`); process.exit(1); }
