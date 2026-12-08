@@ -436,6 +436,32 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
   },
 }));
 
+/**
+ * Descobertas novas só para o Discover (8/12, o João: puxar na primeira carta ou
+ * carregar no Discover outra vez "deve fazer refresh e aparecer novas músicas").
+ * Só a prateleira das descobertas, e não a página toda como o `carregar(true)`:
+ * cada descoberta é uma pesquisa, e as outras prateleiras não mudam com isto.
+ * Fica de fora o que já se mostrou (as de agora e as `vistas` do feed). Uma de
+ * cada vez; `true` se trouxe alguma.
+ */
+let aRefrescarDescobertas: Promise<boolean> | null = null;
+export function refrescarDescobertas(vistas: Iterable<string>): Promise<boolean> {
+  if (aRefrescarDescobertas) return aRefrescarDescobertas;
+  const atual = geracao;
+  aRefrescarDescobertas = (async () => {
+    // Uma carga a meio publicava por cima destas: espera-se por ela.
+    if (emCurso) await emCurso.catch(() => {});
+    const lib = await lerFaixas(getLibrary);
+    const ja = new Set<string>([...vistas, ...useRecomendacoes.getState().descobrir.map(trackKey)]);
+    const novas = await descobertasDoDia(DESCOBERTAS_POR_DIA, lib, true, ja);
+    if (!novas.length || atual !== geracao) return false;
+    rawShelves.descobrir = novas;
+    useRecomendacoes.setState(arrumarPrateleiras());
+    return true;
+  })().catch(() => false).finally(() => { aRefrescarDescobertas = null; });
+  return aRefrescarDescobertas;
+}
+
 /** Há alguma coisa para mostrar? */
 export const temRecomendacoes = (r: Recomendacoes): boolean =>
   r.descobrir.length > 0 || r.nuncaLancado.length > 0 || r.amigos.length > 0 || r.ouvirDeNovo.length > 0

@@ -12,22 +12,26 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { saveToLibrary } from '../api/library';
 import { fetchLyrics } from '../api/lyrics';
 import { AddToPlaylistSheet } from '../components/AddToPlaylistSheet';
+import { CoracaoAnimado } from '../components/CoracaoAnimado';
 import { DissolverEmBaixo } from '../components/DissolverEmBaixo';
 import { EmptyState } from '../components/EmptyState';
 import { FriendAvatar } from '../components/FriendAvatar';
 import { DiscoDePlay } from '../components/PlayDeMetal';
+import { aquecerPreEscuta } from '../components/PreEscutaDoRefrao';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
+import { useCoracaoAoCarregar } from '../hooks/useCoracaoAoCarregar';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { musicaDoAmigo } from '../lib/amigosNaLateral';
 import { artistaPrincipal, chaveDeArtista, displayArtist, tituloDaFaixa } from '../lib/artistName';
-import { avisarErro, avisarFeito } from '../lib/avisoDeRemocao';
+import { avisarErro, avisarFeito, avisarInfo } from '../lib/avisoDeRemocao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { capaQuadradaGrande } from '../lib/capaGrande';
 import { contextoDaPrateleira } from '../lib/contextoDaDescoberta';
 import { deveGuardar, duploToque, JANELA_DO_DUPLO_TOQUE_MS } from '../lib/duploToque';
 import {
-  ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, faixaDaCarta, posicaoDoRefraoMs,
-  textoDaContagem, type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
+  ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, faixaDaCarta, naoVistasPrimeiro,
+  posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao,
+  type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
 } from '../lib/feedDescobrir';
 import { alternarGuardada } from '../lib/guardarFaixa';
 import { hapticImpact, hapticSelection } from '../lib/haptics';
@@ -45,7 +49,7 @@ import { chaveDoArtistaPrincipal, faixasDoLancamento } from '../state/lancamento
 import { useNovosLancamentos } from '../state/novosLancamentos';
 import { lerOuvidasDosAmigos, useOuvidasDosAmigos } from '../state/ouvidasDosAmigos';
 import { usePlayer } from '../state/player';
-import { useRecomendacoes } from '../state/recomendacoes';
+import { refrescarDescobertas, useRecomendacoes } from '../state/recomendacoes';
 import { ouvirRefrao, pararRefrao, prepararRefrao, temRefrao, useRefrao } from '../state/refrao';
 import { savedKey, useSaved } from '../state/saved';
 import { useSocial } from '../state/social';
@@ -79,6 +83,12 @@ const ALTURA_DO_VERSO = 50;
 const ELASTICO = 0.16;
 /** A grossura da luz que dá a volta ao cartão. */
 const LUZ = 2.5;
+/** Os pedidos da carta seguinte vão um instante depois dos da frente (`aquecerPreEscuta`). */
+const AQUECER_DEPOIS_MS = 600;
+/** Com menos do que isto por ver, o refresh do For you vai buscar descobertas novas. */
+const POUCAS_POR_VER = 10;
+/** Quanto a pilha desce a refrescar (o lugar da roda). */
+const DESCIDA_DO_REFRESCO = 56;
 
 const ICONE_DO_PORQUE: Record<TipoDaCarta, keyof typeof Ionicons.glyphMap> = {
   descobrir: 'sparkles', amigos: 'people', raros: 'diamond', novo: 'disc', amigo: 'person',
@@ -221,6 +231,8 @@ export function DescobrirScreen() {
   // mudasse por baixo (a presença dos amigos, as descobertas a chegar) trocava a
   // carta que está à frente. Tocar na aba onde já se está volta a montá-la.
   const fixas = useRef(new Map<AbaDoFeed, CartaDoFeed[]>()).current;
+  /** As cartas que já estiveram à frente nesta sessão: ao montar uma aba, as outras vêm primeiro (8/12). */
+  const vistas = useRef(new Set<string>()).current;
   const [revisao, setRevisao] = useState(0);
   const cartas = useMemo(() => {
     void revisao;
@@ -249,11 +261,12 @@ export function DescobrirScreen() {
       });
       // Só fica fixa com as recentes já lidas: senão a primeira carta (quem está a
       // ouvir agora) prendia a aba sem as outras.
-      if (!ouvidasLidas) return novas;
+      if (!ouvidasLidas) return naoVistasPrimeiro(novas, vistas);
     }
+    novas = naoVistasPrimeiro(novas, vistas);
     if (novas.length) fixas.set(aba, novas);
     return novas;
-  }, [aba, descobrir, raros, dosAmigos, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas]);
+  }, [aba, descobrir, raros, dosAmigos, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas, vistas]);
   const n = cartas.length;
 
   // As recentes dos amigos: só com a aba Friends à frente (e parada), guardadas 15 min.
@@ -262,8 +275,8 @@ export function DescobrirScreen() {
     void lerOuvidasDosAmigos(aceites.map((a) => ({ friendId: a.friendId, nome: a.name || a.username, avatarUrl: a.avatarUrl })));
   }, [aba, assente, aceites]);
 
-  // As músicas de um lançamento: só da carta à frente e da seguinte (a preparada),
-  // uma ida ao YouTube Music por disco (guardada na sessão, `faixasDoLancamento`).
+  // As músicas de um lançamento: da carta à frente e das duas seguintes, uma ida ao
+  // YouTube Music por disco (guardada na sessão, `faixasDoLancamento`).
   const [resolvidas, setResolvidas] = useState<Map<string, Track | null>>(new Map());
   const aLer = useRef(new Set<string>()).current;
   const carta = cartas[indice] ?? null;
@@ -280,11 +293,17 @@ export function DescobrirScreen() {
       setResolvidas((m) => new Map(m).set(chave, faixaDaCarta(fs, l.chave, chaveDoArtistaPrincipal)));
     }).catch(() => {}).finally(() => aLer.delete(chave));
   }, [resolvidas, aLer]);
+  // Leem-se logo que a da frente assenta (8/12, o João: "os nomes das músicas estão a
+  // mudar quando faço scroll", e "demoram demasiado a carregar"): um disco só se lia
+  // com a carta à frente, e ela entrava com o nome do disco, trocava para o da música
+  // e só então pedia o refrão. Agora chega à frente já lida.
+  const depoisDaSeguinte = cartas[indice + 2] ?? null;
   useEffect(() => {
-    const l = carta?.lancamento;
-    if (!l || !assente || resolvidas.has(carta.chave)) return;
-    lerLancamento(carta);
-  }, [carta, assente, resolvidas, lerLancamento]);
+    if (!assente) return;
+    for (const c of [carta, cartaSeguinte, depoisDaSeguinte]) if (c?.lancamento && !resolvidas.has(c.chave)) lerLancamento(c);
+  }, [carta, cartaSeguinte, depoisDaSeguinte, assente, resolvidas, lerLancamento]);
+  // A que está à frente com o separador à vista conta como vista.
+  useEffect(() => { if (carta && focado) vistas.add(carta.chave); }, [carta, focado, vistas]);
 
   // As capas grandes (8/12, o João: "não está em HD"): a da frente e a seguinte, as
   // mesmas do leitor (1280 px, `state/capasGrandes`). Até chegarem, a pequena.
@@ -327,6 +346,14 @@ export function DescobrirScreen() {
     if (cartaSeguinte?.lancamento && !faixaSeguinte) { lerLancamento(cartaSeguinte); return; }
     prepararRefrao(faixaSeguinte);
   }, [focado, ativa, podePreparar, cartaSeguinte, faixaSeguinte, lerLancamento]);
+  // Antes de o leitor da seguinte abrir, já os pedidos dela (o refrão e o endereço),
+  // um instante depois dos da frente: passar antes de a da frente soar já não
+  // começa do zero (8/12).
+  useEffect(() => {
+    if (!assente || !ativa || !faixaSeguinte) return;
+    const t = setTimeout(() => aquecerPreEscuta(faixaSeguinte), AQUECER_DEPOIS_MS);
+    return () => clearTimeout(t);
+  }, [assente, ativa, faixaSeguinte]);
 
   // As medidas do cartão: por baixo das abas, e acima do mini leitor com o de trás a espreitar.
   const embaixo = separadores + insets.bottom + (comMini ? MINI_PLAYER_HEIGHT : 0) + spacing.lg;
@@ -354,6 +381,23 @@ export function DescobrirScreen() {
       : solta.interpolate({ inputRange: [-1, 0, 1], outputRange: [-ELASTICO, 0, ELASTICO], extrapolate: 'clamp' });
   }, [base, arrasto, medidas.caminho, n]);
   const aoArrastar = useMemo(() => Animated.event([{ nativeEvent: { translationY: arrasto } }], { useNativeDriver: true }), [arrasto]);
+  // Puxar o primeiro para baixo refresca (8/12): a pilha desce com o dedo, com
+  // resistência, e destapa a roda; a refrescar, fica em baixo (`segura`) até as
+  // cartas novas chegarem.
+  const segura = useRef(new Animated.Value(0)).current;
+  const refresco = useMemo(() => {
+    const noTopo = base.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' });
+    const puxado = Animated.multiply(
+      arrasto.interpolate({ inputRange: [0, PUXAR_PARA_REFRESCAR, PUXAR_PARA_REFRESCAR * 3], outputRange: [0, 1, 1.4], extrapolate: 'clamp' }),
+      noTopo,
+    );
+    const descida = Animated.add(puxado, segura).interpolate({ inputRange: [0, 1.4], outputRange: [0, 1.4], extrapolate: 'clamp' });
+    return {
+      pilha: { transform: [{ translateY: descida.interpolate({ inputRange: [0, 1.4], outputRange: [0, 1.4 * DESCIDA_DO_REFRESCO] }) }] },
+      roda: { opacity: descida.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0.35, 1], extrapolate: 'clamp' }) },
+      volta: { transform: [{ rotate: descida.interpolate({ inputRange: [0, 1.4], outputRange: ['0deg', '320deg'] }) }] },
+    };
+  }, [base, arrasto, segura]);
   const indiceRef = useRef(indice);
   indiceRef.current = indice;
   const aMudar = useRef(false);
@@ -398,6 +442,11 @@ export function DescobrirScreen() {
     largarFluidez.current?.();
     largarFluidez.current = null;
     const de = indiceRef.current;
+    if (state === State.END && puxouParaRefrescar(de, translationY, velocityY)) {
+      mudarPara(de, translationY);
+      void refrescar();
+      return;
+    }
     const alvo = state === State.END ? cartaoDepoisDoGesto(de, n, translationY, velocityY, medidas.caminho) : de;
     if (alvo !== de) hapticSelection();
     mudarPara(alvo, translationY);
@@ -414,8 +463,50 @@ export function DescobrirScreen() {
     setIndice(0);
     setCalada(false);
   }, [arrasto, base]);
+  // O refresh (8/12, o João: "arrastar na primeira música ou clicar no botão do
+  // Discover de novo enquanto já no Discover deve fazer refresh e aparecer novas
+  // músicas"). As cartas que já estiveram à frente passam para o fim. O For you vai
+  // buscar descobertas novas quando já restam poucas por ver (cada uma é uma
+  // pesquisa); o Friends volta a ler o que os amigos tocaram; o New só baralha as
+  // vistas para o fim. A roda fica à vista pelo menos um instante.
+  const [aRefrescar, setARefrescar] = useState(false);
+  const aRefrescarRef = useRef(false);
+  const abaRef = useRef(aba);
+  abaRef.current = aba;
+  const avisarSeNadaNovo = useRef(false);
+  const refrescar = async () => {
+    if (aRefrescarRef.current) return;
+    aRefrescarRef.current = true;
+    setARefrescar(true);
+    hapticImpact();
+    Animated.timing(segura, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    const qual = aba;
+    if (carta) vistas.add(carta.chave);
+    const porVer = (fixas.get(qual) ?? cartas).filter((c) => !vistas.has(c.chave)).length;
+    const rede = qual === 'paraTi' && porVer < POUCAS_POR_VER
+      ? refrescarDescobertas(vistas)
+      : qual === 'amigos'
+        ? lerOuvidasDosAmigos(aceites.map((a) => ({ friendId: a.friendId, nome: a.name || a.username, avatarUrl: a.avatarUrl })), true)
+        : Promise.resolve();
+    await Promise.all([rede.catch(() => {}), new Promise((r) => setTimeout(r, 450))]);
+    aRefrescarRef.current = false;
+    setARefrescar(false);
+    Animated.timing(segura, { toValue: 0, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    if (abaRef.current !== qual) return;
+    const f = useRefrao.getState().faixa;
+    if (f && f.sourceId === doFeed.current) pararRefrao();
+    fixas.delete(qual);
+    avisarSeNadaNovo.current = true;
+    aoPrimeiro();
+    setRevisao((r) => r + 1);
+  };
+  useEffect(() => {
+    if (!avisarSeNadaNovo.current) return;
+    avisarSeNadaNovo.current = false;
+    if (!cartas.length || vistas.has(cartas[0]!.chave)) avisarInfo('No new songs right now');
+  }, [cartas, vistas]);
   const topoDaPilha = useRef({ scrollToTop: () => {} });
-  topoDaPilha.current.scrollToTop = () => { if (indiceRef.current > 0) aoPrimeiro(); };
+  topoDaPilha.current.scrollToTop = () => { void refrescar(); };
   useScrollToTop(topoDaPilha);
 
   // No fim dos 15 s, a seguinte (só quando acabou por si: ver `acabouPorSi`).
@@ -432,8 +523,8 @@ export function DescobrirScreen() {
   }, []);
 
   const escolherAba = (a: AbaDoFeed) => {
+    if (a === aba) { void refrescar(); return; }
     hapticSelection();
-    if (a === aba) fixas.delete(a);
     const f = useRefrao.getState().faixa;
     if (f && f.sourceId === doFeed.current) pararRefrao();
     setAba(a);
@@ -482,9 +573,15 @@ export function DescobrirScreen() {
         </View>
       ) : altura > 0 ? (
         // O dedo só é da pilha na vertical: na horizontal falha logo, e o pager dos separadores fica com ele.
+        <>
+        {/* A roda do refresh, por trás da pilha: só se vê quando ela desce. */}
+        <Animated.View pointerEvents="none" style={[styles.roda, { top: medidas.topo + (DESCIDA_DO_REFRESCO - 32) / 2 }, refresco.roda]}>
+          {aRefrescar ? <ActivityIndicator color={colors.text} />
+            : <Animated.View style={refresco.volta}><Ionicons name="refresh" size={20} color={colors.text} /></Animated.View>}
+        </Animated.View>
         <PanGestureHandler enabled={!aMexer} activeOffsetY={[-10, 10]} failOffsetX={[-14, 14]}
           onGestureEvent={aoArrastar} onHandlerStateChange={aoMudarDeEstado}>
-          <Animated.View style={StyleSheet.absoluteFill}>
+          <Animated.View style={[StyleSheet.absoluteFill, refresco.pilha]}>
             {janela.map((k) => {
               const c = cartas[k];
               return (
@@ -492,6 +589,7 @@ export function DescobrirScreen() {
                   key={c.chave}
                   carta={c}
                   faixa={faixaDe(c)}
+                  lido={!c.lancamento || resolvidas.has(c.chave)}
                   k={k}
                   pos={pos}
                   medidas={medidas}
@@ -515,7 +613,7 @@ export function DescobrirScreen() {
                     void tocarMusica(f, [f], false, contextoDaPrateleira(c.lancamento ? 'nuncaLancado' : 'descobrir'));
                   }}
                   aoArtista={() => irPara({ tipo: 'artista', nome: c.artista })}
-                  aoGuardar={(f) => { hapticSelection(); void alternarGuardada(f).catch(() => {}); }}
+                  aoGuardar={(f) => alternarGuardada(f).catch((e) => avisarErro(mensagemDeErro(e, "Couldn't update your library.")))}
                   aoPlaylist={setParaPlaylist}
                   aoFila={(f) => { hapticSelection(); addToQueue(f); avisarFeito('Added to queue', tituloDaFaixa(f)); }}
                   aoPartilhar={setAPartilhar}
@@ -526,6 +624,7 @@ export function DescobrirScreen() {
             })}
           </Animated.View>
         </PanGestureHandler>
+        </>
       ) : null}
 
       {/* As abas por cima do feed, como no topo de um vídeo. */}
@@ -654,16 +753,19 @@ function LuzDaVolta({ largura: w, altura: h, progresso }: { largura: number; alt
 }
 
 function Cartao({
-  carta, faixa, k, pos, medidas, aFrente, naFrenteDaPilha, escondido, cor, reduzido,
+  carta, faixa, lido, k, pos, medidas, aFrente, naFrenteDaPilha, escondido, cor, reduzido,
   aoTocarNaCapa, aoGostar, aoTocarInteira, aoArtista, aoGuardar, aoPlaylist, aoFila, aoPartilhar, aoSeguinte, aoAnterior,
 }: {
-  carta: CartaDoFeed; faixa: Track | null; k: number; pos: Animated.AnimatedInterpolation<number>; medidas: Medidas;
+  carta: CartaDoFeed; faixa: Track | null;
+  /** O disco de um lançamento já foi lido (com ou sem música); as outras cartas, sempre. */
+  lido: boolean;
+  k: number; pos: Animated.AnimatedInterpolation<number>; medidas: Medidas;
   aFrente: boolean; naFrenteDaPilha: boolean;
   /** O segundo atrás, ainda transparente: fica com a pequena até ser o de trás (sem pedir a grande cedo). */
   escondido: boolean;
   cor: string; reduzido: boolean;
   aoTocarNaCapa: () => void; aoGostar: (t: Track) => void; aoTocarInteira: () => void; aoArtista: () => void;
-  aoGuardar: (t: Track) => void; aoPlaylist: (t: Track) => void; aoFila: (t: Track) => void; aoPartilhar: (t: Track) => void;
+  aoGuardar: (t: Track) => Promise<unknown>; aoPlaylist: (t: Track) => void; aoFila: (t: Track) => void; aoPartilhar: (t: Track) => void;
   aoSeguinte: () => void; aoAnterior: () => void;
 }) {
   const { largura, altura, capa: alturaDaCapa, topo, caminho } = medidas;
@@ -676,6 +778,11 @@ function Cartao({
   const pequena = capaPequena(carta, faixa);
   const capa = quadrada ?? grande ?? pequena;
   const guardada = useSaved((s) => (faixa ? s.keys.has(savedKey(faixa)) : false));
+  // O Save muda no toque, com o coração de guardar da app (8/12, o João: "não tem a
+  // animação do coração a preencher e demora a mudar o estado do botão"): enche ao
+  // carregar e a guarda corre ao largar. Dois toques na capa também o enchem.
+  const coracaoDoSave = useCoracaoAoCarregar(guardada, () => (faixa ? aoGuardar(faixa) : undefined));
+  const [pulsoDoDuplo, setPulsoDoDuplo] = useState(0);
   const minha = useRefrao((s) => !!faixa && s.faixa?.sourceId === faixa.sourceId);
   const ate = useRefrao((s) => (faixa && s.faixa?.sourceId === faixa.sourceId ? s.ate : null));
   const inicioS = useRefrao((s) => (faixa && s.faixa?.sourceId === faixa.sourceId ? s.inicioS : null));
@@ -727,6 +834,7 @@ function Cartao({
     if (umToque.current) { clearTimeout(umToque.current); umToque.current = null; }
     if (!faixa) return;
     setOndeCoracao({ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY });
+    if (!guardada) setPulsoDoDuplo((p) => p + 1);
     aoGostar(faixa);
     pedirFluidez(1050);
     coracao.stopAnimation();
@@ -757,6 +865,7 @@ function Cartao({
   );
 
   const tipo = carta.tipo ?? 'descobrir';
+  const titulo = tituloDoCartao(carta, faixa, lido, tituloDaFaixa);
   return (
     <Animated.View pointerEvents={naFrenteDaPilha ? 'box-none' : 'none'}
       accessibilityElementsHidden={!naFrenteDaPilha} importantForAccessibility={naFrenteDaPilha ? 'auto' : 'no-hide-descendants'}
@@ -792,7 +901,9 @@ function Cartao({
         </View>
 
         <View pointerEvents="box-none" style={[styles.corpo, { top: alturaDaCapa - CORPO_SOBRE_A_CAPA }]}>
-          <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.titulo}>{faixa && carta.lancamento ? tituloDaFaixa(faixa) : carta.titulo}</Text>
+          {titulo != null
+            ? <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.titulo}>{titulo}</Text>
+            : <View style={styles.tituloALer}><View style={[styles.barraDoTitulo, { width: Math.round(largura * 0.5) }]} /></View>}
           <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} onPress={aoArtista} style={styles.artista}>{carta.artista}</Text>
           <View style={styles.linhaDoRefrao}>
             <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.rotuloDoRefrao}>CHORUS</Text>
@@ -802,7 +913,14 @@ function Cartao({
         </View>
 
         <View style={styles.botoes}>
-          {botao(guardada ? 'heart' : 'heart-outline', 'Save', faixa ? () => aoGuardar(faixa) : undefined, guardada)}
+          <Pressable accessibilityRole="button" accessibilityLabel="Save" accessibilityState={{ selected: coracaoDoSave.mostrada }}
+            disabled={!faixa} hitSlop={4}
+            onPressIn={() => { if (!faixa) return; hapticSelection(); coracaoDoSave.onPressIn(); }}
+            onPress={coracaoDoSave.onPress} onPressOut={coracaoDoSave.onPressOut}
+            style={[styles.botaoDoCartao, !faixa && { opacity: 0.35 }]}>
+            <CoracaoAnimado guardada={coracaoDoSave.mostrada} pulso={coracaoDoSave.pulso + pulsoDoDuplo} tamanho={25} cor={colors.text} corCheio={cor} />
+            <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} numberOfLines={1} style={styles.rotuloDoBotao}>Save</Text>
+          </Pressable>
           {botao('add-circle-outline', 'Playlist', faixa ? () => aoPlaylist(faixa) : undefined)}
           {botao('list', 'Queue', faixa ? () => aoFila(faixa) : undefined)}
           {botao('paper-plane-outline', 'Share', faixa ? () => aoPartilhar(faixa) : undefined)}
@@ -848,6 +966,13 @@ const styles = StyleSheet.create({
   textoDoPorque: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.92)', flexShrink: 1 },
   corpo: { position: 'absolute', left: 20, right: 20 },
   titulo: { fontSize: 25, lineHeight: 29, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
+  /** O lugar do nome enquanto o disco de um álbum se lê: a mesma altura, sem nome trocado. */
+  tituloALer: { height: 29, justifyContent: 'center' },
+  barraDoTitulo: { height: 18, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.12)' },
+  roda: {
+    position: 'absolute', alignSelf: 'center', width: 32, height: 32, borderRadius: 16,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)',
+  },
   artista: { fontSize: 15, lineHeight: 20, fontWeight: '500', color: 'rgba(255,255,255,0.7)', marginTop: 2, alignSelf: 'flex-start' },
   linhaDoRefrao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 18, marginTop: 14 },
   rotuloDoRefrao: { fontSize: 11, fontWeight: '700', letterSpacing: 1.3, color: 'rgba(255,255,255,0.55)' },

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { capaQuadradaGrande } from '../src/lib/capaGrande.ts';
 import {
   ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS,
-  posicaoDoRefraoMs, textoDaContagem, variar,
+  naoVistasPrimeiro, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
 } from '../src/lib/feedDescobrir.ts';
 import { FICHAS_DA_BIBLIOTECA } from '../src/lib/fichasDaBiblioteca.ts';
 
@@ -137,8 +137,8 @@ caso('o feed só soa à frente: cala-se ao sair, com a app escondida e com o lei
   assert.match(ecra, /const focado = useIsFocused\(\) && !leitorAberto;/);
   assert.match(ecra, /if \(focado && ativa\) return;\n\s+const f = useRefrao\.getState\(\)\.faixa;\n\s+if \(f && f\.sourceId === doFeed\.current\) pararRefrao\(\);/);
   assert.match(ecra, /if \(acabouPorSi\(era\.ate, Date\.now\(\)\)\) seguinte\.current\(\);/);
-  // Só a carta à frente pede as músicas de um lançamento.
-  assert.match(ecra, /if \(!l \|\| !assente \|\| resolvidas\.has\(carta\.chave\)\) return;/);
+  // As músicas de um lançamento só com o separador parado à frente (a da frente e as duas seguintes, 8/12).
+  assert.match(ecra, /if \(!assente\) return;\n\s+for \(const c of \[carta, cartaSeguinte, depoisDaSeguinte\]\)/);
   // A variedade com o género do catálogo, o artista principal e sem as guardadas.
   assert.match(ecra, /cartasParaTi\(\{ descobrir, amigos: dosAmigos, raros \}, NOMES, \{\n\s+generoDe: generoDaFaixa,/);
 });
@@ -230,7 +230,7 @@ caso('Friends: quem ouve agora primeiro, e depois o que os amigos tocaram, a alt
 caso('Friends: as recentes só com a aba aberta, um pedido por amigo (até 8) e guardadas 15 min', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
   assert.match(ecra, /if \(aba !== 'amigos' \|\| !assente\) return;\n\s+void lerOuvidasDosAmigos\(/);
-  assert.match(ecra, /if \(!ouvidasLidas\) return novas;/, 'a aba só fica fixa com as recentes lidas');
+  assert.match(ecra, /if \(!ouvidasLidas\) return naoVistasPrimeiro\(novas, vistas\);/, 'a aba só fica fixa com as recentes lidas');
   const st = ler('src/state/ouvidasDosAmigos.ts');
   assert.match(st, /getSocialProfileTracks\(a\.friendId, true\)/, 'o mesmo RPC da página do amigo, pelo último play');
   assert.match(st, /amigos\.slice\(0, AMIGOS_A_CONSULTAR\)/);
@@ -256,6 +256,64 @@ caso('a capa das cartas em HD: a grande do leitor, ou o disco quadrado a 1080', 
   assert.match(ecra, /preCarregarCapasGrandes\(\[\.\.\.doVideo\(carta, faixa\), \.\.\.doVideo\(cartaSeguinte, faixaSeguinte\)\]\);/, 'a da frente e a seguinte');
   assert.match(ecra, /\{pequena \? <Image source=\{\{ uri: pequena \}\} contentFit="cover" blurRadius=\{40\}/, 'o fundo desfocado fica com a pequena');
   assert.doesNotMatch(ecra, /hqdefault/, 'nunca a 4:3 com barras');
+});
+
+console.log('depois do vídeo de 8/12');
+caso('o nome de um lançamento não troca ao chegar à frente: o single é o do lançamento, o álbum espera pela música', () => {
+  const l = (tipo: string) => ({ id: 'p', titulo: 'O Porta Voz da Favela', tipo, ano: null, capa: null, artista: 'MC Meno K', chave: 'mc meno k' });
+  const musica = { ...t('s'), title: 'Sagitariana' };
+  const nomeDe = (x: { title: string }) => x.title;
+  assert.equal(tituloDoCartao({ titulo: 'O Porta Voz da Favela', lancamento: l('Album') }, null, false, nomeDe), null, 'a ler: o lugar fica, sem o nome do disco');
+  assert.equal(tituloDoCartao({ titulo: 'O Porta Voz da Favela', lancamento: l('Album') }, musica, true, nomeDe), 'Sagitariana');
+  assert.equal(tituloDoCartao({ titulo: 'O Porta Voz da Favela', lancamento: l('EP') }, null, true, nomeDe), 'O Porta Voz da Favela', 'lido sem música: o do disco');
+  assert.equal(tituloDoCartao({ titulo: '3:55', lancamento: l('Single') }, null, false, nomeDe), '3:55', 'o single nunca espera');
+  assert.equal(tituloDoCartao({ titulo: '3:55', lancamento: l('Single') }, { ...musica, title: '3:55 (Official Audio)' }, true, nomeDe), '3:55', 'nem troca');
+  assert.equal(tituloDoCartao({ titulo: 'T a', lancamento: null }, t('a'), true, nomeDe), 'T a');
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /const titulo = tituloDoCartao\(carta, faixa, lido, tituloDaFaixa\);/);
+  assert.match(ecra, /for \(const c of \[carta, cartaSeguinte, depoisDaSeguinte\]\) if \(c\?\.lancamento && !resolvidas\.has\(c\.chave\)\) lerLancamento\(c\);/, 'os discos das duas seguintes leem-se já');
+});
+caso('a seguinte aquece os pedidos logo que a da frente assenta, sem abrir o leitor', () => {
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /const t = setTimeout\(\(\) => aquecerPreEscuta\(faixaSeguinte\), AQUECER_DEPOIS_MS\);/);
+  const pre = ler('src/components/PreEscutaDoRefrao.tsx');
+  const aquecer = pre.slice(pre.indexOf('export function aquecerPreEscuta'), pre.indexOf('type Motor = {'));
+  assert.match(aquecer, /pontoDoRefrao\(track\.sourceId, track\.durationSeconds\)/);
+  assert.match(aquecer, /enderecoDoHls\(track\.sourceId\)/);
+  assert.doesNotMatch(aquecer, /createVideoPlayer/, 'o leitor só abre depois de a da frente soar');
+});
+caso('o refresh: puxar o primeiro para baixo, o separador outra vez, ou a aba onde já se está', () => {
+  assert.equal(puxouParaRefrescar(0, PUXAR_PARA_REFRESCAR + 1, 0), true);
+  assert.equal(puxouParaRefrescar(0, 30, 0), false, 'pouco: volta');
+  assert.equal(puxouParaRefrescar(0, PUXAR_PARA_REFRESCAR / 2 + 1, 1200), true, 'um puxão rápido chega');
+  assert.equal(puxouParaRefrescar(1, 400, 2000), false, 'só no primeiro: nos outros é voltar ao anterior');
+  assert.equal(puxouParaRefrescar(0, -400, -2000), false, 'para cima é a seguinte');
+  const c = (chave: string) => ({ chave });
+  assert.deepEqual(naoVistasPrimeiro([c('a'), c('b'), c('c'), c('d')], new Set(['a', 'c'])).map((x) => x.chave), ['b', 'd', 'a', 'c']);
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /topoDaPilha\.current\.scrollToTop = \(\) => \{ void refrescar\(\); \};/, 'carregar no Discover já no Discover');
+  assert.match(ecra, /if \(a === aba\) \{ void refrescar\(\); return; \}/);
+  assert.match(ecra, /if \(state === State\.END && puxouParaRefrescar\(de, translationY, velocityY\)\)/);
+  assert.match(ecra, /qual === 'paraTi' && porVer < POUCAS_POR_VER\n\s+\? refrescarDescobertas\(vistas\)/, 'só vai à rede com poucas por ver: cada descoberta é uma pesquisa');
+  assert.match(ecra, /novas = naoVistasPrimeiro\(novas, vistas\);/);
+  assert.match(ler('src/i18n/fr.ts'), /"No new songs right now": "/);
+  const recs = ler('src/state/recomendacoes.ts');
+  assert.match(recs, /const novas = await descobertasDoDia\(DESCOBERTAS_POR_DIA, lib, true, ja\);/, 'só a prateleira das descobertas, sem o que já se viu');
+  assert.match(recs, /if \(aRefrescarDescobertas\) return aRefrescarDescobertas;/, 'uma de cada vez');
+});
+caso('o Save muda no toque, com o coração a encher (e dois toques na capa também o enchem)', () => {
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /const coracaoDoSave = useCoracaoAoCarregar\(guardada, /);
+  assert.match(ecra, /<CoracaoAnimado guardada=\{coracaoDoSave\.mostrada\} pulso=\{coracaoDoSave\.pulso \+ pulsoDoDuplo\}/);
+  assert.match(ecra, /if \(!guardada\) setPulsoDoDuplo\(\(p\) => p \+ 1\);/);
+  assert.doesNotMatch(ecra, /botao\(guardada \? 'heart'/, 'o ícone de antes só mudava com o servidor');
+  // E em toda a app: a marca muda antes da pergunta ao servidor, e uma falha repõe-na.
+  const guardar = ler('src/lib/guardarFaixa.ts');
+  const marca = guardar.indexOf('useSaved.getState().markSaved(track, quer);');
+  const pergunta = guardar.indexOf('await checkIsSaved(track.source, track.sourceId)');
+  assert.ok(marca > 0 && marca < pergunta, 'o estado muda no toque');
+  assert.match(guardar, /\} catch \(e\) \{\n\s+marcar\(antes\);\n\s+throw e;/, 'uma falha volta atrás');
+  assert.match(guardar, /const tirar = !quer && r\.saved && !!r\.trackId;/, 'faz-se o que se pediu, não o contrário do servidor');
 });
 
 console.log(falhas ? `\n${falhas} falharam` : '\ntudo bem');

@@ -285,6 +285,42 @@ export function cartaoDepoisDoGesto(i: number, n: number, dy: number, vy: number
 }
 
 /**
+ * Puxar o primeiro cartão para baixo (8/12, o João): para lá disto (em pt, ou com
+ * esta velocidade e metade do caminho), larga-se e o feed refresca.
+ */
+export const PUXAR_PARA_REFRESCAR = 90;
+export function puxouParaRefrescar(i: number, dy: number, vy: number): boolean {
+  return i === 0 && (dy > PUXAR_PARA_REFRESCAR || (dy > PUXAR_PARA_REFRESCAR / 2 && vy > VELOCIDADE_DO_GESTO));
+}
+
+/**
+ * O nome que o cartão mostra (8/12, o João: "os nomes das músicas estão a mudar
+ * quando faço scroll"). Um lançamento entrava com o nome do disco e trocava para o
+ * da música quando o disco acabava de ser lido. Um single mostra sempre o nome do
+ * lançamento (é o da música); um álbum ou um EP espera pela música, com o lugar
+ * guardado (`null`), e só fica com o nome do disco se ele não trouxer música.
+ */
+export function tituloDoCartao(
+  carta: Pick<CartaDoFeed, 'titulo' | 'lancamento'>,
+  faixa: Track | null,
+  lido: boolean,
+  tituloDe: (t: Track) => string,
+): string | null {
+  const l = carta.lancamento;
+  if (!l || /^single$/i.test(l.tipo)) return carta.titulo;
+  if (faixa) return tituloDe(faixa);
+  return lido ? carta.titulo : null;
+}
+
+/**
+ * Depois de um refresh, as cartas que ainda não se viram vêm primeiro, pela ordem
+ * em que estavam; as já vistas passam para o fim (8/12).
+ */
+export function naoVistasPrimeiro<C extends { chave: string }>(cartas: readonly C[], vistas: ReadonlySet<string>): C[] {
+  return [...cartas.filter((c) => !vistas.has(c.chave)), ...cartas.filter((c) => vistas.has(c.chave))];
+}
+
+/**
  * Onde vai a pré-escuta, em ms da música: começou no refrão (`inicioS`) quando
  * se ouviu (`comecouEm`, o `ate` menos os 15 s). Para o verso da letra da carta.
  */

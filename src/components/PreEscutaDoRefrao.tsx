@@ -4,7 +4,7 @@ import { pontoDoRefrao } from '../api/refrao';
 import { resolveYouTubeHls, type YtStream } from '../api/ytstream';
 import { avisarInfo } from '../lib/avisoDeRemocao';
 import { useConnectivity } from '../state/connectivity';
-import { pararRefrao, refraoComecou, usePreparada, useRefrao } from '../state/refrao';
+import { pararRefrao, refraoComecou, temRefrao, usePreparada, useRefrao } from '../state/refrao';
 import type { Track } from '../types';
 
 /** Quanto sobe a pré-escuta ao entrar, e quanto desce ao sair. */
@@ -45,6 +45,19 @@ function enderecoDoHls(videoId: string): Promise<YtStream> {
     enderecos.delete(k);
   }
   return pedido;
+}
+
+/**
+ * Só os pedidos de uma carta, sem abrir o leitor (8/12, o João: "as músicas estão a
+ * demorar demasiado a carregar no Discover"): o ponto do refrão e o endereço do HLS
+ * da carta seguinte pedem-se logo que a da frente assenta, e não só depois de ela
+ * soar. Quem passa à seguinte antes de a da frente tocar encontra-os já sabidos, e
+ * fica só o leitor a abrir. São os pedidos que a carta faria ao chegar à frente.
+ */
+export function aquecerPreEscuta(track: Track | null): void {
+  if (!temRefrao(track) || useConnectivity.getState().offline) return;
+  void pontoDoRefrao(track.sourceId, track.durationSeconds).catch(() => {});
+  void enderecoDoHls(track.sourceId).catch(() => {});
 }
 
 /**

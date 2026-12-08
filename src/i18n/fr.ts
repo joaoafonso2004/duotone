@@ -2817,6 +2817,7 @@ export const FR: Readonly<Record<string, string>> = {
   "CHORUS": "REFRAIN",
   "Play the whole song": "Écouter le titre en entier",
   "Play song": "Écouter le titre",
+  "No new songs right now": "Pas de nouveaux titres pour l'instant",
   "New single": "Nouveau single",
   "New album": "Nouvel album",
   "New EP": "Nouvel EP",

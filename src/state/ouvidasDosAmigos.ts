@@ -34,14 +34,17 @@ export const useOuvidasDosAmigos = create<Estado>(() => ({ ouvidas: [], lidasEm:
 
 export type AmigoParaLer = { friendId: string; nome: string; avatarUrl?: string | null };
 
-/** Lê as músicas recentes dos amigos, se a leitura guardada já não servir. */
-export async function lerOuvidasDosAmigos(amigos: readonly AmigoParaLer[]): Promise<void> {
+/**
+ * Lê as músicas recentes dos amigos, se a leitura guardada já não servir.
+ * `forcar`: o refresh do Discover (8/12), que lê outra vez mesmo dentro dos 15 min.
+ */
+export async function lerOuvidasDosAmigos(amigos: readonly AmigoParaLer[], forcar = false): Promise<void> {
   const st = useOuvidasDosAmigos.getState();
   if (st.aLer) return;
   const lista = amigos.slice(0, AMIGOS_A_CONSULTAR);
   const lidos = new Set(st.lidos);
   const servem = st.lidasEm > 0 && Date.now() - st.lidasEm < VALIDADE_MS && lista.every((a) => lidos.has(a.friendId));
-  if (servem) return;
+  if (servem && !forcar) return;
   if (!lista.length) { useOuvidasDosAmigos.setState({ ouvidas: [], lidasEm: Date.now(), lidos: [] }); return; }
   useOuvidasDosAmigos.setState({ aLer: true });
   const porAmigo = await Promise.all(lista.map(async (a): Promise<OuvidaDeAmigo[]> => {
