@@ -17,7 +17,7 @@ const carregar = (ficheiro, duplos, extras = {}) => {
   return module.exports;
 };
 const contas = carregar('src/lib/arrastarFila.ts', {});
-function ensaio() {
+function ensaio(opcoes = {}) {
   let cursor = 0, renderes = 0, segurados = 0;
   const slots = [], efeitos = [], intervalos = new Map(), scrolls = [], reordenacoes = [];
   const iguais = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
@@ -32,17 +32,24 @@ function ensaio() {
       efeitos.push(() => { anterior?.limpar?.(); slots[i].limpar = fn(); });
     },
   };
+  React.useLayoutEffect = React.useEffect;
   class Valor { constructor(v) { this.valor = v; } setValue(v) { this.valor = v; } }
   const { useArrastarLista } = carregar('src/hooks/useArrastarLista.ts', {
     react: React, 'react-native': { Animated: { Value: Valor, timing: (v, p) => ({ start(cb) { v.setValue(p.toValue); cb(); }, stop() {} }) }, Easing: { out: x => x, cubic: x => x } },
     '../lib/arrastarFila': contas, '../components/TrackRow': { TRACK_ROW_HEIGHT: 68 },
     '../lib/haptics': { hapticSelection() {} },
     '../state/fluidez': { segurarFluidez() { segurados++; return () => { segurados--; }; } },
-  }, { setInterval(fn) { const id = {}; intervalos.set(id, fn); return id; }, clearInterval: id => intervalos.delete(id), setTimeout: fn => fn() });
-  const chaves = Array.from({ length: 80 }, (_, i) => `musica-${i}`);
+  }, { setInterval(fn) { const id = {}; intervalos.set(id, fn); return id; }, clearInterval: id => intervalos.delete(id),
+    setTimeout: fn => (opcoes.adiar ? adiados.push(fn) : fn()) });
+  const adiados = [];
+  let chaves = Array.from({ length: 80 }, (_, i) => `musica-${i}`);
   const render = () => {
     cursor = 0; renderes++;
-    const hook = useArrastarLista({ chaves, aoReordenar: (de, para) => reordenacoes.push([de, para]) });
+    const hook = useArrastarLista({ chaves, aoReordenar: (de, para) => {
+      reordenacoes.push([de, para]);
+      // Como a fila: a música sai de `de` e entra em `para`.
+      if (opcoes.reordenar) { const c = chaves.slice(); const [m] = c.splice(de, 1); c.splice(para, 0, m); chaves = c; }
+    } });
     for (const fn of efeitos.splice(0)) fn();
     return hook;
   };
@@ -59,7 +66,7 @@ function ensaio() {
     return linha;
   };
   const passo = (n = 1) => { for (let i = 0; i < n; i++) for (const fn of intervalos.values()) fn(); };
-  return { render, rolar, pegar, passo, scrolls, reordenacoes, get hook() { return hook; }, get renderes() { return renderes; }, get segurados() { return segurados; },
+  return { render, rolar, pegar, passo, scrolls, reordenacoes, adiados, get hook() { return hook; }, get renderes() { return renderes; }, get segurados() { return segurados; },
     desmontar() { for (const s of slots) s?.limpar?.(); } };
 }
 
@@ -108,6 +115,41 @@ assert.equal(tardio.segurados, 0, 'fechar a folha larga a taxa alta de animaçã
 assert.equal(nova.pegadaRef.current, null);
 tardio.passo(20);
 assert.deepEqual(tardio.scrolls, [680, 680], 'fechar também pára o relógio das bordas');
+
+// 8/12: largar e reordenar sem a lista piscar. Ao assentar, as linhas deixam de
+// escrever nos desvios; o render que traz a lista reordenada diz-lhes
+// `ordemMudou` (o commit dele leva os desvios), e o seguinte já não.
+const ordem = ensaio({ adiar: true, reordenar: true });
+const pegada = ordem.pegar(2);
+assert.equal(pegada.ativa, true, 'a pegada é ela, pela chave');
+assert.equal(pegada.podeEscrever(), true, 'durante o arrasto as linhas escrevem');
+pegada.aoMover(68 * 2 + 10);
+pegada.aoLargar(68 * 2 + 10);
+assert.deepEqual(ordem.reordenacoes, [[2, 4]]);
+assert.equal(pegada.podeEscrever(), false, 'assentou: ninguém mexe até a lista chegar');
+const comAOrdemNova = ordem.render();
+assert.equal(comAOrdemNova.propsDaLinha(4).ordemMudou, true, 'o render da lista reordenada leva os desvios');
+assert.equal(comAOrdemNova.propsDaLinha(4).aEsperarOrdem, false);
+assert.equal(comAOrdemNova.propsDaLinha(2).ativa, false, 'o índice velho já é outra música, e não fica com ar de pegada');
+const depois = ordem.render();
+assert.equal(depois.propsDaLinha(4).ordemMudou, false, 'e só esse');
+assert.equal(depois.propsDaLinha(4).aEsperarOrdem, false);
+assert.equal(ordem.adiados.length, 1, 'o prazo do reordenar');
+ordem.adiados[0]();
+assert.equal(ordem.render().propsDaLinha(4).ordemMudou, false, 'o prazo de uma ordem que já chegou não faz nada');
+
+// O reordenar que não chega (quem tem a lista recusou): ao fim do prazo, as
+// linhas deixam de esperar e voltam ao lugar.
+const recusa = ensaio({ adiar: true });
+const outra = recusa.pegar(2);
+outra.aoMover(68 * 2 + 10);
+outra.aoLargar(68 * 2 + 10);
+assert.deepEqual(recusa.reordenacoes, [[2, 4]]);
+assert.equal(recusa.render().propsDaLinha(3).aEsperarOrdem, true, 'à espera da lista');
+for (const fn of recusa.adiados.splice(0)) fn();
+const semOrdem = recusa.render().propsDaLinha(3);
+assert.equal(semOrdem.aEsperarOrdem, false, 'desistiu: voltam ao lugar');
+assert.equal(semOrdem.ordemMudou, false);
 
 const estado = carregar('src/state/filaNativa.ts', { zustand: require('zustand') });
 const limpezas = [];

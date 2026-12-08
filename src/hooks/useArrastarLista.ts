@@ -19,6 +19,9 @@ import { segurarFluidez } from '../state/fluidez';
 /** Quanto a linha largada demora a assentar no sítio novo. */
 export const ASSENTAR_MS = 160;
 
+/** Junta as chaves numa só para comparar ordens (nenhuma chave o tem). */
+const SEPARADOR = '\u0001';
+
 export function useArrastarLista({ chaves, aoReordenar }: {
   /** Uma chave estável por linha, pela ordem da lista (ver `chavesEstaveis`). */
   chaves: readonly string[];
@@ -26,6 +29,19 @@ export function useArrastarLista({ chaves, aoReordenar }: {
   aoReordenar: (de: number, para: number) => void;
 }) {
   const [arrastar, setArrastar] = React.useState<number | null>(null);
+  /** A chave da linha pegada, para o desenho (ver `ativa` na `LinhaArrastavel`). */
+  const [chaveArrastada, setChaveArrastada] = React.useState<string | null>(null);
+  /**
+   * As linhas podem escrever nos desvios (8/12). Abre ao pegar e fecha quando a
+   * linha assenta: daí até a lista reordenada chegar, ninguém mexe -- o commit
+   * dela é que leva os desvios (`fora`, na `LinhaArrastavel`).
+   */
+  const escrever = React.useRef(false);
+  const podeEscrever = React.useCallback(() => escrever.current, []);
+  /** A ordem quando a linha assentou, à espera de a ver mudar. */
+  const pendente = React.useRef<{ ordem: string } | null>(null);
+  /** Um render quando o reordenar não chega (o prazo do `pendente`). */
+  const [, setDesistiu] = React.useState(0);
   const dy = React.useRef(new Animated.Value(0)).current;
   // O mesmo que o `arrastar`, mas escrito no gesto e nao no render: e por ele
   // que a linha reclama o dedo e que a folha sabe que nao pode fechar. Ver
@@ -54,6 +70,13 @@ export function useArrastarLista({ chaves, aoReordenar }: {
   /** As chaves do render mais recente: o assentar acaba depois de o dedo sair. */
   const chavesRef = React.useRef(chaves);
   chavesRef.current = chaves;
+  // Este render traz a lista reordenada? Só se pergunta com uma largada à espera.
+  const ordemMudou = pendente.current != null && chaves.join(SEPARADOR) !== pendente.current.ordem;
+  const aEsperarOrdem = pendente.current != null && !ordemMudou;
+  // Depois de as linhas levarem os desvios (os efeitos delas correm antes deste).
+  React.useLayoutEffect(() => {
+    if (ordemMudou) pendente.current = null;
+  }, [ordemMudou]);
   // Tudo o que o deslize nas bordas precisa de saber, e nada disto pode ser
   // estado: muda a cada frame do dedo e um `setState` por frame punha a lista
   // inteira a redesenhar durante o gesto.
@@ -148,9 +171,10 @@ export function useArrastarLista({ chaves, aoReordenar }: {
   const dedoAoPegar = React.useRef(Number.NaN);
 
   const comecarArrasto = (index: number) => {
-    // A anterior ainda a assentar no sítio: um arrasto de cada vez.
-    if (aAssentar.current) return;
+    // A anterior ainda a assentar no sítio, ou à espera da lista reordenada: um arrasto de cada vez.
+    if (aAssentar.current || pendente.current) return;
     geracao.current++;
+    escrever.current = true;
     hapticSelection();
     largarFluidez.current?.();
     largarFluidez.current = segurarFluidez(500);
@@ -167,10 +191,12 @@ export function useArrastarLista({ chaves, aoReordenar }: {
     travarLista(true);
     medirLimites();
     setArrastar(index);
+    setChaveArrastada(chaves[index] ?? null);
   };
 
   const terminarArrasto = () => {
     geracao.current++;
+    escrever.current = false;
     if (pegadaRef.current != null) acabouEm.current = Date.now();
     largarFluidez.current?.();
     largarFluidez.current = null;
@@ -187,6 +213,7 @@ export function useArrastarLista({ chaves, aoReordenar }: {
     // saltava para o novo. Com o `arrastar` a null nenhuma linha le o `dy`, e
     // o proximo arrasto poe-no a zero ao comecar.
     setArrastar(null);
+    setChaveArrastada(null);
   };
 
   React.useEffect(() => () => {
@@ -204,7 +231,7 @@ export function useArrastarLista({ chaves, aoReordenar }: {
   // `queueIndex` avanca, e as linhas sobem uma posicao. Continuar a arrastar
   // pelo indice era pegar noutra; larga-se sem mexer em nada.
   React.useEffect(() => {
-    if (arrastar != null && chaves[arrastar] !== chaveDaPegada.current) terminarArrasto();
+    if (pegadaRef.current != null && arrastar != null && chaves[arrastar] !== chaveDaPegada.current) terminarArrasto();
   });
 
   /**
@@ -239,10 +266,21 @@ export function useArrastarLista({ chaves, aoReordenar }: {
       // A lista pode ter mudado por baixo enquanto assentava (a música acabou):
       // aí já se largou sem mexer em nada.
       const ainda = chave != null && chaveDaPegada.current === chave;
+      const vai = ainda && muda && chavesRef.current.indexOf(chave) === de;
+      // Antes de fechar: o render do fim já sabe que há uma ordem por chegar.
+      if (vai) pendente.current = { ordem: chavesRef.current.join(SEPARADOR) };
       terminarArrasto();
-      if (!ainda || !muda || chavesRef.current.indexOf(chave) !== de) return;
+      if (!vai) return;
       hapticSelection();
       aoReordenar(de, para);
+      // Se a lista não se reordenar (quem a tem recusou), as linhas voltam ao
+      // lugar em vez de ficarem desviadas.
+      const esta = pendente.current;
+      setTimeout(() => {
+        if (!esta || pendente.current !== esta) return;
+        pendente.current = null;
+        setDesistiu((n) => n + 1);
+      }, 400);
     });
   };
 
@@ -264,6 +302,10 @@ export function useArrastarLista({ chaves, aoReordenar }: {
     propsDaLinha: (index: number) => ({
       index,
       arrastarIndex: arrastar,
+      ativa: arrastar === index && chaveArrastada != null && chaves[index] === chaveArrastada,
+      podeEscrever,
+      ordemMudou,
+      aEsperarOrdem,
       pegadaRef,
       altura,
       dy,

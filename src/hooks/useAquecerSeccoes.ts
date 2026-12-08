@@ -38,6 +38,12 @@ export function useAquecerSeccoes(userId: string | undefined): void {
   const offline = useConnectivity((s) => s.offline);
   const naAbertura = useAbertura((s) => s.aFrente);
 
+  // A Daily mix do aparelho entra já, mesmo com a abertura à frente ou sem rede
+  // (8/12): é uma leitura do AsyncStorage, e a Home mostra-a ao sair a abertura.
+  useEffect(() => {
+    if (userId) void useMisturaDoDia.getState().daCopia();
+  }, [userId]);
+
   useEffect(() => {
     if (!userId || offline || naAbertura) return;
     // As duas listas são pedidos diferentes e não se somam: a alargada traz as

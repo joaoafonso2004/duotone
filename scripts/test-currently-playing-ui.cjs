@@ -29,7 +29,7 @@ const React = {
   createElement(type, props, ...children) { return { type, props: {...props, children} }; },
   useState(initial) { const i = hook(() => initial); return [state[i], value => {state[i] = typeof value === 'function' ? value(state[i]) : value;}]; },
   useRef(value) { const i = hook(() => ({current: value})); return state[i]; },
-  useMemo(fn) { return fn(); }, useCallback(fn) { return fn; }, useEffect() {},
+  useMemo(fn) { return fn(); }, useCallback(fn) { return fn; }, useEffect() {}, useLayoutEffect() {},
 };
 const native = {
   // O assentar da largada (25/10) acaba já: o teste não espera pelos 160 ms.

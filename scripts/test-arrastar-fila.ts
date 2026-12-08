@@ -162,8 +162,27 @@ verificar('a linha escreve o seu valor animado sempre, e põe-no a 0 ao largar (
   assert.doesNotMatch(linha, /dy\.interpolate\(/);
   // A mesma forma do transform sempre, com os dois valores ligados (25/10).
   assert.match(linha, /\{ transform: \[\{ translateY: desvio \}, \{ scale: escala \}\] \}/);
-  assert.match(linha, /if \(arrastarIndex == null \|\| altura <= 0\) \{ por\(0\); return; \}/);
   assert.match(linha, /React\.useLayoutEffect\(/, 'antes de pintar a lista reordenada');
+});
+
+verificar('largar sem a lista piscar (8/12): o commit da lista reordenada leva os desvios', () => {
+  // O vídeo do João de 8/12: ao largar, a música voltava ~4 fotogramas ao sítio
+  // de onde veio. O desvio nativo ia a 0 logo, e a lista reordenada só chegava
+  // ao ecrã com o commit do React.
+  const linha = readFileSync(new URL('../src/components/LinhaArrastavel.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.doesNotMatch(linha, /por\(0\)/, 'o desvio nativo já não volta a 0 no fim');
+  assert.match(linha, /const fora = ordemMudou \? foraRef\.current - dRef\.current : foraRef\.current;/);
+  assert.match(linha, /<View style=\{\[\{ transform: \[\{ translateY: fora \}\] \}, activo && styles\.aPegar\]\}>/, 'o fora é do React, na vista de fora');
+  assert.match(linha, /desvio\.setValue\(d - foraRef\.current\)/);
+  assert.match(linha, /if \(aEsperarOrdem \|\| ordemMudou\) return;\n\s+\/\/ Sem reordenar[^\n]*\n[^\n]*\n\s+ceder\(0\);/);
+  assert.match(linha, /const activo = ativa;/, 'a pegada é pela chave');
+  const hook = readFileSync(new URL('../src/hooks/useArrastarLista.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  // Ao assentar fecha-se a escrita ANTES de reordenar, e a ordem fica à espera.
+  const fim = hook.indexOf('const vai = ainda && muda');
+  assert.ok(fim > 0);
+  assert.ok(hook.indexOf('pendente.current = { ordem:', fim) < hook.indexOf('terminarArrasto();', fim), 'a ordem pendente antes de fechar');
+  assert.ok(hook.indexOf('terminarArrasto();', fim) < hook.indexOf('aoReordenar(de, para);', fim), 'fecha e só depois reordena');
+  assert.match(hook, /escrever\.current = false;/);
 });
 
 verificar('menos seco (25/10): as vizinhas cedem o lugar a deslizar, e a largada assenta antes de reordenar', () => {

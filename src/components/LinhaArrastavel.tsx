@@ -45,12 +45,24 @@ export const TOQUE_LONGO_PARA_ARRASTAR_MS = 500;
 export const CEDER_MS = 150;
 
 export function LinhaArrastavel({
-  index, arrastarIndex, pegadaRef, podeArrastar, altura, dy, total,
+  index, arrastarIndex, ativa, pegadaRef, podeArrastar, altura, dy, total, podeEscrever, ordemMudou, aEsperarOrdem,
   aoComecar, aoPegar, aoMover, aoLargar, aoCancelar, children, acessibilidade,
 }: {
   index: number;
-  /** Qual das linhas está a ser arrastada, para o desenho. `null` = nenhuma. */
+  /** Qual das linhas está a ser arrastada, para as vizinhas. `null` = nenhuma. */
   arrastarIndex: number | null;
+  /**
+   * Esta é a linha pegada, pela CHAVE (8/12). Pelo índice, o commit da lista
+   * reordenada podia chegar antes do do fim do arrasto, e o índice velho
+   * apontava para outra música: ela ficava um instante com o ar de pegada.
+   */
+  ativa: boolean;
+  /** O arrasto ainda pode escrever nos desvios (fecha-se quando a linha assenta). */
+  podeEscrever: () => boolean;
+  /** Este render traz a lista reordenada pelo arrasto: o desvio passa para fora (ver `fora`). */
+  ordemMudou: boolean;
+  /** A linha assentou e a lista ainda não se reordenou: nada se mexe até lá. */
+  aEsperarOrdem: boolean;
   /** O mesmo, mas escrito no gesto: é o que decide quem fica com o dedo. */
   pegadaRef: React.RefObject<number | null>;
   /** Numa sessão a fila é de toda a gente e não se reordena daqui. */
@@ -95,7 +107,7 @@ export function LinhaArrastavel({
    */
   acessibilidade?: { rotulo: string; acoes: readonly AcaoDaLinha[]; aoAcao: (nome: NomeDaAcaoDaLinha) => void };
 }) {
-  const activo = arrastarIndex === index;
+  const activo = ativa;
   // Os gestos leem tudo por referência -- incluindo o índice, que muda quando
   // a fila se reordena e esta mesma linha passa a estar noutro sítio.
   const indexRef = React.useRef(index);
@@ -153,46 +165,77 @@ export function LinhaArrastavel({
    * redesenham a cada movimento do dedo.
    */
   const desvio = React.useRef(new Animated.Value(0)).current;
-  const ultimoDesvio = React.useRef(0);
+  /**
+   * O fim do arrasto sem a lista a piscar (8/12).
+   *
+   * O desvio é do driver nativo (25/10: a vizinha cede o lugar sem esperar pelo
+   * JavaScript), e o driver nativo escreve na vista LOGO, enquanto a lista
+   * reordenada só chega ao ecrã quando o commit do React for montado, uns
+   * fotogramas depois. Pôr o desvio a 0 no fim mostrava, entre os dois, a ordem
+   * antiga: no vídeo do João de 8/12 a música largada voltava ~4 fotogramas ao
+   * sítio de onde veio e só depois aparecia no novo.
+   *
+   * Agora o desvio nativo nunca volta a 0 no fim. A vista de fora tem um
+   * deslocamento do React (`fora`), e o commit que traz a lista reordenada
+   * passa-lhe o desvio desta linha, com o sinal trocado: a linha muda de lugar
+   * e o desvio deixa de contar NO MESMO commit, montado de uma vez. Em repouso,
+   * `fora` + o valor nativo = 0; durante o arrasto, o nativo é `-fora + d`.
+   */
+  const foraRef = React.useRef(0);
+  /** Quanto esta linha está desviada do lugar dela, sem contar o `fora`. */
+  const dRef = React.useRef(0);
+  const fora = ordemMudou ? foraRef.current - dRef.current : foraRef.current;
+  // Antes do efeito do desvio (a ordem dos efeitos é a da declaração).
+  React.useLayoutEffect(() => {
+    if (fora === foraRef.current) return;
+    foraRef.current = fora;
+    dRef.current = 0;
+  }, [fora]);
   const cedencia = React.useRef<Animated.CompositeAnimation | null>(null);
   // Antes de pintar: com o `useEffect`, a lista reordenada aparecia um frame
   // com os deslocamentos do arrasto ainda postos.
   React.useLayoutEffect(() => {
-    // Já: a pegada segue o dedo, e no fim tudo volta a 0 no mesmo frame em
-    // que a lista se reordena.
-    const por = (v: number) => {
+    // Já: a pegada segue o dedo.
+    const por = (d: number) => {
       cedencia.current?.stop();
       cedencia.current = null;
-      if (v === ultimoDesvio.current) return;
-      ultimoDesvio.current = v;
-      desvio.setValue(v);
+      if (d === dRef.current) return;
+      dRef.current = d;
+      desvio.setValue(d - foraRef.current);
     };
     // A deslizar: uma vizinha cede o lugar (ou volta a ele) em `CEDER_MS`, em
     // vez de saltar numa banda de 16 px do dedo -- era o "muito snappy" (25/10).
     // No driver nativo, que não espera pelo JavaScript ocupado com o gesto.
-    const ceder = (v: number) => {
-      if (v === ultimoDesvio.current) return;
-      ultimoDesvio.current = v;
+    const ceder = (d: number) => {
+      if (d === dRef.current) return;
+      dRef.current = d;
       cedencia.current?.stop();
+      const v = d - foraRef.current;
       const a = Animated.timing(desvio, {
         toValue: v, duration: CEDER_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true,
       });
       cedencia.current = a;
       a.start(() => { if (cedencia.current === a) cedencia.current = null; });
     };
-    if (arrastarIndex == null || altura <= 0) { por(0); return; }
-    const valor = () => (dy as unknown as { __getValue: () => number }).__getValue();
-    if (activo) {
-      por(valor());
-      const id = dy.addListener(({ value }) => por(value));
+    if (arrastarIndex != null && altura > 0 && podeEscrever()) {
+      const valor = () => (dy as unknown as { __getValue: () => number }).__getValue();
+      if (activo) {
+        por(valor());
+        const id = dy.addListener(({ value }) => { if (podeEscrever()) por(value); });
+        return () => dy.removeListener(id);
+      }
+      // As outras cedem o lugar quando a pegada passa o meio delas (`desvioDaLinha`).
+      const alvo = (d: number) => desvioDaLinha(index, arrastarIndex, d, altura, total);
+      ceder(alvo(valor()));
+      const id = dy.addListener(({ value }) => { if (podeEscrever()) ceder(alvo(value)); });
       return () => dy.removeListener(id);
     }
-    // As outras cedem o lugar quando a pegada passa o meio delas (`desvioDaLinha`).
-    const alvo = (d: number) => desvioDaLinha(index, arrastarIndex, d, altura, total);
-    ceder(alvo(valor()));
-    const id = dy.addListener(({ value }) => ceder(alvo(value)));
-    return () => dy.removeListener(id);
-  }, [activo, arrastarIndex, altura, desvio, dy, index, total]);
+    // A linha assentou: o commit da lista reordenada leva o desvio (`fora`).
+    if (aEsperarOrdem || ordemMudou) return;
+    // Sem reordenar (largada no sítio de onde veio, a lista mudou por baixo do
+    // dedo, ou o reordenar não chegou): volta ao lugar, a deslizar.
+    ceder(0);
+  }, [activo, arrastarIndex, altura, desvio, dy, index, total, podeEscrever, aEsperarOrdem, ordemMudou]);
 
   /** A pegada cresce um pouco ao pegar e encolhe ao largar, a deslizar (25/10). */
   const escala = React.useRef(new Animated.Value(1)).current;
@@ -210,28 +253,31 @@ export function LinhaArrastavel({
   const estilo = React.useMemo(() => ({ transform: [{ translateY: desvio }, { scale: escala }] }), [desvio, escala]);
 
   return (
-    <PanGestureHandler
-      enabled={podeArrastar}
-      activateAfterLongPress={TOQUE_LONGO_PARA_ARRASTAR_MS}
-      onGestureEvent={aoMexer}
-      onHandlerStateChange={aoMudarNaLinha}
-    >
-      <Animated.View
-        ref={vistaDaLinha}
-        // O `zIndex` é o que põe a linha pegada POR CIMA das vizinhas. Sem ele
-        // ela passa por baixo assim que as alcança, e o que se vê é a música a
-        // desaparecer debaixo da lista.
-        style={[estilo, activo && styles.aPegar]}
-        accessible={!!acessibilidade}
-        accessibilityLabel={acessibilidade?.rotulo}
-        accessibilityActions={acessibilidade ? [...acessibilidade.acoes] : undefined}
-        onAccessibilityAction={acessibilidade ? (e) => acessibilidade.aoAcao(e.nativeEvent.actionName as NomeDaAcaoDaLinha) : undefined}
+    // A vista de fora só leva o `fora` (ver em cima), e é do React: muda no
+    // mesmo commit em que a linha muda de lugar. O `zIndex` é o que põe a linha
+    // pegada POR CIMA das vizinhas. Sem ele ela passa por baixo assim que as
+    // alcança, e o que se vê é a música a desaparecer debaixo da lista.
+    <View style={[{ transform: [{ translateY: fora }] }, activo && styles.aPegar]}>
+      <PanGestureHandler
+        enabled={podeArrastar}
+        activateAfterLongPress={TOQUE_LONGO_PARA_ARRASTAR_MS}
+        onGestureEvent={aoMexer}
+        onHandlerStateChange={aoMudarNaLinha}
       >
-        <View style={activo ? styles.pegada : undefined}>
-          {children(podeArrastar ? envolverPega : null)}
-        </View>
-      </Animated.View>
-    </PanGestureHandler>
+        <Animated.View
+          ref={vistaDaLinha}
+          style={estilo}
+          accessible={!!acessibilidade}
+          accessibilityLabel={acessibilidade?.rotulo}
+          accessibilityActions={acessibilidade ? [...acessibilidade.acoes] : undefined}
+          onAccessibilityAction={acessibilidade ? (e) => acessibilidade.aoAcao(e.nativeEvent.actionName as NomeDaAcaoDaLinha) : undefined}
+        >
+          <View style={activo ? styles.pegada : undefined}>
+            {children(podeArrastar ? envolverPega : null)}
+          </View>
+        </Animated.View>
+      </PanGestureHandler>
+    </View>
   );
 }
 
