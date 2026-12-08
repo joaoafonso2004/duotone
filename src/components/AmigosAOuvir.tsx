@@ -14,6 +14,7 @@ import { abrirFolhaDoAmigo } from '../state/folhaDoAmigo';
 import { jamsDosAmigos } from '../state/jamsDosAmigos';
 import { useSocial } from '../state/social';
 import { colors, spacing, type } from '../theme';
+import { useSemSalto } from './Revelar';
 
 /** O anel à volta de quem está a ouvir. */
 const TAMANHO = 58;
@@ -103,6 +104,7 @@ export function AmigosAOuvir({ margem = spacing.xl }: {
     await ouvirComAmigo(amigo, sessoes.get(friendId));
   }, [online, sessoes]);
 
+  useSemSalto(online.length > 0);
   if (online.length === 0) return null;
 
   return (

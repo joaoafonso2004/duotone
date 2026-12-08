@@ -29,6 +29,7 @@ const { SocialOverview } = load('src/components/SocialOverview.tsx', {
   '../state/theme': { useTheme: sel => sel({ theme: { color: '#C9A86A', soft: 'soft' } }) },
   './socialTokens': { colors: {} }, '../theme': { ESCALA_MAXIMA: { lista: 1.4 } },
   './FriendAvatar': { FriendAvatar: 'FriendAvatar' }, './GroupChat': { GroupAvatar: 'GroupAvatar' }, './OuvirAgora': { OuvirAgora }, './levantarAoSegurar': { levantar: () => {} },
+  './Revelar': { useSemSalto: () => {} },
 });
 const now = Date.parse('2026-10-09T11:00:00Z');
 const track = { source: 'youtube', sourceId: 'a', title: 'DDG - Elon Musk', artist: 'DDG', artworkUrl: 'cover', album: null, durationSeconds: 180 };

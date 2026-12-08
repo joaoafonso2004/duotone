@@ -8,6 +8,7 @@ import { comAlfa } from '../lib/doca';
 import { useAparencia } from '../state/aparencia';
 import { acenderCamada, esquecerCorDoFundo, trocarCorDoFundo, useFundoDaMusica } from '../state/fundoDaMusica';
 import { usePlayer } from '../state/player';
+import { useSemSalto } from './Revelar';
 
 /**
  * O fundo da app a seguir a música (27/11, opção da Customise, desligada de origem).
@@ -29,6 +30,8 @@ export function FundoDaMusica({ conduz = false }: {
   conduz?: boolean;
 } = {}) {
   const ligado = useAparencia((s) => s.fundoDaMusica);
+  // Ligado nas Definições, acende em vez de aparecer de repente (8/12, components/Revelar.tsx).
+  useSemSalto(ligado);
   if (!ligado) return null;
   return <>
     {conduz ? <ConduzirACor /> : null}

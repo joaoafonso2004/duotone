@@ -2,8 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useIsFocused } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, LayoutAnimation, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, StyleSheet, Text, View } from 'react-native';
 import { FriendAvatar } from './FriendAvatar';
+import { useSemSalto } from './Revelar';
 import { Toque } from './Toque';
 import { musicaDoAmigo } from '../lib/amigosNaLateral';
 import { amigoSeguinte, amigosAOuvirNaHome, RODA_MS } from '../lib/amigosNaHome';
@@ -25,19 +26,6 @@ const ALTURA = 48;
 const CAPA = 34;
 const CARA = 17;
 const TROCA_MS = 450;
-const APARECER_MS = 320;
-/**
- * A linha a chegar e a ir (8/12, o João: "só dá snap"): o primeiro amigo a ouvir
- * fazia-a nascer de uma vez e a Home saltava 60 pt para baixo, e o último a parar
- * fazia-a sumir. Agora a altura abre e a linha desvanece, e o que está por baixo
- * desce ou sobe com ela (o mesmo `LayoutAnimation` dos grupos das Definições).
- */
-const APARECER_E_SUMIR = {
-  duration: APARECER_MS,
-  create: { type: LayoutAnimation.Types.easeOut, property: LayoutAnimation.Properties.opacity },
-  update: { type: LayoutAnimation.Types.easeOut },
-  delete: { type: LayoutAnimation.Types.easeOut, property: LayoutAnimation.Properties.opacity },
-};
 
 /**
  * Os amigos na Home A do iPhone (8/12, a H1 "A cara na capa" que o João escolheu em
@@ -113,24 +101,12 @@ export function AmigosNaHome({ aVista = true }: {
     transform: [{ translateY: entra.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
   }), [entra]);
 
-  // Aparecer e sumir com o layout animado: o commit que muda a altura vem um desenho
-  // depois, com o `configureNext` já pedido. Ao sumir, desenha-se o último à vista.
-  const faixaAgora = amigo && !aSeguir ? musicaDoAmigo(amigo) : null;
-  const aparece = !!faixaAgora;
-  const [mostrar, setMostrar] = useState(aparece);
-  const ultimo = useRef<{ amigo: NonNullable<typeof amigo>; faixa: NonNullable<typeof faixaAgora> } | null>(null);
-  if (amigo && faixaAgora) ultimo.current = { amigo, faixa: faixaAgora };
-  useEffect(() => {
-    if (aparece === mostrar) return;
-    if (!reduzido) {
-      pedirFluidez(APARECER_MS + 150);
-      LayoutAnimation.configureNext(APARECER_E_SUMIR);
-    }
-    setMostrar(aparece);
-  }, [aparece, mostrar, reduzido]);
-
-  if (!mostrar || !ultimo.current) return null;
-  const { amigo: amigoAVista, faixa } = aparece ? { amigo: amigo!, faixa: faixaAgora! } : ultimo.current;
+  // A linha a chegar e a ir (8/12, o João: "só dá snap"): acende e a Home desce com
+  // ela; ao sumir, apaga e a Home sobe (components/Revelar.tsx).
+  const faixa = amigo && !aSeguir ? musicaDoAmigo(amigo) : null;
+  useSemSalto(!!faixa);
+  if (!amigo || !faixa) return null;
+  const amigoAVista = amigo;
   const nome = amigoAVista.name || amigoAVista.username;
   const titulo = tituloDaFaixa(faixa);
   const artista = displayArtist(faixa);

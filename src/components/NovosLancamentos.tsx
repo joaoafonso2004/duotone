@@ -7,6 +7,7 @@ import { useNovosLancamentos } from '../state/novosLancamentos';
 import { useTheme } from '../state/theme';
 import { textoSobre } from '../lib/corDaCapa';
 import { colors, ESCALA_MAXIMA, HOME, radii, spacing } from '../theme';
+import { useSemSalto } from './Revelar';
 
 const LADO = 140;
 
@@ -19,6 +20,7 @@ const LADO = 140;
 export function NovosLancamentos({ aoAbrir }: { aoAbrir: (l: Lancamento) => void }) {
   const itens = useNovosLancamentos((s) => s.itens);
   const cor = useTheme((s) => s.theme.color);
+  useSemSalto(itens.length > 0);
   if (!itens.length) return null;
   return (
     <View style={styles.seccao}>

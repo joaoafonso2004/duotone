@@ -5,6 +5,7 @@ import { avisarErro } from '../lib/avisoDeRemocao';
 import { hapticSelection } from '../lib/haptics';
 import { ICONES_DA_APP, iconeEmUso, ORIGINAL_NO_CATALOGO } from '../lib/iconeDaApp';
 import { colors, spacing } from '../theme';
+import { useSemSalto } from './Revelar';
 
 /** As miniaturas (os ícones a sério, em pequeno): `assets/icones/previa-*.png`. */
 const PREVIAS: Record<string, number> = {
@@ -28,6 +29,7 @@ export function EscolherIconeDaApp() {
     void iconeNativo?.atual?.().then((r) => { if (vivo) setEstado(r); }).catch(() => {});
     return () => { vivo = false; };
   }, []);
+  useSemSalto(!!iconeNativo && !!estado?.pode);
   if (!iconeNativo || !estado?.pode) return null;
   const atual = iconeEmUso(estado.nome);
 

@@ -71,7 +71,8 @@ caso('juntar é o `addTracksToPlaylist` de sempre, e relê-se por baixo (a lista
 caso('nenhum pedido novo: vêm das prateleiras que a Home já tem, e a página não as manda buscar', () => {
   assert.match(SUGESTOES, /useRecomendacoes\(\(s\) => s\.descobrir\)/);
   assert.ok(!/carregar\(|fetch\(|supabase|pesquisar/.test(SUGESTOES), 'esta secção não pede nada');
-  assert.match(SUGESTOES, /if \(!sugestoes\.length\) return null;/);
+  // Sem sugestões, a secção não existe (desde 8/12 fecha o lugar a deslizar, test-sem-salto.ts).
+  assert.match(SUGESTOES, /return <Revelar aberto=\{sugestoes\.length > 0\}>/);
 });
 caso('um clique de cada vez, e nada de className nem de backdrop-filter', () => {
   assert.match(SUGESTOES, /if \(aJuntar\) return;/);

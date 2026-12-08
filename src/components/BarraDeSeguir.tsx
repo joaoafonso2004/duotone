@@ -7,6 +7,7 @@ import { hapticSelection } from '../lib/haptics';
 import { useSeguirAmigo } from '../state/seguirAmigo';
 import { useTheme } from '../state/theme';
 import { colors, radii, spacing, type } from '../theme';
+import { useSemSalto } from './Revelar';
 
 /**
  * "Listening along with X · Leave" (27/9, state/seguirAmigo.ts).
@@ -32,6 +33,7 @@ export function BarraDeSeguir({ compacta = false }: { compacta?: boolean }) {
     return () => clearTimeout(t);
   }, [aviso, limparAviso]);
 
+  useSemSalto(!!seguindo || (!!aviso && !compacta));
   if (!seguindo) {
     if (!aviso || compacta) return null;
     return (

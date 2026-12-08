@@ -35,6 +35,7 @@ import { duracaoDoAviso, type TipoDeAviso } from '../lib/avisoDeRemocao';
 import { direcaoDoAviso, poseDoVazio } from '../lib/luz';
 import { SimboloDoVazio } from '../components/SimboloDoVazio';
 import { varrerLuz } from './Luz.web';
+import { Revelar } from './Revelar.web';
 // Sem tipos instalados para o react-dom (como no Arrastar.web.tsx).
 const { flushSync } = require('react-dom') as { flushSync: <R>(fn: () => R) => R };
 
@@ -659,7 +660,12 @@ function CartaoDeMistura({ m, escolhido, arrastou, aoAbrir, aoMenu, aoTocar, dec
 /** O lado mínimo de uma capa na grelha; o real estica para a linha acabar na borda. */
 const CAPA_MINIMA_DA_GRELHA = 150;
 
-export function Shelf({ titulo, nota, tracks, onPlay, onMore, selo, contexto, grelha, capa, lado: ladoDoCarrossel = 148, numeros = false }: {
+/** Chega com a rede ou sai vazia a abrir e fechar o lugar, e o resto da página desliza (8/12, `Revelar`). */
+export function Shelf(props: React.ComponentProps<typeof ShelfDentro>) {
+  return <Revelar aberto={props.tracks.length > 0}>{() => <ShelfDentro {...props} />}</Revelar>;
+}
+
+function ShelfDentro({ titulo, nota, tracks, onPlay, onMore, selo, contexto, grelha, capa, lado: ladoDoCarrossel = 148, numeros = false }: {
   titulo: string; nota?: string; tracks: Track[];
   onPlay: (track: Track, fila: Track[], discoveryContext?: DiscoveryContext, origem?: OrigemDaFila) => void; onMore?: (track: Track, discoveryContext?: DiscoveryContext, origem?: { de?: OrigemDaFila }) => void;
   /** Uma etiqueta por cima de cada capa ("New to you"). Só onde é uma promessa cumprida. */
@@ -782,7 +788,12 @@ export function Shelf({ titulo, nota, tracks, onPlay, onMore, selo, contexto, gr
  * mesma da página do artista); os novos levam "New". O clique direito abre
  * o menu de um lançamento (20/10, `lib/menuDoLancamento.ts`): não fazia nada.
  */
-export function ShelfDeLancamentos({ titulo, nota, itens, onOpen, onMenu }: {
+/** Chega com a rede ou sai vazia a abrir e fechar o lugar, e o resto da página desliza (8/12, `Revelar`). */
+export function ShelfDeLancamentos(props: React.ComponentProps<typeof ShelfDeLancamentosDentro>) {
+  return <Revelar aberto={props.itens.length > 0}>{() => <ShelfDeLancamentosDentro {...props} />}</Revelar>;
+}
+
+function ShelfDeLancamentosDentro({ titulo, nota, itens, onOpen, onMenu }: {
   titulo: string; nota?: string;
   itens: { id: string; titulo: string; legenda: string; capa: string | null; novo: boolean }[];
   onOpen: (id: string) => void;
@@ -838,7 +849,12 @@ export function ShelfDeLancamentos({ titulo, nota, itens, onOpen, onMenu }: {
  * O clique ABRE, nao toca. Uma mistura e uma lista, e uma lista abre-se; o
  * `onPlay` fica para quem quiser tocar a coisa inteira a partir de dentro.
  */
-export function PrateleiraDeMisturas({ titulo, nota, misturas, aoAbrir, aoMenu, aoTocar, escolhido, variante }: {
+/** Chega com a rede ou sai vazia a abrir e fechar o lugar, e o resto da página desliza (8/12, `Revelar`). */
+export function PrateleiraDeMisturas(props: React.ComponentProps<typeof PrateleiraDeMisturasDentro>) {
+  return <Revelar aberto={props.misturas.length > 0}>{() => <PrateleiraDeMisturasDentro {...props} />}</Revelar>;
+}
+
+function PrateleiraDeMisturasDentro({ titulo, nota, misturas, aoAbrir, aoMenu, aoTocar, escolhido, variante }: {
   titulo: string; nota?: string;
   misturas: readonly { id: string; nome: string; faixas: Track[] }[];
   aoAbrir: (mistura: { id: string; nome: string }) => void;

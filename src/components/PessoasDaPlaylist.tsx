@@ -16,6 +16,7 @@ import { colors, radii, spacing, type } from '../theme';
 import { BottomSheet, BottomSheetScrollView } from './BottomSheet';
 import { FriendAvatar } from './FriendAvatar';
 import { Toque } from './Toque';
+import { useSemSalto } from './Revelar';
 
 type Props = {
   visible: boolean;
@@ -270,6 +271,7 @@ export function CarasDaPlaylist({ pessoas, onPress, alinhar = 'center' }: {
   alinhar?: 'center' | 'flex-start';
 }) {
   const resumo = resumoDasPessoas(pessoas);
+  useSemSalto(!!resumo);
   if (!resumo) return null;
   return (
     <Pressable

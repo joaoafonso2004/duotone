@@ -17,6 +17,7 @@ import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii } from '../theme';
 import { pedirFluidez } from '../state/fluidez';
 import { ComandoRemoto, fmtRelogio, PontoAoVivo } from './OutroAparelho';
+import { useSemSalto } from './Revelar';
 
 /**
  * O aviso de chegada do outro aparelho, no iPhone (1/11,
@@ -42,6 +43,7 @@ export function HandoffBanner() {
   useEffect(() => { saida.setValue(0); }, [session?.deviceId, aviso, saida]);
 
   // Com o Now Playing aberto o banner ficaria por baixo do overlay.
+  useSemSalto(!!session && !!aviso && !expanded);
   if (!session || !aviso || expanded) return null;
 
   // O X: desce e encolhe para onde vai ficar (a lingueta à direita, ou o mini por baixo).

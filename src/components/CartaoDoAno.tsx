@@ -15,6 +15,7 @@ import { MARGEM_DA_PAGINA, paginaDoCartao } from '../wrapped/cartaoDoAno';
 import { abrirHistoriaDoAno, useAnoNaHome, useOrigemDoAno, useSinalDoCartao } from './HistoriaDoAno';
 import type { Origem } from './PassagemDaHistoria';
 import { PlayDeMetal } from './PlayDeMetal';
+import { useSemSalto } from './Revelar';
 
 /**
  * Uma trança de faixas cromadas, como as da story (o mesmo corte de um tubo: claro em
@@ -47,6 +48,7 @@ export function FaixasDeMetal({ style, quantas = 5, grossura = 6 }: { style?: St
  */
 export function CartaoDoAno({ style }: { style?: StyleProp<ViewStyle> }) {
   const ano = useAnoNaHome((s) => s.ano);
+  useSemSalto(ano !== null);
   if (ano === null) return null;
   return <CartaoVivo key={ano} ano={ano} style={style} />;
 }

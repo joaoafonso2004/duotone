@@ -90,6 +90,7 @@ import { useSocial } from '../state/social';
 import { useShallow } from 'zustand/react/shallow';
 import { secoesVisiveis, type SecaoDaHome } from '../lib/aparencia';
 import { useAparencia } from '../state/aparencia';
+import { useSemSalto } from '../components/Revelar';
 
 /** Quantas linhas por página na primeira secção. */
 const LINHAS_NA_LISTA = 3;
@@ -317,6 +318,19 @@ export function SearchScreen() {
 
   const jaChegou = (nome: NomeDaPrateleira) => prontas.includes(nome);
   const loadingRecs = recs.estado === 'a-carregar';
+  // As prateleiras que chegam com a rede, as que saem vazias e o esqueleto que dá
+  // lugar às capas mudam a deslizar, e não aos saltos (8/12, o João: "smooth e não
+  // um snap"; components/Revelar.tsx). A chave é o que se desenha: muda, e esse
+  // desenho anima (o que nasce acende, o que sai apaga, o resto desliza).
+  const desenhoDasPrateleiras = [
+    recs.estado,
+    ...([['descobrir', descobrir], ['nuncaLancado', nuncaLancado], ['amigos', dosAmigos], ['ouvirDeNovo', listenAgain],
+      ['maisTocadas', heavyRotation], ['esquecidas', forgottenFavorites]] as const)
+      .map(([nome, lista]) => `${jaChegou(nome) ? 1 : 0}${lista.length > 0 ? 1 : 0}`),
+    misturasProntas ? 1 : 0,
+    [misturasDeEstilo, radios, generos, decadas, misturasDeArtista].map((l) => (l.length > 0 ? 1 : 0)).join(''),
+  ].join('|');
+  useSemSalto(desenhoDasPrateleiras);
   // O filtro por versão (26/9), o mesmo do PC (lib/filtroDeVersao.ts).
   const [versao, setVersao] = useState<FiltroDeVersao>('todas');
   useEffect(() => { setVersao('todas'); }, [query]);

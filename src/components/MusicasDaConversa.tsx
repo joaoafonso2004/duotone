@@ -13,6 +13,7 @@ import {
 import { PromptSheet } from './PromptSheet';
 import { colors, type } from './socialTokens';
 import type { Track } from '../types';
+import { useSemSalto } from './Revelar';
 
 const web = Platform.OS === 'web';
 
@@ -61,6 +62,7 @@ export function MusicasDaConversa({ alvo, conversa, carregadas }: {
   const [aJuntar, setAJuntar] = useState<'tocar' | 'guardar' | null>(null);
   const [paraGuardar, setParaGuardar] = useState<Track[] | null>(null);
   const [aGuardar, setAGuardar] = useState(false);
+  useSemSalto(carregadas >= MINIMO_PARA_A_BARRA);
   if (carregadas < MINIMO_PARA_A_BARRA) return null;
 
   const juntar = async (para: 'tocar' | 'guardar') => {

@@ -16,6 +16,7 @@ import { entrarPeloQuadrado } from '../state/vooDoQuadrado';
 import { colors, ESCALA_MAXIMA, HOME, radii, spacing } from '../theme';
 import type { Track } from '../types';
 import { SkeletonDaCapa } from './Skeleton';
+import { useSemSalto } from './Revelar';
 
 /** O lado das capas da primeira linha: as grandes do Spotify. */
 export const LADO_DE_HOJE = 150;
@@ -61,6 +62,7 @@ export function FeitoParaHoje({ mostrar }: { mostrar: OQueHoje }) {
   const aFazerODia = temDia && faixasDoDia.length === 0;
   const temDescobrir = mostrar.descobrir && descobrir.length > 0;
   const osLancamentos = mostrar.lancamentos ? lancamentos.slice(0, LANCAMENTOS_NA_LINHA) : [];
+  useSemSalto(!!(temDia || temDescobrir || osLancamentos.length > 0));
   if (!temDia && !temDescobrir && osLancamentos.length === 0) return null;
 
   const abrirMistura = (chave: string, capas: string[], titulo: string, fonte: RootStackParamList['Prateleira']['fonte']) =>

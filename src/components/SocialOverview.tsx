@@ -24,6 +24,7 @@ import { FriendAvatar } from './FriendAvatar';
 import { GroupAvatar } from './GroupChat';
 import { OuvirAgora } from './OuvirAgora';
 import { levantar } from './levantarAoSegurar';
+import { useSemSalto } from './Revelar';
 
 interface Props {
   friends: readonly SocialFriend[];
@@ -83,6 +84,10 @@ export function SocialOverview(props: Props) {
     .sort((a, b) => Number(b.tipo === 'amigo' && b.amigo.online) - Number(a.tipo === 'amigo' && a.amigo.online));
   const mostrarPesquisa = props.procurar ?? conversations.length >= CONVERSAS_PARA_PESQUISAR;
   const nomeDe = (id: string) => props.friends.find((f) => f.friendId === id)?.name ?? null;
+  // Uma conversa nova, um pedido, quem fica online e sobe: a lista muda a deslizar
+  // (8/12, components/Revelar.tsx). A escrever na pesquisa não: seria uma animação por letra.
+  useSemSalto(query ? 'pesquisa' : [props.pedidos ? 1 : 0, verPedidos ? 1 : 0, comConversa.map(chave).join(','),
+    semConversa.map(chave).join(','), props.loading ? 1 : 0].join('|'));
 
   const linha = (c: (typeof conversations)[number]) => {
     const grupo = c.tipo === 'grupo';

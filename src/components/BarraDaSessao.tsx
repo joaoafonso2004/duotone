@@ -9,6 +9,7 @@ import { ESCALA } from '../lib/movimento';
 import { estadoDaSessao, presentes } from '../lib/sessaoViva';
 import { useTheme } from '../state/theme';
 import { colors, radii, spacing, type } from '../theme';
+import { useSemSalto } from './Revelar';
 
 /**
  * A faixa que diz que não estás a ouvir sozinho.
@@ -83,6 +84,8 @@ export function BarraDaSessao({ aoAbrir, encostada = true, soAvisos = false }: {
     return () => clearTimeout(t);
   }, [aviso]);
 
+  // A barra chega e vai a deslizar, e o mini por baixo não salta (8/12, components/Revelar.tsx).
+  useSemSalto(sessao ? !soAvisos || !!aviso : !!acabouSemAviso);
   if (!sessao) {
     if (!acabouSemAviso) return null;
     return (

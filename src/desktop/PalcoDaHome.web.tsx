@@ -24,6 +24,7 @@ import { usePainelDoLeitor } from './estadoDoPainel.web';
 import { IconePlayPause } from './IconesDeEstado.web';
 import { COR, ESP, FONT, RAIO, TIPO } from './tokens.web';
 import { Artwork, capaDaFaixa, marcar, PlayDoCartao } from './ui.web';
+import { Revelar } from './Revelar.web';
 
 /**
  * O Palco (8/12, a Home do PC, `docs/home-pc-palco-maquete.html`, "Sim, faz" do João):
@@ -215,13 +216,13 @@ export function FeitoParaHojeDoPc({ misturaDoDia, descobrir, lancamentos, comLan
         aoAbrir={() => aoAbrirLancamento(l)} aoMenu={(e) => aoMenuDoLancamento(l, e)} />);
     }
   }
-  if (!cartoes.length) return null;
-  return <View {...marcar('bloco')} style={{ marginBottom: ESP.xxl }}>
+  // Chega com a rede a abrir o lugar, e o resto da Home desce com ele (8/12, `Revelar`).
+  return <Revelar aberto={cartoes.length > 0}>{() => <View {...marcar('bloco')} style={{ marginBottom: ESP.xxl }}>
     <Text accessibilityRole="header" style={estilos.tituloDaSeccao}>Made for you today</Text>
     <View style={estilos.linhaDeHoje} onLayout={(e) => { const w = e.nativeEvent.layout.width; setLargura((a) => (Math.abs(a - w) > 1 ? w : a)); }}>
       {cartoes.slice(0, colunas)}
     </View>
-  </View>;
+  </View>}</Revelar>;
 }
 
 function CartaoDeHoje({ lado, rotulo, nome, legenda, capas, aoTocar, aoAbrir, aoMenu }: {

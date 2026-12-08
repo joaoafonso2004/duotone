@@ -5,6 +5,7 @@ import { souAdministrador, versoesDaAppDe, type VersaoDaApp } from '../api/paine
 import { haQuantoTempo } from '../lib/social';
 import { useAuth } from '../state/auth';
 import { colors } from '../theme';
+import { useSemSalto } from './Revelar';
 
 /** O nome da plataforma como se diz: o PC é a app do Windows ('web' no `Platform.OS`). */
 export function nomeDaPlataforma(plataforma: string): string {
@@ -37,6 +38,7 @@ export function VersoesDaApp({ userId }: { userId: string }) {
       .catch(() => {});
     return () => { vivo = false; };
   }, [eu, userId]);
+  useSemSalto(!!versoes?.length);
   if (!versoes?.length) return null;
   const ordenadas = [...versoes].sort((a, b) => (ORDEM[a.plataforma] ?? 9) - (ORDEM[b.plataforma] ?? 9)
     || a.plataforma.localeCompare(b.plataforma));

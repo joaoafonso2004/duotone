@@ -56,20 +56,15 @@ caso('a linha abre a folha do amigo, os auscultadores seguem-no, segurar abre o 
 caso('só roda com a Home à frente e a app aberta; sai enquanto se segue alguém', () => {
   const c = ler('src/components/AmigosNaHome.tsx');
   assert.match(c, /const roda = aVista && focada && ativa && quantos > 1 && !aSeguir;/);
-  assert.match(c, /const faixaAgora = amigo && !aSeguir \? musicaDoAmigo\(amigo\) : null;/);
+  assert.match(c, /const faixa = amigo && !aSeguir \? musicaDoAmigo\(amigo\) : null;/);
   assert.doesNotMatch(c, /jamsDosAmigos\(\)\.then/, 'os Jams só se leem no toque dos auscultadores');
   assert.doesNotMatch(c, /Animated\.parallel/);
   assert.match(c, /pedirFluidez\(TROCA_MS \+ 150\)/, 'a troca a 120 Hz');
 });
-caso('chega e vai sem salto (8/12): a altura abre, e ao sair desenha-se o último à vista', () => {
+caso('chega e vai sem salto (8/12): acende e a Home desce com ela, e ao sair apaga', () => {
   const c = ler('src/components/AmigosNaHome.tsx');
-  assert.match(c, /create: \{ type: LayoutAnimation\.Types\.easeOut, property: LayoutAnimation\.Properties\.opacity \}/);
-  assert.match(c, /delete: \{ type: LayoutAnimation\.Types\.easeOut, property: LayoutAnimation\.Properties\.opacity \}/);
-  // O configureNext vem antes do commit que muda a altura, e só sem Reduce Motion.
-  assert.match(c, /if \(aparece === mostrar\) return;\n\s+if \(!reduzido\) \{\n\s+pedirFluidez\(APARECER_MS \+ 150\);\n\s+LayoutAnimation\.configureNext\(APARECER_E_SUMIR\);\n\s+\}\n\s+setMostrar\(aparece\);/);
-  assert.match(c, /if \(amigo && faixaAgora\) ultimo\.current = \{ amigo, faixa: faixaAgora \};/);
-  assert.match(c, /if \(!mostrar \|\| !ultimo\.current\) return null;/);
-  assert.match(c, /= aparece \? \{ amigo: amigo!, faixa: faixaAgora! \} : ultimo\.current;/);
+  // A peça comum (components/Revelar.tsx): o commit que a muda vem com o configureNext.
+  assert.match(c, /useSemSalto\(!!faixa\);\n\s+if \(!amigo \|\| !faixa\) return null;/);
 });
 caso('as frases em francês', () => {
   const fr = ler('src/i18n/fr.ts');

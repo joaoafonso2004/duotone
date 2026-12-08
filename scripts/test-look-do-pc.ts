@@ -24,7 +24,7 @@ const PALCO = ler('src/desktop/PalcoDaHome.web.tsx');
 console.log('\na entrada por blocos');
 caso('as prateleiras e a primeira linha da Home (o "Made for you today" do Palco, 8/12) são blocos', () => {
   assert.equal((UI.match(/return <View \{\.\.\.marcar\('bloco'\)\} style=\{\{ marginBottom: ESP\.xxl \}\}>/g) ?? []).length, 4, 'as quatro prateleiras');
-  assert.match(PALCO, /return <View \{\.\.\.marcar\('bloco'\)\} style=\{\{ marginBottom: ESP\.xxl \}\}>\n\s+<Text accessibilityRole="header" style=\{estilos\.tituloDaSeccao\}>Made for you today<\/Text>/);
+  assert.match(PALCO, /return <Revelar aberto=\{cartoes\.length > 0\}>\{\(\) => <View \{\.\.\.marcar\('bloco'\)\} style=\{\{ marginBottom: ESP\.xxl \}\}>\n\s+<Text accessibilityRole="header" style=\{estilos\.tituloDaSeccao\}>Made for you today<\/Text>/);
 });
 caso('cada bloco entra a subir e a acender, um a seguir ao outro (só opacidade e transform)', () => {
   assert.match(CASCA, /@keyframes dt-bloco\{ from\{ opacity: 0; transform: translateY\(16px\); \} to\{ opacity: 1; transform: none; \} \}/);

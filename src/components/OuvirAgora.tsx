@@ -14,6 +14,7 @@ import { useTheme } from '../state/theme';
 import { colors, radii, spacing } from '../theme';
 import { AmigosAOuvir } from './AmigosAOuvir';
 import { Toque } from './Toque';
+import { useSemSalto } from './Revelar';
 
 /**
  * O topo do Social: a MESMA fila da Home (`AmigosAOuvir`, 11/10, a pedido do
@@ -50,6 +51,7 @@ function JamsDosAmigos({ amigos }: { amigos: readonly SocialFriend[] }) {
     return () => { vivo = false; };
   }, [quantos]);
   const comJam = amigos.filter((a) => jams.has(a.friendId));
+  useSemSalto(comJam.length > 0);
   if (!comJam.length) return null;
   const corDoTexto = textoSobre(tema.color);
   return (

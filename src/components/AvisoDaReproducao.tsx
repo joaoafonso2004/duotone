@@ -9,6 +9,7 @@ import { useNotifications } from '../state/notifications';
 import { useSaudeDaReproducao } from '../state/saudeDaReproducao';
 import { useTheme } from '../state/theme';
 import { colors } from '../theme';
+import { useSemSalto } from './Revelar';
 
 const TITULO = 'Music will stop when the screen locks';
 const CORPO = 'Streaming is blocked on this network right now. Downloaded songs still play normally.';
@@ -39,6 +40,7 @@ export function AvisoDaReproducao() {
     if (visivel) AccessibilityInfo.announceForAccessibility(`${TITULO}. ${CORPO}`);
   }, [visivel]);
 
+  useSemSalto(!!visivel);
   if (!visivel) return null;
 
   const cartao = (

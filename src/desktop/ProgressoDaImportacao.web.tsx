@@ -8,6 +8,7 @@ import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { PesquisaNaLinha } from './PesquisaNaLinha.web';
 import { COR, ESP, ESTADO, RAIO, TIPO } from './tokens.web';
 import { Dialog } from './ui.web';
+import { Revelar } from './Revelar.web';
 
 const { createPortal } = require('react-dom') as { createPortal: (filho: React.ReactNode, onde: Element) => React.ReactElement };
 
@@ -22,6 +23,11 @@ const FEITA_MS = 8000;
 export function ProgressoDaImportacao() {
   const lista = useImportacoes((s) => s.lista);
   const imp = importacaoEmDestaque(lista);
+  // A linha entra e sai a abrir e fechar o lugar, e o que está por baixo não salta (8/12, `Revelar`).
+  return <Revelar aberto={!!imp}>{() => <CartaoDaImportacao imp={imp!} lista={lista} />}</Revelar>;
+}
+
+function CartaoDaImportacao({ imp, lista }: { imp: Importacao; lista: readonly Importacao[] }) {
   const [verFaltas, setVerFaltas] = useState(false);
   const acabou = imp?.estado === 'feita' || imp?.estado === 'falhou';
   const faltaram = imp?.resultado?.faltaram ?? [];
@@ -32,7 +38,6 @@ export function ProgressoDaImportacao() {
   }, [imp?.id, acabou, faltaram.length]);
   // A última encontrada à mão fecha a lista: já não há nada para mostrar.
   useEffect(() => { if (verFaltas && !faltaram.length) setVerFaltas(false); }, [verFaltas, faltaram.length]);
-  if (!imp) return null;
   const { titulo, linha, fracao } = frasesDaImportacao(imp, lista.filter((i) => i.estado === 'na-fila').length);
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={`${titulo}. ${linha}`}

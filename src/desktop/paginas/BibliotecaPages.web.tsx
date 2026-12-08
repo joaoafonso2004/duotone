@@ -86,6 +86,7 @@ import { alternarAlbumGuardado, carregarAlbunsGuardados, useAlbunsGuardados } fr
 import { grelhaQueEnche } from '../../lib/grelhaDeCartoes';
 import { FRASES_DOS_ESTADOS } from '../../lib/frasesDosEstados';
 import { removerDasGostadas } from '../acoesDasEscolhidas.web';
+import { Revelar } from '../Revelar.web';
 /** As prateleiras menos usadas ficam atrás de um botão, e a escolha fica entre visitas (30/10). */
 let outrasPrateleirasAbertas = false;
 /** A ficha da Home (8/12, o Palco): entre visitas, como o botão das outras. */
@@ -312,7 +313,9 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
           {!soNovo ? <FeitoParaHojeDoPc misturaDoDia={misturaDoDiaFaixas} descobrir={descobrir} lancamentos={lancamentos} comLancamentos={tudo}
             aoAbrirLancamento={abrirLancamento} aoMenuDoLancamento={menuDoLancamentoAqui} /> : null}
           {tudo ? <VoltarAOuvir /> : null}
-          {temRecomendacoes(recs) ? <>
+          {/* As recomendações chegam a abrir o lugar, e o "Preparing…" fecha-se ao mesmo
+              tempo (8/12, `Revelar`): antes trocava-se uma coisa pela outra num fotograma. */}
+          <Revelar aberto={temRecomendacoes(recs)}>{() => <>
           {/* Os novos lançamentos dos teus artistas (10/10, state/novosLancamentos.ts):
               em New, todos; no All os primeiros estão no "Made for you today". */}
           {soNovo ? <ShelfDeLancamentos titulo="New releases" nota="from the artists you listen to"
@@ -350,13 +353,12 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
             <Text numberOfLines={1} style={styles.maisPrateleirasTexto}>{outras ? 'Show fewer shelves' : outrasPrateleiras.texto}</Text>
             <Ionicons name={outras ? 'chevron-up' : 'chevron-down'} size={14} color={COR.textoMedio} />
           </Pressable> : null}
-          </>
-          : misturaDoDiaFaixas.length ? null
-          : <Empty icon={recsCarregadas ? 'search-outline' : 'sparkles-outline'}
+          </>}</Revelar>
+          <Revelar aberto={!temRecomendacoes(recs) && !misturaDoDiaFaixas.length}>{() => <Empty icon={recsCarregadas ? 'search-outline' : 'sparkles-outline'}
             title={recsCarregadas ? 'Nothing to recommend yet' : 'Preparing recommendations…'}
             body={recsCarregadas
               ? hasFeedback?'No suggestions match your current preferences. Review them in Settings → Recommendations, or search for music above.':'Listen to a few tracks and this page will learn what you enjoy. Until then, search for any song above.'
-              : 'One moment.'} />}
+              : 'One moment.'} />}</Revelar>
         </>}
     </ContentScroll>
     {/* O topo: as fichas (ou, a pesquisar, Songs · Artists · Albums · Playlists) e a

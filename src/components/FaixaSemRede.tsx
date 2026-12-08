@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../state/auth';
 import { useConnectivity } from '../state/connectivity';
+import { useSemSalto } from './Revelar';
 
 /**
  * "No internet connection" no topo (10/11, feedback de um utilizador no comboio:
@@ -18,6 +19,7 @@ export function FaixaSemRede() {
   const offline = useConnectivity((s) => s.offline);
   const comSessao = useAuth((s) => !!s.session);
   const insets = useSafeAreaInsets();
+  useSemSalto(offline && comSessao);
   if (!offline || !comSessao) return null;
   return (
     <View pointerEvents="none" style={[styles.host, { top: insets.top + 4 }]}>

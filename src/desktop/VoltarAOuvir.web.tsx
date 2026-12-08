@@ -9,6 +9,7 @@ import { usePlaylists } from '../state/playlists';
 import { useRecentes } from '../state/recentes';
 import { useDestinos } from '../navigation/destinos';
 import { COR, ESP, RAIO, TIPO } from './tokens.web';
+import { Revelar } from './Revelar.web';
 
 /**
  * O "Jump back in" no topo da página principal do PC (5/10, auditoria de
@@ -33,8 +34,9 @@ export function VoltarAOuvir() {
   const [largura, setLargura] = useState(0);
   const { colunas } = grelhaQueEnche(largura, LARGURA_MINIMA, ESP.sm, { maxColunas: 3 });
   const larguraDeCada = `calc((100% - ${ESP.sm * (colunas - 1)}px) / ${colunas})`;
-  if (visiveis.length < 2) return null;
+  // Chega a abrir o lugar, e o resto desce com ele (8/12, `Revelar`).
   return (
+    <Revelar aberto={visiveis.length >= 2}>{() => (
     <View style={estilos.bloco}>
       <Text accessibilityRole="header" style={estilos.titulo}>Jump back in</Text>
       <View style={estilos.grelha}
@@ -53,6 +55,7 @@ export function VoltarAOuvir() {
         ))}
       </View>
     </View>
+    )}</Revelar>
   );
 }
 

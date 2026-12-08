@@ -12,6 +12,7 @@ import { useTheme } from '../state/theme';
 import { colors, spacing, type } from '../theme';
 import { BottomSheet } from './BottomSheet';
 import { PesquisaNaLinha } from './PesquisaNaLinha';
+import { useSemSalto } from './Revelar';
 
 /** Quanto tempo o "já está" fica à vista antes de sair sozinho. */
 const FEITA_MS = 8000;
@@ -42,6 +43,7 @@ export function ProgressoDaImportacao() {
   // A última encontrada à mão fecha a lista: já não há nada para mostrar.
   useEffect(() => { if (verFaltas && !faltaram.length) setVerFaltas(false); }, [verFaltas, faltaram.length]);
 
+  useSemSalto(!!imp && !haAvisoSocial);
   if (!imp || haAvisoSocial) return null;
   const { titulo, linha, fracao } = frasesDaImportacao(imp, lista.filter((i) => i.estado === 'na-fila').length);
 

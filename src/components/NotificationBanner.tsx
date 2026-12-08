@@ -7,6 +7,7 @@ import { useNotifications } from '../state/notifications';
 import { useTheme } from '../state/theme';
 import type { NotificationTarget } from '../lib/inAppNotifications';
 import { FriendAvatar } from './FriendAvatar';
+import { useSemSalto } from './Revelar';
 
 export function NotificationBanner({onOpen}: {onOpen: (target: NotificationTarget) => void}) {
   const item = useNotifications(s => s.banners[0]);
@@ -24,6 +25,7 @@ export function NotificationBanner({onOpen}: {onOpen: (target: NotificationTarge
     }).catch(() => { if (alive) timer=setTimeout(() => useNotifications.getState().dismiss(item.id),6000); });
     return () => { alive=false; clearTimeout(timer); };
   }, [item]);
+  useSemSalto(!!item);
   if (!item) return null;
   const open = () => { useNotifications.getState().dismiss(item.id); onOpen(item.target); };
   const banner = <View pointerEvents="box-none" style={[styles.host,{top:insets.top+8},Platform.OS === 'web' && styles.desktopHost]}>

@@ -7,6 +7,7 @@ import { useRecomendacoes } from '../state/recomendacoes';
 import type { Track } from '../types';
 import { Artwork, Button } from './ui.web';
 import { COR, ESP, FONT, TIPO } from './tokens.web';
+import { Revelar } from './Revelar.web';
 
 /**
  * "Add something that fits" no fim de uma playlist (30/10; o João disse que sim,
@@ -24,13 +25,13 @@ export function SugestoesDaPlaylist({ faixas, aoJuntar }: { faixas: readonly Tra
   const esquecidas = useRecomendacoes((s) => s.esquecidas);
   const [aJuntar, setAJuntar] = useState<string | null>(null);
   const sugestoes = useMemo(() => sugestoesParaAPlaylist(faixas, [descobrir, flow, esquecidas]), [faixas, descobrir, flow, esquecidas]);
-  if (!sugestoes.length) return null;
   const juntar = async (t: Track) => {
     if (aJuntar) return;
     setAJuntar(trackKey(t));
     try { await aoJuntar(t); } finally { setAJuntar(null); }
   };
-  return <View style={estilos.seccao} accessibilityRole={'region' as any} accessibilityLabel="Suggested for this playlist">
+  // Chegam a abrir o lugar, e a última juntada fecha-o (8/12, `Revelar`).
+  return <Revelar aberto={sugestoes.length > 0}>{() => <View style={estilos.seccao} accessibilityRole={'region' as any} accessibilityLabel="Suggested for this playlist">
     <Text style={estilos.etiqueta}>SUGGESTED FOR THIS PLAYLIST</Text>
     <Text accessibilityRole="header" style={estilos.titulo}>Add something that fits</Text>
     {sugestoes.map((t) => {
@@ -44,7 +45,7 @@ export function SugestoesDaPlaylist({ faixas, aoJuntar }: { faixas: readonly Tra
         <Button secondary icon="add" ocupado={aJuntar === chave} disabled={!!aJuntar && aJuntar !== chave} onPress={() => void juntar(t)}>Add</Button>
       </View>;
     })}
-  </View>;
+  </View>}</Revelar>;
 }
 
 const estilos = StyleSheet.create({
