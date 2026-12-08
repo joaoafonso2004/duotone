@@ -2946,7 +2946,7 @@ const CapaDoLeitor = React.memo(function CapaDoLeitor({
               <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: escurecerCapa }]} />
             </Animated.View>
             <DuploToqueParaGostar aoGostar={aoGostar} />
-          </> : <>{artSource?<DiscoDaOcultacao passagem={ocultacao} capa={artSource}><CapaComTransicao uri={artSource} onError={onArtError} /></DiscoDaOcultacao>:<View style={StyleSheet.absoluteFill} />}<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: escurecerCapa }]} />{!capaFlutuante && !capaInteira && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.arestaDaCapa]} />}<DuploToqueParaGostar aoGostar={aoGostar} /></>} pose3D={pose3D} />
+          </> : <>{artSource?<DiscoDaOcultacao passagem={ocultacao} capa={artSource}><CapaComTransicao uri={artSource} onError={onArtError} /></DiscoDaOcultacao>:<View style={StyleSheet.absoluteFill} />}<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: escurecerCapa }]} /><DuploToqueParaGostar aoGostar={aoGostar} /></>} pose3D={pose3D} />
         </CapaComLuas>
       )}
     </CapaFlutuante3D>
@@ -3104,13 +3104,6 @@ const styles = StyleSheet.create({
     shadowRadius: 22,
     shadowOffset: { width: 0, height: 10 },
     elevation: 10,
-  },
-  // O fio claro é só da capa plana (Simple). Na caixa 3D desenhava uma linha
-  // branca à volta da face, que se lia como arestas esbranquiçadas (14/9).
-  arestaDaCapa: {
-    borderRadius: RAIO_DA_CAPA,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.13)',
   },
   artworkWrap: {
     alignItems: 'center',

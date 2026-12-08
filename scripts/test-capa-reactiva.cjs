@@ -160,8 +160,13 @@ async function run() {
   assert.ok(lateral, 'a lateral existe');
   assert.match(lateral[0], /recuoDasLaterais/, 'as laterais ficam para dentro da face');
   assert.ok(c.recuoDasLaterais > 0 && c.recuoDasLaterais <= 1.5, 'o recuo é de uma fração de ponto');
-  assert.match(player, /\{!capaFlutuante && !capaInteira && <View pointerEvents="none" style=\{\[StyleSheet\.absoluteFill, styles\.arestaDaCapa\]\} \/>\}/,
-    'o fio claro da capa só existe na capa plana com cantos (a "Full" não os tem, 10/10)');
+  // O fio claro da capa plana saiu (8/12, o João: "as capas tem uma outline... não
+  // gosto"), e a face da capa plana já não tem fundo a espreitar no rebordo.
+  assert.doesNotMatch(player, /arestaDaCapa/, 'a capa plana sem o fio à volta');
+  assert.match(cubo, /const semFundoNaCapaPlana=!pose3D&&!!artwork;/, 'sem o fundo escuro da face por trás da capa plana');
+  assert.match(cubo, /\(frenteTransparente\|\|semFundoNaCapaPlana\)&&styles\.semFundo/);
+  const glitch = fs.readFileSync(path.join(root, 'src/desktop/glitch/GlitchArtwork.web.tsx'), 'utf8');
+  assert.match(glitch, /backgroundColor: uri && chegou === uri \? 'transparent' : COR\.elevado,/, 'no PC, o fundo só enquanto a capa não chega');
   assert.equal(regra.interpretarEstiloDaCapa('full', 'off'), 'full', 'a capa a toda a largura guarda-se');
   assert.equal(regra.interpretarEstiloDaCapa('poster', 'off'), 'poster', 'o Poster guarda-se (16/11)');
   assert.match(cubo, /shouldRasterizeIOS/, 'o que é estático na caixa é rasterizado');

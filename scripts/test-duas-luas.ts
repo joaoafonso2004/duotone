@@ -167,8 +167,8 @@ caso('o anel forte cai no primeiro tempo forte, e a pausa pára as luas', () => 
 caso('a capa nova só devolve o lugar ao cubo depois de a fila avançar, ou de esperar por ela', () => {
   assert.match(luasIos, /setTimeout\(\(\) => apagar\(LUAS\.apagarMs\), filaAvancou \? LUAS\.entregaMs : LUAS\.esperaPelaFilaMs\);/);
 });
-caso('a legenda não empurra o título: fica por cima dos pontos, escondidos', () => {
-  assert.match(leitor, /!!legendaDaPassagem && styles\.pontoEscondido,/);
+caso('a legenda não empurra o título: fica no lugar por baixo da capa (os pontos saíram a 8/12)', () => {
+  assert.doesNotMatch(leitor, /pontoEscondido/);
   assert.match(leitor, /\{legendaDaPassagem \? <LegendaDaPassagem texto=\{legendaDaPassagem\} \/> : null\}/);
   assert.match(luasIos, /legenda: \{\n\s+position: 'absolute'/);
   assert.match(luasIos, /fontVariant: \['tabular-nums'\]/);

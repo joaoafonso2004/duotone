@@ -120,6 +120,8 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
   const aoDesenharRef = useRef(aoDesenhar);
   aoDesenharRef.current = aoDesenhar;
   const [falhou, setFalhou] = useState(false);
+  /** A capa que já se desenhou: daí em diante a moldura fica sem fundo (ver `moldura`). */
+  const [chegou, setChegou] = useState<string | null>(null);
   const [poucoMovimento, setPoucoMovimento] = useState(preferePoucoMovimento);
   // O tamanho muda sem refazer o renderer (30/11, o João: "quando redimensiono
   // a janela, a capa pisca preta"). O `lado` estava na `key` do canvas e nas
@@ -275,7 +277,9 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
     height: lado,
     borderRadius: raio,
     overflow: 'hidden' as const,
-    backgroundColor: COR.elevado,
+    // O fundo só enquanto a capa não chega (8/12, o João: "as capas tem uma outline...
+    // não gosto"): por baixo dela, espreitava no rebordo arredondado, uma orla escura.
+    backgroundColor: uri && chegou === uri ? 'transparent' : COR.elevado,
   };
 
   if (!uri) {
@@ -290,15 +294,16 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
   // o lado do recorte a preencher a moldura e as margens saem por fora do
   // `overflow: hidden`. Enquanto a medicao nao chegar fica o `cover` de antes.
   const escala = recorte ? lado / recorte.lado : 0;
+  const aoChegar = () => { if (chegou !== uri) setChegou(uri); };
   const capa = recorte
-    ? <Image source={{ uri }} style={{
+    ? <Image source={{ uri }} onLoad={aoChegar} style={{
         position: 'absolute',
         width: recorte.largura * escala,
         height: recorte.altura * escala,
         left: -recorte.x * escala,
         top: -recorte.y * escala,
       }} />
-    : <Image source={{ uri }} style={{ position: 'absolute', width: lado, height: lado }} />;
+    : <Image source={{ uri }} onLoad={aoChegar} style={{ position: 'absolute', width: lado, height: lado }} />;
 
   // A capa fica SEMPRE por baixo, com ou sem canvas. Vale para o modo
   // "off" das Definicoes e para a queda por falta de WebGL ou de CORS, e

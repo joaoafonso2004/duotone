@@ -294,6 +294,11 @@ export function ArtworkLyricsCube({track,size,artwork,front,showLyrics,onChange,
   // nó animado novo é religar o grafo do motor nativo das seis faces no
   // instante do skip, em cima do recuo.
   const m=pose3D?.montagem??null;
+  // A capa plana (Simple no iPhone, sem a "3D cover" no PC) sem fundo por trás
+  // (8/12, o João: "as capas tem uma outline... não gosto"): o fundo escuro da face
+  // espreitava no rebordo arredondado, uma orla fina à volta da capa. Sem capa,
+  // fica o fundo.
+  const semFundoNaCapaPlana=!pose3D&&!!artwork;
   const nos=useMemo(()=>{
     const radius=size/2;
     const rotation=progress.interpolate({inputRange:[0,1],outputRange:['0deg',`${-direction*90}deg`]});
@@ -348,7 +353,7 @@ export function ArtworkLyricsCube({track,size,artwork,front,showLyrics,onChange,
     {m?<Animated.View pointerEvents="none" style={[styles.espera,{transform:transformDaFace}]}>
       <Animated.View style={[styles.luz,{opacity:m.luz.opacidade,transform:nos.luz}]} />
     </Animated.View>:null}
-    <Animated.View pointerEvents="none" aria-hidden={showLyrics} accessibilityElementsHidden={showLyrics} importantForAccessibility={showLyrics?'no-hide-descendants':'auto'} style={[styles.face,{borderRadius:raio},frenteTransparente&&styles.semFundo,frontStyle3D??frontStyle]}>
+    <Animated.View pointerEvents="none" aria-hidden={showLyrics} accessibilityElementsHidden={showLyrics} importantForAccessibility={showLyrics?'no-hide-descendants':'auto'} style={[styles.face,{borderRadius:raio},(frenteTransparente||semFundoNaCapaPlana)&&styles.semFundo,frontStyle3D??frontStyle]}>
       {front}
       {frenteTransparente?null:<Animated.View style={[StyleSheet.absoluteFill,{backgroundColor:'#000',opacity:nos.veuDaFrente}]} />}
     </Animated.View>
