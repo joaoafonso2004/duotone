@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { capaQuadradaGrande } from '../src/lib/capaGrande.ts';
 import {
-  ABAS_DO_FEED, acabouPorSi, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS,
+  ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS,
   posicaoDoRefraoMs, textoDaContagem, variar,
 } from '../src/lib/feedDescobrir.ts';
 import { FICHAS_DA_BIBLIOTECA } from '../src/lib/fichasDaBiblioteca.ts';
@@ -152,25 +152,59 @@ caso('o verso da letra só do lrclib: nenhum pedido ao YouTube por carta', () =>
   const ecra = ler('src/screens/DescobrirScreen.tsx');
   assert.match(ecra, /await fetchLyrics\(id\.title, id\.artist, t\.durationSeconds \?\? undefined\);/, 'sem o videoId não vai ao YouTube Music');
   assert.match(ecra, /if \(!aFrente \|\| !faixa \|\| !k \|\| letrasDasCartas\.has\(k\)\) return;/, 'só da carta à frente');
-  assert.match(ecra, /const ALTURA_DO_VERSO = 46;/, 'o lugar fica, com ou sem letra');
+  assert.match(ecra, /const ALTURA_DO_VERSO = 50;/, 'o lugar fica, com ou sem letra');
 });
-caso('o desenho da maquete (variante A): o trilho ao lado da capa, a pílula, o verso, a contagem e o botão largo', () => {
+caso('o cartão (variante C): a capa da largura do cartão, a pílula em cima dela, o nome, o refrão, o verso e os botões em baixo', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
-  const capa = ecra.indexOf('style={[styles.capa, { width: lado, height: lado }]}');
-  const trilho = ecra.indexOf('<View style={[styles.trilho, { gap: folgaDoTrilho }]}>');
-  const porque = ecra.indexOf('<View style={styles.porque}>');
+  const capa = ecra.indexOf('<DissolverEmBaixo desde={0.7}>');
+  const porque = ecra.indexOf("style={[styles.porque, { maxWidth: largura - 28 }]}");
+  const titulo = ecra.indexOf('style={styles.titulo}');
+  const refrao = ecra.indexOf('<View style={styles.linhaDoRefrao}>');
   const verso = ecra.indexOf('<Verso faixa={faixa}');
-  const refrao = ecra.indexOf('<View style={styles.refrao}>');
-  const inteira = ecra.indexOf('Play the whole song</Text>');
-  const dica = ecra.indexOf('Swipe up for the next one</Text>');
-  assert.ok(capa > 0 && capa < trilho && trilho < porque && porque < verso && verso < refrao && refrao < inteira && inteira < dica, 'a ordem da maquete');
-  assert.match(ecra, /largura - MARGEM - TRILHO - MARGEM_DO_TRILHO - 8,/, 'a capa deixa o trilho ao lado (290 num ecrã de 393)');
-  assert.match(ecra, /<Contagem ate=\{ate\} aPreparar=\{aFrente && minha && ate == null\} \/>/);
-  assert.match(ecra, /<DiscoDePlay lado=\{30\} \/>/, 'o play do botão segue o "Play button" do Customise');
-  assert.doesNotMatch(ecra, /\{primeira \? <Text/, 'a dica em todas, como na maquete');
+  const botoes = ecra.indexOf('<View style={styles.botoes}>');
+  const inteira = ecra.indexOf('>Play song</Text>');
+  assert.ok(capa > 0 && capa < porque && porque < titulo && titulo < refrao && refrao < verso && verso < botoes && botoes < inteira, 'a ordem da maquete');
+  assert.match(ecra, /const PROPORCAO_DA_CAPA = 352 \/ 365;/, 'a capa da maquete: 365 × 352');
+  assert.match(ecra, /<DiscoDePlay lado=\{38\} \/>/, 'o play do botão segue o "Play button" do Customise');
+  assert.match(ecra, /accessibilityLabel="Play the whole song"/);
+  assert.doesNotMatch(ecra, /Swipe up for the next one/, 'o cartão de trás já diz que há mais');
+  assert.doesNotMatch(ecra, /pagingEnabled|FlatList/, 'uma pilha, e não uma lista que rola');
+  assert.match(ecra, /depois = linhas\[e\.indice \+ 1\]\?\.text \|\| null;/, 'o verso que vem, apagado por baixo');
+  assert.match(ler('src/i18n/fr.ts'), /"Play song": "/);
 });
-
-console.log('\n8/12, depois do print do Discover');
+caso('a pilha: o de trás espreita, o da frente sai por cima, e o dedo na horizontal é do pager', () => {
+  // Para cima, o seguinte; para baixo, o anterior; nas pontas fica.
+  assert.equal(cartaoDepoisDoGesto(0, 5, -200, 0, 700), 1);
+  assert.equal(cartaoDepoisDoGesto(2, 5, 200, 0, 700), 1);
+  assert.equal(cartaoDepoisDoGesto(2, 5, -60, 0, 700), 2, 'pouco caminho e devagar: volta');
+  assert.equal(cartaoDepoisDoGesto(2, 5, -40, -900, 700), 3, 'um empurrão rápido chega');
+  assert.equal(cartaoDepoisDoGesto(2, 5, 30, -900, 700), 2, 'a velocidade só conta no sentido em que o dedo andou');
+  assert.equal(cartaoDepoisDoGesto(4, 5, -400, -2000, 700), 4, 'o último não tem seguinte');
+  assert.equal(cartaoDepoisDoGesto(0, 5, 400, 2000, 700), 0, 'o primeiro não tem anterior');
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /activeOffsetY=\{\[-10, 10\]\} failOffsetX=\{\[-14, 14\]\}/, 'na horizontal falha, e os separadores deslizam');
+  // Cada cartão só pela distância à frente: trocar o da frente não mexe no ecrã.
+  assert.match(ecra, /const rel = Animated\.subtract\(pos, k\);/);
+  assert.match(ecra, /base\.setValue\(alvo\);\n\s+arrasto\.setValue\(0\);/);
+  assert.match(ecra, /if \(g !== geracao\.current\) return;/, 'o fim de uma passagem interrompida não mexe na pilha');
+  assert.match(ecra, /seguinte\.current = \(\) => mudarPara\(indice \+ 1\);/, 'no fim dos 15 s passa como num gesto');
+  assert.match(ecra, /accessibilityElementsHidden=\{!naFrenteDaPilha\}/, 'o VoiceOver só lê o da frente');
+  assert.match(ecra, /\{ name: 'seguinte', label: 'Next track' \}, \{ name: 'anterior', label: 'Previous track' \}/, 'e passa pelas ações');
+});
+caso('a luz dá a volta ao cartão nos 15 s, feita de Views (sem react-native-svg)', () => {
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /<LuzDaVolta largura=\{largura\} altura=\{altura\} progresso=\{enche\} \/>/);
+  assert.doesNotMatch(ecra, /from 'react-native-svg'/, 'um módulo nativo novo pedia outra build');
+  assert.match(ecra, /const comprimentos = \[deitado, arco, em_pe, arco, deitado, arco, em_pe, arco\];/, 'a ordem da maquete, no sentido dos ponteiros');
+  assert.match(ecra, /Animated\.timing\(enche, \{ toValue: 1, duration: falta, easing: Easing\.linear, useNativeDriver: true \}\)/, 'por um prazo absoluto, no driver nativo');
+});
+caso('dois toques na capa só guardam, com o coração; um toque espera a janela do duplo', () => {
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /if \(!deveGuardar\(useSaved\.getState\(\)\.keys\.has\(savedKey\(f\)\)\)\) \{ hapticImpact\(\); return; \}/, 'já guardada: nada sai');
+  assert.match(ecra, /useSaved\.getState\(\)\.markSaved\(f, true\);\n\s+void saveToLibrary\(f\)/);
+  assert.match(ecra, /umToque\.current = setTimeout\(\(\) => \{ umToque\.current = null; aoTocarNaCapa\(\); \}, JANELA_DO_DUPLO_TOQUE_MS\);/);
+  assert.match(ecra, /const estiloDoCoracao = reduzido/, 'com Reduce Motion, só a aparecer e a sumir');
+});
 caso('Friends: quem ouve agora primeiro, e depois o que os amigos tocaram, a alternar entre eles', () => {
   const m = { source: 'youtube' as const, sourceId: 'agora', title: 'Agora', artist: 'X', artworkUrl: null, durationSeconds: 200 };
   const o = (friendId: string, nomeDele: string, id: string, quando: number) => ({ friendId, nome: nomeDele, quando, faixa: t(id) });

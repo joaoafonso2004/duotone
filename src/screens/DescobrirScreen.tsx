@@ -4,37 +4,43 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  ActivityIndicator, Animated, AppState, Easing, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View,
-  type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent,
+  ActivityIndicator, Animated, AppState, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View,
+  type AccessibilityActionEvent, type GestureResponderEvent, type LayoutChangeEvent,
 } from 'react-native';
+import { PanGestureHandler, State, type PanGestureHandlerStateChangeEvent } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { saveToLibrary } from '../api/library';
 import { fetchLyrics } from '../api/lyrics';
 import { AddToPlaylistSheet } from '../components/AddToPlaylistSheet';
+import { DissolverEmBaixo } from '../components/DissolverEmBaixo';
 import { EmptyState } from '../components/EmptyState';
 import { FriendAvatar } from '../components/FriendAvatar';
 import { DiscoDePlay } from '../components/PlayDeMetal';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { musicaDoAmigo } from '../lib/amigosNaLateral';
 import { artistaPrincipal, chaveDeArtista, displayArtist, tituloDaFaixa } from '../lib/artistName';
-import { avisarFeito } from '../lib/avisoDeRemocao';
+import { avisarErro, avisarFeito } from '../lib/avisoDeRemocao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { capaQuadradaGrande } from '../lib/capaGrande';
 import { contextoDaPrateleira } from '../lib/contextoDaDescoberta';
+import { deveGuardar, duploToque, JANELA_DO_DUPLO_TOQUE_MS } from '../lib/duploToque';
 import {
-  ABAS_DO_FEED, acabouPorSi, cartasDoNovo, cartasDosAmigos, cartasParaTi, faixaDaCarta, posicaoDoRefraoMs, textoDaContagem,
-  type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
+  ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, faixaDaCarta, posicaoDoRefraoMs,
+  textoDaContagem, type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
 } from '../lib/feedDescobrir';
 import { alternarGuardada } from '../lib/guardarFaixa';
-import { hapticSelection } from '../lib/haptics';
+import { hapticImpact, hapticSelection } from '../lib/haptics';
 import { estadoDaLetraSobACapa } from '../lib/letraSobACapa';
 import { lyricsIdentity } from '../lib/lyricsMatch';
 import type { LyricLine } from '../lib/lyricsParser';
+import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { PRE_ESCUTA_S } from '../lib/refrao';
 import { useDestinos } from '../navigation/destinos';
 import { generoDaFaixa } from '../state/catalogoDeFaixas';
 import { capaGrande, ouvirCapasGrandes, preCarregarCapasGrandes } from '../state/capasGrandes';
 import { useAlturaDosSeparadores } from '../state/doca';
-import { pedirFluidez } from '../state/fluidez';
+import { pedirFluidez, segurarFluidez } from '../state/fluidez';
 import { chaveDoArtistaPrincipal, faixasDoLancamento } from '../state/lancamentosNoRadio';
 import { useNovosLancamentos } from '../state/novosLancamentos';
 import { lerOuvidasDosAmigos, useOuvidasDosAmigos } from '../state/ouvidasDosAmigos';
@@ -49,25 +55,30 @@ import type { Track } from '../types';
 
 const NOMES = { titulo: (t: Track) => tituloDaFaixa(t), artista: (t: Track) => displayArtist(t) };
 
-// As medidas da maquete (`docs/sem-artists-maquete.html`, a variante A, num ecrã de 393).
-/** A margem da esquerda: a capa, a pílula, o nome, o verso, a barra e o botão. */
-const MARGEM = 24;
-/** A coluna dos botões, à direita da capa, e o que fica até à borda. */
-const TRILHO = 56;
-const MARGEM_DO_TRILHO = 14;
-/** Cada botão do trilho: o círculo, o rótulo por baixo e o que os separa. */
-const BOTAO = 48;
-const ITEM_DO_TRILHO = BOTAO + 4 + 14;
-/** Entre as abas e a capa. */
-const ACIMA_DA_CAPA = 28;
+// As medidas da maquete (`docs/discover-novo-maquete.html`, a variante C, num ecrã de 393).
+/** O cartão a 14 pt das bordas, com os cantos de 30. */
+const MARGEM_DO_CARTAO = 14;
+const RAIO_DO_CARTAO = 30;
+/** O cartão de trás: 16 pt mais abaixo, a 93 % e a meia luz (o "brightness(.5)" da maquete). */
+const ESPREITA = 16;
+const ESCALA_DE_TRAS = 0.93;
+const ESCURO_DE_TRAS = 0.5;
+/** A capa com a largura do cartão: 365 × 352. */
+const PROPORCAO_DA_CAPA = 352 / 365;
+/** O nome sobe 18 pt para dentro da capa, onde ela já se dissolve no cartão. */
+const CORPO_SOBRE_A_CAPA = 18;
 /**
- * O que vem por baixo da capa, de cima a baixo: a pílula do porquê (22 + 28), o
- * nome e o artista (14 + 53), o verso (12 + 46), a folga mínima (12), a barra do
- * refrão (20), o botão (14 + 50) e a dica (12 + 16).
+ * O mínimo por baixo da capa: o nome (29), o artista (20), o refrão (32), o verso
+ * (56), uma folga (12) e os botões (16 + 50), menos os 18 que sobem para a capa.
+ * Num ecrã baixo é a capa que encolhe.
  */
-const ABAIXO_DA_CAPA = 299;
-/** O verso guarda sempre duas linhas: a letra a chegar não empurra nada. */
-const ALTURA_DO_VERSO = 46;
+const ABAIXO_DA_CAPA = 197;
+/** As duas linhas do verso: a que se canta e a seguinte. O lugar fica, com ou sem letra. */
+const ALTURA_DO_VERSO = 50;
+/** Quanto a pilha deixa puxar para lá do primeiro e do último (em cartões). */
+const ELASTICO = 0.16;
+/** A grossura da luz que dá a volta ao cartão. */
+const LUZ = 2.5;
 
 const ICONE_DO_PORQUE: Record<TipoDaCarta, keyof typeof Ionicons.glyphMap> = {
   descobrir: 'sparkles', amigos: 'people', raros: 'diamond', novo: 'disc', amigo: 'person',
@@ -145,28 +156,42 @@ async function letraDaCarta(t: Track): Promise<LyricLine[] | null> {
   }
 }
 
+/** A capa pequena de uma carta (a das listas, já em cache): o fundo desfocado e o que se vê até a grande chegar. */
+function capaPequena(c: CartaDoFeed | null, f: Track | null): string | null {
+  if (c?.capa) return capaParaLista(c.capa);
+  return f?.source === 'youtube' ? `https://i.ytimg.com/vi/${f.sourceId}/mqdefault.jpg` : null;
+}
+
+type Medidas = { largura: number; altura: number; capa: number; topo: number; caminho: number };
+
 /**
- * O Discover (8/12, a variante A de `docs/sem-artists-maquete.html`): o separador
- * que ficou no lugar dos Artists (os artistas passaram para a Library). Uma música
- * de cada vez, no ecrã todo, a tocar a partir do refrão; desliza-se para cima e
- * entra a seguinte, e no fim dos 15 s passa sozinha. Cada carta diz porque está
- * ali. As cartas montam-se em `lib/feedDescobrir.ts`, sem pedidos.
+ * O Discover (8/12): o separador que ficou no lugar dos Artists (os artistas
+ * passaram para a Library). Uma música de cada vez, a tocar a partir do refrão.
+ * Cada carta diz porque está ali, e montam-se em `lib/feedDescobrir.ts`, sem pedidos.
+ *
+ * **O cartão** (8/12, a variante C de `docs/discover-novo-maquete.html`, a que o
+ * João escolheu): cada música é um cartão com a capa da largura dele e tudo o que é
+ * dela lá dentro, e o seguinte espreita por trás. Deslizar para cima atira o da
+ * frente para fora e traz o de trás; para baixo, o anterior volta por cima. Uma
+ * luz dá a volta ao cartão durante os 15 s, e no fim passa sozinho. Um toque na
+ * capa cala ou volta a tocar; dois guardam nas Liked Songs (só guardam).
  *
  * Quem toca é a pré-escuta do refrão (`state/refrao.ts`, a de 25/10): a música que
- * estava a tocar fica mais baixa por baixo, e "Play the whole song" passa a carta
- * para o leitor (a pré-escuta pára sozinha quando a música muda). Só soa com o
- * separador à frente e a app aberta. A carta seguinte vem preparada
+ * estava a tocar fica mais baixa por baixo, e "Play song" passa a carta para o
+ * leitor (a pré-escuta pára sozinha quando a música muda). Só soa com o separador
+ * parado à frente e a app aberta. A carta seguinte vem preparada
  * (`prepararRefrao`), para o som entrar logo ao deslizar.
  */
 export function DescobrirScreen() {
   const insets = useSafeAreaInsets();
-  const { width: largura } = useWindowDimensions();
+  const { width: larguraDoEcra } = useWindowDimensions();
   const separadores = useAlturaDosSeparadores();
   const comMini = usePlayer((s) => !!s.current);
   const tocarMusica = usePlayer((s) => s.tocarMusica);
   const addToQueue = usePlayer((s) => s.addToQueue);
   const cor = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme).color);
   const { irPara } = useDestinos();
+  const reduzido = useReducedMotion();
   // Com o leitor aberto por cima, o feed não se vê: cala-se como ao sair do separador.
   const leitorAberto = usePlayer((s) => s.expanded);
   const focado = useIsFocused() && !leitorAberto;
@@ -182,8 +207,6 @@ export function DescobrirScreen() {
   const [calada, setCalada] = useState(false);
   const [paraPlaylist, setParaPlaylist] = useState<Track | null>(null);
   const [aPartilhar, setAPartilhar] = useState<Track | null>(null);
-  const lista = useRef<FlatList<CartaDoFeed>>(null);
-  useScrollToTop(lista);
 
   const descobrir = useRecomendacoes((s) => s.descobrir);
   const raros = useRecomendacoes((s) => s.nuncaLancado);
@@ -231,6 +254,7 @@ export function DescobrirScreen() {
     if (novas.length) fixas.set(aba, novas);
     return novas;
   }, [aba, descobrir, raros, dosAmigos, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas]);
+  const n = cartas.length;
 
   // As recentes dos amigos: só com a aba Friends à frente (e parada), guardadas 15 min.
   useEffect(() => {
@@ -304,15 +328,99 @@ export function DescobrirScreen() {
     prepararRefrao(faixaSeguinte);
   }, [focado, ativa, podePreparar, cartaSeguinte, faixaSeguinte, lerLancamento]);
 
-  const irParaCarta = useCallback((i: number) => {
-    if (i < 0 || i >= cartas.length || !altura) return;
-    lista.current?.scrollToOffset({ offset: i * altura, animated: true });
-    setIndice(i);
+  // As medidas do cartão: por baixo das abas, e acima do mini leitor com o de trás a espreitar.
+  const embaixo = separadores + insets.bottom + (comMini ? MINI_PLAYER_HEIGHT : 0) + spacing.lg;
+  const emCima = insets.top + 52;
+  const medidas = useMemo<Medidas>(() => {
+    const topo = emCima - 2;
+    const largura = larguraDoEcra - 2 * MARGEM_DO_CARTAO;
+    const alto = Math.max(300, altura - topo - embaixo - ESPREITA);
+    const capa = Math.round(Math.max(140, Math.min(largura * PROPORCAO_DA_CAPA, alto - ABAIXO_DA_CAPA)));
+    // O que o cartão da frente anda para sair pelo topo, já rodado: o caminho do dedo.
+    return { largura, altura: alto, capa, topo, caminho: topo + alto + 40 };
+  }, [emCima, larguraDoEcra, altura, embaixo]);
+
+  // A pilha. `base` é o cartão à frente e `arrasto` o dedo; cada cartão desenha-se
+  // só pela distância a que está da frente (`pos - k`), e por isso trocar o da
+  // frente no fim de um gesto não mexe em nada no ecrã: as duas mudam no mesmo
+  // instante, no driver nativo, e o React só monta e desmonta as pontas.
+  const base = useRef(new Animated.Value(0)).current;
+  const arrasto = useRef(new Animated.Value(0)).current;
+  const pos = useMemo(() => {
+    const solta = Animated.add(base, arrasto.interpolate({ inputRange: [0, medidas.caminho], outputRange: [0, -1] }));
+    const fim = Math.max(0, n - 1);
+    return fim > 0
+      ? solta.interpolate({ inputRange: [-1, 0, fim, fim + 1], outputRange: [-ELASTICO, 0, fim, fim + ELASTICO], extrapolate: 'clamp' })
+      : solta.interpolate({ inputRange: [-1, 0, 1], outputRange: [-ELASTICO, 0, ELASTICO], extrapolate: 'clamp' });
+  }, [base, arrasto, medidas.caminho, n]);
+  const aoArrastar = useMemo(() => Animated.event([{ nativeEvent: { translationY: arrasto } }], { useNativeDriver: true }), [arrasto]);
+  const indiceRef = useRef(indice);
+  indiceRef.current = indice;
+  const aMudar = useRef(false);
+  /** Cada passagem tem o seu número: o fim de uma que se interrompeu já não mexe na pilha. */
+  const geracao = useRef(0);
+  const [aMexer, setAMexer] = useState(false);
+  const largarFluidez = useRef<(() => void) | null>(null);
+
+  /** Leva a pilha ao cartão `alvo`, a partir de onde o dedo largou (`dy`). */
+  const mudarPara = useCallback((alvo: number, dy = 0) => {
+    const de = indiceRef.current;
+    if (aMudar.current || alvo < 0 || alvo >= n) return;
+    aMudar.current = true;
+    const g = ++geracao.current;
+    setAMexer(true);
+    const para = (de - alvo) * medidas.caminho;
+    arrasto.setValue(dy);
+    const falta = Math.abs(para - dy) / medidas.caminho;
+    const ms = reduzido && alvo !== de ? 1 : Math.round(Math.max(160, Math.min(460, falta * 470)));
+    pedirFluidez(ms + 150);
+    Animated.timing(arrasto, { toValue: para, duration: ms, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start(() => {
+      if (g !== geracao.current) return;
+      if (alvo !== de) {
+        base.setValue(alvo);
+        arrasto.setValue(0);
+        setIndice(alvo);
+        setCalada(false);
+      }
+      aMudar.current = false;
+      setAMexer(false);
+    });
+  }, [arrasto, base, medidas.caminho, n, reduzido]);
+
+  const aoMudarDeEstado = (e: PanGestureHandlerStateChangeEvent) => {
+    const { state, translationY, velocityY } = e.nativeEvent;
+    if (state === State.ACTIVE) {
+      largarFluidez.current?.();
+      largarFluidez.current = segurarFluidez(600);
+      return;
+    }
+    if (state !== State.END && state !== State.CANCELLED) return;
+    largarFluidez.current?.();
+    largarFluidez.current = null;
+    const de = indiceRef.current;
+    const alvo = state === State.END ? cartaoDepoisDoGesto(de, n, translationY, velocityY, medidas.caminho) : de;
+    if (alvo !== de) hapticSelection();
+    mudarPara(alvo, translationY);
+  };
+
+  // Voltar ao primeiro sem animação: trocar de aba, ou tocar no separador onde já se está.
+  const aoPrimeiro = useCallback(() => {
+    geracao.current++;
+    arrasto.stopAnimation();
+    aMudar.current = false;
+    setAMexer(false);
+    base.setValue(0);
+    arrasto.setValue(0);
+    setIndice(0);
     setCalada(false);
-  }, [cartas.length, altura]);
+  }, [arrasto, base]);
+  const topoDaPilha = useRef({ scrollToTop: () => {} });
+  topoDaPilha.current.scrollToTop = () => { if (indiceRef.current > 0) aoPrimeiro(); };
+  useScrollToTop(topoDaPilha);
+
   // No fim dos 15 s, a seguinte (só quando acabou por si: ver `acabouPorSi`).
   const seguinte = useRef(() => {});
-  seguinte.current = () => irParaCarta(indice + 1);
+  seguinte.current = () => mudarPara(indice + 1);
   useEffect(() => {
     let antes = useRefrao.getState();
     return useRefrao.subscribe((s) => {
@@ -329,25 +437,20 @@ export function DescobrirScreen() {
     const f = useRefrao.getState().faixa;
     if (f && f.sourceId === doFeed.current) pararRefrao();
     setAba(a);
-    setIndice(0);
-    setCalada(false);
+    aoPrimeiro();
     setRevisao((r) => r + 1);
-    lista.current?.scrollToOffset({ offset: 0, animated: false });
   };
 
-  const aoAssentar = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (!altura) return;
-    const i = Math.round(e.nativeEvent.contentOffset.y / altura);
-    if (i !== indice) { setIndice(i); setCalada(false); }
+  /** Dois toques na capa: só guarda, nunca tira (como no leitor, `DuploToqueParaGostar`). */
+  const gostar = (f: Track) => {
+    if (!deveGuardar(useSaved.getState().keys.has(savedKey(f)))) { hapticImpact(); return; }
+    hapticSelection();
+    useSaved.getState().markSaved(f, true);
+    void saveToLibrary(f).catch((e) => {
+      useSaved.getState().markSaved(f, false);
+      avisarErro(mensagemDeErro(e, "Couldn't update your library."));
+    });
   };
-
-  const embaixo = separadores + insets.bottom + (comMini ? MINI_PLAYER_HEIGHT : 0) + spacing.lg;
-  const emCima = insets.top + 52;
-  // A capa da maquete (290 num ecrã de 393), a encolher quando a altura não chega.
-  const lado = Math.round(Math.max(160, Math.min(
-    largura - MARGEM - TRILHO - MARGEM_DO_TRILHO - 8,
-    altura - emCima - ACIMA_DA_CAPA - ABAIXO_DA_CAPA - embaixo,
-  )));
 
   const vazio = aba === 'paraTi'
     ? { icon: 'compass-outline' as const, title: 'Nothing new yet', subtitle: 'Play a few songs and new music for you shows up here.' }
@@ -357,58 +460,72 @@ export function DescobrirScreen() {
         ? { icon: 'people-outline' as const, title: 'No friends yet', subtitle: 'Add friends to see what they play.', acoes: [{ rotulo: 'Find friends', aoTocar: () => irPara({ tipo: 'social' }) }] }
         : { icon: 'people-outline' as const, title: 'Nothing from your friends yet', subtitle: 'Songs your friends play show up here.' };
   // A ler as recentes dos amigos pela primeira vez: nada, em vez de um vazio que não é verdade.
-  const aCarregar = aba === 'amigos' && cartas.length === 0 && !ouvidasLidas && (aLerOuvidas || aceites.length > 0);
+  const aCarregar = aba === 'amigos' && n === 0 && !ouvidasLidas && (aLerOuvidas || aceites.length > 0);
+
+  // Montados: o anterior (por cima, fora do ecrã, para voltar), o da frente, o de
+  // trás e o seguinte a esse (transparente, a aparecer quando o de trás avança).
+  const janela: number[] = [];
+  for (let k = Math.max(0, indice - 1); k <= Math.min(n - 1, indice + 2); k++) janela.push(k);
+  const fundo = n > 0 ? capaPequena(carta, faixa) : null;
 
   return (
     <View style={styles.raiz} onLayout={(e: LayoutChangeEvent) => setAltura(Math.round(e.nativeEvent.layout.height))}>
-      {cartas.length === 0 ? (
+      {/* A luz do cartão da frente à volta dele: a capa desfocada, que troca a desvanecer. */}
+      {fundo ? <Image source={{ uri: fundo }} contentFit="cover" blurRadius={50} transition={450} style={StyleSheet.absoluteFill} /> : null}
+      <View style={[StyleSheet.absoluteFill, styles.veuDoFundo]} />
+      <LinearGradient colors={[colors.bg, 'rgba(6,6,8,0)']} locations={[0, 0.3]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['rgba(6,6,8,0)', colors.bg]} locations={[0.55, 0.95]} style={StyleSheet.absoluteFill} />
+
+      {n === 0 ? (
         <View style={{ flex: 1, paddingTop: emCima, justifyContent: 'center' }}>
           {aCarregar ? <ActivityIndicator color={colors.textTertiary} /> : <EmptyState {...vazio} />}
         </View>
       ) : altura > 0 ? (
-        <FlatList
-          ref={lista}
-          data={cartas}
-          keyExtractor={(c) => c.chave}
-          pagingEnabled
-          decelerationRate="fast"
-          showsVerticalScrollIndicator={false}
-          getItemLayout={(_, i) => ({ length: altura, offset: altura * i, index: i })}
-          initialNumToRender={2}
-          maxToRenderPerBatch={2}
-          windowSize={3}
-          onMomentumScrollEnd={aoAssentar}
-          renderItem={({ item, index }) => (
-            <Carta
-              carta={item}
-              faixa={faixaDe(item)}
-              altura={altura}
-              lado={lado}
-              emCima={emCima}
-              embaixo={embaixo}
-              aFrente={index === indice && focado}
-              cor={cor}
-              aoTocarNaCapa={() => {
-                const f = faixaDe(item);
-                if (!f) return;
-                hapticSelection();
-                const soa = useRefrao.getState().faixa?.sourceId === f.sourceId;
-                if (soa) { setCalada(true); pararRefrao(); } else { setCalada(false); doFeed.current = f.sourceId; ouvirRefrao(f); }
-              }}
-              aoTocarInteira={() => {
-                const f = faixaDe(item);
-                if (!f) return;
-                hapticSelection();
-                void tocarMusica(f, [f], false, contextoDaPrateleira(item.lancamento ? 'nuncaLancado' : 'descobrir'));
-              }}
-              aoArtista={() => irPara({ tipo: 'artista', nome: item.artista })}
-              aoGuardar={(f) => { hapticSelection(); void alternarGuardada(f).catch(() => {}); }}
-              aoPlaylist={setParaPlaylist}
-              aoFila={(f) => { hapticSelection(); addToQueue(f); avisarFeito('Added to queue', tituloDaFaixa(f)); }}
-              aoPartilhar={setAPartilhar}
-            />
-          )}
-        />
+        // O dedo só é da pilha na vertical: na horizontal falha logo, e o pager dos separadores fica com ele.
+        <PanGestureHandler enabled={!aMexer} activeOffsetY={[-10, 10]} failOffsetX={[-14, 14]}
+          onGestureEvent={aoArrastar} onHandlerStateChange={aoMudarDeEstado}>
+          <Animated.View style={StyleSheet.absoluteFill}>
+            {janela.map((k) => {
+              const c = cartas[k];
+              return (
+                <Cartao
+                  key={c.chave}
+                  carta={c}
+                  faixa={faixaDe(c)}
+                  k={k}
+                  pos={pos}
+                  medidas={medidas}
+                  aFrente={k === indice && focado}
+                  naFrenteDaPilha={k === indice}
+                  escondido={k > indice + 1}
+                  cor={cor}
+                  reduzido={reduzido}
+                  aoTocarNaCapa={() => {
+                    const f = faixaDe(c);
+                    if (!f || k !== indiceRef.current) return;
+                    hapticSelection();
+                    const soa = useRefrao.getState().faixa?.sourceId === f.sourceId;
+                    if (soa) { setCalada(true); pararRefrao(); } else { setCalada(false); doFeed.current = f.sourceId; ouvirRefrao(f); }
+                  }}
+                  aoGostar={gostar}
+                  aoTocarInteira={() => {
+                    const f = faixaDe(c);
+                    if (!f) return;
+                    hapticSelection();
+                    void tocarMusica(f, [f], false, contextoDaPrateleira(c.lancamento ? 'nuncaLancado' : 'descobrir'));
+                  }}
+                  aoArtista={() => irPara({ tipo: 'artista', nome: c.artista })}
+                  aoGuardar={(f) => { hapticSelection(); void alternarGuardada(f).catch(() => {}); }}
+                  aoPlaylist={setParaPlaylist}
+                  aoFila={(f) => { hapticSelection(); addToQueue(f); avisarFeito('Added to queue', tituloDaFaixa(f)); }}
+                  aoPartilhar={setAPartilhar}
+                  aoSeguinte={() => mudarPara(k + 1)}
+                  aoAnterior={() => mudarPara(k - 1)}
+                />
+              );
+            })}
+          </Animated.View>
+        </PanGestureHandler>
       ) : null}
 
       {/* As abas por cima do feed, como no topo de um vídeo. */}
@@ -428,7 +545,7 @@ export function DescobrirScreen() {
   );
 }
 
-/** "0:15" ao lado da barra: só a carta que soa tem relógio. */
+/** "0:15" ao lado do CHORUS: só a carta que soa tem relógio. */
 function Contagem({ ate, aPreparar }: { ate: number | null; aPreparar: boolean }) {
   const agora = useRelogio(ate != null);
   if (aPreparar) return <ActivityIndicator size="small" color={colors.textSecondary} style={styles.contagem} />;
@@ -436,8 +553,9 @@ function Contagem({ ate, aPreparar }: { ate: number | null; aPreparar: boolean }
 }
 
 /**
- * O verso da carta (a linha "verso" da maquete): a linha da letra que se canta no
- * refrão que está a soar. Só com letra sincronizada; o lugar fica, com ou sem ela.
+ * O verso da carta: a linha da letra que se canta no refrão que está a soar, e a
+ * seguinte apagada por baixo, como um karaoke de duas linhas. Só com letra
+ * sincronizada; o lugar fica, com ou sem ela.
  */
 function Verso({ faixa, aFrente, inicioS, ate }: { faixa: Track | null; aFrente: boolean; inicioS: number | null; ate: number | null }) {
   const k = faixa ? savedKey(faixa) : null;
@@ -452,9 +570,13 @@ function Verso({ faixa, aFrente, inicioS, ate }: { faixa: Track | null; aFrente:
   }, [k, aFrente]);
   const agora = useRelogio(!!linhas && ate != null);
   let texto: string | null = null;
+  let depois: string | null = null;
   if (linhas && inicioS != null && ate != null) {
     const e = estadoDaLetraSobACapa(linhas, posicaoDoRefraoMs(inicioS, ate - PRE_ESCUTA_S * 1000, agora), 'uma');
-    if (e.indice >= 0) texto = linhas[e.indice].text;
+    if (e.indice >= 0) {
+      texto = linhas[e.indice].text;
+      depois = linhas[e.indice + 1]?.text || null;
+    }
   }
   const acende = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -462,45 +584,120 @@ function Verso({ faixa, aFrente, inicioS, ate }: { faixa: Track | null; aFrente:
     if (!texto) { acende.setValue(0); return; }
     acende.setValue(0);
     pedirFluidez(320);
-    Animated.timing(acende, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    Animated.timing(acende, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
   }, [texto, acende]);
+  const sobe = acende.interpolate({ inputRange: [0, 1], outputRange: [8, 0] });
   return (
     <View style={styles.verso}>
       {texto ? (
-        <Animated.Text numberOfLines={2} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.textoDoVerso, { opacity: acende }]}>{texto}</Animated.Text>
+        <Animated.View style={{ opacity: acende, transform: [{ translateY: sobe }] }}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.textoDoVerso}>{texto}</Text>
+          {depois ? <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.textoDoVerso, styles.versoQueVem]}>{depois}</Text> : null}
+        </Animated.View>
       ) : null}
     </View>
   );
 }
 
-function Carta({
-  carta, faixa, altura, lado, emCima, embaixo, aFrente, cor,
-  aoTocarNaCapa, aoTocarInteira, aoArtista, aoGuardar, aoPlaylist, aoFila, aoPartilhar,
+/**
+ * A luz que dá a volta ao cartão durante os 15 s (a variante C; a "luz como
+ * estado" da app). Feita de Views, sem SVG (a app não traz o react-native-svg):
+ * começa no canto de cima à esquerda e anda no sentido dos ponteiros, os lados a
+ * crescer um a seguir ao outro e cada canto a acender quando a luz passa. Tudo do
+ * mesmo `progresso` (0 a 1), no driver nativo.
+ */
+function LuzDaVolta({ largura: w, altura: h, progresso }: { largura: number; altura: number; progresso: Animated.Value }) {
+  const pecas = useMemo(() => {
+    const r = RAIO_DO_CARTAO;
+    const deitado = w - 2 * r;
+    const em_pe = h - 2 * r;
+    const arco = (Math.PI * r) / 2;
+    const total = 2 * deitado + 2 * em_pe + 4 * arco;
+    const comprimentos = [deitado, arco, em_pe, arco, deitado, arco, em_pe, arco];
+    let inicio = 0;
+    const troco = comprimentos.map((c) => {
+      const p = { de: inicio / total, ate: (inicio + c) / total };
+      inicio += c;
+      return p;
+    });
+    const cresce = (i: number) => progresso.interpolate({ inputRange: [troco[i].de, troco[i].ate], outputRange: [0, 1], extrapolate: 'clamp' });
+    // Um lado de comprimento L cresce a partir de uma ponta: a escala é a partir do
+    // centro, por isso anda metade do que falta para o lado de onde vem.
+    const anda = (i: number, L: number, sinal: 1 | -1) =>
+      progresso.interpolate({ inputRange: [troco[i].de, troco[i].ate], outputRange: [(sinal * L) / 2, 0], extrapolate: 'clamp' });
+    return {
+      cima: { s: cresce(0), t: anda(0, deitado, -1) },
+      direita: { s: cresce(2), t: anda(2, em_pe, -1) },
+      baixo: { s: cresce(4), t: anda(4, deitado, 1) },
+      esquerda: { s: cresce(6), t: anda(6, em_pe, 1) },
+      cantos: [cresce(1), cresce(3), cresce(5), cresce(7)],
+    };
+  }, [w, h, progresso]);
+  const r = RAIO_DO_CARTAO;
+  const canto = (opacidade: Animated.AnimatedInterpolation<number>, lado: { left?: number; right?: number; top?: number; bottom?: number }, circulo: { left: number; top: number }) => (
+    <Animated.View style={[styles.canto, lado, { opacity: opacidade }]}>
+      <View style={[styles.circuloDaLuz, circulo]} />
+    </Animated.View>
+  );
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Animated.View style={[styles.luz, { left: r, top: 0, width: w - 2 * r, height: LUZ, transform: [{ translateX: pecas.cima.t }, { scaleX: pecas.cima.s }] }]} />
+      {canto(pecas.cantos[0], { right: 0, top: 0 }, { left: -r, top: 0 })}
+      <Animated.View style={[styles.luz, { right: 0, top: r, width: LUZ, height: h - 2 * r, transform: [{ translateY: pecas.direita.t }, { scaleY: pecas.direita.s }] }]} />
+      {canto(pecas.cantos[1], { right: 0, bottom: 0 }, { left: -r, top: -r })}
+      <Animated.View style={[styles.luz, { left: r, bottom: 0, width: w - 2 * r, height: LUZ, transform: [{ translateX: pecas.baixo.t }, { scaleX: pecas.baixo.s }] }]} />
+      {canto(pecas.cantos[2], { left: 0, bottom: 0 }, { left: 0, top: -r })}
+      <Animated.View style={[styles.luz, { left: 0, top: r, width: LUZ, height: h - 2 * r, transform: [{ translateY: pecas.esquerda.t }, { scaleY: pecas.esquerda.s }] }]} />
+      {canto(pecas.cantos[3], { left: 0, top: 0 }, { left: 0, top: 0 })}
+    </View>
+  );
+}
+
+function Cartao({
+  carta, faixa, k, pos, medidas, aFrente, naFrenteDaPilha, escondido, cor, reduzido,
+  aoTocarNaCapa, aoGostar, aoTocarInteira, aoArtista, aoGuardar, aoPlaylist, aoFila, aoPartilhar, aoSeguinte, aoAnterior,
 }: {
-  carta: CartaDoFeed; faixa: Track | null; altura: number; lado: number; emCima: number; embaixo: number;
-  aFrente: boolean; cor: string;
-  aoTocarNaCapa: () => void; aoTocarInteira: () => void; aoArtista: () => void;
+  carta: CartaDoFeed; faixa: Track | null; k: number; pos: Animated.AnimatedInterpolation<number>; medidas: Medidas;
+  aFrente: boolean; naFrenteDaPilha: boolean;
+  /** O segundo atrás, ainda transparente: fica com a pequena até ser o de trás (sem pedir a grande cedo). */
+  escondido: boolean;
+  cor: string; reduzido: boolean;
+  aoTocarNaCapa: () => void; aoGostar: (t: Track) => void; aoTocarInteira: () => void; aoArtista: () => void;
   aoGuardar: (t: Track) => void; aoPlaylist: (t: Track) => void; aoFila: (t: Track) => void; aoPartilhar: (t: Track) => void;
+  aoSeguinte: () => void; aoAnterior: () => void;
 }) {
+  const { largura, altura, capa: alturaDaCapa, topo, caminho } = medidas;
   // A capa grande (8/12, o João: "não está em HD... deves ter usado a fonte errada"):
-  // era a miniatura de 320 px das listas, esticada a ~290 pt. Um disco do YouTube
-  // Music é quadrado e pede-se a 1080; um vídeo, a do leitor (1280 px, a pequena
-  // enquanto não chega). O fundo desfocado fica com a pequena (`desfoqueLeve`).
+  // era a miniatura de 320 px das listas, esticada. Um disco do YouTube Music é
+  // quadrado e pede-se a 1080; um vídeo, a do leitor (1280 px, a pequena enquanto
+  // não chega). O fundo desfocado do cartão fica com a pequena.
   const quadrada = capaQuadradaGrande(carta.capa);
   const grande = useSyncExternalStore(ouvirCapasGrandes, () => (!quadrada && faixa?.source === 'youtube' ? capaGrande(faixa) : null));
-  const pequena = carta.capa ? capaParaLista(carta.capa) : faixa?.source === 'youtube' ? `https://i.ytimg.com/vi/${faixa.sourceId}/mqdefault.jpg` : null;
+  const pequena = capaPequena(carta, faixa);
   const capa = quadrada ?? grande ?? pequena;
   const guardada = useSaved((s) => (faixa ? s.keys.has(savedKey(faixa)) : false));
   const minha = useRefrao((s) => !!faixa && s.faixa?.sourceId === faixa.sourceId);
   const ate = useRefrao((s) => (faixa && s.faixa?.sourceId === faixa.sourceId ? s.ate : null));
   const inicioS = useRefrao((s) => (faixa && s.faixa?.sourceId === faixa.sourceId ? s.inicioS : null));
 
-  // O trilho ao lado da capa, da altura dela; numa capa pequena (o mini leitor por
-  // baixo) desce para o lado da pílula e do nome, que se afastam dele.
-  const folgaDoTrilho = Math.max(6, Math.min(18, (lado - 10 - 4 * ITEM_DO_TRILHO) / 3));
-  const passaDaCapa = 10 + 4 * ITEM_DO_TRILHO + 3 * folgaDoTrilho - lado > 18;
+  // Onde está na pilha: 0 à frente, -1 atrás, 1 já saiu por cima (ou o anterior, à espera).
+  const estilo = useMemo(() => {
+    const rel = Animated.subtract(pos, k);
+    const atras = ESPREITA + ((1 - ESCALA_DE_TRAS) * altura) / 2;
+    return {
+      cartao: {
+        opacity: rel.interpolate({ inputRange: [-2, -1.4, -1, 1], outputRange: [0, 0, 1, 1], extrapolate: 'clamp' }),
+        transform: [
+          { translateY: rel.interpolate({ inputRange: [-2, -1, 0, 1], outputRange: [atras, atras, 0, -caminho], extrapolate: 'clamp' }) },
+          { rotate: rel.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-5deg'], extrapolate: 'clamp' }) },
+          { scale: rel.interpolate({ inputRange: [-1, 0], outputRange: [ESCALA_DE_TRAS, 1], extrapolate: 'clamp' }) },
+        ],
+      },
+      escuro: rel.interpolate({ inputRange: [-1, 0], outputRange: [ESCURO_DE_TRAS, 0], extrapolate: 'clamp' }),
+    };
+  }, [pos, k, altura, caminho]);
 
-  // A barra do refrão: dos 15 s ao fim, por um prazo absoluto (o `ate` da pré-escuta).
+  // A luz à volta: dos 15 s ao fim, por um prazo absoluto (o `ate` da pré-escuta).
   const enche = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     enche.stopAnimation();
@@ -511,123 +708,165 @@ function Carta({
     Animated.timing(enche, { toValue: 1, duration: falta, easing: Easing.linear, useNativeDriver: true }).start();
   }, [ate, enche]);
 
+  // Um toque cala ou volta a tocar; dois guardam, com o coração onde se tocou. O
+  // toque sozinho espera a janela do duplo (300 ms, a do iOS) para saber qual é.
+  const ultimoToque = useRef(0);
+  const umToque = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (umToque.current) clearTimeout(umToque.current); }, []);
+  const coracao = useRef(new Animated.Value(0)).current;
+  const [ondeCoracao, setOndeCoracao] = useState<{ x: number; y: number } | null>(null);
+  const tocarNaCapa = (e: GestureResponderEvent) => {
+    const agora = Date.now();
+    if (!duploToque(ultimoToque.current, agora)) {
+      ultimoToque.current = agora;
+      if (umToque.current) clearTimeout(umToque.current);
+      umToque.current = setTimeout(() => { umToque.current = null; aoTocarNaCapa(); }, JANELA_DO_DUPLO_TOQUE_MS);
+      return;
+    }
+    ultimoToque.current = 0;
+    if (umToque.current) { clearTimeout(umToque.current); umToque.current = null; }
+    if (!faixa) return;
+    setOndeCoracao({ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY });
+    aoGostar(faixa);
+    pedirFluidez(1050);
+    coracao.stopAnimation();
+    coracao.setValue(0);
+    Animated.timing(coracao, { toValue: 1, duration: reduzido ? 700 : 950, easing: Easing.linear, useNativeDriver: true }).start();
+  };
+  const estiloDoCoracao = reduzido
+    ? { opacity: coracao.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 0] }) }
+    : {
+      opacity: coracao.interpolate({ inputRange: [0, 0.12, 0.55, 1], outputRange: [0, 1, 1, 0] }),
+      transform: [
+        { translateY: coracao.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, 0, -36] }) },
+        { scale: coracao.interpolate({ inputRange: [0, 0.32, 0.55, 1], outputRange: [0.2, 1.15, 1, 0.9] }) },
+      ],
+    };
+  const aoAcessibilidade = (e: AccessibilityActionEvent) => {
+    if (e.nativeEvent.actionName === 'activate') aoTocarNaCapa();
+    else if (e.nativeEvent.actionName === 'seguinte') aoSeguinte();
+    else if (e.nativeEvent.actionName === 'anterior') aoAnterior();
+  };
+
   const botao = (icone: keyof typeof Ionicons.glyphMap, rotulo: string, aoTocar: (() => void) | undefined, on = false) => (
     <Pressable accessibilityRole="button" accessibilityLabel={rotulo} disabled={!aoTocar} hitSlop={4} onPress={aoTocar}
-      style={({ pressed }) => [styles.itemDoTrilho, (pressed || !aoTocar) && { opacity: !aoTocar ? 0.35 : 0.6 }]}>
-      <View style={styles.botao}><Ionicons name={icone} size={22} color={on ? cor : colors.text} /></View>
+      style={({ pressed }) => [styles.botaoDoCartao, (pressed || !aoTocar) && { opacity: !aoTocar ? 0.35 : 0.6 }]}>
+      <Ionicons name={icone} size={25} color={on ? cor : colors.text} />
       <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} numberOfLines={1} style={styles.rotuloDoBotao}>{rotulo}</Text>
     </Pressable>
   );
 
   const tipo = carta.tipo ?? 'descobrir';
   return (
-    <View style={{ height: altura, overflow: 'hidden' }}>
-      {/* A luz da capa por trás (o "bg" da maquete): a capa desfocada, apagada em
-          cima e a fundir-se no preto por baixo do botão. */}
-      {pequena ? <Image source={{ uri: pequena }} contentFit="cover" blurRadius={40} style={StyleSheet.absoluteFill} /> : null}
-      <View style={[StyleSheet.absoluteFill, styles.veu]} />
-      <LinearGradient colors={[colors.bg, 'rgba(6,6,8,0)']} locations={[0, 0.3]} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={['rgba(6,6,8,0)', colors.bg]} locations={[0.5, 0.86]} style={StyleSheet.absoluteFill} />
+    <Animated.View pointerEvents={naFrenteDaPilha ? 'box-none' : 'none'}
+      accessibilityElementsHidden={!naFrenteDaPilha} importantForAccessibility={naFrenteDaPilha ? 'auto' : 'no-hide-descendants'}
+      style={[styles.cartao, { left: MARGEM_DO_CARTAO, top: topo, width: largura, height: altura, zIndex: 1000 - k }, estilo.cartao]}>
+      <View style={styles.dentroDoCartao}>
+        {/* O fundo do cartão: a capa desfocada e escurecida, onde a capa se dissolve. */}
+        {pequena ? <Image source={{ uri: pequena }} contentFit="cover" blurRadius={40} style={StyleSheet.absoluteFill} /> : null}
+        <View style={[StyleSheet.absoluteFill, styles.veuDoCartao]} />
 
-      <View style={{ flex: 1, paddingTop: emCima + ACIMA_DA_CAPA, paddingBottom: embaixo }}>
-        <View style={styles.linhaDaCapa}>
-          <View style={[styles.sombraDaCapa, { width: lado, height: lado }]}>
-            <Pressable onPress={aoTocarNaCapa} accessibilityRole="button"
-              accessibilityLabel={minha ? 'Stop chorus preview' : 'Play chorus preview'}
-              style={[styles.capa, { width: lado, height: lado }]}>
-              {capa ? <Image source={{ uri: capa }} contentFit="cover" transition={150} style={StyleSheet.absoluteFill} />
-                : <View style={[StyleSheet.absoluteFill, styles.semCapa]}><Ionicons name="musical-notes" size={48} color={colors.textTertiary} /></View>}
-            </Pressable>
-          </View>
-          <View style={[styles.trilho, { gap: folgaDoTrilho }]}>
-            {botao(guardada ? 'heart' : 'heart-outline', 'Save', faixa ? () => aoGuardar(faixa) : undefined, guardada)}
-            {botao('add', 'Playlist', faixa ? () => aoPlaylist(faixa) : undefined)}
-            {botao('list', 'Queue', faixa ? () => aoFila(faixa) : undefined)}
-            {botao('paper-plane-outline', 'Share', faixa ? () => aoPartilhar(faixa) : undefined)}
-          </View>
-        </View>
-
-        <View style={[styles.texto, passaDaCapa && styles.textoAoLadoDoTrilho]}>
-          <View style={styles.porque}>
+        <View style={{ height: alturaDaCapa }}>
+          <DissolverEmBaixo desde={0.7}>
+            {capa ? <Image source={{ uri: escondido ? pequena ?? capa : capa }} contentFit="cover" transition={150} style={StyleSheet.absoluteFill} />
+              : <View style={[StyleSheet.absoluteFill, styles.semCapa]}><Ionicons name="musical-notes" size={48} color={colors.textTertiary} /></View>}
+          </DissolverEmBaixo>
+          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.28)', 'rgba(0,0,0,0)']} locations={[0, 0.22]} style={StyleSheet.absoluteFill} />
+          <Pressable onPress={tocarNaCapa} accessibilityRole="button"
+            accessibilityLabel={minha ? 'Stop chorus preview' : 'Play chorus preview'}
+            accessibilityActions={[{ name: 'activate' }, { name: 'seguinte', label: 'Next track' }, { name: 'anterior', label: 'Previous track' }]}
+            onAccessibilityAction={aoAcessibilidade}
+            style={StyleSheet.absoluteFill}>
+            {ondeCoracao ? (
+              <Animated.View pointerEvents="none" style={[styles.coracao, { left: ondeCoracao.x - 55, top: ondeCoracao.y - 55 }, estiloDoCoracao]}>
+                <Ionicons name="heart" size={110} color="#fff" style={styles.sombraDoCoracao} />
+              </Animated.View>
+            ) : null}
+          </Pressable>
+          <View pointerEvents="none" style={[styles.porque, { maxWidth: largura - 28 }]}>
             {tipo === 'amigo'
               ? <FriendAvatar avatarUrl={carta.avatar} name={carta.quem ?? carta.porque} size={20} />
               : <View style={[styles.circuloDoPorque, { backgroundColor: cor }]}><Ionicons name={ICONE_DO_PORQUE[tipo]} size={11} color={colors.bg} /></View>}
             <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.textoDoPorque}>{carta.porque}</Text>
           </View>
+        </View>
+
+        <View pointerEvents="box-none" style={[styles.corpo, { top: alturaDaCapa - CORPO_SOBRE_A_CAPA }]}>
           <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.titulo}>{faixa && carta.lancamento ? tituloDaFaixa(faixa) : carta.titulo}</Text>
           <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} onPress={aoArtista} style={styles.artista}>{carta.artista}</Text>
-        </View>
-        <View style={[styles.texto, passaDaCapa && styles.textoAoLadoDoTrilho]}>
+          <View style={styles.linhaDoRefrao}>
+            <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.rotuloDoRefrao}>CHORUS</Text>
+            <Contagem ate={ate} aPreparar={aFrente && minha && ate == null} />
+          </View>
           <Verso faixa={faixa} aFrente={aFrente} inicioS={inicioS} ate={ate} />
         </View>
 
-        <View style={{ flex: 1, minHeight: 12 }} />
-
-        <View style={styles.texto}>
-          <View style={styles.refrao}>
-            <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.rotuloDoRefrao}>CHORUS</Text>
-            <View style={styles.trilhoDoRefrao}>
-              <Animated.View style={[styles.encheRefrao, { transform: [{ scaleX: enche }] }]} />
-            </View>
-            <Contagem ate={ate} aPreparar={aFrente && minha && ate == null} />
-          </View>
-
-          <Pressable onPress={faixa ? aoTocarInteira : undefined} disabled={!faixa} accessibilityRole="button"
+        <View style={styles.botoes}>
+          {botao(guardada ? 'heart' : 'heart-outline', 'Save', faixa ? () => aoGuardar(faixa) : undefined, guardada)}
+          {botao('add-circle-outline', 'Playlist', faixa ? () => aoPlaylist(faixa) : undefined)}
+          {botao('list', 'Queue', faixa ? () => aoFila(faixa) : undefined)}
+          {botao('paper-plane-outline', 'Share', faixa ? () => aoPartilhar(faixa) : undefined)}
+          <Pressable onPress={faixa ? aoTocarInteira : undefined} disabled={!faixa} accessibilityRole="button" accessibilityLabel="Play the whole song"
             style={({ pressed }) => [styles.inteira, (!faixa || pressed) && { opacity: !faixa ? 0.4 : 0.8 }]}>
-            <DiscoDePlay lado={30} />
-            <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.textoDaInteira}>Play the whole song</Text>
+            <DiscoDePlay lado={38} />
+            <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.textoDaInteira}>Play song</Text>
           </Pressable>
-          <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.dica}>Swipe up for the next one</Text>
         </View>
+
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.orla]} />
+        <LuzDaVolta largura={largura} altura={altura} progresso={enche} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.escuro, { opacity: estilo.escuro }]} />
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   raiz: { flex: 1, backgroundColor: colors.bg },
+  veuDoFundo: { backgroundColor: 'rgba(6,6,8,0.6)' },
   abas: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', justifyContent: 'center', gap: 22 },
   aba: { fontSize: 16, fontWeight: '700', color: 'rgba(255,255,255,0.55)', paddingVertical: 6 },
   abaEscolhida: { color: '#fff' },
   risca: { height: 3, borderRadius: 1.5, marginHorizontal: '20%', marginTop: 1, backgroundColor: '#fff' },
-  veu: { backgroundColor: 'rgba(6,6,8,0.5)' },
-  linhaDaCapa: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: MARGEM, paddingRight: MARGEM_DO_TRILHO },
-  sombraDaCapa: {
-    borderRadius: 18, backgroundColor: colors.surfaceHigh,
-    shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 30, shadowOffset: { width: 0, height: 24 },
+  cartao: {
+    position: 'absolute', borderRadius: RAIO_DO_CARTAO, backgroundColor: colors.surface,
+    shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 25, shadowOffset: { width: 0, height: 24 },
   },
-  capa: { borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surfaceHigh },
-  semCapa: { alignItems: 'center', justifyContent: 'center' },
-  trilho: { width: TRILHO, marginLeft: 'auto', alignItems: 'center', paddingTop: 10 },
-  itemDoTrilho: { alignItems: 'center', gap: 4, width: TRILHO },
-  botao: {
-    width: BOTAO, height: BOTAO, borderRadius: BOTAO / 2, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  rotuloDoBotao: { fontSize: 11, fontWeight: '500', color: colors.textSecondary },
-  texto: { paddingHorizontal: MARGEM },
-  textoAoLadoDoTrilho: { paddingRight: MARGEM_DO_TRILHO + TRILHO + 8 },
+  // Os cantos redondos simples (sem o `continuous`): a luz que dá a volta segue um círculo.
+  dentroDoCartao: { flex: 1, borderRadius: RAIO_DO_CARTAO, overflow: 'hidden', backgroundColor: colors.surface },
+  orla: { borderRadius: RAIO_DO_CARTAO, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
+  veuDoCartao: { backgroundColor: 'rgba(12,12,16,0.66)' },
+  escuro: { backgroundColor: '#000' },
+  semCapa: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceHigh },
+  coracao: { position: 'absolute', width: 110, height: 110, alignItems: 'center', justifyContent: 'center' },
+  sombraDoCoracao: { textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 14, textShadowOffset: { width: 0, height: 4 } },
   porque: {
-    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 7, marginTop: 22,
-    height: 28, borderRadius: 14, paddingLeft: 4, paddingRight: 12, backgroundColor: 'rgba(255,255,255,0.1)', maxWidth: '100%',
+    position: 'absolute', left: 14, top: 14, flexDirection: 'row', alignItems: 'center', gap: 7,
+    height: 28, borderRadius: 14, paddingLeft: 4, paddingRight: 12, backgroundColor: 'rgba(8,8,12,0.5)',
   },
   circuloDoPorque: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  textoDoPorque: { fontSize: 13, fontWeight: '600', color: 'rgba(233,234,238,0.92)', flexShrink: 1 },
-  titulo: { fontSize: 26, lineHeight: 30, fontWeight: '800', letterSpacing: -0.3, color: colors.text, marginTop: 14 },
-  artista: { fontSize: 17, fontWeight: '500', color: colors.textSecondary, marginTop: 2 },
-  verso: { height: ALTURA_DO_VERSO, marginTop: 12, justifyContent: 'flex-start' },
-  textoDoVerso: { fontSize: 17, lineHeight: 23, fontWeight: '700', color: 'rgba(255,255,255,0.9)' },
-  refrao: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 20 },
-  rotuloDoRefrao: { fontSize: 12, fontWeight: '600', letterSpacing: 0.5, color: colors.textSecondary },
-  trilhoDoRefrao: { flex: 1, height: 3, borderRadius: 1.5, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
-  // A barra enche a partir da esquerda: a origem do `scaleX` é o centro, por isso
-  // ocupa o dobro da largura e começa a meio fora.
-  encheRefrao: { position: 'absolute', left: '-100%', width: '200%', top: 0, bottom: 0, backgroundColor: '#fff' },
-  contagem: { minWidth: 30, fontSize: 12, fontWeight: '600', letterSpacing: 0.5, color: colors.textSecondary, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  textoDoPorque: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.92)', flexShrink: 1 },
+  corpo: { position: 'absolute', left: 20, right: 20 },
+  titulo: { fontSize: 25, lineHeight: 29, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
+  artista: { fontSize: 15, lineHeight: 20, fontWeight: '500', color: 'rgba(255,255,255,0.7)', marginTop: 2, alignSelf: 'flex-start' },
+  linhaDoRefrao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 18, marginTop: 14 },
+  rotuloDoRefrao: { fontSize: 11, fontWeight: '700', letterSpacing: 1.3, color: 'rgba(255,255,255,0.55)' },
+  contagem: { minWidth: 30, fontSize: 12, fontWeight: '600', letterSpacing: 0.5, color: 'rgba(255,255,255,0.7)', textAlign: 'right', fontVariant: ['tabular-nums'] },
+  verso: { height: ALTURA_DO_VERSO, marginTop: 6, overflow: 'hidden' },
+  textoDoVerso: { fontSize: 18, lineHeight: 25, fontWeight: '600', color: '#fff' },
+  versoQueVem: { opacity: 0.36 },
+  botoes: { position: 'absolute', left: 14, right: 14, bottom: 16, flexDirection: 'row', alignItems: 'center' },
+  botaoDoCartao: { flex: 1, maxWidth: 52, height: 46, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  rotuloDoBotao: { fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.86)' },
   inteira: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 14,
-    height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.12)',
+    marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, paddingLeft: 6, paddingRight: 15,
+    borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
   },
   textoDaInteira: { fontSize: 15, fontWeight: '700', color: colors.text },
-  dica: { fontSize: 12, fontWeight: '500', color: colors.textTertiary, textAlign: 'center', marginTop: 12 },
+  luz: { position: 'absolute', backgroundColor: '#fff', shadowColor: '#fff', shadowOpacity: 0.7, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+  canto: { position: 'absolute', width: RAIO_DO_CARTAO, height: RAIO_DO_CARTAO, overflow: 'hidden' },
+  circuloDaLuz: {
+    position: 'absolute', width: 2 * RAIO_DO_CARTAO, height: 2 * RAIO_DO_CARTAO, borderRadius: RAIO_DO_CARTAO,
+    borderWidth: LUZ, borderColor: '#fff',
+  },
 });

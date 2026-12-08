@@ -267,6 +267,23 @@ export function acabouPorSi(ate: number | null, agora: number): boolean {
   return ate != null && agora >= ate - 400;
 }
 
+/** A partir de que fração do caminho (ou de que velocidade, em pt/s) o dedo troca de cartão. */
+export const LIMIAR_DO_GESTO = 0.18;
+export const VELOCIDADE_DO_GESTO = 700;
+
+/**
+ * O cartão que fica à frente quando o dedo larga (8/12, a variante C de
+ * `docs/discover-novo-maquete.html`): para cima, o seguinte; para baixo, o
+ * anterior. Basta um empurrão rápido, mas sempre no sentido em que o dedo andou;
+ * nas pontas da pilha fica onde está. `caminho` é o que o cartão anda para sair.
+ */
+export function cartaoDepoisDoGesto(i: number, n: number, dy: number, vy: number, caminho: number): number {
+  const longe = Math.abs(dy) > caminho * LIMIAR_DO_GESTO;
+  if (dy < 0 && (longe || vy < -VELOCIDADE_DO_GESTO) && i < n - 1) return i + 1;
+  if (dy > 0 && (longe || vy > VELOCIDADE_DO_GESTO) && i > 0) return i - 1;
+  return i;
+}
+
 /**
  * Onde vai a pré-escuta, em ms da música: começou no refrão (`inicioS`) quando
  * se ouviu (`comecouEm`, o `ate` menos os 15 s). Para o verso da letra da carta.

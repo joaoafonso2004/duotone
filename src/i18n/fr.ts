@@ -2816,7 +2816,7 @@ export const FR: Readonly<Record<string, string>> = {
   "Songs your friends play show up here.": "Les titres que vos amis écoutent apparaissent ici.",
   "CHORUS": "REFRAIN",
   "Play the whole song": "Écouter le titre en entier",
-  "Swipe up for the next one": "Balayez vers le haut pour le suivant",
+  "Play song": "Écouter le titre",
   "New single": "Nouveau single",
   "New album": "Nouvel album",
   "New EP": "Nouvel EP",
