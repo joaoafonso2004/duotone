@@ -97,6 +97,7 @@ import { LinhaArrastavel } from '../components/LinhaArrastavel';
 import { DeslizarParaTirar } from '../components/DeslizarParaTirar';
 import { PlayDeMetal } from '../components/PlayDeMetal';
 import { LinhaEmCascata, useVoltarDaPagina } from '../components/PaginaDoQuadrado';
+import { dadosDoVoo } from '../state/vooDoQuadrado';
 import { useArrastarLista } from '../hooks/useArrastarLista';
 import {
   comecarRascunho, desfazerTirada, haAlgoParaGravar, moverNoRascunho, planoDeGravacao, tirarDoRascunho,
@@ -605,17 +606,19 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
    * abrir a playlist aparece o skeleton loading mal" -- a capa voava para uma
    * página só com linhas falsas no topo, e a capa, o nome e os botões só se
    * montavam quando o servidor respondia. A lista das Playlists (as minhas e
-   * aquelas em que colaboro) já diz o nome, as capas e quantas tem. Com isso a
-   * página abre inteira, e só as músicas esperam, em esqueleto, no sítio delas.
-   * Sem nada disto (a de um amigo, um link numa conversa), o esqueleto de sempre.
+   * aquelas em que colaboro) já diz o nome, as capas e quantas tem; a de um amigo,
+   * aberta pelo quadrado (a capa que voa, opção do Customise), traz as capas no
+   * voo. Com isso a página abre inteira, e só as músicas esperam, em esqueleto, no
+   * sítio delas. Sem nada disto (um link numa conversa), o esqueleto de sempre.
    * As próprias já nem isso: abrem com a cópia do iPhone (o `load`, 8/12).
    */
-  const previa = loading && tracks.length === 0 && !!daLista && daLista.trackCount > 0;
+  const [capasDoVoo] = useState(() => dadosDoVoo(route.params.voo)?.capa?.capas ?? null);
+  const previa = loading && tracks.length === 0 && (daLista ? daLista.trackCount > 0 : !!capasDoVoo);
   const capasDaPlaylist = React.useMemo(() => {
     if (capaPropria) return [capaPropria];
-    if (previa) return [...(daLista?.artworks ?? [])];
+    if (previa) return [...(daLista?.artworks ?? capasDoVoo ?? [])];
     return tracks.map((t) => t.artworkUrl).filter((u): u is string => !!u).slice(0, 4);
-  }, [tracks, capaPropria, previa, daLista?.artworks]);
+  }, [tracks, capaPropria, previa, daLista?.artworks, capasDoVoo]);
   // Os botões de quem a pode mexer já na prévia: a lista diz se é minha ou se
   // colaboro, e a barra não muda quando a playlist chega.
   const podeMexerAVista = previa ? !!daLista && !offline : canEdit;

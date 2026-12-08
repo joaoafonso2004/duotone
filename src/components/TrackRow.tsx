@@ -15,7 +15,7 @@ import { guardarOrigem } from '../state/origemDaCapa';
 import { hapticSelection } from '../lib/haptics';
 import { isShowTrackDurationSync } from '../lib/prefs';
 import { useDescarregadaDeProposito } from '../lib/descarregarFaixa';
-import { aquecerAoTocar, ESPERA_AO_POUSAR_MS } from '../lib/aquecerAoTocar';
+import { aquecerAoTocar, aquecerCapaAoPousar, ESPERA_AO_POUSAR_MS } from '../lib/aquecerAoTocar';
 import { colors, radii, spacing, type, ESCALA_MAXIMA } from '../theme';
 import { useSaved } from '../state/saved';
 import { usePlayer } from '../state/player';
@@ -195,6 +195,7 @@ function TrackRowComponent({
       }
       delayLongPress={delayLongPress ?? 350}
       onPressIn={selectMode ? undefined : () => {
+        aquecerCapaAoPousar(track);
         largarAquecer();
         aquecer.current = setTimeout(() => { aquecer.current = null; aquecerAoTocar(track); }, ESPERA_AO_POUSAR_MS);
       }}

@@ -149,6 +149,14 @@ export type Aparencia = {
    * topo das páginas, e a mudar devagar com a música. Desligado de origem.
    */
   fundoDaMusica: boolean;
+  /**
+   * A capa que voa (8/12, o João: "quero que a capa que voava fosse opcional e
+   * ativável no Customise"): tocar numa playlist, pasta, mistura, álbum ou artista
+   * faz a capa voar do cartão para o topo da página (`state/vooDoQuadrado.ts`, o
+   * "entrar pelo quadrado" de 24/11). Desligada de origem: as páginas entram com o
+   * deslizar nativo do iOS (o plano da fluidez, 8/12). Só no iPhone.
+   */
+  capaQueVoa: boolean;
   /** As secções da Home, pela ordem escolhida (todas, também as escondidas). */
   secoesDaHome: SecaoDaHome[];
   escondidasDaHome: SecaoDaHome[];
@@ -162,7 +170,7 @@ export const PADRAO: Aparencia = {
   topo: 'marca', titulo: 'centro', barra: 'fina', play: 'metal', metalNoPlay: true, controlos: 'destaque', posterImagem: 'artista', posterMono: false,
   botoes: ['fila', 'visibilidade', 'eq'], flutuar: true, fundoLeitor: 'capa', brilho: 50,
   titulos: 'padrao', tamanhoDasLetras: 'm', abrirNasLetras: false, molaNaLetra: false, respirar: 'nao',
-  ...VIDRO_DE_ORIGEM, vidroDeOrigem: true, fundoDaMusica: false,
+  ...VIDRO_DE_ORIGEM, vidroDeOrigem: true, fundoDaMusica: false, capaQueVoa: false,
   secoesDaHome: [...SECOES_DA_HOME], escondidasDaHome: [],
 };
 
@@ -243,7 +251,7 @@ export function alternarBotao(botoes: readonly BotaoDoLeitor[], b: BotaoDoLeitor
   return botoes.length >= MAXIMO_DE_BOTOES ? [...botoes] : [...botoes, b];
 }
 
-type ChaveComValores = Exclude<keyof Aparencia, 'botoes' | 'brilho' | 'rotulos' | 'flutuar' | 'posterMono' | 'abrirNasLetras' | 'molaNaLetra' | 'vidro' | 'vidroDeOrigem' | 'opacidadeDoVidro' | 'desfocadoDoVidro' | 'fundoDaMusica' | 'secoesDaHome' | 'escondidasDaHome' | 'metalNoPlay'>;
+type ChaveComValores = Exclude<keyof Aparencia, 'botoes' | 'brilho' | 'rotulos' | 'flutuar' | 'posterMono' | 'abrirNasLetras' | 'molaNaLetra' | 'vidro' | 'vidroDeOrigem' | 'opacidadeDoVidro' | 'desfocadoDoVidro' | 'fundoDaMusica' | 'capaQueVoa' | 'secoesDaHome' | 'escondidasDaHome' | 'metalNoPlay'>;
 const VALORES: { [K in ChaveComValores]: readonly Aparencia[K][] } = {
   fundoApp: ['dark', 'oled'],
   listas: ['comfortable', 'compact'],
@@ -284,6 +292,7 @@ export function lerAparencia(guardado: unknown): Aparencia {
   }
   if (typeof g.desfocadoDoVidro === 'number' && Number.isFinite(g.desfocadoDoVidro)) fora.desfocadoDoVidro = Math.min(100, Math.max(0, Math.round(g.desfocadoDoVidro)));
   if (typeof g.fundoDaMusica === 'boolean') fora.fundoDaMusica = g.fundoDaMusica;
+  if (typeof g.capaQueVoa === 'boolean') fora.capaQueVoa = g.capaQueVoa;
   // O play de metal passou a ser o de origem (23/11): o `cheio` de antes dele vira metal, uma vez.
   if (fora.play === 'cheio' && g.metalNoPlay !== true) fora.play = 'metal';
   if (typeof g.brilho === 'number' && Number.isFinite(g.brilho)) fora.brilho = Math.min(100, Math.max(0, Math.round(g.brilho)));

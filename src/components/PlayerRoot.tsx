@@ -10,7 +10,7 @@ import { depoisDoFotograma } from '../lib/fotogramas';
 import { useMontagemDaCapa, type AnimacaoDaMontagem } from '../hooks/useMontagemDaCapa';
 import type { Track } from '../types';
 import { candidatasDaCapaGrande, capaDeRecurso, desfoqueLeve } from '../lib/capaGrande';
-import { capaGrande, marcarCapaFalhada, ouvirCapasGrandes, preCarregarCapasGrandes } from '../state/capasGrandes';
+import { capaGrande, capaGrandePronta, marcarCapaFalhada, ouvirCapasGrandes, preCarregarCapasGrandes } from '../state/capasGrandes';
 import { partilharRelatorioDoArranque } from '../lib/partilharRelatorioDoArranque';
 import { ModoCarro } from './ModoCarro';
 import { loadCapaIOS, useCapaIOS } from '../state/capaIOS';
@@ -1344,12 +1344,10 @@ export function PlayerRoot() {
     if (current && !offline) preCarregarCapasGrandes([current]);
   }, [current?.source, current?.sourceId, current?.artworkUrl, offline]);
 
-  // A música que o leitor mostra (30/11): a prévia do toque enquanto a mola corre,
-  // com a capa PEQUENA (a da lista, já descodificada). A grande, que pode chegar a
-  // meio da abertura (o pré-carregamento dela começa com a música), só entra quando
-  // a mola assenta: descodificar 1280 px e voltar a rasterizar as laterais a meio
-  // era um dos travões. Outra música que não a da prévia (outro toque, uma
-  // alternativa) deixa de a mostrar logo.
+  // A música que o leitor mostra (30/11): a prévia do toque enquanto a mola corre.
+  // Outra música que não a da prévia (outro toque, uma alternativa) deixa de a
+  // mostrar logo. A capa da prévia é a GRANDE quando já está em memória (8/12:
+  // pedida quando o dedo pousou, `aquecerCapaAoPousar`), e a da lista enquanto não.
   const chaveDoAtual = current ? `${current.source}:${current.sourceId}` : null;
   const vista: Track | null = previa && (!current
     || chaveDoAtual === `${previa.source}:${previa.sourceId}` || chaveDoAtual === atualNoToque.current) ? previa : current;
@@ -1370,7 +1368,12 @@ export function PlayerRoot() {
   // mostrava o ▶ de antes durante a abertura e só depois o ⏸, e a troca ficava presa
   // no trabalho pesado). Assim o botão não muda quando a música entra.
   const aTocarNoBotao = isPlaying || previaSemAStore;
-  const artVisto = emPrevia && vista ? (capaParaLista(vista.artworkUrl) ?? capaDeRecurso(vista)) : artSource;
+  // A grande da prévia lê-se no render (8/12, o João: "abre sempre com pouca
+  // resolução e só passado uns segundos fica HD"). Já descodificada pelo prefetch,
+  // trocar é só pôr a imagem na camada; se chegar a meio da abertura entra logo, e
+  // não no fim da mola (~0,7 s de miniatura esticada).
+  const grandeDaPrevia = useSyncExternalStore(ouvirCapasGrandes, () => (emPrevia && vista ? capaGrandePronta(vista) : null));
+  const artVisto = emPrevia && vista ? (grandeDaPrevia ?? capaParaLista(vista.artworkUrl) ?? capaDeRecurso(vista)) : artSource;
   // O fundo desfoca-se SEMPRE como o da capa grande (2/12, vídeo do João: o fundo
   // só aparecia com a HD). O `desfoqueLeve` usa a miniatura de 320 px nos dois
   // casos, mas o raio dependia da que se lhe dava: 64 com a pequena (na prévia, ou

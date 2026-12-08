@@ -44,6 +44,20 @@ export function capaGrande(t: FaixaComCapa): string | null {
   return capaDeRecurso(t);
 }
 
+/**
+ * A grande (nunca a de recurso) se já estiver pronta em memória; senão `null`
+ * (8/12). A abertura do leitor mostra-a desde o primeiro fotograma quando o
+ * pedido do dedo a pousar (`aquecerCapaAoPousar`) já a trouxe.
+ */
+export function capaGrandePronta(t: FaixaComCapa): string | null {
+  const recurso = capaDeRecurso(t);
+  for (const u of candidatasDaCapaGrande(t)) {
+    if (u === recurso) break;
+    if (!falhadas.has(u) && prontas.has(u)) return u;
+  }
+  return null;
+}
+
 /** Quantas vezes já se repetiu cada capa que falhou por rede. */
 const repeticoes = new Map<string, number>();
 

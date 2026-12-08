@@ -100,7 +100,7 @@ export function PersonalizarScreen({ navigation }: Props) {
     fundoApp: s.fundoApp, listas: s.listas, rotulos: s.rotulos, topo: s.topo, titulo: s.titulo, barra: s.barra,
     play: s.play, metalNoPlay: s.metalNoPlay, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
     titulos: s.titulos, tamanhoDasLetras: s.tamanhoDasLetras, abrirNasLetras: s.abrirNasLetras, molaNaLetra: s.molaNaLetra, respirar: s.respirar,
-    vidro: s.vidro, vidroDeOrigem: s.vidroDeOrigem, opacidadeDoVidro: s.opacidadeDoVidro, desfocadoDoVidro: s.desfocadoDoVidro, fundoDaMusica: s.fundoDaMusica,
+    vidro: s.vidro, vidroDeOrigem: s.vidroDeOrigem, opacidadeDoVidro: s.opacidadeDoVidro, desfocadoDoVidro: s.desfocadoDoVidro, fundoDaMusica: s.fundoDaMusica, capaQueVoa: s.capaQueVoa,
     secoesDaHome: s.secoesDaHome, escondidasDaHome: s.escondidasDaHome,
   })));
   const capa = useCapaIOS((s) => s.style);
@@ -322,6 +322,7 @@ export function PersonalizarScreen({ navigation }: Props) {
 
         <Grupo titulo="App" rodape={[
           ap.fundoDaMusica ? "The artwork's colour washes the top of each page, and changes with the music." : null,
+          ap.capaQueVoa ? 'Opening a playlist, album or artist flies its artwork to the top of the page.' : null,
           'The accent colour is in Settings → Appearance.',
         ]}>
           {/* O Liquid Glass do iOS 26 (27/11): só aparece onde o vidro existe. */}
@@ -349,6 +350,8 @@ export function PersonalizarScreen({ navigation }: Props) {
           {linha('listas')}
           {linha('titulos')}
           <LinhaInterruptor icone="pricetag-outline" rotulo="Tab bar labels" valor={ap.rotulos} aoMudar={(v) => mudar('rotulos', v)} />
+          {/* A capa que voa (8/12): de origem as páginas deslizam como no iOS. */}
+          <LinhaInterruptor icone="albums-outline" rotulo="Flying artwork" valor={ap.capaQueVoa} aoMudar={(v) => mudar('capaQueVoa', v)} />
         </Grupo>
 
         {/* O ícone da app (26/11, item 9 do plano): só com o módulo na build. */}
@@ -667,7 +670,7 @@ export type EcraDaPrevia = 'np' | 'letra' | 'home' | 'lista';
 /** Que ecrã mostra o que uma opção muda. As da letra viram o leitor para o verso (D, 28/11). */
 function ecraDaOpcao(k: keyof Aparencia): EcraDaPrevia | null {
   if (k === 'listas') return 'lista';
-  if (k === 'fundoApp' || k === 'rotulos' || k === 'vidro' || k === 'opacidadeDoVidro' || k === 'desfocadoDoVidro' || k === 'fundoDaMusica' || k === 'secoesDaHome' || k === 'escondidasDaHome') return 'home';
+  if (k === 'fundoApp' || k === 'rotulos' || k === 'vidro' || k === 'opacidadeDoVidro' || k === 'desfocadoDoVidro' || k === 'fundoDaMusica' || k === 'capaQueVoa' || k === 'secoesDaHome' || k === 'escondidasDaHome') return 'home';
   if (k === 'tamanhoDasLetras' || k === 'abrirNasLetras' || k === 'molaNaLetra') return 'letra';
   return 'np';
 }

@@ -269,7 +269,7 @@ export function SearchScreen() {
       forma: r.tipo === 'artista' ? 'circulo' : 'quadrado',
       capas: r.tipo === 'artista' ? r.capas.slice(0, 1) : r.capas.length >= 4 ? r.capas.slice(0, 4) : r.capas.slice(0, 1),
       destino: r.tipo === 'playlist' ? 'centro' : r.tipo === 'artista' ? 'larga' : 'titulo',
-      navegar: () => irPara(destino),
+      navegar: (voo) => irPara(destino, voo ? { voo } : undefined),
     });
   }, [irPara, quadradosDaHome]);
 
@@ -397,7 +397,7 @@ export function SearchScreen() {
               collapsable={false}
               onPress={() => entrarPeloQuadrado(quadradosDaHome.get(`mistura:${m.id}`) ?? null, {
                 capas: m.faixas.slice(0, 4).map((t) => t.artworkUrl), raio: radii.md, destino: 'titulo',
-                navegar: () => navigation.navigate('Prateleira', { titulo: m.nome, fonte: { tipo: 'mistura', id: m.id } }),
+                navegar: (voo) => navigation.navigate('Prateleira', { titulo: m.nome, fonte: { tipo: 'mistura', id: m.id }, ...(voo ? { voo } : {}) }),
               })}
               onLongPress={() => abrirMistura(m)}
               delayLongPress={350}
@@ -704,7 +704,7 @@ export function SearchScreen() {
             destaque
             aoAbrir={(capa) => entrarPeloQuadrado(capa?.no ?? null, {
               capas: [capa?.uri], raio: radii.md, destino: 'titulo',
-              navegar: () => navigation.navigate('Prateleira', { titulo: 'Daily mix', fonte: { tipo: 'doDia' } }),
+              navegar: (voo) => navigation.navigate('Prateleira', { titulo: 'Daily mix', fonte: { tipo: 'doDia' }, ...(voo ? { voo } : {}) }),
             })}
           />
         </View>

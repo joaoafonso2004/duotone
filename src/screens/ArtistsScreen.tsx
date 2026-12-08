@@ -164,7 +164,7 @@ export function ArtistsScreen() {
         const capa = imagens.get(artist.chave) ?? artist.artworkUrl;
         entrarPeloQuadrado(circulos.get(`${shelf ? 's' : 'g'}:${artist.chave}`) ?? null, {
           forma: 'circulo', capas: [capa], destino: 'larga',
-          navegar: () => navigation.navigate('LibraryGroup', { type: 'artist', name: artist.name, capa }),
+          navegar: (voo) => navigation.navigate('LibraryGroup', { type: 'artist', name: artist.name, capa, ...(voo ? { voo } : {}) }),
         });
       }}
       style={({ pressed }) => [styles.card, { width: shelf ? 94 : cardWidth, opacity: pressed ? 0.6 : 1 }]}>

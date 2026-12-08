@@ -31,11 +31,13 @@ assert.doesNotMatch(fonte, /downloadProgressiveAudio|descarregar/i, 'só resolve
 // Só com o dedo parado, e nunca em modo de seleção.
 assert.ok(ESPERA >= 60 && ESPERA <= 150, `espera curta (${ESPERA} ms)`);
 const linha = readFileSync(new URL('../src/components/TrackRow.tsx', import.meta.url), 'utf8');
-assert.match(linha, /onPressIn=\{selectMode \? undefined : \(\) => \{/);
+assert.match(linha, /onPressIn=\{selectMode \? undefined : \(\) => \{\s*aquecerCapaAoPousar\(track\);/, 'a capa grande pede-se logo, sem a espera (8/12)');
+assert.match(fonte, /export function aquecerCapaAoPousar\(track: Track\): void \{\s*if \(useConnectivity\.getState\(\)\.offline\) return;\s*preCarregarCapasGrandes\(\[track\]\);/);
 assert.match(linha, /setTimeout\(\(\) => \{ aquecer\.current = null; aquecerAoTocar\(track\); \}, ESPERA_AO_POUSAR_MS\)/);
 assert.match(linha, /onPressOut=\{\(\) => \{ largarAquecer\(\); onPressOut\?\.\(\); \}\}/, 'largar o dedo (ou um scroll) cancela');
 
 const web = readFileSync(new URL('../src/lib/aquecerAoTocar.web.ts', import.meta.url), 'utf8');
 assert.match(web, /export function aquecerAoTocar\(_track: Track\): void \{\}/, 'no PC não faz nada');
+assert.match(web, /export function aquecerCapaAoPousar\(_track: Track\): void \{\}/, 'nem a capa');
 
 console.log('Aquecer ao tocar: só resolve, pelo caminho do leitor, com o dedo parado.');

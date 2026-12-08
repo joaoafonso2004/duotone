@@ -2,6 +2,21 @@ import type { Track } from '../types';
 import { isAudioCached } from './youtubeCache';
 import { resolveYouTubeStream } from '../api/ytstream';
 import { getAudioQuality } from './prefs';
+import { preCarregarCapasGrandes } from '../state/capasGrandes';
+import { useConnectivity } from '../state/connectivity';
+
+/**
+ * A capa grande do leitor (1280 px) pede-se no instante em que o dedo POUSA, sem
+ * a espera do áudio (8/12, o João: "a capa abre sempre com pouca resolução e só
+ * passado uns segundos fica HD"). Só começava no toque, e a abertura mostrava a
+ * miniatura de 320 px até a mola assentar. Do pousar ao largar vão ~100 ms, o
+ * bastante para a grande chegar em Wi-Fi: a abertura usa-a logo
+ * (`capaGrandePronta`). Um scroll que começa numa linha custa uma imagem.
+ */
+export function aquecerCapaAoPousar(track: Track): void {
+  if (useConnectivity.getState().offline) return;
+  preCarregarCapasGrandes([track]);
+}
 
 /**
  * Começar a resolver a música quando o dedo POUSA na linha (7/10, iPhone).

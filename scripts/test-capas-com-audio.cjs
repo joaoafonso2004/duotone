@@ -54,8 +54,10 @@ async function run() {
     assert.equal(h.state.capaGrande(faixa('segunda')), url('segunda', 'mq'), 'antes de haver alguma pronta, a pequena -- e não a hqdefault com barras');
     h.requests.find(r => r.uri === url('segunda', 'mq')).resolve(true); await flush();
     assert.equal(h.state.capaGrande(faixa('segunda')), url('segunda', 'mq'), 'mostra a capa pronta desta faixa enquanto a grande vem');
+    assert.equal(h.state.capaGrandePronta(faixa('segunda')), null, 'a de recurso não conta como grande pronta (8/12)');
     h.requests.find(r => r.uri === url('segunda', 'maxres')).resolve(true); await flush();
     assert.equal(h.state.capaGrande(faixa('segunda')), url('segunda', 'maxres'), 'a resolução maior substitui a mini quando chega');
+    assert.equal(h.state.capaGrandePronta(faixa('segunda')), url('segunda', 'maxres'), 'e a prévia do leitor já a pode mostrar');
     assert.ok(updates >= 2, 'o leitor é avisado quando a escolha da capa muda');
     stop();
     for (const r of h.requests) r.resolve(true); await flush();
@@ -73,6 +75,7 @@ async function run() {
     assert.ok(pedidoHq720, 'e vai à hq720, a seguinte sem moldura');
     pedidoHq720.resolve(true); await flush();
     assert.equal(h.state.capaGrande(faixa('semmaxres')), hq720, 'que substitui a pequena quando chega');
+    assert.equal(h.state.capaGrandePronta(faixa('semmaxres')), hq720, 'a hq720 também é grande');
     assert.equal(h.timers.size, 0);
   }
   {

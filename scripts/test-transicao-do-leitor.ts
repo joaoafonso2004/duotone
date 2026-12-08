@@ -286,8 +286,9 @@ caso('o leitor abre no próprio toque, com a música tocada à vista (30/11)', (
   // O efeito do `expanded` não as volta a arrancar (perdia a velocidade a meio).
   // (2/12: e se a mola já assentou antes de a música entrar, a prévia sai aí.)
   assert.match(leitor, /if \(alvo && abertaNoToque\.current\) \{\n\s*abertaNoToque\.current = false;\n[\s\S]{0,200}if \(molaDeAbrirAssentou\.current\) largarPrevia\(\);\n\s*return;\n\s*\}/);
-  // A capa pequena (a da lista) enquanto a mola corre; a grande quando assenta.
-  assert.match(leitor, /const artVisto = emPrevia && vista \? \(capaParaLista\(vista\.artworkUrl\) \?\? capaDeRecurso\(vista\)\) : artSource;/);
+  // A grande na prévia assim que está em memória (8/12); a da lista enquanto não.
+  assert.match(leitor, /const grandeDaPrevia = useSyncExternalStore\(ouvirCapasGrandes, \(\) => \(emPrevia && vista \? capaGrandePronta\(vista\) : null\)\);/);
+  assert.match(leitor, /const artVisto = emPrevia && vista \? \(grandeDaPrevia \?\? capaParaLista\(vista\.artworkUrl\) \?\? capaDeRecurso\(vista\)\) : artSource;/);
   assert.match(leitor, /if \(alvo\) \{ molaDeAbrirAssentou\.current = true; marcarNaAbertura\('fim'\); largarPrevia\(\); \}/);
   assert.match(leitor, /track=\{faixaVista\}[\s\S]{0,300}artSource=\{artVisto\}/);
   // Sem o playTrack a abrir, volta ao mini; e a primeira música abre como antes.

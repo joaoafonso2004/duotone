@@ -2695,6 +2695,8 @@ export const FR: Readonly<Record<string, string>> = {
   // A Customise ao vivo, o Liquid Glass e o fundo da música (27/11).
   "Background follows the song": "Le fond suit la musique",
   "The artwork's colour washes the top of each page, and changes with the music.": "La couleur de la pochette baigne le haut de chaque page et change avec la musique.",
+  "Flying artwork": "Pochette qui s'envole",
+  "Opening a playlist, album or artist flies its artwork to the top of the page.": "En ouvrant une playlist, un album ou un artiste, sa pochette s'envole vers le haut de la page.",
   "Next song ›": "Titre suivant ›",
   "Made for you": "Pour vous",
   "Preview of Home": "Aperçu de l'accueil",
