@@ -6,7 +6,7 @@ import { legendaDoLancamento, type Lancamento } from '../lib/novosLancamentos';
 import { useNovosLancamentos } from '../state/novosLancamentos';
 import { useTheme } from '../state/theme';
 import { textoSobre } from '../lib/corDaCapa';
-import { colors, ESCALA_MAXIMA, radii, spacing } from '../theme';
+import { colors, ESCALA_MAXIMA, HOME, radii, spacing } from '../theme';
 
 const LADO = 140;
 
@@ -59,7 +59,7 @@ export function NovosLancamentos({ aoAbrir }: { aoAbrir: (l: Lancamento) => void
 }
 
 const styles = StyleSheet.create({
-  seccao: { marginTop: spacing.lg, gap: spacing.sm },
+  seccao: { marginTop: HOME.entreSeccoes, gap: HOME.tituloAoConteudo },
   cabecalho: { paddingHorizontal: spacing.xl },
   titulo: { fontSize: 22, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
   nota: { fontSize: 12, color: colors.textTertiary, marginTop: 2 },

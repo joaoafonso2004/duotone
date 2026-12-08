@@ -49,6 +49,13 @@ export const spacing = {
   xxl: 32,
 } as const;
 
+/**
+ * O ritmo da Home do iPhone (8/12, o João: "muito crowded", o Jump back in quase
+ * em cima da linha de cima). 32 pt entre secções e 12 do título ao conteúdo,
+ * iguais em todas: eram 16 entre umas, 0 antes do Jump back in e 8 no título.
+ */
+export const HOME = { entreSeccoes: spacing.xxl, tituloAoConteudo: spacing.md } as const;
+
 export const radii = {
   sm: 8,
   md: 12,

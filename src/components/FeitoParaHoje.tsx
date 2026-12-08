@@ -13,7 +13,7 @@ import { useMisturaDoDia } from '../state/misturaDoDia';
 import { useNovosLancamentos } from '../state/novosLancamentos';
 import { useRecomendacoes } from '../state/recomendacoes';
 import { entrarPeloQuadrado } from '../state/vooDoQuadrado';
-import { colors, ESCALA_MAXIMA, radii, spacing } from '../theme';
+import { colors, ESCALA_MAXIMA, HOME, radii, spacing } from '../theme';
 import type { Track } from '../types';
 import { SkeletonDaCapa } from './Skeleton';
 
@@ -138,7 +138,7 @@ function Cartao({ rotulo, nome, legenda, capas, aFazer = false, icone = 'musical
 const styles = StyleSheet.create({
   seccao: { marginTop: spacing.md },
   titulo: { fontSize: 22, fontWeight: '700', letterSpacing: -0.2, color: colors.text, paddingHorizontal: spacing.xl },
-  fila: { paddingHorizontal: spacing.xl, gap: spacing.md, paddingTop: spacing.sm },
+  fila: { paddingHorizontal: spacing.xl, gap: spacing.md, paddingTop: HOME.tituloAoConteudo },
   cartao: { width: LADO_DE_HOJE },
   capa: {
     width: LADO_DE_HOJE, height: LADO_DE_HOJE, borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden',

@@ -73,7 +73,7 @@ import { TrackRow } from '../components/TrackRow';
 import { addSearchHistoryEntry, clearSearchHistory, getSearchHistory } from '../api/searchHistory';
 import { hapticImpact, hapticNotification, hapticSelection } from '../lib/haptics';
 import { usePlayer } from '../state/player';
-import { colors, ESCALA_MAXIMA, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
+import { colors, ESCALA_MAXIMA, HOME, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
 import { useTheme } from '../state/theme';
 import type { Track } from '../types';
 import type { OrigemDaFila } from '../lib/origemDaFila';
@@ -670,11 +670,11 @@ export function SearchScreen() {
       // (lib/recentes.ts). Os atalhos de sempre -- Liked Songs e as misturas --
       // só enchem o que falta: uma conta nova ainda não ouviu nada.
       case 'voltar': return paraVoltar.length >= 2 && (
-        <View>
+        <View style={{ marginTop: HOME.entreSeccoes }}>
           <View style={styles.sectionHeader}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>Jump back in</Text>
           </View>
-          <View style={[styles.atalhos, { marginTop: spacing.sm }]}>
+          <View style={[styles.atalhos, { marginTop: HOME.tituloAoConteudo }]}>
             {/* Quatro na Home A (8/12): desce para depois da primeira linha e encolhe. */}
             {paraVoltar.slice(0, ATALHOS_NA_HOME).map((r) => (
               <Toque
@@ -1312,7 +1312,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.sm,
     paddingHorizontal: spacing.xl,
-    marginBottom: spacing.md,
   },
   atalho: {
     flexGrow: 1,
@@ -1350,8 +1349,8 @@ const styles = StyleSheet.create({
     paddingRight: spacing.sm,
   },
   recsSection: {
-    marginTop: spacing.lg,
-    gap: spacing.sm,
+    marginTop: HOME.entreSeccoes,
+    gap: HOME.tituloAoConteudo,
   },
   sectionHeader: {
     flexDirection: 'row',
