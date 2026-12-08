@@ -939,7 +939,6 @@ export const FR: Readonly<Record<string, string>> = {
   "Invited you to a Jam": "Vous a invité à une Jam",
   "Invited you to listen together": "Vous a invité à écouter ensemble",
   "It disappears from the equalizer on all your devices. Songs that used it keep their sound.": "Il disparaît de l'égaliseur sur tous vos appareils. Les titres qui l'utilisaient gardent leur son.",
-  "It’s in their chats.": "C'est dans leurs discussions.",
   "Jam ended": "Jam terminée",
   "Jam started": "Jam lancée",
   "Jam started. {0} was invited.": "Jam lancée. {0} a été invité(e).",

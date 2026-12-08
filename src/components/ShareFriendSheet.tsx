@@ -2,12 +2,16 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import Reanimated, {
+  Easing, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming,
+} from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 import {
   getFriendships, getGrupos, shareComGrupo, shareItem,
   type ChatGroup, type Friendship,
 } from '../api/social';
 import { tipoDoAlbumPartilhado } from '../lib/albumPartilhado';
+import { avisarFeito } from '../lib/avisoDeRemocao';
 import { legendaDoPreset, presetParaPartilhar, presetPartilhado } from '../lib/presetPartilhado';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
@@ -48,6 +52,36 @@ const RECENTES = 5;
 const chaveDe = (d: Destino) => (d.kind === 'group' ? `g:${d.id}` : d.id);
 
 /**
+ * Enviado (8/12, a opção A de `docs/enviar-iphone-maquete.html`): o Send vira um
+ * círculo verde com o visto, as marcas de quem se escolheu ficam verdes uma a uma,
+ * a folha fecha e o aviso de baixo diz a quem foi, como no PC. Era uma janela
+ * "Sent to … / It's in their chats." no lugar da folha durante 1,4 s. Os tempos
+ * contam do fim do envio (o visto é a verdade: não aparece no toque).
+ */
+const VISTO = {
+  /** O texto do botão apaga e encolhe. */
+  texto: 140,
+  /** O botão encolhe até ao círculo e fica verde. */
+  encolherDepois: 40, encolher: 360,
+  /** O visto revela-se da esquerda para a direita (e o háptico). */
+  vistoDepois: 300, visto: 260,
+  /** As marcas ficam verdes com um pulo, uma a uma. */
+  marcasDepois: 320, marcaPasso: 80, marca: 420,
+  /** A folha fecha, e o aviso vem depois. */
+  fechar: 900, aviso: 180,
+  /** Com menos movimento: o visto de imediato, sem encolher nem pulos. */
+  fecharSemMovimento: 400,
+} as const;
+/** O círculo do visto, da altura do botão. */
+const CIRCULO = 44;
+const LADO_DO_VISTO = 22;
+/** A caixa do visto: um pouco maior do que o ícone, para a máscara não cortar o desenho em altura. */
+const CAIXA_DO_VISTO = 26;
+/** Um pouco de mola no fim, como na maquete. */
+const CURVA_DO_CIRCULO = Easing.bezier(0.2, 0.9, 0.25, 1.12);
+const SAIDA = Easing.out(Easing.quad);
+
+/**
  * Mandar uma música ou uma playlist a amigos, no iPhone (11/10): o mesmo que o
  * diálogo do PC (`ShareFriendSheet.web.tsx`, variante A de
  * `docs/partilhar-pc.html`), numa folha. A de antes mandava logo a quem se
@@ -58,7 +92,8 @@ const chaveDe = (d: Destino) => (d.kind === 'group' ? `g:${d.id}` : d.id);
  * MARCA (várias de uma vez), e a mensagem com o "Send to N" no fim. Os amigos e
  * os grupos vêm da store do Social; só se pedem à rede se ela estiver vazia.
  * "Listen together" usa as pessoas marcadas (só amigos: um grupo não entra numa
- * Jam); já numa Jam, junta a música à fila dela.
+ * Jam); já numa Jam, junta a música à fila dela. Enviado, o Send vira um visto e a
+ * folha fecha com o aviso de baixo (8/12, `VISTO`).
  */
 export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFriendSheetProps) {
   const social = useSocial(useShallow((s) => ({ friends: s.friends, groups: s.groups, activity: s.activity })));
@@ -72,12 +107,17 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
   const [procura, setProcura] = useState('');
   const [mensagem, setMensagem] = useState('');
   const [escolhidos, setEscolhidos] = useState<string[]>([]);
+  /** `enviado`: o botão é o visto e a folha está a fechar (o corpo fica como estava). */
   const [estado, setEstado] = useState<'escolher' | 'a-enviar' | 'enviado'>('escolher');
-  const [feito, setFeito] = useState('');
   const [erro, setErro] = useState('');
   const [sugerida, setSugerida] = useState(false);
   const [aAbrir, setAAbrir] = useState(false);
-  const fecharDepois = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** O háptico do visto e o fecho da folha (e o aviso, depois de ela fechar). */
+  const temporizadores = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** O aviso "Sent to …" de um envio feito, por dar: sai uma vez, feche-se a folha como se fechar. */
+  const avisoPorDar = useRef<(() => void) | null>(null);
+  /** A largura do Send antes de virar o círculo (é dela que ele encolhe). */
+  const larguraDoEnviar = useRef(0);
   // O QR (24/11, a opção A de docs/entrar-e-qr-maquete.html): um botão no cartão do
   // que vai, e o QR no lugar dos amigos, na mesma folha. Era a folha "QR code / Copy
   // link" à parte (YtPlaylistShareSheet), que nunca se usou. Só nas playlists: é o
@@ -112,7 +152,19 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
-  useEffect(() => () => { if (fecharDepois.current) clearTimeout(fecharDepois.current); }, []);
+  const depois = (ms: number, fn: () => void) => { temporizadores.current.push(setTimeout(fn, ms)); };
+  const limparTemporizadores = () => { temporizadores.current.forEach(clearTimeout); temporizadores.current = []; };
+  const darOAviso = () => { const a = avisoPorDar.current; avisoPorDar.current = null; a?.(); };
+  // A folha fechou com um envio feito: no fim do visto, ou arrastada a meio dele. O
+  // envio foi feito, por isso o aviso sai na mesma, um pouco depois de ela sair.
+  useEffect(() => {
+    if (visible || !avisoPorDar.current) return;
+    limparTemporizadores();
+    depois(VISTO.aviso, darOAviso);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => () => { limparTemporizadores(); darOAviso(); }, []);
 
   const amigos = (vazia && deFora ? deFora.friends : social.friends).filter((f) => f.status === 'accepted');
   const grupos = vazia && deFora ? deFora.groups : social.groups;
@@ -165,10 +217,17 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
     if (resultados[0].status === 'rejected') falharam.push(...escolhidosDestinos.filter((d) => d.kind === 'friend'));
     paraGrupos.forEach((g, i) => { if (resultados[i + 1].status === 'rejected') falharam.push(g); });
     if (falharam.length === 0) {
-      hapticNotification();
-      setFeito(`Sent to ${nomes(escolhidosDestinos)}`);
+      const oQue = itemType === 'track' ? (item ? tituloDaFaixa(item) : '') : item?.name ?? item?.titulo ?? '';
+      avisoPorDar.current = () => avisarFeito(`Sent to ${nomes(escolhidosDestinos)}`, oQue || undefined);
       setEstado('enviado');
-      fecharDepois.current = setTimeout(onClose, 1400);
+      if (reduzido) {
+        hapticNotification();
+        depois(VISTO.fecharSemMovimento, onClose);
+      } else {
+        pedirFluidez(VISTO.fechar + 200);
+        depois(VISTO.vistoDepois, hapticNotification);
+        depois(VISTO.fechar, onClose);
+      }
       return;
     }
     // Fica só quem falhou marcado, para tentar outra vez.
@@ -242,12 +301,15 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
     : itemType === 'album' ? 'Send album to friends'
     : itemType === 'preset' ? 'Send preset to friends'
     : 'Send playlist to friends';
+  // As marcas ficam verdes de cima para baixo, pela ordem em que se veem.
+  const ordemDasMarcas = new Map([...recentes, ...resto].filter((d) => escolhidos.includes(chaveDe(d))).map((d, i) => [chaveDe(d), i]));
   const linha = (d: Destino) => {
     const marcado = escolhidos.includes(chaveDe(d));
     return (
       <Pressable
         key={chaveDe(d)}
         onPress={() => alternar(d)}
+        disabled={estado !== 'escolher'}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: marcado }}
         accessibilityLabel={`${d.nome}, ${d.sub}`}
@@ -263,9 +325,9 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
           <Text numberOfLines={1} style={[type.body, { fontWeight: '600' }]}>{d.nome}</Text>
           <Text numberOfLines={1} style={type.caption}>{d.sub}</Text>
         </View>
-        <View style={[styles.marca, marcado && styles.marcaOn]}>
-          {marcado ? <Ionicons name="checkmark" size={15} color={colors.bg} /> : null}
-        </View>
+        {marcado
+          ? <MarcaEscolhida verde={estado === 'enviado'} ordem={ordemDasMarcas.get(chaveDe(d)) ?? 0} reduzido={reduzido} />
+          : <View style={styles.marca} />}
       </Pressable>
     );
   };
@@ -290,12 +352,6 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
             <Ionicons name="share-outline" size={17} color={colors.textSecondary} />
             <Text style={styles.secundarioTexto}>Share link…</Text>
           </Toque>
-        </View>
-      ) : estado === 'enviado' ? (
-        <View style={styles.feito}>
-          <View style={styles.visto}><Ionicons name="checkmark" size={24} color={colors.online} /></View>
-          <Text style={[type.headline, { textAlign: 'center' }]}>{feito}</Text>
-          <Text style={type.caption}>It’s in their chats.</Text>
         </View>
       ) : (
         <View onLayout={(e) => setAlturaDoCorpo(e.nativeEvent.layout.height)}>
@@ -355,12 +411,20 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
               onPress={() => void enviar()}
               disabled={!escolhidosDestinos.length || estado !== 'escolher'}
               accessibilityRole="button"
-              accessibilityLabel={escolhidosDestinos.length ? `Send to ${nomes(escolhidosDestinos)}` : 'Send'}
-              style={[styles.enviar, !escolhidosDestinos.length && { opacity: 0.35 }]}
+              accessibilityLabel={estado === 'enviado' ? `Sent to ${nomes(escolhidosDestinos)}`
+                : escolhidosDestinos.length ? `Send to ${nomes(escolhidosDestinos)}` : 'Send'}
+              style={!escolhidosDestinos.length ? { opacity: 0.35 } : undefined}
             >
-              {estado === 'a-enviar'
-                ? <ActivityIndicator size="small" color={colors.bg} />
-                : <Text style={styles.enviarTexto}>{escolhidosDestinos.length > 1 ? `Send to ${escolhidosDestinos.length}` : 'Send'}</Text>}
+              {estado === 'enviado' ? (
+                <VistoDoEnviar largura={larguraDoEnviar.current} reduzido={reduzido}
+                  rotulo={escolhidosDestinos.length > 1 ? `Send to ${escolhidosDestinos.length}` : 'Send'} />
+              ) : (
+                <View style={styles.enviar} onLayout={(e) => { larguraDoEnviar.current = e.nativeEvent.layout.width; }}>
+                  {estado === 'a-enviar'
+                    ? <ActivityIndicator size="small" color={colors.bg} />
+                    : <Text style={styles.enviarTexto}>{escolhidosDestinos.length > 1 ? `Send to ${escolhidosDestinos.length}` : 'Send'}</Text>}
+                </View>
+              )}
             </Toque>
           </View>
 
@@ -389,6 +453,88 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
         </View>
       )}
     </BottomSheet>
+  );
+}
+
+/**
+ * O Send depois do envio (8/12, `VISTO`): o texto apaga, o botão encolhe da largura
+ * dele até ao círculo e fica verde, e o visto revela-se lá dentro. Monta-se só ao
+ * enviar, já com a largura do botão, por isso o primeiro fotograma é o botão como
+ * estava. Corre no Reanimated, na thread da interface: a largura e a cor não vão no
+ * driver nativo do Animated, e o fim do envio é quando o JavaScript está ocupado.
+ * Fica encostado à direita, no lugar do botão (a mensagem não se mexe).
+ */
+function VistoDoEnviar({ largura, rotulo, reduzido }: { largura: number; rotulo: string; reduzido: boolean }) {
+  const de = Math.max(largura, CIRCULO);
+  // Com menos movimento nada encolhe: o botão fica verde com o visto de imediato.
+  const encolher = useSharedValue(0);
+  const cor = useSharedValue(reduzido ? 1 : 0);
+  const texto = useSharedValue(reduzido ? 0 : 1);
+  const visto = useSharedValue(reduzido ? 1 : 0);
+  useEffect(() => {
+    if (reduzido) return;
+    texto.value = withTiming(0, { duration: VISTO.texto, easing: SAIDA });
+    encolher.value = withDelay(VISTO.encolherDepois, withTiming(1, { duration: VISTO.encolher, easing: CURVA_DO_CIRCULO }));
+    cor.value = withDelay(VISTO.encolherDepois, withTiming(1, { duration: VISTO.encolher, easing: SAIDA }));
+    visto.value = withDelay(VISTO.vistoDepois, withTiming(1, { duration: VISTO.visto, easing: SAIDA }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const forma = useAnimatedStyle(() => ({
+    width: de + (CIRCULO - de) * encolher.value,
+    borderRadius: radii.md + (CIRCULO / 2 - radii.md) * encolher.value,
+    backgroundColor: interpolateColor(cor.value, [0, 1], [colors.text, colors.online]),
+  }));
+  const estiloDoTexto = useAnimatedStyle(() => ({
+    opacity: texto.value,
+    transform: [{ scale: 0.8 + 0.2 * texto.value }],
+  }));
+  const mascara = useAnimatedStyle(() => ({ width: CAIXA_DO_VISTO * visto.value }));
+  return (
+    <View style={[styles.sitioDoEnviar, { width: de }]}>
+      <Reanimated.View style={[styles.circulo, forma]}>
+        <Reanimated.View style={[StyleSheet.absoluteFill, styles.centro, estiloDoTexto]}>
+          <Text numberOfLines={1} style={styles.enviarTexto}>{rotulo}</Text>
+        </Reanimated.View>
+        <View style={styles.lugarDoVisto}>
+          <Reanimated.View style={[styles.mascaraDoVisto, mascara]}>
+            <View style={styles.caixaDoVisto}>
+              <Ionicons name="checkmark" size={LADO_DO_VISTO} color={colors.bg} />
+            </View>
+          </Reanimated.View>
+        </View>
+      </Reanimated.View>
+    </View>
+  );
+}
+
+/**
+ * A marca de quem se escolheu. Enviado (`verde`), fica verde com um pulo
+ * (1 → 1,28 → 1), à vez com as outras (`ordem`); com menos movimento, só a cor.
+ */
+function MarcaEscolhida({ verde, ordem, reduzido }: { verde: boolean; ordem: number; reduzido: boolean }) {
+  const pulo = useSharedValue(1);
+  const cor = useSharedValue(0);
+  useEffect(() => {
+    if (!verde) { pulo.value = 1; cor.value = 0; return; }
+    if (reduzido) { cor.value = 1; return; }
+    const atraso = VISTO.marcasDepois + ordem * VISTO.marcaPasso;
+    // O máximo do pulo a 40 % (como na maquete), e já verde nesse ponto.
+    const subir = Math.round(VISTO.marca * 0.4);
+    cor.value = withDelay(atraso, withTiming(1, { duration: subir, easing: SAIDA }));
+    pulo.value = withDelay(atraso, withSequence(
+      withTiming(1.28, { duration: subir, easing: SAIDA }),
+      withTiming(1, { duration: VISTO.marca - subir, easing: SAIDA }),
+    ));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verde]);
+  const estilo = useAnimatedStyle(() => {
+    const c = interpolateColor(cor.value, [0, 1], [colors.text, colors.online]);
+    return { backgroundColor: c, borderColor: c, transform: [{ scale: pulo.value }] };
+  });
+  return (
+    <Reanimated.View style={[styles.marca, estilo]}>
+      <Ionicons name="checkmark" size={15} color={colors.bg} />
+    </Reanimated.View>
   );
 }
 
@@ -501,7 +647,6 @@ const styles = StyleSheet.create({
     width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: 'rgba(233,234,238,0.3)',
     alignItems: 'center', justifyContent: 'center',
   },
-  marcaOn: { backgroundColor: colors.text, borderColor: colors.text },
   vazio: { alignItems: 'center', gap: spacing.sm, paddingVertical: 32, paddingHorizontal: spacing.lg },
   semNinguem: { textAlign: 'center', paddingVertical: spacing.lg },
   erro: { fontSize: 13, color: colors.danger, marginTop: spacing.sm },
@@ -519,15 +664,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center',
   },
   enviarTexto: { fontSize: 15, fontWeight: '700', color: colors.bg },
+  // O visto do Send (8/12).
+  sitioDoEnviar: { height: 44, alignItems: 'flex-end' },
+  circulo: { height: 44, borderCurve: 'continuous', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  centro: { alignItems: 'center', justifyContent: 'center' },
+  lugarDoVisto: { width: CAIXA_DO_VISTO, height: CAIXA_DO_VISTO },
+  mascaraDoVisto: { height: CAIXA_DO_VISTO, overflow: 'hidden' },
+  caixaDoVisto: { width: CAIXA_DO_VISTO, height: CAIXA_DO_VISTO, alignItems: 'center', justifyContent: 'center' },
   secundario: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     height: 44, marginTop: spacing.sm, borderRadius: radii.md, borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong,
   },
   secundarioTexto: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
-  feito: { alignItems: 'center', gap: 10, paddingTop: spacing.xl, paddingBottom: spacing.xxl },
-  visto: {
-    width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(126,221,183,0.15)',
-    alignItems: 'center', justifyContent: 'center',
-  },
 });

@@ -17,7 +17,8 @@ function caso(nome: string, fn: () => void): void {
   try { fn(); console.log(`  ok    ${nome}`); }
   catch (e) { falhas++; console.log(`  FALHA ${nome}\n        ${(e as Error).message}`); }
 }
-const ler = (f: string) => readFileSync(f, 'utf8');
+// Lê-se como texto: o CI do Windows faz checkout com CRLF.
+const ler = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 const todos = (pasta: string): string[] => readdirSync(pasta, { withFileTypes: true })
   .flatMap((d) => d.isDirectory() ? todos(join(pasta, d.name)) : [join(pasta, d.name)]);
 
@@ -87,6 +88,28 @@ caso('a partilha do PC fecha ao enviar, e o aviso de baixo diz a quem foi', () =
   const pc = ler('src/components/ShareFriendSheet.web.tsx');
   assert.match(pc, /setEstado\('escolher'\);\n\s+onClose\(\);\n[^\n]*\n\s+avisarFeito\(`Sent to \$\{nomes\(escolhidosDestinos\)\}`, oQue \|\| undefined\);/);
   assert.doesNotMatch(pc, /It’s in their chats|'enviado'|fecharDepois/);
+});
+/** O fecho da folha depois do envio, lido de `VISTO` (fechar), em ms. */
+function VISTO_TOTAL(fonte: string): number {
+  const m = /const VISTO = \{[\s\S]*?fechar: (\d+),/.exec(fonte);
+  return m ? Number(m[1]) : Infinity;
+}
+// 8/12, a opção A de docs/enviar-iphone-maquete.html: no iPhone o Send vira um visto, e
+// a folha fecha com o mesmo aviso de baixo do PC (era a janela "Sent to …" de 1,4 s).
+caso('a partilha do iPhone vira um visto, fecha e o aviso de baixo diz a quem foi', () => {
+  const ios = ler('src/components/ShareFriendSheet.tsx');
+  assert.doesNotMatch(ios, /It’s in their chats|setTimeout\(onClose, 1400\)|setFeito/, 'a janela de 1,4 s voltou');
+  assert.match(ios, /avisarFeito\(`Sent to \$\{nomes\(escolhidosDestinos\)\}`, oQue \|\| undefined\)/);
+  assert.match(ios, /from 'react-native-reanimated'/, 'a largura e a cor do Send correm na thread da interface');
+  assert.match(ios, /<VistoDoEnviar /);
+  assert.match(ios, /<MarcaEscolhida verde=\{estado === 'enviado'\}/, 'as marcas de quem se escolheu ficam verdes');
+  // O háptico é o do visto, não o do toque; com menos movimento, o visto de imediato.
+  assert.match(ios, /depois\(VISTO\.vistoDepois, hapticNotification\)/);
+  assert.match(ios, /if \(reduzido\) \{\n\s+hapticNotification\(\);\n\s+depois\(VISTO\.fecharSemMovimento, onClose\);/);
+  // Fechada a meio (a arrastar), o envio foi feito: o aviso sai na mesma, uma vez.
+  assert.match(ios, /if \(visible \|\| !avisoPorDar\.current\) return;\n\s+limparTemporizadores\(\);\n\s+depois\(VISTO\.aviso, darOAviso\);/);
+  assert.match(ios, /useEffect\(\(\) => \(\) => \{ limparTemporizadores\(\); darOAviso\(\); \}, \[\]\);/);
+  assert.ok(VISTO_TOTAL(ios) < 1000, 'o visto e o fecho ficam abaixo de 1 s');
 });
 // 11/10: o iPhone ficou com a folha antiga (mandava a quem se tocava). Agora é o mesmo fluxo.
 caso('a partilha do iPhone também diz o que vai, pesquisa e escolhe várias antes de enviar', () => {
