@@ -169,8 +169,9 @@ caso('a do Now Playing manda: com a cor do leitor na janela, a do artista não s
   assert.match(NAVEGADOR, /const corDoArtistaApaga = corDoArtista\.aSair && !corNaJanela;/);
 });
 caso('ao sair da página a cor apaga-se (como a do Now Playing) e a superfície volta ao mesmo passo', () => {
-  assert.match(NAVEGADOR, /\(corNaJanela && !aApagarACor\) \|\| \(corDoArtistaMontada && !corDoArtistaApaga\)( \|\| \(corDaConversaMontada && !corDaConversaApaga\))? \? \{ backgroundColor: 'transparent' \} : bgStyle/);
-  assert.match(NAVEGADOR, /\{\.\.\.\(aApagarACor \|\| corDoArtistaApaga( \|\| corDaConversaApaga)? \? marcar\('main-a-voltar'\) : \{\}\)\}/);
+  // A conversa (e a sala da Home, 8/12) entram no mesmo sítio, com a mesma regra.
+  assert.match(NAVEGADOR, /\(corNaJanela && !aApagarACor\) \|\| \(corDoArtistaMontada && !corDoArtistaApaga\)( \|\| \(corDaConversaMontada && !corDaConversaApaga\))?( \|\| \(salaMontada && !salaApaga\))? \? \{ backgroundColor: 'transparent' \} : bgStyle/);
+  assert.match(NAVEGADOR, /\{\.\.\.\(aApagarACor \|\| corDoArtistaApaga( \|\| corDaConversaApaga)?( \|\| salaApaga)? \? marcar\('main-a-voltar'\) : \{\}\)\}/);
   assert.match(NAVEGADOR, /if \(route\.name === 'artist' && artistaDaCor !== route\.value\) setArtistaDaCor\(route\.value\);/);
 });
 caso('o véu e a camada são os de sempre: nenhuma afinação nova da cor', () => {

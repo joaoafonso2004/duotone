@@ -22,7 +22,8 @@ caso('1-A: abrir um álbum vai para a página dele, nas duas plataformas', () =>
   assert.match(biblioteca, /const abrirAlbum = async \(album: YtRecommendedPlaylist\) => \{\n[\s\S]{0,300}irPara\(\{\n\s*tipo: 'disco', id: album\.id/);
   assert.match(biblioteca, /const dialogoDoAlbum = null;/, 'a janela pequena saiu');
   assert.match(ler('src/navigation/RootNavigator.web.tsx'), /case 'album': page = <AlbumPage key=\{route\.id\} album=\{route\}/);
-  assert.match(ler('src/desktop/casca.web.tsx'), /route\.name === 'albuns' \|\| route\.name === 'album' \? 'playlists'/, 'a lateral acende as Playlists');
+  // A Library desde 8/12 (o item das Playlists): também os artistas.
+  assert.match(ler('src/desktop/casca.web.tsx'), /route\.name === 'albuns' \|\| route\.name === 'album'\n\s+\|\| route\.name === 'artists' \|\| route\.name === 'artist' \? 'playlists'/, 'a lateral acende a Library');
 });
 
 caso('a página: o cabeçalho das playlists, o artista como link, e as durações', () => {

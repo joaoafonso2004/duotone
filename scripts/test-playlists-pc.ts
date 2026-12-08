@@ -61,8 +61,8 @@ caso('o resumo conta as playlists e as colaborativas', () => {
 
 console.log('\na grelha');
 caso('o título leva o resumo, e a barra tem pesquisa e as opções de ordem', () => {
-  // 16/11: dentro de uma pasta, o título é o dela.
-  assert.match(grelha, /<Page title=\{pasta \?\? 'Playlists'\} subtitle=\{pasta \? FRASES_DAS_PASTAS\.quantas\(visiveis\.length\) : items\.length \? resumoDasPlaylists\(items\) : undefined\}/);
+  // 16/11: dentro de uma pasta, o título é o dela. Fora, é a Library com as fichas (8/12).
+  assert.match(grelha, /<Page title=\{pasta \?\? 'Library'\} fichas=\{pasta \? undefined : <FichasDaBiblioteca valor="playlists" navigate=\{navigate\} \/>\} subtitle=\{pasta \? FRASES_DAS_PASTAS\.quantas\(visiveis\.length\) : items\.length \? resumoDasPlaylists\(items\) : undefined\}/);
   assert.match(grelha, /<Field icon="search" placeholder="Search playlists" value=\{consulta\} onChangeText=\{setConsulta\} \/>/);
   assert.match(grelha, /<Chips rotulo="Sort playlists" valor=\{ordemDaGrelha\} opcoes=\{OPCOES_DE_ORDEM\} aoMudar=\{setOrdemDaGrelha\} \/>/);
 });

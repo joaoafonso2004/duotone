@@ -38,7 +38,10 @@ import { useAuth } from '../../state/auth';
 import { correspondeAPesquisa } from '../../lib/searchText';
 import { resumoDaLista } from '../../lib/duracaoTotal';
 import { resumoDasOutras } from '../../lib/entradasDaHome';
-import { EntradasDaHome } from '../EntradasDaHome.web';
+import type { FichaDaHome } from '../../components/FichasDaHome';
+import { FeitoParaHojeDoPc, FichasDoPalco, HeroiDoPalco, useFaixasPorId, useRatoNasCapas, useRolarDoPalco } from '../PalcoDaHome.web';
+import { SalaDoPalco } from '../SalaDoPalco.web';
+import { FichasDaBiblioteca } from '../FichasDaBiblioteca.web';
 import { ArtistaEmRepeticao, RetratoDoArtista } from '../RetratosDosArtistas.web';
 import { guardarRetrato, NOME_DO_RETRATO, retratoDe, viajar } from '../viagem.web';
 import { RETRATO } from '../../lib/retratosQueViajam';
@@ -85,10 +88,21 @@ import { FRASES_DOS_ESTADOS } from '../../lib/frasesDosEstados';
 import { removerDasGostadas } from '../acoesDasEscolhidas.web';
 /** As prateleiras menos usadas ficam atrás de um botão, e a escolha fica entre visitas (30/10). */
 let outrasPrateleirasAbertas = false;
+/** A ficha da Home (8/12, o Palco): entre visitas, como o botão das outras. */
+let fichaDaHome: FichaDaHome = 'tudo';
+/** A altura do topo do Palco (as fichas e a pesquisa), que fica preso por cima do rolo. */
+const ALTURA_DO_TOPO = 60;
 
-export function SearchPage({ play, tocarMusica, notify, more, share, navigate }: CommonPageProps & { navigate: NavegarFn }) {
+export function SearchPage({ play, tocarMusica, notify, more, share, navigate, salaNaPagina = false }: CommonPageProps & {
+  navigate: NavegarFn;
+  /** "Now Playing colour: This page": a sala fica só atrás da Home, e não na janela. */
+  salaNaPagina?: boolean;
+}) {
   const [outras, setOutras] = useState(outrasPrateleirasAbertas);
   const alternarOutras = () => setOutras((v) => { outrasPrateleirasAbertas = !v; return !v; });
+  const [ficha, setFicha] = useState<FichaDaHome>(fichaDaHome);
+  const escolherFicha = (f: FichaDaHome) => { fichaDaHome = f; setFicha(f); };
+  const raiz = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState(''); const [history, setHistory] = useState<string[]>([]); const input = useRef<any>(null);
   // As pesquisas recentes só com a caixa em foco (20/10), como no iPhone: na
   // Home, sempre à vista, eram uma fila de etiquetas por cima de tudo. Carregar
@@ -159,6 +173,10 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate }:
   });
   const run = (q = query) => { setQuery(q); pesquisarAgora(); };
   const semPesquisa = query.trim().length < 2;
+  // O rato nas capas pinta a sala e toca o refrão; o rolar apaga o palco e escurece-a.
+  const faixaDoId = useFaixasPorId([descobrir, nuncaLancado, amigos, ouvirDeNovo, maisTocadas, esquecidas, misturaDoDiaFaixas]);
+  useRatoNasCapas(raiz, faixaDoId);
+  useRolarDoPalco(raiz, !semPesquisa);
   // O mesmo do iPhone (20/10, lib/estadoDaPesquisa.ts): com resultados da
   // biblioteca, uma falha online calava-se; e nenhuma falha deixava repetir.
   const estado = estadoDaPesquisa({
@@ -220,20 +238,32 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate }:
     if (!ok) avisarErro("Couldn't load the mix.");
   };
   // As prateleiras menos usadas, atrás de um botão (30/10): o que têm e quantas são.
+  // A Daily mix saiu daqui (8/12): é o primeiro cartão do "Made for you today".
   const outrasPrateleiras = resumoDasOutras([
-    { nome: 'Daily mix', quantas: misturaDoDiaFaixas.length }, { nome: 'Radio', quantas: radios.length },
+    { nome: 'Radio', quantas: radios.length },
     { nome: 'Your genres', quantas: generos.length }, { nome: 'Playlists', quantas: playlists.length },
     { nome: "Friends' favourites", quantas: amigos.length }, { nome: 'Heavy rotation', quantas: maisTocadas.length },
     { nome: 'Forgotten favourites', quantas: esquecidas.length },
   ]);
-  return <><Page title="Home"
-    action={<IconButton name="refresh" label="Refresh recommendations"
-      onPress={() => { void recs.carregar(true); }} active={recs.estado === 'a-carregar'} />}>
-    <View style={styles.searchBar}><Field ref={input} pilula atalho="Ctrl F" icon="search" placeholder="Search songs, artists, playlists" value={query} onChangeText={setQuery} onSubmitEditing={() => run()} onFocus={() => setComFoco(true)} onBlur={() => setComFoco(false)} /><Button onPress={() => run()}>Search</Button></View>
-    {comFoco && query.trim().length < 2 && !loading && history.length > 0 && <View style={styles.history} {...({ onMouseDown: (e: any) => e.preventDefault() } as any)}><View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Recent searches</Text><Pressable onPress={async () => { await clearSearchHistory(); setHistory([]); }}><Text style={styles.textAction}>Clear</Text></Pressable></View><View style={styles.chips}>{history.map((item) => <Pressable key={item} onPress={() => run(item)} style={({ hovered }) => [styles.chip, hovered && styles.chipHover]}><Ionicons name="time-outline" size={14} color={COR.textoFraco} /><Text style={styles.chipText}>{item}</Text></Pressable>)}</View></View>}
-    {!semPesquisa ? <View style={styles.vistasDaPesquisa}><Separadores opcoes={[['musicas', 'Songs'], ['artistas', 'Artists'], ['albuns', 'Albums'], ['playlists', 'Playlists']] as const}
-      valor={tipo} aoMudar={setTipo} /></View> : null}
-    <ContentScroll>
+  // As fichas (8/12, as do iPhone): Mixes só as misturas (todas, sem o botão das
+  // outras), New os lançamentos e os Rare finds. A escolhida fica entre visitas.
+  const tudo = ficha === 'tudo';
+  const soMisturas = ficha === 'misturas';
+  const soNovo = ficha === 'novo';
+  const atras = tudo && outras;
+  const dasMisturas = tudo || soMisturas;
+  const comMenuDaMistura = (m: { id: string }, e: any) => setMenuDaMist({ id: m.id, ponto: pontoDoEvento(e) });
+  const abrirLancamento = (l: Lancamento) => { void abrirAlbum(albumDoLancamento(l)); };
+  const menuDoLancamentoAqui = (l: Lancamento, e: any) =>
+    abrirMenuDoDisco({ id: l.id, titulo: l.titulo, legenda: legendaDoLancamento(l), capa: l.capa, tipo: l.tipo, artista: l.artista }, e);
+  return <>
+  {/* O Palco (8/12, `PalcoDaHome.web.tsx`): o topo preso por cima do rolo, e a sala
+      por trás (na janela, pelo RootNavigator; aqui só com a cor na página). */}
+  <View ref={raiz as any} {...marcar('palco')} style={estilosDoPalco.raiz}>
+    {salaNaPagina ? <SalaDoPalco onde="pagina" /> : null}
+    <ContentScroll scrollKey="home">
+      <View style={{ height: ALTURA_DO_TOPO }} />
+      {semPesquisa ? <HeroiDoPalco misturaDoDia={misturaDoDiaFaixas} /> : null}
       {destaque && (tipoAtivo === 'musicas' || tipoAtivo === 'playlists') ? <ArtistaEmDestaque artista={destaque}
         aoAbrir={() => abrirArtista(destaque)} aoTocarMix={() => void tocarMixDoDestaque(destaque)} aAbrirMix={aAbrirMix}
         aoMenu={(e) => abrirMenuDoArtista({ nome: destaque.nome, canal: destaque.canal, capa: destaque.foto }, e)} /> : null}
@@ -276,27 +306,20 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate }:
       : estado.tipo === 'falhou' ? <Empty icon="cloud-offline-outline" title={FRASES_DA_PESQUISA.falhou} body={errorMsg ?? FRASES_DA_PESQUISA.semMotivo}
           action={<Button onPress={pesquisarAgora}>{FRASES_DA_PESQUISA.tentarDeNovo}</Button>} />
       : estado.tipo === 'sem-resultados' ? <Empty icon="search-outline" title={FRASES_DA_PESQUISA.semResultados} body={FRASES_DA_PESQUISA.semResultadosCorpo} />
-      : temRecomendacoes(recs) ? <>
-          {/* Os sítios de onde se ouviu, como na Home do iPhone (5/10). */}
-          <EntradasDaHome misturaDoDia={misturaDoDiaFaixas} />
-          <VoltarAOuvir />
-          <Shelf lado={184} titulo="Discover daily" nota={notaDaPrateleira('descobrir')} tracks={descobrir} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('descobrir')}
-            capa={(t, lado) => <CapaDuotone uri={capaDaFaixa(t)} brilho viva={savedKeys.has(`${t.source}:${t.sourceId}`)} style={{ width: lado, height: lado, borderRadius: RAIO.ctrl }} />} />
-          {/* Ao lado do Discover, e a dizer o contrário: esse vai buscar aos
-              vizinhos o que saiu, esta vai buscar aos teus o que nunca saiu. */}
-          {/* A Daily mix: a MESMA lista o dia inteiro, e a mesma no iPhone
-              (store própria, ver state/misturaDoDia.ts). Tomou o lugar do
-              "Daily flow", que era quase a mesma coisa refeita a cada
-              arranque e só existia aqui -- duas listas "do dia" lado a lado
-              era uma a mais. */}
-          {outras ? <Shelf titulo="Daily mix" nota="new every day, from what you listen to" tracks={misturaDoDiaFaixas} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('flow')} /> : null}
+      : <>
+          {/* A primeira linha (a Home A do iPhone): a Daily mix, o Discover daily e
+              os lançamentos novos, em capas grandes. Não espera pelas recomendações. */}
+          {!soNovo ? <FeitoParaHojeDoPc misturaDoDia={misturaDoDiaFaixas} descobrir={descobrir} lancamentos={lancamentos} comLancamentos={tudo}
+            aoAbrirLancamento={abrirLancamento} aoMenuDoLancamento={menuDoLancamentoAqui} /> : null}
+          {tudo ? <VoltarAOuvir /> : null}
+          {temRecomendacoes(recs) ? <>
           {/* Os novos lançamentos dos teus artistas (10/10, state/novosLancamentos.ts):
-              abrem a pré-visualização do álbum, como na página do artista. */}
-          <ShelfDeLancamentos titulo="New releases" nota="from the artists you listen to"
+              em New, todos; no All os primeiros estão no "Made for you today". */}
+          {soNovo ? <ShelfDeLancamentos titulo="New releases" nota="from the artists you listen to"
             itens={lancamentos.map(({ lancamento: l, novo }) => ({ id: l.id, titulo: l.titulo, legenda: legendaDoLancamento(l), capa: l.capa, novo }))}
-            onOpen={(id) => { const l = lancamentos.find((x) => x.lancamento.id === id)?.lancamento; if (l) void abrirAlbum(albumDoLancamento(l)); }}
-            onMenu={(id, e) => { const l = lancamentos.find((x) => x.lancamento.id === id)?.lancamento; if (l) abrirMenuDoDisco({ id: l.id, titulo: l.titulo, legenda: legendaDoLancamento(l), capa: l.capa, tipo: l.tipo, artista: l.artista }, e); }} />
-          <Shelf titulo="Rare finds" nota={notaDaPrateleira('nuncaLancado')} selo="New to you" tracks={nuncaLancado} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('nuncaLancado')} />
+            onOpen={(id) => { const l = lancamentos.find((x) => x.lancamento.id === id)?.lancamento; if (l) abrirLancamento(l); }}
+            onMenu={(id, e) => { const l = lancamentos.find((x) => x.lancamento.id === id)?.lancamento; if (l) menuDoLancamentoAqui(l, e); }} /> : null}
+          {tudo || soNovo ? <Shelf titulo="Rare finds" nota={notaDaPrateleira('nuncaLancado')} selo="New to you" tracks={nuncaLancado} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('nuncaLancado')} /> : null}
           {/* AS MISTURAS QUE A APP MONTA. Quatro familias, e a diferenca esta
               toda no titulo -- que e o que elas tem de diferente:
                 Your styles -> artistas teus que partilham vizinhos
@@ -305,34 +328,53 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate }:
                 Decades     -> a TUA musica daquela era, nao musica nova dela
                 Playlists   -> a tua biblioteca com descobertas pelo meio
               Ver `lib/estilos.ts`, `radiosDeArtista` e `lib/decadas.ts`. */}
-          <PrateleiraDeMisturas titulo="Your styles" misturas={estilos} aoAbrir={abrirMistura} aoTocar={tocarMistura}
-            aoMenu={(m, e) => setMenuDaMist({ id: m.id, ponto: pontoDoEvento(e) })} escolhido={menuDaMist?.id ?? null} />
-          {outras ? <PrateleiraDeMisturas titulo="Radio" nota="three new tracks for every one of yours" misturas={radios} aoAbrir={abrirMistura} aoTocar={tocarMistura}
-            aoMenu={(m, e) => setMenuDaMist({ id: m.id, ponto: pontoDoEvento(e) })} escolhido={menuDaMist?.id ?? null} /> : null}
-          {outras ? <PrateleiraDeMisturas titulo="Your genres" nota="your library, by genre" misturas={generos} aoAbrir={abrirMistura} aoTocar={tocarMistura}
-            aoMenu={(m, e) => setMenuDaMist({ id: m.id, ponto: pontoDoEvento(e) })} escolhido={menuDaMist?.id ?? null} /> : null}
-          <PrateleiraDeMisturas titulo="Decades" nota="your music from that era" variante="decada" misturas={decadas} aoAbrir={abrirMistura} aoTocar={tocarMistura}
-            aoMenu={(m, e) => setMenuDaMist({ id: m.id, ponto: pontoDoEvento(e) })} escolhido={menuDaMist?.id ?? null} />
-          {outras ? <PrateleiraDeMisturas titulo="Playlists" misturas={playlists} aoAbrir={abrirMistura} aoTocar={tocarMistura}
-            aoMenu={(m, e) => setMenuDaMist({ id: m.id, ponto: pontoDoEvento(e) })} escolhido={menuDaMist?.id ?? null} /> : null}
+          {dasMisturas ? <PrateleiraDeMisturas titulo="Your styles" misturas={estilos} aoAbrir={abrirMistura} aoTocar={tocarMistura}
+            aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} /> : null}
+          {atras || soMisturas ? <PrateleiraDeMisturas titulo="Radio" nota="three new tracks for every one of yours" misturas={radios} aoAbrir={abrirMistura} aoTocar={tocarMistura}
+            aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} /> : null}
+          {atras || soMisturas ? <PrateleiraDeMisturas titulo="Your genres" nota="your library, by genre" misturas={generos} aoAbrir={abrirMistura} aoTocar={tocarMistura}
+            aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} /> : null}
+          {dasMisturas ? <PrateleiraDeMisturas titulo="Decades" nota="your music from that era" variante="decada" misturas={decadas} aoAbrir={abrirMistura} aoTocar={tocarMistura}
+            aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} /> : null}
+          {atras || soMisturas ? <PrateleiraDeMisturas titulo="Playlists" misturas={playlists} aoAbrir={abrirMistura} aoTocar={tocarMistura}
+            aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} /> : null}
           {/* A unica prateleira desta pagina que nao sai do teu proprio
               historico. Fica entre a descoberta e o que ja e teu. */}
-          {outras ? <Shelf titulo="Your friends' favourites" nota={notaDaPrateleira('amigos')} tracks={amigos} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('amigos')} /> : null}
-          <Shelf titulo="Listen again" nota={notaDaPrateleira('ouvirDeNovo')} tracks={ouvirDeNovo} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('ouvirDeNovo')} />
-          {outras ? <Shelf titulo="Heavy rotation" nota={notaDaPrateleira('maisTocadas')} tracks={maisTocadas} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('maisTocadas')} /> : null}
-          {outras ? <Shelf titulo="Forgotten favourites" nota={notaDaPrateleira('esquecidas')} tracks={esquecidas} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('esquecidas')} /> : null}
-          {outrasPrateleiras ? <Pressable {...marcar('premir')} accessibilityRole="button" accessibilityState={{ expanded: outras }} onPress={alternarOutras}
+          {atras ? <Shelf titulo="Your friends' favourites" nota={notaDaPrateleira('amigos')} tracks={amigos} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('amigos')} /> : null}
+          {tudo ? <Shelf titulo="Listen again" nota={notaDaPrateleira('ouvirDeNovo')} tracks={ouvirDeNovo} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('ouvirDeNovo')} /> : null}
+          {/* O top (8/12, o Palco): o lugar de cada uma em grande, em contorno. */}
+          {atras ? <Shelf titulo="Heavy rotation" numeros nota={notaDaPrateleira('maisTocadas')} tracks={maisTocadas} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('maisTocadas')} /> : null}
+          {atras ? <Shelf titulo="Forgotten favourites" nota={notaDaPrateleira('esquecidas')} tracks={esquecidas} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('esquecidas')} /> : null}
+          {tudo && outrasPrateleiras ? <Pressable {...marcar('premir')} accessibilityRole="button" accessibilityState={{ expanded: outras }} onPress={alternarOutras}
             style={({ hovered }: any) => [styles.maisPrateleiras, hovered && { backgroundColor: ESTADO.hover }]}>
             <Text numberOfLines={1} style={styles.maisPrateleirasTexto}>{outras ? 'Show fewer shelves' : outrasPrateleiras.texto}</Text>
             <Ionicons name={outras ? 'chevron-up' : 'chevron-down'} size={14} color={COR.textoMedio} />
           </Pressable> : null}
-        </>
-      : <Empty icon={recsCarregadas ? 'search-outline' : 'sparkles-outline'}
-          title={recsCarregadas ? 'Nothing to recommend yet' : 'Preparing recommendations…'}
-          body={recsCarregadas
-            ? hasFeedback?'No suggestions match your current preferences. Review them in Settings → Recommendations, or search for music above.':'Listen to a few tracks and this page will learn what you enjoy. Until then, search for any song above.'
-            : 'One moment.'} />}
-    </ContentScroll></Page>
+          </>
+          : misturaDoDiaFaixas.length ? null
+          : <Empty icon={recsCarregadas ? 'search-outline' : 'sparkles-outline'}
+            title={recsCarregadas ? 'Nothing to recommend yet' : 'Preparing recommendations…'}
+            body={recsCarregadas
+              ? hasFeedback?'No suggestions match your current preferences. Review them in Settings → Recommendations, or search for music above.':'Listen to a few tracks and this page will learn what you enjoy. Until then, search for any song above.'
+              : 'One moment.'} />}
+        </>}
+    </ContentScroll>
+    {/* O topo: as fichas (ou, a pesquisar, Songs · Artists · Albums · Playlists) e a
+        pesquisa. Ganha fundo depois do primeiro ecrã (`--palco-topo`). */}
+    <View {...marcar('palco-topo')} style={estilosDoPalco.topo}>
+      <View {...marcar('palco-topo-fundo')} pointerEvents="none" style={estilosDoPalco.topoFundo} />
+      {semPesquisa ? <FichasDoPalco valor={ficha} aoEscolher={escolherFicha} />
+        : <Separadores opcoes={[['musicas', 'Songs'], ['artistas', 'Artists'], ['albuns', 'Albums'], ['playlists', 'Playlists']] as const}
+          valor={tipo} aoMudar={setTipo} />}
+      <View style={{ flex: 1 }} />
+      {semPesquisa ? <IconButton name="refresh" label="Refresh recommendations"
+        onPress={() => { void recs.carregar(true); }} active={recs.estado === 'a-carregar'} /> : null}
+      <View style={estilosDoPalco.pesquisa}>
+        <Field ref={input} pilula atalho="Ctrl F" icon="search" placeholder="Search songs, artists, playlists" value={query} onChangeText={setQuery} onSubmitEditing={() => run()} onFocus={() => setComFoco(true)} onBlur={() => setComFoco(false)} />
+        {comFoco && query.trim().length < 2 && !loading && history.length > 0 && <View style={estilosDoPalco.recentes} {...({ onMouseDown: (e: any) => e.preventDefault() } as any)}><View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Recent searches</Text><Pressable onPress={async () => { await clearSearchHistory(); setHistory([]); }}><Text style={styles.textAction}>Clear</Text></Pressable></View><View style={styles.chips}>{history.map((item) => <Pressable key={item} onPress={() => run(item)} style={({ hovered }) => [styles.chip, hovered && styles.chipHover]}><Ionicons name="time-outline" size={14} color={COR.textoFraco} /><Text style={styles.chipText}>{item}</Text></Pressable>)}</View></View>}
+      </View>
+    </View>
+  </View>
     {dialogoDoAlbum}
     {menuDoDisco}
     {menuDoArtista}
@@ -340,6 +382,18 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate }:
       aoEscolher={(id, acao) => void fazerNaMistura(id, acao)} aoFechar={() => setMenuDaMist(null)} /> : null}
   </>;
 }
+
+const estilosDoPalco = StyleSheet.create({
+  raiz: { flex: 1, minWidth: 0, minHeight: 0, position: 'relative' },
+  topo: { position: 'absolute', top: 0, left: 0, right: 0, height: ALTURA_DO_TOPO, zIndex: 5,
+    flexDirection: 'row', alignItems: 'center', gap: ESP.sm, paddingHorizontal: ESP.xxxl },
+  // O fundo do topo desce um pouco abaixo dele, a esbater-se: as prateleiras passam por baixo sem um corte.
+  topoFundo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: -32,
+    backgroundImage: 'linear-gradient(180deg, rgba(7,7,11,.96), rgba(7,7,11,.88) 55%, rgba(7,7,11,0))' } as any,
+  pesquisa: { width: 320, position: 'relative' },
+  recentes: { position: 'absolute', top: 52, right: 0, width: 420, padding: ESP.lg, borderRadius: RAIO.superficie,
+    backgroundColor: COR.painel, borderWidth: 1, borderColor: COR.linha, boxShadow: '0 18px 40px rgba(0,0,0,.5)', zIndex: 10 } as any,
+});
 
 /** O menu de uma mistura da Home (24/10, `lib/menuDaMistura.ts`). */
 function MenuDaMistura({ mistura: m, ponto, semRede, aoEscolher, aoFechar }: {
@@ -719,7 +773,8 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
     const leitor = usePlayer.getState();
     void leitor.tocarLista([...faixas], leitor.shuffle, leitor.shuffleInteligente, { tipo: 'artista', nome });
   };
-  return <Page title="Artists" subtitle={data.semLista ? undefined : resumoDosArtistas(artists.length, ordemDaGrelha)}>
+  return <Page title="Library" subtitle={data.semLista ? undefined : resumoDosArtistas(artists.length, ordemDaGrelha)}
+    fichas={<FichasDaBiblioteca valor="artistas" navigate={navigate} />}>
     <ArtistFavoritesSyncStatus />
     {/* Todos ou só os favoritos em texto, por cima da pesquisa e da ordem (7/12, 3B). */}
     {data.semLista ? null : <AbasEmTexto rotulo="Show artists" valor={vista} opcoes={VISTAS_DOS_ARTISTAS} aoMudar={mudarVista} />}
@@ -836,7 +891,7 @@ export function MisturaPage({ id, titulo, back, ...props }: {
  * ano". Clicar abre o diálogo do álbum (com o coração); o botão direito, o menu
  * de um disco com "Remove from library".
  */
-export function AlbunsGuardadosPage({ back, ...props }: { back: () => void } & CommonPageProps) {
+export function AlbunsGuardadosPage({ navigate, ...props }: { navigate: NavegarFn } & CommonPageProps) {
   const albuns = useAlbunsGuardados((s) => s.albuns);
   useEffect(() => { void carregarAlbunsGuardados(); }, []);
   const dialogo = useDialogoDoAlbum(props);
@@ -849,8 +904,9 @@ export function AlbunsGuardadosPage({ back, ...props }: { back: () => void } & C
   });
   const abrir = (a: AlbumGuardado) => void dialogo.abrirAlbum({ id: a.id, title: a.titulo, artworkUrl: a.capa, tipo: a.tipo ?? 'Album', ano: a.ano } as AlbumDaPagina);
   return <>
-    <Page title={FRASES_DOS_ALBUNS.pasta} subtitle={FRASES_DOS_ALBUNS.guardados(albuns.length)}>
-      <View style={{ alignSelf: 'flex-start', marginBottom: ESP.lg }}><BotaoVoltar onPress={back} /></View>
+    {/* Uma ficha da Library (8/12): as fichas fazem de voltar às Playlists. */}
+    <Page title="Library" subtitle={FRASES_DOS_ALBUNS.guardados(albuns.length)}
+      fichas={<FichasDaBiblioteca valor="albuns" navigate={navigate} />}>
       {albuns.length ? (
         <View style={styles.playlistGrid} onLayout={(e) => { const w = e.nativeEvent.layout.width; setLargura((antes) => (Math.abs(antes - w) > 1 ? w : antes)); }}>
           {albuns.map((a) => (

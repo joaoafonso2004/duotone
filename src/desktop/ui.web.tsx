@@ -245,8 +245,10 @@ const ContextoDoRolo = React.createContext<((rolado: boolean) => void) | null>(n
  * tracks you saved with the heart button."). Saíram a 25/9: o título ganha a
  * hierarquia sozinho. `eyebrow` fica para quando disser alguma coisa.
  */
-export function Page({ title, subtitle, eyebrow, action, lavagem, children }: {
+export function Page({ title, subtitle, eyebrow, action, lavagem, fichas, children }: {
   title: string; subtitle?: ReactNode; eyebrow?: string; action?: ReactNode; children: ReactNode;
+  /** Fichas por baixo do título (8/12, as da Library): ficam com o cabeçalho encolhido. */
+  fichas?: ReactNode;
   /**
    * Uma cor que lava o topo da página, a esbater-se para baixo (30/10, a das Liked
    * Songs na maquete: um violeta). Fica atrás do cabeçalho; só cor, sem pedidos.
@@ -264,6 +266,7 @@ export function Page({ title, subtitle, eyebrow, action, lavagem, children }: {
         {eyebrow ? <Text style={ui.eyebrow}>{eyebrow}</Text> : null}
         <Text style={[ui.title, rolado && ui.tituloCurto]}>{title}</Text>
         {subtitle && <Text style={[ui.subtitle, rolado && ui.subtituloEscondido]}>{subtitle}</Text>}
+        {fichas ? <View style={{ marginTop: ESP.md }}>{fichas}</View> : null}
       </View>
       {action}
     </View>
@@ -656,7 +659,7 @@ function CartaoDeMistura({ m, escolhido, arrastou, aoAbrir, aoMenu, aoTocar, dec
 /** O lado mínimo de uma capa na grelha; o real estica para a linha acabar na borda. */
 const CAPA_MINIMA_DA_GRELHA = 150;
 
-export function Shelf({ titulo, nota, tracks, onPlay, onMore, selo, contexto, grelha, capa, lado: ladoDoCarrossel = 148 }: {
+export function Shelf({ titulo, nota, tracks, onPlay, onMore, selo, contexto, grelha, capa, lado: ladoDoCarrossel = 148, numeros = false }: {
   titulo: string; nota?: string; tracks: Track[];
   onPlay: (track: Track, fila: Track[], discoveryContext?: DiscoveryContext, origem?: OrigemDaFila) => void; onMore?: (track: Track, discoveryContext?: DiscoveryContext, origem?: { de?: OrigemDaFila }) => void;
   /** Uma etiqueta por cima de cada capa ("New to you"). Só onde é uma promessa cumprida. */
@@ -682,6 +685,11 @@ export function Shelf({ titulo, nota, tracks, onPlay, onMore, selo, contexto, gr
   capa?: (track: Track, lado: number) => ReactNode;
   /** O lado das capas do CARROSSEL (30/10): a Home põe a descoberta num carrossel de capas grandes, em vez de uma parede de quadrados iguais. */
   lado?: number;
+  /**
+   * Um top (8/12, o Palco da Home: o Heavy rotation): o lugar de cada uma em grande,
+   * só em contorno, encostado à capa.
+   */
+  numeros?: boolean;
 }) {
   const { ref, podeEsquerda, podeDireita, deslizar, arrastou } = useCarrossel();
   const [larguraDaGrelha, setLarguraDaGrelha] = useState(0);
@@ -743,8 +751,10 @@ export function Shelf({ titulo, nota, tracks, onPlay, onMore, selo, contexto, gr
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ gap: ESP.lg, paddingRight: ESP.xxxl }}>
-      {tracks.map((t) => (
-        <P key={`${t.source}:${t.sourceId}`}
+      {tracks.map((t, i) => (
+        <View key={`${t.source}:${t.sourceId}`} style={numeros ? ui.lugarDoTop : undefined}>
+        {numeros ? <Text aria-hidden style={ui.numeroDoTop}>{i + 1}</Text> : null}
+        <P
           dataSet={{ ...marcar('cartao').dataSet, ...faixaDoRato(t) }}
           // Num carrossel, puxar para o lado desliza-o: a música só se pega puxando para cima ou para baixo.
           onPointerDown={((e: any) => comecarArrasto(e, t, {}, { soVertical: true })) as any}
@@ -760,6 +770,7 @@ export function Shelf({ titulo, nota, tracks, onPlay, onMore, selo, contexto, gr
           <Text numberOfLines={1} style={ui.shelfCardTitle}>{tituloDaFaixa(t)}</Text>
           <Text numberOfLines={1} style={ui.shelfCardArtista}>{displayArtist(t)}</Text>
         </P>
+        </View>
       ))}
     </ScrollView>
   </View>;
@@ -1866,6 +1877,10 @@ export const ui = StyleSheet.create({
   shelfNota: { ...TIPO.legenda, color: COR.textoFraco },
   lavagem: { position: 'absolute', top: 0, left: 0, right: 0, height: 300 },
   shelfCard: { width: 148, borderRadius: RAIO.cartao, gap: 2 },
+  // O top do Heavy rotation (8/12): o número assenta no fundo da capa, por trás dela.
+  lugarDoTop: { flexDirection: 'row', alignItems: 'flex-start' },
+  numeroDoTop: { fontFamily: FONT.display, fontSize: 110, lineHeight: 110, fontWeight: '900', letterSpacing: -8, color: 'transparent',
+    WebkitTextStroke: '1.5px rgba(233,234,238,.55)', marginRight: -14, marginTop: 52, zIndex: 0, userSelect: 'none' } as any,
   cartaoDeMistura: { width: 232, height: 148, borderRadius: RAIO.superficie, padding: ESP.lg, borderWidth: 1, borderColor: COR.linhaSuave, overflow: 'hidden', backgroundColor: COR.elevado },
   misturaEtiqueta: { ...TIPO.micro, color: 'rgba(233,234,238,.62)' },
   misturaNome: { fontFamily: FONT.display, fontSize: 22, fontWeight: '800' as any, letterSpacing: -0.6, color: COR.texto, marginTop: ESP.xs, lineHeight: 24 },

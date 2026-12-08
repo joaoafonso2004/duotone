@@ -103,7 +103,8 @@ export const PRIMARY: {
 }[] = [
   { id: 'search', label: 'Home', icon: 'home-outline' },
   { id: 'songs', label: 'Liked Songs', icon: `${ICONES.gostadas}-outline` },
-  { id: 'artists', label: 'Artists', icon: `${ICONES.artistas}-outline` },
-  { id: 'playlists', label: 'Playlists', icon: `${ICONES.playlists}-outline` },
+  // A Library (8/12, com o Palco): os Artists e os álbuns são fichas dela, como no
+  // iPhone (`FichasDaBiblioteca.web.tsx`). Vai para a ficha onde se estava.
+  { id: 'playlists', label: 'Library', icon: `${ICONES.playlists}-outline` },
   { id: 'social', label: 'Social', icon: `${ICONES.social}-outline` },
 ];

@@ -19,12 +19,12 @@ const UI = ler('src/desktop/ui.web.tsx');
 const CASCA = ler('src/desktop/casca.web.tsx');
 const BIBLIOTECA = ler('src/desktop/paginas/BibliotecaPages.web.tsx');
 const RETRATOS = ler('src/desktop/RetratosDosArtistas.web.tsx');
-const ENTRADAS = ler('src/desktop/EntradasDaHome.web.tsx');
+const PALCO = ler('src/desktop/PalcoDaHome.web.tsx');
 
 console.log('\na entrada por blocos');
-caso('as prateleiras e a linha de entrada da Home são blocos', () => {
+caso('as prateleiras e a primeira linha da Home (o "Made for you today" do Palco, 8/12) são blocos', () => {
   assert.equal((UI.match(/return <View \{\.\.\.marcar\('bloco'\)\} style=\{\{ marginBottom: ESP\.xxl \}\}>/g) ?? []).length, 4, 'as quatro prateleiras');
-  assert.match(ENTRADAS, /<View \{\.\.\.marcar\('bloco'\)\} style=\{estilos\.linha\}>/);
+  assert.match(PALCO, /return <View \{\.\.\.marcar\('bloco'\)\} style=\{\{ marginBottom: ESP\.xxl \}\}>\n\s+<Text accessibilityRole="header" style=\{estilos\.tituloDaSeccao\}>Made for you today<\/Text>/);
 });
 caso('cada bloco entra a subir e a acender, um a seguir ao outro (só opacidade e transform)', () => {
   assert.match(CASCA, /@keyframes dt-bloco\{ from\{ opacity: 0; transform: translateY\(16px\); \} to\{ opacity: 1; transform: none; \} \}/);
@@ -62,9 +62,9 @@ caso('o cabeçalho de toda a página entra por blocos, como as prateleiras', () 
 });
 
 console.log('\na Home com formas diferentes');
-caso('a descoberta é um carrossel de capas grandes (a dois tons), e não uma parede de quadrados iguais', () => {
-  assert.match(BIBLIOTECA, /<Shelf lado=\{184\} titulo="Discover daily"/);
-  assert.ok(!/<Shelf grelha titulo="Discover daily"/.test(BIBLIOTECA));
+caso('a descoberta é um cartão do "Made for you today" (8/12, o Palco), e as prateleiras são carrosséis, não paredes de quadrados iguais', () => {
+  assert.ok(!/<Shelf[^>]*titulo="Discover daily"/.test(BIBLIOTECA), 'a prateleira saiu: é um cartão da primeira linha');
+  assert.match(ler('src/desktop/PalcoDaHome.web.tsx'), /nome="Discover daily" legenda="New to you"\n\s+capas=\{capasDe\(descobrir\)\} aoTocar=\{\(\) => tocar\(descobrir, 'Discover daily'\)\}/);
   assert.match(UI, /\{capa \? capa\(t, ladoDoCarrossel\) : <Artwork track=\{t\} size=\{ladoDoCarrossel\} \/>\}/);
   assert.match(UI, /\[ui\.shelfCard, \{ width: ladoDoCarrossel \}, hovered && ui\.shelfCardHover, pressed && ui\.pressed\]/);
 });

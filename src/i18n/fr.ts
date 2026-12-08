@@ -2822,4 +2822,7 @@ export const FR: Readonly<Record<string, string>> = {
   "New album": "Nouvel album",
   "New EP": "Nouvel EP",
   "Loved by your friends": "Adoré par vos amis",
+  // O Palco da Home do PC (8/12): a etiqueta por cima do título.
+  "Playing": "En lecture",
+  "Chorus preview": "Aperçu du refrain",
 };

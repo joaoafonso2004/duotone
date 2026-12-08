@@ -91,7 +91,8 @@ caso('PC: a pasta, a rota, o coração na página do álbum e o menu', () => {
   const playlists = ler('src/desktop/paginas/PlaylistPages.web.tsx');
   assert.match(playlists, /\{comPasta \? <PastaDosAlbuns albuns=\{albuns\} lado=\{ladoDoCartao\} onPress=\{\(\) => navigate\(\{ name: 'albuns' \}\)\} \/> : null\}/);
   assert.match(ler('src/desktop/rotas.ts'), /\| \{ name: 'albuns' \}/);
-  assert.match(ler('src/navigation/RootNavigator.web.tsx'), /case 'albuns': page = <AlbunsGuardadosPage back=\{back\} \{\.\.\.common\} \/>/);
+  // Uma ficha da Library desde 8/12: as fichas fazem de voltar.
+  assert.match(ler('src/navigation/RootNavigator.web.tsx'), /case 'albuns': page = <AlbunsGuardadosPage navigate=\{navigate\} \{\.\.\.common\} \/>/);
   const biblioteca = ler('src/desktop/paginas/BibliotecaPages.web.tsx');
   // O coração vive na página do álbum desde 1/12 (era a janela pequena).
   assert.match(ler('src/desktop/paginas/AlbumPage.web.tsx'), /\{eDisco \? <Button secondary marcado=\{guardado\}/);

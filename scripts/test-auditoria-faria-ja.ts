@@ -110,7 +110,8 @@ caso('a lateral e o "voltar" do PC dizem Home', () => {
   assert.equal(nomeDaRota({ name: 'search' }), 'Home');
   const rotas = ler('src/desktop/rotas.ts');
   assert.match(rotas, /\{ id: 'search', label: 'Home', icon: 'home-outline' \}/);
-  assert.match(ler('src/desktop/paginas/BibliotecaPages.web.tsx'), /<Page title="Home"/);
+  // A Home do PC é o Palco desde 8/12, sem título (a maquete não o tem): nunca "Search".
+  assert.doesNotMatch(ler('src/desktop/paginas/BibliotecaPages.web.tsx'), /<Page title="Search"/);
 });
 
 console.log('\n9: o estado "guardada" chega com a música');

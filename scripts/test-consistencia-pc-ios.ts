@@ -110,9 +110,12 @@ caso('as Definições estão à vista no perfil, e não no "⋯"', () => {
 });
 
 console.log('\nícones e rótulos (N3, N6, N9, T8)');
-caso('Artists usa o microfone nos dois lados (no iPhone, o separador é o Discover desde 8/12)', () => {
+caso('os Artists vivem na Library nos dois lados (8/12): o Discover no iPhone, e a Library no PC', () => {
   assert.match(ler('src/navigation/BarraDeSeparadores.tsx'), /Discover: ICONES\.descobrir/);
-  assert.match(ler('src/desktop/rotas.ts'), /icon: `\$\{ICONES\.artistas\}-outline`/);
+  const rotas = ler('src/desktop/rotas.ts');
+  assert.doesNotMatch(rotas, /\{ id: 'artists', label/, 'a lateral do PC já não tem Artists');
+  assert.match(rotas, /\{ id: 'playlists', label: 'Library', icon: `\$\{ICONES\.playlists\}-outline` \}/);
+  assert.match(ler('src/desktop/FichasDaBiblioteca.web.tsx'), /FICHAS_DA_BIBLIOTECA\.map/, 'as mesmas fichas do iPhone');
 });
 caso('o coração nos dois lados; "Songs" no separador do iPhone, "Liked Songs" na lateral do PC (N1/N2, 1/11; o separador a 28/11)', () => {
   const barra = ler('src/navigation/BarraDeSeparadores.tsx');

@@ -61,6 +61,7 @@ import { IndicadorDeVisibilidade } from './IndicadorDeVisibilidade.web';
 import { AmigosNaLateral } from './AmigosNaLateral.web';
 import { AtalhosNaLateral } from './AtalhosNaLateral.web';
 import { ProgressoDaImportacao } from './ProgressoDaImportacao.web';
+import { lerFichaDaBiblioteca, rotaDaBiblioteca } from './FichasDaBiblioteca.web';
 import { useDestinos } from '../navigation/destinos';
 import { SetaDoPainel } from './PainelDoLeitor.web';
 import { CoracaoAnimado } from '../components/CoracaoAnimado';
@@ -361,6 +362,18 @@ export function injectDesktopDocumentStyles() {
     @keyframes dt-np-cor-sai{ from{ opacity:1 } to{ opacity:0 } }
     [data-dt~="main-a-voltar"]{ transition: background-color 420ms var(--dt-curva); }
     @keyframes dt-np-fundo{ from{ opacity:0 } to{ opacity:1 } }
+    /* O Palco da Home (8/12, desktop/PalcoDaHome.web.tsx e SalaDoPalco.web.tsx). A sala
+       acende como a cor na janela (a "sala" é a dela só atrás da página); o desenho
+       enche a camada. Ao rolar, o código escreve as variáveis na raiz (--palco-*): o
+       palco sobe devagar e apaga-se, e o topo ganha fundo depois do primeiro ecrã. */
+    [data-dt~="sala"]{ animation: dt-np-fundo 450ms var(--dt-curva) both; }
+    [data-dt~="sala-tela"]{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    [data-dt~="palco"]{ isolation: isolate; }
+    [data-dt~="palco-topo"]{ pointer-events: auto; }
+    [data-dt~="palco-topo-fundo"]{ opacity: var(--palco-topo, 0); }
+    [data-dt~="palco-heroi"]{ opacity: var(--palco-heroi, 1); transform-origin: 0 50%; will-change: opacity, transform;
+      transform: translateY(var(--palco-subida, 0px)) scale(calc(.95 + .05 * var(--palco-heroi, 1))); }
+    [data-dt~="palco-capa"]{ transition: transform 150ms linear; will-change: transform; }
     /* A troca de música no Now Playing (26/9): a capa nova entra por cima da
        que sai, e o título vem logo atrás. */
     /* A Ocultação (C2, 1/11): a capa velha fica inteira até o disco a tapar
@@ -1013,6 +1026,9 @@ export function injectDesktopDocumentStyles() {
       /* A sair do Now Playing: some logo, como antes (o tempo da saída corre na
          mesma, mas já invisível). */
       [data-dt~="np-a-sair"], [data-dt~="janela-cor"][data-dt~="a-apagar"]{ animation: none !important; opacity: 0 !important; }
+      /* O Palco: o palco apaga-se ao rolar sem subir, e a capa não se inclina (o código já não a mexe). */
+      [data-dt~="palco-heroi"]{ transform: none !important; }
+      [data-dt~="sala"]{ animation: none !important; }
       [data-dt~="cartao"]:hover{ transform: none !important; }
       [data-dt~="amigo"]:hover [data-dt~="rola"]{ animation: none !important; overflow: hidden !important; text-overflow: ellipsis !important; }
       [data-dt~="amigo"]:hover [data-dt~="rola-caixa"]{ -webkit-mask-image: none; mask-image: none; }
@@ -1078,18 +1094,20 @@ export function Sidebar({ route, navigate, notify, voltar, leitorAberto = false 
    */
   leitorAberto?: boolean }) {
   const session = useAuth((s) => s.session);
+  useEffect(() => { lerFichaDaBiblioteca(); }, []);
   // Arrastada para menos de metade do caminho, a lateral recolhe numa régua só de ícones (31/10).
   const compacta = useLateralRecolhida();
   const tema = useTheme((s) => s.theme);
   // Uma mistura abre-se a partir da Pesquisa: e ai que o separador tem de
   // ficar aceso, senao a barra dizia que se estava noutro sitio.
   const active: string | null = leitorAberto ? null
-    : route.name === 'artist' ? 'artists'
     : route.name === 'mistura' ? 'search'
     : route.name === 'library-check' ? 'settings'
     : route.name === 'stats' || route.name === 'retrospetiva' ? 'profile'
     : route.name === 'voces-os-dois' ? 'social'
-    : route.name === 'playlist' || route.name === 'import' || route.name === 'albuns' || route.name === 'album' ? 'playlists' : route.name;
+    // A Library (8/12): as playlists, os artistas e os álbuns, e o que se abre deles.
+    : route.name === 'playlist' || route.name === 'import' || route.name === 'albuns' || route.name === 'album'
+      || route.name === 'artists' || route.name === 'artist' ? 'playlists' : route.name;
 
   const [name,setName]=useState('Profile');
   // O @ da conta (30/10): por baixo do nome, em vez do email. É do mesmo perfil
@@ -1161,7 +1179,7 @@ export function Sidebar({ route, navigate, notify, voltar, leitorAberto = false 
         style={[styles.navRealce,{height:realce.altura,transform:[{translateY:realce.y}],backgroundColor:tema.soft}]}/>:null}
       {/* "LIBRARY" e não "DISCOVER" (5/10, auditoria N9): o que está por baixo é a biblioteca e os amigos. */}
       {compacta ? null : <Text style={styles.navLabel}>LIBRARY</Text>}
-      {PRIMARY.map((item) => <NavItem key={item.id} compacta={compacta} active={active === item.id} semFundo={!!realce} medicao={medicao} aoMedir={medir(item.id)} {...item} badge={item.id === 'social' && (naoLidasPorAmigo(socialReceived,socialSeen).size>0 || socialFriends.some(f=>f.status==='pending'&&!f.isSender))} onPress={() => navigate({ name: item.id })}
+      {PRIMARY.map((item) => <NavItem key={item.id} compacta={compacta} active={active === item.id} semFundo={!!realce} medicao={medicao} aoMedir={medir(item.id)} {...item} badge={item.id === 'social' && (naoLidasPorAmigo(socialReceived,socialSeen).size>0 || socialFriends.some(f=>f.status==='pending'&&!f.isSender))} onPress={() => navigate(item.id === 'playlists' ? rotaDaBiblioteca() : { name: item.id })}
         aoMenu={item.id === 'songs' ? (e) => setMenuDasLiked(pontoDoEvento(e)) : undefined}
         alvo={item.id === 'songs' ? alvoDasGostadas()
           // Segurar uma música nas Playlists abre a página (25/10); largada

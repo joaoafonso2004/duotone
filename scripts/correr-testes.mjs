@@ -456,7 +456,7 @@ const TESTES = [
   `${TS} scripts/test-liked-songs-pc.ts`,
   `${TS} scripts/test-perfil-pc.ts`,
   `${TS} scripts/test-barra-do-leitor.ts`,
-  `${TS} scripts/test-home-pc.ts`,
+  `${RESOLVER} scripts/test-home-pc.ts`,
   `${RESOLVER} scripts/test-playlists-pc.ts`,
   `${RESOLVER} scripts/test-artistas-pc.ts`,
   `${TS} scripts/test-social-pc.ts`,

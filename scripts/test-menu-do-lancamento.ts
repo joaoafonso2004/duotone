@@ -51,7 +51,11 @@ const home = ler('src/desktop/paginas/BibliotecaPages.web.tsx');
 caso('o cartão de um lançamento abre o menu no clique direito', () => {
   const prateleira = ui.slice(ui.indexOf('export function ShelfDeLancamentos('), ui.indexOf('export function PrateleiraDeMisturas('));
   assert.match(prateleira, /onContextMenu=\{\(\(e: any\) => \{ if \(!onMenu\) return; e\.preventDefault\(\); onMenu\(it\.id, e\); \}\) as any\}/);
-  assert.match(home, /onMenu=\{\(id, e\) => \{ const l = lancamentos\.find\([^\n]+abrirMenuDoDisco\(\{ id: l\.id, titulo: l\.titulo, legenda: legendaDoLancamento\(l\), capa: l\.capa, tipo: l\.tipo, artista: l\.artista \}, e\)/);
+  // O mesmo menu na prateleira (a ficha New) e nos cartões do "Made for you today" (8/12, o Palco).
+  assert.match(home, /const menuDoLancamentoAqui = \(l: Lancamento, e: any\) =>\n\s+abrirMenuDoDisco\(\{ id: l\.id, titulo: l\.titulo, legenda: legendaDoLancamento\(l\), capa: l\.capa, tipo: l\.tipo, artista: l\.artista \}, e\)/);
+  assert.match(home, /onMenu=\{\(id, e\) => \{ const l = lancamentos\.find\([^\n]+menuDoLancamentoAqui\(l, e\)/);
+  assert.match(home, /aoMenuDoLancamento=\{menuDoLancamentoAqui\}/);
+  assert.match(ler('src/desktop/PalcoDaHome.web.tsx'), /aoMenu=\{\(e\) => aoMenuDoLancamento\(l, e\)\}/);
   // 15/11: e se o álbum está guardado, para o "Save album" / "Remove from library".
   assert.match(home, /linhas=\{menuDoLancamento\(menu\.d, \{ semRede, temArtista: !!menu\.d\.artista, guardado: /);
   assert.match(home, /aoEscolher=\{\(id\) => fazer\(menu\.d, id as AcaoDoLancamento\)\}/);
@@ -65,7 +69,7 @@ caso('o que o menu faz é o mesmo da pré-visualização do álbum', () => {
 });
 caso('as pesquisas recentes só aparecem com a caixa em foco', () => {
   assert.match(home, /onFocus=\{\(\) => setComFoco\(true\)\} onBlur=\{\(\) => setComFoco\(false\)\}/);
-  assert.match(home, /\{comFoco && query\.trim\(\)\.length < 2 && !loading && history\.length > 0 && <View style=\{styles\.history\} \{\.\.\.\(\{ onMouseDown: \(e: any\) => e\.preventDefault\(\) \} as any\)\}>/,
+  assert.match(home, /\{comFoco && query\.trim\(\)\.length < 2 && !loading && history\.length > 0 && <View style=\{estilosDoPalco\.recentes\} \{\.\.\.\(\{ onMouseDown: \(e: any\) => e\.preventDefault\(\) \} as any\)\}>/,
     'e carregar numa etiqueta não lhe tira o foco antes do clique');
 });
 

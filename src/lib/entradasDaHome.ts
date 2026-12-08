@@ -1,26 +1,9 @@
 /**
- * O que os cartões de entrada da Home dizem (30/10, passo 6 de
- * `docs/PLANO-ELEVAR-PC.md`). Puro, para o teste a correr em Node:
- * `desktop/EntradasDaHome.web.tsx` só desenha.
+ * O botão das outras prateleiras da Home do PC (30/10, passo 6 de
+ * `docs/PLANO-ELEVAR-PC.md`). Puro, para o teste a correr em Node. Os cartões de
+ * entrada (o Continue e a Daily mix) saíram a 8/12: o Palco mostra o que toca em
+ * grande, e a Daily mix é o primeiro cartão do "Made for you today".
  */
-
-export type EntradaDoContinuar = { etiqueta: string; botao: string; acao: 'abrir' | 'retomar' };
-
-/**
- * A faixa que já está a tocar não precisa de ser retomada: o cartão leva ao
- * leitor ("Now playing", "Open"). Parada (a sessão da última vez, ou uma
- * pausa) é "Continue listening" e o botão retoma.
- */
-export function entradaDoContinuar(aTocar: boolean): EntradaDoContinuar {
-  return aTocar
-    ? { etiqueta: 'Now playing', botao: 'Open', acao: 'abrir' }
-    : { etiqueta: 'Continue listening', botao: 'Resume', acao: 'retomar' };
-}
-
-/** "47 songs · from what you listen to". */
-export function resumoDaMistura(n: number): string {
-  return `${n} ${n === 1 ? 'song' : 'songs'} · from what you listen to`;
-}
 
 /**
  * As prateleiras que a Home guarda atrás de um botão (as menos usadas), e o

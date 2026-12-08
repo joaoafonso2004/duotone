@@ -235,6 +235,19 @@ export const styles = StyleSheet.create({
     backgroundImage: 'linear-gradient(90deg,rgba(6,6,8,.46) 0px,rgba(6,6,8,.40) 240px,rgba(6,6,8,.30) 34%,rgba(6,6,8,.46) 55%,rgba(6,6,8,.72) 72%,rgba(6,6,8,.82) 100%),'
       + 'linear-gradient(180deg,rgba(6,6,8,.18) 0px,rgba(6,6,8,0) 90px,rgba(6,6,8,0) 58%,rgba(6,6,8,.86) 100%)',
   } as any,
+  // A sala do Palco (8/12, a Home): o mesmo lugar da cor na janela, com um véu que só
+  // escurece a lateral e o leitor. O meio, onde vive o palco, fica com a cor toda.
+  salaNaPagina: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden', zIndex: 0 } as any,
+  salaSemGl: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as any,
+  salaVeu: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    backgroundImage: 'linear-gradient(90deg,rgba(6,6,8,.58) 0px,rgba(6,6,8,.50) 240px,rgba(6,6,8,.06) 320px,rgba(6,6,8,0) 60%),'
+      + 'linear-gradient(180deg,rgba(6,6,8,0) 0px,rgba(6,6,8,0) 72%,rgba(6,6,8,.80) 100%)',
+  } as any,
+  salaVeuNaPagina: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    backgroundImage: 'linear-gradient(180deg,rgba(6,6,8,0) 0px,rgba(6,6,8,0) 70%,rgba(6,6,8,.6) 100%)',
+  } as any,
   npFundoVeu: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     backgroundImage: 'linear-gradient(90deg,rgba(6,6,8,.30) 0%,rgba(6,6,8,.42) 45%,rgba(6,6,8,.72) 68%,rgba(6,6,8,.82) 100%),'
