@@ -1,4 +1,5 @@
 import { useAtalhosDoIcone } from '../hooks/useAtalhosDoIcone';
+import { useLeitorAoVoltar } from '../hooks/useLeitorAoVoltar';
 import { useAparencia } from '../state/aparencia';
 import { GRAFITE_DAS_FOLHAS } from '../lib/aparencia';
 import type { NavigatorScreenParams } from '@react-navigation/native';
@@ -496,6 +497,8 @@ export function RootNavigator() {
   }, [largura, raioDoEcra]);
   // Os atalhos do ícone (7/10): Resume, Daily mix, Shuffle Liked Songs.
   useAtalhosDoIcone(session?.user.id ?? null);
+  // Tocar na ilha abre o leitor: voltar com uma música a tocar (8/12).
+  useLeitorAoVoltar();
 
   if (!initialized) return <Splash />;
 

@@ -4,8 +4,10 @@ import { ouvirAtalhosDoIcone } from '../../modules/duotone-atalhos';
 import { executarAtalhoDoIcone } from '../state/atalhosDoIcone';
 import { acaoDoLink } from '../lib/atalhosDoIcone';
 import { avisarInfo } from '../lib/avisoDeRemocao';
+import { eLinkDoLeitor } from '../lib/leitorAoVoltar';
 import { playlistDoLink } from '../lib/linkDaPlaylist';
 import { irParaNoIphone } from '../navigation/RootNavigator';
+import { usePlayer } from '../state/player';
 
 /**
  * O link de uma playlist (24/11, o QR do "Send to friends"): abre a página dela.
@@ -14,6 +16,17 @@ import { irParaNoIphone } from '../navigation/RootNavigator';
 function abrirPlaylistDoLink(id: string, tentativas = 12): void {
   if (irParaNoIphone({ tipo: 'playlist', id, nome: 'Playlist' })) return;
   if (tentativas > 0) setTimeout(() => abrirPlaylistDoLink(id, tentativas - 1), 250);
+}
+
+/**
+ * Tocar na Live Activity da Duotone abre o leitor (8/12, `lib/leitorAoVoltar.ts`), mesmo
+ * em pausa. Com a app fechada a sessão do leitor pode ainda não estar lida do disco;
+ * tenta-se mais umas vezes.
+ */
+function abrirLeitorDoLink(tentativas = 12): void {
+  const p = usePlayer.getState();
+  if (p.current) { if (!p.expanded) p.setExpanded(true); return; }
+  if (tentativas > 0) setTimeout(() => abrirLeitorDoLink(tentativas - 1), 250);
 }
 
 /** O link que abriu a app já foi tratado: o hook volta a montar quando a conta muda. */
@@ -42,6 +55,7 @@ export function useAtalhosDoIcone(userId: string | null): void {
         if (acao) executar(acao);
         const playlist = playlistDoLink(url);
         if (playlist) abrirPlaylistDoLink(playlist);
+        if (eLinkDoLeitor(url)) abrirLeitorDoLink();
       }).catch(() => {});
     }
     const link = Linking.addEventListener('url', ({ url }) => {
@@ -49,6 +63,7 @@ export function useAtalhosDoIcone(userId: string | null): void {
       if (acao) executar(acao);
       const playlist = playlistDoLink(url);
       if (playlist) abrirPlaylistDoLink(playlist);
+      if (eLinkDoLeitor(url)) abrirLeitorDoLink();
     });
     return () => { pararIcone(); link.remove(); };
   }, [userId]);

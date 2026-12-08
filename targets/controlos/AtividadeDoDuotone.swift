@@ -23,7 +23,8 @@ import WidgetKit
  * fila é de todos). No CarPlay a atividade não se toca: lá, só a contagem.
  *
  * Não lê nada da app: tudo vem no estado (`DuotoneAtividadeAttributes`), já escrito e
- * traduzido pelo JavaScript. Tocar abre a app.
+ * traduzido pelo JavaScript. Tocar abre o leitor (8/12, `duotone://controlo/leitor`, ver
+ * `src/lib/leitorAoVoltar.ts`); era a app onde se estava.
  */
 struct AtividadeDoDuotone: Widget {
   var body: some WidgetConfiguration {
@@ -40,7 +41,7 @@ struct AtividadeDoDuotone: Widget {
       VistaDaAtividade(estado: contexto.state)
         .activityBackgroundTint(Color(red: 0.11, green: 0.11, blue: 0.13).opacity(0.78))
         .activitySystemActionForegroundColor(.white)
-        .widgetURL(URL(string: "duotone://"))
+        .widgetURL(URL(string: "duotone://controlo/leitor"))
     } dynamicIsland: { contexto in
       let estado = contexto.state
       return DynamicIsland {
@@ -60,7 +61,7 @@ struct AtividadeDoDuotone: Widget {
       } minimal: {
         SimboloDoDuotone(lado: 16)
       }
-      .widgetURL(URL(string: "duotone://"))
+      .widgetURL(URL(string: "duotone://controlo/leitor"))
     }
   }
 }
