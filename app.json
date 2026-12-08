@@ -84,7 +84,7 @@
         {
           "photosPermission": "Permite ao Duotone escolher a fotografia e a capa do teu perfil.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "Duotone listens for a few seconds to find the song playing around you."
         }
       ],
       "expo-image",

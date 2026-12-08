@@ -18,6 +18,14 @@ import ExpoModulesCore
  * a microfone em HFP (som de chamada, e a música cai de qualidade). Assim o
  * microfone é o do iPhone e a saída continua A2DP.
  */
+/// Sem o `NSMicrophoneUsageDescription` no Info.plist o iOS MATA a app que pede o
+/// microfone (o crash de 8/12: o `"microphonePermission": false` do expo-image-picker
+/// apagava-o no prebuild). Sem ele, recusa-se: a folha diz que o microfone está desligado.
+private func temDescricaoDoMicrofone() -> Bool {
+  let texto = Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") as? String
+  return !(texto ?? "").isEmpty
+}
+
 public class DuotoneEscutaModule: Module {
   private var gravacao: Gravacao?
 
@@ -41,6 +49,7 @@ public class DuotoneEscutaModule: Module {
     }
 
     AsyncFunction("pedirMicrofone") { (promise: Promise) in
+      guard temDescricaoDoMicrofone() else { promise.resolve(false); return }
       if #available(iOS 17.0, *) {
         AVAudioApplication.requestRecordPermission { sim in promise.resolve(sim) }
       } else {
@@ -51,6 +60,10 @@ public class DuotoneEscutaModule: Module {
     /// Grava `segundos` e devolve o som em base64 (inteiros de 16 bits, little-endian).
     AsyncFunction("ouvir") { (segundos: Double, promise: Promise) in
       self.gravacao?.terminar(motivo: .cancelada)
+      guard temDescricaoDoMicrofone() else {
+        promise.reject("ERR_ESCUTA", "No microphone permission text in this build")
+        return
+      }
       let nova = Gravacao(segundos: max(1, min(segundos, 20)), promise: promise) { [weak self] g in
         if self?.gravacao === g { self?.gravacao = nil }
       }
