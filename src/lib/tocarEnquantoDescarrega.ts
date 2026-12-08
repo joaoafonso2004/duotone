@@ -14,7 +14,16 @@
  */
 
 /**
- * O interruptor do caminho novo, e está DESLIGADO (22/9).
+ * O interruptor do caminho novo, e está LIGADO outra vez (8/12).
+ *
+ * Plano da fluidez (8/12): ao lado do Spotify, uma música que não está no
+ * iPhone esperava pelo ficheiro inteiro antes do primeiro som. O João escolheu
+ * tentar outra vez, com a rede de segurança que já cá estava: duas falhas
+ * seguidas do motor desligam-no sozinho por três dias, e o relatório diz
+ * porquê. O Opus nunca transmite (o `YouTubePlayerView` só liga o stream ao
+ * mp4): o ganho é nas músicas que vêm em AAC.
+ *
+ * O que estava escrito a 22/9, quando se desligou:
  *
  * Decisão do João, com a app dele a tocar pelo stream: "antes não dava estes
  * problemas, a app baixava a música e tocava, se calhar prefiro essa approach
@@ -30,7 +39,7 @@
  * testado. Antes disso convém ler a secção "queue decisions" do relatório, que
  * passou a registar quem deu a faixa por acabada.
  */
-export const LIGADO = false;
+export const LIGADO = true;
 
 export type SaudeDoStream = { falhasSeguidas: number; desligadoAte: number };
 

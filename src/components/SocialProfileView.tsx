@@ -78,9 +78,9 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
   // capa que se tocou. No PC não há a camada, e abrem como sempre.
   const quadrados=useRef(new Map<string,View|null>()).current;
   const abrirPlaylist=(id:string,nome:string,capas:string[])=>entrarPeloQuadrado(quadrados.get(`pl:${id}`)??null,{
-    capas,raio:radii.md,destino:'centro',navegar:(voo)=>irPara({tipo:'playlist',id,nome},voo?{voo}:undefined)});
+    capas,raio:radii.md,destino:'centro',navegar:()=>irPara({tipo:'playlist',id,nome})});
   const abrirArtista=(nome:string,capa:string|null)=>entrarPeloQuadrado(quadrados.get(`ar:${nome}`)??null,{
-    forma:'circulo',capas:[capa],destino:'larga',navegar:(voo)=>irPara({tipo:'artista',nome},voo?{voo}:undefined)});
+    forma:'circulo',capas:[capa],destino:'larga',navegar:()=>irPara({tipo:'artista',nome})});
   const [profile,setProfile]=useState<SocialProfile|null>(null),[most,setMost]=useState<ProfileTrack[]>([]),[recent,setRecent]=useState<ProfileTrack[]>([]);
   const [error,setError]=useState(''),[loading,setLoading]=useState(true),[editing,setEditing]=useState(false),[track,setTrack]=useState<Track|null>(null);
   const [todasPlaylists,setTodasPlaylists]=useState(false);

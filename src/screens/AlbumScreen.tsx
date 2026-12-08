@@ -34,7 +34,6 @@ export type ParametrosDoAlbum = {
   artista?: string | null;
   ano?: string | null;
   tipo?: string | null;
-  voo?: string;
 };
 
 const LADO_DO_PLAY = 60;
@@ -69,7 +68,6 @@ export function AlbumScreen({ route }: Props) {
   const [aGuardarLista, setAGuardarLista] = useState(false);
   const guardado = useAlbumGuardado(p.id);
   const cor = useCorDoAmbiente(p.capa ?? null);
-  // O mesmo lado que a camada do voo prevê para o centro (\`alvoPrevisto\`).
   const lado = Math.min(240, Math.round(width * 0.52));
 
   useEffect(() => {

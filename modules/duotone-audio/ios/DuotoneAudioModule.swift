@@ -853,6 +853,36 @@ public class DuotoneAudioModule: Module {
     // voltar ao plano com o tap ja montado fica pelo caminho curto.
     if DuotoneEq.ePlano(motor.ganhos) && motor.margem >= 0.999 { return }
 
+    // 3. AS FAIXAS DO ASSET SEM PRENDER A THREAD QUE DESENHA (8/12, o plano da
+    // fluidez).
+    //
+    // O `DuotoneEq.mistura` le `asset.tracks(withMediaType:)`, que e SINCRONO: com
+    // as faixas ainda por carregar -- o item acabado de chegar do `replaceAsync`,
+    // que so carrega a duracao --, bloqueava a main ate o AVFoundation ler o
+    // ficheiro. Era a paragem de ~300 ms da thread que desenha a meio da abertura
+    // do leitor, a acabar exatamente no `item` (as medicoes da 7.11.0 no iPhone do
+    // Joao: `ui_maior_ms` 296-333, do pedido da fonte ao item novo). Agora, por
+    // carregar, carregam-se em assincrono e o tap monta-se quando chegam. O
+    // `readyToPlay` precisa delas, por isso chegam antes de a faixa soar, e o tap
+    // nao cai num item ja a tocar (o corte de meio segundo do cabecalho do Motor).
+    var erroDasFaixas: NSError?
+    if item.asset.statusOfValue(forKey: "tracks", error: &erroDasFaixas) != .loaded {
+      item.asset.loadValuesAsynchronously(forKeys: ["tracks"]) { [weak self, weak motor, weak item] in
+        DispatchQueue.main.async {
+          guard let self, let motor, let item, motor.player?.currentItem === item else { return }
+          // Entretanto alguem ja o montou (um `aplicarEqualizador`): nada a fazer.
+          if motor.itemDoTap === item { return }
+          if DuotoneEq.ePlano(motor.ganhos) && motor.margem >= 0.999 { return }
+          self.montarTap(item, de: motor)
+        }
+      }
+      return
+    }
+    montarTap(item, de: motor)
+  }
+
+  /** O tap do equalizador num item com as faixas ja carregadas (ou HLS, sem elas). */
+  private func montarTap(_ item: AVPlayerItem, de motor: Motor) {
     if let montado = DuotoneEq.mistura(para: item, ganhos: motor.ganhos, margem: motor.margem) {
       item.audioMix = montado.mix
       motor.tapVivo = montado.estado

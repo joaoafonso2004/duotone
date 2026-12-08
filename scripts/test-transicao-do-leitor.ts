@@ -12,7 +12,7 @@ import {
 } from '../src/lib/transicaoDoLeitor.ts';
 import { depoisDoFotograma } from '../src/lib/fotogramas.ts';
 import {
-  abrirNoToque, avisarQueAssentou, esperarQueAssente, PRAZO_DA_ABERTURA_MS, registarAberturaNoToque,
+  abrirNoToque, registarAberturaNoToque,
 } from '../src/state/aberturaNoToque.ts';
 
 let falhas = 0;
@@ -275,7 +275,7 @@ caso('o leitor abre no próprio toque, com a música tocada à vista (30/11)', (
 
   const store = ler('src/state/player.ts');
   // Antes de qualquer espera e de qualquer `set` do playTrack.
-  const pedido = store.indexOf('const abriuNoToque = !interno && shouldExpand && !get().expanded ? abrirNoToque(track) : false;');
+  const pedido = store.indexOf('if (!interno && shouldExpand && !get().expanded) abrirNoToque(track);');
   assert.ok(pedido > 0, 'o playTrack pede a abertura');
   assert.ok(pedido < store.indexOf('pauseMountedSourceBeforeChange(anterior, track, get()._yt);'), 'antes de calar o som velho');
   assert.ok(pedido < store.indexOf('await applyPlaybackAlternative(track)'), 'antes da espera das alternativas');
@@ -291,14 +291,13 @@ caso('o leitor abre no próprio toque, com a música tocada à vista (30/11)', (
   assert.match(leitor, /if \(alvo\) \{ molaDeAbrirAssentou\.current = true; marcarNaAbertura\('fim'\); largarPrevia\(\); \}/);
   assert.match(leitor, /track=\{faixaVista\}[\s\S]{0,300}artSource=\{artVisto\}/);
   // Sem o playTrack a abrir, volta ao mini; e a primeira música abre como antes.
-  assert.match(leitor, /if \(usePlayer\.getState\(\)\.expanded\) return;\n\s*\/\/[^\n]*\n\s*largarEsperasDoToque\(\);\n\s*avisarQueAssentou\(\);\n\s*abertaNoToque\.current = false;\n\s*entrouNoToque\.current = false;\n\s*setPrevia\(null\);\n\s*arrancarMolas\(0\);/);
+  assert.match(leitor, /if \(usePlayer\.getState\(\)\.expanded\) return;\n\s*\/\/[^\n]*\n\s*largarEsperasDoToque\(\);\n\s*abertaNoToque\.current = false;\n\s*entrouNoToque\.current = false;\n\s*setPrevia\(null\);\n\s*arrancarMolas\(0\);/);
   assert.match(leitor, /const motivo = !ABRIR_NO_TOQUE \? 'desligado' : Platform\.OS !== 'ios' \? 'plataforma'\n\s*: !st\.current && !ultimaRef\.current \? 'sem-leitor' : st\.expanded \? 'ja-aberto'/);
   // A meio da aterragem (fechou-se a arrastar e tocou-se logo noutra) abre na mesma
   // no toque: a aterragem deixa de contar, como no efeito do `expanded` (30/11).
   assert.match(leitor, /if \(aAterrar\) \{\n\s*aterragemRef\.current\+\+;\n\s*aterrandoRef\.current = false;\n\s*setAterrando\(false\);\n\s*\}/);
   assert.doesNotMatch(leitor, /\|\| aterrandoRef\.current \|\| arrastandoRef\.current/, 'a aterragem já não recusa');
   assert.match(leitor, /useEffect\(\(\) => registarAberturaNoToque\(\(faixa\) => abrirNoToqueRef\.current\(faixa\)\), \[\]\);/);
-  avisarQueAssentou(); // o prazo do toque de cima não fica a correr
 });
 
 caso('a mola de abrir assenta à vista aos ~320 ms, e não aos ~690 do repouso do React Native (1/12)', () => {
@@ -309,12 +308,10 @@ caso('a mola de abrir assenta à vista aos ~320 ms, e não aos ~690 do repouso d
   // Sem ressalto, a mais lenta demora mais a chegar.
   assert.ok(tempoAteAssentar(0.5, 0.999) > assenta);
   const leitor = readFileSync(new URL('../src/components/PlayerRoot.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  // A mesma mola nos dois sítios: a que arranca e a que se conta.
-  assert.match(leitor, /const ASSENTA_EM_MS = tempoAteAssentar\(MOLA_DE_ABRIR\.resposta, MOLA_DE_ABRIR\.amortecimento\);/);
   assert.match(leitor, /const mola = alvo \? \{ \.\.\.molaIOS\(MOLA_DE_ABRIR\.resposta, MOLA_DE_ABRIR\.amortecimento\), \.\.\.REPOUSO_DA_ABERTURA \}/);
 });
 
-caso('as molas do toque arrancam com a prévia no ecrã, e a música nova só entra quando a folha assenta (1/12)', () => {
+caso('as molas do toque arrancam com a prévia no ecrã, e a música nova entra logo no toque (8/12)', () => {
   // O vídeo do João a 60 fps (1/12, 7.6.0): a folha aparecia já a ~60 % do caminho e,
   // com ela quase no sítio, ficava ~280 ms parada e saltava. As medições: a música
   // nova na store aos ~110 ms, e a thread que desenha presa ~300 ms a partir dos ~250.
@@ -322,19 +319,16 @@ caso('as molas do toque arrancam com a prévia no ecrã, e a música nova só en
   const leitor = ler('src/components/PlayerRoot.tsx');
   // No fotograma a seguir ao da prévia, e com rede se ela não chegar.
   assert.match(leitor, /fotogramaDaPrevia\.current = depoisDoFotograma\(\(\) => \{ fotogramaDaPrevia\.current = null; arrancarNaPrevia\(\); \}\);/);
-  assert.match(leitor, /pedirFluidez\(900\);\n\s*arrancarMolas\(1\);\n\s*if \(relogioDoAssentar\.current\) clearTimeout\(relogioDoAssentar\.current\);\n\s*relogioDoAssentar\.current = setTimeout\(\(\) => \{ relogioDoAssentar\.current = null; avisarQueAssentou\(\); \}, MUSICA_ENTRA_EM_MS\);/);
-  // 2/12: a música entra ~170 ms antes de a folha assentar. O pesado vem ~265 ms depois
-  // dela (as medições da 7.7.0), por isso cai com a folha parada, e o som chega mais cedo.
-  assert.match(leitor, /const ANTECIPACAO_DA_MUSICA_MS = 170;\nconst MUSICA_ENTRA_EM_MS = Math\.max\(0, ASSENTA_EM_MS - ANTECIPACAO_DA_MUSICA_MS\);/);
+  assert.match(leitor, /pedirFluidez\(900\);\n\s*arrancarMolas\(1\);\n\s*\};/);
+  // 8/12 (o plano da fluidez): nenhum relógio segura a música até a folha assentar.
+  assert.doesNotMatch(leitor, /relogioDoAssentar|MUSICA_ENTRA_EM_MS|avisarQueAssentou/);
   // No toque já não há `arrancarMolas(1)`: só o pedido da prévia.
   const toque = leitor.slice(leitor.indexOf('abrirNoToqueRef.current = (faixa: Track) => {'), leitor.indexOf('const arrancarNaPrevia = () => {'));
   assert.doesNotMatch(toque, /arrancarMolas\(1\)/);
-  // O playTrack espera pela folha antes do `set` da música nova.
+  // O playTrack já não espera pela folha antes do `set` da música nova (8/12).
   const store = ler('src/state/player.ts');
-  const espera = store.indexOf('await esperarQueAssente();');
-  assert.ok(espera > 0 && espera < store.indexOf('      current: playableTrack,'), 'antes do set');
-  assert.ok(espera > store.indexOf('await applyPlaybackAlternative(track)'), 'em paralelo com as alternativas');
-  assert.match(store, /if \(abriuNoToque\) \{\n\s*await esperarQueAssente\(\);\n\s*if \(requestId !== playRequestId\) return;\n\s*\}/);
+  assert.doesNotMatch(store, /esperarQueAssente/);
+  assert.match(store, /if \(!interno && shouldExpand && !get\(\)\.expanded\) abrirNoToque\(track\);/);
   // A prévia mostra o coração e a barra da música tocada, e não guarda a de antes.
   assert.match(leitor, /const previaSemAStore = emPrevia && !!previa && chaveDoAtual !== `\$\{previa\.source\}:\$\{previa\.sourceId\}`;/);
   const tem = (trecho: string, msg: string) => assert.ok(leitor.includes(trecho), msg);
@@ -373,36 +367,22 @@ caso('as molas do toque arrancam com a prévia no ecrã, e a música nova só en
   assert.match(leitor, /\{previaSemAStore \? <View style=\{StyleSheet\.absoluteFill\} onStartShouldSetResponder=\{\(\) => true\} \/> : null\}/);
 });
 
-// A espera do playTrack (state/aberturaNoToque.ts): o leitor liberta-a, o toque
-// seguinte liberta a do anterior, e um prazo garante que a música nunca fica presa.
+// A abertura no toque (state/aberturaNoToque.ts): diz se o leitor abriu, e nunca atira.
+// Desde 8/12 o playTrack já não espera por ela.
 {
   const faixa = { source: 'youtube', sourceId: 'abc', title: 'T', artist: 'A' } as any;
-  const largar = registarAberturaNoToque(() => true);
-  const resolvida = async (p: Promise<void>, ms: number) => Promise.race([p.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), ms))]);
   try {
-    assert.equal(await resolvida(esperarQueAssente(), 5), true, 'sem abertura no toque, resolve já');
-    abrirNoToque(faixa);
-    const primeira = esperarQueAssente();
-    assert.equal(await resolvida(primeira, 30), false, 'à espera da folha');
-    abrirNoToque(faixa);
-    assert.equal(await resolvida(primeira, 5), true, 'o toque seguinte liberta o anterior');
-    const segunda = esperarQueAssente();
-    avisarQueAssentou();
-    assert.equal(await resolvida(segunda, 5), true, 'o leitor liberta-a quando a folha assenta');
-    abrirNoToque(faixa);
-    const sozinha = esperarQueAssente();
-    assert.equal(await resolvida(sozinha, PRAZO_DA_ABERTURA_MS + 200), true, 'sem aviso, o prazo liberta-a');
-    assert.ok(PRAZO_DA_ABERTURA_MS >= 600 && PRAZO_DA_ABERTURA_MS <= 1200, 'o prazo cobre a abertura e não prende a música');
-    registarAberturaNoToque(() => false);
-    abrirNoToque(faixa);
-    assert.equal(await resolvida(esperarQueAssente(), 5), true, 'recusado no toque (o caminho antigo), não espera');
-    console.log('  ok - a espera do playTrack pela folha: libertada pelo leitor, pelo toque seguinte ou pelo prazo');
+    assert.equal(abrirNoToque(faixa), false, 'sem leitor registado, não abre');
+    const largar = registarAberturaNoToque(() => true);
+    assert.equal(abrirNoToque(faixa), true);
+    const largarOutro = registarAberturaNoToque(() => { throw new Error('rebentou'); });
+    assert.equal(abrirNoToque(faixa), false, 'um leitor que rebenta não leva o toque com ele');
+    largarOutro();
+    largar();
+    console.log('  ok - a abertura no toque: abre com o leitor registado, e nunca atira');
   } catch (e) {
     falhas++;
-    console.error(`  FALHOU - a espera do playTrack pela folha: ${(e as Error).message}`);
-  } finally {
-    largar();
-    avisarQueAssentou();
+    console.error(`  FALHOU - a abertura no toque: ${(e as Error).message}`);
   }
 }
 

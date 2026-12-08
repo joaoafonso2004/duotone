@@ -97,7 +97,6 @@ import { LinhaArrastavel } from '../components/LinhaArrastavel';
 import { DeslizarParaTirar } from '../components/DeslizarParaTirar';
 import { PlayDeMetal } from '../components/PlayDeMetal';
 import { LinhaEmCascata, useVoltarDaPagina } from '../components/PaginaDoQuadrado';
-import { dadosDoVoo } from '../state/vooDoQuadrado';
 import { useArrastarLista } from '../hooks/useArrastarLista';
 import {
   comecarRascunho, desfazerTirada, haAlgoParaGravar, moverNoRascunho, planoDeGravacao, tirarDoRascunho,
@@ -367,8 +366,25 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
   // que alguém mexeu, ou o puxar para atualizar. Sem esqueleto, e uma falha
   // deixa a lista onde estava.
   const load = useCallback(async (opcoes?: { silencioso?: boolean }) => {
-    const silencioso=!!opcoes?.silencioso;
+    let silencioso=!!opcoes?.silencioso;
     const token=++detailRequest.current;
+    // Uma playlist PRÓPRIA abre com a cópia que está no iPhone (8/12, o plano da
+    // fluidez): o Spotify mostra a lista no primeiro fotograma, e aqui era um
+    // esqueleto à espera de três pedidos ao Supabase. É a cópia que serve sem rede
+    // (em memória depois da primeira leitura); com rede, relê-se logo por baixo
+    // dela, pela revisão (`getPlaylistTracks`, um pedido pequeno se nada mudou).
+    let daCopia=false;
+    if(!silencioso&&userId){
+      const faixas=await faixasDaPlaylistSemRede(userId,id);
+      if(token!==detailRequest.current)return;
+      if(faixas){
+        const daLista=usePlaylists.getState().items.find(p=>p.id===id);
+        setDetails((d)=>d?.id===id?d:{id,name:daLista?.name??route.params.name,ownerId:userId});
+        setName(daLista?.name??route.params.name);setTracks(faixas);setLoadError('');setLoading(false);
+        if(offline){setPessoas([]);setQuemPosMapa(new Map());return;}
+        silencioso=true;daCopia=true;
+      }
+    }
     if(!silencioso){setLoading(true);setLoadError('');}
     if(offline){
       // A cópia das playlists próprias (api/playlistSnapshot.ts), com a idade
@@ -384,7 +400,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
       return;
     }
     try {
-      const [info,rows,quem]=await Promise.all([getPlaylistDetails(id),silencioso?relerPlaylist(id):getPlaylistTracks(id),lerPessoasDaPlaylist(id).catch(()=>[] as PessoaDaPlaylist[])]);
+      const [info,rows,quem]=await Promise.all([getPlaylistDetails(id),silencioso&&!daCopia?relerPlaylist(id):getPlaylistTracks(id),lerPessoasDaPlaylist(id).catch(()=>[] as PessoaDaPlaylist[])]);
       if(token!==detailRequest.current)return;
       setDetails(info);setName(info.name);setTracks(rows);setPessoas(quem);
       // As caras de quem pôs só numa playlist com colaboradores: uma ida a mais, e só aí.
@@ -589,18 +605,17 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
    * abrir a playlist aparece o skeleton loading mal" -- a capa voava para uma
    * página só com linhas falsas no topo, e a capa, o nome e os botões só se
    * montavam quando o servidor respondia. A lista das Playlists (as minhas e
-   * aquelas em que colaboro) já diz o nome, as capas e quantas tem; a de um amigo,
-   * aberta pelo quadrado, traz as capas no voo. Com isso a página abre inteira, e
-   * só as músicas esperam, em esqueleto, no sítio delas. Sem nada disto (um link
-   * numa conversa), o esqueleto de sempre.
+   * aquelas em que colaboro) já diz o nome, as capas e quantas tem. Com isso a
+   * página abre inteira, e só as músicas esperam, em esqueleto, no sítio delas.
+   * Sem nada disto (a de um amigo, um link numa conversa), o esqueleto de sempre.
+   * As próprias já nem isso: abrem com a cópia do iPhone (o `load`, 8/12).
    */
-  const [capasDoVoo] = useState(() => dadosDoVoo(route.params.voo)?.capa?.capas ?? null);
-  const previa = loading && tracks.length === 0 && (daLista ? daLista.trackCount > 0 : !!capasDoVoo);
+  const previa = loading && tracks.length === 0 && !!daLista && daLista.trackCount > 0;
   const capasDaPlaylist = React.useMemo(() => {
     if (capaPropria) return [capaPropria];
-    if (previa) return [...(daLista?.artworks ?? capasDoVoo ?? [])];
+    if (previa) return [...(daLista?.artworks ?? [])];
     return tracks.map((t) => t.artworkUrl).filter((u): u is string => !!u).slice(0, 4);
-  }, [tracks, capaPropria, previa, daLista?.artworks, capasDoVoo]);
+  }, [tracks, capaPropria, previa, daLista?.artworks]);
   // Os botões de quem a pode mexer já na prévia: a lista diz se é minha ou se
   // colaboro, e a barra não muda quando a playlist chega.
   const podeMexerAVista = previa ? !!daLista && !offline : canEdit;

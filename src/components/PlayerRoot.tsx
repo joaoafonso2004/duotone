@@ -121,7 +121,7 @@ import { registarNaSessaoDeAudio } from '../lib/playbackDiagnostics';
 import { apresentarErro } from '../lib/erroDeReproducao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { limparOrigem, origemValida, type RectanguloDaCapa } from '../state/origemDaCapa';
-import { avisarQueAssentou, registarAberturaNoToque } from '../state/aberturaNoToque';
+import { registarAberturaNoToque } from '../state/aberturaNoToque';
 import { comecarMedicaoDaAbertura, marcarNaAbertura } from '../state/medicaoDaAbertura';
 import { reafirmarComandosDeFaixa } from '../lib/comandosDeFaixa';
 import {
@@ -131,7 +131,7 @@ import {
 } from '../state/transicaoDoLeitor';
 import { PanGestureHandler, State, type PanGestureHandlerStateChangeEvent } from 'react-native-gesture-handler';
 import {
-  cartaoDoArrasto, deLadoInverso, destinoNoMini, deveFechar, molaIOS, tempoAteAssentar, velocidadeDeAterragem, velocidadeDeVolta,
+  cartaoDoArrasto, deLadoInverso, destinoNoMini, deveFechar, molaIOS, velocidadeDeAterragem, velocidadeDeVolta,
   type Geometria,
 } from '../lib/transicaoDoLeitor';
 import { useAlturaDosSeparadores } from '../state/doca';
@@ -270,23 +270,6 @@ const ABRIR_NO_TOQUE = true;
 const SEGURANCA_DO_TOQUE_MS = 1500;
 /** A mola de abrir (resposta em s, amortecimento): a do toque e a do efeito do `expanded`. */
 const MOLA_DE_ABRIR = { resposta: 0.5, amortecimento: 0.82 } as const;
-/**
- * Quando a folha assenta à vista depois de as molas arrancarem (~320 ms: a mola a
- * menos de 1,5 % do sítio). É aí que a música nova entra na store (1/12).
- */
-const ASSENTA_EM_MS = tempoAteAssentar(MOLA_DE_ABRIR.resposta, MOLA_DE_ABRIR.amortecimento);
-/**
- * Quanto antes de a folha assentar entra a música nova (2/12, o João: "notei a
- * demora extra a começar a música"). As quatro aberturas da 7.7.0 no iPhone dele:
- * do aviso à música no leitor ~112-137 ms, e daí ao momento pesado (a thread que
- * desenha presa ~180-240 ms) ~117-136 ms, ~265 ms ao todo. A entrar no assentar,
- * o pesado caía ~270 ms depois de a folha parar, e era esse o tempo que o som
- * perdia. A ~170 ms antes, o pesado continua a cair depois de a folha parar (com
- * ~60-100 ms de folga) e o som chega ~170 ms mais cedo. Se a medição mostrar o
- * `ui_maior_desde_ms` antes do assentar (molas + ~320 ms), volta-se ao assentar.
- */
-const ANTECIPACAO_DA_MUSICA_MS = 170;
-const MUSICA_ENTRA_EM_MS = Math.max(0, ASSENTA_EM_MS - ANTECIPACAO_DA_MUSICA_MS);
 /** Se a prévia não chegar ao ecrã até aqui (contado do toque), as molas arrancam na mesma. */
 const ESPERA_MAXIMA_DA_PREVIA_MS = 250;
 /**
@@ -871,8 +854,6 @@ export function PlayerRoot() {
   const molasNaPrevia = useRef(false);
   const fotogramaDaPrevia = useRef<(() => void) | null>(null);
   const redeDaPrevia = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Quando a folha assenta à vista, a música nova entra na store (`avisarQueAssentou`). */
-  const relogioDoAssentar = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** A mola de abrir já assentou (e a prévia saiu, se a música já estava na store). */
   const molaDeAbrirAssentou = useRef(false);
   const largarEsperasDoToque = () => {
@@ -880,7 +861,6 @@ export function PlayerRoot() {
     fotogramaDaPrevia.current?.();
     fotogramaDaPrevia.current = null;
     if (redeDaPrevia.current) { clearTimeout(redeDaPrevia.current); redeDaPrevia.current = null; }
-    if (relogioDoAssentar.current) { clearTimeout(relogioDoAssentar.current); relogioDoAssentar.current = null; }
   };
   useEffect(() => () => largarEsperasDoToque(), []);
   /** No fim da mola de abrir: a prévia sai e entra o que pesa (a capa grande). */
@@ -970,7 +950,6 @@ export function PlayerRoot() {
       if (usePlayer.getState().expanded) return;
       // O `playTrack` não abriu (falhou, ou outro toque ganhou): volta ao mini.
       largarEsperasDoToque();
-      avisarQueAssentou();
       abertaNoToque.current = false;
       entrouNoToque.current = false;
       setPrevia(null);
@@ -979,12 +958,9 @@ export function PlayerRoot() {
     return true;
   };
   /**
-   * A prévia já está no ecrã: as molas de abrir arrancam, e daqui a
-   * `MUSICA_ENTRA_EM_MS` (~170 ms antes de a folha assentar, 2/12) o `playTrack`
-   * põe a música nova na store, com o motor, o ecrã bloqueado e os ~37 componentes
-   * que a leem: era esse trabalho, aos ~250 ms, que parava a thread que desenha
-   * ~300 ms com a folha quase no sítio (1/12). Ele só pesa ~265 ms depois de começar,
-   * por isso a folha já parou quando pesa.
+   * A prévia já está no ecrã: as molas de abrir arrancam. A música nova já não
+   * espera por elas (8/12, o plano da fluidez): o `playTrack` põe-na na store logo
+   * no toque, e o som começa enquanto a folha sobe.
    */
   const arrancarNaPrevia = () => {
     if (!molasNaPrevia.current) return;
@@ -994,8 +970,6 @@ export function PlayerRoot() {
     if (redeDaPrevia.current) { clearTimeout(redeDaPrevia.current); redeDaPrevia.current = null; }
     pedirFluidez(900);
     arrancarMolas(1);
-    if (relogioDoAssentar.current) clearTimeout(relogioDoAssentar.current);
-    relogioDoAssentar.current = setTimeout(() => { relogioDoAssentar.current = null; avisarQueAssentou(); }, MUSICA_ENTRA_EM_MS);
   };
   useEffect(() => registarAberturaNoToque((faixa) => abrirNoToqueRef.current(faixa)), []);
   // As marcas da medição (state/medicaoDaAbertura.ts): sem medição em curso, nada.

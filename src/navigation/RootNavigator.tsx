@@ -26,7 +26,6 @@ import {
   getFocusedRouteNameFromRoute,
 } from '@react-navigation/native';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
-import { useSaltoDeSeparador } from '../state/saltoDeSeparador';
 import { BarraDeSeparadores } from './BarraDeSeparadores';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useEffect, useMemo } from 'react';
@@ -87,8 +86,6 @@ import type { NotificationTarget } from '../lib/inAppNotifications';
 import { PersonalizarScreen } from '../screens/PersonalizarScreen';
 
 import { CamadaDaOrbita } from '../components/CamadaDaOrbita';
-import { CamadaDoQuadrado } from '../components/CamadaDoQuadrado';
-import { PaginaDoQuadrado } from '../components/PaginaDoQuadrado';
 const OnlineArtists=withInternet(ArtistsScreen,'Artists');
 const OnlineImportYouTube=withInternet(ImportYouTubeScreen,'ImportYouTube');
 const OnlineListeningStats=withInternet(ListeningStatsScreen,'ListeningStats');
@@ -129,14 +126,13 @@ export type PilhaParamList = {
   /** Um álbum numa página (26/11, item 15 do plano de melhorias): era uma folha. */
   Album: ParametrosDoAlbum;
   /** Uma pasta de playlists (16/11): o ecrã das Playlists, só com as dela. */
-  PastaDePlaylists: { nome: string; voo?: string };
+  PastaDePlaylists: { nome: string };
   /** `editar`: abre já na edição (o "Edit playlist" do toque longo, 28/9). */
-  /** `voo` (24/11): abriu por um quadrado, e a página espera a capa pousar (`PaginaDoQuadrado`). */
-  PlaylistDetail: { id: string; name: string; editar?: boolean; pessoas?: boolean; voo?: string };
+  PlaylistDetail: { id: string; name: string; editar?: boolean; pessoas?: boolean };
   ImportYouTube: undefined;
   Artists: undefined;
   /** `capa`: a imagem que se tocou para abrir o artista; a página abre com ela (23/10). */
-  LibraryGroup: { type: 'album' | 'artist'; name: string; capa?: string | null; voo?: string };
+  LibraryGroup: { type: 'album' | 'artist'; name: string; capa?: string | null };
   /**
    * A lista completa de uma prateleira de recomendações ou de uma mistura.
    *
@@ -151,7 +147,6 @@ export type PilhaParamList = {
       | { tipo: 'mistura'; id: string }
       /** A Daily mix do iPhone. Ver `state/misturaDoDia.ts`. */
       | { tipo: 'doDia' };
-    voo?: string;
   };
 };
 
@@ -204,27 +199,12 @@ const stackScreenOptions = { headerShown: false } as const;
  * Cada ecrã leva a sua barreira de erros: um que rebente mostra "Reload" e os
  * outros (e o leitor, que vive fora deles) continuam. Ver `BarreiraDeErros`.
  */
-function envolverEcra({ route, navigation, children }: {
+function envolverEcra({ route, children }: {
   route: { name: string; params?: object };
-  navigation: { goBack: () => void; setOptions: (o: object) => void };
   children: React.ReactElement;
 }) {
-  // Abriu por um quadrado (24/11): espera escondida que a capa pouse (`PaginaDoQuadrado`).
-  const voo = (route.params as { voo?: string } | undefined)?.voo;
-  return (
-    <BarreiraDeErros onde={`ecra:${route.name}`}>
-      {voo ? <PaginaDoQuadrado voo={voo} navigation={navigation}>{children}</PaginaDoQuadrado> : children}
-    </BarreiraDeErros>
-  );
+  return <BarreiraDeErros onde={`ecra:${route.name}`}>{children}</BarreiraDeErros>;
 }
-
-/**
- * As páginas que abrem por um quadrado (24/11): sem animação nativa quando trazem
- * `voo`, porque quem as mostra é a camada do voo. Depois de abertas, a
- * `PaginaDoQuadrado` volta a pôr a de sempre (o deslizar da borda).
- */
-const abrePorUmQuadrado = ({ route }: { route: { params?: object } }) =>
-  ((route.params as { voo?: string } | undefined)?.voo ? { animation: 'none' as const } : {});
 
 /**
  * Os ecrãs que entram POR CIMA de uma secção. Vivem em TODAS as pilhas dos
@@ -243,12 +223,12 @@ function ecrasDaPilha() {
     <>
       {/* Sem withInternet desde 16/10 (auditoria 29): sem rede abre com a
           última cópia e toca o que está no iPhone. */}
-      <Stack.Screen name="PlaylistDetail" component={PlaylistDetailScreen} options={abrePorUmQuadrado} />
+      <Stack.Screen name="PlaylistDetail" component={PlaylistDetailScreen} />
       <Stack.Screen name="AlbunsGuardados" component={AlbunsGuardadosScreen} />
-      <Stack.Screen name="Album" component={OnlineAlbum} options={abrePorUmQuadrado} />
-      <Stack.Screen name="PastaDePlaylists" component={PlaylistsScreen} options={abrePorUmQuadrado} />
-      <Stack.Screen name="LibraryGroup" component={OnlineLibraryGroup} options={abrePorUmQuadrado} />
-      <Stack.Screen name="Prateleira" component={OnlinePrateleira} options={abrePorUmQuadrado} />
+      <Stack.Screen name="Album" component={OnlineAlbum} />
+      <Stack.Screen name="PastaDePlaylists" component={PlaylistsScreen} />
+      <Stack.Screen name="LibraryGroup" component={OnlineLibraryGroup} />
+      <Stack.Screen name="Prateleira" component={OnlinePrateleira} />
       <Stack.Screen name="FriendProfile" component={FriendProfileScreen} />
       <Stack.Screen name="VocesOsDois" component={OnlineVocesOsDois} />
       <Stack.Screen name="ListeningStats" component={OnlineListeningStats} />
@@ -312,8 +292,6 @@ function naRaiz(route: Parameters<typeof getFocusedRouteNameFromRoute>[0] & { na
  */
 function Tabs() {
   const reducedMotion = useReducedMotion();
-  // Um salto de mais de um separador troca sem deslizar (28/11, `state/saltoDeSeparador.ts`).
-  const saltando = useSaltoDeSeparador((s) => s.saltando);
 
   return (
     <Tab.Navigator
@@ -330,7 +308,11 @@ function Tabs() {
         // Quem pediu menos animação continua a poder tocar nos separadores; o
         // que se lhe tira é a página a correr por baixo do dedo.
         swipeEnabled: !reducedMotion && naRaiz(route),
-        animationEnabled: !reducedMotion && !saltando,
+        // Tocar num separador troca já, como no Spotify e na barra do sistema (8/12,
+        // o João: "a fluidez é tão melhor no Spotify"). O pager deslizava da página
+        // onde se estava até à escolhida, e as do meio desenhavam-se a meio do
+        // caminho. Deslizar com o dedo continua (é o `swipeEnabled`, não isto).
+        animationEnabled: false,
       })}
     >
       <Tab.Screen name="Search" component={PilhaDaHome} />
@@ -394,10 +376,8 @@ function visibleConversation(): string | null {
  * de uma folha da raiz (a fila) não encontrava o ecrã e não fazia nada. O foco
  * que a navegação pede fecha a folha pelo caminho.
  */
-export function irParaNoIphone(destino: Destino, extra?: { voo?: string }): boolean {
-  const rota = rotaNoIphone(destino);
-  // `voo` (24/11): a página abre por um quadrado (`entrarPeloQuadrado`).
-  const alvo = rota && extra?.voo && rota.onde === 'pilha' ? { ...rota, params: { ...(rota.params as object), voo: extra.voo } } : rota;
+export function irParaNoIphone(destino: Destino): boolean {
+  const alvo = rotaNoIphone(destino);
   if (!alvo || !navigationRef.isReady()) return false;
   if (alvo.onde === 'separador') {
     navigationRef.dispatch(CommonActions.navigate({ name: 'Tabs', params: { screen: alvo.ecra, params: alvo.params }, pop: true }));
@@ -418,7 +398,7 @@ export function irParaNoIphone(destino: Destino, extra?: { voo?: string }): bool
   }
   return true;
 }
-const irPara = (d: Destino, extra?: { voo?: string }) => { irParaNoIphone(d, extra); };
+const irPara = (d: Destino) => { irParaNoIphone(d); };
 
 async function openNotification(target: NotificationTarget) {
   const userId = useAuth.getState().session?.user.id;
@@ -567,8 +547,6 @@ export function RootNavigator() {
                 })}
               />
             </Stack.Navigator>
-            {/* Entrar pelo quadrado (24/11): por cima das páginas, por baixo da base. */}
-            <CamadaDoQuadrado />
             {/* A base de baixo: o vidro do mini-player e dos separadores (3/10).
                 Por cima dos ecrãs e dentro da app de trás: recua com ela. */}
             <Doca />

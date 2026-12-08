@@ -7,7 +7,6 @@ import { Animated, InteractionManager, Pressable, processColor, StyleSheet, Text
 import { SeparadoresNativos } from '../../modules/duotone-separadores';
 import { traduzir } from '../i18n';
 import { registar } from '../lib/eventos';
-import { eSaltoLongo, saltarSemDeslizar } from '../state/saltoDeSeparador';
 import { StateIcon } from '../components/StateIcon';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { ESTADO, SEPARADOR_ACTIVO } from '../lib/movimento';
@@ -194,8 +193,7 @@ function carregarNoSeparador(state: MaterialTopTabBarProps['state'], navigation:
   }
   const evento = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
   if (evento.defaultPrevented) return;
-  // Mais de um separador de distância: troca sem deslizar pelas páginas do meio (28/11).
-  if (eSaltoLongo(state.index, state.routes.findIndex((r) => r.key === route.key))) saltarSemDeslizar();
+  // Troca sem deslizar (8/12): é o `animationEnabled: false` do navegador.
   navigation.navigate(route.name);
 }
 

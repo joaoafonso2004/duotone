@@ -46,8 +46,8 @@ assert.equal(descreverSaude(SAUDE_INICIAL, agora, false, true), 'off (this build
 assert.equal(descreverSaude(SAUDE_INICIAL, agora, true, true), 'on');
 assert.match(descreverSaude({ falhasSeguidas: 1, desligadoAte: 0 }, agora, true, true), /^on \(1 recent/);
 assert.match(descreverSaude(guardada, agora, true, true), /^off after repeated player failures, back on 20\d\d-/);
-// O que a app usa hoje: desligado à mão (22/9).
-assert.equal(LIGADO, false, 'o stream está desligado nesta build');
+// O que a app usa hoje: ligado outra vez (8/12, plano da fluidez; desligado de 22/9 a 8/12).
+assert.equal(LIGADO, true, "o stream está ligado nesta build");
 
 // A primeira nota.
 assert.deepEqual(primeiraNota(agora, agora + 1234.4, 'stream'), { origem: 'stream', ms: 1234 });

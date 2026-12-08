@@ -1,7 +1,6 @@
 /**
  * Os álbuns abrem numa página (26/11, item 15 do plano de melhorias): era uma
- * folha. A página entra pelo quadrado quando há um cartão, a capa pousa no
- * `AlvoDoVoo`, as músicas entram em cascata e o voltar encolhe até ao cartão.
+ * folha. Desde 8/12 (o plano da fluidez) entra com o deslizar nativo do iOS.
  *
  * Correr: node --experimental-strip-types scripts/test-album-numa-pagina.ts
  */
@@ -15,19 +14,18 @@ function caso(nome: string, fn: () => void): void {
 }
 const ler = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
-caso('a página está nas pilhas e abre pelo quadrado', () => {
+caso('a página está nas pilhas e abre com o deslizar nativo (8/12)', () => {
   const nav = ler('src/navigation/RootNavigator.tsx');
-  assert.match(nav, /<Stack\.Screen name="Album" component=\{OnlineAlbum\} options=\{abrePorUmQuadrado\} \/>/);
+  assert.match(nav, /<Stack\.Screen name="Album" component=\{OnlineAlbum\} \/>/);
   assert.match(nav, /Album: ParametrosDoAlbum;/);
   const abrir = ler('src/navigation/abrirAlbum.ts');
-  assert.match(abrir, /entrarPeloQuadrado\(no as View, \{\n\s+capas: album\.capa \? \[album\.capa\] : \[\], raio: 12, destino: 'centro', navegar,/);
-  assert.match(abrir, /if \(!no\) \{ navegar\(undefined\); return; \}/, 'sem cartão, entra como as outras');
+  assert.match(abrir, /navigation\.navigate\('Album', album\);/);
+  assert.doesNotMatch(abrir, /entrarPeloQuadrado|voo/);
 });
 
-caso('a página: a capa pousa, a cascata, o voltar ao cartão, o play de metal e o coração', () => {
+caso('a página: a capa, a lista, o voltar, o play de metal e o coração', () => {
   const p = ler('src/screens/AlbumScreen.tsx');
   assert.match(p, /<AlvoDoVoo style=\{\[styles\.capa, \{ width: lado, height: lado \}\]\}>/);
-  assert.match(p, /const lado = Math\.min\(240, Math\.round\(width \* 0\.52\)\);/, 'o mesmo lado que a camada prevê');
   assert.match(p, /<LinhaEmCascata indice=\{index\}>/);
   assert.match(p, /const voltar = useVoltarDaPagina\(\);/);
   assert.match(p, /<PlayDeMetal lado=\{LADO_DO_PLAY\}/);

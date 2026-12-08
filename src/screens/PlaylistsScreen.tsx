@@ -404,7 +404,7 @@ export function PlaylistsScreen() {
                   quadradoRef={(v) => { quadrados.set(`pasta:${celula.pasta.nome}`, v); }}
                   onPress={() => entrarPeloQuadrado(quadrados.get(`pasta:${celula.pasta.nome}`) ?? null, {
                     raio: radii.lg, destino: 'titulo',
-                    navegar: (voo) => navigation.push('PastaDePlaylists', { nome: celula.pasta.nome, ...(voo ? { voo } : {}) }),
+                    navegar: () => navigation.push('PastaDePlaylists', { nome: celula.pasta.nome }),
                   })}
                   onLongPress={offline ? undefined : () => {
                     hapticImpact(ImpactFeedbackStyle.Medium);
@@ -420,7 +420,7 @@ export function PlaylistsScreen() {
             <Pressable
               onPress={() => entrarPeloQuadrado(quadrados.get(item.id) ?? null, {
                 capas: item.artworks, raio: radii.md, destino: 'centro',
-                navegar: (voo) => navigation.navigate('PlaylistDetail', { id: item.id, name: item.name, ...(voo ? { voo } : {}) }),
+                navegar: () => navigation.navigate('PlaylistDetail', { id: item.id, name: item.name }),
               })}
               onLongPress={() => {
                 hapticImpact(ImpactFeedbackStyle.Medium);
