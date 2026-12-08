@@ -259,7 +259,7 @@ assert.match(leitor, /\[styles\.playAnel, \{ borderColor: corDosControlos \}\]/,
 assert.match(leitor, /color=\{coracaoAceso \? corDosControlos : colors\.text\}/, 'o coração');
 assert.match(leitor, /color=\{shuffle \? corDosControlos : colors\.textTertiary\}/, 'o shuffle');
 assert.match(leitor, /color=\{repeatMode === 'off' \? colors\.textTertiary : corDosControlos\}/, 'o repeat');
-assert.match(leitor, /showLyrics === paraAsLetras && \{ backgroundColor: corDosControlos, opacity: 1 \}/, 'os pontos');
+assert.doesNotMatch(leitor, /paraAsLetras|styles\.ponto\b/, 'os dois pontos por baixo da capa saíram (8/12, pedido do João)');
 // E no refrão da barra em onda (7/12, item 11: "o refrão na cor do tema").
 assert.equal((leitor.match(/theme\.color/g) ?? []).length, 4, 'o destaque: nos controlos (se escolhido), no mini-player, no aviso de erro e no refrão da onda');
 assert.match(leitor, /const corDoTema = useTheme\(\(s\) => s\.theme\.color\);/);

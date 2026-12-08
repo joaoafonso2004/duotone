@@ -118,11 +118,18 @@ export type Aparencia = {
   respirar: 'nao' | 'leve' | 'subtil' | 'forte';
   /**
    * A linha da letra por baixo da capa do leitor (8/12, a L1 de
-   * `docs/amigos-e-letra-maquete.html`): desligada, uma linha (a de origem) ou duas.
+   * `docs/amigos-e-letra-maquete.html`): desligada, uma linha ou duas. Desligada
+   * de origem desde 8/12 (pedido do João: liga-se no Customise; na 8.0.0 vinha uma).
    * Só aparece com letra sincronizada; nunca no Poster. Só no iPhone
    * (`components/LetraSobACapa.tsx`, as contas em `lib/letraSobACapa.ts`).
    */
   letraSobACapa: 'nao' | 'uma' | 'duas';
+  /**
+   * Já leu a aparência com a linha da letra desligada de origem (8/12). A 8.0.0
+   * trazia-a ligada (`uma`) e a aparência guarda-se inteira: um `uma` guardado
+   * antes disto passa uma vez a `nao`. Ligá-la depois fica. O jeito do `metalNoPlay`.
+   */
+  letraDesligadaDeOrigem: boolean;
   /**
    * O Liquid Glass do iOS 26 (27/11, pedido do João): a barra de baixo, o mini
    * leitor e os botões do leitor em vidro nativo (`expo-glass-effect`). LIGADO de
@@ -176,7 +183,7 @@ export const PADRAO: Aparencia = {
   fundoApp: 'dark', listas: 'comfortable', rotulos: true,
   topo: 'marca', titulo: 'centro', barra: 'fina', play: 'metal', metalNoPlay: true, controlos: 'destaque', posterImagem: 'artista', posterMono: false,
   botoes: ['fila', 'visibilidade', 'eq'], flutuar: true, fundoLeitor: 'capa', brilho: 50,
-  titulos: 'padrao', tamanhoDasLetras: 'm', abrirNasLetras: false, molaNaLetra: false, respirar: 'nao', letraSobACapa: 'uma',
+  titulos: 'padrao', tamanhoDasLetras: 'm', abrirNasLetras: false, molaNaLetra: false, respirar: 'nao', letraSobACapa: 'nao', letraDesligadaDeOrigem: true,
   ...VIDRO_DE_ORIGEM, vidroDeOrigem: true, fundoDaMusica: false, capaQueVoa: false,
   secoesDaHome: [...SECOES_DA_HOME], escondidasDaHome: [],
 };
@@ -258,7 +265,7 @@ export function alternarBotao(botoes: readonly BotaoDoLeitor[], b: BotaoDoLeitor
   return botoes.length >= MAXIMO_DE_BOTOES ? [...botoes] : [...botoes, b];
 }
 
-type ChaveComValores = Exclude<keyof Aparencia, 'botoes' | 'brilho' | 'rotulos' | 'flutuar' | 'posterMono' | 'abrirNasLetras' | 'molaNaLetra' | 'vidro' | 'vidroDeOrigem' | 'opacidadeDoVidro' | 'desfocadoDoVidro' | 'fundoDaMusica' | 'capaQueVoa' | 'secoesDaHome' | 'escondidasDaHome' | 'metalNoPlay'>;
+type ChaveComValores = Exclude<keyof Aparencia, 'botoes' | 'brilho' | 'rotulos' | 'flutuar' | 'posterMono' | 'abrirNasLetras' | 'molaNaLetra' | 'vidro' | 'vidroDeOrigem' | 'opacidadeDoVidro' | 'desfocadoDoVidro' | 'fundoDaMusica' | 'capaQueVoa' | 'secoesDaHome' | 'escondidasDaHome' | 'metalNoPlay' | 'letraDesligadaDeOrigem'>;
 const VALORES: { [K in ChaveComValores]: readonly Aparencia[K][] } = {
   fundoApp: ['dark', 'oled'],
   listas: ['comfortable', 'compact'],
@@ -303,6 +310,8 @@ export function lerAparencia(guardado: unknown): Aparencia {
   if (typeof g.capaQueVoa === 'boolean') fora.capaQueVoa = g.capaQueVoa;
   // O play de metal passou a ser o de origem (23/11): o `cheio` de antes dele vira metal, uma vez.
   if (fora.play === 'cheio' && g.metalNoPlay !== true) fora.play = 'metal';
+  // A linha da letra por baixo da capa passou a vir desligada (8/12): o `uma` da 8.0.0 desliga-se, uma vez.
+  if (fora.letraSobACapa === 'uma' && g.letraDesligadaDeOrigem !== true) fora.letraSobACapa = 'nao';
   if (typeof g.brilho === 'number' && Number.isFinite(g.brilho)) fora.brilho = Math.min(100, Math.max(0, Math.round(g.brilho)));
   if (typeof g.opacidadeDoVidro === 'number' && Number.isFinite(g.opacidadeDoVidro)) fora.opacidadeDoVidro = Math.min(100, Math.max(0, Math.round(g.opacidadeDoVidro)));
   if (Array.isArray(g.botoes)) {

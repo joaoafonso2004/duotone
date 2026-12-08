@@ -53,10 +53,16 @@ caso('a chave só muda com a linha (o leitor não se redesenha a cada aviso do m
 });
 
 console.log('\na opção');
-caso('uma linha de origem; um valor estranho volta à de origem', () => {
-  assert.equal(PADRAO.letraSobACapa, 'uma');
+caso('desligada de origem (8/12); um valor estranho volta à de origem', () => {
+  assert.equal(PADRAO.letraSobACapa, 'nao');
   assert.equal(lerAparencia({ letraSobACapa: 'duas' }).letraSobACapa, 'duas');
-  assert.equal(lerAparencia({ letraSobACapa: 'tres' }).letraSobACapa, 'uma');
+  assert.equal(lerAparencia({ letraSobACapa: 'tres' }).letraSobACapa, 'nao');
+});
+caso('o "uma" da 8.0.0 desliga-se uma vez; ligada depois, fica', () => {
+  assert.equal(lerAparencia({ letraSobACapa: 'uma' }).letraSobACapa, 'nao', 'a de origem da 8.0.0');
+  assert.equal(lerAparencia({ letraSobACapa: 'uma', letraDesligadaDeOrigem: true }).letraSobACapa, 'uma', 'escolhida depois');
+  assert.equal(lerAparencia({ letraSobACapa: 'duas' }).letraSobACapa, 'duas', 'duas foi escolha');
+  assert.equal(lerAparencia({}).letraDesligadaDeOrigem, true, 'guarda-se que já leu, ao guardar a seguir');
 });
 caso('no Customise, em Now Playing, sem o Poster, e em francês', () => {
   const c = ler('src/screens/PersonalizarScreen.tsx');
@@ -69,10 +75,10 @@ caso('no Customise, em Now Playing, sem o Poster, e em francês', () => {
 });
 
 console.log('\no leitor');
-caso('por baixo da capa e dos pontos, antes do corpo; nunca no Poster; só no iPhone', () => {
+caso('por baixo da capa (e do lugar dos pontos), antes do corpo; nunca no Poster; só no iPhone', () => {
   const p = ler('src/components/PlayerRoot.tsx');
   const i = p.indexOf('<LetraSobACapa'), pontos = p.indexOf('styles.pontosDoCubo, {'), corpo = p.indexOf('style={styles.bodyScroll}');
-  assert.ok(pontos > 0 && i > pontos && corpo > i, 'a ordem: capa, pontos, linha, corpo');
+  assert.ok(pontos > 0 && i > pontos && corpo > i, 'a ordem: capa, lugar dos pontos, linha, corpo');
   assert.match(p, /\{Platform\.OS === 'ios' && ap\.letraSobACapa !== 'nao' && !capaPoster && faixaDoLeitor \? \(/);
   assert.match(p, /escondida=\{!aberto \|\| showLyrics \|\| filaAberta \|\| modoCarro\}/, 'some com o verso aberto, a fila e o carro');
   assert.match(p, /aoTocar=\{abrirAsLetrasPelaLinha\}/);

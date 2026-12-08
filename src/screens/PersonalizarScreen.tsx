@@ -102,7 +102,7 @@ export function PersonalizarScreen({ navigation }: Props) {
   const ap = useAparencia(useShallow((s) => ({
     fundoApp: s.fundoApp, listas: s.listas, rotulos: s.rotulos, topo: s.topo, titulo: s.titulo, barra: s.barra,
     play: s.play, metalNoPlay: s.metalNoPlay, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
-    titulos: s.titulos, tamanhoDasLetras: s.tamanhoDasLetras, abrirNasLetras: s.abrirNasLetras, molaNaLetra: s.molaNaLetra, respirar: s.respirar, letraSobACapa: s.letraSobACapa,
+    titulos: s.titulos, tamanhoDasLetras: s.tamanhoDasLetras, abrirNasLetras: s.abrirNasLetras, molaNaLetra: s.molaNaLetra, respirar: s.respirar, letraSobACapa: s.letraSobACapa, letraDesligadaDeOrigem: s.letraDesligadaDeOrigem,
     vidro: s.vidro, vidroDeOrigem: s.vidroDeOrigem, opacidadeDoVidro: s.opacidadeDoVidro, desfocadoDoVidro: s.desfocadoDoVidro, fundoDaMusica: s.fundoDaMusica, capaQueVoa: s.capaQueVoa,
     secoesDaHome: s.secoesDaHome, escondidasDaHome: s.escondidasDaHome,
   })));
@@ -475,7 +475,7 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
   // A capa 3D a flutuar como no leitor, a 60 Hz e só com a Customise à frente.
   const flutuacao = useFlutuacaoDaPrevia(capa === 'floating' && ap.flutuar && !naLetra);
   const topoDaCapa = topo + 44 + (capa === 'full' ? 0 : 20);
-  // A linha da letra por baixo da capa (8/12): por baixo dos pontos, e o título
+  // A linha da letra por baixo da capa (8/12): no lugar dos pontos, e o título
   // desce o que ela precisar, como no leitor (o lugar guardado).
   const nLinhas = poster || naLetra ? 0 : linhasGuardadas(ap.letraSobACapa);
   const topoDaLinha = topoDaCapa + ladoDaCapa + 22;

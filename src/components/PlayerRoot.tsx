@@ -1475,13 +1475,13 @@ export function PlayerRoot() {
   // ou tocar depois de fechar pelo X) rebentava o leitor ("Rendered more hooks");
   // a barreira dele escondia-o 1,5 s e, à terceira, deixava-o de vez.
   useLayoutEffect(() => { fechadoV.setValue(aberto ? 0 : 1); }, [aberto, fechadoV]);
-  // O andamento e a tonalidade da passagem do AutoMix (C9): no lugar dos pontos, 3 s.
+  // O andamento e a tonalidade da passagem do AutoMix (C9): por baixo da capa, 3 s.
   const legendaDaPassagem = useLegendaDaPassagem(aberto);
   const montagem = useMontagemDaCapa(
     current?.sourceId ?? null,
     Platform.OS === 'ios' && estiloDaCapaCarregado && estiloDaCapa === 'floating' && aberto,
   );
-  // Tocar na linha da letra por baixo da capa abre o verso (como os pontos; presa, não).
+  // Tocar na linha da letra por baixo da capa abre o verso (presa, não).
   const presaRef = useRef(montagem.preso);
   presaRef.current = montagem.preso;
   const abrirAsLetrasPelaLinha = useCallback(() => { if (!presaRef.current) setShowLyrics(true); }, []);
@@ -2147,32 +2147,14 @@ export function PlayerRoot() {
             para uma coisa, e um deles em cima da capa. */}
         <View style={{ height: vidFull.h, marginTop: AR_ACIMA_DA_CAPA, marginBottom: spacing.sm }} />
 
-        {/* Dois pontos por baixo da capa: a pista mínima de que ali há outro
-            lado. A capa fica limpa -- nada por cima dela, que era a condição.
-            E tocar troca, para quem nunca descobrir o gesto de rodar. */}
+        {/* O lugar por baixo da capa. Teve dois pontos (a capa e o verso dela);
+            saíram a 8/12, a pedido do João: a letra abre pelo botão Lyrics, pela
+            linha da letra e pelo gesto de rodar. O lugar fica, vazio e com a mesma
+            altura, para nada saltar e para a legenda do AutoMix e o botão do
+            relatório terem onde aparecer. */}
         <Animated.View style={[styles.pontosDoCubo, { opacity: ESCADA[1].opacidade, transform: [{ translateY: ESCADA[1].subir }] }]}>
-          {[false, true].map((paraAsLetras) => (
-            <Pressable
-              key={String(paraAsLetras)}
-              hitSlop={10}
-              onPress={() => setShowLyrics(paraAsLetras)}
-              disabled={!!montagem.preso}
-              style={montagem.preso ? styles.pontoEscondido : undefined}
-              accessibilityLabel={paraAsLetras ? 'Show lyrics' : 'Show artwork'}
-            >
-              <NaCorDosControlos>{(corDosControlos) => (
-              <View
-                style={[
-                  styles.ponto,
-                  showLyrics === paraAsLetras && { backgroundColor: corDosControlos, opacity: 1 },
-                  !!legendaDaPassagem && styles.pontoEscondido,
-                ]}
-              />
-              )}</NaCorDosControlos>
-            </Pressable>
-          ))}
           {legendaDaPassagem ? <LegendaDaPassagem texto={legendaDaPassagem} /> : null}
-          {/* Preso a arrancar: no lugar dos pontos, o botão que guarda o que
+          {/* Preso a arrancar: no lugar por baixo da capa, o botão que guarda o que
               estava a acontecer (lib/relatorioDoArranque.ts). Só existe
               enquanto está preso. */}
           {montagem.preso ? (
@@ -3153,22 +3135,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
+  // O lugar dos pontos que saíram (8/12): a mesma altura, para nada se mexer.
   pontosDoCubo: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 7,
+    height: 6,
     // Sete e não dez: isto é a terceira de quatro margens entre a capa e o
     // título, e somadas davam um vazio que não era decisão de ninguém.
     marginBottom: 7,
   },
-  ponto: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.textTertiary,
-    opacity: 0.5,
-  },
-  pontoEscondido: { opacity: 0 },
   // O botão do relatório, no lugar dos pontos. Absoluto para não mexer no espaço
   // entre a capa e o título quando aparece.
   botaoDoRelatorio: {
