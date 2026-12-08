@@ -12,7 +12,8 @@ import { limparPedidos, registarPedidoAoYouTube, resumoDosPedidos } from '../src
 import { ABAFO } from '../src/lib/refrao.ts';
 import { usePlayer } from '../src/state/player.ts';
 import {
-  abafoDoRefrao, ligarMarcaDoRefrao, ouvirRefrao, pararRefrao, refraoComecou, seguirOAbafo, useMarcaDoRefrao, useRefrao,
+  abafoDoRefrao, ligarMarcaDoRefrao, ouvirRefrao, pararRefrao, prepararRefrao, refraoComecou, seguirOAbafo, useMarcaDoRefrao,
+  usePreparada, useRefrao,
 } from '../src/state/refrao.ts';
 import type { Track } from '../src/types.ts';
 import { guardadas } from './duplos/prefs.ts';
@@ -117,6 +118,25 @@ await t('só as músicas do YouTube', () => {
   ouvirRefrao(faixa('x', { source: 'spotify' as any }));
   assert.equal(useRefrao.getState().faixa, null);
 });
+
+await t('a preparada (Discover, 8/12): pede o ponto antes, e ouvi-la depois não pede outra vez', async () => {
+  const antes = pedidos;
+  prepararRefrao(faixa('fffffffffff'));
+  assert.equal(usePreparada.getState().faixa?.sourceId, 'fffffffffff');
+  prepararRefrao(faixa('fffffffffff'));
+  await espera(5);
+  assert.equal(pedidos, antes + 1, 'um pedido, mesmo preparada duas vezes');
+  assert.equal(useRefrao.getState().faixa, null, 'preparar não toca nada');
+  ouvirRefrao(faixa('fffffffffff'));
+  await espera(5);
+  assert.ok(useRefrao.getState().inicioS! >= 37);
+  assert.equal(pedidos, antes + 1, 'ao chegar à frente, já se sabe');
+  pararRefrao();
+  prepararRefrao(faixa('x', { source: 'spotify' as any }));
+  assert.equal(usePreparada.getState().faixa, null, 'sem refrão, nada preparado');
+  prepararRefrao(null);
+  assert.equal(usePreparada.getState().faixa, null);
+});
 largarAbafo();
 
 await t('a risca na barra: desligada de origem, e ligá-la grava', () => {
@@ -160,6 +180,18 @@ await t('a pré-escuta do iPhone: HLS, sem Now Playing nem segundo plano, e só 
   assert.match(ios, /p\.showNowPlayingNotification = false;\n\s+p\.staysActiveInBackground = false;/);
   assert.match(ios, /if \(!vivo \|\| soou \|\| currentTime < inicioS - 2\) return;/);
   assert.doesNotMatch(ios, /playbackRate/, 'mexer no rate arranca a reprodução');
+  // Mais depressa (8/12): o ponto e o HLS ao mesmo tempo (eram um depois do outro),
+  // o endereço guardado meia hora, e a preparada aberta antes, parada e calada no refrão.
+  assert.match(ios, /void pontoDoRefrao\(videoId, track\.durationSeconds\)\.then/);
+  assert.match(ios, /void enderecoDoHls\(videoId\)\.then/);
+  assert.ok(ios.indexOf('void pontoDoRefrao(') < ios.indexOf('void enderecoDoHls('), 'o ponto não espera pelo HLS, nem o HLS pelo ponto');
+  assert.match(ios, /const ENDERECO_MS = 30 \* 60_000;/);
+  assert.match(ios, /m\.posto = true;\n\s+try \{ m\.player\.currentTime = m\.inicioS; \} catch \{\}/, 'parada no refrão antes do play');
+  assert.match(ios, /const m = abrirMotor\(preparada\);/);
+  assert.match(ios, /if \(!aTocar\(\)\) largarMotor\(m\);/, 'a que passou a soar fica com quem a toca');
+  // Ouve-se quando o AVPlayer toca de verdade (o `timeControlStatus`), não ao primeiro `timeUpdate`.
+  assert.match(ios, /p\.addListener\('playingChange', \(\{ isPlaying \}\) => \{\n\s+if \(!vivo \|\| soou \|\| !isPlaying \|\| p\.currentTime < inicioS - 2\) return;/);
+  assert.match(ios, /if \(ja && !ja\.largado && !ja\.falhou\) return ja;/, 'uma preparada que falhou volta a tentar');
   // O do PC vai para o fim do body: o EQ do processo principal usa o primeiro frame.
   assert.match(ler('src/desktop/PreEscutaDoRefrao.web.tsx'), /document\.body\.appendChild\(anfitriao\);/);
 });

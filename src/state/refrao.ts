@@ -46,6 +46,23 @@ export function ouvirRefrao(track: Track): void {
   });
 }
 
+/**
+ * A pré-escuta preparada (8/12, o Discover: "as músicas demoram um pouco demasiado
+ * a carregar"): a carta seguinte, com o ponto do refrão já sabido e, no iPhone, o
+ * leitor já aberto, calado e parado no refrão (`PreEscutaDoRefrao`). Quando ela
+ * chega à frente, `ouvirRefrao` encontra tudo pronto e o som entra logo. Uma de cada
+ * vez; `null` larga a que houver. Os pedidos são os que a carta faria a chegar à
+ * frente, só mais cedo (e o feed passa sozinho a ela no fim dos 15 s).
+ */
+export const usePreparada = create<{ faixa: Track | null }>(() => ({ faixa: null }));
+
+export function prepararRefrao(track: Track | null): void {
+  const faixa = temRefrao(track) ? track : null;
+  if (usePreparada.getState().faixa?.sourceId === faixa?.sourceId) return;
+  usePreparada.setState({ faixa });
+  if (faixa) void refraoDaMusica(faixa.sourceId, faixa.durationSeconds);
+}
+
 /** O leitor da pré-escuta já dá som: os 15 s contam daqui, e a outra baixa. */
 export function refraoComecou(): void {
   const st = useRefrao.getState();

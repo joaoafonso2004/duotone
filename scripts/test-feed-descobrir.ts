@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ABAS_DO_FEED, acabouPorSi, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS, variar,
+  ABAS_DO_FEED, acabouPorSi, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS,
+  posicaoDoRefraoMs, textoDaContagem, variar,
 } from '../src/lib/feedDescobrir.ts';
 import { FICHAS_DA_BIBLIOTECA } from '../src/lib/fichasDaBiblioteca.ts';
 
@@ -75,6 +76,28 @@ caso('a música de um lançamento é a do artista dele', () => {
   assert.equal(faixaDaCarta(fs, 'Ninguém', (x) => x.artist ?? '')?.sourceId, '1');
   assert.equal(faixaDaCarta([], 'x', () => ''), null);
 });
+caso('cada carta sabe de onde vem (o círculo da pílula), e a do amigo leva a cara dele', () => {
+  const c = cartasParaTi({ descobrir: [t('a')], amigos: [t('f1')], raros: [t('r1')] }, nome);
+  const tipoDe = (id: string) => c.find((x) => x.faixa?.sourceId === id)?.tipo;
+  assert.deepEqual([tipoDe('a'), tipoDe('f1'), tipoDe('r1')], ['descobrir', 'amigos', 'raros']);
+  const l = { id: 'OLAK1', titulo: 'Disco', tipo: 'Album', ano: '2026', capa: null, artista: 'Yeat', chave: 'yeat' };
+  assert.equal(cartasDoNovo([{ lancamento: l, novo: true }])[0].tipo, 'novo');
+  const m = { source: 'youtube' as const, sourceId: 'z', title: 'Patek', artist: 'Future', artworkUrl: null, durationSeconds: null };
+  const [a] = cartasDosAmigos([{ friendId: '1', nome: 'RATON', avatarUrl: 'emoji:🎧:0', musica: m }], nome);
+  assert.equal(a.tipo, 'amigo');
+  assert.equal(a.avatar, 'emoji:🎧:0');
+  assert.equal(a.quem, 'RATON');
+});
+caso('a contagem ao lado da barra e a posição para o verso', () => {
+  assert.equal(textoDaContagem(null, 0, 15), '0:15', 'antes de soar');
+  assert.equal(textoDaContagem(10_000, 0, 15), '0:10');
+  assert.equal(textoDaContagem(10_000, 9_100, 15), '0:01');
+  assert.equal(textoDaContagem(10_000, 12_000, 15), '0:00');
+  assert.equal(textoDaContagem(99_000, 0, 15), '0:15', 'nunca acima do total');
+  assert.equal(posicaoDoRefraoMs(40, 1000, 1000), 40_000);
+  assert.equal(posicaoDoRefraoMs(40, 1000, 3500), 42_500);
+  assert.equal(posicaoDoRefraoMs(40, 5000, 1000), 40_000, 'nunca antes do refrão');
+});
 caso('só passa à seguinte quando os 15 s acabaram por si', () => {
   assert.equal(acabouPorSi(1000, 1000), true);
   assert.equal(acabouPorSi(10_000, 2000), false, 'parou antes (Play the whole song, outra música)');
@@ -117,6 +140,33 @@ caso('o feed só soa à frente: cala-se ao sair, com a app escondida e com o lei
   assert.match(ecra, /if \(!l \|\| !focado \|\| resolvidas\.has\(carta\.chave\)\) return;/);
   // A variedade com o género do catálogo, o artista principal e sem as guardadas.
   assert.match(ecra, /cartasParaTi\(\{ descobrir, amigos: dosAmigos, raros \}, NOMES, \{\n\s+generoDe: generoDaFaixa,/);
+});
+caso('a seguinte vem preparada (8/12): depois de a da frente soar, e larga-se ao sair', () => {
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /const podePreparar = focado && ativa && \(somAFrente \|\| calada \|\| !faixa \|\| !temRefrao\(faixa\)\);/);
+  assert.match(ecra, /if \(!focado \|\| !ativa\) \{ prepararRefrao\(null\); return; \}\n\s+if \(!podePreparar\) return;/, 'entre cartas fica: é ela que vai tocar');
+  assert.match(ecra, /if \(cartaSeguinte\?\.lancamento && !faixaSeguinte\) \{ lerLancamento\(cartaSeguinte\); return; \}\n\s+prepararRefrao\(faixaSeguinte\);/);
+});
+caso('o verso da letra só do lrclib: nenhum pedido ao YouTube por carta', () => {
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /await fetchLyrics\(id\.title, id\.artist, t\.durationSeconds \?\? undefined\);/, 'sem o videoId não vai ao YouTube Music');
+  assert.match(ecra, /if \(!aFrente \|\| !faixa \|\| !k \|\| letrasDasCartas\.has\(k\)\) return;/, 'só da carta à frente');
+  assert.match(ecra, /const ALTURA_DO_VERSO = 46;/, 'o lugar fica, com ou sem letra');
+});
+caso('o desenho da maquete (variante A): o trilho ao lado da capa, a pílula, o verso, a contagem e o botão largo', () => {
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  const capa = ecra.indexOf('style={[styles.capa, { width: lado, height: lado }]}');
+  const trilho = ecra.indexOf('<View style={[styles.trilho, { gap: folgaDoTrilho }]}>');
+  const porque = ecra.indexOf('<View style={styles.porque}>');
+  const verso = ecra.indexOf('<Verso faixa={faixa}');
+  const refrao = ecra.indexOf('<View style={styles.refrao}>');
+  const inteira = ecra.indexOf('Play the whole song</Text>');
+  const dica = ecra.indexOf('Swipe up for the next one</Text>');
+  assert.ok(capa > 0 && capa < trilho && trilho < porque && porque < verso && verso < refrao && refrao < inteira && inteira < dica, 'a ordem da maquete');
+  assert.match(ecra, /largura - MARGEM - TRILHO - MARGEM_DO_TRILHO - 8,/, 'a capa deixa o trilho ao lado (290 num ecrã de 393)');
+  assert.match(ecra, /<Contagem ate=\{ate\} aPreparar=\{aFrente && minha && ate == null\} \/>/);
+  assert.match(ecra, /<DiscoDePlay lado=\{30\} \/>/, 'o play do botão segue o "Play button" do Customise');
+  assert.doesNotMatch(ecra, /\{primeira \? <Text/, 'a dica em todas, como na maquete');
 });
 
 console.log(falhas ? `\n${falhas} falharam` : '\ntudo bem');

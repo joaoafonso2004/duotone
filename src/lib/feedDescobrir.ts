@@ -20,10 +20,18 @@ export const ABAS_DO_FEED: readonly { id: AbaDoFeed; rotulo: string }[] = [
   { id: 'amigos', rotulo: 'Friends' },
 ];
 
+/** De onde vem a carta: decide o círculo da pílula do porquê (8/12, como na maquete). */
+export type TipoDaCarta = FonteParaTi | 'novo' | 'amigo';
+
 export type CartaDoFeed = {
   chave: string;
   /** Porque é que está ali, numa linha ("New from Yeat", "RATON is playing this"). */
   porque: string;
+  tipo?: TipoDaCarta;
+  /** Na aba Friends: a cara de quem a está a ouvir (`profiles.avatar_url`), no círculo da pílula. */
+  avatar?: string | null;
+  /** E o nome dele (as iniciais, sem cara). */
+  quem?: string;
   titulo: string;
   artista: string;
   capa: string | null;
@@ -38,8 +46,8 @@ export const MAX_CARTAS = 40;
 
 type Nome = { titulo: (t: Track) => string; artista: (t: Track) => string };
 
-function daFaixa(t: Track, porque: string, nome: Nome): CartaDoFeed {
-  return { chave: `${t.source}:${t.sourceId}`, porque, titulo: nome.titulo(t), artista: nome.artista(t), capa: t.artworkUrl, faixa: t };
+function daFaixa(t: Track, porque: string, nome: Nome, tipo: TipoDaCarta): CartaDoFeed {
+  return { chave: `${t.source}:${t.sourceId}`, porque, tipo, titulo: nome.titulo(t), artista: nome.artista(t), capa: t.artworkUrl, faixa: t };
 }
 
 /** De onde vem uma carta do For you. */
@@ -110,7 +118,7 @@ export function cartasParaTi(
     let achou = false;
     for (const f of ordem) {
       const t = tirar(f);
-      if (t) { saida.push({ carta: daFaixa(t, PORQUE[f], nome), faixa: t }); achou = true; break; }
+      if (t) { saida.push({ carta: daFaixa(t, PORQUE[f], nome, f), faixa: t }); achou = true; break; }
     }
     if (!achou) break;
   }
@@ -167,6 +175,7 @@ export function cartasDoNovo(itens: readonly { lancamento: Lancamento; novo: boo
   return itens.slice(0, MAX_CARTAS).map(({ lancamento: l }) => ({
     chave: `l:${l.id}`,
     porque: `New from ${l.artista}`,
+    tipo: 'novo' as const,
     titulo: l.titulo,
     artista: l.artista,
     capa: l.capa,
@@ -178,6 +187,7 @@ export function cartasDoNovo(itens: readonly { lancamento: Lancamento; novo: boo
 export type MusicaDeAmigo = {
   friendId: string;
   nome: string;
+  avatarUrl?: string | null;
   musica: { source: Track['source']; sourceId: string; title: string; artist: string | null; artworkUrl: string | null; durationSeconds: number | null };
 };
 
@@ -191,7 +201,7 @@ export function cartasDosAmigos(amigos: readonly MusicaDeAmigo[], nome: Nome): C
     if (!m.sourceId || vistas.has(chave)) continue;
     vistas.add(chave);
     const t: Track = { source: m.source, sourceId: m.sourceId, title: m.title, artist: m.artist, album: null, artworkUrl: m.artworkUrl, durationSeconds: m.durationSeconds };
-    saida.push(daFaixa(t, `${a.nome} is playing this`, nome));
+    saida.push({ ...daFaixa(t, `${a.nome} is playing this`, nome, 'amigo'), avatar: a.avatarUrl ?? null, quem: a.nome });
   }
   return saida.slice(0, MAX_CARTAS);
 }
@@ -211,4 +221,18 @@ export function faixaDaCarta(faixas: readonly Track[], chaveDoArtista: string, c
  */
 export function acabouPorSi(ate: number | null, agora: number): boolean {
   return ate != null && agora >= ate - 400;
+}
+
+/**
+ * Onde vai a pré-escuta, em ms da música: começou no refrão (`inicioS`) quando
+ * se ouviu (`comecouEm`, o `ate` menos os 15 s). Para o verso da letra da carta.
+ */
+export function posicaoDoRefraoMs(inicioS: number, comecouEm: number, agora: number): number {
+  return Math.round(inicioS * 1000 + Math.max(0, agora - comecouEm));
+}
+
+/** A contagem ao lado da barra do refrão ("0:15" até soar, e depois a descer). */
+export function textoDaContagem(ate: number | null, agora: number, totalS: number): string {
+  const s = ate == null ? totalS : Math.max(0, Math.min(totalS, Math.ceil((ate - agora) / 1000)));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
