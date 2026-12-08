@@ -6,9 +6,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  dadosDoEventoLento, JANELA_MS, juntarAmostra, lerAmostra, lerHermes, MAXIMO_DE_AMOSTRAS, MAXIMO_DE_TRAVOES,
-  registarTravao, resumoDoFolego, ritmoDosPares, textoDaMemoria, textoDoFolego,
-  TRAVAO_MINIMO_MS, TRAVAO_SENTIDO_MS, type AmostraDaMemoria, type Contexto, type Travao,
+  dadosDoEventoLento, JANELA_MS, juntarAmostra, juntarMarca, lerAmostra, lerHermes, MAXIMO_DE_AMOSTRAS, MAXIMO_DE_MARCAS,
+  MAXIMO_DE_TRAVOES, registarTravao, resumoDoFolego, ritmoDosPares, tarefasNaJanela, textoDaMemoria, textoDoFolego,
+  TRAVAO_MINIMO_MS, TRAVAO_SENTIDO_MS, type AmostraDaMemoria, type Contexto, type MarcaDeTarefa, type Travao,
 } from '../src/lib/folegoDoJs.ts';
 
 let falhas = 0;
@@ -59,6 +59,43 @@ caso('o texto diz o que cresce, e os piores com a hora', () => {
   assert.match(texto, /memory 180 MB · garbage collections 900 \(41000 ms in total\)/);
   assert.match(texto, /  1800 ms, 30 s ago/);
   assert.ok(!/120 ms, /.test(texto), `só se listam os que se sentem (>= ${TRAVAO_SENTIDO_MS} ms)`);
+});
+
+console.log('\no que corria num travão (8/12, T7)');
+caso('as tarefas da janela, sem repetir e pela ordem; fora dela não contam', () => {
+  const marcas: MarcaDeTarefa[] = [
+    { em: T0 - 900, tarefa: 'voltar' },
+    { em: T0 + 10, tarefa: 'separador' },
+    { em: T0 + 20, tarefa: 'biblioteca' },
+    { em: T0 + 30, tarefa: 'separador' },
+    { em: T0 + 2000, tarefa: 'tocar' },
+  ];
+  assert.deepEqual(tarefasNaJanela(marcas, T0, T0 + 1500), ['separador', 'biblioteca']);
+  const vazia = tarefasNaJanela(marcas, T0 + 3000, T0 + 4000);
+  assert.deepEqual(vazia, []);
+  assert.equal(vazia, tarefasNaJanela([], 0, 1), 'sem marcas não faz lixo (a mesma lista vazia)');
+  let l: readonly MarcaDeTarefa[] = [];
+  for (let i = 0; i < MAXIMO_DE_MARCAS + 10; i++) l = juntarMarca(l, { em: T0 + i, tarefa: 'home' });
+  assert.equal(l.length, MAXIMO_DE_MARCAS);
+});
+caso('o relatório diz o que corria, e o evento leva uma chave por tarefa (só números)', () => {
+  const texto = textoDoFolego([{ em: T0 - 4_000, ms: 1700, visivel: true, tarefas: ['separador', 'abrir-leitor'] }], ctx, T0);
+  assert.match(texto, /  1700 ms, 4 s ago · while: separador, abrir-leitor/);
+  const d = dadosDoEventoLento(1700, ctx, ['separador', 'abrir-leitor']);
+  assert.equal(d.em_separador, 1);
+  assert.equal(d.em_abrir_leitor, 1);
+  assert.ok(Object.values(d).every((v) => typeof v === 'number'));
+});
+caso('o medidor marca o leitor, a biblioteca, a Home e o regresso; os separadores marcam-se na barra', () => {
+  const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const folego = ler('src/state/folego.ts');
+  assert.match(folego, /if \(s\.current !== p\.current\) marcarTarefa\('tocar'\);/);
+  assert.match(folego, /if \(s\.expanded && !p\.expanded\) marcarTarefa\('abrir-leitor'\);/);
+  assert.match(folego, /ouvirFaixas\(\(\) => marcarTarefa\('biblioteca'\)\)/);
+  assert.match(folego, /if \(estado === 'active'\) marcarTarefa\('voltar'\);/);
+  // Só a partir do travão mínimo: o passo de meio segundo não faz lixo.
+  assert.match(folego, /conta && atraso >= TRAVAO_MINIMO_MS \? tarefasNaJanela\(marcas, esperado - PASSO_MS, agora\) : undefined/);
+  assert.match(folego, /dadosDoEventoLento\(atraso, contexto\(true\), tarefas\)/);
 });
 
 caso('o evento leva só números', () => {

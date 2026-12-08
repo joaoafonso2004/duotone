@@ -19,8 +19,34 @@
  * Sem imports: `scripts/test-folego-do-js.ts`.
  */
 
+/**
+ * O que estava a correr num travão (8/12, plano da fluidez T7). Quem começa um
+ * trabalho pesado deixa uma marca (`marcarTarefa` em `state/folego.ts`); um
+ * travão leva as marcas deixadas na sua janela -- o JavaScript é uma thread só,
+ * por isso o que marcou ali correu ali. Etiquetas fixas, nunca o que se ouve.
+ */
+export type TarefaDoJs = 'separador' | 'tocar' | 'abrir-leitor' | 'fila' | 'biblioteca' | 'home' | 'voltar';
+export type MarcaDeTarefa = { em: number; tarefa: TarefaDoJs };
+export const MAXIMO_DE_MARCAS = 30;
+const SEM_TAREFAS: readonly TarefaDoJs[] = Object.freeze([]);
+
+export function juntarMarca(lista: readonly MarcaDeTarefa[], m: MarcaDeTarefa): readonly MarcaDeTarefa[] {
+  return [...lista, m].slice(-MAXIMO_DE_MARCAS);
+}
+
+/** As tarefas marcadas entre `desde` e `ate`, sem repetir, pela ordem em que começaram. */
+export function tarefasNaJanela(lista: readonly MarcaDeTarefa[], desde: number, ate: number): readonly TarefaDoJs[] {
+  let vistas: TarefaDoJs[] | null = null;
+  for (const m of lista) {
+    if (m.em < desde || m.em > ate) continue;
+    if (!vistas) vistas = [];
+    if (!vistas.includes(m.tarefa)) vistas.push(m.tarefa);
+  }
+  return vistas ?? SEM_TAREFAS;
+}
+
 /** Um travão: o JavaScript acordou este tempo depois do que devia. */
-export type Travao = { em: number; ms: number; visivel: boolean };
+export type Travao = { em: number; ms: number; visivel: boolean; tarefas?: readonly TarefaDoJs[] };
 
 /** Abaixo disto não se guarda: um fotograma perdido não é um travão. */
 export const TRAVAO_MINIMO_MS = 100;
@@ -111,7 +137,8 @@ export function textoDoFolego(lista: readonly Travao[], c: Contexto, agora: numb
   const piores = [...lista].filter((t) => t.ms >= TRAVAO_SENTIDO_MS).sort((a, b) => b.em - a.em).slice(0, 10);
   for (const t of piores) {
     const ha = Math.max(0, Math.round((agora - t.em) / 1000));
-    linhas.push(`  ${t.ms} ms, ${ha} s ago${t.visivel ? '' : ' (in the background)'}`);
+    const enquanto = t.tarefas?.length ? ` · while: ${t.tarefas.join(', ')}` : '';
+    linhas.push(`  ${t.ms} ms, ${ha} s ago${t.visivel ? '' : ' (in the background)'}${enquanto}`);
   }
   return linhas.join('\n');
 }
@@ -199,9 +226,13 @@ export function textoDaMemoria(lista: readonly AmostraDaMemoria[]): string[] {
   ];
 }
 
-/** Os números do evento `js_lento`: só números, como os outros eventos. */
-export function dadosDoEventoLento(ms: number, c: Contexto): Record<string, number> {
+/**
+ * Os números do evento `js_lento`: só números, como os outros eventos. O que
+ * corria vai como uma chave por tarefa a 1 (`em_separador: 1`, 8/12).
+ */
+export function dadosDoEventoLento(ms: number, c: Contexto, tarefas: readonly TarefaDoJs[] = SEM_TAREFAS): Record<string, number> {
   const d: Record<string, number> = { ms: Math.round(ms), aberta_min: c.abertaHaMin, fila: c.fila };
+  for (const t of tarefas) d[`em_${t.replace('-', '_')}`] = 1;
   if (c.avisoDoLeitorMs !== null) d.aviso_ms = c.avisoDoLeitorMs;
   if (c.linhasMontadas !== null) d.linhas = c.linhasMontadas;
   if (c.heapMB !== null) d.heap_mb = c.heapMB;

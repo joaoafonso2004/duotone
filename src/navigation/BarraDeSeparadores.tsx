@@ -3,7 +3,7 @@ import { StackActions } from '@react-navigation/native';
 import { ICONES } from '../lib/icones';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
-import { Animated, InteractionManager, Pressable, processColor, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, processColor, StyleSheet, Text, View } from 'react-native';
 import { SeparadoresNativos } from '../../modules/duotone-separadores';
 import { traduzir } from '../i18n';
 import { registar } from '../lib/eventos';
@@ -14,7 +14,8 @@ import { publicarSeparadores } from '../state/doca';
 import { useNotifications } from '../state/notifications';
 import { useTheme } from '../state/theme';
 import { colors, ESCALA_MAXIMA } from '../theme';
-import { pedirFluidez } from '../state/fluidez';
+import { depoisDoMovimento, pedirFluidez } from '../state/fluidez';
+import { marcarTarefa } from '../state/folego';
 import { useAbertura } from '../state/abertura';
 import { COMECAR_DEPOIS_MS, ENTRE_SEPARADORES_MS, proximoAMontar } from '../lib/separadoresAMontar';
 import { useAparencia } from '../state/aparencia';
@@ -142,8 +143,10 @@ export function BarraDeSeparadores({ state, navigation, position }: MaterialTopT
  * montavam as cinco no arranque, com a abertura a correr.
  *
  * Começa outra vez se a abertura voltar à frente (não volta, mas o efeito não
- * o assume), e cada passo espera que as interações acabem: um deslize a meio
- * não leva uma página nova a montar por baixo do dedo.
+ * o assume), e cada passo espera que nada se mexa (`depoisDoMovimento`, 8/12):
+ * um deslize, um toque numa música ou o leitor a abrir não levam uma página nova
+ * a montar por baixo. Era o `InteractionManager.runAfterInteractions`, que no
+ * React Native 0.86 não espera por nada (ver `state/fluidez.ts`).
  */
 function useMontarDepoisDaAbertura(state: MaterialTopTabBarProps['state'], navigation: MaterialTopTabBarProps['navigation']) {
   const naAbertura = useAbertura((s) => s.aFrente);
@@ -157,12 +160,13 @@ function useMontarDepoisDaAbertura(state: MaterialTopTabBarProps['state'], navig
     let tarefa: { cancel(): void } | undefined;
     const seguinte = (ms: number) => {
       espera = setTimeout(() => {
-        tarefa = InteractionManager.runAfterInteractions(() => {
+        tarefa = depoisDoMovimento(() => {
           if (parado) return;
           const st = estadoRef.current;
           const nome = proximoAMontar(st.routes, st.index, pedidos.current);
           if (!nome) return;
           pedidos.current.add(nome);
+          marcarTarefa('separador');
           navigation.preload(nome);
           seguinte(ENTRE_SEPARADORES_MS);
         });

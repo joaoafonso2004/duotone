@@ -58,6 +58,48 @@ caso('um gesto segura os 120 Hz até largar, e a mola ainda leva uns ms', async 
   assert.deepEqual(pedidos, [true, false]);
 });
 
+// O trabalho que pode esperar corre quando nada se mexe (8/12): o
+// InteractionManager do React Native 0.86 é um esboço que não espera por nada.
+caso('o que pode esperar não corre a meio de uma transição', async () => {
+  const f = carregarFluidez();
+  const corridas = [];
+  f.pedirFluidez(80);
+  assert.equal(f.emMovimento(), true);
+  f.depoisDoMovimento(() => corridas.push(Date.now()), 20);
+  const t0 = Date.now();
+  await esperar(50);
+  assert.deepEqual(corridas, [], 'a transição ainda corre');
+  await esperar(120);
+  assert.equal(corridas.length, 1, 'corre uma vez, depois da transição e da folga');
+  assert.ok(corridas[0] - t0 >= 90, `corre depois de a transição acabar (${corridas[0] - t0} ms)`);
+  assert.equal(f.emMovimento(), false);
+});
+caso('com o dedo no ecrã espera que largue; sem nada a mexer corre só com a folga', async () => {
+  const f = carregarFluidez();
+  const corridas = [];
+  const largar = f.segurarFluidez(10);
+  f.depoisDoMovimento(() => corridas.push('arrasto'), 15);
+  await esperar(70);
+  assert.deepEqual(corridas, [], 'o dedo continua no ecrã');
+  largar();
+  await esperar(70);
+  assert.deepEqual(corridas, ['arrasto']);
+  f.depoisDoMovimento(() => corridas.push('quieto'), 15);
+  await esperar(40);
+  assert.deepEqual(corridas, ['arrasto', 'quieto']);
+});
+caso('cancelar tira-o da espera, e um gesto preso não o prende para sempre', async () => {
+  const f = carregarFluidez();
+  const corridas = [];
+  f.depoisDoMovimento(() => corridas.push('cancelado'), 15).cancel();
+  await esperar(40);
+  assert.deepEqual(corridas, []);
+  assert.ok(f.MAXIMO_A_ESPERA_MS >= 3000 && f.MAXIMO_A_ESPERA_MS <= 10_000, 'o teto da espera é de segundos');
+  assert.ok(f.SOSSEGO_MS > 0 && f.SOSSEGO_MS <= 500);
+  // O teto: o código compara com o limite antes de voltar a esperar.
+  assert.match(ler('src/state/fluidez.ts'), /if \(agora < limite && emMovimento\(agora\)\)/);
+});
+
 // ---------------------------------------------------------------- ligado
 caso('o Swift pede 120 Hz só ao relógio das animações do React Native', () => {
   const swift = ler('modules/duotone-diagnostico/ios/DuotoneFluidez.swift');

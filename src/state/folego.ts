@@ -1,10 +1,13 @@
 import { AppState } from 'react-native';
 import {
-  dadosDoEventoLento, ENTRE_AMOSTRAS_MS, juntarAmostra, lerAmostra, lerHermes, registarTravao, textoDoFolego,
-  TRAVAO_SENTIDO_MS, type AmostraDaMemoria, type Contexto, type Travao,
+  dadosDoEventoLento, ENTRE_AMOSTRAS_MS, juntarAmostra, juntarMarca, lerAmostra, lerHermes, registarTravao,
+  tarefasNaJanela, textoDoFolego, TRAVAO_MINIMO_MS, TRAVAO_SENTIDO_MS,
+  type AmostraDaMemoria, type Contexto, type MarcaDeTarefa, type TarefaDoJs, type Travao,
 } from '../lib/folegoDoJs';
+import { ouvirFaixas } from '../lib/cacheDaBiblioteca';
 import { registar } from '../lib/eventos';
 import { usePlayer } from './player';
+import { useRecomendacoes } from './recomendacoes';
 
 /**
  * O medidor do fôlego do JavaScript no iPhone (1/10). As contas estão em
@@ -38,6 +41,30 @@ function amostrar(visivel: boolean): void {
 let linhasMontadas = 0;
 let ligado = false;
 let ultimoEvento = 0;
+
+// O que começou a correr, para um travão dizer o quê (8/12, plano da fluidez T7).
+let marcas: readonly MarcaDeTarefa[] = [];
+/** Deixa a marca de um trabalho pesado que começa agora (ver `TarefaDoJs`). */
+export function marcarTarefa(tarefa: TarefaDoJs): void {
+  if (!ligado) return;
+  marcas = juntarMarca(marcas, { em: Date.now(), tarefa });
+}
+
+/**
+ * As marcas que se deixam daqui, sem mexer em quem trabalha: a música nova, o
+ * leitor a abrir e a fila (a store do leitor), a biblioteca que chega (Songs,
+ * Library) e as prateleiras da Home. Três comparações por mudança do leitor.
+ */
+function ouvirOQueCorre(): () => void {
+  const pararLeitor = usePlayer.subscribe((s, p) => {
+    if (s.current !== p.current) marcarTarefa('tocar');
+    if (s.expanded && !p.expanded) marcarTarefa('abrir-leitor');
+    if (s.queue !== p.queue) marcarTarefa('fila');
+  });
+  const pararBiblioteca = ouvirFaixas(() => marcarTarefa('biblioteca'));
+  const pararHome = useRecomendacoes.subscribe(() => marcarTarefa('home'));
+  return () => { pararLeitor(); pararBiblioteca(); pararHome(); };
+}
 
 /** Uma linha de lista montada (TrackRow). Devolve o que a desconta. */
 export function contarLinhaMontada(): () => void {
@@ -90,8 +117,10 @@ export function iniciarMedidorDoFolego(): () => void {
     esperado = Date.now() + PASSO_MS;
     timer = setTimeout(passo, PASSO_MS);
   };
+  const pararDeOuvir = ouvirOQueCorre();
   const aMudar = AppState.addEventListener('change', (estado) => {
     saltar = true;
+    if (estado === 'active') marcarTarefa('voltar');
     // Um corte na memória: o par que atravessa o segundo plano não conta.
     if (estado === 'background' || estado === 'active') amostrar(estado === 'active');
     clearTimeout(timer);
@@ -105,11 +134,13 @@ export function iniciarMedidorDoFolego(): () => void {
     // Mais de 20 s preso não é JavaScript lento: é a app suspensa.
     const conta = !saltar && atraso <= 20_000;
     saltar = false;
-    if (conta) travoes = registarTravao(travoes, { em: agora, ms: atraso, visivel });
+    // O que marcou desde que este passo se agendou correu dentro do travão.
+    const tarefas = conta && atraso >= TRAVAO_MINIMO_MS ? tarefasNaJanela(marcas, esperado - PASSO_MS, agora) : undefined;
+    if (conta) travoes = registarTravao(travoes, tarefas?.length ? { em: agora, ms: atraso, visivel, tarefas } : { em: agora, ms: atraso, visivel });
     if (agora - ultimaAmostra >= ENTRE_AMOSTRAS_MS) amostrar(visivel);
     if (conta && visivel && atraso >= TRAVAO_SENTIDO_MS && agora - ultimoEvento >= ENTRE_EVENTOS_MS) {
       ultimoEvento = agora;
-      registar('js_lento', dadosDoEventoLento(atraso, contexto(true)));
+      registar('js_lento', dadosDoEventoLento(atraso, contexto(true), tarefas));
     }
     // Em segundo plano pára: quem o volta a ligar é o regresso à frente. O
     // 'unknown' do arranque conta como à frente.
@@ -117,7 +148,7 @@ export function iniciarMedidorDoFolego(): () => void {
   };
   amostrar(AppState.currentState !== 'background');
   if (AppState.currentState !== 'background') agendar();
-  return () => { vivo = false; ligado = false; clearTimeout(timer); aMudar.remove(); };
+  return () => { vivo = false; ligado = false; clearTimeout(timer); aMudar.remove(); pararDeOuvir(); marcas = []; };
 }
 
 /** A secção para o relatório de reprodução. */

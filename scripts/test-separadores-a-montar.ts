@@ -44,6 +44,15 @@ caso('o navegador é lazy com a vizinha pronta, e a barra monta o resto depois d
   assert.match(barra, /navigation\.preload\(/);
 });
 
+caso('cada separador escondido espera que nada se mexa (8/12), e deixa a marca para o medidor', () => {
+  const barra = readFileSync('src/navigation/BarraDeSeparadores.tsx', 'utf8').replace(/\r\n/g, '\n');
+  // O InteractionManager do React Native 0.86 é um esboço: corre num setImmediate,
+  // sem esperar por toques nem pelo leitor a abrir.
+  assert.doesNotMatch(barra, /InteractionManager\.runAfterInteractions\(/);
+  assert.match(barra, /tarefa = depoisDoMovimento\(\(\) => \{/);
+  assert.match(barra, /marcarTarefa\('separador'\);\n\s*navigation\.preload\(nome\);/);
+});
+
 caso('o botão de um separador leva sempre à página principal dele (25/10)', () => {
   const barra = readFileSync('src/navigation/BarraDeSeparadores.tsx', 'utf8').replace(/\r\n/g, '\n');
   // Com páginas abertas por cima (um artista, um álbum), a pilha volta à raiz -- aqui ou noutro separador.
