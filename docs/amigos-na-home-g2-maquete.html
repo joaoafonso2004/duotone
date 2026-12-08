@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A linha que roda, com menos texto (8/12)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* O tema das maquetes de 8/12. Telemóveis no tamanho real do iPhone (393 × 852 pt), encolhidos. */
+:root{
+  --fundo:#060608; --superficie:#14141C; --texto:#E9EAEE; --medio:#A5A6AB; --fraco:#7E808A; --linha:rgba(233,234,238,.08);
+  --tema:#6E9BE0; --vivo:#7fd0b4;
+  --f-titulo:"Space Grotesk", Inter, system-ui, sans-serif;
+  --f-corpo:Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-app:-apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+  --metal:linear-gradient(145deg,#eceef2,#9a9da6 55%,#5d6068);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--fundo); color:var(--texto); font-family:var(--f-corpo); font-size:15px; line-height:1.6; margin:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); padding-block:44px 80px}
+main{max-width:1280px; margin:0 auto; display:flex; flex-direction:column; gap:44px}
+h1{font-family:var(--f-titulo); margin:0; letter-spacing:-.01em; text-wrap:balance; font-size:34px; line-height:1.15}
+p{margin:0}
+.selo{font-family:var(--f-mono); font-size:12px; color:var(--fraco); letter-spacing:.06em; text-transform:uppercase}
+.cabeca{display:flex; flex-direction:column; gap:12px; max-width:74ch}
+.cabeca p{color:var(--medio)} .cabeca b{color:var(--texto); font-weight:600}
+.quatro{display:flex; flex-wrap:wrap; gap:26px; justify-content:space-between}
+.fig{display:flex; flex-direction:column; gap:10px; width:282px; margin:0}
+.fig .leg{font-size:13.5px; color:var(--medio)} .fig .leg b{color:var(--texto)}
+.fig.antes .tel{opacity:.55}
+.rec{display:inline-block; margin-left:6px; font:700 10.5px var(--f-mono); letter-spacing:.06em; text-transform:uppercase; color:#06101f; background:var(--tema); border-radius:5px; padding:1px 6px; vertical-align:2px}
+.tira{display:inline-block; margin-left:6px; font:700 10.5px var(--f-mono); letter-spacing:.06em; text-transform:uppercase; color:var(--fraco); border:1px solid var(--linha); border-radius:5px; padding:0 6px; vertical-align:2px}
+.pergunta{font-size:14px; color:var(--texto); border-left:2px solid var(--tema); padding-left:12px; max-width:74ch}
+.acao{appearance:none; border:1px solid var(--linha); background:var(--superficie); color:var(--texto); font:600 13px var(--f-corpo); border-radius:999px; padding:7px 14px; cursor:pointer; align-self:flex-start}
+button:focus-visible{outline:2px solid var(--tema); outline-offset:3px}
+@media (max-width:760px){ .quatro{justify-content:center} }
+
+/* o telemóvel */
+.tel{width:282px; height:430px; flex:none; overflow:hidden; border-radius:42px 42px 0 0}
+.tel .corpo{width:411px; height:870px; border-radius:62px; padding:9px; background:#1b1b20; box-shadow:0 0 0 1px rgba(255,255,255,.07); transform:scale(.686); transform-origin:0 0}
+.ecra{position:relative; width:393px; height:852px; border-radius:54px; overflow:hidden; background:linear-gradient(180deg,#11151d 0%, #0a0b10 45%, #07070a); font-family:var(--f-app); color:var(--texto); user-select:none}
+.estado{position:absolute; inset:0 0 auto; height:54px; display:flex; align-items:center; justify-content:space-between; padding:6px 34px 0 44px; font:600 17px var(--f-app); z-index:40}
+.ilha{position:absolute; left:50%; top:11px; width:124px; height:36px; margin-left:-62px; border-radius:20px; background:#000; z-index:41}
+.vista{position:absolute; inset:0; padding:60px 0 0; overflow:hidden}
+.capa{position:relative; overflow:hidden; border-radius:6px; background:var(--c,#333); flex:none}
+.capa::after{content:""; position:absolute; inset:0; background:radial-gradient(120% 90% at 20% 15%, rgba(255,255,255,.26), transparent 55%), linear-gradient(160deg, transparent 40%, rgba(0,0,0,.45))}
+.mosaico{display:grid; grid-template-columns:1fr 1fr} .mosaico i{display:block; background:var(--c)}
+.titulo{display:flex; align-items:center; justify-content:space-between; padding:0 18px; margin-bottom:10px}
+.titulo b{font:800 32px var(--f-app); letter-spacing:-.02em}
+.direita{display:flex; gap:16px; align-items:center}
+.ic{width:24px; height:24px; border-radius:12px; border:2px solid #c9ccd3; opacity:.85; position:relative}
+.ic.lupa::after{content:""; position:absolute; width:9px; height:2px; background:#c9ccd3; right:-5px; bottom:1px; transform:rotate(45deg)}
+.ic.conv{border-radius:7px}
+.fichas{display:flex; gap:8px; overflow:hidden; padding:0 18px; align-items:center}
+.ficha{flex:none; height:34px; border-radius:17px; padding:0 14px; display:flex; align-items:center; font:600 14px var(--f-app); background:#1c1d24; border:1px solid var(--linha); color:#dfe1e7}
+.ficha.on{background:var(--tema); color:#06101f; border-color:transparent}
+.ficha.ano{background:linear-gradient(#1c1d24,#1c1d24) padding-box, linear-gradient(90deg,#9b8cf2,#6fd3e6,#e98fd0) border-box; border:1.5px solid transparent}
+.sec{font:800 22px/1.2 var(--f-app); letter-spacing:-.01em; padding:0 18px; margin-top:20px}
+.fila-h{display:flex; gap:14px; padding:10px 18px 0; overflow:hidden}
+.cartao{width:150px; flex:none}
+.cartao .capa{width:150px; height:150px}
+.cartao .k{font:500 12.5px var(--f-app); color:var(--fraco); margin-top:7px}
+.cartao .n{font:700 14px/1.25 var(--f-app); margin-top:1px}
+.av{width:var(--t,28px); height:var(--t,28px); border-radius:50%; background:var(--c); flex:none; box-shadow:0 0 0 2px #0b0c11}
+.anel{box-shadow:0 0 0 2px var(--vivo), 0 0 0 4px #0b0c11}
+.barras{display:inline-flex; gap:2px; align-items:flex-end; height:12px; flex:none}
+.barras i{width:3px; background:var(--vivo); border-radius:1px; animation:subir 1s ease-in-out infinite}
+.barras i:nth-child(2){animation-delay:-.4s} .barras i:nth-child(3){animation-delay:-.7s}
+@keyframes subir{0%,100%{height:4px}50%{height:12px}}
+
+/* o que roda: um amigo de cada vez */
+.lugar{position:relative; min-width:0}
+.item{display:flex; align-items:center; gap:10px; transition:opacity .45s, transform .45s}
+.item.fora{position:absolute; inset:0; opacity:0; transform:translateY(10px); pointer-events:none}
+.pontos{display:flex; gap:3px; flex:none}
+.pontos i{width:4px; height:4px; border-radius:2px; background:#3a3c45} .pontos i.on{background:var(--vivo)}
+.tx{min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+/* antes: a G2 */
+.g2{margin:12px 18px 0; height:46px; border-radius:23px; background:#13151b; border:1px solid var(--linha); display:flex; align-items:center; gap:10px; padding:0 8px 0 6px; position:relative}
+.g2 .lugar{flex:1; height:100%} .g2 .item{height:100%}
+.g2 .av{--t:32px} .g2 .capa{width:32px; height:32px; border-radius:5px}
+.g2 .tx{flex:1; font:500 13.5px/1.2 var(--f-app); color:#dfe1e7} .g2 .tx b{font-weight:700} .g2 .tx small{display:block; color:var(--fraco); font-size:12px}
+.g2 .junto{flex:none; font:700 12px var(--f-app); color:#06101f; background:var(--vivo); border-radius:14px; padding:5px 11px}
+.g2 .pontos{position:absolute; right:12px; bottom:4px}
+
+/* H1: a cara na capa */
+.h1{margin:12px 18px 0; height:46px; border-radius:23px; background:#13151b; border:1px solid var(--linha); display:flex; align-items:center; gap:10px; padding:0 6px 0 6px}
+.h1 .lugar{flex:1; height:100%} .h1 .item{height:100%}
+.h1 .duo{position:relative; width:34px; height:34px; flex:none}
+.h1 .duo .capa{width:34px; height:34px; border-radius:17px}
+.h1 .duo .capa{display:block}
+.h1 .duo .av{--t:17px; position:absolute; right:-3px; bottom:-3px}
+.h1 .tx{flex:1; font:400 14px var(--f-app); color:var(--medio)} .h1 .tx b{font-weight:700; color:var(--texto); margin-right:5px}
+.h1 .botao{width:34px; height:34px; border-radius:17px; background:var(--vivo); color:#06101f; display:grid; place-items:center; flex:none}
+
+/* H2: quem e o quê, numa linha */
+.h2{margin:12px 18px 0; display:flex}
+.h2 .pilula{max-width:100%; height:38px; border-radius:19px; background:#13151b; border:1px solid var(--linha); display:inline-flex; align-items:center; gap:9px; padding:0 13px 0 5px}
+.h2 .lugar{display:grid} .h2 .item{grid-area:1/1} .h2 .item.fora{position:static}
+.h2 .av{--t:28px}
+.h2 .tx{font:400 14px var(--f-app); color:var(--medio)} .h2 .tx b{font-weight:700; color:var(--texto)}
+.h2 .ouvir{color:var(--vivo); display:grid; place-items:center; flex:none; margin-left:2px}
+
+/* H3: sem caixa */
+.h3{margin:14px 18px 0; display:flex; align-items:center; gap:8px; height:26px}
+.h3 .lugar{flex:1; height:100%} .h3 .item{height:100%; gap:8px}
+.h3 .av{--t:22px}
+.h3 .tx{font:400 13.5px var(--f-app); color:var(--fraco)} .h3 .tx b{font-weight:600; color:#dfe1e7}
+
+@media (prefers-reduced-motion: reduce){ .barras i{animation:none; height:9px} .item{transition:none} }
+</style>
+</head>
+<body>
+<main>
+
+<header class="cabeca">
+  <span class="selo">Duotone · iPhone · 8/12/2026</span>
+  <h1>A linha que roda, com menos texto</h1>
+  <p>A G2 dizia tudo por extenso: o nome, "is listening", a música, o artista e o botão "Listen along". Aqui saem as palavras que o desenho já diz: o <b>anel verde</b> e as <b>barrinhas</b> já dizem "está a ouvir", e o botão passa a um <b>símbolo</b>. Nas três, tocar na linha é o Listen along e segurar abre o perfil; de 5 em 5 s passa ao amigo seguinte, e com um só fica parada.</p>
+</header>
+
+<div class="quatro" id="telefones"></div>
+
+<button class="acao" type="button" id="proximo">Ver o amigo seguinte ↻</button>
+
+<p class="pergunta">Qual: <b>H1</b>, <b>H2</b> ou <b>H3</b>?</p>
+
+</main>
+<script>
+(() => {
+  const amigos = [
+    { nome: 'RATON', cara: '#1d2229', musica: 'Patek', artista: 'Future', capa: '#8f2f3a' },
+    { nome: 'THE_LISTENER', cara: '#6b5a3e', musica: 'Bar Da Praia', artista: 'Isak', capa: '#2f6f8f' },
+  ];
+  const auscultadores = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6"/></svg>';
+  const pontos = () => `<span class="pontos">${amigos.map((_, k) => `<i${k ? '' : ' class="on"'}></i>`).join('')}</span>`;
+  const itens = (f) => `<span class="lugar">${amigos.map((a, k) => `<span class="item${k ? ' fora' : ''}">${f(a)}</span>`).join('')}</span>`;
+
+  const variantes = [
+    {
+      id: 'g2', antes: true, nome: 'Antes · G2', tira: '6 textos',
+      linha: `<div class="g2">${itens((a) => `<span class="av anel" style="--c:${a.cara}"></span><span class="capa" style="--c:${a.capa}"></span><span class="tx"><b>${a.nome}</b> is listening<small>${a.musica} · ${a.artista}</small></span>`)}<span class="junto">Listen along</span>${pontos()}</div>`,
+      leg: 'A de antes, para comparar: duas linhas de texto e um botão com palavras.',
+    },
+    {
+      id: 'h1', nome: 'H1 · A cara na capa', tira: '2 textos',
+      linha: `<div class="h1">${itens((a) => `<span class="duo"><span class="capa" style="--c:${a.capa}"></span><span class="av anel" style="--c:${a.cara}"></span></span><span class="tx"><b>${a.musica}</b>${a.artista}</span>`)}${pontos()}<span class="botao">${auscultadores}</span></div>`,
+      leg: 'A capa redonda com a cara do amigo no canto, e numa linha só a música e o artista. O botão é só os auscultadores. Lê-se primeiro <b>o quê</b>; o quem é a cara.',
+    },
+    {
+      id: 'h2', rec: true, nome: 'H2 · Quem e o quê, numa linha', tira: '2 textos',
+      linha: `<div class="h2"><span class="pilula">${itens((a) => `<span class="av anel" style="--c:${a.cara}"></span><span class="tx"><b>${a.nome}</b> ${a.musica}</span><span class="barras"><i></i><i></i><i></i></span>`)}<span class="ouvir">${auscultadores}</span></span></div>`,
+      leg: 'Uma pílula do tamanho do que diz: a cara, o nome e a música, as barrinhas e os auscultadores. Sem o artista e sem a capa: é uma ficha como as de cima, não um cartão.',
+    },
+    {
+      id: 'h3', nome: 'H3 · Sem caixa', tira: '2 textos',
+      linha: `<div class="h3">${itens((a) => `<span class="av anel" style="--c:${a.cara}"></span><span class="tx"><b>${a.nome}</b> · ${a.musica}</span><span class="barras"><i></i><i></i><i></i></span>`)}${pontos()}</div>`,
+      leg: 'Nem caixa nem botão: uma linha de estado, pequena e apagada, por baixo das fichas. A mais discreta; quem não souber que tocar é o Listen along só o descobre a tocar.',
+    },
+  ];
+
+  const tel = (v) => `
+    <div class="tel" role="img" aria-label="${v.nome}">
+      <div class="corpo"><div class="ecra">
+        <div class="ilha"></div><div class="estado"><span>02:50</span><span>5G</span></div>
+        <div class="vista">
+          <div class="titulo"><b>Home</b><div class="direita"><span class="ic"></span><span class="ic lupa"></span><span class="ic conv"></span></div></div>
+          <div class="fichas"><span class="ficha on">All</span><span class="ficha ano">Your 2026</span><span class="ficha">Mixes</span><span class="ficha">New</span></div>
+          ${v.linha}
+          <div class="sec">Made for you today</div>
+          <div class="fila-h">
+            <div class="cartao"><div class="capa mosaico" style="--c:#2a2c36"><i style="--c:#6d4b46"></i><i style="--c:#3a4fa8"></i><i style="--c:#7a6f60"></i><i style="--c:#3c4a3a"></i></div><div class="k">Daily mix</div><div class="n">Your Daily mix</div></div>
+            <div class="cartao"><div class="capa" style="--c:#2f6f8f"></div><div class="k">Mix</div><div class="n">Discover daily</div></div>
+          </div>
+        </div>
+      </div></div>
+    </div>`;
+
+  document.getElementById('telefones').innerHTML = variantes.map((v) => `
+    <figure class="fig${v.antes ? ' antes' : ''}">
+      ${tel(v)}
+      <figcaption class="leg"><b>${v.nome}</b>${v.rec ? '<span class="rec">o que eu faria</span>' : ''}<span class="tira">${v.tira}</span><br>${v.leg}</figcaption>
+    </figure>`).join('');
+
+  // Um amigo de cada vez, de 5 em 5 s (parado com "reduzir movimento").
+  let i = 0;
+  const mostrar = (n) => {
+    i = n % amigos.length;
+    document.querySelectorAll('.lugar').forEach((l) => [...l.children].forEach((e, k) => e.classList.toggle('fora', k !== i)));
+    document.querySelectorAll('.pontos').forEach((p) => [...p.children].forEach((e, k) => e.classList.toggle('on', k === i)));
+  };
+  document.getElementById('proximo').addEventListener('click', () => mostrar(i + 1));
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => mostrar(i + 1), 5000);
+})();
+</script>
+</body>
+</html>
