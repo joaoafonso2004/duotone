@@ -19,4 +19,14 @@ export const useSalaDoPalco = create<{
   foco: FocoDaSala | null;
   /** 0 no topo da Home, 1 rolada (ou a pesquisar): a sala escurece para o texto se ler. */
   veu: number;
-}>(() => ({ foco: null, veu: 0 }));
+  /**
+   * "Home background: Still" (8/12, `pref:salaParada`): a tinta não anda nem segue o
+   * rato, e só se redesenha quando a cor ou o véu mudam. A casca lê a preferência ao
+   * arrancar e as Definições mudam-na ao vivo.
+   */
+  parada: boolean;
+}>(() => ({ foco: null, veu: 0, parada: false }));
+
+export function definirSalaParada(parada: boolean): void {
+  if (useSalaDoPalco.getState().parada !== parada) useSalaDoPalco.setState({ parada });
+}

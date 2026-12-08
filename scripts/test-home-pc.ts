@@ -111,6 +111,24 @@ caso('com o Reduce Motion do Windows fica parada, e só se redesenha quando a co
   assert.match(SALA, /if \(parado && !mudou && !precisa\) return;/);
   assert.match(SALA, /if \(!parado\) tempo \+= dt;/);
 });
+caso('"Home background: Still" para a sala ao vivo, sem refazer o WebGL; Moving de origem', () => {
+  // A opção lê-se a cada fotograma (as Definições mudam-na ao vivo), e não é dependência do efeito.
+  assert.match(SALA, /const estaParada = \(\) => reduzido \|\| useSalaDoPalco\.getState\(\)\.parada;/);
+  assert.match(SALA, /const agoraParada = estaParada\(\);\n\s+if \(agoraParada !== parado\) \{ parado = agoraParada; precisa = true; \}/);
+  // Parada, a luz do rato fica onde está.
+  assert.match(SALA, /const mexer = \(e: PointerEvent\) => \{\n\s+if \(parado\) return;/);
+  const loja = ler('src/state/salaDoPalco.ts');
+  assert.match(loja, /\(\) => \(\{ foco: null, veu: 0, parada: false \}\)/);
+  assert.match(ler('src/lib/prefs.ts'), /return \(await AsyncStorage\.getItem\(KEY_SALA_PARADA\)\) === '1';/);
+  // A casca lê-a ao arrancar e quando as preferências da conta chegam depois.
+  assert.equal(NAVEGADOR.match(/getSalaParada\(\)\.then\(definirSalaParada\)/g)?.length, 2);
+  const definicoes = ler('src/desktop/paginas/SettingsPage.web.tsx');
+  assert.match(definicoes, /label="Home background"/);
+  assert.match(definicoes, /choices=\{\[\['a-andar', 'Moving'\], \['parada', 'Still'\]\]\}/);
+  assert.match(definicoes, /definirSalaParada\(parada\); void setSalaParada\(parada\);/);
+  const fr = ler('src/i18n/fr.ts');
+  for (const k of ['Home background', 'Moving', 'Still']) assert.ok(fr.includes(`  "${k}": `), k);
+});
 caso('nenhum pedido: a cor sai das células da capa que já está no ecrã, guardadas por capa', () => {
   assert.doesNotMatch(semComentarios(SALA), /fetch\(|supabase|innertube|ytmusic/i);
   assert.match(SALA, /paletaDaSala\(await lerCelulasDaCapa\(uri\)\)/);

@@ -46,7 +46,8 @@ import { useAuth } from '../state/auth';
 import { contextoDaRecomendacaoAtual, usePlayer } from '../state/player';
 import { usePresencaDoDiscord } from '../hooks/usePresencaDoDiscord';
 import { useSincroniaDaSessao } from '../hooks/useSincroniaDaSessao';
-import { getCapaMetal3D, getCorNaJanela, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, type CorDoLeitor } from '../lib/prefs';
+import { getCapaMetal3D, getCorNaJanela, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, getSalaParada, type CorDoLeitor } from '../lib/prefs';
+import { definirSalaParada } from '../state/salaDoPalco';
 import { definirDoisTons } from '../desktop/doisTons.web';
 import { definirCapaMetal } from '../desktop/CapaMetal3D.web';
 import { definirDisposicaoDoLeitor, definirFundoDoLeitor, useDisposicaoDoLeitor, useFotoDoFundo } from '../desktop/aparenciaDoLeitor.web';
@@ -497,6 +498,8 @@ function DesktopShell() {
   const [corDoLeitor, setCorDoLeitor] = useState<CorDoLeitor>('janela');
   // As capas a dois tons: desligadas de origem, e as Definições ligam-nas (30/10).
   useEffect(() => { void getDoisTons().then(definirDoisTons); }, []);
+  // A sala do Palco parada ("Home background: Still", 8/12): Moving de origem.
+  useEffect(() => { void getSalaParada().then(definirSalaParada); }, []);
   // A capa de metal em 3D do Now Playing: desligada de origem (5/11).
   useEffect(() => { void getCapaMetal3D().then(definirCapaMetal); }, []);
   // O layout e o fundo do Now Playing: o Classic e a capa desfocada de origem (5/11).
@@ -513,6 +516,7 @@ function DesktopShell() {
   useEffect(() => {
     const voltarALer = () => {
       void getDoisTons().then(definirDoisTons);
+      void getSalaParada().then(definirSalaParada);
       void getCapaMetal3D().then(definirCapaMetal);
       void getDisposicaoDoLeitor().then(definirDisposicaoDoLeitor); void getFundoDoLeitor().then(definirFundoDoLeitor);
       void getCorNaJanela().then(setCorDoLeitor);

@@ -49,6 +49,7 @@ export const DEFINICOES: readonly DefinicaoProcuravel[] = [
   { rotulo: 'Now Playing layout', palavras: 'classic cinema', pc: 'aspeto' },
   { rotulo: 'Now Playing background', pc: 'aspeto' },
   { rotulo: 'Now Playing colour', palavras: 'whole window color', pc: 'aspeto' },
+  { rotulo: 'Home background', palavras: 'moving still motion animation colours room stage', pc: 'aspeto' },
   { rotulo: 'Two-tone covers', palavras: 'duotone', pc: 'aspeto' },
   // O vidro do Windows (1/12): a força só aparece com ele ligado, por isso procura-se pelo efeito.
   { rotulo: 'Window effect', palavras: 'mica acrylic glass transparent translucent blur opacity strength', pc: 'aspeto' },

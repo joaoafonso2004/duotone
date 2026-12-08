@@ -66,6 +66,7 @@ const KEY_ARTISTAS_FAVORITOS = 'pref:artistasFavoritos';
 /** A cor da capa do Now Playing do PC: na janela toda ou só na página. */
 const KEY_COR_NA_JANELA = 'pref:corNaJanela';
 const KEY_DOIS_TONS = 'pref:doisTons';
+const KEY_SALA_PARADA = 'pref:salaParada';
 /** A capa de metal em 3D do Now Playing do PC (`desktop/CapaMetal3D.web.tsx`). */
 const KEY_CAPA_METAL_3D = 'pref:capaMetal3D';
 const KEY_ECRA_AMBIENTE = 'pref:ecraAmbiente';
@@ -916,6 +917,18 @@ export async function getDoisTons(): Promise<boolean> {
 }
 export async function setDoisTons(v: boolean): Promise<void> {
   await AsyncStorage.setItem(KEY_DOIS_TONS, v ? '1' : '0');
+}
+
+/**
+ * A sala do Palco parada (8/12, "Home background: Still"): as cores do que toca ficam
+ * quietas por trás da Home do PC, e só mudam quando muda a música. **Moving de origem**,
+ * como a Home foi aprovada (`desktop/SalaDoPalco.web.tsx`).
+ */
+export async function getSalaParada(): Promise<boolean> {
+  try { return (await AsyncStorage.getItem(KEY_SALA_PARADA)) === '1'; } catch { return false; }
+}
+export async function setSalaParada(v: boolean): Promise<void> {
+  await AsyncStorage.setItem(KEY_SALA_PARADA, v ? '1' : '0');
 }
 
 /**

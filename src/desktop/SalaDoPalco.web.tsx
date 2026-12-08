@@ -20,9 +20,9 @@ import { capaDaFaixa, marcar } from './ui.web';
  * **O custo**: zero pedidos (a cor sai das células da capa que já está no ecrã,
  * `lerCelulasDaCapa`). Um shader a 30 fps a meia resolução, só com a Home à frente:
  * com a janela escondida não desenha, e fora da Home ou com o Now Playing aberto a
- * camada desmonta e o contexto do WebGL larga-se. Com o Reduce Motion do Windows é
- * uma imagem parada que só se redesenha quando a cor ou o véu mudam. Sem WebGL, um
- * degradê com as mesmas três cores.
+ * camada desmonta e o contexto do WebGL larga-se. Com "Home background: Still" (8/12,
+ * `parada` da store) ou o Reduce Motion do Windows é uma imagem parada que só se
+ * redesenha quando a cor ou o véu mudam. Sem WebGL, um degradê com as mesmas três cores.
  *
  * `onde`: `janela` (com "Now Playing colour: Whole window", o de origem) enche a janela
  * por baixo da lateral e do leitor, como a cor do artista; `pagina` fica só atrás da Home.
@@ -126,7 +126,10 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
     }) as WebGLRenderingContext | null;
     const u = gl ? montar(gl) : null;
     if (!gl || !u) { setSemGl(true); return; }
-    const parado = menosMovimento();
+    // A opção muda ao vivo: lê-se a cada fotograma, sem refazer o contexto do WebGL.
+    const reduzido = menosMovimento();
+    const estaParada = () => reduzido || useSalaDoPalco.getState().parada;
+    let parado = estaParada();
     const pal = [...alvo.current];
     let veu = useSalaDoPalco.getState().veu;
     const rato = [0.62, 0.55];
@@ -148,14 +151,15 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
     const vigia = new ResizeObserver(medir);
     vigia.observe(canvas);
     medir();
-    // A luz que segue o rato: com Reduce Motion fica onde está.
+    // A luz que segue o rato: parada (a opção ou o Reduce Motion), fica onde está.
     const mexer = (e: PointerEvent) => {
+      if (parado) return;
       const r = canvas.getBoundingClientRect();
       if (!r.width || !r.height) return;
       rato[0] = (e.clientX - r.left) / r.width;
       rato[1] = 1 - (e.clientY - r.top) / r.height;
     };
-    if (!parado) window.addEventListener('pointermove', mexer, { passive: true });
+    if (!reduzido) window.addEventListener('pointermove', mexer, { passive: true });
     const perdido = (e: Event) => { e.preventDefault(); cancelAnimationFrame(raf); setSemGl(true); };
     canvas.addEventListener('webglcontextlost', perdido);
 
@@ -166,6 +170,8 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
       if (ultimo && agora - ultimo < 1000 / FPS_DA_SALA - 2) return;
       const dt = ultimo ? Math.min(0.1, (agora - ultimo) / 1000) : 0;
       ultimo = agora;
+      const agoraParada = estaParada();
+      if (agoraParada !== parado) { parado = agoraParada; precisa = true; }
       let mudou = false;
       const a = alvo.current;
       for (let i = 0; i < 9; i++) {
