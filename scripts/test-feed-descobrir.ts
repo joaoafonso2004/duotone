@@ -197,12 +197,14 @@ caso('o nome em duas partes: o "(feat. …)" do fim fica à parte', () => {
   assert.deepEqual(partesDoTitulo('Picheleiro'), { nome: 'Picheleiro', convidado: null });
   assert.deepEqual(partesDoTitulo('Feather (Remix)'), { nome: 'Feather (Remix)', convidado: null }, 'só os convidados');
 });
-caso('as abas: centradas, com a risca da largura da palavra (estavam tortas)', () => {
+caso('as abas: centradas, só a palavra, sem a risca (a T1, 9/12)', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
   assert.doesNotMatch(ecra, /marginHorizontal: '20%'/, 'a percentagem saía da linha inteira');
   assert.match(ecra, /filaDasAbas: \{ flexDirection: 'row', gap: 30 \}/);
-  assert.match(ecra, /const \{ x: ax, width \} = e\.nativeEvent\.layout;/, 'mede-se cada palavra');
-  assert.match(ecra, /const escala = useMemo\(\(\) => Animated\.multiply\(w, 1 \/ RISCA_BASE\), \[w\]\);/, 'uma risca só, no driver nativo');
+  assert.doesNotMatch(ecra, /RISCA_BASE|styles\.risca/, 'a risca disputava o topo com a aresta do cartão');
+  assert.match(ecra, /aba: \{ fontSize: 18,[^}]*color: '#fff'/, 'desenhada a 18 e a encolher: escalar texto para cima deixava-o baço');
+  assert.match(ecra, /const ESCALA_DA_ABA = 16 \/ 18;/);
+  assert.match(ecra, /Animated\.timing\(onde, \{ toValue: indice, duration: 300, easing: Easing\.bezier\(0\.2, 0\.8, 0\.2, 1\), useNativeDriver: true \}\)/, 'um valor só, no driver nativo');
   assert.match(ecra, /<Abas aba=\{aba\} aoEscolher=\{escolherAba\}/);
 });
 caso('a pilha: o de trás espreita, o da frente sai por cima, e o dedo na horizontal é do pager', () => {
@@ -232,6 +234,19 @@ caso('os 15 s vivem no Play: o botão enche-se (saiu a luz que dava a volta)', (
   assert.match(ecra, /encheDoPlay: \{[^}]*transformOrigin: 'left' \}/, 'enche da esquerda para a direita');
   assert.match(ecra, /Animated\.timing\(enche, \{ toValue: 1, duration: falta, easing: Easing\.linear, useNativeDriver: true \}\)/, 'por um prazo absoluto, no driver nativo');
   assert.match(ecra, /\{comContagem \? <Contagem ate=\{ate\}/, 'a contagem lá dentro, onde cabe');
+  // A 120 Hz enquanto enche, e larga no fim ou quando a pré-escuta muda.
+  assert.match(ecra, /const largar = segurarFluidez\(100\);\n\s+const t = setTimeout\(largar, falta\);\n\s+return \(\) => \{ clearTimeout\(t\); largar\(\); \};/);
+});
+caso('o Play song de metal: o que já tocou fica polido, com um fio de luz à frente (a M1, 9/12)', () => {
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /const metal = useAparencia\(\(s\) => s\.play\) === 'metal';/, 'segue o "Play button" do Customise');
+  assert.match(ecra, /colors=\{CORES_DO_METAL\}/, 'o metal do play');
+  assert.match(ecra, /const METAL_POLIDO = \['#f1f2f5', '#c9ccd2', '#8d9099'\] as const;/);
+  assert.match(ecra, /styles\.encheDoPlay, styles\.encheDeMetal, \{ transform: \[\{ scaleX: enche \}\] \}/, 'o polido enche com o mesmo valor');
+  assert.match(ecra, /translateX: Animated\.add\(Animated\.multiply\(enche, larguraDoPlay\), -LARGURA_DO_FIO \/ 2\)/, 'o fio anda no nativo');
+  const fio = ecra.slice(ecra.indexOf('fio: { position'), ecra.indexOf('arestasDoMetal: {'));
+  assert.doesNotMatch(fio, /shadow/, 'sem sombra a andar');
+  assert.match(ecra, /color=\{metal \? COR_DO_ICONE_NO_METAL : NO_BRANCO\}/, 'o ícone escuro do metal');
 });
 caso('dois toques na capa só guardam, com o coração; um toque espera a janela do duplo', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');

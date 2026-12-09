@@ -13,6 +13,7 @@ import { saveToLibrary } from '../api/library';
 import { fetchLyrics } from '../api/lyrics';
 import { AddToPlaylistSheet } from '../components/AddToPlaylistSheet';
 import { CoracaoAnimado } from '../components/CoracaoAnimado';
+import { COR_DO_ICONE_NO_METAL, CORES_DO_METAL } from '../components/DiscoDeMetal';
 import { EmptyState } from '../components/EmptyState';
 import { FriendAvatar } from '../components/FriendAvatar';
 import { aquecerPreEscuta } from '../components/PreEscutaDoRefrao';
@@ -42,6 +43,7 @@ import { PRE_ESCUTA_S } from '../lib/refrao';
 import { useDestinos } from '../navigation/destinos';
 import { generoDaFaixa } from '../state/catalogoDeFaixas';
 import { capaGrande, ouvirCapasGrandes, preCarregarCapasGrandes } from '../state/capasGrandes';
+import { useAparencia } from '../state/aparencia';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { pedirFluidez, segurarFluidez } from '../state/fluidez';
 import { chaveDoArtistaPrincipal, faixasDoLancamento } from '../state/lancamentosNoRadio';
@@ -645,11 +647,13 @@ export function DescobrirScreen() {
 }
 
 /** "0:12" dentro do Play: só a carta que soa tem relógio. */
-function Contagem({ ate, aPreparar }: { ate: number | null; aPreparar: boolean }) {
+function Contagem({ ate, aPreparar, metal }: { ate: number | null; aPreparar: boolean; metal: boolean }) {
   const agora = useRelogio(ate != null);
-  if (aPreparar) return <ActivityIndicator size="small" color="rgba(6,6,8,0.5)" style={styles.contagem} />;
-  return <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.contagem}>{textoDaContagem(ate, agora, PRE_ESCUTA_S)}</Text>;
+  const cor = metal ? COR_DA_CONTAGEM_NO_METAL : 'rgba(6,6,8,0.5)';
+  if (aPreparar) return <ActivityIndicator size="small" color={cor} style={styles.contagem} />;
+  return <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.contagem, metal && { color: cor }]}>{textoDaContagem(ate, agora, PRE_ESCUTA_S)}</Text>;
 }
+const COR_DA_CONTAGEM_NO_METAL = 'rgba(20,20,24,0.58)';
 
 /**
  * A letra de uma carta: a da frente e a de trás, para chegar à frente já sabida (e
@@ -715,49 +719,50 @@ function Verso({ linhas, inicioS, ate }: { linhas: LyricLine[] | null; inicioS: 
 }
 
 /**
- * As abas For you · New · Friends (8/12, o João: "está tudo torto"): centradas, com
- * o mesmo espaço entre elas, e a risca com a largura da palavra escolhida, a deslizar
- * de uma para a outra. Estava torta porque a risca de cada aba tinha
- * uma margem em percentagem num Pressable sem largura: a percentagem saía da linha
- * inteira. Agora mede-se cada palavra e há uma risca só, no driver nativo.
+ * As abas For you · New · Friends. Sem risca (9/12, a T1 de
+ * docs/discover-metal-e-abas-maquete.html): a risca ficava 14 pt acima da aresta do
+ * cartão, duas linhas paralelas a disputar o topo. A escolhida fica branca e inteira,
+ * as outras apagadas e um pouco menores, e a troca é um crescer e encolher. Desenham-se
+ * a 18 pt e as outras encolhem para 16 (escalar texto para cima deixava-o baço). Um
+ * valor só, o índice da escolhida, no driver nativo; cada palavra lê a distância a ele.
+ * Centradas e com o mesmo espaço entre elas (8/12, "está tudo torto").
  */
 function Abas({ aba, aoEscolher, topo, reduzido }: { aba: AbaDoFeed; aoEscolher: (a: AbaDoFeed) => void; topo: number; reduzido: boolean }) {
-  const [onde, setOnde] = useState<Partial<Record<AbaDoFeed, { x: number; w: number }>>>({});
-  const x = useRef(new Animated.Value(0)).current;
-  const w = useRef(new Animated.Value(0)).current;
-  const posta = useRef(false);
-  const m = onde[aba];
+  const indice = Math.max(0, ABAS_DO_FEED.findIndex((a) => a.id === aba));
+  const onde = useRef(new Animated.Value(indice)).current;
   useEffect(() => {
-    if (!m) return;
-    if (!posta.current || reduzido) { posta.current = true; x.setValue(m.x); w.setValue(m.w); return; }
+    if (reduzido) { onde.setValue(indice); return; }
     pedirFluidez(420);
-    const curva = { duration: 300, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true };
-    Animated.timing(x, { toValue: m.x, ...curva }).start();
-    Animated.timing(w, { toValue: m.w, ...curva }).start();
-  }, [m?.x, m?.w, reduzido, x, w]); // eslint-disable-line react-hooks/exhaustive-deps
-  // A risca tem 100 de base e escala-se à volta do centro: anda até ao meio da palavra.
-  const centro = useMemo(() => Animated.add(Animated.add(x, Animated.multiply(w, 0.5)), -RISCA_BASE / 2), [x, w]);
-  const escala = useMemo(() => Animated.multiply(w, 1 / RISCA_BASE), [w]);
+    Animated.timing(onde, { toValue: indice, duration: 300, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
+  }, [indice, reduzido, onde]);
+  const estilos = useMemo(() => ABAS_DO_FEED.map((_, i) => {
+    const perto = { inputRange: [i - 1, i, i + 1], extrapolate: 'clamp' as const };
+    return {
+      opacity: onde.interpolate({ ...perto, outputRange: [OPACIDADE_DA_ABA, 1, OPACIDADE_DA_ABA] }),
+      transform: [{ scale: onde.interpolate({ ...perto, outputRange: [ESCALA_DA_ABA, 1, ESCALA_DA_ABA] }) }],
+    };
+  }), [onde]);
   return (
     <View pointerEvents="box-none" style={[styles.abas, { paddingTop: topo }]}>
       <View style={styles.filaDasAbas}>
-        {ABAS_DO_FEED.map((a) => (
+        {ABAS_DO_FEED.map((a, i) => (
           <Pressable key={a.id} hitSlop={8} accessibilityRole="tab" accessibilityState={{ selected: a.id === aba }}
-            onLayout={(e: LayoutChangeEvent) => {
-              const { x: ax, width } = e.nativeEvent.layout;
-              setOnde((s) => (s[a.id]?.x === ax && s[a.id]?.w === width ? s : { ...s, [a.id]: { x: ax, w: width } }));
-            }}
             onPress={() => aoEscolher(a.id)}>
-            <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.aba, a.id === aba && styles.abaEscolhida]}>{a.rotulo}</Text>
+            <Animated.Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.aba, estilos[i]]}>{a.rotulo}</Animated.Text>
           </Pressable>
         ))}
-        <Animated.View pointerEvents="none" style={[styles.risca, { opacity: m ? 1 : 0, transform: [{ translateX: centro }, { scaleX: escala }] }]} />
       </View>
     </View>
   );
 }
-/** A largura de base da risca das abas (escala-se até à da palavra). */
-const RISCA_BASE = 100;
+/** As abas que não estão escolhidas: apagadas, e de 18 pt para 16. */
+const OPACIDADE_DA_ABA = 0.4;
+const ESCALA_DA_ABA = 16 / 18;
+/** O metal polido do Play song (M1): as cores do metal, mais claras. */
+const METAL_POLIDO = ['#f1f2f5', '#c9ccd2', '#8d9099'] as const;
+const PARAGENS_DO_METAL = [0, 0.48, 1] as const;
+/** O fio de luz à frente do metal polido: o brilho à volta, com o fio de 2 pt ao meio. */
+const LARGURA_DO_FIO = 28;
 
 function Cartao({
   carta, faixa, lido, k, pos, medidas, aFrente, lerLetra, naFrenteDaPilha, escondido, cor, reduzido,
@@ -830,7 +835,19 @@ function Cartao({
     const falta = Math.max(0, ate - Date.now());
     enche.setValue(1 - falta / total);
     Animated.timing(enche, { toValue: 1, duration: falta, easing: Easing.linear, useNativeDriver: true }).start();
+    // A 120 Hz enquanto enche (9/12, o João, do metal: "parece que faz flickering").
+    // A 60 Hz, o fio de luz do metal anda aos saltos de um fotograma.
+    const largar = segurarFluidez(100);
+    const t = setTimeout(largar, falta);
+    return () => { clearTimeout(t); largar(); };
   }, [ate, enche]);
+  // O metal (M1): o fio de luz anda com o mesmo valor, à largura do botão.
+  const metal = useAparencia((s) => s.play) === 'metal';
+  const larguraDoPlay = useRef(new Animated.Value(0)).current;
+  const fio = useMemo(() => ({
+    opacity: enche.interpolate({ inputRange: [0, 0.02, 0.97, 1], outputRange: [0, 1, 1, 0], extrapolate: 'clamp' }),
+    transform: [{ translateX: Animated.add(Animated.multiply(enche, larguraDoPlay), -LARGURA_DO_FIO / 2) }],
+  }), [enche, larguraDoPlay]);
 
   // Um toque cala ou volta a tocar; dois guardam, com o coração onde se tocou. O
   // toque sozinho espera a janela do duplo (300 ms, a do iOS) para saber qual é.
@@ -949,11 +966,32 @@ function Cartao({
           {icone('list', 'Add to queue', faixa ? () => aoFila(faixa) : undefined)}
           {icone('paper-plane-outline', 'Share', faixa ? () => aoPartilhar(faixa) : undefined)}
           <Pressable onPress={faixa ? aoTocarInteira : undefined} disabled={!faixa} accessibilityRole="button" accessibilityLabel="Play the whole song"
-            style={({ pressed }) => [styles.inteira, (!faixa || pressed) && { opacity: !faixa ? 0.4 : 0.85 }]}>
-            <Animated.View pointerEvents="none" style={[styles.encheDoPlay, { transform: [{ scaleX: enche }] }]} />
-            <Ionicons name="play" size={16} color={NO_BRANCO} />
-            <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.textoDaInteira}>Play song</Text>
-            {comContagem ? <Contagem ate={ate} aPreparar={aFrente && minha && ate == null} /> : null}
+            onLayout={(e: LayoutChangeEvent) => larguraDoPlay.setValue(e.nativeEvent.layout.width)}
+            style={({ pressed }) => [styles.inteira, metal && styles.inteiraDeMetal, (!faixa || pressed) && { opacity: !faixa ? 0.4 : 0.85 }]}>
+            {metal ? (
+              // O metal polido (9/12, a M1 de docs/discover-metal-e-abas-maquete.html): o
+              // metal do play por baixo; o que já tocou fica polido, mais claro, e à frente
+              // vai um fio de luz. A luz é o estado: aos 15 s o botão está todo aceso. O
+              // gradiente é vertical, por isso escalar na horizontal não o deforma; e o fio
+              // brilha por um degradê, sem sombra (uma sombra a andar redesenha-se).
+              <>
+                <LinearGradient pointerEvents="none" colors={CORES_DO_METAL} locations={PARAGENS_DO_METAL} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
+                <Animated.View pointerEvents="none" style={[styles.encheDoPlay, styles.encheDeMetal, { transform: [{ scaleX: enche }] }]}>
+                  <LinearGradient colors={METAL_POLIDO} locations={PARAGENS_DO_METAL} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
+                </Animated.View>
+                <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.34)', 'rgba(255,255,255,0)']} style={styles.brilhoDoMetal} />
+                <Animated.View pointerEvents="none" style={[styles.fio, fio]}>
+                  <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.5)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+                  <LinearGradient colors={['rgba(255,255,255,0)', '#fff', '#fff', 'rgba(255,255,255,0)']} locations={[0, 0.3, 0.7, 1]} style={styles.fioDentro} />
+                </Animated.View>
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.arestasDoMetal]} />
+              </>
+            ) : (
+              <Animated.View pointerEvents="none" style={[styles.encheDoPlay, { transform: [{ scaleX: enche }] }]} />
+            )}
+            <Ionicons name="play" size={16} color={metal ? COR_DO_ICONE_NO_METAL : NO_BRANCO} />
+            <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.textoDaInteira, metal && { color: COR_DO_ICONE_NO_METAL }]}>Play song</Text>
+            {comContagem ? <Contagem ate={ate} aPreparar={aFrente && minha && ate == null} metal={metal} /> : null}
           </Pressable>
         </View>
 
@@ -969,9 +1007,7 @@ const styles = StyleSheet.create({
   veuDoFundo: { backgroundColor: 'rgba(6,6,8,0.6)' },
   abas: { position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center' },
   filaDasAbas: { flexDirection: 'row', gap: 30 },
-  aba: { fontSize: 17, lineHeight: 22, fontWeight: '700', letterSpacing: -0.2, color: 'rgba(255,255,255,0.5)', paddingTop: 6, paddingBottom: 10 },
-  abaEscolhida: { color: '#fff' },
-  risca: { position: 'absolute', left: 0, bottom: 2, width: RISCA_BASE, height: 3, borderRadius: 1.5, backgroundColor: '#fff' },
+  aba: { fontSize: 18, lineHeight: 22, fontWeight: '700', letterSpacing: -0.2, color: '#fff', paddingTop: 6, paddingBottom: 10 },
   cartao: {
     position: 'absolute', borderRadius: RAIO_DO_CARTAO, borderCurve: 'continuous', backgroundColor: SUPERFICIE,
     shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 30, shadowOffset: { width: 0, height: 24 },
@@ -1012,6 +1048,16 @@ const styles = StyleSheet.create({
     borderRadius: 26, borderCurve: 'continuous', backgroundColor: '#fff', overflow: 'hidden',
   },
   encheDoPlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6,6,8,0.11)', transformOrigin: 'left' },
+  inteiraDeMetal: { backgroundColor: CORES_DO_METAL[1] },
+  encheDeMetal: { backgroundColor: 'transparent' },
+  brilhoDoMetal: { position: 'absolute', left: '8%', right: '8%', top: 0, height: '50%' },
+  fio: { position: 'absolute', left: 0, top: 5, bottom: 5, width: LARGURA_DO_FIO },
+  fioDentro: { position: 'absolute', left: LARGURA_DO_FIO / 2 - 1, top: 0, bottom: 0, width: 2, borderRadius: 1 },
+  arestasDoMetal: {
+    borderRadius: 26, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth * 2,
+    borderTopColor: 'rgba(255,255,255,0.35)', borderLeftColor: 'rgba(255,255,255,0.12)',
+    borderRightColor: 'rgba(0,0,0,0.12)', borderBottomColor: 'rgba(0,0,0,0.25)',
+  },
   textoDaInteira: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: NO_BRANCO },
   contagem: { marginLeft: 'auto', minWidth: 30, fontSize: 14, fontWeight: '600', color: 'rgba(6,6,8,0.5)', textAlign: 'right', fontVariant: ['tabular-nums'] },
 });
