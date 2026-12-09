@@ -73,9 +73,6 @@ export function letraDoNome(titulo: string): number {
   return n <= 24 ? 40 : n <= 44 ? 36 : n <= 60 ? 30 : 26;
 }
 
-/** A linha que se canta e até quatro das seguintes, apagadas (as da A1 do iPhone). */
-export const LINHAS_QUE_VEM = 4;
-
 /**
  * A rodar depressa não toca nada a meio (a maquete: "só a carta em que se pára"):
  * a pré-escuta da carta à frente começa depois disto parada nela.

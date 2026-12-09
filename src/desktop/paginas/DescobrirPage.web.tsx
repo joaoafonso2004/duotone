@@ -13,7 +13,7 @@ import { avisarErro, avisarFeito, avisarInfo } from '../../lib/avisoDeRemocao';
 import { capaQuadradaGrande } from '../../lib/capaGrande';
 import { contextoDaPrateleira } from '../../lib/contextoDaDescoberta';
 import {
-  acaoDoDiscover, ASSENTAR_NO_PC_MS, ESPERA_DA_CARTA_MS, ladoDaCapa, letraDoNome, LINHAS_QUE_VEM, passoDaRoda, RODA_MS, VEU_DO_DISCOVER,
+  acaoDoDiscover, ASSENTAR_NO_PC_MS, ESPERA_DA_CARTA_MS, ladoDaCapa, letraDoNome, passoDaRoda, RODA_MS, VEU_DO_DISCOVER,
 } from '../../lib/discoverNoPc';
 import { deveGuardar, duploToque, JANELA_DO_DUPLO_TOQUE_MS } from '../../lib/duploToque';
 import {
@@ -21,7 +21,6 @@ import {
   posicaoDoRefraoMs, textoDaContagem, tituloDoCartao, type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
 } from '../../lib/feedDescobrir';
 import { alternarGuardada } from '../../lib/guardarFaixa';
-import { estadoDaLetraSobACapa } from '../../lib/letraSobACapa';
 import { lyricsIdentity } from '../../lib/lyricsMatch';
 import type { LyricLine } from '../../lib/lyricsParser';
 import { mensagemDeErro } from '../../lib/mensagemDeErro';
@@ -42,6 +41,7 @@ import { CaixaDaCapa } from '../CaixaDaCapa.web';
 import { useCapaMetal } from '../CapaMetal3D.web';
 import { estilos as estilosDasFichas, FichaDoPc } from '../FichasDaBiblioteca.web';
 import type { CommonPageProps } from '../rotas';
+import { LetraDoDiscover } from './LetraDoDiscover.web';
 import { SalaDoPalco } from '../SalaDoPalco.web';
 import { COR, ESP, FONT, RAIO } from '../tokens.web';
 import { Button, capaDaFaixa, comDica, Empty, IconButton, marcar } from '../ui.web';
@@ -655,7 +655,7 @@ function Cena({
             <Text numberOfLines={1} style={estilos.textoDoPorque}>{carta.porque}</Text>
           </View>
         </View>
-        {semLetra ? null : <Verso linhas={letra.linhas} inicioS={inicioS} ate={ate} />}
+        {semLetra ? null : <LetraDoDiscover linhas={letra.linhas} inicioS={inicioS} ate={ate} />}
         <View style={estilos.acoes}>
           <Pressable {...marcar('premir', 'dc-play')} accessibilityRole="button" accessibilityLabel="Play the whole song"
             disabled={!faixa} onPress={aoTocarInteira}
@@ -695,28 +695,6 @@ function Contagem({ ate }: { ate: number | null }) {
   return <Text style={estilos.contagemTexto}>{textoDaContagem(ate, agora, PRE_ESCUTA_S)}</Text>;
 }
 
-/**
- * A letra (a A1 do iPhone): a linha que se canta no refrão que soa, a branco, e até
- * quatro das seguintes apagadas por baixo, inteiras. Cada linha nova acende e sobe um
- * pouco (`dc-acende`). Só com letra sincronizada; antes de soar, as primeiras do refrão
- * ainda não se sabem e o espaço fica (para nada saltar quando chegam).
- */
-function Verso({ linhas, inicioS, ate }: { linhas: LyricLine[] | null; inicioS: number | null; ate: number | null }) {
-  const agora = useRelogio(!!linhas && ate != null);
-  let indice = -1;
-  if (linhas && inicioS != null && ate != null) {
-    indice = estadoDaLetraSobACapa(linhas, posicaoDoRefraoMs(inicioS, ate - PRE_ESCUTA_S * 1000, agora), 'uma').indice;
-  }
-  const texto = indice >= 0 ? linhas![indice]!.text : null;
-  const vem = indice >= 0 ? linhas!.slice(indice + 1, indice + 1 + LINHAS_QUE_VEM).map((l) => l.text).filter(Boolean) : [];
-  return <View {...marcar('dc-letra')} style={estilos.letra}>
-    {texto ? <View key={indice} {...marcar('dc-acende')}>
-      <Text style={estilos.linhaAgora}>{texto}</Text>
-      {vem.map((l, i) => <Text key={i} style={estilos.linhaQueVem}>{l}</Text>)}
-    </View> : null}
-  </View>;
-}
-
 const estilos = StyleSheet.create({
   raiz: { flex: 1, minHeight: 0, position: 'relative' },
   topo: { flexDirection: 'row', alignItems: 'center', gap: ESP.sm, paddingHorizontal: ESP.xxl, paddingTop: ESP.xs, paddingBottom: ESP.md, zIndex: 2 },
@@ -743,9 +721,6 @@ const estilos = StyleSheet.create({
   porque: { flexDirection: 'row', alignItems: 'center', gap: 7, minWidth: 0, flexShrink: 1 },
   circuloDoPorque: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(110,155,224,0.22)' },
   textoDoPorque: { fontFamily: FONT.body, fontSize: 14, color: COR.textoMedio, flexShrink: 1 },
-  letra: { marginTop: 26, height: 140, overflow: 'hidden' },
-  linhaAgora: { fontFamily: FONT.body, fontSize: 21, lineHeight: 30, fontWeight: '700', color: COR.texto, marginBottom: 2 },
-  linhaQueVem: { fontFamily: FONT.body, fontSize: 17, lineHeight: 25, fontWeight: '600', color: 'rgba(233,234,238,0.40)' },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 26 },
   // O metal, o polido, o brilho e o fio estão nas regras dc-play da casca (os degradês não passam pelo RNW).
   play: { position: 'relative', overflow: 'hidden', height: 46, minWidth: 196, borderRadius: 23, marginRight: 12 },

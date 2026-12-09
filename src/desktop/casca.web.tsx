@@ -437,9 +437,14 @@ export function injectDesktopDocumentStyles() {
     @keyframes dt-dc-apaga{ to{ opacity: 0; } }
     [data-dt~="dc-teclas"]{ transition: opacity 260ms var(--dt-curva); }
     [data-dt~="dc-teclas"][data-dt~="apagadas"]{ opacity: 0; pointer-events: none; }
-    [data-dt~="dc-acende"]{ animation: dt-dc-acende 360ms var(--dt-curva) both; }
-    @keyframes dt-dc-acende{ from{ opacity: .4; transform: translateY(10px); } to{ opacity: 1; transform: none; } }
-    [data-dt~="dc-letra"]{ -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+    /* A letra (9/12, como a do iPhone): a coluna desliza até à que soa e cada linha
+       acende ou apaga sozinha, a que sai mais depressa. Só transform e opacity, na mola
+       de entrada; como ela arranca depressa, a coluna espera 120 ms, para a que sai já
+       ir apagada quando passa a borda de cima. A primeira de cada pré-escuta salta. */
+    [data-dt~="dc-coluna"]{ transition: transform 480ms var(--dt-curva) 120ms; will-change: transform; }
+    [data-dt~="dc-coluna"][data-dt~="salta"]{ transition: none; }
+    [data-dt~="dc-linha"]{ transition: opacity 360ms var(--dt-curva); }
+    [data-dt~="dc-linha"][data-dt~="apagada"]{ transition-duration: 200ms; }
     /* O Play song de metal (9/12, a M1 de docs/discover-metal-e-abas-maquete.html; no PC
        o play é sempre o metal): o metal do disco numa pílula, escovado na horizontal, e
        o que já tocou polido, mais claro, com um fio de luz à frente. O enche e o trilho
@@ -460,7 +465,8 @@ export function injectDesktopDocumentStyles() {
     @keyframes dt-dc-roda{ to{ transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce){
       [data-dt~="dc-de-baixo"], [data-dt~="dc-de-cima"]{ animation: dt-aparecer 200ms linear both; }
-      [data-dt~="dc-acende"], [data-dt~="dc-roda"]{ animation: none; }
+      [data-dt~="dc-roda"]{ animation: none; }
+      [data-dt~="dc-coluna"]{ transition: none; }
       [data-dt~="dc-caixa"]{ transition: none; }
     }
 

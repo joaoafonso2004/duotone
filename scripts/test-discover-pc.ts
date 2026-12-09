@@ -153,6 +153,27 @@ caso('o Play song de metal (a M1 do iPhone, 9/12): só transform e opacity a and
   assert.match(regra('dc-enche'), /will-change: transform/);
   for (const m of ['dc-enche', 'dc-trilho', 'dc-fio']) assert.doesNotMatch(regra(m), /box-shadow|filter|backdrop/, `${m} anda: sem sombra nem filtro`);
 });
+caso('a letra desliza como a do iPhone (9/12): a coluna e as linhas por transição, sem trocar o bloco nem máscara', () => {
+  const casca = ler('src/desktop/casca.web.tsx');
+  const verso = ler('src/desktop/paginas/LetraDoDiscover.web.tsx');
+  assert.match(pagina, /\{semLetra \? null : <LetraDoDiscover linhas=\{letra\.linhas\} inicioS=\{inicioS\} ate=\{ate\} \/>\}/);
+  assert.match(verso, /const novas = useMemo\(\(\) => linhasDoVerso\(linhas, inicioS\), \[linhas, inicioS\]\);/);
+  assert.match(verso, /const ativa = useLinhaQueSoa\(novas, inicioS, ate\);/);
+  assert.match(verso, /const salta = visivel && !estavaVisivel\.current;/, 'a primeira de cada pré-escuta salta para o sítio');
+  assert.match(casca, /\[data-dt~="dc-coluna"\]\[data-dt~="salta"\]\{ transition: none; \}/);
+  assert.match(verso, /\{\.\.\.marcar\('dc-coluna', salta \? 'salta' : ''\)\} style=\{\[estilos\.colunaDaLetra, \{ transform: \[\{ translateY: -coluna\.current\.y \}\] \}\]\}/);
+  assert.match(verso, /\{\.\.\.marcar\('dc-linha', luz === 0 \? 'apagada' : ''\)\}/);
+  assert.match(verso, /const luz = m \? luzDoVerso\(k, novas\.length \? ativa : -1, cabe\) : 0;/, 'por medir, apagada: a luz chega por transição');
+  assert.match(verso, /if \(novas\.length\) guardadas\.current = novas;/, 'ao acabar, apaga-se em vez de sumir');
+  assert.doesNotMatch(verso, /key=\{indice\}|dc-acende|useRelogio/, 'o bloco já não se troca inteiro');
+  assert.doesNotMatch(casca, /dc-acende|\[data-dt~="dc-letra"\]\{ -webkit-mask-image/, 'sem a máscara nem a entrada do bloco');
+  const regra = (m: string) => { const i = casca.indexOf(`[data-dt~="${m}"]{`); assert.ok(i > 0, m); return casca.slice(i, casca.indexOf('}', i)); };
+  assert.match(regra('dc-coluna'), /transition: transform 480ms var\(--dt-curva\) 120ms;/, 'na mola de entrada, depois de a que sai se apagar');
+  assert.match(regra('dc-linha'), /transition: opacity 360ms/);
+  for (const m of ['dc-coluna', 'dc-linha']) assert.doesNotMatch(regra(m), /box-shadow|filter|backdrop|height|top|margin/, `${m}: só transform e opacity`);
+  assert.match(casca, /@media \(prefers-reduced-motion: reduce\)\{[^@]*\[data-dt~="dc-coluna"\]\{ transition: none; \}/, 'com o Reduce Motion a coluna salta, as linhas só se apagam');
+  assert.match(verso, /linhaDaLetra: \{ fontFamily: FONT\.body, fontSize: 21, lineHeight: 30, fontWeight: '700', color: COR\.texto, marginBottom: 6 \}/, 'todas do mesmo tamanho, como no iPhone');
+});
 caso('os textos novos têm francês', () => {
   for (const k of ['Discover', 'For you', 'New', 'Friends', 'Browse', 'Mute', 'Play song', 'New picks', 'Next song', 'Previous song',
     'Next', 'Play the whole song', 'Play chorus preview', 'Stop chorus preview', 'No new songs right now', 'Nothing new yet',

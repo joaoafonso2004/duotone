@@ -20,6 +20,7 @@ import { aquecerPreEscuta } from '../components/PreEscutaDoRefrao';
 import { useSemSalto } from '../components/Revelar';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
 import { useCoracaoAoCarregar } from '../hooks/useCoracaoAoCarregar';
+import { useLinhaQueSoa } from '../hooks/useLinhaQueSoa';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { musicaDoAmigo } from '../lib/amigosNaLateral';
 import { artistaPrincipal, chaveDeArtista, displayArtist, tituloDaFaixa } from '../lib/artistName';
@@ -37,7 +38,7 @@ import { alternarGuardada } from '../lib/guardarFaixa';
 import { hapticImpact, hapticSelection } from '../lib/haptics';
 import { lyricsIdentity } from '../lib/lyricsMatch';
 import type { LyricLine } from '../lib/lyricsParser';
-import { type LinhaDoVerso, linhaQueSoa, linhasDoVerso, luzDoVerso } from '../lib/versoDoDescobrir';
+import { linhasDoVerso, luzDoVerso } from '../lib/versoDoDescobrir';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { PRE_ESCUTA_S } from '../lib/refrao';
 import { useDestinos } from '../navigation/destinos';
@@ -741,27 +742,6 @@ function LinhaDoVersoAcesa({ texto, luz, aoMedir }: { texto: string; luz: number
     Animated.timing(v, { toValue: luz, duration: luz === 0 ? 200 : 360, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [luz, v]);
   return <Animated.Text onLayout={aoMedir} accessibilityElementsHidden={luz === 0} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.textoDoVerso, { opacity: v }]}>{texto}</Animated.Text>;
-}
-
-/**
- * A linha que soa na pré-escuta, com um prazo só até à seguinte (o relógio de 4 vezes
- * por segundo chegava até 250 ms tarde, e redesenhava a carta à toa).
- */
-function useLinhaQueSoa(verso: readonly LinhaDoVerso[], inicioS: number | null, ate: number | null): number {
-  const [, tique] = useState(0);
-  let ativa = -1;
-  let falta: number | null = null;
-  if (verso.length && inicioS != null && ate != null) {
-    const r = linhaQueSoa(verso, posicaoDoRefraoMs(inicioS, ate - PRE_ESCUTA_S * 1000, Date.now()));
-    ativa = r.ativa;
-    falta = r.proximaEmMs;
-  }
-  useEffect(() => {
-    if (falta == null) return;
-    const espera = setTimeout(() => tique((n) => n + 1), falta + 8);
-    return () => clearTimeout(espera);
-  });
-  return ativa;
 }
 
 /**

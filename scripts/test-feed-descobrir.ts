@@ -210,7 +210,8 @@ caso('o cartão (A1 · Menos peças, 8/12): a capa emoldurada, o nome, o artista
   assert.match(versoSrc, /transform: \[\{ translateY: sobe \}\]/);
   assert.match(versoSrc, /delay: ATRASO_DA_SUBIDA, easing: Easing\.inOut\(Easing\.cubic\), useNativeDriver: true/);
   assert.match(versoSrc, /style=\{\[styles\.textoDoVerso, \{ opacity: v \}\]\}/);
-  assert.match(versoSrc, /setTimeout\(\(\) => tique\(\(n\) => n \+ 1\), falta \+ 8\)/);
+  assert.match(versoSrc, /const ativa = useLinhaQueSoa\(novas, inicioS, ate\);/);
+  assert.match(ler('src/hooks/useLinhaQueSoa.ts'), /setTimeout\(\(\) => tique\(\(n\) => n \+ 1\), falta \+ 8\)/, 'um prazo só, até à linha seguinte');
   assert.match(versoSrc, /if \(novas\.length\) guardadas\.current = novas;/, 'ao acabar, apaga-se em vez de sumir');
   assert.match(ecra, /verso: \{ flex: 1,/, 'a letra fica com o espaço que sobra');
   // Sem letra, o nome vai para o meio, a deslizar.
