@@ -29,7 +29,7 @@ caso('o Social, as cópias do perfil e a Home só se limpam ao trocar de conta',
   for (const nao of ['iniciarSocial', 'limparCachePerfil', 'limparPerfisPublicos', 'esquecerCapasAquecidas']) {
     assert.ok(!daRede.includes(nao), `${nao} não corre ao perder a rede`);
   }
-  assert.match(app, /const pararCopia = iniciarCopiaDaHome\(userId\);\n\s+return \(\) => \{pararCopia\(\);useRecomendacoes\.getState\(\)\.limpar\(\);useMisturaDoDia\.getState\(\)\.limpar\(\);\};\n\s+\}, \[userId\]\);/);
+  assert.match(app, /const pararCopia = iniciarCopiaDaHome\(userId\);\n[\s\S]{0,120}const pararAprender = iniciarAprenderComAHome\(userId\);\n\s+return \(\) => \{pararCopia\(\);pararAprender\(\);useRecomendacoes\.getState\(\)\.limpar\(\);useMisturaDoDia\.getState\(\)\.limpar\(\);\};\n\s+\}, \[userId\]\);/);
 });
 caso('ao voltar a rede o Social relê', () => {
   assert.match(app, /if \(!estavaSemRede\.current \|\| !userId\) return;\n\s+estavaSemRede\.current = false;\n\s+void useSocial\.getState\(\)\.refresh\(\);/);
@@ -92,16 +92,19 @@ caso('a Home: a cópia entra sem mexer no estado, para a rede a substituir', () 
   assert.match(copia, /if \(rawShelves\[nome\] === undefined && Array\.isArray\(c\[nome\]\)\)/);
   assert.match(copia, /const misturasDaCopia = !useRecomendacoes\.getState\(\)\.misturasProntas/);
 });
-caso('os Rare finds são do dia: não se refazem a cada arranque', () => {
+caso('o New to you (os Rare finds) sai do monte do aparelho: o lote do dia, outro a refrescar', () => {
   const r = ler('src/state/recomendacoes.ts');
-  // O carregar espera pela cópia antes de decidir, e só vai à rede sem a lista de hoje.
-  assert.match(r, /publicar\(copiaLida\.then\(\(\) => \{\n\s+const hoje = diaDe\(\);\n\s+if \(!forcar && rarosDeHoje\?\.dia === hoje\) return rarosDeHoje\.faixas;/);
-  assert.match(r, /if \(atual === geracao && faixas\.length > 0\) rarosDeHoje = \{ dia: hoje, faixas \};/);
+  // O carregar espera pela cópia; o lote sai do monte sem rede, e a rede só enche o monte.
+  assert.match(r, /copiaLida\.then\(\(\) => \{\n\s+if \(atual !== geracao\) return;\n\s+const lote = loteDoMonte\(forcar\);/);
+  assert.match(r, /if \(!forcar && monte\.diaDoLote === hoje && monte\.lote\.length\)/, 'o mesmo lote durante o dia');
+  assert.match(r, /void encherOMonte\(lib, atual\)/, 'a rede não segura a página nem o refrescar');
   assert.match(r, /copiaLida = \(async \(\) => \{/);
-  assert.match(r, /if \(!rarosDeHoje && c\.diaDosRaros === diaDe\(\) && Array\.isArray\(c\.nuncaLancado\) && c\.nuncaLancado\.length > 0\)/);
-  assert.match(r, /if \(rarosDeHoje && rawShelves\.nuncaLancado === rarosDeHoje\.faixas\) copia\.diaDosRaros = rarosDeHoje\.dia;/);
-  // Trocar de conta esquece-os.
-  assert.match(r, /emCurso = null;\n\s+rarosDeHoje = null;/);
+  assert.match(r, /if \(!monte\.faixas\.length\) monte = monteDaCopia\(c\);/);
+  assert.match(r, /if \(monte\.faixas\.length\) copia\.monteDosRaros = monte;/);
+  // O refrescar a meio de uma carga passa já ao lote seguinte.
+  assert.match(r, /if \(emCurso\) \{\n\s+if \(forcar\) \{ voltasDeRefresco\+\+; rodarONovoParaTi\(\); \}\n\s+return emCurso;/);
+  // Trocar de conta esquece-o.
+  assert.match(r, /emCurso = null;\n\s+monte = MONTE_VAZIO;/);
   // Uma prateleira que não chegou com a carga acabada não fica em "Still loading…".
   assert.match(ler('src/screens/SearchScreen.tsx'), /if \(\(chegou \|\| recs\.estado === 'pronto'\) && data\.length === 0\) return null;/);
 });

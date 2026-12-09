@@ -47,6 +47,8 @@ import type { AncoraDoDia } from '../lib/misturaDoDia';
 import { generosDeTopo, generosDosArtistas, pesarPorGenero } from '../lib/pesosPorGenero';
 import { chaveDoGenero } from '../lib/generos';
 import type { Track } from '../types';
+import { escutasComAprendidos } from '../lib/novoParaTi';
+import { aceitesDaHome } from '../state/aceitesDaHome';
 
 /**
  * Candidatas para descobrir: música que o utilizador **não tem**, escolhida por
@@ -612,7 +614,11 @@ export async function descobrirNovas(
   // salvou uma vez; o histórico diz o que ele põe a tocar, que é a pergunta.
   // Sem isto, sessenta faixas guardadas há um ano pesavam o mesmo que o
   // artista que ele anda a ouvir todos os dias.
-  const { escutas, externos } = await lerPerfilDeRecomendacoes();
+  const perfil = await lerPerfilDeRecomendacoes();
+  // O que se guardou da Home pesa (9/12, o João: "a app deve aprender com o que eu
+  // seleciono no home"): os artistas dessas músicas sobem nas âncoras. Só aqui (o
+  // Discover daily, o Discover e a Daily mix), e não no perfil, que o Smart Shuffle lê.
+  const { escutas, externos } = escutasComAprendidos(perfil.escutas, perfil.externos, aceitesDaHome());
   return candidatasParaDescoberta(contexto, new Set(), jaSugeridas, limite, alvos, escutas, undefined, externos)
     .catch(() => [] as Track[]);
 }

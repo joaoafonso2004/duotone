@@ -36,7 +36,7 @@ export const SECOES_DA_HOME: readonly SecaoDaHome[] = [
 ];
 export const NOMES_DAS_SECOES: Record<SecaoDaHome, string> = {
   voltar: 'Jump back in', misturaDoDia: 'Daily mix', lancamentos: 'New releases', descobrir: 'Discover daily',
-  raros: 'Rare finds', estilos: 'Your styles', radios: 'Radio', generos: 'Your genres', decadas: 'Decades',
+  raros: 'New to you', estilos: 'Your styles', radios: 'Radio', generos: 'Your genres', decadas: 'Decades',
   playlists: 'Playlists', amigos: "Your friends' favourites", ouvirDeNovo: 'Listen again',
   maisTocadas: 'Heavy rotation', esquecidas: 'Forgotten favourites',
 };

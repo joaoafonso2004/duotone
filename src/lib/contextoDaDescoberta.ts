@@ -162,7 +162,7 @@ export function notaDaPrateleira(nome: RecommendationShelf): string {
     // Curtas: no iPhone a nota cabe numa linha por baixo do título, e no PC vai
     // ao lado dele.
     case 'descobrir': return 'new to you, from what you listen to · a new set every day';
-    case 'nuncaLancado': return 'unreleased songs from your artists';
+    case 'nuncaLancado': return 'unreleased songs from your artists · new every day';
     case 'amigos': return 'popular with your Duotone friends';
     case 'ouvirDeNovo': return 'played recently';
     case 'flow': return 'based on your listening';

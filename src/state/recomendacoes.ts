@@ -24,6 +24,9 @@ import { misturasPorGenero } from '../lib/generos';
 import { anoDaFaixa, encherDoPartilhado, generoDaFaixa } from './catalogoDeFaixas';
 import { espacadasPorArtista, misturarPorFamiliaridade } from '../lib/contextoDaDescoberta';
 import { diaDe } from '../lib/misturaDoDia';
+import {
+  ENCHER_ABAIXO_DE, juntarAoMonte, limparMostradas, marcarMostradas, porMostrar, POR_LOTE, proximoLote, type Mostradas,
+} from '../lib/novoParaTi';
 
 // Os pesos por género nas descobertas (7/12, D3): o género vem do catálogo, que a descoberta não importa.
 registarGeneroDaFaixa(generoDaFaixa);
@@ -134,14 +137,100 @@ let rawShelves:Partial<Record<'descobrir'|'nuncaLancado'|'amigos'|'ouvirDeNovo'|
 let rawMixes:Mistura[]=[];
 
 /**
- * Os Rare finds são do DIA (8/12, o João: "odeio quando abro a app e não está tudo
- * já pronto"). São a prateleira mais lenta (as folhas dos trackers e uma pesquisa
- * por faixa): refeitos a cada arranque, chegavam segundos depois das outras e
- * trocavam por baixo de quem já os via. Como o Discover daily, a lista de hoje fica
- * no aparelho, na cópia da Home, e só se refaz no dia seguinte ou no refrescar.
- * Uma lista vazia não se fixa: seria fixar o silêncio durante um dia.
+ * O New to you (os Rare finds até 9/12) sai de um MONTE do aparelho (9/12, o João:
+ * "está a mesma musica lá desde que apareceu essa aba"; as contas em
+ * `lib/novoParaTi.ts`). A prateleira mostra um lote: o mesmo durante o dia (8/12,
+ * "odeio quando abro a app e não está tudo já pronto"), o seguinte no dia seguinte
+ * e a cada refrescar, sem esperar pela rede. A rede só volta a encher o monte
+ * quando há poucas por mostrar, e não segura nem o lote nem o refrescar.
+ * Vive na cópia da Home (`monteDosRaros`).
  */
-let rarosDeHoje: { dia: number; faixas: Track[] } | null = null;
+type MonteDosRaros = {
+  faixas: Track[];
+  /** As músicas (artista e título da folha) que já entraram no monte: não se voltam a procurar. */
+  musicas: string[];
+  mostradas: Mostradas;
+  /** O lote à vista, e de que dia é. */
+  lote: string[];
+  diaDoLote: number;
+  /** Quantas vezes se encheu: roda os artistas e a semente das faixas. */
+  volta: number;
+};
+const MONTE_VAZIO: MonteDosRaros = { faixas: [], musicas: [], mostradas: {}, lote: [], diaDoLote: -1, volta: 0 };
+let monte: MonteDosRaros = MONTE_VAZIO;
+let aEncher: Promise<boolean> | null = null;
+/** As músicas lembradas para não se voltar a procurar: chega para muitos meses. */
+const MUSICAS_LEMBRADAS = 400;
+
+/** Uma faixa do monte ainda é novidade? (Entretanto pode ter sido guardada ou ocultada.) */
+const aindaNova = (t: Track) => !libraryKeys.has(trackKey(t)) && filterSuggestions([t]).length > 0;
+
+/**
+ * O lote para mostrar: o de hoje se já houver (e ainda tiver que mostrar), senão o
+ * seguinte do monte, marcado como mostrado. `forcar` (o refrescar) passa sempre ao seguinte.
+ */
+function loteDoMonte(forcar: boolean): Track[] {
+  const hoje = diaDe();
+  const agora = Date.now();
+  if (!forcar && monte.diaDoLote === hoje && monte.lote.length) {
+    const porChave = new Map(monte.faixas.map((t) => [trackKey(t), t]));
+    const deHoje = monte.lote.map((k) => porChave.get(k)).filter((t): t is Track => !!t && aindaNova(t));
+    if (deHoje.length >= Math.min(POR_LOTE / 2, monte.lote.length)) return deHoje;
+  }
+  const lote = proximoLote(monte.faixas, monte.mostradas, agora, trackKey, aindaNova);
+  monte = {
+    ...monte,
+    lote: lote.map(trackKey),
+    diaDoLote: hoje,
+    mostradas: marcarMostradas(limparMostradas(monte.mostradas, agora), lote, agora, trackKey),
+  };
+  return lote;
+}
+
+/**
+ * Enche o monte pela rede, se faltar o que mostrar (ou se o lote à vista ficou curto).
+ * Os artistas rodam a cada enchida, e o que já entrou não se volta a procurar.
+ * Devolve `true` se trouxe alguma.
+ */
+function encherOMonte(lib: readonly Track[], atual: number): Promise<boolean> {
+  if (aEncher) return aEncher;
+  const agora = Date.now();
+  if (porMostrar(monte.faixas, monte.mostradas, agora, trackKey, aindaNova) >= ENCHER_ABAIXO_DE) return Promise.resolve(false);
+  const achadas: string[] = [];
+  aEncher = nuncaLancadas(POR_LOTE + 6, lib,
+    useRecommendationFeedback.getState().items.filter((p) => p.kind === 'track'),
+    { volta: monte.volta, evitarMusicas: new Set(monte.musicas), aoAchar: (_t, musica) => { achadas.push(musica); } })
+    .then((faixas) => {
+      if (atual !== geracao) return false;
+      monte = {
+        ...monte,
+        faixas: juntarAoMonte(monte.faixas, faixas, trackKey),
+        musicas: [...monte.musicas, ...achadas].slice(-MUSICAS_LEMBRADAS),
+        volta: monte.volta + 1,
+      };
+      return faixas.length > 0;
+    })
+    .catch(() => false)
+    .finally(() => { aEncher = null; });
+  return aEncher;
+}
+
+/** Mostra o lote no ecrã (pelas regras das outras prateleiras). */
+function mostrarLote(lote: Track[]): void {
+  rawShelves.nuncaLancado = lote;
+  useRecomendacoes.setState(arrumarPrateleiras());
+}
+
+/**
+ * O refrescar a meio de uma carga (9/12, "o refresh da home também não faz nada"):
+ * a carga que corria era devolvida tal e qual, e nada mudava. O New to you passa já
+ * ao lote seguinte, que está no aparelho.
+ */
+function rodarONovoParaTi(): void {
+  if (!monte.faixas.length) return;
+  const lote = loteDoMonte(true);
+  if (lote.length) mostrarLote(lote);
+}
 /** A leitura da cópia da Home: o `carregar` espera por ela antes de decidir os Rare finds. */
 let copiaLida: Promise<void> = Promise.resolve();
 
@@ -222,7 +311,8 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
     rawMixes=[];
     libraryKeys=new Set();
     emCurso = null;
-    rarosDeHoje = null;
+    monte = MONTE_VAZIO;
+    aEncher = null;
     // Trocar de conta recomeça também as voltas: são um estado da sessão de
     // quem estava a usar a app, e não da app.
     voltasDeRefresco = 0;
@@ -230,7 +320,10 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
   },
 
   carregar: async (forcar = false) => {
-    if (emCurso) return emCurso;
+    if (emCurso) {
+      if (forcar) { voltasDeRefresco++; rodarONovoParaTi(); }
+      return emCurso;
+    }
     if (!forcar && get().estado === 'pronto') return;
     const atual = geracao;
 
@@ -430,18 +523,25 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
         // As ocultadas entram também aqui, e não só no `filterSuggestions`:
         // esse tira o upload exato, e aqui sai também outra versão da mesma
         // música -- é o que o "New to you" promete.
-        // Os de hoje, se já os houver (ver `rarosDeHoje`): só se pede à rede
-        // no primeiro arranque do dia e no refrescar.
-        publicar(copiaLida.then(() => {
-          const hoje = diaDe();
-          if (!forcar && rarosDeHoje?.dia === hoje) return rarosDeHoje.faixas;
-          return nuncaLancadas(POR_PRATELEIRA, lib,
-            useRecommendationFeedback.getState().items.filter((p) => p.kind === 'track'))
-            .then((faixas) => {
-              if (atual === geracao && faixas.length > 0) rarosDeHoje = { dia: hoje, faixas };
-              return faixas;
-            });
-        }), (nuncaLancado) => ({ nuncaLancado })),
+        // O lote sai do monte já (ver `monteDosRaros`); a rede só enche o monte, e
+        // fora do `trabalho`: nem a página nem o refrescar esperam por ela. Se o
+        // lote à vista era curto (o monte vazio do primeiro dia), refaz-se quando
+        // ela chega; se não, as novas ficam para o lote seguinte.
+        copiaLida.then(() => {
+          if (atual !== geracao) return;
+          const lote = loteDoMonte(forcar);
+          // Um monte vazio (o primeiro dia) deixa o esqueleto à espera da rede.
+          if (lote.length) mostrarLote(lote);
+          void encherOMonte(lib, atual).then((trouxe) => {
+            if (atual !== geracao) return;
+            const curto = (rawShelves.nuncaLancado?.length ?? 0) < POR_LOTE;
+            if (trouxe && curto) mostrarLote(loteDoMonte(true));
+            // Sem nada, a prateleira sai (em vez de um esqueleto que não espera por nada).
+            else if (rawShelves.nuncaLancado === undefined) mostrarLote([]);
+            // O monte cresceu: a cópia guarda-se no próximo aviso da store.
+            else if (trouxe) useRecomendacoes.setState({});
+          });
+        }).catch(() => {}),
       ])).catch(() => {}),
     ])).then(() => {
       if (atual !== geracao) return;
@@ -509,6 +609,30 @@ export function refreshSuggestionPreferences():void {
  */
 const COPIA_DA_HOME = (userId: string) => `duotone:home:${userId}`;
 
+/**
+ * O monte que vem da cópia. Uma cópia de antes do monte (os Rare finds de um dia)
+ * semeia-o com essa lista, já como mostrada: são as que o João via todos os dias,
+ * e vão para o fim da fila.
+ */
+function monteDaCopia(c: Record<string, unknown>): MonteDosRaros {
+  const agora = Date.now();
+  const m = c.monteDosRaros as Partial<MonteDosRaros> | undefined;
+  const lista = (v: unknown) => (Array.isArray(v) ? v.filter((t) => t && typeof t === 'object' && typeof (t as Track).sourceId === 'string') as Track[] : []);
+  if (m && typeof m === 'object' && Array.isArray(m.faixas)) {
+    return {
+      faixas: lista(m.faixas),
+      musicas: Array.isArray(m.musicas) ? m.musicas.filter((x): x is string => typeof x === 'string').slice(-MUSICAS_LEMBRADAS) : [],
+      mostradas: limparMostradas(m.mostradas, agora),
+      lote: Array.isArray(m.lote) ? m.lote.filter((x): x is string => typeof x === 'string') : [],
+      diaDoLote: typeof m.diaDoLote === 'number' ? m.diaDoLote : -1,
+      volta: typeof m.volta === 'number' && Number.isFinite(m.volta) ? m.volta : 0,
+    };
+  }
+  const antigos = lista(c.nuncaLancado);
+  if (!antigos.length) return MONTE_VAZIO;
+  return { ...MONTE_VAZIO, faixas: antigos, mostradas: marcarMostradas({}, antigos, agora, trackKey), volta: 1 };
+}
+
 export function iniciarCopiaDaHome(userId: string): () => void {
   let vivo = true;
   const atual = geracao;
@@ -519,9 +643,7 @@ export function iniciarCopiaDaHome(userId: string): () => void {
       if (!vivo || !texto || atual !== geracao) return;
       const c = JSON.parse(texto);
       if (!c || typeof c !== 'object') return;
-      if (!rarosDeHoje && c.diaDosRaros === diaDe() && Array.isArray(c.nuncaLancado) && c.nuncaLancado.length > 0) {
-        rarosDeHoje = { dia: c.diaDosRaros, faixas: c.nuncaLancado };
-      }
+      if (!monte.faixas.length) monte = monteDaCopia(c);
       let entrou = false;
       for (const nome of ORDEM_DAS_PRATELEIRAS) {
         if (rawShelves[nome] === undefined && Array.isArray(c[nome])) { rawShelves[nome] = c[nome]; entrou = true; }
@@ -544,8 +666,7 @@ export function iniciarCopiaDaHome(userId: string): () => void {
       if (!vivo) return;
       const copia: Record<string, unknown> = { misturas: rawMixes };
       for (const nome of ORDEM_DAS_PRATELEIRAS) if (rawShelves[nome]) copia[nome] = rawShelves[nome];
-      // O dia só vai com a lista que o tem: a de hoje é a mesma lista (o mesmo array).
-      if (rarosDeHoje && rawShelves.nuncaLancado === rarosDeHoje.faixas) copia.diaDosRaros = rarosDeHoje.dia;
+      if (monte.faixas.length) copia.monteDosRaros = monte;
       void import('@react-native-async-storage/async-storage')
         .then((m) => m.default.setItem(COPIA_DA_HOME(userId), JSON.stringify(copia)))
         .catch(() => { /* sem espaço: fica a da memória */ });

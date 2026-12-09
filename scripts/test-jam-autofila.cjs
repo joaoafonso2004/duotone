@@ -45,6 +45,8 @@ async function fixture() {
     './library': { getLibrary: async () => library, getLibraryKeys: async () => new Set() },
     '../lib/cacheDaBiblioteca': { lerFaixas: fn => fn() },
     './plays': {}, './listeningStats': { escutasNoAparelho: async () => null }, './perfilDeRecomendacoes': {},
+    // O que se aprende da Home (9/12): aqui, nada.
+    '../state/aceitesDaHome': { aceitesDaHome: () => [] },
     './afinidade': { paresDeArtistaEPlaylist: async () => ({ pares: [], faixas: [] }) },
     './catalogo': {
       vizinhancaConfirmada: async name => {

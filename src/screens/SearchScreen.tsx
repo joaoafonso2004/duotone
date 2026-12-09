@@ -50,7 +50,7 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { useSaved } from '../state/saved';
 import { EmptyState } from '../components/EmptyState';
 import { SkeletonDeFaixas, SkeletonDePrateleira } from '../components/Skeleton';
-import { FeitoParaHoje } from '../components/FeitoParaHoje';
+import { FeitoParaHoje, LADO_DE_HOJE } from '../components/FeitoParaHoje';
 import { FichasDaHome, type FichaDaHome } from '../components/FichasDaHome';
 import { AmigosNaHome } from '../components/AmigosNaHome';
 import { BotaoDoRefrao } from '../components/BotaoDoRefrao';
@@ -108,12 +108,20 @@ function paginasDe<T>(lista: readonly T[], n: number): T[][] {
   return saida;
 }
 
-/** A Home A (8/12): o que sobe para a primeira linha e o Jump back in, fora da lista de baixo. */
-const NA_PRIMEIRA_LINHA = new Set<SecaoDaHome>(['voltar', 'misturaDoDia', 'descobrir', 'lancamentos']);
+/**
+ * Fora da lista de baixo (9/12, o João: "Nao quero o made for you today no topo, quero
+ * o made for you no lugar do rare finds e o que vai ficar no topo vai ser: New to you
+ * em que tem musicas novas e que vai trocando"): o New to you no topo, o Jump back in,
+ * e o Made for you (a Daily mix, o Discover daily e os lançamentos) onde estavam os
+ * Rare finds. O resto fica pela ordem do Customise.
+ */
+const NA_PRIMEIRA_LINHA = new Set<SecaoDaHome>(['raros', 'voltar', 'misturaDoDia', 'descobrir', 'lancamentos']);
 /** A ficha Mixes: as misturas (a Daily mix e o Discover daily vão na primeira linha). */
 const DAS_MISTURAS = new Set<SecaoDaHome>(['estilos', 'radios', 'generos', 'decadas', 'playlists']);
-/** A ficha New: os lançamentos dos teus artistas (a prateleira inteira) e os Rare finds. */
-const DO_NOVO = new Set<SecaoDaHome>(['lancamentos', 'raros']);
+/** A ficha New: o New to you (em cima, como no All) e os lançamentos dos teus artistas (a prateleira inteira). */
+const DO_NOVO = new Set<SecaoDaHome>(['lancamentos']);
+/** O mais que o puxar para atualizar fica à vista: o resto das prateleiras chega depois. */
+const PUXAR_ATE_MS = 1200;
 /** Os atalhos do Jump back in na Home A: quatro, duas linhas. */
 const ATALHOS_NA_HOME = 4;
 
@@ -666,9 +674,14 @@ export function SearchScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listaAVista, rolagem]);
   // Puxar a Home refaz as prateleiras (o mesmo que o botão de refrescar) e
-  // relê quem está online.
+  // relê quem está online. O spinner não espera pelas descobertas (9/12, o João: o
+  // refresh "demora demasiado tempo"): cada uma é uma pesquisa, e entram quando
+  // chegam. O New to you troca já, do monte do aparelho.
   const puxar = usePuxarParaAtualizar(
-    () => Promise.all([recs.carregar(true), useSocial.getState().refresh()]),
+    () => Promise.race([
+      Promise.all([recs.carregar(true), useSocial.getState().refresh()]),
+      new Promise<void>((r) => setTimeout(r, PUXAR_ATE_MS)),
+    ]),
     cab.espaco,
   );
 
@@ -744,7 +757,9 @@ export function SearchScreen() {
       // saiu); esta vai para dentro: o que os artistas dele nunca lançaram (ver
       // api/naoLancado.ts). "New to you" é uma promessa que ele cumpre: nada
       // guardado, ouvido há pouco ou ocultado, em versão nenhuma.
-      case 'raros': return renderRecommendationSection('nuncaLancado', 'Rare finds', nuncaLancado, jaChegou('nuncaLancado'), { largura: 150, selo: 'New to you' });
+      // O New to you (os Rare finds até 9/12): um lote de um monte do aparelho, outro
+      // a cada dia e a cada refrescar (`state/recomendacoes.ts`, `lib/novoParaTi.ts`).
+      case 'raros': return renderRecommendationSection('nuncaLancado', 'New to you', nuncaLancado, jaChegou('nuncaLancado'), { largura: LADO_DE_HOJE });
       // As playlists que a app monta: três prateleiras da MESMA forma, e a
       // diferença está toda no título (Your styles: artistas teus que partilham
       // vizinhos; Radio: três faixas novas por cada tua; Playlists: a tua
@@ -940,8 +955,9 @@ export function SearchScreen() {
               {/* Os amigos a ouvir (8/12, a H1 "A cara na capa"): uma linha com um
                   amigo de cada vez, só no All e só quando alguém está a ouvir. */}
               {ficha === 'tudo' ? <AmigosNaHome aVista={!modoPesquisa} /> : null}
-              {ficha === 'tudo' || ficha === 'misturas' ? <FeitoParaHoje mostrar={oQueHoje} /> : null}
+              {(ficha === 'tudo' || ficha === 'novo') && secoesDaHome.includes('raros') ? blocoDaHome('raros') : null}
               {ficha === 'tudo' && secoesDaHome.includes('voltar') ? blocoDaHome('voltar') : null}
+              {ficha === 'tudo' || ficha === 'misturas' ? <FeitoParaHoje mostrar={oQueHoje} /> : null}
               {/* A grelha de atalhos, a cabeca da pagina.
                   ------------------------------------------------------------
                   Sao os mesmos mixes que estao nas prateleiras la em baixo, e a

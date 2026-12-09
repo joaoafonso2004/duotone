@@ -70,6 +70,7 @@ import { descarregadorNativo } from './modules/duotone-download';
 import { useTheme } from './src/state/theme';
 import { useAcompanharCapa } from './src/hooks/useAcompanharCapa';
 import { iniciarCopiaDaHome, useRecomendacoes } from './src/state/recomendacoes';
+import { iniciarAprenderComAHome } from './src/state/aprenderComAHome';
 import { useMisturaDoDia } from './src/state/misturaDoDia';
 import { usePlaylists } from './src/state/playlists';
 import { iniciarPresenca } from './src/lib/presenceSync';
@@ -292,7 +293,9 @@ export default function App() {
   useEffect(() => {
     if (!userId) return;
     const pararCopia = iniciarCopiaDaHome(userId);
-    return () => {pararCopia();useRecomendacoes.getState().limpar();useMisturaDoDia.getState().limpar();};
+    // O que se guarda da Home ensina as descobertas e o New to you (9/12).
+    const pararAprender = iniciarAprenderComAHome(userId);
+    return () => {pararCopia();pararAprender();useRecomendacoes.getState().limpar();useMisturaDoDia.getState().limpar();};
   }, [userId]);
 
   /**

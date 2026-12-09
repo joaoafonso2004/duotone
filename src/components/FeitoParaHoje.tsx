@@ -42,7 +42,8 @@ function artistasDe(faixas: readonly Track[]): string {
 }
 
 /**
- * "Made for you today" (8/12, a Home A de `docs/home-direta-maquete.html`): a
+ * "Made for you" (9/12: saiu do topo para o lugar dos Rare finds, e o topo é o New to
+ * you; era o "Made for you today" da Home A de `docs/home-direta-maquete.html`, 8/12): a
  * primeira linha da Home são capas grandes para tocar, como no Spotify. A Daily
  * mix (a cópia do aparelho entra logo ao abrir), o Discover daily como uma mistura,
  * e os lançamentos novos dos teus artistas. Antes era a pesquisa, os amigos online,
@@ -75,7 +76,7 @@ export function FeitoParaHoje({ mostrar }: { mostrar: OQueHoje }) {
 
   return (
     <View style={styles.seccao}>
-      <Text accessibilityRole="header" maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.titulo}>Made for you today</Text>
+      <Text accessibilityRole="header" maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.titulo}>Made for you</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fila}>
         {temDia ? (
           <Cartao
@@ -88,7 +89,7 @@ export function FeitoParaHoje({ mostrar }: { mostrar: OQueHoje }) {
         ) : null}
         {temDescobrir ? (
           <Cartao
-            rotulo="Mix" nome="Discover daily" legenda="New to you"
+            rotulo="Mix" nome="Discover daily" legenda="New every day"
             capas={capasDescobrir}
             noRef={(v) => { quadrados.set('descobrir', v); }}
             aoTocar={() => abrirMistura('descobrir', capasDescobrir, 'Discover daily', { tipo: 'prateleira', nome: 'descobrir' })}

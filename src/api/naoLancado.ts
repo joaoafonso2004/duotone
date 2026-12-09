@@ -7,6 +7,8 @@ import { ABAS_CURADAS, faixasDoArtista, trackerDoArtista } from './trackers';
 import { procurarNoYouTube } from './descoberta';
 import { getFaixasComecadas, getProfileRecentlyPlayed, getTopArtists } from './plays';
 import type { Track } from '../types';
+import { artistasAprendidos, artistasParaEncher, baralharComSemente } from '../lib/novoParaTi';
+import { aceitesDaHome } from '../state/aceitesDaHome';
 
 /**
  * "Nunca lançado": a prateleira do segundo catálogo, já pronta a tocar.
@@ -128,8 +130,18 @@ export async function nuncaLancadas(
   biblioteca: readonly Track[],
   /** As ocultadas nas sugestões ("não recomendar esta"): `source:sourceId` e o título. */
   ocultadas: readonly { key: string; label: string }[] = [],
+  /**
+   * O New to you (9/12, `lib/novoParaTi.ts`): `volta` roda os artistas e baralha as
+   * faixas de cada um (eram sempre os mesmos três e as primeiras dez da folha);
+   * `evitarMusicas` são as que já estão no monte, para não se procurarem outra vez;
+   * `aoAchar` recebe a música (artista e título da folha) de cada faixa que entra.
+   */
+  opcoes: { volta?: number; evitarMusicas?: ReadonlySet<string>; aoAchar?: (t: Track, musica: string) => void } = {},
 ): Promise<Track[]> {
-  const nomes = await artistasDeInteresse(biblioteca);
+  const { volta = 0, evitarMusicas, aoAchar } = opcoes;
+  // Os artistas que se aprenderam da Home vão primeiro (as músicas deles que se guardaram).
+  const nomes = artistasParaEncher(await artistasDeInteresse(biblioteca),
+    artistasAprendidos(aceitesDaHome()).map((a) => a.nome), volta, ARTISTAS, chaveDeArtista);
   if (nomes.length === 0) return [];
 
   // Sem histórico (sem rede, conta nova) segue-se com o resto: um crivo mais
@@ -153,7 +165,11 @@ export async function nuncaLancadas(
   const porArtista: { artista: string; faixas: FaixaDoTracker[] }[] = [];
   for (const nome of nomes) {
     if (porArtista.length >= ARTISTAS) break;
-    const faixas = await faltamDeste(nome, conhecidas);
+    const alvo = chaveDeArtista(nome) ?? '';
+    const faltam = (await faltamDeste(nome, conhecidas))
+      .filter((f) => !evitarMusicas?.has(chaveDaMusica(alvo, f.titulo)));
+    // Baralhadas pela volta, e não pela ordem da folha: eram sempre as primeiras dez.
+    const faixas = baralharComSemente(faltam, volta * 7919 + alvo.length);
     if (faixas.length > 0) porArtista.push({ artista: nome, faixas: faixas.slice(0, POR_ARTISTA) });
   }
   if (porArtista.length === 0) return [];
@@ -181,7 +197,8 @@ export async function nuncaLancadas(
       // A música pelo título da FOLHA, que é limpo; o do YouTube traz o canal,
       // "(unreleased)" e o resto do caos.
       const { artista, faixa } = lote[n];
-      if (passa(`${t.source}:${t.sourceId}`, chaveDaMusica(chaveDeArtista(artista) ?? '', faixa.titulo))) saida.push(t);
+      const musica = chaveDaMusica(chaveDeArtista(artista) ?? '', faixa.titulo);
+      if (passa(`${t.source}:${t.sourceId}`, musica)) { saida.push(t); aoAchar?.(t, musica); }
     });
   }
   return saida;

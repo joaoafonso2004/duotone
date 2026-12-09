@@ -2799,6 +2799,7 @@ export const FR: Readonly<Record<string, string>> = {
   "The artwork pulses with the beat once Duotone knows it, and stays still with Reduce Motion.": "La pochette pulse au rythme dès que Duotone le connaît, et reste immobile avec Réduire les animations.",
   // A Home A, o Discover e a Library (8/12).
   "Made for you today": "Fait pour vous aujourd'hui",
+  "unreleased songs from your artists · new every day": "titres inédits de vos artistes · nouveaux chaque jour",
   "Mixes": "Mix",
   "Discover": "Découvrir",
   "For you": "Pour vous",
