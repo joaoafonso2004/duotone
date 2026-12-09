@@ -101,6 +101,7 @@ import { instalarSaudeDaApp } from './src/state/saudeDaApp';
 import { ligarMedicoes } from './src/state/medicoes';
 import { ligarTempoAteAoSom } from './src/state/tempoAteAoSom';
 import { instalarEscolhaDoCodec } from './src/state/saudeDoOpus';
+import { instalarReproducoesGuardadas } from './src/state/reproducoesGuardadas';
 import { vigiarOLeitor } from './src/state/vigiaDoLeitor';
 import { iniciarMedidorDoFolego } from './src/state/folego';
 import { iniciarEnergiaEmSegundoPlano } from './src/state/energiaEmSegundoPlano';
@@ -127,6 +128,8 @@ if (Platform.OS !== 'web') iniciarEnergiaEmSegundoPlano();
 // Quem decide se o iPhone pede Opus ou AAC (lib/codecDeAudio.ts). Até ler o
 // disco, AAC.
 void instalarEscolhaDoCodec();
+// As reproduções de cada música que este aparelho já leu (9/12), para o About.
+void instalarReproducoesGuardadas();
 // O que muda na loja do leitor, para a secção "speed" do relatório.
 vigiarOLeitor();
 // Modo offline (docs/PLANO-OFFLINE-SOCIAL-DESCOBERTA-PC.md, entrega 1): as

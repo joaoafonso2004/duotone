@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { getLibrary } from '../api/library';
 import { agruparPorArtista, chaveDeArtista, displayArtist } from '../lib/artistName';
 import { faixasEmCache, lerFaixas } from '../lib/cacheDaBiblioteca';
 import { contagensNoAparelho } from '../lib/playCounts';
+import { ouvirReproducoes, reproducoesDaFaixa } from '../lib/reproducoesDasFaixas';
 import { sobreAFaixa, sobreOArtista, type Contagem, type MaisOuvida } from '../lib/sobreAMusica';
 import { useArtistasFavoritos } from '../state/artistasFavoritos';
 import { anoDaFaixa, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
@@ -55,6 +56,10 @@ export function useSobreAMusica(faixa: Track | null) {
 
   const favoritos = useArtistasFavoritos((s) => s.chaves);
   const refraoS = usePontoNaBarra(faixa, true);
+  // As vezes que se ouviu (9/12): só o que as respostas já trouxeram, sem pedir
+  // nada (lib/reproducoesDasFaixas.ts). Pode chegar depois de a folha abrir.
+  const idDoVideo = faixa?.source === 'youtube' ? faixa.sourceId : null;
+  const reproducoes = useSyncExternalStore(ouvirReproducoes, () => reproducoesDaFaixa(idDoVideo));
 
   return {
     nome, chave, foto,
@@ -65,5 +70,6 @@ export function useSobreAMusica(faixa: Track | null) {
     ano, lancamento,
     favorito: !!chave && favoritos.has(chave),
     refraoS,
+    reproducoes,
   };
 }

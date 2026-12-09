@@ -1280,7 +1280,7 @@ type ContextoDaLinha = {
   aoMenu: (e: any, track: Track, escolhida: boolean) => void;
 };
 
-export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = false, nasPlaylists = EMPTY_KEYS, plain = false, listKey, contexto, ordenacao, colunaDoArtista = true, caraDaLinha, larguraDaCara = 34, divisoria, reordenar, saltoParaAtual = false, removerVarias = null, saoGostadas = false }: {
+export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = false, nasPlaylists = EMPTY_KEYS, plain = false, listKey, contexto, ordenacao, colunaDoArtista = true, caraDaLinha, larguraDaCara = 34, rotuloDaCara, divisoria, reordenar, saltoParaAtual = false, removerVarias = null, saoGostadas = false }: {
   tracks: Track[]; onPlay: (track: Track, discoveryContext?: DiscoveryContext) => void; onMore?: (track: Track, discoveryContext?: DiscoveryContext) => void; empty?: ReactNode;
   /** Marcar as que já estão na biblioteca. Só em listas que misturam
    * guardadas e não guardadas (pesquisa) — na tabela de Songs seria um
@@ -1305,6 +1305,8 @@ export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = fal
   caraDaLinha?: (track: Track) => ReactNode;
   /** A largura da coluna do `caraDaLinha`: 34 para as caras das colaborativas; mais para um texto (as reproduções, 11/10). */
   larguraDaCara?: number;
+  /** O título dessa coluna no cabeçalho ("Plays" num álbum, 9/12); sem ele fica em branco. */
+  rotuloDaCara?: string;
   /**
    * Uma linha a separar dois grupos (23/10): antes da faixa `antesDe` (as tuas
    * e as outras de um artista). A numeração continua.
@@ -1462,7 +1464,9 @@ export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = fal
       <Text numberOfLines={1} style={[ui.colHead, { width: 40, textAlign: 'center' }]}>#</Text>
       <CabecaDeColuna rotulo="Title" estilo={[ui.colunaDoTitulo, { paddingLeft: ESP.sm }]} ativa={ordenacao?.modo === 'title'} aoOrdenar={ordenarPor('title')} />
       {comArtista && <CabecaDeColuna rotulo="Artist" estilo={ui.colunaDoArtista} ativa={ordenacao?.modo === 'artist'} aoOrdenar={ordenarPor('artist')} />}
-      {caraDaLinha && <View style={{ width: larguraDaCara }} />}
+      {caraDaLinha && (rotuloDaCara
+        ? <Text numberOfLines={1} style={[ui.colHead, { width: larguraDaCara, textAlign: 'right', paddingRight: ESP.md }]}>{rotuloDaCara}</Text>
+        : <View style={{ width: larguraDaCara }} />)}
       {showTime && <CabecaDeColuna rotulo="Duration" estilo={{ width: LARGURA_DURACAO, paddingHorizontal: ESP.sm }} alinhar="right" ativa={ordenacao?.modo === 'duration'} aoOrdenar={ordenarPor('duration')} />}
       <View style={{ width: 42 }} />
     </View>

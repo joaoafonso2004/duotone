@@ -5,6 +5,7 @@ import {
 } from '../lib/albunsDoArtista';
 import type { Track } from '../types';
 import { INFO_VAZIA, infoDasMusicas, lerReproducoes, type InfoDasMusicas } from '../lib/ordemDoArtista';
+import { anotarReproducoes } from '../lib/reproducoesDasFaixas';
 import type { YtRecommendedPlaylist } from './youtube';
 import { lerNoYtMusic, pesquisarCancoesCru, pesquisarNoYtMusicCru } from './ytMusic';
 import { lerAlbunsDaPesquisa } from '../lib/pesquisaPorTipo';
@@ -135,6 +136,8 @@ async function procurar(nome: string, alvo: string, provas: Prova[], escolhido: 
   const albuns = lidos.map(paraLista);
   const recente = maisRecente(lidos);
   const cancoes = daLista.length ? daLista : topo;
+  // As reproduções de cada uma (9/12), para o About as mostrar também.
+  for (const c of cancoes) anotarReproducoes(c.videoId, lerReproducoes(c.reproducoes));
   return {
     albuns,
     maisRecente: recente ? albuns.find((a) => a.id === recente.id) ?? null : null,

@@ -425,6 +425,7 @@ const TESTES = [
   `${TS} scripts/test-mix-do-artista.ts`,
   `${TS} scripts/test-marcas-das-playlists.ts`,
   `${TS} scripts/test-ordem-do-artista.ts`,
+  `${TS} scripts/test-reproducoes-das-faixas.ts`,
   `${TS} scripts/test-aparencia.ts`,
   `${RESOLVER} scripts/test-previa-a-mexer.ts`,
   `${TS} scripts/test-customise-ao-vivo.ts`,

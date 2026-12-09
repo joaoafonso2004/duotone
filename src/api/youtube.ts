@@ -7,6 +7,7 @@ import type { Track, YtPlaylistItem } from '../types';
 import { eMix } from '../lib/mixDoYouTube';
 import { lerMixDoYouTube } from './youtubeMix';
 import { lerPlaylistPeloYtMusic } from './ytMusic';
+import { anotarReproducoes } from '../lib/reproducoesDasFaixas';
 
 const BASE = 'https://www.googleapis.com/youtube/v3';
 
@@ -247,7 +248,11 @@ export async function fetchYouTubePlaylistById(id: string): Promise<YtPlaylistIm
   // se escrever a 30/9 e vale um dia, por isso pedi-la era sempre um pedido sem
   // resposta, um por cada playlist ou álbum aberto.
   const cached = await cacheGet<YtPlaylistImport>(key, PLAYLIST_TTL, { memoria: true });
-  if (cached) return cached;
+  if (cached) {
+    // As reproduções de cada linha (9/12) também vêm da cópia: o álbum mostra-as.
+    for (const i of cached.items) anotarReproducoes(i.videoId, i.reproducoes);
+    return cached;
+  }
 
   // Pelo YouTube Music primeiro (30/9): grátis, e sem gastar a chave da Data
   // API, que é UMA para toda a gente. A Data API fica para quando ele falha, ou

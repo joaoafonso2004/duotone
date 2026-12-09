@@ -18,6 +18,7 @@ import { displayArtist, eListaDeUploads, extractArtist } from '../lib/artistName
 import { avisarErro, avisarFeito } from '../lib/avisoDeRemocao';
 import { FRASES_DOS_ALBUNS } from '../lib/albunsGuardados';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
+import { textoDasReproducoes } from '../lib/ordemDoArtista';
 import type { OrigemDaFila } from '../lib/origemDaFila';
 import { hapticNotification, hapticSelection } from '../lib/haptics';
 import { alternarAlbumGuardado, useAlbumGuardado } from '../state/albunsGuardados';
@@ -63,6 +64,7 @@ export function AlbumScreen({ route }: Props) {
   const theme = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme));
   const tocarMusica = usePlayer((s) => s.tocarMusica);
   const [faixas, setFaixas] = useState<Track[] | null>(null);
+  const [reproducoes, setReproducoes] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [titulo, setTitulo] = useState(p.titulo);
   const [acao, setAcao] = useState<Track | null>(null);
   const [aGuardar, setAGuardar] = useState(false);
@@ -80,6 +82,12 @@ export function AlbumScreen({ route }: Props) {
       // playlist do YouTube vem com o tipo à frente, "Album - Trilogy" (28/11, E3
       // da análise do iPhone), e ia também para a origem e para o "Save as playlist".
       if (res.title && !p.titulo) setTitulo(res.title.replace(/^(Album|Single|EP)\s+[-–]\s+/i, ''));
+      // As reproduções de cada linha (9/12, feedback de utilizadores; a A de
+      // docs/feedback-9-12-maquete.html): ao lado do artista, "2.4M plays".
+      setReproducoes(new Map(res.items.flatMap((i) => {
+        const texto = textoDasReproducoes(i.reproducoes);
+        return texto ? [[i.videoId, texto] as const] : [];
+      })));
       setFaixas(res.items.map((i) => ({
         source: 'youtube' as const, sourceId: i.videoId, title: i.title,
         artist: extractArtist(i.title, i.channel || null), album: null, artworkUrl: i.thumbnail, durationSeconds: i.durationSeconds ?? null,
@@ -184,7 +192,8 @@ export function AlbumScreen({ route }: Props) {
         contentContainerStyle={{ paddingBottom: insets.bottom + 140 }}
         renderItem={({ item, index }) => (
           <LinhaEmCascata indice={index}>
-            <TrackRow track={item} acompanharATocar onPress={() => tocarMusica(item, faixas ?? [], true, undefined, origem)} onAction={setAcao} />
+            <TrackRow track={item} acompanharATocar contextLabel={reproducoes.get(item.sourceId)}
+              onPress={() => tocarMusica(item, faixas ?? [], true, undefined, origem)} onAction={setAcao} />
           </LinhaEmCascata>
         )}
       />

@@ -182,6 +182,16 @@ export function ordenarMusicasDoArtista<T>(faixas: readonly T[], modo: ModoDoArt
 /** O que a linha diz ao lado do artista: as reproduções, ou o ano. */
 export function detalheDaLinha(modo: ModoDoArtista, i: InfoDaMusica | null): string | null {
   if (!i) return null;
-  return modo === 'ouvidas' ? textoDasReproducoes(i.reproducoes, i.vistas ? 'views' : 'plays')
-    : i.ano ? String(i.ano) : i.publicado ?? null;
+  const reproducoes = textoDasReproducoes(i.reproducoes, i.vistas ? 'views' : 'plays');
+  if (modo === 'ouvidas') return reproducoes;
+  // No Newest, a data E as reproduções (9/12, feedback de utilizadores: "seeing
+  // number of views per song when clicking on an Album or Newest section").
+  const quando = i.ano ? String(i.ano) : i.publicado ?? null;
+  return [quando, reproducoes].filter(Boolean).join(' · ') || null;
+}
+
+/** Só o número, como no About: "2.4M" (o `textoDasReproducoes` sem a palavra). */
+export function numeroDasReproducoes(n: number | null | undefined): string | null {
+  const texto = textoDasReproducoes(n);
+  return texto ? texto.replace(/ plays?$/, '') : null;
 }

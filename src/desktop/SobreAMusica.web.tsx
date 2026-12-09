@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSobreAMusica } from '../hooks/useSobreAMusica';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { fasDoArtista } from '../lib/musicasDoArtista';
+import { numeroDasReproducoes } from '../lib/ordemDoArtista';
 import { haQuanto, numeroCurto, relogio, textoDeVezes } from '../lib/sobreAMusica';
 import { useDestinos } from '../navigation/destinos';
 import { useArtistasFavoritos } from '../state/artistasFavoritos';
@@ -48,6 +49,8 @@ export function SobreAMusica({ track, more, notify }: { track: Track; more?: (t:
   const dadosDaMusica = [
     track.album ? { rotulo: 'Album', valor: track.album } : null,
     d.ano ? { rotulo: 'Released', valor: String(d.ano) } : null,
+    // As vezes que se ouviu (9/12, feedback de utilizadores), quando já se sabem.
+    d.reproducoes != null ? { rotulo: 'Plays', valor: numeroDasReproducoes(d.reproducoes)! } : null,
     { rotulo: 'You played it', valor: d.vezes > 0 && d.ultima ? `${textoDeVezes(d.vezes)} · ${haQuanto(d.ultima, agora).toLowerCase()}` : textoDeVezes(d.vezes) },
   ].filter(Boolean) as { rotulo: string; valor: string }[];
   const rotuloDaEstrela = d.favorito ? 'Remove from your favourite artists' : 'Add to your favourite artists';

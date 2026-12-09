@@ -60,4 +60,6 @@ export interface YtPlaylistItem {
   thumbnail: string | null;
   /** A duração que o YouTube Music dá (1/12: era deitada fora, e um álbum mostrava "—"). */
   durationSeconds?: number | null;
+  /** As reproduções da linha ("29K plays"), quando vêm (9/12, `lib/reproducoesDasFaixas.ts`). */
+  reproducoes?: number | null;
 }

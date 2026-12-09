@@ -9,6 +9,7 @@ import { lerLetra, separadorDaLetra, VERSAO_DO_ANDROID_MUSIC, type LetraDoYtMusi
 import { FILTROS_DA_PESQUISA, type TipoDePesquisa } from '../lib/pesquisaPorTipo';
 import { registarArtistasDoVideo } from '../lib/artistName';
 import { lerReproducoes } from '../lib/ordemDoArtista';
+import { anotarReproducoes } from '../lib/reproducoesDasFaixas';
 import { contarPedido, registarPedidoAoYouTube, type TipoDePedido } from '../lib/pedidosAoYouTube';
 import { explicitasDaResposta, explicitasPermitidas, marcarExplicitas } from '../lib/explicitas';
 
@@ -156,12 +157,16 @@ export async function lerPlaylistPeloYtMusic(id: string): Promise<{
       const provados = nomesDosArtistas(c.artistas);
       const ensinar = provados.length ? provados : doAlbum ? [doAlbum] : [];
       if (ensinar.length) registarArtistasDoVideo(c.videoId, ensinar);
+      // As reproduções da linha ("29K plays"), para o álbum as mostrar (9/12).
+      const reproducoes = lerReproducoes(c.reproducoes);
+      anotarReproducoes(c.videoId, reproducoes);
       itens.push({
         videoId: c.videoId,
         title: c.titulo,
         channel: nomes.join(' & '),
         thumbnail: `https://i.ytimg.com/vi/${c.videoId}/hqdefault.jpg`,
         durationSeconds: c.duracaoSec,
+        ...(reproducoes != null ? { reproducoes } : {}),
       });
     }
     if (!pagina.continuacao) { completa = true; break; }
@@ -228,6 +233,7 @@ async function lerRadioSemGuardar(mix: MixDoArtista): Promise<Track[]> {
     if (n != null) {
       reproducoesDoRadio.set(c.videoId, n);
       if (reproducoesDoRadio.size > 3000) reproducoesDoRadio.delete(reproducoesDoRadio.keys().next().value!);
+      anotarReproducoes(c.videoId, n);
     }
     return {
       source: 'youtube' as const,

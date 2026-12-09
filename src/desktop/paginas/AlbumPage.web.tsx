@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { addTracksToPlaylist, createPlaylist } from '../../api/playlists';
 import { guardarMuitasNasGostadas } from '../../api/library';
@@ -8,6 +8,8 @@ import { avisarErro, avisarFeito } from '../../lib/avisoDeRemocao';
 import { eAlbumDoYouTubeMusic, FRASES_DOS_ALBUNS } from '../../lib/albunsGuardados';
 import { estaFixado } from '../../lib/atalhosDaLateral';
 import { mensagemDeErro } from '../../lib/mensagemDeErro';
+import { numeroDasReproducoes } from '../../lib/ordemDoArtista';
+import { reproducoesDaFaixa } from '../../lib/reproducoesDasFaixas';
 import { alternarAlbumGuardado, carregarAlbunsGuardados, useAlbumGuardado } from '../../state/albunsGuardados';
 import { useAtalhosDaLateral } from '../../state/atalhosDaLateral';
 import { usePlayer } from '../../state/player';
@@ -22,6 +24,7 @@ import { BotaoVoltar, Button, ContentScroll, Empty, IconButton, TrackTable } fro
 import { faixasDoDisco } from './BibliotecaPages.web';
 import { PlaylistArtwork } from './comum.web';
 import { LavagemDaPlaylist } from './PlaylistPages.web';
+import { COR, TIPO, ESP } from '../tokens.web';
 
 type RotaDoAlbum = Extract<Route, { name: 'album' }>;
 
@@ -75,6 +78,14 @@ export function AlbumPage({ album, back, navigate, ...props }: {
 
   // O artista: o das músicas (os do YouTube Music, desde 1/12) e, sem elas, o que
   // veio com o disco. O guardado de antes podia ser o título da primeira música.
+  // As reproduções de cada música (9/12, feedback de utilizadores), numa coluna
+  // como no Spotify: vêm na mesma resposta do álbum (lib/reproducoesDasFaixas.ts).
+  // Sem nenhuma (uma playlist de um canal), a coluna não aparece.
+  const comReproducoes = useMemo(() => faixas.some((t) => reproducoesDaFaixa(t.sourceId) != null), [faixas]);
+  const reproducoesDaLinha = useCallback((t: Track) => {
+    const n = numeroDasReproducoes(reproducoesDaFaixa(t.sourceId));
+    return n ? <Text numberOfLines={1} style={estiloDasReproducoes}>{n}</Text> : null;
+  }, []);
   const artista = eCanal ? null : (faixas[0] ? displayArtist(faixas[0]) : null) ?? album.artista ?? null;
   const temArtista = !!artista && artista !== 'Unknown artist';
   const duracao = useMemo(() => {
@@ -199,6 +210,7 @@ export function AlbumPage({ album, back, navigate, ...props }: {
           </View>
         </View>
         {aCarregar ? <Carregando forma="linhas" quantas={10} /> : <TrackTable plain listKey={`album:${album.id}`} tracks={faixas}
+          caraDaLinha={comReproducoes ? reproducoesDaLinha : undefined} larguraDaCara={96} rotuloDaCara="Plays"
           onPlay={(t) => props.tocarMusica(t, faixas, undefined, origem)}
           onMore={(t, c) => props.more(t, c, { de: origem })}
           empty={<Empty icon="albums-outline" title="No songs here"
@@ -211,3 +223,5 @@ export function AlbumPage({ album, back, navigate, ...props }: {
   </>;
 }
 
+/** A coluna das reproduções: a legenda fraca, com os algarismos alinhados (como a do artista). */
+const estiloDasReproducoes = { ...TIPO.legenda, color: COR.textoFraco, marginRight: ESP.md, fontVariant: ['tabular-nums'] } as any;

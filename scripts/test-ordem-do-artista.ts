@@ -90,8 +90,10 @@ assert.deepEqual(ordenarMusicasDoArtista(lista, 'recentes', de).map((t) => t.tit
 assert.equal(infoDe(sinteticas, 'outroUpload1', 'Chandelier (Official Video)', chaveDoTitulo)?.reproducoes, 3_900_000_000);
 // O que a linha diz.
 assert.equal(detalheDaLinha('ouvidas', de(lista[2])), '3.9B plays');
-assert.equal(detalheDaLinha('recentes', de(lista[2])), '2014');
-assert.equal(detalheDaLinha('recentes', de(lista[0])), null);
+// No Newest, a data e as reproduções (9/12, feedback de utilizadores).
+assert.equal(detalheDaLinha('recentes', de(lista[2])), '2014 · 3.9B plays');
+assert.equal(detalheDaLinha('recentes', de(lista[0])), textoDasReproducoes(de(lista[0])?.reproducoes ?? null),
+  'sem ano, só as reproduções (ou nada)');
 // Sem informação nenhuma (a página ainda a chegar): a ordem fica.
 assert.deepEqual(ordenarMusicasDoArtista(lista, 'ouvidas', () => null), lista);
 
@@ -128,7 +130,9 @@ const idades = maisNovas.map((c) => lerIdade(c.publicado)!);
 assert.deepEqual(idades, [...idades].sort((a, b) => a - b), 'Newest: das mais novas para as mais antigas');
 assert.equal(detalheDaLinha('ouvidas', deBusca(maisVistas[0])), textoDasReproducoes(lerReproducoes(maisVistas[0].visualizacoes), 'views'),
   'diz "views", que é o que são');
-assert.equal(detalheDaLinha('recentes', deBusca(maisNovas[0])), maisNovas[0].publicado, 'diz "11 years ago" e não inventa um ano');
+assert.equal(detalheDaLinha('recentes', deBusca(maisNovas[0])),
+  `${maisNovas[0].publicado} · ${textoDasReproducoes(lerReproducoes(maisNovas[0].visualizacoes), 'views')}`,
+  'diz "11 years ago" e não inventa um ano, com as visualizações ao lado');
 // As que empatam na idade ("12 years ago") ficam pela ordem da pesquisa.
 const dozeAnos = doCanal.filter((c) => c.publicado === '12 years ago').map((c) => c.videoId);
 assert.deepEqual(maisNovas.filter((c) => c.publicado === '12 years ago').map((c) => c.videoId), dozeAnos);

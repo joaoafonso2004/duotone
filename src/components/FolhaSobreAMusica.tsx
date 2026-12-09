@@ -10,6 +10,7 @@ import { avisarFeito } from '../lib/avisoDeRemocao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { hapticSelection } from '../lib/haptics';
 import { fasDoArtista } from '../lib/musicasDoArtista';
+import { numeroDasReproducoes } from '../lib/ordemDoArtista';
 import { camelot, type Tom } from '../lib/ritmo';
 import { ouvirRitmos, ritmoGuardado, versaoDosRitmos } from '../lib/ritmoGuardado';
 import { haQuanto, numeroCurto, relogio, textoDeVezes } from '../lib/sobreAMusica';
@@ -94,6 +95,9 @@ function Conteudo({ track, ativo, onClose }: { track: Track; ativo: boolean; onC
   const linhas: { rotulo: string; valor: string; antes?: React.ReactNode; depois?: React.ReactNode }[] = [];
   if (track.album) linhas.push({ rotulo: 'Album', valor: track.album });
   if (d.ano) linhas.push({ rotulo: 'Released', valor: String(d.ano) });
+  // As vezes que se ouviu (9/12, feedback de utilizadores), quando já se sabem.
+  const reproducoes = numeroDasReproducoes(d.reproducoes);
+  if (reproducoes) linhas.push({ rotulo: 'Plays', valor: reproducoes });
   linhas.push({ rotulo: 'You played it', valor: d.vezes > 0 && d.ultima ? `${textoDeVezes(d.vezes)} · ${haQuanto(d.ultima, Date.now()).toLowerCase()}` : textoDeVezes(d.vezes) });
   // O refrão (com "Chorus on the progress bar" ligado, como no PC). Daqui só se
   // salta na música que toca: nas outras fica o sítio.

@@ -75,6 +75,7 @@ import { readLoudnessDb } from '../lib/loudness';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { classificar, consolidar, sinalDoErro, type TipoFalha } from '../lib/playbackDiagnostics';
 import { codecPreferido, type Codec } from '../lib/codecDeAudio';
+import { anotarReproducoes } from '../lib/reproducoesDasFaixas';
 import { aplicarReceita, type NomeDoCliente } from '../lib/receitaDoResolvedor';
 import { pedirReceitaNova, receitaAtual } from './receitaDoResolvedor';
 
@@ -768,6 +769,8 @@ async function resolverStreamSemMemo(
     try {
       const data = await requestPlayer(videoId, client, visitorData);
       const stream = streamFromPlayerResponse(data, quality, codec);
+      // De graça na mesma resposta: as vezes que se ouviu (9/12, o About mostra-as).
+      anotarReproducoes(videoId, data?.videoDetails?.viewCount);
       if (stream.isHls) {
         const audioOnly = await pickAudioOnlyHls(stream.url, quality === 'saver');
         if (audioOnly) stream.url = audioOnly;
