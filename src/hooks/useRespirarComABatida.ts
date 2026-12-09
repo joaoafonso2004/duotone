@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, AppState, Easing, Platform } from 'react-native';
-import { curvaDoPulso, posicaoAgoraMs, repousoDe, trechosDaBatida, voltaDaBatida } from '../lib/respirarComABatida';
-import { analisarRitmoDaFaixa, ouvirRitmos, ritmoGuardado, versaoDosRitmos } from '../lib/ritmoGuardado';
+import { analisarBombos, bombosGuardados, ouvirBombos, versaoDosBombos } from '../lib/bombosDaFaixa';
+import { curvaDosBombos, PICO, posicaoAgoraMs, voltaDoTempo } from '../lib/respirarComABatida';
 import { cachedAudioFile } from '../lib/youtubeCache';
 import { useAparencia } from '../state/aparencia';
 import { usePlayer } from '../state/player';
@@ -9,30 +9,31 @@ import { useReducedMotion } from './useReducedMotion';
 
 /** Um salto na posição maior do que isto (ms) é um seek: a volta acerta-se outra vez. */
 const SALTO_MS = 250;
+/** Quanto depois de abrir o leitor se lê a faixa (o arranque da música não partilha o nativo com ela). */
+const ESPERA_DA_LEITURA_MS = 1200;
 
 /**
- * A escala da capa grande do leitor, a respirar com a batida (7/12, item 10 do plano
- * de melhorias; as contas em `lib/respirarComABatida.ts`). `null` com a opção
- * desligada: aí nem há transformação na capa.
+ * A escala da capa grande do leitor, a pulsar com os bombos da música (7/12, refeita
+ * a 9/12; as contas em `lib/respirarComABatida.ts`). `null` com a opção desligada ou
+ * antes de a faixa estar lida: aí nem há transformação na capa.
  *
  * Só anda com o leitor aberto e a capa à frente (`aVista`), a tocar, com a app ativa
- * e sem "Reduzir movimento"; sem batida conhecida, fica parada. Corre no driver
- * nativo a 60 Hz, sem `pedirFluidez` (uma animação contínua com o leitor aberto: a
- * 120 Hz custava bateria a mais por um movimento de 1 %). O JavaScript só acorda a
- * cada volta (16 batidas), num seek, na pausa e na troca de música.
+ * e sem "Reduzir movimento". Corre no driver nativo a 60 Hz, sem `pedirFluidez`: o
+ * tempo da faixa anda linear, e a escala sai dele pela curva dos bombos. O JavaScript
+ * só acorda a cada `VOLTA_S`, num seek, na pausa, na velocidade e na troca de música.
+ * Parar leva a escala a 1 em 160 ms (`ligado`), esteja a pancada onde estiver.
  *
- * A batida é a da análise do AutoMix. Com ele desligado, a música que toca analisa-se
- * aqui, uma vez, do ficheiro que já está em disco (guardada no aparelho; quente ou a
- * poupar, não corre).
+ * Os bombos leem-se do ficheiro em disco, a música toda, um pouco depois de abrir o
+ * leitor (`lib/bombosDaFaixa.ts`).
  */
-export function useRespirarComABatida(aVista: boolean): Animated.AnimatedInterpolation<number> | null {
+export function useRespirarComABatida(aVista: boolean): Animated.AnimatedAddition<number> | null {
   const intensidade = useAparencia((s) => s.respirar);
   const reduzido = useReducedMotion();
   const id = usePlayer((s) => s.current?.sourceId ?? null);
+  const duracaoS = usePlayer((s) => s.current?.durationSeconds ?? null);
   const aTocar = usePlayer((s) => s.isPlaying);
-  const velocidade = usePlayer((s) => s.playbackRate) || 1;
   const [ativa, setAtiva] = useState(AppState.currentState === 'active');
-  const versao = useSyncExternalStore(ouvirRitmos, versaoDosRitmos);
+  const versao = useSyncExternalStore(ouvirBombos, versaoDosBombos);
   const ligada = Platform.OS === 'ios' && intensidade !== 'nao';
 
   useEffect(() => {
@@ -41,65 +42,50 @@ export function useRespirarComABatida(aVista: boolean): Animated.AnimatedInterpo
     return () => s.remove();
   }, [ligada]);
 
-  const trechos = useMemo(() => (ligada && id ? trechosDaBatida(ritmoGuardado(id)) : []), [ligada, id, versao]);
-  // O período de cada batida no ecrã, arredondado: a curva só muda com a música ou a velocidade.
-  const periodoMs = trechos.length ? Math.round((trechos[0]!.periodo * 1000) / velocidade / 5) * 5 : 0;
-  const fase = useRef(new Animated.Value(0)).current;
-  const escala = useMemo(
-    () => (ligada && periodoMs > 0
-      ? Animated.modulo(fase, 4).interpolate({ ...curvaDoPulso(periodoMs, intensidade), extrapolate: 'clamp' })
-      : null),
-    [ligada, periodoMs, intensidade, fase],
-  );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const bombos = useMemo(() => (ligada && id ? bombosGuardados(id) : null), [ligada, id, versao]);
+  const tempo = useRef(new Animated.Value(0)).current;
+  const ligado = useRef(new Animated.Value(0)).current;
+  const escala = useMemo(() => {
+    if (intensidade === 'nao' || !ligada || !bombos?.length) return null;
+    const pancada = tempo.interpolate({ ...curvaDosBombos(bombos, PICO[intensidade]), extrapolate: 'clamp' });
+    return Animated.add(1, Animated.multiply(pancada, ligado));
+  }, [ligada, bombos, intensidade, tempo, ligado]);
 
-  // A análise, se ainda não há: com o leitor aberto, um pouco depois de a música
-  // começar (o arranque não partilha o JavaScript com ela).
+  // A leitura, se ainda não há: com o leitor aberto, um pouco depois.
+  const lida = bombos !== null;
   useEffect(() => {
-    if (!ligada || !id || !aVista || trechos.length) return;
+    if (!ligada || !id || !aVista || lida) return;
     const t = setTimeout(() => {
-      if (ritmoGuardado(id)) return;
       const ficheiro = cachedAudioFile(id);
-      if (ficheiro?.exists) void analisarRitmoDaFaixa(id, ficheiro.uri);
-    }, 2500);
+      if (ficheiro?.exists) void analisarBombos(id, ficheiro.uri, duracaoS);
+    }, ESPERA_DA_LEITURA_MS);
     return () => clearTimeout(t);
-  }, [ligada, id, aVista, trechos.length]);
+  }, [ligada, id, aVista, lida, duracaoS]);
 
   const anda = !!escala && aVista && aTocar && ativa && !reduzido;
   useEffect(() => {
     if (!anda) return;
     let viva = true;
-    let espera: ReturnType<typeof setTimeout> | null = null;
     let volta: Animated.CompositeAnimation | null = null;
-    const repousar = () => {
-      fase.stopAnimation((b) => {
-        Animated.timing(fase, {
-          toValue: repousoDe(b, periodoMs), duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: true, isInteraction: false,
-        }).start();
-      });
-    };
     const programar = () => {
       if (!viva) return;
-      if (espera) { clearTimeout(espera); espera = null; }
       volta?.stop();
-      volta = null;
       const s = usePlayer.getState();
-      const v = voltaDaBatida(trechos, posicaoAgoraMs(s, Date.now()) / 1000, s.playbackRate || 1);
-      if (!v || 'esperarMs' in v) {
-        repousar();
-        if (v) espera = setTimeout(programar, Math.max(50, v.esperarMs));
-        return;
-      }
-      fase.setValue(v.de);
-      const esta = Animated.timing(fase, {
+      const v = voltaDoTempo(posicaoAgoraMs(s, Date.now()) / 1000, s.playbackRate || 1);
+      tempo.setValue(v.de);
+      const esta = Animated.timing(tempo, {
         toValue: v.para, duration: v.duracaoMs, easing: Easing.linear, useNativeDriver: true, isInteraction: false,
       });
       volta = esta;
       esta.start(({ finished }) => { if (finished && viva && volta === esta) programar(); });
     };
     programar();
-    // Um seek (à mão, o corte do início ou o salto das partes que não são música):
-    // a posição salta para longe do que se previa, e a volta acerta-se já.
+    Animated.timing(ligado, { toValue: 1, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: true, isInteraction: false }).start();
+    // Um seek (à mão, o corte do início ou o salto das partes que não são música) ou
+    // outra velocidade: a posição sai do que se previa, e a volta acerta-se já.
     const desligar = usePlayer.subscribe((s, p) => {
+      if (s.playbackRate !== p.playbackRate) { programar(); return; }
       if (s.positionMs === p.positionMs && s.positionAt === p.positionAt) return;
       const previsto = posicaoAgoraMs(p, s.positionAt);
       if (Math.abs(s.positionMs - previsto) > SALTO_MS) programar();
@@ -107,11 +93,10 @@ export function useRespirarComABatida(aVista: boolean): Animated.AnimatedInterpo
     return () => {
       viva = false;
       desligar();
-      if (espera) clearTimeout(espera);
       volta?.stop();
-      repousar();
+      Animated.timing(ligado, { toValue: 0, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: true, isInteraction: false }).start();
     };
-  }, [anda, trechos, periodoMs, fase]);
+  }, [anda, escala, tempo, ligado]);
 
   return escala;
 }

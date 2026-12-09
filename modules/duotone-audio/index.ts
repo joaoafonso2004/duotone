@@ -181,6 +181,22 @@ export async function analisarRitmoNativo(uri: string, desde: number, segundos: 
 }
 
 /**
+ * Só os graves e o total de uma janela (`[fps, inicio, graves0, total0, ...]`), sem
+ * os agudos nem as notas: os bombos da capa (9/12, `lib/bombosDaFaixa.ts`) leem a
+ * música inteira, e as notas eram trabalho a mais por amostra. O mesmo `analisarRitmo`
+ * da 5.4.x, que todos os binários com o AutoMix têm. Até 45 s por chamada (o Swift corta).
+ */
+export async function energiasDosGravesNativo(uri: string, desde: number, segundos: number): Promise<number[]> {
+  try {
+    if (!temAutomixNativo) return [];
+    const plano = await nativo.analisarRitmo(uri, desde, segundos);
+    return Array.isArray(plano) ? plano : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
  * A faixa que está no motor `entra` começa em `ondeEntra` (segundos nela) no
  * instante exato em que o motor `sai` passar por `quandoSai` (segundos na que
  * sai). Quem a cancela é um `pause()` no motor que entra.
