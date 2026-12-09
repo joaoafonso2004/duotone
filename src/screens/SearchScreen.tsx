@@ -120,6 +120,8 @@ const NA_PRIMEIRA_LINHA = new Set<SecaoDaHome>(['raros', 'voltar', 'misturaDoDia
 const DAS_MISTURAS = new Set<SecaoDaHome>(['estilos', 'radios', 'generos', 'decadas', 'playlists']);
 /** A ficha New: o New to you (em cima, como no All) e os lançamentos dos teus artistas (a prateleira inteira). */
 const DO_NOVO = new Set<SecaoDaHome>(['lancamentos']);
+/** Quem é o lote do New to you que está à vista: a primeira faixa dele chega. */
+const loteDoNovoParaTi = (faixas: readonly Track[]): string => (faixas[0] ? `lote:${faixas[0].source}:${faixas[0].sourceId}` : 'lote:');
 /** O mais que o puxar para atualizar fica à vista: o resto das prateleiras chega depois. */
 const PUXAR_ATE_MS = 1200;
 /** Os atalhos do Jump back in na Home A: quatro, duas linhas. */
@@ -337,6 +339,9 @@ export function SearchScreen() {
       .map(([nome, lista]) => `${jaChegou(nome) ? 1 : 0}${lista.length > 0 ? 1 : 0}`),
     misturasProntas ? 1 : 0,
     [misturasDeEstilo, radios, generos, decadas, misturasDeArtista].map((l) => (l.length > 0 ? 1 : 0)).join(''),
+    // O lote do New to you (9/12): troca a cada dia e a cada refrescar, e o que sai
+    // apaga enquanto o que entra acende, no mesmo sítio (a fila tem a chave do lote).
+    loteDoNovoParaTi(nuncaLancado),
   ].join('|');
   useSemSalto(desenhoDasPrateleiras);
   // O filtro por versão (26/9), o mesmo do PC (lib/filtroDeVersao.ts).
@@ -588,6 +593,9 @@ export function SearchScreen() {
           </ScrollView>
         ) : (
         <ScrollView
+          // O New to you troca de lote inteiro: uma fila nova (volta ao princípio), e a
+          // velha apaga por cima dela (`desenhoDasPrateleiras`).
+          key={nome === 'nuncaLancado' ? loteDoNovoParaTi(data) : undefined}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.horizontalScroll}

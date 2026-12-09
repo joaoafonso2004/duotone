@@ -121,6 +121,9 @@ caso('a Home do iPhone: o New to you no topo, o Jump back in, e o Made for you o
   assert.doesNotMatch(home, /'Rare finds'/);
   assert.match(ler('src/components/FeitoParaHoje.tsx'), />Made for you<\/Text>/);
   assert.match(ler('src/lib/aparencia.ts'), /raros: 'New to you',/, 'o Customise chama-lhe o mesmo');
+  // O lote troca sem salto: o desenho anima, e a fila nova tem a chave do lote.
+  assert.match(home, /loteDoNovoParaTi\(nuncaLancado\),\n\s+\]\.join\('\|'\);\n\s+useSemSalto\(desenhoDasPrateleiras\);/);
+  assert.match(home, /key=\{nome === 'nuncaLancado' \? loteDoNovoParaTi\(data\) : undefined\}/);
   // O puxar não espera pelas descobertas.
   assert.match(home, /Promise\.race\(\[\n\s+Promise\.all\(\[recs\.carregar\(true\), useSocial\.getState\(\)\.refresh\(\)\]\),\n\s+new Promise<void>\(\(r\) => setTimeout\(r, PUXAR_ATE_MS\)\),/);
   const fr = ler('src/i18n/fr.ts');
