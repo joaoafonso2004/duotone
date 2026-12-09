@@ -8,6 +8,7 @@ import {
   naoVistasPrimeiro, partesDoTitulo, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
 } from '../src/lib/feedDescobrir.ts';
 import { FICHAS_DA_BIBLIOTECA } from '../src/lib/fichasDaBiblioteca.ts';
+import { LINHAS_DO_VERSO, LUZ_DAS_QUE_VEM, linhaQueSoa, linhasDoVerso, luzDoVerso } from '../src/lib/versoDoDescobrir.ts';
 
 const ler = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 let falhas = 0;
@@ -155,6 +156,32 @@ caso('o verso da letra só do lrclib: nenhum pedido ao YouTube por carta', () =>
   assert.match(ecra, /if \(!ler \|\| !faixa \|\| !k \|\| letrasDasCartas\.has\(k\)\) return;/, 'só quando se pede');
   assert.match(ecra, /lerLetra=\{focado && \(k === indice \|\| k === indice \+ 1\)\}/, 'a da frente e a de trás');
 });
+caso('o verso que desliza (9/12): as linhas da pré-escuta, a que soa e a luz de cada uma', () => {
+  const L = (timeMs: number, text: string) => ({ timeMs, text });
+  const letra = [L(10_000, 'antes'), L(40_000, 'um'), L(42_000, ''), L(43_000, 'dois'), L(46_000, '♪'), L(47_000, 'três')];
+  const v = linhasDoVerso(letra, 41);
+  assert.deepEqual(v.map((l) => l.texto), ['um', 'dois', 'três'], 'desde a do ponto, sem as vazias');
+  assert.deepEqual(v.map((l) => l.i), [1, 3, 5]);
+  assert.deepEqual(linhasDoVerso(letra, 5).map((l) => l.texto), ['antes', 'um', 'dois', 'três'], 'antes da primeira: desde o princípio');
+  assert.deepEqual(linhasDoVerso(null, 41), []);
+  assert.deepEqual(linhasDoVerso(letra, null), [], 'sem o ponto do refrão, nada');
+  // O fim de um verso antes de um instrumental não fica aceso no refrão.
+  const comPausa = [L(10_000, 'fim do verso'), L(30_000, 'refrão')];
+  assert.deepEqual(linhasDoVerso(comPausa, 25).map((l) => l.texto), ['refrão']);
+  assert.deepEqual(linhasDoVerso(comPausa, 14).map((l) => l.texto), ['fim do verso', 'refrão'], 'ainda a soar');
+  assert.equal(linhasDoVerso(Array.from({ length: 40 }, (_, i) => L(i * 1000, `l${i}`)), 0).length, LINHAS_DO_VERSO);
+  // A que soa fica acesa nas pausas; o prazo é até à seguinte.
+  assert.deepEqual(linhaQueSoa(v, 39_000), { ativa: -1, proximaEmMs: 1000 });
+  assert.deepEqual(linhaQueSoa(v, 41_000), { ativa: 0, proximaEmMs: 2000 });
+  assert.deepEqual(linhaQueSoa(v, 46_500), { ativa: 1, proximaEmMs: 500 }, 'no ♪ fica a de antes');
+  assert.deepEqual(linhaQueSoa(v, 60_000), { ativa: 2, proximaEmMs: null });
+  // A luz: a que soa inteira, as seguintes a apagar, as que saíram e as que não cabem a zero.
+  assert.equal(luzDoVerso(2, 2, true), 1);
+  assert.deepEqual([3, 4, 5, 6].map((k) => luzDoVerso(k, 2, true)), [...LUZ_DAS_QUE_VEM, 0]);
+  assert.equal(luzDoVerso(3, 2, false), 0, 'a que não cabe inteira não se vê cortada');
+  assert.equal(luzDoVerso(1, 2, true), 0, 'a que já soou');
+  assert.equal(luzDoVerso(0, -1, true), 0, 'antes de soar, nenhuma');
+});
 caso('o cartão (A1 · Menos peças, 8/12): a capa emoldurada, o nome, o artista com de onde vem, a letra e os botões', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
   const capa = ecra.indexOf('<View style={[styles.capa, { width: lado, height: lado }]}>');
@@ -175,7 +202,16 @@ caso('o cartão (A1 · Menos peças, 8/12): a capa emoldurada, o nome, o artista
   // A letra: linhas inteiras (sem numberOfLines), a que se canta e até quatro das seguintes.
   const versoSrc = ecra.slice(ecra.indexOf('function Verso('), ecra.indexOf('function Abas('));
   assert.doesNotMatch(versoSrc, /numberOfLines/, 'sem reticências');
-  assert.match(versoSrc, /vem = linhas\.slice\(e\.indice \+ 1, e\.indice \+ 1 \+ LINHAS_QUE_VEM\)/);
+  // A coluna que desliza (9/12, "stuttery" e "uma sombra que forma uma caixa"): nada por cima da letra,
+  // a coluna sobe no nativo e cada linha acende sozinha; um prazo só até à linha seguinte.
+  assert.doesNotMatch(versoSrc, /LinearGradient|MaskedView/, 'nada por cima da letra');
+  assert.doesNotMatch(versoSrc, /key=\{indice\}|useRelogio/, 'o bloco já não se troca inteiro, nem a 4 por segundo');
+  assert.match(versoSrc, /const novas = useMemo\(\(\) => linhasDoVerso\(linhas, inicioS\), \[linhas, inicioS\]\);/);
+  assert.match(versoSrc, /transform: \[\{ translateY: sobe \}\]/);
+  assert.match(versoSrc, /delay: ATRASO_DA_SUBIDA, easing: Easing\.inOut\(Easing\.cubic\), useNativeDriver: true/);
+  assert.match(versoSrc, /style=\{\[styles\.textoDoVerso, \{ opacity: v \}\]\}/);
+  assert.match(versoSrc, /setTimeout\(\(\) => tique\(\(n\) => n \+ 1\), falta \+ 8\)/);
+  assert.match(versoSrc, /if \(novas\.length\) guardadas\.current = novas;/, 'ao acabar, apaga-se em vez de sumir');
   assert.match(ecra, /verso: \{ flex: 1,/, 'a letra fica com o espaço que sobra');
   // Sem letra, o nome vai para o meio, a deslizar.
   assert.match(ecra, /const semLetra = letra\.lida && !letra\.linhas;\n\s+useSemSalto\(semLetra\);/);

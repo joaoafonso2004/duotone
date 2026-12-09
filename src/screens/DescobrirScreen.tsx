@@ -35,9 +35,9 @@ import {
 } from '../lib/feedDescobrir';
 import { alternarGuardada } from '../lib/guardarFaixa';
 import { hapticImpact, hapticSelection } from '../lib/haptics';
-import { estadoDaLetraSobACapa } from '../lib/letraSobACapa';
 import { lyricsIdentity } from '../lib/lyricsMatch';
 import type { LyricLine } from '../lib/lyricsParser';
+import { type LinhaDoVerso, linhaQueSoa, linhasDoVerso, luzDoVerso } from '../lib/versoDoDescobrir';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { PRE_ESCUTA_S } from '../lib/refrao';
 import { useDestinos } from '../navigation/destinos';
@@ -87,7 +87,6 @@ const LARGURA_DO_ICONE = 42;
 /** O Play com o texto e a contagem lá dentro precisa disto; abaixo, só o texto. */
 const PLAY_COM_CONTAGEM = 175;
 /** A linha que se canta e até quatro das seguintes, apagadas (o espaço que sobra é da letra). */
-const LINHAS_QUE_VEM = 4;
 /** Quanto a pilha deixa puxar para lá do primeiro e do último (em cartões). */
 const ELASTICO = 0.16;
 /** Os pedidos da carta seguinte vão um instante depois dos da frente (`aquecerPreEscuta`). */
@@ -674,48 +673,95 @@ function useLetraDaCarta(faixa: Track | null, ler: boolean): { linhas: LyricLine
 }
 
 /**
- * O verso da carta (8/12, A1): a linha que se canta no refrão que está a soar, a
- * branco, e as seguintes apagadas por baixo, como um karaoke. As linhas vão inteiras
- * (eram cortadas com reticências) e ocupam o espaço que sobra no cartão; a última
- * apaga-se para a superfície. Só com letra sincronizada.
+ * O verso da carta (8/12, A1; refeito a 9/12, `lib/versoDoDescobrir.ts`): as linhas
+ * da pré-escuta numa coluna, desenhadas logo que se sabe o ponto do refrão (caladas,
+ * e já medidas quando o som entra). A que soa acende a branco e a coluna desliza até
+ * ela; as seguintes ficam cada vez mais apagadas. A que sai apaga-se antes de a coluna
+ * subir (não se vê cortada em cima), e a que não cabe inteira em baixo fica apagada:
+ * nada por cima da letra, que o cartão tem a capa desfocada por trás e um degradê de
+ * cor sólida fazia uma caixa. Tudo no driver nativo. Só com letra sincronizada.
  */
 function Verso({ linhas, inicioS, ate }: { linhas: LyricLine[] | null; inicioS: number | null; ate: number | null }) {
-  const agora = useRelogio(!!linhas && ate != null);
-  let texto: string | null = null;
-  let vem: string[] = [];
-  if (linhas && inicioS != null && ate != null) {
-    const e = estadoDaLetraSobACapa(linhas, posicaoDoRefraoMs(inicioS, ate - PRE_ESCUTA_S * 1000, agora), 'uma');
-    if (e.indice >= 0) {
-      texto = linhas[e.indice].text;
-      vem = linhas.slice(e.indice + 1, e.indice + 1 + LINHAS_QUE_VEM).map((l) => l.text).filter(Boolean);
-    }
-  }
-  // A cada linha nova o bloco sobe um pouco e acende (a primeira entra do nada).
-  const acende = useRef(new Animated.Value(0)).current;
-  const jaHavia = useRef(false);
+  const novas = useMemo(() => linhasDoVerso(linhas, inicioS), [linhas, inicioS]);
+  // Quando a pré-escuta acaba, as linhas ficam para se apagarem (nada some de um fotograma para o outro).
+  const guardadas = useRef(novas);
+  if (novas.length) guardadas.current = novas;
+  const verso = novas.length ? novas : guardadas.current;
+  const ativa = useLinhaQueSoa(novas, inicioS, ate);
+  const [alto, setAlto] = useState(0);
+  const medidas = useRef(new Map<number, { y: number; h: number }>()).current;
+  const [, setMedido] = useState(0);
+  const medir = (i: number, e: LayoutChangeEvent) => {
+    const { y, height } = e.nativeEvent.layout;
+    const m = medidas.get(i);
+    if (m && m.y === y && m.h === height) return;
+    medidas.set(i, { y, h: height });
+    setMedido((n) => n + 1);
+  };
+  const daAtiva = ativa >= 0 ? medidas.get(verso[ativa].i) : undefined;
+  const yAtiva = daAtiva?.y;
+  const sobe = useRef(new Animated.Value(0)).current;
+  const aVista = useRef(false);
   useEffect(() => {
-    acende.stopAnimation();
-    if (!texto) { acende.setValue(0); jaHavia.current = false; return; }
-    acende.setValue(0);
-    pedirFluidez(380);
-    Animated.timing(acende, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-    jaHavia.current = true;
-  }, [texto, acende]);
-  const opacidade = acende.interpolate({ inputRange: [0, 1], outputRange: [jaHavia.current ? 0.4 : 0, 1] });
-  const sobe = acende.interpolate({ inputRange: [0, 1], outputRange: [12, 0] });
+    if (ativa < 0) { aVista.current = false; return; }
+    if (yAtiva == null) return;
+    sobe.stopAnimation();
+    if (!aVista.current) {
+      // A primeira entra do nada: vem um pouco de baixo enquanto acende.
+      sobe.setValue(-yAtiva + 10);
+      pedirFluidez(480);
+      Animated.timing(sobe, { toValue: -yAtiva, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    } else {
+      pedirFluidez(ATRASO_DA_SUBIDA + 560);
+      Animated.timing(sobe, { toValue: -yAtiva, duration: 480, delay: ATRASO_DA_SUBIDA, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
+    }
+    aVista.current = true;
+  }, [ativa, yAtiva, sobe]);
   return (
-    <View style={styles.verso}>
-      {texto ? (
-        <Animated.View style={{ opacity: opacidade, transform: [{ translateY: sobe }] }}>
-          <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.textoDoVerso}>{texto}</Text>
-          {vem.map((l, i) => (
-            <Text key={i} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.textoDoVerso, styles.versoQueVem]}>{l}</Text>
-          ))}
-        </Animated.View>
-      ) : null}
-      <LinearGradient pointerEvents="none" colors={['rgba(22,22,27,0)', SUPERFICIE]} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
+    <View style={styles.verso} onLayout={(e: LayoutChangeEvent) => setAlto(e.nativeEvent.layout.height)}>
+      <Animated.View style={[styles.colunaDoVerso, { transform: [{ translateY: sobe }] }]}>
+        {verso.map((l, k) => {
+          const m = medidas.get(l.i);
+          const cabe = !!m && yAtiva != null && alto > 0 && m.y + m.h - yAtiva <= alto + 0.5;
+          return <LinhaDoVersoAcesa key={l.i} texto={l.texto} luz={luzDoVerso(k, novas.length ? ativa : -1, cabe)} aoMedir={(e) => medir(l.i, e)} />;
+        })}
+      </Animated.View>
     </View>
   );
+}
+
+/** Quanto a coluna espera antes de subir: a linha que sai já vai apagada quando passa a borda de cima. */
+const ATRASO_DA_SUBIDA = 60;
+
+/** Uma linha do verso: a luz chega por opacidade, no nativo (a que sai apaga-se mais depressa). */
+function LinhaDoVersoAcesa({ texto, luz, aoMedir }: { texto: string; luz: number; aoMedir: (e: LayoutChangeEvent) => void }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    v.stopAnimation();
+    Animated.timing(v, { toValue: luz, duration: luz === 0 ? 200 : 360, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [luz, v]);
+  return <Animated.Text onLayout={aoMedir} accessibilityElementsHidden={luz === 0} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.textoDoVerso, { opacity: v }]}>{texto}</Animated.Text>;
+}
+
+/**
+ * A linha que soa na pré-escuta, com um prazo só até à seguinte (o relógio de 4 vezes
+ * por segundo chegava até 250 ms tarde, e redesenhava a carta à toa).
+ */
+function useLinhaQueSoa(verso: readonly LinhaDoVerso[], inicioS: number | null, ate: number | null): number {
+  const [, tique] = useState(0);
+  let ativa = -1;
+  let falta: number | null = null;
+  if (verso.length && inicioS != null && ate != null) {
+    const r = linhaQueSoa(verso, posicaoDoRefraoMs(inicioS, ate - PRE_ESCUTA_S * 1000, Date.now()));
+    ativa = r.ativa;
+    falta = r.proximaEmMs;
+  }
+  useEffect(() => {
+    if (falta == null) return;
+    const espera = setTimeout(() => tique((n) => n + 1), falta + 8);
+    return () => clearTimeout(espera);
+  });
+  return ativa;
 }
 
 /**
@@ -1052,7 +1098,7 @@ const styles = StyleSheet.create({
   textoDoPorque: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: '500', color: 'rgba(255,255,255,0.5)' },
   verso: { flex: 1, marginTop: 18, overflow: 'hidden' },
   textoDoVerso: { fontSize: 20, lineHeight: 27, fontWeight: '600', color: '#fff', marginBottom: 10 },
-  versoQueVem: { color: 'rgba(255,255,255,0.3)' },
+  colunaDoVerso: { position: 'absolute', left: 0, right: 0, top: 0 },
   botoes: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
   icone: { width: LARGURA_DO_ICONE, height: 52, alignItems: 'center', justifyContent: 'center' },
   inteira: {
