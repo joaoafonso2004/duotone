@@ -69,6 +69,7 @@ import { Input } from '../components/Input';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { BotaoDasMensagens } from '../components/BotaoDasMensagens';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
+import { PelaLetra } from '../components/PelaLetra';
 import { TrackRow } from '../components/TrackRow';
 import { addSearchHistoryEntry, clearSearchHistory, getSearchHistory } from '../api/searchHistory';
 import { hapticImpact, hapticNotification, hapticSelection } from '../lib/haptics';
@@ -347,7 +348,7 @@ export function SearchScreen() {
   // O filtro por versão (26/9), o mesmo do PC (lib/filtroDeVersao.ts).
   const [versao, setVersao] = useState<FiltroDeVersao>('todas');
   useEffect(() => { setVersao('todas'); }, [query]);
-  const { results, naBiblioteca, loading, errorMsg, pesquisarAgora } = useMusicSearch(query, (q) => {
+  const { results, naBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora } = useMusicSearch(query, (q) => {
     void addSearchHistoryEntry(q).then(setHistory).catch(() => {});
   });
   // O que é teu aparece sem esperar pela rede, e uma falha tem "Try again"
@@ -1099,7 +1100,7 @@ export function SearchScreen() {
             keyboardDismissMode="on-drag"
             /* O que já é teu vem PRIMEIRO, e sem esperar pela rede. A procura
                ao YouTube continua por baixo, e é a mesma de sempre. */
-            ListHeaderComponent={cartaoDoDestaque || naBiblioteca.length > 0 || filtrosComResultados(results.map((r) => r.title)).length > 2 ? (
+            ListHeaderComponent={cartaoDoDestaque || naBiblioteca.length > 0 || pelaLetra.length > 0 || filtrosComResultados(results.map((r) => r.title)).length > 2 ? (
               <View>
                 {cartaoDoDestaque}
                 {naBiblioteca.length > 0 ? <>
@@ -1119,13 +1120,19 @@ export function SearchScreen() {
                     onAction={() => { setActionTrack(t); setActionOrigem(origemDaPesquisa); }}
                   />
                 ))}
-                {results.length > 0 && (
+                </> : null}
+                {/* "From the lyrics" (9/12): as canções cuja letra tem o que se escreveu. */}
+                <View style={naBiblioteca.length > 0 && pelaLetra.length > 0 ? { marginTop: spacing.lg } : null}>
+                  <PelaLetra itens={pelaLetra}
+                    aoTocar={(t) => { Keyboard.dismiss(); tocarMusica(t, undefined, true, undefined, origemDaPesquisa); }}
+                    aoMenu={(t) => { setActionTrack(t); setActionOrigem(origemDaPesquisa); }} />
+                </View>
+                {(naBiblioteca.length > 0 || pelaLetra.length > 0) && results.length > 0 && (
                   <View style={[styles.sectionHeader, { marginTop: spacing.lg, marginBottom: spacing.sm }]}>
                     <Ionicons name="musical-notes-outline" size={18} color={colors.text} />
                     <Text style={styles.sectionTitle}>More results</Text>
                   </View>
                 )}
-                </> : null}
                 {(() => {
                   const filtros = filtrosComResultados(results.map((r) => r.title));
                   if (filtros.length <= 2) return null;

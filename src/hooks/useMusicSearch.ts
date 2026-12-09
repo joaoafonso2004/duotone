@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { pesquisarMaisMusica, pesquisarMusica } from '../api/search';
+import { cancoesPelaLetra, versoDaCancao } from '../api/pesquisaPelaLetra';
 import { getLibrary } from '../api/library';
 import { faixasEmCache, lerFaixas } from '../lib/cacheDaBiblioteca';
 import { FRASES_DA_PESQUISA } from '../lib/estadoDaPesquisa';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { pesquisarNaBiblioteca } from '../lib/pesquisaLocal';
+import { MAXIMO_PELA_LETRA, pareceUmVerso, soAsNovas, type VersoQueBate } from '../lib/pesquisaPelaLetra';
 import { comCatalogo, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
 import { trocarClean, verGemeas } from '../state/versoesClean';
 import type { Track } from '../types';
@@ -49,6 +51,8 @@ export function useMusicSearch(query: string, onFound: (query: string) => void) 
     [query, biblioteca, versaoDoCatalogo],
   );
   const [results, setResults] = useState<Track[]>([]);
+  // "From the lyrics" (9/12, lib/pesquisaPelaLetra.ts): só as que a letra confirmou.
+  const [pelaLetra, setPelaLetra] = useState<{ track: Track; verso: VersoQueBate }[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submissao, setSubmissao] = useState(0);
@@ -62,17 +66,37 @@ export function useMusicSearch(query: string, onFound: (query: string) => void) 
     const espera = imediato.current ? 0 : 550;
     imediato.current = false;
     setResults([]);
+    setPelaLetra([]);
     setErrorMsg(null);
     setLoading(q.length >= 2);
     if (q.length < 2) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
+        // A letra (9/12): uma pergunta que parece um verso pergunta também às
+        // canções do YouTube Music, ao mesmo tempo (um pedido, só com 4 palavras ou mais).
+        const daLetra = pareceUmVerso(q) ? cancoesPelaLetra(q, controller.signal).catch(() => [] as Track[]) : null;
         const found = await pesquisarMusica(q, controller.signal);
         if (!atual) return;
         setResults(found.faixas);
         if (found.faixas.length) aoEncontrar.current(q);
         setLoading(false);
+        // Das que a de cima não trouxe, as primeiras cuja letra tem o verso: uma
+        // canção sem a linha não entra (com 4 palavras qualquer pesquisa traz canções).
+        // Uma de cada vez: a fila do lrclib é a mesma da letra do Now Playing, e
+        // uma pesquisa que já não está no ecrã pára logo (no máximo 5 letras por pesquisa).
+        if (daLetra) void daLetra.then(async (cancoes) => {
+          const confirmadas: { track: Track; verso: VersoQueBate }[] = [];
+          for (const t of soAsNovas(cancoes, found.faixas, MAXIMO_PELA_LETRA + 2)) {
+            if (!atual) return;
+            const verso = await versoDaCancao(t, q);
+            if (!atual) return;
+            if (!verso) continue;
+            confirmadas.push({ track: t, verso });
+            setPelaLetra([...confirmadas]);
+            if (confirmadas.length >= MAXIMO_PELA_LETRA) return;
+          }
+        });
         // Duas iguais nos resultados (9/11): pergunta-se qual e a explicita, uma vez
         // por par, e a clean sai da lista. Na maior parte das pesquisas nao ha pedido.
         void verGemeas(found.faixas, controller.signal).then((trocas) => {
@@ -114,5 +138,5 @@ export function useMusicSearch(query: string, onFound: (query: string) => void) 
     imediato.current = true;
     setSubmissao((n) => n + 1);
   };
-  return { results, naBiblioteca, loading, errorMsg, pesquisarAgora };
+  return { results, naBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora };
 }

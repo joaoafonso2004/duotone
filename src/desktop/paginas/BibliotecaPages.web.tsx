@@ -48,6 +48,7 @@ import { RETRATO } from '../../lib/retratosQueViajam';
 import { artistaEmDestaque, OPCOES_DOS_ARTISTAS, ordenarGrelhaDeArtistas, posicoesDaBiblioteca, resumoDosArtistas, VISTAS_DOS_ARTISTAS, type OrdemDosArtistas } from '../../lib/grelhaDeArtistas';
 import { CapaDuotone } from '../duotone.web';
 import { useMusicSearch } from '../../hooks/useMusicSearch';
+import { aproximarDoVerso } from '../../lib/pesquisaPelaLetra';
 import { estadoDaPesquisa, FRASES_DA_PESQUISA } from '../../lib/estadoDaPesquisa';
 import { useArtistaEmDestaque, usePesquisaPorTipo, type SeparadorDaPesquisa } from '../../hooks/usePesquisaPorTipo';
 import { legendaDoAlbumEncontrado, separadorPedidoPelaPergunta, type ArtistaEncontrado } from '../../lib/pesquisaPorTipo';
@@ -169,11 +170,20 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
   useEffect(() => { useSaved.getState().refresh(); getSearchHistory().then(setHistory); const focus = () => input.current?.focus(); window.addEventListener('duotone:focus-search', focus); return () => window.removeEventListener('duotone:focus-search', focus); }, []);
   // O "See all results" da paleta do Ctrl+F (26/11): chega com o texto, e procura já.
   useEffect(() => { const pesquisar = (e: Event) => { const q = (e as CustomEvent<string>).detail; if (typeof q === 'string' && q.trim()) { setQuery(q); input.current?.focus(); } }; window.addEventListener('duotone:pesquisar', pesquisar); return () => window.removeEventListener('duotone:pesquisar', pesquisar); }, []);
-  const { results, naBiblioteca, loading, errorMsg, pesquisarAgora } = useMusicSearch(query, (q) => {
+  const { results, naBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora } = useMusicSearch(query, (q) => {
     void addSearchHistoryEntry(q).then(setHistory).catch(() => {});
   });
   const run = (q = query) => { setQuery(q); pesquisarAgora(); };
   const semPesquisa = query.trim().length < 2;
+  // A linha da letra de cada canção de "From the lyrics", com as palavras que batem acesas.
+  const versoDaLinha = useCallback((t: Track) => {
+    const e = pelaLetra.find((x) => x.track.sourceId === t.sourceId);
+    if (!e) return null;
+    const v = aproximarDoVerso(e.verso);
+    return <Text numberOfLines={1} style={estiloDoVerso} aria-label={`Lyrics: ${e.verso.texto}`}>
+      {v.texto.slice(0, v.inicio)}<Text style={{ color: COR.texto, fontWeight: '700' }}>{v.texto.slice(v.inicio, v.fim)}</Text>{v.texto.slice(v.fim)}
+    </Text>;
+  }, [pelaLetra]);
   // O rato nas capas pinta a sala e toca o refrão; o rolar apaga o palco e escurece-a.
   const faixaDoId = useFaixasPorId([descobrir, nuncaLancado, amigos, ouvirDeNovo, maisTocadas, esquecidas, misturaDoDiaFaixas]);
   useRatoNasCapas(raiz, faixaDoId);
@@ -287,10 +297,17 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
           <Text style={styles.sectionTitle}>In your library</Text>
           <TrackTable tracks={naBiblioteca} onPlay={(t) => tocarMusica(t, naBiblioteca, undefined, { tipo: 'pesquisa', nome: query })} onMore={(t, c) => more(t, c, { de: { tipo: 'pesquisa', nome: query } })} />
         </> : null}
+        {/* "From the lyrics" (9/12, a pesquisa pela letra): as canções cuja letra tem
+            o que se escreveu, com a linha numa coluna. Chega depois dos resultados. */}
+        <Revelar aberto={pelaLetra.length > 0}>{() => <>
+          <Text style={[styles.sectionTitle, naBiblioteca.length ? { marginTop: 24 } : null]}>From the lyrics</Text>
+          <TrackTable tracks={pelaLetra.map((e) => e.track)} showSavedBadge caraDaLinha={versoDaLinha} larguraDaCara={320} rotuloDaCara="Lyrics"
+            onPlay={(t) => tocarMusica(t, undefined, undefined, { tipo: 'pesquisa', nome: query })} onMore={(t, c) => more(t, c, { de: { tipo: 'pesquisa', nome: query } })} />
+        </>}</Revelar>
         {estado.rodape === 'a-carregar' ? <Carregando forma="linhas" quantas={3} />
           : estado.rodape === 'falhou' ? <FalhaDaPesquisaOnline mensagem={errorMsg} aoTentar={pesquisarAgora} />
           : results.length ? <>
-            {naBiblioteca.length ? <Text style={[styles.sectionTitle, { marginTop: 24 }]}>More results</Text> : null}
+            {naBiblioteca.length || pelaLetra.length ? <Text style={[styles.sectionTitle, { marginTop: 24 }]}>More results</Text> : null}
             {filtrosDaVersao.length > 2 ? <View style={[styles.chips, { marginBottom: 12 }]}>{FILTROS_DE_VERSAO.filter((f) => filtrosDaVersao.includes(f.id)).map((f) => (
               <Pressable key={f.id} onPress={() => setVersao(f.id)} accessibilityRole="button" accessibilityState={{ selected: versao === f.id }}
                 style={({ hovered }) => [styles.chip, hovered && styles.chipHover, versao === f.id && { backgroundColor: COR.texto }]}>
@@ -1464,3 +1481,6 @@ const artistStyles = StyleSheet.create({
   albumDialogMeta: { ...TIPO.numero, color: COR.textoFraco, marginLeft: 'auto' as any },
   albumDialogList: { maxHeight: 430, marginHorizontal: -ESP.xl, marginBottom: -ESP.xl },
 });
+
+/** A linha da letra na coluna Lyrics da pesquisa (9/12): a legenda, com o pedaço que bate a branco. */
+const estiloDoVerso = { ...TIPO.legenda, color: COR.textoFraco, marginRight: ESP.md, width: '100%' } as any;
