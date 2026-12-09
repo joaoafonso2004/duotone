@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { fetchLyrics } from '../../api/lyrics';
 import { saveToLibrary } from '../../api/library';
 import { CoracaoAnimado } from '../../components/CoracaoAnimado';
+import { COR_DO_ICONE_NO_METAL } from '../../components/DiscoDeMetal';
 import { FriendAvatar } from '../../components/FriendAvatar';
 import { useCoracaoAoCarregar } from '../../hooks/useCoracaoAoCarregar';
 import { musicaDoAmigo } from '../../lib/amigosNaLateral';
@@ -568,19 +569,37 @@ function Cena({
   const coracao = useCoracaoAoCarregar(guardada, () => (faixa ? aoGuardar(faixa) : undefined));
 
   // Os 15 s enchem o Play da esquerda para a direita, por um prazo absoluto (o `ate`),
-  // numa transição de CSS: nada disto passa pelo React a cada fotograma.
+  // numa transição de CSS: nada disto passa pelo React a cada fotograma. O Play é de
+  // metal (9/12, a M1: no PC o play é sempre o metal): o que já tocou fica polido, e o
+  // fio de luz vai num trilho da largura do botão, que anda pela própria largura
+  // (o translateX em percentagem), com a mesma transição. Só transform: a maquete
+  // mexia o `left` e a sombra a cada fotograma, e via-se aos saltos.
   const enche = useRef<View | null>(null);
+  const trilho = useRef<View | null>(null);
   useEffect(() => {
     const el = enche.current as unknown as HTMLElement | null;
+    const fio = trilho.current as unknown as HTMLElement | null;
     if (!el?.style) return;
     el.style.transition = 'none';
-    if (ate == null) { el.style.transform = 'scaleX(0)'; return; }
+    if (fio?.style) fio.style.transition = 'opacity 200ms linear';
+    if (ate == null) {
+      el.style.transform = 'scaleX(0)';
+      if (fio?.style) { fio.style.opacity = '0'; }
+      return;
+    }
     const total = PRE_ESCUTA_S * 1000;
     const falta = Math.max(0, ate - Date.now());
-    el.style.transform = `scaleX(${1 - falta / total})`;
+    const f = 1 - falta / total;
+    el.style.transform = `scaleX(${f})`;
+    if (fio?.style) { fio.style.transition = 'none'; fio.style.transform = `translateX(${f * 100}%)`; }
     void el.offsetWidth;
     el.style.transition = `transform ${falta}ms linear`;
     el.style.transform = 'scaleX(1)';
+    if (fio?.style) {
+      fio.style.transition = `transform ${falta}ms linear, opacity 200ms linear`;
+      fio.style.transform = 'translateX(100%)';
+      fio.style.opacity = '1';
+    }
   }, [ate]);
 
   // Um clique na capa cala ou volta a tocar; dois guardam. O clique sozinho espera a
@@ -638,16 +657,21 @@ function Cena({
         </View>
         {semLetra ? null : <Verso linhas={letra.linhas} inicioS={inicioS} ate={ate} />}
         <View style={estilos.acoes}>
-          <Pressable {...marcar('premir')} accessibilityRole="button" accessibilityLabel="Play the whole song"
+          <Pressable {...marcar('premir', 'dc-play')} accessibilityRole="button" accessibilityLabel="Play the whole song"
             disabled={!faixa} onPress={aoTocarInteira}
-            style={({ hovered }: any) => [estilos.play, hovered && { backgroundColor: '#fff' }, !faixa && { opacity: 0.5 }]}>
+            style={[estilos.play, !faixa && { opacity: 0.5 }]}>
+            <View {...marcar('dc-escovado')} pointerEvents="none" />
             <View ref={enche} {...marcar('dc-enche')} pointerEvents="none" style={estilos.enche} />
-            <Ionicons name="play" size={15} color={COR.fundo} />
-            <Text style={estilos.playTexto}>Play song</Text>
-            <View style={estilos.contagemDoPlay}>
-              {minha && ate == null
-                ? <ActivityIndicator size="small" color="rgba(6,6,8,0.5)" />
-                : <Contagem ate={ate} />}
+            <View {...marcar('dc-brilho')} pointerEvents="none" />
+            <View ref={trilho} {...marcar('dc-trilho')} pointerEvents="none"><View {...marcar('dc-fio')} /></View>
+            <View style={estilos.dentroDoPlay}>
+              <Ionicons name="play" size={15} color={COR_DO_ICONE_NO_METAL} />
+              <Text style={estilos.playTexto}>Play song</Text>
+              <View style={estilos.contagemDoPlay}>
+                {minha && ate == null
+                  ? <ActivityIndicator size="small" color={COR_DA_CONTAGEM_NO_METAL} />
+                  : <Contagem ate={ate} />}
+              </View>
             </View>
           </Pressable>
           <IconButton name={coracao.mostrada ? 'heart' : 'heart-outline'} label={coracao.mostrada ? 'Saved' : 'Save'} atalho="L"
@@ -663,6 +687,9 @@ function Cena({
 }
 
 /** "0:12" dentro do Play: só a carta que soa tem relógio. */
+/** A contagem por cima do metal: o escuro do ícone, mais apagado. */
+const COR_DA_CONTAGEM_NO_METAL = 'rgba(20,20,24,0.58)';
+
 function Contagem({ ate }: { ate: number | null }) {
   const agora = useRelogio(ate != null);
   return <Text style={estilos.contagemTexto}>{textoDaContagem(ate, agora, PRE_ESCUTA_S)}</Text>;
@@ -720,12 +747,13 @@ const estilos = StyleSheet.create({
   linhaAgora: { fontFamily: FONT.body, fontSize: 21, lineHeight: 30, fontWeight: '700', color: COR.texto, marginBottom: 2 },
   linhaQueVem: { fontFamily: FONT.body, fontSize: 17, lineHeight: 25, fontWeight: '600', color: 'rgba(233,234,238,0.40)' },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 26 },
-  play: { position: 'relative', overflow: 'hidden', height: 46, minWidth: 196, borderRadius: 23, marginRight: 12, paddingHorizontal: 18,
-    flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COR.texto },
-  enche: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6,6,8,0.12)' },
-  playTexto: { fontFamily: FONT.body, fontSize: 14, fontWeight: '700', color: COR.fundo },
+  // O metal, o polido, o brilho e o fio estão nas regras dc-play da casca (os degradês não passam pelo RNW).
+  play: { position: 'relative', overflow: 'hidden', height: 46, minWidth: 196, borderRadius: 23, marginRight: 12 },
+  enche: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  dentroDoPlay: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, zIndex: 1 },
+  playTexto: { fontFamily: FONT.body, fontSize: 14, fontWeight: '700', color: COR_DO_ICONE_NO_METAL },
   contagemDoPlay: { marginLeft: 'auto', minWidth: 30, alignItems: 'flex-end' },
-  contagemTexto: { fontFamily: FONT.body, fontSize: 13, fontWeight: '600', color: 'rgba(6,6,8,0.5)', fontVariant: ['tabular-nums'] },
+  contagemTexto: { fontFamily: FONT.body, fontSize: 13, fontWeight: '600', color: COR_DA_CONTAGEM_NO_METAL, fontVariant: ['tabular-nums'] },
   nav: { position: 'absolute', right: 34, top: '50%', transform: [{ translateY: -70 }], alignItems: 'center', gap: 10, zIndex: 3 },
   contagem: { fontFamily: FONT.body, fontSize: 12, fontWeight: '600', color: COR.textoFraco, fontVariant: ['tabular-nums'] },
   seguinte: { position: 'absolute', right: 28, bottom: 26, maxWidth: 260, zIndex: 3 },

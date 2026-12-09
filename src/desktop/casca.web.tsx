@@ -440,7 +440,22 @@ export function injectDesktopDocumentStyles() {
     [data-dt~="dc-acende"]{ animation: dt-dc-acende 360ms var(--dt-curva) both; }
     @keyframes dt-dc-acende{ from{ opacity: .4; transform: translateY(10px); } to{ opacity: 1; transform: none; } }
     [data-dt~="dc-letra"]{ -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
-    [data-dt~="dc-enche"]{ transform-origin: 0 50%; transform: scaleX(0); }
+    /* O Play song de metal (9/12, a M1 de docs/discover-metal-e-abas-maquete.html; no PC
+       o play é sempre o metal): o metal do disco numa pílula, escovado na horizontal, e
+       o que já tocou polido, mais claro, com um fio de luz à frente. O enche e o trilho
+       do fio andam só por transform, numa transição que o JavaScript arma uma vez. */
+    [data-dt~="dc-play"]{ background: linear-gradient(180deg, #c4c7ce 0%, #8f929b 48%, #5c5f68 100%); isolation: isolate;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.25), 0 4px 10px rgba(0,0,0,.4); }
+    [data-dt~="dc-play"]:hover [data-dt~="dc-brilho"]{ opacity: 1; }
+    [data-dt~="dc-escovado"]{ position: absolute; inset: 0; background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='110' preserveAspectRatio='none'%3E%3Cfilter id='e' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.85' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.3 0 0 0 -0.52'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23e)'/%3E%3C/svg%3E\"); background-size: 100% 100%; mix-blend-mode: soft-light; opacity: .5; }
+    [data-dt~="dc-enche"]{ transform-origin: 0 50%; transform: scaleX(0); will-change: transform; background: linear-gradient(180deg, #f1f2f5 0%, #c9ccd2 48%, #8d9099 100%); }
+    [data-dt~="dc-brilho"]{ position: absolute; left: 8%; right: 8%; top: 0; height: 50%; opacity: .8; transition: opacity 160ms linear; mix-blend-mode: screen;
+      background: radial-gradient(ellipse 60% 100% at 50% 0%, rgba(255,255,255,.42), rgba(255,255,255,0) 75%); }
+    [data-dt~="dc-trilho"]{ position: absolute; inset: 0; opacity: 0; will-change: transform; }
+    [data-dt~="dc-fio"]{ position: absolute; left: -14px; top: 5px; bottom: 5px; width: 28px;
+      background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.5), rgba(255,255,255,0)); }
+    [data-dt~="dc-fio"]::after{ content: ""; position: absolute; left: 13px; top: 0; bottom: 0; width: 2px; border-radius: 1px;
+      background: linear-gradient(180deg, rgba(255,255,255,0), #fff 30%, #fff 70%, rgba(255,255,255,0)); }
     [data-dt~="dc-roda"]{ animation: dt-dc-roda 700ms linear infinite; }
     @keyframes dt-dc-roda{ to{ transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce){

@@ -138,6 +138,21 @@ caso('tocar a música inteira é o tocarMusica (respeita o Radio), com o context
 caso('as letras das cartas não vão ao YouTube (o fetchLyrics sem videoId)', () => {
   assert.match(pagina, /fetchLyrics\(id\.title, id\.artist, t\.durationSeconds \?\? undefined\)/);
 });
+caso('o Play song de metal (a M1 do iPhone, 9/12): só transform e opacity a andar, sem sombra no que anda', () => {
+  const casca = ler('src/desktop/casca.web.tsx');
+  // As camadas por ordem: o metal, o polido que enche, o brilho, o trilho do fio, e o texto por cima.
+  const ordem = ['dc-escovado', 'dc-enche', 'dc-brilho', 'dc-trilho'].map((m) => pagina.indexOf(`marcar('${m}')`));
+  assert.ok(ordem.every((i, k) => i > 0 && (k === 0 || i > ordem[k - 1]!)), 'as camadas por ordem');
+  assert.match(pagina, /<View ref=\{trilho\} \{\.\.\.marcar\('dc-trilho'\)\} pointerEvents="none"><View \{\.\.\.marcar\('dc-fio'\)\} \/><\/View>/);
+  assert.match(pagina, /fio\.style\.transition = `transform \$\{falta\}ms linear, opacity 200ms linear`;/);
+  assert.match(pagina, /fio\.style\.transform = 'translateX\(100%\)';/, 'o trilho anda pela própria largura');
+  assert.match(pagina, /el\.style\.transform = 'scaleX\(1\)';/);
+  assert.match(pagina, /color: COR_DO_ICONE_NO_METAL/, 'o texto escuro do metal');
+  const regra = (m: string) => { const i = casca.indexOf(`[data-dt~="${m}"]`); assert.ok(i > 0, m); return casca.slice(i, casca.indexOf('}', i)); };
+  assert.match(regra('dc-play'), /linear-gradient/);
+  assert.match(regra('dc-enche'), /will-change: transform/);
+  for (const m of ['dc-enche', 'dc-trilho', 'dc-fio']) assert.doesNotMatch(regra(m), /box-shadow|filter|backdrop/, `${m} anda: sem sombra nem filtro`);
+});
 caso('os textos novos têm francês', () => {
   for (const k of ['Discover', 'For you', 'New', 'Friends', 'Browse', 'Mute', 'Play song', 'New picks', 'Next song', 'Previous song',
     'Next', 'Play the whole song', 'Play chorus preview', 'Stop chorus preview', 'No new songs right now', 'Nothing new yet',
