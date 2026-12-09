@@ -763,6 +763,14 @@ const METAL_POLIDO = ['#f1f2f5', '#c9ccd2', '#8d9099'] as const;
 const PARAGENS_DO_METAL = [0, 0.48, 1] as const;
 /** O fio de luz à frente do metal polido: o brilho à volta, com o fio de 2 pt ao meio. */
 const LARGURA_DO_FIO = 28;
+/**
+ * As arestas do metal: uma linha de luz em cima e uma de sombra em baixo, que se apagam
+ * onde a pílula começa a curvar. Uma borda com uma cor por lado (como estava) muda de
+ * cor na diagonal nos cantos redondos, e via-se o corte.
+ */
+const ARESTA_DE_CIMA = ['rgba(255,255,255,0)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0)'] as const;
+const ARESTA_DE_BAIXO = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0)'] as const;
+const PARAGENS_DA_ARESTA = [0, 0.16, 0.84, 1] as const;
 
 function Cartao({
   carta, faixa, lido, k, pos, medidas, aFrente, lerLetra, naFrenteDaPilha, escondido, cor, reduzido,
@@ -979,12 +987,16 @@ function Cartao({
                 <Animated.View pointerEvents="none" style={[styles.encheDoPlay, styles.encheDeMetal, { transform: [{ scaleX: enche }] }]}>
                   <LinearGradient colors={METAL_POLIDO} locations={PARAGENS_DO_METAL} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
                 </Animated.View>
+                {/* Sem recortes (9/12, o João, de um print: "olha os recortes mal feitos"): o
+                    brilho, a aura do fio e as arestas vão de ponta a ponta e é a pílula que
+                    os corta, pela curva dela; nada acaba a direito lá dentro. */}
                 <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.34)', 'rgba(255,255,255,0)']} style={styles.brilhoDoMetal} />
                 <Animated.View pointerEvents="none" style={[styles.fio, fio]}>
                   <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.5)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
                   <LinearGradient colors={['rgba(255,255,255,0)', '#fff', '#fff', 'rgba(255,255,255,0)']} locations={[0, 0.3, 0.7, 1]} style={styles.fioDentro} />
                 </Animated.View>
-                <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.arestasDoMetal]} />
+                <LinearGradient pointerEvents="none" colors={ARESTA_DE_CIMA} locations={PARAGENS_DA_ARESTA} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.arestaDeCima} />
+                <LinearGradient pointerEvents="none" colors={ARESTA_DE_BAIXO} locations={PARAGENS_DA_ARESTA} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.arestaDeBaixo} />
               </>
             ) : (
               <Animated.View pointerEvents="none" style={[styles.encheDoPlay, { transform: [{ scaleX: enche }] }]} />
@@ -1050,14 +1062,11 @@ const styles = StyleSheet.create({
   encheDoPlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6,6,8,0.11)', transformOrigin: 'left' },
   inteiraDeMetal: { backgroundColor: CORES_DO_METAL[1] },
   encheDeMetal: { backgroundColor: 'transparent' },
-  brilhoDoMetal: { position: 'absolute', left: '8%', right: '8%', top: 0, height: '50%' },
-  fio: { position: 'absolute', left: 0, top: 5, bottom: 5, width: LARGURA_DO_FIO },
-  fioDentro: { position: 'absolute', left: LARGURA_DO_FIO / 2 - 1, top: 0, bottom: 0, width: 2, borderRadius: 1 },
-  arestasDoMetal: {
-    borderRadius: 26, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth * 2,
-    borderTopColor: 'rgba(255,255,255,0.35)', borderLeftColor: 'rgba(255,255,255,0.12)',
-    borderRightColor: 'rgba(0,0,0,0.12)', borderBottomColor: 'rgba(0,0,0,0.25)',
-  },
+  brilhoDoMetal: { position: 'absolute', left: 0, right: 0, top: 0, height: '50%' },
+  fio: { position: 'absolute', left: 0, top: 0, bottom: 0, width: LARGURA_DO_FIO },
+  fioDentro: { position: 'absolute', left: LARGURA_DO_FIO / 2 - 1, top: 6, bottom: 6, width: 2, borderRadius: 1 },
+  arestaDeCima: { position: 'absolute', left: 0, right: 0, top: 0, height: StyleSheet.hairlineWidth * 3 },
+  arestaDeBaixo: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth * 3 },
   textoDaInteira: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: NO_BRANCO },
   contagem: { marginLeft: 'auto', minWidth: 30, fontSize: 14, fontWeight: '600', color: 'rgba(6,6,8,0.5)', textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

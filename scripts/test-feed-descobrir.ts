@@ -244,8 +244,14 @@ caso('o Play song de metal: o que já tocou fica polido, com um fio de luz à fr
   assert.match(ecra, /const METAL_POLIDO = \['#f1f2f5', '#c9ccd2', '#8d9099'\] as const;/);
   assert.match(ecra, /styles\.encheDoPlay, styles\.encheDeMetal, \{ transform: \[\{ scaleX: enche \}\] \}/, 'o polido enche com o mesmo valor');
   assert.match(ecra, /translateX: Animated\.add\(Animated\.multiply\(enche, larguraDoPlay\), -LARGURA_DO_FIO \/ 2\)/, 'o fio anda no nativo');
-  const fio = ecra.slice(ecra.indexOf('fio: { position'), ecra.indexOf('arestasDoMetal: {'));
+  const fio = ecra.slice(ecra.indexOf('fio: { position'), ecra.indexOf('arestaDeCima: {'));
   assert.doesNotMatch(fio, /shadow/, 'sem sombra a andar');
+  // Sem recortes (9/12): o brilho e a aura do fio de ponta a ponta, cortados pela curva
+  // da pílula, e as arestas sem uma cor por lado (mudava na diagonal nos cantos).
+  assert.match(ecra, /brilhoDoMetal: \{ position: 'absolute', left: 0, right: 0, top: 0, height: '50%' \}/);
+  assert.match(ecra, /fio: \{ position: 'absolute', left: 0, top: 0, bottom: 0, width: LARGURA_DO_FIO \}/);
+  assert.doesNotMatch(ecra, /borderTopColor: 'rgba\(255,255,255,0\.35\)'/, 'sem uma cor por lado');
+  assert.match(ecra, /colors=\{ARESTA_DE_CIMA\}/);
   assert.match(ecra, /color=\{metal \? COR_DO_ICONE_NO_METAL : NO_BRANCO\}/, 'o ícone escuro do metal');
 });
 caso('dois toques na capa só guardam, com o coração; um toque espera a janela do duplo', () => {

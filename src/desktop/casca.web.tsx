@@ -452,9 +452,9 @@ export function injectDesktopDocumentStyles() {
     [data-dt~="dc-brilho"]{ position: absolute; left: 8%; right: 8%; top: 0; height: 50%; opacity: .8; transition: opacity 160ms linear; mix-blend-mode: screen;
       background: radial-gradient(ellipse 60% 100% at 50% 0%, rgba(255,255,255,.42), rgba(255,255,255,0) 75%); }
     [data-dt~="dc-trilho"]{ position: absolute; inset: 0; opacity: 0; will-change: transform; }
-    [data-dt~="dc-fio"]{ position: absolute; left: -14px; top: 5px; bottom: 5px; width: 28px;
+    [data-dt~="dc-fio"]{ position: absolute; left: -14px; top: 0; bottom: 0; width: 28px;
       background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.5), rgba(255,255,255,0)); }
-    [data-dt~="dc-fio"]::after{ content: ""; position: absolute; left: 13px; top: 0; bottom: 0; width: 2px; border-radius: 1px;
+    [data-dt~="dc-fio"]::after{ content: ""; position: absolute; left: 13px; top: 6px; bottom: 6px; width: 2px; border-radius: 1px;
       background: linear-gradient(180deg, rgba(255,255,255,0), #fff 30%, #fff 70%, rgba(255,255,255,0)); }
     [data-dt~="dc-roda"]{ animation: dt-dc-roda 700ms linear infinite; }
     @keyframes dt-dc-roda{ to{ transform: rotate(360deg); } }
