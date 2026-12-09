@@ -185,7 +185,7 @@ function SobreOEpisodio({ track }: { track: Track }) {
   ].filter((x): x is { rotulo: string; valor: string } => !!x.valor);
   const abrir = () => { if (p) irPara({ tipo: 'podcast', id: p.id, titulo: p.titulo, autor: p.autor, capa: p.capa, feed: p.feed }); };
 
-  return <View {...marcar('sobre')} style={s.raiz} accessibilityLabel={`About ${track.title}`}>
+  return <View {...marcar('sobre')} style={s.raiz} accessibilityLabel={`About ${tituloDaFaixa(track)}`}>
     <View style={s.dados}>
       <View style={s.bloco}>
         <Text style={s.micro}>This episode</Text>

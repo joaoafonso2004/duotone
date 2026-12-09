@@ -273,7 +273,7 @@ function ConteudoDoEpisodio({ track, onClose }: { track: Track; onClose: () => v
         {track.artworkUrl ? <Image source={{ uri: track.artworkUrl }} style={styles.capa} contentFit="cover" />
           : <View style={[styles.capa, { backgroundColor: colors.surface }]} />}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={2} style={styles.titulo}>{track.title}</Text>
+          <Text numberOfLines={2} style={styles.titulo}>{tituloDaFaixa(track)}</Text>
           <Text numberOfLines={1} style={styles.artista}>{p?.titulo || track.artist}</Text>
         </View>
       </View>

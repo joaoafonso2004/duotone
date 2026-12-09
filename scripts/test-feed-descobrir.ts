@@ -107,7 +107,8 @@ caso('só passa à seguinte quando os 15 s acabaram por si', () => {
 });
 caso('as abas e as fichas', () => {
   assert.deepEqual(ABAS_DO_FEED.map((a) => a.rotulo), ['For you', 'New', 'Friends']);
-  assert.deepEqual(FICHAS_DA_BIBLIOTECA.map((f) => f.rotulo), ['Playlists', 'Artists', 'Albums']);
+  // Os Podcasts entraram a 9/12 (3cf1f80c).
+  assert.deepEqual(FICHAS_DA_BIBLIOTECA.map((f) => f.rotulo), ['Playlists', 'Artists', 'Albums', 'Podcasts']);
 });
 
 console.log('\no separador');
@@ -131,7 +132,7 @@ caso('a Library lembra-se da ficha onde se estava, mesmo depois de fechar a app'
   const bib = ler('src/screens/PlaylistsScreen.tsx');
   assert.match(bib, /getFichaDaBiblioteca\(\)\.then\(\(f\) => \{ if \(vivo && !escolheuFicha\.current\) setFicha\(f\); \}\)/, 'lê ao abrir, sem passar por cima de uma escolha');
   assert.equal(bib.match(/void setFichaDaBiblioteca\(/g)?.length, 2, 'guarda ao tocar numa ficha e quando um destino a pede');
-  assert.match(ler('src/lib/prefs.ts'), /return v === 'artistas' \|\| v === 'albuns' \? v : 'playlists';/, 'um valor estranho volta às Playlists');
+  assert.match(ler('src/lib/prefs.ts'), /return v === 'artistas' \|\| v === 'albuns' \|\| v === 'podcasts' \? v : 'playlists';/, 'um valor estranho volta às Playlists');
 });
 caso('o feed só soa à frente: cala-se ao sair, com a app escondida e com o leitor aberto', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');

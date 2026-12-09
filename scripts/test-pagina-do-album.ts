@@ -23,7 +23,7 @@ caso('1-A: abrir um álbum vai para a página dele, nas duas plataformas', () =>
   assert.match(biblioteca, /const dialogoDoAlbum = null;/, 'a janela pequena saiu');
   assert.match(ler('src/navigation/RootNavigator.web.tsx'), /case 'album': page = <AlbumPage key=\{route\.id\} album=\{route\}/);
   // A Library desde 8/12 (o item das Playlists): também os artistas.
-  assert.match(ler('src/desktop/casca.web.tsx'), /route\.name === 'albuns' \|\| route\.name === 'album'\n\s+\|\| route\.name === 'artists' \|\| route\.name === 'artist' \? 'playlists'/, 'a lateral acende a Library');
+  assert.match(ler('src/desktop/casca.web.tsx'), /route\.name === 'albuns' \|\| route\.name === 'album'\n\s+\|\| route\.name === 'artists' \|\| route\.name === 'artist' (?:\|\| route\.name === 'podcasts' \|\| route\.name === 'podcast' )?\? 'playlists'/, 'a lateral acende a Library (e nos podcasts, 9/12)');
 });
 
 caso('a página: o cabeçalho das playlists, o artista como link, e as durações', () => {
