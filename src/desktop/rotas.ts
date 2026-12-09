@@ -15,7 +15,7 @@ import type { AlbumPartilhado } from '../lib/albumPartilhado';
  */
 
 export type PrimaryRoute =
-  | 'search' | 'songs' | 'artists' | 'playlists'
+  | 'search' | 'songs' | 'discover' | 'artists' | 'playlists'
   | 'profile' | 'settings' | 'social' | 'now-playing';
 
 export type Route =
@@ -103,6 +103,9 @@ export const PRIMARY: {
 }[] = [
   { id: 'search', label: 'Home', icon: 'home-outline' },
   { id: 'songs', label: 'Liked Songs', icon: `${ICONES.gostadas}-outline` },
+  // O Discover (9/12, a A · Palco de `docs/discover-pc-maquete.html`): o do iPhone, uma
+  // música de cada vez a tocar do refrão (`paginas/DescobrirPage.web.tsx`).
+  { id: 'discover', label: 'Discover', icon: `${ICONES.descobrir}-outline` },
   // A Library (8/12, com o Palco): os Artists e os álbuns são fichas dela, como no
   // iPhone (`FichasDaBiblioteca.web.tsx`). Vai para a ficha onde se estava.
   { id: 'playlists', label: 'Library', icon: `${ICONES.playlists}-outline` },

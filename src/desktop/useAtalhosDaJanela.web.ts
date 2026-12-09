@@ -20,6 +20,18 @@ import { usePlayer } from '../state/player';
 let pausados = false;
 export function pausarAtalhosDaJanela(v: boolean): void { pausados = v; }
 
+/**
+ * Uma página que toma teclas enquanto está à frente (9/12, o Discover: o Espaço cala
+ * a pré-escuta e as setas para cima e para baixo passam de música). O dono vê a tecla
+ * antes dos atalhos da janela e diz se ficou com ela; um de cada vez.
+ */
+type DonoDasTeclas = (e: KeyboardEvent) => boolean;
+let dono: DonoDasTeclas | null = null;
+export function tomarTeclasDaJanela(quem: DonoDasTeclas): () => void {
+  dono = quem;
+  return () => { if (dono === quem) dono = null; };
+}
+
 const SALTO_MS = 10_000;
 
 function editavel(alvo: EventTarget | null): boolean {
@@ -42,6 +54,7 @@ export function useAtalhosDaJanela(opcoes: { gostar: () => void; pesquisar: () =
   useEffect(() => {
     const aoCarregar = (e: KeyboardEvent) => {
       if (pausados || e.defaultPrevented) return;
+      if (dono?.(e)) { e.preventDefault(); e.stopPropagation(); return; }
       const acao = acaoDaJanela({
         key: e.key, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey,
         repetida: e.repeat, editavel: editavel(e.target), deslizador: deslizador(e.target),

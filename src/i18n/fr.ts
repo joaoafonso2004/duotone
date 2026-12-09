@@ -2826,6 +2826,11 @@ export const FR: Readonly<Record<string, string>> = {
   "New album": "Nouvel album",
   "New EP": "Nouvel EP",
   "Loved by your friends": "Adoré par vos amis",
+  // O Discover do PC (9/12): as teclas no topo e as setas ao lado.
+  "Browse": "Parcourir",
+  "New picks": "Nouvelles suggestions",
+  "Next song": "Titre suivant",
+  "Previous song": "Titre précédent",
   // O Palco da Home do PC (8/12): a etiqueta por cima do título.
   "Playing": "En lecture",
   "Chorus preview": "Aperçu du refrain",

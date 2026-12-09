@@ -409,6 +409,46 @@ export function injectDesktopDocumentStyles() {
     [data-dt~="m3-lustro"]{ inset: 0; }
     [data-dt~="m3-fio"] i, [data-dt~="m3-labio"] i, [data-dt~="m3-lustro"] i{ position: absolute; display: block; opacity: 0; will-change: transform, opacity; }
 
+    /* O Discover do PC (9/12, a A · Palco de docs/discover-pc-maquete.html;
+       paginas/DescobrirPage.web.tsx). A capa em caixa (CaixaDaCapa.web.tsx) usa as
+       faces e as laterais de cima; o rato mexe o transform da caixa no JavaScript, e
+       a transição curta só alisa os saltos entre fotogramas. O lábio é a aresta da
+       frente de cada lateral, com um fio de luz, como na maquete. */
+    [data-dt~="dc-palco"]{ position: relative; }
+    [data-dt~="dc-caixa"]{ position: absolute; left: 0; top: 0; transform-style: preserve-3d; will-change: transform; transition: transform .18s linear; }
+    [data-dt~="dc-caixa"] img{ -webkit-user-drag: none; user-select: none; }
+    [data-dt~="dc-caixa"] [data-dt~="m3-face"]::after{ content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.10); pointer-events: none; }
+    [data-dt~="dc-labio"]{ position: absolute; inset: 0; pointer-events: none; }
+    [data-dt~="dc-labio"][data-l="esq"]{ box-shadow: inset -1px 0 rgba(255,255,255,.28); background: radial-gradient(60% 34% at 50% 26%, rgba(255,255,255,.22), transparent); }
+    [data-dt~="dc-labio"][data-l="dir"]{ box-shadow: inset 1px 0 rgba(255,255,255,.16); }
+    [data-dt~="dc-labio"][data-l="cima"]{ box-shadow: inset 0 -1px rgba(255,255,255,.2); }
+    [data-dt~="dc-labio"][data-l="baixo"]{ box-shadow: inset 0 1px rgba(255,255,255,.24); background: radial-gradient(34% 60% at 30% 50%, rgba(255,255,255,.16), transparent); }
+    [data-dt~="dc-chao"]{ position: absolute; left: -4%; right: 10%; bottom: -34px; height: 70px; pointer-events: none;
+      background: radial-gradient(closest-side, rgba(0,0,0,.62), transparent); filter: blur(8px); transform: translateX(-14px); }
+    [data-dt~="dc-moldura"]{ cursor: pointer; flex: none; }
+    [data-dt~="dc-calado"]{ opacity: 0; transition: opacity 200ms var(--dt-curva); }
+    [data-dt~="dc-calado"][data-dt~="ligado"]{ opacity: 1; }
+    [data-dt~="dc-de-baixo"]{ animation: dt-dc-de-baixo 420ms var(--dt-curva) both; }
+    [data-dt~="dc-de-cima"]{ animation: dt-dc-de-cima 420ms var(--dt-curva) both; }
+    @keyframes dt-dc-de-baixo{ from{ opacity: 0; transform: translateY(34px); } to{ opacity: 1; transform: none; } }
+    @keyframes dt-dc-de-cima{ from{ opacity: 0; transform: translateY(-34px); } to{ opacity: 1; transform: none; } }
+    [data-dt~="dc-surge"]{ animation: dt-aparecer 260ms var(--dt-curva) both; }
+    [data-dt~="dc-seguinte"][data-dt~="a-sair"]{ animation: dt-dc-apaga 200ms linear both; }
+    @keyframes dt-dc-apaga{ to{ opacity: 0; } }
+    [data-dt~="dc-teclas"]{ transition: opacity 260ms var(--dt-curva); }
+    [data-dt~="dc-teclas"][data-dt~="apagadas"]{ opacity: 0; pointer-events: none; }
+    [data-dt~="dc-acende"]{ animation: dt-dc-acende 360ms var(--dt-curva) both; }
+    @keyframes dt-dc-acende{ from{ opacity: .4; transform: translateY(10px); } to{ opacity: 1; transform: none; } }
+    [data-dt~="dc-letra"]{ -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+    [data-dt~="dc-enche"]{ transform-origin: 0 50%; transform: scaleX(0); }
+    [data-dt~="dc-roda"]{ animation: dt-dc-roda 700ms linear infinite; }
+    @keyframes dt-dc-roda{ to{ transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce){
+      [data-dt~="dc-de-baixo"], [data-dt~="dc-de-cima"]{ animation: dt-aparecer 200ms linear both; }
+      [data-dt~="dc-acende"], [data-dt~="dc-roda"]{ animation: none; }
+      [data-dt~="dc-caixa"]{ transition: none; }
+    }
+
     /* =====================================================================
        O MOVIMENTO DO PC (20/9)
 

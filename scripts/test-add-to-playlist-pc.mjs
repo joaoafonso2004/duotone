@@ -36,7 +36,8 @@ caso('no menu da música, a linha abre o painel ao lado', () => {
   assert.match(casca, /submenu=\{\(\{ fechar, voltar \}\) => painelDasPlaylists\(trackMenu, fechar, voltar\)\}/);
 });
 caso('o botão do Now Playing abre o mesmo painel, sozinho, no botão', () => {
-  assert.equal(casca.match(/aoAdicionarAPlaylist=\{abrirPlaylistsSozinhas\}/g)?.length, 2, 'as duas montagens do Now Playing');
+  // As duas montagens do Now Playing, e o Discover (9/12), que usa o mesmo painel solto.
+  assert.equal(casca.match(/aoAdicionarAPlaylist=\{abrirPlaylistsSozinhas\}/g)?.length, 3, 'as duas montagens do Now Playing e o Discover');
   assert.match(casca, /corpo=\{painelDasPlaylists\(escolhaSolta\.faixa, \(\) => setEscolhaSolta\(null\)\)\}/);
 });
 caso('criar põe a música lá, e a lista das Playlists sabe já da nova', () => {

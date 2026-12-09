@@ -77,6 +77,7 @@ import { JanelaDoJam } from '../desktop/JanelaDoJam.web';
 import { ProfilePage, StatsPage } from '../desktop/paginas/ProfilePage.web';
 
 import { AlbunsGuardadosPage, ArtistPage, ArtistsPage, MisturaPage, SearchPage, SongsPage } from '../desktop/paginas/BibliotecaPages.web';
+import { DescobrirPage } from '../desktop/paginas/DescobrirPage.web';
 import { AlbumPage } from '../desktop/paginas/AlbumPage.web';
 import { CHAVE_DA_FORCA, CHAVE_DO_VIDRO_NA_PAGINA, FORCA_DE_ORIGEM, camadas, lerEfeito, lerForca, type EfeitoDaJanela } from '../lib/vidroDaJanela';
 
@@ -850,7 +851,7 @@ function DesktopShell() {
   // A sala do Palco (8/12, a Home): a MESMA camada da janela, com a tinta viva das cores
   // do que toca (`SalaDoPalco.web.tsx`). Com "This page", fica só atrás da Home. O Now
   // Playing manda, e ao sair da Home apaga-se como as outras cores.
-  const salaDaHome = useSaida(corDoLeitor === 'janela' && route.name === 'search' && !leitorAberto, SAIDA_DO_LEITOR_MS);
+  const salaDaHome = useSaida(corDoLeitor === 'janela' && (route.name === 'search' || route.name === 'discover') && !leitorAberto, SAIDA_DO_LEITOR_MS);
   const salaApaga = salaDaHome.aSair && !corNaJanela;
   const salaMontada = salaDaHome.montado && !corNaJanela && !corDoArtistaMontada && !corDaConversaMontada;
   // A cor do Now Playing na janela leva o layout e o fundo escolhidos (5/11): a
@@ -861,7 +862,7 @@ function DesktopShell() {
   const common = { play, tocarMusica, notify, more, share: openShareDialog };
   let page: ReactNode;
   switch (route.name) {
-    case 'search': page = <SearchPage navigate={navigate} salaNaPagina={corDoLeitor !== 'janela'} {...common} />; break; case 'songs': page = <SongsPage {...common} />; break; case 'artists': page = <ArtistsPage navigate={navigate} notify={notify} />; break;
+    case 'search': page = <SearchPage navigate={navigate} salaNaPagina={corDoLeitor !== 'janela'} {...common} />; break; case 'songs': page = <SongsPage {...common} />; break; case 'discover': page = <DescobrirPage salaNaPagina={corDoLeitor !== 'janela'} visivel={!leitorAberto && !jamOpen} aoAdicionarAPlaylist={abrirPlaylistsSozinhas} {...common} />; break; case 'artists': page = <ArtistsPage navigate={navigate} notify={notify} />; break;
     case 'artist': page = <ArtistPage name={route.value} back={back} corNaJanela={corDoArtistaMontada && !corDoArtistaApaga} {...common} />; break; case 'playlists': page = <PlaylistsPage navigate={navigate} notify={notify} share={openShareDialog} />; break; case 'pasta-de-playlists': page = <PlaylistsPage key={route.nome} navigate={navigate} notify={notify} share={openShareDialog} pasta={route.nome} back={back} />; break; case 'albuns': page = <AlbunsGuardadosPage navigate={navigate} {...common} />; break; case 'playlist': // `key`: uma playlist nova NÃO herda as faixas da anterior (duas fixadas na lateral: a segunda abria com a lista da primeira e só o título mudava).
     page = <PlaylistPage key={route.id} id={route.id} title={route.title} abrirPessoas={!!route.pessoas} back={back} navigate={navigate} {...common} />; break;
     case 'mistura': page = <MisturaPage key={route.id} id={route.id} titulo={route.titulo} back={back} {...common} />; break;

@@ -138,8 +138,8 @@ caso('ao desmontar larga o contexto do WebGL, e sem WebGL fica um degradê com a
   assert.match(SALA, /gl\.getExtension\('WEBGL_lose_context'\)\?\.loseContext\(\);/);
   assert.match(SALA, /\{semGl\n\s+\? <View style=\{\[styles\.salaSemGl/);
 });
-caso('só com a Home à frente: na janela com "Whole window", fora do Now Playing, e apaga-se como as outras cores', () => {
-  assert.match(NAVEGADOR, /const salaDaHome = useSaida\(corDoLeitor === 'janela' && route\.name === 'search' && !leitorAberto, SAIDA_DO_LEITOR_MS\);/);
+caso('só com a Home (ou o Discover, 9/12) à frente: na janela com "Whole window", fora do Now Playing, e apaga-se como as outras cores', () => {
+  assert.match(NAVEGADOR, /const salaDaHome = useSaida\(corDoLeitor === 'janela' && \(route\.name === 'search' \|\| route\.name === 'discover'\) && !leitorAberto, SAIDA_DO_LEITOR_MS\);/);
   assert.match(NAVEGADOR, /\{salaMontada && <SalaDoPalco onde="janela" aApagar=\{salaApaga\} \/>\}/);
   assert.match(NAVEGADOR, /<SearchPage navigate=\{navigate\} salaNaPagina=\{corDoLeitor !== 'janela'\}/);
   assert.match(home, /\{salaNaPagina \? <SalaDoPalco onde="pagina" \/> : null\}/);

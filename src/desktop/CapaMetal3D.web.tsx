@@ -60,7 +60,7 @@ function sombra(s: { opacidade: number; x: number; y: number; largura: number; a
  * 0,75 px para dentro da face (o `recuoDasLaterais` do iPhone), para nenhuma
  * linha clara aparecer na emenda.
  */
-function lateral(qual: 'esq' | 'dir' | 'cima' | 'baixo', lado: number, t: number): React.CSSProperties {
+export function lateral(qual: 'esq' | 'dir' | 'cima' | 'baixo', lado: number, t: number): React.CSSProperties {
   const z = lado / 2 - CAPA_FLUTUANTE.recuoDasLaterais;
   if (qual === 'esq' || qual === 'dir') {
     return { width: t, height: lado, left: (lado - t) / 2, top: 0, transform: `rotateY(${qual === 'esq' ? -90 : 90}deg) translateZ(${z}px)` };
@@ -69,9 +69,9 @@ function lateral(qual: 'esq' | 'dir' | 'cima' | 'baixo', lado: number, t: number
 }
 
 /** O nome de cada lateral nas contas do iPhone (`geometriaDaLateral`). */
-const NO_IPHONE: Record<LadoDaCaixa, Lateral> = { esq: 'esquerda', dir: 'direita', cima: 'cima', baixo: 'baixo' };
+export const NO_IPHONE: Record<LadoDaCaixa, Lateral> = { esq: 'esquerda', dir: 'direita', cima: 'cima', baixo: 'baixo' };
 /** O véu vai da frente da lateral para trás: a frente da esquerda é o lado direito dela, e assim por diante. */
-const PARA_TRAS: Record<LadoDaCaixa, string> = { esq: 'to left', dir: 'to right', cima: 'to top', baixo: 'to bottom' };
+export const PARA_TRAS: Record<LadoDaCaixa, string> = { esq: 'to left', dir: 'to right', cima: 'to top', baixo: 'to bottom' };
 
 /**
  * A faixa da capa junto àquela borda, espelhada para a borda continuar pela
@@ -79,7 +79,7 @@ const PARA_TRAS: Record<LadoDaCaixa, string> = { esq: 'to left', dir: 'to right'
  * mesmo recorte da face (`useRecorteDaCapa`): a maxres do YouTube traz barras, e
  * a aresta tem de continuar a capa e não as barras.
  */
-function FaixaDaCapa({ uri, qual, lado, espessura }: { uri: string | null; qual: LadoDaCaixa; lado: number; espessura: number }) {
+export function FaixaDaCapa({ uri, qual, lado, espessura }: { uri: string | null; qual: LadoDaCaixa; lado: number; espessura: number }) {
   const g = geometriaDaLateral(NO_IPHONE[qual], lado, espessura);
   const recorte = useRecorteDaCapa(uri);
   if (!uri) return null;

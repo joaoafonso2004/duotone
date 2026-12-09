@@ -245,6 +245,7 @@ const TESTES = [
   `${TS} scripts/test-qr-da-playlist.ts`,
   `${TS} scripts/test-voo-do-quadrado.ts`,
   `${TS} scripts/test-feed-descobrir.ts`,
+  `${TS} scripts/test-discover-pc.ts`,
   `${TS} scripts/test-leitor-ao-voltar.ts`,
   `${RESOLVER} scripts/test-letra-sob-a-capa.ts`,
   `${RESOLVER} scripts/test-amigos-na-home.ts`,

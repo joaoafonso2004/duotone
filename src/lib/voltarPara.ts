@@ -9,7 +9,7 @@
  * chevron do iPhone. Puro e sem imports (a forma da rota vem por estrutura).
  */
 export type RotaComNome =
-  | { name: 'search' | 'songs' | 'artists' | 'playlists' | 'profile' | 'settings' | 'social' | 'now-playing' | 'import' | 'spotify-import' | 'library-check' | 'albuns' }
+  | { name: 'search' | 'songs' | 'discover' | 'artists' | 'playlists' | 'profile' | 'settings' | 'social' | 'now-playing' | 'import' | 'spotify-import' | 'library-check' | 'albuns' }
   | { name: 'friend-profile'; userId: string }
   | { name: 'artist'; value: string }
   | { name: 'playlist'; id: string; title: string }
@@ -22,7 +22,7 @@ export type RotaComNome =
 
 /** Os nomes das secções são os da barra lateral. */
 const NOMES: Record<string, string> = {
-  search: 'Home', songs: 'Liked Songs', artists: 'Artists', playlists: 'Playlists',
+  search: 'Home', songs: 'Liked Songs', discover: 'Discover', artists: 'Artists', playlists: 'Playlists',
   social: 'Social', profile: 'Profile', settings: 'Settings', 'now-playing': 'Now Playing',
   import: 'Import', 'spotify-import': 'Spotify import', 'library-check': 'Library check',
   'friend-profile': 'Profile', stats: 'Listening stats',
