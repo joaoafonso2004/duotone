@@ -522,7 +522,7 @@ function ASeguir({ carta, aoPremir }: { carta: CartaDoFeed | null; aoPremir: () 
   </Pressable>;
 }
 
-const estiloDaMiniatura: React.CSSProperties = { width: 36, height: 36, borderRadius: 5, objectFit: 'cover', opacity: 0.85, flex: 'none' };
+const estiloDaMiniatura: React.CSSProperties = { width: 36, height: 36, borderRadius: RAIO.ctrl, objectFit: 'cover', opacity: 0.85, flex: 'none' };
 
 /** A letra da carta de trás, pedida antes de chegar à frente (não desenha nada). */
 function LetraDeTras({ faixa, ler }: { faixa: Track | null; ler: boolean }) {
@@ -696,7 +696,7 @@ const estilos = StyleSheet.create({
   direitaDoTopo: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: ESP.md },
   teclas: { flexDirection: 'row', alignItems: 'center', gap: ESP.md },
   tecla: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  kbd: { fontFamily: FONT.body, fontSize: 11, fontWeight: '600', color: COR.textoMedio, borderWidth: 1, borderColor: COR.linha, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 1 },
+  kbd: { fontFamily: FONT.body, fontSize: 11, fontWeight: '600', color: COR.textoMedio, borderWidth: 1, borderColor: COR.linha, borderRadius: RAIO.ctrl, paddingHorizontal: 6, paddingVertical: 1 },
   teclaRotulo: { fontFamily: FONT.body, fontSize: 12, color: COR.textoFraco, marginLeft: 2 },
   redondo: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COR.linha, backgroundColor: 'rgba(10,10,14,0.5)' },
   redondoHover: { backgroundColor: 'rgba(30,30,38,0.8)' },
@@ -711,7 +711,7 @@ const estilos = StyleSheet.create({
   convidado: { color: 'rgba(233,234,238,0.42)' },
   tituloALer: { height: 40, width: '60%', borderRadius: RAIO.ctrl, backgroundColor: 'rgba(233,234,238,0.08)' },
   sub: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, minWidth: 0 },
-  artista: { fontFamily: FONT.body, fontSize: 14.5, fontWeight: '600', color: COR.texto },
+  artista: { fontFamily: FONT.body, fontSize: 14, fontWeight: '600', color: COR.texto },
   ponto: { color: COR.textoMedio, opacity: 0.6 },
   porque: { flexDirection: 'row', alignItems: 'center', gap: 7, minWidth: 0, flexShrink: 1 },
   circuloDoPorque: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(110,155,224,0.22)' },
@@ -723,14 +723,14 @@ const estilos = StyleSheet.create({
   play: { position: 'relative', overflow: 'hidden', height: 46, minWidth: 196, borderRadius: 23, marginRight: 12, paddingHorizontal: 18,
     flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COR.texto },
   enche: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6,6,8,0.12)' },
-  playTexto: { fontFamily: FONT.body, fontSize: 14.5, fontWeight: '700', color: COR.fundo },
+  playTexto: { fontFamily: FONT.body, fontSize: 14, fontWeight: '700', color: COR.fundo },
   contagemDoPlay: { marginLeft: 'auto', minWidth: 30, alignItems: 'flex-end' },
   contagemTexto: { fontFamily: FONT.body, fontSize: 13, fontWeight: '600', color: 'rgba(6,6,8,0.5)', fontVariant: ['tabular-nums'] },
   nav: { position: 'absolute', right: 34, top: '50%', transform: [{ translateY: -70 }], alignItems: 'center', gap: 10, zIndex: 3 },
-  contagem: { fontFamily: FONT.body, fontSize: 11.5, fontWeight: '600', color: COR.textoFraco, fontVariant: ['tabular-nums'] },
+  contagem: { fontFamily: FONT.body, fontSize: 12, fontWeight: '600', color: COR.textoFraco, fontVariant: ['tabular-nums'] },
   seguinte: { position: 'absolute', right: 28, bottom: 26, maxWidth: 260, zIndex: 3 },
   seguinteDentro: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  semMiniatura: { width: 36, height: 36, borderRadius: 5, backgroundColor: COR.elevado },
+  semMiniatura: { width: 36, height: 36, borderRadius: RAIO.ctrl, backgroundColor: COR.elevado },
   seguinteRotulo: { fontFamily: FONT.body, fontSize: 12, color: COR.textoFraco },
   seguinteNome: { fontFamily: FONT.body, fontSize: 12, fontWeight: '600', color: COR.textoMedio },
 });
