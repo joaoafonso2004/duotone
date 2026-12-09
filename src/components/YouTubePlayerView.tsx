@@ -29,7 +29,7 @@ import {
   cachedAudioFile, downloadProgressiveAudio, DOWNLOAD_ABORTED, removerOpusDaFaixa, temOpusEmDisco, transmitirAudio,
   protegerAudioEmUso, verificarCancelamentos, type DownloadOptions,
 } from '../lib/youtubeCache';
-import { evitarOpusPara } from '../lib/codecDeAudio';
+import { codecParaTocarJa, evitarOpusPara } from '../lib/codecDeAudio';
 import { eConversaoDoOpus, resolverEDescarregar } from '../lib/resolverEDescarregar';
 import { anotarOpus, opusProvado } from '../state/saudeDoOpus';
 import { inicioDoSom, primeiraNota, type OrigemDoSom } from '../lib/tocarEnquantoDescarrega';
@@ -1916,7 +1916,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         marcarResolver(track.sourceId, { inicio: true });
         resolverDesde = Date.now();
         stream = await Promise.race([
-          resolveYouTubeStream(track.sourceId, quality),
+          // AAC quando o motor pode tocar enquanto descarrega (9/12): o Opus só
+          // toca com o ficheiro inteiro (`codecParaTocarJa`).
+          resolveYouTubeStream(track.sourceId, quality, false, codecParaTocarJa(track.sourceId, quality, !!ligacaoParaTransmitir())),
           new Promise<never>((_, rejeitar) =>
             setTimeout(() => rejeitar(new Error(RESOLUCAO_DEMOROU)), PRAZO_DA_RESOLUCAO_MS)
           ),

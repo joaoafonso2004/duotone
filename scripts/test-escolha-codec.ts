@@ -8,7 +8,7 @@
  * Correr: node --experimental-strip-types --import ./scripts/registar-duplos.mjs scripts/test-escolha-codec.ts
  */
 import { criarRenovacao, resolveYouTubeStream, streamEmMemoria } from '../src/api/ytstream.ts';
-import { definirEscolhaDoCodec, evitarOpusPara, reporCodecParaTestes } from '../src/lib/codecDeAudio.ts';
+import { codecParaTocarJa, definirEscolhaDoCodec, evitarOpusPara, reporCodecParaTestes } from '../src/lib/codecDeAudio.ts';
 import {
   DESLIGADO_POR_MS, FALHAS_PARA_DESLIGAR, SAUDE_INICIAL, depoisDoMotor, descreverSaudeDoOpus, lerSaudeDoOpus,
   podePedirOpus, versaoMaior,
@@ -143,6 +143,17 @@ console.log('\nquando é que o iPhone pede Opus (lib/saudeDoOpus.ts)');
     /needs iOS 17/.test(descreverSaudeDoOpus({ ...base, versaoDoIos: 16 }))
     && /refused Opus/.test(descreverSaudeDoOpus({ ...base, saude: s }))
     && /not yet proven/.test(descreverSaudeDoOpus(base)));
+}
+
+{
+  // Tocar já uma faixa que não está no telemóvel (9/12): o Opus só toca com o
+  // ficheiro inteiro, por isso com o stream disponível pede-se AAC.
+  reporCodecParaTestes();
+  definirEscolhaDoCodec(() => 'opus');
+  check('com o stream disponível, toca já em AAC', codecParaTocarJa('aaaaaaaaaaa', 'high', true) === 'aac');
+  check('sem stream, o que estava escolhido (Opus)', codecParaTocarJa('aaaaaaaaaaa', 'high', false) === 'opus');
+  check('o Data saver continua AAC', codecParaTocarJa('aaaaaaaaaaa', 'saver', false) === 'aac');
+  reporCodecParaTestes();
 }
 
 if (bad) {

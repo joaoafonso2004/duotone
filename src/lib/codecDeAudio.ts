@@ -35,6 +35,22 @@ export function codecPreferido(videoId: string, qualidade: Qualidade): Codec {
   return escolher();
 }
 
+/**
+ * O codec de uma faixa que vai tocar JÁ e não está no telemóvel (9/12): AAC
+ * sempre que o motor pode tocar enquanto descarrega, Opus só sem isso.
+ *
+ * O Opus chega em WebM e só vira MP4 com o ficheiro inteiro, por isso nunca
+ * transmite. Com ele por defeito (iOS 17 e acima), o "tocar enquanto
+ * descarrega" ligado a 8/12 nunca chegou a correr: nos dados de 6 a 9/12, 0
+ * arranques por stream no iPhone, e os que esperavam pelo ficheiro levavam 6,5 s
+ * de mediana e 18,7 s no p90 (um episódio longo, minutos). O que se adianta (a
+ * seguinte, os downloads) continua a pedir o `codecPreferido`: chega antes de
+ * ser precisa.
+ */
+export function codecParaTocarJa(videoId: string, qualidade: Qualidade, podeTransmitir: boolean): Codec {
+  return podeTransmitir ? 'aac' : codecPreferido(videoId, qualidade);
+}
+
 export function evitarOpusPara(videoId: string): void {
   evitados.add(videoId);
 }

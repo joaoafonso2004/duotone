@@ -23,9 +23,11 @@ assert.equal(deveAquecer({ fonte: 'youtube', emCache: false, aquecidaEm: 0, agor
 assert.equal(deveAquecer({ fonte: 'youtube', emCache: false, aquecidaEm: 0, agora: REAQUECER }), true);
 
 // Pelo MESMO caminho do leitor, para ele se juntar à resolução em curso.
-assert.match(fonte, /resolveYouTubeStream\(track\.sourceId, qualidade\)/);
-const leitor = readFileSync(new URL('../src/components/YouTubePlayerView.tsx', import.meta.url), 'utf8');
-assert.match(leitor, /resolveYouTubeStream\(track\.sourceId, quality\),/, 'o leitor resolve com os mesmos argumentos');
+// E com o mesmo codec (9/12: AAC quando pode transmitir), senão a chave da
+// resolução partilhada é outra e o toque pedia o /player duas vezes.
+assert.match(fonte, /resolveYouTubeStream\(track\.sourceId, qualidade, false, codecParaTocarJa\(track\.sourceId, qualidade, !!ligacaoParaTransmitir\(\)\)\)/);
+const leitor = readFileSync(new URL('../src/components/YouTubePlayerView.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+assert.match(leitor, /resolveYouTubeStream\(track\.sourceId, quality, false, codecParaTocarJa\(track\.sourceId, quality, !!ligacaoParaTransmitir\(\)\)\),/, 'o leitor resolve com os mesmos argumentos');
 assert.doesNotMatch(fonte, /downloadProgressiveAudio|descarregar/i, 'só resolve, não descarrega');
 
 // Só com o dedo parado, e nunca em modo de seleção.

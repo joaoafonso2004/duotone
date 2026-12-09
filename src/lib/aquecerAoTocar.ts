@@ -1,6 +1,8 @@
 import type { Track } from '../types';
 import { isAudioCached } from './youtubeCache';
 import { resolveYouTubeStream } from '../api/ytstream';
+import { codecParaTocarJa } from './codecDeAudio';
+import { ligacaoParaTransmitir } from '../state/saudeDoStream';
 import { getAudioQuality } from './prefs';
 import { preCarregarCapasGrandes } from '../state/capasGrandes';
 import { useConnectivity } from '../state/connectivity';
@@ -53,7 +55,8 @@ export function aquecerAoTocar(track: Track): void {
   aquecidas.set(track.sourceId, agora);
   if (aquecidas.size > 50) aquecidas.delete(aquecidas.keys().next().value!);
   void getAudioQuality()
-    .then((qualidade) => resolveYouTubeStream(track.sourceId, qualidade))
+    // O mesmo codec do leitor (AAC quando pode transmitir), para ele se juntar a esta.
+    .then((qualidade) => resolveYouTubeStream(track.sourceId, qualidade, false, codecParaTocarJa(track.sourceId, qualidade, !!ligacaoParaTransmitir())))
     // Falhar aqui não é nada: o leitor resolve como sempre, e diz o que correu mal.
     .catch(() => { aquecidas.delete(track.sourceId); });
 }
