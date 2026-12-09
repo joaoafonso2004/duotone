@@ -63,7 +63,7 @@ import { setRepeatMode as persistRepeatMode } from '../lib/prefs';
 import { savedKey, useSaved } from '../state/saved';
 import { garantirGuardadas } from '../lib/guardarFaixa';
 import { contextoDaRecomendacaoAtual, usePlayer } from '../state/player';
-import { proximaVelocidadeDoEpisodio, saltarNoEpisodio } from '../state/podcasts';
+import { podcastDoEpisodio, proximaVelocidadeDoEpisodio, saltarNoEpisodio } from '../state/podcasts';
 import { rotuloDaVelocidade, SALTO_A_FRENTE_S, SALTO_ATRAS_S } from '../lib/podcasts';
 import { usePontoNaBarra } from '../state/refrao';
 import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
@@ -1764,6 +1764,14 @@ export function PlayerRoot() {
   const nomesDoArtista = temArtista ? artistasDaFaixa(faixaVista) : [];
   const irParaOArtista = (nome: string) => {
     if (!navigationRef.isReady()) return;
+    // Num episódio, o nome por baixo do título é o do podcast: abre a página dele (9/12).
+    if (current?.source === 'podcast') {
+      const p = podcastDoEpisodio(current.sourceId);
+      if (!p) return;
+      setExpanded(false);
+      irParaNoIphone({ tipo: 'podcast', id: p.id, titulo: p.titulo, autor: p.autor, capa: p.capa, feed: p.feed });
+      return;
+    }
     setExpanded(false);
     irParaNoIphone({ tipo: 'artista', nome });
   };
@@ -1806,6 +1814,7 @@ export function PlayerRoot() {
     download: downloadNoMenuDe(faixaDoLeitor),
     temArtista,
     sugestao: eSugestao(faixaDoLeitor),
+    episodio: faixaDoLeitor?.source === 'podcast',
   });
   const fazerNaFaixa = (id: IdDaAcao) => {
     const faixa = faixaDoLeitor;

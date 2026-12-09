@@ -12,6 +12,7 @@ import {
   legendaDoEpisodio, lerFeed, lerPesquisaDePodcasts, MAXIMO_DE_EPISODIOS, posicaoDoSalto, quantosNovos,
   rotuloDaVelocidade, semHtml, textoDosNovos, urlDaPesquisaDePodcasts, velocidadeSeguinte,
 } from '../src/lib/podcasts.ts';
+import { menuDaFaixa, type ContextoDoMenu } from '../src/lib/menuDaFaixa.ts';
 
 const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 let falhas = 0;
@@ -219,6 +220,41 @@ caso('as fichas Podcasts na pesquisa e na Library das duas plataformas', () => {
   assert.match(ler('src/screens/PlaylistsScreen.tsx'), /<PodcastsDaBiblioteca /);
   assert.match(ler('src/navigation/RootNavigator.web.tsx'), /case 'podcast': page = <PodcastPage /);
   assert.match(ler('src/navigation/RootNavigator.tsx'), /<Stack\.Screen name="Podcast" /);
+});
+
+// O menu e o About de um episódio (9/12, feedback: "when clicking the … it says
+// 'about this song' instead of about this podcast").
+const contexto = (c: Partial<ContextoDoMenu>): ContextoDoMenu => ({
+  plataforma: 'ios', onde: 'leitor', semRede: false, tocaSemRede: false, guardada: false,
+  podeDescarregar: true, download: 'nenhum', temArtista: true, ...c,
+});
+caso('o menu de um episódio: "About this episode", e nada do que é de músicas', () => {
+  const leitor = menuDaFaixa(contexto({ episodio: true }));
+  assert.deepEqual(leitor.map((a) => a.rotulo), ['About this episode']);
+  const lista = menuDaFaixa(contexto({ onde: 'lista', episodio: true, canal: 'PowerfulJRE', sugestao: true }));
+  assert.deepEqual(lista.map((a) => a.id), ['tocar-agora', 'tocar-a-seguir', 'por-na-fila', 'sobre']);
+  const pc = menuDaFaixa(contexto({ plataforma: 'pc', onde: 'barra', episodio: true }));
+  assert.deepEqual(pc.map((a) => a.id), ['abrir-leitor']);
+  // Uma música continua igual.
+  assert.ok(menuDaFaixa(contexto({})).some((a) => a.rotulo === 'About this song'));
+  assert.ok(menuDaFaixa(contexto({})).some((a) => a.id === 'guardar'));
+});
+caso('os quatro menus dizem quando é um episódio', () => {
+  assert.match(ler('src/components/PlayerRoot.tsx'), /episodio: faixaDoLeitor\?\.source === 'podcast',/);
+  assert.match(ler('src/components/TrackActionsSheet.tsx'), /episodio: track\.source === 'podcast',/);
+  assert.match(ler('src/components/QueueSheet.tsx'), /episodio: selection\.track\.source === 'podcast',/);
+  assert.match(ler('src/navigation/RootNavigator.web.tsx'), /episodio: trackMenu\.source === 'podcast',/);
+});
+caso('o About de um episódio é dele, nas duas plataformas, sem o hook das músicas', () => {
+  const folha = ler('src/components/FolhaSobreAMusica.tsx');
+  assert.match(folha, /titulo=\{faixa\?\.source === 'podcast' \? 'About this episode' : 'About this song'\}/);
+  assert.match(folha, /faixa\.source === 'podcast'\n\s+\? <ConteudoDoEpisodio /);
+  const ep = folha.slice(folha.indexOf('function ConteudoDoEpisodio'), folha.indexOf('function PontoNaBatida'));
+  assert.doesNotMatch(ep, /useSobreAMusica/);
+  const pc = ler('src/desktop/SobreAMusica.web.tsx');
+  assert.match(pc, /props\.track\.source === 'podcast' \? <SobreOEpisodio track=\{props\.track\} \/> : <SobreDaMusica \{\.\.\.props\} \/>/);
+  // No leitor do iPhone, o nome do podcast abre a página dele, não a de um artista.
+  assert.match(ler('src/components/PlayerRoot.tsx'), /if \(current\?\.source === 'podcast'\) \{\n\s+const p = podcastDoEpisodio\(current\.sourceId\);/);
 });
 
 if (falhas) { console.error(`\n${falhas} falha(s)`); process.exit(1); }

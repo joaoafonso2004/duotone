@@ -2878,4 +2878,8 @@ export const FR: Readonly<Record<string, string>> = {
   "{0:n} Jan {1:n}": "{0} janv. {1}", "{0:n} Feb {1:n}": "{0} févr. {1}", "{0:n} Mar {1:n}": "{0} mars {1}", "{0:n} Apr {1:n}": "{0} avr. {1}",
   "{0:n} May {1:n}": "{0} mai {1}", "{0:n} Jun {1:n}": "{0} juin {1}", "{0:n} Jul {1:n}": "{0} juil. {1}", "{0:n} Aug {1:n}": "{0} août {1}",
   "{0:n} Sep {1:n}": "{0} sept. {1}", "{0:n} Oct {1:n}": "{0} oct. {1}", "{0:n} Nov {1:n}": "{0} nov. {1}", "{0:n} Dec {1:n}": "{0} déc. {1}",
+  // O About de um episódio (9/12, feedback: "about this song" num podcast).
+  "About this episode": "À propos de cet épisode", "This episode": "Cet épisode", "Episode notes": "Notes de l’épisode",
+  "Published": "Publié", "Length": "Durée", "Progress": "Progression", "Not started": "Pas commencé", "Played": "Écouté",
+  "Go to podcast, {0}": "Aller au podcast, {0}",
 };

@@ -1,11 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSobreAMusica } from '../hooks/useSobreAMusica';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { fasDoArtista } from '../lib/musicasDoArtista';
 import { numeroDasReproducoes } from '../lib/ordemDoArtista';
 import { haQuanto, numeroCurto, relogio, textoDeVezes } from '../lib/sobreAMusica';
+import { dataDoEpisodio, duracaoDoEpisodio, estadoDoEpisodio } from '../lib/podcasts';
+import { sobreOEpisodio, usePodcasts } from '../state/podcasts';
 import { useDestinos } from '../navigation/destinos';
 import { useArtistasFavoritos } from '../state/artistasFavoritos';
 import { usePlayer } from '../state/player';
@@ -27,7 +29,14 @@ import { Artwork, Button, comDica, marcar } from './ui.web';
  * pílulas no "ARTIST" e nos parecidos. As duas colunas só no cartão largo: a casca decide
  * pela largura do próprio About (`sobre`, uma container query), sem esperar por medir.
  */
-export function SobreAMusica({ track, more, notify }: { track: Track; more?: (t: Track, contexto?: undefined, origem?: { de?: OrigemDaFila }) => void; notify?: (s: string) => void }) {
+type PropsDoSobre = { track: Track; more?: (t: Track, contexto?: undefined, origem?: { de?: OrigemDaFila }) => void; notify?: (s: string) => void };
+
+/** Um episódio tem o seu About (9/12): sem o hook das músicas, que iria procurar um artista. */
+export function SobreAMusica(props: PropsDoSobre) {
+  return props.track.source === 'podcast' ? <SobreOEpisodio track={props.track} /> : <SobreDaMusica {...props} />;
+}
+
+function SobreDaMusica({ track, more, notify }: PropsDoSobre) {
   const d = useSobreAMusica(track);
   const { irPara } = useDestinos();
   useEffect(() => { void useArtistasFavoritos.getState().carregar(); }, []);
@@ -155,6 +164,61 @@ export function SobreAMusica({ track, more, notify }: { track: Track; more?: (t:
   </View>;
 }
 
+/**
+ * O About de um episódio (9/12, feedback: "it says 'about this song' instead of about
+ * this podcast"), a ficha do de cima com o que é de um episódio: quando saiu, quanto
+ * dura, onde ficaste, o podcast (abre a página dele) e as notas. Do que já está no
+ * aparelho (`sobreOEpisodio`), sem pedidos.
+ */
+function SobreOEpisodio({ track }: { track: Track }) {
+  const { irPara } = useDestinos();
+  const posicoes = usePodcasts((x) => x.posicoes);
+  const feeds = usePodcasts((x) => x.feeds);
+  const seguidos = usePodcasts((x) => x.seguidos);
+  const sobre = useMemo(() => sobreOEpisodio(track.sourceId, { posicoes, feeds, seguidos }), [track.sourceId, posicoes, feeds, seguidos]);
+  const p = sobre.podcast;
+  const estado = estadoDoEpisodio(sobre.posicaoS, sobre.duracaoS ?? track.durationSeconds, sobre.acabado);
+  const ficha = [
+    { rotulo: 'Published', valor: dataDoEpisodio(sobre.publicado) },
+    { rotulo: 'Length', valor: duracaoDoEpisodio(sobre.duracaoS ?? track.durationSeconds) },
+    { rotulo: 'Progress', valor: estado.tipo === 'novo' ? 'Not started' : estado.tipo === 'ouvido' ? 'Played' : estado.falta },
+  ].filter((x): x is { rotulo: string; valor: string } => !!x.valor);
+  const abrir = () => { if (p) irPara({ tipo: 'podcast', id: p.id, titulo: p.titulo, autor: p.autor, capa: p.capa, feed: p.feed }); };
+
+  return <View {...marcar('sobre')} style={s.raiz} accessibilityLabel={`About ${track.title}`}>
+    <View style={s.dados}>
+      <View style={s.bloco}>
+        <Text style={s.micro}>This episode</Text>
+        <View style={s.ficha}>
+          {ficha.map((x) => <View key={x.rotulo} style={s.fichaLinha}>
+            <Text style={s.fichaRotulo}>{x.rotulo}</Text>
+            <Text numberOfLines={1} style={s.fichaValor}>{x.valor}</Text>
+          </View>)}
+        </View>
+      </View>
+
+      {p ? <View style={s.bloco}>
+        <Text style={s.micro}>Podcast</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Go to podcast, ${p.titulo}`} onPress={abrir}
+          style={({ hovered }: any) => [s.linha, hovered && { backgroundColor: ESTADO.hover }]}>
+          {p.capa ? <img src={p.capa} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false}
+            style={{ width: 56, height: 56, borderRadius: RAIO.cartao, objectFit: 'cover', flexShrink: 0 }} /> : <View style={s.capaVazia} />}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={s.linhaTitulo}>{p.titulo}</Text>
+            {p.autor ? <Text numberOfLines={1} style={s.linhaSub}>{p.autor}</Text> : null}
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={COR.textoFraco} />
+        </Pressable>
+      </View> : null}
+
+      {sobre.descricao ? <View style={s.bloco}>
+        <Text style={s.micro}>Episode notes</Text>
+        <Text style={s.notas}>{sobre.descricao}</Text>
+      </View> : null}
+    </View>
+  </View>;
+}
+
 /** Um fio: as linhas da ficha e o que separa os números. */
 const FIO = 'rgba(233,234,238,0.055)';
 
@@ -193,4 +257,5 @@ const s = StyleSheet.create({
   linhaSub: { ...TIPO.legenda, color: COR.textoFraco, marginTop: 2 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: ESP.md, padding: ESP.sm, marginHorizontal: -ESP.sm, borderRadius: RAIO.cartao },
   numeroMono: { ...TIPO.numero, color: COR.textoFraco },
+  notas: { ...TIPO.corpo, fontSize: 13, lineHeight: 21, color: COR.textoMedio },
 });

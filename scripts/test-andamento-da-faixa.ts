@@ -44,7 +44,7 @@ caso('"A minor · 8A", "C major · 8B" e o ritmo do ponto', () => {
 
 caso('pelas reticências, no leitor e nas listas; e só pede o que o PC já pede', () => {
   const folha = ler('src/components/FolhaSobreAMusica.tsx');
-  assert.match(folha, /titulo="About this song"/);
+  assert.match(folha, /titulo=\{faixa\?\.source === 'podcast' \? 'About this episode' : 'About this song'\}/);
   assert.match(folha, /if \(medida\.bpm\) linhas\.push\(\{ rotulo: 'Tempo'/);
   assert.match(folha, /if \(medida\.tom\) linhas\.push\(\{ rotulo: 'Key'/);
   assert.match(folha, /ritmoGuardado\(track\.sourceId\)/);

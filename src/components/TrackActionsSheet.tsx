@@ -115,6 +115,7 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
     sugestao: !!discoveryContext || eSugestao(track),
     emJam,
     momentoDoPerfil: !!momentoDoPerfil,
+    episodio: track.source === 'podcast',
   }) : [];
 
   const fazer = (id: IdDaAcao) => {

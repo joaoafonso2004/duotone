@@ -741,6 +741,7 @@ function DesktopShell() {
     sugestao: !!trackMenuContext || eSugestao(trackMenu),
     emJam,
     momentoDoPerfil: trackMenuMomento && trackMenuFila === null,
+    episodio: trackMenu.source === 'podcast',
   }) : [];
   const fazerNoMenu = (id: IdDaAcao) => {
     const t = trackMenu;

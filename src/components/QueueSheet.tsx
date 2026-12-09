@@ -262,6 +262,7 @@ export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, nati
     fila: { emJam: emSessao, mudou: !emSessao && !canRemove },
     sugestao: eSugestao(selection.track),
     emJam: emSessao,
+    episodio: selection.track.source === 'podcast',
   }) : [];
   const fazer = (id: IdDaAcao) => {
     if (!selection) return;

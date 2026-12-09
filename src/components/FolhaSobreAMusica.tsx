@@ -14,6 +14,8 @@ import { numeroDasReproducoes } from '../lib/ordemDoArtista';
 import { camelot, type Tom } from '../lib/ritmo';
 import { ouvirRitmos, ritmoGuardado, versaoDosRitmos } from '../lib/ritmoGuardado';
 import { haQuanto, numeroCurto, relogio, textoDeVezes } from '../lib/sobreAMusica';
+import { dataDoEpisodio, duracaoDoEpisodio, estadoDoEpisodio } from '../lib/podcasts';
+import { sobreOEpisodio, usePodcasts } from '../state/podcasts';
 import { irParaNoIphone } from '../navigation/RootNavigator';
 import { useArtistasFavoritos } from '../state/artistasFavoritos';
 import { usePlayer } from '../state/player';
@@ -54,10 +56,12 @@ export function FolhaSobreAMusica({ visible, track, onClose }: { visible: boolea
   const faixa = visible ? track : aberta.current;
   const { height } = useWindowDimensions();
   return (
-    <BottomSheet visible={visible} onClose={onClose} titulo="About this song">
+    <BottomSheet visible={visible} onClose={onClose} titulo={faixa?.source === 'podcast' ? 'About this episode' : 'About this song'}>
       {montado && faixa ? (
         <BottomSheetScrollView style={{ maxHeight: height * 0.72 }} showsVerticalScrollIndicator={false}>
-          <Conteudo track={faixa} ativo={visible} onClose={onClose} />
+          {faixa.source === 'podcast'
+            ? <ConteudoDoEpisodio track={faixa} onClose={onClose} />
+            : <Conteudo track={faixa} ativo={visible} onClose={onClose} />}
         </BottomSheetScrollView>
       ) : null}
     </BottomSheet>
@@ -235,6 +239,78 @@ function Conteudo({ track, ativo, onClose }: { track: Track; ativo: boolean; onC
 }
 
 /**
+ * O About de um episódio (9/12, feedback: "it says 'about this song' instead of
+ * about this podcast"). O que já está no aparelho (`sobreOEpisodio`), sem pedidos:
+ * o podcast (abre a página dele), quando saiu, quanto dura, onde ficaste e as notas
+ * do episódio. Nada do que é de músicas: o artista, o álbum, as escutas, o refrão.
+ */
+function ConteudoDoEpisodio({ track, onClose }: { track: Track; onClose: () => void }) {
+  // Lê a store para a folha acompanhar a posição que se grava enquanto toca.
+  const posicoes = usePodcasts((s) => s.posicoes);
+  const feeds = usePodcasts((s) => s.feeds);
+  const seguidos = usePodcasts((s) => s.seguidos);
+  const sobre = useMemo(() => sobreOEpisodio(track.sourceId, { posicoes, feeds, seguidos }),
+    [track.sourceId, posicoes, feeds, seguidos]);
+  const p = sobre.podcast;
+  const irAoPodcast = () => {
+    if (!p) return;
+    hapticSelection();
+    onClose();
+    if (usePlayer.getState().expanded) usePlayer.getState().setExpanded(false);
+    irParaNoIphone({ tipo: 'podcast', id: p.id, titulo: p.titulo, autor: p.autor, capa: p.capa, feed: p.feed });
+  };
+  const estado = estadoDoEpisodio(sobre.posicaoS, sobre.duracaoS ?? track.durationSeconds, sobre.acabado);
+  const linhas: { rotulo: string; valor: string }[] = [];
+  const data = dataDoEpisodio(sobre.publicado);
+  if (data) linhas.push({ rotulo: 'Published', valor: data });
+  const dura = duracaoDoEpisodio(sobre.duracaoS ?? track.durationSeconds);
+  if (dura) linhas.push({ rotulo: 'Length', valor: dura });
+  linhas.push({ rotulo: 'Progress', valor: estado.tipo === 'novo' ? 'Not started' : estado.tipo === 'ouvido' ? 'Played' : estado.falta });
+
+  return (
+    <View style={styles.raiz}>
+      <View style={styles.cabeca}>
+        {track.artworkUrl ? <Image source={{ uri: track.artworkUrl }} style={styles.capa} contentFit="cover" />
+          : <View style={[styles.capa, { backgroundColor: colors.surface }]} />}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={2} style={styles.titulo}>{track.title}</Text>
+          <Text numberOfLines={1} style={styles.artista}>{p?.titulo || track.artist}</Text>
+        </View>
+      </View>
+      {linhas.map((l, i) => (
+        <View key={l.rotulo} style={[styles.linha, i === linhas.length - 1 && { borderBottomWidth: 0 }]}>
+          <Text style={styles.rotulo}>{l.rotulo}</Text>
+          <Text numberOfLines={1} style={styles.valor}>{l.valor}</Text>
+        </View>
+      ))}
+
+      {p ? (
+        <View style={styles.bloco}>
+          <Text style={styles.micro}>Podcast</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Go to podcast, ${p.titulo}`} onPress={irAoPodcast}
+            style={({ pressed }) => [styles.lista, pressed && { opacity: 0.6 }]}>
+            {p.capa ? <Image source={{ uri: p.capa }} style={styles.capaDoLancamento} contentFit="cover" />
+              : <View style={[styles.capaDoLancamento, { backgroundColor: colors.surface }]} />}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={styles.listaTitulo}>{p.titulo}</Text>
+              {p.autor ? <Text numberOfLines={1} style={styles.sub}>{p.autor}</Text> : null}
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+          </Pressable>
+        </View>
+      ) : null}
+
+      {sobre.descricao ? (
+        <View style={styles.bloco}>
+          <Text style={styles.micro}>Episode notes</Text>
+          <Text style={styles.notas}>{sobre.descricao}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
  * O ponto que pulsa ao andamento (a maquete: cresce a 1,5 e acende na batida, e
  * volta em 70 % dela). Só com a folha aberta e sem Reduzir movimento; a 60 Hz chega
  * (é um ponto de 9 pt), por isso sem pedir a fluidez de 120 Hz o tempo todo.
@@ -320,4 +396,5 @@ const styles = StyleSheet.create({
   nomes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 4 },
   pontoDosNomes: { ...type.body, color: colors.textTertiary },
   parecido: { ...type.body, color: colors.textSecondary },
+  notas: { ...type.body, color: colors.textSecondary, lineHeight: 21 },
 });

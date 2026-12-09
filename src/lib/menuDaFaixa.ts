@@ -152,7 +152,24 @@ export interface ContextoDoMenu {
    * única ação da folha antiga "Track actions", que o perfil ainda abria no iPhone.
    */
   momentoDoPerfil?: boolean;
+  /**
+   * Um episódio de um podcast (9/12, `source: 'podcast'`): o About diz "this
+   * episode", e o que é de músicas não aparece (EPISODIO_SEM).
+   */
+  episodio?: boolean;
 }
+
+/**
+ * O que um episódio não tem (9/12, feedback: "it says 'about this song' instead
+ * of about this podcast"). Liked Songs, as playlists, o Radio, o artista e as
+ * recomendações são de músicas; o início e o fim de um episódio são onde ficou; um
+ * amigo não o consegue tocar (só os aparelhos que leram o feed o conhecem); e os
+ * downloads de episódios ficaram de fora.
+ */
+export const EPISODIO_SEM: ReadonlySet<IdDaAcao> = new Set<IdDaAcao>([
+  'radio', 'guardar', 'por-em-playlist', 'ver-artista', 'ver-canal', 'inicio-e-fim', 'partilhar',
+  'descarregar', 'nao-interessa', 'recomendacoes', 'tirar-do-perfil',
+]);
 
 export interface AcaoDoMenu {
   id: IdDaAcao;
@@ -174,6 +191,7 @@ export interface AcaoDoMenu {
  * da capa e uma lista para ler, e ninguem esta ali para ler.
  */
 function aplicaSe(id: IdDaAcao, c: ContextoDoMenu): boolean {
+  if (c.episodio && EPISODIO_SEM.has(id)) return false;
   switch (id) {
     case 'abrir-leitor': return c.onde === 'barra';
     case 'tocar-agora': return c.onde === 'lista' || c.onde === 'fila';
@@ -222,7 +240,7 @@ function descrever(id: IdDaAcao, c: ContextoDoMenu): AcaoDoMenu {
     case 'por-em-playlist': return acao(c.plataforma === 'pc' ? 'Add to playlist' : 'Add to playlist…', 'albums-outline', semRede);
     case 'ver-artista': return acao('View artist', 'mic-outline', c.temArtista ? null : MOTIVOS.semArtista);
     case 'ver-canal': return acao('Go to channel', 'tv-outline', semRede);
-    case 'sobre': return acao('About this song', 'information-circle-outline', null);
+    case 'sobre': return acao(c.episodio ? 'About this episode' : 'About this song', 'information-circle-outline', null);
     // Sem rede também: fica neste aparelho e segue para a conta quando a rede voltar.
     case 'inicio-e-fim': return acao('Start and end…', 'cut-outline', null);
     case 'partilhar': return acao('Share with friends or groups…', 'share-social-outline', semRede);

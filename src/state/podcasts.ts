@@ -45,7 +45,7 @@ export type PosicaoDoEpisodio = {
 
 export type FeedGuardado = FeedLido & { lidoEm: number; feed: string };
 
-type Estado = {
+export type Estado = {
   seguidos: PodcastSeguido[];
   posicoes: Record<string, PosicaoDoEpisodio>;
   feeds: Record<string, FeedGuardado>;
@@ -273,6 +273,51 @@ export function episodioConhecido(id: string): { url: string; podcastId: string 
     if (e) return { url: e.url, podcastId };
   }
   return null;
+}
+
+/** O que o "About this episode" mostra (9/12, feedback: o menu dizia "About this
+ * song"). Do que já está no aparelho: a posição guardada, o feed lido e os
+ * seguidos. Sem pedidos. */
+export type SobreOEpisodio = {
+  podcast: Podcast | null;
+  publicado: number | null;
+  duracaoS: number | null;
+  descricao: string | null;
+  posicaoS: number;
+  acabado: boolean;
+};
+
+export function sobreOEpisodio(id: string, s: Estado = usePodcasts.getState()): SobreOEpisodio {
+  const pos = s.posicoes[id] ?? null;
+  let podcastId = pos?.podcastId ?? null;
+  let episodio: Episodio | null = null;
+  for (const [pid, f] of Object.entries(s.feeds)) {
+    if (podcastId && pid !== podcastId) continue;
+    const e = f.episodios.find((x) => x.id === id);
+    if (e) { episodio = e; podcastId = pid; break; }
+  }
+  return {
+    podcast: podcastId ? podcastPorId(podcastId, s, pos?.podcastTitulo) : null,
+    publicado: episodio?.publicado ?? pos?.publicado ?? null,
+    duracaoS: episodio?.duracaoS ?? pos?.duracaoS ?? null,
+    descricao: episodio?.descricao?.trim() || null,
+    posicaoS: pos?.posicaoS ?? 0,
+    acabado: pos?.acabado ?? false,
+  };
+}
+
+/** O podcast de um id, dos seguidos ou de um feed lido. */
+function podcastPorId(id: string, s: Estado, tituloDeRecurso?: string): Podcast | null {
+  const seguido = s.seguidos.find((p) => p.id === id);
+  if (seguido) return { id, titulo: seguido.titulo, autor: seguido.autor, capa: seguido.capa, feed: seguido.feed };
+  const f = s.feeds[id];
+  if (f) return { id, titulo: f.titulo || tituloDeRecurso || '', autor: f.autor, capa: f.capa, feed: f.feed };
+  return null;
+}
+
+/** A página do podcast de um episódio (o nome do podcast no leitor, o About). */
+export function podcastDoEpisodio(id: string): Podcast | null {
+  return sobreOEpisodio(id).podcast;
 }
 
 /** Toca um episódio de onde ficou (um já ouvido, do início). */

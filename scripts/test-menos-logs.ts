@@ -93,7 +93,8 @@ await caso('o que não se vê espera pelo acerto de 5 min; um engasgo não tira 
   assert.match(p, /const essencial = JSON\.stringify\(\[ativo && !encerrar, encerrar, privada, faixa\?\.source, faixa\?\.sourceId\]\);/);
   assert.match(p, /const janela = Math\.min\(MINIMO_ENTRE_ACERTOS_MS, batimentoMs\);/, 'nunca para lá do batimento');
   assert.match(p, /if \(!encerrar && ultimoEnviado\?\.essencial === essencial && desdeOUltimo < janela\) \{/);
-  assert.match(p, /const faixa = s\.current && s\.isPlaying && s\.playbackConfirmed && !s\.error \? s\.current : null;/);
+  // (Um episódio de podcast não se anuncia aos amigos, 9/12.)
+  assert.match(p, /const faixa = s\.current && (?:s\.current\.source !== 'podcast' && )?s\.isPlaying && s\.playbackConfirmed && !s\.error \? s\.current : null;/);
   // O comportamento em si está no test-escuta-ao-vivo.cjs (relógio virtual).
 });
 
