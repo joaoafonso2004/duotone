@@ -156,5 +156,14 @@ caso('aprender: só o que tocou a partir da Home e se guardou a seguir, e por co
   assert.match(ler('App.tsx'), /const pararAprender = iniciarAprenderComAHome\(userId\);/);
 });
 
+caso('a cada abertura da app: outro lote do New to you e outra ordem nas prateleiras que são um conjunto (10/12)', () => {
+  // O João: "sempre que reinicio a app, volta o mesmo ... ao new to you"; "parecem sempre as mesmas músicas".
+  assert.match(ler('src/lib/sessao.ts'), /export const INICIO_DA_SESSAO = Date\.now\(\);/);
+  const r = ler('src/state/recomendacoes.ts');
+  assert.match(r, /const daSessao = nome === 'amigos' \|\| nome === 'esquecidas'\n\s+\? baralharComSemente\(unicas\[nome\], SEMENTE_DA_SESSAO \+ nome\.length\)\n\s+: unicas\[nome\];/);
+  // As que têm uma ordem que é a promessa delas (a mais recente, a mais tocada) ficam.
+  assert.doesNotMatch(r, /nome === 'ouvirDeNovo' \|\| nome === 'maisTocadas'/);
+});
+
 console.log(falhas ? `\n${falhas} falharam` : '\ntudo bem');
 process.exit(falhas ? 1 : 0);

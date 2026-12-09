@@ -72,5 +72,12 @@ caso('as frases em francês', () => {
     assert.ok(fr.includes(`"${k}":`), `falta "${k}" no fr.ts`);
 });
 
+caso('da linha dos amigos à secção de baixo, 20 pt e não 40 (10/12)', () => {
+  // O João, com um print: "entre o new to you e os amigos tem muito espaço livre".
+  const c = ler('src/components/AmigosNaHome.tsx');
+  assert.match(c, /const ATE_A_SECCAO = 20;/);
+  assert.match(c, /marginBottom: ATE_A_SECCAO - HOME\.entreSeccoes,/, 'a secção já traz os seus 32');
+});
+
 console.log(falhas ? `\n${falhas} falharam` : '\ntudo bem');
 process.exit(falhas ? 1 : 0);

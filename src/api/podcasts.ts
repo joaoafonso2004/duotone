@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { lerFeed, lerPesquisaDePodcasts, urlDaPesquisaDePodcasts, type FeedLido, type Podcast } from '../lib/podcasts';
+import { lerFeedSemPrender, lerPesquisaDePodcasts, urlDaPesquisaDePodcasts, type FeedLido, type Podcast } from '../lib/podcasts';
 
 /**
  * Os pedidos dos podcasts (9/12, `lib/podcasts.ts`). No iPhone, direto (o React
@@ -49,13 +49,25 @@ export async function procurarPodcasts(termo: string, sinal?: AbortSignal): Prom
   return lerPesquisaDePodcasts(resposta);
 }
 
-/** O feed de um podcast, lido: os episódios do mais recente para o mais antigo. */
+/** Um feed grande (o do Joe Rogan tem 5,5 MB) pode parar a meio: o corpo também tem prazo. */
+function corpoComPrazo(r: Response, ms: number): Promise<string> {
+  return new Promise((resolver, rejeitar) => {
+    const prazo = setTimeout(() => rejeitar(new Error("Couldn't load this podcast.")), ms);
+    r.text().then((t) => { clearTimeout(prazo); resolver(t); }, (e) => { clearTimeout(prazo); rejeitar(e); });
+  });
+}
+
+/**
+ * O feed de um podcast, lido: os episódios do mais recente para o mais antigo. Só
+ * os mais recentes se abrem, e aos poucos (`lerFeedSemPrender`): ler os 2796 do
+ * Joe Rogan de uma vez prendia a app (10/12).
+ */
 export async function lerFeedDoPodcast(podcast: Pick<Podcast, 'id' | 'feed'>, sinal?: AbortSignal): Promise<FeedLido> {
   const p = ponte();
   const xml = p?.lerFeedDoPodcast
     ? String(await p.lerFeedDoPodcast(podcast.id))
-    : await (await comPrazo(paraHttps(podcast.feed), 25_000, sinal)).text();
-  return lerFeed(xml, podcast);
+    : await corpoComPrazo(await comPrazo(paraHttps(podcast.feed), 25_000, sinal), 45_000);
+  return lerFeedSemPrender(xml, podcast);
 }
 
 /** No PC: o mp3 de um episódio registado na casca; devolve o caminho para o `<audio>`. */

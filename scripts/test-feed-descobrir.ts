@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { capaQuadradaGrande } from '../src/lib/capaGrande.ts';
 import {
   ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS,
+  chaveDaCartaDaFaixa, fonteDaSessao, lerVistasGuardadas, MAXIMO_DE_VISTAS, POUCAS_POR_VER_AO_ABRIR, VISTAS_LEMBRADAS_MS,
   naoVistasPrimeiro, partesDoTitulo, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
 } from '../src/lib/feedDescobrir.ts';
 import { FICHAS_DA_BIBLIOTECA } from '../src/lib/fichasDaBiblioteca.ts';
@@ -142,7 +143,8 @@ caso('o feed só soa à frente: cala-se ao sair, com a app escondida e com o lei
   // As músicas de um lançamento só com o separador parado à frente (a da frente e as duas seguintes, 8/12).
   assert.match(ecra, /if \(!assente\) return;\n\s+for \(const c of \[carta, cartaSeguinte, depoisDaSeguinte\]\)/);
   // A variedade com o género do catálogo, o artista principal e sem as guardadas.
-  assert.match(ecra, /cartasParaTi\(\{ descobrir, amigos: dosAmigos, raros \}, NOMES, \{\n\s+generoDe: generoDaFaixa,/);
+  // As fontes por abertura da app (10/12): baralhadas pela semente, as vistas no fim.
+  assert.match(ecra, /cartasParaTi\(\{\n\s+descobrir: fonteDaSessao\(descobrir, vistas, SEMENTE_DA_SESSAO\),\n\s+amigos: fonteDaSessao\(dosAmigos, vistas, SEMENTE_DA_SESSAO \+ 1\),\n\s+raros: fonteDaSessao\(raros, vistas, SEMENTE_DA_SESSAO \+ 2\),\n\s+\}, NOMES, \{\n\s+generoDe: generoDaFaixa,/);
 });
 caso('a seguinte vem preparada (8/12): depois de a da frente soar, e larga-se ao sair', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
@@ -335,7 +337,8 @@ caso('passar pelo Discover a deslizar entre separadores não mexe na música: s�
   const ecra = ler('src/screens/DescobrirScreen.tsx');
   assert.match(ecra, /export const ASSENTAR_MS = 900;/);
   assert.match(ecra, /const assente = useAssente\(focado && ativa, ASSENTAR_MS\);/);
-  assert.match(ecra, /if \(!assente \|\| calada \|\| !faixa \|\| !temRefrao\(faixa\)\) return;\n\s+if \(useRefrao\.getState\(\)\.faixa\?\.sourceId === faixa\.sourceId\) return;\n\s+doFeed\.current = faixa\.sourceId;\n\s+ouvirRefrao\(faixa\);/);
+  // E com o leitor parado (10/12): com uma música a tocar, o feed passa calado.
+  assert.match(ecra, /if \(!assente \|\| calada \|\| musicaATocar \|\| !faixa \|\| !temRefrao\(faixa\)\) return;\n\s+if \(useRefrao\.getState\(\)\.faixa\?\.sourceId === faixa\.sourceId\) return;\n\s+doFeed\.current = faixa\.sourceId;\n\s+ouvirRefrao\(faixa\);/);
   // Calar continua a ser logo (com o separador ou a app a sair).
   assert.match(ecra, /if \(focado && ativa\) return;\n\s+const f = useRefrao\.getState\(\)\.faixa;/);
 });
@@ -408,6 +411,71 @@ caso('o Save muda no toque, com o coração a encher (e dois toques na capa tamb
   assert.ok(marca > 0 && marca < pergunta, 'o estado muda no toque');
   assert.match(guardar, /\} catch \(e\) \{\n\s+marcar\(antes\);\n\s+throw e;/, 'uma falha volta atrás');
   assert.match(guardar, /const tirar = !quer && r\.saved && !!r\.trackId;/, 'faz-se o que se pediu, não o contrário do servidor');
+});
+
+// 10/12, o João: "sempre que reinicio a app, volta o mesmo feed ao discover e ao new to
+// you! Isto é gravíssimo". E de um utilizador: "when a song is played and I scroll both
+// songs play at the same time".
+caso('as vistas vão para o fim pela ordem em que se viram, a mais antiga primeiro', () => {
+  const c = (chave: string) => ({ chave });
+  // O Set guarda a ordem em que se viram: 'c' antes de 'a'.
+  assert.deepEqual(naoVistasPrimeiro([c('a'), c('b'), c('c'), c('d')], new Set(['c', 'a'])).map((x) => x.chave), ['b', 'd', 'c', 'a']);
+  // Com outra chave (as faixas de uma fonte).
+  assert.deepEqual(naoVistasPrimeiro([t('1'), t('2'), t('3')], new Set(['youtube:1']), chaveDaCartaDaFaixa).map((x) => x.sourceId), ['2', '3', '1']);
+});
+caso('cada abertura baralha as fontes de outra maneira, sempre com as por ver à frente', () => {
+  const lista = Array.from({ length: 30 }, (_, i) => t(`v${i}`, `A${i}`));
+  const vistas = new Set(['youtube:v0', 'youtube:v1', 'youtube:v2']);
+  const a = fonteDaSessao(lista, vistas, 111).map((x) => x.sourceId);
+  const b = fonteDaSessao(lista, vistas, 222).map((x) => x.sourceId);
+  assert.deepEqual(fonteDaSessao(lista, vistas, 111).map((x) => x.sourceId), a, 'a mesma abertura, a mesma ordem');
+  assert.notDeepEqual(a, b, 'outra abertura, outra ordem');
+  assert.deepEqual(a.slice(-3).sort(), ['v0', 'v1', 'v2'], 'as vistas no fim');
+  assert.equal(new Set(a).size, 30, 'nenhuma se perde');
+  // As do dia que não cabiam nas quarenta do feed passam a entrar.
+  const muitas = Array.from({ length: 80 }, (_, i) => t(`m${i}`, `B${i}`));
+  const vistasMuitas = new Set(muitas.slice(0, 40).map(chaveDaCartaDaFaixa));
+  const cartas = cartasParaTi({ descobrir: fonteDaSessao(muitas, vistasMuitas, 5), amigos: [], raros: [] }, nome);
+  assert.equal(cartas.length, MAX_CARTAS);
+  assert.ok(cartas.every((x) => !vistasMuitas.has(x.chave)), 'quarenta por ver, nenhuma das vistas');
+});
+caso('as vistas guardadas: sem as velhas nem as estranhas, da mais antiga para a mais recente, com teto', () => {
+  const agora = 1_000_000_000_000;
+  const lidas = lerVistasGuardadas({ a: agora - 1000, b: agora - 5000, velha: agora - VISTAS_LEMBRADAS_MS - 1, x: 'não', futuro: agora + 86_400_000 }, agora);
+  assert.deepEqual(lidas.map(([k]) => k), ['b', 'a']);
+  assert.deepEqual(lerVistasGuardadas(null, agora), []);
+  assert.deepEqual(lerVistasGuardadas(['a'], agora), []);
+  const muitas = Object.fromEntries(Array.from({ length: MAXIMO_DE_VISTAS + 50 }, (_, i) => [`k${i}`, agora - 100_000 + i]));
+  const cortadas = lerVistasGuardadas(muitas, agora);
+  assert.equal(cortadas.length, MAXIMO_DE_VISTAS);
+  assert.equal(cortadas.at(-1)![0], `k${MAXIMO_DE_VISTAS + 49}`, 'ficam as mais recentes');
+});
+caso('as vistas lembram-se entre aberturas, por conta, e com quase tudo visto vêm outras ao abrir', () => {
+  const v = ler('src/state/vistasDoDescobrir.ts');
+  assert.match(v, /const CHAVE = \(id: string\) => `duotone:descobrir:vistas:\$\{id\}`;/);
+  assert.match(v, /if \(porVer < POUCAS_POR_VER_AO_ABRIR && porVer < faixas\.length\) void refrescarDescobertas\(vistas\);/, 'só depois de se verem, e uma vez');
+  assert.ok(POUCAS_POR_VER_AO_ABRIR > 0);
+  assert.doesNotMatch(v, /supabase/, 'no aparelho: nem pedidos nem linhas de log');
+  assert.match(ler('App.tsx'), /const pararVistas = iniciarVistasDoDescobrir\(userId\);/);
+  // As descobertas da cópia não contam: num dia novo seriam as de ontem.
+  assert.match(ler('src/state/recomendacoes.ts'), /if \(!forcar && atual === geracao\) avisarDasDescobertas\(v\);/);
+  for (const f of ['src/screens/DescobrirScreen.tsx', 'src/desktop/paginas/DescobrirPage.web.tsx']) {
+    const e = ler(f);
+    assert.match(e, /const vistas = vistasDoDescobrir\(\);/, f);
+    assert.match(e, /useEffect\(\(\) => \{ if \(carta && focado\) marcarVista\(carta\.chave\); \}, \[carta, focado\]\);/, f);
+    assert.match(e, /if \(novas\.length && vistasLidas && focado\) fixas\.set\(aba, novas\);/, `${f}: fixas só com as vistas lidas e à vista`);
+    assert.doesNotMatch(e, /vistas\.add\(/, `${f}: marca-se por marcarVista, que guarda`);
+  }
+});
+caso('com uma música a tocar, o feed passa calado nas duas plataformas (tocar na capa ouve)', () => {
+  for (const f of ['src/screens/DescobrirScreen.tsx', 'src/desktop/paginas/DescobrirPage.web.tsx']) {
+    const e = ler(f);
+    assert.match(e, /const musicaATocar = usePlayer\(\(s\) => s\.isPlaying\);/, f);
+    assert.match(e, /if \(!assente \|\| calada \|\| musicaATocar \|\| !faixa \|\| !temRefrao\(faixa\)\) return;/, f);
+    assert.match(e, /\[assente, calada, musicaATocar, faixa\]\);/, f);
+  }
+  // O toque na capa continua a ouvir o refrão (a pré-escuta, com a música por baixo).
+  assert.match(ler('src/screens/DescobrirScreen.tsx'), /else \{ setCalada\(false\); doFeed\.current = f\.sourceId; ouvirRefrao\(f\); \}/);
 });
 
 console.log(falhas ? `\n${falhas} falharam` : '\ntudo bem');

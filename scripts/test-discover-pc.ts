@@ -127,7 +127,8 @@ caso('a página toma as teclas só à frente, e a casca dá-lhas antes dos atalh
 });
 caso('a pré-escuta: só parada à frente e na carta em que se pára, e calada ao sair', () => {
   assert.match(pagina, /const assente = useAssente\(focado, ASSENTAR_NO_PC_MS\);/);
-  assert.match(pagina, /if \(!assente \|\| calada \|\| !faixa \|\| !temRefrao\(faixa\)\) return;/);
+  assert.match(pagina, /if \(!assente \|\| calada \|\| musicaATocar \|\| !faixa \|\| !temRefrao\(faixa\)\) return;/, 'com uma música a tocar, calado (10/12)');
+  assert.match(pagina, /const musicaATocar = usePlayer\(\(s\) => s\.isPlaying\);/);
   assert.match(pagina, /\}, ESPERA_DA_CARTA_MS\);/);
   assert.match(pagina, /if \(f && f\.sourceId === doFeed\.current\) pararRefrao\(\);\n\s+prepararRefrao\(null\);/);
 });

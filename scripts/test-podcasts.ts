@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   dataDoEpisodio, dataDoFeed, duracaoDoEpisodio, duracaoDoFeed, estadoDoEpisodio, faixaDoEpisodio, idDoEpisodio,
-  legendaDoEpisodio, lerFeed, lerPesquisaDePodcasts, MAXIMO_DE_EPISODIOS, posicaoDoSalto, quantosNovos,
+  legendaDoEpisodio, lerFeed, lerFeedSemPrender, lerPesquisaDePodcasts, limitesDosItens, MAXIMO_DE_EPISODIOS, posicaoDoSalto, quantosNovos,
   rotuloDaVelocidade, semHtml, textoDosNovos, urlDaPesquisaDePodcasts, velocidadeSeguinte,
 } from '../src/lib/podcasts.ts';
 import { menuDaFaixa, type ContextoDoMenu } from '../src/lib/menuDaFaixa.ts';
@@ -18,6 +18,10 @@ const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'ut
 let falhas = 0;
 function caso(nome: string, fn: () => void): void {
   try { fn(); console.log(`  ok - ${nome}`); }
+  catch (e) { falhas++; console.error(`  FALHOU - ${nome}\n    ${(e as Error).message}`); }
+}
+async function casoAssincrono(nome: string, fn: () => Promise<void>): Promise<void> {
+  try { await fn(); console.log(`  ok - ${nome}`); }
   catch (e) { falhas++; console.error(`  FALHOU - ${nome}\n    ${(e as Error).message}`); }
 }
 
@@ -81,6 +85,48 @@ caso('um feed enorme fica com os mais recentes', () => {
   const f = lerFeed(`<rss><channel><title>X</title>${itens}</channel></rss>`, { id: '9', feed: 'https://f.example' });
   assert.equal(f.episodios.length, MAXIMO_DE_EPISODIOS);
   assert.equal(f.episodios[0].titulo, `E${MAXIMO_DE_EPISODIOS + 19}`);
+});
+// 10/12, o João: a página do Joe Rogan ficou presa e a app só rolava. O feed tem
+// 5,5 MB e 2796 episódios, e lia-se inteiro com expressões na thread do JavaScript.
+const itemDoDia = (i: number, desc = '') =>
+  `<item><guid>g${i}</guid><title>E${i}</title><description><![CDATA[<p>${desc}</p>]]></description><enclosure url="https://c.example/${i}.mp3" type="audio/mpeg"/><pubDate>${new Date(Date.UTC(2010, 0, 1) + i * 86_400_000).toUTCString()}</pubDate></item>\n`;
+const MUITOS = 3000;
+caso('um feed de milhares (do mais recente ao mais antigo): os mais recentes, depressa', () => {
+  const itens = Array.from({ length: MUITOS }, (_, k) => itemDoDia(MUITOS - 1 - k, 'notas '.repeat(300))).join('');
+  const xml = `<rss><channel><title>Grande</title>${itens}</channel></rss>`;
+  const t = performance.now();
+  const f = lerFeed(xml, { id: '9', feed: 'https://f.example' });
+  const ms = performance.now() - t;
+  assert.equal(f.episodios.length, MAXIMO_DE_EPISODIOS);
+  assert.equal(f.episodios[0].titulo, `E${MUITOS - 1}`);
+  assert.equal(f.episodios.at(-1)!.titulo, `E${MUITOS - MAXIMO_DE_EPISODIOS}`);
+  assert.equal(f.titulo, 'Grande');
+  assert.ok(ms < 400, `leu ${MUITOS} itens em ${Math.round(ms)} ms (só se abrem os do topo)`);
+});
+caso('um feed de milhares do mais antigo ao mais recente: também os mais recentes', () => {
+  const itens = Array.from({ length: MUITOS }, (_, k) => itemDoDia(k)).join('');
+  const f = lerFeed(`<rss><channel><title>X</title>${itens}</channel></rss>`, { id: '9', feed: 'https://f.example' });
+  assert.equal(f.episodios.length, MAXIMO_DE_EPISODIOS);
+  assert.equal(f.episodios[0].titulo, `E${MUITOS - 1}`);
+});
+caso('os itens acham-se sem expressões, e <itemref> não é um item', () => {
+  const xml = '<channel><itemref>x</itemref><item>a</item><item\n id="2">b</item><items/></channel>';
+  assert.deepEqual(limitesDosItens(xml).map(([a, b]) => xml.slice(a, b)), ['<item>a</item>', '<item\n id="2">b</item>']);
+  assert.deepEqual(limitesDosItens('<item>sem fim'), []);
+});
+await casoAssincrono('a leitura que não prende dá o mesmo, com pausas pelo meio', async () => {
+  const itens = Array.from({ length: 200 }, (_, k) => itemDoDia(199 - k)).join('');
+  const xml = `<rss><channel><title>X</title>${itens}</channel></rss>`;
+  let pausas = 0;
+  const f = await lerFeedSemPrender(xml, { id: '9', feed: 'https://f.example' }, async () => { pausas++; });
+  assert.deepEqual(f, lerFeed(xml, { id: '9', feed: 'https://f.example' }));
+  assert.ok(pausas >= 7, `${pausas} pausas em 200 episódios`);
+});
+caso('o feed pede-se com prazo também no corpo, e lê-se aos poucos', () => {
+  const api = ler('src/api/podcasts.ts');
+  assert.match(api, /await corpoComPrazo\(await comPrazo\(paraHttps\(podcast\.feed\), 25_000, sinal\), 45_000\)/);
+  assert.match(api, /return lerFeedSemPrender\(xml, podcast\);/);
+  assert.doesNotMatch(api, /return lerFeed\(xml/);
 });
 caso('lixo não parte', () => {
   assert.deepEqual(lerFeed('não é xml', { id: '1', feed: 'x' }).episodios, []);

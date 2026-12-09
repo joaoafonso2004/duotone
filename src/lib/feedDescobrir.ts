@@ -1,4 +1,5 @@
 import type { Lancamento } from './novosLancamentos';
+import { baralharComSemente } from './novoParaTi';
 import type { Track } from '../types';
 
 /**
@@ -324,10 +325,60 @@ export function tituloDoCartao(
 
 /**
  * Depois de um refresh, as cartas que ainda não se viram vêm primeiro, pela ordem
- * em que estavam; as já vistas passam para o fim (8/12).
+ * em que estavam; as já vistas passam para o fim (8/12), da vista há mais tempo para
+ * a mais recente (a ordem do `Set`, que `marcarVista` mantém: 10/12). As vistas
+ * lembram-se entre aberturas da app (`state/vistasDoDescobrir.ts`).
  */
-export function naoVistasPrimeiro<C extends { chave: string }>(cartas: readonly C[], vistas: ReadonlySet<string>): C[] {
-  return [...cartas.filter((c) => !vistas.has(c.chave)), ...cartas.filter((c) => vistas.has(c.chave))];
+export function naoVistasPrimeiro<C>(
+  cartas: readonly C[],
+  vistas: ReadonlySet<string>,
+  chave: (c: C) => string = (c) => (c as { chave: string }).chave,
+): C[] {
+  const porVer: C[] = [];
+  const ja: C[] = [];
+  for (const c of cartas) (vistas.has(chave(c)) ? ja : porVer).push(c);
+  if (ja.length > 1) {
+    const ordem = new Map<string, number>();
+    let i = 0;
+    for (const v of vistas) ordem.set(v, i++);
+    ja.sort((a, b) => (ordem.get(chave(a)) ?? 0) - (ordem.get(chave(b)) ?? 0));
+  }
+  return [...porVer, ...ja];
+}
+
+/** A chave de uma carta que é uma faixa (a de `daFaixa`). */
+export const chaveDaCartaDaFaixa = (t: Pick<Track, 'source' | 'sourceId'>): string => `${t.source}:${t.sourceId}`;
+
+/**
+ * Uma fonte do For you para esta abertura da app (10/12, o João: "sempre que reinicio
+ * a app, volta o mesmo feed ao Discover"): baralhada pela semente da abertura, com as
+ * que ainda não se viram à frente e as vistas no fim. Sem isto, as mesmas listas do
+ * dia davam as mesmas cartas pela mesma ordem a cada arranque, e só as primeiras
+ * quarenta (`MAX_CARTAS`) chegavam ao feed.
+ */
+export function fonteDaSessao<T extends Pick<Track, 'source' | 'sourceId'>>(faixas: readonly T[], vistas: ReadonlySet<string>, semente: number): T[] {
+  return naoVistasPrimeiro(baralharComSemente(faixas, semente), vistas, chaveDaCartaDaFaixa);
+}
+
+/** Quanto tempo uma carta vista conta como vista (depois volta como nova). */
+export const VISTAS_LEMBRADAS_MS = 30 * 24 * 60 * 60 * 1000;
+/** Quantas vistas se guardam no aparelho, no máximo (as mais recentes). */
+export const MAXIMO_DE_VISTAS = 800;
+/**
+ * Ao abrir a app, com menos do que isto por ver nas descobertas do dia, o Discover
+ * vai buscar outras por trás (cada uma é uma pesquisa, e só quando já se viram).
+ */
+export const POUCAS_POR_VER_AO_ABRIR = 12;
+
+/** As vistas guardadas (`{ chave: quando }`), sem as velhas, da mais antiga para a mais recente. */
+export function lerVistasGuardadas(valor: unknown, agora: number): [string, number][] {
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return [];
+  const fora: [string, number][] = [];
+  for (const [k, v] of Object.entries(valor as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isFinite(v) && v <= agora + 60_000 && agora - v < VISTAS_LEMBRADAS_MS) fora.push([k, v]);
+  }
+  fora.sort((a, b) => a[1] - b[1]);
+  return fora.slice(-MAXIMO_DE_VISTAS);
 }
 
 /**

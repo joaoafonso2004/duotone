@@ -29,7 +29,7 @@ caso('o Social, as cópias do perfil e a Home só se limpam ao trocar de conta',
   for (const nao of ['iniciarSocial', 'limparCachePerfil', 'limparPerfisPublicos', 'esquecerCapasAquecidas']) {
     assert.ok(!daRede.includes(nao), `${nao} não corre ao perder a rede`);
   }
-  assert.match(app, /const pararCopia = iniciarCopiaDaHome\(userId\);\n[\s\S]{0,120}const pararAprender = iniciarAprenderComAHome\(userId\);\n\s+return \(\) => \{pararCopia\(\);pararAprender\(\);useRecomendacoes\.getState\(\)\.limpar\(\);useMisturaDoDia\.getState\(\)\.limpar\(\);\};\n\s+\}, \[userId\]\);/);
+  assert.match(app, /const pararCopia = iniciarCopiaDaHome\(userId\);\n[\s\S]{0,120}const pararAprender = iniciarAprenderComAHome\(userId\);\n[\s\S]{0,120}const pararVistas = iniciarVistasDoDescobrir\(userId\);\n\s+return \(\) => \{pararCopia\(\);pararAprender\(\);pararVistas\(\);useRecomendacoes\.getState\(\)\.limpar\(\);useMisturaDoDia\.getState\(\)\.limpar\(\);\};\n\s+\}, \[userId\]\);/);
 });
 caso('ao voltar a rede o Social relê', () => {
   assert.match(app, /if \(!estavaSemRede\.current \|\| !userId\) return;\n\s+estavaSemRede\.current = false;\n\s+void useSocial\.getState\(\)\.refresh\(\);/);
@@ -92,11 +92,16 @@ caso('a Home: a cópia entra sem mexer no estado, para a rede a substituir', () 
   assert.match(copia, /if \(rawShelves\[nome\] === undefined && Array\.isArray\(c\[nome\]\)\)/);
   assert.match(copia, /const misturasDaCopia = !useRecomendacoes\.getState\(\)\.misturasProntas/);
 });
-caso('o New to you (os Rare finds) sai do monte do aparelho: o lote do dia, outro a refrescar', () => {
+caso('o New to you (os Rare finds) sai do monte do aparelho: outro lote a cada abertura da app e a refrescar', () => {
   const r = ler('src/state/recomendacoes.ts');
   // O carregar espera pela cópia; o lote sai do monte sem rede, e a rede só enche o monte.
   assert.match(r, /copiaLida\.then\(\(\) => \{\n\s+if \(atual !== geracao\) return;\n\s+const lote = loteDoMonte\(forcar\);/);
-  assert.match(r, /if \(!forcar && monte\.diaDoLote === hoje && monte\.lote\.length\)/, 'o mesmo lote durante o dia');
+  // 10/12, o João: "sempre que reinicio a app, volta o mesmo ... ao new to you". Era um por dia.
+  assert.match(r, /if \(!forcar && monte\.sessaoDoLote === INICIO_DA_SESSAO && monte\.diaDoLote === hoje && monte\.lote\.length\)/, 'o mesmo lote enquanto a app está aberta');
+  assert.match(r, /sessaoDoLote: INICIO_DA_SESSAO,/);
+  // O lote da abertura sai já ao ler a cópia (sem trocar à vista depois), e guarda-se logo.
+  assert.match(r, /if \(rawShelves\.nuncaLancado === undefined && monte\.faixas\.length\) \{\n\s+rawShelves\.nuncaLancado = loteDoMonte\(false\);\n\s+entrou = true;\n\s+guardarDepois\(500\);/);
+  assert.match(r, /sessaoDoLote: typeof m\.sessaoDoLote === 'number' \? m\.sessaoDoLote : -1,/);
   assert.match(r, /void encherOMonte\(lib, atual\)/, 'a rede não segura a página nem o refrescar');
   assert.match(r, /copiaLida = \(async \(\) => \{/);
   assert.match(r, /if \(!monte\.faixas\.length\) monte = monteDaCopia\(c\);/);

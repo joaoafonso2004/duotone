@@ -17,9 +17,10 @@ import {
 } from '../../lib/discoverNoPc';
 import { deveGuardar, duploToque, JANELA_DO_DUPLO_TOQUE_MS } from '../../lib/duploToque';
 import {
-  ABAS_DO_FEED, acabouPorSi, cartasDoNovo, cartasDosAmigos, cartasParaTi, faixaDaCarta, naoVistasPrimeiro, partesDoTitulo,
+  ABAS_DO_FEED, acabouPorSi, cartasDoNovo, cartasDosAmigos, cartasParaTi, faixaDaCarta, fonteDaSessao, naoVistasPrimeiro, partesDoTitulo,
   posicaoDoRefraoMs, textoDaContagem, tituloDoCartao, type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
 } from '../../lib/feedDescobrir';
+import { SEMENTE_DA_SESSAO } from '../../lib/sessao';
 import { alternarGuardada } from '../../lib/guardarFaixa';
 import { lyricsIdentity } from '../../lib/lyricsMatch';
 import type { LyricLine } from '../../lib/lyricsParser';
@@ -31,6 +32,7 @@ import { chaveDoArtistaPrincipal, faixasDoLancamento } from '../../state/lancame
 import { useNovosLancamentos } from '../../state/novosLancamentos';
 import { lerOuvidasDosAmigos, useOuvidasDosAmigos } from '../../state/ouvidasDosAmigos';
 import { usePlayer } from '../../state/player';
+import { marcarVista, useVistasDoDescobrir, vistasDoDescobrir } from '../../state/vistasDoDescobrir';
 import { refrescarDescobertas, useRecomendacoes } from '../../state/recomendacoes';
 import { ouvirRefrao, pararRefrao, prepararRefrao, temRefrao, useRefrao } from '../../state/refrao';
 import { useSalaDoPalco } from '../../state/salaDoPalco';
@@ -194,7 +196,10 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
   // As cartas de uma aba ficam como estavam enquanto se está nela (como no iPhone): uma
   // lista que mudasse por baixo trocava a carta à frente. Refrescar volta a montá-la.
   const fixas = useRef(new Map<AbaDoFeed, CartaDoFeed[]>()).current;
-  const vistas = useRef(new Set<string>()).current;
+  // As vistas lembram-se entre aberturas da app (10/12, `state/vistasDoDescobrir.ts`):
+  // sem isso, reabrir dava o mesmo feed. As cartas só ficam fixas com elas já lidas.
+  const vistas = vistasDoDescobrir();
+  const vistasLidas = useVistasDoDescobrir((s) => s.lidas);
   const [revisao, setRevisao] = useState(0);
   const cartas = useMemo(() => {
     void revisao;
@@ -203,7 +208,11 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
     let novas: CartaDoFeed[];
     const guardadas = useSaved.getState().keys;
     if (aba === 'paraTi') {
-      novas = cartasParaTi({ descobrir, amigos: dosAmigos, raros }, NOMES, {
+      novas = cartasParaTi({
+        descobrir: fonteDaSessao(descobrir, vistas, SEMENTE_DA_SESSAO),
+        amigos: fonteDaSessao(dosAmigos, vistas, SEMENTE_DA_SESSAO + 1),
+        raros: fonteDaSessao(raros, vistas, SEMENTE_DA_SESSAO + 2),
+      }, NOMES, {
         generoDe: generoDaFaixa,
         artistaDe: (t) => chaveDeArtista(artistaPrincipal(displayArtist(t))),
         guardada: (t) => guardadas.has(savedKey(t)),
@@ -222,9 +231,11 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
       if (!ouvidasLidas) return naoVistasPrimeiro(novas, vistas);
     }
     novas = naoVistasPrimeiro(novas, vistas);
-    if (novas.length) fixas.set(aba, novas);
+    // Fixas só a partir de quando se olha para elas: montado por trás (o separador ao
+    // lado), o feed ainda apanha as descobertas que a abertura foi buscar.
+    if (novas.length && vistasLidas && focado) fixas.set(aba, novas);
     return novas;
-  }, [aba, descobrir, raros, dosAmigos, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas, vistas]);
+  }, [aba, descobrir, raros, dosAmigos, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas, vistas, vistasLidas, focado]);
   const n = cartas.length;
 
   // As recentes dos amigos: só com a aba Friends à frente (e parada).
@@ -256,7 +267,7 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
     if (!assente) return;
     for (const c of [carta, cartaSeguinte, depoisDaSeguinte]) if (c?.lancamento && !resolvidas.has(c.chave)) lerLancamento(c);
   }, [carta, cartaSeguinte, depoisDaSeguinte, assente, resolvidas, lerLancamento]);
-  useEffect(() => { if (carta && focado) vistas.add(carta.chave); }, [carta, focado, vistas]);
+  useEffect(() => { if (carta && focado) marcarVista(carta.chave); }, [carta, focado]);
 
   // A capa grande da seguinte já pedida (a maxres do YouTube, como no Now Playing).
   useEffect(() => { if (focado) preCarregarCapaGrande(faixaSeguinte); }, [focado, faixaSeguinte]);
@@ -273,11 +284,14 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
 
   // A pré-escuta da carta à frente: com o Discover parado à frente e a janela à vista,
   // e só na carta em que se pára. A de uma carta que já ficou para trás cala-se logo.
+  // Com uma música a tocar no leitor, o feed passa calado (10/12, como no iPhone: "when a
+  // song is played and I scroll both songs play at the same time"); clicar na capa ouve.
   const doFeed = useRef<string | null>(null);
+  const musicaATocar = usePlayer((s) => s.isPlaying);
   useEffect(() => {
     const soa = useRefrao.getState().faixa;
     if (soa && soa.sourceId === doFeed.current && soa.sourceId !== faixa?.sourceId) pararRefrao();
-    if (!assente || calada || !faixa || !temRefrao(faixa)) return;
+    if (!assente || calada || musicaATocar || !faixa || !temRefrao(faixa)) return;
     if (useRefrao.getState().faixa?.sourceId === faixa.sourceId) return;
     const t = setTimeout(() => {
       if (useRefrao.getState().faixa?.sourceId === faixa.sourceId) return;
@@ -285,7 +299,7 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
       ouvirRefrao(faixa);
     }, ESPERA_DA_CARTA_MS);
     return () => clearTimeout(t);
-  }, [assente, calada, faixa]);
+  }, [assente, calada, musicaATocar, faixa]);
   // Sair (o Now Playing por cima, a janela escondida) cala a do Discover; a de outro sítio fica.
   useEffect(() => {
     if (focado) return;
@@ -348,7 +362,7 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
     aRefrescarRef.current = true;
     setARefrescar(true);
     const qual = aba;
-    if (carta) vistas.add(carta.chave);
+    if (carta) marcarVista(carta.chave);
     const porVer = (fixas.get(qual) ?? cartas).filter((c) => !vistas.has(c.chave)).length;
     const rede = qual === 'paraTi' && porVer < 10
       ? refrescarDescobertas(vistas)

@@ -135,15 +135,27 @@ function escapar(nome: string): string {
   return nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * As expressões de cada etiqueta, feitas uma vez (10/12): um feed lia-se com umas
+ * dez `new RegExp` por episódio, e no Hermes compilar custa. Sem `g`, o `exec` não
+ * guarda estado entre chamadas, e por isso podem ser partilhadas.
+ */
+const EXPRESSOES = new Map<string, RegExp>();
+function expressao(chave: string, fazer: () => RegExp): RegExp {
+  let r = EXPRESSOES.get(chave);
+  if (!r) { r = fazer(); EXPRESSOES.set(chave, r); }
+  return r;
+}
+
 /** O conteúdo do primeiro `<nome>` (com o prefixo, como `itunes:author`), ou `null`. */
 function elemento(xml: string, nome: string): string | null {
-  const m = new RegExp(`<${escapar(nome)}(?:\\s[^>]*)?>([\\s\\S]*?)</${escapar(nome)}>`, 'i').exec(xml);
+  const m = expressao(`e:${nome}`, () => new RegExp(`<${escapar(nome)}(?:\\s[^>]*)?>([\\s\\S]*?)</${escapar(nome)}>`, 'i')).exec(xml);
   return m ? textoDe(m[1]) : null;
 }
 
 /** Os atributos do primeiro `<nome .../>`. */
 function atributos(xml: string, nome: string): Record<string, string> | null {
-  const m = new RegExp(`<${escapar(nome)}(\\s[^>]*?)/?>`, 'i').exec(xml);
+  const m = expressao(`a:${nome}`, () => new RegExp(`<${escapar(nome)}(\\s[^>]*?)/?>`, 'i')).exec(xml);
   if (!m) return null;
   const fora: Record<string, string> = {};
   for (const a of m[1].matchAll(/([\w:-]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) fora[a[1].toLowerCase()] = decodificar(a[3] ?? a[4] ?? '');
@@ -231,16 +243,89 @@ function eAudio(url: string, tipo: string | null): boolean {
   return /\.(mp3|m4a|aac|mp4a)(\?|#|$)/i.test(url);
 }
 
+/**
+ * Quantos `<item>` se leem de um feed: os do lado dos mais recentes, com folga
+ * para os que não têm áudio. O resto nem se abre.
+ */
+const ITENS_A_LER = MAXIMO_DE_EPISODIOS + 50;
+/** Na leitura que não prende o ecrã, quantos episódios entre duas pausas. */
+const ITENS_POR_PASSO = 25;
+
+/**
+ * Onde começa e acaba cada `<item>`, com `indexOf` e sem expressões regulares
+ * (10/12, o João: a página do Joe Rogan ficou presa e a app deixou de responder ao
+ * toque, só rolava). O feed dele tem 5,5 MB e 2796 episódios, e lia-se inteiro, com
+ * expressões, na thread do JavaScript. `<itemref>` e afins não são itens.
+ */
+export function limitesDosItens(texto: string): [number, number][] {
+  const fora: [number, number][] = [];
+  let i = 0;
+  for (;;) {
+    const ini = texto.indexOf('<item', i);
+    if (ini < 0) break;
+    const c = texto.charCodeAt(ini + 5);
+    if (c !== 62 && c !== 32 && c !== 9 && c !== 10 && c !== 13) { i = ini + 5; continue; }
+    const fim = texto.indexOf('</item>', ini);
+    if (fim < 0) break;
+    fora.push([ini, fim + 7]);
+    i = fim + 7;
+  }
+  return fora;
+}
+
+/**
+ * Os itens a ler: os primeiros, que num feed são os mais recentes; ou os últimos,
+ * num feed do mais antigo para o mais recente (o primeiro é mais velho do que o último).
+ */
+function itensALer(texto: string, limites: [number, number][]): [number, number][] {
+  if (limites.length <= ITENS_A_LER) return limites;
+  const data = ([a, b]: [number, number]) => dataDoFeed(elemento(texto.slice(a, b), 'pubDate'));
+  const primeira = data(limites[0]);
+  const ultima = data(limites[limites.length - 1]);
+  return primeira != null && ultima != null && ultima > primeira
+    ? limites.slice(limites.length - ITENS_A_LER)
+    : limites.slice(0, ITENS_A_LER);
+}
+
 /** O feed inteiro: o podcast e os episódios com áudio, do mais recente para o mais antigo. */
 export function lerFeed(xml: string, podcast: Pick<Podcast, 'id' | 'feed'>): FeedLido {
+  const passos = passosDoFeed(xml, podcast);
+  for (;;) {
+    const r = passos.next();
+    if (r.done) return r.value;
+  }
+}
+
+const umInstante = () => new Promise<void>((resolver) => setTimeout(resolver, 0));
+
+/**
+ * O mesmo que `lerFeed`, com uma pausa a cada `ITENS_POR_PASSO` episódios: entre
+ * elas o ecrã responde ao toque, mesmo num telemóvel mais lento.
+ */
+export async function lerFeedSemPrender(
+  xml: string,
+  podcast: Pick<Podcast, 'id' | 'feed'>,
+  ceder: () => Promise<void> = umInstante,
+): Promise<FeedLido> {
+  const passos = passosDoFeed(xml, podcast);
+  for (;;) {
+    const r = passos.next();
+    if (r.done) return r.value;
+    await ceder();
+  }
+}
+
+function* passosDoFeed(xml: string, podcast: Pick<Podcast, 'id' | 'feed'>): Generator<void, FeedLido, void> {
   const texto = String(xml ?? '');
-  const inicioDosItens = texto.search(/<item[\s>]/i);
-  const canal = inicioDosItens >= 0 ? texto.slice(0, inicioDosItens) : texto;
+  const limites = limitesDosItens(texto);
+  const canal = limites.length ? texto.slice(0, limites[0][0]) : texto;
   const capaDoCanal = atributos(canal, 'itunes:image')?.href || elemento(elemento(canal, 'image') ?? '', 'url') || null;
   const episodios: Episodio[] = [];
   const vistos = new Set<string>();
-  for (const m of texto.matchAll(/<item[\s>][\s\S]*?<\/item>/gi)) {
-    const item = m[0];
+  const aLer = itensALer(texto, limites);
+  for (let k = 0; k < aLer.length; k++) {
+    if (k > 0 && k % ITENS_POR_PASSO === 0) yield;
+    const item = texto.slice(aLer[k][0], aLer[k][1]);
     const enc = atributos(item, 'enclosure');
     const url = (enc?.url ?? '').trim();
     if (!/^https?:\/\//i.test(url)) continue;

@@ -70,6 +70,7 @@ import { descarregadorNativo } from './modules/duotone-download';
 import { useTheme } from './src/state/theme';
 import { useAcompanharCapa } from './src/hooks/useAcompanharCapa';
 import { iniciarCopiaDaHome, useRecomendacoes } from './src/state/recomendacoes';
+import { iniciarVistasDoDescobrir } from './src/state/vistasDoDescobrir';
 import { iniciarAprenderComAHome } from './src/state/aprenderComAHome';
 import { useMisturaDoDia } from './src/state/misturaDoDia';
 import { usePlaylists } from './src/state/playlists';
@@ -300,7 +301,9 @@ export default function App() {
     const pararCopia = iniciarCopiaDaHome(userId);
     // O que se guarda da Home ensina as descobertas e o New to you (9/12).
     const pararAprender = iniciarAprenderComAHome(userId);
-    return () => {pararCopia();pararAprender();useRecomendacoes.getState().limpar();useMisturaDoDia.getState().limpar();};
+    // As cartas já vistas do Discover, entre aberturas (10/12).
+    const pararVistas = iniciarVistasDoDescobrir(userId);
+    return () => {pararCopia();pararAprender();pararVistas();useRecomendacoes.getState().limpar();useMisturaDoDia.getState().limpar();};
   }, [userId]);
 
   /**

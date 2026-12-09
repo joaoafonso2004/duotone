@@ -20,9 +20,11 @@ import { jamsDosAmigos } from '../state/jamsDosAmigos';
 import { ouvirComAmigo } from '../state/ouvirComAmigo';
 import { useSeguirAmigo } from '../state/seguirAmigo';
 import { useSocial } from '../state/social';
-import { colors, spacing } from '../theme';
+import { colors, HOME, spacing } from '../theme';
 
 const ALTURA = 48;
+/** Da linha dos amigos ao título da secção de baixo. */
+const ATE_A_SECCAO = 20;
 const CAPA = 34;
 const CARA = 17;
 const TROCA_MS = 450;
@@ -163,7 +165,10 @@ const styles = StyleSheet.create({
   linha: {
     marginHorizontal: spacing.xl,
     marginTop: spacing.xs,
-    marginBottom: spacing.sm,
+    // Da linha à secção de baixo, 20 pt (10/12, o João: "entre o new to you e os amigos
+    // tem muito espaço livre"): eram os 8 dela mais os 32 que a secção já traz
+    // (`HOME.entreSeccoes`). A linha é parte do topo, e não uma secção.
+    marginBottom: ATE_A_SECCAO - HOME.entreSeccoes,
     height: ALTURA,
     borderRadius: ALTURA / 2,
     backgroundColor: colors.surface,
