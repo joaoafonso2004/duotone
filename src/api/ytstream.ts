@@ -76,6 +76,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { classificar, consolidar, sinalDoErro, type TipoFalha } from '../lib/playbackDiagnostics';
 import { codecPreferido, type Codec } from '../lib/codecDeAudio';
 import { anotarReproducoes } from '../lib/reproducoesDasFaixas';
+import { soAFaixaOriginal, soAsLinhasOriginais } from '../lib/faixaDeAudioOriginal';
 import { aplicarReceita, type NomeDoCliente } from '../lib/receitaDoResolvedor';
 import { pedirReceitaNova, receitaAtual } from './receitaDoResolvedor';
 
@@ -268,10 +269,11 @@ function pickMp4Audio(
   preferLowBitrate: boolean,
   querOpus = false,
 ): { url: string; contentLength: number | null; kbps: number | null; codec: string | null; formato: Codec } | null {
-  const formats: any[] = [
+  // Num vídeo com dobragens há uma faixa por língua: só a original (9/12).
+  const formats: any[] = soAFaixaOriginal([
     ...(streamingData?.adaptiveFormats ?? []),
     ...(streamingData?.formats ?? []),
-  ];
+  ]);
   if (querOpus && !preferLowBitrate) {
     const mime = (f: any) => String(f.mimeType ?? '');
     const opus = formats
@@ -655,9 +657,10 @@ async function pickAudioOnlyHls(masterUrl: string, preferLowBitrate: boolean): P
     const res = await fetchDoYouTube(masterUrl);
     if (!res.ok) return null;
     const text = await res.text();
-    const medias = text
+    // Num vídeo com dobragens há uma rendition por língua: só a original (9/12).
+    const medias = soAsLinhasOriginais(text
       .split('\n')
-      .filter((l) => l.startsWith('#EXT-X-MEDIA:') && l.includes('TYPE=AUDIO'))
+      .filter((l) => l.startsWith('#EXT-X-MEDIA:') && l.includes('TYPE=AUDIO')))
       .map((l) => {
         const uri = /URI="([^"]+)"/.exec(l)?.[1] ?? null;
         const itag = uri ? (/\/itag\/(\d+)\//.exec(uri)?.[1] ?? null) : null;
