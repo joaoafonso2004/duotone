@@ -52,6 +52,7 @@ fn main() {
         "innertube_pedir", "innertube_aquecer", "googlevideo_sondar", "audio_registar", "audio_adiantar", "audio_na_cache",
         "audio_descarregar", "audio_cancelar_download", "audio_tirar_download", "audio_no_disco",
         "discord_presenca",
+        "podcast_pesquisa", "podcast_feed", "podcast_registar",
     ];
     // As capabilities da identidade desta build (canal.rs): a porta muda com ela.
     println!("cargo:rerun-if-changed=capabilities");

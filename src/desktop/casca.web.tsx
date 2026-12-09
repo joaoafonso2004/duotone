@@ -28,6 +28,8 @@ import { useAuth } from '../state/auth';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { useSeguirAmigo } from '../state/seguirAmigo';
 import { usePlayer } from '../state/player';
+import { proximaVelocidadeDoEpisodio, saltarNoEpisodio } from '../state/podcasts';
+import { rotuloDaVelocidade, SALTO_A_FRENTE_S, SALTO_ATRAS_S } from '../lib/podcasts';
 import { getLikedSongs } from '../api/library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
 import { menuDasGostadas } from '../lib/menuDaMistura';
@@ -1180,7 +1182,7 @@ export function Sidebar({ route, navigate, notify, voltar, leitorAberto = false 
     : route.name === 'voces-os-dois' ? 'social'
     // A Library (8/12): as playlists, os artistas e os álbuns, e o que se abre deles.
     : route.name === 'playlist' || route.name === 'import' || route.name === 'albuns' || route.name === 'album'
-      || route.name === 'artists' || route.name === 'artist' ? 'playlists' : route.name;
+      || route.name === 'artists' || route.name === 'artist' || route.name === 'podcasts' || route.name === 'podcast' ? 'playlists' : route.name;
 
   const [name,setName]=useState('Profile');
   // O @ da conta (30/10): por baixo do nome, em vez do email. É do mesmo perfil
@@ -1524,8 +1526,10 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
     shuffle: s.shuffle, shuffleInteligente: s.shuffleInteligente, toggleShuffle: s.toggleShuffle,
     prev: s.prev, next: s.next, showRewindButton: s.showRewindButton, isPlaying: s.isPlaying,
     togglePlay: s.togglePlay, repeatMode: s.repeatMode,
-    cycleRepeat: s.cycleRepeat, error: s.error, seekTo: s.seekTo,
+    cycleRepeat: s.cycleRepeat, error: s.error, seekTo: s.seekTo, playbackRate: s.playbackRate,
   })));
+  // Um episódio de podcast (9/12): os controlos do meio mudam.
+  const eEpisodio = p.current?.source === 'podcast';
   const jam = useOuvirJuntos((s) => s.sessao);
   // A saída da barra (22/11): quando a música sai, o lugar dela fecha-se em vez de
   // desaparecer num fotograma (desktop/saidaDaBarra.web.tsx).
@@ -1591,22 +1595,28 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
     </View>
     <View style={styles.playerCenter} {...marcar('barra-e', 'barra-e-2')}>
       <View style={styles.playerControls}>
-        <IconButton name="shuffle" label={rotuloDoModo(modoDeShuffle(p.shuffle, p.shuffleInteligente))} active={p.shuffle} estrela={p.shuffleInteligente} onPress={p.toggleShuffle}
-          desenho={(cor) => <IconeShuffle estado={estadoDoShuffle(p.shuffle, p.shuffleInteligente)} cor={cor} />} />
-        <IconButton name="play-skip-back" label="Previous" atalho="Ctrl+←" onPress={p.prev} />
-        {p.showRewindButton && <IconButton name="play-back" label="Rewind 15 seconds" onPress={() => p.seekTo(Math.max(0, usePlayer.getState().positionMs - 15000))} />}
+        {/* Um episódio de podcast (9/12, a A de docs/feedback-9-12-maquete.html): a
+            velocidade no lugar do shuffle, −15 s e +30 s no lugar de anterior e seguinte. */}
+        {eEpisodio ? <IconButton name="speedometer-outline" label={`Playback speed ${rotuloDaVelocidade(p.playbackRate)}`} onPress={proximaVelocidadeDoEpisodio}
+          desenho={(cor) => <Text style={{ color: cor, fontFamily: FONT.body, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] } as any}>{rotuloDaVelocidade(p.playbackRate)}</Text>} />
+        : <IconButton name="shuffle" label={rotuloDoModo(modoDeShuffle(p.shuffle, p.shuffleInteligente))} active={p.shuffle} estrela={p.shuffleInteligente} onPress={p.toggleShuffle}
+          desenho={(cor) => <IconeShuffle estado={estadoDoShuffle(p.shuffle, p.shuffleInteligente)} cor={cor} />} />}
+        {eEpisodio ? <IconButton name="play-back" label={`Back ${SALTO_ATRAS_S} seconds`} onPress={() => saltarNoEpisodio(-SALTO_ATRAS_S)} />
+        : <IconButton name="play-skip-back" label="Previous" atalho="Ctrl+←" onPress={p.prev} />}
+        {p.showRewindButton && !eEpisodio && <IconButton name="play-back" label="Rewind 15 seconds" onPress={() => p.seekTo(Math.max(0, usePlayer.getState().positionMs - 15000))} />}
         <Pressable {...comDica(p.isPlaying ? 'Pause' : 'Play', 'Space')} accessibilityRole="button" accessibilityLabel={p.isPlaying ? 'Pause' : 'Play'} onPress={p.togglePlay} {...marcar('disco-metal')} style={({ pressed }) => [styles.playButton, pressed && { transform: [{ scale: .97 }] }]}><View ref={reflexo} {...marcar('reflexo')} /><View style={{ zIndex: 1 }}><IconePlayPause tocando={p.isPlaying} /></View></Pressable>
-        <IconButton name="play-skip-forward" label="Next" atalho="Ctrl+→" onPress={p.next} />
+        {eEpisodio ? <IconButton name="play-forward" label={`Forward ${SALTO_A_FRENTE_S} seconds`} onPress={() => saltarNoEpisodio(SALTO_A_FRENTE_S)} />
+        : <IconButton name="play-skip-forward" label="Next" atalho="Ctrl+→" onPress={p.next} />}
         {/* O icone e o MESMO nos dois modos: o `repeat` e o `repeat-outline`
             do Ionicons sao praticamente iguais a este tamanho, e o botao
             ficava com dois estados a mostrar um. Quem os separa e o "1". */}
-        <IconButton
+        {eEpisodio ? null : <IconButton
           name="repeat"
           label={p.repeatMode === 'one' ? 'Repeat this track' : p.repeatMode === 'all' ? 'Repeat queue' : 'Repeat off'}
           active={p.repeatMode !== 'off'}
           onPress={p.cycleRepeat}
           desenho={(cor) => <IconeRepeat modo={p.repeatMode} cor={cor} />}
-        />
+        />}
       </View>
       <BarraDeProgresso />
     </View>

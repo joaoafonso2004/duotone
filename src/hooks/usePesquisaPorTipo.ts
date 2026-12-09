@@ -7,7 +7,8 @@ import {
 } from '../lib/pesquisaPorTipo';
 
 /** O separador de cima da pesquisa: as músicas são o `useMusicSearch` de sempre. */
-export type SeparadorDaPesquisa = 'musicas' | 'artistas' | 'albuns' | 'playlists';
+/** `podcasts` (9/12): a lista de podcasts, por `usePesquisaDePodcasts` (hooks/usePodcast.ts). */
+export type SeparadorDaPesquisa = 'musicas' | 'artistas' | 'albuns' | 'playlists' | 'podcasts';
 
 type Resultado = { artistas: ArtistaEncontrado[]; albuns: AlbumEncontrado[]; playlists: PlaylistEncontrada[] };
 const VAZIO: Resultado = { artistas: [], albuns: [], playlists: [] };
@@ -31,7 +32,7 @@ async function pedirPlaylists(q: string): Promise<Resultado | null> {
   };
 }
 
-function pedir(tipo: Exclude<SeparadorDaPesquisa, 'musicas'>, q: string): Promise<Resultado | null> {
+function pedir(tipo: Exclude<SeparadorDaPesquisa, 'musicas' | 'podcasts'>, q: string): Promise<Resultado | null> {
   const chave = `${tipo}:${q.toLowerCase()}`;
   let pedido = memoria.get(chave);
   if (!pedido) {
@@ -66,7 +67,7 @@ export function usePesquisaPorTipo(query: string, separador: SeparadorDaPesquisa
     const q = query.trim();
     setResultado(VAZIO);
     setFalhou(false);
-    if (separador === 'musicas' || q.length < 2) { setLoading(false); return; }
+    if (separador === 'musicas' || separador === 'podcasts' || q.length < 2) { setLoading(false); return; }
     let atual = true;
     setLoading(true);
     const tipo = separador;

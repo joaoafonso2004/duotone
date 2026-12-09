@@ -180,6 +180,8 @@ export function registarSeguirAmigo(fn: typeof seguindoAmigo): void { seguindoAm
  */
 export function corteAoTocar(faixa: Track | null | undefined, duracaoS?: number | null): Corte | null {
   if (!faixa || ouvirJuntos() || seguindoAmigo()) return null;
+  // Um episódio (9/12, state/podcasts.ts) começa onde ficou, e não tem corte nem partes sem música.
+  if (faixa.source === 'podcast') return corteDoEpisodio(faixa);
   const linha = usePlayer.getState().ajustesPorFaixa[chaveDoCorte(faixa)];
   // Sem início e fim escolhidos à mão, os que saltam as partes sem música (7/12).
   if (!linha) return corteSemMusica(faixa, duracaoS ?? faixa.durationSeconds);
@@ -192,6 +194,18 @@ export function corteAoTocar(faixa: Track | null | undefined, duracaoS?: number 
  */
 let corteSemMusica: (faixa: Track, duracaoS: number | null | undefined) => Corte | null = () => null;
 export function registarCorteSemMusica(fn: typeof corteSemMusica): void { corteSemMusica = fn; }
+
+/** Onde retoma um episódio de podcast (9/12): registado por `state/podcasts.ts`. */
+let corteDoEpisodio: (faixa: Track) => Corte | null = () => null;
+export function registarCorteDoEpisodio(fn: typeof corteDoEpisodio): void { corteDoEpisodio = fn; }
+
+/**
+ * A velocidade dos episódios (9/12): uma só para todos, do aparelho, em
+ * `state/podcasts.ts`. Não vai para os ajustes por faixa: a tabela deles só
+ * aceita músicas, e um episódio ouve-se uma vez.
+ */
+let velocidadeDosEpisodios: { ler: () => number; gravar: (v: number) => void } = { ler: () => 1, gravar: () => {} };
+export function registarVelocidadeDosEpisodios(v: typeof velocidadeDosEpisodios): void { velocidadeDosEpisodios = v; }
 
 /**
  * Guarda o início e o fim de uma faixa (a folha "Start and end"). Sem corte
@@ -959,7 +973,8 @@ export function segueABase(s: { current: Track | null; ajustesPorFaixa: MemoriaD
 function lembrarDaFaixa(semGanhos = false): void {
   const st = usePlayer.getState();
   const { current, playbackRate, eqGanhos, ajustesPorFaixa } = st;
-  if (!current) return;
+  // Um episódio de podcast (9/12) não se lembra por faixa: a tabela só aceita músicas.
+  if (!current || current.source === 'podcast') return;
   const chave = chaveDaFaixa(current);
   // Mudar só a velocidade de uma faixa que segue a base não lhe congela a curva: os ganhos
   // ficam a null, e ela continua a seguir o que for a base (o Recommended desta saída, 25/10, ou
@@ -1638,11 +1653,13 @@ export const usePlayer = create<PlayerState>()(
       // O padrão NÃO vem do que a faixa anterior deixou: velocidade das
       // Definições e EQ Flat. Era esse o bug: sem registo nada era reposto e a
       // música seguinte herdava a velocidade e o EQ da anterior.
-      const aplicar = ajusteAoTocar(
-        st.ajustesPorFaixa,
-        chaveDaFaixa(playableTrack),
-        { rate: st.padraoRate, ganhos: baseDoEq(st) },
-      );
+      const aplicar = playableTrack.source === 'podcast'
+        ? { rate: velocidadeDosEpisodios.ler(), ganhos: baseDoEq(st) }
+        : ajusteAoTocar(
+          st.ajustesPorFaixa,
+          chaveDaFaixa(playableTrack),
+          { rate: st.padraoRate, ganhos: baseDoEq(st) },
+        );
       set({ playbackRate: arredondarRate(aplicar.rate), eqGanhos: aplicar.ganhos });
       // O grafo vive dentro do frame do YouTube, que muda de video a cada
       // faixa — os ganhos tem de ser reaplicados sempre, mesmo quando sao os
@@ -2328,6 +2345,8 @@ export const usePlayer = create<PlayerState>()(
   extendQueueWithRadio: async () => {
     if (ouvirJuntos() || seguindoAmigo()) return false;
     const { autoplayRadio, current, queue, queueIndex, repeatMode, radioMode, radioStopped, radioContext, radioOwner, radioTipo } = get();
+    // Um episódio de podcast (9/12) não tem Radio: acaba, e o leitor pára.
+    if (current?.source === 'podcast') return false;
     if (radioMode === 'preparing' || radioStopped) return false;
     if (
       radioMode === 'on' ? !current || repeatMode !== 'off' || get().upcomingQueue().length > 3
@@ -3076,7 +3095,8 @@ export const usePlayer = create<PlayerState>()(
       registarNaVelocidade(`asked ${v} (was ${get().playbackRate})`);
       if (get().playbackRate === v) return;
       set({ playbackRate: v });
-      lembrarDaFaixa();
+      if (get().current?.source === 'podcast') velocidadeDosEpisodios.gravar(v);
+      else lembrarDaFaixa();
     }
   },
 

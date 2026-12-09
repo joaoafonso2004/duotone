@@ -20,6 +20,8 @@ import type { Track } from '../types';
  * vazio tirava a música.
  */
 export function alternarGuardada(track: Track): Promise<boolean> {
+  // Um episódio de podcast (9/12) não entra nas Liked Songs: segue-se o podcast.
+  if (track.source === 'podcast') return Promise.resolve(false);
   const chave = savedKey(track);
   const antes = useSaved.getState().keys.has(chave);
   const quer = !antes;

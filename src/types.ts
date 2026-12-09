@@ -1,6 +1,8 @@
-// A app é só YouTube. 'spotify' permanece no union apenas por compatibilidade
-// com o constraint da BD e dados antigos — já não é usado em lado nenhum.
-export type Source = 'youtube' | 'spotify';
+// As músicas são só do YouTube. 'spotify' permanece no union apenas por
+// compatibilidade com o constraint da BD e dados antigos — já não é usado em lado
+// nenhum. 'podcast' (9/12, lib/podcasts.ts) é um episódio: o mp3 de quem o publica,
+// pelo id de 11 letras do episódio. Nunca vai para a tabela das músicas.
+export type Source = 'youtube' | 'spotify' | 'podcast';
 
 export interface Track {
   /** id na base de dados (presente quando a faixa já foi guardada) */
@@ -14,6 +16,9 @@ export interface Track {
   artworkUrl: string | null;
   durationSeconds: number | null;
 }
+
+/** Uma faixa que é uma música (as presenças, os atalhos): nunca um episódio. */
+export type FaixaDeMusica = Omit<Track, 'source'> & { source: Exclude<Source, 'podcast'> };
 
 export interface Playlist {
   id: string;

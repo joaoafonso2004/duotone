@@ -19,8 +19,8 @@ import { marcar } from './ui.web';
  */
 
 /** A rota de cada ficha: as páginas não mudaram de nome. */
-export const ROTA_DA_FICHA: Record<FichaDaBiblioteca, 'playlists' | 'artists' | 'albuns'> = {
-  playlists: 'playlists', artistas: 'artists', albuns: 'albuns',
+export const ROTA_DA_FICHA: Record<FichaDaBiblioteca, 'playlists' | 'artists' | 'albuns' | 'podcasts'> = {
+  playlists: 'playlists', artistas: 'artists', albuns: 'albuns', podcasts: 'podcasts',
 };
 
 const useFicha = create<{ ficha: FichaDaBiblioteca }>(() => ({ ficha: 'playlists' }));

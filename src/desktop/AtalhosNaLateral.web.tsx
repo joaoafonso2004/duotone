@@ -21,7 +21,7 @@ import { usePlaylists } from '../state/playlists';
 import { usePlayer } from '../state/player';
 import { useSocial } from '../state/social';
 import { carregarAlbunsGuardados, useAlbunsGuardados } from '../state/albunsGuardados';
-import type { Playlist, Track } from '../types';
+import type { FaixaDeMusica, Playlist, Track } from '../types';
 import type { Route } from './rotas';
 import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from './tokens.web';
 import { comDica, Dialog, Field, IconButton, marcar } from './ui.web';
@@ -317,7 +317,8 @@ function EscolherAtalho({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
       saida.push(...faixas.filter((t) => casa(tituloDaFaixa(t), displayArtist(t))).slice(0, POR_CATEGORIA)
         .map((t): Atalho => ({
           tipo: 'faixa',
-          faixa: { source: t.source, sourceId: t.sourceId, title: t.title, artist: t.artist, artworkUrl: t.artworkUrl, durationSeconds: t.durationSeconds, album: t.album ?? null },
+          // As da biblioteca são músicas (um episódio nunca lá entra).
+          faixa: { source: t.source as FaixaDeMusica['source'], sourceId: t.sourceId, title: t.title, artist: t.artist, artworkUrl: t.artworkUrl, durationSeconds: t.durationSeconds, album: t.album ?? null },
         })));
     }
     return saida;

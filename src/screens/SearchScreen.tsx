@@ -69,6 +69,7 @@ import { Input } from '../components/Input';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { BotaoDasMensagens } from '../components/BotaoDasMensagens';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
+import { ResultadosDePodcasts } from '../components/ResultadosDePodcasts';
 import { PelaLetra } from '../components/PelaLetra';
 import { TrackRow } from '../components/TrackRow';
 import { addSearchHistoryEntry, clearSearchHistory, getSearchHistory } from '../api/searchHistory';
@@ -895,7 +896,7 @@ export function SearchScreen() {
             // O que se procura: texto com a linha de luz (28/11, E6 da análise do
             // iPhone), o seletor da gaveta; era uma pílula.
             <SeletorDeTexto tamanho="pequeno" fio rotulo="Search in"
-              opcoes={[{ id: 'musicas', label: 'Songs' }, { id: 'artistas', label: 'Artists' }, { id: 'albuns', label: 'Albums' }, { id: 'playlists', label: 'Playlists' }] as const}
+              opcoes={[{ id: 'musicas', label: 'Songs' }, { id: 'artistas', label: 'Artists' }, { id: 'albuns', label: 'Albums' }, { id: 'playlists', label: 'Playlists' }, { id: 'podcasts', label: 'Podcasts' }] as const}
               valor={tipo} aoEscolher={setTipo} />
           ) : null}
         </View>
@@ -1000,7 +1001,10 @@ export function SearchScreen() {
               )}
             </Animated.ScrollView>
         </Animated.View>
-        {!modoPesquisa ? null : tipoAtivo !== 'musicas' ? (
+        {!modoPesquisa ? null : tipoAtivo === 'podcasts' ? (
+          // A ficha Podcasts (9/12, components/ResultadosDePodcasts.tsx): só ela pergunta à lista de podcasts.
+          <ResultadosDePodcasts termo={query} topo={topoDaPesquisa} fundo={bottomPad} />
+        ) : tipoAtivo !== 'musicas' ? (
           porTipo.loading ? <View style={{ paddingTop: topoDaPesquisa }}><SkeletonDeFaixas /></View> : (
             <Animated.FlatList
                   scrollIndicatorInsets={{ top: topoDaPesquisa }}

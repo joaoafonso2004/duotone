@@ -109,7 +109,8 @@ export function descreverSaude(
  * - `hls`: o YouTube só deu um manifesto;
  * - `embed`: o player oficial do YouTube (o do PC).
  */
-export type OrigemDoSom = 'cache' | 'stream' | 'ficheiro' | 'hls' | 'embed';
+/** `podcast` (9/12): o mp3 de um episódio, direto ao AVPlayer. */
+export type OrigemDoSom = 'cache' | 'stream' | 'ficheiro' | 'hls' | 'embed' | 'podcast';
 
 /** Acima disto não é uma espera, é outra coisa (a app suspensa, por exemplo). */
 export const PRIMEIRA_NOTA_MAX_MS = 120_000;

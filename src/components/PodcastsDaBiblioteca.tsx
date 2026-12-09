@@ -1,0 +1,114 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useFocusEffect } from '@react-navigation/native';
+import { Image } from 'expo-image';
+import React, { useCallback } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEstadoDoEpisodio } from '../hooks/usePodcast';
+import { capaParaLista } from '../lib/capaDoEcraBloqueado';
+import { hapticSelection } from '../lib/haptics';
+import { textoDosNovos } from '../lib/podcasts';
+import { useDestinos } from '../navigation/destinos';
+import { useAlturaDosSeparadores } from '../state/doca';
+import {
+  aContinuar, atualizarSeguidos, continuarEpisodio, novosDoSeguido, usePodcasts,
+  type PodcastSeguido, type PosicaoDoEpisodio,
+} from '../state/podcasts';
+import { usePlayer } from '../state/player';
+import { useTheme } from '../state/theme';
+import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
+import { EmptyState } from './EmptyState';
+import type { CabecalhoQueEncolhe } from './Screen';
+import { useSemSalto } from './Revelar';
+
+/**
+ * A ficha Podcasts da Library do iPhone (9/12, a A de `docs/feedback-9-12-maquete.html`):
+ * os podcasts seguidos, com "1 new episode" quando há episódios desde a última
+ * visita, e por baixo o Continue listening (os começados e não acabados). Os
+ * episódios novos leem-se ao abrir, no máximo uma vez por dia por podcast.
+ */
+export function PodcastsDaBiblioteca({ cab, topo }: { cab: CabecalhoQueEncolhe; topo?: React.RefObject<any> }) {
+  const { irPara } = useDestinos();
+  const insets = useSafeAreaInsets();
+  const separadores = useAlturaDosSeparadores();
+  const theme = useTheme((s) => s.theme);
+  const seguidos = usePodcasts((s) => s.seguidos);
+  const feeds = usePodcasts((s) => s.feeds);
+  const posicoes = usePodcasts((s) => s.posicoes);
+  const continuar = aContinuar(posicoes);
+  useFocusEffect(useCallback(() => { void atualizarSeguidos(); }, []));
+  useSemSalto(continuar.length > 0);
+
+  const abrir = (p: PodcastSeguido) => {
+    hapticSelection();
+    irPara({ tipo: 'podcast', id: p.id, titulo: p.titulo, autor: p.autor || null, capa: p.capa, feed: p.feed });
+  };
+
+  if (!seguidos.length && !continuar.length) {
+    return <>
+      <View style={{ height: cab.espaco }} />
+      <EmptyState icon="mic-outline" title="Follow a podcast"
+        subtitle="Search for one and tap Follow: it shows up here, with its new episodes." />
+    </>;
+  }
+  return (
+    <Animated.FlatList
+      ref={topo}
+      data={seguidos}
+      keyExtractor={(p) => p.id}
+      onScroll={cab.onScroll}
+      scrollEventThrottle={cab.scrollEventThrottle}
+      scrollIndicatorInsets={{ top: cab.espaco }}
+      contentContainerStyle={{ paddingTop: cab.espaco + spacing.sm, paddingBottom: separadores + insets.bottom + MINI_PLAYER_HEIGHT + 32 }}
+      renderItem={({ item }) => {
+        const novos = textoDosNovos(novosDoSeguido(item, feeds));
+        const uri = capaParaLista(item.capa);
+        return (
+          <Pressable onPress={() => abrir(item)} accessibilityRole="button" accessibilityLabel={[item.titulo, novos].filter(Boolean).join(', ')}
+            style={({ pressed }) => [s.linha, pressed && { opacity: 0.7 }]}>
+            <Capa uri={uri} />
+            <View style={s.texto}>
+              <Text numberOfLines={1} style={type.headline}>{item.titulo}</Text>
+              <Text numberOfLines={1} style={type.caption}>{novos ? <Text style={{ color: theme.color }}>● </Text> : null}{novos ?? item.autor}</Text>
+            </View>
+          </Pressable>
+        );
+      }}
+      ListFooterComponent={continuar.length ? <View style={{ marginTop: spacing.lg }}>
+        <Text style={s.seccao}>Continue listening</Text>
+        {continuar.map((p) => <LinhaAContinuar key={p.episodioId} p={p} cor={theme.color} />)}
+      </View> : null}
+    />
+  );
+}
+
+function LinhaAContinuar({ p, cor }: { p: PosicaoDoEpisodio; cor: string }) {
+  const { estado, aTocar, este } = useEstadoDoEpisodio({ id: p.episodioId, duracaoS: p.duracaoS });
+  const legenda = [p.podcastTitulo, estado.tipo === 'a-meio' ? estado.falta : null].filter(Boolean).join(' · ');
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${aTocar ? 'Pause' : 'Play'} ${p.titulo}`}
+      onPress={() => { hapticSelection(); if (este) void usePlayer.getState().togglePlay(); else void continuarEpisodio(p); }}
+      style={({ pressed }) => [s.linha, pressed && { opacity: 0.7 }]}>
+      <Capa uri={capaParaLista(p.capa)} />
+      <View style={s.texto}>
+        <Text numberOfLines={1} style={[type.headline, este && { color: cor }]}>{p.titulo}</Text>
+        <Text numberOfLines={1} style={type.caption}>{legenda}</Text>
+      </View>
+      <Ionicons name={aTocar ? 'pause' : 'play'} size={20} color={colors.textSecondary} />
+    </Pressable>
+  );
+}
+
+function Capa({ uri }: { uri: string | null }) {
+  return <View style={s.capa}>
+    {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+      : <Ionicons name="mic-outline" size={22} color={colors.textTertiary} />}
+  </View>;
+}
+
+const s = StyleSheet.create({
+  linha: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
+  texto: { flex: 1, minWidth: 0 },
+  capa: { width: 56, height: 56, borderRadius: radii.sm, overflow: 'hidden', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  seccao: { ...type.title, fontSize: 19, paddingHorizontal: spacing.xl, marginBottom: spacing.sm },
+});

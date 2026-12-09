@@ -118,6 +118,10 @@
     aplicarEqualizador: (ajuste) => (window.__duotoneMotor ? window.__duotoneMotor.aplicarEqualizador(ajuste) : Promise.resolve({ ok: false, porque: 'sem motor só de áudio' })),
     naoEsticarOTempo: () => (window.__duotoneMotor ? window.__duotoneMotor.naoEsticarOTempo() : Promise.resolve({ ok: false, porque: 'sem motor só de áudio' })),
     registarAudio: (id, url, tamanho, mime) => pedir('audio_registar', { id, url, tamanho, mime }),
+    // Os podcasts (9/12, podcasts.rs): a página dá o termo, o id do podcast e o mp3 do feed.
+    pesquisarPodcasts: (termo) => pedir('podcast_pesquisa', { termo }),
+    lerFeedDoPodcast: (id) => pedir('podcast_feed', { id }),
+    registarEpisodio: (id, podcast, url) => pedir('podcast_registar', { id, podcast, url }),
     // F6, o mini leitor (desktop/src/mini.rs): esta janela publica o resumo e recebe os comandos.
     alternarMiniLeitor: () => { pedir('mini_alternar', {}).catch(() => {}); },
     miniLeitorAberto: () => pedir('mini_esta_aberto', {}),

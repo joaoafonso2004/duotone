@@ -17,6 +17,7 @@
     "allow-catalogo-pedir", "allow-supabase-pedir", "allow-spotify-embed", "allow-apple-playlist", "allow-deezer-link", "allow-lyra-partilha",
     "allow-innertube-pedir", "allow-innertube-aquecer", "allow-googlevideo-sondar", "allow-audio-registar", "allow-audio-adiantar", "allow-audio-na-cache",
     "allow-audio-descarregar", "allow-audio-cancelar-download", "allow-audio-tirar-download", "allow-audio-no-disco",
-    "allow-discord-presenca"
+    "allow-discord-presenca",
+    "allow-podcast-pesquisa", "allow-podcast-feed", "allow-podcast-registar"
   ]
 }

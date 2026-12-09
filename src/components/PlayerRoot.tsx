@@ -63,6 +63,8 @@ import { setRepeatMode as persistRepeatMode } from '../lib/prefs';
 import { savedKey, useSaved } from '../state/saved';
 import { garantirGuardadas } from '../lib/guardarFaixa';
 import { contextoDaRecomendacaoAtual, usePlayer } from '../state/player';
+import { proximaVelocidadeDoEpisodio, saltarNoEpisodio } from '../state/podcasts';
+import { rotuloDaVelocidade, SALTO_A_FRENTE_S, SALTO_ATRAS_S } from '../lib/podcasts';
 import { usePontoNaBarra } from '../state/refrao';
 import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
 import { useTheme } from '../state/theme';
@@ -348,6 +350,9 @@ export function PlayerRoot() {
   const togglePlay = usePlayer((s) => s.togglePlay);
   const next = usePlayer((s) => s.next);
   const prev = usePlayer((s) => s.prev);
+  // Um episódio de podcast (9/12): os controlos do transporte mudam (ver PlayerControlRow).
+  const eEpisodio = current?.source === 'podcast';
+  const velocidadeAgora = usePlayer((s) => s.playbackRate);
   const close = closePlayerSmoothly;
   // O fecho: o SOM desvanece pelo `closeGain` (JavaScript, de 16 em 16 ms);
   // a IMAGEM sai pelo motor nativo, sem ler o `closeGain` (3/10). Lido aqui,
@@ -2292,10 +2297,20 @@ export function PlayerRoot() {
             <BarraDoLeitor onSeek={seekTo} onScrubbingChange={setScrubbing} grossa={ap.barra === 'grossa'} emOnda={ap.barra === 'onda'}
               previaMs={previaSemAStore && previa ? (previa.durationSeconds ?? 0) * 1000 : null} />
               <PlayerControlRow>
-              {/* Três estados: apagado, ligado, e inteligente — este último
+              {/* Um episódio de podcast (9/12, a A de docs/feedback-9-12-maquete.html):
+                  a velocidade no lugar do shuffle, −15 s e +30 s no lugar de anterior e
+                  seguinte, e sem repeat. */}
+              {/* (O PlayerControlRow conta os filhos para as larguras: um por lugar, sem fragmentos.) */}
+              {eEpisodio ? (
+              <Toque escala={ESCALA.icone} style={styles.transportButton} onPress={proximaVelocidadeDoEpisodio}
+                accessibilityRole="button" accessibilityLabel={`Playback speed ${rotuloDaVelocidade(velocidadeAgora)}`}>
+                <Text style={styles.velocidadeDoEpisodio}>{rotuloDaVelocidade(velocidadeAgora)}</Text>
+              </Toque>
+              ) : (
+              /* Três estados: apagado, ligado, e inteligente — este último
                   com uma estrelinha ao canto, que é como o Spotify o mostra e
                   como o João o conhece. Sem a estrela, ligar o inteligente não
-                  se distinguia do normal e ninguém saberia em que modo está. */}
+                  se distinguia do normal e ninguém saberia em que modo está. */
               <Toque
                 escala={ESCALA.icone}
                 style={styles.transportButton}
@@ -2331,7 +2346,15 @@ export function PlayerRoot() {
                   </View>
                 )}
               </Toque>
+              )}
 
+              {eEpisodio ? (
+              <Toque escala={ESCALA.icone} style={styles.transportButton} onPress={() => saltarNoEpisodio(-SALTO_ATRAS_S)}
+                accessibilityRole="button" accessibilityLabel={`Back ${SALTO_ATRAS_S} seconds`}>
+                <Ionicons name="refresh" size={34} color={colors.text} style={{ transform: [{ scaleX: -1 }] }} />
+                <Text style={styles.numeroDoSalto}>{SALTO_ATRAS_S}</Text>
+              </Toque>
+              ) : (
               <Toque
                 escala={ESCALA.icone}
                 accessibilityRole="button"
@@ -2342,6 +2365,7 @@ export function PlayerRoot() {
               >
                 <Ionicons name="play-skip-back" size={28} color={colors.text} />
               </Toque>
+              )}
 
               <NaCorDosControlos>{(corDosControlos) => (
               <Toque
@@ -2386,6 +2410,13 @@ export function PlayerRoot() {
               </Toque>
               )}</NaCorDosControlos>
 
+              {eEpisodio ? (
+              <Toque escala={ESCALA.icone} style={styles.transportButton} onPress={() => saltarNoEpisodio(SALTO_A_FRENTE_S)}
+                accessibilityRole="button" accessibilityLabel={`Forward ${SALTO_A_FRENTE_S} seconds`}>
+                <Ionicons name="refresh" size={34} color={colors.text} />
+                <Text style={styles.numeroDoSalto}>{SALTO_A_FRENTE_S}</Text>
+              </Toque>
+              ) : (
               <Toque
                 escala={ESCALA.icone}
                 accessibilityRole="button"
@@ -2398,7 +2429,9 @@ export function PlayerRoot() {
               >
                 <Ionicons name="play-skip-forward" size={28} color={colors.text} />
               </Toque>
+              )}
 
+              {eEpisodio ? <View style={styles.transportButton} /> : (
               <Toque
                 escala={ESCALA.icone}
                 style={styles.transportButton}
@@ -2424,6 +2457,7 @@ export function PlayerRoot() {
                   </View>
                 ) : null}
               </Toque>
+              )}
               </PlayerControlRow>
           </Animated.View>
 
@@ -2540,6 +2574,13 @@ export function PlayerRoot() {
                 />
               </NoMetal>
             </Toque>
+            {/* Num episódio (9/12), o seguinte do mini leitor é o +30 s. */}
+            {eEpisodio ? (
+              <Toque escala={ESCALA.icone} hitSlop={8} onPress={() => saltarNoEpisodio(SALTO_A_FRENTE_S)}
+                accessibilityRole="button" accessibilityLabel={`Forward ${SALTO_A_FRENTE_S} seconds`} style={styles.miniBtn}>
+                <Ionicons name="play-forward" size={20} color={colors.text} />
+              </Toque>
+            ) : (
             <Toque
               escala={ESCALA.icone}
               hitSlop={8}
@@ -2550,6 +2591,7 @@ export function PlayerRoot() {
             >
               <Ionicons name="play-skip-forward" size={20} color={colors.text} />
             </Toque>
+            )}
           </Pressable>
 
           {/* linha de progresso fina */}
@@ -3080,6 +3122,9 @@ const styles = StyleSheet.create({
    *
    * A escala visual pode mudar sem reduzir os alvos de toque de 48 pt.
    */
+  // O −15/+30 de um episódio (9/12): o número dentro da seta redonda, a 11 pt.
+  numeroDoSalto: { position: 'absolute', fontSize: 11, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
+  velocidadeDoEpisodio: { fontSize: 15, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
   transportButton: {
     width: 48,
     height: 48,

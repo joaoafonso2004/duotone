@@ -43,6 +43,10 @@ pub struct Fonte {
     /// pedir o mesmo intervalo, e o erro do `<audio>` (que dispara a renovação na
     /// página) demorava.
     pub expirada: bool,
+    /// Um episódio de um podcast (9/12, `podcasts.rs`): o mp3 de quem o publica.
+    /// Não vai para a cache (um episódio de 1 h pesa como 15 músicas), e o
+    /// servidor dele tem de responder 206 a cada bocado.
+    pub do_podcast: bool,
 }
 
 /// O que servir para um id registado: a fonte, ou o estado HTTP a responder.
@@ -312,7 +316,31 @@ pub fn validar(id: &str, url: &str, tamanho: u64, mime: &str) -> Result<Fonte, S
     if !(mime.starts_with("audio/webm") || mime.starts_with("audio/mp4")) {
         return Err("tipo inválido".into());
     }
-    Ok(Fonte { url: url.to_string(), tamanho, mime: mime.to_string(), expirada: false })
+    Ok(Fonte { url: url.to_string(), tamanho, mime: mime.to_string(), expirada: false, do_podcast: false })
+}
+
+/// Um episódio pode ser grande (3 h a 320 kbps são 430 MB).
+pub const MAX_EPISODIO: u64 = 1024 * 1024 * 1024;
+
+/// Regista o mp3 de um episódio já confirmado no feed do podcast (`podcasts.rs`):
+/// o `<audio>` pede-o a `/audio/<id>`, como uma música.
+pub fn registar_podcast(id: &str, url: &str, tamanho: u64, mime: &str) -> Result<String, String> {
+    if !id_valido(id) {
+        return Err("id inválido".into());
+    }
+    let u = reqwest::Url::parse(url).map_err(|_| "URL inválido")?;
+    if u.scheme() != "https" && u.scheme() != "http" {
+        return Err("URL inválido".into());
+    }
+    if tamanho == 0 || tamanho > MAX_EPISODIO {
+        return Err("tamanho inválido".into());
+    }
+    if !mime.starts_with("audio/") {
+        return Err("tipo inválido".into());
+    }
+    let fonte = Fonte { url: url.to_string(), tamanho, mime: mime.to_string(), expirada: false, do_podcast: true };
+    FONTES.lock().unwrap().insert(id.to_string(), fonte);
+    Ok(format!("/audio/{id}"))
 }
 
 /// `Range: bytes=N-` ou `bytes=N-M` contra o tamanho. `None` = sem Range; `Err` = 416.
@@ -385,7 +413,7 @@ struct AChegar {
 
 impl DoGooglevideo {
     fn novo(id: &str, fonte: Fonte, inicio: u64, fim: u64) -> Self {
-        let copia = if inicio == 0 && fim + 1 == fonte.tamanho {
+        let copia = if inicio == 0 && fim + 1 == fonte.tamanho && !fonte.do_podcast {
             pasta_da_cache().and_then(|pasta| {
                 let final_ = pasta.join(format!("{id}.{}", extensao(&fonte.mime)));
                 let n = TEMPORARIOS.fetch_add(1, Ordering::Relaxed);
@@ -425,6 +453,12 @@ impl DoGooglevideo {
                 marcar_expirada(&self.id, &self.fonte.url);
             }
             return Err(io::Error::other(format!("googlevideo HTTP {estado}")));
+        }
+        // Um servidor de podcast que ignora o `Range` manda o ficheiro do início:
+        // a meio, esses bytes não são os pedidos.
+        if self.fonte.do_podcast && estado == 200 && a > 0 {
+            crate::registo::linha(&format!("áudio: o servidor do episódio ignorou o Range no byte {a}"));
+            return Err(io::Error::other("sem Range"));
         }
         // Só o 1.º à medida que chega: os de 1 MB vêm inteiros, para o googlevideo
         // não ficar à espera quando o `<audio>` pára de ler (já tem o que quer à frente).
@@ -815,6 +849,18 @@ mod testes {
         assert!(validar("dQw4w9WgXcQ", bom, 10, "video/mp4").is_err(), "só áudio");
     }
 
+    #[test]
+    fn o_episodio_que_se_regista() {
+        let mp3 = "https://cdn.example.com/show/ep142.mp3";
+        assert_eq!(registar_podcast("3c5aNxOgNH8", mp3, 54_000_000, "audio/mpeg").unwrap(), "/audio/3c5aNxOgNH8");
+        assert!(fonte_para_servir("3c5aNxOgNH8").unwrap().do_podcast, "sem cópia para a cache");
+        assert!(registar_podcast("curto", mp3, 10, "audio/mpeg").is_err());
+        assert!(registar_podcast("3c5aNxOgNH8", "file:///c:/x.mp3", 10, "audio/mpeg").is_err());
+        assert!(registar_podcast("3c5aNxOgNH8", mp3, 0, "audio/mpeg").is_err());
+        assert!(registar_podcast("3c5aNxOgNH8", mp3, MAX_EPISODIO + 1, "audio/mpeg").is_err());
+        assert!(registar_podcast("3c5aNxOgNH8", mp3, 10, "text/html").is_err(), "só áudio");
+    }
+
     /// Um adiantado já inteiro, como o deixaria a thread do `audio_adiantar`.
     fn adiantado_inteiro(id: &str, url: &str, bytes: &[u8]) {
         let a = comecar_adiantado(id, url, bytes.len() as u64).expect("novo");
@@ -904,7 +950,7 @@ mod testes {
         });
         // A partir de 1 MB: sem cópia para a cache e sem linha no registo, só o 1.º bocado.
         let inicio = 1_000_000;
-        let fonte = Fonte { url: format!("http://127.0.0.1:{porta}/videoplayback"), tamanho: 4_000_000, mime: "audio/webm".into(), expirada: false };
+        let fonte = Fonte { url: format!("http://127.0.0.1:{porta}/videoplayback"), tamanho: 4_000_000, mime: "audio/webm".into(), expirada: false, do_podcast: false };
         let mut leitor = DoGooglevideo::novo("aoChegarAbc", fonte, inicio, inicio + PRIMEIRO_BOCADO - 1);
         let mut saida = vec![0u8; 64 * 1024];
         let t0 = Instant::now();

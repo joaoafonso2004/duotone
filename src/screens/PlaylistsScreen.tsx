@@ -34,6 +34,8 @@ import { getFichaDaBiblioteca, setFichaDaBiblioteca } from '../lib/prefs';
 import { FRASES_DOS_ALBUNS } from '../lib/albunsGuardados';
 import { ArtistasDaBiblioteca } from './ArtistsScreen';
 import { GrelhaDosAlbuns } from './AlbunsGuardadosScreen';
+import { PodcastsDaBiblioteca } from '../components/PodcastsDaBiblioteca';
+import { usePodcasts } from '../state/podcasts';
 import { PastaDePlaylists, QuadradoDaPasta } from '../components/PastaDePlaylists';
 import {
   FRASES_DAS_PASTAS, grelhaComPastas, limparNomeDaPasta, nomeDePastaNova, nomesDasPastas, playlistsDaPasta, type ItemDaGrelha,
@@ -97,6 +99,7 @@ export function PlaylistsScreen() {
   // A última ficha fica guardada no aparelho (8/12, o João: "mesmo desligando a app"):
   // ao abrir, a Library volta a ela. Um destino que peça outra ganha.
   const [ficha, setFicha] = useState<FichaDaBiblioteca>('playlists');
+  const nPodcasts = usePodcasts((s) => s.seguidos.length);
   const escolheuFicha = useRef(false);
   useEffect(() => {
     if (pastaAberta) return;
@@ -376,6 +379,7 @@ export function PlaylistsScreen() {
       subtitle={pastaAberta ? FRASES_DAS_PASTAS.quantas(celulas.length)
         : ficha === 'artistas' ? (nArtistas ? `${nArtistas} ${nArtistas === 1 ? 'artist' : 'artists'}` : undefined)
         : ficha === 'albuns' ? FRASES_DOS_ALBUNS.guardados(albuns.length)
+        : ficha === 'podcasts' ? `${nPodcasts} ${nPodcasts === 1 ? 'podcast' : 'podcasts'}`
         : loading?'Loading…':loadError?undefined:`${playlists.length} ${playlists.length === 1 ? 'playlist' : 'playlists'}`}
       onBack={pastaAberta ? voltar : undefined}
       fixo={naRaiz ? (
@@ -396,7 +400,7 @@ export function PlaylistsScreen() {
           onPress={() => { setProcurarArtistas(!procurarArtistas); if (procurarArtistas) setProcura(''); }}>
           <Ionicons name={procurarArtistas ? 'close' : 'search-outline'} size={26} color={colors.text} />
         </Pressable> : undefined)
-        : naRaiz && ficha === 'albuns' ? undefined
+        : naRaiz && (ficha === 'albuns' || ficha === 'podcasts') ? undefined
         : offline || pastaAberta ? undefined :
         <Pressable
           hitSlop={10}
@@ -412,6 +416,8 @@ export function PlaylistsScreen() {
         <ArtistasDaBiblioteca cab={cab} topo={topo} procura={procura} aoContar={setNArtistas} />
       ) : naRaiz && ficha === 'albuns' ? (
         <GrelhaDosAlbuns cab={cab} topo={topo} />
+      ) : naRaiz && ficha === 'podcasts' ? (
+        <PodcastsDaBiblioteca cab={cab} topo={topo} />
       ) : <>
       {/* O cabeçalho flutua por cima (3/10): tudo o que não é a lista começa
           por baixo dele. */}

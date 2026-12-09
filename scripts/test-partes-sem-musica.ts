@@ -160,7 +160,8 @@ caso('o interruptor existe nas duas, com o mesmo nome', () => {
 console.log('\no leitor');
 caso('o corte à mão ganha sempre (o Reset incluído); sem ele, as marcas', () => {
   const player = ler('src/state/player.ts');
-  assert.match(player, /if \(!faixa \|\| ouvirJuntos\(\) \|\| seguindoAmigo\(\)\) return null;\n\s+const linha = [^\n]+\n\s+\/\/[^\n]+\n\s+if \(!linha\) return corteSemMusica\(faixa, duracaoS \?\? faixa\.durationSeconds\);/,
+  // (Um episódio de podcast, 9/12, tem o seu corte antes: onde ficou, sem marcas.)
+  assert.match(player, /if \(!faixa \|\| ouvirJuntos\(\) \|\| seguindoAmigo\(\)\) return null;\n(?:\s+\/\/[^\n]+\n\s+if \(faixa\.source === 'podcast'\) return corteDoEpisodio\(faixa\);\n)?\s+const linha = [^\n]+\n\s+\/\/[^\n]+\n\s+if \(!linha\) return corteSemMusica\(faixa, duracaoS \?\? faixa\.durationSeconds\);/,
     'na Jam e a seguir um amigo continua a não haver corte nenhum');
   const estado = ler('src/state/partesSemMusica.ts');
   assert.match(estado, /if \(usePlayer\.getState\(\)\.ajustesPorFaixa\[chaveDoCorte\(faixa\)\]\) return null;/);

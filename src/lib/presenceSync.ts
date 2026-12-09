@@ -11,6 +11,7 @@ import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { proximasParaAPresenca, posicaoProjetada } from './seguirAmigo';
 import { emitirEscutaAoVivo, type EscutaAoVivo } from './escutaAoVivo';
 import { declararPresencaAoVivo, estadoParaDeclarar } from './presencaAoVivo';
+import type { FaixaDeMusica } from '../types';
 
 let terminarAtual: (() => Promise<void>) | null = null;
 // O servidor mantém cada publicação válida por 120 s. Setenta e cinco deixa
@@ -134,10 +135,11 @@ export function iniciarPresenca(userId: string): () => void {
   };
   const aoVivo = emitirEscutaAoVivo(userId, sessao, (): EscutaAoVivo | null => {
     const s = usePlayer.getState(), privacidade = usePrivacidade.getState();
-    if (terminado || !privacidade.carregada || privacidade.privada || !s.current
+    // Um episódio de podcast (9/12) não vai para os amigos: a presença é das músicas.
+    if (terminado || !privacidade.carregada || privacidade.privada || !s.current || s.current.source === 'podcast'
       || !s.isPlaying || !s.playbackConfirmed || s.buffering || s.error) return null;
     return {
-      faixa: { ...s.current, positionMs: Math.round(posicaoAgoraParaAPresenca()), rate: ritmoAgora(),
+      faixa: { ...(s.current as FaixaDeMusica), positionMs: Math.round(posicaoAgoraParaAPresenca()), rate: ritmoAgora(),
         durationSeconds: s.current.durationSeconds ?? (s.durationMs > 0 ? Math.round(s.durationMs / 1000) : null),
         aSeguir: proximasParaAPresenca(useOuvirJuntos.getState().sessao
           ? useOuvirJuntos.getState().fila.map(i => i.track) : s.upcomingQueue().map(e => e.track)),
@@ -182,7 +184,7 @@ export function iniciarPresenca(userId: string): () => void {
       const s = usePlayer.getState();
       // Um engasgo (`buffering`) já não tira a música (11/11): no iPhone cada
       // um dava duas publicações, "parou" e "voltou", e os amigos viam-na piscar.
-      const faixa = s.current && s.isPlaying && s.playbackConfirmed && !s.error ? s.current : null;
+      const faixa = s.current && s.current.source !== 'podcast' && s.isPlaying && s.playbackConfirmed && !s.error ? s.current : null;
       const privada = usePrivacidade.getState().privada;
       const agora = Date.now();
       // O que os amigos veem. O resto (posição, velocidade, a fila) vai no

@@ -58,6 +58,7 @@ import type { NomeDaPrateleira } from '../state/recomendacoes';
 import { PlaylistDetailScreen } from '../screens/PlaylistDetailScreen';
 import { AlbunsGuardadosScreen } from '../screens/AlbunsGuardadosScreen';
 import { AlbumScreen, type ParametrosDoAlbum } from '../screens/AlbumScreen';
+import { PodcastScreen, type ParametrosDoPodcast } from '../screens/PodcastScreen';
 import { VocesOsDoisScreen } from '../screens/VocesOsDoisScreen';
 import { PlaylistsScreen } from '../screens/PlaylistsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
@@ -95,6 +96,7 @@ const OnlineImportYouTube=withInternet(ImportYouTubeScreen,'ImportYouTube');
 const OnlineListeningStats=withInternet(ListeningStatsScreen,'ListeningStats');
 const OnlineRetrospetiva=withInternet(RetrospetivaScreen,'Retrospetiva');
 const OnlineAlbum=withInternet(AlbumScreen,'Album');
+const OnlinePodcast=withInternet(PodcastScreen,'Podcast');
 const OnlineLibraryGroup=withInternet(LibraryGroupScreen,'LibraryGroup');
 const OnlinePrateleira=withInternet(PrateleiraScreen,'Prateleira');
 // A Home, o perfil e o Social já não se escondem sem rede (10/11): ficam com o que
@@ -130,6 +132,8 @@ export type PilhaParamList = {
   AlbunsGuardados: undefined;
   /** Um álbum numa página (26/11, item 15 do plano de melhorias): era uma folha. */
   Album: ParametrosDoAlbum;
+  /** Um podcast (9/12, a A de docs/feedback-9-12-maquete.html). */
+  Podcast: ParametrosDoPodcast;
   /** Uma pasta de playlists (16/11): o ecrã das Playlists, só com as dela. */
   PastaDePlaylists: { nome: string; voo?: string };
   /** `editar`: abre já na edição (o "Edit playlist" do toque longo, 28/9). */
@@ -250,6 +254,7 @@ function ecrasDaPilha() {
       <Stack.Screen name="PlaylistDetail" component={PlaylistDetailScreen} options={abrePorUmQuadrado} />
       <Stack.Screen name="AlbunsGuardados" component={AlbunsGuardadosScreen} />
       <Stack.Screen name="Album" component={OnlineAlbum} options={abrePorUmQuadrado} />
+      <Stack.Screen name="Podcast" component={OnlinePodcast} />
       <Stack.Screen name="PastaDePlaylists" component={PlaylistsScreen} options={abrePorUmQuadrado} />
       <Stack.Screen name="LibraryGroup" component={OnlineLibraryGroup} options={abrePorUmQuadrado} />
       <Stack.Screen name="Prateleira" component={OnlinePrateleira} options={abrePorUmQuadrado} />

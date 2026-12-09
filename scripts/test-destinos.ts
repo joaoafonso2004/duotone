@@ -37,6 +37,8 @@ const EXEMPLOS: Record<TipoDeDestino, Destino> = {
   artista: { tipo: 'artista', nome: 'Isak' },
   album: { tipo: 'album', nome: 'Ultra' },
   disco: { tipo: 'disco', id: 'OLAK5uy_abc', titulo: 'Farewell Concert', artista: 'The Folk Crusaders' },
+  podcast: { tipo: 'podcast', id: '1234567', titulo: 'Slow Signals', autor: 'Harbour Audio', feed: 'https://feeds.example/slow' },
+  podcasts: { tipo: 'podcasts' },
   playlist: { tipo: 'playlist', id: 'p1', nome: 'Treino' },
   mistura: { tipo: 'mistura', id: 'estilo:rap', nome: 'Rap mix' },
   prateleira: { tipo: 'prateleira', nome: 'heavy', titulo: 'Heavy Rotation' },

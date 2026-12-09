@@ -34,6 +34,8 @@ import { eConversaoDoOpus, resolverEDescarregar } from '../lib/resolverEDescarre
 import { anotarOpus, opusProvado } from '../state/saudeDoOpus';
 import { inicioDoSom, primeiraNota, type OrigemDoSom } from '../lib/tocarEnquantoDescarrega';
 import { anotarTransmissao, ligacaoParaTransmitir } from '../state/saudeDoStream';
+import { episodioConhecido } from '../state/podcasts';
+import { paraHttps } from '../api/podcasts';
 import { diagnosticoDoStream } from '../../modules/duotone-stream';
 import { quantasAdiantar, quantoPoupar } from '../lib/adiantarFaixas';
 import { estaNoCarro } from '../lib/presetsDoEqualizador';
@@ -1676,6 +1678,12 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    * a fila; à frente, o embed, como sempre.
    */
   const irParaOEmbed = (motivo: string, fase?: string) => {
+    // Um episódio de podcast (9/12) não tem embed: falhou, e diz-se.
+    if (track.source === 'podcast') {
+      setError("Couldn't play this episode.");
+      usePlayer.getState()._setBuffering(false);
+      return;
+    }
     registarEvento('caiu_no_embed', fase ? { motivo, fase } : { motivo });
     if (AppState.currentState === 'background') {
       registarNaFila(`${track.sourceId}: app hidden, the fallback player can't play with the screen locked: skipped (${motivo})`);
@@ -1853,6 +1861,34 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       }
       setBackend('native');
     };
+
+    // Um episódio de podcast (9/12, state/podcasts.ts): o mp3 de quem o publica vai
+    // direto ao AVPlayer, que o toca enquanto chega (não é o googlevideo, que só
+    // toca do disco). Sem cache, sem resolução, sem Opus e sem embed de recurso.
+    // Retoma onde ficou pelo corte (`corteAqui`, no `beginPlayback`).
+    if (track.source === 'podcast') {
+      const episodio = episodioConhecido(track.sourceId);
+      if (!episodio || useConnectivity.getState().offline) {
+        setError(episodio ? "This episode isn't available offline." : "Couldn't play this episode.");
+        usePlayer.getState()._setBuffering(false);
+        return;
+      }
+      try {
+        await trocarFonte(motorActivo(), {
+          uri: paraHttps(episodio.url),
+          contentType: 'progressive',
+          metadata: metadadosDoEcraBloqueado(track),
+        }, { desistir: () => !alive() });
+        if (!alive()) return;
+        beginPlayback('podcast');
+      } catch {
+        if (alive()) {
+          setError("Couldn't play this episode.");
+          usePlayer.getState()._setBuffering(false);
+        }
+      }
+      return;
+    }
 
     // MODO OFFLINE / CACHE RÁPIDO: Se a música já estiver guardada localmente, toca-a imediatamente
     const localFile = cachedAudioFile(track.sourceId);

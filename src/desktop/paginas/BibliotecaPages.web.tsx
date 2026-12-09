@@ -51,6 +51,7 @@ import { useMusicSearch } from '../../hooks/useMusicSearch';
 import { aproximarDoVerso } from '../../lib/pesquisaPelaLetra';
 import { estadoDaPesquisa, FRASES_DA_PESQUISA } from '../../lib/estadoDaPesquisa';
 import { useArtistaEmDestaque, usePesquisaPorTipo, type SeparadorDaPesquisa } from '../../hooks/usePesquisaPorTipo';
+import { ResultadosDePodcasts } from './PodcastPages.web';
 import { legendaDoAlbumEncontrado, separadorPedidoPelaPergunta, type ArtistaEncontrado } from '../../lib/pesquisaPorTipo';
 import { usePlayer } from '../../state/player';
 import { ORDEM_DAS_PRATELEIRAS, temRecomendacoes, useRecomendacoes, type NomeDaPrateleira } from '../../state/recomendacoes';
@@ -279,7 +280,9 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
         aoAbrir={() => abrirArtista(destaque)} aoTocarMix={() => void tocarMixDoDestaque(destaque)} aAbrirMix={aAbrirMix}
         aoMenu={(e) => abrirMenuDoArtista({ nome: destaque.nome, canal: destaque.canal, capa: destaque.foto }, e)} /> : null}
       {
-      tipoAtivo === 'artistas' ? <ResultadosDeArtistas artistas={porTipo.artistas} loading={porTipo.loading} falhou={porTipo.falhou} aoTentar={porTipo.repetir} aoAbrir={abrirArtista}
+      // A ficha Podcasts (9/12, paginas/PodcastPages.web.tsx): só ela pergunta à lista de podcasts.
+      tipoAtivo === 'podcasts' ? <ResultadosDePodcasts termo={query} navigate={navigate} />
+      : tipoAtivo === 'artistas' ? <ResultadosDeArtistas artistas={porTipo.artistas} loading={porTipo.loading} falhou={porTipo.falhou} aoTentar={porTipo.repetir} aoAbrir={abrirArtista}
           aoMenu={(a, e) => abrirMenuDoArtista({ nome: a.nome, canal: a.canal, capa: a.foto }, e)} escolhido={artistaDoMenu} />
       : tipoAtivo === 'albuns' || tipoAtivo === 'playlists' ? <ResultadosEmCapas loading={porTipo.loading} falhou={porTipo.falhou} aoTentar={porTipo.repetir}
           itens={tipoAtivo === 'albuns'
@@ -384,7 +387,7 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
         e via-se o texto das prateleiras a passar por baixo (8/12, o João: "sombras feias"). */}
     <View {...marcar('palco-topo')} style={estilosDoPalco.topo}>
       {semPesquisa ? <FichasDoPalco valor={ficha} aoEscolher={escolherFicha} />
-        : <Separadores opcoes={[['musicas', 'Songs'], ['artistas', 'Artists'], ['albuns', 'Albums'], ['playlists', 'Playlists']] as const}
+        : <Separadores opcoes={[['musicas', 'Songs'], ['artistas', 'Artists'], ['albuns', 'Albums'], ['playlists', 'Playlists'], ['podcasts', 'Podcasts']] as const}
           valor={tipo} aoMudar={setTipo} />}
       <View style={{ flex: 1 }} />
       {semPesquisa ? <IconButton name="refresh" label="Refresh recommendations"

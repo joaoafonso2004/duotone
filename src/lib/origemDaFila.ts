@@ -13,7 +13,9 @@ export type TipoDeOrigem =
   /** O perfil de alguém (24/11): a música do momento, as mais tocadas, as recentes. `id` é a pessoa; sem ele, o teu. */
   | 'perfil'
   /** O Radio de uma música (25/11, state/radioDaFaixa.ts): a semente diz "Radio", como as que ele mete. */
-  | 'radio';
+  | 'radio'
+  /** Um episódio de um podcast (9/12, lib/podcasts.ts): `id` é o do podcast. */
+  | 'podcast';
 
 export type OrigemDaFila = {
   tipo: TipoDeOrigem;

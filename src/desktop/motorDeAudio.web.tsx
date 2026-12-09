@@ -49,6 +49,8 @@ import { automixAVista } from '../lib/duasLuas';
 import { analisarRitmoComDiagnostico, definirLeitorDasJanelas } from '../lib/ritmoGuardado';
 import { agendarCurvas, lerJanelasNoPc, zerarCortes } from './automixNoPc.web';
 import type { Track } from '../types';
+import { episodioConhecido } from '../state/podcasts';
+import { registarEpisodioNaCasca } from '../api/podcasts';
 
 const ponte = (): any => (typeof window !== 'undefined' ? (window as any).duotoneDesktop : undefined);
 
@@ -331,7 +333,7 @@ function registarNaCasca(texto: string): void {
   try { (window as any).__TAURI_INTERNALS__?.invoke('registo_da_pagina', { texto }); } catch { /* sem casca */ }
 }
 /** Do pedido de uma faixa ao primeiro "playing": a medida que se compara com a régua (566/1 099 ms). */
-let marca: { id: string; t0: number; origem: 'cache' | 'rede' | '?'; resolvido: number | null } | null = null;
+let marca: { id: string; t0: number; origem: 'cache' | 'rede' | 'podcast' | '?'; resolvido: number | null } | null = null;
 
 const volumeDoMotor = (vol: number): number => {
   const v = volumeParaOMotor(vol);
@@ -372,8 +374,16 @@ function velocidadeDaFaixa(t: Track): number {
  * O caminho de uma faixa para o `<audio>`: da cache se estiver inteira, senão
  * resolvida e registada na casca. `t0` só na faixa que se mede (a do clique).
  */
-async function caminhoDaFaixa(id: string, t0: number | null): Promise<string> {
+async function caminhoDaFaixa(id: string, t0: number | null, fonte: Track['source'] = 'youtube'): Promise<string> {
   const p = ponte();
+  // Um episódio de podcast (9/12, desktop/src/podcasts.rs): a casca confirma o mp3
+  // no feed do podcast e serve-o pelo mesmo `/audio/<id>`, sem cache.
+  if (fonte === 'podcast') {
+    const episodio = episodioConhecido(id);
+    if (!episodio) throw new Error('episódio desconhecido');
+    if (t0 != null && marca?.id === id) marca.origem = 'podcast';
+    return registarEpisodioNaCasca(id, episodio.podcastId, episodio.url);
+  }
   let caminho: string | null = null;
   try { caminho = (await p.audioNaCache(id))?.caminho ?? null; } catch { caminho = null; }
   if (caminho) {
@@ -1192,7 +1202,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       vigia = setTimeout(() => {
         if (marca?.id === id && usePlayer.getState().isPlaying) registarNaCasca(`motor: ${id} sem som aos 12 s (${marca.origem}${marca.resolvido != null ? `, resolver ${marca.resolvido} ms` : ''})`);
       }, 12_000);
-      const caminho = await caminhoDaFaixa(id, t0);
+      const caminho = await caminhoDaFaixa(id, t0, track.source);
       if (cancelado) return;
       const agora = usePlayer.getState();
       voz.id = id;
@@ -1249,6 +1259,14 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
 function MotorDoPcTauri({ track }: { track: Track }) {
   const [recurso, setRecurso] = useState<ReadonlySet<string>>(() => new Set());
   const aoFalhar = React.useCallback((sourceId: string, porque: string) => {
+    // Um episódio de podcast (9/12) não tem IFrame: falhou, e diz-se.
+    const atual = usePlayer.getState().current;
+    if (atual?.source === 'podcast' && atual.sourceId === sourceId) {
+      registarNaCasca(`motor: episódio ${sourceId} FALHOU (${porque})`);
+      usePlayer.getState()._setBuffering(false);
+      usePlayer.getState().setError("Couldn't play this episode.");
+      return;
+    }
     registarNaFila(`${sourceId}: motor só de áudio falhou (${porque}); toca pelo IFrame`);
     registarNaCasca(`motor: ${sourceId} FALHOU (${porque}), vai pelo IFrame`);
     setRecurso((antes) => (antes.has(sourceId) ? antes : new Set(antes).add(sourceId)));

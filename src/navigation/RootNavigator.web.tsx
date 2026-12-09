@@ -79,6 +79,7 @@ import { ProfilePage, StatsPage } from '../desktop/paginas/ProfilePage.web';
 import { AlbunsGuardadosPage, ArtistPage, ArtistsPage, MisturaPage, SearchPage, SongsPage } from '../desktop/paginas/BibliotecaPages.web';
 import { DescobrirPage } from '../desktop/paginas/DescobrirPage.web';
 import { AlbumPage } from '../desktop/paginas/AlbumPage.web';
+import { PodcastPage, PodcastsPage } from '../desktop/paginas/PodcastPages.web';
 import { CHAVE_DA_FORCA, CHAVE_DO_VIDRO_NA_PAGINA, FORCA_DE_ORIGEM, camadas, lerEfeito, lerForca, type EfeitoDaJanela } from '../lib/vidroDaJanela';
 
 import { PlaylistPage, PlaylistsPage } from '../desktop/paginas/PlaylistPages.web';
@@ -868,6 +869,9 @@ function DesktopShell() {
     case 'mistura': page = <MisturaPage key={route.id} id={route.id} titulo={route.titulo} back={back} {...common} />; break;
     // Um álbum do YouTube Music numa página (1/12): `key` para um álbum novo não herdar as músicas do anterior.
     case 'album': page = <AlbumPage key={route.id} album={route} back={back} navigate={navigate} {...common} />; break;
+    // Os podcasts (9/12, paginas/PodcastPages.web.tsx): `key` para um podcast novo não herdar o estado do anterior.
+    case 'podcast': page = <PodcastPage key={route.id} podcast={route} back={back} />; break;
+    case 'podcasts': page = <PodcastsPage navigate={navigate} />; break;
     case 'stats': page = <StatsPage key={route.userId} back={back} play={play} userId={route.userId} />; break;
     case 'retrospetiva': page = <RetrospetivaPage key={`${route.userId}:${route.ano}`} back={back} play={play} userId={route.userId} ano={route.ano} />; break;
     case 'voces-os-dois': page = <VocesOsDoisPage key={route.userId} userId={route.userId} nome={route.nome} back={back} play={play} />; break;

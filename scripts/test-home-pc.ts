@@ -239,7 +239,7 @@ caso('a lateral: sem Artists, e "Library" vai para a ficha onde se estava', () =
   assert.doesNotMatch(rotas, /\{ id: 'artists', label/);
   assert.match(rotas, /\{ id: 'playlists', label: 'Library',/);
   assert.match(CASCA, /onPress=\{\(\) => navigate\(item\.id === 'playlists' \? rotaDaBiblioteca\(\) : \{ name: item\.id \}\)\}/);
-  assert.match(CASCA, /\|\| route\.name === 'artists' \|\| route\.name === 'artist' \? 'playlists'/, 'acende nas páginas dos artistas');
+  assert.match(CASCA, /\|\| route\.name === 'artists' \|\| route\.name === 'artist' (?:\|\| route\.name === 'podcasts' \|\| route\.name === 'podcast' )?\? 'playlists'/, 'acende nas páginas dos artistas (e dos podcasts, 9/12)');
 });
 caso('as três páginas têm as fichas Playlists · Artists · Albums, e a escolhida fica no aparelho', () => {
   assert.match(ler('src/desktop/paginas/PlaylistPages.web.tsx'), /fichas=\{pasta \? undefined : <FichasDaBiblioteca valor="playlists" navigate=\{navigate\} \/>\}/);

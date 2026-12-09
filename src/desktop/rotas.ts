@@ -33,6 +33,9 @@ export type Route =
   /** Um álbum do YouTube Music (1/12, a A da `docs/feedback-musica-maquete.html`):
    *  uma página, como as playlists, em vez da janela pequena. */
   | { name: 'album'; id: string; titulo: string; capa?: string | null; artista?: string | null; ano?: string | null; formato?: string | null }
+  /** Um podcast (9/12, paginas/PodcastPage.web.tsx) e a ficha Podcasts da Library. */
+  | { name: 'podcast'; id: string; titulo: string; autor?: string | null; capa?: string | null; feed: string }
+  | { name: 'podcasts' }
   /** Uma pasta de playlists (16/11): a página das Playlists, só com as dela. */
   | { name: 'pasta-de-playlists'; nome: string }
   | { name: 'stats';userId?:string }

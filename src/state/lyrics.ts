@@ -22,6 +22,8 @@ function persist(){const rows=[...cache].sort((a,b)=>b[1].at-a[1].at).slice(0,60
 }
 export function ensureLyrics(track:Track,force=false):Promise<void>{
   const key=lyricsCacheKey(track);if(pending.has(key))return pending.get(key)!;
+  // Um episódio de podcast (9/12) não tem letra: nenhum pedido, e "sem letra".
+  if(track.source==='podcast'){publish(key,{status:'missing',data:null});return Promise.resolve();}
   const task=(async()=>{
     await hydrate();const cached=cache.get(key);
     if(cached&&!force&&(useConnectivity.getState().offline||Date.now()-cached.at<(cached.data?30*86400000:3600000))){publish(key,{status:cached.data?'ready':'missing',data:cached.data});return;}

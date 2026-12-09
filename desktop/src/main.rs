@@ -20,6 +20,7 @@ mod migracao;
 mod mini;
 mod mistura;
 mod notificacoes;
+mod podcasts;
 mod ponte;
 mod rede;
 mod registo;
@@ -176,6 +177,7 @@ fn main() {
             rede::yt_pesquisa, rede::ytmusic_pesquisa, rede::yt_mix, rede::yt_refrao, rede::ytmusic_artista, rede::ytmusic_radio, rede::ytmusic_letra,
             rede::catalogo_pedir, rede::supabase_pedir, rede::spotify_embed, rede::apple_playlist, rede::deezer_link, rede::lyra_partilha,
             rede::innertube_pedir, rede::innertube_aquecer, rede::googlevideo_sondar, audio::audio_registar, audio::audio_adiantar, audio::audio_na_cache,
+            podcasts::podcast_pesquisa, podcasts::podcast_feed, podcasts::podcast_registar,
             audio::audio_descarregar, audio::audio_cancelar_download, audio::audio_tirar_download, audio::audio_no_disco,
             discord::discord_presenca,
         ])

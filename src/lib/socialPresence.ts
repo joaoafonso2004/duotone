@@ -1,11 +1,11 @@
-import type { Track } from '../types';
+import type { FaixaDeMusica, Track } from '../types';
 
 export interface SocialPresence {
   user_id: string;
   last_seen_at: string;
   online_until: string | null;
   playing_until: string | null;
-  currently_playing: (Track & { isPlaying: boolean; updatedAt: string }) | null;
+  currently_playing: (FaixaDeMusica & { isPlaying: boolean; updatedAt: string }) | null;
   updated_at: string;
 }
 
