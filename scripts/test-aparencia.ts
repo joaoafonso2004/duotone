@@ -275,10 +275,14 @@ assert.match(leitor, /abrirJaNasLetras\(ap\.abrirNasLetras, expanded, letrasDaMu
 assert.match(ler('src/components/Screen.tsx'), /fonteDosTitulos\(useAparencia\(\(s\) => s\.titulos\)\)/, 'os títulos das páginas');
 assert.match(ler('src/components/LyricsView.tsx'), /tamanhoEscolhido=useAparencia\(s=>s\.tamanhoDasLetras\)/, 'o tamanho das letras acompanha a preferência');
 assert.match(ler('src/components/LyricsView.tsx'), /tamanhoDasLetras\(tamanhoEscolhido\)/, 'o tamanho das letras usa a escala comum');
-const home = ler('src/screens/SearchScreen.tsx');
+const home = ler('src/screens/SearchScreen.tsx').replace(/\r\n/g, '\n');
 assert.match(home, /useAparencia\(useShallow\(\(s\) => secoesVisiveis\(s\)\)\)/, 'a Home lê as secções');
-assert.match(home, /secoesAbaixo\.map\(\(secao\) => <React\.Fragment key=\{secao\}>\{blocoDaHome\(secao\)\}<\/React\.Fragment>\)/);
-assert.match(home, /const secoesAbaixo = useMemo\(\(\) => secoesDaHome\.filter\(/, 'o resto da Home segue a ordem do Customise (8/12)');
+// Cada secção do meio numa caixa que diz onde começa (10/12: o contador das que se viram).
+assert.match(home, /secoesAbaixo\.map\(\(secao\) => \(\n\s+<View\n\s+key=\{secao\}\n\s+onLayout=/);
+assert.match(home, /\{blocoDaHome\(secao\)\}\n\s+<\/View>/);
+assert.match(home, /const base = secoesDaHome\.filter\(/, 'o resto da Home segue a ordem do Customise (8/12)');
+// Quem não mexeu no Customise: a ordem do meio aprende (10/12, state/contadorDasSeccoes.ts).
+assert.match(home, /return ficha === 'tudo' && eOrdemDeOrigem\(ordemGuardada\) \? ordenarParaEstaAbertura\(base\) : base;/);
 for (const x of SECOES_DA_HOME) assert.match(home, new RegExp(`case '${x}': return`), `a Home desenha "${x}"`);
 assert.match(ler('src/screens/SettingsScreen.tsx'), /opcoes: ESTILOS_DA_CAPA\.map/, 'o Full também nas Definições');
 const personalizar = ler('src/screens/PersonalizarScreen.tsx');

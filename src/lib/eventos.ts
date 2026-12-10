@@ -155,7 +155,20 @@ async function enviar(): Promise<void> {
 }
 
 /** Regista um acontecimento. Nunca lança, e nunca espera. */
+/**
+ * Quem ouve os eventos no aparelho (10/12): o contador das secções da Home
+ * (`state/contadorDasSeccoes.ts`) aprende com os `recomendacao_*`, que não vão ao
+ * servidor. Corre antes do filtro e com ou sem conta; um ouvinte que falha não para nada.
+ */
+type OuvinteDeEventos = (nome: NomeDeEvento, dados: Record<string, string | number | boolean>) => void;
+const ouvintes = new Set<OuvinteDeEventos>();
+export function aoRegistar(ouvinte: OuvinteDeEventos): () => void {
+  ouvintes.add(ouvinte);
+  return () => { ouvintes.delete(ouvinte); };
+}
+
 export function registar(nome: NomeDeEvento, dados: Record<string, string | number | boolean> = {}): void {
+  for (const o of ouvintes) { try { o(nome, dados); } catch { /* o ouvinte não manda */ } }
   const evento = { nome, dados, em: new Date().toISOString() };
   if (!utilizador) {
     if (!jaHouveConta) antesDaConta = [...antesDaConta, evento].slice(-ANTES_DA_CONTA);

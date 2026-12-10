@@ -70,6 +70,7 @@ import { descarregadorNativo } from './modules/duotone-download';
 import { useTheme } from './src/state/theme';
 import { useAcompanharCapa } from './src/hooks/useAcompanharCapa';
 import { iniciarCopiaDaHome, useRecomendacoes } from './src/state/recomendacoes';
+import { iniciarContadorDasSeccoes } from './src/state/contadorDasSeccoes';
 import { iniciarVistasDoDescobrir } from './src/state/vistasDoDescobrir';
 import { iniciarAprenderComAHome } from './src/state/aprenderComAHome';
 import { useMisturaDoDia } from './src/state/misturaDoDia';
@@ -303,7 +304,9 @@ export default function App() {
     const pararAprender = iniciarAprenderComAHome(userId);
     // As cartas já vistas do Discover, entre aberturas (10/12).
     const pararVistas = iniciarVistasDoDescobrir(userId);
-    return () => {pararCopia();pararAprender();pararVistas();useRecomendacoes.getState().limpar();useMisturaDoDia.getState().limpar();};
+    // A ordem das secções da Home aprende com o que se toca (10/12, no aparelho).
+    const pararContador = iniciarContadorDasSeccoes(userId);
+    return () => {pararCopia();pararAprender();pararVistas();pararContador();useRecomendacoes.getState().limpar();useMisturaDoDia.getState().limpar();};
   }, [userId]);
 
   /**

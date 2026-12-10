@@ -8,6 +8,7 @@ import {
   albunsDeQueGostas, artistaParaMaisComo, artistasParaTi, escolherParaHoje, modoDoAgora, paraComecar, pertoDeQuem, pesosDoGosto, sorteDe,
   type Candidata,
 } from '../src/lib/homeViva.ts';
+import { esquecer, ordemAprendida, parametros, semFormasSeguidas, somar, type Contadores } from '../src/lib/ordemDaHome.ts';
 
 const ler = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 let falhas = 0;
@@ -156,6 +157,60 @@ caso('sem pedidos novos: as secções saem das descobertas que as misturas já t
   assert.match(rec, /descobertasPorAncora\(lib, pelaOrdemDoDia, MISTURAS\)/, 'os mesmos seis');
   const lib = ler('src/lib/homeViva.ts');
   assert.doesNotMatch(lib, /^import /m, 'as regras não importam nada');
+});
+
+console.log('\na ordem que aprende');
+const MEIO = ['escolhidas', 'maisComo', 'radios', 'comecar', 'albuns', 'estilos', 'artistas', 'amigos', 'decadas'] as const;
+const FORMA: Record<string, string> = { escolhidas: 'soltas', maisComo: 'soltas', amigos: 'soltas', radios: 'radio', comecar: 'linhas', albuns: 'albuns', estilos: 'mistura', decadas: 'mistura', artistas: 'circulos' };
+const vazio: Contadores = { em: 0, porSeccao: {} };
+const media = (c: Contadores, s: string, voltas = 300) => {
+  let soma = 0;
+  for (let i = 0; i < voltas; i++) soma += ordemAprendida([...MEIO], c, i + 1, (x) => FORMA[x]!).indexOf(s as never);
+  return soma / voltas;
+};
+caso('sem dados é quase a ordem de origem: a primeira fica em cima, a última em baixo', () => {
+  assert.ok(media(vazio, 'escolhidas') < 2.5, `escolhidas em ${media(vazio, 'escolhidas')}`);
+  assert.ok(media(vazio, 'decadas') > 5.5, `decadas em ${media(vazio, 'decadas')}`);
+});
+caso('a que se toca sobe; a que se vê e nunca se toca desce', () => {
+  let c: Contadores = vazio;
+  for (let i = 0; i < 20; i++) { c = somar(c, 'decadas', 'mostradas', 0); c = somar(c, 'decadas', 'tocadas', 0); }
+  for (let i = 0; i < 20; i++) c = somar(c, 'escolhidas', 'mostradas', 0);
+  assert.ok(media(c, 'decadas') < 2, `decadas em ${media(c, 'decadas')}`);
+  assert.ok(media(c, 'escolhidas') > media(vazio, 'escolhidas') + 2, `escolhidas em ${media(c, 'escolhidas')}`);
+});
+caso('guardar pesa o dobro de tocar, e saltar conta contra', () => {
+  const a = parametros({ mostradas: 2, tocadas: 1, guardadas: 1, saltadas: 1 }, 0, 9);
+  assert.equal(a.a, 1 + 3 + 1 + 2);
+  assert.equal(a.b, 1 + 0 + 1 + 1);
+});
+caso('a mesma abertura dá a mesma ordem; outra abertura pode dar outra', () => {
+  const um = ordemAprendida([...MEIO], vazio, 42, (x) => FORMA[x]!);
+  assert.deepEqual(ordemAprendida([...MEIO], vazio, 42, (x) => FORMA[x]!), um);
+  assert.ok([1, 2, 3, 4, 5, 6].some((s) => ordemAprendida([...MEIO], vazio, s, (x) => FORMA[x]!).join() !== um.join()));
+});
+caso('nunca duas da mesma forma seguidas', () => {
+  for (let s = 1; s <= 200; s++) {
+    const o = ordemAprendida([...MEIO], vazio, s, (x) => FORMA[x]!);
+    for (let i = 1; i < o.length; i++) assert.notEqual(FORMA[o[i]!], FORMA[o[i - 1]!], `${o.join()} (abertura ${s})`);
+  }
+  assert.deepEqual(semFormasSeguidas(['a1', 'a2', 'b1', 'a3'], (x) => x[0]!), ['a1', 'b1', 'a2', 'a3']);
+});
+caso('os contadores esquecem com meia-vida de 30 dias', () => {
+  const c = somar(vazio, 'radios', 'tocadas', 0, 8);
+  assert.ok(Math.abs(esquecer(c, 30 * 86_400_000).porSeccao.radios!.tocadas - 4) < 1e-9);
+});
+caso('o contador ouve os eventos que já existem, no aparelho, e a Home usa-o só sem o Customise mexido', () => {
+  const st = ler('src/state/contadorDasSeccoes.ts');
+  assert.match(st, /const parar = aoRegistar\(\(nome, dados\) => \{/);
+  assert.match(st, /recomendacao_tocada: 'tocadas',\n\s+recomendacao_guardada: 'guardadas',\n\s+recomendacao_saltada: 'saltadas',/);
+  assert.match(ler('src/lib/eventos.ts'), /for \(const o of ouvintes\) \{ try \{ o\(nome, dados\); \} catch/);
+  assert.match(HOME, /return ficha === 'tudo' && eOrdemDeOrigem\(ordemGuardada\) \? ordenarParaEstaAbertura\(base\) : base;/);
+  assert.match(ler('App.tsx'), /const pararContador = iniciarContadorDasSeccoes\(userId\);/);
+  // Cada superfície das secções do meio leva a uma secção.
+  for (const sup of ['picked_for_today', 'more_like', 'start_listening', 'artist_radio', 'style_mix', 'friends_favourites']) {
+    assert.match(st, new RegExp(`${sup}: '`), sup);
+  }
 });
 
 if (falhas) { console.error(`\n  ${falhas} caso(s) falharam.\n`); process.exit(1); }

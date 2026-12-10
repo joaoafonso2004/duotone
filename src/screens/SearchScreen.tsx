@@ -94,7 +94,8 @@ import { estadoDaPesquisa, FRASES_DA_PESQUISA } from '../lib/estadoDaPesquisa';
 import { usePuxarParaAtualizar } from '../components/PuxarParaAtualizar';
 import { useSocial } from '../state/social';
 import { useShallow } from 'zustand/react/shallow';
-import { secoesVisiveis, type SecaoDaHome } from '../lib/aparencia';
+import { eOrdemDeOrigem, secoesVisiveis, type SecaoDaHome } from '../lib/aparencia';
+import { contar, marcarVista, ordenarParaEstaAbertura, useContadorDasSeccoes } from '../state/contadorDasSeccoes';
 import { useAparencia } from '../state/aparencia';
 import { useSemSalto } from '../components/Revelar';
 
@@ -306,9 +307,28 @@ export function SearchScreen() {
     descobrir: secoesDaHome.includes('descobrir') && ficha !== 'novo',
     lancamentos: secoesDaHome.includes('lancamentos') && ficha === 'tudo',
   }), [secoesDaHome, ficha]);
-  const secoesAbaixo = useMemo(() => secoesDaHome.filter((s) => (
-    ficha === 'tudo' ? !NA_PRIMEIRA_LINHA.has(s) : ficha === 'misturas' ? DAS_MISTURAS.has(s) : DO_NOVO.has(s)
-  )), [secoesDaHome, ficha]);
+  // A ordem do meio aprende com cada pessoa (10/12, a Home A; `state/contadorDasSeccoes.ts`):
+  // as secções que se tocam sobem, decidida uma vez por abertura. Só no All, e só para
+  // quem não mexeu na ordem do Customise (aí manda a dela).
+  const ordemGuardada = useAparencia(useShallow((s) => s.secoesDaHome));
+  const contadoresLidos = useContadorDasSeccoes((s) => s.carregado);
+  const secoesAbaixo = useMemo(() => {
+    const base = secoesDaHome.filter((s) => (
+      ficha === 'tudo' ? !NA_PRIMEIRA_LINHA.has(s) : ficha === 'misturas' ? DAS_MISTURAS.has(s) : DO_NOVO.has(s)
+    ));
+    return ficha === 'tudo' && eOrdemDeOrigem(ordemGuardada) ? ordenarParaEstaAbertura(base) : base;
+    // `contadoresLidos`: a ordem aprendida entra quando os contadores se leem.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secoesDaHome, ficha, ordemGuardada, contadoresLidos]);
+  /**
+   * Onde começa cada secção do meio, para contar as que se viram (as que chegaram ao
+   * ecrã com alguma coisa): o "mostrada sem toque" do contador.
+   */
+  const alturaDoEcra = useWindowDimensions().height;
+  const topoDasSeccoes = useRef(new Map<SecaoDaHome, number>()).current;
+  const contarAsVistas = useCallback((y: number) => {
+    for (const [secao, topo] of topoDasSeccoes) if (topo < y + alturaDoEcra) marcarVista(secao);
+  }, [topoDasSeccoes, alturaDoEcra]);
   // O mesmo `destinoDoRecente` do "Jump back in" do PC (lib/destinos.ts).
   // Entrar pelo quadrado (24/11): o que abre uma página da pilha abre a partir da
   // capa do atalho; as Liked Songs são um separador e mudam como sempre.
@@ -399,6 +419,8 @@ export function SearchScreen() {
       .map(([nome, lista]) => `${jaChegou(nome) ? 1 : 0}${lista.length > 0 ? 1 : 0}`),
     misturasProntas ? 1 : 0,
     [misturasDeEstilo, radios, generos, decadas, misturasDeArtista].map((l) => (l.length > 0 ? 1 : 0)).join(''),
+    // A ordem do meio (10/12): entra a aprendida quando os contadores se leem, a deslizar.
+    secoesAbaixo.join(','),
     // As secções da Home A (10/12): chegam com as descobertas e acendem no sítio.
     [faixasEscolhidas, maisComo?.faixas ?? [], comecar, albuns, paraTi].map((l) => (l.length > 0 ? 1 : 0)).join(''),
     // O lote do New to you (9/12): troca a cada dia e a cada refrescar, e o que sai
@@ -551,7 +573,7 @@ export function SearchScreen() {
                 key={`${a.artista}:${a.album}`}
                 accessibilityRole="button"
                 accessibilityLabel={`${a.album}, ${a.artista}`}
-                onPress={() => irPara({ tipo: 'album', nome: a.album })}
+                onPress={() => { contar('albuns', 'tocadas'); irPara({ tipo: 'album', nome: a.album }); }}
                 style={({ pressed }) => [{ width: LADO_DE_HOJE }, pressed && { opacity: 0.8 }]}
               >
                 <View style={[styles.capaDoAlbum, { width: LADO_DE_HOJE, height: LADO_DE_HOJE }]}>
@@ -587,7 +609,7 @@ export function SearchScreen() {
               key={a.chave}
               accessibilityRole="button"
               accessibilityLabel={a.nome}
-              onPress={() => irPara({ tipo: 'artista', nome: a.nome })}
+              onPress={() => { contar('artistas', 'tocadas'); irPara({ tipo: 'artista', nome: a.nome }); }}
               style={({ pressed }) => [{ width: CIRCULO_DO_ARTISTA, alignItems: 'center' }, pressed && { opacity: 0.8 }]}
             >
               <CirculoDoArtista nome={a.nome} lado={CIRCULO_DO_ARTISTA} />
@@ -962,7 +984,8 @@ export function SearchScreen() {
   const rolagemDaCasa = useRef(0);
   const guardarRolagemDaCasa = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
     rolagemDaCasa.current = Math.max(0, e.nativeEvent.contentOffset.y);
-  }, []);
+    contarAsVistas(rolagemDaCasa.current);
+  }, [contarAsVistas]);
   const primeiraVez = useRef(true);
   useEffect(() => {
     if (primeiraVez.current) { primeiraVez.current = false; return; }
@@ -1131,7 +1154,19 @@ export function SearchScreen() {
                   So aparece com mixes: uma grelha com um quadrado sozinho nao e
                   uma grelha, e no primeiro dia de uma conta nova nao ha mixes
                   nenhuns. */}
-              {secoesAbaixo.map((secao) => <React.Fragment key={secao}>{blocoDaHome(secao)}</React.Fragment>)}
+              {secoesAbaixo.map((secao) => (
+                <View
+                  key={secao}
+                  onLayout={(e) => {
+                    const { y, height } = e.nativeEvent.layout;
+                    if (height <= 0) { topoDasSeccoes.delete(secao); return; }
+                    topoDasSeccoes.set(secao, y);
+                    if (y < rolagemDaCasa.current + alturaDoEcra) marcarVista(secao);
+                  }}
+                >
+                  {blocoDaHome(secao)}
+                </View>
+              ))}
               {/* O vazio deixa de ser so uma frase.
                   ------------------------------------------------------------
                   Dizia "comeca a ouvir musica" a quem acabou de instalar a

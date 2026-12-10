@@ -29,7 +29,7 @@ caso('o Social, as cópias do perfil e a Home só se limpam ao trocar de conta',
   for (const nao of ['iniciarSocial', 'limparCachePerfil', 'limparPerfisPublicos', 'esquecerCapasAquecidas']) {
     assert.ok(!daRede.includes(nao), `${nao} não corre ao perder a rede`);
   }
-  assert.match(app, /const pararCopia = iniciarCopiaDaHome\(userId\);\n[\s\S]{0,120}const pararAprender = iniciarAprenderComAHome\(userId\);\n[\s\S]{0,120}const pararVistas = iniciarVistasDoDescobrir\(userId\);\n\s+return \(\) => \{pararCopia\(\);pararAprender\(\);pararVistas\(\);useRecomendacoes\.getState\(\)\.limpar\(\);useMisturaDoDia\.getState\(\)\.limpar\(\);\};\n\s+\}, \[userId\]\);/);
+  assert.match(app, /const pararCopia = iniciarCopiaDaHome\(userId\);\n[\s\S]{0,120}const pararAprender = iniciarAprenderComAHome\(userId\);\n[\s\S]{0,120}const pararVistas = iniciarVistasDoDescobrir\(userId\);\n[\s\S]{0,120}const pararContador = iniciarContadorDasSeccoes\(userId\);\n\s+return \(\) => \{pararCopia\(\);pararAprender\(\);pararVistas\(\);pararContador\(\);useRecomendacoes\.getState\(\)\.limpar\(\);useMisturaDoDia\.getState\(\)\.limpar\(\);\};\n\s+\}, \[userId\]\);/);
 });
 caso('ao voltar a rede o Social relê', () => {
   assert.match(app, /if \(!estavaSemRede\.current \|\| !userId\) return;\n\s+estavaSemRede\.current = false;\n\s+void useSocial\.getState\(\)\.refresh\(\);/);
