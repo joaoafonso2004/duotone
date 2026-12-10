@@ -171,7 +171,7 @@ fn trabalhar(rx: mpsc::Receiver<Pedido>) {
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
         }
-        let pode = ultimo_envio.map_or(true, |t| t.elapsed() >= INTERVALO);
+        let pode = ultimo_envio.is_none_or(|t| t.elapsed() >= INTERVALO);
         if let (true, Some(p)) = (pode, pipe.as_mut()) {
             if let Some(actividade) = por_enviar.take() {
                 ultimo_envio = Some(Instant::now());

@@ -2,7 +2,9 @@
 
 As correções de 10/12, depois da 8.2.0 (`9ede9680`). Maquete do que ver: `docs/feedback-10-12-maquete.html`.
 
-**Não é obrigatória.** As notas mantêm `Minimum version: 8.0.0` no iPhone e `7.8.0` no Windows. Sem SQL, Swift nem Rust novos (o `supabase/podcasts.sql` já foi corrido pelo João a 10/12).
+**O Windows vem da 8.0.1.** A build da 8.2.0 do Windows (e a primeira da 8.2.1) parou no `cargo clippy -D warnings` do CI: um `map_or(true, …)` no `desktop/src/discord.rs` e o tipo do `EPISODIOS` no `desktop/src/podcasts.rs`. A 8.2.1 do Windows leva a 8.2.0: verificar também a secção Windows do `docs/VERIFICAR-8.2.0.md`. O iPhone saiu bem.
+
+**Não é obrigatória.** As notas mantêm `Minimum version: 8.0.0` no iPhone e `7.8.0` no Windows. Sem SQL nem Swift novos; no Rust, só as duas correções do clippy (o `supabase/podcasts.sql` já foi corrido pelo João a 10/12).
 
 Testes: `npm test` inteiro e a suite numa cópia dos ficheiros com CRLF (a do CI do Windows), as duas a passar.
 

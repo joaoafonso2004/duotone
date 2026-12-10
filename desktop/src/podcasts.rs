@@ -29,8 +29,10 @@ static ENCLOSURE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?is)<enclosu
 
 /// O feed de cada podcast (pelo id da lista), de pesquisas e de `lookup`s.
 static FEEDS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Os mp3 de um feed lido: o id do podcast e os endereços.
+type MpsDoFeed = (String, HashSet<String>);
 /// Os mp3 de cada feed lido, pela ordem em que se leram.
-static EPISODIOS: LazyLock<Mutex<Vec<(String, HashSet<String>)>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+static EPISODIOS: LazyLock<Mutex<Vec<MpsDoFeed>>> = LazyLock::new(|| Mutex::new(Vec::new()));
 
 fn da_janela_principal(janela: &WebviewWindow) -> Result<(), String> {
     if janela.label() == "main" { Ok(()) } else { Err("Pedido invalido.".into()) }
