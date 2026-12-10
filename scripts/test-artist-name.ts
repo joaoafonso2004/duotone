@@ -391,6 +391,17 @@ console.log('\no artista e o título no sítio certo');
   // (`nomesDosArtistas`), por isso os do vídeo ganham ao canal (era 'Carti Fan Uploads').
   eq('o canal de uploads perde para os artistas do vídeo', displayArtist({ ...guardada, artist: 'Carti Fan Uploads' }, voc), 'Playboi Carti');
   eq('sem o vídeo conhecido fica como estava', displayArtist({ ...guardada, sourceId: 'outro' }, voc), 'Lil Uzi Vert');
+  // 10/12: o "Duplex" do "Isak - Topic" era "Yung Wizze" no PC de um amigo, que tinha
+  // aprendido outros nomes para o vídeo. O canal "- Topic" é o próprio artista: ganha.
+  registarArtistasDoVideo('duplex', ['Yung Wizze', 'Nivek']);
+  const duplex = { source: 'youtube', sourceId: 'duplex', title: 'Duplex', artist: 'Isak - Topic' };
+  eq('o canal "- Topic" não perde para os nomes aprendidos', displayArtist(duplex, voc), 'Isak');
+  eq('nem o VEVO', displayArtist({ ...duplex, artist: 'IsakVEVO' }, voc), 'Isak');
+  // O que interessa: o mesmo em todos os aparelhos, saibam eles os nomes do vídeo ou não.
+  for (const titulo of ['Duplex', 'Yung Wizze - Duplex', 'Isak - Duplex (feat. Nivek)']) {
+    eq(`"${titulo}": o mesmo com e sem os nomes aprendidos`, displayArtist({ ...duplex, title: titulo }, voc), displayArtist({ ...duplex, title: titulo, sourceId: 'nunca-visto' }, voc));
+  }
+  eq('e o canal de uploads continua a perder', displayArtist({ ...duplex, artist: 'Rap Uploads' }, voc), 'Yung Wizze');
   eq('a faixa nova da página (todos, o principal primeiro)', displayArtist({ ...guardada, artist: 'Playboi Carti & Lil Uzi Vert' }, voc), 'Playboi Carti');
   eq('registar o mesmo outra vez não muda nada', registarArtistasDoVideo('wokeup', ['Playboi Carti', 'Lil Uzi Vert']), false);
   // O título do YouTube Music traz o convidado entre parênteses (11/10, a 4.9.2

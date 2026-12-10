@@ -1076,6 +1076,14 @@ function calcularArtista(
   const id = (t as { sourceId?: string }).sourceId;
   const doVideo = id ? artistasDosVideos.get(id) : undefined;
   const chaveDoTitulo = chaveDeArtista(doTitulo);
+  // Um canal "- Topic" ou VEVO é o próprio artista, com o nome escrito pela editora
+  // (10/12, o João: "Duplex" do "Isak - Topic" aparecia "Yung Wizze" no PC de um
+  // amigo, que tinha aprendido outros nomes para o vídeo; num lançamento antigo o
+  // YouTube Music ainda traz o nome de antes). Quando o artista é o desse canal, os
+  // nomes aprendidos não lhe passam à frente: só o 3/12 de baixo, para um canal de
+  // uploads, e o título que engana. O resultado era diferente de aparelho para aparelho.
+  const doCanalOficial = nomeDeFonteFiavel(t.artist);
+  if (doVideo && doCanalOficial && chaveDeArtista(doCanalOficial) === chaveDoTitulo) return doTitulo;
   if (doVideo) {
     const nomes = doVideo.split(' & ');
     const chaves = nomes.map(chaveDeArtista);
