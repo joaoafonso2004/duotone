@@ -11,13 +11,15 @@ const caso = (nome: string, fn: () => void) => {
 
 caso('a loja lê a cópia do aparelho, por conta, e guarda a de hoje', () => {
   const loja = ler('src/state/misturaDoDia.ts');
-  assert.match(loja, /const chaveNoAparelho = \(conta: string\) => `mistura-do-dia:aparelho:v1:\$\{conta\}`;/);
+  assert.match(loja, /const chaveNoAparelho = \(conta: string\) => `mistura-do-dia:aparelho:v2:\$\{conta\}`;/);
   assert.match(loja, /daCopia: async \(\) => \{\n\s+if \(get\(\)\.faixas\.length > 0\) return;/);
   assert.match(loja, /estado: copia\.dia === diaDe\(\) \? 'pronto' : 'a-carregar'/, 'a de outro dia mostra-se, mas refaz-se');
   assert.match(loja, /if \(!forcar && get\(\)\.estado === 'pronto' && get\(\)\.dia === diaDe\(\)\) \{/, 'a de hoje não vai à rede');
-  assert.match(loja, /if \(conta && esta === geracao\) guardarNoAparelho\(conta, dia, faixas\);/);
+  assert.match(loja, /if \(conta && esta === geracao\) guardarNoAparelho\(conta, dia, faixas, modos\.length >= 2 \? modos : \[\]\);/, 'guarda também as mix de cada modo (10/12, F3)');
   assert.match(loja, /if \(faixas\.length === 0 && get\(\)\.faixas\.length > 0\) \{ set\(\{ estado: 'pronto' \}\); return; \}/, 'vazia não tira a que está');
-  assert.match(loja, /const faixas = semExplicitas\(await misturaDoDia\(/, 'o filtro das explícitas continua antes de guardar');
+  assert.match(loja, /const lidas = await misturaDoDia\(/);
+  assert.match(loja, /const faixas = semExplicitas\(lidas\.faixas\);/, 'o filtro das explícitas continua antes de guardar');
+  assert.match(loja, /faixas: semExplicitas\(m\.faixas\)/, 'e também nas mix de cada modo');
 });
 
 caso('o arranque pede a cópia sem esperar pela abertura nem pela rede', () => {
