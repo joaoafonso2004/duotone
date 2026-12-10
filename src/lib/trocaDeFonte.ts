@@ -71,23 +71,33 @@ type Motor = { replaceAsync(fonte: unknown): Promise<unknown>; bufferOptions?: u
  * meio: numa fonte da rede faz sentido, num ficheiro que já está todo em disco só
  * atrasa o som. As fontes `file:` não esperam; as da rede (o HLS, o recurso)
  * esperam, como sempre. Se o "tocar enquanto descarrega" voltar (um ficheiro que
- * cresce), esse caminho tem de esperar.
+ * cresce), esse caminho tem de esperar. Um episódio de podcast também não espera
+ * (`semEsperar`, 10/12): ver `OpcoesDaTroca.semEsperarPeloBuffer`.
  */
-export function esperaPeloBuffer(fonte: unknown): boolean {
+export function esperaPeloBuffer(fonte: unknown, semEsperar = false): boolean {
+  if (semEsperar) return false;
   const uri = (fonte as { uri?: unknown } | null)?.uri;
   return !(typeof uri === 'string' && uri.startsWith('file:'));
 }
 
 /** O que cada motor tem posto, para só mexer quando muda. */
-const esperaDoMotor = new WeakMap<Motor, boolean>();
+const esperaDoMotor = new WeakMap<object, boolean>();
 
-function acertarOBuffer(motor: Motor, fonte: unknown): void {
-  const espera = esperaPeloBuffer(fonte);
+function definirEspera(motor: { bufferOptions?: unknown }, espera: boolean): void {
   if (esperaDoMotor.get(motor) === espera) return;
   try {
     motor.bufferOptions = { waitsToMinimizeStalling: espera };
     esperaDoMotor.set(motor, espera);
   } catch { /* um binário sem a opção toca como antes */ }
+}
+
+/**
+ * A espera do buffer de volta, com a fonte já posta (10/12): um episódio arranca
+ * sem ela (`semEsperarPeloBuffer`), e na primeira vez que fica sem dados a meio
+ * volta a esperar, para o AVPlayer retomar sozinho quando o buffer aguentar.
+ */
+export function voltarAEsperarPeloBuffer(motor: { bufferOptions?: unknown }): void {
+  definirEspera(motor, true);
 }
 
 /**
@@ -106,6 +116,14 @@ export type OpcoesDaTroca = {
    */
   desistir?: () => boolean;
   prazoMs?: number;
+  /**
+   * Toca mal haja dados, mesmo sendo da rede (10/12, os podcasts). O mp3 de um
+   * episódio de 2 ou 3 horas vai direto ao AVPlayer, e com a espera ligada ele
+   * enchia o buffer à medida do ficheiro antes de soar: um episódio longo ficava
+   * em 0:00 com o "Save report", e um curto arrancava. Desligada, arranca com o
+   * que já chegou; se ficar sem dados a meio, `voltarAEsperarPeloBuffer`.
+   */
+  semEsperarPeloBuffer?: boolean;
 };
 
 /**
@@ -131,7 +149,7 @@ export async function trocarFonte(
   fonte: unknown,
   opcoes: OpcoesDaTroca = {}
 ): Promise<void> {
-  const { desistir, prazoMs = PRAZO_DA_TROCA_MS } = opcoes;
+  const { desistir, prazoMs = PRAZO_DA_TROCA_MS, semEsperarPeloBuffer = false } = opcoes;
 
   const anterior = cadeias.get(motor) ?? Promise.resolve();
 
@@ -142,7 +160,7 @@ export async function trocarFonte(
     if (desistir?.()) return;
     let prazo: ReturnType<typeof setTimeout> | undefined;
     try {
-      acertarOBuffer(motor, fonte);
+      definirEspera(motor, esperaPeloBuffer(fonte, semEsperarPeloBuffer));
       avisar('pedida');
       await Promise.race([
         motor.replaceAsync(fonte).then(() => { avisar('feita'); }),

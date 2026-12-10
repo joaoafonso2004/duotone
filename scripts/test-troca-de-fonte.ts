@@ -16,7 +16,7 @@
 // engolia os seeks. Não fica. Quem entra por último nunca é cancelado, e ao
 // terminar limpa-a sempre. O defeito é o outro, e é este que está aqui.
 import assert from 'node:assert/strict';
-import { esperaPeloBuffer, limparCadeia, TROCA_SEM_RESPOSTA, trocarFonte } from '../src/lib/trocaDeFonte.ts';
+import { esperaPeloBuffer, limparCadeia, TROCA_SEM_RESPOSTA, trocarFonte, voltarAEsperarPeloBuffer } from '../src/lib/trocaDeFonte.ts';
 
 let falhas = 0;
 async function verificar(nome: string, fn: () => Promise<void> | void) {
@@ -270,6 +270,23 @@ await verificar('um ficheiro em disco toca sem esperar pelo buffer; uma fonte da
     await trocarFonte(motor, { uri: 'file:///cache/b.m4a' });
     await trocarFonte(motor, { uri: 'https://exemplo/c.m3u8' });
     assert.deepEqual(postas, [{ waitsToMinimizeStalling: false }, { waitsToMinimizeStalling: true }], 'só quando muda, e antes da troca');
+  } finally {
+    limparCadeia(motor);
+  }
+});
+await verificar('um episódio de podcast (10/12) vem da rede e não espera; a espera volta quando lhe faltam dados', async () => {
+  assert.equal(esperaPeloBuffer({ uri: 'https://exemplo/ep.mp3' }, true), false);
+  const postas: unknown[] = [];
+  const motor = { replaceAsync: async () => {}, set bufferOptions(v: unknown) { postas.push(v); } };
+  try {
+    await trocarFonte(motor, { uri: 'https://exemplo/c.m3u8' });
+    await trocarFonte(motor, { uri: 'https://exemplo/ep.mp3' }, { semEsperarPeloBuffer: true });
+    voltarAEsperarPeloBuffer(motor);
+    voltarAEsperarPeloBuffer(motor);
+    await trocarFonte(motor, { uri: 'https://exemplo/d.m3u8' });
+    assert.deepEqual(postas, [
+      { waitsToMinimizeStalling: true }, { waitsToMinimizeStalling: false }, { waitsToMinimizeStalling: true },
+    ], 'a seguinte da rede já encontra a espera ligada');
   } finally {
     limparCadeia(motor);
   }

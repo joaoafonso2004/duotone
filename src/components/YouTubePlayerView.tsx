@@ -36,6 +36,7 @@ import { inicioDoSom, primeiraNota, type OrigemDoSom } from '../lib/tocarEnquant
 import { anotarTransmissao, ligacaoParaTransmitir } from '../state/saudeDoStream';
 import { episodioConhecido } from '../state/podcasts';
 import { paraHttps } from '../api/podcasts';
+import { engasgoDoEpisodio } from '../lib/podcasts';
 import { diagnosticoDoStream } from '../../modules/duotone-stream';
 import { quantasAdiantar, quantoPoupar } from '../lib/adiantarFaixas';
 import { estaNoCarro } from '../lib/presetsDoEqualizador';
@@ -65,7 +66,7 @@ import { abafoDoRefrao, seguirOAbafo } from '../state/refrao';
 import { useSaudeDaReproducao } from '../state/saudeDaReproducao';
 import { aoTocar as ajusteAoTocar, chaveDaFaixa, compensacaoLinear, ePlano } from '../lib/equalizer';
 import { arredondar as arredondarRate } from '../lib/playbackRate';
-import { trocarFonte } from '../lib/trocaDeFonte';
+import { TROCA_SEM_RESPOSTA, trocarFonte, voltarAEsperarPeloBuffer } from '../lib/trocaDeFonte';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { velocidadeNaSessao } from '../lib/jam';
 import { ritmoDeQuemSigo, useSeguirAmigo } from '../state/seguirAmigo';
@@ -202,7 +203,7 @@ import {
   agendarEntradaNativa, aplicarEqualizadorNativo, ligarAudioNativo, temAutomixComVelocidade, aplicarVelocidadeNativa, estadoDaVelocidadeNativa,
   temAutomixNativo,
 } from '../../modules/duotone-audio';
-import { marcarPausaDeFora, PAUSA_DE_FORA_MS, pausaDeFora, playDeFora } from '../lib/pausaDeFora';
+import { estadoDoMotor, marcarPausaDeFora, PAUSA_DE_FORA_MS, pausaDeFora, playDeFora } from '../lib/pausaDeFora';
 import { registarNaVelocidade } from '../lib/playbackDiagnostics';
 
 /** Para a secção "speed" do relatório: o que o expo-video diz e o que o AVPlayer tem mesmo. */
@@ -1874,15 +1875,27 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         return;
       }
       try {
+        // Sem a espera do buffer (10/12): um episódio de 2 ou 3 horas ficava em
+        // 0:00 com o "Save report" (o AVPlayer enchia à medida do ficheiro antes
+        // de soar). Ver `semEsperarPeloBuffer` e o `engasgoDoEpisodio`.
         await trocarFonte(motorActivo(), {
           uri: paraHttps(episodio.url),
           contentType: 'progressive',
           metadata: metadadosDoEcraBloqueado(track),
-        }, { desistir: () => !alive() });
+        }, { desistir: () => !alive(), semEsperarPeloBuffer: true });
         if (!alive()) return;
         beginPlayback('podcast');
-      } catch {
+      } catch (e: any) {
         if (alive()) {
+          // Para o relatório: um prazo da troca e um erro do AVPlayer não se resolvem da mesma maneira.
+          registar({
+            quando: Date.now(),
+            videoId: track.sourceId,
+            titulo: track.title,
+            fase: 'podcast',
+            tipo: e?.message === TROCA_SEM_RESPOSTA ? 'tempo-esgotado' : 'desconhecido',
+            detalhe: `build=${BUILD_ID} :: ${String(e?.message ?? 'unknown').slice(0, 300)}`,
+          });
           setError("Couldn't play this episode.");
           usePlayer.getState()._setBuffering(false);
         }
@@ -2437,9 +2450,46 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     if (backend === 'native' && nativeTrackIdRef.current === track.sourceId) {
       onStateChange(isPlaying ? 'playing' : 'paused');
     }
+    // Um episódio que parou por falta de dados volta a tocar sozinho, e não é uma pausa de fora.
+    if (!isPlaying && retomarOEpisodioEngasgado(player)) return;
     if (!isPlaying) recuperarSeParouAoArrancar();
     verSeFoiDeFora(player, isPlaying);
   });
+  /**
+   * Um episódio arranca sem a espera do buffer (10/12, `semEsperarPeloBuffer`). Se
+   * a rede não acompanhar a meio, o AVPlayer pára em vez de esperar, e o
+   * `verSeFoiDeFora` tomava isso por uma pausa do ecrã bloqueado. Sem dados à
+   * frente da posição (`engasgoDoEpisodio`), toca outra vez: a meio, já com a
+   * espera, e o AVPlayer retoma sozinho quando o buffer aguentar; no arranque sem
+   * ela, que é o que deixa o episódio longo começar. Também do vigia da posição,
+   * para um motor que ficou parado sem nunca ter tocado. `true` se tratou do caso.
+   */
+  const retomarOEpisodioEngasgado = (motor: typeof player): boolean => {
+    if (track.source !== 'podcast' || backend !== 'native' || nativeTrackIdRef.current !== track.sourceId) return false;
+    if (motorActivo() !== motor || entregaRef.current) return false;
+    let posicaoS = 0;
+    let bufferS = -1;
+    let aTocar = false;
+    try {
+      posicaoS = motor.currentTime || 0;
+      bufferS = motor.bufferedPosition;
+      aTocar = !!motor.playing;
+    } catch { return false; }
+    if (!engasgoDoEpisodio({
+      queriaTocar: wantsPlayRef.current, aTocar, posicaoS, bufferS, duracaoS: track.durationSeconds,
+    })) return false;
+    const a = arranqueRef.current;
+    const inicioS = a && a.run === runIdRef.current ? a.inicioS : 0;
+    const aMeio = posicaoS > inicioS + 1;
+    registarNaFila(`${track.sourceId}: episode out of data at ${posicaoS.toFixed(1)}s (loaded to ${bufferS.toFixed(1)}s), playing again${aMeio ? ' and waiting for the buffer' : ''}`);
+    if (aMeio) voltarAEsperarPeloBuffer(motor);
+    try {
+      tocarNaVelocidade(motor, ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate, !!useOuvirJuntos.getState().sessao), aplicarVelocidadeNativa);
+    } catch {
+      // motor largado -- o vigia da posição continua por trás
+    }
+    return true;
+  };
   /**
    * Pausar ou retomar no ecrã bloqueado, no Centro de Controlo, nos AirPods ou
    * no carro (18/10) -- ver `lib/pausaDeFora.ts`. O expo-video pausa (ou toca)
@@ -2879,13 +2929,21 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           track.durationSeconds || streamRef.current?.durationSeconds,
           player.duration,
         ),
-        jaDescarregou: downloadTriedRef.current,
+        // Um episódio (9/12) não tem ficheiro para onde fugir: só o "desistir".
+        jaDescarregou: downloadTriedRef.current || track.source === 'podcast',
         downloadParadoMs: descarregarRef.current.ativo
           ? Date.now() - descarregarRef.current.at
           : null,
       });
 
       if (acao === 'descarregar') { registarEvento('trocou_para_ficheiro'); fallbackRef.current(); }
+      // Um episódio sem a espera do buffer (10/12) com o motor parado (taxa 0) e sem
+      // dados: o AVPlayer não volta sozinho, e pode nem ter chegado a tocar.
+      if (track.source === 'podcast' && Date.now() - lastProgressRef.current.at > 3000) {
+        let parado = false;
+        try { parado = estadoDoMotor(estadoDaVelocidadeNativa(player)) === 0; } catch { /* motor sem fonte */ }
+        if (parado) retomarOEpisodioEngasgado(player);
+      }
       // Nunca arrancou e nada mexe ha muito tempo. Nao ha recuperacao a
       // tentar -- ha um estado por destrancar. Ficar calado aqui era o que
       // deixava a faixa em 0:00 ate a app ser reiniciada.

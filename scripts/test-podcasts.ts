@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  dataDoEpisodio, dataDoFeed, duracaoDoEpisodio, duracaoDoFeed, estadoDoEpisodio, faixaDoEpisodio, idDoEpisodio,
+  dataDoEpisodio, dataDoFeed, duracaoDoEpisodio, duracaoDoFeed, engasgoDoEpisodio, estadoDoEpisodio, faixaDoEpisodio, idDoEpisodio,
   legendaDoEpisodio, lerFeed, lerFeedSemPrender, lerPesquisaDePodcasts, limitesDosItens, MAXIMO_DE_EPISODIOS, posicaoDoSalto, quantosNovos,
   rotuloDaVelocidade, semHtml, textoDosNovos, urlDaPesquisaDePodcasts, velocidadeSeguinte,
 } from '../src/lib/podcasts.ts';
@@ -214,6 +214,23 @@ caso('a velocidade percorre a lista e volta ao 1×', () => {
   assert.equal(rotuloDaVelocidade(1), '1×');
   assert.equal(rotuloDaVelocidade(1.2), '1.2×');
 });
+// 10/12, o João: um episódio de 2 horas não começava ("Save report"). Arranca sem a
+// espera do buffer; parado sem dados à frente é falta de dados, não uma pausa.
+const parado = { queriaTocar: true, aTocar: false, posicaoS: 600, bufferS: 600.3, duracaoS: 10_599 };
+caso('parado a querer tocar e sem dados à frente é falta de dados', () => {
+  assert.equal(engasgoDoEpisodio(parado), true);
+  assert.equal(engasgoDoEpisodio({ ...parado, bufferS: 0 }), true, 'nada carregado à volta da posição (o 0 do expo-video)');
+  assert.equal(engasgoDoEpisodio({ ...parado, posicaoS: 0, bufferS: 0 }), true, 'nem chegou a tocar');
+});
+caso('uma pausa de quem ouve, o fim, ou sem saber, não', () => {
+  assert.equal(engasgoDoEpisodio({ ...parado, bufferS: 640 }), false, 'com 40 s à frente é uma pausa (o ecrã bloqueado)');
+  assert.equal(engasgoDoEpisodio({ ...parado, queriaTocar: false }), false, 'pausado na app');
+  assert.equal(engasgoDoEpisodio({ ...parado, aTocar: true }), false, 'a tocar');
+  assert.equal(engasgoDoEpisodio({ ...parado, posicaoS: 10_598, bufferS: 10_598 }), false, 'no fim');
+  assert.equal(engasgoDoEpisodio({ ...parado, bufferS: -1 }), false, 'sem item');
+  assert.equal(engasgoDoEpisodio({ ...parado, bufferS: Number.NaN }), false);
+  assert.equal(engasgoDoEpisodio({ ...parado, duracaoS: null }), true, 'sem duração conhecida conta na mesma');
+});
 
 console.log('\nas ligações');
 caso('a casca do PC: os três comandos registados, com permissão nas duas capacidades e na ponte', () => {
@@ -247,6 +264,13 @@ caso('os dois leitores tocam o mp3 sem o embed de recurso', () => {
   const ios = ler('src/components/YouTubePlayerView.tsx');
   assert.match(ios, /if \(track\.source === 'podcast'\) \{\s*const episodio = episodioConhecido/);
   assert.match(ios, /Um episódio de podcast \(9\/12\) não tem embed/);
+  // 10/12: sem a espera do buffer, e quem pára sem dados volta a tocar antes dos vigias da pausa.
+  assert.match(ios, /\{ desistir: \(\) => !alive\(\), semEsperarPeloBuffer: true \}/);
+  assert.match(ios, /if \(!isPlaying && retomarOEpisodioEngasgado\(player\)\) return;\n\s+if \(!isPlaying\) recuperarSeParouAoArrancar\(\);/);
+  assert.match(ios, /if \(aMeio\) voltarAEsperarPeloBuffer\(motor\);/, 'a espera só volta a meio');
+  assert.match(ios, /jaDescarregou: downloadTriedRef\.current \|\| track\.source === 'podcast',/, 'o vigia não procura um ficheiro');
+  assert.match(ios, /if \(parado\) retomarOEpisodioEngasgado\(player\);/, 'e empurra o motor que ficou parado');
+  assert.match(ios, /fase: 'podcast',/, 'a falha vai para o relatório');
   const pc = ler('src/desktop/motorDeAudio.web.tsx');
   assert.match(pc, /if \(fonte === 'podcast'\)/);
   assert.match(pc, /caminhoDaFaixa\(id, t0, track\.source\)/);

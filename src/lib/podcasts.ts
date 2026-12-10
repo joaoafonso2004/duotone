@@ -453,6 +453,35 @@ export function posicaoDoSalto(posicaoMs: number, saltoS: number, duracaoMs: num
   return duracaoMs && duracaoMs > 0 ? Math.min(alvo, Math.max(0, duracaoMs - 2000)) : alvo;
 }
 
+/** Menos do que isto à frente da posição, com o motor parado, é falta de dados. */
+export const FOLGA_DO_ENGASGO_S = 1;
+
+/**
+ * O episódio parou por falta de dados, e não por uma pausa (10/12)?
+ *
+ * Um episódio arranca sem a espera do buffer (`semEsperarPeloBuffer`, em
+ * `lib/trocaDeFonte.ts`): o mp3 de 2 ou 3 horas não toca enquanto o AVPlayer não
+ * encher um buffer à medida do ficheiro. Sem a espera, se a rede não acompanhar a
+ * meio, o AVPlayer pára (taxa 0) em vez de esperar, e isso parecia uma pausa do
+ * ecrã bloqueado (`pausaDeFora`): a app pausava. Com o motor parado, querendo
+ * tocar e sem dados à frente da posição, é falta de dados: volta-se a tocar, já
+ * com a espera. `bufferS` é o fim do que está carregado (o `bufferedPosition` do
+ * expo-video: 0 sem nada à volta da posição, −1 sem item).
+ */
+export function engasgoDoEpisodio(e: {
+  queriaTocar: boolean;
+  aTocar: boolean;
+  posicaoS: number;
+  bufferS: number;
+  duracaoS: number | null | undefined;
+}): boolean {
+  if (!e.queriaTocar || e.aTocar) return false;
+  if (!Number.isFinite(e.posicaoS) || !Number.isFinite(e.bufferS) || e.bufferS < 0) return false;
+  // No fim não há nada a esperar: é o `playToEnd`.
+  if (e.duracaoS && e.duracaoS > 0 && e.posicaoS >= e.duracaoS - 2) return false;
+  return e.bufferS - e.posicaoS < FOLGA_DO_ENGASGO_S;
+}
+
 /** As velocidades do botão de um episódio, pela ordem em que se percorrem. */
 export const VELOCIDADES_DO_EPISODIO = [1, 1.2, 1.5, 1.8, 2, 0.8] as const;
 
