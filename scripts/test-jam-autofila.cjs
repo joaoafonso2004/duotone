@@ -47,6 +47,7 @@ async function fixture() {
     './plays': {}, './listeningStats': { escutasNoAparelho: async () => null }, './perfilDeRecomendacoes': {},
     // O que se aprende da Home (9/12): aqui, nada.
     '../state/aceitesDaHome': { aceitesDaHome: () => [] },
+    '../state/gostoDoUtilizador': { gostoDoAparelho: async () => null },
     './afinidade': { paresDeArtistaEPlaylist: async () => ({ pares: [], faixas: [] }) },
     './catalogo': {
       vizinhancaConfirmada: async name => {

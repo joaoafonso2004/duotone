@@ -35,9 +35,10 @@ import {
   aEvitar, chegam, lerHistorico, registarDia, TENTATIVAS_SEM_REPETIR,
 } from '../lib/descobertasMostradas';
 import {
-  ancorasDoDia, comporMistura, diaDe, DIAS_DAS_RECENTES, FRACAO_DE_NOVAS, misturaGuardada,
-  rodarParaODia, TENTATIVAS_DA_MISTURA,
+  ancorasDoDia, ancorasDoModo, ancorasPorModo, CANDIDATAS_DOS_MODOS, comporMistura, diaDe, DIAS_DAS_RECENTES, FRACAO_DE_NOVAS,
+  misturaGuardada, MUSICAS_POR_MODO, nomeDoModo, rodarParaODia, TENTATIVAS_DA_MISTURA,
 } from '../lib/misturaDoDia';
+import { gostoDoAparelho } from '../state/gostoDoUtilizador';
 import { JANELA_DAS_OUVIDAS_MS, ouvidaEm } from '../lib/radio';
 import { contagensNoAparelho } from '../lib/playCounts';
 import {
@@ -698,30 +699,46 @@ export async function flowDoDia(
  * Sem escutas nem perfil, ou com tão pouco que a mix ficaria a meio, é o
  * `flowDoDia` de antes: uma conta nova continua a ter mix.
  */
+/**
+ * Uma Daily mix de um modo de escuta (10/12, o Made for you F3): os artistas que se
+ * ouvem na mesma sessão (`lib/gostoDoUtilizador.ts`), o nome pelos dois que mais pesam.
+ */
+export type ModoDaMistura = { nome: string; artistas: string[]; faixas: Track[] };
+export type MisturasDoDia = { faixas: Track[]; modos: ModoDaMistura[] };
+
 async function misturaPeloQueSeOuve(
   limite: number,
   biblioteca: readonly Track[],
   historico: ReturnType<typeof lerHistorico>,
   /** Refrescar no mesmo dia: as de hoje também ficam de fora. */
   evitarHoje: ReadonlySet<string>,
-): Promise<Track[]> {
+): Promise<MisturasDoDia> {
   const agora = Date.now();
   const dia = diaDe(agora);
   const vistasHaPouco = new Set([...evitarHoje, ...aEvitar(historico, dia, DIAS_DAS_RECENTES)]);
-  const comoFlow = () => flowDoDia(limite, biblioteca, {
-    dia, vistasHaPouco, evitar: new Set([...evitarHoje, ...aEvitar(historico, dia, TENTATIVAS_DA_MISTURA[0])]),
+  const comoFlow = async (): Promise<MisturasDoDia> => ({
+    faixas: await flowDoDia(limite, biblioteca, {
+      dia, vistasHaPouco, evitar: new Set([...evitarHoje, ...aEvitar(historico, dia, TENTATIVAS_DA_MISTURA[0])]),
+    }),
+    modos: [],
   });
-  const [recentes, perfil, favoritas] = await Promise.all([
+  const [recentes, perfil, favoritas, gosto] = await Promise.all([
     getEscutasRecentes(7).catch(() => [] as { track: Track; em: number }[]),
     artistasParaRecomendacoes(20).catch(() => [] as TopArtist[]),
     getHeavyRotation(60).catch(() => [] as Track[]),
+    gostoDoAparelho().catch(() => null),
   ]);
   const chaveDaFaixaArtista = (t: Track) => chaveDeArtista(displayArtist(t));
-  const ancoras = ancorasDoDia(
+  const doDia = (quantas?: number) => ancorasDoDia(
     recentes.map((e) => ({ chave: chaveDaFaixaArtista(e.track), nome: displayArtist(e.track), em: e.em })),
     perfil.map((a) => ({ chave: chaveDeArtista(a.name), nome: a.name, escutas: a.plays })),
     agora,
+    quantas,
   );
+  // Com dois modos ou mais, os artistas do dia repartem-se por eles: dois de cada, e
+  // as mesmas novas servem a mix de sempre e as de cada modo (o Made for you F3).
+  const porModo = gosto && gosto.modos.length >= 2 ? ancorasPorModo(doDia(CANDIDATAS_DOS_MODOS), gosto.modos) : null;
+  const ancoras = porModo?.ancoras ?? doDia();
   if (ancoras.length === 0) return comoFlow();
 
   // As novas dos dias anteriores ficam de fora; se não chegarem, alarga-se.
@@ -773,12 +790,27 @@ async function misturaPeloQueSeOuve(
     if (mix.length >= limite) break;
     if (!jaLa.has(trackKey(t))) { jaLa.add(trackKey(t)); mix.push(t); }
   }
-  return filterSuggestions(mix);
+  // Uma mix por modo, com os artistas desse modo que o catálogo confirmou. Um modo que
+  // fica com menos de metade das músicas não aparece.
+  const modos: ModoDaMistura[] = [];
+  if (porModo && gosto) {
+    const modoDe = ancoras.map((a, i) => (aceites.has(a.chave) ? porModo.modoDe[i] : -1));
+    const ficamComModo = ancoras.filter((_, i) => modoDe[i] >= 0);
+    const deCada = modoDe.filter((m) => m >= 0);
+    gosto.modos.forEach((m, i) => {
+      const deste = ancorasDoModo(ficamComModo, deCada, i);
+      if (deste.length === 0) return;
+      const faixas = filterSuggestions(comporMistura(deste, vizinhas, conhecidas, MUSICAS_POR_MODO, trackKey));
+      if (faixas.length < MUSICAS_POR_MODO / 2) return;
+      modos.push({ nome: nomeDoModo(m.nomes), artistas: [...m.nomes], faixas });
+    });
+  }
+  return { faixas: filterSuggestions(mix), modos: modos.length >= 2 ? modos : [] };
 }
 
 /** Uma chave só, reescrita todos os dias, como a da semana. A v3 (9/10) é a
- * mix que não repete os dias anteriores: a de hoje refaz-se já. */
-const CHAVE_DA_MISTURA_DO_DIA = 'mistura-do-dia:v3';
+ * mix que não repete os dias anteriores; a v4 (10/12) leva as mixes de cada modo. */
+const CHAVE_DA_MISTURA_DO_DIA = 'mistura-do-dia:v4';
 /** O que as mixes dos últimos dias levaram (`lib/descobertasMostradas.ts`). */
 const CHAVE_DAS_MIXES_MOSTRADAS = 'mistura-do-dia:mostradas:v1';
 
@@ -791,27 +823,37 @@ export async function misturaDoDia(
   limite: number,
   biblioteca: readonly Track[],
   forcar = false,
-): Promise<Track[]> {
+): Promise<MisturasDoDia> {
   const dia = diaDe();
   if (!forcar) {
-    const guardada = misturaGuardada<Track>(await cacheGet<unknown>(CHAVE_DA_MISTURA_DO_DIA, 2 * DIA_MS), dia);
-    if (guardada) return guardada;
+    const lida = await cacheGet<unknown>(CHAVE_DA_MISTURA_DO_DIA, 2 * DIA_MS);
+    const guardada = misturaGuardada<Track>(lida, dia);
+    if (guardada) return { faixas: guardada, modos: modosGuardados(lida) };
   }
   const historico = lerHistorico(await cacheGet<unknown>(CHAVE_DAS_MIXES_MOSTRADAS, 30 * DIA_MS));
   // Refrescar no mesmo dia dá outra mix: as de hoje também ficam de fora.
   const evitarHoje = new Set(forcar ? historico.find((d) => d.dia === dia)?.chaves ?? [] : []);
-  const faixas = await misturaPeloQueSeOuve(limite, biblioteca, historico, evitarHoje)
-    .catch(() => flowDoDia(limite, biblioteca));
+  const { faixas, modos } = await misturaPeloQueSeOuve(limite, biblioteca, historico, evitarHoje)
+    .catch(async () => ({ faixas: await flowDoDia(limite, biblioteca), modos: [] as ModoDaMistura[] }));
   // Vazia não se guarda: seria fixar o silêncio o dia inteiro.
   if (faixas.length > 0) {
-    await cacheSet(CHAVE_DA_MISTURA_DO_DIA, { dia, faixas });
+    await cacheSet(CHAVE_DA_MISTURA_DO_DIA, { dia, faixas, modos });
     // Com as chaves da MÚSICA, como o "Discover daily": é por elas que os dias
-    // seguintes as saltam antes de pesquisar.
+    // seguintes as saltam antes de pesquisar. As das mixes de cada modo também.
+    const todas = [...faixas, ...modos.flatMap((m) => m.faixas)];
     await cacheSet(CHAVE_DAS_MIXES_MOSTRADAS, registarDia(
-      historico, dia, faixas.flatMap((t) => [trackKey(t), ...chavesDoCatalogo({ titulo: t.title, artista: t.artist ?? '' })]),
+      historico, dia, todas.flatMap((t) => [trackKey(t), ...chavesDoCatalogo({ titulo: t.title, artista: t.artist ?? '' })]),
     ));
   }
-  return faixas;
+  return { faixas, modos };
+}
+
+/** As mixes de cada modo guardadas com a de hoje (a v4); sem elas, nenhuma. */
+export function modosGuardados(lida: unknown): ModoDaMistura[] {
+  const modos = (lida as { modos?: unknown } | null)?.modos;
+  if (!Array.isArray(modos)) return [];
+  return modos.filter((m): m is ModoDaMistura => !!m && typeof m.nome === 'string'
+    && Array.isArray(m.artistas) && Array.isArray(m.faixas) && m.faixas.length > 0);
 }
 
 /**

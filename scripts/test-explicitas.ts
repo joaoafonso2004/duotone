@@ -115,7 +115,10 @@ await caso('o Radio, o Mix do artista e a Daily mix passam pelo filtro; a biblio
   assert.match(ler('src/api/radio.ts'), /const semExplicitas = await filtroDeExplicitas\(\);/);
   assert.match(ler('src/api/radio.ts'), /filterSuggestions\(semExplicitas\(pool\)\)/);
   assert.match(ler('src/state/mixDoArtista.ts'), /const faixas = semExplicitas\(montarMixDoArtista\(/);
-  assert.match(ler('src/state/misturaDoDia.ts'), /const faixas = semExplicitas\(await misturaDoDia\(/);
+  // A Daily mix e as de cada modo (10/12, o Made for you F3).
+  assert.match(ler('src/state/misturaDoDia.ts'), /const lidas = await misturaDoDia\(/);
+  assert.match(ler('src/state/misturaDoDia.ts'), /const faixas = semExplicitas\(lidas\.faixas\);/);
+  assert.match(ler('src/state/misturaDoDia.ts'), /faixas: semExplicitas\(m\.faixas\)/);
   assert.doesNotMatch(ler('src/api/library.ts'), /explicit/i);
 });
 await caso('a opção nas duas plataformas, lida no arranque e com a frase do que faz', () => {

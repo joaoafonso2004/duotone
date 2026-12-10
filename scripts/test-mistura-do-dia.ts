@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {
   GUARDAR_EM_WIFI, MUSICAS_DA_MISTURA, TETO_DE_UMA_ANCORA, TENTATIVAS_DA_MISTURA, ancorasDoDia, comporMistura, diaDe,
   faixasParaGuardar, lugaresPorAncora, misturaGuardada, pesoDaIdade, rodarParaODia, sorteioDoDia, tetoNasFatias,
+  ancorasDoModo, ancorasPorModo, nomeDoModo,
 } from '../src/lib/misturaDoDia.ts';
 
 let falhas = 0;
@@ -193,6 +194,43 @@ caso('as que estiveram nas últimas mixes vão para trás', () => {
 caso('as novas alargam a janela se não chegarem, e a última tentativa não exclui nada', () => {
   assert.ok(TENTATIVAS_DA_MISTURA.length >= 2);
   assert.equal(TENTATIVAS_DA_MISTURA[TENTATIVAS_DA_MISTURA.length - 1], 0);
+});
+
+console.log('\numa mix por modo (10/12, o Made for you F3)');
+
+const cand = [
+  { chave: 'carti', nome: 'Playboi Carti', peso: 0.3 }, { chave: 'uzi', nome: 'Lil Uzi Vert', peso: 0.25 },
+  { chave: 'future', nome: 'Future', peso: 0.2 }, { chave: 'gunnr', nome: 'Gunnr', peso: 0.15 }, { chave: 'isak', nome: 'Isak', peso: 0.1 },
+];
+const MODOS = [
+  { chaves: ['carti', 'uzi', 'future', 'juice'], nomes: ['Playboi Carti', 'Lil Uzi Vert', 'Future', 'Juice WRLD'] },
+  { chaves: ['destroy', 'yeat'], nomes: ['Destroy Lonely', 'Yeat'] },
+  { chaves: ['gunnr', 'isak'], nomes: ['Gunnr', 'Isak'] },
+];
+caso('dois artistas por modo, os que mais pesam hoje, e somam 1', () => {
+  const r = ancorasPorModo(cand, MODOS)!;
+  assert.deepEqual(r.ancoras.map((a) => a.chave), ['carti', 'uzi', 'destroy', 'yeat', 'gunnr', 'isak']);
+  assert.deepEqual(r.modoDe, [0, 0, 1, 1, 2, 2]);
+  assert.ok(Math.abs(r.ancoras.reduce((s, a) => s + a.peso, 0) - 1) < 1e-9);
+  for (const a of r.ancoras) assert.ok(a.peso <= TETO_DE_UMA_ANCORA + 1e-9);
+});
+caso('um modo que não se ouviu esta semana entra pelos artistas de sempre, com menos peso', () => {
+  const r = ancorasPorModo(cand, MODOS)!;
+  const destroy = r.ancoras.find((a) => a.chave === 'destroy')!;
+  const carti = r.ancoras.find((a) => a.chave === 'carti')!;
+  assert.equal(destroy.nome, 'Destroy Lonely');
+  assert.ok(destroy.peso < carti.peso);
+});
+caso('com menos de dois modos é uma mix só (null)', () => {
+  assert.equal(ancorasPorModo(cand, MODOS.slice(0, 1)), null);
+  assert.equal(ancorasPorModo(cand, []), null);
+});
+caso('as âncoras de um modo voltam a somar 1, e o nome são os dois primeiros', () => {
+  const r = ancorasPorModo(cand, MODOS)!;
+  const doPrimeiro = ancorasDoModo(r.ancoras, r.modoDe, 0);
+  assert.deepEqual(doPrimeiro.map((a) => a.chave), ['carti', 'uzi']);
+  assert.ok(Math.abs(doPrimeiro.reduce((s, a) => s + a.peso, 0) - 1) < 1e-9);
+  assert.equal(nomeDoModo(MODOS[0].nomes), 'Playboi Carti & Lil Uzi Vert');
 });
 
 if (falhas) {

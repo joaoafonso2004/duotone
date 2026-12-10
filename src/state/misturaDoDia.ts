@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { getLibrary } from '../api/library';
-import { misturaDoDia } from '../api/descoberta';
+import { misturaDoDia, modosGuardados, type ModoDaMistura } from '../api/descoberta';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
 import { guardarEmSegundoPlano } from '../lib/descarregarFaixa';
 import { idDaConta } from '../lib/idDaConta';
@@ -30,28 +30,34 @@ import { filtroDeExplicitas } from './versoesClean';
  * mostra-se enquanto a de hoje chega, e troca sem anunciar.
  */
 
-const chaveNoAparelho = (conta: string) => `mistura-do-dia:aparelho:v1:${conta}`;
+/** A v2 (10/12) leva as mixes de cada modo (o Made for you F3): a de hoje refaz-se já. */
+const chaveNoAparelho = (conta: string) => `mistura-do-dia:aparelho:v2:${conta}`;
 
-async function lerDoAparelho(conta: string): Promise<{ dia: number; faixas: Track[] } | null> {
+async function lerDoAparelho(conta: string): Promise<{ dia: number; faixas: Track[]; modos: ModoDaMistura[] } | null> {
   try {
     const texto = await AsyncStorage.getItem(chaveNoAparelho(conta));
     if (!texto) return null;
     const v = JSON.parse(texto) as { dia?: unknown; faixas?: unknown };
     if (typeof v?.dia !== 'number' || !Array.isArray(v.faixas) || v.faixas.length === 0) return null;
-    return { dia: v.dia, faixas: v.faixas as Track[] };
+    return { dia: v.dia, faixas: v.faixas as Track[], modos: modosGuardados(v) };
   } catch {
     return null;
   }
 }
 
-function guardarNoAparelho(conta: string, dia: number, faixas: Track[]): void {
-  AsyncStorage.setItem(chaveNoAparelho(conta), JSON.stringify({ dia, faixas })).catch(() => {});
+function guardarNoAparelho(conta: string, dia: number, faixas: Track[], modos: ModoDaMistura[]): void {
+  AsyncStorage.setItem(chaveNoAparelho(conta), JSON.stringify({ dia, faixas, modos })).catch(() => {});
 }
 
 type Estado = 'vazio' | 'a-carregar' | 'pronto';
 
 type MisturaDoDia = {
   faixas: Track[];
+  /**
+   * Uma mix por modo de escuta (10/12, o Made for you F3): vazia com menos de dois
+   * modos, e aí o Made for you mostra a Daily mix de sempre.
+   */
+  modos: ModoDaMistura[];
   estado: Estado;
   /** O dia (`diaDe`) das `faixas`: a de outro dia mostra-se, mas refaz-se. */
   dia: number | null;
@@ -69,6 +75,7 @@ let guardouEmSegundoPlano = false;
 
 export const useMisturaDoDia = create<MisturaDoDia>((set, get) => ({
   faixas: [],
+  modos: [],
   estado: 'vazio',
   dia: null,
 
@@ -78,7 +85,7 @@ export const useMisturaDoDia = create<MisturaDoDia>((set, get) => ({
     const conta = await idDaConta().catch(() => null);
     const copia = conta ? await lerDoAparelho(conta) : null;
     if (!copia || esta !== geracao || get().faixas.length > 0) return;
-    set({ faixas: copia.faixas, dia: copia.dia, estado: copia.dia === diaDe() ? 'pronto' : 'a-carregar' });
+    set({ faixas: copia.faixas, modos: copia.modos, dia: copia.dia, estado: copia.dia === diaDe() ? 'pronto' : 'a-carregar' });
   },
 
   carregar: async (forcar = false) => {
@@ -98,15 +105,17 @@ export const useMisturaDoDia = create<MisturaDoDia>((set, get) => ({
         // "Allow explicit content" desligado (1/12): sem as explícitas que se sabem.
         const semExplicitas = await filtroDeExplicitas();
         const dia = diaDe();
-        const faixas = semExplicitas(await misturaDoDia(MUSICAS_DA_MISTURA, biblioteca, forcar));
+        const lidas = await misturaDoDia(MUSICAS_DA_MISTURA, biblioteca, forcar);
+        const faixas = semExplicitas(lidas.faixas);
+        const modos = lidas.modos.map((m) => ({ ...m, faixas: semExplicitas(m.faixas) })).filter((m) => m.faixas.length > 0);
         if (esta !== geracao) return;
         // Vazia (sem rede, por exemplo) não tira a que está no ecrã.
         if (faixas.length === 0 && get().faixas.length > 0) { set({ estado: 'pronto' }); return; }
-        set({ faixas, estado: 'pronto', dia });
+        set({ faixas, modos: modos.length >= 2 ? modos : [], estado: 'pronto', dia });
         guardouEmSegundoPlano = true;
         void guardarEmSegundoPlano(faixas);
         const conta = faixas.length ? await idDaConta().catch(() => null) : null;
-        if (conta && esta === geracao) guardarNoAparelho(conta, dia, faixas);
+        if (conta && esta === geracao) guardarNoAparelho(conta, dia, faixas, modos.length >= 2 ? modos : []);
       } catch {
         if (esta === geracao) set({ estado: 'pronto' });
       }
@@ -123,6 +132,6 @@ export const useMisturaDoDia = create<MisturaDoDia>((set, get) => ({
     geracao++;
     emCurso = null;
     guardouEmSegundoPlano = false;
-    set({ faixas: [], estado: 'vazio', dia: null });
+    set({ faixas: [], modos: [], estado: 'vazio', dia: null });
   },
 }));

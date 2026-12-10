@@ -345,3 +345,58 @@ export function comporMistura<T>(
   if (primeiraConhecida > 0) saida.unshift(...saida.splice(primeiraConhecida, 1));
   return saida.slice(0, total).map((x) => x.t);
 }
+
+/**
+ * Uma Daily mix por modo de escuta (10/12, o Made for you F3 que o João escolheu; o
+ * plano `PLANO-HOME-VIVA-2026-12-10.md`, parte 4.8). Os modos são os artistas que se
+ * ouvem na mesma sessão (`lib/gostoDoUtilizador.ts`): no João, Carti/Uzi/Future,
+ * Destroy Lonely/Yeat e Gunnr/Isak. Cada mix tem `MUSICAS_POR_MODO`.
+ */
+export const MUSICAS_POR_MODO = 20;
+/** Os artistas de que cada mix de um modo parte. 3 modos × 2 = 6, um a mais do que a mix de hoje. */
+export const ANCORAS_POR_MODO = 2;
+/** Quantos artistas do dia se ordenam para os repartir pelos modos. */
+export const CANDIDATAS_DOS_MODOS = 20;
+
+export type ModoParaAncoras = { chaves: readonly string[]; nomes: readonly string[] };
+
+/**
+ * Os artistas do dia repartidos pelos modos: de cada modo, os `porModo` que mais pesam
+ * hoje (`candidatas` vem do `ancorasDoDia`, pelo peso). Um modo de que ninguém se ouviu
+ * esta semana entra pelos seus artistas de sempre, com metade do peso mais pequeno.
+ * `null` com menos de dois modos: aí é uma mix só, como antes.
+ */
+export function ancorasPorModo(
+  candidatas: readonly AncoraDoDia[],
+  modos: readonly ModoParaAncoras[],
+  porModo: number = ANCORAS_POR_MODO,
+): { ancoras: AncoraDoDia[]; modoDe: number[] } | null {
+  if (modos.length < 2) return null;
+  const menor = candidatas.length ? Math.min(...candidatas.map((a) => a.peso)) : 1;
+  const ancoras: AncoraDoDia[] = [];
+  const modoDe: number[] = [];
+  const usadas = new Set<string>();
+  modos.forEach((m, i) => {
+    let deste = candidatas.filter((a) => m.chaves.includes(a.chave) && !usadas.has(a.chave)).slice(0, porModo);
+    if (deste.length === 0) {
+      deste = m.chaves.filter((c) => !usadas.has(c)).slice(0, porModo)
+        .map((chave) => ({ chave, nome: m.nomes[m.chaves.indexOf(chave)] ?? chave, peso: menor / 2 }));
+    }
+    for (const a of deste) { usadas.add(a.chave); ancoras.push(a); modoDe.push(i); }
+  });
+  if (new Set(modoDe).size < 2) return null;
+  const fatias = tetoNasFatias(ancoras.map((a) => a.peso), TETO_DE_UMA_ANCORA);
+  return { ancoras: ancoras.map((a, i) => ({ ...a, peso: fatias[i] })), modoDe };
+}
+
+/** As âncoras de um modo, com as fatias a voltar a somar 1. */
+export function ancorasDoModo(ancoras: readonly AncoraDoDia[], modoDe: readonly number[], modo: number): AncoraDoDia[] {
+  const deste = ancoras.filter((_, i) => modoDe[i] === modo);
+  const soma = deste.reduce((s, a) => s + a.peso, 0);
+  return deste.map((a) => ({ ...a, peso: soma > 0 ? a.peso / soma : 1 / deste.length }));
+}
+
+/** "Playboi Carti & Lil Uzi Vert": os dois que mais pesam. */
+export function nomeDoModo(nomes: readonly string[]): string {
+  return nomes.slice(0, 2).join(' & ');
+}

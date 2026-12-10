@@ -155,8 +155,8 @@ export type PilhaParamList = {
     fonte:
       | { tipo: 'prateleira'; nome: NomeDaPrateleira }
       | { tipo: 'mistura'; id: string }
-      /** A Daily mix do iPhone. Ver `state/misturaDoDia.ts`. */
-      | { tipo: 'doDia' };
+      /** A Daily mix do iPhone. Ver `state/misturaDoDia.ts`. Com `modo`, a desse modo (o Made for you F3, 10/12). */
+      | { tipo: 'doDia'; modo?: number };
     voo?: string;
   };
 };

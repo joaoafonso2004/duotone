@@ -53,7 +53,8 @@ const ALTURA_DAS_ACOES = LADO_DO_PLAY + spacing.lg;
  */
 function origemDaPrateleira(fonte: Props['route']['params']['fonte'], titulo: string): OrigemDaFila {
   if (fonte.tipo === 'mistura') return { tipo: 'mistura', nome: titulo, id: fonte.id };
-  if (fonte.tipo === 'doDia') return { tipo: 'prateleira', nome: 'Daily mix', id: 'doDia' };
+  // A de um modo diz o seu nome no topo do leitor; voltar a ela pelo Jump back in abre a Daily mix.
+  if (fonte.tipo === 'doDia') return { tipo: 'prateleira', nome: fonte.modo !== undefined ? titulo : 'Daily mix', id: 'doDia' };
   return { tipo: 'prateleira', nome: titulo, id: fonte.nome };
 }
 
@@ -75,12 +76,13 @@ export function PrateleiraScreen({ route }: Props) {
   const prateleiras = useRecomendacoes((s) => s);
   // A Daily mix vive numa store própria (state/misturaDoDia.ts).
   const misturaDoDia = useMisturaDoDia((s) => s.faixas);
+  const modosDoDia = useMisturaDoDia((s) => s.modos);
   const misturaDoDiaPronta = useMisturaDoDia((s) => s.estado === 'pronto');
   const faixas = useMemo(()=>fonte.tipo === 'doDia'
-    ? misturaDoDia
+    ? (fonte.modo !== undefined ? modosDoDia[fonte.modo]?.faixas ?? [] : misturaDoDia)
     : fonte.tipo === 'prateleira'
     ? prateleiras[fonte.nome]
-    : prateleiras.misturas.find((m) => m.id === fonte.id)?.faixas ?? [],[fonte,prateleiras,misturaDoDia]);
+    : prateleiras.misturas.find((m) => m.id === fonte.id)?.faixas ?? [],[fonte,prateleiras,misturaDoDia,modosDoDia]);
   const chegou = fonte.tipo === 'doDia'
     ? misturaDoDiaPronta
     : fonte.tipo === 'prateleira'
