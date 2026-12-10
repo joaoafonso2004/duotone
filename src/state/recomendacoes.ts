@@ -5,6 +5,7 @@ import { getLibrary } from '../api/library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
 import { descobertasDoDia, descobertasPorAncora, flowDoDia, registarGeneroDaFaixa, taparBuracosComOYouTube } from '../api/descoberta';
 import { nuncaLancadas } from '../api/naoLancado';
+import { ineditasDosTeus } from '../api/ineditasDosTeus';
 import { favoritasDeAmigos } from '../api/social';
 import {
   getForgottenFavorites, getHeavyRotation, getProfileRecentlyPlayed,
@@ -64,6 +65,12 @@ type Recomendacoes = {
   flow: Track[];
   maisTocadas: Track[];
   esquecidas: Track[];
+  /**
+   * As músicas que nunca se ouviram dos artistas que se andam a ouvir (10/12,
+   * `api/ineditasDosTeus.ts`). Só o For you do Discover as mostra: não é uma prateleira
+   * da Home, e por isso fica fora da `ORDEM_DAS_PRATELEIRAS`.
+   */
+  dosTeus: Track[];
   /**
    * Quais ja aterraram -- vazia por ter chegado vazia, e nao por ainda vir a
    * caminho. Sao coisas diferentes e o ecra precisa de as distinguir: uma
@@ -312,6 +319,7 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
   flow: [],
   maisTocadas: [],
   esquecidas: [],
+  dosTeus: [],
   prontas: [],
   misturas: [],
   misturasProntas: false,
@@ -328,7 +336,7 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
     // Trocar de conta recomeça também as voltas: são um estado da sessão de
     // quem estava a usar a app, e não da app.
     voltasDeRefresco = 0;
-    set({ descobrir: [], nuncaLancado: [], amigos: [], ouvirDeNovo: [], flow: [], maisTocadas: [], esquecidas: [], prontas: [], misturas: [], misturasProntas: false, estado: 'vazio', carregadoEm: 0 });
+    set({ descobrir: [], nuncaLancado: [], amigos: [], ouvirDeNovo: [], flow: [], maisTocadas: [], esquecidas: [], dosTeus: [], prontas: [], misturas: [], misturasProntas: false, estado: 'vazio', carregadoEm: 0 });
   },
 
   carregar: async (forcar = false) => {
@@ -526,6 +534,11 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
           if (!forcar && atual === geracao) avisarDasDescobertas(v);
           return v;
         }), (descobrir) => ({ descobrir })),
+        // As que nunca se ouviram dos artistas do agora (10/12): uma lista do dia,
+        // guardada no aparelho; só o For you do Discover a lê.
+        ineditasDosTeus(lib, forcar, jaVistas)
+          .then((dosTeus) => { if (atual === geracao) set({ dosTeus }); })
+          .catch(() => {}),
         // O "Daily flow" só se vê na biblioteca do Windows. No telemóvel saiu
         // da pesquisa, e ir buscá-lo na mesma era pagar uma ida à rede -- que
         // fala com o catálogo, não é barata -- por uma prateleira que ninguém

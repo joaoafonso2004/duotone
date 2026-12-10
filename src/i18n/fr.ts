@@ -2829,6 +2829,7 @@ export const FR: Readonly<Record<string, string>> = {
   "New album": "Nouvel album",
   "New EP": "Nouvel EP",
   "Loved by your friends": "Adoré par vos amis",
+  "Not heard yet · from your artists": "Pas encore écoutée · de vos artistes",
   // O Discover do PC (9/12): as teclas no topo e as setas ao lado.
   "Browse": "Parcourir",
   "New picks": "Nouvelles suggestions",

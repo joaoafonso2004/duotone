@@ -49,6 +49,7 @@ import { chaveDoGenero } from '../lib/generos';
 import type { Track } from '../types';
 import { escutasComAprendidos } from '../lib/novoParaTi';
 import { aceitesDaHome } from '../state/aceitesDaHome';
+import { ancorasRecentes, artistasRecentes, RECENTES_DAS_ANCORAS } from '../lib/artistasRecentes';
 
 /**
  * Candidatas para descobrir: música que o utilizador **não tem**, escolhida por
@@ -195,12 +196,14 @@ export async function candidatasParaDescoberta(
    * confiança. Por parâmetro pela mesma razão do `porAncora`.
    */
   proveniencias?: Map<string, Proveniencia>,
+  /** Âncoras que entram sempre (o Discover, 10/12): ver `escolherAlvos`. */
+  fixos?: readonly { nome: string; provas: readonly string[] }[],
 ): Promise<Track[]> {
   if(useConnectivity.getState().offline)return [];
   await feedbackReady();
   const biblioteca = await bibliotecaInteira();
   const { alvos, afinidade } = await escolherAlvos(
-    contexto, quantosAlvos, escutas, externos, contextoDaSessao, undefined, biblioteca,
+    contexto, quantosAlvos, escutas, externos, contextoDaSessao, undefined, biblioteca, fixos,
   );
   if (alvos.length === 0) return [];
 
@@ -619,8 +622,23 @@ export async function descobrirNovas(
   // seleciono no home"): os artistas dessas músicas sobem nas âncoras. Só aqui (o
   // Discover daily, o Discover e a Daily mix), e não no perfil, que o Smart Shuffle lê.
   const { escutas, externos } = escutasComAprendidos(perfil.escutas, perfil.externos, aceitesDaHome());
-  return candidatasParaDescoberta(contexto, new Set(), jaSugeridas, limite, alvos, escutas, undefined, externos)
+  // Os artistas que se andam a ouvir são âncoras todos os dias (10/12,
+  // `lib/artistasRecentes.ts`): até metade das âncoras, o resto sorteado como antes.
+  const fixos = await ancorasDoAgora(Math.min(3, Math.floor(alvos / 2)));
+  return candidatasParaDescoberta(contexto, new Set(), jaSugeridas, limite, alvos, escutas, undefined, externos, false, undefined, fixos)
     .catch(() => [] as Track[]);
+}
+
+/** As âncoras fixas do dia, do histórico do aparelho (sem pedidos); vazio sem ele. */
+async function ancorasDoAgora(quantas: number): Promise<{ nome: string; provas: string[] }[]> {
+  if (quantas <= 0) return [];
+  const rows = await escutasNoAparelho().catch(() => null);
+  if (!rows?.length) return [];
+  return ancorasRecentes(artistasRecentes(rows, Date.now(), RECENTES_DAS_ANCORAS), diaDe(), quantas)
+    .map((a) => ({
+      nome: a.nome,
+      provas: a.amostra.map((f) => tituloNoLeitor({ source: f.source, title: f.title, artist: f.artist })).filter(Boolean),
+    }));
 }
 
 /**
@@ -921,6 +939,12 @@ async function escolherAlvos(
   pedidos?: readonly string[],
   /** A biblioteca inteira. Só serve à confiança nos nomes. */
   biblioteca: readonly Track[] = [],
+  /**
+   * Âncoras que entram sempre, à frente das sorteadas (10/12): os artistas que se
+   * andam a ouvir (`lib/artistasRecentes.ts`). Só o Discover as passa; o Smart
+   * Shuffle, o rádio e a Jam não.
+   */
+  fixos?: readonly { nome: string; provas: readonly string[] }[],
 ): Promise<{ alvos: Alvo[]; afinidade: Map<string, number> }> {
   const vazio = { alvos: [] as Alvo[], afinidade: new Map<string, number>() };
 
@@ -1093,6 +1117,19 @@ async function escolherAlvos(
   // Estrito e sem nenhum artista do que está a tocar em que se confie: nada.
   if (contextoDaSessao === 'estrito' && retratoFiavel.size === 0) return vazio;
   const soContexto = !!contextoDaSessao && retratoFiavel.size > 0;
+  // As fixas do dia (10/12, o João: "tenho ouvido mais 2hollis e gunnr, e lil uzi vert,
+  // ainda não apareceu nenhum desses artistas"): estavam no top 7 dele e saíam no
+  // sorteio em ~1 dia em 4. Entram primeiro, e as outras sorteiam-se entre as que
+  // sobram, como antes. Vêm do histórico já lido (o artista que conta), por isso não
+  // passam pelo crivo dos nomes; quem prova que são aquele artista é a
+  // `vizinhancaConfirmada`, como a todas.
+  const fixas = contextoDaSessao ? [] : (fixos ?? [])
+    .map((f) => ({ ...f, chave: chaveDeArtista(f.nome) }))
+    .filter((f, i, todas) => !!f.chave && todas.findIndex((g) => g.chave === f.chave) === i)
+    .slice(0, quantosAlvos);
+  const eFixa = new Set(fixas.map((f) => f.chave));
+  for (const f of fixas) if (!nomePorChave.has(f.chave)) nomePorChave.set(f.chave, f.nome);
+  const provasDaFixa = new Map(fixas.map((f) => [f.chave, [...f.provas]]));
   const retratoParaAlvos = soContexto
     ? retratoFiavel
     : new Map([...retratoFiavel, ...apoioFiavel]);
@@ -1108,16 +1145,19 @@ async function escolherAlvos(
     ...[...retratoParaAlvos].map(([chave, pontos]) => ({ chave, pontos, doPerfil: true })),
     ...vizinhos.map((v) => ({ chave: v.chave, pontos: v.pontos, doPerfil: false })),
   ]) : null;
-  const sorteadas = alvosDeProcura(
-    doSorteio ? new Map([...retratoParaAlvos].map(([k, p]) => [k, doSorteio.get(k) ?? p])) : retratoParaAlvos,
-    soContexto ? [] : doSorteio ? vizinhos.map((v) => ({ ...v, pontos: doSorteio.get(v.chave) ?? v.pontos })) : vizinhos,
-    quantosAlvos,
-  );
+  const sorteadas = [...eFixa, ...alvosDeProcura(
+    new Map([...retratoParaAlvos].filter(([k]) => !eFixa.has(k)).map(([k, p]) => [k, doSorteio?.get(k) ?? p])),
+    soContexto ? [] : vizinhos.filter((v) => !eFixa.has(v.chave)).map((v) => ({ ...v, pontos: doSorteio?.get(v.chave) ?? v.pontos })),
+    quantosAlvos - eFixa.size,
+  )];
   const dosLugares = generos ? pesosDoLado(generos, sorteadas.map((chave) => ({
-    chave, pontos: pesoDe(chave), doPerfil: retratoParaAlvos.has(chave),
+    chave, pontos: pesoDe(chave), doPerfil: retratoParaAlvos.has(chave) || eFixa.has(chave),
   }))) : null;
   const alvos = sorteadas
-    .map((chave) => ({ nome: nomePorChave.get(chave) ?? chave, peso: dosLugares?.get(chave) ?? pesoDe(chave), provas: provasDe(chave) }))
+    .map((chave) => {
+      const provas = provasDe(chave);
+      return { nome: nomePorChave.get(chave) ?? chave, peso: dosLugares?.get(chave) ?? pesoDe(chave), provas: provas.length ? provas : provasDaFixa.get(chave) ?? [] };
+    })
     .filter((a) => a.nome);
   return { alvos, afinidade };
 }

@@ -6,7 +6,7 @@ import { capaQuadradaGrande } from '../src/lib/capaGrande.ts';
 import {
   ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS,
   chaveDaCartaDaFaixa, fonteDaSessao, lerVistasGuardadas, MAXIMO_DE_VISTAS, POUCAS_POR_VER_AO_ABRIR, VISTAS_LEMBRADAS_MS,
-  naoVistasPrimeiro, partesDoTitulo, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
+  naoVistasPrimeiro, PADRAO_PARA_TI, partesDoTitulo, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
 } from '../src/lib/feedDescobrir.ts';
 import { FICHAS_DA_BIBLIOTECA } from '../src/lib/fichasDaBiblioteca.ts';
 import { LINHAS_DO_VERSO, LUZ_DAS_QUE_VEM, linhaQueSoa, linhasDoVerso, luzDoVerso } from '../src/lib/versoDoDescobrir.ts';
@@ -20,12 +20,19 @@ const t = (id: string, artist = 'A') => ({ source: 'youtube' as const, sourceId:
 const nome = { titulo: (x: { title: string }) => x.title, artista: (x: { artist: string | null }) => x.artist ?? '' };
 
 console.log('as cartas');
-caso('For you: as três fontes pelo padrão, sem repetir, e uma vazia passa a vez', () => {
+caso('For you: as fontes pelo padrão, sem repetir, e uma vazia passa a vez', () => {
   const c = cartasParaTi({ descobrir: [t('a'), t('b'), t('c'), t('d')], amigos: [t('f1'), t('b')], raros: [t('r1'), t('r2')] }, nome);
-  assert.deepEqual(c.map((x) => x.faixa?.sourceId), ['a', 'b', 'f1', 'r1', 'c', 'd', 'r2']);
+  assert.deepEqual(c.map((x) => x.faixa?.sourceId), ['a', 'b', 'f1', 'c', 'r1', 'd', 'r2']);
   assert.equal(c[2].porque, 'Loved by your friends');
-  assert.equal(c[3].porque, 'Rare find · new to you');
+  assert.equal(c[4].porque, 'Rare find · new to you');
   assert.equal(c[0].porque, 'Close to artists you play');
+});
+caso('For you: as que nunca ouviste dos teus artistas entram duas vezes em cada oito (10/12)', () => {
+  assert.deepEqual([...PADRAO_PARA_TI], ['descobrir', 'dosTeus', 'amigos', 'descobrir', 'raros', 'dosTeus', 'descobrir', 'amigos']);
+  const c = cartasParaTi({ descobrir: [t('a'), t('b'), t('c')], dosTeus: [t('u1'), t('u2')], amigos: [t('f1')], raros: [t('r1')] }, nome);
+  assert.deepEqual(c.map((x) => x.faixa?.sourceId), ['a', 'u1', 'f1', 'b', 'r1', 'u2', 'c']);
+  assert.equal(c[1].porque, 'Not heard yet · from your artists');
+  assert.equal(c[1].tipo, 'dosTeus');
 });
 caso('For you tem teto e salta o que já é teu', () => {
   const muitas = Array.from({ length: 100 }, (_, i) => t(`x${i}`));
@@ -144,7 +151,7 @@ caso('o feed só soa à frente: cala-se ao sair, com a app escondida e com o lei
   assert.match(ecra, /if \(!assente\) return;\n\s+for \(const c of \[carta, cartaSeguinte, depoisDaSeguinte\]\)/);
   // A variedade com o género do catálogo, o artista principal e sem as guardadas.
   // As fontes por abertura da app (10/12): baralhadas pela semente, as vistas no fim.
-  assert.match(ecra, /cartasParaTi\(\{\n\s+descobrir: fonteDaSessao\(descobrir, vistas, SEMENTE_DA_SESSAO\),\n\s+amigos: fonteDaSessao\(dosAmigos, vistas, SEMENTE_DA_SESSAO \+ 1\),\n\s+raros: fonteDaSessao\(raros, vistas, SEMENTE_DA_SESSAO \+ 2\),\n\s+\}, NOMES, \{\n\s+generoDe: generoDaFaixa,/);
+  assert.match(ecra, /cartasParaTi\(\{\n\s+descobrir: fonteDaSessao\(descobrir, vistas, SEMENTE_DA_SESSAO\),\n\s+amigos: fonteDaSessao\(dosAmigos, vistas, SEMENTE_DA_SESSAO \+ 1\),\n\s+raros: fonteDaSessao\(raros, vistas, SEMENTE_DA_SESSAO \+ 2\),\n\s+dosTeus: fonteDaSessao\(dosTeus, vistas, SEMENTE_DA_SESSAO \+ 3\),\n\s+\}, NOMES, \{\n\s+generoDe: generoDaFaixa,/);
 });
 caso('a seguinte vem preparada (8/12): depois de a da frente soar, e larga-se ao sair', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');

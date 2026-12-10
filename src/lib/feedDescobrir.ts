@@ -52,22 +52,30 @@ function daFaixa(t: Track, porque: string, nome: Nome, tipo: TipoDaCarta): Carta
 }
 
 /** De onde vem uma carta do For you. */
-export type FonteParaTi = 'descobrir' | 'amigos' | 'raros';
+export type FonteParaTi = 'descobrir' | 'amigos' | 'raros' | 'dosTeus';
 
 /**
- * A ordem das fontes em cada seis cartas (8/12, o João: "que eu não seja
+ * A ordem das fontes em cada oito cartas (8/12, o João: "que eu não seja
  * recomendado apenas um tipo de música do género que eu ouço"). As descobertas já
  * trazem ~30 % de fora dos teus dois géneros de topo (`lib/pesosPorGenero.ts`); as
  * favoritas dos amigos são o gosto de outras pessoas, a maior fonte de variedade que
  * a app tem; os Rare finds são dos teus artistas, por isso entram menos. Uma fonte
  * vazia passa a vez à seguinte.
+ *
+ * As que nunca ouviste dos artistas que andas a ouvir entram duas vezes em cada oito
+ * (10/12, o João: "também devia aparecer músicas que nunca ouvi dos artistas que eu
+ * gosto"). São umas dez por dia (`api/ineditasDosTeus.ts`), e acabam a meio do feed.
  */
-export const PADRAO_PARA_TI: readonly FonteParaTi[] = ['descobrir', 'descobrir', 'amigos', 'raros', 'descobrir', 'amigos'];
+export const PADRAO_PARA_TI: readonly FonteParaTi[] = ['descobrir', 'dosTeus', 'amigos', 'descobrir', 'raros', 'dosTeus', 'descobrir', 'amigos'];
+
+/** Por esta ordem, quando a fonte da vez não tem mais. */
+const FONTES_PARA_TI: readonly FonteParaTi[] = ['descobrir', 'dosTeus', 'amigos', 'raros'];
 
 const PORQUE: Record<FonteParaTi, string> = {
   descobrir: 'Close to artists you play',
   amigos: 'Loved by your friends',
   raros: 'Rare find · new to you',
+  dosTeus: 'Not heard yet · from your artists',
 };
 
 /** O que ajuda a variar: o género (do catálogo, quando se sabe), o artista, e o que já é teu. */
@@ -91,13 +99,13 @@ export const TETO_DO_GENERO = 0.5;
  * cartas, nunca três do mesmo género seguidas, e nenhum género com mais de metade.
  */
 export function cartasParaTi(
-  fontes: { descobrir: readonly Track[]; amigos: readonly Track[]; raros: readonly Track[] },
+  fontes: { descobrir: readonly Track[]; amigos: readonly Track[]; raros: readonly Track[]; dosTeus?: readonly Track[] },
   nome: Nome,
   pistas?: Pistas,
 ): CartaDoFeed[] {
   const vistas = new Set<string>();
   const filas: Record<FonteParaTi, Track[]> = {
-    descobrir: [...fontes.descobrir], amigos: [...fontes.amigos], raros: [...fontes.raros],
+    descobrir: [...fontes.descobrir], amigos: [...fontes.amigos], raros: [...fontes.raros], dosTeus: [...(fontes.dosTeus ?? [])],
   };
   const tirar = (f: FonteParaTi): Track | null => {
     const fila = filas[f];
@@ -115,7 +123,7 @@ export function cartasParaTi(
   for (let i = 0; saida.length < limite; i++) {
     const vez = PADRAO_PARA_TI[i % PADRAO_PARA_TI.length];
     // A da vez, ou a primeira das outras que ainda tenha.
-    const ordem = [vez, ...(['descobrir', 'amigos', 'raros'] as const).filter((f) => f !== vez)];
+    const ordem = [vez, ...FONTES_PARA_TI.filter((f) => f !== vez)];
     let achou = false;
     for (const f of ordem) {
       const t = tirar(f);

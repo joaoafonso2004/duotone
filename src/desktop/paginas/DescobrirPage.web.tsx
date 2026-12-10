@@ -70,7 +70,7 @@ import { useSaida } from '../useSaida.web';
 const NOMES = { titulo: (t: Track) => tituloDaFaixa(t), artista: (t: Track) => displayArtist(t) };
 
 const ICONE_DO_PORQUE: Record<TipoDaCarta, keyof typeof Ionicons.glyphMap> = {
-  descobrir: 'sparkles', amigos: 'people', raros: 'diamond', novo: 'disc', amigo: 'person',
+  descobrir: 'sparkles', amigos: 'people', raros: 'diamond', dosTeus: 'headset', novo: 'disc', amigo: 'person',
 };
 
 /**
@@ -185,6 +185,7 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
   const descobrir = useRecomendacoes((s) => s.descobrir);
   const raros = useRecomendacoes((s) => s.nuncaLancado);
   const dosAmigos = useRecomendacoes((s) => s.amigos);
+  const dosTeus = useRecomendacoes((s) => s.dosTeus);
   const lancamentos = useNovosLancamentos((s) => s.itens);
   const amigos = useSocial((s) => s.friends);
   const ouvidas = useOuvidasDosAmigos((s) => s.ouvidas);
@@ -212,6 +213,7 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
         descobrir: fonteDaSessao(descobrir, vistas, SEMENTE_DA_SESSAO),
         amigos: fonteDaSessao(dosAmigos, vistas, SEMENTE_DA_SESSAO + 1),
         raros: fonteDaSessao(raros, vistas, SEMENTE_DA_SESSAO + 2),
+        dosTeus: fonteDaSessao(dosTeus, vistas, SEMENTE_DA_SESSAO + 3),
       }, NOMES, {
         generoDe: generoDaFaixa,
         artistaDe: (t) => chaveDeArtista(artistaPrincipal(displayArtist(t))),
@@ -235,7 +237,7 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
     // lado), o feed ainda apanha as descobertas que a abertura foi buscar.
     if (novas.length && vistasLidas && focado) fixas.set(aba, novas);
     return novas;
-  }, [aba, descobrir, raros, dosAmigos, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas, vistas, vistasLidas, focado]);
+  }, [aba, descobrir, raros, dosAmigos, dosTeus, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas, vistas, vistasLidas, focado]);
   const n = cartas.length;
 
   // As recentes dos amigos: só com a aba Friends à frente (e parada).
