@@ -344,6 +344,18 @@ export function DescobrirScreen() {
     doFeed.current = faixa.sourceId;
     ouvirRefrao(faixa);
   }, [assente, calada, musicaATocar, faixa]);
+  // E logo ao largar o dedo (10/12, o mesmo vídeo: "e a começar o som quando dou
+  // swipe"): a carta para onde se vai começa a soar enquanto chega, e não só depois de
+  // a passagem acabar e o ecrã se redesenhar. A seguinte já vem preparada, por isso o
+  // som entra com ela. O efeito de cima não a toca outra vez: já é a mesma faixa.
+  const somAoLargar = useRef<(alvo: number) => void>(() => {});
+  somAoLargar.current = (alvo) => {
+    const f = faixaDe(cartas[alvo] ?? null);
+    if (!assente || usePlayer.getState().isPlaying || !f || !temRefrao(f)) return;
+    if (useRefrao.getState().faixa?.sourceId === f.sourceId) return;
+    doFeed.current = f.sourceId;
+    ouvirRefrao(f);
+  };
   // Sair do separador (ou esconder a app) cala a do feed; a de outro sítio fica.
   useEffect(() => {
     if (focado && ativa) return;
@@ -405,6 +417,24 @@ export function DescobrirScreen() {
       ? solta.interpolate({ inputRange: [-1, 0, fim, fim + 1], outputRange: [-ELASTICO, 0, fim, fim + ELASTICO], extrapolate: 'clamp' })
       : solta.interpolate({ inputRange: [-1, 0, 1], outputRange: [-ELASTICO, 0, ELASTICO], extrapolate: 'clamp' });
   }, [base, arrasto, medidas.caminho, n]);
+  // A luz à volta da carta da frente segue o dedo (10/12, o João, com um vídeo: "a app
+  // demora a transicionar a cor de fundo ... quando dou swipe down"). Era uma imagem só,
+  // que trocava no fim da passagem e ainda tinha de se desfocar e desvanecer (450 ms).
+  // Agora há uma camada já desfocada por carta à volta da frente, e cada uma acende
+  // com a posição da pilha, no driver nativo: a cor muda com o dedo e chega com a carta.
+  const camadasDoFundo = useMemo(() => {
+    const ks: number[] = [];
+    for (let k = Math.max(0, indice - 1); k <= Math.min(n - 1, indice + 1); k++) ks.push(k);
+    return ks.flatMap((k, i) => {
+      const c = cartas[k] ?? null;
+      const uri = capaPequena(c, faixaDe(c));
+      if (!c || !uri) return [];
+      // A de baixo fica acesa; cada uma por cima acende entre a anterior e ela, e
+      // tapa-a (duas a desvanecer ao mesmo tempo davam um escuro a meio).
+      const opacity = i === 0 ? 1 : pos.interpolate({ inputRange: [k - 1, k], outputRange: [0, 1], extrapolate: 'clamp' });
+      return [{ chave: c.chave, uri, opacity }];
+    });
+  }, [indice, n, cartas, faixaDe, pos]);
   const aoArrastar = useMemo(() => Animated.event([{ nativeEvent: { translationY: arrasto } }], { useNativeDriver: true }), [arrasto]);
   // Puxar o primeiro para baixo refresca (8/12): a pilha desce com o dedo, com
   // resistência, e destapa a roda; a refrescar, fica em baixo (`segura`) até as
@@ -454,6 +484,8 @@ export function DescobrirScreen() {
       aMudar.current = false;
       setAMexer(false);
     });
+    // Depois de a passagem seguir para o driver nativo: o som não a atrasa.
+    if (alvo !== de) somAoLargar.current(alvo);
   }, [arrasto, base, medidas.caminho, n, reduzido]);
 
   const aoMudarDeEstado = (e: PanGestureHandlerStateChangeEvent) => {
@@ -582,12 +614,15 @@ export function DescobrirScreen() {
   // trás e o seguinte a esse (transparente, a aparecer quando o de trás avança).
   const janela: number[] = [];
   for (let k = Math.max(0, indice - 1); k <= Math.min(n - 1, indice + 2); k++) janela.push(k);
-  const fundo = n > 0 ? capaPequena(carta, faixa) : null;
 
   return (
     <View style={styles.raiz} onLayout={(e: LayoutChangeEvent) => setAltura(Math.round(e.nativeEvent.layout.height))}>
-      {/* A luz do cartão da frente à volta dele: a capa desfocada, que troca a desvanecer. */}
-      {fundo ? <Image source={{ uri: fundo }} contentFit="cover" blurRadius={50} transition={450} style={StyleSheet.absoluteFill} /> : null}
+      {/* A luz do cartão da frente à volta dele: a capa desfocada, que acende com o dedo. */}
+      {camadasDoFundo.map((l) => (
+        <Animated.View key={l.chave} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: l.opacity }]}>
+          <Image source={{ uri: l.uri }} contentFit="cover" blurRadius={50} transition={200} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+      ))}
       <View style={[StyleSheet.absoluteFill, styles.veuDoFundo]} />
       <LinearGradient colors={[colors.bg, 'rgba(6,6,8,0)']} locations={[0, 0.3]} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['rgba(6,6,8,0)', colors.bg]} locations={[0.55, 0.95]} style={StyleSheet.absoluteFill} />

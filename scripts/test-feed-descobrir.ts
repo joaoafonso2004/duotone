@@ -478,5 +478,21 @@ caso('com uma música a tocar, o feed passa calado nas duas plataformas (tocar n
   assert.match(ler('src/screens/DescobrirScreen.tsx'), /else \{ setCalada\(false\); doFeed\.current = f\.sourceId; ouvirRefrao\(f\); \}/);
 });
 
+// 10/12, o João, com um vídeo: "A app demora a transicionar a cor de fundo e a começar
+// o som quando dou swipe down". Medido no vídeo: os dois só mudavam ~0,7 s depois de a
+// carta parar (o fim da passagem, o ecrã a redesenhar-se, o desfoque e os 450 ms).
+caso('ao passar de carta, a cor de fundo segue o dedo e o som começa ao largar', () => {
+  const e = ler('src/screens/DescobrirScreen.tsx');
+  // Uma camada já desfocada por carta à volta da frente, acesa pela posição da pilha.
+  assert.match(e, /const opacity = i === 0 \? 1 : pos\.interpolate\(\{ inputRange: \[k - 1, k\], outputRange: \[0, 1\], extrapolate: 'clamp' \}\);/);
+  assert.match(e, /for \(let k = Math\.max\(0, indice - 1\); k <= Math\.min\(n - 1, indice \+ 1\); k\+\+\) ks\.push\(k\);/, 'três camadas, não mais');
+  assert.match(e, /\{camadasDoFundo\.map\(\(l\) => \(\n\s+<Animated\.View key=\{l\.chave\} pointerEvents="none" style=\{\[StyleSheet\.absoluteFill, \{ opacity: l\.opacity \}\]\}>/);
+  assert.doesNotMatch(e, /transition=\{450\}/, 'já não troca a desvanecer no fim');
+  // O som da carta para onde se vai, logo depois de a passagem seguir para o nativo.
+  assert.match(e, /\}\);\n\s+\/\/ Depois de a passagem seguir para o driver nativo: o som não a atrasa\.\n\s+if \(alvo !== de\) somAoLargar\.current\(alvo\);/);
+  assert.match(e, /if \(!assente \|\| usePlayer\.getState\(\)\.isPlaying \|\| !f \|\| !temRefrao\(f\)\) return;\n\s+if \(useRefrao\.getState\(\)\.faixa\?\.sourceId === f\.sourceId\) return;\n\s+doFeed\.current = f\.sourceId;\n\s+ouvirRefrao\(f\);/, 'as mesmas regras do efeito: parado à frente e sem música');
+  assert.match(ler('src/components/PreEscutaDoRefrao.tsx'), /const ENTRAR_MS = 250;/);
+});
+
 console.log(falhas ? `\n${falhas} falharam` : '\ntudo bem');
 process.exit(falhas ? 1 : 0);

@@ -7,8 +7,11 @@ import { useConnectivity } from '../state/connectivity';
 import { pararRefrao, refraoComecou, temRefrao, usePreparada, useRefrao } from '../state/refrao';
 import type { Track } from '../types';
 
-/** Quanto sobe a pré-escuta ao entrar, e quanto desce ao sair. */
-const ENTRAR_MS = 400;
+/**
+ * Quanto sobe a pré-escuta ao entrar, e quanto desce ao sair. Eram 400 ms a entrar
+ * (10/12, o João: o som do Discover "demora a começar"): 250 ainda não dá estalo.
+ */
+const ENTRAR_MS = 250;
 const SAIR_MS = 250;
 /** Sem som ao fim disto (a rede, um vídeo que não carrega), desiste-se. */
 const PRAZO_DO_SOM_MS = 12_000;
