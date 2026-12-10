@@ -58,8 +58,8 @@ caso('a página de uma playlist diz "Playlist" uma vez, com o voltar à esquerda
   assert.match(p, /<ContentScroll scrollKey=\{`playlist:\$\{id\}`\}><View style=\{styles\.voltarDaPlaylist\}><BotaoVoltar onPress=\{back\} \/><\/View>/);
   assert.equal((p.match(/>PLAYLIST</g) ?? []).length, 1, 'a sobrancelha "PLAYLIST" fica, uma vez');
 });
-caso('as décadas mostram só o número', () => {
-  assert.match(ler('src/desktop/ui.web.tsx'), /\{decada \? numeroDaDecada\(m\.nome\) : m\.nome\}/);
+caso('as décadas mostram o nome inteiro na risca do M2 (10/12: o cartão de cor com o número saiu)', () => {
+  assert.match(ler('src/desktop/CapasDaHome.web.tsx'), /<Text numberOfLines=\{1\} style=\{estilos\.riscaTexto\}>\{nome\}<\/Text>/);
 });
 caso('a coluna do título não passa dos 560', () => {
   assert.match(ler('src/desktop/ui.web.tsx'), /colunaDoTitulo: \{ flex: 1, minWidth: 0, maxWidth: 560 \}/);

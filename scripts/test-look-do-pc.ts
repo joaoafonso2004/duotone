@@ -20,10 +20,12 @@ const CASCA = ler('src/desktop/casca.web.tsx');
 const BIBLIOTECA = ler('src/desktop/paginas/BibliotecaPages.web.tsx');
 const RETRATOS = ler('src/desktop/RetratosDosArtistas.web.tsx');
 const PALCO = ler('src/desktop/PalcoDaHome.web.tsx');
+const SECCOES = ler('src/desktop/SeccoesDaHome.web.tsx');
 
 console.log('\na entrada por blocos');
 caso('as prateleiras e a primeira linha da Home (o "Made for you today" do Palco, 8/12) são blocos', () => {
-  assert.equal((UI.match(/return <View \{\.\.\.marcar\('bloco'\)\} style=\{\{ marginBottom: ESP\.xxl \}\}>/g) ?? []).length, 4, 'as quatro prateleiras');
+  assert.equal((UI.match(/return <View \{\.\.\.marcar\('bloco'\)\} style=\{\{ marginBottom: ESP\.xxl \}\}>/g) ?? []).length, 3, 'as três prateleiras');
+  assert.match(SECCOES, /return <View \{\.\.\.marcar\('bloco'\)\} style=\{\{ marginBottom: ESP\.xxl \}\}>/, 'e o carrossel das secções da Home com vida');
   assert.match(PALCO, /return <Revelar aberto=\{cartoes\.length > 0\}>\{\(\) => <View \{\.\.\.marcar\('bloco'\)\} style=\{\{ marginBottom: ESP\.xxl \}\}>\n\s+<Text accessibilityRole="header" style=\{estilos\.tituloDaSeccao\}>Made for you today<\/Text>/);
 });
 caso('cada bloco entra a subir e a acender, um a seguir ao outro (só opacidade e transform)', () => {
@@ -47,7 +49,7 @@ caso('o artista da grelha toca as músicas dele da biblioteca, e a mistura da Ho
   assert.match(BIBLIOTECA, /aoTocar=\{\(\) => tocarArtista\(nome, faixas\)\}>/);
   assert.match(RETRATOS, /\{aoTocar \? <PlayDoCartao aoTocar=\{aoTocar\} rotulo=\{`Play \$\{nome\}`\} \/> : null\}/);
   assert.match(BIBLIOTECA, /void leitor\.tocarLista\(\[\.\.\.m\.faixas\], leitor\.shuffle, leitor\.shuffleInteligente, \{ tipo: 'mistura', nome: m\.nome, id: m\.id \}\);/);
-  assert.equal((BIBLIOTECA.match(/aoAbrir=\{abrirMistura\} aoTocar=\{tocarMistura\}/g) ?? []).length, (BIBLIOTECA.match(/<PrateleiraDeMisturas titulo=/g) ?? []).length, 'todas as prateleiras de misturas');
+  assert.equal((BIBLIOTECA.match(/aoAbrir=\{abrirMistura\} aoTocar=\{tocarMistura\}/g) ?? []).length, (BIBLIOTECA.match(/<MisturasDaHome titulo=/g) ?? []).length, 'todas as secções de misturas');
 });
 
 console.log('\nas Liked Songs');
@@ -64,16 +66,13 @@ caso('o cabeçalho de toda a página entra por blocos, como as prateleiras', () 
 console.log('\na Home com formas diferentes');
 caso('a descoberta é um cartão do "Made for you today" (8/12, o Palco), e as prateleiras são carrosséis, não paredes de quadrados iguais', () => {
   assert.ok(!/<Shelf[^>]*titulo="Discover daily"/.test(BIBLIOTECA), 'a prateleira saiu: é um cartão da primeira linha');
-  assert.match(ler('src/desktop/PalcoDaHome.web.tsx'), /nome="Discover daily" legenda="New to you"\n\s+capas=\{capasDe\(descobrir\)\} aoTocar=\{\(\) => tocar\(descobrir, 'Discover daily'\)\}/);
+  assert.match(ler('src/desktop/PalcoDaHome.web.tsx'), /nome="Discover daily" legenda=\{`\$\{descobrir\.length\} songs`\}\n\s+capas=\{\[\]\} capaPropria=\{<CapaDoDescobrirDoPc quantas=\{descobrir\.length\} lado=\{lado\} \/>\} aoTocar=\{\(\) => tocar\(descobrir, 'Discover daily'\)\}/);
   assert.match(UI, /\{capa \? capa\(t, ladoDoCarrossel\) : <Artwork track=\{t\} size=\{ladoDoCarrossel\} \/>\}/);
   assert.match(UI, /\[ui\.shelfCard, \{ width: ladoDoCarrossel \}, hovered && ui\.shelfCardHover, pressed && ui\.pressed\]/);
 });
-caso('as décadas são números grandes em contorno, que se enchem com o rato', () => {
-  assert.match(BIBLIOTECA, /<PrateleiraDeMisturas titulo="Decades" nota="your music from that era" variante="decada"/);
-  assert.match(UI, /misturaDecada: \{[^}]*fontSize: 44[^}]*color: 'transparent', WebkitTextStroke: '1\.2px rgba\(233,234,238,\.55\)'/);
-  // 8/11: só o número ("2010s"); com o " mix" não cabia e lia-se "2010s…".
-  assert.match(UI, /\{decada \? numeroDaDecada\(m\.nome\) : m\.nome\}/);
-  assert.match(CASCA, /\[data-dt~="cartao"\]:hover \[data-dt~="decada-nome"\], \[data-dt~="cartao"\]:focus-within \[data-dt~="decada-nome"\]\{ color: \$\{COR\.texto\}; -webkit-text-stroke-color: \$\{COR\.texto\}; \}/);
+caso('as décadas são misturas M2 (uma capa com a risca do nome), como o Your mixes (10/12, a Home com vida)', () => {
+  assert.match(BIBLIOTECA, /<MisturasDaHome titulo="Decades" nota="your music from that era" forma="mistura" misturas=\{decadas\}/);
+  assert.ok(!/decada-nome|misturaDecada/.test(UI + CASCA), 'os números em contorno saíram');
 });
 
 console.log('\nas tabelas');
@@ -122,21 +121,20 @@ caso('só no ecrã largo (duas colunas): no estreito a fila fica como estava', (
   assert.ok(!/AgoraNaFila/.test(estreito.slice(0, 400)));
 });
 
-console.log('\no cartão de mistura');
-caso('um cartão de cor: a da primeira capa, com a etiqueta, o nome grande e três círculos que se sobrepõem', () => {
-  assert.match(UI, /const cor = useCorDoAmbiente\(m\.faixas\[0\]\?\.artworkUrl \?\? null\) \?\? '#3a3a46';/);
-  assert.match(UI, /linear-gradient\(135deg, color-mix\(in oklab, \$\{cor\} 58%, #060608\), color-mix\(in oklab, \$\{cor\} 14%, #060608\)\)/);
-  assert.match(UI, /\.slice\(0, 3\)/);
-  assert.match(UI, /MIX · \{m\.faixas\.length\}/);
+console.log('\no cartão de mistura (10/12, a Home com vida: R2 e M2)');
+caso('o rádio é o R2 (as caras no quadrado da cor) e as outras misturas o M2 (uma capa com a risca do nome)', () => {
+  assert.match(SECCOES, /forma === 'radio'\n\s+\? <CapaDoRadioDoPc /);
+  assert.match(SECCOES, /: <CapaDaMisturaDoPc capa=\{capa\} nome=\{m\.nome\} lado=\{LADO\} \/>/);
 });
 caso('abre no clique e toca no play; o botão direito e o cartão levantado com o menu ficam como estavam', () => {
-  assert.match(UI, /onPress=\{\(\) => \{ if \(arrastou\.current\) return; aoAbrir\(m\); \}\}/);
-  assert.match(UI, /\{\.\.\.marcar\('cartao', \.\.\.\(escolhido \? \['com-menu'\] : \[\]\)\)\}/);
-  assert.match(UI, /onContextMenu=\{\(\(e: any\) => \{ if \(!aoMenu\) return; e\.preventDefault\(\); aoMenu\(m, e\); \}\) as any\}/);
+  assert.match(SECCOES, /onPress=\{\(\) => \{ if \(!arrastou\.current\) aoAbrir\(m\); \}\}/);
+  assert.match(SECCOES, /\{\.\.\.marcar\('cartao', escolhido === m\.id \? 'com-menu' : ''\)\}/);
+  assert.match(SECCOES, /onContextMenu=\{\(\(e: any\) => \{ if \(!aoMenu\) return; e\.preventDefault\(\); aoMenu\(m, e\); \}\) as any\}/);
+  assert.match(SECCOES, /<PlayDoCartao aoTocar=\{\(\) => aoTocar\(m\)\} rotulo=\{`Play \$\{m\.nome\}`\} \/>/);
 });
 caso('nenhum pedido novo, nada de className nem de backdrop-filter', () => {
-  const cartao = UI.slice(UI.indexOf('function CartaoDeMistura('), UI.indexOf('/** O lado mínimo de uma capa na grelha'));
-  assert.ok(!/fetch\(|supabase|className\s*[=:]|backdrop-?[fF]ilter/.test(cartao));
+  const capas = ler('src/desktop/CapasDaHome.web.tsx');
+  assert.ok(!/fetch\(|supabase|className\s*[=:]|backdrop-?[fF]ilter/.test(SECCOES + capas));
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

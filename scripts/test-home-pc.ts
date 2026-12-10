@@ -2,17 +2,19 @@
  * A Home do PC: o Palco (8/12, `docs/home-pc-palco-maquete.html`, "Sim, faz" do João).
  * O primeiro ecrã é o que toca em grande por cima da sala (a tinta com as cores dele,
  * sem batida), com as fichas e a pesquisa presas em cima; por baixo, o "Made for you
- * today", o Jump back in e as prateleiras de sempre. E a Library na lateral (os Artists
- * e os álbuns passam a fichas dela, como no iPhone).
+ * today", o Jump back in e as secções da Home com vida (10/12, a fase 6,
+ * `docs/home-pc-viva-maquete.html`). E a Library na lateral (os Artists e os álbuns
+ * passam a fichas dela, como no iPhone).
  *
- * As contas são puras (`lib/salaDoPalco.ts`, `lib/entradasDaHome.ts`); o resto lê o
+ * As contas são puras (`lib/salaDoPalco.ts`, `lib/seccoesDaHome.ts`); o resto lê o
  * código como TEXTO, como os outros testes do PC.
  *
  * Correr: node --experimental-strip-types --import ./scripts/registar-resolver.mjs scripts/test-home-pc.ts
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resumoDasOutras } from '../src/lib/entradasDaHome.ts';
+import { intercalar, porqueDoAmigo } from '../src/lib/seccoesDaHome.ts';
+import { corDoNomeNoPc, PALETA_DO_PC } from '../src/lib/capasDaHome.ts';
 import {
   FPS_DA_SALA, PALETA_NEUTRA, PASSO_DA_COR, ESPERA_DO_REFRAO_MS, letraDoTitulo, paletaDaSala, paraOShader, rolarDoPalco,
 } from '../src/lib/salaDoPalco.ts';
@@ -32,6 +34,8 @@ const FICHAS = ler('src/desktop/FichasDaBiblioteca.web.tsx');
 const NAVEGADOR = ler('src/navigation/RootNavigator.web.tsx');
 const CASCA = ler('src/desktop/casca.web.tsx');
 const UI = ler('src/desktop/ui.web.tsx');
+const SECCOES = ler('src/desktop/SeccoesDaHome.web.tsx');
+const CAPAS = ler('src/desktop/CapasDaHome.web.tsx');
 const home = PAGINA.slice(PAGINA.indexOf('export function SearchPage('), PAGINA.indexOf('export function SongsPage('));
 
 const hsl = ({ r, g, b }: { r: number; g: number; b: number }) => {
@@ -196,38 +200,68 @@ caso('ao rolar: o palco apaga-se e a sala escurece', () => {
 });
 
 console.log('\nas prateleiras');
-caso('a primeira linha é o "Made for you today": a Daily mix, o Discover daily e os lançamentos novos', () => {
-  assert.match(PALCO, /rotulo="Daily mix" nome="Your Daily mix"/);
-  assert.match(PALCO, /rotulo="Mix" nome="Discover daily"/);
+caso('a primeira linha é o "Made for you today": uma Daily mix por modo (F3), o Discover daily e os lançamentos novos', () => {
+  assert.match(PALCO, /if \(misturaDoDia\.length && modos\.length >= 2\) \{/);
+  assert.match(PALCO, /capaPropria=\{<CapaDoModoDoPc modo=\{m\} numero=\{i \+ 1\} lado=\{lado\} \/>\}/);
+  assert.match(PALCO, /aoTocar=\{\(\) => tocar\(m\.faixas, `Daily mix \$\{i \+ 1\}`\)\}/);
+  assert.match(PALCO, /rotulo="Daily mix" nome="Your Daily mix"/, 'com um modo só, a Daily mix de sempre');
+  assert.match(PALCO, /rotulo="New every day" nome="Discover daily"/);
+  assert.match(PALCO, /capaPropria=\{<CapaDoDescobrirDoPc quantas=\{descobrir\.length\} lado=\{lado\} \/>\}/);
+  assert.match(PALCO, /etiqueta=\{novo \? \(l\.tipo === 'EP' \? 'NEW EP' : `NEW \$\{l\.tipo\.toUpperCase\(\)\}`\) : undefined\}/);
   assert.match(PALCO, /lancamentos\.slice\(0, LANCAMENTOS_NA_LINHA\)/);
+  assert.match(CAPAS, /backgroundColor: corDoNome\(modo\.artistas\[0\] \?\? `Daily mix \$\{numero\}`\)/, 'a risca na cor do artista (a maquete)');
+  assert.match(CAPAS, /import \{ corDoNomeNoPc as corDoNome \} from '\.\.\/lib\/capasDaHome';/, 'sem o lilás: o PC não tem roxos');
+  assert.ok(!PALETA_DO_PC.includes('#B79CED') && PALETA_DO_PC.length === 5);
+  for (const n of ['Future', 'Gunnr', 'Isak', 'Yeat', 'Destroy Lonely', 'Lil Uzi Vert']) assert.ok(PALETA_DO_PC.includes(corDoNomeNoPc(n)), n);
   const i = home.indexOf('<FeitoParaHojeDoPc');
   assert.ok(i > 0 && i < home.indexOf('<VoltarAOuvir />'), 'antes do Jump back in');
 });
-caso('as menos usadas ficam atrás do botão (no All), e as Mixes mostram todas as misturas', () => {
-  for (const t of ['Radio', 'Your genres', 'Playlists']) {
-    assert.ok(home.includes(`{atras || soMisturas ? <PrateleiraDeMisturas titulo="${t}"`), t);
+caso('o meio é a Home com vida: as secções da Home A, pela ordem que aprende (só no All), e nada atrás de um botão', () => {
+  assert.match(home, /const NA_PRIMEIRA_LINHA|NA_PRIMEIRA_LINHA\.has\(x\)/);
+  assert.match(PAGINA, /const NA_PRIMEIRA_LINHA = new Set<SecaoDaHome>\(\['raros', 'voltar', 'misturaDoDia', 'descobrir', 'lancamentos'\]\);/);
+  assert.match(PAGINA, /const DAS_MISTURAS = new Set<SecaoDaHome>\(\['estilos', 'radios', 'decadas'\]\);/);
+  assert.match(home, /return tudo && eOrdemDeOrigem\(ordemGuardada\) \? ordenarParaEstaAbertura\(base\) : base;/);
+  assert.match(home, /\{doMeio\.map\(\(secao\) => <View key=\{secao\}/);
+  assert.doesNotMatch(PAGINA, /outrasPrateleiras|Show fewer shelves|resumoDasOutras/);
+  for (const s of ['escolhidas', 'maisComo', 'radios', 'comecar', 'albuns', 'estilos', 'artistas', 'amigos', 'decadas', 'ouvirDeNovo', 'maisTocadas', 'esquecidas']) {
+    assert.ok(home.includes(`case '${s}': return`), s);
   }
-  for (const t of ["Your friends' favourites", 'Heavy rotation', 'Forgotten favourites']) {
-    assert.ok(new RegExp(`\\{atras \\? <Shelf titulo="${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`).test(home), t);
-  }
-  assert.match(home, /const atras = tudo && outras;/);
 });
-caso('o botão diz o que há lá dentro, abre e fecha, e a escolha fica entre visitas à Home', () => {
-  assert.match(home, /\{tudo && outrasPrateleiras \? <Pressable \{\.\.\.marcar\('premir'\)\} accessibilityRole="button" accessibilityState=\{\{ expanded: outras \}\}/);
-  assert.match(home, /\{outras \? 'Show fewer shelves' : outrasPrateleiras\.texto\}/);
-  assert.match(PAGINA, /let outrasPrateleirasAbertas = false;/);
+caso('cada secção com a sua forma: S1 com o porquê, More like com a cara, R2, M2, linhas, álbuns e círculos', () => {
+  assert.match(home, /prateleira\('escolhidas', 'Picked for today', faixasEscolhidas, \{ porque: \(t\) => porqueDaEscolha\.get\(trackKey\(t\)\) \?\? null \}\)/);
+  assert.match(home, /cabecalho: <TituloMaisComoDoPc artista=\{maisComo\.artista\} \/>/);
+  assert.match(home, /<MisturasDaHome titulo="Radio"[^>]*forma="radio" misturas=\{radiosAMostrar\}/);
+  assert.match(home, /<MisturasDaHome titulo="Your mixes" forma="mistura" misturas=\{asMisturas\}/);
+  assert.match(home, /<MisturasDaHome titulo="Decades"[^>]*forma="mistura" misturas=\{decadas\}/);
+  assert.match(home, /prateleira\('amigos', "Your friends' favourites", amigosAMostrar, \{ porque: porqueDoAmigo \}\)/);
+  assert.match(SECCOES, /\? <CapaDoRadioDoPc artista=\{artista\} vizinhos=\{nomes\.slice\(0, 2\)\} lado=\{LADO\} \/>\n\s+: <CapaDaMisturaDoPc capa=\{capa\} nome=\{m\.nome\} lado=\{LADO\} \/>/);
+  assert.match(UI, /\{porque \? <Text numberOfLines=\{1\} style=\{ui\.shelfCardPorque\}>\{porque\(t\) \?\? ' '\}<\/Text> : null\}/);
+  assert.match(UI, /\{cabecalho \?\? <>/);
 });
-caso('o botão das outras: os quatro primeiros nomes com conteúdo e um +N; as vazias não contam', () => {
-  const todas = [{ nome: 'Radio', quantas: 3 }, { nome: 'Your genres', quantas: 5 }, { nome: 'Playlists', quantas: 2 },
-    { nome: "Friends' favourites", quantas: 9 }, { nome: 'Heavy rotation', quantas: 20 }, { nome: 'Forgotten favourites', quantas: 12 }];
-  assert.equal(resumoDasOutras(todas)!.texto, "Radio · Your genres · Playlists · Friends' favourites  +2");
-  assert.equal(resumoDasOutras([{ nome: 'Radio', quantas: 0 }, { nome: 'Heavy rotation', quantas: 8 }])!.texto, 'Heavy rotation');
-  assert.equal(resumoDasOutras([{ nome: 'Radio', quantas: 0 }]), null);
-  // A Daily mix saiu do botão: é o primeiro cartão do "Made for you today".
-  assert.doesNotMatch(home, /\{ nome: 'Daily mix', quantas/);
+caso('o que está no Picked for today sai dos amigos, e o rádio do artista do More like sai dos rádios', () => {
+  assert.match(home, /const amigosAMostrar = useMemo\(\(\) => amigos\.filter\(\(t\) => !porqueDaEscolha\.has\(trackKey\(t\)\)\)/);
+  assert.match(home, /radios\.filter\(\(m\) => m\.id !== `radio:\$\{chaveDeArtista\(maisComo\.artista\)\}`\)/);
+  assert.match(home, /const asMisturas = useMemo\(\(\) => intercalar\(\[estilos, generos, playlists\]\)/);
+  assert.deepEqual(intercalar([['e1', 'e2', 'e3'], ['g1'], ['p1', 'p2']]), ['e1', 'g1', 'p1', 'e2', 'p2', 'e3']);
+  const amigo = (nomes: string[]) => ({ nomes } as never);
+  assert.equal(porqueDoAmigo(amigo(['Rita'])), 'Loved by Rita');
+  assert.equal(porqueDoAmigo(amigo(['Rita', 'Tomás', 'Inês'])), 'Loved by Rita +2');
+  assert.equal(porqueDoAmigo(amigo([])), null);
+});
+caso('o contador aprende no PC: as secções que se veem contam, e os álbuns e os artistas contam o toque', () => {
+  assert.match(home, /useVistaDasSeccoes\(raiz, doMeio\.map\(\(x\) => `\$\{x\}\$\{temConteudo\[x\] \? 1 : 0\}`\)\.join\(\)\);/);
+  assert.match(home, /dataSet: temConteudo\[secao\] \? \{ secao \} : \{\}/);
+  assert.match(SECCOES, /if \(secao\) marcarVista\(secao as SecaoDaHome\);/);
+  assert.match(home, /contar\('albuns', 'tocadas'\);/);
+  assert.match(home, /contar\('artistas', 'tocadas'\); navigate\(\{ name: 'artist', value: a\.nome \}\);/);
+  assert.match(ler('App.tsx'), /const pararContador = iniciarContadorDasSeccoes\(userId\);/, 'o PC partilha o App.tsx');
+});
+caso('as músicas das secções novas pintam a sala e tocam o refrão como as outras', () => {
+  assert.match(home, /faixasEscolhidas, maisComo\?\.faixas \?\? SEM_FAIXAS, comecar\]\);/);
+  assert.match(SECCOES, /dataSet: \{ \.\.\.marcar\('cartao'\)\.dataSet, \.\.\.faixaDoRato\(t\) \}/);
 });
 caso('o Heavy rotation é um top: o lugar de cada uma em grande, em contorno, por trás da capa', () => {
-  assert.match(home, /<Shelf titulo="Heavy rotation" numeros /);
+  assert.match(home, /prateleira\('maisTocadas', 'Heavy rotation', maisTocadas, \{ numeros: true \}\)/);
   assert.match(UI, /\{numeros \? <Text aria-hidden style=\{ui\.numeroDoTop\}>\{i \+ 1\}<\/Text> : null\}/);
   assert.match(UI, /numeroDoTop: \{[^}]*color: 'transparent',\n\s+WebkitTextStroke: '1\.5px rgba\(233,234,238,\.55\)'/);
 });
@@ -263,7 +297,7 @@ caso('as três páginas têm as fichas Playlists · Artists · Albums, e a escol
 });
 
 caso('nada de className nem de backdrop-filter nos ficheiros novos', () => {
-  for (const f of [PALCO, SALA, FICHAS]) {
+  for (const f of [PALCO, SALA, FICHAS, SECCOES, CAPAS]) {
     assert.ok(!/className\s*[=:]/.test(semComentarios(f)));
     assert.ok(!/backdrop-?[fF]ilter/.test(f));
   }

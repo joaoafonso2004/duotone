@@ -37,10 +37,18 @@ import { ordenarArtistas, ordenarFaixas } from '../../lib/ordenacao';
 import { useAuth } from '../../state/auth';
 import { correspondeAPesquisa } from '../../lib/searchText';
 import { resumoDaLista } from '../../lib/duracaoTotal';
-import { resumoDasOutras } from '../../lib/entradasDaHome';
+import { eOrdemDeOrigem, secoesVisiveis, type SecaoDaHome } from '../../lib/aparencia';
+import { escolhidasParaHoje, intercalar, porqueDoAmigo } from '../../lib/seccoesDaHome';
+import { SEMENTE_DA_SESSAO } from '../../lib/sessao';
+import { trackKey } from '../../lib/shuffle';
+import { useAparencia } from '../../state/aparencia';
+import { contar, ordenarParaEstaAbertura, useContadorDasSeccoes } from '../../state/contadorDasSeccoes';
+import { useShallow } from 'zustand/react/shallow';
 import type { FichaDaHome } from '../../components/FichasDaHome';
 import { FeitoParaHojeDoPc, FichasDoPalco, HeroiDoPalco, useFaixasPorId, useRatoNasCapas, useRolarDoPalco } from '../PalcoDaHome.web';
 import { SalaDoPalco } from '../SalaDoPalco.web';
+import { TituloMaisComoDoPc } from '../CapasDaHome.web';
+import { AlbunsDaHome, ArtistasDaHome, ComecarAOuvir, MisturasDaHome, useVistaDasSeccoes } from '../SeccoesDaHome.web';
 import { FichasDaBiblioteca } from '../FichasDaBiblioteca.web';
 import { ArtistaEmRepeticao, RetratoDoArtista } from '../RetratosDosArtistas.web';
 import { guardarRetrato, NOME_DO_RETRATO, retratoDe, viajar } from '../viagem.web';
@@ -61,7 +69,7 @@ import { crescer, faltaMostrar, PRIMEIRO_LOTE, quantosMostrar } from '../../lib/
 import { ALTURA_DA_BARRA_DA_JANELA, styles } from '../estilos.web';
 import { AbasEmTexto, BotaoVoltar,
   Artwork, Button, ContentScroll, Dialog, Empty, Field, IconButton, marcar, Page,
-  capaDaFaixa, Chips, PrateleiraDeMisturas, Separadores, Shelf, ShelfDeLancamentos, TrackTable, type ColunaOrdenavel,
+  capaDaFaixa, Chips, Separadores, Shelf, ShelfDeLancamentos, TrackTable, type ColunaOrdenavel,
 } from '../ui.web';
 
 import { Carregando } from '../Carregando.web';
@@ -79,7 +87,7 @@ import { BotaoDoDownloadDaLista, LinhaDoDownloadDaLista } from '../DownloadDaLis
 import type { CommonPageProps, NavegarFn, Route } from '../rotas';
 import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from '../tokens.web';
 import { useLibraryData } from './comum.web';
-import { contextoDaMistura, contextoDaPrateleira, contextoParaAnalytics, notaDaPrateleira } from '../../lib/contextoDaDescoberta';
+import { contextoDaMistura, contextoDaPrateleira, contextoParaAnalytics, notaDaPrateleira, type RecommendationShelf } from '../../lib/contextoDaDescoberta';
 import { registar } from '../../lib/eventos';
 
 import { avisarErro, avisarFeito } from '../../lib/avisoDeRemocao';
@@ -89,10 +97,17 @@ import { grelhaQueEnche } from '../../lib/grelhaDeCartoes';
 import { FRASES_DOS_ESTADOS } from '../../lib/frasesDosEstados';
 import { removerDasGostadas } from '../acoesDasEscolhidas.web';
 import { Revelar } from '../Revelar.web';
-/** As prateleiras menos usadas ficam atrás de um botão, e a escolha fica entre visitas (30/10). */
-let outrasPrateleirasAbertas = false;
-/** A ficha da Home (8/12, o Palco): entre visitas, como o botão das outras. */
+/** A ficha da Home (8/12, o Palco): entre visitas. */
 let fichaDaHome: FichaDaHome = 'tudo';
+/**
+ * As secções da primeira linha (o Palco desenha-as em cima, pela ordem dele): as outras
+ * são o meio, que aprende com cada pessoa. As mesmas do `NA_PRIMEIRA_LINHA` do iPhone.
+ */
+const NA_PRIMEIRA_LINHA = new Set<SecaoDaHome>(['raros', 'voltar', 'misturaDoDia', 'descobrir', 'lancamentos']);
+/** Uma lista vazia que não muda (o mapa das músicas para o rato não se refaz por ela). */
+const SEM_FAIXAS: Track[] = [];
+/** As da ficha Mixes: as misturas que a app monta. */
+const DAS_MISTURAS = new Set<SecaoDaHome>(['estilos', 'radios', 'decadas']);
 /** A altura do topo do Palco (as fichas e a pesquisa), que fica preso por cima do rolo. */
 const ALTURA_DO_TOPO = 60;
 
@@ -101,8 +116,6 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
   /** "Now Playing colour: This page": a sala fica só atrás da Home, e não na janela. */
   salaNaPagina?: boolean;
 }) {
-  const [outras, setOutras] = useState(outrasPrateleirasAbertas);
-  const alternarOutras = () => setOutras((v) => { outrasPrateleirasAbertas = !v; return !v; });
   const [ficha, setFicha] = useState<FichaDaHome>(fichaDaHome);
   const escolherFicha = (f: FichaDaHome) => { fichaDaHome = f; setFicha(f); };
   const raiz = useRef<HTMLElement | null>(null);
@@ -122,7 +135,8 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
   const hasFeedback=useRecommendationFeedback(s=>s.items.length>0);
   const recs = useRecomendacoes();
   const savedKeys=useSaved((s)=>s.keys);
-  const { descobrir, nuncaLancado, amigos, ouvirDeNovo, maisTocadas, esquecidas } = recs;
+  const { descobrir, nuncaLancado, amigos, ouvirDeNovo, maisTocadas, esquecidas, dosTeus, maisComo, comecar, albuns, pertoDe, pesos } = recs;
+  const paraTi = recs.artistasParaTi;
   /**
    * As quatro familias de misturas, separadas pelo prefixo do id.
    *
@@ -139,6 +153,10 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
     playlists: recs.misturas.filter((m) => !m.id.startsWith('estilo:') && !m.id.startsWith('radio:')
       && !m.id.startsWith('decada:') && !m.id.startsWith('genero:')),
   }), [recs.misturas]);
+  /** "Your mixes" (10/12, como no iPhone): os estilos, os géneros e as playlists de artista, intercalados. */
+  const asMisturas = useMemo(() => intercalar([estilos, generos, playlists]), [estilos, generos, playlists]);
+  const radiosAMostrar = useMemo(() => (maisComo
+    ? radios.filter((m) => m.id !== `radio:${chaveDeArtista(maisComo.artista)}`) : radios), [radios, maisComo]);
   // O play que sobe nos cartões de mistura da Home (30/10): toca a mistura inteira, com a origem dela.
   const tocarMistura = (m: { id: string; nome: string; faixas: Track[] }) => {
     const leitor = usePlayer.getState();
@@ -148,7 +166,7 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
     navigate({ name: 'mistura', id: m.id, titulo: m.nome });
   const recsCarregadas = recs.estado === 'pronto';
   const misturaDoDiaFaixas = useMisturaDoDia((s) => s.faixas);
-  const contextoPrateleira=useCallback((nome:NomeDaPrateleira)=>(track:Track)=>
+  const contextoPrateleira=useCallback((nome:RecommendationShelf)=>(track:Track)=>
     contextoDaPrateleira(nome,savedKeys.has(`${track.source}:${track.sourceId}`)),[savedKeys]);
   const vistos=useRef(new Set<string>());
   useEffect(()=>{
@@ -186,7 +204,19 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
     </Text>;
   }, [pelaLetra]);
   // O rato nas capas pinta a sala e toca o refrão; o rolar apaga o palco e escurece-a.
-  const faixaDoId = useFaixasPorId([descobrir, nuncaLancado, amigos, ouvirDeNovo, maisTocadas, esquecidas, misturaDoDiaFaixas]);
+  /**
+   * A Home com vida (10/12, fase 6; `docs/home-pc-viva-maquete.html`): as secções da Home A
+   * do iPhone no Palco, com as mesmas listas da store (zero pedidos novos). "Picked for
+   * today" são músicas soltas com o porquê; as que entram lá saem dos amigos, e o rádio
+   * do artista do "More like" sai dos rádios (seria a mesma vizinhança duas vezes).
+   */
+  const escolhidas = useMemo(() => escolhidasParaHoje({ dosTeus, dosAmigos: amigos, descobrir, pertoDe, pesos, semente: SEMENTE_DA_SESSAO }),
+    [dosTeus, amigos, descobrir, pertoDe, pesos]);
+  const faixasEscolhidas = useMemo(() => escolhidas.map((c) => c.faixa), [escolhidas]);
+  const porqueDaEscolha = useMemo(() => new Map(escolhidas.map((c) => [c.chave, c.porque])), [escolhidas]);
+  const amigosAMostrar = useMemo(() => amigos.filter((t) => !porqueDaEscolha.has(trackKey(t))), [amigos, porqueDaEscolha]);
+  const faixaDoId = useFaixasPorId([descobrir, nuncaLancado, amigos, ouvirDeNovo, maisTocadas, esquecidas, misturaDoDiaFaixas,
+    faixasEscolhidas, maisComo?.faixas ?? SEM_FAIXAS, comecar]);
   useRatoNasCapas(raiz, faixaDoId);
   useRolarDoPalco(raiz, !semPesquisa);
   // O mesmo do iPhone (20/10, lib/estadoDaPesquisa.ts): com resultados da
@@ -249,22 +279,71 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
     setAAbrirMix(false);
     if (!ok) avisarErro("Couldn't load the mix.");
   };
-  // As prateleiras menos usadas, atrás de um botão (30/10): o que têm e quantas são.
-  // A Daily mix saiu daqui (8/12): é o primeiro cartão do "Made for you today".
-  const outrasPrateleiras = resumoDasOutras([
-    { nome: 'Radio', quantas: radios.length },
-    { nome: 'Your genres', quantas: generos.length }, { nome: 'Playlists', quantas: playlists.length },
-    { nome: "Friends' favourites", quantas: amigos.length }, { nome: 'Heavy rotation', quantas: maisTocadas.length },
-    { nome: 'Forgotten favourites', quantas: esquecidas.length },
-  ]);
-  // As fichas (8/12, as do iPhone): Mixes só as misturas (todas, sem o botão das
-  // outras), New os lançamentos e os Rare finds. A escolhida fica entre visitas.
+  // As fichas (8/12, as do iPhone): Mixes só as misturas, New os lançamentos e o New
+  // to you. A escolhida fica entre visitas.
   const tudo = ficha === 'tudo';
   const soMisturas = ficha === 'misturas';
   const soNovo = ficha === 'novo';
-  const atras = tudo && outras;
-  const dasMisturas = tudo || soMisturas;
+  /**
+   * O meio da Home (10/12, a Home com vida): as secções que não são a primeira linha, pela
+   * ordem que aprende com cada pessoa (`state/contadorDasSeccoes.ts`, a do iPhone): as que
+   * se tocam sobem, decidida uma vez por abertura. Só no All, e só sem a ordem do
+   * Customise mexida (o PC não a tem, mas a aparência é a mesma loja). As Mixes mostram
+   * só as misturas, e o New nenhuma (o New to you e os lançamentos vão em cima).
+   * Antes era uma ordem fixa com seis prateleiras atrás de um botão.
+   */
+  const secoesDaHome = useAparencia(useShallow((st) => secoesVisiveis(st)));
+  const ordemGuardada = useAparencia(useShallow((st) => st.secoesDaHome));
+  const contadoresLidos = useContadorDasSeccoes((st) => st.carregado);
+  const doMeio = useMemo(() => {
+    if (soNovo) return [];
+    const base = secoesDaHome.filter((x) => !NA_PRIMEIRA_LINHA.has(x) && (tudo || DAS_MISTURAS.has(x)));
+    return tudo && eOrdemDeOrigem(ordemGuardada) ? ordenarParaEstaAbertura(base) : base;
+    // `contadoresLidos`: a ordem aprendida entra quando os contadores se leem.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secoesDaHome, tudo, soNovo, ordemGuardada, contadoresLidos]);
   const comMenuDaMistura = (m: { id: string }, e: any) => setMenuDaMist({ id: m.id, ponto: pontoDoEvento(e) });
+  const tocarAlbum = (a: { album: string; faixas: Track[] }) => {
+    contar('albuns', 'tocadas');
+    const leitor = usePlayer.getState();
+    void leitor.tocarLista([...a.faixas], leitor.shuffle, leitor.shuffleInteligente, { tipo: 'prateleira', nome: a.album });
+  };
+  /** O que cada secção do meio tem para mostrar: só essas contam como vistas. */
+  const temConteudo: Record<SecaoDaHome, boolean> = {
+    voltar: false, misturaDoDia: false, lancamentos: false, descobrir: false, raros: false,
+    escolhidas: faixasEscolhidas.length > 0, maisComo: !!maisComo, radios: radiosAMostrar.length > 0, comecar: comecar.length > 0,
+    albuns: albuns.length >= 2, estilos: asMisturas.length > 0, artistas: paraTi.length >= 4, amigos: amigosAMostrar.length > 0,
+    decadas: decadas.length > 0, ouvirDeNovo: ouvirDeNovo.length > 0, maisTocadas: maisTocadas.length > 0, esquecidas: esquecidas.length > 0,
+  };
+  useVistaDasSeccoes(raiz, doMeio.map((x) => `${x}${temConteudo[x] ? 1 : 0}`).join());
+  const prateleira = (nome: RecommendationShelf, titulo: string, faixas: Track[], extra: Partial<React.ComponentProps<typeof Shelf>> = {}) =>
+    <Shelf titulo={titulo} nota={notaDaPrateleira(nome)} tracks={faixas} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira(nome)} {...extra} />;
+  /** Cada secção do meio desenha-se aqui pelo nome, com a forma dela (a maquete). */
+  const blocoDoMeio = (secao: SecaoDaHome): React.ReactNode => {
+    switch (secao) {
+      case 'escolhidas': return prateleira('escolhidas', 'Picked for today', faixasEscolhidas, { porque: (t) => porqueDaEscolha.get(trackKey(t)) ?? null });
+      case 'maisComo': return maisComo ? prateleira('maisComo', `More like ${maisComo.artista}`, maisComo.faixas, { cabecalho: <TituloMaisComoDoPc artista={maisComo.artista} /> }) : null;
+      case 'radios': return <MisturasDaHome titulo="Radio" nota="three new tracks for every one of yours" forma="radio" misturas={radiosAMostrar}
+        aoAbrir={abrirMistura} aoTocar={tocarMistura} aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} />;
+      case 'comecar': return <ComecarAOuvir faixas={comecar} aoTocar={tocarMusica} aoMenu={more} contexto={contextoPrateleira('comecar')} />;
+      case 'albuns': return <AlbunsDaHome albuns={albuns} aoTocar={tocarAlbum} />;
+      case 'estilos': return <MisturasDaHome titulo="Your mixes" forma="mistura" misturas={asMisturas}
+        aoAbrir={abrirMistura} aoTocar={tocarMistura} aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} />;
+      case 'artistas': return <ArtistasDaHome artistas={paraTi}
+        aoAbrir={(a) => { contar('artistas', 'tocadas'); navigate({ name: 'artist', value: a.nome }); }}
+        aoMenu={(a, e) => abrirMenuDoArtista({ nome: a.nome, canal: null, capa: null }, e)} />;
+      // Os amigos: a única secção daqui que não sai do teu próprio histórico. Em capas
+      // com quem a ouve por cima do nome (S1).
+      case 'amigos': return prateleira('amigos', "Your friends' favourites", amigosAMostrar, { porque: porqueDoAmigo });
+      case 'decadas': return <MisturasDaHome titulo="Decades" nota="your music from that era" forma="mistura" misturas={decadas}
+        aoAbrir={abrirMistura} aoTocar={tocarMistura} aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} />;
+      case 'ouvirDeNovo': return prateleira('ouvirDeNovo', 'Listen again', ouvirDeNovo);
+      // O top (8/12, o Palco): o lugar de cada uma em grande, em contorno.
+      case 'maisTocadas': return prateleira('maisTocadas', 'Heavy rotation', maisTocadas, { numeros: true });
+      case 'esquecidas': return prateleira('esquecidas', 'Forgotten favourites', esquecidas);
+      default: return null;
+    }
+  };
   const abrirLancamento = (l: Lancamento) => { void abrirAlbum(albumDoLancamento(l)); };
   const menuDoLancamentoAqui = (l: Lancamento, e: any) =>
     abrirMenuDoDisco({ id: l.id, titulo: l.titulo, legenda: legendaDoLancamento(l), capa: l.capa, tipo: l.tipo, artista: l.artista }, e);
@@ -343,36 +422,9 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
             onOpen={(id) => { const l = lancamentos.find((x) => x.lancamento.id === id)?.lancamento; if (l) abrirLancamento(l); }}
             onMenu={(id, e) => { const l = lancamentos.find((x) => x.lancamento.id === id)?.lancamento; if (l) menuDoLancamentoAqui(l, e); }} /> : null}
           {tudo || soNovo ? <Shelf titulo="New to you" nota={notaDaPrateleira('nuncaLancado')} tracks={nuncaLancado} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('nuncaLancado')} /> : null}
-          {/* AS MISTURAS QUE A APP MONTA. Quatro familias, e a diferenca esta
-              toda no titulo -- que e o que elas tem de diferente:
-                Your styles -> artistas teus que partilham vizinhos
-                Radio       -> tres faixas novas por cada tua
-                Your genres -> a gaveta larga do catalogo ("Rap/Hip Hop")
-                Decades     -> a TUA musica daquela era, nao musica nova dela
-                Playlists   -> a tua biblioteca com descobertas pelo meio
-              Ver `lib/estilos.ts`, `radiosDeArtista` e `lib/decadas.ts`. */}
-          {dasMisturas ? <PrateleiraDeMisturas titulo="Your styles" misturas={estilos} aoAbrir={abrirMistura} aoTocar={tocarMistura}
-            aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} /> : null}
-          {atras || soMisturas ? <PrateleiraDeMisturas titulo="Radio" nota="three new tracks for every one of yours" misturas={radios} aoAbrir={abrirMistura} aoTocar={tocarMistura}
-            aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} /> : null}
-          {atras || soMisturas ? <PrateleiraDeMisturas titulo="Your genres" nota="your library, by genre" misturas={generos} aoAbrir={abrirMistura} aoTocar={tocarMistura}
-            aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} /> : null}
-          {dasMisturas ? <PrateleiraDeMisturas titulo="Decades" nota="your music from that era" variante="decada" misturas={decadas} aoAbrir={abrirMistura} aoTocar={tocarMistura}
-            aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} /> : null}
-          {atras || soMisturas ? <PrateleiraDeMisturas titulo="Playlists" misturas={playlists} aoAbrir={abrirMistura} aoTocar={tocarMistura}
-            aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} /> : null}
-          {/* A unica prateleira desta pagina que nao sai do teu proprio
-              historico. Fica entre a descoberta e o que ja e teu. */}
-          {atras ? <Shelf titulo="Your friends' favourites" nota={notaDaPrateleira('amigos')} tracks={amigos} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('amigos')} /> : null}
-          {tudo ? <Shelf titulo="Listen again" nota={notaDaPrateleira('ouvirDeNovo')} tracks={ouvirDeNovo} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('ouvirDeNovo')} /> : null}
-          {/* O top (8/12, o Palco): o lugar de cada uma em grande, em contorno. */}
-          {atras ? <Shelf titulo="Heavy rotation" numeros nota={notaDaPrateleira('maisTocadas')} tracks={maisTocadas} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('maisTocadas')} /> : null}
-          {atras ? <Shelf titulo="Forgotten favourites" nota={notaDaPrateleira('esquecidas')} tracks={esquecidas} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira('esquecidas')} /> : null}
-          {tudo && outrasPrateleiras ? <Pressable {...marcar('premir')} accessibilityRole="button" accessibilityState={{ expanded: outras }} onPress={alternarOutras}
-            style={({ hovered }: any) => [styles.maisPrateleiras, hovered && { backgroundColor: ESTADO.hover }]}>
-            <Text numberOfLines={1} style={styles.maisPrateleirasTexto}>{outras ? 'Show fewer shelves' : outrasPrateleiras.texto}</Text>
-            <Ionicons name={outras ? 'chevron-up' : 'chevron-down'} size={14} color={COR.textoMedio} />
-          </Pressable> : null}
+          {/* O meio (10/12, a Home com vida): cada secção com a sua forma, pela ordem que
+              aprende. `data-secao` só nas que têm o que mostrar: são as que contam como vistas. */}
+          {doMeio.map((secao) => <View key={secao} {...({ dataSet: temConteudo[secao] ? { secao } : {} } as any)}>{blocoDoMeio(secao)}</View>)}
           </>}</Revelar>
           <Revelar aberto={!temRecomendacoes(recs) && !misturaDoDiaFaixas.length}>{() => <Empty icon={recsCarregadas ? 'search-outline' : 'sparkles-outline'}
             title={recsCarregadas ? 'Nothing to recommend yet' : 'Preparing recommendations…'}

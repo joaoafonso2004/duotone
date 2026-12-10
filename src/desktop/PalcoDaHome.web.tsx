@@ -16,8 +16,10 @@ import { trackKey } from '../lib/shuffle';
 import { usePlayer } from '../state/player';
 import { ouvirRefrao, pararRefrao, temRefrao, useRefrao } from '../state/refrao';
 import { savedKey, useSaved } from '../state/saved';
+import { useMisturaDoDia } from '../state/misturaDoDia';
 import { useSalaDoPalco } from '../state/salaDoPalco';
 import type { Track } from '../types';
+import { CapaDoDescobrirDoPc, CapaDoModoDoPc, capasDe } from './CapasDaHome.web';
 import { rodarReflexo } from './DiscoDeMetal.web';
 import { estilos as estilosDasFichas, FichaDoPc } from './FichasDaBiblioteca.web';
 import { usePainelDoLeitor } from './estadoDoPainel.web';
@@ -188,6 +190,10 @@ const LANCAMENTOS_NA_LINHA = 4;
  * "Made for you today" (a Home A do iPhone, `FeitoParaHoje.tsx`): a Daily mix, o
  * Discover daily e os lançamentos novos dos teus artistas, em capas grandes que
  * enchem a linha. As misturas tocam; um lançamento abre a pré-visualização do disco.
+ *
+ * O F3 da Home com vida (10/12, `docs/home-pc-viva-maquete.html`): com dois modos de
+ * escuta ou mais, uma Daily mix por modo (a foto do artista que mais pesa e a risca
+ * "Daily mix N"); o Discover daily com a capa dele, e os lançamentos com a etiqueta.
  */
 export function FeitoParaHojeDoPc({ misturaDoDia, descobrir, lancamentos, comLancamentos, aoAbrirLancamento, aoMenuDoLancamento }: {
   misturaDoDia: readonly Track[]; descobrir: readonly Track[];
@@ -198,21 +204,29 @@ export function FeitoParaHojeDoPc({ misturaDoDia, descobrir, lancamentos, comLan
 }) {
   const [largura, setLargura] = useState(0);
   const { colunas, lado } = grelhaQueEnche(largura, 150, ESP.lg, { minColunas: 3, maxColunas: 6 });
+  const modos = useMisturaDoDia((s) => s.modos);
   const tocar = (faixas: readonly Track[], nome: string) => {
     const leitor = usePlayer.getState();
     void leitor.tocarLista([...faixas], leitor.shuffle, leitor.shuffleInteligente, { tipo: 'prateleira', nome });
   };
-  const capasDe = (faixas: readonly Track[]) => faixas.map(capaDaFaixa).filter((c): c is string => !!c)
-    .filter((c, i, l) => l.indexOf(c) === i).slice(0, 4);
   const cartoes: React.ReactNode[] = [];
-  if (misturaDoDia.length) cartoes.push(<CartaoDeHoje key="dia" lado={lado} rotulo="Daily mix" nome="Your Daily mix" legenda={artistasDe(misturaDoDia)}
+  if (misturaDoDia.length && modos.length >= 2) {
+    modos.forEach((m, i) => {
+      const com = m.artistas[2];
+      cartoes.push(<CartaoDeHoje key={`modo:${i}`} lado={lado} rotulo="New today" nome={m.nome}
+        legenda={com ? `${m.faixas.length} songs · with ${com}` : `${m.faixas.length} songs`}
+        capas={[]} capaPropria={<CapaDoModoDoPc modo={m} numero={i + 1} lado={lado} />}
+        aoTocar={() => tocar(m.faixas, `Daily mix ${i + 1}`)} />);
+    });
+  } else if (misturaDoDia.length) cartoes.push(<CartaoDeHoje key="dia" lado={lado} rotulo="Daily mix" nome="Your Daily mix" legenda={artistasDe(misturaDoDia)}
     capas={capasDe(misturaDoDia)} aoTocar={() => tocar(misturaDoDia, 'Daily mix')} />);
-  if (descobrir.length) cartoes.push(<CartaoDeHoje key="descobrir" lado={lado} rotulo="Mix" nome="Discover daily" legenda="New to you"
-    capas={capasDe(descobrir)} aoTocar={() => tocar(descobrir, 'Discover daily')} />);
+  if (descobrir.length) cartoes.push(<CartaoDeHoje key="descobrir" lado={lado} rotulo="New every day" nome="Discover daily" legenda={`${descobrir.length} songs`}
+    capas={[]} capaPropria={<CapaDoDescobrirDoPc quantas={descobrir.length} lado={lado} />} aoTocar={() => tocar(descobrir, 'Discover daily')} />);
   if (comLancamentos) {
     for (const { lancamento: l, novo } of lancamentos.slice(0, LANCAMENTOS_NA_LINHA)) {
       cartoes.push(<CartaoDeHoje key={l.id} lado={lado} rotulo={novo ? `New ${l.tipo === 'EP' ? 'EP' : l.tipo.toLowerCase()}` : l.tipo}
         nome={l.titulo} legenda={l.artista} capas={l.capa ? [l.capa] : []}
+        etiqueta={novo ? (l.tipo === 'EP' ? 'NEW EP' : `NEW ${l.tipo.toUpperCase()}`) : undefined}
         aoAbrir={() => aoAbrirLancamento(l)} aoMenu={(e) => aoMenuDoLancamento(l, e)} />);
     }
   }
@@ -225,13 +239,17 @@ export function FeitoParaHojeDoPc({ misturaDoDia, descobrir, lancamentos, comLan
   </View>}</Revelar>;
 }
 
-function CartaoDeHoje({ lado, rotulo, nome, legenda, capas, aoTocar, aoAbrir, aoMenu }: {
+function CartaoDeHoje({ lado, rotulo, nome, legenda, capas, aoTocar, aoAbrir, aoMenu, capaPropria, etiqueta }: {
   lado: number; rotulo: string; nome: string; legenda: string; capas: readonly string[];
   /** Uma mistura: o cartão inteiro toca. */
   aoTocar?: () => void;
   /** Um lançamento: o cartão abre o disco. */
   aoAbrir?: () => void;
   aoMenu?: (e: any) => void;
+  /** Uma capa desenhada (a Daily mix de um modo, a do Discover daily) em vez das imagens. */
+  capaPropria?: React.ReactNode;
+  /** "NEW SINGLE" por cima da capa de um lançamento novo. */
+  etiqueta?: string;
 }) {
   const mosaico = capas.length >= 4;
   return <Pressable {...marcar('cartao')} accessibilityRole="button" accessibilityLabel={`${nome}, ${rotulo}`}
@@ -239,12 +257,13 @@ function CartaoDeHoje({ lado, rotulo, nome, legenda, capas, aoTocar, aoAbrir, ao
     onContextMenu={((e: any) => { if (!aoMenu) return; e.preventDefault(); aoMenu(e); }) as any}
     style={{ width: lado }}>
     <View style={[estilos.capaDeHoje, { width: lado, height: lado }]}>
-      {capas.length === 0
+      {capaPropria ? capaPropria : capas.length === 0
         ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Ionicons name="disc-outline" size={36} color={COR.textoFraco} /></View>
         : (mosaico ? capas.slice(0, 4) : capas.slice(0, 1)).map((c, i) => (
           <Image key={`${i}:${c}`} source={{ uri: c }} resizeMode="cover"
             style={mosaico ? { width: lado / 2, height: lado / 2 } : StyleSheet.absoluteFill} />
         ))}
+      {etiqueta ? <View pointerEvents="none" style={estilos.seloDeHoje}><Text style={estilos.seloDeHojeTexto}>{etiqueta}</Text></View> : null}
       {aoTocar ? <PlayDoCartao lado="esquerda" /> : null}
     </View>
     <Text numberOfLines={1} style={estilos.rotuloDeHoje}>{rotulo}</Text>
@@ -388,4 +407,7 @@ const estilos = StyleSheet.create({
   rotuloDeHoje: { ...TIPO.micro, color: COR.textoFraco, marginTop: ESP.sm },
   nomeDeHoje: { ...TIPO.corpo, color: COR.texto, fontWeight: '600', marginTop: 2 },
   legendaDeHoje: { ...TIPO.legenda, color: COR.textoMedio },
+  seloDeHoje: { position: 'absolute', left: ESP.sm, top: ESP.sm, paddingHorizontal: 7, paddingVertical: 3, borderRadius: RAIO.ctrl,
+    backgroundColor: 'rgba(207,216,255,0.95)' },
+  seloDeHojeTexto: { fontFamily: FONT.body, fontSize: 10, fontWeight: '700', letterSpacing: 0.6, color: '#06101F' },
 });

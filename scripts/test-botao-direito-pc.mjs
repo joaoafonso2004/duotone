@@ -62,12 +62,13 @@ caso('nos álbuns e nas playlists da pesquisa', () => {
 });
 
 console.log('\numa mistura e as Liked Songs');
-caso('as cinco prateleiras de misturas da Home', () => {
+caso('as três secções de misturas da Home (Radio, Your mixes e Decades, 10/12)', () => {
   assert.match(home, /const comMenuDaMistura = \(m: \{ id: string \}, e: any\) => setMenuDaMist\(\{ id: m\.id, ponto: pontoDoEvento\(e\) \}\);/);
-  assert.equal(home.match(/aoMenu=\{comMenuDaMistura\}/g)?.length, 5);
-  // O cartão de uma mistura (30/10) tem o menu do botão direito; a prateleira passa-lhe o `aoMenu`.
-  const prateleira = ui.slice(ui.indexOf('function CartaoDeMistura('));
-  assert.match(prateleira, /onContextMenu=\{\(\(e: any\) => \{ if \(!aoMenu\) return; e\.preventDefault\(\); aoMenu\(m, e\); \}\) as any\}/);
+  assert.equal(home.match(/aoMenu=\{comMenuDaMistura\}/g)?.length, 3);
+  // O cartão de uma mistura tem o menu do botão direito; a secção passa-lhe o `aoMenu`.
+  const seccoes = readFileSync('src/desktop/SeccoesDaHome.web.tsx', 'utf8').replace(/\r\n/g, '\n');
+  const cartao = seccoes.slice(seccoes.indexOf('export function MisturasDaHome('));
+  assert.match(cartao, /onContextMenu=\{\(\(e: any\) => \{ if \(!aoMenu\) return; e\.preventDefault\(\); aoMenu\(m, e\); \}\) as any\}/);
 });
 caso('baralhar é o playShuffled (Fisher-Yates), e guardar cria a playlist com as faixas de hoje', () => {
   assert.match(home, /else if \(acao === 'baralhar'\) await leitor\.playShuffled\(m\.faixas, leitor\.shuffleInteligente, origem\);/);
@@ -93,7 +94,9 @@ caso('na capa do Now Playing, o menu curto do leitor', () => {
 console.log('\nas regras');
 caso('o cartão com o menu aberto fica levantado, como no hover', () => {
   assert.match(casca, /\[data-dt~="cartao"\]\[data-dt~="com-menu"\]\{\n\s+transform: translateY\(-3px\); filter: brightness\(1\.08\); \}/);
-  assert.ok((home.match(/'com-menu'/g)?.length ?? 0) >= 1 && /'com-menu'/.test(ui));
+  // As misturas da Home (10/12) estão em SeccoesDaHome.web.tsx: o cartão escolhido leva a marca.
+  const seccoes = readFileSync('src/desktop/SeccoesDaHome.web.tsx', 'utf8').replace(/\r\n/g, '\n');
+  assert.ok((home.match(/'com-menu'/g)?.length ?? 0) >= 1 && /marcar\('cartao', escolhido === m\.id \? 'com-menu' : ''\)/.test(seccoes));
 });
 caso('do teclado (Shift+F10) o menu abre junto do que tem o foco', () => {
   assert.match(menu, /if \(x === 0 && y === 0\) \{\n\s+const r = n\?\.target\?\.getBoundingClientRect\?\.\(\);/);

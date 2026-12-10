@@ -11,7 +11,6 @@ import { LIMIAR_ARRASTO_PX } from '../lib/reorder';
 import { BrilhoInteligente, EstrelaInteligente } from '../components/BrilhoInteligente';
 import { usePlayer } from '../state/player';
 import { useDescarregadaDeProposito } from '../lib/descarregarFaixa';
-import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
 import { useSaved } from '../state/saved';
 import { ouvirRefrao, temRefrao, useRefrao } from '../state/refrao';
 import { comecarArrasto, refDoAlvo, type Alvo, type ArrastoAtivo } from './Arrastar.web';
@@ -24,7 +23,6 @@ import { flutuante, RAIO_FLUTUANTE, COR, ESP, ESTADO, FONT, LINHA_LISTA, RAIO, T
 import { isShowTrackDurationSync } from '../lib/prefs';
 import { capaComBarras, molduraSemBarras } from '../lib/modoLimpo';
 import { pertoDoFim } from '../lib/grelhaQueCresce';
-import { numeroDaDecada } from '../lib/decadas';
 import {
   ALTURA_VISIVEL_ESTIMADA, alturaDasLinhas, janelaComALinha, janelaDaTabela, mesmaJanela, scrollParaVer, topoDaLinha, type Janela,
 } from '../lib/janelaDaTabela';
@@ -415,7 +413,7 @@ function paragensDaPrateleira(el: HTMLElement): number[] {
 const pertoDe = (lista: number[], x: number) => lista.reduce((a, p) => (Math.abs(p - x) < Math.abs(a - x) ? p : a), lista[0]);
 const rolarSuave = () => typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 
-function useCarrossel() {
+export function useCarrossel() {
   const ref = useRef<any>(null);
   // A lista entra pelo `ref` de chamada, e nao por um `useRef` lido no
   // arranque (1/10). As prateleiras que dependem da rede (Daily mix, Rare finds,
@@ -530,7 +528,7 @@ function useCarrossel() {
   return { ref: ligar, podeEsquerda, podeDireita, deslizar, arrastou };
 }
 
-function SetaDaPrateleira({ sentido, activa, aoCarregar }: {
+export function SetaDaPrateleira({ sentido, activa, aoCarregar }: {
   sentido: 1 | -1; activa: boolean; aoCarregar: () => void;
 }) {
   return <P
@@ -627,36 +625,6 @@ export function PlayDoCartao({ aoTocar, rotulo, lado = 'direita', tamanho = 36 }
     onPress={(e: any) => { e?.stopPropagation?.(); aoTocar(); }}>{icone}</P>;
 }
 
-/**
- * O cartão de uma mistura (30/10, "Your styles" e as outras da maquete): um cartão de
- * cor, com o nome grande, três capas em círculos que se sobrepõem e o play que sobe. A cor é
- * a da primeira capa dele (`useCorDoAmbiente`, a mesma do iPhone: lê-se uma vez e fica
- * em memória). Abrir é o clique no cartão; tocar é o play.
- */
-function CartaoDeMistura({ m, escolhido, arrastou, aoAbrir, aoMenu, aoTocar, decada = false }: {
-  /** Uma década (30/10): o nome é um número grande só em contorno, que se enche com o rato. */
-  decada?: boolean;
-  m: { id: string; nome: string; faixas: Track[] }; escolhido: boolean; arrastou: { current: boolean };
-  aoAbrir: (m: { id: string; nome: string }) => void; aoMenu?: (m: { id: string; nome: string }, e: any) => void; aoTocar?: (m: { id: string; nome: string; faixas: Track[] }) => void;
-}) {
-  const cor = useCorDoAmbiente(m.faixas[0]?.artworkUrl ?? null) ?? '#3a3a46';
-  const capas = m.faixas.map((t) => t.artworkUrl).filter((u, i, l): u is string => !!u && l.indexOf(u) === i).slice(0, 3);
-  return <P {...marcar('cartao', ...(escolhido ? ['com-menu'] : []))}
-    onPress={() => { if (arrastou.current) return; aoAbrir(m); }}
-    onContextMenu={((e: any) => { if (!aoMenu) return; e.preventDefault(); aoMenu(m, e); }) as any}
-    style={({ hovered, pressed }: any) => [ui.cartaoDeMistura,
-      { backgroundImage: `linear-gradient(135deg, color-mix(in oklab, ${cor} 58%, #060608), color-mix(in oklab, ${cor} 14%, #060608))` } as any,
-      hovered && ui.shelfCardHover, pressed && ui.pressed]}>
-    <Text style={ui.misturaEtiqueta}>MIX · {m.faixas.length} {m.faixas.length === 1 ? 'SONG' : 'SONGS'}</Text>
-    <Text numberOfLines={decada ? 1 : 2} {...(decada ? marcar('decada-nome') : {})} style={decada ? ui.misturaDecada : ui.misturaNome}>{decada ? numeroDaDecada(m.nome) : m.nome}</Text>
-    <View style={{ flex: 1 }} />
-    <View style={ui.misturaPilha}>
-      {capas.map((u, i) => <Image key={u} source={{ uri: u }} style={[ui.misturaCirculo, i > 0 && { marginLeft: -14 }]} resizeMode="cover" />)}
-    </View>
-    {aoTocar ? <PlayDoCartao aoTocar={() => aoTocar(m)} rotulo={`Play ${m.nome}`} /> : null}
-  </P>;
-}
-
 /** O lado mínimo de uma capa na grelha; o real estica para a linha acabar na borda. */
 const CAPA_MINIMA_DA_GRELHA = 150;
 
@@ -665,7 +633,7 @@ export function Shelf(props: React.ComponentProps<typeof ShelfDentro>) {
   return <Revelar aberto={props.tracks.length > 0}>{() => <ShelfDentro {...props} />}</Revelar>;
 }
 
-function ShelfDentro({ titulo, nota, tracks, onPlay, onMore, selo, contexto, grelha, capa, lado: ladoDoCarrossel = 148, numeros = false }: {
+function ShelfDentro({ titulo, nota, tracks, onPlay, onMore, selo, contexto, grelha, capa, lado: ladoDoCarrossel = 148, numeros = false, porque, cabecalho }: {
   titulo: string; nota?: string; tracks: Track[];
   onPlay: (track: Track, fila: Track[], discoveryContext?: DiscoveryContext, origem?: OrigemDaFila) => void; onMore?: (track: Track, discoveryContext?: DiscoveryContext, origem?: { de?: OrigemDaFila }) => void;
   /** Uma etiqueta por cima de cada capa ("New to you"). Só onde é uma promessa cumprida. */
@@ -696,6 +664,10 @@ function ShelfDentro({ titulo, nota, tracks, onPlay, onMore, selo, contexto, gre
    * só em contorno, encostado à capa.
    */
   numeros?: boolean;
+  /** S1 (10/12, a Home com vida): uma linha por cima do título de cada capa a dizer porque está ali ("Loved by Rita"). */
+  porque?: (track: Track) => string | null;
+  /** Um título desenhado (o "More like" com a cara do artista) no lugar do texto. */
+  cabecalho?: ReactNode;
 }) {
   const { ref, podeEsquerda, podeDireita, deslizar, arrastou } = useCarrossel();
   const [larguraDaGrelha, setLarguraDaGrelha] = useState(0);
@@ -738,8 +710,10 @@ function ShelfDentro({ titulo, nota, tracks, onPlay, onMore, selo, contexto, gre
   }
   return <View {...marcar('bloco')} style={{ marginBottom: ESP.xxl }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESP.md, marginBottom: ESP.md }}>
-      <Text style={ui.shelfTitle}>{titulo}</Text>
-      {nota ? <Text style={ui.shelfNota}>{nota}</Text> : null}
+      {cabecalho ?? <>
+        <Text style={ui.shelfTitle}>{titulo}</Text>
+        {nota ? <Text style={ui.shelfNota}>{nota}</Text> : null}
+      </>}
       {/* As setas ficam ao pe do titulo e nao sobrepostas aos cartoes: por cima
           tapavam capas, e so aparecerem a passagem do rato e precisamente o que
           torna um carrossel dificil de descobrir. Ficam SEMPRE visiveis quando
@@ -773,7 +747,8 @@ function ShelfDentro({ titulo, nota, tracks, onPlay, onMore, selo, contexto, gre
             <BotaoDoRefrao track={t} />
             <PlayDoCartao lado="esquerda" />
           </View>
-          <Text numberOfLines={1} style={ui.shelfCardTitle}>{tituloDaFaixa(t)}</Text>
+          {porque ? <Text numberOfLines={1} style={ui.shelfCardPorque}>{porque(t) ?? ' '}</Text> : null}
+          <Text numberOfLines={1} style={[ui.shelfCardTitle, porque ? { marginTop: 1 } : null]}>{tituloDaFaixa(t)}</Text>
           <Text numberOfLines={1} style={ui.shelfCardArtista}>{displayArtist(t)}</Text>
         </P>
         </View>
@@ -832,63 +807,6 @@ function ShelfDeLancamentosDentro({ titulo, nota, itens, onOpen, onMenu }: {
           <Text numberOfLines={1} style={ui.shelfCardTitle}>{it.titulo}</Text>
           <Text numberOfLines={1} style={ui.shelfCardArtista}>{it.legenda}</Text>
         </P>
-      ))}
-    </ScrollView>
-  </View>;
-}
-
-/**
- * Uma prateleira de MISTURAS -- estilos, radios, decadas, playlists.
- *
- * O mesmo carrossel da `Shelf` aqui em cima, com as mesmas setas e o mesmo
- * arrasto: o que muda e o cartao. Uma mistura nao tem capa propria, por isso
- * leva o mosaico de quatro que o telemovel ja usa (ver o `renderPrateleiraDeMisturas`
- * no `SearchScreen`) -- uma capa so seria a de uma musica a fingir que
- * representa vinte e cinco.
- *
- * O clique ABRE, nao toca. Uma mistura e uma lista, e uma lista abre-se; o
- * `onPlay` fica para quem quiser tocar a coisa inteira a partir de dentro.
- */
-/** Chega com a rede ou sai vazia a abrir e fechar o lugar, e o resto da página desliza (8/12, `Revelar`). */
-export function PrateleiraDeMisturas(props: React.ComponentProps<typeof PrateleiraDeMisturasDentro>) {
-  return <Revelar aberto={props.misturas.length > 0}>{() => <PrateleiraDeMisturasDentro {...props} />}</Revelar>;
-}
-
-function PrateleiraDeMisturasDentro({ titulo, nota, misturas, aoAbrir, aoMenu, aoTocar, escolhido, variante }: {
-  titulo: string; nota?: string;
-  misturas: readonly { id: string; nome: string; faixas: Track[] }[];
-  aoAbrir: (mistura: { id: string; nome: string }) => void;
-  /** O botão direito num cartão (24/10): o menu de uma mistura. */
-  aoMenu?: (mistura: { id: string; nome: string }, e: any) => void;
-  /** `decada`: os nomes são números grandes em contorno (30/10). */
-  variante?: 'decada';
-  /** O play do cartão (30/10): toca a mistura. Sem ele, o cartão só abre. */
-  aoTocar?: (mistura: { id: string; nome: string; faixas: Track[] }) => void;
-  /** O id com o menu aberto: o cartão fica levantado. */
-  escolhido?: string | null;
-}) {
-  const { ref, podeEsquerda, podeDireita, deslizar, arrastou } = useCarrossel();
-  if (!misturas.length) return null;
-  const rola = podeEsquerda || podeDireita;
-  return <View {...marcar('bloco')} style={{ marginBottom: ESP.xxl }}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: ESP.md, marginBottom: ESP.md }}>
-      <Text style={ui.shelfTitle}>{titulo}</Text>
-      {nota ? <Text style={ui.shelfNota}>{nota}</Text> : null}
-      <View style={{ flex: 1 }} />
-      {rola ? (
-        <View style={{ flexDirection: 'row', gap: ESP.sm }}>
-          <SetaDaPrateleira sentido={-1} activa={podeEsquerda} aoCarregar={() => deslizar(-1)} />
-          <SetaDaPrateleira sentido={1} activa={podeDireita} aoCarregar={() => deslizar(1)} />
-        </View>
-      ) : null}
-    </View>
-    <ScrollView
-      ref={ref}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: ESP.lg, paddingRight: ESP.xxxl }}>
-      {misturas.map((m) => (
-        <CartaoDeMistura key={m.id} decada={variante === 'decada'} m={m} escolhido={escolhido === m.id} arrastou={arrastou} aoAbrir={aoAbrir} aoMenu={aoMenu} aoTocar={aoTocar} />
       ))}
     </ScrollView>
   </View>;
@@ -1901,12 +1819,6 @@ export const ui = StyleSheet.create({
   lugarDoTop: { flexDirection: 'row', alignItems: 'flex-start' },
   numeroDoTop: { fontFamily: FONT.display, fontSize: 110, lineHeight: 110, fontWeight: '900', letterSpacing: -8, color: 'transparent',
     WebkitTextStroke: '1.5px rgba(233,234,238,.55)', marginRight: -14, marginTop: 52, zIndex: 0, userSelect: 'none' } as any,
-  cartaoDeMistura: { width: 232, height: 148, borderRadius: RAIO.superficie, padding: ESP.lg, borderWidth: 1, borderColor: COR.linhaSuave, overflow: 'hidden', backgroundColor: COR.elevado },
-  misturaEtiqueta: { ...TIPO.micro, color: 'rgba(233,234,238,.62)' },
-  misturaNome: { fontFamily: FONT.display, fontSize: 22, fontWeight: '800' as any, letterSpacing: -0.6, color: COR.texto, marginTop: ESP.xs, lineHeight: 24 },
-  misturaDecada: { fontFamily: FONT.display, fontSize: 44, fontWeight: '900' as any, letterSpacing: -1.5, color: 'transparent', WebkitTextStroke: '1.2px rgba(233,234,238,.55)', lineHeight: 46, marginTop: ESP.xs } as any,
-  misturaPilha: { flexDirection: 'row', alignItems: 'center' },
-  misturaCirculo: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: 'rgba(11,11,13,.85)', backgroundColor: COR.elevado },
   // Antes era `opacity: .82`: passar o rato APAGAVA a capa. Agora aproxima-se
   // e acende, que é o que um cartão faz quando responde.
   shelfCardHover: { transform: [{ translateY: -3 }], filter: 'brightness(1.08)' } as any,
@@ -1957,6 +1869,7 @@ export const ui = StyleSheet.create({
   mosaicoCelula: { width: '50%', height: '50%' },
   shelfCardTitle: { ...TIPO.corpo, color: COR.texto, fontWeight: '500' as any, marginTop: ESP.sm },
   shelfCardArtista: { ...TIPO.legenda, color: COR.textoMedio },
+  shelfCardPorque: { ...TIPO.micro, color: COR.textoFraco, marginTop: ESP.sm },
 
   toast: { position: 'absolute', right: ESP.xl, bottom: 110, zIndex: 110, minHeight: 42, paddingHorizontal: ESP.lg, flexDirection: 'row', alignItems: 'center', gap: ESP.sm, ...flutuante(RAIO_FLUTUANTE.aviso), overflow: 'hidden' } as any,
   toastText: { ...TIPO.legenda, color: COR.texto },

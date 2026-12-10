@@ -122,7 +122,12 @@ caso('as prateleiras abrem e fecham o lugar (o Revelar por fora)', () => {
   const ui = ler('src/desktop/ui.web.tsx');
   assert.match(ui, /export function Shelf\(props: React\.ComponentProps<typeof ShelfDentro>\) \{\n\s+return <Revelar aberto=\{props\.tracks\.length > 0\}>/);
   assert.match(ui, /export function ShelfDeLancamentos\(props: React\.ComponentProps<typeof ShelfDeLancamentosDentro>\) \{\n\s+return <Revelar aberto=\{props\.itens\.length > 0\}>/);
-  assert.match(ui, /export function PrateleiraDeMisturas\(props: React\.ComponentProps<typeof PrateleiraDeMisturasDentro>\) \{\n\s+return <Revelar aberto=\{props\.misturas\.length > 0\}>/);
+  // As secções da Home com vida (10/12): cada uma abre o lugar quando chega.
+  const seccoes = ler('src/desktop/SeccoesDaHome.web.tsx');
+  assert.match(seccoes, /return <Revelar aberto=\{misturas\.length > 0\}>/);
+  assert.match(seccoes, /return <Revelar aberto=\{faixas\.length > 0\}>/);
+  assert.match(seccoes, /return <Revelar aberto=\{albuns\.length >= 2\}>/);
+  assert.match(seccoes, /return <Revelar aberto=\{artistas\.length >= 4\}>/);
 });
 caso('o Made for you today, o Jump back in, as sugestões e a importação', () => {
   assert.match(ler('src/desktop/PalcoDaHome.web.tsx'), /return <Revelar aberto=\{cartoes\.length > 0\}>/);

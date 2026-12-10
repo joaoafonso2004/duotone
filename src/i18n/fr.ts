@@ -1748,7 +1748,6 @@ export const FR: Readonly<Record<string, string>> = {
   "Show artwork": "Afficher la pochette",
   "Show covers on shelves and grids in two tones until you hover them or keep the song.": "Affiche les pochettes des étagères et grilles en deux tons jusqu'au survol ou à l'enregistrement du titre.",
   "Show fewer playlists": "Afficher moins de playlists",
-  "Show fewer shelves": "Afficher moins d'étagères",
   "Show less": "Afficher moins",
   "Show lyrics": "Afficher les paroles",
   "Show more": "Afficher plus",
