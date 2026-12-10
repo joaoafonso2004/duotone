@@ -105,7 +105,8 @@ caso('as que nunca ouviste: uma lista do dia no aparelho, poucas pesquisas, e s�
   assert.doesNotMatch(r.match(/export const ORDEM_DAS_PRATELEIRAS = \[[\s\S]*?\] as const;/)![0], /dosTeus/, 'não é uma prateleira da Home');
   for (const f of ['src/screens/DescobrirScreen.tsx', 'src/desktop/paginas/DescobrirPage.web.tsx']) {
     const ecra = ler(f);
-    assert.match(ecra, /dosTeus: fonteDaSessao\(dosTeus, vistas, SEMENTE_DA_SESSAO \+ 3\)/, f);
+    // O PC junta lotes com outra semente a cada fim (10/12, o For you sem fim).
+    assert.match(ecra, /dosTeus: fonteDaSessao\(dosTeus, vistas, (?:SEMENTE_DA_SESSAO|semente) \+ 3\)/, f);
     assert.match(ecra, /dosTeus: 'headset'/, f);
   }
   assert.match(ler('src/i18n/fr.ts'), /"Not heard yet · from your artists": "Pas encore écoutée · de vos artistes",/);

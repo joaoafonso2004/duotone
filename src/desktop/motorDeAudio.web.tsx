@@ -119,41 +119,63 @@ export async function aquecerOMotor(): Promise<void> {
 const RATO_PARADO_MS = 250;
 const RESOLUCOES_DO_RATO_POR_MINUTO = 4;
 let ratoLigado = false;
+/** As resoluções antes do clique no último minuto (o rato e o Discover contam juntos). */
+const feitasAntesDoClique: number[] = [];
+const vistasAntesDoClique = new Set<string>();
+
+/**
+ * Resolve e adianta o 1.º bocado de uma música antes do clique, dentro do teto por
+ * minuto e uma vez por sessão. `porque` vai para o registo da casca.
+ */
+function adiantarAntesDoClique(id: string, porque: string): void {
+  if (vistasAntesDoClique.has(id) || id === usePlayer.getState().current?.sourceId || document.hidden) return;
+  const agora = Date.now();
+  while (feitasAntesDoClique.length && agora - feitasAntesDoClique[0] > 60_000) feitasAntesDoClique.shift();
+  if (feitasAntesDoClique.length >= RESOLUCOES_DO_RATO_POR_MINUTO) return;
+  vistasAntesDoClique.add(id);
+  if (vistasAntesDoClique.size > 300) vistasAntesDoClique.delete(vistasAntesDoClique.values().next().value as string);
+  void (async () => {
+    try { if (await ponte()?.audioNaCache?.(id)) return; } catch { /* sem casca: resolve na mesma */ }
+    feitasAntesDoClique.push(Date.now());
+    const t0 = performance.now();
+    const s = await resolveYouTubeStream(id, 'high', false, 'opus');
+    registarNaCasca(`motor: ${id} resolvido ${porque} em ${Math.round(performance.now() - t0)} ms`);
+    // E o 1.º bocado (256 KB) já para a memória da casca: o clique não espera
+    // pelo googlevideo (21/11: até 980 ms só em cabeçalhos). Regista-se como o
+    // clique registaria, para a renovação saber o ficheiro.
+    if (s.isHls || !s.contentLength) return;
+    const mime = s.formato === 'opus' ? 'audio/webm; codecs="opus"' : 'audio/mp4; codecs="mp4a.40.2"';
+    registados.set(id, { tamanho: s.contentLength, mime, formato: s.formato === 'opus' ? 'opus' : 'aac' });
+    await ponte()?.adiantarAudio?.(id, s.url, s.contentLength, mime);
+  })().catch(() => { /* o clique resolve como sempre */ });
+}
+
+/**
+ * A carta à frente no Discover (10/12, o João: o Play song demorava 5 a 6 s). A
+ * pré-escuta é do leitor do refrão, e o motor começava do zero ao clicar: resolver e o
+ * 1.º bocado. Com a carta parada à frente, adianta-se como o rato parado faz, no mesmo
+ * teto por minuto (rodar o feed depressa não pede nada).
+ */
+export function adiantarACartaDoDiscover(id: string): void {
+  if (!haMotorSoDeAudio() || typeof document === 'undefined') return;
+  adiantarAntesDoClique(id, 'com a carta do Discover à frente');
+}
+
 function ligarResolverComORato(): void {
   if (ratoLigado || typeof document === 'undefined') return;
   ratoLigado = true;
   let alvo: string | null = null;
   let temporizador: ReturnType<typeof setTimeout> | undefined;
-  const feitas: number[] = [];
-  const vistos = new Set<string>();
   document.addEventListener('pointerover', (ev) => {
     const el = (ev.target as Element | null)?.closest?.('[data-yt]');
     const id = el?.getAttribute('data-yt') ?? null;
     if (id === alvo) return;
     alvo = id;
     clearTimeout(temporizador);
-    if (!id || vistos.has(id) || id === usePlayer.getState().current?.sourceId) return;
+    if (!id || vistasAntesDoClique.has(id) || id === usePlayer.getState().current?.sourceId) return;
     temporizador = setTimeout(() => {
-      if (alvo !== id || document.hidden) return;
-      const agora = Date.now();
-      while (feitas.length && agora - feitas[0] > 60_000) feitas.shift();
-      if (feitas.length >= RESOLUCOES_DO_RATO_POR_MINUTO) return;
-      vistos.add(id);
-      if (vistos.size > 300) vistos.delete(vistos.values().next().value as string);
-      void (async () => {
-        try { if (await ponte()?.audioNaCache?.(id)) return; } catch { /* sem casca: resolve na mesma */ }
-        feitas.push(Date.now());
-        const t0 = performance.now();
-        const s = await resolveYouTubeStream(id, 'high', false, 'opus');
-        registarNaCasca(`motor: ${id} resolvido com o rato parado em ${Math.round(performance.now() - t0)} ms`);
-        // E o 1.º bocado (256 KB) já para a memória da casca: o clique não espera
-        // pelo googlevideo (21/11: até 980 ms só em cabeçalhos). Regista-se como o
-        // clique registaria, para a renovação saber o ficheiro.
-        if (s.isHls || !s.contentLength) return;
-        const mime = s.formato === 'opus' ? 'audio/webm; codecs="opus"' : 'audio/mp4; codecs="mp4a.40.2"';
-        registados.set(id, { tamanho: s.contentLength, mime, formato: s.formato === 'opus' ? 'opus' : 'aac' });
-        await ponte()?.adiantarAudio?.(id, s.url, s.contentLength, mime);
-      })().catch(() => { /* o clique resolve como sempre */ });
+      if (alvo !== id) return;
+      adiantarAntesDoClique(id, 'com o rato parado');
     }, RATO_PARADO_MS);
   }, { passive: true });
 }

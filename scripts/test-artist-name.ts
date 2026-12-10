@@ -556,5 +556,20 @@ console.log('\no artista e o título no sítio certo');
   eq('e mostra-se assim', displayArtist(f('Warriors', 'League of Legends and 3 more'), aprenderVocabulario([])), 'League of Legends');
 }
 
+// 10/12, o Discover do PC: a carta dizia "Future, Metro Boomin, Travis Scott, Playboi
+// Carti - Type Shit" com "Metro Boomin" por baixo. O canal é dele, e ele vem no meio da lista.
+{
+  console.log('\n— ele no meio da lista do título —');
+  const voc = aprenderVocabulario([{ source: 'youtube', title: 'Superhero', artist: 'Metro Boomin - Topic' }]);
+  const t = { source: 'youtube', sourceId: 'typeShit01', title: 'Future, Metro Boomin, Travis Scott, Playboi Carti - Type Shit', artist: 'Metro Boomin - Topic' };
+  eq('o artista é o do canal', displayArtist(t, voc), 'Metro Boomin');
+  eq('o nome perde a lista', tituloDaFaixa(t, voc), 'Type Shit');
+  eq('e a linha leva-os todos, ele à frente', artistasDaFaixa(t, voc).join(' | '), 'Metro Boomin | Future | Travis Scott | Playboi Carti');
+  eq('o do VEVO também', tituloDaFaixa({ ...t, sourceId: 'typeShit02', artist: 'MetroBoominVEVO' }, voc), 'Type Shit');
+  // O que não muda: um lado que não é uma lista, nem uma lista sem ele.
+  eq('uma lista sem ele fica', tituloDaFaixa({ ...t, sourceId: 'typeShit03', title: 'Future, Travis Scott - Type Shit' }, voc), 'Future, Travis Scott - Type Shit');
+  eq('com o primeiro, como antes', tituloDaFaixa({ ...t, sourceId: 'typeShit04', artist: 'Future' }, voc), 'Type Shit');
+}
+
 console.log(mau === 0 ? '\n  Todos os casos passaram.\n' : `\n  ${mau} caso(s) a falhar.\n`);
 process.exit(mau === 0 ? 0 : 1);

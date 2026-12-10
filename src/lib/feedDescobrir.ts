@@ -354,6 +354,33 @@ export function naoVistasPrimeiro<C>(
   return [...porVer, ...ja];
 }
 
+/**
+ * O For you do PC não acaba (10/12, o João sobre o "7 of 40": "não é suposto ter
+ * limite, muito menos o user saber"). A esta distância do fim, junta-se outro lote.
+ */
+export const CARTAS_ANTES_DO_FIM = 3;
+/** Com menos do que isto por ver no lote seguinte, vai-se buscar descobertas novas (o pedido do refresh). */
+export const POUCAS_POR_VER_NO_FIM = 10;
+
+/**
+ * As cartas de um lote novo que entram no fim do feed: nenhuma que esteja entre as
+ * últimas do feed (as que se viram há pouco), e nenhuma repetida no próprio lote. O lote
+ * traz as que ainda não se viram primeiro (`fonteDaSessao`); quando já se viu tudo, as
+ * vistas há mais tempo voltam, e o feed continua. A janela encolhe com o lote, para uma
+ * conta com poucas descobertas não ficar sem nada.
+ */
+export function continuarOFeed(atuais: readonly CartaDoFeed[], lote: readonly CartaDoFeed[]): CartaDoFeed[] {
+  const janela = Math.min(MAX_CARTAS, Math.floor(lote.length * 0.6));
+  const recentes = new Set(atuais.slice(Math.max(0, atuais.length - janela)).map((c) => c.chave));
+  const fora: CartaDoFeed[] = [];
+  for (const c of lote) {
+    if (recentes.has(c.chave)) continue;
+    recentes.add(c.chave);
+    fora.push(c);
+  }
+  return fora;
+}
+
 /** A chave de uma carta que é uma faixa (a de `daFaixa`). */
 export const chaveDaCartaDaFaixa = (t: Pick<Track, 'source' | 'sourceId'>): string => `${t.source}:${t.sourceId}`;
 

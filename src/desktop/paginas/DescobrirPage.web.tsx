@@ -13,11 +13,12 @@ import { avisarErro, avisarFeito, avisarInfo } from '../../lib/avisoDeRemocao';
 import { capaQuadradaGrande } from '../../lib/capaGrande';
 import { contextoDaPrateleira } from '../../lib/contextoDaDescoberta';
 import {
-  acaoDoDiscover, ASSENTAR_NO_PC_MS, ESPERA_DA_CARTA_MS, ladoDaCapa, letraDoNome, passoDaRoda, RODA_MS, VEU_DO_DISCOVER,
+  acaoDoDiscover, ADIANTAR_A_CARTA_MS, ASSENTAR_NO_PC_MS, CENA_DO_DISCOVER, ESPERA_DA_CARTA_MS, ladoDaCapa, LARGURA_DO_TEXTO, letraDoNome, passoDaRoda, RODA_MS, VEU_DO_DISCOVER,
 } from '../../lib/discoverNoPc';
 import { deveGuardar, duploToque, JANELA_DO_DUPLO_TOQUE_MS } from '../../lib/duploToque';
 import {
-  ABAS_DO_FEED, acabouPorSi, cartasDoNovo, cartasDosAmigos, cartasParaTi, faixaDaCarta, fonteDaSessao, naoVistasPrimeiro, partesDoTitulo,
+  ABAS_DO_FEED, acabouPorSi, CARTAS_ANTES_DO_FIM, cartasDoNovo, cartasDosAmigos, cartasParaTi, continuarOFeed, faixaDaCarta, fonteDaSessao,
+  naoVistasPrimeiro, partesDoTitulo, POUCAS_POR_VER_NO_FIM,
   posicaoDoRefraoMs, textoDaContagem, tituloDoCartao, type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
 } from '../../lib/feedDescobrir';
 import { SEMENTE_DA_SESSAO } from '../../lib/sessao';
@@ -41,9 +42,9 @@ import { useSocial } from '../../state/social';
 import type { Track } from '../../types';
 import { CaixaDaCapa } from '../CaixaDaCapa.web';
 import { useCapaMetal } from '../CapaMetal3D.web';
-import { estilos as estilosDasFichas, FichaDoPc } from '../FichasDaBiblioteca.web';
 import type { CommonPageProps } from '../rotas';
 import { LetraDoDiscover } from './LetraDoDiscover.web';
+import { adiantarACartaDoDiscover } from '../motorDeAudio.web';
 import { SalaDoPalco } from '../SalaDoPalco.web';
 import { COR, ESP, FONT, RAIO } from '../tokens.web';
 import { Button, capaDaFaixa, comDica, Empty, IconButton, marcar } from '../ui.web';
@@ -202,24 +203,28 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
   const vistas = vistasDoDescobrir();
   const vistasLidas = useVistasDoDescobrir((s) => s.lidas);
   const [revisao, setRevisao] = useState(0);
+  /** Um lote do For you, com as fontes baralhadas por esta semente e as que não se viram à frente. */
+  const loteParaTi = (semente: number): CartaDoFeed[] => {
+    const guardadas = useSaved.getState().keys;
+    return cartasParaTi({
+      descobrir: fonteDaSessao(descobrir, vistas, semente),
+      amigos: fonteDaSessao(dosAmigos, vistas, semente + 1),
+      raros: fonteDaSessao(raros, vistas, semente + 2),
+      dosTeus: fonteDaSessao(dosTeus, vistas, semente + 3),
+    }, NOMES, {
+      generoDe: generoDaFaixa,
+      artistaDe: (t) => chaveDeArtista(artistaPrincipal(displayArtist(t))),
+      guardada: (t) => guardadas.has(savedKey(t)),
+    });
+  };
   const cartas = useMemo(() => {
     void revisao;
     const ja = fixas.get(aba);
     if (ja?.length) return ja;
     let novas: CartaDoFeed[];
     const guardadas = useSaved.getState().keys;
-    if (aba === 'paraTi') {
-      novas = cartasParaTi({
-        descobrir: fonteDaSessao(descobrir, vistas, SEMENTE_DA_SESSAO),
-        amigos: fonteDaSessao(dosAmigos, vistas, SEMENTE_DA_SESSAO + 1),
-        raros: fonteDaSessao(raros, vistas, SEMENTE_DA_SESSAO + 2),
-        dosTeus: fonteDaSessao(dosTeus, vistas, SEMENTE_DA_SESSAO + 3),
-      }, NOMES, {
-        generoDe: generoDaFaixa,
-        artistaDe: (t) => chaveDeArtista(artistaPrincipal(displayArtist(t))),
-        guardada: (t) => guardadas.has(savedKey(t)),
-      });
-    } else if (aba === 'novo') novas = cartasDoNovo(lancamentos);
+    if (aba === 'paraTi') novas = loteParaTi(SEMENTE_DA_SESSAO);
+    else if (aba === 'novo') novas = cartasDoNovo(lancamentos);
     else {
       const aOuvir: MusicaDeAmigo[] = [];
       for (const a of aceites) {
@@ -239,6 +244,27 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
     return novas;
   }, [aba, descobrir, raros, dosAmigos, dosTeus, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas, vistas, vistasLidas, focado]);
   const n = cartas.length;
+
+  // O For you não acaba (10/12, o João: "não é suposto ter limite, muito menos o user
+  // saber"): perto do fim junta-se outro lote, com as que ainda não se viram primeiro e,
+  // quando já se viu tudo, as vistas há mais tempo. Com poucas por ver, vai buscar
+  // descobertas novas (o mesmo pedido do refresh, uma vez por fim); quando chegam, o
+  // efeito volta a correr pelo `descobrir`.
+  const pediuNoFim = useRef(-1);
+  useEffect(() => {
+    if (aba !== 'paraTi' || !focado || n === 0 || indice < n - CARTAS_ANTES_DO_FIM) return;
+    const atuais = fixas.get('paraTi');
+    if (!atuais?.length) return;
+    const mais = continuarOFeed(atuais, loteParaTi(SEMENTE_DA_SESSAO + atuais.length));
+    if (mais.filter((c) => !vistas.has(c.chave)).length < POUCAS_POR_VER_NO_FIM && pediuNoFim.current !== atuais.length) {
+      pediuNoFim.current = atuais.length;
+      void refrescarDescobertas(vistas).catch(() => {});
+    }
+    if (!mais.length) return;
+    fixas.set('paraTi', [...atuais, ...mais]);
+    setRevisao((r) => r + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aba, focado, n, indice, descobrir, raros, dosAmigos, dosTeus]);
 
   // As recentes dos amigos: só com a aba Friends à frente (e parada).
   useEffect(() => {
@@ -313,6 +339,13 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
     if (f && f.sourceId === doFeed.current) pararRefrao();
     prepararRefrao(null);
   }, []);
+  // O Play song sem esperar (10/12, demorava 5 a 6 s): parada à frente, o motor já
+  // resolve a carta e adianta o 1.º bocado (no teto por minuto do rato parado).
+  useEffect(() => {
+    if (!assente || !faixa || faixa.source !== 'youtube') return;
+    const t = setTimeout(() => adiantarACartaDoDiscover(faixa.sourceId), ADIANTAR_A_CARTA_MS);
+    return () => clearTimeout(t);
+  }, [assente, faixa]);
   // A seguinte preparada (o ponto do refrão já sabido), depois de a da frente soar.
   const somAFrente = useRefrao((s) => !!faixa && s.faixa?.sourceId === faixa.sourceId && s.ate != null);
   const podePreparar = assente && (somAFrente || calada || !faixa || !temRefrao(faixa));
@@ -473,23 +506,19 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
   return (
     <View style={estilos.raiz}>
       {salaNaPagina ? <SalaDoPalco onde="pagina" /> : null}
+      {/* O topo 1 · Separadores (10/12): as abas em texto com o risco de aço por baixo da
+          escolhida, e o refresh discreto à direita. As teclas saíram (estão nas dicas). */}
       <View style={estilos.topo}>
-        <View style={estilosDasFichas.fichas}>
-          {ABAS_DO_FEED.map((a) => <FichaDoPc key={a.id} on={a.id === aba} rotulo={a.rotulo} aoPremir={() => escolherAba(a.id)} />)}
+        <View accessibilityRole="tablist" style={estilos.abas}>
+          {ABAS_DO_FEED.map((a) => <AbaDoTopo key={a.id} on={a.id === aba} rotulo={a.rotulo} aoPremir={() => escolherAba(a.id)} />)}
         </View>
-        <View style={estilos.direitaDoTopo}>
-          {/* As teclas acendem com as cartas (nada aparece aos saltos). */}
-          <View {...marcar('dc-teclas', n > 0 ? '' : 'apagadas')} aria-hidden={n === 0} style={estilos.teclas}>
-            <Tecla teclas={['↑', '↓']} rotulo="Browse" />
-            <Tecla teclas={['Space']} rotulo="Mute" />
-            <Tecla teclas={['Enter']} rotulo="Play song" />
-          </View>
-          <Pressable {...comDica('New picks', undefined, 'premir')} accessibilityRole="button"
-            accessibilityLabel="New picks" onPress={() => void refrescar()}
-            style={({ hovered }: any) => [estilos.redondo, hovered && estilos.redondoHover]}>
-            <View {...marcar(aRefrescar ? 'dc-roda' : '')}><Ionicons name="refresh" size={16} color={COR.texto} /></View>
-          </Pressable>
-        </View>
+        <Pressable {...comDica('New picks', undefined, 'premir')} accessibilityRole="button"
+          accessibilityLabel="New picks" onPress={() => void refrescar()}
+          style={({ hovered }: any) => [estilos.refrescar, hovered && estilos.refrescarHover]}>
+          {({ hovered }: any) => <View {...marcar(aRefrescar ? 'dc-roda' : '')}>
+            <Ionicons name="refresh" size={17} color={hovered ? COR.texto : COR.textoFraco} />
+          </View>}
+        </Pressable>
       </View>
 
       <View ref={corpo} style={estilos.corpo}
@@ -509,9 +538,8 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
           {/* A letra da seguinte já pedida: chega à frente arrumada. */}
           <LetraDeTras faixa={faixaSeguinte} ler={focado} />
           <View {...marcar('dc-surge')} style={estilos.nav}>
-            <Seta nome="chevron-up" rotulo="Previous song" desligada={indice === 0} aoPremir={() => ir(indice - 1)} />
-            <Text style={estilos.contagem}>{`${indice + 1} of ${n}`}</Text>
-            <Seta nome="chevron-down" rotulo="Next song" desligada={indice >= n - 1} aoPremir={() => ir(indice + 1)} />
+            <Seta nome="chevron-up" rotulo="Previous song" tecla="↑" desligada={indice === 0} aoPremir={() => ir(indice - 1)} />
+            <Seta nome="chevron-down" rotulo="Next song" tecla="↓" desligada={indice >= n - 1} aoPremir={() => ir(indice + 1)} />
           </View>
           <ASeguir carta={cartaSeguinte} aoPremir={() => ir(indice + 1)} />
         </> : null}
@@ -547,17 +575,20 @@ function LetraDeTras({ faixa, ler }: { faixa: Track | null; ler: boolean }) {
   return null;
 }
 
-function Tecla({ teclas, rotulo }: { teclas: string[]; rotulo: string }) {
-  return <View style={estilos.tecla}>
-    {teclas.map((t) => <Text key={t} style={estilos.kbd}>{t}</Text>)}
-    <Text style={estilos.teclaRotulo}>{rotulo}</Text>
-  </View>;
+/** Uma aba do topo: texto, e a escolhida com o risco de aço por baixo (`dc-aba` na casca). */
+function AbaDoTopo({ on, rotulo, aoPremir }: { on: boolean; rotulo: string; aoPremir: () => void }) {
+  return <Pressable {...marcar('premir', 'dc-aba', on ? 'on' : '')} accessibilityRole="tab" accessibilityState={{ selected: on }}
+    onPress={aoPremir} style={estilos.aba}>
+    {({ hovered }: any) => <Text style={[estilos.abaTexto, (on || hovered) && { color: COR.texto }]}>{rotulo}</Text>}
+  </Pressable>;
 }
 
-function Seta({ nome, rotulo, desligada, aoPremir }: { nome: keyof typeof Ionicons.glyphMap; rotulo: string; desligada: boolean; aoPremir: () => void }) {
-  return <Pressable {...comDica(rotulo, undefined, 'premir')} accessibilityRole="button" accessibilityLabel={rotulo} disabled={desligada} onPress={aoPremir}
+function Seta({ nome, rotulo, tecla, desligada, aoPremir }: {
+  nome: keyof typeof Ionicons.glyphMap; rotulo: string; tecla: string; desligada: boolean; aoPremir: () => void;
+}) {
+  return <Pressable {...comDica(rotulo, tecla, 'premir')} accessibilityRole="button" accessibilityLabel={rotulo} disabled={desligada} onPress={aoPremir}
     style={({ hovered }: any) => [estilos.redondo, hovered && !desligada && estilos.redondoHover, desligada && { opacity: 0.35 }]}>
-    <Ionicons name={nome} size={16} color={COR.texto} />
+    <Ionicons name={nome} size={17} color={COR.texto} />
   </Pressable>;
 }
 
@@ -637,7 +668,7 @@ function Cena({
   };
 
   const tipo = carta.tipo ?? 'descobrir';
-  const letraDoTitulo = partes ? letraDoNome(titulo!) : 40;
+  const letraDoTitulo = partes ? letraDoNome(titulo!) : 42;
   return (
     <View {...marcar(sentido > 0 ? 'dc-de-baixo' : sentido < 0 ? 'dc-de-cima' : 'dc-surge')} style={estilos.cena}>
       <Pressable {...marcar('dc-moldura')} accessibilityRole="button"
@@ -653,9 +684,11 @@ function Cena({
         </CaixaDaCapa>
       </Pressable>
 
-      <View style={[estilos.info, semLetra && estilos.infoSemLetra]}>
+      {/* O texto ao centro com a capa; a letra pendurada por baixo dos botões, fora da
+          conta do centro: chegar ou faltar não mexe no nome (nada aos saltos). */}
+      <View style={estilos.info}>
         {partes ? (
-          <Text numberOfLines={2} style={[estilos.titulo, { fontSize: letraDoTitulo, lineHeight: Math.round(letraDoTitulo * 1.08) }]}>
+          <Text numberOfLines={3} style={[estilos.titulo, { fontSize: letraDoTitulo, lineHeight: Math.round(letraDoTitulo * 1.08) }]}>
             {partes.nome}{partes.convidado ? <Text style={estilos.convidado}>{` ${partes.convidado}`}</Text> : null}
           </Text>
         ) : <View style={estilos.tituloALer} />}
@@ -671,9 +704,8 @@ function Cena({
             <Text numberOfLines={1} style={estilos.textoDoPorque}>{carta.porque}</Text>
           </View>
         </View>
-        {semLetra ? null : <LetraDoDiscover linhas={letra.linhas} inicioS={inicioS} ate={ate} />}
         <View style={estilos.acoes}>
-          <Pressable {...marcar('premir', 'dc-play')} accessibilityRole="button" accessibilityLabel="Play the whole song"
+          <Pressable {...({ dataSet: { ...comDica('Play the whole song', 'Enter').dataSet, ...marcar('premir', 'dc-play').dataSet } } as any)} accessibilityRole="button" accessibilityLabel="Play the whole song"
             disabled={!faixa} onPress={aoTocarInteira}
             style={[estilos.play, !faixa && { opacity: 0.5 }]}>
             <View {...marcar('dc-escovado')} pointerEvents="none" />
@@ -697,6 +729,9 @@ function Cena({
           <IconButton name="list-outline" label="Add to queue" atalho="Q" onPress={faixa ? () => aoFila(faixa) : undefined} />
           <IconButton name="paper-plane-outline" label="Share" onPress={faixa ? () => aoPartilhar(faixa) : undefined} />
         </View>
+        <View pointerEvents="none" style={estilos.letraPorBaixo}>
+          {semLetra ? null : <LetraDoDiscover linhas={letra.linhas} inicioS={inicioS} ate={ate} />}
+        </View>
       </View>
     </View>
   );
@@ -713,31 +748,35 @@ function Contagem({ ate }: { ate: number | null }) {
 
 const estilos = StyleSheet.create({
   raiz: { flex: 1, minHeight: 0, position: 'relative' },
-  topo: { flexDirection: 'row', alignItems: 'center', gap: ESP.sm, paddingHorizontal: ESP.xxl, paddingTop: ESP.xs, paddingBottom: ESP.md, zIndex: 2 },
-  direitaDoTopo: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: ESP.md },
-  teclas: { flexDirection: 'row', alignItems: 'center', gap: ESP.md },
-  tecla: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  kbd: { fontFamily: FONT.body, fontSize: 11, fontWeight: '600', color: COR.textoMedio, borderWidth: 1, borderColor: COR.linha, borderRadius: RAIO.ctrl, paddingHorizontal: 6, paddingVertical: 1 },
-  teclaRotulo: { fontFamily: FONT.body, fontSize: 12, color: COR.textoFraco, marginLeft: 2 },
-  redondo: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COR.linha, backgroundColor: 'rgba(10,10,14,0.5)' },
-  redondoHover: { backgroundColor: 'rgba(30,30,38,0.8)' },
+  topo: { height: 52, flexDirection: 'row', alignItems: 'center', gap: 26, paddingHorizontal: CENA_DO_DISCOVER.esquerda, zIndex: 2 },
+  abas: { flexDirection: 'row', alignItems: 'center', gap: 26 },
+  aba: { paddingTop: 6, paddingBottom: 8 },
+  abaTexto: { fontFamily: FONT.body, fontSize: 15, fontWeight: '600', color: COR.textoMedio },
+  refrescar: { marginLeft: 'auto', width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  refrescarHover: { backgroundColor: 'rgba(233,234,238,0.08)' },
+  redondo: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COR.linha, backgroundColor: 'rgba(10,10,14,0.6)' },
+  redondoHover: { backgroundColor: 'rgba(28,28,36,0.85)' },
   corpo: { flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden' },
   vazio: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  cena: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 46, paddingLeft: 56, paddingRight: 112, paddingBottom: 30 },
+  // A A · Capa grande: a capa e o texto juntos ao centro, as setas à direita.
+  cena: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: CENA_DO_DISCOVER.espaco, paddingLeft: CENA_DO_DISCOVER.esquerda, paddingRight: CENA_DO_DISCOVER.direita,
+  },
   calado: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   circuloDoCalado: { width: 58, height: 58, borderRadius: 29, backgroundColor: 'rgba(6,6,8,0.55)', alignItems: 'center', justifyContent: 'center' },
-  info: { flex: 1, minWidth: 0, maxWidth: 480 },
-  infoSemLetra: { justifyContent: 'center' },
-  titulo: { fontFamily: FONT.display, fontWeight: '800', letterSpacing: -1.2, color: COR.texto },
+  info: { width: LARGURA_DO_TEXTO, flexShrink: 0, minWidth: 0, alignItems: 'flex-start', position: 'relative' },
+  letraPorBaixo: { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4 },
+  titulo: { fontFamily: FONT.display, fontWeight: '800', letterSpacing: -1, color: COR.texto, maxWidth: '100%' },
   convidado: { color: 'rgba(233,234,238,0.42)' },
   tituloALer: { height: 40, width: '60%', borderRadius: RAIO.ctrl, backgroundColor: 'rgba(233,234,238,0.08)' },
-  sub: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, minWidth: 0 },
+  sub: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, minWidth: 0, maxWidth: '100%' },
   artista: { fontFamily: FONT.body, fontSize: 14, fontWeight: '600', color: COR.texto },
   ponto: { color: COR.textoMedio, opacity: 0.6 },
   porque: { flexDirection: 'row', alignItems: 'center', gap: 7, minWidth: 0, flexShrink: 1 },
   circuloDoPorque: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(110,155,224,0.22)' },
   textoDoPorque: { fontFamily: FONT.body, fontSize: 14, color: COR.textoMedio, flexShrink: 1 },
-  acoes: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 26 },
+  acoes: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 26 },
   // O metal, o polido, o brilho e o fio estão nas regras dc-play da casca (os degradês não passam pelo RNW).
   play: { position: 'relative', overflow: 'hidden', height: 46, minWidth: 196, borderRadius: 23, marginRight: 12 },
   enche: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
@@ -745,8 +784,7 @@ const estilos = StyleSheet.create({
   playTexto: { fontFamily: FONT.body, fontSize: 14, fontWeight: '700', color: COR_DO_ICONE_NO_METAL },
   contagemDoPlay: { marginLeft: 'auto', minWidth: 30, alignItems: 'flex-end' },
   contagemTexto: { fontFamily: FONT.body, fontSize: 13, fontWeight: '600', color: COR_DA_CONTAGEM_NO_METAL, fontVariant: ['tabular-nums'] },
-  nav: { position: 'absolute', right: 34, top: '50%', transform: [{ translateY: -70 }], alignItems: 'center', gap: 10, zIndex: 3 },
-  contagem: { fontFamily: FONT.body, fontSize: 12, fontWeight: '600', color: COR.textoFraco, fontVariant: ['tabular-nums'] },
+  nav: { position: 'absolute', right: 30, top: '50%', transform: [{ translateY: '-50%' as any }], alignItems: 'center', gap: 12, zIndex: 3 },
   seguinte: { position: 'absolute', right: 28, bottom: 26, maxWidth: 260, zIndex: 3 },
   seguinteDentro: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   semMiniatura: { width: 36, height: 36, borderRadius: RAIO.ctrl, backgroundColor: COR.elevado },

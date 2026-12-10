@@ -136,7 +136,19 @@ caso('nenhum pedido: a cor sai das células da capa que já está no ecrã, guar
 });
 caso('ao desmontar larga o contexto do WebGL, e sem WebGL fica um degradê com as mesmas cores', () => {
   assert.match(SALA, /gl\.getExtension\('WEBGL_lose_context'\)\?\.loseContext\(\);/);
-  assert.match(SALA, /\{semGl\n\s+\? <View style=\{\[styles\.salaSemGl/);
+  assert.match(SALA, /<View style=\{\[styles\.salaSemGl/);
+  assert.match(SALA, /\{semGl \? null : <canvas ref=\{tela\}/);
+});
+// 10/12, o João: voltar do Now Playing para o Discover deixava o fundo preto uns segundos.
+caso('ao voltar não fica preto: o degradê por baixo até ao primeiro fotograma, sem prender a página a compilar', () => {
+  assert.doesNotMatch(SALA, /\{semGl\n\s+\? <View/, 'o degradê já não é só sem WebGL');
+  assert.match(SALA, /data-dt="sala-tela" data-espera=\{pronta \? undefined : ''\}/);
+  assert.match(SALA, /if \(desenhou && !avisou\) \{ avisou = true; setPronta\(true\); \}/);
+  assert.match(SALA, /getExtension\('KHR_parallel_shader_compile'\)/);
+  assert.match(SALA, /if \(paralelo && !gl\.getProgramParameter\(prog, paralelo\.COMPLETION_STATUS_KHR\)\) return;/);
+  assert.doesNotMatch(SALA, /COMPILE_STATUS/, 'perguntar pelo estado de cada shader prendia a página');
+  assert.match(SALA, /const pal = \[\.\.\.\(ultimaCor \?\? alvo\.current\)\];/, 'a cor começa na última desenhada');
+  assert.match(ler('src/desktop/casca.web.tsx'), /\[data-dt~="sala-tela"\]\[data-espera\]\{ opacity: 0; \}/);
 });
 caso('só com a Home (ou o Discover, 9/12) à frente: na janela com "Whole window", fora do Now Playing, e apaga-se como as outras cores', () => {
   assert.match(NAVEGADOR, /const salaDaHome = useSaida\(corDoLeitor === 'janela' && \(route\.name === 'search' \|\| route\.name === 'discover'\) && !leitorAberto, SAIDA_DO_LEITOR_MS\);/);

@@ -8,7 +8,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  acaoDoDiscover, ALCANCE_DO_RATO, ESPESSURA_DA_CAIXA, inclinacaoDaCaixa, ladoDaCapa, letraDoNome, passoDaRoda,
+  acaoDoDiscover, ADIANTAR_A_CARTA_MS, ALCANCE_DO_RATO, CENA_DO_DISCOVER, ESPERA_DA_CARTA_MS, ESPESSURA_DA_CAIXA, inclinacaoDaCaixa,
+  ladoDaCapa, LARGURA_DO_TEXTO, letraDoNome, passoDaRoda,
   POSE_DA_CAIXA, ratoNaCaixa, transformDaCaixa, type TeclaNoDiscover,
 } from '../src/lib/discoverNoPc.ts';
 import { FR } from '../src/i18n/fr.ts';
@@ -21,21 +22,20 @@ function caso(nome: string, fn: () => void): void {
 }
 
 console.log('\na caixa da capa');
-caso('com a 3D cover desligada, de frente parada (o João: "a visão central")', () => {
+// 10/12, o João: "sem a 3D cover não deve haver 3D nenhum"; com ela, o que fazia a desligada.
+caso('com a 3D cover desligada, plana: nem o rato a inclina', () => {
   assert.deepEqual(inclinacaoDaCaixa(false, 0, 0), { rotateY: 0, rotateX: 0 });
-  assert.equal(transformDaCaixa(false, 0, 0), 'rotateY(0.00deg) rotateX(0.00deg)');
+  assert.deepEqual(inclinacaoDaCaixa(false, 1, 1), { rotateY: 0, rotateX: 0 });
+  assert.equal(transformDaCaixa(false, -1, 0.5), 'rotateY(0.00deg) rotateX(0.00deg)');
 });
-caso('o canto do lado do rato cai para trás, até 18° e 14°', () => {
+caso('com a 3D cover ligada, de frente parada, e o canto do lado do rato cai para trás, até 18° e 14°', () => {
+  assert.deepEqual(inclinacaoDaCaixa(true, 0, 0), { rotateY: 0, rotateX: 0 });
   // Rato em baixo à direita: o lado direito vai para trás (Y positivo) e o de baixo também (X negativo).
-  assert.deepEqual(inclinacaoDaCaixa(false, 1, 1), { rotateY: 18, rotateX: -14 });
-  assert.deepEqual(inclinacaoDaCaixa(false, -1, -1), { rotateY: -18, rotateX: 14 });
+  assert.deepEqual(inclinacaoDaCaixa(true, 1, 1), { rotateY: 18, rotateX: -14 });
+  assert.deepEqual(inclinacaoDaCaixa(true, -1, -1), { rotateY: -18, rotateX: 14 });
   // Fora do alcance, não passa do máximo.
-  assert.deepEqual(inclinacaoDaCaixa(false, 5, -7), { rotateY: 18, rotateX: 14 });
-});
-caso('com a 3D cover ligada, virada para o texto mesmo parada, e o rato soma menos', () => {
-  assert.deepEqual(inclinacaoDaCaixa(true, 0, 0), { rotateY: 22, rotateX: 13 });
-  assert.deepEqual(inclinacaoDaCaixa(true, 1, 1), { rotateY: 32, rotateX: 5 });
-  assert.ok(POSE_DA_CAIXA.virada.ry < POSE_DA_CAIXA.frente.ry);
+  assert.deepEqual(inclinacaoDaCaixa(true, 5, -7), { rotateY: 18, rotateX: 14 });
+  assert.deepEqual(POSE_DA_CAIXA, { ry: 18, rx: 14 }, 'a pose virada para o texto saiu');
 });
 caso('o rato conta a partir do centro da capa, até 400 por 280 px', () => {
   assert.deepEqual(ratoNaCaixa({ x: 500, y: 300 }, { x: 500, y: 300 }), { dx: 0, dy: 0 });
@@ -45,15 +45,20 @@ caso('o rato conta a partir do centro da capa, até 400 por 280 px', () => {
 caso('as arestas são grossas: 10 % do lado (o Now Playing tem 7,8 %, mas lá vê-se de lado)', () => {
   assert.equal(ESPESSURA_DA_CAIXA, 0.1);
 });
-caso('o lado da capa cabe na altura e na largura, entre 220 e 400 px', () => {
-  assert.equal(ladoDaCapa(1400, 900), 400);
-  assert.equal(ladoDaCapa(1000, 900), Math.round((1000 - 64 - 112 - 46) * 0.45));
-  assert.equal(ladoDaCapa(1400, 420), 300);
+// 10/12, a A · Capa grande de docs/discover-pc-melhor-maquete.html ("a capa está pequena").
+caso('a capa grande: quase a altura do corpo e 55 % da largura, sem empurrar o texto nem as setas', () => {
+  assert.deepEqual([LARGURA_DO_TEXTO, CENA_DO_DISCOVER], [380, { espaco: 52, esquerda: 40, direita: 120 }]);
+  // Uma janela de 1920 por 1080: o corpo com uns 1688 por 918.
+  assert.equal(ladoDaCapa(1688, 918), Math.round((1688 - 170) * 0.55));
+  // A janela da maquete (1280 por 720).
+  assert.equal(ladoDaCapa(1048, 558), Math.round((1048 - 170) * 0.55));
+  assert.equal(ladoDaCapa(1700, 600), 600 - 64, 'baixa: pela altura');
+  assert.equal(ladoDaCapa(900, 800), 900 - 40 - 52 - 380 - 80, 'estreita: o texto e as setas cabem');
   assert.equal(ladoDaCapa(500, 300), 220);
 });
-caso('o nome encolhe com o comprimento, para caber em duas linhas sem reticências', () => {
-  assert.equal(letraDoNome('Espresso'), 40);
-  assert.equal(letraDoNome('Die With A Smile (feat. Bruno Mars)'), 36);
+caso('o nome a 42, e 34 acima de 22 letras (a maquete); os muito longos, menos', () => {
+  assert.equal(letraDoNome('Espresso'), 42);
+  assert.equal(letraDoNome('Die With A Smile (feat. Bruno Mars)'), 34);
   assert.ok(letraDoNome('x'.repeat(80)) < letraDoNome('x'.repeat(50)));
 });
 
@@ -115,7 +120,7 @@ caso('o RootNavigator monta a página, cala-a por baixo do leitor e do Jam, e a 
 caso('a capa é a caixa do Now Playing (as mesmas laterais), com a pose da 3D cover', () => {
   const c = ler('src/desktop/CaixaDaCapa.web.tsx');
   assert.match(c, /import \{ FaixaDaCapa, lateral, NO_IPHONE, PARA_TRAS \} from '\.\/CapaMetal3D\.web';/);
-  assert.match(c, /el\.style\.transform = transformDaCaixa\(capa3D, 0, 0\);\n\s+if \(menosMovimento\(\)\) return;/, 'com o Reduce Motion, só o repouso');
+  assert.match(c, /el\.style\.transform = transformDaCaixa\(capa3D, 0, 0\);\n\s+if \(!capa3D \|\| menosMovimento\(\)\) return;/, 'sem a 3D cover ou com o Reduce Motion, só o repouso');
   assert.match(c, /requestAnimationFrame\(aplicar\)/, 'um fotograma por movimento, fora do React');
   assert.match(pagina, /const capa3D = useCapaMetal\(\);/);
   assert.match(pagina, /<CaixaDaCapa uri=\{uri\} lado=\{lado\} capa3D=\{capa3D\}>/);
@@ -131,6 +136,36 @@ caso('a pré-escuta: só parada à frente e na carta em que se pára, e calada a
   assert.match(pagina, /const musicaATocar = usePlayer\(\(s\) => s\.isPlaying\);/);
   assert.match(pagina, /\}, ESPERA_DA_CARTA_MS\);/);
   assert.match(pagina, /if \(f && f\.sourceId === doFeed\.current\) pararRefrao\(\);\n\s+prepararRefrao\(null\);/);
+});
+// 10/12: o Play song demorava 5 a 6 s (o motor começava do zero ao clicar).
+caso('a carta parada à frente fica pronta para o Play song: o motor adianta-a, no teto do rato parado', () => {
+  assert.ok(ADIANTAR_A_CARTA_MS > ESPERA_DA_CARTA_MS, 'depois da pré-escuta: passar cartas não pede nada');
+  assert.match(pagina, /if \(!assente \|\| !faixa \|\| faixa\.source !== 'youtube'\) return;\n\s+const t = setTimeout\(\(\) => adiantarACartaDoDiscover\(faixa\.sourceId\), ADIANTAR_A_CARTA_MS\);\n\s+return \(\) => clearTimeout\(t\);/);
+  const motor = ler('src/desktop/motorDeAudio.web.tsx');
+  assert.match(motor, /export function adiantarACartaDoDiscover\(id: string\): void \{\n\s+if \(!haMotorSoDeAudio\(\) \|\| typeof document === 'undefined'\) return;\n\s+adiantarAntesDoClique\(id, 'com a carta do Discover à frente'\);/);
+  // Um teto só para o rato e o Discover (o IP de casa, 16/10), uma vez por música.
+  assert.match(motor, /if \(feitasAntesDoClique\.length >= RESOLUCOES_DO_RATO_POR_MINUTO\) return;/);
+  assert.match(motor, /const RESOLUCOES_DO_RATO_POR_MINUTO = 4;/);
+  assert.match(motor, /adiantarAntesDoClique\(id, 'com o rato parado'\);/);
+  assert.match(motor, /await ponte\(\)\?\.adiantarAudio\?\.\(id, s\.url, s\.contentLength, mime\);/);
+});
+caso('o topo 1 · Separadores: as abas em texto com o risco de aço, o refresh discreto, e as teclas nas dicas', () => {
+  assert.match(pagina, /\{ABAS_DO_FEED\.map\(\(a\) => <AbaDoTopo key=\{a\.id\} on=\{a\.id === aba\}/);
+  assert.match(pagina, /marcar\('premir', 'dc-aba', on \? 'on' : ''\)/);
+  assert.doesNotMatch(pagina, /FichaDoPc|dc-teclas|<Tecla /, 'sem as fichas nem as teclas no topo');
+  assert.match(pagina, /rotulo="Previous song" tecla="↑"/);
+  assert.match(pagina, /rotulo="Next song" tecla="↓"/);
+  assert.match(pagina, /dataSet: \{ \.\.\.comDica\('Play the whole song', 'Enter'\)\.dataSet, \.\.\.marcar\('premir', 'dc-play'\)\.dataSet \}/, 'a legenda e as marcas juntas');
+  const casca = ler('src/desktop/casca.web.tsx');
+  assert.match(casca, /\[data-dt~="dc-aba"\]\[data-dt~="on"\]::after\{ opacity: 1; transform: none; \}/);
+  assert.doesNotMatch(casca, /dc-teclas/);
+});
+caso('a A · Capa grande: a capa e o texto juntos ao centro, e a letra pendurada por baixo dos botões', () => {
+  assert.match(pagina, /justifyContent: 'center',\n\s+gap: CENA_DO_DISCOVER\.espaco/);
+  assert.match(pagina, /info: \{ width: LARGURA_DO_TEXTO, flexShrink: 0/);
+  // Chegar ou faltar a letra não mexe no nome: fora da conta do centro.
+  assert.match(pagina, /letraPorBaixo: \{ position: 'absolute', top: '100%'/);
+  assert.ok(pagina.indexOf('<View pointerEvents="none" style={estilos.letraPorBaixo}>') > pagina.indexOf("label=\"Share\""), 'a letra por baixo dos botões');
 });
 caso('tocar a música inteira é o tocarMusica (respeita o Radio), com o contexto da prateleira', () => {
   assert.match(pagina, /tocarMusica\(faixa, \[faixa\], contextoDaPrateleira\(carta\?\.lancamento \? 'nuncaLancado' : 'descobrir'\)\)/);
@@ -176,9 +211,9 @@ caso('a letra desliza como a do iPhone (9/12): a coluna e as linhas por transiç
   assert.match(verso, /linhaDaLetra: \{ fontFamily: FONT\.body, fontSize: 21, lineHeight: 30, fontWeight: '700', color: COR\.texto, marginBottom: 6 \}/, 'todas do mesmo tamanho, como no iPhone');
 });
 caso('os textos novos têm francês', () => {
-  for (const k of ['Discover', 'For you', 'New', 'Friends', 'Browse', 'Mute', 'Play song', 'New picks', 'Next song', 'Previous song',
+  for (const k of ['Discover', 'For you', 'New', 'Friends', 'Play song', 'New picks', 'Next song', 'Previous song',
     'Next', 'Play the whole song', 'Play chorus preview', 'Stop chorus preview', 'No new songs right now', 'Nothing new yet',
-    'Add to playlist', 'Add to queue', 'Share', 'Save', 'Saved', 'Next: {0}', '{0:n} of {1:n}']) {
+    'Add to playlist', 'Add to queue', 'Share', 'Save', 'Saved', 'Next: {0}']) {
     assert.ok(FR[k], `sem francês: ${k}`);
   }
 });

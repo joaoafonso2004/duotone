@@ -196,6 +196,21 @@ await t('a pré-escuta do iPhone: HLS, sem Now Playing nem segundo plano, e só 
   assert.match(ler('src/desktop/PreEscutaDoRefrao.web.tsx'), /document\.body\.appendChild\(anfitriao\);/);
 });
 
+// 10/12: no PC o som da carta do Discover demorava 5 a 6 s (a roda no Play song).
+await t('PC: a carta seguinte do Discover vem preparada, calada e parada no refrão', () => {
+  const pc = ler('src/desktop/PreEscutaDoRefrao.web.tsx');
+  assert.match(pc, /const preparada = usePreparada\(\(s\) => s\.faixa\);/);
+  assert.match(pc, /const m = abrirMotor\(preparada\);/);
+  assert.match(pc, /if \(!aTocar\(\)\) largarMotor\(m\);/, 'a que passou a soar fica com quem a toca');
+  assert.match(pc, /if \(!m\.aTocar\) \{ m\.parada = true; try \{ e\.target\.pauseVideo\(\); \} catch \{\} return; \}/, 'a preparada pára no refrão');
+  assert.match(pc, /if \(m\.parada && m\.player\) \{\n\s+m\.parada = false;\n\s+try \{ m\.player\.playVideo\(\); \} catch \{\}/, 'à frente, só falta o play');
+  assert.match(pc, /mute: 1,/, 'abre calada');
+  assert.match(pc, /if \(ja && !ja\.largado && !ja\.falhou\) return ja;/, 'uma preparada que falhou volta a tentar');
+  assert.match(pc, /const PREPARADA_MS = 90_000;/);
+  // Só se ouve no refrão, como antes.
+  assert.match(pc, /if \(onde < inicioS - 2\) \{ try \{ e\.target\.seekTo\(inicioS, true\); \} catch \{\} return; \}/);
+});
+
 await t('iPhone: o auscultador só nas descobertas', () => {
   const pesquisa = ler('src/screens/SearchScreen.tsx');
   assert.equal((pesquisa.match(/<BotaoDoRefrao /g) ?? []).length, 1, 'nos cartões quadrados (Rare finds)');

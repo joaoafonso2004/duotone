@@ -14,19 +14,16 @@
 export const ESPESSURA_DA_CAIXA = 0.1;
 
 /**
- * A pose da caixa, em graus (o João, 9/12: "se o utilizador tiver o 3D ativado, então
- * fica dessa maneira que mandaste. Se estiver desligado, fica [...] da visão central").
- * - `frente` (a "3D cover" desligada, a de origem): de frente. O canto do lado do rato
- *   cai para trás e, com a inclinação, vêem-se as laterais do lado de lá ("quando
- *   existe essa inclinação deve ser possível ver as bordas por trás").
- * - `virada` (a "3D cover" ligada): virada para o texto mesmo parada, a mostrar a
- *   lateral da esquerda e a de baixo, sem a pose de lado do Now Playing.
- * `y`/`x` são o repouso; `ry`/`rx`, quanto o rato soma no máximo.
+ * A pose da caixa com a "3D cover" ligada, em graus: de frente, e o canto do lado do
+ * rato cai para trás, a mostrar as laterais do lado de lá ("quando existe essa
+ * inclinação deve ser possível ver as bordas por trás", 9/12). `ry`/`rx` são quanto o
+ * rato inclina no máximo.
+ *
+ * Com ela desligada a capa é plana, sem inclinar (o João, 10/12: "sem a 3D cover não
+ * deve haver 3D nenhum"). Até aqui era ao contrário: desligada fazia isto, e ligada
+ * ficava virada para o texto (essa pose saiu).
  */
-export const POSE_DA_CAIXA = {
-  frente: { y: 0, x: 0, ry: 18, rx: 14 },
-  virada: { y: 22, x: 13, ry: 10, rx: 8 },
-} as const;
+export const POSE_DA_CAIXA = { ry: 18, rx: 14 } as const;
 
 /** A que distância do centro da capa (px) o rato inclina a caixa por inteiro. */
 export const ALCANCE_DO_RATO = { x: 400, y: 280 } as const;
@@ -44,11 +41,12 @@ export function ratoNaCaixa(rato: { x: number; y: number }, centro: { x: number;
 /**
  * A rotação da caixa. Com o rato à direita, o lado direito vai para trás (`rotateY`
  * positivo); em baixo, o de baixo (`rotateX` negativo): o canto do lado do rato cai.
+ * Sem a 3D cover, nenhuma.
  */
 export function inclinacaoDaCaixa(capa3D: boolean, dx: number, dy: number): { rotateY: number; rotateX: number } {
-  const p = capa3D ? POSE_DA_CAIXA.virada : POSE_DA_CAIXA.frente;
-  // `+ 0` tira o -0 (o rato ao meio de uma caixa de frente dá 0, e não -0).
-  return { rotateY: p.y + limitar(dx) * p.ry + 0, rotateX: p.x - limitar(dy) * p.rx + 0 };
+  if (!capa3D) return { rotateY: 0, rotateX: 0 };
+  // `+ 0` tira o -0 (o rato ao meio dá 0, e não -0).
+  return { rotateY: limitar(dx) * POSE_DA_CAIXA.ry + 0, rotateX: -limitar(dy) * POSE_DA_CAIXA.rx + 0 };
 }
 
 /** O transform da caixa, com o rato onde está (`dx`/`dy` de `ratoNaCaixa`). */
@@ -57,20 +55,27 @@ export function transformDaCaixa(capa3D: boolean, dx: number, dy: number): strin
   return `rotateY(${r.rotateY.toFixed(2)}deg) rotateX(${r.rotateX.toFixed(2)}deg)`;
 }
 
+/** A coluna do texto ao lado da capa (a A · Capa grande de `docs/discover-pc-melhor-maquete.html`). */
+export const LARGURA_DO_TEXTO = 380;
+/** O espaço entre a capa e o texto, e as margens da cena (à direita, as setas). */
+export const CENA_DO_DISCOVER = { espaco: 52, esquerda: 40, direita: 120 } as const;
+
 /**
- * O lado da capa: cabe na altura do corpo (com o espaço do texto por baixo do título
- * a contar pela altura) e em ~40 % da largura, entre 220 e 400 px.
+ * O lado da capa (10/12, a A · Capa grande: "a capa está pequena"): quase a altura toda
+ * do corpo, e 55 % da largura que sobra; nunca tanto que empurre o texto e as setas
+ * para fora. Pelo menos 220 px.
  */
 export function ladoDaCapa(largura: number, altura: number): number {
-  const pelaAltura = altura - 120;
-  const pelaLargura = (largura - 64 - 112 - 46) * 0.45;
-  return Math.round(Math.max(220, Math.min(400, pelaAltura, pelaLargura)));
+  const pelaAltura = altura - 64;
+  const pelaLargura = (largura - 170) * 0.55;
+  const comOTexto = largura - CENA_DO_DISCOVER.esquerda - CENA_DO_DISCOVER.espaco - LARGURA_DO_TEXTO - 80;
+  return Math.round(Math.max(220, Math.min(pelaAltura, pelaLargura, comOTexto)));
 }
 
-/** O tamanho do nome, para caber em duas linhas na coluna da direita (até ~480 px). */
+/** O tamanho do nome na coluna de 380 px: 42, e 34 acima de 22 letras (a maquete); os muito longos, menos. */
 export function letraDoNome(titulo: string): number {
   const n = [...titulo].length;
-  return n <= 24 ? 40 : n <= 44 ? 36 : n <= 60 ? 30 : 26;
+  return n <= 22 ? 42 : n <= 40 ? 34 : n <= 60 ? 28 : 24;
 }
 
 /**
@@ -78,6 +83,13 @@ export function letraDoNome(titulo: string): number {
  * a pré-escuta da carta à frente começa depois disto parada nela.
  */
 export const ESPERA_DA_CARTA_MS = 400;
+
+/**
+ * Parada à frente isto, a carta fica pronta para o Play song (10/12: demorava 5 a 6 s):
+ * o motor resolve-a e adianta o 1.º bocado, como com o rato parado numa linha. Mais do
+ * que a espera da pré-escuta, para quem passa as cartas não pedir nada.
+ */
+export const ADIANTAR_A_CARTA_MS = 1200;
 
 /**
  * Quanto o Discover tem de ficar à frente antes de tocar (o `ASSENTAR_MS` do iPhone é

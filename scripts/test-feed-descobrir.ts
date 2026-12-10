@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { capaQuadradaGrande } from '../src/lib/capaGrande.ts';
 import {
   ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS,
-  chaveDaCartaDaFaixa, fonteDaSessao, lerVistasGuardadas, MAXIMO_DE_VISTAS, POUCAS_POR_VER_AO_ABRIR, VISTAS_LEMBRADAS_MS,
+  CARTAS_ANTES_DO_FIM, chaveDaCartaDaFaixa, continuarOFeed, fonteDaSessao, POUCAS_POR_VER_NO_FIM, lerVistasGuardadas, MAXIMO_DE_VISTAS, POUCAS_POR_VER_AO_ABRIR, VISTAS_LEMBRADAS_MS,
   naoVistasPrimeiro, PADRAO_PARA_TI, partesDoTitulo, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
 } from '../src/lib/feedDescobrir.ts';
 import { FICHAS_DA_BIBLIOTECA } from '../src/lib/fichasDaBiblioteca.ts';
@@ -500,6 +500,32 @@ caso('ao passar de carta, a cor de fundo segue o dedo e o som começa ao largar'
   assert.match(e, /if \(!assente \|\| usePlayer\.getState\(\)\.isPlaying \|\| !f \|\| !temRefrao\(f\)\) return;\n\s+if \(useRefrao\.getState\(\)\.faixa\?\.sourceId === f\.sourceId\) return;\n\s+doFeed\.current = f\.sourceId;\n\s+ouvirRefrao\(f\);/, 'as mesmas regras do efeito: parado à frente e sem música');
   assert.match(ler('src/components/PreEscutaDoRefrao.tsx'), /const ENTRAR_MS = 250;/);
 });
+
+console.log('\no For you do PC não acaba (10/12, o "7 of 40")');
+{
+  const c = (k: string) => ({ chave: k, porque: '', tipo: 'descobrir', titulo: k, artista: '', capa: null, faixa: null }) as any;
+  const atuais = ['a', 'b', 'c', 'd', 'e'].map(c);
+  caso('o lote novo entra sem as que se viram há pouco nem repetidas', () => {
+    const lote = ['d', 'e', 'f', 'g', 'f', 'h', 'a', 'i', 'j', 'k'].map(c);
+    // Janela de 6 (60 % do lote): as últimas 5 do feed são recentes; o "a" também.
+    assert.deepEqual(continuarOFeed(atuais, lote).map((x) => x.chave), ['f', 'g', 'h', 'i', 'j', 'k']);
+  });
+  caso('com poucas descobertas, as vistas há mais tempo voltam (a janela encolhe com o lote)', () => {
+    // Um lote de 3 só afasta as 1 últimas: o feed continua com as outras.
+    assert.deepEqual(continuarOFeed(atuais, ['a', 'b', 'e'].map(c)).map((x) => x.chave), ['a', 'b']);
+  });
+  caso('um lote vazio não junta nada', () => assert.deepEqual(continuarOFeed(atuais, []), []));
+  caso('junta-se a três do fim, e vai buscar novas com menos de dez por ver', () => {
+    assert.equal(CARTAS_ANTES_DO_FIM, 3);
+    assert.equal(POUCAS_POR_VER_NO_FIM, 10);
+    const pc = ler('src/desktop/paginas/DescobrirPage.web.tsx');
+    assert.match(pc, /if \(aba !== 'paraTi' \|\| !focado \|\| n === 0 \|\| indice < n - CARTAS_ANTES_DO_FIM\) return;/);
+    assert.match(pc, /const mais = continuarOFeed\(atuais, loteParaTi\(SEMENTE_DA_SESSAO \+ atuais\.length\)\);/, 'cada lote com outra semente');
+    assert.match(pc, /pediuNoFim\.current !== atuais\.length\) \{\n\s+pediuNoFim\.current = atuais\.length;\n\s+void refrescarDescobertas\(vistas\)/, 'um pedido por fim, não um por carta');
+    assert.match(pc, /fixas\.set\('paraTi', \[\.\.\.atuais, \.\.\.mais\]\);/);
+    assert.doesNotMatch(pc, /of \$\{n\}|estilos\.contagem\b/, 'e o "7 of 40" saiu');
+  });
+}
 
 console.log(falhas ? `\n${falhas} falharam` : '\ntudo bem');
 process.exit(falhas ? 1 : 0);

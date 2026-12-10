@@ -24,6 +24,12 @@ import { capaDaFaixa, marcar } from './ui.web';
  * `parada` da store) ou o Reduce Motion do Windows é uma imagem parada que só se
  * redesenha quando a cor ou o véu mudam. Sem WebGL, um degradê com as mesmas três cores.
  *
+ * **Ao voltar** (10/12, o João: voltar do Now Playing para o Discover deixava o fundo
+ * preto uns segundos): o degradê está sempre por baixo, e o desenho só aparece, a
+ * esbater, depois do primeiro fotograma. Os shaders compilam sem prender a página
+ * (`KHR_parallel_shader_compile`, quando há), e a cor começa na última que se desenhou,
+ * em vez de vir do cinzento.
+ *
  * `onde`: `janela` (com "Now Playing colour: Whole window", o de origem) enche a janela
  * por baixo da lateral e do leitor, como a cor do artista; `pagina` fica só atrás da Home.
  */
@@ -49,13 +55,17 @@ void main(){
 const UNIFORMES = ['uRes', 'uRato', 'uT', 'uVeu', 'uC1', 'uC2', 'uC3'] as const;
 type Uniformes = Record<(typeof UNIFORMES)[number], WebGLUniformLocation | null>;
 
-function montar(gl: WebGLRenderingContext): Uniformes | null {
+/**
+ * Manda compilar e ligar, sem perguntar se correu bem: perguntar prende a página até a
+ * placa acabar (no Windows, o ANGLE pode levar segundos com este shader).
+ */
+function comecar(gl: WebGLRenderingContext): WebGLProgram | null {
   const compilar = (tipo: number, src: string) => {
     const s = gl.createShader(tipo);
     if (!s) return null;
     gl.shaderSource(s, src);
     gl.compileShader(s);
-    return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+    return s;
   };
   const v = compilar(gl.VERTEX_SHADER, VS);
   const f = compilar(gl.FRAGMENT_SHADER, FS);
@@ -64,6 +74,11 @@ function montar(gl: WebGLRenderingContext): Uniformes | null {
   gl.attachShader(prog, v);
   gl.attachShader(prog, f);
   gl.linkProgram(prog);
+  return prog;
+}
+
+/** Com o programa pronto: um falhado (os shaders não compilaram) dá null. */
+function montar(gl: WebGLRenderingContext, prog: WebGLProgram): Uniformes | null {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
   gl.useProgram(prog);
   // Um triângulo que cobre o ecrã todo.
@@ -97,15 +112,20 @@ const menosMovimento = () => {
 
 const rgb = (c: { r: number; g: number; b: number }, a = 1) => `rgba(${c.r},${c.g},${c.b},${a})`;
 
+/** A cor do último fotograma (as nove componentes): a sala que volta começa nela. */
+let ultimaCor: number[] | null = null;
+
 export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagina'; aApagar?: boolean }) {
   const tela = useRef<HTMLCanvasElement | null>(null);
   const [semGl, setSemGl] = useState(false);
-  const [paletaCss, setPaletaCss] = useState<PaletaDaSala>(PALETA_NEUTRA);
+  /** O primeiro fotograma já está desenhado: até lá vê-se o degradê. */
+  const [pronta, setPronta] = useState(false);
   const atual = usePlayer((s) => s.current);
   const foco = useSalaDoPalco((s) => s.foco?.capa ?? null);
   const uri = foco ?? (atual ? capaDaFaixa(atual) : null);
+  const [paletaCss, setPaletaCss] = useState<PaletaDaSala>(() => (uri && PALETAS.get(uri)) || PALETA_NEUTRA);
   /** Para onde a cor vai (de 0 a 1, as nove componentes): o desenho anda até lá. */
-  const alvo = useRef<number[]>(paraOShader(PALETA_NEUTRA));
+  const alvo = useRef<number[]>(paraOShader((uri && PALETAS.get(uri)) || PALETA_NEUTRA));
 
   useEffect(() => {
     let vivo = true;
@@ -124,13 +144,17 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
     const gl = canvas.getContext('webgl', {
       antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power', preserveDrawingBuffer: false,
     }) as WebGLRenderingContext | null;
-    const u = gl ? montar(gl) : null;
-    if (!gl || !u) { setSemGl(true); return; }
+    const prog = gl ? comecar(gl) : null;
+    if (!gl || !prog) { setSemGl(true); return; }
+    const paralelo = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+    let u: Uniformes | null = null;
+    let desenhou = false;
+    let avisou = false;
     // A opção muda ao vivo: lê-se a cada fotograma, sem refazer o contexto do WebGL.
     const reduzido = menosMovimento();
     const estaParada = () => reduzido || useSalaDoPalco.getState().parada;
     let parado = estaParada();
-    const pal = [...alvo.current];
+    const pal = [...(ultimaCor ?? alvo.current)];
     let veu = useSalaDoPalco.getState().veu;
     const rato = [0.62, 0.55];
     // A tinta começa já mexida: no zero, o ruído ainda está todo alinhado.
@@ -145,7 +169,6 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
       canvas.width = w;
       canvas.height = h;
       gl.viewport(0, 0, w, h);
-      gl.uniform2f(u.uRes, w, h);
       precisa = true;
     };
     const vigia = new ResizeObserver(medir);
@@ -167,6 +190,15 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
       raf = requestAnimationFrame(laco);
       // A janela escondida (o tabuleiro, minimizada): não desenha nada.
       if (document.hidden) { ultimo = 0; return; }
+      // O fotograma de antes já foi para o ecrã: o desenho pode aparecer.
+      if (desenhou && !avisou) { avisou = true; setPronta(true); }
+      if (!u) {
+        // A placa ainda a compilar: o degradê continua, e a página não espera.
+        if (paralelo && !gl.getProgramParameter(prog, paralelo.COMPLETION_STATUS_KHR)) return;
+        u = montar(gl, prog);
+        if (!u) { cancelAnimationFrame(raf); setSemGl(true); return; }
+        precisa = true;
+      }
       if (ultimo && agora - ultimo < 1000 / FPS_DA_SALA - 2) return;
       const dt = ultimo ? Math.min(0.1, (agora - ultimo) / 1000) : 0;
       ultimo = agora;
@@ -184,6 +216,7 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
       if (parado && !mudou && !precisa) return;
       precisa = false;
       if (!parado) tempo += dt;
+      gl.uniform2f(u.uRes, canvas.width, canvas.height);
       gl.uniform1f(u.uT, tempo);
       gl.uniform1f(u.uVeu, veu);
       gl.uniform2f(u.uRato, rato[0]!, rato[1]!);
@@ -191,6 +224,8 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
       gl.uniform3f(u.uC2, pal[3]!, pal[4]!, pal[5]!);
       gl.uniform3f(u.uC3, pal[6]!, pal[7]!, pal[8]!);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      desenhou = true;
+      ultimaCor = pal;
     };
     raf = requestAnimationFrame(laco);
     return () => {
@@ -206,10 +241,10 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
   const [viva, base, acento] = paletaCss;
   return <View pointerEvents="none" style={onde === 'janela' ? styles.janelaCor : styles.salaNaPagina}
     {...marcar(onde === 'janela' ? 'janela-cor' : 'sala', ...(aApagar ? ['a-apagar'] : []))}>
-    {semGl
-      ? <View style={[styles.salaSemGl, { backgroundImage: `radial-gradient(70% 80% at 68% 28%, ${rgb(viva, 0.55)}, transparent 70%),`
-          + ` radial-gradient(60% 70% at 18% 82%, ${rgb(acento, 0.4)}, transparent 70%), linear-gradient(${rgb(base)}, ${rgb(base)})` } as any]} />
-      : <canvas ref={tela} data-dt="sala-tela" aria-hidden="true" />}
+    {/* Sem WebGL, ou até o primeiro fotograma, o degradê com as mesmas três cores. */}
+    <View style={[styles.salaSemGl, { backgroundImage: `radial-gradient(70% 80% at 68% 28%, ${rgb(viva, 0.55)}, transparent 70%),`
+      + ` radial-gradient(60% 70% at 18% 82%, ${rgb(acento, 0.4)}, transparent 70%), linear-gradient(${rgb(base)}, ${rgb(base)})` } as any]} />
+    {semGl ? null : <canvas ref={tela} data-dt="sala-tela" data-espera={pronta ? undefined : ''} aria-hidden="true" />}
     <View style={onde === 'janela' ? styles.salaVeu : styles.salaVeuNaPagina} />
   </View>;
 }

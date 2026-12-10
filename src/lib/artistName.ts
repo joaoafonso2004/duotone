@@ -1133,8 +1133,17 @@ function calcularTitulo(
     const esquerda = chaveDeArtista(conhecidoComSeguranca(inteiraAEsquerda, vocabulario)
       ? inteiraAEsquerda : primeiroDaLista(artistaPrincipal(inteiraAEsquerda), vocabulario));
     const direita = chaveDeArtista(artistaDoLado(m[1], vocabulario));
+    // Uma lista de artistas com ele no meio (10/12, o Discover do PC: "Future, Metro
+    // Boomin, Travis Scott, Playboi Carti - Type Shit" do canal "Metro Boomin - Topic"
+    // ficava com o nome inteiro, porque só se via o primeiro da lista).
+    const naLista = (lado: string) => {
+      const nomes = nomesDoLado(lado, vocabulario);
+      return nomes.length > 1 && nomes.some((n) => chaveDeArtista(n) === chaveDoArtista);
+    };
     if (esquerda === chaveDoArtista) texto = m[1].trim();
     else if (direita === chaveDoArtista) texto = m[0].trim();
+    else if (naLista(m[0])) texto = m[1].trim();
+    else if (naLista(m[1])) texto = m[0].trim();
   } else if (!m && chaveDoArtista) {
     // `Artista "Título" Feat. X`: fica `Título Feat. X`.
     const aspas = artistaAntesDasAspas(texto, t.artist, vocabulario);
@@ -1186,6 +1195,16 @@ export function artistasDaFaixa(
   for (const lado of m) {
     const nomes = nomesDoLado(lado, vocabulario);
     if (mais(nomes)) return [base[0]!, ...nomes.slice(1)];
+  }
+  // Ele no meio da lista (10/12, "Future, Metro Boomin, Travis Scott, Playboi Carti -
+  // Type Shit" do canal "Metro Boomin - Topic"): os outros também, com ele à frente.
+  if (base.length === 1) {
+    for (const lado of m) {
+      const nomes = nomesDoLado(lado, vocabulario);
+      if (nomes.length > 1 && nomes.some((n) => chaveDeArtista(n) === chave)) {
+        return [base[0]!, ...nomes.filter((n) => chaveDeArtista(n) !== chave)];
+      }
+    }
   }
   return base;
 }

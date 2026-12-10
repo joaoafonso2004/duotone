@@ -30,10 +30,11 @@ const LADOS: readonly LadoDaCaixa[] = ['esq', 'dir', 'cima', 'baixo'];
  * com a faixa da borda da capa espelhada (`FaixaDaCapa`, `geometriaDaLateral`) e o véu
  * da frente para trás. Sem rodar a arrastar, sem letra no verso, sem o brilho vivo.
  *
- * A pose (`lib/discoverNoPc.ts`): com a "3D cover" desligada, de frente, e o canto do
- * lado do rato cai para trás, a mostrar as laterais do lado de lá; ligada, virada para o
- * texto. O rato mexe o transform direto no DOM, um fotograma por movimento, sem passar
- * pelo React. Com o Reduce Motion, só o repouso.
+ * A pose (`lib/discoverNoPc.ts`): com a "3D cover" ligada, de frente, e o canto do lado
+ * do rato cai para trás, a mostrar as laterais do lado de lá; desligada, plana e parada
+ * (10/12, o João: "sem a 3D cover não deve haver 3D nenhum"). O rato mexe o transform
+ * direto no DOM, um fotograma por movimento, sem passar pelo React. Com o Reduce
+ * Motion, só o repouso.
  */
 export function CaixaDaCapa({ uri, lado, capa3D, children }: {
   uri: string | null; lado: number; capa3D: boolean;
@@ -48,7 +49,7 @@ export function CaixaDaCapa({ uri, lado, capa3D, children }: {
     const el = caixa.current;
     if (!el) return;
     el.style.transform = transformDaCaixa(capa3D, 0, 0);
-    if (menosMovimento()) return;
+    if (!capa3D || menosMovimento()) return;
     let pedido = 0;
     let ultimo: { x: number; y: number } | null = null;
     const aplicar = () => {

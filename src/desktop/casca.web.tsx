@@ -370,7 +370,9 @@ export function injectDesktopDocumentStyles() {
        palco sobe devagar e apaga-se. O topo não tem fundo: o rolo apaga-se em cima, dos
        52 aos 76 px (o topo tem 60 e o palco começa abaixo), e em baixo como as outras. */
     [data-dt~="sala"]{ animation: dt-np-fundo 450ms var(--dt-curva) both; }
-    [data-dt~="sala-tela"]{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    [data-dt~="sala-tela"]{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity 450ms var(--dt-curva); }
+    /* Até ao primeiro fotograma, o degradê de baixo (10/12: voltar do Now Playing ficava preto). */
+    [data-dt~="sala-tela"][data-espera]{ opacity: 0; }
     [data-dt~="palco"]{ isolation: isolate; }
     [data-dt~="palco-topo"]{ pointer-events: auto; }
     [data-dt~="palco"] [data-dt~="rolo-da-pagina"]{
@@ -437,8 +439,12 @@ export function injectDesktopDocumentStyles() {
     [data-dt~="dc-surge"]{ animation: dt-aparecer 260ms var(--dt-curva) both; }
     [data-dt~="dc-seguinte"][data-dt~="a-sair"]{ animation: dt-dc-apaga 200ms linear both; }
     @keyframes dt-dc-apaga{ to{ opacity: 0; } }
-    [data-dt~="dc-teclas"]{ transition: opacity 260ms var(--dt-curva); }
-    [data-dt~="dc-teclas"][data-dt~="apagadas"]{ opacity: 0; pointer-events: none; }
+    /* As abas do topo (10/12, o topo 1 · Separadores): a escolhida com um risco de aço
+       por baixo, que acende e abre do meio ao mudar (nada aos saltos). */
+    [data-dt~="dc-aba"]::after{ content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px;
+      background: linear-gradient(90deg, #34363e, #e9eaee 50%, #34363e); box-shadow: 0 0 8px rgba(233,234,238,.45);
+      opacity: 0; transform: scaleX(.4); transition: opacity 200ms linear, transform 280ms var(--dt-curva); }
+    [data-dt~="dc-aba"][data-dt~="on"]::after{ opacity: 1; transform: none; }
     /* A letra (9/12, como a do iPhone): a coluna desliza até à que soa e cada linha
        acende ou apaga sozinha, a que sai mais depressa. Só transform e opacity, na mola
        de entrada; como ela arranca depressa, a coluna espera 120 ms, para a que sai já
@@ -470,6 +476,7 @@ export function injectDesktopDocumentStyles() {
       [data-dt~="dc-roda"]{ animation: none; }
       [data-dt~="dc-coluna"]{ transition: none; }
       [data-dt~="dc-caixa"]{ transition: none; }
+      [data-dt~="dc-aba"]::after{ transition: opacity 200ms linear; transform: none; }
     }
 
     /* =====================================================================
