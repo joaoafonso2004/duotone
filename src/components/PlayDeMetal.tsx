@@ -19,13 +19,19 @@ import { COR_DO_ICONE_NO_METAL, DiscoDeMetal } from './DiscoDeMetal';
  */
 
 /** Só o desenho: para um play que vive dentro de um toque maior (a linha toda). */
-export function DiscoDePlay({ lado, ocupado = false }: { lado: number; ocupado?: boolean }) {
+export function DiscoDePlay({ lado, ocupado = false, icone: outro }: {
+  lado: number; ocupado?: boolean;
+  /** Outro símbolo no lugar do triângulo (10/12, o mesmo do par do PC); simétrico, sem margem. */
+  icone?: React.ComponentProps<typeof Ionicons>['name'];
+}) {
   const metal = useAparencia((s) => s.play) === 'metal';
   const cor = metal ? COR_DO_ICONE_NO_METAL : colors.bg;
   const icone = ocupado
     ? <ActivityIndicator size="small" color={cor} />
-    // O `marginLeft` acerta o centro ótico do triângulo.
-    : <Ionicons name="play" size={Math.round(lado * 0.42)} color={cor} style={{ marginLeft: Math.round(lado * 0.06) }} />;
+    : outro
+      ? <Ionicons name={outro} size={Math.round(lado * 0.46)} color={cor} />
+      // O `marginLeft` acerta o centro ótico do triângulo.
+      : <Ionicons name="play" size={Math.round(lado * 0.42)} color={cor} style={{ marginLeft: Math.round(lado * 0.06) }} />;
   if (metal) return <DiscoDeMetal lado={lado} aTocar={false}>{icone}</DiscoDeMetal>;
   return <View style={[styles.cheio, { width: lado, height: lado, borderRadius: lado / 2 }]}>{icone}</View>;
 }

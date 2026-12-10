@@ -45,7 +45,7 @@ const { SocialOverview } = load('src/components/SocialOverview.web.tsx', {
   '../desktop/duotone.web': { CapaDuotone: 'CapaDuotone' }, '../desktop/ui.web': { marcar: (...m) => ({ 'data-dt': m.filter(Boolean).join(' '), dataSet: { dt: m.filter(Boolean).join(' ') } }) },
   // A pele da B4 (22/11): as fontes e as medidas do PC, o FLIP das linhas, quem se segue e o fio do progresso.
   '../desktop/tokens.web': { COR: {}, ESP: {}, ESTADO: { escolhido: {}, hover: '' }, FONT: {}, LINHA_LISTA: 56, RAIO: {}, TIPO: { micro: {}, legenda: {} } },
-  '../desktop/useFlip.web': { useFlip: () => ({ current: null }) }, '@expo/vector-icons/Ionicons': 'Ionicons', './FriendAvatar': { FriendAvatar: 'FriendAvatar' },
+  '../desktop/useFlip.web': { useFlip: () => ({ current: null }) }, '@expo/vector-icons/Ionicons': 'Ionicons', './FriendAvatar': { FriendAvatar: 'FriendAvatar' }, './PlayDeMetal': { DiscoDePlay: 'DiscoDePlay' },
   '../state/social': { agoraNoServidor: () => now }, '../lib/posicaoDoAmigo': load('src/lib/posicaoDoAmigo.ts'),
   '../state/seguirAmigo': { useSeguirAmigo: Object.assign((sel) => sel({ seguindo: null }), { getState: () => ({ parar() {} }) }) },
   '../state/jamsDosAmigos': { jamsDosAmigos: async () => new Map([['f0', 'jam-f0']]) },

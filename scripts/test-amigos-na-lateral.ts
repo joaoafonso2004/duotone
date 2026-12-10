@@ -59,4 +59,16 @@ const casca = readFileSync(new URL('../src/desktop/casca.web.tsx', import.meta.u
 assert.match(casca, /\[data-dt~="amigos-caixa"\]\{ overflow: hidden; interpolate-size: allow-keywords; animation: dt-amigos-abre 300ms var\(--dt-entrada\) both; \}/);
 assert.match(casca, /\[data-dt~="amigos-caixa"\]\[data-dt~="a-sair"\]\{ animation: dt-amigos-fecha 220ms var\(--dt-sair\) both; pointer-events: none; \}/);
 assert.match(lateralN, /const SAIR_MS = 220;/, 'o mesmo tempo da animação de saída');
+// O play de ouvir com um amigo é o disco de metal (10/12, o João: "tenho o botão metálico
+// ativado"), na lateral e no Social, com o triângulo da barra do leitor: o centro de massa
+// no centro, sem margens (a de 8/12, no glifo do Ionicons, deixava-o 1,5 px à direita).
+const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+assert.match(ler('src/desktop/AmigosNaLateral.web.tsx'), /<DiscoDePlay lado=\{26\} icone=\{sessoes\.has\(a\.friendId\) \? ICONES\.jam : undefined\} \/>/);
+assert.match(ler('src/components/SocialOverview.web.tsx'), /<View \{\.\.\.marcar\('vira'\)\} style=\{styles\.vira\}><DiscoDePlay lado=\{26\} icone=\{sigo \? 'close' : undefined\}\/><\/View>/);
+const disco = ler('src/components/PlayDeMetal.web.tsx');
+assert.match(disco, /<path d=\{SIMBOLO_DO_PLAY\} fill=\{cor\} \/>/);
+assert.ok(!/name="play"|marginLeft/.test(disco), 'o triângulo do PC não é o glifo nem leva margem');
+assert.match(ler('src/desktop/DiscoDeMetal.web.ts'), /export const SIMBOLO_DO_PLAY = 'M7\.381 4v16l13\.856-8z';/);
+// O centro de massa do triângulo (7.381,4), (7.381,20), (21.237,12) é o centro do quadrado de 24.
+assert.ok(Math.abs((7.381 * 2 + 21.237) / 3 - 12) < 0.001 && (4 + 20 + 12) / 3 === 12);
 console.log('Amigos na lateral: passou.');

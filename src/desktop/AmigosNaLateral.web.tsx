@@ -1,11 +1,11 @@
 import { useFlip } from './useFlip.web';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { ICONES } from '../lib/icones';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { sessoesDeAmigos } from '../api/ouvirJuntos';
 import type { Friendship } from '../api/social';
 import { FriendAvatar } from '../components/FriendAvatar';
+import { DiscoDePlay } from '../components/PlayDeMetal';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { amigosNaLateral, musicaDoAmigo } from '../lib/amigosNaLateral';
 import { posicaoDoAmigo } from '../lib/posicaoDoAmigo';
@@ -186,12 +186,12 @@ export function AmigosNaLateral({ navigate, notify, compacta = false }: { naviga
                   accessibilityRole="button"
                   accessibilityLabel={sessoes.has(a.friendId) ? `Join ${nome}'s session` : `Listen along with ${nome}`}
                   onPress={(e: any) => { e?.stopPropagation?.(); void ouvirComAmigo(a, sessoes.get(a.friendId)); }}
-                  style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: COR.texto, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ width: 26, height: 26, borderRadius: 13 }}
                 >
-                  {/* O triângulo ao centro pela caixa fica 1,3 px à esquerda à vista (o peso dele
-                      está a um terço da base): a margem empurra-o 1,5 px (8/12, o print do João). */}
-                  <Ionicons name={sessoes.has(a.friendId) ? ICONES.jam : 'play'} size={12} color={COR.fundo}
-                    style={sessoes.has(a.friendId) ? undefined : { marginLeft: 3 }} />
+                  {/* O disco de metal (10/12, o João: "tenho o botão metálico ativado"): no PC o
+                      play é sempre o de metal, com o triângulo da barra do leitor, que fica ao
+                      centro à vista sem margens (a de 8/12 deixava-o 1,5 px à direita). */}
+                  <DiscoDePlay lado={26} icone={sessoes.has(a.friendId) ? ICONES.jam : undefined} />
                 </Pressable>
               ) : null}
             </Pressable>

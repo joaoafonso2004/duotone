@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { ActivityIndicator, Pressable, View, type Insets, type StyleProp, type ViewStyle } from 'react-native';
+import { SIMBOLO_DO_PLAY } from '../desktop/DiscoDeMetal.web';
 import { marcar } from '../desktop/ui.web';
 import { COR_DO_ICONE_NO_METAL } from './DiscoDeMetal';
 
@@ -10,15 +11,35 @@ import { COR_DO_ICONE_NO_METAL } from './DiscoDeMetal';
  * (desktop/DiscoDeMetal.web.ts). No PC o metal é sempre o play: não há a opção.
  */
 
-/** Só o desenho: para um play que vive dentro de um toque maior (a linha toda). */
-export function DiscoDePlay({ lado, ocupado = false }: { lado: number; ocupado?: boolean }) {
+/**
+ * O triângulo do play (10/12): o da barra do leitor (`SIMBOLO_DO_PLAY`), com o centro de
+ * massa no centro do quadrado. O glifo do Ionicons não tem: centrado pela caixa fica à
+ * esquerda à vista, e com uma margem (a de 8/12) ficava 1,5 px à direita e meio acima
+ * (medido nos prints do João). Por isso não leva margem nenhuma.
+ */
+export function TrianguloDoPlay({ tamanho, cor = COR_DO_ICONE_NO_METAL }: { tamanho: number; cor?: string }) {
+  return <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" aria-hidden="true" style={{ display: 'block' }}>
+    <path d={SIMBOLO_DO_PLAY} fill={cor} />
+  </svg>;
+}
+
+/**
+ * Só o desenho: para um play que vive dentro de um toque maior (a linha toda). `icone`
+ * troca o triângulo por outro símbolo do mesmo tamanho (o da Jam, o de parar de seguir).
+ */
+export function DiscoDePlay({ lado, ocupado = false, icone }: {
+  lado: number; ocupado?: boolean; icone?: React.ComponentProps<typeof Ionicons>['name'];
+}) {
+  const tamanho = Math.round(lado * 0.46);
   return (
     <View {...marcar('disco-metal')} style={{ width: lado, height: lado, borderRadius: lado / 2, alignItems: 'center', justifyContent: 'center' }}>
       <View {...marcar('reflexo')} />
       <View style={{ zIndex: 1 }}>
         {ocupado
           ? <ActivityIndicator size="small" color={COR_DO_ICONE_NO_METAL} />
-          : <Ionicons name="play" size={Math.round(lado * 0.42)} color={COR_DO_ICONE_NO_METAL} style={{ marginLeft: Math.round(lado * 0.06) }} />}
+          : icone
+            ? <Ionicons name={icone} size={tamanho} color={COR_DO_ICONE_NO_METAL} />
+            : <TrianguloDoPlay tamanho={tamanho} />}
       </View>
     </View>
   );

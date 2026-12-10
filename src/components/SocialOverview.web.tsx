@@ -7,7 +7,6 @@
 // Home, as linhas de 56 px, e quem ouve com a linha dos amigos da lateral.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ChatGroup } from '../api/social';
 import type { PublicProfile } from '../api/profiles';
 import { agoraNoServidor, type SocialFriend } from '../state/social';
@@ -30,6 +29,7 @@ import { jamsDosAmigos } from '../state/jamsDosAmigos';
 import { ouvirComAmigo } from '../state/ouvirComAmigo';
 import { useSeguirAmigo } from '../state/seguirAmigo';
 import { FriendAvatar } from './FriendAvatar';
+import { DiscoDePlay } from './PlayDeMetal';
 import { SocialIconButton } from './socialUI';
 import { GroupAvatar } from './GroupChat';
 
@@ -122,7 +122,8 @@ function QuemOuve({ amigo, agora, aoAbrir, aoTrack, aoMenu }: {
       accessibilityLabel={sigo ? `Stop listening along with ${amigo.name}` : `Listen along with ${amigo.name}`}
       onPress={() => { if (sigo) useSeguirAmigo.getState().parar(null); else void ouvirJunto(amigo); }}
       style={styles.ouvintePlay}>
-      <View {...marcar('vira')} style={styles.vira}><Ionicons name={sigo ? 'close' : 'play'} size={sigo ? 14 : 12} color={COR.fundo} style={sigo ? undefined : { marginLeft: 3 }}/></View>
+      {/* O disco de metal, como na lateral (10/12): o play do PC é sempre o de metal. */}
+      <View {...marcar('vira')} style={styles.vira}><DiscoDePlay lado={26} icone={sigo ? 'close' : undefined}/></View>
     </Pressable> : null}
   </View>;
 }
@@ -242,7 +243,7 @@ const styles = StyleSheet.create({
   ouvinteCapa: { width: 44, height: 44, flexShrink: 0 },
   ouvinteCara: { position: 'absolute', right: -4, bottom: -4, borderRadius: 999, borderWidth: 2, borderColor: COR.painel, overflow: 'hidden' },
   ouvinteTexto: { flex: 1, minWidth: 0, gap: 2 },
-  ouvintePlay: { width: 26, height: 26, borderRadius: 13, backgroundColor: COR.texto, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  ouvintePlay: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   vira: { alignItems: 'center', justifyContent: 'center' },
   fio: { height: 2, borderRadius: 1, backgroundColor: 'rgba(233,234,238,0.14)', marginTop: 5, overflow: 'hidden' },
   fioCheio: { height: 2, width: '100%', transformOrigin: 'left', backgroundColor: COR.texto } as any,
