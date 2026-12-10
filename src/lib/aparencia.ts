@@ -27,17 +27,21 @@ export const BOTOES_DO_LEITOR: readonly BotaoDoLeitor[] = [
 export const MAXIMO_DE_BOTOES = 4;
 
 /** As secções da Home do iPhone, pela ordem de sempre (`SearchScreen`). */
+/**
+ * A Home com vida (10/12): os estilos, os géneros e as playlists de artista são uma
+ * secção só, "Your mixes" (a chave `estilos`, para quem a mudou de sítio a manter lá).
+ */
 export type SecaoDaHome =
   | 'voltar' | 'misturaDoDia' | 'lancamentos' | 'descobrir' | 'raros' | 'estilos' | 'radios'
-  | 'generos' | 'decadas' | 'playlists' | 'amigos' | 'ouvirDeNovo' | 'maisTocadas' | 'esquecidas';
+  | 'decadas' | 'amigos' | 'ouvirDeNovo' | 'maisTocadas' | 'esquecidas';
 export const SECOES_DA_HOME: readonly SecaoDaHome[] = [
   'voltar', 'misturaDoDia', 'lancamentos', 'descobrir', 'raros', 'estilos', 'radios',
-  'generos', 'decadas', 'playlists', 'amigos', 'ouvirDeNovo', 'maisTocadas', 'esquecidas',
+  'decadas', 'amigos', 'ouvirDeNovo', 'maisTocadas', 'esquecidas',
 ];
 export const NOMES_DAS_SECOES: Record<SecaoDaHome, string> = {
   voltar: 'Jump back in', misturaDoDia: 'Daily mix', lancamentos: 'New releases', descobrir: 'Discover daily',
-  raros: 'New to you', estilos: 'Your styles', radios: 'Radio', generos: 'Your genres', decadas: 'Decades',
-  playlists: 'Playlists', amigos: "Your friends' favourites", ouvirDeNovo: 'Listen again',
+  raros: 'New to you', estilos: 'Your mixes', radios: 'Radio', decadas: 'Decades',
+  amigos: "Your friends' favourites", ouvirDeNovo: 'Listen again',
   maisTocadas: 'Heavy rotation', esquecidas: 'Forgotten favourites',
 };
 

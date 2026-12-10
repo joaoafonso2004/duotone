@@ -45,7 +45,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useDestinos } from '../navigation/destinos';
 import { destinoDoRecente } from '../lib/destinos';
-import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { chaveDeArtista, displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { CapaDaMistura, CapaDoRadio } from '../components/CapasDaHome';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { useSaved } from '../state/saved';
 import { EmptyState } from '../components/EmptyState';
@@ -97,11 +98,24 @@ import { useSemSalto } from '../components/Revelar';
 /** Quantas linhas por página na primeira secção. */
 const LINHAS_NA_LISTA = 3;
 
-/** Maiores do que as do "Never released", como pedido. */
-const CAIXA_DA_MISTURA = 178;
 
 /** Largura dos cartões largos das secções de baixo. */
 const CARTAO_LARGO = 260;
+
+/** Os artistas de uma mistura, pela ordem em que aparecem, sem o `fora` (o do rádio). */
+function artistasDaMistura(faixas: readonly Track[], fora: string): string[] {
+  const vistos = new Set([chaveDeArtista(fora)]);
+  const nomes: string[] = [];
+  for (const t of faixas) {
+    const n = displayArtist(t);
+    const k = chaveDeArtista(n);
+    if (!k || vistos.has(k) || n === 'Unknown artist') continue;
+    vistos.add(k);
+    nomes.push(n);
+    if (nomes.length >= 3) break;
+  }
+  return nomes;
+}
 
 /** Parte uma lista em páginas de `n`. A última pode vir mais curta. */
 function paginasDe<T>(lista: readonly T[], n: number): T[][] {
@@ -119,7 +133,7 @@ function paginasDe<T>(lista: readonly T[], n: number): T[][] {
  */
 const NA_PRIMEIRA_LINHA = new Set<SecaoDaHome>(['raros', 'voltar', 'misturaDoDia', 'descobrir', 'lancamentos']);
 /** A ficha Mixes: as misturas (a Daily mix e o Discover daily vão na primeira linha). */
-const DAS_MISTURAS = new Set<SecaoDaHome>(['estilos', 'radios', 'generos', 'decadas', 'playlists']);
+const DAS_MISTURAS = new Set<SecaoDaHome>(['estilos', 'radios', 'decadas']);
 /** A ficha New: o New to you (em cima, como no All) e os lançamentos dos teus artistas (a prateleira inteira). */
 const DO_NOVO = new Set<SecaoDaHome>(['lancamentos']);
 /** Quem é o lote do New to you que está à vista: a primeira faixa dele chega. */
@@ -327,6 +341,15 @@ export function SearchScreen() {
       && !m.id.startsWith('decada:') && !m.id.startsWith('genero:')),
     [misturas],
   );
+  /** "Your mixes": os estilos, os géneros e as playlists de artista, intercalados. */
+  const asMisturas = React.useMemo(() => {
+    const listas = [misturasDeEstilo, generos, misturasDeArtista];
+    const saida: Mistura[] = [];
+    for (let i = 0; saida.length < misturasDeEstilo.length + generos.length + misturasDeArtista.length; i++) {
+      for (const l of listas) if (l[i]) saida.push(l[i]);
+    }
+    return saida;
+  }, [misturasDeEstilo, generos, misturasDeArtista]);
 
   const jaChegou = (nome: NomeDaPrateleira) => prontas.includes(nome);
   const loadingRecs = recs.estado === 'a-carregar';
@@ -427,7 +450,7 @@ export function SearchScreen() {
    * lista; tudo o resto tem de ser igual, e a maneira de garantir isso e
    * haver um so sitio onde esta escrito.
    */
-  const renderPrateleiraDeMisturas = (titulo: string, lista: Mistura[]) => {
+  const renderPrateleiraDeMisturas = (titulo: string, lista: Mistura[], forma: 'mistura' | 'radio' = 'mistura') => {
     if (lista.length === 0) return null;
     return (
       <View style={styles.recsSection}>
@@ -439,41 +462,37 @@ export function SearchScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.horizontalScroll}
         >
-          {lista.map((m) => (
-            <Pressable
-              key={m.id}
-              ref={(r) => { molduras.current[m.id] = r; }}
-              collapsable={false}
-              onPress={() => entrarPeloQuadrado(quadradosDaHome.get(`mistura:${m.id}`) ?? null, {
-                capas: m.faixas.slice(0, 4).map((t) => t.artworkUrl), raio: radii.md, destino: 'titulo',
-                navegar: (voo) => navigation.navigate('Prateleira', { titulo: m.nome, fonte: { tipo: 'mistura', id: m.id }, ...(voo ? { voo } : {}) }),
-              })}
-              onLongPress={() => abrirMistura(m)}
-              delayLongPress={350}
-              style={({ pressed }) => [{ width: CAIXA_DA_MISTURA }, pressed && { opacity: 0.8 }]}
-            >
-              {/* Mosaico de quatro. Uma capa so seria a de uma musica a fingir
-                  que representa vinte e cinco. */}
-              <View ref={(v) => { quadradosDaHome.set(`mistura:${m.id}`, v); }} collapsable={false}
-                style={[styles.mosaico, { width: CAIXA_DA_MISTURA, height: CAIXA_DA_MISTURA }]}>
-                {m.faixas.slice(0, 4).map((t, i) => (
-                  t.artworkUrl ? (
-                    <Image
-                      key={i}
-                      source={{ uri: capaParaLista(t.artworkUrl)! }}
-                      style={{ width: '50%', height: '50%' }}
-                      contentFit="cover"
-                      transition={200}
-                    />
-                  ) : (
-                    <View key={i} style={{ width: '50%', height: '50%', backgroundColor: colors.surfaceHigh }} />
-                  )
-                ))}
-              </View>
-              <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardTitle}>{m.nome}</Text>
-              <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardArtist}>{m.faixas.length} songs</Text>
-            </Pressable>
-          ))}
+          {lista.map((m) => {
+            // As capas da Home com vida (10/12): o rádio R2 (as caras no quadrado de cor)
+            // e a mistura M2 (uma capa e a risca com o nome). Eram todas um mosaico.
+            const artista = forma === 'radio' ? m.nome.replace(/ radio$/i, '') : '';
+            const nomes = artistasDaMistura(m.faixas, artista);
+            const capa = m.faixas.find((t) => t.artworkUrl)?.artworkUrl ?? null;
+            return (
+              <Pressable
+                key={m.id}
+                ref={(r) => { molduras.current[m.id] = r; }}
+                collapsable={false}
+                onPress={() => entrarPeloQuadrado(quadradosDaHome.get(`mistura:${m.id}`) ?? null, {
+                  capas: forma === 'radio' ? m.faixas.slice(0, 4).map((t) => t.artworkUrl) : [capa], raio: radii.sm, destino: 'titulo',
+                  navegar: (voo) => navigation.navigate('Prateleira', { titulo: m.nome, fonte: { tipo: 'mistura', id: m.id }, ...(voo ? { voo } : {}) }),
+                })}
+                onLongPress={() => abrirMistura(m)}
+                delayLongPress={350}
+                style={({ pressed }) => [{ width: LADO_DE_HOJE }, pressed && { opacity: 0.8 }]}
+              >
+                <View ref={(v) => { quadradosDaHome.set(`mistura:${m.id}`, v); }} collapsable={false}>
+                  {forma === 'radio'
+                    ? <CapaDoRadio artista={artista} vizinhos={nomes.slice(0, 2)} lado={LADO_DE_HOJE} />
+                    : <CapaDaMistura capa={capa} nome={m.nome} lado={LADO_DE_HOJE} />}
+                </View>
+                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardTitle}>{m.nome}</Text>
+                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardArtist}>
+                  {(forma === 'radio' ? [artista, ...nomes.slice(0, 2)] : nomes.slice(0, 3)).join(', ') || `${m.faixas.length} songs`}
+                </Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
       </View>
     );
@@ -482,8 +501,10 @@ export function SearchScreen() {
   // Render horizontal recommendation lists
   const renderRecommendationSection = (
     nome: NomeDaPrateleira, title: string, data: Track[], chegou: boolean,
-    { largura = 120, lista = false, largas = false, selo }:
-      { largura?: number; lista?: boolean; largas?: boolean; selo?: string } = {},
+    { largura = 120, lista = false, largas = false, selo, porque }:
+      { largura?: number; lista?: boolean; largas?: boolean; selo?: string;
+        /** S1 (10/12): uma linha por cima do título a dizer porque está ali ("Loved by Rita"). */
+        porque?: (t: Track) => string | null } = {},
   ) => {
     // Chegou e veio vazia: a seccao desaparece, sem deixar um titulo orfao. Com
     // a carga acabada e nada a chegar (falhou, e não havia cópia), também: um
@@ -644,6 +665,9 @@ export function SearchScreen() {
                 ) : null}
                 <BotaoDoRefrao track={track} forma="capa" />
               </View>
+              {porque ? (
+                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardPorque}>{porque(track) ?? ' '}</Text>
+              ) : null}
               <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardTitle}>
                 {tituloDaFaixa(track)}
               </Text>
@@ -774,24 +798,30 @@ export function SearchScreen() {
       // diferença está toda no título (Your styles: artistas teus que partilham
       // vizinhos; Radio: três faixas novas por cada tua; Playlists: a tua
       // biblioteca com descobertas pelo meio). Ver `lib/estilos.ts` e `radiosDeArtista`.
-      case 'estilos': return renderPrateleiraDeMisturas('Your styles', misturasDeEstilo);
-      case 'radios': return renderPrateleiraDeMisturas('Radio', radios);
-      // Géneros e décadas arrumam a biblioteca por uma gaveta que não é o
-      // artista, sem perguntar nada a catálogo nenhum (`lib/generos.ts`, `lib/decadas.ts`).
-      case 'generos': return renderPrateleiraDeMisturas('Your genres', generos);
-      case 'decadas': return renderPrateleiraDeMisturas('Decades', decadas);
-      case 'playlists': return (!misturasProntas || misturasDeArtista.length > 0) && (misturasProntas
-        ? renderPrateleiraDeMisturas('Playlists', misturasDeArtista)
+      // "Your mixes" (10/12, a Home A): os estilos, os géneros e as playlists de artista
+      // numa secção só, com a capa M2. Eram três prateleiras do mesmo mosaico.
+      case 'estilos': return (!misturasProntas || asMisturas.length > 0) && (misturasProntas
+        ? renderPrateleiraDeMisturas('Your mixes', asMisturas)
         : (
           <View style={styles.recsSection}>
             <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { flex: 1 }]}>Playlists</Text>
+              <Text style={[styles.sectionTitle, { flex: 1 }]}>Your mixes</Text>
             </View>
-            <SkeletonDePrateleira largura={CAIXA_DA_MISTURA} cartoes={2} />
+            <SkeletonDePrateleira largura={LADO_DE_HOJE} cartoes={2} />
           </View>
         ));
+      case 'radios': return renderPrateleiraDeMisturas('Radio', radios, 'radio');
+      // Géneros e décadas arrumam a biblioteca por uma gaveta que não é o
+      // artista, sem perguntar nada a catálogo nenhum (`lib/generos.ts`, `lib/decadas.ts`).
+      case 'decadas': return renderPrateleiraDeMisturas('Decades', decadas);
       // Os amigos: a única prateleira daqui que não sai do teu próprio histórico.
-      case 'amigos': return renderRecommendationSection('amigos', "Your friends' favourites", dosAmigos, jaChegou('amigos'), { largas: true });
+      // Em capas grandes com quem a ouve (S1, 10/12), e não em linhas pequenas.
+      case 'amigos': return renderRecommendationSection('amigos', "Your friends' favourites", dosAmigos, jaChegou('amigos'), {
+        largura: LADO_DE_HOJE, porque: (t) => {
+          const nomes = (t as { nomes?: string[] }).nomes ?? [];
+          return nomes.length === 0 ? null : nomes.length === 1 ? `Loved by ${nomes[0]}` : `Loved by ${nomes[0]} +${nomes.length - 1}`;
+        },
+      });
       case 'ouvirDeNovo': return renderRecommendationSection('ouvirDeNovo', 'Listen again', listenAgain, jaChegou('ouvirDeNovo'), { largas: true });
       case 'maisTocadas': return renderRecommendationSection('maisTocadas', 'Heavy rotation', heavyRotation, jaChegou('maisTocadas'), { largas: true });
       case 'esquecidas': return renderRecommendationSection('esquecidas', 'Forgotten favourites', forgottenFavorites, jaChegou('esquecidas'), { largas: true });
@@ -1444,6 +1474,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.textSecondary,
   },
+  cardPorque: { fontSize: 11, color: colors.textTertiary, marginTop: 4, marginBottom: -4 },
   sectionNota: { fontSize: 12, color: colors.textTertiary, marginTop: 2 },
   selo: {
     position: 'absolute',
@@ -1475,14 +1506,6 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: radii.sm,
     borderCurve: 'continuous',
-    backgroundColor: colors.surface,
-  },
-  mosaico: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    borderRadius: radii.md,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
     backgroundColor: colors.surface,
   },
   verTudo: {
