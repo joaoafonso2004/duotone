@@ -53,6 +53,33 @@ export function CapaDaMistura({ capa, nome, lado }: { capa: string | null | unde
   );
 }
 
+/** "Artists you might like": a foto num círculo (as iniciais enquanto não chega). */
+export function CirculoDoArtista({ nome, lado }: { nome: string; lado: number }) {
+  const foto = useFotoDoArtista(nome);
+  return (
+    <View style={[styles.circulo, { width: lado, height: lado, borderRadius: lado / 2 }]}>
+      {foto ? <Image source={{ uri: foto }} contentFit="cover" transition={150} style={StyleSheet.absoluteFill} />
+        : <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.iniciais}>{nome.trim().slice(0, 1).toUpperCase()}</Text>}
+    </View>
+  );
+}
+
+/** O título do "More like <artista>": a cara dele ao lado, como na maquete. */
+export function TituloMaisComo({ artista }: { artista: string }) {
+  const foto = useFotoDoArtista(artista);
+  return (
+    <View style={styles.maisComo}>
+      <View style={styles.maisComoCara}>
+        {foto ? <Image source={{ uri: foto }} contentFit="cover" transition={150} style={StyleSheet.absoluteFill} /> : null}
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.maisComoAntes}>More like</Text>
+        <Text numberOfLines={1} accessibilityRole="header" style={styles.maisComoNome}>{artista}</Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   cara: { overflow: 'hidden', borderWidth: 3, backgroundColor: colors.surfaceHigh },
   radio: { borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden' },
@@ -62,4 +89,10 @@ const styles = StyleSheet.create({
   mistura: { borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surfaceHigh },
   risca: { position: 'absolute', left: 0, right: 0, bottom: 12, paddingHorizontal: 10, paddingVertical: 3 },
   riscaTexto: { fontSize: 15, fontWeight: '800', letterSpacing: -0.2, color: '#101014' },
+  circulo: { overflow: 'hidden', backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
+  iniciais: { fontSize: 34, fontWeight: '800', color: colors.textTertiary },
+  maisComo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  maisComoCara: { width: 40, height: 40, borderRadius: 20, overflow: 'hidden', backgroundColor: colors.surfaceHigh },
+  maisComoAntes: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
+  maisComoNome: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, color: colors.text },
 });

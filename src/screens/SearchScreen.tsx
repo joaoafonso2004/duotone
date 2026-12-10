@@ -46,7 +46,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useDestinos } from '../navigation/destinos';
 import { destinoDoRecente } from '../lib/destinos';
 import { chaveDeArtista, displayArtist, tituloDaFaixa } from '../lib/artistName';
-import { CapaDaMistura, CapaDoRadio } from '../components/CapasDaHome';
+import { CapaDaMistura, CapaDoRadio, CirculoDoArtista, TituloMaisComo } from '../components/CapasDaHome';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { useSaved } from '../state/saved';
 import { EmptyState } from '../components/EmptyState';
@@ -81,8 +81,11 @@ import { useTheme } from '../state/theme';
 import type { Track } from '../types';
 import type { OrigemDaFila } from '../lib/origemDaFila';
 import {
-  contextoDaPrateleira, contextoParaAnalytics, notaDaPrateleira, type DiscoveryContext,
+  contextoDaPrateleira, contextoParaAnalytics, notaDaPrateleira, type DiscoveryContext, type RecommendationShelf,
 } from '../lib/contextoDaDescoberta';
+import { escolherParaHoje, MINIMO_POR_SECCAO, type Candidata } from '../lib/homeViva';
+import { SEMENTE_DA_SESSAO } from '../lib/sessao';
+import { trackKey } from '../lib/shuffle';
 import { registar } from '../lib/eventos';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { avisarErro } from '../lib/avisoDeRemocao';
@@ -99,6 +102,8 @@ import { useSemSalto } from '../components/Revelar';
 const LINHAS_NA_LISTA = 3;
 
 
+/** Os círculos do "Artists you might like" (a maquete: círculos de 120). */
+const CIRCULO_DO_ARTISTA = 120;
 /** Largura dos cartões largos das secções de baixo. */
 const CARTAO_LARGO = 260;
 
@@ -259,7 +264,8 @@ export function SearchScreen() {
   const hasFeedback=useRecommendationFeedback(s=>s.items.length>0);
   const recs = useRecomendacoes();
   const { descobrir, nuncaLancado, amigos: dosAmigos, ouvirDeNovo: listenAgain, misturas, misturasProntas,
-    maisTocadas: heavyRotation, esquecidas: forgottenFavorites, prontas } = recs;
+    maisTocadas: heavyRotation, esquecidas: forgottenFavorites, prontas,
+    dosTeus, maisComo, comecar, artistasParaTi: paraTi, albuns, pertoDe, pesos } = recs;
   /** Ja aterrou? Vazia por ter chegado vazia e vazia por vir a caminho sao
    *  coisas diferentes: uma esconde-se, a outra mostra esqueleto. */
   /**
@@ -350,6 +356,35 @@ export function SearchScreen() {
     }
     return saida;
   }, [misturasDeEstilo, generos, misturasDeArtista]);
+  /**
+   * "Picked for today" (10/12, a Home A; `lib/homeViva.ts`): músicas soltas de três
+   * fontes que já chegaram (as que nunca se ouviram dos teus, as dos amigos e as
+   * descobertas), cada uma com o seu porquê, pesadas pelo gosto e sorteadas a cada
+   * abertura. As que entram aqui saem dos amigos, para não aparecerem duas vezes.
+   */
+  const escolhidas = useMemo(() => {
+    const deQuem = (t: Track) => chaveDeArtista(displayArtist(t));
+    const candidatas: Candidata<Track>[] = [
+      ...dosTeus.map((t) => ({ faixa: t, chave: trackKey(t), artista: deQuem(t), porque: 'Unheard', fonte: 'inedita' as const })),
+      ...dosAmigos.map((t) => {
+        const quem = (t as { nomes?: string[] }).nomes?.[0];
+        return { faixa: t, chave: trackKey(t), artista: deQuem(t), porque: quem ? `Loved by ${quem}` : 'Loved by your friends', fonte: 'amigo' as const };
+      }),
+      ...descobrir.map((t) => {
+        const perto = pertoDe[deQuem(t)];
+        return { faixa: t, chave: trackKey(t), artista: deQuem(t), porque: perto ? `Close to ${perto}` : 'Fresh find', fonte: 'descoberta' as const };
+      }),
+    ];
+    const gosto = (k: string) => pesos[k] ?? (pertoDe[k] ? 0.8 * (pesos[chaveDeArtista(pertoDe[k]!)] ?? 0) : 0);
+    const r = escolherParaHoje(candidatas, gosto, SEMENTE_DA_SESSAO);
+    return r.length >= MINIMO_POR_SECCAO ? r : [];
+  }, [dosTeus, dosAmigos, descobrir, pertoDe, pesos]);
+  const faixasEscolhidas = useMemo(() => escolhidas.map((c) => c.faixa), [escolhidas]);
+  const porqueDaEscolha = useMemo(() => new Map(escolhidas.map((c) => [c.chave, c.porque])), [escolhidas]);
+  const amigosAMostrar = useMemo(() => dosAmigos.filter((t) => !porqueDaEscolha.has(trackKey(t))), [dosAmigos, porqueDaEscolha]);
+  // O rádio do artista do "More like" sai: seria a mesma vizinhança duas vezes.
+  const radiosAMostrar = useMemo(() => (maisComo
+    ? radios.filter((m) => m.id !== `radio:${chaveDeArtista(maisComo.artista)}`) : radios), [radios, maisComo]);
 
   const jaChegou = (nome: NomeDaPrateleira) => prontas.includes(nome);
   const loadingRecs = recs.estado === 'a-carregar';
@@ -364,6 +399,8 @@ export function SearchScreen() {
       .map(([nome, lista]) => `${jaChegou(nome) ? 1 : 0}${lista.length > 0 ? 1 : 0}`),
     misturasProntas ? 1 : 0,
     [misturasDeEstilo, radios, generos, decadas, misturasDeArtista].map((l) => (l.length > 0 ? 1 : 0)).join(''),
+    // As secções da Home A (10/12): chegam com as descobertas e acendem no sítio.
+    [faixasEscolhidas, maisComo?.faixas ?? [], comecar, albuns, paraTi].map((l) => (l.length > 0 ? 1 : 0)).join(''),
     // O lote do New to you (9/12): troca a cada dia e a cada refrescar, e o que sai
     // apaga enquanto o que entra acende, no mesmo sítio (a fila tem a chave do lote).
     loteDoNovoParaTi(nuncaLancado),
@@ -498,14 +535,85 @@ export function SearchScreen() {
     );
   };
 
+  /** "Albums with songs you like" (10/12): os da biblioteca com 3 ou mais; abrem a página do álbum. */
+  const renderAlbunsDeQueGostas = () => {
+    if (albuns.length < 2) return null;
+    return (
+      <View style={styles.recsSection}>
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { flex: 1 }]}>Albums with songs you like</Text>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
+          {albuns.map((a) => {
+            const capa = a.faixas.find((t) => t.artworkUrl)?.artworkUrl;
+            return (
+              <Pressable
+                key={`${a.artista}:${a.album}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${a.album}, ${a.artista}`}
+                onPress={() => irPara({ tipo: 'album', nome: a.album })}
+                style={({ pressed }) => [{ width: LADO_DE_HOJE }, pressed && { opacity: 0.8 }]}
+              >
+                <View style={[styles.capaDoAlbum, { width: LADO_DE_HOJE, height: LADO_DE_HOJE }]}>
+                  {capa ? <Image source={{ uri: capaParaLista(capa)! }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+                    : <Ionicons name="disc-outline" size={28} color={colors.textTertiary} />}
+                </View>
+                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardTitle}>{a.album}</Text>
+                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardArtist}>
+                  {`${a.artista} · ${a.faixas.length} songs you like`}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+    );
+  };
+
+  /** "Artists you might like" (10/12): círculos; abrem a página do artista. */
+  const renderArtistasParaTi = () => {
+    if (paraTi.length < MINIMO_POR_SECCAO) return null;
+    return (
+      <View style={styles.recsSection}>
+        <View style={[styles.sectionHeader, { alignItems: 'flex-start' }]}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.sectionTitle}>Artists you might like</Text>
+            <Text numberOfLines={1} style={styles.sectionNota}>close to who you play</Text>
+          </View>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
+          {paraTi.map((a) => (
+            <Pressable
+              key={a.chave}
+              accessibilityRole="button"
+              accessibilityLabel={a.nome}
+              onPress={() => irPara({ tipo: 'artista', nome: a.nome })}
+              style={({ pressed }) => [{ width: CIRCULO_DO_ARTISTA, alignItems: 'center' }, pressed && { opacity: 0.8 }]}
+            >
+              <CirculoDoArtista nome={a.nome} lado={CIRCULO_DO_ARTISTA} />
+              <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.cardTitle, { textAlign: 'center' }]}>{a.nome}</Text>
+              {a.perto[0] ? (
+                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.cardArtist, { textAlign: 'center' }]}>{`Close to ${a.perto[0]}`}</Text>
+              ) : null}
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+    );
+  };
+
   // Render horizontal recommendation lists
   const renderRecommendationSection = (
-    nome: NomeDaPrateleira, title: string, data: Track[], chegou: boolean,
-    { largura = 120, lista = false, largas = false, selo, porque }:
+    nome: RecommendationShelf, title: string, data: Track[], chegou: boolean,
+    { largura = 120, lista = false, largas = false, selo, porque, cabecalho }:
       { largura?: number; lista?: boolean; largas?: boolean; selo?: string;
         /** S1 (10/12): uma linha por cima do título a dizer porque está ali ("Loved by Rita"). */
-        porque?: (t: Track) => string | null } = {},
+        porque?: (t: Track) => string | null;
+        /** Um título desenhado (o "More like" com a cara do artista) em vez do texto. */
+        cabecalho?: React.ReactNode } = {},
   ) => {
+    // Só as prateleiras da store têm "See all": as secções da Home A são listas curtas.
+    const daStore = (ORDEM_DAS_PRATELEIRAS as readonly string[]).includes(nome);
     // Chegou e veio vazia: a seccao desaparece, sem deixar um titulo orfao. Com
     // a carga acabada e nada a chegar (falhou, e não havia cópia), também: um
     // esqueleto que já não espera por nada ficava em "Still loading…" (8/12).
@@ -524,14 +632,18 @@ export function SearchScreen() {
           {/* O motivo vai aqui, uma vez, e não por baixo de cada cartão: era a
               mesma frase em todos, cortada a meio. Ver `notaDaPrateleira`. */}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.sectionTitle}>{title}</Text>
-            <Text numberOfLines={1} style={styles.sectionNota}>{notaDaPrateleira(nome)}</Text>
+            {cabecalho ?? (
+              <>
+                <Text style={styles.sectionTitle}>{title}</Text>
+                <Text numberOfLines={1} style={styles.sectionNota}>{notaDaPrateleira(nome)}</Text>
+              </>
+            )}
           </View>
-          {chegou && data.length > (emLista ? LINHAS_NA_LISTA : 0) && (
+          {daStore && chegou && data.length > (emLista ? LINHAS_NA_LISTA : 0) && (
             <Pressable
               hitSlop={10}
               onPress={() => navigation.navigate('Prateleira', {
-                titulo: title, fonte: { tipo: 'prateleira', nome },
+                titulo: title, fonte: { tipo: 'prateleira', nome: nome as NomeDaPrateleira },
               })}
             >
               {/* Na linha do título, e não ao meio das duas linhas do
@@ -810,13 +922,23 @@ export function SearchScreen() {
             <SkeletonDePrateleira largura={LADO_DE_HOJE} cartoes={2} />
           </View>
         ));
-      case 'radios': return renderPrateleiraDeMisturas('Radio', radios, 'radio');
+      case 'radios': return renderPrateleiraDeMisturas('Radio', radiosAMostrar, 'radio');
+      // As secções novas da Home A (10/12, `lib/homeViva.ts`; dados em `state/recomendacoes.ts`).
+      case 'escolhidas': return renderRecommendationSection('escolhidas', 'Picked for today', faixasEscolhidas,
+        jaChegou('descobrir') && jaChegou('amigos'), { largura: LADO_DE_HOJE, porque: (t) => porqueDaEscolha.get(trackKey(t)) ?? null });
+      case 'maisComo': return maisComo ? renderRecommendationSection('maisComo', `More like ${maisComo.artista}`, maisComo.faixas, true, {
+        largura: LADO_DE_HOJE, cabecalho: <TituloMaisComo artista={maisComo.artista} />,
+      }) : null;
+      case 'comecar': return comecar.length > 0
+        ? renderRecommendationSection('comecar', 'Start listening', comecar, true, { lista: true }) : null;
+      case 'albuns': return renderAlbunsDeQueGostas();
+      case 'artistas': return renderArtistasParaTi();
       // Géneros e décadas arrumam a biblioteca por uma gaveta que não é o
       // artista, sem perguntar nada a catálogo nenhum (`lib/generos.ts`, `lib/decadas.ts`).
       case 'decadas': return renderPrateleiraDeMisturas('Decades', decadas);
       // Os amigos: a única prateleira daqui que não sai do teu próprio histórico.
       // Em capas grandes com quem a ouve (S1, 10/12), e não em linhas pequenas.
-      case 'amigos': return renderRecommendationSection('amigos', "Your friends' favourites", dosAmigos, jaChegou('amigos'), {
+      case 'amigos': return renderRecommendationSection('amigos', "Your friends' favourites", amigosAMostrar, jaChegou('amigos'), {
         largura: LADO_DE_HOJE, porque: (t) => {
           const nomes = (t as { nomes?: string[] }).nomes ?? [];
           return nomes.length === 0 ? null : nomes.length === 1 ? `Loved by ${nomes[0]}` : `Loved by ${nomes[0]} +${nomes.length - 1}`;
@@ -1475,6 +1597,10 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   cardPorque: { fontSize: 11, color: colors.textTertiary, marginTop: 4, marginBottom: -4 },
+  capaDoAlbum: {
+    borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface,
+    alignItems: 'center', justifyContent: 'center',
+  },
   sectionNota: { fontSize: 12, color: colors.textTertiary, marginTop: 2 },
   selo: {
     position: 'absolute',

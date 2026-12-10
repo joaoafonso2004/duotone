@@ -26,7 +26,11 @@ export type DiscoverySurface =
   | 'decade_mix'
   | 'artist_radio'
   | 'smart_shuffle'
-  | 'autoplay_radio';
+  | 'autoplay_radio'
+  // As secções novas da Home A (10/12, `lib/homeViva.ts`).
+  | 'picked_for_today'
+  | 'more_like'
+  | 'start_listening';
 
 export type DiscoveryReason =
   | 'taste_neighbour'
@@ -125,7 +129,9 @@ export function espacadasPorArtista<T>(
 
 export type RecommendationShelf =
   | 'descobrir' | 'nuncaLancado' | 'amigos' | 'ouvirDeNovo'
-  | 'flow' | 'maisTocadas' | 'esquecidas';
+  | 'flow' | 'maisTocadas' | 'esquecidas'
+  // As da Home A (10/12) que são músicas soltas: não têm "See all" (não são da store).
+  | 'escolhidas' | 'maisComo' | 'comecar';
 
 export function contextoDaPrateleira(
   nome: RecommendationShelf,
@@ -146,6 +152,12 @@ export function contextoDaPrateleira(
       return { surface: 'heavy_rotation', reasonCode: 'most_played', reason: 'One of your most played tracks' };
     case 'esquecidas':
       return { surface: 'forgotten_favourites', reasonCode: 'forgotten_favourite', reason: 'A favourite you have not played lately' };
+    case 'escolhidas':
+      return { surface: 'picked_for_today', reasonCode: 'taste_neighbour', reason: 'Picked for you today' };
+    case 'maisComo':
+      return { surface: 'more_like', reasonCode: 'artist_neighbour', reason: 'Close to an artist you play a lot lately' };
+    case 'comecar':
+      return { surface: 'start_listening', reasonCode: 'familiar_anchor', reason: 'From what you play most lately' };
   }
 }
 
@@ -168,6 +180,9 @@ export function notaDaPrateleira(nome: RecommendationShelf): string {
     case 'flow': return 'based on your listening';
     case 'maisTocadas': return 'your most played';
     case 'esquecidas': return 'not played in a while';
+    case 'escolhidas': return 'songs, each for a reason';
+    case 'maisComo': return 'close to who you play lately';
+    case 'comecar': return 'a session from what you play most';
   }
 }
 

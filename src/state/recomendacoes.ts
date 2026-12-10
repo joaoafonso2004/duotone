@@ -29,6 +29,15 @@ import {
   baralharComSemente, ENCHER_ABAIXO_DE, juntarAoMonte, limparMostradas, marcarMostradas, porMostrar, POR_LOTE, proximoLote, type Mostradas,
 } from '../lib/novoParaTi';
 import { INICIO_DA_SESSAO, SEMENTE_DA_SESSAO } from '../lib/sessao';
+import {
+  albunsDeQueGostas, artistaParaMaisComo, artistasParaTi, MINIMO_POR_SECCAO, modoDoAgora, paraComecar, pertoDeQuem, pesosDoGosto,
+  type AlbumDeQueGostas, type ArtistaParaTi,
+} from '../lib/homeViva';
+import { ancorasRecentes, artistasRecentes, RECENTES_DAS_ANCORAS } from '../lib/artistasRecentes';
+import { escutasNoAparelho } from '../api/listeningStats';
+import { gostoDoAparelho } from './gostoDoUtilizador';
+import { displayArtist } from '../lib/artistName';
+import type { PlayRow } from '../lib/listeningStats';
 
 // Os pesos por género nas descobertas (7/12, D3): o género vem do catálogo, que a descoberta não importa.
 registarGeneroDaFaixa(generoDaFaixa);
@@ -71,6 +80,22 @@ type Recomendacoes = {
    * da Home, e por isso fica fora da `ORDEM_DAS_PRATELEIRAS`.
    */
   dosTeus: Track[];
+  /**
+   * As secções novas da Home A (10/12, `lib/homeViva.ts`), sem pedidos novos: saem das
+   * descobertas por âncora, do catálogo em cache, do histórico e da biblioteca.
+   * "More like <artista>": as novas de um dos artistas do agora.
+   */
+  maisComo: { artista: string; faixas: Track[] } | null;
+  /** "Start listening": o modo de escuta mais forte das duas últimas semanas, metade conhecidas e metade novas. */
+  comecar: Track[];
+  /** "Artists you might like": vizinhos dos teus que nunca ouviste. */
+  artistasParaTi: ArtistaParaTi[];
+  /** "Albums with songs you like": os álbuns com 3 ou mais músicas na biblioteca. */
+  albuns: AlbumDeQueGostas<Track>[];
+  /** De que artista teu está perto cada vizinho (a chave): o "Close to Future" do Picked for today. */
+  pertoDe: Record<string, string>;
+  /** O gosto de cada artista (a chave), de 0 a 1 (`pesosDoGosto`): pesa o Picked for today. */
+  pesos: Record<string, number>;
   /**
    * Quais ja aterraram -- vazia por ter chegado vazia, e nao por ainda vir a
    * caminho. Sao coisas diferentes e o ecra precisa de as distinguir: uma
@@ -300,6 +325,60 @@ function arrumarMisturas():Mistura[]{
     return {...mistura,faixas:espacadasPorArtista(faixas,artistPreferenceKey,7)};
   });
 }
+/** Uma escuta do aparelho como faixa (o "Start listening" toca as conhecidas). */
+function faixaDaEscuta(r: PlayRow): Track | null {
+  if (r.source === 'podcast' || !r.sourceId || !r.title) return null;
+  return { source: r.source as Track['source'], sourceId: r.sourceId, title: r.title, artist: r.artist, album: null, artworkUrl: r.artworkUrl, durationSeconds: r.durationSeconds };
+}
+
+/**
+ * As secções novas da Home A que saem das descobertas por âncora (10/12): o gosto de
+ * cada artista, o "More like <artista>", o "Start listening" e os álbuns. Zero pedidos:
+ * as novas são as que a descoberta já trouxe para as misturas.
+ */
+async function montarSeccoesDaHome(
+  lib: readonly Track[],
+  artistas: readonly { name: string; plays: number }[],
+  vizinhas: ReadonlyMap<string, Track[]>,
+  rows: readonly PlayRow[],
+  doAgora: readonly { chave: string; nome: string }[],
+): Promise<void> {
+  const gosto = await gostoDoAparelho().catch(() => null);
+  const pesos = pesosDoGosto(gosto?.agora ?? null, gosto?.sempre ?? null,
+    artistas.map((a) => ({ chave: chaveDeArtista(a.name), escutas: a.plays })));
+  const novasDe = (chave: string) => filterSuggestions((vizinhas.get(chave) ?? []).filter((t) => !libraryKeys.has(trackKey(t))));
+  const quem = artistaParaMaisComo(doAgora, novasDe);
+  const maisComo = quem ? { artista: quem.nome, faixas: baralharComSemente(novasDe(quem.chave), SEMENTE_DA_SESSAO).slice(0, 10) } : null;
+
+  let comecar: Track[] = [];
+  const modo = gosto ? modoDoAgora(gosto.modos, gosto.agora) : -1;
+  if (gosto && modo >= 0) {
+    const chaves = new Set(gosto.modos[modo]!.chaves);
+    const porFaixa = new Map<string, Track>();
+    for (const r of rows) {
+      const nome = r.artistaQueConta === undefined ? r.artist : r.artistaQueConta;
+      if (!nome || !chaves.has(chaveDeArtista(nome))) continue;
+      const k = `${r.source}:${r.sourceId}`;
+      if (porFaixa.has(k)) continue;
+      const t = faixaDaEscuta(r);
+      if (t) porFaixa.set(k, t);
+    }
+    const peso = (k: string) => gosto.faixas.get(k) ?? 0;
+    const conhecidas = baralharComSemente(
+      [...porFaixa.entries()].sort((a, b) => peso(b[0]) - peso(a[0])).slice(0, 16).map(([, t]) => t),
+      SEMENTE_DA_SESSAO,
+    );
+    const novas = baralharComSemente([...chaves].flatMap(novasDe), SEMENTE_DA_SESSAO + 1);
+    const juntas = paraComecar(filterSuggestions(conhecidas), novas, trackKey);
+    comecar = juntas.length >= MINIMO_POR_SECCAO ? juntas : [];
+  }
+  const albuns = albunsDeQueGostas(lib, (t) => t.album, (t) => displayArtist(t));
+  useRecomendacoes.setState({
+    maisComo: maisComo && maisComo.faixas.length >= MINIMO_POR_SECCAO ? maisComo : null,
+    comecar, albuns, pesos: Object.fromEntries(pesos),
+  });
+}
+
 /**
  * Quantas vezes se carregou no refrescar nesta sessão.
  *
@@ -320,6 +399,12 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
   maisTocadas: [],
   esquecidas: [],
   dosTeus: [],
+  maisComo: null,
+  comecar: [],
+  artistasParaTi: [],
+  albuns: [],
+  pertoDe: {},
+  pesos: {},
   prontas: [],
   misturas: [],
   misturasProntas: false,
@@ -336,7 +421,9 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
     // Trocar de conta recomeça também as voltas: são um estado da sessão de
     // quem estava a usar a app, e não da app.
     voltasDeRefresco = 0;
-    set({ descobrir: [], nuncaLancado: [], amigos: [], ouvirDeNovo: [], flow: [], maisTocadas: [], esquecidas: [], dosTeus: [], prontas: [], misturas: [], misturasProntas: false, estado: 'vazio', carregadoEm: 0 });
+    set({ descobrir: [], nuncaLancado: [], amigos: [], ouvirDeNovo: [], flow: [], maisTocadas: [], esquecidas: [], dosTeus: [],
+      maisComo: null, comecar: [], artistasParaTi: [], albuns: [], pertoDe: {}, pesos: {},
+      prontas: [], misturas: [], misturasProntas: false, estado: 'vazio', carregadoEm: 0 });
   },
 
   carregar: async (forcar = false) => {
@@ -433,13 +520,21 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
           // de 16/9). As rádios escolhem entre estas, porque só aceitam quem
           // tem vizinhos.
           const deslocamento = Math.floor(Date.now() / 86_400_000) + voltasDeRefresco;
-          const pelaOrdemDoDia = artistas.map((_, n) => artistas[(deslocamento + n) % artistas.length].name);
+          // A Home A (10/12): dois dos artistas do agora vão sempre à frente, para o
+          // "More like" e o "Start listening" terem as novas deles; os outros quatro
+          // continuam a rodar com o dia. São os mesmos seis pedidos.
+          const rows = await escutasNoAparelho().catch(() => null) ?? [];
+          const doAgora = ancorasRecentes(artistasRecentes(rows, Date.now(), RECENTES_DAS_ANCORAS), deslocamento, 2);
+          const rodados = artistas.map((_, n) => artistas[(deslocamento + n) % artistas.length].name);
+          const naFrente = new Set(doAgora.map((a) => a.chave));
+          const pelaOrdemDoDia = [...doAgora.map((a) => a.nome), ...rodados.filter((n) => !naFrente.has(chaveDeArtista(n)))];
           const { vizinhas, ancoras } = await comPrazo(descobertasPorAncora(lib, pelaOrdemDoDia, MISTURAS),
             30_000, { vizinhas: new Map<string, Track[]>(), ancoras: [] as string[] });
           // A rede, e só para quem precisa: o catálogo é a fonte, o YouTube é
           // o remendo das âncoras que ficaram curtas. Nunca corre para um nome
           // que não passou o crivo, nem para quem já tem vizinhos que cheguem.
           await comPrazo(taparBuracosComOYouTube(ancoras, vizinhas, chaveDeArtista), 20_000, undefined);
+          if (atual === geracao) await montarSeccoesDaHome(lib, artistas, vizinhas, rows, doAgora).catch(() => {});
           return [lib, artistas, vizinhas, deslocamento] as const;
         })
         .then(async ([lib, artistas, vizinhas, deslocamento]) => {
@@ -460,6 +555,21 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
             artistas.slice(0, CANDIDATOS_A_ESTILO).map((a) => a.name),
           ), 15_000, new Map<string, string[]>());
           if (atual !== geracao) return;
+          // "Artists you might like" (10/12): os mesmos vizinhos, sem pedido nenhum.
+          const ouvidos = new Set<string>(lib.map((t) => chaveDeArtista(displayArtist(t))));
+          for (const r of await escutasNoAparelho().catch(() => null) ?? []) {
+            const nome = r.artistaQueConta === undefined ? r.artist : r.artistaQueConta;
+            if (nome) ouvidos.add(chaveDeArtista(nome));
+          }
+          const pesos = useRecomendacoes.getState().pesos;
+          const paraTi = artistasParaTi(
+            artistas.slice(0, CANDIDATOS_A_ESTILO).map((a) => ({ chave: chaveDeArtista(a.name), nome: a.name, peso: pesos[chaveDeArtista(a.name)] ?? 0.25 })),
+            (chave) => vizinhosPorChave.get(chave) ?? [],
+            ouvidos,
+            chaveDeArtista,
+          );
+          if (atual !== geracao) return;
+          set({ artistasParaTi: paraTi, pertoDe: pertoDeQuem(paraTi) });
           const estilos = agruparPorEstilo(
             artistas.map((a) => ({ nome: a.name, escutas: a.plays })),
             (chave) => vizinhosPorChave.get(chave) ?? [],
@@ -658,6 +768,21 @@ const COPIA_DA_HOME = (userId: string) => `duotone:home:${userId}`;
  * semeia-o com essa lista, já como mostrada: são as que o João via todos os dias,
  * e vão para o fim da fila.
  */
+/** As secções da Home A guardadas na cópia, só para as que ainda estão vazias; `null` sem nada a pôr. */
+function seccoesDaCopia(c: Record<string, unknown>): Partial<Recomendacoes> | null {
+  const h = c.homeViva as Partial<Recomendacoes> | undefined;
+  if (!h || typeof h !== 'object') return null;
+  const agora = useRecomendacoes.getState();
+  const saida: Partial<Recomendacoes> = {};
+  if (!agora.maisComo && h.maisComo && typeof h.maisComo.artista === 'string' && Array.isArray(h.maisComo.faixas)) saida.maisComo = h.maisComo;
+  if (!agora.comecar.length && Array.isArray(h.comecar)) saida.comecar = h.comecar;
+  if (!agora.artistasParaTi.length && Array.isArray(h.artistasParaTi)) saida.artistasParaTi = h.artistasParaTi;
+  if (!agora.albuns.length && Array.isArray(h.albuns)) saida.albuns = h.albuns;
+  if (!Object.keys(agora.pertoDe).length && h.pertoDe && typeof h.pertoDe === 'object') saida.pertoDe = h.pertoDe;
+  if (!Object.keys(agora.pesos).length && h.pesos && typeof h.pesos === 'object') saida.pesos = h.pesos;
+  return Object.keys(saida).length ? saida : null;
+}
+
 function monteDaCopia(c: Record<string, unknown>): MonteDosRaros {
   const agora = Date.now();
   const m = c.monteDosRaros as Partial<MonteDosRaros> | undefined;
@@ -704,10 +829,13 @@ export function iniciarCopiaDaHome(userId: string): () => void {
       const misturasDaCopia = !useRecomendacoes.getState().misturasProntas
         && Array.isArray(c.misturas) && c.misturas.length > 0;
       if (misturasDaCopia) rawMixes = c.misturas;
-      if (!entrou && !misturasDaCopia) return;
+      // As secções novas da Home A (10/12): da cópia, para a Home abrir já com elas.
+      const daHome = seccoesDaCopia(c);
+      if (!entrou && !misturasDaCopia && !daHome) return;
       useRecomendacoes.setState({
         ...arrumarPrateleiras(),
         ...(misturasDaCopia ? { misturas: arrumarMisturas(), misturasProntas: true } : {}),
+        ...(daHome ?? {}),
       });
     } catch { /* uma cópia partida é como não haver cópia */ }
   })();
@@ -718,6 +846,8 @@ export function iniciarCopiaDaHome(userId: string): () => void {
       if (!vivo) return;
       const copia: Record<string, unknown> = { misturas: rawMixes };
       for (const nome of ORDEM_DAS_PRATELEIRAS) if (rawShelves[nome]) copia[nome] = rawShelves[nome];
+      const { maisComo, comecar, artistasParaTi: paraTi, albuns, pertoDe, pesos } = useRecomendacoes.getState();
+      copia.homeViva = { maisComo, comecar, artistasParaTi: paraTi, albuns, pertoDe, pesos };
       if (monte.faixas.length) copia.monteDosRaros = monte;
       void import('@react-native-async-storage/async-storage')
         .then((m) => m.default.setItem(COPIA_DA_HOME(userId), JSON.stringify(copia)))

@@ -28,19 +28,34 @@ export const MAXIMO_DE_BOTOES = 4;
 
 /** As secções da Home do iPhone, pela ordem de sempre (`SearchScreen`). */
 /**
- * A Home com vida (10/12): os estilos, os géneros e as playlists de artista são uma
- * secção só, "Your mixes" (a chave `estilos`, para quem a mudou de sítio a manter lá).
+ * A Home com vida (10/12, a Home A de `docs/home-viva-maquete.html`): os estilos, os
+ * géneros e as playlists de artista são uma secção só, "Your mixes" (a chave `estilos`,
+ * para quem a mudou de sítio a manter lá), e entram cinco secções novas
+ * (`lib/homeViva.ts`). A ordem de origem é a da maquete; as cinco primeiras desenham-se
+ * em cima (`NA_PRIMEIRA_LINHA` do `SearchScreen`), e as do meio aprendem com cada pessoa.
  */
 export type SecaoDaHome =
-  | 'voltar' | 'misturaDoDia' | 'lancamentos' | 'descobrir' | 'raros' | 'estilos' | 'radios'
-  | 'decadas' | 'amigos' | 'ouvirDeNovo' | 'maisTocadas' | 'esquecidas';
+  | 'voltar' | 'misturaDoDia' | 'lancamentos' | 'descobrir' | 'raros'
+  | 'escolhidas' | 'maisComo' | 'radios' | 'comecar' | 'albuns' | 'estilos' | 'artistas'
+  | 'amigos' | 'decadas' | 'ouvirDeNovo' | 'maisTocadas' | 'esquecidas';
 export const SECOES_DA_HOME: readonly SecaoDaHome[] = [
+  'voltar', 'misturaDoDia', 'lancamentos', 'descobrir', 'raros',
+  'escolhidas', 'maisComo', 'radios', 'comecar', 'albuns', 'estilos', 'artistas',
+  'amigos', 'decadas', 'ouvirDeNovo', 'maisTocadas', 'esquecidas',
+];
+/**
+ * A ordem de origem até 10/12 (sem os géneros e as playlists, que já não existem):
+ * quem a tinha guardada não mexeu nela, e passa à da Home A.
+ */
+const ORDEM_DE_ORIGEM_ANTERIOR: readonly SecaoDaHome[] = [
   'voltar', 'misturaDoDia', 'lancamentos', 'descobrir', 'raros', 'estilos', 'radios',
   'decadas', 'amigos', 'ouvirDeNovo', 'maisTocadas', 'esquecidas',
 ];
 export const NOMES_DAS_SECOES: Record<SecaoDaHome, string> = {
   voltar: 'Jump back in', misturaDoDia: 'Daily mix', lancamentos: 'New releases', descobrir: 'Discover daily',
   raros: 'New to you', estilos: 'Your mixes', radios: 'Radio', decadas: 'Decades',
+  escolhidas: 'Picked for today', maisComo: 'More like your artists', comecar: 'Start listening',
+  albuns: 'Albums with songs you like', artistas: 'Artists you might like',
   amigos: "Your friends' favourites", ouvirDeNovo: 'Listen again',
   maisTocadas: 'Heavy rotation', esquecidas: 'Forgotten favourites',
 };
@@ -343,12 +358,22 @@ function secoesConhecidas(v: unknown): SecaoDaHome[] {
  */
 export function ordemDasSecoes(guardada: unknown): SecaoDaHome[] {
   const ordem = secoesConhecidas(guardada);
+  if (eOrdemDeOrigem(ordem)) return [...SECOES_DA_HOME];
   SECOES_DA_HOME.forEach((s, i) => {
     if (ordem.includes(s)) return;
     const antes = SECOES_DA_HOME.slice(0, i).reverse().find((x) => ordem.includes(x));
     ordem.splice(antes ? ordem.indexOf(antes) + 1 : 0, 0, s);
   });
   return ordem;
+}
+
+/**
+ * A ordem guardada é a de origem (esta ou a de antes de 10/12)? Então a pessoa não
+ * mexeu no Customise, e a Home pode aprender a ordem do meio com ela (parte 4.4 do plano).
+ */
+export function eOrdemDeOrigem(ordem: readonly SecaoDaHome[]): boolean {
+  const igual = (a: readonly SecaoDaHome[]) => a.length === ordem.length && a.every((s, i) => s === ordem[i]);
+  return igual(SECOES_DA_HOME) || igual(ORDEM_DE_ORIGEM_ANTERIOR);
 }
 
 /** As secções que a Home mostra, pela ordem escolhida. */
