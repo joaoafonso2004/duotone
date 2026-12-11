@@ -47,3 +47,73 @@ export function amigosNaLateral<T extends Amigo>(amigos: readonly T[], maximo = 
   // "N ONLINE" conta quem está na lista: a app à frente ou a música a tocar.
   return { visiveis: ordem.slice(0, maximo), resto: Math.max(0, ordem.length - maximo), online: ativos.length };
 }
+
+/**
+ * Com quem o amigo está a ouvir (10/12, o João: "como se ligasse as fotos uma à
+ * outra quando estão com o listening with ou em JAM"): o `com` que a música dele
+ * traz na presença ao vivo -- quem segue no Listen along, ou o anfitrião da Jam
+ * em que está (`presenceSync.ts`). Vai dentro da música, por isso a escuta
+ * privada também o esconde. Sem ele (uma versão antiga, só a tabela), `null`.
+ */
+export function comQuemOuve(a: Amigo): string | null {
+  const f = musicaDoAmigo(a) as { com?: unknown } | null;
+  return f && typeof f.com === 'string' && f.com && f.com !== a.friendId ? f.com : null;
+}
+
+/**
+ * Uma linha da lateral com a ligação (a A · Fio de docs/amigos-juntos-maquete.html):
+ * o `anfitriao` tem ligados por baixo, cada `ligado` aponta para ele (o fio desce
+ * até ao `ultimo`), e quem está a ouvir CONTIGO é `comigo` (a H2: o anel e
+ * "Listening with you", sem fio, que a tua cara está lá em cima).
+ */
+export type LinhaLigada<T> = { amigo: T; papel: 'anfitriao' | 'ligado' | 'comigo' | null; anfitriao: T | null; ultimo: boolean };
+
+/**
+ * Os ligados passam para logo a seguir ao anfitrião; o resto fica na ordem de
+ * `amigosNaLateral`. Segue-se o `com` até ao fim (A segue B, que segue C: os
+ * dois ficam com C), só por quem está na lista. Um anfitrião fora dela não liga
+ * ninguém, e uma volta (A com B, B com A, num instante de troca) também não.
+ */
+export function ligarOsAmigos<T extends Amigo>(visiveis: readonly T[], euId: string | null | undefined): LinhaLigada<T>[] {
+  const eu = euId || null;
+  const porId = new Map(visiveis.map((a) => [a.friendId, a]));
+  const naLista = (id: string) => id === eu || porId.has(id);
+  const raiz = (a: T): string | null => {
+    let id = comQuemOuve(a);
+    if (!id || !naLista(id)) return null;
+    const vistos = new Set([a.friendId]);
+    while (id !== eu) {
+      vistos.add(id);
+      const seguinte: string | null = comQuemOuve(porId.get(id)!);
+      if (!seguinte || !naLista(seguinte)) break;
+      if (vistos.has(seguinte)) return null;
+      id = seguinte;
+    }
+    return id;
+  };
+  const raizes = new Map<string, string>();
+  const ligadosDe = new Map<string, T[]>();
+  for (const a of visiveis) {
+    const r = raiz(a);
+    if (!r) continue;
+    raizes.set(a.friendId, r);
+    if (r !== eu) ligadosDe.set(r, [...(ligadosDe.get(r) ?? []), a]);
+  }
+  const linhas: LinhaLigada<T>[] = [];
+  for (const a of visiveis) {
+    const r = raizes.get(a.friendId);
+    if (r === eu && eu) { linhas.push({ amigo: a, papel: 'comigo', anfitriao: null, ultimo: false }); continue; }
+    if (r) continue; // entra por baixo do anfitrião
+    const deles = ligadosDe.get(a.friendId) ?? [];
+    linhas.push({ amigo: a, papel: deles.length ? 'anfitriao' : null, anfitriao: null, ultimo: false });
+    deles.forEach((l, i) => linhas.push({ amigo: l, papel: 'ligado', anfitriao: a, ultimo: i === deles.length - 1 }));
+  }
+  return linhas;
+}
+
+/** Quantos estão a ouvir contigo (a H2: o número na tua foto), de todos os amigos e não só dos oito. */
+export function quantosOuvemComigo<T extends Amigo>(amigos: readonly T[], euId: string | null | undefined): number {
+  if (!euId) return 0;
+  const aOuvir = amigos.filter((a) => a.status === 'accepted' && !!musicaDoAmigo(a));
+  return ligarOsAmigos(aOuvir, euId).filter((l) => l.papel === 'comigo').length;
+}

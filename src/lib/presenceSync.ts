@@ -125,7 +125,19 @@ export function iniciarPresenca(userId: string): () => void {
   let ultimoNaBase: { em: number; ativo: boolean; privada: boolean } | null = null;
   const dispositivo = getDeviceId();
   let lerRitmoSeguido: () => number | null = () => null;
+  let lerQuemSigo: () => string | null = () => null;
   let pararRitmoSeguido = () => {};
+  /**
+   * Com quem se está a ouvir (10/12): quem se segue no Listen along, ou o
+   * anfitrião da Jam em que se é convidado. Vai na presença ao vivo, e a lateral
+   * do PC dos amigos liga as caras (`ligarOsAmigos`) sem pedido nenhum a mais.
+   */
+  const comQuemOuco = (): string | null => {
+    const seguido = lerQuemSigo();
+    if (seguido) return seguido;
+    const jam = useOuvirJuntos.getState().sessao;
+    return jam?.hostId && jam.hostId !== userId ? jam.hostId : null;
+  };
   const ritmoAgora = () => lerRitmoSeguido() ?? (useOuvirJuntos.getState().sessao ? 1 : usePlayer.getState().playbackRate || 1);
   /** Só projeta com som confirmado e à velocidade que o motor usa. */
   const posicaoAgoraParaAPresenca = () => {
@@ -189,7 +201,8 @@ export function iniciarPresenca(userId: string): () => void {
       const agora = Date.now();
       // O que os amigos veem. O resto (posição, velocidade, a fila) vai no
       // próximo acerto: ver `MINIMO_ENTRE_ACERTOS_MS`.
-      const essencial = JSON.stringify([ativo && !encerrar, encerrar, privada, faixa?.source, faixa?.sourceId]);
+      const com = comQuemOuco();
+      const essencial = JSON.stringify([ativo && !encerrar, encerrar, privada, faixa?.source, faixa?.sourceId, com]);
       const desdeOUltimo = ultimoEnviado ? agora - ultimoEnviado.em : Infinity;
       // Nunca para lá do batimento: sem a validade de 15 min no servidor ele é
       // de 75 s, e esperar mais apagava a pessoa entre publicações.
@@ -203,7 +216,7 @@ export function iniciarPresenca(userId: string): () => void {
         : usePlayer.getState().upcomingQueue().map(e => e.track));
       const chave = JSON.stringify([ativo && !encerrar, encerrar, privada,
         faixa?.source, faixa?.sourceId, ritmoAgora(), Math.round(posicaoAgoraParaAPresenca()/1000),
-        faixa?.durationSeconds ?? usePlayer.getState().durationMs, aSeguir.map(t => `${t.source}:${t.sourceId}`)]);
+        faixa?.durationSeconds ?? usePlayer.getState().durationMs, aSeguir.map(t => `${t.source}:${t.sourceId}`), com]);
       if (!encerrar && ultimoEnviado?.chave === chave && agora - ultimoEnviado.em < 1500) return;
       // Primeiro pelo canal: quem está a ver recebe já, sem a base.
       if (!encerrar) {
@@ -215,6 +228,7 @@ export function iniciarPresenca(userId: string): () => void {
           rate: ritmoAgora(),
           aSeguir,
           em: agora,
+          com,
         }));
       }
       // A tabela só quando faz falta: o "visto há X" e a música para quem abre
@@ -316,12 +330,21 @@ export function iniciarPresenca(userId: string): () => void {
     if (s.privada !== p.privada || s.carregada !== p.carregada) aoVivo.mudou();
     if (s.privada !== p.privada) void publicar(false, true);
   });
+  // Entrar numa Jam de outro, ou sair dela, muda o fio dos amigos (10/12).
+  const pararJam = useOuvirJuntos.subscribe((s, p) => {
+    if (!terminado && s.sessao?.hostId !== p.sessao?.hostId) void publicar();
+  });
   // Só depois de autenticar: auth → presença → seguir → player → auth não
   // pode inicializar as stores numa ordem diferente por causa deste canal.
   void import('../state/seguirAmigo').then(({ ritmoDeQuemSigo, useSeguirAmigo }) => {
     if (terminado) return;
     lerRitmoSeguido = ritmoDeQuemSigo;
-    pararRitmoSeguido = useSeguirAmigo.subscribe((s, p) => { if (s.ritmo !== p.ritmo) aoVivo.mudou(); });
+    lerQuemSigo = () => useSeguirAmigo.getState().seguindo?.id ?? null;
+    pararRitmoSeguido = useSeguirAmigo.subscribe((s, p) => {
+      if (s.ritmo !== p.ritmo) aoVivo.mudou();
+      // Começar ou deixar de seguir muda o fio dos amigos: publica já.
+      if (s.seguindo?.id !== p.seguindo?.id) void publicar();
+    });
     aoVivo.mudou();
   }).catch(() => {});
   // O Centro de Controlo passa por inactive e volta a active: a app não foi
@@ -356,7 +379,7 @@ export function iniciarPresenca(userId: string): () => void {
   const terminar = async () => {
     if (terminado) return;
     terminado = true;
-    clearTimeout(timer); clearTimeout(timerDoRitmo); clearInterval(beat); clearInterval(vigiaDoPc); unsubscribe(); pararPrivacidade(); pararRitmoSeguido(); app.remove();
+    clearTimeout(timer); clearTimeout(timerDoRitmo); clearInterval(beat); clearInterval(vigiaDoPc); unsubscribe(); pararPrivacidade(); pararJam(); pararRitmoSeguido(); app.remove();
     if (Platform.OS === 'web') { window.removeEventListener('online', voltar); window.removeEventListener('focus', voltar); window.removeEventListener('pagehide', sair); }
     const fecharAoVivo = aoVivo.parar();
     // Sai do canal da presença: os amigos veem-no offline na hora.

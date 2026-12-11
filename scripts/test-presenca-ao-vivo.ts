@@ -97,5 +97,28 @@ caso('os canais: privados; uma recusa (sem o SQL) larga tudo e espera meia hora'
   assert.match(c, /export const MAXIMO_DE_CANAIS_DE_AMIGOS = 40;/);
 });
 
+console.log('\ncom quem se ouve (10/12)');
+caso('quem segue ou está na Jam de outro declara com quem, e só um id de conta passa', () => {
+  const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  const d = estadoParaDeclarar({ ativo: true, faixa, duracaoMs: 0, positionMs: 0, rate: 1, aSeguir: [], em: 1, com: id });
+  assert.equal(d.faixa?.com, id);
+  assert.equal(estadoParaDeclarar({ ativo: true, faixa, duracaoMs: 0, positionMs: 0, rate: 1, aSeguir: [], em: 1, com: null }).faixa?.com, undefined);
+  assert.equal(lerEstadoAoVivo({ v: 1, ativo: true, em: 1, faixa: { ...faixa, com: id } })!.faixa?.com, id);
+  assert.equal(lerEstadoAoVivo({ v: 1, ativo: true, em: 1, faixa: { ...faixa, com: 'x'.repeat(5000) } })!.faixa?.com, undefined);
+  assert.equal(lerEstadoAoVivo({ v: 1, ativo: true, em: 1, faixa: { ...faixa, com: 42 } })!.faixa?.com, undefined);
+  // Chega à forma da tabela pela música, e por aí à lateral do PC.
+  const p = presencaDoEstado('u1', lerEstadoAoVivo({ v: 1, ativo: true, em: 1, faixa: { ...faixa, com: id } }), 10);
+  assert.equal((p.currently_playing as any).com, id);
+});
+caso('quem publica põe o com na presença ao vivo e publica quando ele muda', () => {
+  const c = ler('src/lib/presenceSync.ts');
+  assert.match(c, /const seguido = lerQuemSigo\(\);\n    if \(seguido\) return seguido;/);
+  assert.match(c, /return jam\?\.hostId && jam\.hostId !== userId \? jam\.hostId : null;/, 'o anfitrião não declara ninguém');
+  assert.match(c, /faixa\?\.source, faixa\?\.sourceId, com\]\);/, 'uma mudança de com não fica presa na janela');
+  assert.match(c, /if \(s\.seguindo\?\.id !== p\.seguindo\?\.id\) void publicar\(\);/);
+  assert.match(c, /if \(!terminado && s\.sessao\?\.hostId !== p\.sessao\?\.hostId\) void publicar\(\);/);
+  assert.match(c, /pararJam\(\);/);
+});
+
 if (falhas) { console.error(`\n${falhas} caso(s) falharam.`); process.exit(1); }
 console.log('\nTodos os casos passaram.');

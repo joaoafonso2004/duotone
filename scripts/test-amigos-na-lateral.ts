@@ -1,7 +1,7 @@
 // Quem aparece na lateral do PC (lib/amigosNaLateral.ts).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { amigosNaLateral, musicaDoAmigo } from '../src/lib/amigosNaLateral.ts';
+import { amigosNaLateral, comQuemOuve, ligarOsAmigos, musicaDoAmigo, quantosOuvemComigo } from '../src/lib/amigosNaLateral.ts';
 
 const a = (friendId: string, name: string, over: Record<string, unknown> = {}) =>
   ({ friendId, name, username: name.toLowerCase(), status: 'accepted', online: true, currentlyPlaying: null, musicActivity: null, ...over });
@@ -63,7 +63,7 @@ assert.match(lateralN, /const SAIR_MS = 220;/, 'o mesmo tempo da animação de s
 // ativado"), na lateral e no Social, com o triângulo da barra do leitor: o centro de massa
 // no centro, sem margens (a de 8/12, no glifo do Ionicons, deixava-o 1,5 px à direita).
 const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-assert.match(ler('src/desktop/AmigosNaLateral.web.tsx'), /<DiscoDePlay lado=\{26\} icone=\{sessoes\.has\(a\.friendId\) \? ICONES\.jam : undefined\} \/>/);
+assert.match(ler('src/desktop/AmigosNaLateral.web.tsx'), /<DiscoDePlay lado=\{26\} icone=\{sessoes\.has\(alvo\.friendId\) \? ICONES\.jam : undefined\} \/>/);
 assert.match(ler('src/components/SocialOverview.web.tsx'), /<View \{\.\.\.marcar\('vira'\)\} style=\{styles\.vira\}><DiscoDePlay lado=\{26\} icone=\{sigo \? 'close' : undefined\}\/><\/View>/);
 const disco = ler('src/components/PlayDeMetal.web.tsx');
 assert.match(disco, /<path d=\{SIMBOLO_DO_PLAY\} fill=\{cor\} \/>/);
@@ -71,4 +71,53 @@ assert.ok(!/name="play"|marginLeft/.test(disco), 'o triângulo do PC não é o g
 assert.match(ler('src/desktop/DiscoDeMetal.web.ts'), /export const SIMBOLO_DO_PLAY = 'M7\.381 4v16l13\.856-8z';/);
 // O centro de massa do triângulo (7.381,4), (7.381,20), (21.237,12) é o centro do quadrado de 24.
 assert.ok(Math.abs((7.381 * 2 + 21.237) / 3 - 12) < 0.001 && (4 + 20 + 12) / 3 === 12);
+
+// Quem ouve junto fica ligado (10/12, a A · Fio com a H2 da docs/amigos-juntos-maquete.html).
+{
+  const EU = 'eu';
+  const ouve = (com?: string) => ({ currentlyPlaying: { title: 'Unhas Pintadas', ...(com ? { com } : {}) } });
+  const raton = a('r', 'raton', ouve());
+  const zyn = a('z', 'zyn', ouve('r'));
+  const joao = a('j', 'Joao');
+  const papeis = (l: ReturnType<typeof ligarOsAmigos>) => l.map((x) => `${x.amigo.name}:${x.papel ?? '-'}${x.anfitriao ? `>${x.anfitriao.name}` : ''}${x.ultimo ? '!' : ''}`);
+  assert.equal(comQuemOuve(zyn), 'r');
+  assert.equal(comQuemOuve(raton), null);
+  assert.equal(comQuemOuve(a('x', 'x', ouve('x'))), null, 'consigo próprio não conta');
+  assert.equal(comQuemOuve(a('x', 'x', { online: true, currentlyPlaying: null })), null, 'sem música não há com quem');
+  // O ligado passa para logo a seguir ao anfitrião, mesmo que viesse antes pelo nome.
+  const aaa = a('a', 'aaa', ouve('r'));
+  assert.deepEqual(papeis(ligarOsAmigos(amigosNaLateral([zyn, joao, raton, aaa]).visiveis, EU)),
+    ['raton:anfitriao', 'aaa:ligado>raton', 'zyn:ligado>raton!', 'Joao:-']);
+  // Em cadeia (B segue C, A segue B): os dois com C.
+  const c = a('c', 'c', ouve());
+  const b2 = a('b', 'b', ouve('c'));
+  const a2 = a('a', 'a', ouve('b'));
+  assert.deepEqual(papeis(ligarOsAmigos([a2, b2, c], EU)), ['c:anfitriao', 'a:ligado>c', 'b:ligado>c!']);
+  // O anfitrião fora da lista não liga ninguém; uma volta também não.
+  assert.deepEqual(papeis(ligarOsAmigos([zyn, joao], EU)), ['zyn:-', 'Joao:-']);
+  assert.deepEqual(papeis(ligarOsAmigos([a('p', 'p', ouve('q')), a('q', 'q', ouve('p'))], EU)), ['p:-', 'q:-']);
+  // Contigo (a H2): o anel e "Listening with you", sem fio; e o número na tua cara.
+  const comigo = [a('r', 'raton', ouve(EU)), a('z', 'zyn', ouve('r')), joao];
+  assert.deepEqual(papeis(ligarOsAmigos(comigo, EU)), ['raton:comigo', 'zyn:comigo', 'Joao:-']);
+  assert.equal(quantosOuvemComigo(comigo, EU), 2);
+  assert.equal(quantosOuvemComigo(comigo, null), 0);
+  assert.equal(quantosOuvemComigo([...comigo, a('k', 'k', { status: 'pending', ...ouve(EU) })], EU), 2, 'só amigos aceites');
+  // Sem sessão, ninguém é "comigo".
+  assert.deepEqual(papeis(ligarOsAmigos([a('r', 'raton', ouve(EU))], null)), ['raton:-']);
+
+  const lateral = ler('src/desktop/AmigosNaLateral.web.tsx');
+  assert.match(lateral, /const linhas = useMemo\(\(\) => ligarOsAmigos\(visiveis, euId\), \[visiveis, euId\]\);/);
+  assert.match(lateral, /top: papel === 'anfitriao' \? '50%' : -GAP_DAS_LINHAS,\n\s+bottom: papel === 'ligado' && ultimo \? '50%' : -GAP_DAS_LINHAS/, 'o fio vai do centro de uma cara ao da outra');
+  assert.match(lateral, /\{papel === 'comigo' \? 'Listening with you' : `Listening with \$\{nomeDoAlvo\}`\}/);
+  assert.match(lateral, /const onde = ligado \? null : posicaoDoAmigo\(faixa, agora\);/, 'o ligado não repete a barra');
+  assert.match(lateral, /\{faixa && papel !== 'comigo' \? \(/, 'quem ouve contigo não tem o ▶ (seguias quem te segue)');
+  assert.match(lateral, /void ouvirComAmigo\(alvo, sessoes\.get\(alvo\.friendId\)\)/, 'o ▶ de um ligado vai ao anfitrião');
+  const casca = ler('src/desktop/casca.web.tsx');
+  assert.match(casca, /quantosOuvemComigo\(socialFriends,session\?\.user\.id\)/);
+  assert.match(casca, /\$\{ouvemComigo\} listening with you/);
+  assert.ok(!/Stop/.test(casca.slice(casca.indexOf('const ouvemComigo'), casca.indexOf('const ouvemComigo') + 600)), 'sem o Stop (o João, 10/12)');
+  const fr = ler('src/i18n/fr.ts');
+  assert.match(fr, /"Listening with you": /);
+  assert.match(fr, /"\{0\} listening with you": /);
+}
 console.log('Amigos na lateral: passou.');

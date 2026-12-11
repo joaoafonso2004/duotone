@@ -60,7 +60,8 @@ import { usePontoNaBarra } from '../state/refrao';
 import { dentesDaTecla, valorDaProcura } from '../lib/acessibilidadeDoPc';
 import { PRIMARY, type Route } from './rotas';
 import { IndicadorDeVisibilidade } from './IndicadorDeVisibilidade.web';
-import { AmigosNaLateral } from './AmigosNaLateral.web';
+import { AmigosNaLateral, AnelDeLigado } from './AmigosNaLateral.web';
+import { quantosOuvemComigo } from '../lib/amigosNaLateral';
 import { AtalhosNaLateral } from './AtalhosNaLateral.web';
 import { ProgressoDaImportacao } from './ProgressoDaImportacao.web';
 import { lerFichaDaBiblioteca, rotaDaBiblioteca } from './FichasDaBiblioteca.web';
@@ -1203,7 +1204,16 @@ export function Sidebar({ route, navigate, notify, voltar, leitorAberto = false 
     void refresh();
     return()=>{active=false;};
   },[session?.user.id,profileVersion]);
-  const avatarDisplay=<FriendAvatar avatarUrl={publicAvatar} name={name} size={31}/>;
+  // Quem ouve contigo (10/12, a H2 da docs/amigos-juntos-maquete.html, sem o Stop): a tua
+  // cara ganha o anel de metal e o número, e por baixo "N listening with you".
+  const ouvemComigo=useMemo(()=>quantosOuvemComigo(socialFriends,session?.user.id),[socialFriends,session?.user.id]);
+  const avatarDisplay=ouvemComigo?(
+    <View style={{width:31,height:31}}>
+      <AnelDeLigado lado={31}/>
+      <FriendAvatar avatarUrl={publicAvatar} name={name} size={31}/>
+      <View style={styles.ouvemComigo}><Text style={styles.ouvemComigoTexto}>{ouvemComigo}</Text></View>
+    </View>
+  ):<FriendAvatar avatarUrl={publicAvatar} name={name} size={31}/>;
 
   // O realce ATRAVESSA de um separador para o outro em vez de acender no novo
   // e apagar no velho (preview de 20/9). Para isso é preciso saber onde eles
@@ -1272,7 +1282,7 @@ export function Sidebar({ route, navigate, notify, voltar, leitorAberto = false 
         Definições são a roda dentada nela (26/9, decidido com o João). */}
     {/* Na régua (31/10) a conta é só a cara, e a roda dentada fica por baixo dela. */}
     <View style={[styles.accountRow, compacta && { flexDirection: 'column', paddingRight: 0, paddingVertical: ESP.sm }]}>
-      <Pressable accessibilityLabel="Profile" {...(compacta ? comDica(name, undefined) : {})} onPress={() => navigate({ name: 'profile' })} style={({ hovered }) => [styles.account, styles.accountPerfil, compacta && { flex: 0, width: 48, minHeight: 48, marginLeft: 0, paddingHorizontal: 0, justifyContent: 'center' }, (hovered || active === 'profile') && styles.navHover]}>{avatarDisplay}{compacta ? null : <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={styles.accountName}>{name}</Text><Text numberOfLines={1} style={styles.accountEmail}>{username?`@${username}`:session?.user.email}</Text></View>}</Pressable>
+      <Pressable accessibilityLabel="Profile" {...(compacta ? comDica(name, undefined) : {})} onPress={() => navigate({ name: 'profile' })} style={({ hovered }) => [styles.account, styles.accountPerfil, compacta && { flex: 0, width: 48, minHeight: 48, marginLeft: 0, paddingHorizontal: 0, justifyContent: 'center' }, (hovered || active === 'profile') && styles.navHover]}>{avatarDisplay}{compacta ? null : <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={styles.accountName}>{name}</Text><Text numberOfLines={1} style={styles.accountEmail}>{ouvemComigo?`${ouvemComigo} listening with you`:username?`@${username}`:session?.user.email}</Text></View>}</Pressable>
       <Pressable accessibilityLabel="Settings" {...(compacta ? comDica('Settings', undefined) : {})} onPress={() => navigate({ name: 'settings' })} style={({ hovered }) => [styles.accountDefinicoes, (hovered || active === 'settings') && styles.navHover]}><Ionicons name="settings-outline" size={17} color={active === 'settings' ? COR.texto : COR.textoMedio} /></Pressable>
     </View>
     {compacta ? null : <ProgressoDaImportacao />}

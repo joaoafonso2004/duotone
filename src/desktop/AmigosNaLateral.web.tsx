@@ -7,7 +7,8 @@ import type { Friendship } from '../api/social';
 import { FriendAvatar } from '../components/FriendAvatar';
 import { DiscoDePlay } from '../components/PlayDeMetal';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
-import { amigosNaLateral, musicaDoAmigo } from '../lib/amigosNaLateral';
+import { amigosNaLateral, ligarOsAmigos, musicaDoAmigo } from '../lib/amigosNaLateral';
+import { useAuth } from '../state/auth';
 import { posicaoDoAmigo } from '../lib/posicaoDoAmigo';
 import { ouvirComAmigo } from '../state/ouvirComAmigo';
 import { agoraNoServidor, useSocial } from '../state/social';
@@ -43,6 +44,20 @@ import { useSaida } from './useSaida.web';
  * a sair, mostra os últimos que lá estavam até fechar (`useSaida`). Dentro dela, as
  * linhas já entravam e trocavam a deslizar (`useFlip`).
  */
+/** O metal do fio e dos anéis de quem ouve junto (o da maquete, 10/12). */
+const METAL_DO_FIO = '#C4C7CE';
+/** O intervalo entre as linhas: o fio atravessa-o. */
+const GAP_DAS_LINHAS = 2;
+
+/**
+ * O anel de quem ouve junto (10/12): por fora da cara, com 2 px de ar
+ * transparente (um contorno e não uma sombra, para o ar ficar certo no hover).
+ */
+export function AnelDeLigado({ lado }: { lado: number }) {
+  return <View pointerEvents="none" style={{ position: 'absolute', left: -3.5, top: -3.5, width: lado + 7, height: lado + 7,
+    borderRadius: (lado + 7) / 2, borderWidth: 1.5, borderColor: METAL_DO_FIO }} />;
+}
+
 export function AmigosNaLateral({ navigate, notify, compacta = false }: { navigate: (r: Route) => void; notify: (texto: string) => void;
   /** Na régua de ícones da lateral (31/10): só as caras, com o nome e a música numa legenda. */
   compacta?: boolean }) {
@@ -60,6 +75,9 @@ export function AmigosNaLateral({ navigate, notify, compacta = false }: { naviga
   // Os amigos entram, saem e trocam de lugar a deslizar, e não aos saltos (22/11, useFlip).
   const lista = useFlip<any>();
   const aOuvir = visiveis.filter((a) => musicaDoAmigo(a)).length;
+  // Quem ouve junto fica ligado (10/12, a A · Fio com a H2 da docs/amigos-juntos-maquete.html).
+  const euId = useAuth((s) => s.session?.user.id ?? null);
+  const linhas = useMemo(() => ligarOsAmigos(visiveis, euId), [visiveis, euId]);
 
   // As sessões abertas, para "ouvir com" entrar no jam dele em vez de só tocar
   // a mesma música. Pergunta-se quando muda quem está a ouvir, não de contínuo.
@@ -101,7 +119,7 @@ export function AmigosNaLateral({ navigate, notify, compacta = false }: { naviga
       <View ref={lista} {...caixa} style={[CAIXA, { paddingTop: ESP.md, paddingBottom: ESP.sm }]}>
         {/* Sem o indicador: na régua de 72 px empurrava as caras para fora do eixo dos ícones. */}
         <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', gap: 6 }}>
-          {visiveis.map((a) => {
+          {linhas.map(({ amigo: a, papel }) => {
             const faixa = musicaDoAmigo(a);
             const nome = a.name || a.username;
             return (
@@ -113,6 +131,7 @@ export function AmigosNaLateral({ navigate, notify, compacta = false }: { naviga
                 ref={refDoAlvo(`lateral-amigo:${a.friendId}`, alvoDoAmigo({ id: a.friendId, nome })) as any}
                 style={{ width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: 32, height: 32 }}>
+                  {papel ? <AnelDeLigado lado={32} /> : null}
                   <FriendAvatar avatarUrl={a.avatarUrl} name={nome} size={32} />
                   <View style={{ position: 'absolute', right: -1, bottom: -1, width: 10, height: 10, borderRadius: 5, backgroundColor: COR.ok, borderWidth: 2, borderColor: COR.painel }} />
                 </View>
@@ -132,13 +151,18 @@ export function AmigosNaLateral({ navigate, notify, compacta = false }: { naviga
         <Text style={{ ...TIPO.micro, color: COR.textoFraco }}>FRIENDS</Text>
         <Text style={{ ...TIPO.micro, color: COR.textoFraco }}>{online} ONLINE</Text>
       </View>
-      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 2 }}>
-        {visiveis.map((a) => {
+      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: GAP_DAS_LINHAS }}>
+        {linhas.map(({ amigo: a, papel, anfitriao, ultimo }) => {
           // Com a app à frente ou a tocar no bolso (8/11): quem ouve com o ecrã
           // bloqueado também aparece, com a música e o ponto verde.
           const faixa = musicaDoAmigo(a);
-          const onde = posicaoDoAmigo(faixa, agora);
           const nome = a.name || a.username;
+          // Quem ouve com outro diz com quem, sem repetir a música nem a barra (10/12).
+          const ligado = papel === 'ligado' || papel === 'comigo';
+          const onde = ligado ? null : posicaoDoAmigo(faixa, agora);
+          // O ▶ de um ligado junta-se ao anfitrião; quem ouve contigo não tem (seguias quem te segue).
+          const alvo = anfitriao ?? a;
+          const nomeDoAlvo = alvo.name || alvo.username;
           return (
             <Pressable
               key={a.friendId}
@@ -152,14 +176,27 @@ export function AmigosNaLateral({ navigate, notify, compacta = false }: { naviga
               ref={refDoAlvo(`lateral-amigo:${a.friendId}`, alvoDoAmigo({ id: a.friendId, nome })) as any}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7, paddingHorizontal: ESP.sm, borderRadius: 8 }}
             >
+              {/* O fio de metal (a A): do centro da cara do anfitrião ao do último ligado,
+                  por baixo das caras e pelo intervalo de 2 px entre as linhas. */}
+              {papel === 'anfitriao' || papel === 'ligado' ? (
+                /* A cara está ao centro da linha (alignItems), por isso o meio é 50 %. */
+                <View pointerEvents="none" style={{ position: 'absolute', left: ESP.sm + 15, width: 2, backgroundColor: METAL_DO_FIO,
+                  top: papel === 'anfitriao' ? '50%' : -GAP_DAS_LINHAS,
+                  bottom: papel === 'ligado' && ultimo ? '50%' : -GAP_DAS_LINHAS }} />
+              ) : null}
               <View style={{ width: 32, height: 32 }}>
+                {papel ? <AnelDeLigado lado={32} /> : null}
                 <FriendAvatar avatarUrl={a.avatarUrl} name={nome} size={32} />
                 <View style={{ position: 'absolute', right: -1, bottom: -1, width: 10, height: 10, borderRadius: 5, backgroundColor: COR.ok, borderWidth: 2, borderColor: COR.painel }} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ fontFamily: FONT.body, fontSize: 13, fontWeight: '600', color: COR.texto }}>{nome}</Text>
                 {/* Com o rato em cima, o nome que não cabe anda para se ler todo (2/10). */}
-                {faixa ? (
+                {ligado ? (
+                  <Text numberOfLines={1} style={{ ...TIPO.legenda, marginTop: 1, color: COR.textoMedio }}>
+                    {papel === 'comigo' ? 'Listening with you' : `Listening with ${nomeDoAlvo}`}
+                  </Text>
+                ) : faixa ? (
                   <TextoQueRola
                     texto={`${tituloDaFaixa(faixa)} · ${displayArtist(faixa)}`}
                     style={{ ...TIPO.legenda, marginTop: 1, color: COR.textoMedio }}
@@ -180,18 +217,18 @@ export function AmigosNaLateral({ navigate, notify, compacta = false }: { naviga
                   </View>
                 ) : null}
               </View>
-              {faixa ? (
+              {faixa && papel !== 'comigo' ? (
                 <Pressable
                   {...marcar('amigo-ouvir')}
                   accessibilityRole="button"
-                  accessibilityLabel={sessoes.has(a.friendId) ? `Join ${nome}'s session` : `Listen along with ${nome}`}
-                  onPress={(e: any) => { e?.stopPropagation?.(); void ouvirComAmigo(a, sessoes.get(a.friendId)); }}
+                  accessibilityLabel={sessoes.has(alvo.friendId) ? `Join ${nomeDoAlvo}'s session` : `Listen along with ${nomeDoAlvo}`}
+                  onPress={(e: any) => { e?.stopPropagation?.(); void ouvirComAmigo(alvo, sessoes.get(alvo.friendId)); }}
                   style={{ width: 26, height: 26, borderRadius: 13 }}
                 >
                   {/* O disco de metal (10/12, o João: "tenho o botão metálico ativado"): no PC o
                       play é sempre o de metal, com o triângulo da barra do leitor, que fica ao
                       centro à vista sem margens (a de 8/12 deixava-o 1,5 px à direita). */}
-                  <DiscoDePlay lado={26} icone={sessoes.has(a.friendId) ? ICONES.jam : undefined} />
+                  <DiscoDePlay lado={26} icone={sessoes.has(alvo.friendId) ? ICONES.jam : undefined} />
                 </Pressable>
               ) : null}
             </Pressable>

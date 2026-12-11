@@ -155,7 +155,7 @@ caso('o coração nos dois lados; "Songs" no separador do iPhone, "Liked Songs" 
 caso('o Jam usa os auscultadores, não o ícone do Social', () => {
   assert.match(ler('src/desktop/casca.web.tsx'), /name=\{jam \? ICONES\.jam : `\$\{ICONES\.jam\}-outline`\}/);
   assert.match(ler('src/components/AmigosAOuvir.tsx'), /sessao \? ICONES\.jam/);
-  assert.match(ler('src/desktop/AmigosNaLateral.web.tsx'), /sessoes\.has\(a\.friendId\) \? ICONES\.jam/);
+  assert.match(ler('src/desktop/AmigosNaLateral.web.tsx'), /sessoes\.has\(alvo\.friendId\) \? ICONES\.jam/);
 });
 caso('a lateral do PC não chama "DISCOVER" à biblioteca', () => {
   assert.ok(!ler('src/desktop/casca.web.tsx').includes('>DISCOVER<'));

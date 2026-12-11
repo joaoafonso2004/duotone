@@ -15,6 +15,8 @@ export const topicoDaPresenca = (id: string) => `presenca:${id}`;
 /** O que cada aparelho declara. `em` é o relógio de quem declara. */
 export type EstadoAoVivo = { v: 1; ativo: boolean; faixa: FaixaDoAmigo | null; em: number };
 
+const ID_DE_CONTA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Ninguém sai do canal sozinho: enquanto lá está, a validade é longe. */
 const ENQUANTO_ESTA_NO_CANAL_MS = 24 * 60 * 60_000;
 
@@ -50,7 +52,9 @@ export function lerEstadoAoVivo(p: any): EstadoAoVivo | null {
   const aSeguir = Array.isArray(f.aSeguir)
     ? f.aSeguir.slice(0, 5).map(faixaSimples).filter((x: FaixaSimples | null): x is FaixaSimples => !!x)
     : [];
-  return { v: 1, ativo: p.ativo, faixa: { ...base, positionMs, rate, aSeguir }, em: p.em };
+  // Com quem ouve (10/12): só um id de conta, que vem do aparelho de outra pessoa.
+  const com = typeof f.com === 'string' && ID_DE_CONTA.test(f.com) ? f.com : null;
+  return { v: 1, ativo: p.ativo, faixa: { ...base, positionMs, rate, aSeguir, ...(com ? { com } : {}) }, em: p.em };
 }
 
 /** O estado de quem publica, só com o que os amigos precisam. */
@@ -62,6 +66,8 @@ export function estadoParaDeclarar(opcoes: {
   rate: number;
   aSeguir: readonly FaixaSimples[];
   em: number;
+  /** Com quem se está a ouvir (10/12): quem se segue, ou o anfitrião da Jam. */
+  com?: string | null;
 }): EstadoAoVivo {
   const f = opcoes.faixa;
   const base = f ? faixaSimples({
@@ -71,7 +77,8 @@ export function estadoParaDeclarar(opcoes: {
   return {
     v: 1,
     ativo: opcoes.ativo,
-    faixa: base ? { ...base, positionMs: Math.max(0, Math.round(opcoes.positionMs)), rate: opcoes.rate, aSeguir: [...opcoes.aSeguir].slice(0, 5) } : null,
+    faixa: base ? { ...base, positionMs: Math.max(0, Math.round(opcoes.positionMs)), rate: opcoes.rate, aSeguir: [...opcoes.aSeguir].slice(0, 5),
+      ...(opcoes.com ? { com: opcoes.com } : {}) } : null,
     em: opcoes.em,
   };
 }

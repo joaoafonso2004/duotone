@@ -34,6 +34,12 @@ export type FaixaDoAmigo = FaixaSimples & {
   updatedAt?: string;
   /** As próximas (até 5), para o Up next de quem segue. */
   aSeguir?: FaixaSimples[];
+  /**
+   * Com quem está a ouvir (10/12): quem segue no Listen along, ou o anfitrião da
+   * Jam. A lateral do PC liga as caras com isto (`ligarOsAmigos`). Só no canal ao
+   * vivo: a tabela guarda os campos de sempre.
+   */
+  com?: string;
 };
 
 /** A faixa dele sumiu: pausou, ou está a carregar a seguinte. Espera-se isto antes de pausar. */

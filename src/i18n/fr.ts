@@ -1042,6 +1042,8 @@ export const FR: Readonly<Record<string, string>> = {
   "Listening to {0}": "Écoute {0}",
   "Listening with {0}": "Écoute avec {0}",
   "Listening with {0} friends": "Écoute avec {0} amis",
+  "Listening with you": "Écoute avec vous",
+  "{0} listening with you": "{0} écoutent avec vous",
   "Lists": "Listes",
   "Live": "En direct",
   "Loading": "Chargement",

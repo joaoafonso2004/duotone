@@ -117,7 +117,8 @@ caso('o ícone do painel é a fila, e já não uma seta', () => {
 });
 caso('a lateral diz o @ da conta, e só sem ele volta ao email (do mesmo perfil que já se lê)', () => {
   assert.match(CASCA, /setUsername\(p\.username\|\|null\)/);
-  assert.match(CASCA, /\{username\?`@\$\{username\}`:session\?\.user\.email\}/);
+  // Com alguém a ouvir contigo (10/12) diz isso; senão o @, e só sem ele o email.
+  assert.match(CASCA, /\{ouvemComigo\?`\$\{ouvemComigo\} listening with you`:username\?`@\$\{username\}`:session\?\.user\.email\}/);
 });
 caso('nada de backdrop-filter', () => {
   assert.ok(!/backdrop-filter\s*:/.test(UI + PAGINA));
