@@ -1,7 +1,7 @@
 // Quem aparece na lateral do PC (lib/amigosNaLateral.ts).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { amigosNaLateral, comQuemOuve, ligarOsAmigos, musicaDoAmigo, quantosOuvemComigo } from '../src/lib/amigosNaLateral.ts';
+import { amigosNaLateral, comQuemOuve, ligarOsAmigos, musicaDoAmigo, quantosOuvemComigo, quemOuveComigo } from '../src/lib/amigosNaLateral.ts';
 
 const a = (friendId: string, name: string, over: Record<string, unknown> = {}) =>
   ({ friendId, name, username: name.toLowerCase(), status: 'accepted', online: true, currentlyPlaying: null, musicActivity: null, ...over });
@@ -102,6 +102,10 @@ assert.ok(Math.abs((7.381 * 2 + 21.237) / 3 - 12) < 0.001 && (4 + 20 + 12) / 3 =
   assert.equal(quantosOuvemComigo(comigo, EU), 2);
   assert.equal(quantosOuvemComigo(comigo, null), 0);
   assert.equal(quantosOuvemComigo([...comigo, a('k', 'k', { status: 'pending', ...ouve(EU) })], EU), 2, 'só amigos aceites');
+  // O botão do leitor do iPhone (11/12): quem são, por nome.
+  assert.deepEqual(quemOuveComigo(comigo, EU).map((x) => x.name), ['raton', 'zyn']);
+  assert.deepEqual(quemOuveComigo([a('z', 'zyn', ouve(EU)), a('g', 'ganzas', ouve(EU))], EU).map((x) => x.name), ['ganzas', 'zyn']);
+  assert.deepEqual(quemOuveComigo(comigo, null), []);
   // Sem sessão, ninguém é "comigo".
   assert.deepEqual(papeis(ligarOsAmigos([a('r', 'raton', ouve(EU))], null)), ['raton:-']);
 
@@ -119,5 +123,21 @@ assert.ok(Math.abs((7.381 * 2 + 21.237) / 3 - 12) < 0.001 && (4 + 20 + 12) / 3 =
   const fr = ler('src/i18n/fr.ts');
   assert.match(fr, /"Listening with you": /);
   assert.match(fr, /"\{0\} listening with you": /);
+  // O leitor do iPhone (11/12, a B): o botão na fila de baixo, só com alguém, fora de uma Jam.
+  const comigoIos = ler('src/components/OuvemComigo.tsx');
+  assert.match(comigoIos, /numaJam \? \[\] : quemOuveComigo\(amigos, euId\)/);
+  assert.match(comigoIos, /!numaJam && quemOuveComigo\(s\.friends, euId\)\.length > 0/, 'o leitor só ouve um booleano');
+  assert.match(comigoIos, /\{`\$\{comigo\.length\} with you`\}/);
+  assert.match(comigoIos, /titulo="Listening with you"/);
+  assert.doesNotMatch(comigoIos, /"(Stop|Remove)"|>(Stop|Remove)</, 'sem Stop nem Remove');
+  assert.match(comigoIos, /aoIr\(\{ tipo: 'conversa', kind: 'friend', id: a\.friendId \}\)/);
+  const leitor = ler('src/components/PlayerRoot.tsx');
+  assert.match(leitor, /useSemSalto\(haQuemOuveComigo\);/);
+  assert.match(leitor, /<PlayerControlRow iguais=\{haQuemOuveComigo\}>/);
+  assert.match(leitor, /haQuemOuveComigo \? \[<BotaoOuvemComigo key="comigo"/);
+  assert.match(leitor, /<FolhaOuvemComigo aoIr=\{\(d\) => \{ setExpanded\(false\); irParaNoIphone\(d\); \}\} \/>/);
+  for (const k of ['{0} with you', 'Listening along', 'They hear what you play, where you are in the song.', 'No one is listening with you right now.']) {
+    assert.ok(fr.includes(`"${k}": `), k);
+  }
 }
 console.log('Amigos na lateral: passou.');

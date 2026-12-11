@@ -72,7 +72,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useAparencia } from '../state/aparencia';
 import {
   abrirJaNasLetras, destinoDaOrigem, fonteDosTitulos, NOMES_DOS_BOTOES, olhoDaOrigem, ROTULOS_DOS_BOTOES, rotuloDoTemporizador,
-  alturaDoPoster, emCinzento, veuDoLeitor, type BotaoDoLeitor,
+  alturaDoPoster, emCinzento, MAXIMO_DE_BOTOES, veuDoLeitor, type BotaoDoLeitor,
 } from '../lib/aparencia';
 import { fotoPequena } from '../lib/fotosDoPoster';
 import { ancoraDoUltimoToque } from '../lib/ultimoToque';
@@ -110,6 +110,8 @@ import { EstrelaInteligente } from './BrilhoInteligente';
 import { EqualizadorSheet } from './EqualizadorSheet';
 import { ShareFriendSheet } from './ShareFriendSheet';
 import { irParaNoIphone, navigationRef } from '../navigation/RootNavigator';
+import { BotaoOuvemComigo, FolhaOuvemComigo, useHaQuemOuveComigo } from './OuvemComigo';
+import { useSemSalto } from './Revelar';
 import { endSession, publishSession, publishSessionNow } from '../lib/sessionSync';
 import { useAutoplayRadio } from '../lib/radioSync';
 import {
@@ -361,6 +363,9 @@ export function PlayerRoot() {
   const aFechar = usePlayer((s) => s.closing);
   const reducedMotion=useReducedMotion();
   const setExpanded = usePlayer((s) => s.setExpanded);
+  // Alguém a ouvir contigo (11/12): o botão entra na fila de baixo, e as outras deslizam.
+  const haQuemOuveComigo = useHaQuemOuveComigo();
+  useSemSalto(haQuemOuveComigo);
   const seekTo = usePlayer((s) => s.seekTo);
   const setError = usePlayer((s) => s.setError);
 
@@ -2489,10 +2494,13 @@ export function PlayerRoot() {
             {/* Os botões de baixo soltos, também com o Liquid Glass (28/11, o João: "um
                 retângulo que não gosto nada, eu não pedi"). A cápsula de vidro à volta
                 deles saiu. */}
-            <PlayerControlRow>
-              <View />
+            {/* Quem ouve contigo (11/12, a B): um botão a mais só enquanto alguém ouve, como
+                a Jam no Spotify. Com ele, as colunas ficam iguais (a do canto tinha 48 pt). */}
+            <PlayerControlRow iguais={haQuemOuveComigo}>
+              {ap.botoes.length < MAXIMO_DE_BOTOES || !haQuemOuveComigo ? <View /> : []}
               {ap.botoes.map(botaoDeBaixo)}
-              <View />
+              {haQuemOuveComigo ? [<BotaoOuvemComigo key="comigo" estilo={styles.utilityIconBtn} estiloDoRotulo={styles.utilityIconLabel} />] : []}
+              {ap.botoes.length < MAXIMO_DE_BOTOES || !haQuemOuveComigo ? <View /> : []}
             </PlayerControlRow>
           </Animated.View>
         </ScrollView>
@@ -2886,6 +2894,7 @@ export function PlayerRoot() {
       />
       <FolhaSobreAMusica visible={sobreAberto} track={current} onClose={() => setSobreAberto(false)} />
       <FolhaDoCorte visible={corteAberto} track={current} onClose={() => setCorteAberto(false)} />
+      <FolhaOuvemComigo aoIr={(d) => { setExpanded(false); irParaNoIphone(d); }} />
 
       {/* A fila passou a uma folha nativa do iOS (3/10): é o ecrã `Fila` do
           stack, e o que só o leitor sabe fazer chega-lhe pelo

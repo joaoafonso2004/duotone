@@ -113,7 +113,18 @@ export function ligarOsAmigos<T extends Amigo>(visiveis: readonly T[], euId: str
 
 /** Quantos estão a ouvir contigo (a H2: o número na tua foto), de todos os amigos e não só dos oito. */
 export function quantosOuvemComigo<T extends Amigo>(amigos: readonly T[], euId: string | null | undefined): number {
-  if (!euId) return 0;
+  return quemOuveComigo(amigos, euId).length;
+}
+
+/**
+ * Quem está a ouvir contigo (11/12, o botão "N with you" do leitor do iPhone, a B
+ * de docs/amigos-juntos-leitor-maquete.html), de todos os amigos, por nome. Conta
+ * também quem segue alguém que te segue: ouve o mesmo que tu.
+ */
+export function quemOuveComigo<T extends Amigo>(amigos: readonly T[], euId: string | null | undefined): T[] {
+  if (!euId) return [];
   const aOuvir = amigos.filter((a) => a.status === 'accepted' && !!musicaDoAmigo(a));
-  return ligarOsAmigos(aOuvir, euId).filter((l) => l.papel === 'comigo').length;
+  const nome = (a: Amigo) => (a.name || a.username || '').toLocaleLowerCase();
+  return ligarOsAmigos(aOuvir, euId).filter((l) => l.papel === 'comigo').map((l) => l.amigo)
+    .sort((a, b) => nome(a).localeCompare(nome(b)));
 }
