@@ -214,6 +214,32 @@ export function quandoComecaASeguinte(e: {
 }
 
 /**
+ * Onde, na faixa que toca, entra a seguinte (11/12), em ms dela: o ponto do plano do
+ * AutoMix, se o há; senão o fim menos a passagem (o crossfade, ou a passagem suave
+ * que o AutoMix faz quando não acha plano, mesmo com o crossfade a 0). Contar até ao
+ * fim deixava a contagem a dez segundos quando a seguinte já soava.
+ */
+export function ondeEntraASeguinte(e: { fimMs: number; passagemMs: number; planoMs: number | null }): number | null {
+  if (e.planoMs !== null && e.planoMs > 0 && (!e.fimMs || e.planoMs < e.fimMs)) return e.planoMs;
+  if (!e.fimMs || e.fimMs <= 0) return null;
+  return e.fimMs > e.passagemMs ? e.fimMs - e.passagemMs : e.fimMs;
+}
+
+/**
+ * A seguinte que o cartão do carro mostra (11/12). Durante uma passagem (o crossfade
+ * ou o AutoMix) a seguinte já se ouve, mas só passa a ser a que toca no FIM dela: o
+ * cartão ficava nela, a 0:00, até lá. Com ela a entrar, mostra a de depois, sem
+ * contagem (a hora dela só se sabe depois da troca).
+ */
+export function seguinteNoCarro<T extends { sourceId: string }>(
+  proxima: T | null, aEntrar: string | null, depois: readonly { track: T }[],
+): { faixa: T | null; aEntrar: boolean } {
+  if (!proxima || !aEntrar || aEntrar !== proxima.sourceId) return { faixa: proxima, aEntrar: false };
+  const i = depois.findIndex((e) => e.track.sourceId === proxima.sourceId);
+  return { faixa: i >= 0 ? depois[i + 1]?.track ?? null : null, aEntrar: true };
+}
+
+/**
  * Só uma mudança a sério manda outra atualização (cada uma acorda a extensão): a posição
  * chega aos solavancos e a conta mexe uns ms a cada amostra. Três segundos apanham um
  * salto na barra, uma pausa, a velocidade e a troca de música.

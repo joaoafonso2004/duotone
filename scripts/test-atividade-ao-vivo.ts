@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  chaveDaAtividade, corDaPessoa, curtaDaLegenda, estadoDaAtividade, inicial, LIMITE_DA_CAPA, mudouAContagem, quandoComecaASeguinte,
+  chaveDaAtividade, corDaPessoa, curtaDaLegenda, estadoDaAtividade, inicial, LIMITE_DA_CAPA, mudouAContagem, ondeEntraASeguinte, quandoComecaASeguinte, seguinteNoCarro,
   type EstadoDaAtividade,
 } from '../src/lib/atividadeAoVivo.ts';
 import { FR } from '../src/i18n/fr.ts';
@@ -143,6 +143,26 @@ caso('quando começa a seguinte: o fim da que toca, à velocidade dela; nada par
   assert.equal(quandoComecaASeguinte({ ...base, fimMs: null }), null);
   assert.equal(quandoComecaASeguinte({ ...base, fimMs: 0 }), null);
 });
+caso('onde entra a seguinte (11/12): o ponto do AutoMix, senão o fim menos a passagem', () => {
+  // O AutoMix numa frase antes do fim: a contagem acaba quando a seguinte se ouve, e não dez segundos depois.
+  assert.equal(ondeEntraASeguinte({ fimMs: 200_000, passagemMs: 8_000, planoMs: 186_500 }), 186_500);
+  // Sem plano: a passagem suave do AutoMix (ou o crossfade) também começa antes do fim.
+  assert.equal(ondeEntraASeguinte({ fimMs: 200_000, passagemMs: 8_000, planoMs: null }), 192_000);
+  assert.equal(ondeEntraASeguinte({ fimMs: 200_000, passagemMs: 0, planoMs: null }), 200_000, 'sem passagem, o fim');
+  assert.equal(ondeEntraASeguinte({ fimMs: 5_000, passagemMs: 8_000, planoMs: null }), 5_000, 'uma faixa mais curta do que a passagem');
+  assert.equal(ondeEntraASeguinte({ fimMs: 200_000, passagemMs: 8_000, planoMs: 250_000 }), 192_000, 'um plano depois do fim não vale');
+  assert.equal(ondeEntraASeguinte({ fimMs: 0, passagemMs: 8_000, planoMs: null }), null);
+});
+caso('a meio de uma passagem o carro mostra a de depois, sem contagem (11/12)', () => {
+  const a = { sourceId: 'a' }, b = { sourceId: 'b' }, c = { sourceId: 'c' };
+  const fila = [{ track: b }, { track: c }];
+  assert.deepEqual(seguinteNoCarro(b, null, fila), { faixa: b, aEntrar: false }, 'sem passagem, a seguinte');
+  assert.deepEqual(seguinteNoCarro(b, 'b', fila), { faixa: c, aEntrar: true }, 'a b já soa: a c');
+  assert.deepEqual(seguinteNoCarro(b, 'x', fila), { faixa: b, aEntrar: false }, 'uma passagem antiga (a troca já se fez)');
+  assert.deepEqual(seguinteNoCarro(b, 'b', [{ track: b }]), { faixa: null, aEntrar: true }, 'no fim da fila, nada');
+  assert.deepEqual(seguinteNoCarro(null, 'b', fila), { faixa: null, aEntrar: false });
+  void a;
+});
 caso('só uma mudança a sério manda outra atualização (3 s), e a pausa ou o recomeço sempre', () => {
   assert.equal(mudouAContagem(agora, agora + 400), false, 'os solavancos da posição');
   assert.equal(mudouAContagem(agora, agora + 2999), false);
@@ -229,8 +249,20 @@ caso('a app e a extensão têm o MESMO tipo, com os campos do JavaScript', () =>
   assert.equal((vista.match(/if let intervalo = intervaloDaSeguinte\(estado\)/g) ?? []).length, 3, 'o cartão, o pequeno e a ilha');
   assert.match(gancho, /usePlayer\.subscribe\(/);
   assert.match(gancho, /if \(!mudouAContagem\(ultimo, agora\)\) return;/);
-  assert.match(gancho, /comecaEmMs: sessao \? null : comecaASeguinte/, 'numa Jam, sem contagem');
+  assert.match(gancho, /comecaEmMs: sessao \|\| aEntrar \? null : /, 'numa Jam, sem contagem');
   assert.match(gancho, /corteAoTocar\(c\)\?\.fimS/, 'o fim marcado à mão conta');
+  // 11/12 (o Up next no carro preso a 0:00 com o crossfade e o AutoMix).
+  assert.doesNotMatch(gancho, /s\.automix \? 0/, 'com o AutoMix também há passagem');
+  assert.match(gancho, /duracaoDaPassagem\(\{ automix: s\.automix && temAutomixNativo, crossfadeSegundos:/, 'a mesma passagem do motor');
+  assert.match(gancho, /const planoS = inicioDaSeguinte\(c\.sourceId, s\.proximaFaixa\(\)\?\.sourceId\);/);
+  assert.match(gancho, /ouvirInicioDaSeguinte\(\(\) => reler\(usePlayer\.getState\(\)\)\)/, 'o plano chega depois: a contagem acerta-se');
+  assert.match(gancho, /comecaEmMs: sessao \|\| aEntrar \? null : horaDaPassagem \?\? comecaASeguinte/);
+  assert.match(gancho, /if \(AppState\.currentState !== 'active'\) \{ mandar\(\); return; \}/, 'escondida, sem temporizador');
+  const motor = ler('src/components/YouTubePlayerView.tsx');
+  assert.match(motor, /marcarInicioDaSeguinte\(plano \? \{ de, para, inicioS: plano\.inicioS \} : null\);/);
+  assert.equal((motor.match(/marcarInicioDaSeguinte\(null\);/g) ?? []).length, 3, 'sem agendar, tarde de mais, e a seguinte mudou');
+  const saltar = ler('src/state/saltarASeguinte.ts');
+  assert.match(saltar, /aPassar\.para\.sourceId === seguinte\.sourceId \? fila\[i \+ 1\] : fila\[i\]/, 'a meio da passagem sai a que o cartão mostra');
 });
 
 console.log('\no botão de saltar a seguinte (7/12)');

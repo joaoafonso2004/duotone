@@ -2,18 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { atividadeNativa } from '../../modules/duotone-atividade';
 import { capaPequena } from '../../modules/duotone-remote-commands';
+import { temAutomixNativo } from '../../modules/duotone-audio';
 import { traduzir } from '../i18n';
 import {
-  chaveDaAtividade, estadoDaAtividade, mudouAContagem, quandoComecaASeguinte, type JamParaAtividade, type MisturaParaAtividade,
+  chaveDaAtividade, estadoDaAtividade, mudouAContagem, ondeEntraASeguinte, quandoComecaASeguinte, seguinteNoCarro,
+  type JamParaAtividade, type MisturaParaAtividade,
   type SeguinteParaAtividade, type TemporizadorParaAtividade,
 } from '../lib/atividadeAoVivo';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { duracaoDaPassagem } from '../lib/automix';
 import { capasDaFaixaPartilhada } from '../lib/capaDoEcraBloqueado';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
 import { corCaracteristica, corDoAmbiente } from '../lib/corDaCapa';
 import { estaNoCarro } from '../lib/presetsDoEqualizador';
 import { useSaidaDeAudio } from '../state/carro';
-import { usePassagemAVista } from '../state/passagemAVista';
+import { inicioDaSeguinte, ouvirInicioDaSeguinte, passagemAtual, usePassagemAVista } from '../state/passagemAVista';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { garantirPerfis, usePerfisPublicos } from '../state/perfisPublicos';
 import { corteAoTocar, usePlayer } from '../state/player';
@@ -116,7 +119,14 @@ export function useAtividadeAoVivo(): void {
   const baralhar = usePlayer((s) => noCarro && s.shuffle);
   const repetirUma = usePlayer((s) => noCarro && s.repeatMode === 'one');
   // "Para no fim desta música": não há seguinte, e o temporizador já o diz.
-  const seguinteFaixa = atual && !noFimDaFaixa ? usePlayer.getState().proximaFaixa() : null;
+  const proxima = atual && !noFimDaFaixa ? usePlayer.getState().proximaFaixa() : null;
+  // A meio de uma passagem a seguinte já soa: o cartão passa à de depois (11/12). O
+  // AutoMix anuncia-a até 3 s antes de começar: até lá conta até à hora dela.
+  const comecou = !!passagem && Date.now() >= passagem.comecaEm;
+  const { faixa: seguinteFaixa, aEntrar } = seguinteNoCarro(
+    proxima, noCarro && comecou ? passagem!.para.sourceId : null, proxima && comecou ? usePlayer.getState().upcomingQueue() : [],
+  );
+  const horaDaPassagem = passagem && !comecou && proxima && passagem.para.sourceId === proxima.sourceId ? passagem.comecaEm : null;
 
   // A capa da seguinte em miniatura (4/12): era o eclipse das cores das duas capas, e
   // no painel do CarPlay saía uma mancha preta. Uma vez por música, e só no carro (o
@@ -139,6 +149,9 @@ export function useAtividadeAoVivo(): void {
   // do React e só uma mudança a sério (um salto, a pausa, a troca) chega aqui: nada por
   // segundo, e uma atualização da atividade por acontecimento.
   const [comecaASeguinte, setComecaASeguinte] = useState<number | null>(null);
+  // A hora em que a passagem anunciada começa: redesenha nesse instante, sem temporizador
+  // (escondida, o iOS suspende-os); o `timeUpdate` do motor chega a cada 0,25 s nela.
+  const [, setEntrada] = useState<number | null>(null);
   useEffect(() => {
     if (!noCarro) { setComecaASeguinte(null); return; }
     const calcular = (s: ReturnType<typeof usePlayer.getState>) => {
@@ -147,21 +160,34 @@ export function useAtividadeAoVivo(): void {
       // O fim marcado à mão, senão a duração da faixa (nunca a do motor: no ecrã bloqueado dava 2x).
       const fimMarcado = corteAoTocar(c)?.fimS;
       const fim = fimMarcado ? fimMarcado * 1000 : c.durationSeconds ? c.durationSeconds * 1000 : s.durationMs || 0;
-      // Com o crossfade a seguinte entra uns segundos antes (o AutoMix decide a hora dele, e mostra a passagem).
-      const cruzamento = s.automix ? 0 : Math.max(0, s.crossfadeSegundos || 0) * 1000;
-      const fimMs = fim > cruzamento ? fim - cruzamento : fim || null;
+      // A seguinte entra antes do fim (11/12): no ponto do plano do AutoMix, ou no começo da
+      // passagem (o crossfade, ou a suave do AutoMix sem plano, que há mesmo com o crossfade a 0).
+      const planoS = inicioDaSeguinte(c.sourceId, s.proximaFaixa()?.sourceId);
+      const fimMs = ondeEntraASeguinte({
+        fimMs: fim,
+        passagemMs: duracaoDaPassagem({ automix: s.automix && temAutomixNativo, crossfadeSegundos: Math.max(0, s.crossfadeSegundos || 0) }) * 1000,
+        planoMs: planoS !== null ? planoS * 1000 : null,
+      });
       return quandoComecaASeguinte({
         aTocar: s.isPlaying, aCarregar: s.buffering, posicaoMs: s.positionMs, posicaoEm: s.positionAt, fimMs, velocidade: s.playbackRate,
       });
     };
     let ultimo = calcular(usePlayer.getState());
     setComecaASeguinte(ultimo);
-    return usePlayer.subscribe((s) => {
+    let ultimaEntrada: number | null = null;
+    const reler = (s: ReturnType<typeof usePlayer.getState>) => {
+      const p = passagemAtual();
+      const entrada = p && Date.now() >= p.comecaEm ? p.id : null;
+      if (entrada !== ultimaEntrada) { ultimaEntrada = entrada; setEntrada(entrada); }
       const agora = calcular(s);
       if (!mudouAContagem(ultimo, agora)) return;
       ultimo = agora;
       setComecaASeguinte(agora);
-    });
+    };
+    const pararPlayer = usePlayer.subscribe(reler);
+    // O plano do AutoMix chega uns segundos antes da passagem: a contagem acerta-se nele.
+    const pararPlano = ouvirInicioDaSeguinte(() => reler(usePlayer.getState()));
+    return () => { pararPlayer(); pararPlano(); };
   }, [noCarro]);
 
   let seguinte: SeguinteParaAtividade | null = null;
@@ -175,10 +201,11 @@ export function useAtividadeAoVivo(): void {
         artista: artista && artista !== 'Unknown artist' ? artista : null,
         juntou: juntouId ? { nome: nomeDe(juntouId), souEu: juntouId === euId } : null,
         capa: capaDaSeguinte?.id === idDaSeguinte ? capaDaSeguinte.capa : null,
-        // Numa Jam a seguinte entra quando o anfitrião a põe: sem contagem.
-        comecaEmMs: sessao ? null : comecaASeguinte,
+        // Numa Jam a seguinte entra quando o anfitrião a põe: sem contagem. A meio de uma
+        // passagem, a mostrada é a de depois, e a hora dela só se sabe depois da troca.
+        comecaEmMs: sessao || aEntrar ? null : horaDaPassagem ?? comecaASeguinte,
       };
-    } else if (sessao) {
+    } else if (sessao || aEntrar) {
       seguinte = { tipo: 'nada' };
     } else if (repetirUma) {
       seguinte = { tipo: 'repetir' };
@@ -225,7 +252,11 @@ export function useAtividadeAoVivo(): void {
         enviada.current = k; falhou.current = !ok;
       }).catch(() => { falhou.current = true; });
     };
-    // Um pouco de folga: entrar numa Jam muda a sessão, os membros e a fila de seguida.
+    // Com a app escondida (o carro, o ecrã bloqueado) manda já (11/12): o iOS suspende os
+    // temporizadores de JS, e o cartão ficava na música de antes, a 0:00, até a app
+    // voltar à frente ou um toque acordar o JavaScript.
+    if (AppState.currentState !== 'active') { mandar(); return; }
+    // À frente, um pouco de folga: entrar numa Jam muda a sessão, os membros e a fila de seguida.
     const t = setTimeout(mandar, 250);
     return () => clearTimeout(t);
   }, [chave]);

@@ -52,7 +52,7 @@ import {
 } from '../lib/automix';
 import { analisarRitmoComDiagnostico, analisarRitmoDaFaixa, ritmoGuardado } from '../lib/ritmoGuardado';
 import { automixAVista } from '../lib/duasLuas';
-import { anunciarPassagem, desfazerPassagem } from '../state/passagemAVista';
+import { anunciarPassagem, desfazerPassagem, marcarInicioDaSeguinte } from '../state/passagemAVista';
 import { comecarArranque, marcarResolver } from '../lib/arranqueDaFaixa';
 import {
   classificar, consolidar, mensagem as mensagemDaFalha, recuperacao, registar,
@@ -1305,6 +1305,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       return;
     }
     automixRef.current = { de, para, estado: plano ? 'pronto' : 'falhou', plano };
+    // A contagem do carro conta até ao ponto do plano (11/12); sem ele, até ao crossfade.
+    marcarInicioDaSeguinte(plano ? { de, para, inicioS: plano.inicioS } : null);
     registarNaFila(plano ? `${de} -> ${para}: ${descreverPlano(plano)}`
       : `${de} -> ${para}: automix without a plan: ${motivo} (crossfade instead)`);
     reporIntervaloDeTempo();
@@ -1381,6 +1383,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     }
     if (minha) abortarPassagem();
     if (automixRef.current === a) a.estado = 'falhou';
+    marcarInicioDaSeguinte(null);
     registarNaFila(`${track.sourceId}: automix not scheduled (crossfade instead)`);
   };
 
@@ -1406,6 +1409,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // atrasado): fica o crossfade.
     if (a.plano.inicioS - posicao > 0.4) return true;
     a.estado = 'falhou';
+    marcarInicioDaSeguinte(null);
     registarNaFila(`${track.sourceId}: automix too late (${posicao.toFixed(2)}s, planned ${a.plano.inicioS.toFixed(2)}s; crossfade instead)`);
     return false;
   };
@@ -2690,6 +2694,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       registarNaFila(`${track.sourceId}: next changed before the automix started (${agendada.sourceId}); planning again`);
       abortarPassagem();
       automixRef.current = null;
+      marcarInicioDaSeguinte(null);
     } else if (agendada) {
       if (duracaoFiavel) avancarPassagem(currentTime, duracaoFiavel);
     } else if (!usePlayer.getState().closing) {

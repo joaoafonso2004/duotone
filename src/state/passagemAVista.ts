@@ -52,6 +52,35 @@ export function usePassagemAVista(): PassagemAVista | null {
   return useSyncExternalStore(ouvir, () => atual);
 }
 
+/** A passagem a decorrer, fora do React (o botão de saltar a seguinte do cartão). */
+export const passagemAtual = (): PassagemAVista | null => atual;
+
+/**
+ * Onde o AutoMix decidiu fazer entrar a seguinte (11/12), em segundos na faixa que SAI
+ * (o `inicioS` do plano). A contagem do carro (`useAtividadeAoVivo`) conta até aqui: o
+ * AutoMix entra numa frase antes do fim, e a contar até ao fim a seguinte começava com
+ * a contagem a dez segundos. `null` sem plano (o crossfade de sempre).
+ */
+type InicioDaSeguinte = { de: string; para: string; inicioS: number };
+let inicio: InicioDaSeguinte | null = null;
+const ouvintesDoInicio = new Set<() => void>();
+
+export function marcarInicioDaSeguinte(m: InicioDaSeguinte | null): void {
+  if (inicio?.de === m?.de && inicio?.para === m?.para && inicio?.inicioS === m?.inicioS) return;
+  inicio = m;
+  ouvintesDoInicio.forEach((f) => f());
+}
+
+/** O ponto do plano, só se for desta faixa para a seguinte que está na fila agora. */
+export function inicioDaSeguinte(de: string, para: string | null | undefined): number | null {
+  return inicio && inicio.de === de && inicio.para === para ? inicio.inicioS : null;
+}
+
+export function ouvirInicioDaSeguinte(f: () => void): () => void {
+  ouvintesDoInicio.add(f);
+  return () => { ouvintesDoInicio.delete(f); };
+}
+
 /**
  * Há luas no ecrã. Quem anima a troca de música (o recuo da capa no iPhone, a
  * Ocultação no PC) fica quieto: a música já chegou à vista de todos.
