@@ -200,6 +200,13 @@ let corteDoEpisodio: (faixa: Track) => Corte | null = () => null;
 export function registarCorteDoEpisodio(fn: typeof corteDoEpisodio): void { corteDoEpisodio = fn; }
 
 /**
+ * Tocar um episódio de que só se tem a faixa (13/12: o que um amigo mandou, o "Play now"
+ * de um menu): `state/podcasts.ts` retoma-o e guarda onde ficou. Registado no arranque.
+ */
+let tocarUmEpisodio: (faixa: Track, abrir: boolean) => Promise<boolean> = async () => false;
+export function registarTocarEpisodio(fn: typeof tocarUmEpisodio): void { tocarUmEpisodio = fn; }
+
+/**
  * A velocidade dos episódios (9/12): uma só para todos, do aparelho, em
  * `state/podcasts.ts`. Não vai para os ajustes por faixa: a tabela deles só
  * aceita músicas, e um episódio ouve-se uma vez.
@@ -2312,6 +2319,7 @@ export const usePlayer = create<PlayerState>()(
   stopRadio: () => { radioRequest++; set({ radioMode: 'off', radioStopped: true, radioError: null }); },
 
   tocarMusica: async (track, lista, shouldExpand, discoveryContext, origem) => {
+    if (track.source === 'podcast' && await tocarUmEpisodio(track, shouldExpand !== false)) return;
     // O Radio ligado é um MODO e fica ligado (7/10, pedido do João: "algo
     // toggleable no player" em vez de uma opção nas Definições): é a pastilha
     // do Up next. Num Jam conta o Radio da sala.

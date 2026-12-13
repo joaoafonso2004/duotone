@@ -148,7 +148,7 @@ caso('as reações em cima (as "A"), e reagir com a que já é tua tira-a', () =
 });
 caso('numa música partilhada, o "Add to playlist ›" é o painel do menu de uma música', () => {
   const m = ler('src/components/MenuDaMensagem.web.tsx');
-  assert.match(m, /submenu=\{faixa \? \(\{ fechar, voltar \}\) => <EscolherPlaylist faixa=\{faixa\}/);
+  assert.match(m, /submenu=\{faixa && faixa\.source !== 'podcast' \? \(\{ fechar, voltar \}\) => <EscolherPlaylist faixa=\{faixa\}/);
   assert.match(m, /aoEscolher=\{\(p, jaLaEsta\) => void porNaPlaylist\(faixa, p, jaLaEsta, avisar\)\}/);
   assert.match(raiz, /aoEscolher=\{\(p, jaLaEsta\) => void porNaPlaylist\(t, p, jaLaEsta, notify\)\}/);
 });

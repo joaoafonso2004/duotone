@@ -16,6 +16,7 @@ import {
 import { hapticImpact, hapticSelection } from '../lib/haptics';
 import { segurarFluidez } from '../state/fluidez';
 import { barrasDoRefrao } from '../lib/formaDaOnda';
+import { relogioDaFaixa } from '../lib/relogioDaFaixa';
 
 /** O deslizar da barra até ao ponto tocado (um toque salta, mas vê-se ir). */
 const DESLIZAR_MS = 280;
@@ -114,10 +115,7 @@ const ALTURA_DA_ONDA = 4 + 2 * 12;
 export const TOQUE_DA_BARRA = 12;
 
 function fmt(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${s.toString().padStart(2, '0')}`;
+  return relogioDaFaixa(ms / 1000);
 }
 
 /**

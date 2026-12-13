@@ -5,7 +5,7 @@ import { Revelar } from '../../components/Revelar';
 import { useEstadoDoEpisodio, usePesquisaDePodcasts, usePodcast } from '../../hooks/usePodcast';
 import { avisarErro } from '../../lib/avisoDeRemocao';
 import { mensagemDeErro } from '../../lib/mensagemDeErro';
-import { legendaDoEpisodio, textoDosNovos, type Episodio, type Podcast } from '../../lib/podcasts';
+import { legendaDoEpisodio, resumoDoEpisodio, textoDosNovos, type Episodio, type Podcast } from '../../lib/podcasts';
 import {
   aContinuar, alternarSeguir, atualizarSeguidos, continuarEpisodio, novosDoSeguido, tocarEpisodio, usePodcasts,
   type PosicaoDoEpisodio,
@@ -76,6 +76,7 @@ function LinhaDoEpisodio({ episodio: ep, podcast, novo }: {
   episodio: Episodio; podcast: { id: string; titulo: string; capa: string | null }; novo: boolean;
 }) {
   const { estado, aTocar, este } = useEstadoDoEpisodio(ep);
+  const resumo = resumoDoEpisodio(ep.descricao);
   const premir = () => {
     if (este) void usePlayer.getState().togglePlay();
     else void tocarEpisodio(ep, podcast);
@@ -83,7 +84,7 @@ function LinhaDoEpisodio({ episodio: ep, podcast, novo }: {
   return <View style={e.linha}>
     <Text style={e.data}>{novo ? <Text style={e.ponto}>● </Text> : null}{legendaDoEpisodio(ep)}</Text>
     <Text numberOfLines={2} style={[e.titulo, este && { color: COR.metalClaro }]}>{ep.titulo}</Text>
-    {ep.descricao ? <Text numberOfLines={2} style={e.descricao}>{ep.descricao}</Text> : null}
+    {resumo ? <Text numberOfLines={2} style={e.descricao}>{resumo}</Text> : null}
     <View style={e.pe}>
       <Pressable {...marcar('premir')} onPress={premir} accessibilityRole="button"
         accessibilityLabel={aTocar ? `Pause ${ep.titulo}` : `Play ${ep.titulo}`} style={e.play}>

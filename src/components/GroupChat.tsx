@@ -118,7 +118,7 @@ export function GroupMessage({message:m,own,showSender=true,playlist,reactions=[
           estiloVazio={[estiloDaCapa,{backgroundColor:colors.surfaceHigh,alignItems:'center',justifyContent:'center'}]}/>
         <View style={{flex:1,minWidth:0,gap:3}}><Text numberOfLines={2} style={[s.text,{fontWeight:'600'}]}>{tituloDaFaixa(m.trackData)}</Text><Text numberOfLines={1} style={s.muted}>{displayArtist(m.trackData)}</Text></View>
         {/* Guardar sem sair da conversa -- o mesmo coração da conversa a dois. */}
-        <BotaoGuardar track={m.trackData}/>
+        {m.trackData.source==='podcast'?null:<BotaoGuardar track={m.trackData}/>}
         <Ionicons name="chevron-forward" size={16} color={colors.textSecondary}/>
       </Pressable>}
       {m.playlistId&&<SharedPlaylistCard playlist={playlist} onPress={()=>onPlaylist(m.playlistId!)}/>}

@@ -14,6 +14,7 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { guardarOrigem } from '../state/origemDaCapa';
 import { hapticSelection } from '../lib/haptics';
 import { isShowTrackDurationSync } from '../lib/prefs';
+import { relogioDaFaixa } from '../lib/relogioDaFaixa';
 import { useDescarregadaDeProposito } from '../lib/descarregarFaixa';
 import { aquecerAoTocar, aquecerCapaAoPousar, ESPERA_AO_POUSAR_MS } from '../lib/aquecerAoTocar';
 import { colors, radii, spacing, type, ESCALA_MAXIMA } from '../theme';
@@ -95,9 +96,7 @@ function CoracaoDaBadge() {
 
 function formatDuration(s: number | null): string {
   if (!s) return '';
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return `${m}:${sec.toString().padStart(2, '0')}`;
+  return relogioDaFaixa(s);
 }
 
 function TrackRowComponent({

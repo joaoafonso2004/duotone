@@ -22,6 +22,10 @@ function calcular(): [next: boolean, previous: boolean] {
   const temFaixa = !!s.current;
   const jam = useOuvirJuntos.getState();
   if (jam.sessao) return [temFaixa && jam.possoControlar() && !!s.proximaFaixa(), temFaixa && jam.possoControlar()];
+  // Um episódio de podcast (13/12): sem anterior nem seguinte, o módulo deixa os
+  // saltos do expo-video no ecrã bloqueado (±10 s). O "anterior" recomeçava do
+  // zero um episódio de duas horas.
+  if (s.current?.source === 'podcast') return [false, false];
   // "Anterior" fica sempre ativo com faixa carregada: com >3 s de reprodução
   // recomeça a faixa (comportamento padrão), senão recua na fila.
   return [temFaixa && (s.queue.length > 1 || s.repeatMode === 'all' || s.shuffle), temFaixa];

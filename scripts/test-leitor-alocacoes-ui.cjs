@@ -99,6 +99,7 @@ const { ProgressBar } = carregar('src/components/ProgressBar.tsx', {
   '../lib/arrastarBarra': carregar('src/lib/arrastarBarra.ts'),
   '../lib/haptics': {}, '../state/fluidez': {},
   '../lib/formaDaOnda': carregar('src/lib/formaDaOnda.ts'),
+  '../lib/relogioDaFaixa': carregar('src/lib/relogioDaFaixa.ts'),
 });
 const barra = { positionMs: 1000, durationMs: 240000, onSeek: ms => { barra.positionMs = ms; } };
 b.render(ProgressBar, barra);

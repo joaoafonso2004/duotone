@@ -1542,7 +1542,10 @@ export function PlayerRoot() {
     );
   }
 
-  const isYt = faixaDoLeitor.source === 'youtube';
+  // O que toca no motor nativo (o `YouTubePlayerView`): as músicas e os episódios de
+  // podcast. Um episódio ficava de fora (9/12 a 13/12) e o motor nem era montado: 0:00
+  // para sempre, sem erro nenhum.
+  const tocaNoMotor = faixaDoLeitor.source === 'youtube' || faixaDoLeitor.source === 'podcast';
   const atQueueEnd =
     repeatMode === 'off' &&
     !shuffle &&
@@ -2101,8 +2104,8 @@ export function PlayerRoot() {
               larga o `contain` encolhia-a até não se ver. */}
           <View style={styles.headerCenter}>
             {seguindoAlguem ? <BarraDeSeguir compacta /> : ap.topo === 'origem' && origemNoTopo ? (
-              // "Playing from" (o G1, 10/10): o TEXTO ao centro, e o símbolo
-              // pendurado à esquerda dele, fora da conta do centro.
+              // "Playing from" (o G1, 10/10): o TEXTO ao centro, com o símbolo
+              // encostado à esquerda dele e o mesmo espaço vazio do outro lado.
               <Toque
                 escala={ESCALA.cartao}
                 disabled={!destinoDoTopo && !temSessao}
@@ -2117,6 +2120,7 @@ export function PlayerRoot() {
                 <View style={styles.olhoDoTopo}>
                   <Image source={require('../../assets/auth-logo.png')} style={styles.simboloDoOlho} contentFit="contain" />
                   <Text numberOfLines={1} style={styles.textoDoOlho}>{olhoDaOrigem(origemNoTopo.antes)}</Text>
+                  <View style={styles.contrapesoDoOlho} />
                 </View>
                 <Text numberOfLines={1} style={styles.nomeDaOrigem}>{origemNoTopo.nome}</Text>
               </Toque>
@@ -2535,7 +2539,7 @@ export function PlayerRoot() {
         ]}
       >
           <Pressable style={[styles.miniInner, vidro && styles.miniInnerNoVidro]} onPress={() => {if(!swiping.current)setExpanded(true);}}>
-            {isYt ? (
+            {tocaNoMotor ? (
               // slot — o WebView flutua exatamente por cima desta área
               <View style={[styles.miniVideoSlot, vidro && styles.miniArtNoVidro]} />
             ) : faixaDoLeitor.artworkUrl ? (
@@ -2714,7 +2718,7 @@ export function PlayerRoot() {
             backgroundColor: aberto ? 'transparent' : '#000',
           }}
         >
-          {isYt && current && <View style={[StyleSheet.absoluteFill,{overflow:'hidden',borderRadius:20,opacity:aberto?0:1}]}><YouTubePlayerView track={current} /></View>}
+          {tocaNoMotor && current && <View style={[StyleSheet.absoluteFill,{overflow:'hidden',borderRadius:20,opacity:aberto?0:1}]}><YouTubePlayerView track={current} /></View>}
 
           {/* Fundo preto opaco para tapar quaisquer controlos, logos ou botões do YouTube (WebView)
               de brilharem por trás quando a capa de álbum diminui de opacidade ao pulsar. */}
@@ -3293,7 +3297,10 @@ const styles = StyleSheet.create({
   // "Playing from" no topo (o G1): o texto ao centro, o símbolo à esquerda dele.
   origemDoTopo: { alignItems: 'center', maxWidth: 240 },
   olhoDoTopo: { flexDirection: 'row', alignItems: 'center' },
-  simboloDoOlho: { position: 'absolute', right: '100%', marginRight: 6, width: 14, height: 14 },
+  // Na própria linha (13/12): pendurado com `right: '100%'`, o iPhone punha-o ao pé
+  // da seta de fechar, a 70 pt do texto.
+  simboloDoOlho: { width: 14, height: 14, marginRight: 6 },
+  contrapesoDoOlho: { width: 20 },
   textoDoOlho: { fontSize: 11, fontWeight: '600', letterSpacing: 1.2, paddingLeft: 1.2, textTransform: 'uppercase', color: colors.textSecondary },
   nomeDaOrigem: { fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 1, maxWidth: 240 },
   textosAEsquerda: { alignItems: 'flex-start' },

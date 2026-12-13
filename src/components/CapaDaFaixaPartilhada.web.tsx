@@ -13,7 +13,8 @@ import type { Track } from '../types';
  * two-tone until you keep it"). O rato na capa devolve-lhe a cor. É o que o
  * leitor tem à mão sem um pedido: a biblioteca (`useSaved`).
  */
-const guardada = (faixa: Track) => (s: { keys: Set<string> }) => s.keys.has(`${faixa.source}:${faixa.sourceId}`);
+// Um episódio de podcast (13/12) não se guarda: sempre a cores, e sem o "New to you".
+const guardada = (faixa: Track) => (s: { keys: Set<string> }) => faixa.source === 'podcast' || s.keys.has(`${faixa.source}:${faixa.sourceId}`);
 
 export function CapaDaFaixaPartilhada({ faixa, capas, estilo, estiloVazio }: { faixa: Track; capas: string[]; estilo: any; estiloVazio: any }) {
   const minha = useSaved(guardada(faixa));

@@ -23,6 +23,7 @@ import { flutuante, RAIO_FLUTUANTE, COR, ESP, ESTADO, FONT, LINHA_LISTA, RAIO, T
 import { isShowTrackDurationSync } from '../lib/prefs';
 import { capaComBarras, molduraSemBarras } from '../lib/modoLimpo';
 import { pertoDoFim } from '../lib/grelhaQueCresce';
+import { relogioDaFaixa } from '../lib/relogioDaFaixa';
 import {
   ALTURA_VISIVEL_ESTIMADA, alturaDasLinhas, janelaComALinha, janelaDaTabela, mesmaJanela, scrollParaVer, topoDaLinha, type Janela,
 } from '../lib/janelaDaTabela';
@@ -350,8 +351,7 @@ export function Loading() { return <View style={ui.loading}><ActivityIndicator c
 
 export function formatTime(seconds: number | null) {
   if (!seconds) return '—';
-  const m = Math.floor(seconds / 60); const s = Math.floor(seconds % 60);
-  return `${m}:${String(s).padStart(2, '0')}`;
+  return relogioDaFaixa(seconds);
 }
 
 /**

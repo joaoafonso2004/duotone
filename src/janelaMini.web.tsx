@@ -7,6 +7,7 @@ import { cssDasMolas } from './lib/molasEmCss';
 import { cssDoHoverDoDisco, estiloDoDisco, estiloDoReflexo, rodarReflexo, SIMBOLO_DA_PAUSA, SIMBOLO_DO_PLAY } from './desktop/DiscoDeMetal.web';
 import { useAtrasadoPelaOcultacao, useCapaQueSai } from './desktop/Ocultacao.web';
 import { lerCelulasDaCapa } from './lib/celulasDaCapa';
+import { relogioDaFaixa } from './lib/relogioDaFaixa';
 import { corCaracteristica } from './lib/corDaCapa';
 /**
  * A janela do mini leitor do PC (entrega 2b do
@@ -268,8 +269,7 @@ function BotaoDePlay({ aTocar, estilo, aoCarregar }: { aTocar: boolean; estilo?:
 }
 
 function tempo(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return relogioDaFaixa(ms / 1000);
 }
 
 function MiniLeitor() {

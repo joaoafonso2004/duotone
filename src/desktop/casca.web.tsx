@@ -49,7 +49,7 @@ import { ANEL_DO_REFRAO, Artwork, comDica, formatTime, IconButton, ui, marcar, u
 import { PRE_ESCUTA_S } from '../lib/refrao';
 import { TOM_CLARO, TOM_ESCURO } from '../lib/doisTons';
 import { ligarBrilhoDoCursor } from './duotone.web';
-import { IconeJam, IconePlayPause, IconeRepeat, IconeShuffle, IconeVolume } from './IconesDeEstado.web';
+import { IconeDoSalto, IconeJam, IconePlayPause, IconeRepeat, IconeShuffle, IconeVolume } from './IconesDeEstado.web';
 import { cssDoHoverDoDisco, estiloDoDisco, estiloDoReflexo, rodarReflexo } from './DiscoDeMetal.web';
 import { useCapaQueSai } from './Ocultacao.web';
 import { sentidoDaOcultacao } from '../lib/ocultacao';
@@ -1618,11 +1618,13 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
           desenho={(cor) => <Text style={{ color: cor, fontFamily: FONT.body, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] } as any}>{rotuloDaVelocidade(p.playbackRate)}</Text>} />
         : <IconButton name="shuffle" label={rotuloDoModo(modoDeShuffle(p.shuffle, p.shuffleInteligente))} active={p.shuffle} estrela={p.shuffleInteligente} onPress={p.toggleShuffle}
           desenho={(cor) => <IconeShuffle estado={estadoDoShuffle(p.shuffle, p.shuffleInteligente)} cor={cor} />} />}
-        {eEpisodio ? <IconButton name="play-back" label={`Back ${SALTO_ATRAS_S} seconds`} onPress={() => saltarNoEpisodio(-SALTO_ATRAS_S)} />
+        {eEpisodio ? <IconButton name="play-back" label={`Back ${SALTO_ATRAS_S} seconds`} onPress={() => saltarNoEpisodio(-SALTO_ATRAS_S)}
+          desenho={(cor) => <IconeDoSalto segundos={SALTO_ATRAS_S} atras cor={cor} />} />
         : <IconButton name="play-skip-back" label="Previous" atalho="Ctrl+←" onPress={p.prev} />}
         {p.showRewindButton && !eEpisodio && <IconButton name="play-back" label="Rewind 15 seconds" onPress={() => p.seekTo(Math.max(0, usePlayer.getState().positionMs - 15000))} />}
         <Pressable {...comDica(p.isPlaying ? 'Pause' : 'Play', 'Space')} accessibilityRole="button" accessibilityLabel={p.isPlaying ? 'Pause' : 'Play'} onPress={p.togglePlay} {...marcar('disco-metal')} style={({ pressed }) => [styles.playButton, pressed && { transform: [{ scale: .97 }] }]}><View ref={reflexo} {...marcar('reflexo')} /><View style={{ zIndex: 1 }}><IconePlayPause tocando={p.isPlaying} /></View></Pressable>
-        {eEpisodio ? <IconButton name="play-forward" label={`Forward ${SALTO_A_FRENTE_S} seconds`} onPress={() => saltarNoEpisodio(SALTO_A_FRENTE_S)} />
+        {eEpisodio ? <IconButton name="play-forward" label={`Forward ${SALTO_A_FRENTE_S} seconds`} onPress={() => saltarNoEpisodio(SALTO_A_FRENTE_S)}
+          desenho={(cor) => <IconeDoSalto segundos={SALTO_A_FRENTE_S} cor={cor} />} />
         : <IconButton name="play-skip-forward" label="Next" atalho="Ctrl+→" onPress={p.next} />}
         {/* O icone e o MESMO nos dois modos: o `repeat` e o `repeat-outline`
             do Ionicons sao praticamente iguais a este tamanho, e o botao
@@ -1642,7 +1644,8 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
       {/* O coração é o primeiro dos ícones da direita (30/10, a escolha do João: ao lado do
           título não lhe agradava): tudo o que é "desta música" junto, e o centro só com o que
           toca. As Faíscas a guardar e o Encolher a tirar, logo ao carregar (16/10). */}
-      <IconButton
+      {/* Um episódio de podcast não entra nas Liked Songs (13/12): o coração não fazia nada. */}
+      {eEpisodio ? null : <IconButton
         name={coracao.mostrada ? 'heart' : 'heart-outline'}
         label={coracao.mostrada ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
         atalho="Ctrl+L"
@@ -1651,7 +1654,7 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
         onPressOut={coracao.onPressOut}
         active={coracao.mostrada}
         desenho={(cor) => <CoracaoAnimado guardada={coracao.mostrada} pulso={coracao.pulso} tamanho={19} cor={cor} corCheio={cor} />}
-      />
+      />}
       {/* Quem vê o que está a tocar, ao lado do botão que abre o Jam. */}
       <IndicadorDeVisibilidade discordLigado={discordLigado} onJam={onJam} onAviso={onAviso} />
       <IconButton name={jam ? ICONES.jam : `${ICONES.jam}-outline`} label={jam ? 'Manage Jam' : 'Start a Jam'} active={!!jam} onPress={onJam}

@@ -84,7 +84,7 @@ function Aviso({ item, onOpen }: { item: InAppNotification; onOpen: (target: Not
     }
   };
 
-  const mensagem = item.mensagem ?? (item.track ? 'Sent you a song' : item.body);
+  const mensagem = item.mensagem ?? (item.track ? (item.track.source === 'podcast' ? 'Sent you a podcast episode' : 'Sent you a song') : item.body);
   const mais = (item.quantas ?? 1) - 1;
   const capa = item.track ? capaParaLista(item.track.artworkUrl) ?? item.track.artworkUrl : null;
 

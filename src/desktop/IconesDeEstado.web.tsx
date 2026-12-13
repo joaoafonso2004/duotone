@@ -42,6 +42,21 @@ export function IconeShuffle({ estado, cor, tamanho = 20 }: Base & { estado: Est
   </span>;
 }
 
+/**
+ * Os saltos de um episódio (13/12): a seta em volta com os segundos dentro, como no
+ * iPhone. O `play-back`/`play-forward` de antes não dizia quanto saltava, e um amigo
+ * do João achou que os 15 segundos tinham desaparecido.
+ */
+export function IconeDoSalto({ segundos, atras = false, cor, tamanho = 22 }: Base & { segundos: number; atras?: boolean }) {
+  return <svg viewBox="0 0 24 24" width={tamanho} height={tamanho} aria-hidden="true" {...TRACO} strokeWidth={1.8} style={{ color: cor, display: 'block' }}>
+    <g transform={atras ? 'translate(24 0) scale(-1 1)' : undefined}>
+      <path d="M18.4 7.2A8.6 8.6 0 1 0 20.6 13" /><path d="M19 3v4.6h-4.6" />
+    </g>
+    <text x="12" y="16" textAnchor="middle" fill="currentColor" stroke="none"
+      style={{ fontSize: 8.6, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{segundos}</text>
+  </svg>;
+}
+
 /** Repeat: gira sempre mais uma volta a cada estado; o "1" salta para dentro do laço. */
 export function IconeRepeat({ modo, cor, tamanho = 20 }: Base & { modo: 'off' | 'all' | 'one' }) {
   const voltas = useRef(0);

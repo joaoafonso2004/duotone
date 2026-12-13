@@ -31,7 +31,7 @@ export function menuDaMensagem(s: {
   podeResponder: boolean;
   temTexto: boolean;
   /** A música partilhada, se for uma, e se já está nas Liked Songs. */
-  faixa: { guardada: boolean } | null;
+  faixa: { guardada: boolean; episodio?: boolean } | null;
   semRede: boolean;
 }): LinhaDaMensagem[] {
   const rede = s.semRede ? MOTIVOS.semRede : null;
@@ -42,6 +42,9 @@ export function menuDaMensagem(s: {
     linhas.push(
       { id: 'tocar', rotulo: 'Play now', icone: 'play-circle-outline', inicioDeGrupo: true, motivo: rede },
       { id: 'fila', rotulo: 'Add to queue', icone: 'list-outline', motivo: rede },
+    );
+    // Um episódio de podcast (13/12) não entra nas Liked Songs nem nas playlists.
+    if (!s.faixa.episodio) linhas.push(
       s.faixa.guardada
         ? { id: 'gostar', rotulo: 'Remove from Liked Songs', icone: 'heart', motivo: rede }
         : { id: 'gostar', rotulo: 'Add to Liked Songs', icone: 'heart-outline', motivo: rede },

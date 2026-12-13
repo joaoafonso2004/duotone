@@ -9,9 +9,10 @@ import {
 } from '../lib/podcasts';
 import type { Track } from '../types';
 import { useAuth } from './auth';
-import { registarCorteDoEpisodio, registarVelocidadeDosEpisodios, usePlayer } from './player';
+import { registarCorteDoEpisodio, registarTocarEpisodio, registarVelocidadeDosEpisodios, usePlayer } from './player';
 import { useOuvirJuntos } from './ouvirJuntos';
 import { avisarInfo } from '../lib/avisoDeRemocao';
+import { episodioRecebido, feedRecebido, registarQuemConheceOsEpisodios } from '../lib/episodioPartilhado';
 
 /**
  * Os podcasts de cada conta (9/12, `lib/podcasts.ts`), nas duas plataformas.
@@ -263,7 +264,7 @@ export function marcarVisto(id: string): void {
 /** De onde retoma cada episódio, fixado ao tocar (o corte não anda com a posição). */
 const retomaDe = new Map<string, number>();
 
-/** O mp3 de um episódio: da posição guardada ou de um feed lido. */
+/** O mp3 de um episódio: da posição guardada, de um feed lido ou de uma mensagem de um amigo. */
 export function episodioConhecido(id: string): { url: string; podcastId: string } | null {
   const s = usePodcasts.getState();
   const p = s.posicoes[id];
@@ -272,7 +273,8 @@ export function episodioConhecido(id: string): { url: string; podcastId: string 
     const e = f.episodios.find((x) => x.id === id);
     if (e) return { url: e.url, podcastId };
   }
-  return null;
+  const deUmAmigo = episodioRecebido(id);
+  return deUmAmigo ? { url: deUmAmigo.url, podcastId: deUmAmigo.podcastId } : null;
 }
 
 /** O que o "About this episode" mostra (9/12, feedback: o menu dizia "About this
@@ -289,7 +291,7 @@ export type SobreOEpisodio = {
 
 export function sobreOEpisodio(id: string, s: Estado = usePodcasts.getState()): SobreOEpisodio {
   const pos = s.posicoes[id] ?? null;
-  let podcastId = pos?.podcastId ?? null;
+  let podcastId = pos?.podcastId ?? episodioRecebido(id)?.podcastId ?? null;
   let episodio: Episodio | null = null;
   for (const [pid, f] of Object.entries(s.feeds)) {
     if (podcastId && pid !== podcastId) continue;
@@ -312,6 +314,9 @@ function podcastPorId(id: string, s: Estado, tituloDeRecurso?: string): Podcast 
   if (seguido) return { id, titulo: seguido.titulo, autor: seguido.autor, capa: seguido.capa, feed: seguido.feed };
   const f = s.feeds[id];
   if (f) return { id, titulo: f.titulo || tituloDeRecurso || '', autor: f.autor, capa: f.capa, feed: f.feed };
+  // De um episódio que um amigo mandou (13/12): a página lê o feed ao abrir.
+  const feed = feedRecebido(id);
+  if (feed) return { id, titulo: tituloDeRecurso || '', autor: '', capa: null, feed };
   return null;
 }
 
@@ -321,7 +326,7 @@ export function podcastDoEpisodio(id: string): Podcast | null {
 }
 
 /** Toca um episódio de onde ficou (um já ouvido, do início). */
-export async function tocarEpisodio(e: Episodio, p: Pick<Podcast, 'id' | 'titulo' | 'capa'>): Promise<void> {
+export async function tocarEpisodio(e: Episodio, p: Pick<Podcast, 'id' | 'titulo' | 'capa'>, abrir = true): Promise<void> {
   // A Jam toca a mesma música em todos os aparelhos, e um episódio só este o conhece.
   if (useOuvirJuntos.getState().sessao) { avisarInfo("Podcasts can't play in a Jam."); return; }
   const s = usePodcasts.getState();
@@ -337,7 +342,25 @@ export async function tocarEpisodio(e: Episodio, p: Pick<Podcast, 'id' | 'titulo
   if (posicaoS > 0) retomaDe.set(e.id, Math.max(0, posicaoS - 2));
   else retomaDe.delete(e.id);
   const faixa = faixaDoEpisodio(e, p);
-  await usePlayer.getState().playTrack(faixa, [faixa], true, false, undefined, { tipo: 'podcast', nome: p.titulo, id: p.id });
+  await usePlayer.getState().playTrack(faixa, [faixa], abrir, false, undefined, { tipo: 'podcast', nome: p.titulo, id: p.id });
+}
+
+/**
+ * Um episódio de que só se tem a faixa (13/12): o que um amigo mandou, ou o "Play now"
+ * de um menu. Passa pelo `tocarEpisodio`, para retomar e guardar onde ficou. `false`
+ * se este aparelho não sabe onde está o mp3.
+ */
+async function tocarAFaixaDoEpisodio(t: Track, abrir: boolean): Promise<boolean> {
+  const dados = episodioConhecido(t.sourceId);
+  if (!dados) return false;
+  const sobre = sobreOEpisodio(t.sourceId);
+  await tocarEpisodio(
+    { id: t.sourceId, podcastId: dados.podcastId, titulo: t.title, descricao: '', url: dados.url, tipo: null,
+      publicado: sobre.publicado, duracaoS: t.durationSeconds ?? sobre.duracaoS, capa: t.artworkUrl },
+    { id: dados.podcastId, titulo: t.artist ?? sobre.podcast?.titulo ?? '', capa: t.artworkUrl },
+    abrir,
+  );
+  return true;
 }
 
 /** O Continue listening: os começados e não acabados, os mais recentes primeiro. */
@@ -432,6 +455,11 @@ export function instalarPodcasts(): Promise<void> {
     registarCorteDoEpisodio((f) => {
       const s = retomaDe.get(f.sourceId);
       return s ? { inicioS: s, fimS: null } : null;
+    });
+    registarTocarEpisodio(tocarAFaixaDoEpisodio);
+    registarQuemConheceOsEpisodios((id) => {
+      const e = episodioConhecido(id);
+      return e ? { ...e, feed: podcastPorId(e.podcastId, usePodcasts.getState())?.feed || null } : null;
     });
     registarVelocidadeDosEpisodios({
       ler: () => velocidade,

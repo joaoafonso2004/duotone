@@ -3,7 +3,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useEstadoDoEpisodio } from '../hooks/usePodcast';
 import { hapticSelection } from '../lib/haptics';
-import { legendaDoEpisodio, type Episodio } from '../lib/podcasts';
+import { legendaDoEpisodio, resumoDoEpisodio, type Episodio } from '../lib/podcasts';
 import { tocarEpisodio } from '../state/podcasts';
 import { usePlayer } from '../state/player';
 import { colors, spacing } from '../theme';
@@ -18,6 +18,7 @@ export function LinhaDoEpisodio({ episodio: ep, podcast, novo, cor }: {
   episodio: Episodio; podcast: { id: string; titulo: string; capa: string | null }; novo: boolean; cor: string;
 }) {
   const { estado, aTocar, este } = useEstadoDoEpisodio(ep);
+  const resumo = resumoDoEpisodio(ep.descricao);
   const premir = () => {
     hapticSelection();
     if (este) void usePlayer.getState().togglePlay();
@@ -27,7 +28,7 @@ export function LinhaDoEpisodio({ episodio: ep, podcast, novo, cor }: {
     <View style={s.linha}>
       <Text style={s.data}>{novo ? <Text style={{ color: cor }}>● </Text> : null}{legendaDoEpisodio(ep)}</Text>
       <Text numberOfLines={2} style={[s.titulo, este && { color: cor }]}>{ep.titulo}</Text>
-      {ep.descricao ? <Text numberOfLines={2} style={s.descricao}>{ep.descricao}</Text> : null}
+      {resumo ? <Text numberOfLines={2} style={s.descricao}>{resumo}</Text> : null}
       <View style={s.pe}>
         <Pressable onPress={premir} hitSlop={10} accessibilityRole="button"
           accessibilityLabel={aTocar ? `Pause ${ep.titulo}` : `Play ${ep.titulo}`}

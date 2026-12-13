@@ -146,7 +146,7 @@ export function FaixaPartilhada({
         <Text numberOfLines={1} style={styles.faixaArtista}>{displayArtist(faixa)}</Text>
       </View>
       {/* Guardar sem sair da conversa: tocar e reagir já se faziam aqui. */}
-      <BotaoGuardar track={faixa} tamanho={17} />
+      {faixa.source === 'podcast' ? null : <BotaoGuardar track={faixa} tamanho={17} />}
       {onTocar ? (
         <Toque escala={ESCALA.icone} hitSlop={6} onPress={onTocar} accessibilityRole="button"
           accessibilityLabel={`Play ${tituloDaFaixa(faixa)}`} style={styles.tocarCheio}>

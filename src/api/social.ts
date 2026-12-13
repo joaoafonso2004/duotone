@@ -1,5 +1,8 @@
 import { albumPartilhado, paraPartilhar, type AlbumPartilhado } from '../lib/albumPartilhado';
 import { presetParaPartilhar, presetPartilhado, type PresetPartilhado } from '../lib/presetPartilhado';
+import {
+  dadosDoEpisodio, episodioParaMandar, lembrarEpisodioRecebido, mensagemComOEpisodio, semOTextoDoEpisodio,
+} from '../lib/episodioPartilhado';
 import { getPublicProfiles, searchPublicProfiles } from './profiles';
 import { supabase } from '../lib/supabase';
 import { idDaConta } from '../lib/idDaConta';
@@ -105,15 +108,18 @@ export interface SharedItem {
 export function sharedTrack(value: unknown): Track | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
-  if ((row.source !== 'youtube' && row.source !== 'spotify')
+  // Um episódio de podcast (13/12) traz o que falta para o tocar sem ter lido o feed.
+  const episodio = dadosDoEpisodio(row);
+  if ((row.source !== 'youtube' && row.source !== 'spotify' && !episodio)
       || typeof row.sourceId !== 'string' || !row.sourceId || row.sourceId.length > 300
       || typeof row.title !== 'string' || !row.title.trim() || row.title.length > 500
       || (row.artist != null && typeof row.artist !== 'string')
       || (row.album != null && typeof row.album !== 'string')
       || (row.artworkUrl != null && typeof row.artworkUrl !== 'string')
       || (row.durationSeconds != null && (typeof row.durationSeconds !== 'number' || !Number.isFinite(row.durationSeconds)))) return null;
+  if (episodio) lembrarEpisodioRecebido(row.sourceId, episodio);
   return {
-    source: row.source, sourceId: row.sourceId, title: row.title.trim(),
+    source: row.source as Track['source'], sourceId: row.sourceId, title: row.title.trim(),
     artist: typeof row.artist === 'string' ? row.artist.slice(0, 500) : null,
     album: typeof row.album === 'string' ? row.album.slice(0, 500) : null,
     artworkUrl: typeof row.artworkUrl === 'string' && row.artworkUrl.length <= 2048 ? row.artworkUrl : null,
@@ -228,6 +234,12 @@ export async function declineOrRemoveFriendship(friendId: string): Promise<void>
   if (error) throw new Error("Couldn't remove this friend.");
 }
 
+/**
+ * Um episódio de podcast (13/12, lib/episodioPartilhado.ts) vai com o texto por
+ * extenso na mensagem e o cartão no `track_data`; uma música vai tal como está.
+ */
+const eUmEpisodio = (tipo: string, item: any): item is Track => tipo === 'track' && item?.source === 'podcast';
+
 /** O `track_data` de um álbum (lib/albumPartilhado.ts), ou um erro que se pode mostrar. */
 function dadosDoAlbum(item: any): Record<string, string | null> {
   const dados = paraPartilhar({
@@ -272,7 +284,7 @@ export async function shareItem(
   const comum: any = {
     sender_id: currentUid,
     item_type: itemType,
-    message: message?.trim() || null,
+    message: (eUmEpisodio(itemType, item) ? mensagemComOEpisodio(item, message) : message?.trim()) || null,
   };
 
   if (itemType === 'playlist') {
@@ -282,7 +294,7 @@ export async function shareItem(
   } else if (itemType === 'preset') {
     comum.track_data = dadosDoPreset(item);
   } else {
-    comum.track_data = item;
+    comum.track_data = eUmEpisodio(itemType, item) ? episodioParaMandar(item) : item;
   }
 
   const linhas = destinatarios.map((id) => ({
@@ -294,6 +306,10 @@ export async function shareItem(
   // só sem a citação. Perdê-la por causa de um extra era pior.
   if (error && respostaA && faltaAColunaDeResposta(error)) {
     ({ error } = await supabase.from('shared_items').insert(linhas.map(({ reply_to_id: _, ...linha }: any) => linha)));
+  }
+  // Sem o supabase/partilhar-episodios.sql o servidor recusa o cartão: vai só o texto.
+  if (error && eUmEpisodio(itemType, item) && comum.track_data) {
+    ({ error } = await supabase.from('shared_items').insert(linhas.map((linha) => ({ ...linha, track_data: null }))));
   }
   if (error) {
     throw new Error(destinatarios.length > 1
@@ -349,7 +365,7 @@ export async function getInboxItems(desde: string | null = null): Promise<Shared
       album: r.item_type === 'album' ? albumPartilhado(r.track_data) : null,
       preset: r.item_type === 'preset' ? presetPartilhado(r.track_data) : null,
       trackData,
-      message: r.item_type === 'track' && !trackData && !r.message ? 'This shared track is unavailable.' : r.message,
+      message: r.item_type === 'track' && !trackData && !r.message ? 'This shared track is unavailable.' : semOTextoDoEpisodio(r.message, trackData),
       createdAt: r.created_at,
       replyToId: r.reply_to_id ?? null,
     };
@@ -397,7 +413,7 @@ async function getConversationMessages(target:{p_friend?:string;p_group?:string}
     const p=map.get(r.sender_id);
     const trackData=r.item_type==='track'?sharedTrack(r.track_data):null;
     return {id:r.id,groupId:r.group_id??null,sender:{id:r.sender_id,name:p?.name||'Utilizador',username:p?.username||'',avatarUrl:p?.avatar_url||null},
-      itemType:r.item_type,playlistId:r.playlist_id,album:r.item_type==='album'?albumPartilhado(r.track_data):null,preset:r.item_type==='preset'?presetPartilhado(r.track_data):null,sessionId:r.session_id??null,trackData,message:r.item_type==='track'&&!trackData&&!r.message?'This shared track is unavailable.':r.message,createdAt:r.created_at,replyToId:r.reply_to_id??null};
+      itemType:r.item_type,playlistId:r.playlist_id,album:r.item_type==='album'?albumPartilhado(r.track_data):null,preset:r.item_type==='preset'?presetPartilhado(r.track_data):null,sessionId:r.session_id??null,trackData,message:r.item_type==='track'&&!trackData&&!r.message?'This shared track is unavailable.':semOTextoDoEpisodio(r.message,trackData),createdAt:r.created_at,replyToId:r.reply_to_id??null};
   });
 }
 
@@ -594,7 +610,7 @@ export async function getMensagensCitadas(ids: readonly string[]): Promise<Map<s
       itemType: r.item_type, playlistId: r.playlist_id, album: r.item_type === 'album' ? albumPartilhado(r.track_data) : null,
       preset: r.item_type === 'preset' ? presetPartilhado(r.track_data) : null,
       sessionId: r.session_id ?? null, trackData,
-      message: r.message, createdAt: r.created_at, replyToId: r.reply_to_id ?? null,
+      message: semOTextoDoEpisodio(r.message, trackData), createdAt: r.created_at, replyToId: r.reply_to_id ?? null,
     });
   }
   return mapa;
@@ -618,12 +634,12 @@ export async function shareComGrupo(
     // recipient_id tem de ficar a null (ver a constraint destino_unico).
     recipient_id: null,
     item_type: itemType,
-    message: message?.trim() || null,
+    message: (eUmEpisodio(itemType, item) ? mensagemComOEpisodio(item, message) : message?.trim()) || null,
   };
   if (itemType === 'playlist') payload.playlist_id = item.id;
   else if (itemType === 'album') payload.track_data = dadosDoAlbum(item);
   else if (itemType === 'preset') payload.track_data = dadosDoPreset(item);
-  else payload.track_data = item;
+  else payload.track_data = eUmEpisodio(itemType, item) ? episodioParaMandar(item) : item;
   if (respostaA) payload.reply_to_id = respostaA;
 
   let { error } = await supabase.from('shared_items').insert(payload);
@@ -631,6 +647,10 @@ export async function shareComGrupo(
   if (error && respostaA && faltaAColunaDeResposta(error)) {
     const { reply_to_id: _, ...semResposta } = payload;
     ({ error } = await supabase.from('shared_items').insert(semResposta));
+  }
+  // Como no `shareItem`: um episódio que o servidor ainda não aceita vai só em texto.
+  if (error && eUmEpisodio(itemType, item) && payload.track_data) {
+    ({ error } = await supabase.from('shared_items').insert({ ...payload, track_data: null }));
   }
   if (error) throw new Error("Couldn't send to this group.");
 }

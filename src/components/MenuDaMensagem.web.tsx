@@ -59,7 +59,7 @@ function MenuDaMensagem({ m, rato, podeResponder, opcoes, aoFechar }: {
   const guardada = useSaved((s) => (faixa ? s.keys.has(`${faixa.source}:${faixa.sourceId}`) : false));
   const minha = opcoes.minhaReacao(m);
   const texto = m.message?.trim() ?? '';
-  const linhas = menuDaMensagem({ podeResponder, temTexto: !!texto, faixa: faixa ? { guardada } : null, semRede })
+  const linhas = menuDaMensagem({ podeResponder, temTexto: !!texto, faixa: faixa ? { guardada, episodio: faixa.source === 'podcast' } : null, semRede })
     .map((l) => ({ id: l.id, rotulo: l.rotulo, icone: l.icone, inicioDeGrupo: l.inicioDeGrupo, motivo: l.motivo, submenu: l.id === 'por-em-playlist' }));
 
   const fazer = async (id: AcaoDaMensagem) => {
@@ -108,7 +108,7 @@ function MenuDaMensagem({ m, rato, podeResponder, opcoes, aoFechar }: {
       </Pressable>)}
     </View>}
     linhas={linhas}
-    submenu={faixa ? ({ fechar, voltar }) => <EscolherPlaylist faixa={faixa} aoFechar={fechar} aoVoltar={voltar}
+    submenu={faixa && faixa.source !== 'podcast' ? ({ fechar, voltar }) => <EscolherPlaylist faixa={faixa} aoFechar={fechar} aoVoltar={voltar}
       aoEscolher={(p, jaLaEsta) => void porNaPlaylist(faixa, p, jaLaEsta, avisar)}
       aoCriar={(nome) => void criarEPor(faixa, nome, avisar)} /> : undefined}
     aoEscolher={(id) => void fazer(id as AcaoDaMensagem)}

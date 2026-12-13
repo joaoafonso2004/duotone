@@ -283,7 +283,7 @@ function oGrafo(): Grafo {
       return { ok: true, margem: comp, limitador: g.limitadorNovo ? 'antecipado' : 'compressor' };
     },
     naoEsticarOTempo: async () => {
-      for (const v of grafo!.vozes) (v.audio as any).preservesPitch = false;
+      for (const v of grafo!.vozes) (v.audio as any).preservesPitch = v === ativa(grafo!) && tocaUmEpisodio();
       return { ok: true, agora: false, rate: ativa(grafo!).audio.playbackRate };
     },
     /**
@@ -304,6 +304,12 @@ function oGrafo(): Grafo {
   return grafo;
 }
 const ativa = (g: Grafo): Voz => g.vozes[g.ativa];
+/**
+ * A voz de um episódio de podcast fica no tom dela a qualquer velocidade (13/12): a
+ * 1,5× o "o tom acompanha a velocidade" das músicas punha quem fala com voz de
+ * esquilo. A faixa que entra por crossfade é sempre uma música.
+ */
+const tocaUmEpisodio = (): boolean => usePlayer.getState().current?.source === 'podcast';
 const emEspera = (g: Grafo): Voz => g.vozes[g.ativa === 0 ? 1 : 0];
 
 /** O fader de uma voz num valor, já, sem nada agendado. */
@@ -1231,7 +1237,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       a.src = caminho;
       // Depois do `src` (que repõe a velocidade a 1): 1x numa Jam, a do amigo seguido.
       a.playbackRate = velocidadeDoMotor();
-      (a as any).preservesPitch = false;
+      (a as any).preservesPitch = tocaUmEpisodio();
       a.volume = volumeDoMotor(agora.volume);
       // Numa Jam a tocar: já na posição da sala (lida agora, depois de resolver),
       // e calada até ao primeiro som. Senão, a posição guardada ou o "Continue here".
@@ -1265,7 +1271,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     const rampa = rampaRef.current;
     if (rampa && rampa.inicio > 0 && rampa.id === ativa(g).id) rampa.para = velocidade;
     else ativa(g).audio.playbackRate = velocidade;
-    for (const v of g.vozes) (v.audio as any).preservesPitch = false;
+    for (const v of g.vozes) (v.audio as any).preservesPitch = v === ativa(g) && tocaUmEpisodio();
   }, [velocidade]);
   // Sair da Jam a meio de um arranque calado devolve o som logo.
   useEffect(() => { if (!emJam) soltarAlinhamento(); }, [emJam, soltarAlinhamento]);

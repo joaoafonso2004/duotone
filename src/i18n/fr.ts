@@ -1719,6 +1719,7 @@ export const FR: Readonly<Record<string, string>> = {
   "Sent you a playlist": "Vous a envoyé une playlist",
   "Sent you an album": "Vous a envoyé un album",
   "Sent you a song": "Vous a envoyé un titre",
+  "Sent you a podcast episode": "Vous a envoyé un épisode de podcast",
   "Sep": "sept.",
   "September": "Septembre",
   "Session changed": "Session modifiée",
@@ -2905,6 +2906,7 @@ export const FR: Readonly<Record<string, string>> = {
   "Podcasts can't play in a Jam.": "Les podcasts ne peuvent pas être lus dans une Jam.",
   "Couldn't play this episode.": "Impossible de lire cet épisode.",
   "This episode isn't available offline.": "Cet épisode n'est pas disponible hors ligne.",
+  "This episode didn't start.": "Cet épisode n'a pas démarré.",
   // As datas dos episódios ("5 Dec", "5 Dec 2025", lib/podcasts.ts).
   "{0:n} Jan": "{0} janv.", "{0:n} Feb": "{0} févr.", "{0:n} Mar": "{0} mars", "{0:n} Apr": "{0} avr.",
   "{0:n} May": "{0} mai", "{0:n} Jun": "{0} juin", "{0:n} Jul": "{0} juil.", "{0:n} Aug": "{0} août",

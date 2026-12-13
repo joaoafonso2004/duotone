@@ -128,7 +128,24 @@ export function semHtml(texto: string): string {
     .replace(/<br\s*\/?>|<\/p>|<\/li>|<\/div>/gi, ' ')
     .replace(/<[^>]+>/g, ''))
     .replace(/\s+/g, ' ')
+    // Há feeds que publicam as ligações coladas umas às outras (o do Joe Rogan, 13/12).
+    .replace(/([^\s/.=(["'])(https?:\/\/|www\.)/gi, '$1 $2')
     .trim();
+}
+
+const LIGACAO = /\(?\b(?:https?:\/\/|www\.)\S+/i;
+
+/**
+ * As duas linhas de uma lista (13/12, o print do João: ocupadas por endereços e
+ * anúncios): o que vem antes da primeira ligação, que é o resumo do episódio. Se
+ * aí não houver uma frase, o texto todo sem as ligações.
+ */
+export function resumoDoEpisodio(descricao: string): string {
+  const i = descricao.search(LIGACAO);
+  if (i < 0) return descricao;
+  const frases = descricao.slice(0, i).match(/^[\s\S]*[.!?…]["”')]?(?=\s|$)/);
+  if (frases && frases[0].trim().length >= 20) return frases[0].trim();
+  return descricao.replace(new RegExp(LIGACAO.source, 'gi'), '').replace(/\s+/g, ' ').trim();
 }
 
 function escapar(nome: string): string {
@@ -451,35 +468,6 @@ export const SALTO_A_FRENTE_S = 30;
 export function posicaoDoSalto(posicaoMs: number, saltoS: number, duracaoMs: number | null | undefined): number {
   const alvo = Math.max(0, posicaoMs + saltoS * 1000);
   return duracaoMs && duracaoMs > 0 ? Math.min(alvo, Math.max(0, duracaoMs - 2000)) : alvo;
-}
-
-/** Menos do que isto à frente da posição, com o motor parado, é falta de dados. */
-export const FOLGA_DO_ENGASGO_S = 1;
-
-/**
- * O episódio parou por falta de dados, e não por uma pausa (10/12)?
- *
- * Um episódio arranca sem a espera do buffer (`semEsperarPeloBuffer`, em
- * `lib/trocaDeFonte.ts`): o mp3 de 2 ou 3 horas não toca enquanto o AVPlayer não
- * encher um buffer à medida do ficheiro. Sem a espera, se a rede não acompanhar a
- * meio, o AVPlayer pára (taxa 0) em vez de esperar, e isso parecia uma pausa do
- * ecrã bloqueado (`pausaDeFora`): a app pausava. Com o motor parado, querendo
- * tocar e sem dados à frente da posição, é falta de dados: volta-se a tocar, já
- * com a espera. `bufferS` é o fim do que está carregado (o `bufferedPosition` do
- * expo-video: 0 sem nada à volta da posição, −1 sem item).
- */
-export function engasgoDoEpisodio(e: {
-  queriaTocar: boolean;
-  aTocar: boolean;
-  posicaoS: number;
-  bufferS: number;
-  duracaoS: number | null | undefined;
-}): boolean {
-  if (!e.queriaTocar || e.aTocar) return false;
-  if (!Number.isFinite(e.posicaoS) || !Number.isFinite(e.bufferS) || e.bufferS < 0) return false;
-  // No fim não há nada a esperar: é o `playToEnd`.
-  if (e.duracaoS && e.duracaoS > 0 && e.posicaoS >= e.duracaoS - 2) return false;
-  return e.bufferS - e.posicaoS < FOLGA_DO_ENGASGO_S;
 }
 
 /** As velocidades do botão de um episódio, pela ordem em que se percorrem. */

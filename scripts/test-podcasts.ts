@@ -8,10 +8,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  dataDoEpisodio, dataDoFeed, duracaoDoEpisodio, duracaoDoFeed, engasgoDoEpisodio, estadoDoEpisodio, faixaDoEpisodio, idDoEpisodio,
-  legendaDoEpisodio, lerFeed, lerFeedSemPrender, lerPesquisaDePodcasts, limitesDosItens, MAXIMO_DE_EPISODIOS, posicaoDoSalto, quantosNovos,
+  dataDoEpisodio, dataDoFeed, duracaoDoEpisodio, duracaoDoFeed, estadoDoEpisodio, faixaDoEpisodio, idDoEpisodio,
+  legendaDoEpisodio, resumoDoEpisodio, lerFeed, lerFeedSemPrender, lerPesquisaDePodcasts, limitesDosItens, MAXIMO_DE_EPISODIOS, posicaoDoSalto, quantosNovos,
   rotuloDaVelocidade, semHtml, textoDosNovos, urlDaPesquisaDePodcasts, velocidadeSeguinte,
 } from '../src/lib/podcasts.ts';
+import { relogioDaFaixa } from '../src/lib/relogioDaFaixa.ts';
 import { menuDaFaixa, type ContextoDoMenu } from '../src/lib/menuDaFaixa.ts';
 
 const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -128,6 +129,27 @@ caso('o feed pede-se com prazo também no corpo, e lê-se aos poucos', () => {
   assert.match(api, /return lerFeedSemPrender\(xml, podcast\);/);
   assert.doesNotMatch(api, /return lerFeed\(xml/);
 });
+caso('as ligações coladas separam-se, e a lista mostra o resumo até à primeira (13/12)', () => {
+  const jre = semHtml(`Joe sits down with Arman Tsarukyan, a professional mixed martial artist.
+
+www.youtube.com/@ArmanTsarukyanOfficialwww.ufc.com/athlete/arman-tsarukyanwww.armanufc.com
+
+Perplexity: ask anything at https://pplx.ai/rogan.`);
+  assert.equal(jre, 'Joe sits down with Arman Tsarukyan, a professional mixed martial artist. www.youtube.com/@ArmanTsarukyanOfficial www.ufc.com/athlete/arman-tsarukyan www.armanufc.com Perplexity: ask anything at https://pplx.ai/rogan.');
+  assert.equal(resumoDoEpisodio(jre), 'Joe sits down with Arman Tsarukyan, a professional mixed martial artist.');
+  // Um endereço com outro lá dentro fica inteiro.
+  assert.equal(semHtml('https://web.example/save/https://a.example/?u=https://b.example'), 'https://web.example/save/https://a.example/?u=https://b.example');
+  assert.equal(semHtml('http://www.a.example'), 'http://www.a.example');
+});
+caso('sem ligações fica tudo, e uma ligação no meio da primeira frase não a corta', () => {
+  assert.equal(resumoDoEpisodio('Só texto, sem nada.'), 'Só texto, sem nada.');
+  assert.equal(resumoDoEpisodio('Notes at https://x.example/1 and a chat about reverb.'), 'Notes at and a chat about reverb.');
+  assert.equal(resumoDoEpisodio('https://x.example'), '');
+  assert.equal(resumoDoEpisodio(''), '');
+});
+caso('ao lado da barra, a partir de uma hora escreve-se com horas (13/12)', () => {
+  assert.deepEqual([0, 59.9, 272, 3599, 3600, 8163, NaN].map(relogioDaFaixa), ['0:00', '0:59', '4:32', '59:59', '1:00:00', '2:16:03', '0:00']);
+});
 caso('lixo não parte', () => {
   assert.deepEqual(lerFeed('não é xml', { id: '1', feed: 'x' }).episodios, []);
   assert.equal(semHtml('a<br>b &lt;3 <script>x</script>'), 'a b <3');
@@ -214,24 +236,6 @@ caso('a velocidade percorre a lista e volta ao 1×', () => {
   assert.equal(rotuloDaVelocidade(1), '1×');
   assert.equal(rotuloDaVelocidade(1.2), '1.2×');
 });
-// 10/12, o João: um episódio de 2 horas não começava ("Save report"). Arranca sem a
-// espera do buffer; parado sem dados à frente é falta de dados, não uma pausa.
-const parado = { queriaTocar: true, aTocar: false, posicaoS: 600, bufferS: 600.3, duracaoS: 10_599 };
-caso('parado a querer tocar e sem dados à frente é falta de dados', () => {
-  assert.equal(engasgoDoEpisodio(parado), true);
-  assert.equal(engasgoDoEpisodio({ ...parado, bufferS: 0 }), true, 'nada carregado à volta da posição (o 0 do expo-video)');
-  assert.equal(engasgoDoEpisodio({ ...parado, posicaoS: 0, bufferS: 0 }), true, 'nem chegou a tocar');
-});
-caso('uma pausa de quem ouve, o fim, ou sem saber, não', () => {
-  assert.equal(engasgoDoEpisodio({ ...parado, bufferS: 640 }), false, 'com 40 s à frente é uma pausa (o ecrã bloqueado)');
-  assert.equal(engasgoDoEpisodio({ ...parado, queriaTocar: false }), false, 'pausado na app');
-  assert.equal(engasgoDoEpisodio({ ...parado, aTocar: true }), false, 'a tocar');
-  assert.equal(engasgoDoEpisodio({ ...parado, posicaoS: 10_598, bufferS: 10_598 }), false, 'no fim');
-  assert.equal(engasgoDoEpisodio({ ...parado, bufferS: -1 }), false, 'sem item');
-  assert.equal(engasgoDoEpisodio({ ...parado, bufferS: Number.NaN }), false);
-  assert.equal(engasgoDoEpisodio({ ...parado, duracaoS: null }), true, 'sem duração conhecida conta na mesma');
-});
-
 console.log('\nas ligações');
 caso('a casca do PC: os três comandos registados, com permissão nas duas capacidades e na ponte', () => {
   const comandos = ['podcast_pesquisa', 'podcast_feed', 'podcast_registar'];
@@ -264,17 +268,38 @@ caso('os dois leitores tocam o mp3 sem o embed de recurso', () => {
   const ios = ler('src/components/YouTubePlayerView.tsx');
   assert.match(ios, /if \(track\.source === 'podcast'\) \{\s*const episodio = episodioConhecido/);
   assert.match(ios, /Um episódio de podcast \(9\/12\) não tem embed/);
-  // 10/12: sem a espera do buffer, e quem pára sem dados volta a tocar antes dos vigias da pausa.
-  assert.match(ios, /\{ desistir: \(\) => !alive\(\), semEsperarPeloBuffer: true \}/);
-  assert.match(ios, /if \(!isPlaying && retomarOEpisodioEngasgado\(player\)\) return;\n\s+if \(!isPlaying\) recuperarSeParouAoArrancar\(\);/);
-  assert.match(ios, /if \(aMeio\) voltarAEsperarPeloBuffer\(motor\);/, 'a espera só volta a meio');
   assert.match(ios, /jaDescarregou: downloadTriedRef\.current \|\| track\.source === 'podcast',/, 'o vigia não procura um ficheiro');
-  assert.match(ios, /if \(parado\) retomarOEpisodioEngasgado\(player\);/, 'e empurra o motor que ficou parado');
+  // 13/12: com a espera do buffer, como o HLS. Desligá-la (10/12) não era a causa do 0:00.
+  assert.doesNotMatch(ios, /semEsperarPeloBuffer/);
   assert.match(ios, /fase: 'podcast',/, 'a falha vai para o relatório');
   const pc = ler('src/desktop/motorDeAudio.web.tsx');
   assert.match(pc, /if \(fonte === 'podcast'\)/);
   assert.match(pc, /caminhoDaFaixa\(id, t0, track\.source\)/);
   assert.match(pc, /Um episódio de podcast \(9\/12\) não tem IFrame/);
+});
+caso('o leitor do iPhone monta o motor com um episódio (13/12: ficava em 0:00 para sempre)', () => {
+  const raiz = ler('src/components/PlayerRoot.tsx');
+  assert.match(raiz, /const tocaNoMotor = faixaDoLeitor\.source === 'youtube' \|\| faixaDoLeitor\.source === 'podcast';/);
+  const montado = raiz.split('\n').filter((l) => l.includes('<YouTubePlayerView '));
+  assert.equal(montado.length, 1, 'um só sítio monta o motor');
+  assert.match(montado[0], /\{tocaNoMotor && current && /, 'e a condição deixa passar os episódios');
+  assert.doesNotMatch(raiz, /\bisYt\b/);
+});
+caso('um episódio que falha pára nele, com o "Try again" a pedi-lo outra vez (13/12)', () => {
+  const ios = ler('src/components/YouTubePlayerView.tsx');
+  const parar = ios.slice(ios.indexOf('const pararOEpisodio'), ios.indexOf('const irParaOEmbed'));
+  assert.match(parar, /pararNaFalha\(frase\)/);
+  // Os quatro sítios: sem rede ou desconhecido, a troca que falhou, o erro do motor, e 45 s sem nada.
+  assert.equal(ios.split('pararOEpisodio(').length - 1, 4);
+  const desistir = ios.slice(ios.indexOf("if (acao === 'desistir')"));
+  assert.ok(desistir.indexOf('pararOEpisodio(') < desistir.indexOf('skipUnavailableTrack('), 'sem procurar uma cópia nem saltar');
+});
+caso('a voz de um episódio fica no tom dela a qualquer velocidade, nas duas (13/12)', () => {
+  const ios = ler('src/components/YouTubePlayerView.tsx');
+  assert.match(ios, /m\.preservesPitch = eEpisodio;/);
+  assert.match(ios, /definirTomDaVelocidade\(eEpisodio\);/);
+  const pc = ler('src/desktop/motorDeAudio.web.tsx');
+  assert.equal(pc.split('tocaUmEpisodio()').length - 1, 3);
 });
 caso('o SQL tem marca, RLS nas duas tabelas, e a app instala os podcasts no arranque', () => {
   const sql = ler('supabase/podcasts.sql');
@@ -300,14 +325,24 @@ const contexto = (c: Partial<ContextoDoMenu>): ContextoDoMenu => ({
 });
 caso('o menu de um episódio: "About this episode", e nada do que é de músicas', () => {
   const leitor = menuDaFaixa(contexto({ episodio: true }));
-  assert.deepEqual(leitor.map((a) => a.rotulo), ['About this episode']);
+  // Partilhar já dá (13/12): a mensagem leva o que falta para o amigo o tocar.
+  assert.deepEqual(leitor.map((a) => a.id), ['sobre', 'partilhar']);
+  assert.ok(leitor.some((a) => a.rotulo === 'About this episode'));
   const lista = menuDaFaixa(contexto({ onde: 'lista', episodio: true, canal: 'PowerfulJRE', sugestao: true }));
-  assert.deepEqual(lista.map((a) => a.id), ['tocar-agora', 'tocar-a-seguir', 'por-na-fila', 'sobre']);
+  assert.deepEqual(lista.map((a) => a.id), ['tocar-agora', 'tocar-a-seguir', 'por-na-fila', 'sobre', 'partilhar']);
   const pc = menuDaFaixa(contexto({ plataforma: 'pc', onde: 'barra', episodio: true }));
-  assert.deepEqual(pc.map((a) => a.id), ['abrir-leitor']);
+  assert.deepEqual(pc.map((a) => a.id), ['abrir-leitor', 'partilhar']);
   // Uma música continua igual.
   assert.ok(menuDaFaixa(contexto({})).some((a) => a.rotulo === 'About this song'));
   assert.ok(menuDaFaixa(contexto({})).some((a) => a.id === 'guardar'));
+});
+caso('o ecrã bloqueado de um episódio salta, e o leitor do PC diz quanto (13/12)', () => {
+  assert.match(ler('src/lib/comandosDeFaixa.ts'), /if \(s\.current\?\.source === 'podcast'\) return \[false, false\];/);
+  const casca = ler('src/desktop/casca.web.tsx');
+  assert.match(casca, /<IconeDoSalto segundos=\{SALTO_ATRAS_S\} atras cor=\{cor\} \/>/);
+  assert.match(casca, /<IconeDoSalto segundos=\{SALTO_A_FRENTE_S\} cor=\{cor\} \/>/);
+  // Um botão que não faz nada não se mostra: um episódio não entra nas Liked Songs.
+  assert.match(casca, /\{eEpisodio \? null : <IconButton\n\s+name=\{coracao\.mostrada/);
 });
 caso('os quatro menus dizem quando é um episódio', () => {
   assert.match(ler('src/components/PlayerRoot.tsx'), /episodio: faixaDoLeitor\?\.source === 'podcast',/);

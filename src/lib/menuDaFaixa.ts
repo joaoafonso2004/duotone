@@ -162,12 +162,12 @@ export interface ContextoDoMenu {
 /**
  * O que um episódio não tem (9/12, feedback: "it says 'about this song' instead
  * of about this podcast"). Liked Songs, as playlists, o Radio, o artista e as
- * recomendações são de músicas; o início e o fim de um episódio são onde ficou; um
- * amigo não o consegue tocar (só os aparelhos que leram o feed o conhecem); e os
- * downloads de episódios ficaram de fora.
+ * recomendações são de músicas; o início e o fim de um episódio são onde ficou; e os
+ * downloads de episódios ficaram de fora. Partilhar já dá (13/12): a mensagem leva o
+ * que falta para o amigo o tocar (lib/episodioPartilhado.ts).
  */
 export const EPISODIO_SEM: ReadonlySet<IdDaAcao> = new Set<IdDaAcao>([
-  'radio', 'guardar', 'por-em-playlist', 'ver-artista', 'ver-canal', 'inicio-e-fim', 'partilhar',
+  'radio', 'guardar', 'por-em-playlist', 'ver-artista', 'ver-canal', 'inicio-e-fim',
   'descarregar', 'nao-interessa', 'recomendacoes', 'tirar-do-perfil',
 ]);
 
