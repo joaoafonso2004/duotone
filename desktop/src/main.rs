@@ -14,6 +14,7 @@ mod audio;
 mod barra;
 mod canal;
 mod chaves;
+mod desfoque;
 mod discord;
 mod janela;
 mod migracao;
@@ -97,8 +98,7 @@ pub fn esconder_no_tabuleiro(app: &tauri::AppHandle) {
 pub fn mostrar_janela(app: &tauri::AppHandle) {
     if let Some(j) = app.get_webview_window("main") {
         let _ = j.unminimize();
-        let _ = j.show();
-        janela::ao_mostrar(&j);
+        janela::mostrar(&j);
         let _ = j.set_focus();
     }
     avisar_estado_da_janela(app);
@@ -172,7 +172,7 @@ fn main() {
             arranque::arranque_ler, arranque::arranque_definir, barra::barra_estado, barra::barra_tirar_acao, notificacoes::notificacao_mensagem, notificacoes::notificacao_por_ler, atualizacao::atualizacao_procurar, spotify::spotify_ligado, sessao::sessao_de_media_definir, spotify::spotify_entrar, spotify::spotify_sair, spotify::spotify_consultar, atualizacao::atualizacao_descarga, atualizacao::atualizacao_instalar, ponte::saude_ler, ponte::segundos_sem_interacao, saude::diagnostico_recursos,
             mini::mini_alternar, mini::mini_esta_aberto, mini::mini_estado, mini::mini_modo_limpo,
             ambiente::ambiente_ler, ambiente::ambiente_ecra,
-            vidro::vidro_ler, vidro::vidro_definir, vidro::vidro_reiniciar,
+            vidro::vidro_ler, vidro::vidro_definir, vidro::vidro_reiniciar, vidro::vidro_papel,
             mini::mini_pronto, mini::mini_pega, mini::mini_lista, mini::mini_ignorar_rato, mini::mini_comando,
             rede::yt_pesquisa, rede::ytmusic_pesquisa, rede::yt_mix, rede::yt_refrao, rede::ytmusic_artista, rede::ytmusic_radio, rede::ytmusic_letra,
             rede::catalogo_pedir, rede::supabase_pedir, rede::spotify_embed, rede::apple_playlist, rede::deezer_link, rede::lyra_partilha,
@@ -207,6 +207,8 @@ fn main() {
             if let WindowEvent::Focused(true) = evento {
                 if let Some(j) = janela.app_handle().get_webview_window("main") {
                     barra::parar_de_piscar(&j);
+                    // Pode ter-se mudado a transparência do Windows entretanto.
+                    vidro::conferir(&j);
                 }
                 // Voltar à app adianta a procura de atualizações (no máximo 1 por minuto, F9).
                 atualizacao::retomar();
@@ -280,13 +282,12 @@ fn main() {
                             if let Some(como) = atualizacao::tirar_reabrir() {
                                 registo::linha(&format!("atualização: reaberta {como}"));
                                 if como == "minimizada" {
-                                    let _ = janela.minimize();
+                                    crate::janela::mostrar_minimizada(&janela);
                                 }
                             } else if arranque::fica_no_tabuleiro(janela.app_handle()) {
                                 registo::linha("arranque com o Windows: fica no tabuleiro");
                             } else {
-                                let _ = janela.show();
-                                crate::janela::ao_mostrar(&janela);
+                                crate::janela::mostrar(&janela);
                             }
                         }
                         // Uma página recarregada começa sem saber: volta a dizer-se tudo.
@@ -303,6 +304,8 @@ fn main() {
             let janela = construtor.build()?;
             // O sítio e o tamanho da última vez, antes de se mostrar (janela.rs).
             crate::janela::restaurar(&janela);
+            // Com a transparência do Windows desligada, o vidro é pintado pela app (vidro.rs).
+            vidro::conferir(&janela);
             webview::configurar(&janela);
             // A barra de tarefas (F5): a subclasse antes do 1.º botão na barra, e a lista de saltos.
             barra::instalar(app.handle(), &janela);
@@ -323,6 +326,12 @@ fn main() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("erro ao correr o Duotone");
+        .build(tauri::generate_context!())
+        .expect("erro ao correr o Duotone")
+        .run(|app, evento| {
+            // O sítio da janela, sem esperar pelos 1,5 s (janela.rs).
+            if let tauri::RunEvent::Exit = evento {
+                crate::janela::guardar_ja(app);
+            }
+        });
 }

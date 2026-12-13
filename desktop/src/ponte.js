@@ -137,6 +137,8 @@
     estadoDoVidro: () => pedir('vidro_ler', {}),
     definirVidro: (efeito) => pedir('vidro_definir', { efeito: String(efeito) }),
     reiniciarParaOVidro: () => pedir('vidro_reiniciar', {}).then(() => undefined),
+    // O papel de parede (13/12), para o Mica que a app pinta quando o Windows não pinta o dele.
+    papelDoWindows: () => pedir('vidro_papel', {}),
     // O 1.º bocado buscado antes do clique (o rato parado em cima da música).
     adiantarAudio: (id, url, tamanho, mime) => pedir('audio_adiantar', { id, url, tamanho, mime }),
     audioNaCache: (id) => pedir('audio_na_cache', { id }),

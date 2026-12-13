@@ -120,7 +120,7 @@ const TABELA = [
     leitores: [['src/components/PlayerRoot.tsx', /useCapaIOS\(\(s\) => s\.style\)/]] },
   // O vidro do Windows (1/12): o efeito, a casca do Tauri pede-o ao Windows; a força, a casca da página pinta-a.
   { opcao: 'Window effect', escreve: [],
-    leitores: [['desktop/src/vidro.rs', /janela\.set_effects\(configuracao\(efeito\)\)/]] },
+    leitores: [['desktop/src/vidro.rs', /Pintor::Windows \{ configuracao\(efeito\) \} else \{ None \};\s+if let Err\(e\) = janela\.set_effects\(material\)/]] },
   { opcao: 'Window strength', escreve: [],
     leitores: [['src/navigation/RootNavigator.web.tsx', /rgba\(12, 12, 16, \$\{camada\.superficie\}\)/]] },
   { opcao: 'Start with Windows', escreve: [],

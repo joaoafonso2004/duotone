@@ -167,7 +167,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   const [rewind, setRewindState] = useState(false);
    // O vidro do Windows (1/12, lib/vidroDaJanela.ts): só na casca do Tauri, que diz o
   // que este Windows tem, o efeito guardado e se a janela já o mostra.
-  const [vidro, setVidro] = useState<{ suportados: string[]; efeito: EfeitoDaJanela; transparente: boolean; transparenciaDoWindows?: boolean } | null>(null);
+  const [vidro, setVidro] = useState<{ suportados: string[]; efeito: EfeitoDaJanela; transparente: boolean } | null>(null);
   const [forcaDoVidro, setForcaDoVidro] = useState(FORCA_DE_ORIGEM);
   const [aReiniciar, setAReiniciar] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
@@ -345,15 +345,10 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
 
   useEffect(() => {
     let vivo = true;
-    const ler = () => {
-      void window.duotoneDesktop?.estadoDoVidro?.()
-        .then((e) => { if (vivo && e) setVidro({ suportados: e.suportados, efeito: lerEfeito(e.ativo), transparente: e.transparente, transparenciaDoWindows: e.transparenciaDoWindows }); })
-        .catch(() => {});
-    };
-    ler();
-    // Ao voltar das Definições do Windows (13/12): a frase segue o que lá se mudou.
-    window.addEventListener('focus', ler);
-    return () => { vivo = false; window.removeEventListener('focus', ler); };
+    void window.duotoneDesktop?.estadoDoVidro?.()
+      .then((e) => { if (vivo && e) setVidro({ suportados: e.suportados, efeito: lerEfeito(e.ativo), transparente: e.transparente }); })
+      .catch(() => {});
+    return () => { vivo = false; };
   }, []);
   const mudarEfeito = async (val: string) => {
     const efeito = lerEfeito(val);

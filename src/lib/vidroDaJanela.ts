@@ -8,6 +8,9 @@
  * - **Com vidro**: o Windows pinta o material (desktop/src/vidro.rs), a página deixa
  *   de pintar o fundo, e a força é a opacidade do que fica por cima dele: a
  *   superfície escura, ou a cor da música quando ela enche a janela.
+ * - **Não depende das definições do Windows** (13/12, pedido do João): com os "Efeitos de
+ *   transparência" dele desligados, a casca pinta o Acrylic e a página o papel de parede
+ *   do Mica (`PapelDoWindows`).
  * - **É do aparelho**: um Windows 10 não tem o Mica de um 11. As duas chaves ficam
  *   fora da conta (`lib/prefsFusao.ts`).
  *
@@ -40,8 +43,6 @@ export const FRASES_DO_VIDRO = {
   efeito: 'Let Windows show through the app. Mica tints it with your wallpaper; Acrylic blurs whatever is behind it.',
   soAcrylic: 'Let Windows show through the app: Acrylic blurs whatever is behind it.',
   reiniciar: 'Restart Duotone to turn it on.',
-  /** Com os "Efeitos de transparência" do Windows desligados, o Windows pinta o material opaco. */
-  semTransparencia: 'Transparency effects are off in Windows, so you only see a solid colour. Turn them on in Windows Settings, under Personalization > Colors.',
   forca: 'Lighter settings show more of your desktop, and small text gets harder to read.',
 } as const;
 
@@ -64,12 +65,18 @@ export function opcoesDoEfeito(suportados: readonly string[]): [string, string][
 }
 
 /** A frase da linha "Window effect": primeiro o que impede de se ver, depois o que faz. */
-export function fraseDoEfeito(v: {
-  efeito: EfeitoDaJanela; transparente: boolean; suportados: readonly string[]; transparenciaDoWindows?: boolean;
-}): string {
-  if (v.efeito !== 'off' && v.transparenciaDoWindows === false) return FRASES_DO_VIDRO.semTransparencia;
+export function fraseDoEfeito(v: { efeito: EfeitoDaJanela; transparente: boolean; suportados: readonly string[] }): string {
   if (v.efeito !== 'off' && !v.transparente) return FRASES_DO_VIDRO.reiniciar;
   return v.suportados.includes('mica') ? FRASES_DO_VIDRO.efeito : FRASES_DO_VIDRO.soAcrylic;
+}
+
+/**
+ * O brilho do papel de parede que a página pinta (13/12), pela luz média dele (0 a 1): um
+ * claro escurece, para o texto branco se ler, e um quase preto sobe, senão não se via nada.
+ */
+export function brilhoDoPapel(luzMedia: number): number {
+  if (!(luzMedia > 0)) return 1;
+  return Math.round(Math.min(2.4, Math.max(0.5, 0.3 / luzMedia)) * 100) / 100;
 }
 
 /**

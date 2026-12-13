@@ -344,7 +344,7 @@ export function injectDesktopDocumentStyles() {
     /* O fundo do Now Playing: a capa nova entra por cima da anterior. */
     [data-dt~="np-fundo"]{ animation: dt-np-fundo var(--dt-compasso, 700ms) var(--dt-curva) both; }
     /* A cor da capa a encher a janela ao abrir o Now Playing (26/9). */
-    [data-dt~="janela-cor"]{ animation: dt-np-fundo 450ms var(--dt-curva) both; }
+    [data-dt~="janela-cor"], [data-dt~="papel-do-windows"]{ animation: dt-np-fundo 450ms var(--dt-curva) both; }
     /* E a sair (20/10, pedido do João: entrava devagar e saía num fotograma).
        A camada apaga-se e recua um nada, mais depressa do que entrou; a cor da
        capa apaga-se na janela quase ao passo com que acendeu, e a superfície

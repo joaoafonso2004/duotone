@@ -14,11 +14,15 @@
 //! - **Onde se guarda**: `vidro.txt` na pasta de dados da app ("mica", "acrylic"; sem
 //!   ficheiro é Off). É do aparelho: um Windows 10 não tem o Mica de um 11.
 //! - **Os "Efeitos de transparência" do Windows** (13/12): desligados, o Windows pinta o
-//!   material opaco e a app não o pode forçar. A página recebe-o para o dizer.
+//!   material de uma cor lisa. O João: "faz com que a app ignore as definições do
+//!   Windows". Nesse caso quem pinta é a app: o Acrylic com o desfoque dela
+//!   (`desfoque.rs`), o Mica com o papel de parede desfocado pela página (`vidro_papel`).
+//!   Com eles ligados fica o material do Windows, que é mais leve.
 
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 
 use serde_json::{json, Value};
 use tauri::window::{Color, Effect, EffectsBuilder};
@@ -28,6 +32,9 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 const FICHEIRO: &str = "vidro.txt";
 /// O primeiro build do Windows 11: daqui para cima há Mica.
 const PRIMEIRO_BUILD_DO_11: u32 = 22_000;
+
+/// Maior do que isto não é um papel de parede para a página desfocar.
+const PAPEL_MAXIMO: u64 = 40 * 1024 * 1024;
 
 /// A janela principal nasceu transparente (só assim o efeito se vê e se troca na hora).
 static TRANSPARENTE: AtomicBool = AtomicBool::new(false);
@@ -102,8 +109,71 @@ pub fn transparencia_ligada(valor: Option<u32>) -> bool {
     valor != Some(0)
 }
 
-/// Os "Efeitos de transparência" (Definições › Personalização › Cores) da conta do Windows.
+/// O que está posto na janela: o efeito, e se o Windows pintava o dele nessa altura.
+static APLICADO: Mutex<Option<(Efeito, bool)>> = Mutex::new(None);
+/// É a página que pinta o papel de parede desfocado.
+static PAPEL_PELA_PAGINA: AtomicBool = AtomicBool::new(false);
+
+/// Quem pinta o vidro.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pintor {
+    Ninguem,
+    Windows,
+    /// O desfoque da app (`desfoque.rs`).
+    Desfoque,
+    /// A página, com o papel de parede.
+    Papel,
+}
+
+/// Com a transparência do Windows ligada é ele; sem ela, a app. Um desfoque que este
+/// Windows não faça cai no papel de parede.
+pub fn quem_pinta(efeito: Efeito, transparencia: bool, ha_desfoque: bool) -> Pintor {
+    match efeito {
+        Efeito::Off => Pintor::Ninguem,
+        _ if transparencia => Pintor::Windows,
+        Efeito::Acrylic if ha_desfoque => Pintor::Desfoque,
+        _ => Pintor::Papel,
+    }
+}
+
+/// Põe na janela o efeito guardado, se mudou ele ou a transparência do Windows. Corre na
+/// thread da janela: ao abrir, quando ela ganha o foco, e quando a página pergunta.
+pub fn conferir(janela: &WebviewWindow) {
+    if !TRANSPARENTE.load(Ordering::SeqCst) {
+        return;
+    }
+    let agora = (guardado(janela.app_handle()), transparencia_do_windows());
+    // Marca-se já e larga-se a chave: pedir o efeito pode trazer outro evento da janela a meio.
+    if APLICADO.lock().unwrap_or_else(|e| e.into_inner()).replace(agora) == Some(agora) {
+        return;
+    }
+    let (efeito, transparencia) = agora;
+    let mut pintor = quem_pinta(efeito, transparencia, true);
+    if pintor == Pintor::Desfoque {
+        if let Err(e) = janela.hwnd().map_err(|e| e.to_string()).and_then(|h| crate::desfoque::ligar(h).map_err(|e| e.to_string())) {
+            crate::registo::linha(&format!("vidro: sem o desfoque da app ({e}); fica o papel de parede"));
+            pintor = quem_pinta(efeito, transparencia, false);
+        }
+    } else {
+        crate::desfoque::desligar();
+    }
+    let material = if pintor == Pintor::Windows { configuracao(efeito) } else { None };
+    if let Err(e) = janela.set_effects(material) {
+        crate::registo::linha(&format!("vidro: o Windows recusou o efeito ({e})"));
+    }
+    PAPEL_PELA_PAGINA.store(pintor == Pintor::Papel, Ordering::SeqCst);
+    crate::registo::linha(&format!("vidro: {} pintado por {pintor:?}", efeito.nome()));
+}
+
+/// O Windows mostra transparências agora: a definição (Personalização › Cores) e o resto que
+/// as tira, como a poupança de energia.
 fn transparencia_do_windows() -> bool {
+    let efeitos = windows::UI::ViewManagement::UISettings::new().and_then(|u| u.AdvancedEffectsEnabled()).unwrap_or(true);
+    efeitos && transparencia_nas_definicoes()
+}
+
+/// Os "Efeitos de transparência" (Definições › Personalização › Cores) da conta do Windows.
+fn transparencia_nas_definicoes() -> bool {
     use windows::core::w;
     use windows::Win32::Foundation::ERROR_SUCCESS;
     use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
@@ -155,12 +225,16 @@ pub fn ao_criar(app: &AppHandle) -> Option<WindowEffectsConfig> {
 /// O que a página precisa: o que este Windows tem, o efeito guardado, e se se vê já.
 #[tauri::command]
 pub fn vidro_ler(app: AppHandle) -> Value {
+    if let Some(j) = app.get_webview_window("main") {
+        conferir(&j);
+    }
     let build = build_do_windows();
     json!({
         "suportados": suportados(build),
         "ativo": guardado(&app).nome(),
         "transparente": TRANSPARENTE.load(Ordering::SeqCst),
-        "transparenciaDoWindows": transparencia_do_windows(),
+        // A marca do papel de parede que a página tem de pintar; `null` se não é ela.
+        "papel": PAPEL_PELA_PAGINA.load(Ordering::SeqCst).then(marca_do_papel),
     })
 }
 
@@ -176,8 +250,50 @@ pub fn vidro_definir(janela: WebviewWindow, efeito: String) -> Result<Value, Str
     if !TRANSPARENTE.load(Ordering::SeqCst) {
         return Ok(json!({ "aplicado": efeito == Efeito::Off }));
     }
-    janela.set_effects(configuracao(efeito)).map_err(|e| e.to_string())?;
+    conferir(&janela);
     Ok(json!({ "aplicado": true }))
+}
+
+/// O papel de parede como o Windows o guarda (sempre JPEG ou PNG), se houver imagem: com
+/// uma cor lisa no ambiente de trabalho, o ficheiro que lá está é o da imagem de antes.
+fn ficheiro_do_papel() -> Option<PathBuf> {
+    use windows::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETDESKWALLPAPER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS};
+    let mut caminho = [0u16; 1024];
+    unsafe {
+        SystemParametersInfoW(SPI_GETDESKWALLPAPER, caminho.len() as u32, Some(caminho.as_mut_ptr().cast()), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)).ok()?;
+    }
+    if caminho[0] == 0 {
+        return None;
+    }
+    let f = PathBuf::from(std::env::var_os("APPDATA")?).join(r"Microsoft\Windows\Themes\TranscodedWallpaper");
+    f.is_file().then_some(f)
+}
+
+/// A cor lisa do ambiente de trabalho, em `#rrggbb`.
+fn cor_do_ambiente() -> String {
+    let c = unsafe { windows::Win32::Graphics::Gdi::GetSysColor(windows::Win32::Graphics::Gdi::COLOR_DESKTOP) };
+    format!("#{:02x}{:02x}{:02x}", c & 255, (c >> 8) & 255, (c >> 16) & 255)
+}
+
+/// Muda quando o papel de parede muda: a página só o volta a pedir nessa altura.
+fn marca_do_papel() -> String {
+    let ficheiro = ficheiro_do_papel().and_then(|f| fs::metadata(f).ok()).map(|m| {
+        let quando = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+        format!("{quando}-{}", m.len())
+    });
+    ficheiro.unwrap_or_else(cor_do_ambiente)
+}
+
+/// O papel de parede para a página o desfocar: a imagem em base64, ou a cor lisa. Só pela
+/// ponte, nunca pelo servidor local, onde outra página do computador o podia pedir.
+#[tauri::command(async)]
+pub fn vidro_papel() -> Value {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let imagem = ficheiro_do_papel()
+        .filter(|f| fs::metadata(f).is_ok_and(|m| m.len() <= PAPEL_MAXIMO))
+        .and_then(|f| fs::read(f).ok())
+        .map(|b| STANDARD.encode(b));
+    json!({ "cor": cor_do_ambiente(), "imagem": imagem })
 }
 
 /// "Restart" da definição: a app volta a abrir, já com a janela transparente.
@@ -216,6 +332,16 @@ mod testes {
         assert!(!transparencia_ligada(Some(0)));
         assert!(transparencia_ligada(Some(1)));
         assert!(transparencia_ligada(None), "sem o valor, o de origem do Windows é ligado");
+    }
+
+    #[test]
+    fn sem_a_transparencia_do_windows_quem_pinta_e_a_app() {
+        assert_eq!(quem_pinta(Efeito::Acrylic, true, true), Pintor::Windows);
+        assert_eq!(quem_pinta(Efeito::Mica, true, true), Pintor::Windows);
+        assert_eq!(quem_pinta(Efeito::Acrylic, false, true), Pintor::Desfoque);
+        assert_eq!(quem_pinta(Efeito::Acrylic, false, false), Pintor::Papel);
+        assert_eq!(quem_pinta(Efeito::Mica, false, true), Pintor::Papel);
+        assert_eq!(quem_pinta(Efeito::Off, false, true), Pintor::Ninguem);
     }
 
     #[test]

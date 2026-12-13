@@ -130,9 +130,11 @@ declare global {
        *  de tarefas desse monitor, e sem roubar o foco. */
       ecraAmbiente?: (ligado: boolean) => Promise<void>;
       /** O vidro do Windows (1/12, só no Tauri: `desktop/src/vidro.rs`): o que este
-       *  Windows tem, o efeito guardado, se a janela nasceu transparente, e (13/12) se os
-       *  "Efeitos de transparência" do Windows estão ligados: sem eles o material sai opaco. */
-      estadoDoVidro?: () => Promise<{ suportados: string[]; ativo: string; transparente: boolean; transparenciaDoWindows?: boolean }>;
+       *  Windows tem, o efeito guardado, se a janela nasceu transparente, e (13/12) a marca
+       *  do papel de parede que a página tem de pintar; `null` se não é ela que o pinta. */
+      estadoDoVidro?: () => Promise<{ suportados: string[]; ativo: string; transparente: boolean; papel?: string | null }>;
+      /** O papel de parede do Windows: a cor lisa, e a imagem em base64 se houver. */
+      papelDoWindows?: () => Promise<{ cor: string; imagem: string | null }>;
       /** Guarda o efeito e aplica-o; `aplicado: false` quer dizer "depois de reiniciar". */
       definirVidro?: (efeito: string) => Promise<{ aplicado: boolean }>;
       /** Reabre a app, para a janela nascer transparente. */

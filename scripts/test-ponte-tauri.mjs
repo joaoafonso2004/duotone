@@ -40,7 +40,7 @@ assert.ok(doTauri.length > 5, 'a ponte do Tauri tem de ter chaves');
 const SO_DO_TAURI = new Set(['pedirAoInnerTube', 'aquecerLigacoes', 'sondarAudio', 'registarAudio', 'adiantarAudio', 'audioNaCache', 'canalDasAtualizacoes',
   'descarregarAudio', 'cancelarDownloadDeAudio', 'tirarDownloadDeAudio', 'audioNoDisco', 'estadoDoAmbiente', 'ecraAmbiente',
   // O vidro do Windows (1/12): o Electron nunca o teve.
-  'estadoDoVidro', 'definirVidro', 'reiniciarParaOVidro',
+  'estadoDoVidro', 'definirVidro', 'reiniciarParaOVidro', 'papelDoWindows',
   // A partilha da Lyra (3/12): chegou depois de o Electron deixar de sair.
   'lerPartilhaDaLyra',
   // Os podcasts (9/12, desktop/src/podcasts.rs): só no Tauri.

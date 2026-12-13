@@ -836,7 +836,6 @@ export const FR: Readonly<Record<string, string>> = {
   "Let Windows show through the app. Mica tints it with your wallpaper; Acrylic blurs whatever is behind it.": "Laissez Windows transparaître dans l'app. Mica la teinte avec votre fond d'écran ; Acrylic floute ce qui se trouve derrière.",
   "Let Windows show through the app: Acrylic blurs whatever is behind it.": "Laissez Windows transparaître dans l'app : Acrylic floute ce qui se trouve derrière.",
   "Restart Duotone to turn it on.": "Redémarrez Duotone pour l'activer.",
-  "Transparency effects are off in Windows, so you only see a solid colour. Turn them on in Windows Settings, under Personalization > Colors.": "Les effets de transparence sont désactivés dans Windows : vous ne voyez qu'une couleur unie. Activez-les dans les Paramètres Windows, sous Personnalisation > Couleurs.",
   "Lighter settings show more of your desktop, and small text gets harder to read.": "Les réglages plus légers montrent davantage votre bureau, et les petits textes deviennent moins lisibles.",
   "Couldn't change the window effect.": "Impossible de changer l'effet de fenêtre.",
   "from": "de",
