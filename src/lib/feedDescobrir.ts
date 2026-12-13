@@ -179,9 +179,16 @@ export function variar(cartas: readonly CartaDoFeed[], pistas: Pick<Pistas, 'gen
   return [...dentro, ...fim];
 }
 
-/** New: os lançamentos dos teus artistas, pela ordem da prateleira (os novos primeiro). */
-export function cartasDoNovo(itens: readonly { lancamento: Lancamento; novo: boolean }[]): CartaDoFeed[] {
-  return itens.slice(0, MAX_CARTAS).map(({ lancamento: l }) => ({
+/**
+ * New: os lançamentos dos teus artistas, pela ordem da prateleira (os novos primeiro),
+ * sem os singles que já são teus (`jaTens`, 13/12). As músicas de um álbum só se sabem
+ * depois de o ler: ver `musicaDoLancamento`.
+ */
+export function cartasDoNovo(
+  itens: readonly { lancamento: Lancamento; novo: boolean }[],
+  jaTens: (l: Lancamento) => boolean = () => false,
+): CartaDoFeed[] {
+  return itens.filter((i) => !jaTens(i.lancamento)).slice(0, MAX_CARTAS).map(({ lancamento: l }) => ({
     chave: `l:${l.id}`,
     porque: `New from ${l.artista}`,
     tipo: 'novo' as const,
@@ -265,6 +272,19 @@ export function cartasDosAmigos(
  */
 export function faixaDaCarta(faixas: readonly Track[], chaveDoArtista: string, chaveDe: (t: Track) => string): Track | null {
   return faixas.find((t) => chaveDe(t) === chaveDoArtista) ?? faixas[0] ?? null;
+}
+
+/**
+ * A música da carta depois de ler o disco (13/12): a primeira que ainda não é tua. Com
+ * todas guardadas (`tua`), a carta não é novidade nenhuma e sai do feed; a `faixa` vem na
+ * mesma, para a que já estava à frente não ficar sem música enquanto passa à seguinte.
+ */
+export function musicaDoLancamento(
+  faixas: readonly Track[], chaveDoArtista: string, chaveDe: (t: Track) => string, guardada: (t: Track) => boolean,
+): { faixa: Track | null; tua: boolean } {
+  const porOuvir = faixas.filter((t) => !guardada(t));
+  const tua = faixas.length > 0 && porOuvir.length === 0;
+  return { faixa: faixaDaCarta(tua ? faixas : porOuvir, chaveDoArtista, chaveDe), tua };
 }
 
 /**

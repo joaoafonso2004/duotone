@@ -16,7 +16,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CHAVE_DA_FORCA, FORCA_DE_ORIGEM, FORCAS, FRASES_DO_VIDRO, lerEfeito, lerForca, opcoesDoEfeito, type EfeitoDaJanela } from '../../lib/vidroDaJanela';
+import { CHAVE_DA_FORCA, FORCA_DE_ORIGEM, FORCAS, FRASES_DO_VIDRO, fraseDoEfeito, lerEfeito, lerForca, opcoesDoEfeito, type EfeitoDaJanela } from '../../lib/vidroDaJanela';
 import { APP_VERSION } from '../../lib/buildInfo';
 import { EVENTO_PROCURAR_ATUALIZACAO } from '../../lib/avisoDeVersao';
 import { checkForUpdate, PORTFOLIO_URL } from '../../lib/updates';
@@ -167,7 +167,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   const [rewind, setRewindState] = useState(false);
    // O vidro do Windows (1/12, lib/vidroDaJanela.ts): só na casca do Tauri, que diz o
   // que este Windows tem, o efeito guardado e se a janela já o mostra.
-  const [vidro, setVidro] = useState<{ suportados: string[]; efeito: EfeitoDaJanela; transparente: boolean } | null>(null);
+  const [vidro, setVidro] = useState<{ suportados: string[]; efeito: EfeitoDaJanela; transparente: boolean; transparenciaDoWindows?: boolean } | null>(null);
   const [forcaDoVidro, setForcaDoVidro] = useState(FORCA_DE_ORIGEM);
   const [aReiniciar, setAReiniciar] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
@@ -345,10 +345,15 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
 
   useEffect(() => {
     let vivo = true;
-    void window.duotoneDesktop?.estadoDoVidro?.()
-      .then((e) => { if (vivo && e) setVidro({ suportados: e.suportados, efeito: lerEfeito(e.ativo), transparente: e.transparente }); })
-      .catch(() => {});
-    return () => { vivo = false; };
+    const ler = () => {
+      void window.duotoneDesktop?.estadoDoVidro?.()
+        .then((e) => { if (vivo && e) setVidro({ suportados: e.suportados, efeito: lerEfeito(e.ativo), transparente: e.transparente, transparenciaDoWindows: e.transparenciaDoWindows }); })
+        .catch(() => {});
+    };
+    ler();
+    // Ao voltar das Definições do Windows (13/12): a frase segue o que lá se mudou.
+    window.addEventListener('focus', ler);
+    return () => { vivo = false; window.removeEventListener('focus', ler); };
   }, []);
   const mudarEfeito = async (val: string) => {
     const efeito = lerEfeito(val);
@@ -602,7 +607,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                 {/* O vidro do Windows (1/12): o "Window" antigo mudava a superfície de 95 a
                     35% sobre um fundo quase preto e não se via. Só na casca do Tauri. */}
                 {vidro ? <ChoiceLine label="Window effect"
-                  description={vidroPorReiniciar ? FRASES_DO_VIDRO.reiniciar : vidro.suportados.includes('mica') ? FRASES_DO_VIDRO.efeito : FRASES_DO_VIDRO.soAcrylic}
+                  description={fraseDoEfeito(vidro)}
                   value={vidro.efeito} choices={opcoesDoEfeito(vidro.suportados)} onChange={(v) => void mudarEfeito(v)} /> : null}
                 {vidroPorReiniciar ? <View style={{ paddingHorizontal: 17, paddingBottom: 12, alignItems: 'flex-start' }}>
                   <Button secondary icon="refresh" ocupado={aReiniciar} onPress={() => { setAReiniciar(true); void window.duotoneDesktop?.reiniciarParaOVidro?.().catch(() => setAReiniciar(false)); }}>Restart now</Button>

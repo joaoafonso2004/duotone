@@ -102,6 +102,10 @@ export function injectDesktopDocumentStyles() {
     /* O vidro do Windows (1/12, lib/vidroDaJanela.ts): a página larga o fundo e o
        material do sistema vê-se por baixo da superfície. Nunca um backdrop-filter. */
     html[data-vidro],html[data-vidro] body,html[data-vidro] #root{background:transparent}
+    /* E a raiz da app com a imagem desfocada do logo (13/12): eram opacas e por cima do
+       vidro, e o Mica e o Acrylic nunca se viam. */
+    html[data-vidro] [data-dt~="raiz-da-app"]{background-color:transparent!important}
+    html[data-vidro] [data-dt~="raiz-da-app"]>[data-dt~="fundo-da-app"]{display:none!important}
     *{box-sizing:border-box}
     /* Declarar no body NAO chega: o react-native-web poe a stack dele em cada
        <Text>. Por isso os estilos usam FONT.* explicitamente (ver tokens).

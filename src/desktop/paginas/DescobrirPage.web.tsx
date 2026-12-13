@@ -17,7 +17,7 @@ import {
 } from '../../lib/discoverNoPc';
 import { deveGuardar, duploToque, JANELA_DO_DUPLO_TOQUE_MS } from '../../lib/duploToque';
 import {
-  ABAS_DO_FEED, acabouPorSi, CARTAS_ANTES_DO_FIM, cartasDoNovo, cartasDosAmigos, cartasParaTi, continuarOFeed, faixaDaCarta, fonteDaSessao,
+  ABAS_DO_FEED, acabouPorSi, CARTAS_ANTES_DO_FIM, cartasDoNovo, cartasDosAmigos, cartasParaTi, continuarOFeed, fonteDaSessao, musicaDoLancamento,
   naoVistasPrimeiro, partesDoTitulo, POUCAS_POR_VER_NO_FIM,
   posicaoDoRefraoMs, textoDaContagem, tituloDoCartao, type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
 } from '../../lib/feedDescobrir';
@@ -29,6 +29,7 @@ import { mensagemDeErro } from '../../lib/mensagemDeErro';
 import { PRE_ESCUTA_S } from '../../lib/refrao';
 import { useDestinos } from '../../navigation/destinos';
 import { generoDaFaixa } from '../../state/catalogoDeFaixas';
+import { jaGuardada, lancamentoJaGuardado, useGuardadasLidas } from '../../state/jaGuardada';
 import { chaveDoArtistaPrincipal, faixasDoLancamento } from '../../state/lancamentosNoRadio';
 import { useNovosLancamentos } from '../../state/novosLancamentos';
 import { lerOuvidasDosAmigos, useOuvidasDosAmigos } from '../../state/ouvidasDosAmigos';
@@ -202,6 +203,7 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
   // sem isso, reabrir dava o mesmo feed. As cartas só ficam fixas com elas já lidas.
   const vistas = vistasDoDescobrir();
   const vistasLidas = useVistasDoDescobrir((s) => s.lidas);
+  const guardadasLidas = useGuardadasLidas();
   const [revisao, setRevisao] = useState(0);
   /** Um lote do For you, com as fontes baralhadas por esta semente e as que não se viram à frente. */
   const loteParaTi = (semente: number): CartaDoFeed[] => {
@@ -217,14 +219,14 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
       guardada: (t) => guardadas.has(savedKey(t)),
     });
   };
-  const cartas = useMemo(() => {
+  const todas = useMemo(() => {
     void revisao;
     const ja = fixas.get(aba);
     if (ja?.length) return ja;
     let novas: CartaDoFeed[];
     const guardadas = useSaved.getState().keys;
     if (aba === 'paraTi') novas = loteParaTi(SEMENTE_DA_SESSAO);
-    else if (aba === 'novo') novas = cartasDoNovo(lancamentos);
+    else if (aba === 'novo') novas = cartasDoNovo(lancamentos, lancamentoJaGuardado);
     else {
       const aOuvir: MusicaDeAmigo[] = [];
       for (const a of aceites) {
@@ -240,9 +242,14 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
     novas = naoVistasPrimeiro(novas, vistas);
     // Fixas só a partir de quando se olha para elas: montado por trás (o separador ao
     // lado), o feed ainda apanha as descobertas que a abertura foi buscar.
-    if (novas.length && vistasLidas && focado) fixas.set(aba, novas);
+    // As do New esperam também pelas guardadas, para saber o que já é teu.
+    if (novas.length && vistasLidas && focado && (aba !== 'novo' || guardadasLidas)) fixas.set(aba, novas);
     return novas;
-  }, [aba, descobrir, raros, dosAmigos, dosTeus, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas, vistas, vistasLidas, focado]);
+  }, [aba, descobrir, raros, dosAmigos, dosTeus, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas, vistas, vistasLidas, guardadasLidas, focado]);
+  // As do New que já são tuas (13/12): só se sabe depois de ler o disco, e a carta sai
+  // antes de chegar à frente (`saltarCarta`). As que ficam para trás não mexem.
+  const [saltadas, setSaltadas] = useState<ReadonlySet<string>>(() => new Set());
+  const cartas = useMemo(() => (saltadas.size ? todas.filter((c) => !saltadas.has(c.chave)) : todas), [todas, saltadas]);
   const n = cartas.length;
 
   // O For you não acaba (10/12, o João: "não é suposto ter limite, muito menos o user
@@ -281,13 +288,16 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
   const faixaDe = useCallback((c: CartaDoFeed | null): Track | null => (c ? c.faixa ?? resolvidas.get(c.chave) ?? null : null), [resolvidas]);
   const faixa = faixaDe(carta);
   const faixaSeguinte = faixaDe(cartaSeguinte);
+  const saltarCarta = useRef<(chave: string) => void>(() => {});
   const lerLancamento = useCallback((c: CartaDoFeed | null) => {
     const l = c?.lancamento;
     if (!l || resolvidas.has(c.chave) || aLer.has(c.chave)) return;
     const chave = c.chave;
     aLer.add(chave);
     void faixasDoLancamento(l).then((fs) => {
-      setResolvidas((m) => new Map(m).set(chave, faixaDaCarta(fs, l.chave, chaveDoArtistaPrincipal)));
+      const { faixa: escolhida, tua } = musicaDoLancamento(fs, l.chave, chaveDoArtistaPrincipal, jaGuardada);
+      setResolvidas((m) => new Map(m).set(chave, escolhida));
+      if (tua) saltarCarta.current(chave);
     }).catch(() => {}).finally(() => aLer.delete(chave));
   }, [resolvidas, aLer]);
   const depoisDaSeguinte = cartas[indice + 2] ?? null;
@@ -365,6 +375,14 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
     setIndice(alvo);
     setCalada(false);
   }, [n]);
+
+  // Uma carta do New que afinal já é toda tua (13/12): por ver, sai; já à frente, passa-se
+  // à seguinte (na última, à anterior) como num gesto, sem a lista saltar.
+  saltarCarta.current = (chave) => {
+    const p = cartas.findIndex((c) => c.chave === chave);
+    if (p > indiceRef.current || (p === 0 && n === 1)) setSaltadas((s) => new Set(s).add(chave));
+    else if (p === indiceRef.current) ir(p + 1 < n ? p + 1 : p - 1);
+  };
 
   // No fim dos 15 s, a seguinte (só quando acabou por si: ver `acabouPorSi`).
   const seguinte = useRef(() => {});

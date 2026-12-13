@@ -5,9 +5,10 @@ import { readFileSync } from 'node:fs';
 import { capaQuadradaGrande } from '../src/lib/capaGrande.ts';
 import {
   ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS,
-  CARTAS_ANTES_DO_FIM, chaveDaCartaDaFaixa, continuarOFeed, fonteDaSessao, POUCAS_POR_VER_NO_FIM, lerVistasGuardadas, MAXIMO_DE_VISTAS, POUCAS_POR_VER_AO_ABRIR, VISTAS_LEMBRADAS_MS,
+  CARTAS_ANTES_DO_FIM, chaveDaCartaDaFaixa, musicaDoLancamento, continuarOFeed, fonteDaSessao, POUCAS_POR_VER_NO_FIM, lerVistasGuardadas, MAXIMO_DE_VISTAS, POUCAS_POR_VER_AO_ABRIR, VISTAS_LEMBRADAS_MS,
   naoVistasPrimeiro, PADRAO_PARA_TI, partesDoTitulo, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
 } from '../src/lib/feedDescobrir.ts';
+import { jaTens } from '../src/lib/jaTens.ts';
 import { FICHAS_DA_BIBLIOTECA } from '../src/lib/fichasDaBiblioteca.ts';
 import { LINHAS_DO_VERSO, LUZ_DAS_QUE_VEM, linhaQueSoa, linhasDoVerso, luzDoVerso } from '../src/lib/versoDoDescobrir.ts';
 
@@ -85,6 +86,41 @@ caso('a música de um lançamento é a do artista dele', () => {
   assert.equal(faixaDaCarta(fs, 'Yeat', (x) => x.artist ?? '')?.sourceId, '2');
   assert.equal(faixaDaCarta(fs, 'Ninguém', (x) => x.artist ?? '')?.sourceId, '1');
   assert.equal(faixaDaCarta([], 'x', () => ''), null);
+});
+// 13/12, relato: "a app recomendou-me uma música que eu já tenho favoritada na aba New".
+caso('New: um single que já é teu não entra, e um álbum espera por se lhe lerem as músicas', () => {
+  const l = (id: string, titulo: string, tipo = 'Single') => ({ id, titulo, tipo, ano: '2026', capa: null, artista: '2hollis', chave: '2hollis' });
+  const itens = [l('1', 'Spring (Love Me)'), l('2', 'Outra'), l('3', 'Disco', 'Album')].map((lancamento) => ({ lancamento, novo: true }));
+  assert.deepEqual(cartasDoNovo(itens, (x) => x.id === '1').map((c) => c.chave), ['l:2', 'l:3']);
+  assert.equal(cartasDoNovo(itens).length, 3);
+});
+caso('New: do disco fica a primeira que ainda não é tua; com todas guardadas, a carta sai', () => {
+  const fs = [t('1', 'Yeat'), t('2', 'Convidado'), t('3', 'Yeat')];
+  const de = (guardadas: string[]) => musicaDoLancamento(fs, 'Yeat', (x) => x.artist ?? '', (x) => guardadas.includes(x.sourceId));
+  assert.deepEqual([de([]).faixa?.sourceId, de([]).tua], ['1', false]);
+  assert.deepEqual([de(['1']).faixa?.sourceId, de(['1']).tua], ['3', false]);
+  assert.deepEqual([de(['1', '3']).faixa?.sourceId, de(['1', '3']).tua], ['2', false]);
+  assert.deepEqual([de(['1', '2', '3']).faixa?.sourceId, de(['1', '2', '3']).tua], ['1', true]);
+  assert.deepEqual(musicaDoLancamento([], 'Yeat', () => '', () => true), { faixa: null, tua: false }, 'um disco que veio vazio não é teu');
+});
+caso('já a tens: a mesma música noutro upload conta, um remix ou outra música não', () => {
+  const com = (title: string, artist: string) => ({ ...t('g', artist), title });
+  const gostadas = [com('2hollis - Spring (Love Me) (Official Video)', '2hollis'), com('Forever Ever', 'Trippie Redd - Topic'), com('猫を抱いてるマドモワゼル', 'Kazuhiko Kato')];
+  assert.equal(jaTens(gostadas, { titulo: 'Spring (Love Me)', artista: '2hollis' }), true);
+  assert.equal(jaTens(gostadas, { titulo: 'Forever Ever', artista: 'Trippie Redd' }), true);
+  assert.equal(jaTens(gostadas, { titulo: 'Forever Ever (Remix)', artista: 'Trippie Redd' }), false, 'outra versão é novidade');
+  assert.equal(jaTens(gostadas, { titulo: 'Forever Ever', artista: 'Outro' }), false, 'de outro artista');
+  assert.equal(jaTens(gostadas, { titulo: 'アルカンシェル', artista: 'Kazuhiko Kato' }), false, 'sem letras latinas não se adivinha');
+  assert.equal(jaTens([], { titulo: 'Spring', artista: '2hollis' }), false);
+});
+caso('New: as duas páginas filtram, e a carta só sai se ainda não se viu', () => {
+  for (const [f, passar] of [['src/desktop/paginas/DescobrirPage.web.tsx', 'ir'], ['src/screens/DescobrirScreen.tsx', 'mudarPara']]) {
+    const p = ler(f);
+    assert.ok(p.includes('novas = cartasDoNovo(lancamentos, lancamentoJaGuardado);'), f);
+    assert.ok(p.includes('musicaDoLancamento(fs, l.chave, chaveDoArtistaPrincipal, jaGuardada);'), f);
+    assert.ok(p.includes("if (novas.length && vistasLidas && focado && (aba !== 'novo' || guardadasLidas)) fixas.set(aba, novas);"), f);
+    assert.ok(p.includes(`if (p > indiceRef.current || (p === 0 && n === 1)) setSaltadas((s) => new Set(s).add(chave));\n    else if (p === indiceRef.current) ${passar}(p + 1 < n ? p + 1 : p - 1);`), f);
+  }
 });
 caso('cada carta sabe de onde vem (o círculo da pílula), e a do amigo leva a cara dele', () => {
   const c = cartasParaTi({ descobrir: [t('a')], amigos: [t('f1')], raros: [t('r1')] }, nome);
@@ -470,7 +506,7 @@ caso('as vistas lembram-se entre aberturas, por conta, e com quase tudo visto v�
     const e = ler(f);
     assert.match(e, /const vistas = vistasDoDescobrir\(\);/, f);
     assert.match(e, /useEffect\(\(\) => \{ if \(carta && focado\) marcarVista\(carta\.chave\); \}, \[carta, focado\]\);/, f);
-    assert.match(e, /if \(novas\.length && vistasLidas && focado\) fixas\.set\(aba, novas\);/, `${f}: fixas só com as vistas lidas e à vista`);
+    assert.match(e, /if \(novas\.length && vistasLidas && focado && \(aba !== 'novo' \|\| guardadasLidas\)\) fixas\.set\(aba, novas\);/, `${f}: fixas só com as vistas lidas e à vista`);
     assert.doesNotMatch(e, /vistas\.add\(/, `${f}: marca-se por marcarVista, que guarda`);
   }
 });

@@ -13,6 +13,8 @@
 //!   trocar de efeito ou desligar é na hora.
 //! - **Onde se guarda**: `vidro.txt` na pasta de dados da app ("mica", "acrylic"; sem
 //!   ficheiro é Off). É do aparelho: um Windows 10 não tem o Mica de um 11.
+//! - **Os "Efeitos de transparência" do Windows** (13/12): desligados, o Windows pinta o
+//!   material opaco e a app não o pode forçar. A página recebe-o para o dizer.
 
 use std::fs;
 use std::path::PathBuf;
@@ -95,6 +97,32 @@ pub fn build_do_windows() -> u32 {
     String::from_utf16_lossy(&dados).trim_end_matches('\0').trim().parse().unwrap_or(0)
 }
 
+/// Um valor do registo que não está lá (ou não se leu) é o de origem do Windows: ligado.
+pub fn transparencia_ligada(valor: Option<u32>) -> bool {
+    valor != Some(0)
+}
+
+/// Os "Efeitos de transparência" (Definições › Personalização › Cores) da conta do Windows.
+fn transparencia_do_windows() -> bool {
+    use windows::core::w;
+    use windows::Win32::Foundation::ERROR_SUCCESS;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+    let mut valor = 0u32;
+    let mut tamanho = std::mem::size_of::<u32>() as u32;
+    let ok = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
+            w!("EnableTransparency"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&mut valor as *mut u32).cast()),
+            Some(&mut tamanho),
+        )
+    } == ERROR_SUCCESS;
+    transparencia_ligada(ok.then_some(valor))
+}
+
 fn caminho(app: &AppHandle) -> Option<PathBuf> {
     let pasta = app.path().app_data_dir().ok()?;
     fs::create_dir_all(&pasta).ok()?;
@@ -132,6 +160,7 @@ pub fn vidro_ler(app: AppHandle) -> Value {
         "suportados": suportados(build),
         "ativo": guardado(&app).nome(),
         "transparente": TRANSPARENTE.load(Ordering::SeqCst),
+        "transparenciaDoWindows": transparencia_do_windows(),
     })
 }
 
@@ -180,6 +209,13 @@ mod testes {
         assert_eq!(possivel(Efeito::Mica, 19_045), Efeito::Off, "um Mica guardado num Windows 10 é Off");
         assert_eq!(possivel(Efeito::Acrylic, 19_045), Efeito::Acrylic);
         assert_eq!(possivel(Efeito::Mica, 26_100), Efeito::Mica);
+    }
+
+    #[test]
+    fn a_transparencia_do_windows_so_esta_desligada_com_zero() {
+        assert!(!transparencia_ligada(Some(0)));
+        assert!(transparencia_ligada(Some(1)));
+        assert!(transparencia_ligada(None), "sem o valor, o de origem do Windows é ligado");
     }
 
     #[test]

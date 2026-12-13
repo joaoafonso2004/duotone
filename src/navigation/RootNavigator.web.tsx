@@ -930,5 +930,8 @@ export function RootNavigator() {
   // As legendas dos botões de ícone (20/10): uma só, para a janela toda.
   useDicas();
   if (!initialized) return <View style={[styles.root, { alignItems: 'center', justifyContent: 'center' }]}><Loading /></View>;
-  return <View style={styles.root}><Image source={require('../../assets/wallpaper.png')} style={styles.backgroundImage} />{session ? <DesktopShell /> : <View style={{ flex: 1, backgroundColor: 'transparent' }}><TitleBar /><AuthDesktop /></View>}</View>;
+  // Com o vidro do Windows à vista, a raiz e a imagem de fundo da app largam-se (13/12, a
+  // regra `raiz-da-app` da casca): são opacas, e tapavam o Mica e o Acrylic por completo.
+  // Só com sessão: sem ela não há superfície por cima, e o texto do login ficava no vidro.
+  return <View style={styles.root} {...marcar(session ? 'raiz-da-app' : '')}><View pointerEvents="none" style={StyleSheet.absoluteFill} {...marcar('fundo-da-app')}><Image source={require('../../assets/wallpaper.png')} style={styles.backgroundImage} /></View>{session ? <DesktopShell /> : <View style={{ flex: 1, backgroundColor: 'transparent' }}><TitleBar /><AuthDesktop /></View>}</View>;
 }

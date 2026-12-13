@@ -85,9 +85,11 @@ let aCarregar: Promise<void> | null = null;
  *
  * Ninguém o lê no arranque -- cada ecrã chama o `refresh()` quando precisa --, e
  * uma conversa aberta antes disso mostrava o coração vazio numa música que já
- * se tem. Um pedido só, por muitos corações que montem ao mesmo tempo.
+ * se tem. Um pedido só, por muitos corações que montem ao mesmo tempo. Acaba quando a
+ * leitura acaba, bem ou mal (o `refresh` engole a falha).
  */
-export function garantirGuardadas(): void {
-  if (useSaved.getState().loaded || aCarregar) return;
-  aCarregar = useSaved.getState().refresh().finally(() => { aCarregar = null; });
+export function garantirGuardadas(): Promise<void> {
+  if (useSaved.getState().loaded) return Promise.resolve();
+  aCarregar ??= useSaved.getState().refresh().finally(() => { aCarregar = null; });
+  return aCarregar;
 }

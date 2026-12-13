@@ -30,7 +30,7 @@ import { capaQuadradaGrande } from '../lib/capaGrande';
 import { contextoDaPrateleira } from '../lib/contextoDaDescoberta';
 import { deveGuardar, duploToque, JANELA_DO_DUPLO_TOQUE_MS } from '../lib/duploToque';
 import {
-  ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, faixaDaCarta, fonteDaSessao, naoVistasPrimeiro,
+  ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, fonteDaSessao, musicaDoLancamento, naoVistasPrimeiro,
   partesDoTitulo, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao,
   type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
 } from '../lib/feedDescobrir';
@@ -48,6 +48,7 @@ import { capaGrande, ouvirCapasGrandes, preCarregarCapasGrandes } from '../state
 import { useAparencia } from '../state/aparencia';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { pedirFluidez, segurarFluidez } from '../state/fluidez';
+import { jaGuardada, lancamentoJaGuardado, useGuardadasLidas } from '../state/jaGuardada';
 import { chaveDoArtistaPrincipal, faixasDoLancamento } from '../state/lancamentosNoRadio';
 import { useNovosLancamentos } from '../state/novosLancamentos';
 import { lerOuvidasDosAmigos, useOuvidasDosAmigos } from '../state/ouvidasDosAmigos';
@@ -246,8 +247,9 @@ export function DescobrirScreen() {
   // sem isso, reabrir dava o mesmo feed. As cartas só ficam fixas com elas já lidas.
   const vistas = vistasDoDescobrir();
   const vistasLidas = useVistasDoDescobrir((s) => s.lidas);
+  const guardadasLidas = useGuardadasLidas();
   const [revisao, setRevisao] = useState(0);
-  const cartas = useMemo(() => {
+  const todas = useMemo(() => {
     void revisao;
     const ja = fixas.get(aba);
     if (ja?.length) return ja;
@@ -265,7 +267,7 @@ export function DescobrirScreen() {
         guardada: (t) => guardadas.has(savedKey(t)),
       });
     }
-    else if (aba === 'novo') novas = cartasDoNovo(lancamentos);
+    else if (aba === 'novo') novas = cartasDoNovo(lancamentos, lancamentoJaGuardado);
     else {
       const aOuvir: MusicaDeAmigo[] = [];
       for (const a of aceites) {
@@ -284,9 +286,14 @@ export function DescobrirScreen() {
     novas = naoVistasPrimeiro(novas, vistas);
     // Fixas só a partir de quando se olha para elas: montado por trás (o separador ao
     // lado), o feed ainda apanha as descobertas que a abertura foi buscar.
-    if (novas.length && vistasLidas && focado) fixas.set(aba, novas);
+    // As do New esperam também pelas guardadas, para saber o que já é teu.
+    if (novas.length && vistasLidas && focado && (aba !== 'novo' || guardadasLidas)) fixas.set(aba, novas);
     return novas;
-  }, [aba, descobrir, raros, dosAmigos, dosTeus, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas, vistas, vistasLidas, focado]);
+  }, [aba, descobrir, raros, dosAmigos, dosTeus, lancamentos, aceites, ouvidas, ouvidasLidas, revisao, fixas, vistas, vistasLidas, guardadasLidas, focado]);
+  // As do New que já são tuas (13/12): só se sabe depois de ler o disco, e a carta sai
+  // antes de chegar à frente (`saltarCarta`). As que ficam para trás não mexem.
+  const [saltadas, setSaltadas] = useState<ReadonlySet<string>>(() => new Set());
+  const cartas = useMemo(() => (saltadas.size ? todas.filter((c) => !saltadas.has(c.chave)) : todas), [todas, saltadas]);
   const n = cartas.length;
 
   // As recentes dos amigos: só com a aba Friends à frente (e parada), guardadas 15 min.
@@ -304,13 +311,16 @@ export function DescobrirScreen() {
   const faixaDe = useCallback((c: CartaDoFeed | null): Track | null => (c ? c.faixa ?? resolvidas.get(c.chave) ?? null : null), [resolvidas]);
   const faixa = faixaDe(carta);
   const faixaSeguinte = faixaDe(cartaSeguinte);
+  const saltarCarta = useRef<(chave: string) => void>(() => {});
   const lerLancamento = useCallback((c: CartaDoFeed | null) => {
     const l = c?.lancamento;
     if (!l || resolvidas.has(c.chave) || aLer.has(c.chave)) return;
     const chave = c.chave;
     aLer.add(chave);
     void faixasDoLancamento(l).then((fs) => {
-      setResolvidas((m) => new Map(m).set(chave, faixaDaCarta(fs, l.chave, chaveDoArtistaPrincipal)));
+      const { faixa: escolhida, tua } = musicaDoLancamento(fs, l.chave, chaveDoArtistaPrincipal, jaGuardada);
+      setResolvidas((m) => new Map(m).set(chave, escolhida));
+      if (tua) saltarCarta.current(chave);
     }).catch(() => {}).finally(() => aLer.delete(chave));
   }, [resolvidas, aLer]);
   // Leem-se logo que a da frente assenta (8/12, o João: "os nomes das músicas estão a
@@ -489,6 +499,16 @@ export function DescobrirScreen() {
     // Depois de a passagem seguir para o driver nativo: o som não a atrasa.
     if (alvo !== de) somAoLargar.current(alvo);
   }, [arrasto, base, medidas.caminho, n, reduzido]);
+
+  // Uma carta do New que afinal já é toda tua (13/12): por ver, sai da pilha; já à frente,
+  // passa-se à seguinte (na última, à anterior) como num gesto. A meio de uma passagem
+  // espera-se que ela acabe.
+  saltarCarta.current = (chave) => {
+    if (aMudar.current) { setTimeout(() => saltarCarta.current(chave), 500); return; }
+    const p = cartas.findIndex((c) => c.chave === chave);
+    if (p > indiceRef.current || (p === 0 && n === 1)) setSaltadas((s) => new Set(s).add(chave));
+    else if (p === indiceRef.current) mudarPara(p + 1 < n ? p + 1 : p - 1);
+  };
 
   const aoMudarDeEstado = (e: PanGestureHandlerStateChangeEvent) => {
     const { state, translationY, velocityY } = e.nativeEvent;

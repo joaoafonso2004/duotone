@@ -40,6 +40,8 @@ export const FRASES_DO_VIDRO = {
   efeito: 'Let Windows show through the app. Mica tints it with your wallpaper; Acrylic blurs whatever is behind it.',
   soAcrylic: 'Let Windows show through the app: Acrylic blurs whatever is behind it.',
   reiniciar: 'Restart Duotone to turn it on.',
+  /** Com os "Efeitos de transparência" do Windows desligados, o Windows pinta o material opaco. */
+  semTransparencia: 'Transparency effects are off in Windows, so you only see a solid colour. Turn them on in Windows Settings, under Personalization > Colors.',
   forca: 'Lighter settings show more of your desktop, and small text gets harder to read.',
 } as const;
 
@@ -59,6 +61,15 @@ export function opcoesDoEfeito(suportados: readonly string[]): [string, string][
   if (suportados.includes('mica')) fora.push(['mica', 'Mica']);
   if (suportados.includes('acrylic')) fora.push(['acrylic', 'Acrylic']);
   return fora;
+}
+
+/** A frase da linha "Window effect": primeiro o que impede de se ver, depois o que faz. */
+export function fraseDoEfeito(v: {
+  efeito: EfeitoDaJanela; transparente: boolean; suportados: readonly string[]; transparenciaDoWindows?: boolean;
+}): string {
+  if (v.efeito !== 'off' && v.transparenciaDoWindows === false) return FRASES_DO_VIDRO.semTransparencia;
+  if (v.efeito !== 'off' && !v.transparente) return FRASES_DO_VIDRO.reiniciar;
+  return v.suportados.includes('mica') ? FRASES_DO_VIDRO.efeito : FRASES_DO_VIDRO.soAcrylic;
 }
 
 /**

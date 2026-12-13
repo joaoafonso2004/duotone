@@ -74,6 +74,15 @@ export function faixasEmCache(leitor: LeitorDeFaixas, agora: number = Date.now()
   return agora - entrada.em < VALIDADE_DA_BIBLIOTECA_MS ? entrada.faixas : null;
 }
 
+/**
+ * A última lista lida, mesmo fora da validade (13/12): serve para COMPARAR ("esta já é
+ * tua?"), nunca para mostrar. O PC fica aberto dias, e reler só para isto era egress.
+ */
+export function ultimasFaixas(leitor: LeitorDeFaixas): readonly Track[] {
+  return guardado.get(leitor)?.faixas ?? NENHUMA;
+}
+const NENHUMA: readonly Track[] = [];
+
 export function guardarFaixas(leitor: LeitorDeFaixas, faixas: Track[], agora: number = Date.now()): void {
   guardado.set(leitor, { em: agora, faixas });
   for (const fn of ouvintes) {

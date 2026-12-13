@@ -243,7 +243,9 @@ fn main() {
             // O vidro do Windows (1/12, vidro.rs): com um efeito guardado, a janela nasce
             // transparente e com ele; sem nenhum, opaca e escura, como sempre foi.
             construtor = match vidro::ao_criar(app.handle()) {
-                Some(efeitos) => construtor.transparent(true).effects(efeitos),
+                // Escura também num Windows em modo claro (13/12): o Acrylic do Windows 11
+                // segue o modo da janela, e claro por baixo do texto branco não se lia.
+                Some(efeitos) => construtor.transparent(true).theme(Some(tauri::Theme::Dark)).effects(efeitos),
                 None => construtor.background_color(tauri::window::Color(9, 9, 13, 255)),
             };
             construtor = construtor
