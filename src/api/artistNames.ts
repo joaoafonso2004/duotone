@@ -1,4 +1,4 @@
-import { artistaDaFaixa, vizinhancaDe } from './catalogo';
+import { artistaDaFaixa, conhecerAsMusicas, vizinhancaDe } from './catalogo';
 import {
   aprenderComABibliotecaEmBlocos, vocabularioAprendido, chaveDeArtista,
   ladosPorConfirmar, registarNomeDoCatalogo, type FaixaParaAprender,
@@ -23,6 +23,8 @@ import { medirTrabalho, cederParaInterface } from '../lib/trabalhoLocal';
  * já, de graça; o que precisa de rede vai atrás e avisa quando aterrar.
  */
 export function confirmarArtistasEmSegundoPlano(faixas: readonly FaixaParaAprender[]): void {
+  // As músicas de cada artista provam quem ele é no catálogo (a foto, 14/12).
+  conhecerAsMusicas(faixas);
   // A biblioteca entrega as linhas primeiro; o processamento não corre na
   // mesma pilha do toque que abriu a página.
   void cederParaInterface().then(() => confirmarArtistas(faixas))

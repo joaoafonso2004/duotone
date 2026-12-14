@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { artistaPrincipal, displayArtist } from '../lib/artistName';
 import { chaveDeCatalogo } from '../lib/catalogo';
+import { nomeSemConfusao } from './catalogo';
 import { aindaValem, fotoDaMusica, fotosDoAudioDb, renovarFotos, type FotosDoArtista } from '../lib/fotosDoPoster';
 import type { Track } from '../types';
 
@@ -9,9 +10,14 @@ import type { Track } from '../types';
  * `lib/fotosDoPoster.ts`). Um pedido ao TheAudioDB por artista novo, e o
  * resultado fica no aparelho 30 dias (7 sem fotos), com a foto que calhou a
  * cada música. Nada passa pelo Supabase.
+ *
+ * O TheAudioDB procura pelo nome, e um nome pode ser de duas pessoas (14/12):
+ * só se lhe pergunta por um artista que o catálogo sabe quem é e que é o maior
+ * com esse nome (`nomeSemConfusao`). A v1 guardou-as sem essa pergunta.
  */
 
-const CHAVE = 'duotone:poster:fotos:v1';
+const CHAVE = 'duotone:poster:fotos:v2';
+const CHAVES_ANTIGAS = ['duotone:poster:fotos:v1'];
 const ENDERECO = 'https://www.theaudiodb.com/api/v1/json/123/search.php?s=';
 const ESPERA_MS = 8000;
 
@@ -28,6 +34,7 @@ function lerDoDisco(): Promise<void> {
         if (!conhecidas.has(k) && v && Array.isArray(v.fotos)) conhecidas.set(k, { fotos: v.fotos, em: v.em, musicas: v.musicas ?? {} });
       }
     }).catch(() => {});
+    for (const k of CHAVES_ANTIGAS) void AsyncStorage.removeItem(k).catch(() => {});
   }
   return lidas;
 }
@@ -70,6 +77,9 @@ export function fotoDoPosterJaConhecida(faixa: Track): string | null | undefined
 }
 
 async function pedirFotos(nome: string, chave: string): Promise<FotosDoArtista | null> {
+  // Sem saber quem é, nem se pergunta: a capa nunca é a cara de outro. Não se
+  // guarda nada, para a próxima música voltar a ver (a biblioteca pode já o provar).
+  if (!(await nomeSemConfusao(nome).catch(() => false))) return null;
   const parar = new AbortController();
   const prazo = setTimeout(() => parar.abort(), ESPERA_MS);
   try {

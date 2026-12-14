@@ -66,6 +66,9 @@ assert.doesNotMatch(api, /from '[^']*supabase|supabase.(from|rpc)/, 'não passa 
 assert.match(api, /aCaminho\.get\(chave\)/, 'um pedido por artista, mesmo com várias músicas a pedir ao mesmo tempo');
 assert.match(api, /if \(!r\.ok\) return null;/, 'sem resposta não se guarda "sem fotos"');
 assert.match(api, /artistaPrincipal\(displayArtist\(faixa\)\)/, 'o artista principal, como o leitor o mostra');
+// Pelo nome, o TheAudioDB dava a cara de um homónimo (14/12): só se pergunta por quem o catálogo sabe quem é.
+assert.match(api.replace(/\r\n/g, '\n'), /if \(!\(await nomeSemConfusao\(nome\)[^\n]*\) return null;\n  const parar/, 'antes do pedido ao TheAudioDB, o catálogo diz se o nome é de uma pessoa só');
+assert.match(api, /'duotone:poster:fotos:v2'/, 'as da v1 foram guardadas sem essa pergunta');
 const gancho = readFileSync(new URL('../src/hooks/useFotoDoPoster.ts', import.meta.url), 'utf8');
 assert.match(gancho, /if \(ja !== undefined\) return ja;/, 'com o artista conhecido, a foto sai no mesmo desenho');
 console.log('Fotos do Poster: uma por música, sem repetir enquanto as houver, do artista certo, e guardadas no aparelho.');

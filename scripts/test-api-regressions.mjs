@@ -285,6 +285,75 @@ assert.equal(pedidos, 2, 'O resultado negativo vem da cache');
   console.log('Quem é o artista: o homónimo só serve com a música dele no catálogo; um nome enorme e inequívoco passa sem prova.');
 }
 
+// A FOTO de um artista é a de quem as músicas dele dizem que é (14/12): o "KoRn"
+// tinha a cara de um duo tailandês de 108 fãs chamado "Korn", porque a banda está
+// no catálogo como "KoЯn". Os casos são os medidos no Deezer a 14/12.
+{
+  const P = (quem) => `https://cdn-images.dzcdn.net/images/artist/${quem}/1000x1000-000000-80-0-0.jpg`;
+  const artista = (id, name, nb_fan, quem) => ({ id, name, nb_fan, picture_xl: P(quem) });
+  const porNome = {
+    KoRn: [artista(240940521, 'Korn', 108, 'duo'), artista(1327, 'KoЯn', 2600000, 'banda')],
+    Release: [artista(5, 'Release', 202, 'release')],
+    Eve: [artista(76, 'Eve', 157722, 'rapper'), artista(78, 'EVE', 900, 'outra')],
+    'Malcolm Todd': [artista(9, 'Malcolm Todd', 5000, 'malcolm')],
+    Ghost: [artista(1, 'Ghost', 1000000, 'ghost-banda'), artista(2, 'Ghost', 20000, 'ghost-outro')],
+    Isak: [artista(50, 'Isak', 979, 'isak-outro')],
+    Ancora: [artista(60, 'Ancora', 5000000, 'ancora')],
+  };
+  const porMusica = {
+    'KoRn Freak On a Leash': [{ title: 'Freak On a Leash', artist: artista(1327, 'KoЯn', 2600000, 'banda') }],
+    'Release Devil In A New Dress': [{ title: 'Devil In A New Dress', artist: artista(230, 'Kanye West', 9000000, 'kanye') }],
+    'Eve Kaikai Kitan': [{ title: 'Kaikai Kitan', artist: artista(77, 'Eve', 40000, 'eve-japonesa') }],
+    'Isak Calipo De Cerveja': [{ title: 'Calipo De Cerveja', artist: artista(51, 'Isak', 300, 'isak') }],
+  };
+  const pedidos = [];
+  const deezer = ambiente(async (endereco) => {
+    const url = new URL(endereco);
+    pedidos.push(url.pathname + url.search);
+    const q = url.searchParams.get('q') ?? '';
+    if (url.pathname === '/search/artist') return resposta({ data: porNome[q] ?? [] });
+    if (url.pathname === '/search') return resposta({ data: porMusica[q] ?? [] });
+    if (url.pathname === '/artist/60/related') return resposta({ data: [artista(3, 'Sombra', 4000, 'sombra-certa')] });
+    if (url.pathname === '/artist/3') return resposta(artista(3, 'Sombra', 4000, 'sombra-certa'));
+    throw Error(`Pedido inesperado: ${endereco}`);
+  });
+  const cat = deezer.carregar('src/api/catalogo.ts');
+  const faixa = (title, artist) => ({ source: 'youtube', sourceId: `${artist}-${title}`, title, artist });
+  const gostadas = [faixa('Freak On a Leash', 'KoRn'), faixa('Devil In A New Dress', 'Release'), faixa('Kaikai Kitan', 'Eve')];
+  cat.conhecerAsMusicas(gostadas);
+
+  const antes = pedidos.length;
+  assert.equal(await cat.fotoDoArtista('KoRn'), P('banda'), 'a banda, pela música, mesmo escrita "KoЯn"');
+  assert.equal(pedidos.length - antes, 1, 'uma música provou: um pedido só');
+  assert.equal(cat.fotoJaConhecida('KoRn'), P('banda'), 'e fica no aparelho');
+  assert.equal(await cat.fotoDoArtista('Release'), null,
+    'a música é de outro (Kanye West) e o nome tem dúvidas: nenhuma foto, e não a cara de quem a canta');
+  assert.equal(await cat.fotoDoArtista('Eve'), P('eve-japonesa'), 'a Eve do "Kaikai Kitan", e não a rapper com mais fãs');
+
+  assert.equal(await cat.fotoDoArtista('Malcolm Todd'), P('malcolm'), 'sem músicas, o único com este nome');
+  assert.equal(await cat.fotoDoArtista('Ghost'), null, 'sem músicas e com dois Ghost sem um que se imponha: nenhuma');
+
+  await cat.vizinhancaDe('Ancora');
+  assert.equal(await cat.fotoDoArtista('Sombra'), P('sombra-certa'), 'um "Fans also like": o artista que o catálogo deu');
+
+  assert.equal(await cat.fotoDoArtista('Isak'), P('isak-outro'), 'sem as músicas ainda (a biblioteca por ler): o único Isak, fraco');
+  cat.conhecerAsMusicas([...gostadas, faixa('Calipo De Cerveja', 'Isak')]);
+  assert.equal(cat.fotoJaConhecida('Isak'), undefined, 'com as músicas, a fraca volta a decidir-se');
+  assert.equal(await cat.fotoDoArtista('Isak'), P('isak'), 'e passa a ser a do Isak das músicas');
+  assert.equal(cat.fotoJaConhecida('Isak'), P('isak'));
+
+  // O Poster procura a cara pelo nome noutro sítio: só com quem é o maior com o nome.
+  assert.equal(await cat.nomeSemConfusao('KoRn'), true, 'a KoЯn é a maior com este nome');
+  assert.equal(await cat.nomeSemConfusao('Eve'), false, 'a Eve japonesa não: pelo nome viria a rapper');
+  assert.equal(await cat.nomeSemConfusao('Malcolm Todd'), false, 'sem saber quem é, também não');
+
+  const puro = deezer.carregar('src/lib/catalogo.ts');
+  assert.equal(puro.chaveDeCatalogo('KoЯn'), puro.chaveDeCatalogo('KoRn'), 'o Я de enfeite é um R');
+  assert.equal(puro.chaveDeCatalogo('ΛVICII'), puro.chaveDeCatalogo('Avicii'));
+  assert.notEqual(puro.chaveDeCatalogo('Кино'), '', 'um nome todo em cirílico fica com as letras dele');
+  console.log('A foto do artista: a de quem as músicas provam, nunca a de um homónimo sem prova.');
+}
+
 let idasAoCatalogo = 0;
 const completo = ambiente(async (endereco) => {
   idasAoCatalogo++;

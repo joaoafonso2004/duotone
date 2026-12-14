@@ -1,11 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cacheGet, cacheSet, DIA_MS } from './cache';
-import { chaveDeArtista } from '../lib/artistName';
+import { artistasDaFaixa, chaveDeArtista, tituloNoLeitor, type FaixaParaAprender } from '../lib/artistName';
+import { cederParaInterface, medirTrabalho } from '../lib/trabalhoLocal';
 import { escolher, type Candidato, type FaixaLocal } from '../lib/catalogoDaFaixa';
 import {
   candidatoInequivoco, candidatosPlausiveis, candidatosProvados, chaveDeCatalogo,
   PROVAS_POR_ARTISTA, tituloProva, type ArtistaDoCatalogo,
-  eFotoVazia, fotoEntre,
+  donoDaMusica, fotoDoCatalogo, fotoSemProvas, type FotoDecidida,
 } from '../lib/catalogo';
 
 /**
@@ -164,7 +165,9 @@ export function vizinhancaDe(nome: string): Promise<Vizinhanca | null> {
   const chave = chaveDeCatalogo(nome);
   const pendente = emCurso.get(chave);
   if (pendente) return pendente;
-  const pedido = consultarVizinhanca(nome).finally(() => emCurso.delete(chave));
+  const pedido = consultarVizinhanca(nome)
+    .then((v) => { conhecerParecidos(v); return v; })
+    .finally(() => emCurso.delete(chave));
   emCurso.set(chave, pedido);
   return pedido;
 }
@@ -231,7 +234,7 @@ export function vizinhancaConfirmada(nome: string, provas: readonly string[]): P
   const pendente = confirmadasEmCurso.get(chave);
   if (pendente) return pendente;
   const pedido = consultarConfirmada(nome, provas)
-    .then((v) => { decididas.set(chave, v); return v; })
+    .then((v) => { decididas.set(chave, v); conhecerParecidos(v); return v; })
     .finally(() => confirmadasEmCurso.delete(chave));
   confirmadasEmCurso.set(chave, pedido);
   return pedido;
@@ -267,6 +270,9 @@ async function consultarConfirmada(nome: string, provas: readonly string[]): Pro
   // (`artist:"..." track:"..."`) não devolve nada nesta API -- medido a 25/9
   // --, por isso vai a pesquisa simples e o título confere-se aqui.
   const donos = new Set<number>();
+  // O dono com o mesmo nome que a pesquisa por nome não trouxe entre os oito
+  // (14/12): a Eve japonesa do "Kaikai Kitan" atrás das outras Eve.
+  const deFora: ArtistaDoCatalogo[] = [];
   if (candidatos.length > 0) {
     for (const titulo of provas.slice(0, PROVAS_POR_ARTISTA)) {
       const r = await pedir<{ data?: any[] }>(
@@ -276,11 +282,15 @@ async function consultarConfirmada(nome: string, provas: readonly string[]): Pro
       for (const f of r.data) {
         if (typeof f?.artist?.id === 'number' && tituloProva(f?.title ?? '', titulo)) donos.add(f.artist.id);
       }
-      if (candidatos.some((c) => donos.has(c.id))) break;
+      const dono = donoDaMusica(r.data, limpo, titulo);
+      if (dono && !candidatos.some((c) => c.id === dono.id) && !deFora.some((c) => c.id === dono.id)) {
+        deFora.push({ id: dono.id, nome: String(dono.name), fas: Number(dono.nb_fan) || 0 });
+      }
+      if (candidatos.some((c) => donos.has(c.id)) || deFora.length > 0) break;
     }
   }
 
-  const provados = candidatosProvados(candidatos, donos);
+  const provados = candidatosProvados([...candidatos, ...deFora], donos);
   const inequivoco = provados.length === 0 ? candidatoInequivoco(candidatos) : null;
   for (const candidato of provados.length > 0 ? provados : inequivoco ? [inequivoco] : []) {
     const rel = await pedir<{ data?: any[] }>(`/artist/${candidato.id}/related?limit=25`);
@@ -561,12 +571,21 @@ export async function procurarArtistas(
 }
 
 /**
- * A foto de um artista, para a página dele (27/9). Ver `fotoEntre` em
- * lib/catalogo.ts. Se o artista já foi decidido com as músicas da biblioteca
- * como prova (`vizinhancaJaDecidida`), é a foto DESSE; senão, a do homónimo
- * exato com mais fãs. Fica em memória durante a sessão; uma falta (rede, sem
- * foto) não fica, para a próxima visita tentar outra vez. Não passa pelo
- * Supabase: é um pedido ao catálogo e mais nada.
+ * A foto de um artista, para a página dele (27/9), as grelhas, as capas da Home e
+ * o leitor do PC. Só a de QUEM se sabe que é (14/12, o "KoRn" com a cara de um
+ * duo tailandês de 108 fãs): escolhia-se pelo nome, o homónimo com mais fãs, e
+ * quando o artista a sério não estava no catálogo (ou estava escrito de outra
+ * maneira, "KoЯn") ficava a cara de um desconhecido, guardada 30 dias. Agora:
+ *
+ * 1. As músicas dele na biblioteca provam quem é (`donoDaMusica`): a foto é a
+ *    do dono delas no catálogo, com o mesmo nome.
+ * 2. Sem músicas (um artista da Home ou do Discover que não é teu): o que o
+ *    próprio catálogo deu como parecido, ou um nome sem dúvidas (`fotoSemProvas`).
+ * 3. Nada disso: nenhuma foto, e quem a desenha mostra a capa dele.
+ *
+ * Uma decisão sem músicas é fraca: quando a biblioteca as tiver, decide-se outra
+ * vez. Não passa pelo Supabase: são pedidos ao catálogo, e o resultado fica no
+ * aparelho.
  */
 const fotos = new Map<string, Promise<string | null>>();
 
@@ -577,11 +596,19 @@ const fotos = new Map<string, Promise<string | null>>();
  * catálogo por artista a cada sessão. Uma foto vale 30 dias; "não tem foto"
  * (o catálogo respondeu, e não havia) vale 7; uma falha de rede não fica. É o
  * AsyncStorage, e não o `yt_cache` do Supabase: nenhum pedido a mais lá.
+ *
+ * v2 (14/12): as da v1 foram escolhidas só pelo nome, e algumas são de outra
+ * pessoa. Cada aparelho escolhe-as todas outra vez, com a regra nova.
  */
-const CHAVE_DAS_FOTOS = 'duotone:fotos-dos-artistas:v1';
+const CHAVE_DAS_FOTOS = 'duotone:fotos-dos-artistas:v2';
+const CHAVES_ANTIGAS_DAS_FOTOS = ['duotone:fotos-dos-artistas:v1'];
 const VALIDADE_DA_FOTO = 30 * DIA_MS;
 const VALIDADE_SEM_FOTO = 7 * DIA_MS;
-type FotoConhecida = { url: string | null; em: number };
+type FotoConhecida = FotoDecidida & {
+  em: number;
+  /** O artista é o maior com este nome no catálogo (o Poster precisa disto). */
+  semRival?: boolean;
+};
 const conhecidas = new Map<string, FotoConhecida>();
 let fotosLidas: Promise<void> | null = null;
 let gravarFotos: ReturnType<typeof setTimeout> | undefined;
@@ -590,15 +617,18 @@ function lerFotosDoDisco(): Promise<void> {
   if (!fotosLidas) {
     fotosLidas = AsyncStorage.getItem(CHAVE_DAS_FOTOS).then((texto) => {
       if (!texto) return;
-      for (const [k, v] of JSON.parse(texto) as [string, FotoConhecida][]) if (!conhecidas.has(k)) conhecidas.set(k, v);
+      for (const [k, v] of JSON.parse(texto) as [string, FotoConhecida][]) {
+        if (!conhecidas.has(k) && v && typeof v.em === 'number') conhecidas.set(k, v);
+      }
     }).catch(() => {});
+    for (const k of CHAVES_ANTIGAS_DAS_FOTOS) void AsyncStorage.removeItem(k).catch(() => {});
   }
   return fotosLidas;
 }
 const aindaVale = (f: FotoConhecida | undefined): f is FotoConhecida =>
   !!f && Date.now() - f.em < (f.url ? VALIDADE_DA_FOTO : VALIDADE_SEM_FOTO);
-function lembrarFoto(chave: string, url: string | null) {
-  conhecidas.set(chave, { url, em: Date.now() });
+function lembrarFoto(chave: string, f: FotoDecidida & { semRival?: boolean }, em = Date.now()) {
+  conhecidas.set(chave, { ...f, em });
   // Uma escrita por rajada (uma grelha pede várias de seguida), e não uma por foto.
   clearTimeout(gravarFotos);
   gravarFotos = setTimeout(() => {
@@ -607,14 +637,104 @@ function lembrarFoto(chave: string, url: string | null) {
 }
 
 /**
+ * As músicas de cada artista, para provar quem ele é (14/12). Chegam com a
+ * biblioteca (`conhecerAsMusicas`, chamado ao lê-la); o índice só se faz quando
+ * uma foto precisa dele, uma vez por lista, e não por artista.
+ */
+let ultimaLista: readonly FaixaParaAprender[] = [];
+let maiorLista: readonly FaixaParaAprender[] = [];
+/** O índice pronto (o da lista anterior, enquanto o novo se faz). */
+let musicasPorArtista: Map<string, string[]> | null = null;
+let indiceAFazer: Promise<void> | null = null;
+let geracaoDoIndice = 0;
+/** Quantas músicas por bocado: 5000 de seguida são ~100 ms no PC, mais no iPhone. */
+const BOCADO_DO_INDICE = 250;
+
+export function conhecerAsMusicas(faixas: readonly FaixaParaAprender[]): void {
+  if (!faixas.length || faixas === ultimaLista) return;
+  // A última e a maior: as gostadas, lidas mais vezes, não tiram do índice as
+  // músicas das playlists (a biblioteca alargada).
+  ultimaLista = faixas;
+  if (faixas.length >= maiorLista.length) maiorLista = faixas;
+  indiceAFazer = null;
+  geracaoDoIndice++;
+}
+
+/** O índice das músicas, feito aos bocados, a ceder à interface entre eles. */
+function indiceDasMusicas(): Promise<void> {
+  if (!indiceAFazer) {
+    const geracao = geracaoDoIndice;
+    const listas = ultimaLista === maiorLista ? [ultimaLista] : [ultimaLista, maiorLista];
+    indiceAFazer = (async () => {
+      const principais = new Map<string, string[]>();
+      const outras = new Map<string, string[]>();
+      for (const lista of listas) {
+        for (let i = 0; i < lista.length; i += BOCADO_DO_INDICE) {
+          if (i > 0) await cederParaInterface();
+          medirTrabalho('fotos.indice', () => {
+            for (const faixa of lista.slice(i, i + BOCADO_DO_INDICE)) {
+              const titulo = tituloNoLeitor(faixa);
+              if (!titulo) continue;
+              artistasDaFaixa(faixa).forEach((n, j) => {
+                const k = chaveDeCatalogo(n);
+                if (!k) return;
+                const mapa = j === 0 ? principais : outras;
+                const ja = mapa.get(k) ?? [];
+                if (ja.length < PROVAS_POR_ARTISTA && !ja.includes(titulo)) mapa.set(k, [...ja, titulo]);
+              });
+            }
+          });
+        }
+      }
+      // Chegou outra lista entretanto: este índice já não é o dela.
+      if (geracao !== geracaoDoIndice) return;
+      const indice = new Map<string, string[]>();
+      for (const k of new Set([...principais.keys(), ...outras.keys()])) {
+        indice.set(k, [...(principais.get(k) ?? []), ...(outras.get(k) ?? [])].slice(0, PROVAS_POR_ARTISTA));
+      }
+      musicasPorArtista = indice;
+    })().catch(() => {});
+  }
+  return indiceAFazer;
+}
+
+/**
+ * Os títulos que provam quem é este artista: primeiro os dele, depois aqueles em
+ * que entra. Do índice que já está pronto; sem ele, nenhum (e começa a fazer-se).
+ */
+function musicasDoArtista(nome: string): string[] {
+  void indiceDasMusicas();
+  return musicasPorArtista?.get(chaveDeCatalogo(nome)) ?? [];
+}
+
+/**
+ * Os artistas que o próprio catálogo deu como parecidos com outro: esses nomes já
+ * dizem quem são (o id), e um "Fans also like" abre a página do certo.
+ */
+const parecidosConhecidos = new Map<string, number>();
+function conhecerParecidos(v: Vizinhanca | null) {
+  for (const a of v?.semelhantes ?? []) {
+    const k = chaveDeCatalogo(a.nome);
+    if (k && typeof a.id === 'number' && !parecidosConhecidos.has(k)) parecidosConhecidos.set(k, a.id);
+  }
+}
+
+/** Os nomes cuja foto fraca já se decidiu outra vez nesta sessão, com as músicas. */
+const revistas = new Set<string>();
+/** Uma foto fraca com músicas que a podem provar: decide-se outra vez. */
+const porRever = (chave: string, f: FotoConhecida, nome: string) =>
+  !f.forte && !revistas.has(chave) && musicasDoArtista(nome).length > 0;
+
+/**
  * A foto de um artista se já se souber, sem esperar: a grelha e a página
  * desenham-na logo, em vez de passarem pela capa. `undefined`: ainda não se
  * sabe (e começa-se a ler o disco); `null`: sabe-se que não tem.
  */
 export function fotoJaConhecida(nome: string): string | null | undefined {
   void lerFotosDoDisco();
-  const f = conhecidas.get(chaveDeCatalogo(nome ?? ''));
-  return aindaVale(f) ? f.url : undefined;
+  const chave = chaveDeCatalogo(nome ?? '');
+  const f = conhecidas.get(chave);
+  return aindaVale(f) && !porRever(chave, f, nome) ? f.url : undefined;
 }
 
 export function fotoDoArtista(nome: string): Promise<string | null> {
@@ -624,23 +744,71 @@ export function fotoDoArtista(nome: string): Promise<string | null> {
   if (jaVem) return jaVem;
   const pedido = (async () => {
     await lerFotosDoDisco();
+    const forte = conhecidas.get(chave);
+    if (aindaVale(forte) && forte.forte) return forte.url;
+    await indiceDasMusicas();
     const guardada = conhecidas.get(chave);
-    if (aindaVale(guardada)) return guardada.url;
-    const decidida = vizinhancaJaDecidida(nome);
-    if (decidida?.artista?.id) {
-      const a = await pedir<any>(`/artist/${decidida.artista.id}`);
-      for (const url of [a?.picture_xl, a?.picture_big, a?.picture_medium]) {
-        if (!eFotoVazia(url)) { lembrarFoto(chave, url as string); return url as string; }
-      }
-    }
-    const r = await pedir<{ data?: any[] }>(`/search/artist?q=${encodeURIComponent(nome.trim())}&limit=8`);
+    if (aindaVale(guardada) && !porRever(chave, guardada, nome)) return guardada.url;
+    const provas = musicasDoArtista(nome);
+    const decidida = await decidirFoto(nome.trim(), chave, provas);
     // Sem resposta (rede, limite): não se sabe, e a próxima vez pergunta outra vez.
-    if (r === null) return null;
-    const url = fotoEntre(r.data ?? [], nome);
-    lembrarFoto(chave, url);
-    return url;
+    if (!decidida) return aindaVale(guardada) ? guardada.url : null;
+    if (provas.length) revistas.add(chave);
+    lembrarFoto(chave, decidida);
+    return decidida.url;
   })().catch(() => null);
   fotos.set(chave, pedido);
-  void pedido.then((url) => { if (!url && !aindaVale(conhecidas.get(chave))) fotos.delete(chave); });
+  // Só uma decisão forte fica para a sessão: a fraca, ou nenhuma, volta a ver-se
+  // na próxima vez (sem pedidos, se as músicas ainda não a puderem provar).
+  void pedido.then(() => { if (!conhecidas.get(chave)?.forte) fotos.delete(chave); });
   return pedido;
+}
+
+/** `null`: o catálogo não respondeu, e nada se decide. */
+async function decidirFoto(nome: string, chave: string, provas: readonly string[]): Promise<(FotoDecidida & { semRival?: boolean }) | null> {
+  // A decisão das recomendações, com as mesmas provas: o artista já se sabe.
+  const decidida = vizinhancaJaDecidida(nome);
+  if (decidida?.artista?.id) {
+    const a = await pedir<any>(`/artist/${decidida.artista.id}`);
+    if (a) return { url: fotoDoCatalogo(a), forte: true, id: decidida.artista.id };
+  }
+  for (const titulo of provas) {
+    const r = await pedir<{ data?: any[] }>(`/search?q=${encodeURIComponent(`${nome} ${titulo}`)}&limit=10`);
+    if (!r || !Array.isArray(r.data)) return null;
+    const dono = donoDaMusica(r.data, nome, titulo);
+    if (dono) return { url: fotoDoCatalogo(dono), forte: true, id: dono.id };
+  }
+  const parecido = provas.length ? undefined : parecidosConhecidos.get(chave);
+  if (parecido) {
+    const a = await pedir<any>(`/artist/${parecido}`);
+    if (a) return { url: fotoDoCatalogo(a), forte: false, id: parecido };
+  }
+  const busca = await pedir<{ data?: any[] }>(`/search/artist?q=${encodeURIComponent(nome)}&limit=8`);
+  if (!busca || !Array.isArray(busca.data)) return null;
+  const semProvas = fotoSemProvas(busca.data, nome);
+  // As músicas não provaram nenhum com este nome (estão só no YouTube, ou o
+  // catálogo tem-nas de outro): só um nome sem dúvidas serve, e "não tem foto"
+  // é uma resposta.
+  if (provas.length && !semProvas.forte) return { url: null, forte: true };
+  return semProvas.forte ? { ...semProvas, semRival: true } : semProvas;
+}
+
+/**
+ * Pode procurar-se a cara deste artista NOUTRO sítio só pelo nome (o Poster do
+ * leitor, no TheAudioDB)? Só quando se sabe quem é e é o maior com este nome:
+ * com a Eve japonesa ou o Isak das músicas, o nome no TheAudioDB dava a rapper
+ * e outro Isak. Uma pergunta ao catálogo por artista, guardada com a foto.
+ */
+export async function nomeSemConfusao(nome: string): Promise<boolean> {
+  const chave = chaveDeCatalogo(nome ?? '');
+  if (!chave || !(await fotoDoArtista(nome))) return false;
+  const f = conhecidas.get(chave);
+  if (!f?.forte || typeof f.id !== 'number') return false;
+  if (typeof f.semRival === 'boolean') return f.semRival;
+  const busca = await pedir<{ data?: any[] }>(`/search/artist?q=${encodeURIComponent(nome.trim())}&limit=8`);
+  if (!busca || !Array.isArray(busca.data)) return false;
+  const maior = candidatosPlausiveis(nome, busca.data.map(paraArtista))[0];
+  const semRival = maior?.id === f.id;
+  lembrarFoto(chave, { url: f.url, forte: f.forte, id: f.id, semRival }, f.em);
+  return semRival;
 }

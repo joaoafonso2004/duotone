@@ -61,6 +61,8 @@ static CAMINHOS_DO_CATALOGO: LazyLock<Vec<Regex>> = LazyLock::new(|| {
         r"^/search\?limit=[0-9]{1,3}&q=[A-Za-z0-9%._~!*'()-]{1,500}$",
         r"^/artist/[0-9]{1,20}/related\?limit=[0-9]{1,3}$",
         r"^/artist/[0-9]{1,20}/top\?limit=[0-9]{1,3}$",
+        // A foto de um artista que já se sabe quem é (14/12, a foto pela música).
+        r"^/artist/[0-9]{1,20}$",
         r"^/album/[0-9]{1,20}$",
         r"^/chart/0/artists\?limit=[0-9]{1,3}$",
         r"^/playlist/[0-9]{1,20}$",
@@ -481,10 +483,10 @@ mod testes {
     #[test]
     fn o_catalogo_so_aceita_os_caminhos_da_app() {
         for bom in ["/search/artist?q=kendrick%20lamar&limit=5", "/search?q=abc&limit=10", "/search?limit=10&q=abc", "/artist/123/related?limit=20",
-            "/artist/123/top?limit=50", "/album/302127", "/chart/0/artists?limit=30", "/playlist/908622995", "/playlist/908622995/tracks?index=100&limit=100"] {
+            "/artist/123/top?limit=50", "/artist/1327", "/album/302127", "/chart/0/artists?limit=30", "/playlist/908622995", "/playlist/908622995/tracks?index=100&limit=100"] {
             assert!(caminho_do_catalogo_valido(bom), "{bom}");
         }
-        for mau in ["/user/1", "/search?q=a b&limit=1", "/album/1?x=1", "//evil.com/x", "/search?q=a&limit=1&x=2", "/playlist/1/tracks?index=1"] {
+        for mau in ["/user/1", "/search?q=a b&limit=1", "/album/1?x=1", "//evil.com/x", "/search?q=a&limit=1&x=2", "/playlist/1/tracks?index=1", "/artist/1/albums", "/artist/x"] {
             assert!(!caminho_do_catalogo_valido(mau), "{mau}");
         }
     }

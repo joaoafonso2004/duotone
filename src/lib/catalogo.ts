@@ -54,12 +54,18 @@ export type ArtistaDoCatalogo = {
  * serem exactamente onde as duas grafias divergem.
  */
 export function chaveDeCatalogo(nome: string): string {
-  const base = (nome ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+  let base = (nome ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC');
+  // As letras de outro alfabeto no meio de um nome latino são enfeite (14/12): o
+  // catálogo escreve "KoЯn", e a chave deitava o Я fora ("ko n"). A banda deixava
+  // de casar com "KoRn", e a foto era a de um duo de 108 fãs chamado "Korn". Um
+  // nome todo noutro alfabeto ("Кино", "米津玄師") fica como está. Antes das
+  // minúsculas: o Ν grego parece um N, e o ν um v.
+  if (/[A-Za-z]/.test(base)) base = base.replace(/[\u0370-\u03ff\u0400-\u04ff]/g, (l) => SOSIAS[l] ?? l);
+  base = base
     .toLowerCase()
     .replace(/\$/g, 's')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[øæœßłđðþı]/g, (l) => LATINAS[l] ?? l)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
   if (!base) return '';
   const palavras = base.split(' ').filter((p) => p && !LIGACOES.has(p));
@@ -70,6 +76,26 @@ export function chaveDeCatalogo(nome: string): string {
 
 /** Palavras onde as duas grafias do mesmo nome costumam divergir. */
 const LIGACOES = new Set(['e', 'and', 'the', 'y']);
+
+/** Letras latinas que o NFKD não parte ("MØ", "Måneskin" já parte). */
+const LATINAS: Record<string, string> = {
+  ø: 'o', æ: 'ae', œ: 'oe', ß: 'ss', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i',
+};
+
+/**
+ * As letras cirílicas e gregas que se usam como latinas num nome estilizado, pela
+ * forma (o Я é um R ao contrário, o И um N, o Λ e o Δ um A).
+ */
+const SOSIAS: Record<string, string> = {
+  А: 'A', В: 'B', Д: 'A', Е: 'E', Ё: 'E', З: '3', И: 'N', Й: 'N', К: 'K', Л: 'N', М: 'M', Н: 'H', О: 'O',
+  П: 'N', Р: 'P', С: 'C', Т: 'T', У: 'Y', Ф: 'O', Х: 'X', Ш: 'W', Ь: 'B', Я: 'R', І: 'I', Ј: 'J', Ѕ: 'S',
+  а: 'a', в: 'b', д: 'a', е: 'e', ё: 'e', и: 'n', й: 'n', к: 'k', м: 'm', н: 'h', о: 'o', п: 'n', р: 'p',
+  с: 'c', т: 't', у: 'y', х: 'x', ш: 'w', ь: 'b', я: 'r', і: 'i', ј: 'j', ѕ: 's',
+  Α: 'A', Β: 'B', Δ: 'A', Ε: 'E', Ζ: 'Z', Η: 'H', Ι: 'I', Κ: 'K', Λ: 'A', Μ: 'M', Ν: 'N', Ο: 'O', Π: 'N',
+  Ρ: 'P', Σ: 'E', Τ: 'T', Υ: 'Y', Φ: 'O', Χ: 'X', Ω: 'W',
+  α: 'a', β: 'b', γ: 'y', ε: 'e', η: 'n', ι: 'i', κ: 'k', μ: 'u', ν: 'v', ο: 'o', π: 'n', ρ: 'p',
+  σ: 'o', ς: 'c', τ: 't', υ: 'u', φ: 'o', χ: 'x', ω: 'w',
+};
 
 /**
  * Os candidatos que podem ser o artista procurado, do mais provável ao menos.
@@ -306,29 +332,66 @@ export function eFotoVazia(url: unknown): boolean {
     || /\/images\/artist\/(\/|d41d8cd98f00b204e9800998ecf8427e\/)/.test(url);
 }
 
+type ArtistaComFoto = {
+  id?: unknown; name?: unknown; nb_fan?: unknown; picture_xl?: unknown; picture_big?: unknown; picture_medium?: unknown;
+};
+
+/** A foto de UM artista do catálogo, a maior que houver; a silhueta vazia não conta. */
+export function fotoDoCatalogo(a: ArtistaComFoto | null | undefined): string | null {
+  for (const url of [a?.picture_xl, a?.picture_big, a?.picture_medium]) if (!eFotoVazia(url)) return url as string;
+  return null;
+}
+
 /**
- * A FOTO de um artista entre os resultados de uma pesquisa (27/9).
- *
- * A página de um artista usava a capa da primeira música dele na biblioteca, e
- * quem não tinha nenhuma via uma nota musical. Só serve um homónimo EXATO
- * (pela `chaveDeCatalogo`), e entre vários o de mais fãs -- a mesma regra que
- * põe o artista a sério à frente do homónimo de mil fãs. Sem foto, nenhuma.
+ * Quem é o artista, pela música (14/12): entre as faixas de uma pesquisa do
+ * catálogo, o dono da que tem o título da biblioteca e o mesmo nome. É assim que
+ * o "KoRn" das músicas chega à banda "KoЯn", e a "Eve" do "Kaikai Kitan" à Eve
+ * japonesa e não à rapper com mais fãs. Um dono com outro nome não serve: o
+ * "Release" que tinha uma música do Kanye mostrava a cara dele.
  */
-export function fotoEntre(
-  resultados: readonly {
-    name?: unknown; nb_fan?: unknown; picture_xl?: unknown; picture_big?: unknown; picture_medium?: unknown;
-  }[],
+export function donoDaMusica(
+  faixas: readonly { title?: unknown; artist?: ArtistaComFoto | null }[],
   nome: string,
-): string | null {
-  const chave = chaveDeCatalogo(nome);
-  if (!chave) return null;
-  const iguais = resultados
-    .filter((a) => typeof a?.name === 'string' && chaveDeCatalogo(a.name) === chave)
-    .sort((a, b) => (Number(b?.nb_fan) || 0) - (Number(a?.nb_fan) || 0));
-  for (const a of iguais) {
-    for (const url of [a.picture_xl, a.picture_big, a.picture_medium]) {
-      if (!eFotoVazia(url)) return url as string;
+  titulo: string,
+): (ArtistaComFoto & { id: number }) | null {
+  const alvo = chaveDeCatalogo(nome);
+  if (!alvo) return null;
+  for (const f of faixas) {
+    const a = f?.artist;
+    if (!a || typeof a.id !== 'number' || typeof a.name !== 'string') continue;
+    if (chaveDeCatalogo(a.name) === alvo && tituloProva(typeof f.title === 'string' ? f.title : '', titulo)) {
+      return a as ArtistaComFoto & { id: number };
     }
   }
   return null;
+}
+
+/**
+ * A foto decidida: `forte` quando se sabe QUEM é (pela música, ou por um nome
+ * inequívoco); fraca quando só o nome a deu, e volta a decidir-se quando houver
+ * músicas para provar.
+ */
+export type FotoDecidida = { url: string | null; forte: boolean; id?: number };
+
+/**
+ * A foto sem músicas que provem quem é (14/12): os artistas da Home e do
+ * Discover que não estão na biblioteca, ou a biblioteca ainda por ler.
+ *
+ * - Um nome inequívoco (`candidatoInequivoco`): a foto dele, forte.
+ * - Um só artista com este nome no catálogo: a dele, fraca.
+ * - Vários, sem um que se imponha: nenhuma. Era aqui que entrava a cara de um
+ *   desconhecido; a capa do próprio artista nunca está errada.
+ *
+ * A foto é a DESSE artista: se ele não tiver, não se vai buscar a de outro.
+ */
+export function fotoSemProvas(resultados: readonly ArtistaComFoto[], nome: string): FotoDecidida {
+  const alvo = chaveDeCatalogo(nome);
+  if (!alvo) return { url: null, forte: false };
+  const iguais = resultados
+    .filter((a) => typeof a?.name === 'string' && typeof a?.id === 'number' && chaveDeCatalogo(a.name) === alvo)
+    .sort((a, b) => (Number(b?.nb_fan) || 0) - (Number(a?.nb_fan) || 0));
+  const inequivoco = candidatoInequivoco(iguais.map((a) => ({ id: a.id as number, nome: a.name as string, fas: Number(a.nb_fan) || 0 })));
+  if (inequivoco) return { url: fotoDoCatalogo(iguais[0]), forte: true, id: inequivoco.id };
+  if (iguais.length === 1) return { url: fotoDoCatalogo(iguais[0]), forte: false, id: iguais[0]!.id as number };
+  return { url: null, forte: false };
 }

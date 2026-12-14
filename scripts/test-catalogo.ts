@@ -2,7 +2,7 @@ import {
   candidatosPlausiveis,
   chaveDeCatalogo,
   eFotoVazia,
-  fotoEntre,
+  donoDaMusica, fotoDoCatalogo, fotoSemProvas,
   ordenarPorGosto,
   repartir,
   type ArtistaDoCatalogo,
@@ -166,15 +166,42 @@ const COM = (id: string) => `https://e-cdns-images.dzcdn.net/images/artist/${id}
 check('a imagem vazia do catálogo não conta como foto', eFotoVazia(VAZIA) && eFotoVazia(null) && eFotoVazia(''));
 check('uma imagem a sério conta', !eFotoVazia(COM('abc123')));
 check('o hash de um ficheiro vazio também é a silhueta por defeito (30/9)', eFotoVazia(COM('d41d8cd98f00b204e9800998ecf8427e')));
-eq('entre homónimos exatos fica o de mais fãs',
-  fotoEntre([{ name: 'Nate Sib', nb_fan: 12, picture_xl: COM('pequeno') }, { name: 'nate sib', nb_fan: 5000, picture_xl: COM('grande') }], 'nate sib'),
-  COM('grande'));
+// Sem músicas que provem quem é (14/12): um nome sem dúvidas é forte, o único com o
+// nome é fraco, e vários sem um que se imponha não dão foto nenhuma.
+const ARTISTA = (id: number, name: string, nb_fan: number, foto: string) => ({ id, name, nb_fan, picture_xl: foto });
+eq('um nome sem dúvidas: a foto dele, forte',
+  JSON.stringify(fotoSemProvas([ARTISTA(1, 'KoЯn', 2600000, COM('banda')), ARTISTA(2, 'Korn', 108, COM('duo'))], 'KoRn')),
+  JSON.stringify({ url: COM('banda'), forte: true, id: 1 }));
+eq('o único com este nome: a dele, fraca',
+  JSON.stringify(fotoSemProvas([ARTISTA(3, 'nate sib', 5000, COM('nate'))], 'Nate Sib')),
+  JSON.stringify({ url: COM('nate'), forte: false, id: 3 }));
+eq('dois homónimos sem um que se imponha: nenhuma (era aqui que entrava a cara de outro)',
+  fotoSemProvas([ARTISTA(4, 'Ghost', 1000000, COM('a')), ARTISTA(5, 'Ghost', 20000, COM('b'))], 'Ghost').url, null);
 eq('um nome só parecido não serve',
-  fotoEntre([{ name: 'Nate Sibley Band', nb_fan: 90000, picture_xl: COM('outro') }], 'nate sib'), null);
-eq('o de mais fãs sem foto cede ao seguinte que a tem',
-  fotoEntre([{ name: 'Nate Sib', nb_fan: 9000, picture_xl: VAZIA, picture_big: VAZIA }, { name: 'Nate Sib', nb_fan: 10, picture_big: COM('b') }], 'Nate Sib'),
-  COM('b'));
-eq('sem resultados, sem foto', fotoEntre([], '2hollis'), null);
+  fotoSemProvas([ARTISTA(6, 'Nate Sibley Band', 90000, COM('outro'))], 'nate sib').url, null);
+eq('o artista sem foto não vai buscar a de outro',
+  fotoSemProvas([{ id: 7, name: 'Nate Sib', nb_fan: 9_000_000, picture_xl: VAZIA, picture_big: VAZIA }, ARTISTA(8, 'Nate Sib', 10, COM('b'))], 'Nate Sib').url, null);
+eq('sem resultados, sem foto', fotoSemProvas([], '2hollis').url, null);
+eq('a foto de um artista: a maior que não seja a silhueta',
+  fotoDoCatalogo({ picture_xl: VAZIA, picture_big: COM('big') }), COM('big'));
+
+// Quem é, pela música: o dono da faixa com o título e o mesmo nome.
+const FAIXAS = [
+  { title: 'Freak On a Leash (Remastered)', artist: ARTISTA(1327, 'KoЯn', 2600000, COM('banda')) },
+  { title: 'Devil In A New Dress', artist: ARTISTA(230, 'Kanye West', 9000000, COM('kanye')) },
+];
+eq('o "KoRn" das músicas é a "KoЯn" do catálogo', donoDaMusica(FAIXAS, 'KoRn', 'Freak On a Leash')?.id, 1327);
+eq('a música de outro nome não prova nada (o "Release" com o Kanye)', donoDaMusica(FAIXAS, 'Release', 'Devil In A New Dress'), null);
+eq('outra música do mesmo nome também não', donoDaMusica(FAIXAS, 'KoRn', 'Blind'), null);
+
+// As letras de outro alfabeto num nome latino são enfeite; um nome todo noutro alfabeto não.
+eq('o Я de "KoЯn" é um R', chaveDeCatalogo('KoЯn'), 'korn');
+eq('o Λ de "ΛVICII" é um A', chaveDeCatalogo('ΛVICII'), 'avicii');
+eq('o Ø de "MØ" é um O', chaveDeCatalogo('MØ'), 'mo');
+eq('"JAŸ-Z" é "JAY-Z"', chaveDeCatalogo('JAŸ-Z'), chaveDeCatalogo('JAY-Z'));
+eq('"Кино" fica com as letras dele', chaveDeCatalogo('Кино'), 'кино');
+eq('"米津玄師" também (era vazio, e casava com todos os outros nomes vazios)', chaveDeCatalogo('米津玄師'), '米津玄師');
+check('dois nomes japoneses diferentes já não são o mesmo', chaveDeCatalogo('米津玄師') !== chaveDeCatalogo('宇多田ヒカル'));
 
 console.log(mau === 0 ? '\n  Todos os casos passaram.\n' : `\n  ${mau} caso(s) a falhar.\n`);
 process.exit(mau === 0 ? 0 : 1);
