@@ -14,8 +14,15 @@ export async function getConversationPreviews(): Promise<{
     return { activity: Object.fromEntries((old.data ?? []).map((r: {outro: string; ultima: string}) => [r.outro, Date.parse(r.ultima)])),
       previews: {}, complete: false };
   }
+  return resumosDasLinhas(result.data ?? []);
+}
+
+/** As linhas do `conversation_summaries`, também quando chegam com a inbox (`lerInboxJunta`). */
+export function resumosDasLinhas(linhas: readonly any[]): {
+  activity: Record<string, number>; previews: Record<string, ConversationPreview>; complete: boolean;
+} {
   const activity: Record<string, number> = {}, previews: Record<string, ConversationPreview> = {};
-  for (const row of result.data ?? []) {
+  for (const row of linhas) {
     const at = Date.parse(row.ultima);
     if (!row.outro || !Number.isFinite(at)) continue;
     const key = row.is_group ? `group:${row.outro}` : row.outro;

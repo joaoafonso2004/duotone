@@ -134,7 +134,7 @@ async function main() {
   const socialModule=load('src/state/social.ts',{
     zustand:{create},'../lib/oQueMudou':{verificarMudancas:async()=>({mudou:true,confirmar(){}})},'react-native':{AppState:{addEventListener:()=>({remove(){}})},Platform:{OS:'ios'}},
     '../api/social':{
-      getInboxItems:(desde)=>{desdes.push(desde??null);inboxCalls++;if(failInbox)return Promise.reject(Error('network'));
+      lerInboxJunta:async()=>null,getInboxItems:(desde)=>{desdes.push(desde??null);inboxCalls++;if(failInbox)return Promise.reject(Error('network'));
         if(inboxCalls===1)return new Promise(r=>{resolveFirst=r;});
         if(inboxCalls===4)return new Promise(r=>{resolveStale=r;});
         return Promise.resolve([msg(String(inboxCalls))]);},
@@ -153,7 +153,7 @@ async function main() {
     },'../lib/inAppNotifications':core,
     '../lib/recuperacaoDaInbox':load('src/lib/recuperacaoDaInbox.ts'),
     '../lib/socialActivity':load('src/lib/socialActivity.ts',{'./socialPresence':load('src/lib/socialPresence.ts')}),
-    '../api/conversationPreviews':{getConversationPreviews:async()=>({activity:{},previews:{},complete:true})},
+    '../api/conversationPreviews':{resumosDasLinhas:()=>({activity:{},previews:{},complete:true}),getConversationPreviews:async()=>({activity:{},previews:{},complete:true})},
     './connectivity':{useConnectivity:{getState:()=>({offline:false})}},
   },{setInterval:(cb,ms)=>{intervals.set(ms,cb);return ms;},clearInterval:id=>intervals.delete(id),
     console:{warn(){}}});

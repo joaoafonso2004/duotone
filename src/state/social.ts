@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { AppState, Platform } from 'react-native';
-import { getFriendships, getGrupos, getInboxItems, lerConversasVistas, marcarConversaVista, type Friendship, type ChatGroup, type SharedItem } from '../api/social';
+import { getFriendships, getGrupos, getInboxItems, lerConversasVistas, lerInboxJunta, marcarConversaVista, type Friendship, type ChatGroup, type SharedItem } from '../api/social';
 import { getChatsVistos, marcarChatVisto } from '../lib/prefs';
 import { supabase } from '../lib/supabase';
 import { estadoDaPresenca, type SocialPresence } from '../lib/socialPresence';
@@ -11,7 +11,7 @@ import { esquecerPerfisPublicos, getSocialConversations,type PublicProfile } fro
 import { appEstaVisivel, intervaloComAppVisivel } from '../lib/appVisibility';
 import { serialRefresh, type InboxSnapshot } from '../lib/inAppNotifications';
 import { deveRelerAInbox, TIQUE_DA_INBOX_MS } from '../lib/recuperacaoDaInbox';
-import { getConversationPreviews } from '../api/conversationPreviews';
+import { getConversationPreviews, resumosDasLinhas } from '../api/conversationPreviews';
 import { useConnectivity } from './connectivity';
 import { verificarMudancas } from '../lib/oQueMudou';
 import { musicActivity, mergePreviews, previewOf, receivedPreviews, type MusicActivity, type ConversationPreview } from '../lib/socialActivity';
@@ -63,6 +63,12 @@ const PRESENCA_MS = 5 * 60_000;
 /** O canal a ligar logo depois de uma atualização: só falta o que chegou entre as duas. */
 const LIGOU_LOGO_A_SEGUIR_MS = 15_000;
 let fixosPedidos = true;
+/**
+ * A atualização do Social pede os resumos das conversas à leitura da inbox, que os
+ * traz no mesmo pedido (14/12, `lerInboxJunta`); sem o SQL vêm à parte, como antes.
+ */
+let resumosPedidos = false;
+let resumosDaInbox: ReturnType<typeof resumosDasLinhas> | null = null;
 let fixosLidosEm = 0;
 let presencaLidaEm = 0;
 let ultimaAtualizacaoEm = 0;
@@ -180,13 +186,19 @@ export const useSocial = create<SocialState>((set, get) => ({
     fixosPedidos = false;
     const job = async () => {
       try {
-        const [, gruposLidos, presence, contactosLidos, conversations] = await Promise.all([
+        resumosPedidos = true;
+        resumosDaInbox = null;
+        const [, gruposLidos, presence, contactosLidos] = await Promise.all([
           refreshInbox(),
           lerFixos ? getGrupos() : null,
           lerPresenca ? supabase.rpc('get_social_presence') : null,
           lerFixos ? getSocialConversations() : null,
-          getConversationPreviews().catch(() => ({ activity: get().activity, previews: {}, complete: false })),
         ]);
+        // Vieram com a inbox, no mesmo pedido; sem o SQL (ou sem a inbox lida) pedem-se à parte.
+        const conversations = resumosDaInbox
+          ?? await getConversationPreviews().catch(() => ({ activity: get().activity, previews: {}, complete: false }));
+        resumosPedidos = false;
+        resumosDaInbox = null;
         if (gen !== generation) return;
         let groups = gruposLidos ?? get().groups, contacts = contactosLidos ?? get().contacts;
         if (lerFixos) fixosLidosEm = Date.now();
@@ -218,6 +230,7 @@ export const useSocial = create<SocialState>((set, get) => ({
         set({ contacts,friends: friendsNow(now), groups, activity, conversationPreviews: previews, now, loading: false,
           error: get().inboxError ? INBOX_ERROR : presence?.error ? "Couldn't update presence. Try again." : null });
       } catch (e) {
+        resumosPedidos = false;
         // Os fixos que falharam ficam pedidos para a próxima.
         if (lerFixos) fixosPedidos = true;
         // Sem rede não é um erro: fica a lista que havia (10/11).
@@ -281,11 +294,19 @@ function createInboxRefresh(userId: string, gen: number) {
       || Date.now() - ultimaInboxInteira >= (canalAoVivo ? INBOX_INTEIRA_AO_VIVO_MS : INBOX_INTEIRA_MS);
     // Pedida ANTES de ler: um aviso que chegue durante a leitura volta a pedi-la.
     inboxInteiraPedida = false;
+    const desde = inteira || !base ? null : marcaDasNovas(base);
+    // As recebidas, as marcas de leitura e (se o Social os pediu) os resumos das
+    // conversas num pedido só (14/12); sem o SQL, os pedidos de antes.
+    const comResumos = resumosPedidos;
+    resumosPedidos = false;
+    const junta = lerInboxJunta(desde, comResumos);
+    junta.then((j) => { if (comResumos && j?.resumos && gen === generation) resumosDaInbox = resumosDasLinhas(j.resumos); }, () => {});
     const [inbox, friendships, local, remote] = await Promise.allSettled([
-      getInboxItems(inteira || !base ? null : marcaDasNovas(base)),
+      junta.then((j) => (j ? j.itens : getInboxItems(desde))),
       // Os pedidos de amizade chegam por aviso, e esse pede a leitura inteira.
       inteira ? getFriendships() : Promise.resolve(null),
-      getChatsVistos(userId), lerConversasVistas(),
+      getChatsVistos(userId),
+      junta.then((j) => (j ? j.vistos : lerConversasVistas())),
     ]);
     if (gen !== generation) return;
     if (remote.status === 'fulfilled') marcasNaConta = fundirVistos(marcasNaConta, remote.value);

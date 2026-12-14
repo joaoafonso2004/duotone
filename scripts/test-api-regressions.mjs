@@ -733,6 +733,34 @@ console.log('Perfil: biblioteca anterior à migração, falhas independentes e e
   console.log('Social: conteúdo não fiável é filtrado e o arquivo usa a RPC limitada ao destinatário.');
 }
 
+// A inbox num pedido só (14/12): lê o que a função devolve como os pedidos de antes, e
+// sem o SQL lembra-se da falta, para não gastar um pedido falhado a cada atualização.
+{
+  const pedidos=[];let resposta;
+  const ambienteDaInbox=()=>ambiente(async()=>{}, {
+    'src/api/profiles.ts':{getPublicProfiles:async(ids)=>ids.map(id=>({id,name:'Ana',username:'ana',avatar_url:null})),searchPublicProfiles:async()=>[]},
+    'src/lib/supabase.ts':{supabase:{rpc:async(name,args)=>{pedidos.push([name,args]);return resposta;}}},
+  }).carregar('src/api/social.ts');
+  let social=ambienteDaInbox();
+  resposta={data:{itens:[{id:'m1',sender_id:'ana',recipient_id:'eu',group_id:null,item_type:'playlist',playlist_id:'p1',message:'Olá',created_at:'2026-12-14T10:00:00+00:00',track_data:null}],
+    vistos:[{conversation:'ana',last_read_at:'2026-12-14T09:00:00+00:00'}],resumos:[{outro:'ana'}]},error:null};
+  const j=await social.lerInboxJunta('2026-12-14T08:00:00.000Z',true);
+  assert.equal(JSON.stringify(pedidos[0]),JSON.stringify(['social_inbox',{p_desde:'2026-12-14T08:00:00.000Z',p_resumos:true}]));
+  assert.equal(j.itens[0].sender.name,'Ana');assert.equal(j.itens[0].playlistId,'p1');assert.equal(j.itens[0].createdAt,'2026-12-14T10:00:00+00:00');
+  assert.equal(JSON.stringify(j.vistos),JSON.stringify({ana:'2026-12-14T09:00:00.000Z'}));
+  assert.equal(JSON.stringify(j.resumos),'[{"outro":"ana"}]');
+  resposta={data:{itens:[],vistos:[],resumos:null},error:null};
+  assert.equal((await social.lerInboxJunta(null,false)).resumos,null);
+  resposta={data:null,error:{code:'network'}};
+  await assert.rejects(social.lerInboxJunta(null,false),'uma falha da rede não é a falta do SQL');
+  social=ambienteDaInbox();pedidos.length=0;
+  resposta={data:null,error:{code:'PGRST202'}};
+  assert.equal(await social.lerInboxJunta(null,false),null,'sem o SQL: os pedidos de antes');
+  assert.equal(await social.lerInboxJunta(null,true),null);
+  assert.equal(pedidos.length,1,'e não volta a tentar até a app reabrir');
+  console.log('Inbox num pedido: lê como antes, e sem o SQL lembra-se da falta.');
+}
+
 // O catálogo global só é escrito através da função validada no servidor.
 {
   const calls=[];

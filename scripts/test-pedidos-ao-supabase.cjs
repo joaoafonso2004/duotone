@@ -44,9 +44,11 @@ const msg = (id, extra = {}) => ({ id, createdAt: new Date(Date.now()).toISOStri
 
 /** Uma store do Social com tudo o que vai à rede contado. */
 function social(plataforma, oQueMudou) {
-  const c = { inbox: 0, amizades: 0, grupos: 0, presenca: 0, conversas: 0, previews: 0, vistas: 0, marcas: 0, removidos: 0 };
+  const c = { inbox: 0, amizades: 0, grupos: 0, presenca: 0, conversas: 0, previews: 0, vistas: 0, marcas: 0, removidos: 0, junta: 0, juntaComResumos: 0 };
   const ambiente = { visivel: true, proximaInbox: [], estado: 'active', canais: [], aoMudarApp: null, aoMudarJanela: null,
-    presencas: [], falharPresenca: false, esperarPresenca: null };
+    presencas: [], falharPresenca: false, esperarPresenca: null,
+    /** Com o supabase/inbox-num-pedido.sql corrido (14/12). Sem ele, os pedidos de antes. */
+    junta: false };
   const document = { visibilityState: 'visible', addEventListener: (_n, fn) => { ambiente.aoMudarJanela = fn; }, removeEventListener() {} };
   const window = { duotoneDesktop: {}, addEventListener() {}, removeEventListener() {} };
   const canal = () => {
@@ -66,6 +68,13 @@ function social(plataforma, oQueMudou) {
       Platform: { OS: plataforma },
     },
     '../api/social': {
+      lerInboxJunta: async (_desde, resumos) => {
+        if (!ambiente.junta) return null;
+        c.junta++; if (resumos) c.juntaComResumos++;
+        const itens = ambiente.proximaInbox; ambiente.proximaInbox = [];
+        return { itens, vistos: {}, resumos: resumos
+          ? [{ outro: 'ana', is_group: false, ultima: new Date().toISOString(), sender_id: 'ana', item_type: 'track', message: 'Olá' }] : null };
+      },
       getInboxItems: async () => { c.inbox++; const r = ambiente.proximaInbox; ambiente.proximaInbox = []; return r; },
       getFriendships: async () => { c.amizades++; return [{ friendId: 'ana', status: 'accepted', name: 'Ana' }]; },
       getGrupos: async () => { c.grupos++; return []; },
@@ -90,7 +99,9 @@ function social(plataforma, oQueMudou) {
     '../lib/inAppNotifications': load('src/lib/inAppNotifications.ts'),
     '../lib/recuperacaoDaInbox': load('src/lib/recuperacaoDaInbox.ts'),
     '../lib/socialActivity': load('src/lib/socialActivity.ts', { './socialPresence': load('src/lib/socialPresence.ts') }),
-    '../api/conversationPreviews': { getConversationPreviews: async () => { c.previews++; return { activity: {}, previews: {}, complete: true }; } },
+    '../api/conversationPreviews': { resumosDasLinhas: (linhas) => ({ activity: Object.fromEntries(linhas.map((l) => [l.outro, Date.parse(l.ultima)])),
+      previews: Object.fromEntries(linhas.map((l) => [l.outro, { createdAt: l.ultima, senderId: l.sender_id, itemType: l.item_type, message: l.message }])),
+      complete: true }), getConversationPreviews: async () => { c.previews++; return { activity: {}, previews: {}, complete: true }; } },
     './connectivity': { useConnectivity: { getState: () => ({ offline: false }) } },
   }, { document, window, setInterval: () => 0, clearInterval() {}, console: { warn() {} } });
   return { modulo, c, ambiente };
@@ -479,6 +490,27 @@ async function main() {
     assert.equal(lotes.length, 1, 'o teto das começadas manda logo');
     desligar();
     assert.equal(avisoDosInicios, null); assert.equal(avisoDasContagens, null);
+  }
+
+  // --- A inbox num pedido só (14/12, supabase/inbox-num-pedido.sql) -----------
+  {
+    const { modulo, c, ambiente } = social('ios');
+    ambiente.junta = true;
+    const parar = modulo.iniciarSocial('me');
+    await esperar(5);
+    assert.deepEqual([c.junta, c.juntaComResumos, c.inbox, c.vistas, c.previews], [1, 1, 0, 0, 0],
+      'o arranque: as recebidas, as marcas de leitura e os resumos das conversas num pedido');
+    assert.equal(modulo.useSocial.getState().conversationPreviews.ana?.message, 'Olá', 'os resumos que vêm com a inbox chegam à lista');
+    ambiente.canais[0].aoEstado('SUBSCRIBED');
+    await esperar(5);
+    assert.deepEqual([c.junta, c.juntaComResumos, c.previews], [2, 1, 0], 'o canal a ligar lê só a inbox, sem os resumos');
+    ambiente.proximaInbox = [msg('m1')];
+    ambiente.canais[0].handlers.shared_items({ eventType: 'INSERT', new: { sender_id: 'ana' } });
+    await esperar(130);
+    assert.deepEqual([c.junta, c.juntaComResumos, c.inbox, c.vistas, c.previews], [3, 2, 0, 0, 0],
+      'uma mensagem nova é um pedido, e não três');
+    assert.ok(modulo.useSocial.getState().received.some((m) => m.id === 'm1'), 'e a mensagem chega');
+    parar();
   }
 
   // --- O lote da escuta no plays.ts: o que vai no pedido (11/11) --------------

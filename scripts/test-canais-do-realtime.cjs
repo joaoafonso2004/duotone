@@ -107,7 +107,7 @@ function social(a, rt) {
     zustand: require('zustand'), 'react-native': a.rn,
     '../lib/oQueMudou': { verificarMudancas: async () => ({ mudou: false, confirmar() {} }) },
     '../api/social': { getFriendships: async () => [], getGrupos: async () => [],
-      getInboxItems: async () => [], lerConversasVistas: async () => ({}), marcarConversaVista: async () => {} },
+      lerInboxJunta: async () => null, getInboxItems: async () => [], lerConversasVistas: async () => ({}), marcarConversaVista: async () => {} },
     '../lib/prefs': { getChatsVistos: async () => ({}), marcarChatVisto: async () => ({}) },
     '../lib/supabase': { supabase: rt.supabase },
     '../lib/socialPresence': { estadoDaPresenca: () => ({}) },
@@ -117,7 +117,7 @@ function social(a, rt) {
     '../lib/appVisibility': a.visibilidade, '../lib/inAppNotifications': a.carregar('src/lib/inAppNotifications.ts'),
     '../lib/recuperacaoDaInbox': a.carregar('src/lib/recuperacaoDaInbox.ts'),
     '../lib/socialActivity': a.carregar('src/lib/socialActivity.ts', { './socialPresence': a.carregar('src/lib/socialPresence.ts') }),
-    '../api/conversationPreviews': { getConversationPreviews: async () => ({ activity: {}, previews: {}, complete: true }) },
+    '../api/conversationPreviews': { resumosDasLinhas: () => ({ activity: {}, previews: {}, complete: true }), getConversationPreviews: async () => ({ activity: {}, previews: {}, complete: true }) },
     './connectivity': { useConnectivity: { getState: () => ({ offline: false }) } },
   });
 }

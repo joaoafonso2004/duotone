@@ -182,7 +182,7 @@ async function main() {
       // O "o que mudou?" (11/11) responde sempre "mudou": o comportamento de antes.
       '../lib/oQueMudou': { verificarMudancas: async () => ({ mudou: true, confirmar() {} }) },
       '../api/social': { getFriendships: async () => [], getGrupos: async () => [],
-        getInboxItems: async () => { inboxCalls++; return []; }, lerConversasVistas: async () => ({}), marcarConversaVista: async () => {} },
+        lerInboxJunta: async () => null, getInboxItems: async () => { inboxCalls++; return []; }, lerConversasVistas: async () => ({}), marcarConversaVista: async () => {} },
       '../lib/prefs': { getChatsVistos: async () => ({}), marcarChatVisto: async () => ({}) },
       '../lib/supabase': { supabase: { rpc: async () => ({ data: null }), channel: () => channel, removeChannel: async () => {} } },
       '../lib/socialPresence': { estadoDaPresenca: () => ({}) }, '../lib/presencaAoVivo': { ouvirPresencasAoVivo: () => ({ atualizar() {}, pausar() {}, retomar() {}, parar() {} }), presencaDoEstado: () => null }, '../lib/social': a.carregar('src/lib/social.ts'),
@@ -190,7 +190,7 @@ async function main() {
       '../lib/appVisibility': a.visibilidade, '../lib/inAppNotifications': a.carregar('src/lib/inAppNotifications.ts'),
       '../lib/recuperacaoDaInbox': a.carregar('src/lib/recuperacaoDaInbox.ts'),
       '../lib/socialActivity': a.carregar('src/lib/socialActivity.ts', { './socialPresence': a.carregar('src/lib/socialPresence.ts') }),
-      '../api/conversationPreviews': { getConversationPreviews: async () => ({ activity: {}, previews: {}, complete: true }) },
+      '../api/conversationPreviews': { resumosDasLinhas: () => ({ activity: {}, previews: {}, complete: true }), getConversationPreviews: async () => ({ activity: {}, previews: {}, complete: true }) },
       './connectivity': { useConnectivity: { getState: () => ({ offline: false }) } },
     });
     const parar = social.iniciarSocial('me'); await flush(); assert.equal(inboxCalls, 1);

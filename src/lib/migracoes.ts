@@ -24,6 +24,7 @@ export type Migracao = {
 };
 
 export const MIGRACOES: readonly Migracao[] = [
+  { ficheiro: 'inbox-num-pedido.sql', marca: 'fn:social_inbox', efeito: 'Social reads your messages in one request instead of three, so the server keeps fewer logs' },
   { ficheiro: 'podcasts.sql', marca: 'tab:podcast_episodios', efeito: 'The podcasts you follow and where you stopped each episode reach your other devices' },
   { ficheiro: 'artistas-dos-videos.sql', marca: 'tab:artistas_dos_videos', efeito: 'The real artist of each video is shared, so channels stop counting as artists' },
   { ficheiro: 'alarme-da-extracao.sql', marca: 'fn:vigiar_a_extracao', efeito: 'The developer is warned when songs start failing for many people at once' },

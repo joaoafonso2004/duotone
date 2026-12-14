@@ -337,7 +337,12 @@ export async function getInboxItems(desde: string | null = null): Promise<Shared
   const { data, error } = await consulta.order('created_at', { ascending: false });
 
   if (error) throw error;
-  if (!data || data.length === 0) return [];
+  return itensDaInbox(data ?? []);
+}
+
+/** As linhas da `shared_items` recebidas, com o perfil de quem as mandou. */
+async function itensDaInbox(data: any[]): Promise<SharedItem[]> {
+  if (data.length === 0) return [];
 
   // Obter perfis dos remetentes
   const senderIds = Array.from(new Set(data.map((r) => r.sender_id)));
@@ -370,6 +375,36 @@ export async function getInboxItems(desde: string | null = null): Promise<Shared
       replyToId: r.reply_to_id ?? null,
     };
   });
+}
+
+/**
+ * A inbox, as marcas de leitura e (com `resumos`) a última mensagem de cada conversa
+ * num pedido só (14/12, os logs do Supabase; `supabase/inbox-num-pedido.sql`). Eram
+ * três pedidos a cada atualização do Social, e cada pedido é uma linha de log.
+ *
+ * `null` sem o SQL: quem chama faz os pedidos de antes. A falta lembra-se até a app
+ * reabrir, para não gastar um pedido falhado em cada atualização.
+ */
+export type InboxJunta = {
+  itens: SharedItem[];
+  vistos: Record<string, string>;
+  /** As linhas do `conversation_summaries`, quando pedidas. */
+  resumos: readonly any[] | null;
+};
+let semInboxJunta = false;
+export async function lerInboxJunta(desde: string | null, resumos: boolean): Promise<InboxJunta | null> {
+  if (semInboxJunta) return null;
+  const { data, error } = await supabase.rpc('social_inbox', { p_desde: desde, p_resumos: resumos });
+  if (error) {
+    if (['PGRST202', '42883'].includes((error as { code?: string }).code ?? '')) { semInboxJunta = true; return null; }
+    throw error;
+  }
+  const d = (data ?? {}) as { itens?: unknown; vistos?: unknown; resumos?: unknown };
+  return {
+    itens: await itensDaInbox(Array.isArray(d.itens) ? d.itens : []),
+    vistos: mapaDosVistos(Array.isArray(d.vistos) ? d.vistos : []),
+    resumos: Array.isArray(d.resumos) ? d.resumos : null,
+  };
 }
 
 /** Remove um item da caixa de entrada SEM o apagar da conversa: marca
@@ -718,10 +753,14 @@ export async function lerConversasVistas(): Promise<Record<string, string>> {
     .from('chat_reads')
     .select('conversation,last_read_at');
   if (error) throw error;
+  return mapaDosVistos(data ?? []);
+}
+
+function mapaDosVistos(data: readonly { conversation?: unknown; last_read_at?: unknown }[]): Record<string, string> {
   const mapa: Record<string, string> = {};
-  for (const linha of data ?? []) {
+  for (const linha of data) {
     if (typeof linha.conversation === 'string' && linha.last_read_at) {
-      mapa[linha.conversation] = new Date(linha.last_read_at).toISOString();
+      mapa[linha.conversation] = new Date(linha.last_read_at as string).toISOString();
     }
   }
   return mapa;
