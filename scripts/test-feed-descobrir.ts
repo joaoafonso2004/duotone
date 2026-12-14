@@ -371,7 +371,7 @@ caso('Friends: as recentes só com a aba aberta, um pedido por amigo (até 8) e 
   assert.match(ecra, /if \(aba !== 'amigos' \|\| !assente\) return;\n\s+void lerOuvidasDosAmigos\(/);
   assert.match(ecra, /if \(!ouvidasLidas\) return naoVistasPrimeiro\(novas, vistas\);/, 'a aba só fica fixa com as recentes lidas');
   const st = ler('src/state/ouvidasDosAmigos.ts');
-  assert.match(st, /getSocialProfileTracks\(a\.friendId, true\)/, 'o mesmo RPC da página do amigo, pelo último play');
+  assert.match(st, /getSocialProfileTracks\(a\.friendId, true, 0, \{ fresco: forcar \}\)/, 'o mesmo RPC da página do amigo, pelo último play (o refresh passa à frente da memória)');
   assert.match(st, /amigos\.slice\(0, AMIGOS_A_CONSULTAR\)/);
   assert.match(st, /const VALIDADE_MS = 15 \* 60_000;/);
   assert.doesNotMatch(ecra, /No friends listening right now/, 'o vazio já não diz "a ouvir agora"');

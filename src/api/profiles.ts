@@ -61,6 +61,7 @@ const perfisLidos = new Map<string, { perfil: PublicProfile; em: number }>();
 /** Esquece os perfis lidos: um perfil mudou (Realtime), ou a conta saiu. */
 export function esquecerPerfisPublicos(): void {
   perfisLidos.clear();
+  musicasLidas.clear();
 }
 
 export async function getPublicProfiles(ids: string[]): Promise<PublicProfile[]> {
@@ -96,12 +97,29 @@ export function appearanceOf(p: SocialProfile): ProfileAppearance {
   return {avatar_path:null,legacy_avatar_url:parts.length ? null : raw,cover_path:null,cover_position:0.5,
     emoji:parts[1] || '🎧',gradient_index:Number(parts[2]) || 0,bio:'',accent:'#A78BFA',version:0};
 }
-export async function getSocialProfileTracks(id: string,recent=false,offset=0): Promise<ProfileTrack[]> {
-  const {data,error}=await supabase.rpc('get_social_profile_tracks',{target_user_id:id,p_recent:recent,p_limit:20,p_offset:offset});
-  if(error) throw error;
-  return (data ?? []).map((r:any)=>({id:r.id || undefined,source:r.source,sourceId:r.source_id,title:r.title,
-    artist:r.artist,album:r.album,artworkUrl:r.artwork_url,durationSeconds:r.duration_seconds,
-    count:Number(r.play_count),lastPlayed:Date.parse(r.max_played_at)}));
+/**
+ * As músicas de um perfil, 10 min em memória (14/12, logs do Supabase; o
+ * candidato 1 da auditoria de 25/10). A Home (as favoritas dos amigos, até 8),
+ * o Friends do Discover e a mistura dos dois pediam as mesmas, cada um por si,
+ * a cada carga. O perfil lê sempre fresco (`fresco`), e o que leu serve aos
+ * outros. Uma falha não fica guardada; sair da conta esquece tudo.
+ */
+const MUSICAS_VALEM_MS = 10 * 60_000;
+const musicasLidas = new Map<string, { em: number; pedido: Promise<ProfileTrack[]> }>();
+export async function getSocialProfileTracks(id: string,recent=false,offset=0,opcoes?:{fresco?:boolean}): Promise<ProfileTrack[]> {
+  const chave = `${id}|${recent ? 1 : 0}|${offset}`;
+  const lida = musicasLidas.get(chave);
+  if (!opcoes?.fresco && lida && Date.now() - lida.em < MUSICAS_VALEM_MS) return lida.pedido;
+  const pedido = (async () => {
+    const {data,error}=await supabase.rpc('get_social_profile_tracks',{target_user_id:id,p_recent:recent,p_limit:20,p_offset:offset});
+    if(error) throw error;
+    return (data ?? []).map((r:any)=>({id:r.id || undefined,source:r.source,sourceId:r.source_id,title:r.title,
+      artist:r.artist,album:r.album,artworkUrl:r.artwork_url,durationSeconds:r.duration_seconds,
+      count:Number(r.play_count),lastPlayed:Date.parse(r.max_played_at)})) as ProfileTrack[];
+  })();
+  musicasLidas.set(chave, { em: Date.now(), pedido });
+  pedido.catch(() => { if (musicasLidas.get(chave)?.pedido === pedido) musicasLidas.delete(chave); });
+  return pedido;
 }
 export async function saveProfileAppearance(value: ProfileAppearance,name: string,username?:string): Promise<void> {
   const {error}=await supabase.rpc('save_profile_appearance',{p_value:{...value,username},p_version:value.version,p_name:name.trim()});

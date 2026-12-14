@@ -67,6 +67,42 @@ async function main() {
   assert.match(ler('src/state/social.ts'), /table: 'profiles' \}, \(\)=>\{esquecerPerfisPublicos\(\);/);
   assert.match(ler('src/state/auth.ts'), /esquecerPerfisPublicos\(\);\n\s+await supabase\.auth\.signOut/);
 
+  // --- as músicas de um perfil (14/12): 10 min em memória, partilhadas ---
+  const pedidosDeMusicas = [];
+  let falhar = false;
+  const musicas = carregar('src/api/profiles.ts', {
+    '../lib/supabase': { supabase: { rpc: async (nome, args) => {
+      pedidosDeMusicas.push(`${args.target_user_id}|${args.p_recent}|${args.p_offset}`);
+      if (falhar) return { data: null, error: { message: 'rede' } };
+      return { data: [{ source: 'youtube', source_id: 'x', title: 't', artist: 'a', play_count: 3, max_played_at: '2026-12-14T10:00:00Z' }], error: null };
+    } } },
+    '../lib/frasesDosEstados': { FRASES_DOS_ESTADOS: { perfilMudou: '' } },
+  });
+  const [m1, m2] = await Promise.all([musicas.getSocialProfileTracks('amigo'), musicas.getSocialProfileTracks('amigo')]);
+  assert.equal(m1[0].sourceId, 'x');
+  assert.equal(m2.length, 1);
+  assert.deepEqual(pedidosDeMusicas, ['amigo|false|0'], 'duas leituras ao mesmo tempo: um pedido');
+  await musicas.getSocialProfileTracks('amigo', true);
+  await musicas.getSocialProfileTracks('amigo', false, 20);
+  assert.equal(pedidosDeMusicas.length, 3, 'as recentes e a segunda página são outras chaves');
+  await musicas.getSocialProfileTracks('amigo');
+  assert.equal(pedidosDeMusicas.length, 3, 'dentro dos 10 min: da memória');
+  await musicas.getSocialProfileTracks('amigo', false, 0, { fresco: true });
+  assert.equal(pedidosDeMusicas.length, 4, 'o perfil lê sempre fresco');
+  agora += 10 * 60_000;
+  await musicas.getSocialProfileTracks('amigo');
+  assert.equal(pedidosDeMusicas.length, 5, 'passados 10 min, relê');
+  falhar = true;
+  await assert.rejects(musicas.getSocialProfileTracks('outro'));
+  falhar = false;
+  assert.equal((await musicas.getSocialProfileTracks('outro')).length, 1, 'uma falha não fica guardada');
+  assert.equal(pedidosDeMusicas.length, 7);
+  musicas.esquecerPerfisPublicos();
+  await musicas.getSocialProfileTracks('outro');
+  assert.equal(pedidosDeMusicas.length, 8, 'sair da conta esquece as músicas');
+  assert.match(ler('src/api/profileSections.ts'), /getSocialProfileTracks\(userId,false,0,\{fresco:true\}\)/);
+  assert.match(ler('src/state/ouvidasDosAmigos.ts'), /getSocialProfileTracks\(a\.friendId, true, 0, \{ fresco: forcar \}\)/);
+
   // --- o catálogo ---
   const lidas = [];
   const catalogo = carregar('src/state/catalogoDeFaixas.ts', {

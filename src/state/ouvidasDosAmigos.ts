@@ -49,7 +49,8 @@ export async function lerOuvidasDosAmigos(amigos: readonly AmigoParaLer[], forca
   useOuvidasDosAmigos.setState({ aLer: true });
   const porAmigo = await Promise.all(lista.map(async (a): Promise<OuvidaDeAmigo[]> => {
     try {
-      const faixas = await getSocialProfileTracks(a.friendId, true);
+      // O refresh do Discover passa à frente da memória de 10 min (api/profiles.ts).
+      const faixas = await getSocialProfileTracks(a.friendId, true, 0, { fresco: forcar });
       return faixas.filter((f) => f.sourceId).map((f) => ({
         friendId: a.friendId,
         nome: a.nome,
