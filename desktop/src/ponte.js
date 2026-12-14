@@ -118,6 +118,8 @@
     aplicarEqualizador: (ajuste) => (window.__duotoneMotor ? window.__duotoneMotor.aplicarEqualizador(ajuste) : Promise.resolve({ ok: false, porque: 'sem motor só de áudio' })),
     naoEsticarOTempo: () => (window.__duotoneMotor ? window.__duotoneMotor.naoEsticarOTempo() : Promise.resolve({ ok: false, porque: 'sem motor só de áudio' })),
     registarAudio: (id, url, tamanho, mime) => pedir('audio_registar', { id, url, tamanho, mime }),
+    // O googlevideo recusou o URL desta música e a casca espera por outro (audio.rs, 14/12).
+    onAudioRecusado: (listener) => ouvir('audio:recusado', (id) => listener(String(id))),
     // Os podcasts (9/12, podcasts.rs): a página dá o termo, o id do podcast e o mp3 do feed.
     pesquisarPodcasts: (termo) => pedir('podcast_pesquisa', { termo }),
     lerFeedDoPodcast: (id) => pedir('podcast_feed', { id }),

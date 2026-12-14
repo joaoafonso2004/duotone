@@ -11,6 +11,13 @@
 //! recusa `fetch` da página (CORS). E porque há bocados: pedidos grandes sem PO
 //! Token levam 403 (25/8, memória `duotone-potoken-mobile-data`).
 //!
+//! Um bocado que falha (14/12) volta a pedir-se daqui, no mesmo byte, com a resposta
+//! ao `<audio>` aberta: um soluço da rede ou um URL recusado a meio não se ouvem. Só
+//! quando não há mais nada a tentar é que a resposta acaba, e acaba ÀS CLARAS: curta
+//! e fechada, com a fonte marcada, para o `<audio>` pedir o resto, levar um 403 e dar
+//! o erro que a página sabe tratar. Antes a resposta ficava aberta e muda, o
+//! `<audio>` não dava erro nenhum, e a música parava para sempre.
+//!
 //! Uma leitura que começa no 0 e vai até ao fim fica guardada em disco
 //! (`<pasta>/audio/<id>.<ext>`), e a seguinte toca daí, sem rede. A cache tem um
 //! limite e só se poda no arranque, como no iPhone.
@@ -20,18 +27,32 @@ use std::{
     fs,
     io::{self, Read, Seek, SeekFrom, Write},
     path::PathBuf,
-    sync::{atomic::{AtomicU64, Ordering}, Arc, Condvar, LazyLock, Mutex},
+    sync::{atomic::{AtomicU64, Ordering}, Arc, Condvar, LazyLock, Mutex, OnceLock},
     time::{Duration, Instant},
 };
 
 use serde_json::{json, Value};
-use tauri::WebviewWindow;
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 /// O 1.º bocado é pequeno, para o som começar depressa; os seguintes são de 1 MB.
 pub const PRIMEIRO_BOCADO: u64 = 256 * 1024;
 pub const BOCADO: u64 = 1_000_000;
 pub const MAX_AUDIO: u64 = 256 * 1024 * 1024;
 pub const LIMITE_DA_CACHE: u64 = 300 * 1024 * 1024;
+
+/// As pausas entre tentativas ao mesmo byte, quando a rede falha (a última repete-se).
+const PAUSAS_MS: [u64; 5] = [300, 800, 1500, 3000, 5000];
+/// Quanto se insiste num byte sem avançar nada, com a música já a tocar: um Wi-Fi que
+/// cai uns minutos volta sozinho (e sem rede as tentativas nem saem do PC).
+const INSISTIR: Duration = Duration::from_secs(5 * 60);
+/// O mesmo antes do primeiro byte desta leitura: aí há uma pessoa à espera do som.
+const INSISTIR_NO_INICIO: Duration = Duration::from_secs(20);
+/// Quantos 5xx seguidos no mesmo byte.
+const ERROS_DO_SERVIDOR: u32 = 6;
+/// Quanto se espera que a página arranje outro URL, depois de um 4xx.
+const ESPERA_PELO_URL: Duration = Duration::from_secs(25);
+/// Um bocado de 1 MB entrega-se inteiro; a demorar mais do que isto, entrega-se o que já veio.
+const ENTREGAR_JA: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Debug)]
 pub struct Fonte {
@@ -43,18 +64,29 @@ pub struct Fonte {
     /// pedir o mesmo intervalo, e o erro do `<audio>` (que dispara a renovação na
     /// página) demorava.
     pub expirada: bool,
+    /// Recusada há pouco, com a página a arranjar outro URL: um pedido novo espera por
+    /// ele até aqui, em vez de levar já o 403.
+    pub a_espera_ate: Option<Instant>,
     /// Um episódio de um podcast (9/12, `podcasts.rs`): o mp3 de quem o publica.
     /// Não vai para a cache (um episódio de 1 h pesa como 15 músicas), e o
     /// servidor dele tem de responder 206 a cada bocado.
     pub do_podcast: bool,
 }
 
-/// O que servir para um id registado: a fonte, ou o estado HTTP a responder.
+/// O que servir para um id registado: a fonte, ou o estado HTTP a responder. Uma
+/// acabada de recusar espera pelo URL novo (`a_espera_ate`).
 pub fn fonte_para_servir(id: &str) -> Result<Fonte, u16> {
-    match FONTES.lock().unwrap().get(id) {
-        None => Err(404),
-        Some(f) if f.expirada => Err(403),
-        Some(f) => Ok(f.clone()),
+    let mut fontes = FONTES.lock().unwrap();
+    loop {
+        let falta = match fontes.get(id) {
+            None => return Err(404),
+            Some(f) if !f.expirada => return Ok(f.clone()),
+            Some(f) => f.a_espera_ate.map(|ate| ate.saturating_duration_since(Instant::now())).unwrap_or_default(),
+        };
+        if falta.is_zero() {
+            return Err(403);
+        }
+        fontes = FONTE_NOVA.wait_timeout(fontes, falta).unwrap().0;
     }
 }
 
@@ -150,18 +182,53 @@ fn largar_adiantado(a: &Arc<Adiantado>) {
     ADIANTADOS.lock().unwrap().retain(|x| !Arc::ptr_eq(x, a));
 }
 
-/// O googlevideo recusou `url`: marca a fonte, se ainda for essa (a página pode já ter renovado).
-pub fn marcar_expirada(id: &str, url: &str) {
+/// `url` morreu: marca a fonte, se ainda for essa (a página pode já ter renovado).
+/// `a_espera`: a página foi avisada e vem aí outro.
+fn marcar(id: &str, url: &str, a_espera: Option<Duration>) {
     if let Some(f) = FONTES.lock().unwrap().get_mut(id) {
         if f.url == url {
             f.expirada = true;
+            f.a_espera_ate = a_espera.map(|d| Instant::now() + d);
         }
+    }
+    FONTE_NOVA.notify_all();
+}
+/// Sem nada a esperar: os pedidos seguintes levam 403 logo.
+pub fn marcar_expirada(id: &str, url: &str) {
+    marcar(id, url, None);
+}
+/// Regista (ou troca) a fonte de um id, e acorda quem espera por ela.
+fn registar_fonte(id: &str, fonte: Fonte) {
+    FONTES.lock().unwrap().insert(id.to_string(), fonte);
+    FONTE_NOVA.notify_all();
+}
+
+static APP: OnceLock<AppHandle> = OnceLock::new();
+/// No arranque: a janela a quem se avisa que um URL foi recusado.
+pub fn ligar(app: &AppHandle) {
+    let _ = APP.set(app.clone());
+}
+/// O googlevideo recusou o URL desta música: a página arranja outro e regista-o
+/// (o `urlNovo` do motor), com a música a tocar do que já cá está.
+fn avisar_recusado(id: &str) {
+    if let Some(j) = APP.get().and_then(|a| a.get_webview_window("main")) {
+        crate::ponte::entregar(&j, "audio:recusado", json!(id));
     }
 }
 
 static FONTES: LazyLock<Mutex<HashMap<String, Fonte>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Alguma fonte mudou (um URL novo, ou uma que morreu). Anda com o `FONTES`.
+static FONTE_NOVA: Condvar = Condvar::new();
+/// O prazo é de cada operação (ligar e cabeçalhos, e cada leitura do corpo), não do
+/// bocado todo. 15 s: uma ligação morta (o Wi-Fi que trocou, o PC que acordou) não dá
+/// erro, só silêncio.
 static CLIENTE: LazyLock<reqwest::blocking::Client> = LazyLock::new(|| {
-    reqwest::blocking::Client::builder().timeout(Duration::from_secs(30)).build().expect("cliente http")
+    reqwest::blocking::Client::builder().timeout(Duration::from_secs(15)).build().expect("cliente http")
+});
+/// O das tentativas a seguir a uma falha: sempre com uma ligação nova (a que falhou
+/// podia voltar a sair da reserva do outro), e com mais algum tempo.
+static CLIENTE_DE_RECURSO: LazyLock<reqwest::blocking::Client> = LazyLock::new(|| {
+    reqwest::blocking::Client::builder().timeout(Duration::from_secs(20)).pool_max_idle_per_host(0).build().expect("cliente http")
 });
 static TEMPORARIOS: AtomicU64 = AtomicU64::new(0);
 
@@ -268,7 +335,10 @@ pub fn descarregar(id: &str, fonte: Option<Fonte>) -> Result<u64, String> {
                 }
                 return Err(format!("googlevideo HTTP {estado}"));
             }
-            let bytes = r.bytes().map_err(|e| e.to_string())?;
+            // Lido aos poucos: o prazo é de cada leitura, e numa rede lenta 1 MB inteiro passava-o.
+            let mut r = r;
+            let mut bytes = Vec::new();
+            r.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
             if bytes.is_empty() {
                 return Err("bocado vazio".into());
             }
@@ -316,7 +386,7 @@ pub fn validar(id: &str, url: &str, tamanho: u64, mime: &str) -> Result<Fonte, S
     if !(mime.starts_with("audio/webm") || mime.starts_with("audio/mp4")) {
         return Err("tipo inválido".into());
     }
-    Ok(Fonte { url: url.to_string(), tamanho, mime: mime.to_string(), expirada: false, do_podcast: false })
+    Ok(Fonte { url: url.to_string(), tamanho, mime: mime.to_string(), expirada: false, a_espera_ate: None, do_podcast: false })
 }
 
 /// Um episódio pode ser grande (3 h a 320 kbps são 430 MB).
@@ -338,8 +408,8 @@ pub fn registar_podcast(id: &str, url: &str, tamanho: u64, mime: &str) -> Result
     if !mime.starts_with("audio/") {
         return Err("tipo inválido".into());
     }
-    let fonte = Fonte { url: url.to_string(), tamanho, mime: mime.to_string(), expirada: false, do_podcast: true };
-    FONTES.lock().unwrap().insert(id.to_string(), fonte);
+    let fonte = Fonte { url: url.to_string(), tamanho, mime: mime.to_string(), expirada: false, a_espera_ate: None, do_podcast: true };
+    registar_fonte(id, fonte);
     Ok(format!("/audio/{id}"))
 }
 
@@ -383,14 +453,36 @@ struct DoGooglevideo {
     primeiro: bool,
     bocado: Bocado,
     copia: Option<(fs::File, PathBuf, PathBuf)>,
+    /// Já saiu algum byte desta leitura para o `<audio>`.
+    entregou: bool,
+    /// Tentativas falhadas no mesmo byte, e desde quando.
+    falhas: u32,
+    a_falhar_desde: Option<Instant>,
+    /// O URL mudou a meio: o total do ficheiro confere-se no bocado seguinte.
+    trocou_de_url: bool,
+    /// Não há mais nada a tentar: a resposta acabou curta.
+    desistiu: bool,
+}
+
+/// Um bocado que não veio, e o que se faz a seguir (`remediar`).
+enum Falha {
+    /// O googlevideo recusou o URL (4xx): só com outro, que a página vai buscar.
+    Recusado,
+    /// Um 5xx: é do servidor, e insiste-se pouco.
+    Servidor(u16),
+    /// A ligação caiu, não respondeu, ou a resposta veio curta.
+    Rede(String),
+    /// Nada a tentar: um servidor de podcast sem `Range`, outro ficheiro no mesmo id.
+    SemRemedio(&'static str),
 }
 
 /// De onde vêm os bytes do bocado que se está a entregar.
 enum Bocado {
     /// Nenhum: o próximo `read` abre outro, ou acaba.
     Nenhum,
-    /// Um bocado de 1 MB, inteiro em memória.
-    Memoria { bytes: Vec<u8>, lido: usize },
+    /// Um bocado de 1 MB em memória, inteiro ou, numa rede lenta, o que já veio dele
+    /// (e o `resto` ainda a chegar).
+    Memoria { bytes: Vec<u8>, lido: usize, resto: Option<Box<AChegar>> },
     /// O 1.º bocado a chegar do googlevideo, entregue à medida que chega.
     Rede(Box<AChegar>),
     /// O 1.º bocado adiantado pelo rato parado, pronto ou ainda a chegar.
@@ -423,11 +515,14 @@ impl DoGooglevideo {
         } else {
             None
         };
-        Self { id: id.to_string(), fonte, pos: inicio, fim, primeiro: true, bocado: Bocado::Nenhum, copia }
+        Self {
+            id: id.to_string(), fonte, pos: inicio, fim, primeiro: true, bocado: Bocado::Nenhum, copia,
+            entregou: false, falhas: 0, a_falhar_desde: None, trocou_de_url: false, desistiu: false,
+        }
     }
 
     /// Abre o bocado que começa em `pos`.
-    fn abrir(&mut self) -> io::Result<Bocado> {
+    fn abrir(&mut self) -> Result<Bocado, Falha> {
         let (a, b) = proximo_bocado(self.pos, self.fim, self.primeiro);
         let primeiro = std::mem::replace(&mut self.primeiro, false);
         // O 1.º bocado adiantado (o rato parado em cima da música), mesmo a meio de chegar.
@@ -443,38 +538,131 @@ impl DoGooglevideo {
             }
         }
         let t0 = Instant::now();
-        let r = CLIENTE.get(&self.fonte.url).header("Range", format!("bytes={a}-{b}")).send().map_err(io::Error::other)?;
+        let cliente = if self.falhas == 0 { &*CLIENTE } else { &*CLIENTE_DE_RECURSO };
+        let r = cliente.get(&self.fonte.url).header("Range", format!("bytes={a}-{b}")).send().map_err(|e| Falha::Rede(motivo(&e)))?;
         let cabecalhos_ms = t0.elapsed().as_millis();
         let estado = r.status().as_u16();
         if estado != 206 && estado != 200 {
             crate::registo::linha(&format!("áudio: googlevideo HTTP {estado} no byte {a}"));
             // Um 4xx não passa com outra tentativa ao mesmo URL: a página tem de renovar.
-            if (400..500).contains(&estado) {
-                marcar_expirada(&self.id, &self.fonte.url);
+            return Err(if (400..500).contains(&estado) { Falha::Recusado } else { Falha::Servidor(estado) });
+        }
+        // Um servidor que ignora o `Range` manda o ficheiro do início: a meio, esses
+        // bytes não são os pedidos (acontece em podcasts).
+        if estado == 200 && a > 0 {
+            return Err(Falha::SemRemedio("o servidor ignorou o Range"));
+        }
+        // Com outro URL, tem de ser o MESMO ficheiro: o resto cola-se ao que já tocou.
+        if self.trocou_de_url {
+            let total = r.headers().get("content-range").and_then(|v| v.to_str().ok()).and_then(|v| v.rsplit_once('/')).and_then(|(_, t)| t.parse::<u64>().ok());
+            if total.is_some_and(|t| t != self.fonte.tamanho) {
+                return Err(Falha::SemRemedio("o URL novo é de outro ficheiro"));
             }
-            return Err(io::Error::other(format!("googlevideo HTTP {estado}")));
+            self.trocou_de_url = false;
         }
-        // Um servidor de podcast que ignora o `Range` manda o ficheiro do início:
-        // a meio, esses bytes não são os pedidos.
-        if self.fonte.do_podcast && estado == 200 && a > 0 {
-            crate::registo::linha(&format!("áudio: o servidor do episódio ignorou o Range no byte {a}"));
-            return Err(io::Error::other("sem Range"));
-        }
+        let aberto = Box::new(AChegar { resposta: r, ate: b, do_inicio: a == 0, recebidos: 0, t0, cabecalhos_ms, primeiro_byte_ms: 0 });
         // Só o 1.º à medida que chega: os de 1 MB vêm inteiros, para o googlevideo
         // não ficar à espera quando o `<audio>` pára de ler (já tem o que quer à frente).
         if primeiro {
-            return Ok(Bocado::Rede(Box::new(AChegar { resposta: r, ate: b, do_inicio: a == 0, recebidos: 0, t0, cabecalhos_ms, primeiro_byte_ms: 0 })));
+            return Ok(Bocado::Rede(aberto));
         }
-        let bytes = r.bytes().map_err(io::Error::other)?.to_vec();
-        if bytes.is_empty() {
-            return Err(io::Error::other("bocado vazio"));
+        self.encher(aberto)
+    }
+
+    /// Junta em memória o que falta de um bocado de 1 MB, inteiro ou, ao fim de
+    /// `ENTREGAR_JA`, o que já veio: numa rede lenta 1 MB leva mais de um minuto, e a
+    /// música parava à espera dele com metade já cá. O que veio antes de uma falha
+    /// também serve; o resto volta a pedir-se no byte certo.
+    fn encher(&self, mut c: Box<AChegar>) -> Result<Bocado, Falha> {
+        let t0 = Instant::now();
+        let mut bytes: Vec<u8> = Vec::new();
+        let mut pedaco = vec![0u8; 64 * 1024];
+        loop {
+            let falta = (c.ate + 1).saturating_sub(self.pos + bytes.len() as u64);
+            if falta == 0 {
+                // Ler o fim da resposta devolve a ligação ao cliente, para o bocado seguinte.
+                let _ = c.resposta.read(&mut [0u8; 1]);
+                return Ok(Bocado::Memoria { bytes, lido: 0, resto: None });
+            }
+            if !bytes.is_empty() && t0.elapsed() >= ENTREGAR_JA {
+                return Ok(Bocado::Memoria { bytes, lido: 0, resto: Some(c) });
+            }
+            let max = falta.min(pedaco.len() as u64) as usize;
+            match c.resposta.read(&mut pedaco[..max]) {
+                Ok(n) if n > 0 => bytes.extend_from_slice(&pedaco[..n]),
+                _ if !bytes.is_empty() => return Ok(Bocado::Memoria { bytes, lido: 0, resto: None }),
+                Ok(_) => return Err(Falha::Rede("a resposta veio curta".into())),
+                Err(e) => return Err(Falha::Rede(motivo(&e))),
+            }
         }
-        Ok(Bocado::Memoria { bytes, lido: 0 })
+    }
+
+    /// O bocado falhou: espera-se e volta-se a tentar (`true`), ou acaba-se aqui (`false`).
+    fn remediar(&mut self, falha: Falha) -> bool {
+        let desde = *self.a_falhar_desde.get_or_insert_with(Instant::now);
+        // Quem está à espera do som recebe o bocado seguinte à medida que chega.
+        self.primeiro = true;
+        self.falhas += 1;
+        let pausa = Duration::from_millis(PAUSAS_MS[(self.falhas as usize - 1).min(PAUSAS_MS.len() - 1)]);
+        let insistir = if self.entregou { INSISTIR } else { INSISTIR_NO_INICIO };
+        let porque = match falha {
+            Falha::Recusado if self.fonte.do_podcast => "o servidor do episódio recusou".to_string(),
+            Falha::Recusado => {
+                marcar(&self.id, &self.fonte.url, Some(ESPERA_PELO_URL));
+                avisar_recusado(&self.id);
+                if self.esperar_por_outro_url(ESPERA_PELO_URL) {
+                    crate::registo::linha(&format!("áudio: {} continua com o URL novo no byte {}", self.id, self.pos));
+                    return true;
+                }
+                "recusado, e sem URL novo".to_string()
+            }
+            Falha::SemRemedio(p) => p.to_string(),
+            Falha::Servidor(estado) if self.falhas >= ERROS_DO_SERVIDOR => format!("HTTP {estado}, {} vezes", self.falhas),
+            Falha::Rede(p) if desde.elapsed() >= insistir => p,
+            passageira => {
+                if self.falhas == 1 {
+                    let p = match &passageira { Falha::Rede(p) => p.clone(), Falha::Servidor(e) => format!("HTTP {e}"), _ => String::new() };
+                    crate::registo::linha(&format!("áudio: {} falhou no byte {} ({p}); a tentar outra vez", self.id, self.pos));
+                }
+                // Se entretanto a página registou outro URL, é com esse.
+                self.esperar_por_outro_url(pausa);
+                return true;
+            }
+        };
+        crate::registo::linha(&format!("áudio: {} acaba no byte {} ao fim de {} s ({porque})", self.id, self.pos, desde.elapsed().as_secs()));
+        marcar_expirada(&self.id, &self.fonte.url);
+        false
+    }
+
+    /// Espera até `prazo` que a página registe outro URL para esta música, e passa a usá-lo.
+    fn esperar_por_outro_url(&mut self, prazo: Duration) -> bool {
+        let limite = Instant::now() + prazo;
+        let mut fontes = FONTES.lock().unwrap();
+        loop {
+            if let Some(f) = fontes.get(&self.id) {
+                if !f.expirada && f.url != self.fonte.url && f.tamanho == self.fonte.tamanho {
+                    self.fonte = f.clone();
+                    self.trocou_de_url = true;
+                    self.falhas = 0;
+                    return true;
+                }
+            }
+            let falta = limite.saturating_duration_since(Instant::now());
+            if falta.is_zero() {
+                return false;
+            }
+            fontes = FONTE_NOVA.wait_timeout(fontes, falta).unwrap().0;
+        }
     }
 
     /// `n` bytes saíram para o `<audio>`: avança, e vão também para a cópia.
     fn entregue(&mut self, bytes: &[u8]) -> usize {
         self.pos += bytes.len() as u64;
+        self.entregou = true;
+        self.falhas = 0;
+        if let Some(desde) = self.a_falhar_desde.take() {
+            crate::registo::linha(&format!("áudio: {} voltou ao fim de {} ms", self.id, desde.elapsed().as_millis()));
+        }
         if let Some((f, _, _)) = self.copia.as_mut() {
             if f.write_all(bytes).is_err() {
                 self.copia = None;
@@ -496,11 +684,39 @@ impl DoGooglevideo {
     }
 }
 
+/// O erro com a causa de baixo, sem o URL (que leva a identidade do pedido).
+fn motivo(e: &dyn std::error::Error) -> String {
+    let mut fundo: &dyn std::error::Error = e;
+    while let Some(s) = fundo.source() {
+        fundo = s;
+    }
+    fundo.to_string().split(" for url").next().unwrap_or_default().chars().take(120).collect()
+}
+
 impl Read for DoGooglevideo {
+    /// Nunca dá erro: um erro aqui deixava a resposta aberta e muda (o `tiny_http` não
+    /// despeja o que tem escrito nem fecha a ligação), e o `<audio>` esperava para
+    /// sempre. Desistir é um `Ok(0)` antes do fim.
     fn read(&mut self, saida: &mut [u8]) -> io::Result<usize> {
-        if saida.is_empty() {
+        if saida.is_empty() || self.desistiu {
             return Ok(0);
         }
+        loop {
+            match self.ler_um_bocado(saida) {
+                Ok(n) => return Ok(n),
+                Err(falha) => {
+                    if !self.remediar(falha) {
+                        self.desistiu = true;
+                        return Ok(0);
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl DoGooglevideo {
+    fn ler_um_bocado(&mut self, saida: &mut [u8]) -> Result<usize, Falha> {
         loop {
             match std::mem::replace(&mut self.bocado, Bocado::Nenhum) {
                 Bocado::Nenhum => {
@@ -510,13 +726,16 @@ impl Read for DoGooglevideo {
                     }
                     self.bocado = self.abrir()?;
                 }
-                Bocado::Memoria { bytes, lido } => {
+                Bocado::Memoria { bytes, lido, resto } => {
                     if lido >= bytes.len() {
+                        if let Some(c) = resto {
+                            self.bocado = self.encher(c)?;
+                        }
                         continue;
                     }
                     let n = (bytes.len() - lido).min(saida.len());
                     saida[..n].copy_from_slice(&bytes[lido..lido + n]);
-                    self.bocado = Bocado::Memoria { bytes, lido: lido + n };
+                    self.bocado = Bocado::Memoria { bytes, lido: lido + n, resto };
                     return Ok(self.entregue(&saida[..n]));
                 }
                 Bocado::Rede(mut c) => {
@@ -524,14 +743,10 @@ impl Read for DoGooglevideo {
                     if falta == 0 {
                         continue;
                     }
-                    let n = c.resposta.read(&mut saida[..falta])?;
+                    let n = c.resposta.read(&mut saida[..falta]).map_err(|e| Falha::Rede(motivo(&e)))?;
                     if n == 0 {
-                        if c.recebidos == 0 {
-                            return Err(io::Error::other("bocado vazio"));
-                        }
                         // Veio curto: o resto pede-se outra vez, também à medida que chega.
-                        self.primeiro = true;
-                        continue;
+                        return Err(Falha::Rede("a resposta veio curta".into()));
                     }
                     if c.recebidos == 0 {
                         c.primeiro_byte_ms = c.t0.elapsed().as_millis();
@@ -589,7 +804,13 @@ impl Drop for DoGooglevideo {
     }
 }
 
-/// O que o servidor local responde a `GET /audio/<id>` (com ou sem Range).
+/// Os bytes que uma resposta inteira devia ter: quem a lê com `fetch` (o ritmo do
+/// AutoMix) sabe assim que veio curta.
+const TOTAL: &str = "X-Duotone-Total";
+
+/// O que o servidor local responde a `GET /audio/<id>` (com ou sem Range). O que vem
+/// da rede vai sem `Content-Length` (aos pedaços, `chunked`): uma resposta que acaba
+/// curta fecha-se na mesma, em vez de ficar à espera dos bytes que prometeu.
 pub fn responder(caminho: &str, range: Option<&str>) -> tiny_http::ResponseBox {
     let id = caminho.trim_start_matches("/audio/").split(['?', '/']).next().unwrap_or("");
     let vazio = |estado: u16| tiny_http::Response::empty(estado).boxed();
@@ -624,11 +845,11 @@ pub fn responder(caminho: &str, range: Option<&str>) -> tiny_http::ResponseBox {
         Err(()) => vazio(416),
         Ok(None) => {
             let leitor = DoGooglevideo::novo(id, fonte, 0, total - 1);
-            tiny_http::Response::new(200.into(), vec![cabecalho("Content-Type", &tipo), cabecalho("Accept-Ranges", "bytes")], leitor, Some(total as usize), None).boxed()
+            tiny_http::Response::new(200.into(), vec![cabecalho("Content-Type", &tipo), cabecalho("Accept-Ranges", "bytes"), cabecalho(TOTAL, &total.to_string())], leitor, None, None).boxed()
         }
         Ok(Some((a, b))) => {
             let leitor = DoGooglevideo::novo(id, fonte, a, b);
-            tiny_http::Response::new(206.into(), vec![cabecalho("Content-Type", &tipo), cabecalho("Accept-Ranges", "bytes"), cabecalho("Content-Range", &format!("bytes {a}-{b}/{total}"))], leitor, Some((b - a + 1) as usize), None).boxed()
+            tiny_http::Response::new(206.into(), vec![cabecalho("Content-Type", &tipo), cabecalho("Accept-Ranges", "bytes"), cabecalho("Content-Range", &format!("bytes {a}-{b}/{total}"))], leitor, None, None).boxed()
         }
     }
 }
@@ -674,7 +895,7 @@ pub fn audio_registar(janela: WebviewWindow, id: String, url: String, tamanho: u
         return Err("Pedido inválido.".into());
     }
     let fonte = validar(&id, &url, tamanho, &mime)?;
-    FONTES.lock().unwrap().insert(id.clone(), fonte);
+    registar_fonte(&id, fonte);
     Ok(format!("/audio/{id}"))
 }
 
@@ -687,7 +908,7 @@ pub fn audio_adiantar(janela: WebviewWindow, id: String, url: String, tamanho: u
         return Err("Pedido inválido.".into());
     }
     let fonte = validar(&id, &url, tamanho, &mime)?;
-    FONTES.lock().unwrap().insert(id.clone(), fonte);
+    registar_fonte(&id, fonte);
     if na_cache(&id).is_some() {
         return Ok(());
     }
@@ -950,7 +1171,7 @@ mod testes {
         });
         // A partir de 1 MB: sem cópia para a cache e sem linha no registo, só o 1.º bocado.
         let inicio = 1_000_000;
-        let fonte = Fonte { url: format!("http://127.0.0.1:{porta}/videoplayback"), tamanho: 4_000_000, mime: "audio/webm".into(), expirada: false, do_podcast: false };
+        let fonte = Fonte { url: format!("http://127.0.0.1:{porta}/videoplayback"), tamanho: 4_000_000, mime: "audio/webm".into(), expirada: false, a_espera_ate: None, do_podcast: false };
         let mut leitor = DoGooglevideo::novo("aoChegarAbc", fonte, inicio, inicio + PRIMEIRO_BOCADO - 1);
         let mut saida = vec![0u8; 64 * 1024];
         let t0 = Instant::now();
@@ -984,6 +1205,168 @@ mod testes {
         assert_eq!(a.quanto(), (0, false));
         largar_adiantado(&a);
         assert!(tirar_adiantado("paradoAbcde", "https://rr1---sn-a.googlevideo.com/v?a=parado", 6).is_none(), "largado");
+    }
+
+    /// Um "googlevideo" local que faz a cada pedido o que `o_que_faz(url, inicio)` mandar.
+    #[derive(Clone, Copy)]
+    enum Faz {
+        Serve,
+        /// Fecha a ligação sem responder.
+        Cai,
+        /// Promete o bocado todo e fecha a meio.
+        CortaAMeio,
+        Estado(u16),
+        /// Serve, e diz no `Content-Range` que o ficheiro tem outro tamanho.
+        OutroFicheiro,
+    }
+    fn googlevideo(dados: Vec<u8>, o_que_faz: impl Fn(&str, u64) -> Faz + Send + Sync + 'static) -> String {
+        use std::io::{BufRead, BufReader};
+        let escuta = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = escuta.local_addr().unwrap().port();
+        let comum = Arc::new((dados, o_que_faz));
+        std::thread::spawn(move || {
+            for mut s in escuta.incoming().flatten() {
+                let comum = comum.clone();
+                std::thread::spawn(move || {
+                    let (dados, o_que_faz) = &*comum;
+                    let mut l = BufReader::new(s.try_clone().unwrap());
+                    loop {
+                        let (mut url, mut a, mut b) = (String::new(), 0u64, dados.len() as u64 - 1);
+                        loop {
+                            let mut linha = String::new();
+                            if l.read_line(&mut linha).unwrap_or(0) == 0 {
+                                return;
+                            }
+                            let linha = linha.trim();
+                            if let Some(r) = linha.strip_prefix("GET ") {
+                                url = r.split(' ').next().unwrap().to_string();
+                            }
+                            if let Some(r) = linha.to_ascii_lowercase().strip_prefix("range: bytes=") {
+                                let (x, y) = r.split_once('-').unwrap();
+                                a = x.parse().unwrap();
+                                b = y.parse::<u64>().unwrap().min(b);
+                            }
+                            if linha.is_empty() {
+                                break;
+                            }
+                        }
+                        let corpo = &dados[a as usize..=b as usize];
+                        let faz = o_que_faz(&url, a);
+                        let total = if matches!(faz, Faz::OutroFicheiro) { dados.len() + 1 } else { dados.len() };
+                        match faz {
+                            Faz::Cai => return,
+                            Faz::Estado(e) => {
+                                let _ = write!(s, "HTTP/1.1 {e} X\r\nContent-Length: 0\r\n\r\n");
+                                continue;
+                            }
+                            _ => {
+                                let _ = write!(s, "HTTP/1.1 206 P\r\nContent-Length: {}\r\nContent-Range: bytes {a}-{b}/{total}\r\n\r\n", corpo.len());
+                            }
+                        }
+                        if matches!(faz, Faz::CortaAMeio) {
+                            let _ = s.write_all(&corpo[..corpo.len() / 2]);
+                            return;
+                        }
+                        if s.write_all(corpo).is_err() {
+                            return;
+                        }
+                    }
+                });
+            }
+        });
+        format!("http://127.0.0.1:{porta}")
+    }
+    fn musica(n: usize) -> Vec<u8> {
+        (0..n).map(|i| (i % 251) as u8).collect()
+    }
+    fn fonte_em(url: &str, tamanho: usize) -> Fonte {
+        // `do_podcast`: sem cópia para a cache de quem corre os testes. Onde o 4xx conta, muda-se.
+        Fonte { url: url.into(), tamanho: tamanho as u64, mime: "audio/webm".into(), expirada: false, a_espera_ate: None, do_podcast: true }
+    }
+    fn ler_tudo(mut l: DoGooglevideo) -> Vec<u8> {
+        let mut v = Vec::new();
+        l.read_to_end(&mut v).expect("nunca dá erro: acaba curta");
+        v
+    }
+
+    /// 14/12: um único pedido falhado parava a música para sempre.
+    #[test]
+    fn um_bocado_que_falha_volta_a_pedir_se_no_mesmo_byte() {
+        for falha in [Faz::Cai, Faz::CortaAMeio, Faz::Estado(503)] {
+            let dados = musica(2_600_000);
+            let vezes = AtomicU64::new(0);
+            let base = googlevideo(dados.clone(), move |_, a| {
+                // O 2.º bocado falha duas vezes; os outros vêm bem.
+                if (PRIMEIRO_BOCADO..1_000_000).contains(&a) && vezes.fetch_add(1, Ordering::SeqCst) < 2 { falha } else { Faz::Serve }
+            });
+            let fonte = fonte_em(&format!("{base}/v"), dados.len());
+            let lidos = ler_tudo(DoGooglevideo::novo("falhaMeioAb", fonte, 0, dados.len() as u64 - 1));
+            assert!(lidos == dados, "os mesmos bytes, sem buracos nem repetidos ({} de {})", lidos.len(), dados.len());
+        }
+    }
+
+    #[test]
+    fn um_url_recusado_espera_pelo_novo_e_continua() {
+        let dados = musica(2_600_000);
+        let base = googlevideo(dados.clone(), |url, a| if url == "/velho" && a > 1 { Faz::Estado(403) } else { Faz::Serve });
+        let id = "recusadaAbc";
+        let fonte = Fonte { do_podcast: false, ..fonte_em(&format!("{base}/velho"), dados.len()) };
+        registar_fonte(id, fonte.clone());
+        // A página, avisada, regista outro URL um pouco depois.
+        let novo = Fonte { url: format!("{base}/novo"), ..fonte.clone() };
+        let pagina = std::thread::spawn(move || {
+            while !FONTES.lock().unwrap().get(id).unwrap().expirada {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            // Um salto a meio da espera não leva um 403: fica também à espera do URL novo.
+            let salto = std::thread::spawn(move || fonte_para_servir(id).map(|f| f.url));
+            std::thread::sleep(Duration::from_millis(150));
+            registar_fonte(id, novo.clone());
+            assert_eq!(salto.join().unwrap(), Ok(novo.url));
+        });
+        // A partir do byte 1: sem cópia para a cache.
+        let lidos = ler_tudo(DoGooglevideo::novo(id, fonte, 1, dados.len() as u64 - 1));
+        pagina.join().unwrap();
+        assert!(lidos == dados[1..], "continua no mesmo byte com o URL novo ({} de {})", lidos.len(), dados.len() - 1);
+    }
+
+    #[test]
+    fn um_url_novo_de_outro_ficheiro_nao_se_cola() {
+        let dados = musica(1_500_000);
+        let base = googlevideo(dados.clone(), |url, _| if url == "/velho" { Faz::Estado(403) } else { Faz::OutroFicheiro });
+        let id = "outroFichAb";
+        let fonte = Fonte { do_podcast: false, ..fonte_em(&format!("{base}/novo"), dados.len()) };
+        registar_fonte(id, fonte.clone());
+        let velho = Fonte { url: format!("{base}/velho"), ..fonte };
+        assert!(ler_tudo(DoGooglevideo::novo(id, velho, 1, dados.len() as u64 - 1)).is_empty());
+        assert_eq!(fonte_para_servir(id).err(), Some(403), "e a página fica a saber");
+    }
+
+    /// O que o `<audio>` vê quando não há nada a fazer: a resposta ACABA (curta), e o
+    /// pedido seguinte leva 403. Antes ficava aberta e muda, sem erro nenhum.
+    #[test]
+    fn desistir_fecha_a_resposta_e_o_pedido_seguinte_leva_403() {
+        let dados = musica(900_000);
+        let base = googlevideo(dados.clone(), |_, a| if a > 0 { Faz::Estado(404) } else { Faz::Serve });
+        let id = "desisteAbcd";
+        registar_fonte(id, fonte_em(&format!("{base}/ep.mp3"), dados.len()));
+        let servidor = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let porta = servidor.server_addr().to_ip().unwrap().port();
+        std::thread::spawn(move || {
+            for pedido in servidor.incoming_requests() {
+                let range = pedido.headers().iter().find(|h| h.field.equiv("Range")).map(|h| h.value.as_str().to_string());
+                let resposta = responder(pedido.url(), range.as_deref());
+                let _ = pedido.respond(resposta);
+            }
+        });
+        let cliente = reqwest::blocking::Client::builder().timeout(Duration::from_secs(5)).build().unwrap();
+        let pedir = |range: &str| cliente.get(format!("http://127.0.0.1:{porta}/audio/{id}")).header("Range", range).send().unwrap();
+        let r = pedir("bytes=0-");
+        assert_eq!(r.status().as_u16(), 206);
+        assert_eq!(r.headers()["content-range"], format!("bytes 0-{}/{}", dados.len() - 1, dados.len()).as_str());
+        assert_eq!(r.headers().get("content-length"), None, "não promete bytes que podem não vir");
+        assert_eq!(r.bytes().expect("a resposta acaba").len() as u64, PRIMEIRO_BOCADO);
+        assert_eq!(pedir(&format!("bytes={PRIMEIRO_BOCADO}-")).status().as_u16(), 403);
     }
 
     #[test]

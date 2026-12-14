@@ -37,7 +37,7 @@ assert.ok(doElectron.size > 40, `o preload tem ${doElectron.size} chaves: a leit
 assert.ok(doTauri.length > 5, 'a ponte do Tauri tem de ter chaves');
 // As que só existem no Tauri: o motor só de áudio (decidido a 21/11: não entra no Electron).
 // E o canal das atualizações (22/11): o Electron é sempre `windows`, a página assume-o sem a chave.
-const SO_DO_TAURI = new Set(['pedirAoInnerTube', 'aquecerLigacoes', 'sondarAudio', 'registarAudio', 'adiantarAudio', 'audioNaCache', 'canalDasAtualizacoes',
+const SO_DO_TAURI = new Set(['pedirAoInnerTube', 'aquecerLigacoes', 'sondarAudio', 'registarAudio', 'onAudioRecusado', 'adiantarAudio', 'audioNaCache', 'canalDasAtualizacoes',
   'descarregarAudio', 'cancelarDownloadDeAudio', 'tirarDownloadDeAudio', 'audioNoDisco', 'estadoDoAmbiente', 'ecraAmbiente',
   // O vidro do Windows (1/12): o Electron nunca o teve.
   'estadoDoVidro', 'definirVidro', 'reiniciarParaOVidro', 'papelDoWindows',

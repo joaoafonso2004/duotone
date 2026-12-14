@@ -309,6 +309,8 @@ fn main() {
             webview::configurar(&janela);
             // A barra de tarefas (F5): a subclasse antes do 1.º botão na barra, e a lista de saltos.
             barra::instalar(app.handle(), &janela);
+            // Um URL de áudio recusado a meio avisa a página, que arranja outro (audio.rs).
+            audio::ligar(app.handle());
             // O nome e o ícone do AUMID, sem os quais o Windows não mostra os toasts.
             notificacoes::preparar(app.handle());
             // O relógio das atualizações: 5 s depois de abrir, depois de 15 em 15 min (F9).

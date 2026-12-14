@@ -41,6 +41,7 @@ import { arredondar as arredondarRate } from '../lib/playbackRate';
 import { anotarPrimeiroSom } from '../state/tempoAteAoSom';
 import { primeiraNota } from '../lib/tocarEnquantoDescarrega';
 import { registar as registarEvento } from '../lib/eventos';
+import { MOTIVO_NO_RELATORIO, vigiarOSom, type EstadoDoSom, type PorqueParado } from '../lib/somParado';
 import { tituloDaFaixa } from '../lib/artistName';
 import { posicaoDeArranque } from '../lib/handoff';
 import { deveAgendar, descreverPlano, duracaoDaPassagem, impedimentoDoAutomix, planoDoAutomix, preparacaoDaCurva, type PlanoDoAutomix } from '../lib/automix';
@@ -69,7 +70,8 @@ function ligarOFetch(): void {
   fetchLigado = true;
   // O AutoMix no PC (2/12): o ritmo lê-se do ficheiro que a casca serve.
   definirLeitorDasJanelas(lerJanelasNoPc);
-  // Sem a sonda de 2 bytes: um URL morto dá erro no `<audio>` e a faixa vai pelo IFrame.
+  // Sem a sonda de 2 bytes: um URL morto avisa-o a casca (`onAudioRecusado`), e
+  // arranja-se outro. O `<audio>` sozinho não dava erro nenhum (14/12).
   definirSondaDaCascata(false);
   definirFetchDoYouTube(async (url, init) => {
     const p = ponte();
@@ -232,6 +234,19 @@ let grafo: Grafo | null = null;
 function oGrafo(): Grafo {
   if (grafo) return grafo;
   const ctx = new AudioContext();
+  // O sistema pode suspender a saída a meio (os auscultadores que se desligam, uma
+  // placa que falha): o `<audio>` fica a "tocar" com a posição parada, sem evento
+  // nenhum, e só o play ou outra música a retomavam (14/12). Retoma-se aqui, e o
+  // que sobrar apanha-o a vigia do som parado (`lib/somParado.ts`).
+  let retomadoEm = 0;
+  ctx.addEventListener('statechange', () => {
+    if (ctx.state === 'running' || ctx.state === 'closed' || !usePlayer.getState().isPlaying) return;
+    const agora = performance.now();
+    if (agora - retomadoEm < 1000) return;
+    retomadoEm = agora;
+    registarNaCasca(`motor: a saída de som ficou "${ctx.state}" a tocar, a retomar`);
+    void ctx.resume().catch(() => { /* a vigia insiste */ });
+  });
   const bandas = [105, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 10000];
   const tipos: BiquadFilterType[] = ['lowshelf', 'peaking', 'peaking', 'peaking', 'peaking', 'peaking', 'peaking', 'peaking', 'peaking', 'highshelf'];
   const filtros = bandas.map((f, i) => {
@@ -318,6 +333,14 @@ function faderEm(g: Grafo, v: Voz, valor: number): void {
   v.fader.gain.cancelScheduledValues(t);
   v.fader.gain.setValueAtTime(valor, t);
 }
+
+/**
+ * O `play()` foi rejeitado, e há quem trate disso: uma pausa (ou uma recarga) antes do
+ * primeiro som interrompe-o, e o play seguinte continua daqui; um erro do elemento
+ * chega também pelo `error`, que renova o URL antes de desistir (14/12: o `play()`
+ * chegava primeiro e mandava a música para o IFrame sem tentar).
+ */
+const naoEhDoPlay = (v: Voz, err: unknown): boolean => (err as { name?: string })?.name === 'AbortError' || !!v.audio.error;
 
 /** Cala uma voz e larga o que tinha carregado (a memória e a ligação ao googlevideo). */
 function largarVoz(g: Grafo, v: Voz): void {
@@ -430,6 +453,13 @@ async function caminhoDaFaixa(id: string, t0: number | null, fonte: Track['sourc
 const registados = new Map<string, { tamanho: number; mime: string; formato: 'opus' | 'aac' }>();
 /** Quantas renovações uma faixa tem direito por vez que toca (a 1.ª com identidade nova, a 2.ª a resolver de novo). */
 const RENOVACOES_POR_FAIXA = 2;
+/** As contas de uma faixa: as renovações, a que está a decorrer, e as recargas sem URL novo. */
+type ContaDaFaixa = { vezes: number; recargas: number; renovar: (() => Promise<string | null>) | null; aDecorrer: Promise<boolean> | null };
+/** Um evento (que vai para o servidor) só a partir disto: um soluço fica no relatório. */
+const PARAGEM_PARA_O_SERVIDOR_S = 8;
+/** Já há ligação, ou espera-se por ela. */
+const haverRede = (): Promise<void> => (navigator.onLine ? Promise.resolve()
+  : new Promise((sim) => window.addEventListener('online', () => sim(), { once: true })));
 
 /** A passagem acabou e pediu o `ended`: a fila tem isto para trocar para a preparada. */
 const ESPERA_PELA_ENTREGA_MS = 3000;
@@ -490,8 +520,8 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
   const ultimoProgressoRef = useRef(0);
   /** A 1.ª faixa desta montagem: só ela retoma a posição guardada (a sessão restaurada). */
   const primeiraCargaRef = useRef(true);
-  /** As renovações da faixa que toca (zeram quando muda de faixa: é outro id). */
-  const renovacaoRef = useRef<{ id: string; vezes: number; renovar: (() => Promise<string | null>) | null } | null>(null);
+  /** As contas da faixa que toca e da seguinte (as outras saem ao mudar de faixa). */
+  const contasRef = useRef(new Map<string, ContaDaFaixa>());
   /** A faixa preparada na voz em espera; `pronta` quando já pode soar. */
   const seguinteRef = useRef<Seguinte | null>(null);
   /** Há uma passagem a decorrer (a duração do fade dela, e o plano se for do AutoMix). */
@@ -959,41 +989,139 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     const g = oGrafo();
     const st = usePlayer.getState();
     const daAtiva = (ev: Event) => ev.target === ativa(g).audio;
+    const contaDe = (id: string): ContaDaFaixa => {
+      let c = contasRef.current.get(id);
+      if (!c) contasRef.current.set(id, c = { vezes: 0, recargas: 0, renovar: null, aDecorrer: null });
+      return c;
+    };
     /**
-     * A renovação no 403 (21/11). O googlevideo cortou o URL (a meio, ou já à
-     * partida, agora que não há sonda): a casca responde 403 até haver outro.
-     * Renova-se como no iPhone (`criarRenovacao`: a 1.ª com identidade nova),
-     * regista-se o MESMO ficheiro com o URL novo e retoma-se no mesmo segundo.
-     * Só se isso falhar é que a faixa passa ao IFrame.
+     * Arranja outro URL para o MESMO ficheiro e regista-o na casca (21/11), como no
+     * iPhone (`criarRenovacao`: a 1.ª com identidade nova). Não mexe no `<audio>`: a
+     * casca, que está à espera dele, continua a resposta no mesmo byte (14/12).
      */
-    const renovarOuFalhar = async (v: Voz, codigo: number) => {
-      const id = faixaRef.current.sourceId;
+    const urlNovo = (id: string): Promise<boolean> => {
       const reg = registados.get(id);
-      const r = renovacaoRef.current?.id === id ? renovacaoRef.current : (renovacaoRef.current = { id, vezes: 0, renovar: null });
-      if (!reg || v.id !== id || r.vezes >= RENOVACOES_POR_FAIXA) { aoFalhar(id, `audio error ${codigo}`); return; }
-      r.vezes += 1;
+      const c = contaDe(id);
+      if (c.aDecorrer) return c.aDecorrer;
+      if (!reg || c.vezes >= RENOVACOES_POR_FAIXA) return Promise.resolve(false);
+      c.vezes += 1;
+      c.renovar ??= criarRenovacao(id, 'high', reg.formato);
+      const renovar = c.renovar;
+      c.aDecorrer = (async () => {
+        try {
+          const url = await renovar();
+          if (!url) throw new Error('sem URL do mesmo formato');
+          await ponte().registarAudio(id, url, reg.tamanho, reg.mime);
+          registarNaCasca(`motor: ${id} URL novo (${c.vezes}.ª)`);
+          return true;
+        } catch (err: unknown) {
+          registarNaCasca(`motor: ${id} sem URL novo (${String(err)})`);
+          return false;
+        } finally {
+          c.aDecorrer = null;
+        }
+      })();
+      return c.aDecorrer;
+    };
+    /** A mesma música na mesma voz, carregada de novo, a continuar no mesmo segundo. */
+    const retomarNoMesmoSegundo = async (v: Voz, id: string) => {
       const pos = v.audio.currentTime || 0;
       const tocava = usePlayer.getState().isPlaying;
-      registarNaCasca(`motor: ${id} erro ${codigo} aos ${pos.toFixed(1)} s, a renovar (${r.vezes}.ª)`);
+      aCarregarRef.current = true;
+      // Outro endereço para o `<audio>` (o mesmo `src` não recarregava); a casca ignora o `?`.
+      v.audio.src = `/audio/${id}?v=${Date.now()}`;
+      v.audio.playbackRate = velocidadeDoMotor();
+      (v.audio as any).preservesPitch = tocaUmEpisodio();
+      if (pos > 0) v.audio.addEventListener('loadedmetadata', () => { try { v.audio.currentTime = pos; } catch { /* fica no início */ } }, { once: true });
+      if (tocava) await v.audio.play().catch((err: unknown) => { if (!naoEhDoPlay(v, err)) throw err; });
+      registarNaCasca(`motor: ${id} carregada de novo aos ${pos.toFixed(1)} s`);
+    };
+    /** Este motor não a toca: a posição de agora fica na loja, e o recurso começa daí. */
+    const passarAoRecurso = (id: string, porque: string) => { progresso(true); aoFalhar(id, porque); };
+    /**
+     * O `<audio>` deu erro: a casca desistiu do URL (e responde 403), ou o ficheiro não
+     * se lê. Outro URL e a mesma música no mesmo segundo; só se isso falhar é que passa
+     * ao IFrame. Sem rede espera-se por ela: o IFrame também não tocava.
+     */
+    const renovarOuFalhar = async (v: Voz, codigo: number | string) => {
+      const id = faixaRef.current.sourceId;
+      const continua = () => faixaRef.current.sourceId === id && ativa(g) === v && v.id === id;
+      if (!registados.has(id) || v.id !== id) { passarAoRecurso(id, `audio error ${codigo}`); return; }
+      registarNaCasca(`motor: ${id} erro ${codigo} aos ${(v.audio.currentTime || 0).toFixed(1)} s, a renovar`);
       usePlayer.getState()._setBuffering(true);
-      try {
-        r.renovar ??= criarRenovacao(id, 'high', reg.formato);
-        const url = await r.renovar();
-        if (!url) throw new Error('sem URL do mesmo formato');
-        if (faixaRef.current.sourceId !== id || ativa(g) !== v) return;
-        const caminho = String(await ponte().registarAudio(id, url, reg.tamanho, reg.mime));
-        aCarregarRef.current = true;
-        // Outro endereço para o `<audio>` (o mesmo `src` não recarregava); a casca ignora o `?`.
-        v.audio.src = `${caminho}?v=${Date.now()}`;
-        v.audio.playbackRate = velocidadeDoMotor();
-        (v.audio as any).preservesPitch = false;
-        if (pos > 0) v.audio.addEventListener('loadedmetadata', () => { try { v.audio.currentTime = pos; } catch { /* fica no início */ } }, { once: true });
-        if (tocava) await v.audio.play();
-        registarNaCasca(`motor: ${id} renovado, retoma aos ${pos.toFixed(1)} s`);
-      } catch (err: unknown) {
-        if (faixaRef.current.sourceId === id) aoFalhar(id, `audio error ${codigo}; renovação: ${String(err)}`);
+      await haverRede();
+      if (!continua()) return;
+      const ha = await urlNovo(id);
+      if (!continua()) return;
+      if (!ha) { passarAoRecurso(id, `audio error ${codigo}; sem URL novo`); return; }
+      try { await retomarNoMesmoSegundo(v, id); } catch (err: unknown) {
+        if (continua()) passarAoRecurso(id, `audio error ${codigo}; renovação: ${String(err)}`);
       }
     };
+    /** A casca levou um 4xx e espera por outro URL, com a música a tocar do que já cá está. */
+    const desligarDoRecusado = ponte()?.onAudioRecusado?.((id: string) => {
+      const daVez = () => faixaRef.current.sourceId === id && ativa(g).id === id;
+      const preparada = () => (seguinteRef.current?.sourceId === id ? seguinteRef.current : null);
+      if (!daVez() && !preparada()) return;
+      const aos = (daVez() ? ativa(g).audio.currentTime : 0).toFixed(1);
+      registarNaCasca(`motor: ${id} URL recusado aos ${aos} s, a arranjar outro`);
+      void urlNovo(id).then((ha) => {
+        registarNaFila(`${id}: stream link refused at ${aos}s, ${ha ? 'renewed without stopping' : 'no new link'} (PC)`);
+        if (ha) return;
+        if (daVez()) { passarAoRecurso(id, 'URL recusado, sem outro'); return; }
+        const prep = preparada();
+        if (!prep) return;
+        prep.falhou = true; prep.pronta = false;
+        if (passagemRef.current) abortarPassagem(false);
+        largarVoz(g, emEspera(g));
+      });
+    });
+    /**
+     * A vigia do som parado (14/12, `lib/somParado.ts`): uma amostra por segundo, só
+     * a tocar. As paragens ficam no relatório, e as compridas vão como `faixa_falhou`
+     * (um nome que o servidor guarda de todos, sem SQL novo).
+     */
+    let somParado: EstadoDoSom | null = null;
+    const dizerParagem = (id: string, s: number, porque: PorqueParado, aos: number, fim: string) => {
+      registarNaFila(`${id}: sound stuck ${s}s at ${aos.toFixed(1)}s (${MOTIVO_NO_RELATORIO[porque]}), ${fim} (PC)`);
+      registarNaCasca(`motor: ${id} som parado ${s} s aos ${aos.toFixed(1)} s (${porque}), ${fim}`);
+      if (s >= PARAGEM_PARA_O_SERVIDOR_S && aos > 0.5) registarEvento('faixa_falhou', { tipo: 'parou-a-meio', fase: porque, segundos: s });
+    };
+    const vigia = setInterval(() => {
+      const v = ativa(g);
+      const a = v.audio;
+      const id = faixaRef.current.sourceId;
+      const r = vigiarOSom(somParado, {
+        agora: performance.now(), id, posicaoS: a.currentTime,
+        // Enquanto resolve, a voz não é de ninguém; na entrega, já é da outra.
+        aTocar: usePlayer.getState().isPlaying && v.id === id && !a.ended && !a.error && !entregaRef.current,
+        contextoACorrer: g.ctx.state === 'running', pausado: a.paused, temDados: a.readyState >= 3, semRede: !navigator.onLine,
+      });
+      const parado = r.estado;
+      somParado = parado;
+      if (r.voltou) dizerParagem(id, r.voltou.paradoS, r.voltou.porque, r.voltou.posicaoS, 'back');
+      if (r.acao === 'nada' || !parado) return;
+      const s = Math.round(parado.paradoMs / 1000);
+      registarNaCasca(`motor: ${id} parado há ${s} s aos ${a.currentTime.toFixed(1)} s (${parado.porque}): ${r.acao}`);
+      if (r.acao === 'retomar') {
+        void g.ctx.resume().catch(() => { /* tenta-se outra vez daqui a pouco */ });
+        if (a.paused) a.play().catch(() => { /* idem */ });
+        return;
+      }
+      // A meio de uma passagem a seguinte já soa: acaba-se a passagem.
+      if (passagemRef.current) { terminarPassagem(); return; }
+      if (r.acao === 'empurrar') { try { a.currentTime = a.currentTime; } catch { /* sem metadados */ } a.play().catch(() => { /* idem */ }); return; }
+      if (r.acao === 'url-novo') { void urlNovo(id); return; }
+      const conta = contaDe(id);
+      if (r.acao === 'recarregar' && parado.porque === 'dados') { void renovarOuFalhar(v, 'sem dados'); return; }
+      if (r.acao === 'recarregar' && conta.recargas < 1) {
+        conta.recargas += 1;
+        retomarNoMesmoSegundo(v, id).catch(() => { /* a vigia volta a olhar */ });
+        return;
+      }
+      dizerParagem(id, s, parado.porque, a.currentTime, 'gave up');
+      passarAoRecurso(id, `som parado ${s} s (${parado.porque})`);
+    }, 1000);
     // A pausa e a retoma graduais (8/12, lib/fadeDeEntrada.ts): pelo fader da voz
     // ativa, que é um ganho do grafo (o volume da pessoa fica no `<audio>`). Sem isto
     // numa passagem, que é a curva dela a mandar nos dois faders.
@@ -1137,6 +1265,8 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     ];
     for (const v of g.vozes) for (const [nome, f] of eventos) v.audio.addEventListener(nome, f);
     return () => {
+      clearInterval(vigia);
+      desligarDoRecusado?.();
       for (const v of g.vozes) for (const [nome, f] of eventos) v.audio.removeEventListener(nome, f);
       // O motor sai (o IFrame vai tocar esta faixa, ou a casca desmontou): cala-se.
       if (passagemRef.current) desfazerPassagem();
@@ -1157,6 +1287,8 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     const g = oGrafo();
     const st = usePlayer.getState();
     const id = track.sourceId;
+    // As contas são por vez que toca: ficam só as desta (que a preparação pode ter aberto).
+    for (const outra of [...contasRef.current.keys()]) if (outra !== id) contasRef.current.delete(outra);
 
     // CAMINHO CURTO: a faixa que entra é a preparada (o fim de uma passagem, ou
     // um "seguinte" à mão perto do fim). Trocam-se os papéis, sem carregar nada.
@@ -1254,6 +1386,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       }
     })().catch((err: unknown) => {
       if (cancelado) return;
+      if (voz.id === id && naoEhDoPlay(voz, err)) return;
       // Só para o diagnóstico (registarNaFila): a pessoa não vê isto, a faixa toca pelo IFrame.
       aoFalhar(id, String(err));
     });

@@ -96,7 +96,7 @@ await caso('só a sonda de 2 bytes ao googlevideo vai pelo sondarAudio', () => {
 await caso('o resto do resolvedor vai pelo fetch normal (o HLS falha e a faixa cai no IFrame)', () => {
   const adaptador = MOTOR.slice(MOTOR.indexOf('definirFetchDoYouTube(async'), MOTOR.indexOf('\n  });', MOTOR.indexOf('definirFetchDoYouTube(async')));
   assert.match(adaptador, /return fetch\(url, init\);\s*$/, 'a última saída é o fetch de sempre');
-  assert.match(MOTOR, /definirSondaDaCascata\(false\)/, 'sem a sonda na cascata (o <audio> dá erro sozinho)');
+  assert.match(MOTOR, /definirSondaDaCascata\(false\)/, 'sem a sonda na cascata (um URL morto avisa-o a casca)');
 });
 
 await caso('o motor só liga numa casca com registarAudio, e o duotone:motor = iframe desliga-o', () => {

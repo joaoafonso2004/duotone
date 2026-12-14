@@ -303,7 +303,10 @@ caso('a voz de um episódio fica no tom dela a qualquer velocidade, nas duas (13
   assert.match(ios, /m\.preservesPitch = eEpisodio;/);
   assert.match(ios, /definirTomDaVelocidade\(eEpisodio\);/);
   const pc = ler('src/desktop/motorDeAudio.web.tsx');
-  assert.equal(pc.split('tocaUmEpisodio()').length - 1, 3);
+  // Todos os sítios que mexem no tom (a recarga da vigia é o quarto, 14/12).
+  const doTom = pc.split('\n').filter((l) => /preservesPitch = (?!false)/.test(l));
+  assert.equal(doTom.length, 4);
+  for (const l of doTom) assert.match(l, /tocaUmEpisodio\(\)/);
 });
 caso('o SQL tem marca, RLS nas duas tabelas, e a app instala os podcasts no arranque', () => {
   const sql = ler('supabase/podcasts.sql');

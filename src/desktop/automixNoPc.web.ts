@@ -93,6 +93,10 @@ export const lerJanelasNoPc: LeitorDasJanelas = async (_id, uri) => {
   const resposta = await fetch(uri);
   if (!resposta.ok) throw new Error(`audio ${resposta.status}`);
   const bytes = await resposta.arrayBuffer();
+  // Uma resposta que a casca teve de acabar a meio (a rede, um URL morto) vem curta e
+  // sem erro (14/12): o fim dela não é o fim da música.
+  const devia = Number(resposta.headers?.get('X-Duotone-Total') ?? 0);
+  if (devia > 0 && bytes.byteLength !== devia) throw new Error(`audio cut short (${bytes.byteLength} of ${devia} bytes)`);
   const audio = await new OfflineAudioContext(1, 1, TAXA_DA_ANALISE).decodeAudioData(bytes);
   const taxa = audio.sampleRate;
   const total = audio.length;
