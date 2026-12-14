@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { idDaConta } from '../lib/idDaConta';
 import {
   addSearchHistoryEntry as addLocal,
   clearSearchHistory as clearLocal,
@@ -40,8 +41,8 @@ export async function addSearchHistoryEntry(query: string): Promise<string[]> {
   addLocal(q).catch(() => {});
 
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    // Sem ir ao Auth (14/12): cada pesquisa era um pedido a mais, e duas linhas de log.
+    const uid = await idDaConta();
     if (uid) {
       await supabase
         .from('search_history')
@@ -59,8 +60,8 @@ export async function addSearchHistoryEntry(query: string): Promise<string[]> {
 export async function clearSearchHistory(): Promise<void> {
   clearLocal().catch(() => {});
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    // Sem ir ao Auth (14/12): cada pesquisa era um pedido a mais, e duas linhas de log.
+    const uid = await idDaConta();
     if (uid) await supabase.from('search_history').delete().eq('user_id', uid);
   } catch {
     // ignorar
