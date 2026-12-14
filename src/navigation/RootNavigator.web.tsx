@@ -876,7 +876,7 @@ function DesktopShell() {
     // Um álbum do YouTube Music numa página (1/12): `key` para um álbum novo não herdar as músicas do anterior.
     case 'album': page = <AlbumPage key={route.id} album={route} back={back} navigate={navigate} {...common} />; break;
     // Os podcasts (9/12, paginas/PodcastPages.web.tsx): `key` para um podcast novo não herdar o estado do anterior.
-    case 'podcast': page = <PodcastPage key={route.id} podcast={route} back={back} />; break;
+    case 'podcast': page = <PodcastPage key={route.id} podcast={route} back={back} more={more} notify={notify} />; break;
     case 'podcasts': page = <PodcastsPage navigate={navigate} />; break;
     case 'stats': page = <StatsPage key={route.userId} back={back} play={play} userId={route.userId} />; break;
     case 'retrospetiva': page = <RetrospetivaPage key={`${route.userId}:${route.ano}`} back={back} play={play} userId={route.userId} ano={route.ano} />; break;

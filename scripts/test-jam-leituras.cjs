@@ -8,7 +8,7 @@ const mocks = {
   './player': { registarOuvirJuntos: () => {}, usePlayer: {} },
   zustand: { create: createStore }, 'react-native': { AppState: {} },
   '../api/ouvirJuntos': { lerSessao: () => new Promise(r => { entregar = r; }), lerFila: async () => [] },
-  '../lib/relogioPartilhado': {}, '../lib/sincronizacao': {}, '../lib/appVisibility': {},
+  '../lib/relogioPartilhado': {}, '../lib/sincronizacao': {}, '../lib/appVisibility': {}, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
   '../lib/supabase': {}, '../api/descoberta': {}, '../lib/artistName': {},
   '../api/radio': {}, '../lib/radio': {},
   '../lib/deviceIdentity': { getDeviceId: async () => 'pc' },

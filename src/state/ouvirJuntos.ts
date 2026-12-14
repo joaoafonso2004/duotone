@@ -11,6 +11,7 @@ import {
 import { agoraNoServidor, type Estimativa } from '../lib/relogioPartilhado';
 import { posicaoDaSessao } from '../lib/sincronizacao';
 import { appEstaVisivel } from '../lib/appVisibility';
+import { avisarInfo } from '../lib/avisoDeRemocao';
 import { supabase } from '../lib/supabase';
 import { candidatasParaDescoberta } from '../api/descoberta';
 import { chaveDeArtista, displayArtist } from '../lib/artistName';
@@ -610,6 +611,8 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
   sugerir: async (track, aSeguir = false) => {
     const s = get().sessao;
     if (!s) return;
+    // Um episódio só este aparelho o conhece: os outros da sala não o tocavam.
+    if (track.source === 'podcast') { avisarInfo("Podcasts can't play in a Jam."); return; }
     await juntarAFila(s.id, track, aSeguir);
     if (get().sessao?.id !== s.id) return;
     await get().actualizar();

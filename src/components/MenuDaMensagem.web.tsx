@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { checkIsSaved, removeFromLibrary, saveToLibrary } from '../api/library';
 import type { SharedItem } from '../api/social';
+import { copiarTexto } from '../desktop/copiarTexto.web';
 import { EscolherPlaylist } from '../desktop/EscolherPlaylist.web';
 import { MenuDeContexto, pontoDoEvento, type PontoNoEcra } from '../desktop/MenuDeContexto.web';
 import { criarEPor, porNaPlaylist } from '../desktop/porNaPlaylist.web';
@@ -17,20 +18,6 @@ import type { AbrirMenuDaMensagem, OpcoesDoMenuDaMensagem } from './MenuDaMensag
 
 import { fraseDaOrbita } from '../lib/orbita';
 const avisar = (texto: string) => { avisarFeito(texto); };
-
-/** Copiar para a área de transferência; sem autorização para ela (a janela sem foco), pelo caminho antigo. */
-async function copiar(texto: string): Promise<void> {
-  try { await navigator.clipboard.writeText(texto); return; } catch { /* abaixo */ }
-  const area = document.createElement('textarea');
-  area.value = texto;
-  area.style.position = 'fixed';
-  area.style.opacity = '0';
-  document.body.appendChild(area);
-  area.select();
-  const ok = document.execCommand('copy');
-  area.remove();
-  if (!ok) throw new Error('copy');
-}
 
 /**
  * O botão direito numa mensagem do chat no PC (24/10, `lib/menuDaMensagem.ts`):
@@ -66,7 +53,7 @@ function MenuDaMensagem({ m, rato, podeResponder, opcoes, aoFechar }: {
     try {
       if (id === 'responder') opcoes.aoResponder(m);
       else if (id === 'copiar') {
-        try { await copiar(texto); } catch { avisarErro("Couldn't copy the text."); return; }
+        try { await copiarTexto(texto); } catch { avisarErro("Couldn't copy the text."); return; }
         avisarFeito('Copied.');
       }
       else if (!faixa) return;

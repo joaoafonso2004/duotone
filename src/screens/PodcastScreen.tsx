@@ -2,22 +2,24 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '../components/EmptyState';
+import { Ficha } from '../components/FichasDaHome';
 import { LinhaDoEpisodio } from '../components/LinhaDoEpisodio';
 import { useVoltarDaPagina } from '../components/PaginaDoQuadrado';
 import { PlayDeMetal } from '../components/PlayDeMetal';
 import { SkeletonDeFaixas } from '../components/Skeleton';
+import { TrackActionsSheet } from '../components/TrackActionsSheet';
+import { UltimoEpisodio } from '../components/UltimoEpisodio';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
-import { usePodcast } from '../hooks/usePodcast';
-import { avisarErro } from '../lib/avisoDeRemocao';
+import { seguirOPodcast, useListaDeEpisodios, usePodcast } from '../hooks/usePodcast';
 import { hapticSelection } from '../lib/haptics';
-import { mensagemDeErro } from '../lib/mensagemDeErro';
-import type { Episodio } from '../lib/podcasts';
+import { FILTROS_DOS_EPISODIOS, ligacaoDoPodcast } from '../lib/listaDeEpisodios';
+import { faixaDoEpisodio, type Episodio } from '../lib/podcasts';
 import type { RootStackParamList } from '../navigation/RootNavigator';
-import { alternarSeguir, tocarEpisodio } from '../state/podcasts';
+import { tocarEpisodio } from '../state/podcasts';
 import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
 import { colors, radii, spacing, type } from '../theme';
@@ -26,10 +28,11 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Podcast'>;
 export type ParametrosDoPodcast = { id: string; titulo: string; autor?: string | null; capa?: string | null; feed: string };
 
 /**
- * Um podcast numa página do iPhone (9/12, a A de `docs/feedback-9-12-maquete.html`,
- * escolhida pelo João): a capa, o título e quem o faz; o Follow (que o põe na
- * Library) e o play do episódio mais recente; e os episódios, cada um com a data,
- * a duração e onde ficou. Os dados são os do PC (`state/podcasts.ts`).
+ * Um podcast numa página do iPhone (9/12; desde 13/12 a A de
+ * `docs/podcasts-maquete.html`, escolhida pelo João): a capa, o título e quem o faz; o
+ * Follow (que o põe na Library), a ligação e o play do episódio mais recente; esse
+ * episódio em destaque; e os outros em linhas com a imagem e onde ficaram, que se
+ * filtram. Os dados são os do PC (`state/podcasts.ts`).
  */
 export function PodcastScreen({ route }: Props) {
   const p = route.params;
@@ -42,11 +45,22 @@ export function PodcastScreen({ route }: Props) {
   const nome = titulo || p.titulo;
   const cabeca = useMemo(() => ({ id: p.id, titulo: nome, capa: p.capa ?? null }), [p.id, nome, p.capa]);
   const cor = useCorDoAmbiente(p.capa ?? null);
-  const lado = Math.min(220, Math.round(width * 0.5));
+  const lado = Math.min(170, Math.round(width * 0.385));
+  const { filtro, setFiltro, lista, aFiltrar } = useListaDeEpisodios(episodios);
+  // O último já está no cartão de cima: só volta às linhas com um filtro.
+  const linhas = useMemo(() => (aFiltrar ? lista : lista.slice(1)), [lista, aFiltrar]);
+  const [comMenu, setComMenu] = useState<Episodio | null>(null);
+  const abrirMenu = useCallback((e: Episodio) => setComMenu(e), []);
+  const faixaDoMenu = useMemo(() => (comMenu ? faixaDoEpisodio(comMenu, cabeca) : null), [comMenu, cabeca]);
+  const ligacao = ligacaoDoPodcast(p.id);
 
   const seguir = () => {
     hapticSelection();
-    void alternarSeguir({ ...podcast, titulo: nome }).catch((e) => avisarErro(mensagemDeErro(e, "Couldn't update your podcasts.")));
+    seguirOPodcast({ ...podcast, titulo: nome });
+  };
+  const partilhar = () => {
+    hapticSelection();
+    void Share.share({ message: nome, url: ligacao! }).catch(() => {});
   };
   const tocarUltimo = () => {
     if (!episodios?.[0]) return;
@@ -75,16 +89,30 @@ export function PodcastScreen({ route }: Props) {
       </View>
       <Text numberOfLines={2} style={s.titulo}
         onLayout={(e) => setFimDoTitulo(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>{nome}</Text>
-      {p.autor ? <Text numberOfLines={1} style={[type.caption, s.meta]}>{p.autor}</Text> : null}
+      <Text numberOfLines={1} style={[type.caption, s.meta]}>
+        {[p.autor, episodios ? `${episodios.length} ${episodios.length === 1 ? 'episode' : 'episodes'}` : null].filter(Boolean).join(' · ') || ' '}
+      </Text>
       <View style={s.accoes}>
         <Pressable onPress={seguir} hitSlop={8} accessibilityRole="button" accessibilityState={{ selected: seguido }}
           style={({ pressed }) => [s.seguir, seguido && { borderColor: theme.color }, pressed && { opacity: 0.7 }]}>
           <Text style={[s.seguirTexto, seguido && { color: theme.color }]}>{seguido ? 'Following' : 'Follow'}</Text>
         </Pressable>
+        {ligacao ? <Pressable onPress={partilhar} hitSlop={8} accessibilityRole="button" accessibilityLabel="Share podcast"
+          style={({ pressed }) => [s.partilhar, pressed && { opacity: 0.6 }]}>
+          <Ionicons name="share-outline" size={22} color={colors.textSecondary} />
+        </Pressable> : null}
         <View style={{ flex: 1 }} />
         <PlayDeMetal lado={56} label={`Play the latest episode of ${nome}`} onPress={tocarUltimo}
           desligado={!episodios?.length} ocupado={aCarregar} />
       </View>
+      {episodios?.length ? <>
+        <View style={s.ultimo}>
+          <UltimoEpisodio episodio={episodios[0]} podcast={cabeca} novo={eNovo(episodios[0])} cor={theme.color} aoMenu={abrirMenu} />
+        </View>
+        <View style={s.fichas} accessibilityRole="tablist">
+          {FILTROS_DOS_EPISODIOS.map((f) => <Ficha key={f.id} rotulo={f.rotulo} on={filtro === f.id} aoTocar={() => setFiltro(f.id)} />)}
+        </View>
+      </> : null}
     </View>
   );
 
@@ -92,7 +120,7 @@ export function PodcastScreen({ route }: Props) {
     <View style={s.pagina}>
       {cor ? <LinearGradient colors={[cor, colors.bg]} locations={[0, 0.55]} style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} pointerEvents="none" /> : null}
       <Animated.FlatList<Episodio>
-        data={episodios ?? []}
+        data={linhas}
         keyExtractor={(e) => e.id}
         ListHeaderComponent={cabecalho}
         onScroll={aoRolar}
@@ -100,9 +128,10 @@ export function PodcastScreen({ route }: Props) {
         initialNumToRender={8}
         ListEmptyComponent={aCarregar ? <SkeletonDeFaixas linhas={6} />
           : falhou ? <EmptyState icon="alert-circle-outline" title="Podcast unavailable" subtitle={falhou} acoes={[{ rotulo: 'Try again', aoTocar: tentar }]} />
-          : <EmptyState icon="mic-outline" title="No episodes yet" subtitle="This podcast hasn't published anything you can play." />}
+          : !episodios?.length ? <EmptyState icon="mic-outline" title="No episodes yet" subtitle="This podcast hasn't published anything you can play." />
+          : aFiltrar ? <Text style={s.nenhum}>No episodes match.</Text> : null}
         contentContainerStyle={{ paddingBottom: insets.bottom + 140 }}
-        renderItem={({ item }) => <LinhaDoEpisodio episodio={item} podcast={cabeca} novo={eNovo(item)} cor={theme.color} />}
+        renderItem={({ item }) => <LinhaDoEpisodio episodio={item} podcast={cabeca} novo={eNovo(item)} cor={theme.color} aoMenu={abrirMenu} />}
       />
       <Animated.View pointerEvents="none" style={[s.barra, { height: alturaDaBarra, opacity: barraAparece }]}>
         <View style={[s.fundoDaBarra, { height: alturaDoEcra }]}>
@@ -115,6 +144,7 @@ export function PodcastScreen({ route }: Props) {
         style={[s.voltar, { top: insets.top + 8 }]}>
         <Ionicons name="chevron-back" size={22} color={colors.text} />
       </Pressable>
+      <TrackActionsSheet visible={!!comMenu} track={faixaDoMenu} origem={{ tipo: 'podcast', nome, id: p.id }} onClose={() => setComMenu(null)} />
     </View>
   );
 }
@@ -128,6 +158,11 @@ const s = StyleSheet.create({
   titulo: { ...type.title, textAlign: 'center', marginTop: spacing.md },
   meta: { textAlign: 'center' },
   accoes: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', marginTop: spacing.sm },
+  partilhar: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', marginLeft: spacing.sm },
+  // O cartão e os filtros chegam mais perto da borda do que o cabeçalho.
+  ultimo: { alignSelf: 'stretch', marginHorizontal: -spacing.sm, marginTop: spacing.sm },
+  fichas: { alignSelf: 'stretch', flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  nenhum: { ...type.body, color: colors.textSecondary, paddingHorizontal: spacing.xl, paddingVertical: spacing.xl },
   seguir: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 5 },
   seguirTexto: { fontSize: 14, fontWeight: '700', color: colors.text },
   barra: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },

@@ -103,6 +103,7 @@ export const MOTIVOS = {
   filaDoJam: 'The Jam queue is shared · change it in the Jam',
   filaMudou: 'The queue changed',
   radioNaJam: 'The Jam has its own Radio · change it in the Jam',
+  podcastNaJam: "Podcasts can't play in a Jam",
 } as const;
 
 /**
@@ -221,7 +222,7 @@ function aplicaSe(id: IdDaAcao, c: ContextoDoMenu): boolean {
 
 function descrever(id: IdDaAcao, c: ContextoDoMenu): AcaoDoMenu {
   const semRede = c.semRede ? MOTIVOS.semRede : null;
-  const tocar = c.semRede && !c.tocaSemRede
+  const tocar = c.episodio && c.emJam ? MOTIVOS.podcastNaJam : c.semRede && !c.tocaSemRede
     ? (c.plataforma === 'ios' || c.podeDescarregar ? MOTIVOS.naoDescarregada : MOTIVOS.semRede)
     : null;
   const acao = (rotulo: string, icone: IconeDoMenu, indisponivel: string | null, destrutiva = false): AcaoDoMenu =>

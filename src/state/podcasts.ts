@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
-import { lerFeedDoPodcast } from '../api/podcasts';
+import { lerFeedDoPodcast, lerImagensDoPodcast } from '../api/podcasts';
+import { comImagens, daQualquerTamanho, imagensAPedir } from '../lib/listaDeEpisodios';
 import { supabase } from '../lib/supabase';
 import {
   estadoDoEpisodio, faixaDoEpisodio, FIM_DO_EPISODIO_S, posicaoDoSalto, quantosNovos, velocidadeSeguinte,
@@ -44,7 +45,8 @@ export type PosicaoDoEpisodio = {
   atualizadoEm: number;
 };
 
-export type FeedGuardado = FeedLido & { lidoEm: number; feed: string };
+/** `imagensEm`: quando se pediram as imagens pequenas dos episódios (13/12). */
+export type FeedGuardado = FeedLido & { lidoEm: number; feed: string; imagensEm?: number | null };
 
 export type Estado = {
   seguidos: PodcastSeguido[];
@@ -191,7 +193,13 @@ export async function episodiosDoPodcast(p: Pick<Podcast, 'id' | 'feed'>, idadeM
   if (guardado && Date.now() - guardado.lidoEm < idadeMaxima) return guardado;
   try {
     const lido = await lerFeedDoPodcast(p);
-    const feed: FeedGuardado = { ...lido, lidoEm: Date.now(), feed: p.feed };
+    // As imagens pequenas que já se conheciam (o feed traz as de 3000 px).
+    const pequenas = Object.fromEntries((guardado?.episodios ?? []).filter((e) => daQualquerTamanho(e.capa)).map((e) => [e.id, e.capa!]));
+    // Do disco só vêm as dos primeiros: com mais episódios do que esses, pedem-se outra vez.
+    const doDisco = guardado?.episodios.length === EPISODIOS_NO_DISCO && lido.episodios.length > EPISODIOS_NO_DISCO;
+    const feed: FeedGuardado = {
+      ...lido, episodios: comImagens(lido.episodios, pequenas), lidoEm: Date.now(), feed: p.feed, imagensEm: doDisco ? null : guardado?.imagensEm ?? null,
+    };
     usePodcasts.setState((s) => ({ feeds: { ...s.feeds, [p.id]: feed } }));
     gravarDepois();
     return feed;
@@ -199,6 +207,24 @@ export async function episodiosDoPodcast(p: Pick<Podcast, 'id' | 'feed'>, idadeM
     if (guardado) return guardado;
     throw e;
   }
+}
+
+/**
+ * As imagens pequenas dos episódios, para a página (13/12): um pedido à lista de
+ * podcasts na primeira vez, e outro, curto, quando sai um episódio. Uma falha não se
+ * diz: as linhas ficam com a capa do podcast.
+ */
+export async function imagensDosEpisodios(p: Pick<Podcast, 'id' | 'feed'>): Promise<void> {
+  const antes = usePodcasts.getState().feeds[p.id];
+  const quantas = antes ? imagensAPedir(antes.episodios, antes.imagensEm) : 0;
+  if (!quantas) return;
+  const imagens = await lerImagensDoPodcast(p, quantas).catch(() => null);
+  if (!imagens) return;
+  usePodcasts.setState((s) => {
+    const f = s.feeds[p.id];
+    return f ? { feeds: { ...s.feeds, [p.id]: { ...f, episodios: comImagens(f.episodios, imagens), imagensEm: Date.now() } } } : {};
+  });
+  gravarDepois();
 }
 
 /** Os seguidos com o feed mais velho do que um dia, um de cada vez (a Library). */
@@ -422,18 +448,73 @@ function anotarPosicao(f: Track, positionMs: number, durationMs: number, enviar:
   if (enviar || acabado !== p.acabado || Date.now() - enviadoEm >= POSICAO_NO_SERVIDOR_MS) enviarPosicao(f.sourceId);
 }
 
+/** De onde retoma um episódio a meio: 2 s antes de onde ficou. Por ouvir ou já ouvido, do início. */
+function retomaDaPosicao(id: string): number | null {
+  const p = usePodcasts.getState().posicoes[id];
+  return p && estadoDoEpisodio(p.posicaoS, p.duracaoS, p.acabado).tipo === 'a-meio' ? Math.max(0, p.posicaoS - 2) : null;
+}
+
+/**
+ * Os episódios postos na fila (13/12) ficam registados como os que se tocam na página:
+ * guardam onde ficaram, e depois de fechar a app ainda se sabe onde está o mp3.
+ */
+function registarOsDaFila(fila: readonly Track[]): void {
+  const { posicoes } = usePodcasts.getState();
+  const novos: Estado['posicoes'] = {};
+  for (const t of fila) {
+    if (t.source !== 'podcast' || posicoes[t.sourceId] || novos[t.sourceId]) continue;
+    const e = episodioConhecido(t.sourceId);
+    if (!e) continue;
+    novos[t.sourceId] = {
+      episodioId: t.sourceId, podcastId: e.podcastId, podcastTitulo: t.artist ?? '', titulo: t.title, url: e.url, capa: t.artworkUrl,
+      publicado: sobreOEpisodio(t.sourceId).publicado, duracaoS: t.durationSeconds ?? null, posicaoS: 0, acabado: false, atualizadoEm: Date.now(),
+    };
+  }
+  if (!Object.keys(novos).length) return;
+  usePodcasts.setState({ posicoes: { ...posicoes, ...novos } });
+  gravarDepois();
+}
+
+/** A vez de um episódio que estava na fila: retoma onde ficou, e um já ouvido recomeça. */
+function entrarPelaFila(t: Track): void {
+  const s = usePodcasts.getState();
+  const p = s.posicoes[t.sourceId];
+  if (!p) return;
+  const retoma = retomaDaPosicao(t.sourceId);
+  if (retoma !== null) { retomaDe.set(t.sourceId, retoma); return; }
+  retomaDe.delete(t.sourceId);
+  if (p.posicaoS || p.acabado) usePodcasts.setState({ posicoes: { ...s.posicoes, [t.sourceId]: { ...p, posicaoS: 0, acabado: false } } });
+}
+
+/**
+ * O episódio que já se ouviu desde que está no leitor (14/12). Até o som arrancar o leitor
+ * diz 0: trocar antes disso (ou com um restaurado ao abrir a app, parado) gravava esse 0
+ * por cima de onde o episódio ia.
+ */
+let ouviuSe: string | null = null;
+
 function vigiarOLeitor(): void {
   usePlayer.subscribe((s, antes) => {
+    if (s.queue !== antes.queue) registarOsDaFila(s.queue);
     const era = antes.current;
+    const trocou = era?.sourceId !== s.current?.sourceId;
     // Trocou de faixa: a anterior, se era um episódio, fica onde ficou.
-    if (era?.source === 'podcast' && era.sourceId !== s.current?.sourceId) {
-      anotarPosicao(era, antes.positionMs, antes.durationMs, true);
+    if (era?.source === 'podcast' && trocou) {
+      if (ouviuSe === era.sourceId) anotarPosicao(era, antes.positionMs, antes.durationMs, true);
+      retomaDe.delete(era.sourceId);
     }
+    // Outra faixa, ou a mesma pedida outra vez (o "Try again"): volta a esperar pelo som.
+    if (s.current !== antes.current || (s.positionMs === 0 && antes.positionMs > 0 && !s.playbackConfirmed)) ouviuSe = null;
+    // Um restaurado ao abrir a app vem parado, e fica como estava.
+    if (trocou && s.current?.source === 'podcast' && s.isPlaying) entrarPelaFila(s.current);
     const c = s.current;
-    if (c?.source !== 'podcast' || !s.playbackConfirmed) return;
-    // Pausar envia já; a tocar, de 5 em 5 s no aparelho e de minuto a minuto no servidor.
+    if (c?.source !== 'podcast') return;
+    if (s.playbackConfirmed) ouviuSe = c.sourceId;
+    if (ouviuSe !== c.sourceId) return;
+    // Pausar envia já (a pausa apaga o `playbackConfirmed` no mesmo passo); a tocar, de
+    // 5 em 5 s no aparelho e de minuto a minuto no servidor.
     const pausou = antes.isPlaying && !s.isPlaying;
-    if (pausou || Math.floor(s.positionMs / 5000) !== ultimaGuardada) {
+    if (pausou || (s.playbackConfirmed && Math.floor(s.positionMs / 5000) !== ultimaGuardada)) {
       ultimaGuardada = Math.floor(s.positionMs / 5000);
       anotarPosicao(c, s.positionMs, s.durationMs, pausou);
     }
@@ -442,7 +523,7 @@ function vigiarOLeitor(): void {
   AppState.addEventListener('change', (estado) => {
     if (estado !== 'background') return;
     const s = usePlayer.getState();
-    if (s.current?.source === 'podcast') anotarPosicao(s.current, s.positionMs, s.durationMs, true);
+    if (s.current?.source === 'podcast' && ouviuSe === s.current.sourceId) anotarPosicao(s.current, s.positionMs, s.durationMs, true);
     void gravarJa();
   });
 }
@@ -453,7 +534,8 @@ function vigiarOLeitor(): void {
 export function instalarPodcasts(): Promise<void> {
   lido ??= (async () => {
     registarCorteDoEpisodio((f) => {
-      const s = retomaDe.get(f.sourceId);
+      // O que toca começa onde se fixou; um que ainda está na fila, onde ficou.
+      const s = retomaDe.get(f.sourceId) ?? (usePlayer.getState().current?.sourceId === f.sourceId ? null : retomaDaPosicao(f.sourceId));
       return s ? { inicioS: s, fimS: null } : null;
     });
     registarTocarEpisodio(tocarAFaixaDoEpisodio);

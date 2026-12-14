@@ -36,7 +36,7 @@ const { useOuvirJuntos: loja } = carregar('src/state/ouvirJuntos.ts', {
   './player': { registarOuvirJuntos: noop, usePlayer: { getState: () => ({ positionMs: 12345, upcomingQueue: () => [] }) },
     memoriaDoRadio: async () => ({ dono: 'host', jaDescobertas: new Set(), ouvidas: new Map() }), lembrarSugestoesDoRadio: async () => {} },
   zustand: { create: createStore }, 'react-native': { AppState: {} }, '../api/ouvirJuntos': api,
-  '../lib/relogioPartilhado': {}, '../lib/sincronizacao': {}, '../lib/appVisibility': {}, '../lib/supabase': {},
+  '../lib/relogioPartilhado': {}, '../lib/sincronizacao': {}, '../lib/appVisibility': {}, '../lib/avisoDeRemocao': { avisarInfo: () => {} }, '../lib/supabase': {},
   '../lib/deviceIdentity': { getDeviceId: async () => 'pc' },
   '../api/descoberta': { candidatasParaDescoberta: async () => [faixa('descoberta')] },
   '../lib/artistName': { chaveDeArtista: s => s.toLowerCase(), displayArtist: t => t.artist },

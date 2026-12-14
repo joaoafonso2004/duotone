@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { lerImagensDosEpisodios, MAXIMO_DE_IMAGENS, urlDasImagens } from '../lib/listaDeEpisodios';
 import { lerFeedSemPrender, lerPesquisaDePodcasts, urlDaPesquisaDePodcasts, type FeedLido, type Podcast } from '../lib/podcasts';
 
 /**
@@ -68,6 +69,16 @@ export async function lerFeedDoPodcast(podcast: Pick<Podcast, 'id' | 'feed'>, si
     ? String(await p.lerFeedDoPodcast(podcast.id))
     : await corpoComPrazo(await comPrazo(paraHttps(podcast.feed), 25_000, sinal), 45_000);
   return lerFeedSemPrender(xml, podcast);
+}
+
+/**
+ * As imagens pequenas dos episódios, pelo id de cada um (13/12). A lista deixa ler a
+ * resposta de qualquer página (`Access-Control-Allow-Origin: *`), por isso no PC vai
+ * direto, sem a casca. Um pedido por podcast, e só com imagens em falta (`imagensAPedir`).
+ */
+export async function lerImagensDoPodcast(podcast: Pick<Podcast, 'id' | 'feed'>, quantas = MAXIMO_DE_IMAGENS): Promise<Record<string, string>> {
+  const r = await comPrazo(urlDasImagens(podcast.id, quantas), 12_000);
+  return lerImagensDosEpisodios(await r.json(), podcast.feed);
 }
 
 /** No PC: o mp3 de um episódio registado na casca; devolve o caminho para o `<audio>`. */

@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { procurarPodcasts } from '../api/podcasts';
-import { estadoDoEpisodio, type Episodio, type EstadoDoEpisodio, type Podcast } from '../lib/podcasts';
+import { marcarConteudo } from '../i18n/conteudo';
+import { estadoDoEpisodio, resumoDoEpisodio, type Episodio, type EstadoDoEpisodio, type Podcast } from '../lib/podcasts';
+import { filtrarEpisodios, mesesDaLista, type FiltroDosEpisodios } from '../lib/listaDeEpisodios';
+import { avisarErro } from '../lib/avisoDeRemocao';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
-import { episodiosDoPodcast, marcarVisto, usePodcasts } from '../state/podcasts';
+import { alternarSeguir, episodiosDoPodcast, imagensDosEpisodios, marcarVisto, tocarEpisodio, usePodcasts } from '../state/podcasts';
 import { usePlayer } from '../state/player';
 
 /**
@@ -25,6 +28,8 @@ export function usePodcast(p: Pick<Podcast, 'id' | 'feed'>) {
     setFalhou('');
     episodiosDoPodcast(p).then(() => {
       if (vivo) marcarVisto(p.id);
+      // As imagens pequenas chegam depois, sem fazer esperar pelos episódios.
+      void imagensDosEpisodios(p);
     }).catch((e) => {
       if (vivo) setFalhou(mensagemDeErro(e, "Couldn't load this podcast."));
     }).finally(() => { if (vivo) setACarregar(false); });
@@ -42,6 +47,42 @@ export function usePodcast(p: Pick<Podcast, 'id' | 'feed'>) {
     tentar: () => setTentativa((n) => n + 1),
     eNovo,
   };
+}
+
+/** Seguir ou deixar de seguir: muda no toque, e uma falha volta atrás com o aviso. */
+export function seguirOPodcast(p: Podcast): void {
+  void alternarSeguir(p).catch((e) => avisarErro(mensagemDeErro(e, "Couldn't update your podcasts.")));
+}
+
+const NENHUM: Episodio[] = [];
+
+/**
+ * A lista da página (13/12): o filtro, a pesquisa e o mês por cima de cada episódio.
+ * A posição do que toca muda de 5 em 5 s: só se volta a desenhar quando muda QUEM está
+ * na lista (a chave), e não a cada mudança.
+ */
+export function useListaDeEpisodios(episodios: Episodio[] | null) {
+  const [filtro, setFiltro] = useState<FiltroDosEpisodios>('todos');
+  const [termo, setTermo] = useState('');
+  const procurado = useDeferredValue(termo);
+  const todos = episodios ?? NENHUM;
+  // Os títulos e os resumos vêm dos dados: em francês ficam como estão ("Play It Loud").
+  useMemo(() => todos.forEach((e) => { marcarConteudo(e.titulo); marcarConteudo(resumoDoEpisodio(e.descricao)); }), [todos]);
+  const chave = usePodcasts((s) => (filtro === 'todos' ? '' : filtrarEpisodios(todos, filtro, '', s.posicoes).map((e) => e.id).join()));
+  const lista = useMemo(
+    () => filtrarEpisodios(todos, filtro, procurado, usePodcasts.getState().posicoes),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todos, filtro, procurado, chave],
+  );
+  const meses = useMemo(() => mesesDaLista(lista), [lista]);
+  return { filtro, setFiltro, termo, setTermo, lista, meses, aFiltrar: filtro !== 'todos' || !!procurado.trim() };
+}
+
+/** O play de um episódio: põe em pausa o que já toca, e retoma os outros onde ficaram. */
+export function tocarOuPausar(e: Episodio, p: Pick<Podcast, 'id' | 'titulo' | 'capa'>): void {
+  const c = usePlayer.getState().current;
+  if (c?.source === 'podcast' && c.sourceId === e.id) void usePlayer.getState().togglePlay();
+  else void tocarEpisodio(e, p);
 }
 
 /** Onde ficou um episódio, e se é o que está a tocar (para o botão virar pausa). */

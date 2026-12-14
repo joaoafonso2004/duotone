@@ -49,7 +49,7 @@ const mocks = {
     relogioActualizado: async () => null, continuoNaSessao: async () => {},
     sessaoDaLinha: (r) => r, membroDaLinha: (r) => r, itemDaLinha: (r) => r,
   },
-  '../lib/relogioPartilhado': {}, '../lib/sincronizacao': {}, '../lib/appVisibility': { appEstaVisivel: () => true },
+  '../lib/relogioPartilhado': {}, '../lib/sincronizacao': {}, '../lib/appVisibility': { appEstaVisivel: () => true }, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
   '../lib/supabase': { supabase: { channel: () => {
     const canal = { on: (_t, filtro, fn) => { if (filtro.table === 'listening_sessions') aoMudarSessao = fn; return canal; }, subscribe: () => canal };
     return canal;

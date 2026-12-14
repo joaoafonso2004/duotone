@@ -1,58 +1,68 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
+import { Image } from 'expo-image';
+import React, { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useEstadoDoEpisodio } from '../hooks/usePodcast';
+import { tocarOuPausar, useEstadoDoEpisodio } from '../hooks/usePodcast';
 import { hapticSelection } from '../lib/haptics';
-import { legendaDoEpisodio, resumoDoEpisodio, type Episodio } from '../lib/podcasts';
-import { tocarEpisodio } from '../state/podcasts';
-import { usePlayer } from '../state/player';
-import { colors, spacing } from '../theme';
+import { acaoDoEpisodio, capaNaLista } from '../lib/listaDeEpisodios';
+import { dataDoEpisodio, duracaoDoEpisodio, type Episodio } from '../lib/podcasts';
+import { mostrarPrevia } from '../state/previaDoMenu';
+import { medirJa } from '../state/vooDoQuadrado';
+import { colors, ESCALA_MAXIMA, radii, spacing } from '../theme';
+import { AnelDeProgresso } from './AnelDeProgresso';
+
+export type PodcastDaLinha = { id: string; titulo: string; capa: string | null };
 
 /**
- * Um episódio na página de um podcast do iPhone (9/12, a A de
- * `docs/feedback-9-12-maquete.html`): a data e a duração (com o ponto, se é novo),
- * o título, a descrição em duas linhas, e o play com onde ficou ("43 min left",
- * "✓ Played"). O play do que está a tocar vira pausa.
+ * Um episódio na página de um podcast do iPhone (13/12, a A de
+ * `docs/podcasts-maquete.html`): a imagem dele, o título, a data com onde ficou (o ponto
+ * se é novo), e o play à direita com um anel do que já se ouviu. Tocar na linha toca-o;
+ * segurar abre o menu, com as notas em "About this episode".
  */
-export function LinhaDoEpisodio({ episodio: ep, podcast, novo, cor }: {
-  episodio: Episodio; podcast: { id: string; titulo: string; capa: string | null }; novo: boolean; cor: string;
+export const LinhaDoEpisodio = React.memo(function LinhaDoEpisodio({ episodio: ep, podcast, novo, cor, aoMenu }: {
+  episodio: Episodio; podcast: PodcastDaLinha; novo: boolean; cor: string; aoMenu?: (e: Episodio) => void;
 }) {
   const { estado, aTocar, este } = useEstadoDoEpisodio(ep);
-  const resumo = resumoDoEpisodio(ep.descricao);
-  const premir = () => {
+  const linha = useRef<View>(null);
+  const capa = capaNaLista(ep.capa, podcast.capa, 180);
+  const ondeFicou = estado.tipo === 'a-meio' ? estado.falta : estado.tipo === 'ouvido' ? '✓ Played' : duracaoDoEpisodio(ep.duracaoS);
+  const segurar = () => {
     hapticSelection();
-    if (este) void usePlayer.getState().togglePlay();
-    else void tocarEpisodio(ep, podcast);
+    const ret = medirJa(linha.current);
+    if (ret) mostrarPrevia(ret, <LinhaDoEpisodio episodio={ep} podcast={podcast} novo={novo} cor={cor} />);
+    aoMenu?.(ep);
   };
   return (
-    <View style={s.linha}>
-      <Text style={s.data}>{novo ? <Text style={{ color: cor }}>● </Text> : null}{legendaDoEpisodio(ep)}</Text>
-      <Text numberOfLines={2} style={[s.titulo, este && { color: cor }]}>{ep.titulo}</Text>
-      {resumo ? <Text numberOfLines={2} style={s.descricao}>{resumo}</Text> : null}
-      <View style={s.pe}>
-        <Pressable onPress={premir} hitSlop={10} accessibilityRole="button"
-          accessibilityLabel={aTocar ? `Pause ${ep.titulo}` : `Play ${ep.titulo}`}
-          style={({ pressed }) => [s.play, pressed && { opacity: 0.7 }]}>
-          <Ionicons name={aTocar ? 'pause' : 'play'} size={15} color="#111" style={aTocar ? undefined : { marginLeft: 2 }} />
-        </Pressable>
-        {estado.tipo === 'a-meio' ? <>
-          {estado.fracao > 0 ? <View style={s.barra}><View style={[s.cheio, { width: `${Math.round(estado.fracao * 100)}%` }]} /></View> : null}
-          <Text style={s.estado}>{estado.falta}</Text>
-        </> : estado.tipo === 'ouvido' ? <Text style={s.estado}>✓ Played</Text>
-          : null}
+    <Pressable ref={linha} onPress={() => { hapticSelection(); tocarOuPausar(ep, podcast); }}
+      onLongPress={aoMenu ? segurar : undefined} delayLongPress={350}
+      accessibilityRole="button" accessibilityLabel={`${acaoDoEpisodio(estado, aTocar)} ${ep.titulo}`}
+      style={({ pressed }) => [s.linha, pressed && { opacity: 0.7 }]}>
+      <View style={s.capa}>
+        {capa ? <Image source={{ uri: capa }} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} cachePolicy="memory-disk" recyclingKey={ep.id} />
+          : <Ionicons name="mic-outline" size={22} color={colors.textTertiary} />}
       </View>
-    </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={2} maxFontSizeMultiplier={ESCALA_MAXIMA.lista}
+          style={[s.titulo, estado.tipo === 'ouvido' && { color: colors.textTertiary }, este && { color: cor }]}>{ep.titulo}</Text>
+        <View style={s.porBaixo}>
+          {novo ? <View style={[s.ponto, { backgroundColor: cor }]} /> : null}
+          <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={s.data}>
+            {[dataDoEpisodio(ep.publicado), ondeFicou].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+      </View>
+      <AnelDeProgresso lado={40} fracao={estado.tipo === 'a-meio' ? estado.fracao : 0}>
+        <Ionicons name={aTocar ? 'pause' : 'play'} size={16} color={colors.text} style={aTocar ? undefined : { marginLeft: 2 }} />
+      </AnelDeProgresso>
+    </Pressable>
   );
-}
+});
 
 const s = StyleSheet.create({
-  linha: { paddingVertical: spacing.md, paddingHorizontal: spacing.xl, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.08)' },
-  data: { fontSize: 13, fontWeight: '500', color: 'rgba(255,255,255,0.5)' },
-  titulo: { fontSize: 16, lineHeight: 21, fontWeight: '700', color: colors.text, marginTop: 3 },
-  descricao: { fontSize: 14, lineHeight: 19, fontWeight: '500', color: 'rgba(255,255,255,0.6)', marginTop: 3 },
-  pe: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: 10 },
-  play: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  barra: { width: 70, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
-  cheio: { height: 4, backgroundColor: '#fff' },
-  estado: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.7)' },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 9, paddingHorizontal: spacing.xl },
+  capa: { width: 58, height: 58, borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  titulo: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.text },
+  porBaixo: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  ponto: { width: 7, height: 7, borderRadius: 4 },
+  data: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: colors.textSecondary, fontVariant: ['tabular-nums'] },
 });

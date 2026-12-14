@@ -86,7 +86,7 @@ async function fixture() {
       juntarMuitasAFila: async (id, tracks) => { inserts.push({ id, tracks }); return tracks.length; },
       lerSessao: async () => store.getState().sessao, lerFila: async () => store.getState().fila,
     },
-    '../lib/relogioPartilhado': {}, '../lib/sincronizacao': {}, '../lib/appVisibility': {},
+    '../lib/relogioPartilhado': {}, '../lib/sincronizacao': {}, '../lib/appVisibility': {}, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
     '../lib/deviceIdentity': { getDeviceId: async () => 'pc' },
     '../lib/supabase': { supabase: {} },
     '../api/descoberta': { candidatasParaDescoberta: async (...args) => {

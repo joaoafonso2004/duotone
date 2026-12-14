@@ -1,29 +1,37 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Revelar } from '../../components/Revelar';
-import { useEstadoDoEpisodio, usePesquisaDePodcasts, usePodcast } from '../../hooks/usePodcast';
-import { avisarErro } from '../../lib/avisoDeRemocao';
-import { mensagemDeErro } from '../../lib/mensagemDeErro';
-import { legendaDoEpisodio, resumoDoEpisodio, textoDosNovos, type Episodio, type Podcast } from '../../lib/podcasts';
+import { useCorDoAmbiente } from '../../hooks/useCorDoAmbiente';
 import {
-  aContinuar, alternarSeguir, atualizarSeguidos, continuarEpisodio, novosDoSeguido, tocarEpisodio, usePodcasts,
-  type PosicaoDoEpisodio,
-} from '../../state/podcasts';
+  seguirOPodcast, tocarOuPausar, useEstadoDoEpisodio, useListaDeEpisodios, usePesquisaDePodcasts, usePodcast,
+} from '../../hooks/usePodcast';
+import { avisarErro, avisarFeito, avisarInfo } from '../../lib/avisoDeRemocao';
+import { crescer, faltaMostrar, PRIMEIRO_LOTE, quantosMostrar } from '../../lib/grelhaQueCresce';
+import { acaoDoEpisodio, capaComLado, capaNaLista, FILTROS_DOS_EPISODIOS, ligacaoDoPodcast } from '../../lib/listaDeEpisodios';
+import { fraseDaOrbita } from '../../lib/orbita';
+import {
+  dataDoEpisodio, duracaoDoEpisodio, faixaDoEpisodio, legendaDoEpisodio, resumoDoEpisodio, textoDosNovos, type Episodio, type Podcast,
+} from '../../lib/podcasts';
+import { useOuvirJuntos } from '../../state/ouvirJuntos';
+import { aContinuar, atualizarSeguidos, continuarEpisodio, novosDoSeguido, usePodcasts, type PosicaoDoEpisodio } from '../../state/podcasts';
 import { usePlayer } from '../../state/player';
+import { copiarTexto } from '../copiarTexto.web';
 import { Carregando } from '../Carregando.web';
 import { styles } from '../estilos.web';
 import { FichasDaBiblioteca } from '../FichasDaBiblioteca.web';
-import type { Route } from '../rotas';
+import { orbitar } from '../Orbita.web';
+import type { CommonPageProps, Route } from '../rotas';
 import { COR, ESP, RAIO, TIPO } from '../tokens.web';
-import { BotaoVoltar, Button, ContentScroll, Empty, marcar, Page } from '../ui.web';
+import { BotaoVoltar, Button, ContentScroll, Empty, Field, IconButton, marcar, Page } from '../ui.web';
 import { PlaylistArtwork } from './comum.web';
 import { LavagemDaPlaylist } from './PlaylistPages.web';
 
 /**
- * Os podcasts no PC (9/12, a A de `docs/feedback-9-12-maquete.html`, escolhida pelo
- * João): a página de um podcast, a ficha Podcasts da Library e os resultados da
- * ficha Podcasts da pesquisa. Os dados são os do iPhone (`state/podcasts.ts`).
+ * Os podcasts no PC (9/12): a página de um podcast (desde 13/12 a A de
+ * `docs/podcasts-maquete.html`, escolhida pelo João: o último episódio em destaque e os
+ * outros em linhas com a imagem), a ficha Podcasts da Library e os resultados da ficha
+ * Podcasts da pesquisa. Os dados são os do iPhone (`state/podcasts.ts`).
  */
 
 type RotaDoPodcast = Extract<Route, { name: 'podcast' }>;
@@ -31,72 +39,159 @@ const paraPodcast = (r: Pick<RotaDoPodcast, 'id' | 'titulo' | 'autor' | 'capa' |
   ({ id: r.id, titulo: r.titulo, autor: r.autor ?? '', capa: r.capa ?? null, feed: r.feed });
 const rotaDoPodcast = (p: Podcast): Route => ({ name: 'podcast', id: p.id, titulo: p.titulo, autor: p.autor || null, capa: p.capa, feed: p.feed });
 
-/** Seguir muda no toque; uma falha volta atrás, com o aviso. */
-function seguir(p: Podcast): void {
-  void alternarSeguir(p).catch((e) => avisarErro(mensagemDeErro(e, "Couldn't update your podcasts.")));
-}
+type Cabeca = { id: string; titulo: string; capa: string | null };
+type MenuDaFaixa = CommonPageProps['more'];
+/** Abaixo disto (a janela pequena, o painel aberto) a data e o resumo não cabem em colunas. */
+const LARGURA_DAS_COLUNAS = 640;
 
-export function PodcastPage({ podcast: rota, back }: { podcast: RotaDoPodcast; back: () => void }) {
-  const podcast = paraPodcast(rota);
+export function PodcastPage({ podcast: rota, back, more, notify }: {
+  podcast: RotaDoPodcast; back: () => void; more: MenuDaFaixa; notify: (texto: string) => void;
+}) {
+  const podcast = useMemo(() => paraPodcast(rota), [rota.id, rota.titulo, rota.autor, rota.capa, rota.feed]);
   const { episodios, titulo, seguido, aCarregar, falhou, tentar, eNovo } = usePodcast(podcast);
+  const { filtro, setFiltro, termo, setTermo, lista, meses } = useListaDeEpisodios(episodios);
   const nome = titulo || podcast.titulo;
-  const cabeca = { id: podcast.id, titulo: nome, capa: podcast.capa };
+  const cabeca = useMemo<Cabeca>(() => ({ id: podcast.id, titulo: nome, capa: podcast.capa }), [podcast.id, nome, podcast.capa]);
   const meta = [podcast.autor, episodios ? `${episodios.length} ${episodios.length === 1 ? 'episode' : 'episodes'}` : null].filter(Boolean).join(' · ');
+  // As linhas montam-se por lotes, como a grelha dos Artists: um podcast tem até 300.
+  const [pedidas, setPedidas] = useState(PRIMEIRO_LOTE);
+  const aVista = quantosMostrar(pedidas, lista.length);
+  const [largura, setLargura] = useState(0);
+  const estreita = largura > 0 && largura < LARGURA_DAS_COLUNAS;
+  const ligacao = ligacaoDoPodcast(podcast.id);
+  const copiar = () => {
+    void copiarTexto(ligacao!).then(() => avisarFeito('Link copied', nome), () => avisarErro("Couldn't copy the link."));
+  };
+  const accoes = <View style={e.accoes}>
+    <Button secondary marcado={seguido} icon={seguido ? 'checkmark' : 'add'} onPress={() => seguirOPodcast({ ...podcast, titulo: nome })}>
+      {seguido ? 'Following' : 'Follow'}
+    </Button>
+    {ligacao ? <IconButton name="share-outline" label="Copy link" onPress={copiar} /> : null}
+  </View>;
   return <View style={styles.paginaDaPlaylist}>
     <LavagemDaPlaylist capa={podcast.capa} />
-    <ContentScroll scrollKey={`podcast:${podcast.id}`}>
+    <ContentScroll scrollKey={`podcast:${podcast.id}`}
+      aoChegarAoFim={() => { if (faltaMostrar(pedidas, lista.length)) setPedidas((n) => crescer(n, lista.length)); }}>
       <View style={styles.voltarDaPlaylist}><BotaoVoltar onPress={back} /></View>
-      <View style={styles.detailHero}>
-        <PlaylistArtwork artworks={podcast.capa ? [podcast.capa] : []} lado={220} />
+      <View style={e.topo} onLayout={(ev) => setLargura(ev.nativeEvent.layout.width)}>
+        <PlaylistArtwork artworks={podcast.capa ? [podcast.capa] : []} lado={estreita ? 112 : 148} />
         <View style={styles.detailHeroBody}>
           <Text style={styles.detailHeroEyebrow}>PODCAST</Text>
           <Text numberOfLines={2} style={styles.detailHeroTitle}>{nome}</Text>
           <Text style={styles.detailHeroMeta}>{meta || ' '}</Text>
-          <View style={styles.detailHeroActions}>
-            <Button secondary marcado={seguido} icon={seguido ? 'checkmark' : 'add'} onPress={() => seguir({ ...podcast, titulo: nome })}>
-              {seguido ? 'Following' : 'Follow'}
-            </Button>
-            <Button icon="play" disabled={!episodios?.length} onPress={() => { if (episodios?.[0]) void tocarEpisodio(episodios[0], cabeca); }}>Latest episode</Button>
-          </View>
+          {estreita ? <View style={{ marginTop: ESP.md }}>{accoes}</View> : null}
         </View>
+        {estreita ? null : accoes}
       </View>
       {aCarregar ? <Carregando forma="linhas" quantas={8} aoTentar={tentar} />
         : falhou ? <Empty icon="alert-circle-outline" title="Podcast unavailable" body={falhou}
           action={<Button onPress={tentar}>Try again</Button>} />
         : !episodios?.length ? <Empty icon="mic-outline" title="No episodes yet" body="This podcast hasn't published anything you can play." />
-        : <View style={e.lista}>
-          {episodios.map((ep) => <LinhaDoEpisodio key={ep.id} episodio={ep} podcast={cabeca} novo={eNovo(ep)} />)}
-        </View>}
+        : <>
+          <UltimoEpisodio episodio={episodios[0]} podcast={cabeca} novo={eNovo(episodios[0])} estreita={estreita} more={more} notify={notify} />
+          <View style={e.ferramentas}>
+            <View accessibilityRole={'radiogroup' as any} accessibilityLabel="Filter episodes" style={styles.chips}>
+              {FILTROS_DOS_EPISODIOS.map((f) => {
+                const aceso = f.id === filtro;
+                return <Pressable key={f.id} {...marcar('premir')} onPress={() => setFiltro(f.id)} accessibilityRole={'radio' as any} accessibilityState={{ checked: aceso }}
+                  style={({ hovered }: any) => [styles.chip, hovered && styles.chipHover, aceso && { backgroundColor: COR.texto }]}>
+                  <Text style={[styles.chipText, e.filtro, aceso && { color: COR.fundo }]}>{f.rotulo}</Text>
+                </Pressable>;
+              })}
+            </View>
+            <View style={e.pesquisa}><Field icon="search" placeholder="Search episodes" accessibilityLabel="Search episodes" value={termo} onChangeText={setTermo} /></View>
+          </View>
+          <View style={e.lista}>
+            {lista.slice(0, aVista).map((ep, i) => <React.Fragment key={ep.id}>
+              {meses[i] ? <Text accessibilityRole="header" style={e.mes}>{meses[i]}</Text> : null}
+              <LinhaDoEpisodio episodio={ep} podcast={cabeca} novo={eNovo(ep)} estreita={estreita} more={more} />
+            </React.Fragment>)}
+            {lista.length ? null : <Text style={e.nenhum}>No episodes match.</Text>}
+          </View>
+        </>}
     </ContentScroll>
   </View>;
 }
 
-/** Um episódio: a data e a duração, o título, a descrição em duas linhas, e o play com onde ficou. */
-function LinhaDoEpisodio({ episodio: ep, podcast, novo }: {
-  episodio: Episodio; podcast: { id: string; titulo: string; capa: string | null }; novo: boolean;
+/** O menu de um episódio: o botão direito e o "…", como numa música. */
+const abrirMenu = (more: MenuDaFaixa, ep: Episodio, podcast: Cabeca) =>
+  more(faixaDoEpisodio(ep, podcast), undefined, { de: { tipo: 'podcast', nome: podcast.titulo, id: podcast.id } });
+
+/** O último episódio, em destaque: a imagem, o resumo, e o play com onde ficou. */
+function UltimoEpisodio({ episodio: ep, podcast, novo, estreita, more, notify }: {
+  episodio: Episodio; podcast: Cabeca; novo: boolean; estreita: boolean; more: MenuDaFaixa; notify: (texto: string) => void;
 }) {
   const { estado, aTocar, este } = useEstadoDoEpisodio(ep);
+  const capa = capaComLado(ep.capa ?? podcast.capa, 300);
+  const cor = useCorDoAmbiente(capa);
   const resumo = resumoDoEpisodio(ep.descricao);
-  const premir = () => {
-    if (este) void usePlayer.getState().togglePlay();
-    else void tocarEpisodio(ep, podcast);
+  const acao = acaoDoEpisodio(estado, aTocar);
+  const porNaFila = () => {
+    if (useOuvirJuntos.getState().sessao) { avisarInfo("Podcasts can't play in a Jam."); return; }
+    usePlayer.getState().addToQueue(faixaDoEpisodio(ep, podcast));
+    if (!orbitar('fila', capa)) notify(fraseDaOrbita('fila', ep.titulo));
   };
-  return <View style={e.linha}>
-    <Text style={e.data}>{novo ? <Text style={e.ponto}>● </Text> : null}{legendaDoEpisodio(ep)}</Text>
-    <Text numberOfLines={2} style={[e.titulo, este && { color: COR.metalClaro }]}>{ep.titulo}</Text>
-    {resumo ? <Text numberOfLines={2} style={e.descricao}>{resumo}</Text> : null}
-    <View style={e.pe}>
-      <Pressable {...marcar('premir')} onPress={premir} accessibilityRole="button"
-        accessibilityLabel={aTocar ? `Pause ${ep.titulo}` : `Play ${ep.titulo}`} style={e.play}>
-        <Ionicons name={aTocar ? 'pause' : 'play'} size={15} color={COR.fundo} style={aTocar ? undefined : { marginLeft: 2 }} />
-      </Pressable>
-      {estado.tipo === 'a-meio' ? <>
-        {estado.fracao > 0 ? <View style={e.barra}><View style={[e.cheio, { width: `${Math.round(estado.fracao * 100)}%` }]} /></View> : null}
-        <Text style={e.estado}>{estado.falta}</Text>
-      </> : estado.tipo === 'ouvido' ? <Text style={e.estado}>✓ Played</Text> : null}
+  return <View {...({ onContextMenu: (ev: any) => { ev.preventDefault(); abrirMenu(more, ep, podcast); } } as any)}
+    style={[e.ultimo, cor ? { backgroundImage: `linear-gradient(100deg, color-mix(in oklab, ${cor} 78%, ${COR.elevado}), ${COR.elevado} 74%)` } as any : null]}>
+    <Capa uri={capa} lado={estreita ? 104 : 150} />
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={e.porCima}>
+        {novo ? <View style={e.novo}><Text style={e.novoTexto}>NEW</Text></View> : null}
+        <Text style={e.etiqueta}>Latest episode</Text>
+        <Text style={e.data}>{legendaDoEpisodio(ep)}</Text>
+      </View>
+      <Text numberOfLines={2} style={e.tituloDoUltimo}>{ep.titulo}</Text>
+      {resumo ? <Text numberOfLines={2} style={e.resumoDoUltimo}>{resumo}</Text> : null}
+      <View style={e.accoesDoUltimo}>
+        <Button icon={aTocar ? 'pause' : 'play'} onPress={() => tocarOuPausar(ep, podcast)}>{acao}</Button>
+        <Button secondary disabled={este} onPress={porNaFila}>Add to queue</Button>
+        {estado.tipo === 'a-meio' ? <Text style={e.estado}>{estado.falta}</Text>
+          : estado.tipo === 'ouvido' ? <Text style={e.estado}>✓ Played</Text> : null}
+      </View>
     </View>
   </View>;
 }
+
+/** Um episódio numa linha: a imagem (o play aparece nela), o título com o resumo, a data e onde ficou. */
+const LinhaDoEpisodio = React.memo(function LinhaDoEpisodio({ episodio: ep, podcast, novo, estreita, more }: {
+  episodio: Episodio; podcast: Cabeca; novo: boolean; estreita: boolean; more: MenuDaFaixa;
+}) {
+  const { estado, aTocar, este } = useEstadoDoEpisodio(ep);
+  const ouvido = estado.tipo === 'ouvido';
+  const ondeFicou = estado.tipo === 'a-meio' ? estado.falta : ouvido ? '✓ Played' : duracaoDoEpisodio(ep.duracaoS) ?? '';
+  const data = dataDoEpisodio(ep.publicado) ?? '';
+  const porBaixo = estreita ? [data, ondeFicou].filter(Boolean).join(' · ') : resumoDoEpisodio(ep.descricao);
+  return <View {...marcar('episodio', este ? 'episodio-atual' : '')}
+    {...({ onContextMenu: (ev: any) => { ev.preventDefault(); abrirMenu(more, ep, podcast); } } as any)} style={e.linha}>
+    <Pressable onPress={() => tocarOuPausar(ep, podcast)} accessibilityRole="button"
+      accessibilityLabel={`${acaoDoEpisodio(estado, aTocar)} ${ep.titulo}`} style={e.dentroDaLinha}>
+      <View>
+        <Capa uri={capaNaLista(ep.capa, podcast.capa, 120)} lado={52} />
+        <View {...marcar('episodio-toca')} style={e.porCimaDaCapa}>
+          <Ionicons name={aTocar ? 'pause' : 'play'} size={20} color={COR.texto} style={aTocar ? undefined : { marginLeft: 2 }} />
+        </View>
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={e.linhaDoTitulo}>
+          {novo ? <View style={e.ponto} /> : null}
+          <Text numberOfLines={1} style={[e.titulo, ouvido && { color: COR.textoFraco }]}>{ep.titulo}</Text>
+        </View>
+        {porBaixo ? <Text numberOfLines={1} style={[e.descricao, ouvido && { color: COR.textoFraco }]}>{porBaixo}</Text> : null}
+      </View>
+      {estreita ? null : <>
+        <Text numberOfLines={1} style={e.colunaDaData}>{data}</Text>
+        <View style={e.colunaDoEstado}>
+          <Text numberOfLines={1} style={e.data}>{ondeFicou}</Text>
+          {estado.tipo === 'a-meio' && estado.fracao > 0
+            ? <View style={e.barra}><View style={[e.cheio, { width: `${Math.round(estado.fracao * 100)}%` }]} /></View> : null}
+        </View>
+      </>}
+    </Pressable>
+    <View {...marcar('episodio-mais')}>
+      <IconButton name="ellipsis-horizontal" label={`More options for ${ep.titulo}`} onPress={() => abrirMenu(more, ep, podcast)} foraDoTab />
+    </View>
+  </View>;
+});
 
 /** A ficha Podcasts da Library: os seguidos, com os episódios novos, e o Continue listening. */
 export function PodcastsPage({ navigate }: { navigate: (r: Route) => void }) {
@@ -120,7 +215,7 @@ export function PodcastsPage({ navigate }: { navigate: (r: Route) => void }) {
           <Capa uri={p.capa} lado={56} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={e.nome}>{p.titulo}</Text>
-            <Text numberOfLines={1} style={e.legenda}>{novos ? <Text style={e.ponto}>● </Text> : null}{novos ?? p.autor}</Text>
+            <Text numberOfLines={1} style={e.legenda}>{novos ? <Text style={{ color: COR.metalClaro }}>● </Text> : null}{novos ?? p.autor}</Text>
           </View>
         </Pressable>;
       })}
@@ -166,12 +261,12 @@ export function ResultadosDePodcasts({ termo, navigate }: { termo: string; navig
 
 function SeguirPequeno({ podcast }: { podcast: Podcast }) {
   const seguido = usePodcasts((s) => s.seguidos.some((x) => x.id === podcast.id));
-  return <Button secondary marcado={seguido} onPress={() => seguir(podcast)}>{seguido ? 'Following' : 'Follow'}</Button>;
+  return <Button secondary marcado={seguido} onPress={() => seguirOPodcast(podcast)}>{seguido ? 'Following' : 'Follow'}</Button>;
 }
 
 function Capa({ uri, lado }: { uri: string | null; lado: number }) {
   return <View style={{ width: lado, height: lado, borderRadius: RAIO.cartao, overflow: 'hidden', backgroundColor: COR.metalEscuro, alignItems: 'center', justifyContent: 'center' }}>
-    {uri ? <img src={uri} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false}
+    {uri ? <img src={uri} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" draggable={false}
       style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
       : <Ionicons name="mic-outline" size={lado / 2.6} color={COR.textoFraco} />}
   </View>;
@@ -179,16 +274,37 @@ function Capa({ uri, lado }: { uri: string | null; lado: number }) {
 
 const e = StyleSheet.create({
   lista: { paddingBottom: ESP.xxxl },
-  linha: { paddingVertical: ESP.md, borderBottomWidth: 1, borderBottomColor: COR.linhaSuave, maxWidth: 820 },
-  data: { ...TIPO.legenda, color: COR.textoFraco },
-  ponto: { color: COR.metalClaro },
-  titulo: { ...TIPO.corpo, color: COR.texto, fontWeight: '700', marginTop: 3 },
-  descricao: { ...TIPO.legenda, color: COR.textoMedio, marginTop: 3 },
-  pe: { flexDirection: 'row', alignItems: 'center', gap: ESP.md, marginTop: ESP.sm },
-  play: { width: 32, height: 32, borderRadius: 16, backgroundColor: COR.texto, alignItems: 'center', justifyContent: 'center' },
-  barra: { width: 70, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
-  cheio: { height: 4, backgroundColor: COR.texto },
-  estado: { ...TIPO.legenda, color: COR.textoMedio, fontWeight: '600' },
+  topo: { flexDirection: 'row', alignItems: 'center', gap: ESP.xl, marginBottom: ESP.xl },
+  accoes: { flexDirection: 'row', alignItems: 'center', gap: ESP.sm },
+  // O último episódio.
+  ultimo: { flexDirection: 'row', alignItems: 'center', gap: ESP.xl, padding: ESP.lg, borderRadius: 14, overflow: 'hidden', backgroundColor: COR.elevado, marginBottom: ESP.xl },
+  porCima: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: ESP.sm },
+  etiqueta: { ...TIPO.micro, color: COR.textoMedio },
+  novo: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, backgroundColor: COR.texto },
+  novoTexto: { ...TIPO.micro, color: COR.fundo, letterSpacing: 0.7 },
+  tituloDoUltimo: { ...TIPO.titulo, color: COR.texto, lineHeight: 27, marginTop: 7 },
+  resumoDoUltimo: { ...TIPO.corpo, color: 'rgba(233,234,238,0.78)', lineHeight: 20, maxWidth: 620, marginTop: 6 },
+  accoesDoUltimo: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: ESP.sm, marginTop: 14 },
+  estado: { ...TIPO.legenda, color: COR.textoMedio, marginLeft: ESP.xs, fontVariant: ['tabular-nums'] },
+  // Os filtros e a pesquisa.
+  ferramentas: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: ESP.md, marginBottom: ESP.sm },
+  filtro: { fontWeight: '600', color: COR.texto },
+  pesquisa: { width: 250 },
+  mes: { ...TIPO.legenda, color: COR.textoFraco, fontWeight: '600', paddingHorizontal: ESP.sm, paddingTop: ESP.md, paddingBottom: 6 },
+  nenhum: { ...TIPO.corpo, color: COR.textoMedio, paddingHorizontal: ESP.sm, paddingVertical: ESP.xxl },
+  // As linhas.
+  linha: { flexDirection: 'row', alignItems: 'center', borderRadius: RAIO.cartao, paddingRight: ESP.xs },
+  dentroDaLinha: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: ESP.lg, padding: ESP.sm },
+  porCimaDaCapa: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO.cartao, backgroundColor: 'rgba(6,6,8,0.5)' },
+  linhaDoTitulo: { flexDirection: 'row', alignItems: 'center', gap: ESP.sm },
+  ponto: { width: 7, height: 7, borderRadius: 4, backgroundColor: COR.metalClaro },
+  titulo: { ...TIPO.corpo, color: COR.texto, fontWeight: '600', lineHeight: 19, flexShrink: 1 },
+  descricao: { ...TIPO.legenda, color: COR.textoMedio, marginTop: 2 },
+  data: { ...TIPO.legenda, color: COR.textoMedio, fontVariant: ['tabular-nums'] },
+  colunaDaData: { ...TIPO.legenda, color: COR.textoMedio, width: 84, fontVariant: ['tabular-nums'] },
+  colunaDoEstado: { width: 118 },
+  barra: { width: 96, height: 3, borderRadius: 2, backgroundColor: 'rgba(233,234,238,0.18)', overflow: 'hidden', marginTop: 5 },
+  cheio: { height: 3, backgroundColor: COR.texto },
   seguido: { flexDirection: 'row', alignItems: 'center', gap: ESP.md, paddingVertical: ESP.sm, paddingHorizontal: ESP.sm, borderRadius: RAIO.cartao },
   nome: { ...TIPO.corpo, color: COR.texto, fontWeight: '700' },
   legenda: { ...TIPO.legenda, color: COR.textoFraco, marginTop: 2 },

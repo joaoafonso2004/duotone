@@ -3,15 +3,19 @@
  * o feed, os ids dos episódios, as frases, os saltos e a velocidade
  * (src/lib/podcasts.ts), e as ligações que os fazem correr nas duas plataformas.
  *
- * Correr: node --experimental-strip-types scripts/test-podcasts.ts
+ * Correr: node --experimental-strip-types --import ./scripts/registar-resolver.mjs scripts/test-podcasts.ts
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   dataDoEpisodio, dataDoFeed, duracaoDoEpisodio, duracaoDoFeed, estadoDoEpisodio, faixaDoEpisodio, idDoEpisodio,
   legendaDoEpisodio, resumoDoEpisodio, lerFeed, lerFeedSemPrender, lerPesquisaDePodcasts, limitesDosItens, MAXIMO_DE_EPISODIOS, posicaoDoSalto, quantosNovos,
-  rotuloDaVelocidade, semHtml, textoDosNovos, urlDaPesquisaDePodcasts, velocidadeSeguinte,
+  rotuloDaVelocidade, semHtml, textoDosNovos, urlDaPesquisaDePodcasts, velocidadeSeguinte, type Episodio,
 } from '../src/lib/podcasts.ts';
+import {
+  acaoDoEpisodio, capaComLado, capaNaLista, comImagens, filtrarEpisodios, imagensAPedir, lerImagensDosEpisodios, ligacaoDoPodcast, mesesDaLista,
+} from '../src/lib/listaDeEpisodios.ts';
+import { rotacoesDoAnel } from '../src/lib/anelDeProgresso.ts';
 import { relogioDaFaixa } from '../src/lib/relogioDaFaixa.ts';
 import { menuDaFaixa, type ContextoDoMenu } from '../src/lib/menuDaFaixa.ts';
 
@@ -360,6 +364,97 @@ caso('o About de um episódio é dele, nas duas plataformas, sem o hook das mús
   assert.match(pc, /props\.track\.source === 'podcast' \? <SobreOEpisodio track=\{props\.track\} \/> : <SobreDaMusica \{\.\.\.props\} \/>/);
   // No leitor do iPhone, o nome do podcast abre a página dele, não a de um artista.
   assert.match(ler('src/components/PlayerRoot.tsx'), /if \(current\?\.source === 'podcast'\) \{\n\s+const p = podcastDoEpisodio\(current\.sourceId\);/);
+});
+
+console.log('\na página: as imagens, os filtros e os meses (13/12, a A)');
+const O_FEED = 'https://feeds.example/slow';
+const MZ = 'https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/aa/bb/mza_1.jpg/';
+const ep = (guid: string, mais: Partial<Episodio> = {}): Episodio => ({
+  id: idDoEpisodio(O_FEED, guid), podcastId: '7', titulo: guid, descricao: '', url: `https://a.example/${guid}.mp3`, tipo: 'audio/mpeg',
+  publicado: Date.UTC(2026, 11, 5, 12), duracaoS: 3600, capa: 'https://img.example/3000.jpg', ...mais,
+});
+const A_13 = Date.UTC(2026, 11, 13, 12);
+caso('a lista de imagens casa com o feed pelo guid, e só aceita as que têm vários tamanhos', () => {
+  const r = lerImagensDosEpisodios({ results: [
+    { wrapperType: 'track', kind: 'podcast', artworkUrl600: `${MZ}600x600bb.jpg` },
+    { wrapperType: 'podcastEpisode', episodeGuid: 'a', artworkUrl160: `${MZ}160x160bb.jpg`, artworkUrl600: `${MZ}600x600bb.jpg` },
+    { wrapperType: 'podcastEpisode', episodeGuid: 'b', artworkUrl160: `${MZ}160x160bb.jpg` },
+    { wrapperType: 'podcastEpisode', episodeGuid: 'c', artworkUrl600: 'https://img.example/c.jpg' },
+    { wrapperType: 'podcastEpisode', artworkUrl600: `${MZ}600x600bb.jpg` },
+  ] }, O_FEED);
+  assert.deepEqual(r, { [idDoEpisodio(O_FEED, 'a')]: `${MZ}600x600bb.jpg`, [idDoEpisodio(O_FEED, 'b')]: `${MZ}600x600bb.jpg` });
+  assert.deepEqual(lerImagensDosEpisodios(null, O_FEED), {});
+  assert.deepEqual(lerImagensDosEpisodios({ results: 'x' }, O_FEED), {});
+});
+caso('numa linha nunca vai a imagem original do feed (618 KB cada uma)', () => {
+  assert.equal(capaNaLista(`${MZ}600x600bb.jpg`, 'https://img.example/p.jpg', 120), `${MZ}120x120bb.jpg`);
+  assert.equal(capaNaLista('https://img.example/3000.jpg', `${MZ}600x600bb.jpg`, 120), `${MZ}120x120bb.jpg`);
+  assert.equal(capaNaLista('https://img.example/3000.jpg', null, 120), null);
+  assert.equal(capaComLado('https://img.example/3000.jpg', 120), 'https://img.example/3000.jpg');
+});
+caso('as imagens entram nos episódios certos; sem nada de novo, a lista é a mesma', () => {
+  const lista = [ep('a'), ep('b')];
+  const com = comImagens(lista, { [lista[0].id]: `${MZ}600x600bb.jpg` });
+  assert.equal(com[0].capa, `${MZ}600x600bb.jpg`);
+  assert.equal(com[1], lista[1]);
+  assert.equal(comImagens(com, { [lista[0].id]: `${MZ}600x600bb.jpg` }), com);
+});
+caso('pede-se a lista uma vez, depois só com um episódio novo ou no dia seguinte', () => {
+  const com = ep('a', { capa: `${MZ}600x600bb.jpg` });
+  const DIA = 86_400_000;
+  assert.equal(imagensAPedir([ep('b')], null, A_13), 200);
+  assert.equal(imagensAPedir([com], null, A_13), 0);
+  assert.equal(imagensAPedir([ep('b', { publicado: A_13 - 30 * DIA })], A_13 - 1000, A_13), 0);
+  assert.equal(imagensAPedir([ep('b', { publicado: A_13 - 1000 }), com], A_13 - 60_000, A_13), 25);
+  assert.equal(imagensAPedir([ep('b', { publicado: A_13 - 30 * DIA })], A_13 - 2 * DIA, A_13), 25);
+  // Uma funda que a lista não tinha não se volta a pedir; os que passam dos 200 nunca lá estão.
+  assert.equal(imagensAPedir([...Array(30).fill(com), ep('fundo', { publicado: A_13 - 99 * DIA })], A_13 - 9 * DIA, A_13), 0);
+  assert.equal(imagensAPedir([...Array(200).fill(com), ep('velho')], A_13 - 9 * DIA, A_13), 0);
+});
+caso('os filtros: por ouvir (a meio incluídos) e a meio', () => {
+  const [a, b, c] = [ep('a'), ep('b'), ep('c')];
+  const pos = { [b.id]: { posicaoS: 1200, duracaoS: 3600, acabado: false }, [c.id]: { posicaoS: 3600, duracaoS: 3600, acabado: true } };
+  const lista = [a, b, c];
+  assert.equal(filtrarEpisodios(lista, 'todos', '  ', pos), lista);
+  assert.deepEqual(filtrarEpisodios(lista, 'por-ouvir', '', pos), [a, b]);
+  assert.deepEqual(filtrarEpisodios(lista, 'a-meio', '', pos), [b]);
+});
+caso('a pesquisa vê o título e as notas, sem acentos nem maiúsculas, dentro do filtro', () => {
+  const [a, b] = [ep('a', { titulo: 'O Atlântico' }), ep('b', { titulo: 'Outro', descricao: 'Com a Inês, sobre o atlantico.' })];
+  assert.deepEqual(filtrarEpisodios([a, b], 'todos', 'ATLANTICO', {}), [a, b]);
+  assert.deepEqual(filtrarEpisodios([a, b], 'todos', 'inês', {}), [b]);
+  assert.deepEqual(filtrarEpisodios([a, b], 'a-meio', 'atlantico', { [b.id]: { posicaoS: 900, duracaoS: 3600, acabado: false } }), [b]);
+});
+caso('o mês escreve-se onde muda, com o ano se for outro', () => {
+  const em = (ano: number, mes: number) => ep(`${ano}-${mes}`, { publicado: new Date(ano, mes, 10).getTime() });
+  assert.deepEqual(mesesDaLista([em(2026, 11), em(2026, 11), ep('x', { publicado: null }), em(2026, 10), em(2025, 11)], A_13),
+    ['December', null, null, 'November', 'December 2025']);
+});
+caso('o botão diz o que faz, e a ligação é a da página do podcast', () => {
+  const meio = estadoDoEpisodio(1200, 3600, false), novo = estadoDoEpisodio(0, 3600, false), fim = estadoDoEpisodio(3600, 3600, true);
+  assert.deepEqual([acaoDoEpisodio(meio, false), acaoDoEpisodio(meio, true), acaoDoEpisodio(novo, false), acaoDoEpisodio(fim, false)], ['Resume', 'Pause', 'Play', 'Play']);
+  assert.equal(ligacaoDoPodcast('360084272'), 'https://podcasts.apple.com/podcast/id360084272');
+  assert.equal(ligacaoDoPodcast('../x'), null);
+});
+caso('o anel do que já se ouviu: meia volta de cada lado', () => {
+  assert.deepEqual(rotacoesDoAnel(0), { direita: null, esquerda: null });
+  assert.deepEqual(rotacoesDoAnel(0.25), { direita: -45, esquerda: null });
+  assert.deepEqual(rotacoesDoAnel(0.5), { direita: 45, esquerda: null });
+  assert.deepEqual(rotacoesDoAnel(0.75), { direita: 45, esquerda: 135 });
+  assert.deepEqual(rotacoesDoAnel(1), { direita: 45, esquerda: 225 });
+  assert.deepEqual(rotacoesDoAnel(NaN), { direita: null, esquerda: null });
+});
+caso('na Jam, tocar ou pôr na fila um episódio diz porque não dá', () => {
+  const c: ContextoDoMenu = { plataforma: 'ios', onde: 'lista', semRede: false, tocaSemRede: false, guardada: null, podeDescarregar: false, download: 'nenhum' as any, temArtista: true, emJam: true, episodio: true };
+  const menu = menuDaFaixa(c);
+  for (const id of ['tocar-agora', 'tocar-a-seguir', 'por-na-fila']) assert.equal(menu.find((a) => a.id === id)?.indisponivel, "Podcasts can't play in a Jam", id);
+  assert.equal(menuDaFaixa({ ...c, emJam: false }).find((a) => a.id === 'por-na-fila')?.indisponivel, null);
+  assert.match(ler('src/state/ouvirJuntos.ts'), /if \(track\.source === 'podcast'\) \{ avisarInfo\("Podcasts can't play in a Jam\."\); return; \}/);
+});
+caso('um episódio na fila guarda onde ficou e retoma como os da página', () => {
+  const estado = ler('src/state/podcasts.ts');
+  assert.match(estado, /if \(s\.queue !== antes\.queue\) registarOsDaFila\(s\.queue\);/);
+  assert.match(estado, /if \(trocou && s\.current\?\.source === 'podcast' && s\.isPlaying\) entrarPelaFila\(s\.current\);/);
 });
 
 if (falhas) { console.error(`\n${falhas} falha(s)`); process.exit(1); }
