@@ -53,6 +53,15 @@ assert.deepEqual(await mudou(A, ''), ['mensagens'], 'sem aparelho conta tudo');
 assert.deepEqual(await mudou(C, 'x-de-c'), [], 'C não tem nada a ver com isto');
 console.log('mensagem direta: ok');
 
+// Quem escreve num grupo também é membro, e quem reage é uma das pessoas da conversa:
+// a lista traz contas repetidas. Com o relógio dentro do `distinct` elas não se
+// juntavam quando ele andava entre as duas, o upsert dava erro e a marca perdia-se (14/12).
+await db.exec(`delete from public.mudancas_da_conta where user_id = '${C}';`);
+await db.exec(`select public.marcar_mudanca(array_fill('${C}'::uuid, array[50000]), 'mensagens');`);
+assert.equal((await db.query(`select count(*)::int as n from public.mudancas_da_conta where user_id = '${C}'`)).rows[0].n, 1, 'uma conta repetida fica marcada uma vez');
+await db.exec(`delete from public.mudancas_da_conta where user_id = '${C}';`);
+console.log('contas repetidas: ok');
+
 // 2. Mensagem de grupo: todos os membros.
 await comoAparelho('pc-de-b', B);
 const g = (await db.query(`insert into public.chat_groups (name, created_by) values ('g', '${B}') returning id`)).rows[0].id;

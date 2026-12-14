@@ -63,9 +63,10 @@ declare
   v_aparelho text := public.aparelho_do_pedido();
 begin
   insert into public.mudancas_da_conta (user_id, dominio, aparelho, mudou_em)
-  select distinct c, p_dominio, v_aparelho, clock_timestamp()
-  from unnest(p_contas) as c
-  where c is not null
+  -- O `distinct` só das contas: com o relógio lá dentro, uma conta repetida (quem
+  -- escreve num grupo também é membro) saía duas vezes e o upsert falhava (14/12).
+  select c, p_dominio, v_aparelho, clock_timestamp()
+  from (select distinct u as c from unnest(p_contas) as u where u is not null) as contas
   on conflict (user_id, dominio, aparelho) do update set mudou_em = excluded.mudou_em;
 exception when others then
   -- Uma marca que falha nunca parte a escrita que a pediu.
