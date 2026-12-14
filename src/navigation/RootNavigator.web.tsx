@@ -451,10 +451,21 @@ function DesktopShell() {
     if (!juntos.sessao) {
       const track = usePlayer.getState().current;
       if (!track) { avisarInfo('Play a song before starting a Jam.'); return; }
+      // O servidor só aceita músicas (`faixa_valida`): com um episódio a Jam
+      // falhava com o aviso da ligação, que não era o motivo.
+      if (track.source === 'podcast') { avisarInfo("Podcasts can't play in a Jam."); return; }
       try {
         await juntos.abrir(track, []);
-      } catch {
-        avisarErro("Couldn't start the Jam. Check your connection and try again.");
+      } catch (e) {
+        // 14/12: o aviso dizia sempre "Check your connection", e a falha não
+        // deixava rasto. Agora diz o motivo, e o código do erro fica nos
+        // eventos (só os do administrador saem: não está na lista do servidor).
+        const erro = e as { code?: unknown; status?: unknown } | null;
+        registar('jam_falhou', {
+          codigo: typeof erro?.code === 'string' ? erro.code.slice(0, 16) : '',
+          estado: typeof erro?.status === 'number' ? erro.status : 0,
+        });
+        avisarErro(mensagemDeErro(e, "Couldn't start the Jam. Try again."));
         return;
       }
     }

@@ -581,7 +581,7 @@ export const FR: Readonly<Record<string, string>> = {
   "Couldn’t start listening together. Try again.": "Impossible de lancer l'écoute à plusieurs. Réessayez.",
   "Couldn't start Radio. Your queue is unchanged. Try again.": "Impossible de lancer la radio. Votre file d'attente n'a pas changé. Réessayez.",
   "Couldn't start the Jam Radio. Try again.": "Impossible de lancer la radio de la Jam. Réessayez.",
-  "Couldn't start the Jam. Check your connection and try again.": "Impossible de lancer la Jam. Vérifiez votre connexion et réessayez.",
+  "Couldn't start the Jam. Try again.": "Impossible de lancer la Jam. Réessayez.",
   "Couldn't stop the Jam Radio. Try again.": "Impossible d'arrêter la radio de la Jam. Réessayez.",
   "Couldn't undo": "Annulation impossible",
   "Couldn't update Jam. Please try again.": "Impossible de mettre à jour la Jam. Réessayez.",

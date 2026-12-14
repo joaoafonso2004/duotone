@@ -69,6 +69,8 @@ export type NomeDeEvento =
   | 'discord_join_recebido'
   | 'jam_entrada_concluida'
   | 'jam_entrada_falhou'
+  /** Criar uma Jam falhou (14/12): só o código do erro e o estado HTTP. */
+  | 'jam_falhou'
   | 'tempo_ate_ready_ms'
   | 'musica_do_dia_escolhida'
   | 'recomendacao_mostrada'
