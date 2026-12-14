@@ -348,6 +348,31 @@ caso('o ecrã bloqueado de um episódio salta, e o leitor do PC diz quanto (13/1
   // Um botão que não faz nada não se mostra: um episódio não entra nas Liked Songs.
   assert.match(casca, /\{eEpisodio \? null : <IconButton\n\s+name=\{coracao\.mostrada/);
 });
+caso('no leitor do iPhone, um episódio tem Share e Notes em vez do coração e do Lyrics (14/12)', () => {
+  const leitor = ler('src/components/PlayerRoot.tsx');
+  assert.match(leitor, /const noEpisodio = faixaVista\?\.source === 'podcast';/);
+  const titulo = leitor.slice(leitor.indexOf('const coracaoDoTitulo = noEpisodio ? ('), leitor.indexOf('const veu = veuDoLeitor'));
+  const [doEpisodio, daMusica] = titulo.split(') : (');
+  assert.match(doEpisodio, /setPartilhaAberta\(true\)/);
+  assert.doesNotMatch(doEpisodio, /heart|saveCurrentToLibrary/);
+  assert.match(daMusica, /saveCurrentToLibrary[\s\S]*'heart'/);
+  const letras = leitor.slice(leitor.indexOf("case 'letras': return noEpisodio ? ("), leitor.indexOf("case 'temporizador': return"));
+  const [notas, letra] = letras.split(') : (');
+  assert.match(notas, /setSobreAberto\(true\)[\s\S]*>Notes</);
+  assert.doesNotMatch(notas, /setShowLyrics/);
+  assert.match(letra, /setShowLyrics\(!showLyrics\)/);
+  // O mini leitor sem coração, e nem os dois toques na capa nem outro caminho tentam guardar:
+  // a base só aceita músicas (upsert_catalog_tracks), e dava "Couldn't update library.".
+  assert.match(leitor, /\{faixaDoLeitor\.source === 'podcast' \? null : \(\n\s+<Toque\n\s+escala=\{ESCALA\.icone\}\n\s+hitSlop=\{8\}\n\s+onPress=\{saveCurrentToLibrary\}/);
+  assert.equal(leitor.match(/\{gosta \? <DuploToqueParaGostar aoGostar=\{aoGostar\} \/> : null\}/g)?.length, 2);
+  assert.match(leitor, /const saveCurrentToLibrary = async \(\) => \{[\s\S]{0,420}if \(current\.source === 'podcast'\) return;\n\s+const wasSaved/);
+});
+caso('enviar um episódio: diz EPISODE e não oferece ouvir junto, que na Jam não dá (14/12)', () => {
+  for (const f of ['src/components/ShareFriendSheet.tsx', 'src/components/ShareFriendSheet.web.tsx']) {
+    assert.match(ler(f), /\{item\?\.source === 'podcast' \? '(EPISODE|Episode)' : '(SONG|Song)'\}/, f);
+    assert.match(ler(f), /const podeOuvirJuntos = itemType === 'track' && !!item\?\.sourceId && item\.source !== 'podcast';/, f);
+  }
+});
 caso('os quatro menus dizem quando é um episódio', () => {
   assert.match(ler('src/components/PlayerRoot.tsx'), /episodio: faixaDoLeitor\?\.source === 'podcast',/);
   assert.match(ler('src/components/TrackActionsSheet.tsx'), /episodio: track\.source === 'podcast',/);

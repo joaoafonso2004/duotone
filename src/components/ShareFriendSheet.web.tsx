@@ -155,7 +155,8 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
 
   // Ouvir juntos: com as pessoas escolhidas (só amigos; um grupo não entra numa
   // Jam). Já numa Jam, junta a música à fila dela.
-  const podeOuvirJuntos = itemType === 'track' && !!item?.sourceId;
+  // Um episódio não toca numa Jam (14/12).
+  const podeOuvirJuntos = itemType === 'track' && !!item?.sourceId && item.source !== 'podcast';
   const amigosEscolhidos = escolhidosDestinos.filter((d) => d.kind === 'friend').map((d) => d.id);
   const ouvirJuntos = async () => {
     if (sessaoActual) {
@@ -328,7 +329,7 @@ function OQueVai({ itemType, item, playlists }: { itemType: 'playlist' | 'track'
         {capa ? <Image source={{ uri: capa }} style={s.capa} resizeMode="cover" />
           : <View style={[s.capa, s.semCapa]}><Ionicons name="musical-notes" size={18} color={COR.textoFraco} /></View>}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.tipo}>Song</Text>
+          <Text style={s.tipo}>{item?.source === 'podcast' ? 'Episode' : 'Song'}</Text>
           <Text numberOfLines={1} style={s.oQueTitulo}>{tituloDaFaixa(item)}</Text>
           <Text numberOfLines={1} style={s.sub}>{displayArtist(item)}</Text>
         </View>

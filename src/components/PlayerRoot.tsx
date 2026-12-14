@@ -1429,6 +1429,9 @@ export function PlayerRoot() {
   const saveCurrentToLibrary = async () => {
     if(offline){avisarInfo("You're offline", 'Connect to the internet to change your Liked Songs.');return;}
     if (!current) return;
+    // Um episódio não se guarda (14/12): o catálogo só aceita músicas, e o coração
+    // acendia e apagava-se com "Couldn't update library.".
+    if (current.source === 'podcast') return;
     const wasSaved = guardadaAgora;
     setSaved(!wasSaved); // otimista
     // O conjunto global também, já: é dele que vem a marca de "já guardada"
@@ -1858,7 +1861,20 @@ export function PlayerRoot() {
 
   // A personalização do título e do fundo (10/10, lib/aparencia.ts).
   const tituloAoCentro = ap.titulo === 'centro';
-  const coracaoDoTitulo = (
+  // Num episódio (14/12, o João: "os dois"), Share no lugar do coração e Notes no
+  // do Lyrics: um episódio não entra nas Liked Songs nem tem letra.
+  const noEpisodio = faixaVista?.source === 'podcast';
+  const coracaoDoTitulo = noEpisodio ? (
+    <Toque
+      escala={ESCALA.icone}
+      onPress={previaSemAStore ? undefined : () => { hapticSelection(); setPartilhaAberta(true); }}
+      style={styles.ladoDoTitulo}
+      accessibilityRole="button"
+      accessibilityLabel="Share"
+    >
+      <Ionicons name="share-outline" size={22} color={colors.text} />
+    </Toque>
+  ) : (
     <Toque
       escala={ESCALA.icone}
       onPress={previaSemAStore ? undefined : saveCurrentToLibrary}
@@ -1928,7 +1944,13 @@ export function PlayerRoot() {
           <Text style={styles.utilityIconLabel} numberOfLines={1}>{NOMES_DOS_BOTOES.partilhar}</Text>
         </Toque>
       );
-      case 'letras': return (
+      case 'letras': return noEpisodio ? (
+        <Toque key={b} escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel="Episode notes"
+          onPress={() => { if (previaSemAStore) return; hapticSelection(); setSobreAberto(true); }} style={styles.utilityIconBtn}>
+          <Ionicons name="document-text-outline" size={22} color={colors.text} />
+          <Text style={styles.utilityIconLabel} numberOfLines={1}>Notes</Text>
+        </Toque>
+      ) : (
         <Toque key={b} escala={ESCALA.icone} accessibilityRole="button"
           accessibilityLabel={showLyrics ? 'Show artwork' : 'Show lyrics'}
           onPress={() => { hapticSelection(); setShowLyrics(!showLyrics); }} style={styles.utilityIconBtn}>
@@ -2567,7 +2589,8 @@ export function PlayerRoot() {
               </Text>
             </View>
 
-            {/* Guardar sem ter de abrir o player todo. */}
+            {/* Guardar sem ter de abrir o player todo. Um episódio não se guarda (14/12). */}
+            {faixaDoLeitor.source === 'podcast' ? null : (
             <Toque
               escala={ESCALA.icone}
               hitSlop={8}
@@ -2584,6 +2607,7 @@ export function PlayerRoot() {
               />
               )}</NaCorDoTema>
             </Toque>
+            )}
             <Toque escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel={isPlaying ? 'Pause' : 'Play'} hitSlop={8} onPress={togglePlay} style={styles.miniBtn}>
               <NoMetal ligado={ap.play === 'metal'} lado={32} aTocar={isPlaying}>
                 <StateIcon
@@ -2997,6 +3021,8 @@ const CapaDoLeitor = React.memo(function CapaDoLeitor({
     chave: transicao?.chave ?? null, sentido: transicao?.sentido === -1 ? -1 : 1, lado: size, capa: artSource,
     corDe: track.artworkUrl ?? null, ligada: aVista && !showLyrics && !capaDaFrente,
   });
+  // Dois toques na capa gostam: um episódio não se gosta (14/12).
+  const gosta = track.source !== 'podcast';
   return (
     <CapaFlutuante3D size={size} enabled={capaFlutuante} montagem={montagem} transicao={transicao} forcaDaPose={forcaDaPose} aFlutuar={aFlutuar && aVista} aVista={aVista}>
       {(pose3D) => (
@@ -3009,8 +3035,8 @@ const CapaDoLeitor = React.memo(function CapaDoLeitor({
               {artSource ? <CapaComTransicao uri={artSource} onError={onArtError} /> : null}
               <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: escurecerCapa }]} />
             </Animated.View>
-            <DuploToqueParaGostar aoGostar={aoGostar} />
-          </> : <>{artSource?<DiscoDaOcultacao passagem={ocultacao} capa={artSource}><CapaComTransicao uri={artSource} onError={onArtError} /></DiscoDaOcultacao>:<View style={StyleSheet.absoluteFill} />}<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: escurecerCapa }]} /><DuploToqueParaGostar aoGostar={aoGostar} /></>} pose3D={pose3D} />
+            {gosta ? <DuploToqueParaGostar aoGostar={aoGostar} /> : null}
+          </> : <>{artSource?<DiscoDaOcultacao passagem={ocultacao} capa={artSource}><CapaComTransicao uri={artSource} onError={onArtError} /></DiscoDaOcultacao>:<View style={StyleSheet.absoluteFill} />}<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: escurecerCapa }]} />{gosta ? <DuploToqueParaGostar aoGostar={aoGostar} /> : null}</>} pose3D={pose3D} />
         </CapaComLuas>
       )}
     </CapaFlutuante3D>
