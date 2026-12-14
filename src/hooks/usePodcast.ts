@@ -1,11 +1,12 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { procurarPodcasts } from '../api/podcasts';
 import { marcarConteudo } from '../i18n/conteudo';
+import { podcastEmDestaque, seguidoEmDestaque } from '../lib/podcastEmDestaque';
 import { estadoDoEpisodio, resumoDoEpisodio, type Episodio, type EstadoDoEpisodio, type Podcast } from '../lib/podcasts';
 import { filtrarEpisodios, mesesDaLista, type FiltroDosEpisodios } from '../lib/listaDeEpisodios';
 import { avisarErro } from '../lib/avisoDeRemocao';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
-import { alternarSeguir, episodiosDoPodcast, imagensDosEpisodios, marcarVisto, tocarEpisodio, usePodcasts } from '../state/podcasts';
+import { alternarSeguir, episodiosDoPodcast, imagensDosEpisodios, marcarVisto, tocarEpisodio, usaPodcasts, usePodcasts } from '../state/podcasts';
 import { usePlayer } from '../state/player';
 
 /**
@@ -98,6 +99,57 @@ export function useEstadoDoEpisodio(e: Pick<Episodio, 'id' | 'duracaoS'>): { est
 }
 
 /**
+ * As respostas da lista, em memória: a lista aceita uns 20 pedidos por minuto, e o
+ * cartão da pesquisa normal e a ficha Podcasts fazem a mesma pergunta. Um pedido
+ * falhado não fica, para o "Try again" pedir outra vez.
+ */
+const respostas = new Map<string, Promise<Podcast[]>>();
+const MAXIMO_DE_RESPOSTAS = 40;
+function procurarUmaVez(q: string): Promise<Podcast[]> {
+  const chave = q.toLowerCase();
+  const ja = respostas.get(chave);
+  if (ja) return ja;
+  const pedido = procurarPodcasts(q);
+  respostas.set(chave, pedido);
+  if (respostas.size > MAXIMO_DE_RESPOSTAS) respostas.delete(respostas.keys().next().value!);
+  pedido.catch(() => { if (respostas.get(chave) === pedido) respostas.delete(chave); });
+  return pedido;
+}
+
+/** Quanto se espera por quem escreve antes de perguntar: mais do que nas músicas, que aqui há um teto. */
+const ESPERA_DO_DESTAQUE_MS = 500;
+
+/**
+ * O podcast em destaque na pesquisa normal (14/12, `lib/podcastEmDestaque.ts`): o que se
+ * segue aparece logo e sem pedidos; senão pergunta-se à lista, e só por quem já usa
+ * podcasts. Uma falha cala-se: a pesquisa é de músicas, e a ficha Podcasts diz o que foi.
+ */
+export function usePodcastEmDestaque(query: string, ativo: boolean): Podcast | null {
+  const q = query.trim();
+  const jaUsa = usePodcasts(usaPodcasts);
+  const seguidos = usePodcasts((s) => s.seguidos);
+  const seguido = useMemo(() => (ativo ? seguidoEmDestaque(q, seguidos) : null), [ativo, q, seguidos]);
+  const pergunta = ativo && jaUsa && !seguido && q.length >= 3 ? q : '';
+  // A resposta vai com a pergunta dela: a de antes não aparece na nova.
+  const [daLista, setDaLista] = useState<{ q: string; podcast: Podcast | null } | null>(null);
+  useEffect(() => {
+    if (!pergunta) return;
+    let atual = true;
+    const prazo = setTimeout(() => {
+      procurarUmaVez(pergunta).then((r) => { if (atual) setDaLista({ q: pergunta, podcast: podcastEmDestaque(pergunta, r) }); }).catch(() => {});
+    }, ESPERA_DO_DESTAQUE_MS);
+    return () => { atual = false; clearTimeout(prazo); };
+  }, [pergunta]);
+  // O que se mostra fica enquanto a pergunta for a mesma: carregar em "Following" no
+  // cartão não o faz sumir (deixa de ser um seguido, e a lista ainda não respondeu).
+  const mostrado = useRef<{ q: string; podcast: Podcast } | null>(null);
+  if (mostrado.current?.q !== q) mostrado.current = null;
+  const agora = seguido ?? mostrado.current?.podcast ?? (pergunta && daLista?.q === pergunta ? daLista.podcast : null);
+  if (agora) mostrado.current = { q, podcast: agora };
+  return ativo ? agora : null;
+}
+
+/**
  * A pesquisa de podcasts (a ficha Podcasts da pesquisa): só corre com a ficha
  * escolhida, e uma pergunta que já não é a do ecrã não pinta nada.
  */
@@ -108,15 +160,14 @@ export function usePesquisaDePodcasts(termo: string, ligada: boolean) {
   useEffect(() => {
     const q = termo.trim();
     if (!ligada || q.length < 2) { setResultados(null); setFalhou(''); return; }
-    const controlo = new AbortController();
     let vivo = true;
     setResultados(null);
     setFalhou('');
     const prazo = setTimeout(() => {
-      procurarPodcasts(q, controlo.signal).then((r) => { if (vivo) setResultados(r); })
+      procurarUmaVez(q).then((r) => { if (vivo) setResultados(r); })
         .catch((e) => { if (vivo) setFalhou(mensagemDeErro(e, "Couldn't search podcasts.")); });
     }, 300);
-    return () => { vivo = false; clearTimeout(prazo); controlo.abort(); };
+    return () => { vivo = false; clearTimeout(prazo); };
   }, [termo, ligada, tentativa]);
   const tentar = useCallback(() => setTentativa((n) => n + 1), []);
   return { resultados, falhou, tentar, aProcurar: ligada && termo.trim().length >= 2 && !resultados && !falhou };

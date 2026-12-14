@@ -434,6 +434,7 @@ const TESTES = [
   `${TS} scripts/test-pesquisa-pela-letra.ts`,
   `${RESOLVER} scripts/test-podcasts.ts`,
   'scripts/test-posicao-dos-episodios.cjs',
+  `${RESOLVER} scripts/test-podcast-em-destaque.ts`,
   `${TS} scripts/test-faixa-de-audio-original.ts`,
   `${TS} scripts/test-aparencia.ts`,
   `${RESOLVER} scripts/test-previa-a-mexer.ts`,

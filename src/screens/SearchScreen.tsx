@@ -70,7 +70,8 @@ import { Input } from '../components/Input';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { BotaoDasMensagens } from '../components/BotaoDasMensagens';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
-import { ResultadosDePodcasts } from '../components/ResultadosDePodcasts';
+import { PodcastEmDestaque, ResultadosDePodcasts } from '../components/ResultadosDePodcasts';
+import { usePodcastEmDestaque } from '../hooks/usePodcast';
 import { PelaLetra } from '../components/PelaLetra';
 import { TrackRow } from '../components/TrackRow';
 import { addSearchHistoryEntry, clearSearchHistory, getSearchHistory } from '../api/searchHistory';
@@ -471,6 +472,9 @@ export function SearchScreen() {
     <ArtistaEmDestaque artista={destaque} aoAbrir={() => abrirArtista(destaque)}
       aoTocarMix={() => void tocarMixDoDestaque(destaque)} aAbrirMix={aAbrirMix} />
   ) : null;
+  // E o podcast em destaque (14/12), por baixo do artista: só para quem já usa podcasts.
+  const podcast = usePodcastEmDestaque(query, tipoAtivo === 'musicas');
+  useSemSalto(podcast?.id ?? '');
 
   const vistos=useRef(new Set<string>());
   useEffect(()=>{
@@ -1291,9 +1295,10 @@ export function SearchScreen() {
             keyboardDismissMode="on-drag"
             /* O que já é teu vem PRIMEIRO, e sem esperar pela rede. A procura
                ao YouTube continua por baixo, e é a mesma de sempre. */
-            ListHeaderComponent={cartaoDoDestaque || naBiblioteca.length > 0 || pelaLetra.length > 0 || filtrosComResultados(results.map((r) => r.title)).length > 2 ? (
+            ListHeaderComponent={cartaoDoDestaque || podcast || naBiblioteca.length > 0 || pelaLetra.length > 0 || filtrosComResultados(results.map((r) => r.title)).length > 2 ? (
               <View>
                 {cartaoDoDestaque}
+                {podcast ? <PodcastEmDestaque podcast={podcast} /> : null}
                 {naBiblioteca.length > 0 ? <>
                 <View style={[styles.sectionHeader, { marginBottom: spacing.sm }]}>
                   <Ionicons name="heart" size={18} color={colors.text} />

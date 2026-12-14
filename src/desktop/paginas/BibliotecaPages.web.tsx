@@ -59,7 +59,8 @@ import { useMusicSearch } from '../../hooks/useMusicSearch';
 import { aproximarDoVerso } from '../../lib/pesquisaPelaLetra';
 import { estadoDaPesquisa, FRASES_DA_PESQUISA } from '../../lib/estadoDaPesquisa';
 import { useArtistaEmDestaque, usePesquisaPorTipo, type SeparadorDaPesquisa } from '../../hooks/usePesquisaPorTipo';
-import { ResultadosDePodcasts } from './PodcastPages.web';
+import { usePodcastEmDestaque } from '../../hooks/usePodcast';
+import { PodcastEmDestaque, ResultadosDePodcasts } from './PodcastPages.web';
 import { legendaDoAlbumEncontrado, separadorPedidoPelaPergunta, type ArtistaEncontrado } from '../../lib/pesquisaPorTipo';
 import { usePlayer } from '../../state/player';
 import { ORDEM_DAS_PRATELEIRAS, temRecomendacoes, useRecomendacoes, type NomeDaPrateleira } from '../../state/recomendacoes';
@@ -271,6 +272,8 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
   // O artista em destaque (29/9): "drake" ou "drake playlist" põem o Drake no
   // topo das Songs e das Playlists, com o Mix dele, como o YouTube faz.
   const destaque = useArtistaEmDestaque(query, tipoAtivo === 'musicas' || tipoAtivo === 'playlists');
+  // E o podcast em destaque (14/12), por baixo do artista: só para quem já usa podcasts.
+  const podcast = usePodcastEmDestaque(query, tipoAtivo === 'musicas');
   const [aAbrirMix, setAAbrirMix] = useState(false);
   const tocarMixDoDestaque = async (a: ArtistaEncontrado) => {
     if (aAbrirMix) return;
@@ -358,6 +361,7 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
       {destaque && (tipoAtivo === 'musicas' || tipoAtivo === 'playlists') ? <ArtistaEmDestaque artista={destaque}
         aoAbrir={() => abrirArtista(destaque)} aoTocarMix={() => void tocarMixDoDestaque(destaque)} aAbrirMix={aAbrirMix}
         aoMenu={(e) => abrirMenuDoArtista({ nome: destaque.nome, canal: destaque.canal, capa: destaque.foto }, e)} /> : null}
+      <Revelar aberto={!!podcast}>{() => <PodcastEmDestaque podcast={podcast!} navigate={navigate} />}</Revelar>
       {
       // A ficha Podcasts (9/12, paginas/PodcastPages.web.tsx): só ela pergunta à lista de podcasts.
       tipoAtivo === 'podcasts' ? <ResultadosDePodcasts termo={query} navigate={navigate} />

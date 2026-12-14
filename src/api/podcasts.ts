@@ -40,13 +40,13 @@ async function comPrazo(url: string, ms: number, sinal?: AbortSignal): Promise<R
 }
 
 /** Os podcasts da lista pública para um termo (só os que têm feed). */
-export async function procurarPodcasts(termo: string, sinal?: AbortSignal): Promise<Podcast[]> {
+export async function procurarPodcasts(termo: string): Promise<Podcast[]> {
   const q = termo.trim();
   if (!q) return [];
   const p = ponte();
   const resposta = p?.pesquisarPodcasts
     ? await p.pesquisarPodcasts(q)
-    : await (await comPrazo(urlDaPesquisaDePodcasts(q), 12_000, sinal)).json();
+    : await (await comPrazo(urlDaPesquisaDePodcasts(q), 12_000)).json();
   return lerPesquisaDePodcasts(resposta);
 }
 

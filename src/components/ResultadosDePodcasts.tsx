@@ -6,11 +6,12 @@ import { usePesquisaDePodcasts } from '../hooks/usePodcast';
 import { avisarErro } from '../lib/avisoDeRemocao';
 import { hapticSelection } from '../lib/haptics';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
+import { capaComLado } from '../lib/listaDeEpisodios';
 import type { Podcast } from '../lib/podcasts';
 import { useDestinos } from '../navigation/destinos';
 import { alternarSeguir, usePodcasts } from '../state/podcasts';
 import { useTheme } from '../state/theme';
-import { colors, radii, spacing, type } from '../theme';
+import { colors, ESCALA_MAXIMA, radii, spacing, type } from '../theme';
 import { EmptyState } from './EmptyState';
 import { SkeletonDeFaixas } from './Skeleton';
 
@@ -20,14 +21,9 @@ import { SkeletonDeFaixas } from './Skeleton';
  * podcast; o Follow segue-o sem abrir.
  */
 export function ResultadosDePodcasts({ termo, topo, fundo }: { termo: string; topo: number; fundo: number }) {
-  const { irPara } = useDestinos();
+  const abrir = useAbrirPodcast();
   const { resultados, falhou, tentar, aProcurar } = usePesquisaDePodcasts(termo, true);
   if (aProcurar) return <View style={{ paddingTop: topo }}><SkeletonDeFaixas /></View>;
-  const abrir = (p: Podcast) => {
-    Keyboard.dismiss();
-    hapticSelection();
-    irPara({ tipo: 'podcast', id: p.id, titulo: p.titulo, autor: p.autor || null, capa: p.capa, feed: p.feed });
-  };
   return (
     <Animated.FlatList
       data={resultados ?? []}
@@ -60,6 +56,41 @@ export function ResultadosDePodcasts({ termo, topo, fundo }: { termo: string; to
   );
 }
 
+function useAbrirPodcast(): (p: Podcast) => void {
+  const { irPara } = useDestinos();
+  return (p) => {
+    Keyboard.dismiss();
+    hapticSelection();
+    irPara({ tipo: 'podcast', id: p.id, titulo: p.titulo, autor: p.autor || null, capa: p.capa, feed: p.feed });
+  };
+}
+
+/**
+ * O podcast no topo da pesquisa normal (14/12): o cartão do artista em destaque, com a
+ * capa quadrada e o Follow no lugar do Mix. Só para quem já usa podcasts, e só quando a
+ * pergunta é o nome dele ou de quem o faz (`usePodcastEmDestaque`).
+ */
+export function PodcastEmDestaque({ podcast }: { podcast: Podcast }) {
+  const abrir = useAbrirPodcast();
+  return (
+    <View style={s.destaque}>
+      <Pressable onPress={() => abrir(podcast)} accessibilityRole="button" accessibilityLabel={`Open ${podcast.titulo}`}
+        style={({ pressed }) => [s.destaqueDentro, pressed && { opacity: 0.7 }]}>
+        <View style={s.capa}>
+          {podcast.capa ? <Image source={{ uri: capaComLado(podcast.capa, 200)! }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+            : <Ionicons name="mic-outline" size={22} color={colors.textTertiary} />}
+        </View>
+        <View style={s.texto}>
+          <Text style={[type.micro, { color: colors.textSecondary }]} maxFontSizeMultiplier={ESCALA_MAXIMA.lista}>PODCAST</Text>
+          <Text numberOfLines={2} style={s.destaqueNome} maxFontSizeMultiplier={ESCALA_MAXIMA.lista}>{podcast.titulo}</Text>
+          {podcast.autor ? <Text numberOfLines={1} style={[type.caption, { color: colors.textSecondary }]} maxFontSizeMultiplier={ESCALA_MAXIMA.lista}>{podcast.autor}</Text> : null}
+        </View>
+      </Pressable>
+      <Seguir podcast={podcast} />
+    </View>
+  );
+}
+
 function Seguir({ podcast }: { podcast: Podcast }) {
   const seguido = usePodcasts((s) => s.seguidos.some((x) => x.id === podcast.id));
   const cor = useTheme((s) => s.theme.color);
@@ -76,6 +107,13 @@ function Seguir({ podcast }: { podcast: Podcast }) {
 }
 
 const s = StyleSheet.create({
+  // O mesmo cartão do artista em destaque (SearchScreen).
+  destaque: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginHorizontal: spacing.xl, marginBottom: spacing.lg,
+    padding: spacing.md, borderRadius: radii.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+  },
+  destaqueDentro: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  destaqueNome: { ...type.body, fontSize: 16, lineHeight: 20, fontWeight: '700', color: colors.text },
   linha: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
   capa: { width: 56, height: 56, borderRadius: radii.sm, overflow: 'hidden', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   texto: { flex: 1, minWidth: 0 },

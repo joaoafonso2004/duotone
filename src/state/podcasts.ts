@@ -243,6 +243,13 @@ export function novosDoSeguido(p: PodcastSeguido, feeds: Estado['feeds']): numbe
 
 // ------------------------------------------------------------ seguir
 
+/** Quem já seguiu um podcast ou ouviu um episódio: só esses veem podcasts na pesquisa normal (14/12). */
+export function usaPodcasts(s: Pick<Estado, 'seguidos' | 'posicoes'>): boolean {
+  if (s.seguidos.length) return true;
+  for (const _ in s.posicoes) return true;
+  return false;
+}
+
 export function estaSeguido(id: string): boolean {
   return usePodcasts.getState().seguidos.some((p) => p.id === id);
 }

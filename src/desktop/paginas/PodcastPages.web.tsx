@@ -259,6 +259,30 @@ export function ResultadosDePodcasts({ termo, navigate }: { termo: string; navig
   </View>;
 }
 
+/**
+ * O podcast no topo da pesquisa normal (14/12), por baixo do artista em destaque: só para
+ * quem já usa podcasts, e só quando a pergunta é o nome dele ou de quem o faz.
+ */
+export function PodcastEmDestaque({ podcast, navigate }: { podcast: Podcast; navigate: (r: Route) => void }) {
+  const abrir = () => navigate(rotaDoPodcast(podcast));
+  // Como no cartão do artista: os botões estão lá dentro, por isso o cartão não é um botão.
+  return <View style={e.destaque}>
+    <Pressable onPress={abrir} accessibilityRole="link" accessibilityLabel={`Open ${podcast.titulo}`}
+      style={({ hovered, focused }: any) => [e.destaqueDentro, (hovered || focused) && { opacity: 0.88 }]}>
+      <Capa uri={capaComLado(podcast.capa, 200)} lado={72} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={e.etiqueta}>PODCAST</Text>
+        <Text numberOfLines={1} style={e.destaqueNome}>{podcast.titulo}</Text>
+        {podcast.autor ? <Text numberOfLines={1} style={e.legenda}>{podcast.autor}</Text> : null}
+      </View>
+    </Pressable>
+    <View style={e.accoes}>
+      <SeguirPequeno podcast={podcast} />
+      <Button secondary icon="mic-outline" onPress={abrir}>Open</Button>
+    </View>
+  </View>;
+}
+
 function SeguirPequeno({ podcast }: { podcast: Podcast }) {
   const seguido = usePodcasts((s) => s.seguidos.some((x) => x.id === podcast.id));
   return <Button secondary marcado={seguido} onPress={() => seguirOPodcast(podcast)}>{seguido ? 'Following' : 'Follow'}</Button>;
@@ -276,6 +300,13 @@ const e = StyleSheet.create({
   lista: { paddingBottom: ESP.xxxl },
   topo: { flexDirection: 'row', alignItems: 'center', gap: ESP.xl, marginBottom: ESP.xl },
   accoes: { flexDirection: 'row', alignItems: 'center', gap: ESP.sm },
+  // O podcast no topo da pesquisa normal, com o desenho do cartão do artista.
+  destaque: {
+    flexDirection: 'row', alignItems: 'center', gap: ESP.xl, padding: ESP.lg, paddingRight: ESP.xl, marginBottom: ESP.xl,
+    borderRadius: RAIO.superficie, borderWidth: 1, borderColor: COR.linhaSuave, backgroundColor: 'rgba(255,255,255,0.03)', maxWidth: 760,
+  },
+  destaqueDentro: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: ESP.xl },
+  destaqueNome: { ...TIPO.titulo, color: COR.texto, marginTop: 2 },
   // O último episódio.
   ultimo: { flexDirection: 'row', alignItems: 'center', gap: ESP.xl, padding: ESP.lg, borderRadius: 14, overflow: 'hidden', backgroundColor: COR.elevado, marginBottom: ESP.xl },
   porCima: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: ESP.sm },
