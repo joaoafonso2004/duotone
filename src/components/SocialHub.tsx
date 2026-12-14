@@ -222,18 +222,20 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
   // No PC a conversa abre ao lado da lista; no iPhone a lista nunca a mostra
   // (`conversation` acima) e ela é uma página da pilha.
   const open=(kind:'friend'|'group',id:string)=>{useSocial.setState({conversation:{kind,id}});if(!web)irPara({tipo:'conversa',kind,id});};
-  const run=async(action:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setError('');try{await action();await social.refresh();}catch(e:any){setError(e.message || 'That did not go through.');}finally{setBusy(false);}};
+  const run=async(action:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setError('');try{await action();await social.refresh();}catch(e){setError(mensagemDeErro(e,'That did not go through.'));}finally{setBusy(false);}};
   useEffect(()=>{if(initialFriend)open('friend',initialFriend);else if(initialGroup)open('group',initialGroup);},[initialFriend,initialGroup]);
   useEffect(()=>{setGroupDetails(null);setAResponder(null);setDestacada(null);},[key]);
   useEffect(()=>{if(web)messages.forEach(m=>vistas.current.ids.add(m.id));},[messages,key]);
   useEffect(()=>{
     let active=true;
     if(query.trim().length<2){setResults([]);return;}
-    const timer=setTimeout(()=>{void searchProfiles(query).then(rows=>{if(active)setResults(rows);}).catch(e=>{if(active)setError(e.message);});},400);
+    const timer=setTimeout(()=>{void searchProfiles(query).then(rows=>{if(active)setResults(rows);}).catch(e=>{if(active)setError(mensagemDeErro(e,"Couldn't search for people."));});},400);
     return()=>{active=false;clearTimeout(timer);};
   },[query]);
   useEffect(()=>{
     if(!conversation || !visible)return;
+    // O erro de uma leitura sai quando a seguinte chega (14/12): ficava escrito até se mudar de ecrã.
+    let erroDaLeitura='';
     let active=true,loading=false,firstLoad=true,reload=false,aoVivo=false,jaLigou=false,ultimaCarga=0,esteveAtras=false,perdida=false;
     // As últimas que se viram desta conversa (10/11): sem rede é o que há, e com
     // rede aparecem já, antes da leitura. Da memória na hora; do aparelho a seguir.
@@ -246,9 +248,10 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
       if(!appEstaVisivel()){perdida=true;return;}
       if(loading){reload=true;return;}loading=true;reload=false;perdida=false;ultimaCarga=Date.now();
       try{const rows=conversation.kind==='group'?await getGroupMessages(conversation.id):await getChatMessages(conversation.id);
-        if(active){if(firstLoad){setHasOlder(rows.length===100);firstLoad=false;}setMessages(previous=>mergeMessages(previous,rows));useSocial.getState().rememberConversation(key,rows);if(myId)guardarCopiaDaConversa(myId,key,rows);const last=rows.filter(m=>m.sender.id!==myId).at(-1);if(last&&canRead())await useSocial.getState().markRead(key,last.createdAt);}}
+        if(active){const passou=erroDaLeitura;if(passou){erroDaLeitura='';setError(antes=>antes===passou?'':antes);}
+          if(firstLoad){setHasOlder(rows.length===100);firstLoad=false;}setMessages(previous=>mergeMessages(previous,rows));useSocial.getState().rememberConversation(key,rows);if(myId)guardarCopiaDaConversa(myId,key,rows);const last=rows.filter(m=>m.sender.id!==myId).at(-1);if(last&&canRead())await useSocial.getState().markRead(key,last.createdAt);}}
       // Sem rede não é um erro: ficam as que se viram, com a faixa "No internet connection" (10/11).
-      catch(e:any){if(active&&!useConnectivity.getState().offline)setError(e.message || "Couldn't refresh this conversation.");}
+      catch(e){if(active&&!useConnectivity.getState().offline)setError(erroDaLeitura=mensagemDeErro(e,"Couldn't refresh this conversation."));}
       finally{loading=false;if(active){setChatLoading(false);if(reload)void load();}}
     };
     // Realtime entrega mensagens novas imediatamente. Esta consulta é apenas
@@ -284,14 +287,14 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
       // As reações chegam pelo seu próprio evento, sem esperar pelo polling.
       .on('postgres_changes',{event:'*',schema:'public',table:'item_reactions'},()=>void recarregarReacoesRef.current())
       .subscribe((estado)=>{const antes=aoVivo;aoVivo=estado==='SUBSCRIBED';if(aoVivo&&!antes&&jaLigou)void load();if(aoVivo)jaLigou=true;});
-    return()=>{active=false;app.remove();if(web)window.removeEventListener('focus',focus);inboxSubscription();pararTimer();void supabase.removeChannel(channel);};
+    return()=>{active=false;if(erroDaLeitura)setError(antes=>antes===erroDaLeitura?'':antes);app.remove();if(web)window.removeEventListener('focus',focus);inboxSubscription();pararTimer();void supabase.removeChannel(channel);};
   },[key,visible,conversation,myId]);
   const loadOlder=async()=>{
     if(!conversation||older||!messages.length)return;setOlder(true);
     try{const rows=conversation.kind==='group'?await getGroupMessages(conversation.id,messages[0]):await getChatMessages(conversation.id,messages[0]);
       const c=useSocial.getState().conversation;if(c?.id!==conversation.id||c.kind!==conversation.kind)return;
       setMessages(previous=>mergeMessages(previous,rows));setHasOlder(rows.length===100);
-    }catch(e:any){setError(e.message);}finally{setOlder(false);}
+    }catch(e){setError(mensagemDeErro(e,"Couldn't load older messages."));}finally{setOlder(false);}
   };
   const send=async()=>{
     const text=draft.trim();if(!conversation||!text||busy)return;

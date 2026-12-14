@@ -11,6 +11,7 @@ import { usePlayer } from '../state/player';
 import { useSocial } from '../state/social';
 import { useConnectivity } from '../state/connectivity';
 import { useProfileMedia } from '../lib/profileMedia';
+import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { ultimaAtividade } from '../lib/socialPresence';
 import { desdeQuando, quantoOuviu, ultimaEscuta } from '../lib/perfilLimitado';
 import { chaveDeArtista, displayArtist, tituloDaFaixa } from '../lib/artistName';
@@ -223,7 +224,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
       await saveProfileCustomization(appearanceOf(profile),profile.profile.name,profile.profile.username,{...highlights,moment:null});
       setHighlights(h=>({...h,moment:null}));
       void load(true);
-    }catch(e:any){ setError(e?.message || "Couldn't remove the song. Please try again."); }
+    }catch(e){ setError(mensagemDeErro(e,"Couldn't remove the song. Please try again.")); }
     finally{ setATirarMoment(false); }
   };
 
@@ -462,14 +463,14 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
             {titulo('On repeat',most.length>5&&!tudoMais?{rotulo:'See all',onPress:()=>setTudoMais(true)}:undefined,true)}
             {!!sectionErrors.most&&sectionFailure(sectionErrors.most)}
             {most.length?(tudoMais?most:most.slice(0,5)).map((e,i)=>row(e,i)):loading?<ActivityIndicator color={accent}/>:!sectionErrors.most&&<Text style={s.muted}>Nothing played yet.</Text>}
-            {tudoMais&&most.length>0&&most.length%20===0&&<Pressable accessibilityRole="button" onPress={()=>{void getSocialProfileTracks(userId,false,most.length).then(m=>setMost([...most,...m])).catch(e=>setError(e.message));}} style={{paddingVertical:12,alignItems:'center'}}>
+            {tudoMais&&most.length>0&&most.length%20===0&&<Pressable accessibilityRole="button" onPress={()=>{void getSocialProfileTracks(userId,false,most.length).then(m=>setMost([...most,...m])).catch(e=>setError(mensagemDeErro(e,"Couldn't load more songs.")));}} style={{paddingVertical:12,alignItems:'center'}}>
               <Text style={{fontSize:14,fontWeight:'600',color:accent}}>Show more</Text></Pressable>}
           </View>
           <View style={{gap:tudoRecente?4:12}}>
             {titulo('Recently played',recent.length>0?{rotulo:tudoRecente?'Show less':'See all',onPress:()=>setTudoRecente(!tudoRecente)}:undefined,true)}
             {!!sectionErrors.recent&&sectionFailure(sectionErrors.recent)}
             {recent.length?vistaRecente:loading?<ActivityIndicator color={accent}/>:!sectionErrors.recent&&<Text style={s.muted}>Your listening history appears here.</Text>}
-            {tudoRecente&&recent.length>0&&recent.length%20===0&&<Pressable accessibilityRole="button" onPress={()=>{void getSocialProfileTracks(userId,true,recent.length).then(r=>setRecent([...recent,...r])).catch(e=>setError(e.message));}} style={{paddingVertical:12,alignItems:'center'}}>
+            {tudoRecente&&recent.length>0&&recent.length%20===0&&<Pressable accessibilityRole="button" onPress={()=>{void getSocialProfileTracks(userId,true,recent.length).then(r=>setRecent([...recent,...r])).catch(e=>setError(mensagemDeErro(e,"Couldn't load more songs.")));}} style={{paddingVertical:12,alignItems:'center'}}>
               <Text style={{fontSize:14,fontWeight:'600',color:accent}}>Show more</Text></Pressable>}
           </View>
         </>}

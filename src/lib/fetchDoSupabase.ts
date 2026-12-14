@@ -1,4 +1,5 @@
 import { registarPedidoAoSupabase } from './pedidosAoSupabase';
+import { comPrazoDaqui, TRAZ_SESSAO } from './prazoDaSessao';
 
 /**
  * O `fetch` do cliente Supabase (17/10, logs do Supabase).
@@ -108,7 +109,7 @@ export function aoChegarRespostaDoSupabase(f: (() => void) | null, falhou: (() =
 }
 
 export function criarFetchDoSupabase(ponte: Ponte | undefined, base: typeof fetch = (entrada, init) => fetch(entrada, init)): typeof fetch {
-  return async (entrada: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const pedir = async (entrada: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = enderecoDe(entrada);
     const metodo = (init?.method ?? (typeof entrada === 'object' && !(entrada instanceof URL) ? entrada.method : 'GET')).toUpperCase();
     registarPedidoAoSupabase(url ?? (entrada as Request).url, metodo);
@@ -142,6 +143,17 @@ export function criarFetchDoSupabase(ponte: Ponte | undefined, base: typeof fetc
     if ('falhou' in resposta) throw new TypeError(`Failed to fetch (${resposta.falhou})`);
     if (resposta.status < 200 || resposta.status > 599) throw new TypeError(`Failed to fetch (HTTP ${resposta.status})`);
     return new Response(SEM_CORPO.has(resposta.status) ? null : resposta.corpo, {
+      status: resposta.status,
+      statusText: resposta.statusText,
+      headers: resposta.headers,
+    });
+  };
+  return async (entrada, init) => {
+    const pedidoEm = Date.now();
+    const resposta = await pedir(entrada, init);
+    // Uma sessão nova: o prazo dela pela hora daqui (`lib/prazoDaSessao.ts`).
+    if (resposta.status !== 200 || !TRAZ_SESSAO.test(enderecoDe(entrada) ?? '')) return resposta;
+    return new Response(comPrazoDaqui(await resposta.text(), pedidoEm), {
       status: resposta.status,
       statusText: resposta.statusText,
       headers: resposta.headers,

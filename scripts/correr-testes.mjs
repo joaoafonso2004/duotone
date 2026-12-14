@@ -229,6 +229,7 @@ const TESTES = [
   `${TS} scripts/test-refrao.ts`,
   `${DUPLOS} scripts/test-refrao-pre-escuta.ts`,
   `${RESOLVER} scripts/test-pedidos-ao-supabase-contados.ts`,
+  `${RESOLVER} scripts/test-prazo-da-sessao.ts`,
   `${TS} scripts/test-mensagem-do-registo.ts`,
   `${TS} scripts/test-recuperacao-da-password.ts`,
   `${TS} scripts/test-download-da-lista.ts`,
