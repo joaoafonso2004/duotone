@@ -1,25 +1,29 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Revelar } from '../../components/Revelar';
 import { useCorDoAmbiente } from '../../hooks/useCorDoAmbiente';
 import {
-  seguirOPodcast, tocarOuPausar, useEstadoDoEpisodio, useListaDeEpisodios, usePesquisaDePodcasts, usePodcast,
+  seguirOPodcast, tirarDaBiblioteca, tocarOuPausar, useEstadoDoEpisodio, useListaDeEpisodios, usePesquisaDePodcasts, usePodcast,
 } from '../../hooks/usePodcast';
 import { avisarErro, avisarFeito, avisarInfo } from '../../lib/avisoDeRemocao';
 import { crescer, faltaMostrar, PRIMEIRO_LOTE, quantosMostrar } from '../../lib/grelhaQueCresce';
+import { menuDoPodcast } from '../../lib/menuDoPodcast';
 import { acaoDoEpisodio, capaComLado, capaNaLista, FILTROS_DOS_EPISODIOS, ligacaoDoPodcast } from '../../lib/listaDeEpisodios';
 import { fraseDaOrbita } from '../../lib/orbita';
 import {
   dataDoEpisodio, duracaoDoEpisodio, faixaDoEpisodio, legendaDoEpisodio, resumoDoEpisodio, textoDosNovos, type Episodio, type Podcast,
 } from '../../lib/podcasts';
 import { useOuvirJuntos } from '../../state/ouvirJuntos';
-import { aContinuar, atualizarSeguidos, continuarEpisodio, novosDoSeguido, usePodcasts, type PosicaoDoEpisodio } from '../../state/podcasts';
+import {
+  aContinuar, atualizarSeguidos, continuarEpisodio, novosDoSeguido, usePodcasts, type PodcastSeguido, type PosicaoDoEpisodio,
+} from '../../state/podcasts';
 import { usePlayer } from '../../state/player';
 import { copiarTexto } from '../copiarTexto.web';
 import { Carregando } from '../Carregando.web';
 import { styles } from '../estilos.web';
 import { FichasDaBiblioteca } from '../FichasDaBiblioteca.web';
+import { MenuDeContexto, pontoDoEvento, type PontoNoEcra } from '../MenuDeContexto.web';
 import { orbitar } from '../Orbita.web';
 import type { CommonPageProps, Route } from '../rotas';
 import { COR, ESP, RAIO, TIPO } from '../tokens.web';
@@ -202,25 +206,79 @@ export function PodcastsPage({ navigate }: { navigate: (r: Route) => void }) {
   // Os episódios novos leem-se ao abrir a Library, no máximo uma vez por dia por podcast.
   useEffect(() => { void atualizarSeguidos(); }, []);
   const subtitulo = `${seguidos.length} ${seguidos.length === 1 ? 'podcast' : 'podcasts'}`;
+  // O menu de um seguido (14/12, `lib/menuDoPodcast.ts`): o botão direito e o "…".
+  const [menu, setMenu] = useState<{ p: PodcastSeguido; ponto: PontoNoEcra } | null>(null);
+  const abrirMenu = (p: PodcastSeguido, ev?: any) => { ev?.preventDefault?.(); setMenu({ p, ponto: pontoDoEvento(ev) }); };
+  // Tirar fecha a linha e só depois a tira da lista; uma que chega depois de a página
+  // abrir (o Undo) abre-se. O resto da lista desliza com elas.
+  const [aSair, setASair] = useState<ReadonlySet<string>>(() => new Set());
+  const aberta = useRef(false);
+  useEffect(() => { aberta.current = true; }, []);
+  const tirar = (p: PodcastSeguido) => {
+    setASair((antes) => new Set(antes).add(p.id));
+    setTimeout(() => {
+      tirarDaBiblioteca(p);
+      setASair((antes) => { const n = new Set(antes); n.delete(p.id); return n; });
+    }, FECHAR_A_LINHA_MS);
+  };
   return <Page title="Library" subtitle={subtitulo} fichas={<FichasDaBiblioteca valor="podcasts" navigate={navigate} />}>
     <Revelar aberto={continuar.length > 0}>{() => <View style={{ marginBottom: ESP.xl }}>
       <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Continue listening</Text></View>
       {continuar.map((p) => <LinhaAContinuar key={p.episodioId} p={p} />)}
     </View>}</Revelar>
     {seguidos.length ? <View style={e.lista}>
-      {seguidos.map((p) => {
-        const novos = textoDosNovos(novosDoSeguido(p, feeds));
-        return <Pressable key={p.id} {...marcar('premir')} onPress={() => navigate(rotaDoPodcast(p))} accessibilityRole="button"
-          accessibilityLabel={p.titulo} style={({ hovered }: any) => [e.seguido, hovered && { backgroundColor: COR.hover }]}>
-          <Capa uri={p.capa} lado={56} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={e.nome}>{p.titulo}</Text>
-            <Text numberOfLines={1} style={e.legenda}>{novos ? <Text style={{ color: COR.metalClaro }}>● </Text> : null}{novos ?? p.autor}</Text>
-          </View>
-        </Pressable>;
-      })}
+      {seguidos.map((p) => <LinhaQueChega key={p.id} chegou={aberta.current} sai={aSair.has(p.id)}>{() =>
+        <SeguidoNaLista p={p} novos={textoDosNovos(novosDoSeguido(p, feeds))} aoAbrir={() => navigate(rotaDoPodcast(p))}
+          aoMenu={(ev) => abrirMenu(p, ev)} />}
+      </LinhaQueChega>)}
     </View> : <Empty icon="mic-outline" title="Follow a podcast" body="Search for one and press Follow: it shows up here, with its new episodes." />}
+    {menu ? <MenuDeContexto
+      rato={menu.ponto}
+      rotulo={`Options for ${menu.p.titulo}`}
+      cabecalho={<View style={e.cabecalhoDoMenu}>
+        <Capa uri={menu.p.capa} lado={40} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={e.nome}>{menu.p.titulo}</Text>
+          {menu.p.autor ? <Text numberOfLines={1} style={e.legenda}>{menu.p.autor}</Text> : null}
+        </View>
+      </View>}
+      linhas={menuDoPodcast()}
+      aoEscolher={(id) => {
+        const p = menu.p;
+        if (id === 'abrir') navigate(rotaDoPodcast(p));
+        else if (id === 'tirar') tirar(p);
+      }}
+      aoFechar={() => setMenu(null)}
+    /> : null}
   </Page>;
+}
+
+/** Quanto a linha leva a fechar antes de sair da lista (o `Revelar` fecha em 200 ms). */
+const FECHAR_A_LINHA_MS = 220;
+
+/** Uma linha que se abre se chega com a página aberta, e se fecha antes de sair. */
+function LinhaQueChega({ chegou, sai, children }: { chegou: boolean; sai: boolean; children: () => React.ReactNode }) {
+  const [montada, setMontada] = useState(!chegou);
+  useEffect(() => { if (!montada) setMontada(true); }, []);
+  return <Revelar aberto={montada && !sai}>{children}</Revelar>;
+}
+
+/** Um podcast seguido: abre a página; o botão direito e o "…" (que aparece no hover) abrem o menu. */
+function SeguidoNaLista({ p, novos, aoAbrir, aoMenu }: {
+  p: PodcastSeguido; novos: string | null; aoAbrir: () => void; aoMenu: (ev?: any) => void;
+}) {
+  return <View {...marcar('podcast-seguido')} {...({ onContextMenu: aoMenu } as any)} style={e.linha}>
+    <Pressable {...marcar('premir')} onPress={aoAbrir} accessibilityRole="button" accessibilityLabel={p.titulo} style={[e.seguido, { flex: 1, minWidth: 0 }]}>
+      <Capa uri={p.capa} lado={56} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={e.nome}>{p.titulo}</Text>
+        <Text numberOfLines={1} style={e.legenda}>{novos ? <Text style={{ color: COR.metalClaro }}>● </Text> : null}{novos ?? p.autor}</Text>
+      </View>
+    </Pressable>
+    <View {...marcar('episodio-mais')}>
+      <IconButton name="ellipsis-horizontal" label={`More options for ${p.titulo}`} onPress={() => aoMenu()} foraDoTab />
+    </View>
+  </View>;
 }
 
 function LinhaAContinuar({ p }: { p: PosicaoDoEpisodio }) {
@@ -337,6 +395,7 @@ const e = StyleSheet.create({
   barra: { width: 96, height: 3, borderRadius: 2, backgroundColor: 'rgba(233,234,238,0.18)', overflow: 'hidden', marginTop: 5 },
   cheio: { height: 3, backgroundColor: COR.texto },
   seguido: { flexDirection: 'row', alignItems: 'center', gap: ESP.md, paddingVertical: ESP.sm, paddingHorizontal: ESP.sm, borderRadius: RAIO.cartao },
+  cabecalhoDoMenu: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nome: { ...TIPO.corpo, color: COR.texto, fontWeight: '700' },
   legenda: { ...TIPO.legenda, color: COR.textoFraco, marginTop: 2 },
 });

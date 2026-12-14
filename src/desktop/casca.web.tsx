@@ -619,12 +619,14 @@ export function injectDesktopDocumentStyles() {
     @keyframes dt-amigos-fecha{ from{ opacity: 1; } to{ height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; } }
     @media (prefers-reduced-motion: reduce){ [data-dt~="amigos-caixa"], [data-dt~="amigos-caixa"][data-dt~="a-sair"]{ animation: none; } }
     /* Os episódios de um podcast (13/12): a linha acende, e o play na imagem e o "…"
-       aparecem pelo CSS. No que toca, o play fica à vista. */
-    [data-dt~="episodio"]{ transition: background-color var(--dt-rapido) var(--dt-curva); }
-    [data-dt~="episodio"]:hover{ background-color: ${COR.hover}; }
+       aparecem pelo CSS. No que toca, o play fica à vista. Os podcasts seguidos da
+       Library (14/12) acendem e mostram o "…" da mesma maneira. */
+    [data-dt~="episodio"], [data-dt~="podcast-seguido"]{ transition: background-color var(--dt-rapido) var(--dt-curva); }
+    [data-dt~="episodio"]:hover, [data-dt~="podcast-seguido"]:hover{ background-color: ${COR.hover}; }
     [data-dt~="episodio-toca"], [data-dt~="episodio-mais"]{ opacity: 0; transition: opacity var(--dt-rapido) var(--dt-curva); }
     [data-dt~="episodio"]:hover [data-dt~="episodio-toca"], [data-dt~="episodio"]:focus-within [data-dt~="episodio-toca"], [data-dt~="episodio-atual"] [data-dt~="episodio-toca"],
-    [data-dt~="episodio"]:hover [data-dt~="episodio-mais"], [data-dt~="episodio"]:focus-within [data-dt~="episodio-mais"]{ opacity: 1; }
+    [data-dt~="episodio"]:hover [data-dt~="episodio-mais"], [data-dt~="episodio"]:focus-within [data-dt~="episodio-mais"],
+    [data-dt~="podcast-seguido"]:hover [data-dt~="episodio-mais"], [data-dt~="podcast-seguido"]:focus-within [data-dt~="episodio-mais"]{ opacity: 1; }
     /* Os atalhos fixados (26/9): o × só com o rato na linha. */
     [data-dt~="atalho"]{ transition: background-color var(--dt-rapido) var(--dt-curva); cursor: pointer; }
     [data-dt~="atalho"]:hover{ background-color: ${COR.hover}; }

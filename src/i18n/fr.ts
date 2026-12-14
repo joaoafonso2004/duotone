@@ -2935,6 +2935,8 @@ export const FR: Readonly<Record<string, string>> = {
   "Couldn't copy the link.": "Impossible de copier le lien.",
   "Share podcast": "Partager le podcast",
   "Podcasts can't play in a Jam": "Les podcasts ne peuvent pas être lus dans une Jam",
+  "Go to podcast": "Aller au podcast",
+  "More options for {0}": "Plus d'options pour {0}",
   "January {0:n}": "Janvier {0}", "February {0:n}": "Février {0}", "March {0:n}": "Mars {0}", "April {0:n}": "Avril {0}",
   "May {0:n}": "Mai {0}", "June {0:n}": "Juin {0}", "July {0:n}": "Juillet {0}", "August {0:n}": "Août {0}",
   "September {0:n}": "Septembre {0}", "October {0:n}": "Octobre {0}", "November {0:n}": "Novembre {0}", "December {0:n}": "Décembre {0}",

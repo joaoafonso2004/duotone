@@ -4,7 +4,8 @@ import { marcarConteudo } from '../i18n/conteudo';
 import { podcastEmDestaque, seguidoEmDestaque } from '../lib/podcastEmDestaque';
 import { estadoDoEpisodio, resumoDoEpisodio, type Episodio, type EstadoDoEpisodio, type Podcast } from '../lib/podcasts';
 import { filtrarEpisodios, mesesDaLista, type FiltroDosEpisodios } from '../lib/listaDeEpisodios';
-import { avisarErro } from '../lib/avisoDeRemocao';
+import { avisarErro, avisarRemocao } from '../lib/avisoDeRemocao';
+import { FRASES_DO_PODCAST } from '../lib/menuDoPodcast';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { alternarSeguir, episodiosDoPodcast, imagensDosEpisodios, marcarVisto, tocarEpisodio, usaPodcasts, usePodcasts } from '../state/podcasts';
 import { usePlayer } from '../state/player';
@@ -52,7 +53,21 @@ export function usePodcast(p: Pick<Podcast, 'id' | 'feed'>) {
 
 /** Seguir ou deixar de seguir: muda no toque, e uma falha volta atrás com o aviso. */
 export function seguirOPodcast(p: Podcast): void {
-  void alternarSeguir(p).catch((e) => avisarErro(mensagemDeErro(e, "Couldn't update your podcasts.")));
+  void alternarSeguir(p).catch((e) => avisarErro(mensagemDeErro(e, FRASES_DO_PODCAST.falhou)));
+}
+
+/**
+ * Tirar um podcast da Library (14/12, `lib/menuDoPodcast.ts`): deixa de o seguir já,
+ * com o aviso e o "Undo" (que o volta a seguir). Uma falha repõe-no e diz porquê.
+ */
+export function tirarDaBiblioteca(p: Podcast): void {
+  if (!usePodcasts.getState().seguidos.some((x) => x.id === p.id)) return;
+  const podcast: Podcast = { id: p.id, titulo: p.titulo, autor: p.autor, capa: p.capa, feed: p.feed };
+  void alternarSeguir(podcast).catch((e) => avisarErro(mensagemDeErro(e, FRASES_DO_PODCAST.falhou)));
+  avisarRemocao({
+    tipo: 'feito', texto: FRASES_DO_PODCAST.tirado, detalhe: p.titulo,
+    desfazer: () => { if (!usePodcasts.getState().seguidos.some((x) => x.id === p.id)) seguirOPodcast(podcast); },
+  });
 }
 
 const NENHUM: Episodio[] = [];
