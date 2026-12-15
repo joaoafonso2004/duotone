@@ -190,7 +190,7 @@ console.log('\nas estatísticas, com o Supabase a contar');
     assert.equal(r.rows.length, 2500);
     assert.equal(plays().length, 3, 'três páginas de 1000');
     assert.ok(plays().every((p) => p.filtros.some(([op, c, v]) => op === 'eq' && c === 'user_id' && v === 'eu')));
-    assert.ok(disco.get('historico-de-escutas:v1:eu'), 'ficou no disco');
+    assert.ok(disco.get('historico-de-escutas:v2:eu'), 'ficou no disco');
   });
   await caso('voltar logo a seguir (outro período) não vai à rede', async () => {
     const antes = plays().length;
@@ -247,6 +247,15 @@ console.log('\nas estatísticas, com o Supabase a contar');
     const antes = plays().length;
     await Promise.all([api.lerReproducoes(null), api.lerReproducoes(null)]);
     assert.equal(plays().length - antes, 1);
+  });
+  await caso('uma cópia da geração anterior não serve: sai do disco e relê-se tudo (15/12)', async () => {
+    // As escutas apagadas no servidor: a cópia só juntava as novas e nunca dava pela falta.
+    const velho = new Map<string, string>([['historico-de-escutas:v1:eu', disco.get('historico-de-escutas:v2:eu')!]]);
+    const outra = mundo({ escutas: () => tabela.slice(0, 100), disco: velho, agora });
+    const r = await outra.carregar('src/api/listeningStats.ts').lerReproducoes(null);
+    assert.equal(r.rows.length, 100, 'só o que o servidor ainda tem');
+    assert.equal(velho.has('historico-de-escutas:v1:eu'), false, 'a cópia velha saiu do disco');
+    assert.ok(velho.has('historico-de-escutas:v2:eu'));
   });
   await caso('já não pede a sessão ao Auth a cada leitura', () => {
     const fonte = ler('src/api/listeningStats.ts');

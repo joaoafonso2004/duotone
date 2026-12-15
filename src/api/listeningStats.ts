@@ -108,12 +108,21 @@ async function lerPaginas(
  */
 const historicoEmMemoria = new Map<string, HistoricoGuardado>();
 const aLer = new Map<string, Promise<Leitura>>();
-const chaveNoDisco = (conta: string) => `historico-de-escutas:v1:${conta}`;
+/**
+ * A geração da cópia no aparelho. Subi-la faz cada aparelho deitar fora a que tem e
+ * reler o histórico inteiro uma vez (a mesma leitura que a semanal, `RELER_TUDO_MS`),
+ * para quando o servidor perde escutas: a cópia só junta as novas e nunca daria pela
+ * falta. 2 (15/12): as escutas do João antes de 15/10 apagadas à mão no Supabase.
+ */
+const GERACAO = 2;
+const chaveNoDisco = (conta: string, geracao = GERACAO) => `historico-de-escutas:v${geracao}:${conta}`;
 
 async function historicoGuardado(conta: string): Promise<HistoricoGuardado | null> {
   const emMemoria = historicoEmMemoria.get(conta);
   if (emMemoria) return emMemoria;
   try {
+    // A cópia da geração anterior já não serve: sai do disco (podiam ser uns MB).
+    void AsyncStorage.removeItem(chaveNoDisco(conta, GERACAO - 1)).catch(() => {});
     const h = lerGuardado(await AsyncStorage.getItem(chaveNoDisco(conta)), conta);
     if (h) historicoEmMemoria.set(conta, h);
     return h;
