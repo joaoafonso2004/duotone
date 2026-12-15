@@ -17,7 +17,9 @@ export type FaseDaPassagem = 'abrir' | 'revelar' | 'aberta' | 'tapar' | 'fechar'
 
 const DURACAO: Record<FaseDaPassagem, number> = { abrir: 640, revelar: 360, aberta: 0, tapar: 220, fechar: 560 };
 const NATIVO = Platform.OS !== 'web';
-const FUNDO = '#060608';
+/** O escuro da story. O palco do PC usa o mesmo por trás do cartão: o escuro que tapou o ecrã some sem se ver a Home. */
+export const FUNDO_DA_PASSAGEM = '#060608';
+const FUNDO = FUNDO_DA_PASSAGEM;
 /** A luz à frente do escuro: o roxo da abertura da story no iPhone; metal no PC (sem roxo). */
 const AURA = Platform.OS === 'web' ? 'rgba(233,234,238,0.22)' : 'rgba(139,92,246,0.5)';
 const AURA_LONGE = Platform.OS === 'web' ? 'rgba(233,234,238,0.08)' : 'rgba(236,72,153,0.22)';

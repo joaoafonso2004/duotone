@@ -3,6 +3,7 @@ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef 
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { DentroDeUmModal } from './dentroDeUmModal';
 import type { ControloDoPalco, PropsDoPalco } from './PalcoDaHistoria';
+import { FUNDO_DA_PASSAGEM } from './PassagemDaHistoria';
 import { useTeclasDoResumo } from './teclasDoResumo';
 
 export type { ControloDoPalco, PropsDoPalco };
@@ -73,7 +74,10 @@ export const PalcoDaHistoria = forwardRef<ControloDoPalco, PropsDoPalco>(functio
 });
 
 const estilos = StyleSheet.create({
-  fora: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', alignItems: 'center', justifyContent: 'center' },
+  // O mesmo preto da passagem (15/12, o João: "fica tudo preto e depois quando abre a janela
+  // fica transparente por trás"): com a Home a 85 % de escuro, o eclipse tapava tudo e,
+  // ao sumir, a Home aparecia de repente por trás do cartão. Ao fechar, o mesmo ao contrário.
+  fora: { flex: 1, backgroundColor: FUNDO_DA_PASSAGEM, alignItems: 'center', justifyContent: 'center' },
   escondido: { opacity: 0 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 20 },
   cartao: { borderRadius: 22, overflow: 'hidden', backgroundColor: '#060608' },

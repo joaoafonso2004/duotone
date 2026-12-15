@@ -155,6 +155,9 @@ caso('as fotos que não chegam a tempo entram quando chegarem, pelos dois palcos
   assert.ok(historia.includes('palco.current?.fotos({ [nome.toLowerCase()]: url })'));
   assert.ok(ler('src/components/PalcoDaHistoria.tsx').includes('window.historia && window.historia.fotos(${JSON.stringify(mapa)})'));
   assert.ok(ler('src/components/PalcoDaHistoria.web.tsx').includes("postMessage({ duotoneAnoFotos: mapa }, '*')"));
+  // 15/12: o palco do PC no preto da passagem, sem a Home a aparecer por trás quando o escuro some.
+  assert.match(ler('src/components/PalcoDaHistoria.web.tsx'), /fora: \{ flex: 1, backgroundColor: FUNDO_DA_PASSAGEM,/);
+  assert.match(ler('src/components/PassagemDaHistoria.tsx'), /const FUNDO = FUNDO_DA_PASSAGEM;/);
 });
 caso('com o cartão na Home, adianta-se uma vez por sessão, depois do arranque e com a app à frente', () => {
   assert.match(historia, /if \(anoNaHome === null \|\| preparado\) return;\n\s+preparado = true;/);
