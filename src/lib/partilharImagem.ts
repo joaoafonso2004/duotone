@@ -1,5 +1,6 @@
 import { File, Paths } from 'expo-file-system';
 import { Share } from 'react-native';
+import { criarJuntador } from './juntarBocados';
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -33,3 +34,19 @@ export async function partilharImagem(dataUrl: string, nome: string): Promise<vo
   ficheiro.write(bytesDeBase64(b64));
   await Share.share({ url: ficheiro.uri });
 }
+
+/**
+ * O vídeo da story do ano (15/12), que a WebView manda aos bocados de base64 (a ponte só
+ * leva texto, e um de 8 MB de uma vez prendia-a): cada bocado junta-se ao ficheiro,
+ * descodificado pelo nativo (lib/juntarBocados.ts), e no último abre-se a folha de
+ * partilha (Guardar vídeo, as Stories do Instagram).
+ */
+export const receberVideo = criarJuntador({
+  abrir(nome) {
+    const ficheiro = new File(Paths.cache, nome);
+    if (ficheiro.exists) ficheiro.delete();
+    ficheiro.create();
+    return { acrescentar: (b64) => ficheiro.write(b64, { encoding: 'base64', append: true }), uri: ficheiro.uri };
+  },
+  partilhar: async (uri) => { await Share.share({ url: uri }); },
+});

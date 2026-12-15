@@ -11,6 +11,8 @@
  *
  * Tudo puro: quem lê a rede é o `api/anoEmMusica.ts`.
  */
+import { displayArtist, tituloDaFaixa } from './artistName';
+import { capaQuadradaGrande } from './capaGrande';
 import type { PlayRow } from './listeningStats';
 import { horaEmTexto } from './resumoDoMes';
 
@@ -24,7 +26,11 @@ export const FAIXAS_PARA_O_CATALOGO = 400;
 const MESES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MESES_CURTOS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export type InfoDoCatalogo = { genero: string | null; ano: number | null };
+export type InfoDoCatalogo = {
+  genero: string | null; ano: number | null;
+  /** A capa quadrada do disco (a do Deezer), para o cartão do fim (15/12). */
+  capa?: string | null;
+};
 
 export type FaixaDaLista = {
   source: string; sourceId: string; title: string; artist: string | null;
@@ -42,7 +48,15 @@ export interface DadosDoAno {
   idade: { atual: number; anterior: number | null; anoDePico: number } | null;
   generos: [string, number][] | null;
   totalDeGeneros: number;
-  musicas: { titulo: string; artista: string; plays: number; capa: string | null; primeira: string }[];
+  musicas: {
+    titulo: string; artista: string; plays: number; capa: string | null; primeira: string;
+    /**
+     * A capa QUADRADA e grande (a do catálogo, ou a do YouTube Music pedida grande), ou
+     * nada (15/12): a da música do ano vai para o cartão do fim quando falta a foto do
+     * n.º 1. A `capa` é a da escuta, quase sempre uma miniatura 16:9 de vídeo.
+     */
+    quadrada?: string | null;
+  }[];
   artistas: { nome: string; minutos: number; plays: number; foto: string | null; primeira: string; mesMaior: string }[];
   iscas: string[];
   descobertas: {
@@ -437,8 +451,11 @@ export function calcularAnoEmMusica(
   const faixas = faixasDoAno(rows, ano);
   const arts = artistasDoAno(rows, ano, artistaDe);
   const est = estreias(rows, artistaDe);
+  // Como em todo o lado (15/12): o "Playboi Carti - @ MEH [Official Video]" é o "@ MEH", de Playboi Carti.
+  const mostrar = (f: Faixa) => ({ source: f.source, title: f.title, artist: f.artist });
   const musicas = faixas.slice(0, 5).map((f) => ({
-    titulo: f.title, artista: f.artist ?? '', plays: f.plays, capa: f.artworkUrl, primeira: dataCurta(f.primeira),
+    titulo: tituloDaFaixa(mostrar(f)), artista: displayArtist(mostrar(f)), plays: f.plays, capa: f.artworkUrl, primeira: dataCurta(f.primeira),
+    quadrada: catalogo.get(`${f.source}:${f.sourceId}`)?.capa ?? capaQuadradaGrande(f.artworkUrl, 1000),
   }));
   const artistas = arts.slice(0, 5).map((a) => ({
     nome: a.nome, minutos: Math.round(a.seg / 60), plays: a.plays, foto: foto(a.nome),
@@ -495,7 +512,7 @@ export function calcularAnoEmMusica(
       personalidade: personalidade({
         hora, ultimaDaNoite: hhmm, parteDoUm: arts[0] ? arts[0].plays / doAnoRows.length : 0, nomeDoUm: arts[0]?.nome ?? null,
         novos: novos.length, artistasUnicos: arts.length,
-        faixaMaisTocada: faixas[0] ? { titulo: faixas[0].title, plays: faixas[0].plays } : null,
+        faixaMaisTocada: faixas[0] ? { titulo: tituloDaFaixa(mostrar(faixas[0])), plays: faixas[0].plays } : null,
         diasComMusica: dias.size, diasDoAno,
         parteDaNoite: daNoite / doAnoRows.length, parteDaManha: daManha / doAnoRows.length,
       }),

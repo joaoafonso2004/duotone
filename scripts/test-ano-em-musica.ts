@@ -197,6 +197,40 @@ assert.equal(dentro.musicas[0].titulo, perigoso.musicas[0]!.titulo, 'e o título
   assert.doesNotMatch(pagina, /style="[^"]*url\("/, 'nenhum style com url("…")');
 }
 
+// --- O fim (15/12): os títulos limpos e a capa quadrada da música do ano
+{
+  const sujas: PlayRow[] = [];
+  for (let i = 0; i < 60; i++) {
+    sujas.push({ ...linha(i % 12, 1 + (i % 27), 21, 'Playboi Carti - @ MEH [Official Video]', 'Playboi Carti'), sourceId: 'meh' });
+  }
+  const cat = new Map<string, InfoDoCatalogo>([['youtube:meh', { genero: 'Rap/Hip Hop', ano: 2024, capa: 'https://cdn-images.dzcdn.net/images/cover/x/1000x1000.jpg' }]]);
+  const r3 = calcularAnoEmMusica(sujas, 2026, { agora: new Date(2026, 11, 2), catalogo: cat })!;
+  assert.equal(r3.dados.musicas[0]!.titulo, '@ MEH', 'o título como em todo o lado (tituloDaFaixa)');
+  assert.equal(r3.dados.musicas[0]!.artista, 'Playboi Carti');
+  assert.equal(r3.dados.musicas[0]!.quadrada, 'https://cdn-images.dzcdn.net/images/cover/x/1000x1000.jpg', 'a capa quadrada vem do catálogo');
+  const semCatalogo = calcularAnoEmMusica(sujas, 2026, { agora: new Date(2026, 11, 2) })!;
+  assert.equal(semCatalogo.dados.musicas[0]!.quadrada, null, 'uma miniatura 16:9 não é capa quadrada');
+  const ytm = sujas.map((x) => ({ ...x, artworkUrl: 'https://lh3.googleusercontent.com/abc=w120-h120-l90-rj' }));
+  assert.equal(calcularAnoEmMusica(ytm, 2026, { agora: new Date(2026, 11, 2) })!.dados.musicas[0]!.quadrada,
+    'https://lh3.googleusercontent.com/abc=w1000-h1000-l90-rj', 'a quadrada do YouTube Music, pedida grande');
+}
+{
+  const pagina = html.replace(/\r\n/g, '\n');
+  // O fim é a imagem que se partilha: o mesmo desenho na página, na imagem e no vídeo.
+  assert.match(pagina, /id: 'fim'[\s\S]*?<canvas class="fim-fundo"[\s\S]*?<canvas class="fim-texto"/);
+  assert.ok(pagina.includes('enter(el) {\n      montarOFim(el);'), 'a página do fim monta o quadro vivo');
+  assert.ok(pagina.includes("i.crossOrigin = 'anonymous';"), 'a peça de cima carrega-se com CORS (senão o canvas não dá a imagem)');
+  assert.ok(pagina.includes("carregarHeroi('foto', A.artistas && A.artistas[0] && A.artistas[0].foto);"), 'a foto do n.º 1 primeiro');
+  assert.ok(pagina.includes("carregarHeroi('capa', A.musicas && A.musicas[0] && A.musicas[0].quadrada);"), 'depois a capa da música do ano');
+  assert.ok(pagina.includes("return { tipo: 'ano', img: null };"), 'e o ano em cromo, sem nenhuma');
+  assert.ok(pagina.includes('const BOCADO = 512 * 1024;') && (512 * 1024) % 4 === 0, 'os bocados do vídeo descodificam-se sozinhos');
+  assert.ok(pagina.includes("if (A.modo === 'pc') tipos.push('video/webm;codecs=vp9', 'video/webm');"), 'o iPhone só grava mp4');
+  assert.ok(pagina.includes('if (U && !(quadroVivo && quadroVivo.cobre)) pintar(gl, U, cv.width, cv.height, st);'), 'o fundo da story não se pinta por baixo do fim');
+  assert.ok(pagina.includes('  largarOFim();\n  camada.innerHTML'), 'ao sair do fim, o WebGL dele vai-se');
+  // Sem um único "YouTube" à vista na página.
+  for (const [, codigo] of pagina.matchAll(/`([^`]*)`/g)) assert.ok(!/youtube/i.test(codigo!), 'a página não fala do YouTube');
+}
+
 // --- O gerado está em dia com a página, e não vai à rede
 const gerado = readFileSync('src/wrapped/historiaDoAno.gerado.ts', 'utf8');
 assert.equal(gerado.replace(/\r\n/g, '\n'), modulo(html), 'historiaDoAno.gerado.ts atrasado: corre node scripts/gerar-historia-do-ano.mjs');

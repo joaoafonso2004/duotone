@@ -7,7 +7,7 @@ import { fotoDoArtista } from '../api/catalogo';
 import { addTracksToPlaylist, createPlaylist } from '../api/playlists';
 import { anoAMostrar, anoDaEstacao, fotosEmFalta, paginaComDados, type AnoEmMusica } from '../lib/anoEmMusica';
 import { avisarErro, avisarInfo } from '../lib/avisoDeRemocao';
-import { partilharImagem } from '../lib/partilharImagem';
+import { partilharImagem, receberVideo } from '../lib/partilharImagem';
 import { getAnoVistoEm, setAnoVistoEm } from '../lib/prefs';
 import { useAbertura } from '../state/abertura';
 import { useAuth } from '../state/auth';
@@ -264,6 +264,10 @@ function StoryDoAno({ sessao, ano, falhou, aoTerminar }: {
     } else if (msg.tipo === 'partilhar' && ano && typeof msg.imagem === 'string' && msg.imagem.startsWith('data:image/')) {
       const nome = typeof msg.nome === 'string' && /^[\w.-]+$/.test(msg.nome) ? msg.nome : `your-${ano.dados.ano}-on-duotone.jpg`;
       partilharImagem(msg.imagem, nome).catch(() => avisarErro("Couldn't share the image."));
+    } else if (msg.tipo === 'video' && ano) {
+      // O vídeo do fim (15/12): no iPhone aos bocados, no PC inteiro (lib/partilharImagem).
+      const nome = typeof msg.nome === 'string' && /^[\w.-]+\.(mp4|webm)$/.test(msg.nome) ? msg.nome : `your-${ano.dados.ano}-on-duotone.mp4`;
+      receberVideo({ ...(m as object), nome }).catch(() => avisarErro("Couldn't share the video."));
     } else if (msg.tipo === 'guardarLista' && ano) {
       if (aGuardar.current) return;
       aGuardar.current = true;

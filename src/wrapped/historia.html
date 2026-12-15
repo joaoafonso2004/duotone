@@ -153,27 +153,12 @@ canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
 .mes.alto { color: var(--c1t); }
 .etiqueta-mes { position: absolute; transform: translate(-50%, -50%); font: 600 12px/1 var(--rotulo); letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--c1t); white-space: nowrap; text-shadow: 0 0 14px var(--brilho); }
 
-.cartao { position: absolute; left: 22px; right: 22px; transform: translateY(-50%); border-radius: 22px; padding: 18px 18px 14px; overflow: hidden;
-  background: linear-gradient(180deg, rgba(20,20,28,.96), rgba(10,10,14,.97));
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), inset 0 1px 0 rgba(255,255,255,.22), 0 0 50px var(--brilho), 0 24px 60px rgba(0,0,0,.6); }
-.cartao .faixas { height: 14px; margin: -18px -18px 14px; background:
-    linear-gradient(180deg, transparent 0 2px, #e9eaee 2px 3px, #5c5f68 3px 5px, transparent 5px 6px, #c4c7ce 6px 7px, #8f929b 7px 9px, transparent 9px 10px, var(--c1t) 10px 11px, color-mix(in srgb, var(--c1) 60%, #000) 11px 13px, transparent 13px); }
-/* o 2026 e o símbolo na mesma linha: o símbolo pequeno (60% da altura dos algarismos), à altura do meio deles
-   (1,5 px acima do meio da caixa) e a meio entre o fim do 2026 e a borda do cartão (o -18 px desfaz o padding) */
-.c-ano { display: flex; align-items: center; margin: 2px -18px 0 0; }
-.c-ano .n { padding-right: 0; flex: none; }
-.c-simbolo { flex: 1; display: flex; justify-content: center; }
-.c-simbolo .simbolo { translate: 0 -1.5px; flex: none; }
-.c-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
-.cartao h6 { margin: 0 0 6px; font: 600 10.5px/1 var(--rotulo); letter-spacing: .11em; text-transform: uppercase; color: var(--t3); }
-.cartao ol { margin: 0; padding: 0; list-style: none; counter-reset: c; }
-.cartao li { counter-increment: c; display: flex; gap: 7px; font: 600 12.5px/1.6 var(--corpo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cartao li::before { content: counter(c); font: 800 11px/1.8 var(--display); font-stretch: 125%; color: var(--c1t); width: 9px; flex: none; }
-.cartao li span { overflow: hidden; text-overflow: ellipsis; }
-.c-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.08); }
-.c-nums b { font: 900 24px/1 var(--display); font-stretch: 118%; letter-spacing: -.02em; white-space: nowrap; }
-.c-pe { display: flex; justify-content: space-between; margin-top: 16px; font: 600 10.5px/1 var(--rotulo); letter-spacing: .11em; text-transform: uppercase; color: var(--t3); }
 .acoes { position: absolute; left: 22px; right: 22px; transform: translateY(-50%); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* o fim (15/12): a imagem que se partilha, em dois canvas (o cromo em WebGL e, por cima, a foto e as letras) */
+.p-fim canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity .26s; }
+.sai canvas { opacity: 0; }
+.fim-acoes { top: auto; bottom: calc(var(--sb) + 14px); transform: none; }
+.fim-acoes .largo { grid-column: 1 / -1; min-height: 42px; }
 
 /* a pré-visualização da imagem (só quando não há app por fora: a maquete) */
 .previa { position: absolute; inset: 0; z-index: 9; background: rgba(6,6,8,.92); display: grid; place-items: center; padding: 70px 24px 40px; pointer-events: auto; cursor: default; }
@@ -863,38 +848,28 @@ function construirPaginas() {
     });
   }
   const pc = A.modo === 'pc';
-  // Os quatro números do cartão (3/12): o que falta (o género ou a idade, sem catálogo que
-  // chegue; as descobertas, num ano sem nenhuma) dá o lugar ao seguinte, sem "—".
-  const numerosDoCartao = () => [
-    ['Minutes', fmt(A.minutos)],
-    A.generos && A.generos[0] ? ['Top genre', esc(A.generos[0][0]), A.generos[0][0].length > 11 ? 15 : 19] : null,
-    A.idade ? ['Listening age', esc(A.idade.atual)] : null,
-    desc ? ['New artists', fmt(desc.total)] : null,
-    ['Days', fmt(A.diasComMusica)],
-    ['Plays', fmt(A.plays)],
-  ].filter(Boolean).slice(0, 4);
+  // O fim (15/12): a imagem que se partilha, a mexer. É a mesma do "Share": a foto do
+  // n.º 1 (a capa da música do ano, ou o ano em cromo, quando falta), as duas listas e
+  // os dois números, numa grelha de 1080 × 1920 (o "cartão do fim", lá em baixo).
+  // "Share video" só onde o aparelho grava vídeo.
   p.push({
     id: 'fim', S: 10, c1: '#8B5CF6', c2: '#57E3B5', irid: 0.45, dur: 99999,
     html: () => `
-      <div class="cartao ap" style="${at(0.04)};--d:.15s">
-        <div class="faixas"></div>
-        <div class="k" style="color:var(--t2)">Your</div>
-        <div class="c-ano"><span class="n cr brilha" style="font-size:66px">${A.ano}</span><span class="c-simbolo">${SIMBOLO(40, 29)}</span></div>
-        <div class="c-cols">
-          <div><h6>Top artists</h6><ol>${arts.slice(0, 5).map((a) => `<li><span>${esc(a.nome)}</span></li>`).join('')}</ol></div>
-          <div><h6>Top songs</h6><ol>${(A.musicas || []).slice(0, 5).map((m) => `<li><span>${esc(m.titulo)}</span></li>`).join('')}</ol></div>
-        </div>
-        <div class="c-nums">${numerosDoCartao().map(([rotulo, valor, tamanho]) =>
-          `<div><h6>${rotulo}</h6><b class="cr leve"${tamanho ? ` style="font-size:${tamanho}px"` : ''}>${valor}</b></div>`).join('')}</div>
-        <div class="c-pe"><span>duotone</span><span>${A.ano}</span></div>
-      </div>
-      <div class="acoes ap" style="${at(-0.33)};--d:.5s">
-        <button class="placa metal" id="partilhar">${pc ? 'Save image' : 'Share'}</button>
-        <button class="placa" id="guardarLista">${A.lista ? 'Save playlist' : 'Done'}</button>
+      <canvas class="fim-fundo" aria-hidden="true"></canvas>
+      <canvas class="fim-texto" role="img" aria-label="Your ${A.ano}"></canvas>
+      <div class="acoes fim-acoes ap" style="--d:.9s">${TIPO_DE_VIDEO
+        ? `<button class="placa metal" id="partilharVideo">${pc ? 'Save video' : 'Share video'}</button>
+        <button class="placa" id="partilhar">${pc ? 'Save image' : 'Share image'}</button>
+        <button class="placa largo" id="guardarLista">${A.lista ? 'Save playlist' : 'Done'}</button>`
+        : `<button class="placa metal" id="partilhar">${pc ? 'Save image' : 'Share'}</button>
+        <button class="placa" id="guardarLista">${A.lista ? 'Save playlist' : 'Done'}</button>`}
       </div>`,
     enter(el) {
+      montarOFim(el);
       const b1 = el.querySelector('#partilhar');
       b1.addEventListener('click', (e) => { e.stopPropagation(); partilhar(b1); });
+      const bv = el.querySelector('#partilharVideo');
+      if (bv) bv.addEventListener('click', (e) => { e.stopPropagation(); partilharVideo(bv); });
       const b2 = el.querySelector('#guardarLista');
       b2.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1009,11 +984,10 @@ function ajustar(raiz) {
   if (!raiz) return;
   raiz.querySelectorAll('.n, .nome1, .t2').forEach((e) => {
     if (e.classList.contains('sombra')) return;
-    const caixa = e.closest('.lin, .c-ano');
+    const caixa = e.closest('.lin');
     if (!caixa) return;
     const cs = getComputedStyle(caixa);
-    let livre = caixa.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    if (caixa.classList.contains('c-ano')) livre -= 70;
+    const livre = caixa.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const sombra = e.parentElement && e.parentElement.querySelector('.sombra');
     if (e.dataset.tam === undefined) e.dataset.tam = e.style.fontSize;
     e.style.fontSize = e.dataset.tam;
@@ -1037,6 +1011,7 @@ function montar(n) {
   st.Q = pg.Q ?? 0; st.Qt = pg.Q ?? 0; st.PULSE = 0;
   st.D.fill(0); (pg.D || []).forEach((v, i) => { st.D[i] = v; });
   ecra.style.setProperty('--c1', pg.c1); ecra.style.setProperty('--c2', pg.c2);
+  largarOFim();
   camada.innerHTML = `<div class="pagina p-${pg.id}">${pg.html()}</div>`;
   const el = camada.firstElementChild;
   ajustar(el);
@@ -1055,6 +1030,8 @@ function ir(n) {
   if (n < 0 || ocupado) return;
   if (n >= PAGINAS.length) return;
   ocupado = true;
+  // O fim deixa de tapar o fundo da story, que volta a pintar-se enquanto ele se apaga.
+  if (quadroVivo) quadroVivo.cobre = false;
   const el = camada.firstElementChild;
   if (el) el.classList.add('sai');
   animarIN(0, st.IN > 0.05 ? 300 : 1, easeIn, () => {
@@ -1133,6 +1110,7 @@ window.historia = {
     if (d && Array.isArray(d.nomesDasCaras) && Array.isArray(d.caras)) {
       d.nomesDasCaras.forEach((n, i) => { const u = de(n); if (u) d.caras[i] = u; });
     }
+    prepararHerois();
     document.querySelectorAll('[data-foto]').forEach((el) => {
       const u = de(el.dataset.foto);
       if (!u) return;
@@ -1191,38 +1169,323 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') enviar({ tipo: 'fechar' });
 });
 
-// ============================================================ a imagem para partilhar (1080 × 1920)
-function fundoParaPartilhar(W, H) {
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
-  if (!g) return null;
-  const u = criarPrograma(g);
-  if (!u) return null;
-  const fim = PAGINAS[PAGINAS.length - 1];
-  pintar(g, u, W, H, { T: st.T, P: [0.25, 0.15], S: 10, IN: 1, PULSE: 0, IRID: fim.irid, K: -1, Q: 0, SW: -3, C1: hex(fim.c1), C2: hex(fim.c2), D: new Float32Array(12) });
+// ============================================================ o cartão do fim (15/12): a imagem que se partilha
+// A maquete é a docs/your-2026-share-maquete.html (o João escolheu a "Foto do n.º 1").
+// Uma grelha de 1080 × 1920: a peça de cima (a foto do n.º 1 a preto e branco; sem ela,
+// a capa da música do ano; sem nenhuma, o ano em cromo), as duas listas e os dois números.
+// Os primeiros 176 ficam livres (a barra das stories do Instagram, aqui o topo da story).
+// A mesma função desenha a página (à medida do ecrã), a imagem e cada quadro do vídeo.
+const G = {
+  M: 96, COL: 420, X2: 564, DIR: 984,
+  heroi: { x: 180, y: 176, lado: 720 },
+  rot1: 1076, lista0: 1146, passo: 64,
+  rot2: 1504, valor: 1597,
+  pe: 1800, fundo: 1812,
+};
+const DUR_FIM = 8;
+const C1T_FIM = '#B9A6FB';
+const ROTULO = '-apple-system, BlinkMacSystemFont, "Public Sans", sans-serif';
+
+// ---- o fundo: cromo líquido em WebGL, que acaba numa borda a ondular e se perde no escuro.
+// Q: onde está o quadro de 1080 × 1920 no canvas (em píxeis do WebGL, de baixo): a página
+// estica o mesmo fundo para fora dele, e a imagem é o quadro e nada mais.
+const FRAG_FIM = `#version 300 es
+precision highp float;
+out vec4 fragColor;
+uniform vec4 Q;
+uniform float T;
+uniform float IN;
+uniform float SW;
+uniform float ESC;
+uniform float FIM;
+uniform vec2 P;
+uniform sampler2D U0;
+uniform vec4 TX;
+uniform float ANO;
+uniform float REV;
+const vec3 C1 = vec3(0.545, 0.361, 0.965);
+const vec3 C2 = vec3(0.341, 0.890, 0.710);
+const vec3 HI = vec3(0.769, 0.780, 0.808);
+const vec3 LO = vec3(0.361, 0.373, 0.408);
+float sq(float x) { return x * x; }
+float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+float eo(float x) { x = clamp(x, 0.0, 1.0); return 1.0 - (1.0 - x) * (1.0 - x) * (1.0 - x); }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
+vec3 env(vec3 r) {
+  vec3 q = r;
+  q.xz = rot(q.xz, P.x * 0.45 + 0.18 * sin(T * 0.21));
+  q.yz = rot(q.yz, -0.38 - P.y * 0.3);
+  float y = q.y, x = q.x;
+  vec3 c = mix(vec3(0.03, 0.031, 0.04), LO * 0.6, ss(-0.15, 0.25, y));
+  c = mix(c, HI, ss(0.2, 0.85, y));
+  c = mix(c, vec3(1.04), ss(0.84, 1.0, y));
+  c *= 1.0 - 0.8 * exp(-sq((y - 0.06) * 10.0));
+  c += C1 * 1.0 * ss(0.0, -0.7, y);
+  c += C2 * 0.4 * ss(0.3, 0.95, -x) * ss(-0.5, 0.3, y);
+  c += vec3(0.95) * ss(0.09, 0.0, abs(x - 0.6)) * ss(-0.25, 0.15, y);
+  c += vec3(0.5) * ss(0.05, 0.0, abs(x + 0.4)) * ss(-0.1, 0.35, y);
   return c;
 }
-function retangulo(x, X, Y, L, A2, r) {
-  x.beginPath();
-  x.moveTo(X + r, Y); x.arcTo(X + L, Y, X + L, Y + A2, r); x.arcTo(X + L, Y + A2, X, Y + A2, r); x.arcTo(X, Y + A2, X, Y, r); x.arcTo(X, Y, X + L, Y, r);
-  x.closePath();
+vec3 metal(vec3 n, float irid) {
+  n = normalize(n);
+  vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
+  vec3 c = env(r);
+  vec3 L = normalize(vec3(P.x * 0.9 - 0.2, P.y * 0.9 + 0.4, 0.8));
+  float sp = max(dot(r, L), 0.0);
+  c += vec3(1.0, 0.985, 0.97) * (pow(sp, 90.0) * 1.6 + pow(sp, 7.0) * 0.15);
+  float g = clamp(1.0 - n.z, 0.0, 1.0);
+  vec3 film = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + g * 1.4 + T * 0.025));
+  return mix(c, c * (0.38 + film * 1.35), irid * ss(0.0, 0.7, g));
 }
-function cromado(x, y0, y1, c1t) {
-  const g = x.createLinearGradient(0, y0, 0, y1);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(0.22, '#eceef2'); g.addColorStop(0.44, '#a6aab3'); g.addColorStop(0.5, '#2a2c33');
-  g.addColorStop(0.56, '#474a53'); g.addColorStop(0.8, c1t); g.addColorStop(1, '#fafbfd');
-  return g;
+float onda(vec2 p) {
+  vec2 u = p * 3.3 + vec2(0.0, 0.6);
+  float t = T * 0.24;
+  for (int i = 1; i < 6; i++) {
+    float f = float(i);
+    u.x += 0.46 / f * sin(f * u.y * 1.1 + t * (0.9 + 0.13 * f) + f * 1.7);
+    u.y += 0.40 / f * cos(f * u.x * 0.9 - t * (0.8 + 0.11 * f) + f * 0.6);
+  }
+  return sin(u.x * 1.25 + u.y * 0.85);
 }
-function cromadoLeve(x, y0, y1, c1t) {
-  const g = x.createLinearGradient(0, y0, 0, y1);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(0.38, '#e6e8ed'); g.addColorStop(0.52, '#a4a8b1'); g.addColorStop(0.66, '#d3d6dc'); g.addColorStop(0.95, c1t);
-  return g;
+float alt(vec2 uv) { return pow(texture(U0, uv).g, 0.7); }
+void main() {
+  vec2 fc = gl_FragCoord.xy;
+  vec2 rel = (fc - Q.xy) / Q.w;
+  vec2 p = rel - vec2(0.5 * Q.z / Q.w, 0.5);
+  float topo = 1.0 - rel.y;
+  float e0 = eo(IN);
+  vec2 q = p * mix(1.22, 1.0, e0);
+  float e = 1.5 / Q.w;
+  float h = onda(q);
+  float hx = (onda(q + vec2(e, 0.0)) - onda(q - vec2(e, 0.0))) / (2.0 * e);
+  float hy = (onda(q + vec2(0.0, e)) - onda(q - vec2(0.0, e))) / (2.0 * e);
+  vec3 n = vec3(-hx * 0.11, -hy * 0.11, 1.0);
+  vec3 c = metal(n, 0.5);
+  c += exp(-sq((p.x * 0.55 + p.y - SW) * 6.0)) * 0.3;
+  c *= ESC;
+  float borda = FIM + h * 0.014;
+  float m = ss(borda + 0.055, borda - 0.05, topo) * e0;
+  vec3 escuro = vec3(0.027, 0.026, 0.034);
+  vec3 col = mix(escuro, c, m);
+  col += C1 * 0.09 * exp(-sq((topo - borda - 0.05) * 16.0)) * e0;
+  if (ANO > 0.5) {
+    vec2 uv = (p - TX.xy) / TX.zw + 0.5;
+    uv.y += (1.0 - eo(REV)) * 0.07;
+    vec2 tuv = clamp(uv, 0.0, 1.0);
+    float dentro = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+    float a = ss(0.0, 1.0, REV * 1.4);
+    float mk = texture(U0, tuv).r * dentro * a;
+    float sh = texture(U0, clamp(uv + vec2(-0.01, 0.04), 0.0, 1.0)).g * a;
+    col *= 1.0 - 0.55 * sh * (1.0 - mk);
+    col += C1 * 0.22 * texture(U0, tuv).g * a * (1.0 - mk);
+    if (mk > 0.002) {
+      vec2 ee = 1.5 / vec2(textureSize(U0, 0));
+      float tx = alt(tuv + vec2(ee.x, 0.0)) - alt(tuv - vec2(ee.x, 0.0));
+      float ty = alt(tuv + vec2(0.0, ee.y)) - alt(tuv - vec2(0.0, ee.y));
+      float th = alt(tuv);
+      vec3 tn = vec3(-tx * 9.0, -ty * 9.0, 1.0);
+      tn.xy += 0.06 * ss(0.3, 0.95, th) * vec2(sin(tuv.y * 30.0 + T * 1.2 + tuv.x * 8.0), cos(tuv.x * 26.0 - T * 0.95 + tuv.y * 6.0));
+      vec3 cc = metal(tn, 0.3) + exp(-sq((p.x * 0.55 + p.y - SW) * 9.0)) * 0.5;
+      cc *= 0.74 + 0.26 * ss(0.0, 0.45, th);
+      col = mix(col, cc, mk);
+    }
+  }
+  col += (hash(fc + fract(T * 7.13) * 311.0) - 0.5) * 0.028;
+  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+
+/** Um fundo do fim num canvas (o da página, ou um fora do ecrã para a imagem e o vídeo). */
+function criarFundoDoFim(canvas, guardar) {
+  const g = canvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: !!guardar });
+  if (!g) return null;
+  const sh = (tipo, src) => { const s = g.createShader(tipo); g.shaderSource(s, src); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(s)); return s; };
+  const prog = g.createProgram();
+  g.attachShader(prog, sh(g.VERTEX_SHADER, '#version 300 es\nin vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }'));
+  g.attachShader(prog, sh(g.FRAGMENT_SHADER, FRAG_FIM));
+  g.linkProgram(prog);
+  if (!g.getProgramParameter(prog, g.LINK_STATUS)) { console.error(g.getProgramInfoLog(prog)); return null; }
+  g.useProgram(prog);
+  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+  g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+  const la = g.getAttribLocation(prog, 'a');
+  g.enableVertexAttribArray(la);
+  g.vertexAttribPointer(la, 2, g.FLOAT, false, 0, 0);
+  const u = {};
+  for (const n of ['Q', 'T', 'IN', 'SW', 'ESC', 'FIM', 'P', 'U0', 'TX', 'ANO', 'REV']) u[n] = g.getUniformLocation(prog, n);
+  // Uma textura vazia até ser precisa a do ano.
+  const tex = g.createTexture();
+  g.bindTexture(g.TEXTURE_2D, tex);
+  g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
+  g.uniform1i(u.U0, 0);
+  let comAno = false;
+  return {
+    canvas,
+    pintar(W, H, v) {
+      if (v.ANO && !comAno) {
+        comAno = true;
+        const d = texturaDoAno();
+        g.bindTexture(g.TEXTURE_2D, tex);
+        g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+        g.texImage2D(g.TEXTURE_2D, 0, g.RG16F, d.w, d.h, 0, g.RG, g.FLOAT, d.dados);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+      }
+      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+      g.viewport(0, 0, W, H);
+      g.uniform4fv(u.Q, v.Q);
+      g.uniform1f(u.T, v.T); g.uniform1f(u.IN, v.IN); g.uniform1f(u.SW, v.SW); g.uniform1f(u.ESC, v.ESC);
+      g.uniform1f(u.FIM, v.FIM); g.uniform2f(u.P, v.P[0], v.P[1]);
+      g.uniform4fv(u.TX, v.TX); g.uniform1f(u.ANO, v.ANO); g.uniform1f(u.REV, v.REV);
+      g.drawArrays(g.TRIANGLES, 0, 3);
+    },
+    // Ao sair do fim, o contexto vai-se já: a página não fica com dois WebGL a ocupar memória.
+    largar() { const e = g.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); },
+  };
+}
+
+// O ano em cromo: as letras (R) e as letras desfocadas (G, a altura de onde saem as
+// normais), em meia-precisão. Só se faz quando falta a foto e a capa, e uma vez.
+function desfocar(a, w, h, r, voltas) {
+  const b = new Float32Array(w * h), n = 2 * r + 1;
+  for (let k = 0; k < voltas; k++) {
+    for (let y = 0; y < h; y++) {
+      const o = y * w; let s = 0;
+      for (let x = -r; x <= r; x++) s += a[o + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) { b[o + x] = s / n; s += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; }
+    }
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let y = -r; y <= r; y++) s += b[Math.min(h - 1, Math.max(0, y)) * w + x];
+      for (let y = 0; y < h; y++) { a[y * w + x] = s / n; s += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x]; }
+    }
+  }
+  return a;
+}
+let texturaFeita = null;
+function texturaDoAno() {
+  if (texturaFeita) return texturaFeita;
+  const W = 1024, H = 1024;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#fff'; x.textAlign = 'center';
+  const por = (t) => { fonte(x, 900, t, 'Archivo', 'expanded'); try { x.letterSpacing = `${-0.03 * t}px`; } catch { /* sem letterSpacing */ } };
+  const ano = String(A.ano);
+  const cima = ano.slice(0, 2), baixo = ano.slice(2);
+  let tam = 600; por(tam);
+  tam = Math.floor(tam * 880 / Math.max(x.measureText(cima).width, x.measureText(baixo).width)); por(tam);
+  let alto = x.measureText(cima).actualBoundingBoxAscent;
+  // As letras não tocam nas bordas da textura: o clamp do sombreador puxava-as em riscas.
+  if (2.12 * alto > H * 0.84) { tam = Math.floor(tam * (H * 0.84) / (2.12 * alto)); por(tam); alto = x.measureText(cima).actualBoundingBoxAscent; }
+  const vao = alto * 0.12, topo = (H - (2 * alto + vao)) / 2;
+  x.fillText(cima, W / 2, topo + alto);
+  x.fillText(baixo, W / 2, topo + 2 * alto + vao);
+  const img = x.getImageData(0, 0, W, H).data;
+  const mascara = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) mascara[i] = img[i * 4] / 255;
+  const al = desfocar(Float32Array.from(mascara), W, H, 15, 3);
+  const dados = new Float32Array(W * H * 2);
+  for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) {
+    const de = y * W + xx, para = ((H - 1 - y) * W + xx) * 2;
+    dados[para] = mascara[de]; dados[para + 1] = al[de];
+  }
+  texturaFeita = { dados, w: W, h: H };
+  return texturaFeita;
+}
+
+// ---- a peça de cima. Carregada com CORS (o catálogo deixa): sem isso o canvas ficava
+// "sujo" e não dava a imagem. Uma que não carregue passa à seguinte.
+const HEROIS = { foto: { url: null, estado: 'nada', img: null }, capa: { url: null, estado: 'nada', img: null } };
+function tratarHeroi(img, pretoEBranco) {
+  const L = Math.min(img.naturalWidth, img.naturalHeight, 1000);
+  const lado = Math.min(img.naturalWidth, img.naturalHeight);
+  const c = document.createElement('canvas'); c.width = L; c.height = L;
+  const x = c.getContext('2d');
+  x.drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, L, L);
+  if (!pretoEBranco) return c;
+  // A foto a preto e branco, com o contraste de uma impressão (os pretos fundos, os brancos sem estourar).
+  const d = x.getImageData(0, 0, L, L), s = d.data;
+  for (let i = 0; i < s.length; i += 4) {
+    let l = (s[i] * 0.299 + s[i + 1] * 0.587 + s[i + 2] * 0.114) / 255;
+    l = Math.min(1, Math.max(0, (l - 0.04) / 0.92));
+    const v = (l * l * (3 - 2 * l) * 0.35 + l * 0.65) * 238 + 8;
+    s[i] = v; s[i + 1] = v; s[i + 2] = v + 2;
+  }
+  x.putImageData(d, 0, 0);
+  return c;
+}
+function carregarHeroi(qual, u) {
+  const h = HEROIS[qual];
+  if (typeof u !== 'string' || !/^https:\/\//.test(u) || h.url === u) return;
+  h.url = u; h.estado = 'a carregar'; h.img = null;
+  const i = new Image();
+  i.crossOrigin = 'anonymous';
+  i.onload = () => {
+    if (h.url !== u) return;
+    try { h.img = tratarHeroi(i, qual === 'foto'); h.estado = 'pronto'; } catch { h.estado = 'falhou'; }
+    if (quadroVivo) quadroVivo.sujo = true;
+  };
+  i.onerror = () => { if (h.url === u) h.estado = 'falhou'; };
+  i.src = u;
+}
+function prepararHerois() {
+  carregarHeroi('foto', A.artistas && A.artistas[0] && A.artistas[0].foto);
+  carregarHeroi('capa', A.musicas && A.musicas[0] && A.musicas[0].quadrada);
+}
+function heroiDoFim() {
+  if (HEROIS.foto.estado === 'pronto') return { tipo: 'foto', img: HEROIS.foto.img };
+  if (HEROIS.capa.estado === 'pronto') return { tipo: 'capa', img: HEROIS.capa.img };
+  return { tipo: 'ano', img: null };
+}
+
+// ---- a letra. A largura do Archivo (o "expanded") vai no próprio `font` onde o motor a
+// aceita, senão no `fontStretch`; mede-se uma vez, já com a letra carregada.
+let modoDaLargura = null;
+function larguraDaLetra() {
+  if (modoDaLargura) return modoDaLargura;
+  let pronta = true;
+  try { pronta = document.fonts.check('800 40px Archivo'); } catch { /* sem a API: segue */ }
+  const x = document.createElement('canvas').getContext('2d');
+  x.font = '800 40px Archivo'; const normal = x.measureText('DUOTONE').width;
+  x.font = '800 expanded 40px Archivo'; const noFont = x.measureText('DUOTONE').width;
+  let modo = 'nada';
+  if (Math.abs(noFont - normal) > 1) modo = 'font';
+  else {
+    x.font = '800 40px Archivo';
+    try { x.fontStretch = 'expanded'; } catch { /* sem fontStretch */ }
+    if (Math.abs(x.measureText('DUOTONE').width - normal) > 1) modo = 'prop';
+  }
+  if (pronta) modoDaLargura = modo;
+  return modo;
+}
+function fonte(x, peso, tam, familia, larg) {
+  const modo = larguraDaLetra();
+  const l = larg && larg !== 'normal' ? larg : null;
+  x.font = modo === 'font' && l ? `${peso} ${l} ${tam}px ${familia}` : `${peso} ${tam}px ${familia}`;
+  if (modo === 'prop') { try { x.fontStretch = l || 'normal'; } catch { /* idem */ } }
+}
+// Texto com espaço entre letras (o letterSpacing do canvas não existe em todo o lado).
+function escrever(x, s, X, Y, tam, trilho, alinhar) {
+  const esp = trilho * tam;
+  const ls = [...s].map((c) => x.measureText(c).width);
+  const total = ls.reduce((a, b) => a + b, 0) + esp * (ls.length - 1);
+  let xx = alinhar === 'right' ? X - total : X;
+  [...s].forEach((c, i) => { x.fillText(c, xx, Y); xx += ls[i] + esp; });
+  return total;
 }
 function cortar(x, texto, max) {
   let t = String(texto);
   if (x.measureText(t).width <= max) return t;
   while (t.length > 1 && x.measureText(`${t}…`).width > max) t = t.slice(0, -1);
-  return `${t}…`;
+  return `${t.trimEnd()}…`;
+}
+function retangulo(x, X, Y, L, A2, r) {
+  x.beginPath();
+  x.moveTo(X + r, Y); x.arcTo(X + L, Y, X + L, Y + A2, r); x.arcTo(X + L, Y + A2, X, Y + A2, r); x.arcTo(X, Y + A2, X, Y, r); x.arcTo(X, Y, X + L, Y, r);
+  x.closePath();
 }
 function desenharSimbolo(x, cx, cy, r) {
   const luas = [[-1, ['#5f626b', '#a7aab1']], [1, ['#bfc1c7', '#dcdee2']]];
@@ -1241,91 +1504,327 @@ function desenharSimbolo(x, cx, cy, r) {
     x.restore();
   }
 }
+const limitar = (v) => Math.min(1, Math.max(0, v));
+const eExpo = (v) => { v = limitar(v); return v >= 1 ? 1 : 1 - Math.pow(2, -10 * v); };
+const eQuart = (v) => 1 - Math.pow(1 - limitar(v), 4);
+function cromo(x, yTopo, alto) {
+  const g = x.createLinearGradient(0, yTopo, 0, yTopo + alto);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#e4e6eb'); g.addColorStop(0.56, '#9fa3ad');
+  g.addColorStop(0.7, '#d6d8de'); g.addColorStop(1, C1T_FIM);
+  return g;
+}
+// Uma linha que sobe de trás de uma máscara.
+function subir(x, t, t0, caixa, desenho) {
+  const e = eExpo((t - t0) / 0.9);
+  if (e <= 0) return;
+  x.save();
+  x.beginPath(); x.rect(caixa[0], caixa[1], caixa[2], caixa[3]); x.clip();
+  x.translate(0, (1 - e) * caixa[3]);
+  x.globalAlpha = limitar(e * 1.5);
+  desenho();
+  x.restore();
+}
+// Os minutos como um conta-quilómetros: cada algarismo roda até ao seu, os da direita mais vezes.
+function odometro(x, s, X, Y, tam, t, t0, preencher) {
+  const larguras = '0123456789'.split('').map((d) => x.measureText(d).width);
+  const slot = Math.max(...larguras);
+  const lh = tam * 1.05;
+  x.save();
+  x.beginPath(); x.rect(X - 4, Y - tam * 0.86, 900, tam); x.clip();
+  x.fillStyle = preencher;
+  let xx = X, i = 0;
+  for (const c of s) {
+    if (/\d/.test(c)) {
+      const e = eQuart((t - t0 - i * 0.07) / 1.5);
+      const v = (+c + 10 * (1 + i)) * e;
+      const a = Math.floor(v) % 10, b = (a + 1) % 10, f = v - Math.floor(v);
+      x.fillText(String(a), xx + (slot - larguras[a]) / 2, Y - f * lh);
+      if (f > 0.001) x.fillText(String(b), xx + (slot - larguras[b]) / 2, Y - f * lh + lh);
+      xx += slot; i++;
+    } else { x.fillText(c, xx, Y); xx += x.measureText(c).width; }
+  }
+  x.restore();
+}
+// O segundo número: o género; sem ele, os artistas novos; sem eles, os dias com música.
+function numerosDoFim() {
+  const g = A.generos && A.generos[0] && A.generos[0][0];
+  const d = A.descobertas;
+  const segundo = g ? ['Top genre', String(g)] : d && d.total > 0 ? ['New artists', fmt(d.total)] : ['Days', fmt(A.diasComMusica)];
+  return [['Minutes listened', fmt(A.minutos)], segundo];
+}
+/** Os uniformes do fundo num quadro `L` (a escala e o canto do quadro de 1080 × 1920 no canvas). */
+function fundoNoQuadro(t, L, H, heroi) {
+  const ano = heroi.tipo === 'ano';
+  return {
+    T: 6 + t, IN: limitar(t / 1.4), SW: -3, ESC: ano ? 0.34 : 1, FIM: 0.525,
+    P: [0.3 * Math.sin(t * 0.33 + 0.8), 0.2 * Math.cos(t * 0.27)],
+    Q: [L.ox, H - L.oy - 1920 * L.k, 1080 * L.k, 1920 * L.k],
+    TX: [0, 0.5 - 536 / 1920, 660 / 1920, 660 / 1920], ANO: ano ? 1 : 0, REV: limitar((t - 0.3) / 1.3),
+  };
+}
+/**
+ * A peça de cima, as letras e a marca de um quadro, no tempo `t` (0 a 8 s; 8 é a imagem
+ * parada), por cima do fundo que já lá está. Tudo em unidades de 1080, pela escala `L`.
+ */
+function desenharCartao(x, t, L, heroi) {
+  x.setTransform(L.k, 0, 0, L.k, L.ox, L.oy);
+  // 1. a peça de cima: abre do centro, e assenta devagar
+  if (heroi.img) {
+    const { x: hx, y: hy, lado } = G.heroi;
+    const e = eExpo((t - 0.3) / 1.3);
+    const meio = (1 - e) * lado * 0.5;
+    if (e > 0) {
+      x.save();
+      x.globalAlpha = e;
+      // A sombra não segue a escala do canvas: vai à mão.
+      x.shadowColor = 'rgba(0,0,0,0.55)'; x.shadowBlur = 90 * L.k; x.shadowOffsetY = 36 * L.k;
+      x.fillStyle = '#000'; retangulo(x, hx, hy + meio, lado, lado - 2 * meio, 6); x.fill();
+      x.restore();
+      x.save();
+      retangulo(x, hx, hy + meio, lado, lado - 2 * meio, 6); x.clip();
+      const esc = 1 + 0.14 * (1 - e) + 0.035 * (1 - limitar(t / DUR_FIM));
+      const lad = lado * esc;
+      x.drawImage(heroi.img, hx + (lado - lad) / 2, hy + (lado - lad) / 2, lad, lad);
+      // um brilho de papel em cima, e a luz que passa
+      const brilho = x.createLinearGradient(0, hy, 0, hy + lado);
+      brilho.addColorStop(0, 'rgba(255,255,255,0.06)'); brilho.addColorStop(0.45, 'rgba(255,255,255,0)');
+      x.fillStyle = brilho; x.fillRect(hx, hy, lado, lado);
+      const le = (t - 3.4) / 1.3;
+      if (le > 0 && le < 1) {
+        const cx = hx - 300 + le * (lado + 600);
+        const g = x.createLinearGradient(cx - 220, hy, cx + 220, hy + lado);
+        g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.16)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        x.fillStyle = g; x.fillRect(hx, hy, lado, lado);
+      }
+      x.restore();
+      x.save(); x.globalAlpha = e;
+      retangulo(x, hx + 0.5, hy + meio + 0.5, lado - 1, lado - 2 * meio - 1, 6);
+      x.strokeStyle = 'rgba(255,255,255,0.14)'; x.lineWidth = 1.5; x.stroke();
+      x.restore();
+    }
+  }
+
+  // 2. o texto, na grelha
+  x.textBaseline = 'alphabetic';
+  const rotulo = (s, X, Y, t0) => subir(x, t, t0, [X, Y - 24, 500, 32], () => {
+    fonte(x, 600, 26, ROTULO); x.fillStyle = 'rgba(233,234,238,0.52)';
+    escrever(x, s.toUpperCase(), X, Y, 26, 0.13);
+  });
+  rotulo('Top artists', G.M, G.rot1, 1.05);
+  rotulo('Top songs', G.X2, G.rot1, 1.1);
+  const lista = (itens, X, t0) => itens.slice(0, 5).forEach((s, i) => {
+    const Y = G.lista0 + i * G.passo;
+    subir(x, t, t0 + i * 0.07, [X, Y - 44, G.COL, 58], () => {
+      fonte(x, 800, 28, 'Archivo', 'expanded'); x.fillStyle = C1T_FIM;
+      x.fillText(String(i + 1), X, Y);
+      fonte(x, 600, 40, 'Archivo'); x.fillStyle = '#ECEDF1';
+      x.fillText(cortar(x, s, G.COL - 46), X + 46, Y);
+    });
+  });
+  lista((A.artistas || []).map((a) => String(a.nome || '')), G.M, 1.18);
+  lista((A.musicas || []).map((m) => String(m.titulo || '')), G.X2, 1.25);
+  const [[rotMin, minutos], [rot2, valor2]] = numerosDoFim();
+  rotulo(rotMin, G.M, G.rot2, 1.75);
+  rotulo(rot2, G.X2, G.rot2, 1.8);
+  // os dois números, do mesmo tamanho: o maior que couber nos dois
+  let tam = 72;
+  fonte(x, 800, tam, 'Archivo', 'semi-expanded');
+  const largo = () => Math.max(x.measureText(minutos).width, x.measureText(valor2).width);
+  while (tam > 40 && largo() > G.COL) { tam -= 1; fonte(x, 800, tam, 'Archivo', 'semi-expanded'); }
+  const v2 = cortar(x, valor2, G.COL);
+  const yv = G.valor, topoV = yv - tam * 0.74;
+  if (t >= 1.85) odometro(x, minutos, G.M, yv, tam, t, 1.85, cromo(x, topoV, tam * 0.74));
+  subir(x, t, 2.0, [G.X2, yv - tam, G.COL + 20, tam * 1.25], () => {
+    fonte(x, 800, tam, 'Archivo', 'semi-expanded'); x.fillStyle = cromo(x, topoV, tam * 0.74);
+    x.fillText(v2, G.X2, yv);
+  });
+  // a luz que passa no cromo
+  const el = (t - 3.9) / 1.1;
+  if (el > 0 && el < 1) {
+    const cx = -200 + el * 1500;
+    const g = x.createLinearGradient(cx - 160, 0, cx + 160, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.save(); x.fillStyle = g;
+    fonte(x, 800, tam, 'Archivo', 'semi-expanded');
+    x.globalCompositeOperation = 'source-atop';
+    x.fillText(minutos, G.M, yv);
+    x.fillText(v2, G.X2, yv);
+    x.restore();
+  }
+
+  // 3. a marca
+  const ep = eExpo((t - 2.5) / 1.0);
+  if (ep > 0) {
+    x.save(); x.globalAlpha = ep;
+    desenharSimbolo(x, G.M + 22, G.pe - 9, 15);
+    fonte(x, 800, 23, 'Archivo', 'expanded'); x.fillStyle = 'rgba(233,234,238,0.9)';
+    escrever(x, 'DUOTONE', G.M + 58, G.pe, 23, 0.22);
+    fonte(x, 600, 23, ROTULO); x.fillStyle = 'rgba(233,234,238,0.5)';
+    escrever(x, `YOUR ${A.ano}`, G.DIR, G.pe, 23, 0.16, 'right');
+    x.restore();
+  }
+  x.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// ---- a página do fim: o mesmo quadro à medida do ecrã, entre o topo da story e os botões
+let quadroVivo = null;
+function montarOFim(el) {
+  const cvF = el.querySelector('.fim-fundo'), cvT = el.querySelector('.fim-texto');
+  const fundo = criarFundoDoFim(cvF, false);
+  if (!fundo) cvF.style.display = 'none';
+  // Com o movimento reduzido, a imagem parada logo.
+  quadroVivo = { el, cvF, cvT, x: cvT.getContext('2d'), fundo, t: reduz ? DUR_FIM : 0, heroi: heroiDoFim(), sujo: true, cobre: true, L: { k: 1, ox: 0, oy: 0 } };
+  medirOFim();
+}
+function largarOFim() {
+  if (!quadroVivo) return;
+  if (quadroVivo.fundo) quadroVivo.fundo.largar();
+  quadroVivo = null;
+}
+function medirOFim() {
+  const q = quadroVivo;
+  if (!q) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = ecra.clientWidth, h = ecra.clientHeight;
+  const W = Math.round(w * dpr), H = Math.round(h * dpr);
+  for (const c of [q.cvF, q.cvT]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const cs = getComputedStyle(ecra);
+  const st = parseFloat(cs.getPropertyValue('--st')) || 0, sb = parseFloat(cs.getPropertyValue('--sb')) || 0;
+  const acoes = q.el.querySelector('.fim-acoes');
+  const cima = st + 64;
+  const baixo = h - sb - 14 - (acoes ? acoes.offsetHeight : 50) - 12;
+  const alto = G.fundo - G.heroi.y;
+  const k = Math.min(w / 1080, Math.max(0.12, (baixo - cima) / alto));
+  const oy = cima + Math.max(0, (baixo - cima) - alto * k) / 2 - G.heroi.y * k;
+  q.L = { k: k * dpr, ox: ((w - 1080 * k) / 2) * dpr, oy: oy * dpr };
+  q.sujo = true;
+}
+function avancarOFim(dt) {
+  const q = quadroVivo;
+  if (!q.cobre) return;
+  if (!parado && !segurar && q.t < DUR_FIM) { q.t = Math.min(DUR_FIM, q.t + dt); q.sujo = true; }
+  // A foto que chega antes de a peça de cima abrir ainda entra; depois, fica a que está.
+  if (q.t < 0.3) {
+    const h = heroiDoFim();
+    if (h.img !== q.heroi.img) { q.heroi = h; q.sujo = true; }
+  }
+  if (!q.sujo) return;
+  q.sujo = false;
+  const W = q.cvT.width, H = q.cvT.height;
+  if (q.fundo) q.fundo.pintar(q.cvF.width, q.cvF.height, fundoNoQuadro(q.t, q.L, q.cvF.height, q.heroi));
+  q.x.setTransform(1, 0, 0, 1, 0, 0);
+  if (q.fundo) q.x.clearRect(0, 0, W, H);
+  else { q.x.fillStyle = '#060608'; q.x.fillRect(0, 0, W, H); }
+  desenharCartao(q.x, q.t, q.L, q.heroi);
+}
+
+// ---- a imagem (1080 × 1920) e o vídeo: o mesmo quadro, fora do ecrã
+const QUADRO = { k: 1, ox: 0, oy: 0 };
+function quadroParaPartilhar() {
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
+  const f = document.createElement('canvas'); f.width = 1080; f.height = 1920;
+  return { c, x: c.getContext('2d'), fundo: criarFundoDoFim(f, true) };
+}
+function desenharQuadro(q, t, heroi) {
+  q.x.setTransform(1, 0, 0, 1, 0, 0);
+  q.x.fillStyle = '#060608'; q.x.fillRect(0, 0, 1080, 1920);
+  if (q.fundo) {
+    q.fundo.pintar(1080, 1920, fundoNoQuadro(t, QUADRO, 1920, heroi));
+    q.x.drawImage(q.fundo.canvas, 0, 0);
+  }
+  desenharCartao(q.x, t, QUADRO, heroi);
+}
 async function imagemParaPartilhar(tipo) {
   try { await document.fonts.ready; } catch { /* segue com o que houver */ }
-  const W = 1080, H = 1920, k = W / 390;
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d');
-  x.fillStyle = '#060608'; x.fillRect(0, 0, W, H);
-  const fundo = fundoParaPartilhar(W, H);
-  if (fundo) x.drawImage(fundo, 0, 0);
-  const fim = PAGINAS[PAGINAS.length - 1];
-  const c1 = fim.c1;
-  const c1t = (() => { const [r, g, b] = hex(c1); return `rgb(${Math.round((r * 0.7 + 0.3) * 255)},${Math.round((g * 0.7 + 0.3) * 255)},${Math.round((b * 0.7 + 0.3) * 255)})`; })();
-  const fonte = (peso, tam, fam, larga) => { x.font = `${peso} ${tam * k}px ${fam}`; try { x.fontStretch = larga ? 'expanded' : 'normal'; } catch { /* sem fontStretch */ } };
-  const arts = (A.artistas || []).slice(0, 5), mus = (A.musicas || []).slice(0, 5);
-  const L = 346, X0 = 22, pad = 20;
-  const LINHA = 24, BLOCO = 54;
-  const altura = 14 + 20 + 66 + 18 + 18 + Math.max(arts.length, mus.length, 1) * LINHA + 24 + 2 * BLOCO + 30 + 2 * pad;
-  const Y0 = (693 - altura) / 2 - 6;
-  // o cartão
-  x.save();
-  x.shadowColor = c1; x.shadowBlur = 50 * k;
-  retangulo(x, X0 * k, Y0 * k, L * k, altura * k, 22 * k);
-  const gc = x.createLinearGradient(0, Y0 * k, 0, (Y0 + altura) * k);
-  gc.addColorStop(0, 'rgba(20,20,28,0.97)'); gc.addColorStop(1, 'rgba(10,10,14,0.98)');
-  x.fillStyle = gc; x.fill();
-  x.restore();
-  x.save(); retangulo(x, X0 * k, Y0 * k, L * k, altura * k, 22 * k); x.clip();
-  const faixas = [[2, 1, '#e9eaee'], [3, 2, '#5c5f68'], [6, 1, '#c4c7ce'], [7, 2, '#8f929b'], [10, 1, c1t], [11, 2, c1]];
-  for (const [y, h, cor] of faixas) { x.fillStyle = cor; x.fillRect(X0 * k, (Y0 + y) * k, L * k, h * k); }
-  x.restore();
-  retangulo(x, X0 * k, Y0 * k, L * k, altura * k, 22 * k);
-  x.strokeStyle = 'rgba(255,255,255,0.14)'; x.lineWidth = 1.2 * k; x.stroke();
-  let y = Y0 + 14 + pad;
-  const X = X0 + 18;
-  x.textBaseline = 'top';
-  fonte(800, 12.5, 'Archivo', true); x.fillStyle = 'rgba(233,234,238,0.62)';
-  try { x.letterSpacing = `${0.16 * 12.5 * k}px`; } catch { /* sem letterSpacing */ }
-  x.fillText('YOUR', X * k, y * k);
-  try { x.letterSpacing = '0px'; } catch { /* idem */ }
-  y += 18;
-  fonte(900, 66, 'Archivo', true);
-  // O símbolo pequeno (60% da altura dos algarismos), ao meio deles e encostado à direita, como no cartão da página.
-  x.textBaseline = 'alphabetic';
-  const mAno = x.measureText(String(A.ano));
-  const linhaDeBase = y * k + mAno.fontBoundingBoxAscent;
-  x.fillStyle = cromado(x, y * k, (y + 66) * k, c1t);
-  x.fillText(String(A.ano), X * k, linhaDeBase);
-  const raio = (mAno.actualBoundingBoxAscent / 2) * 0.6;
-  // A meio entre o fim dos algarismos e a borda do cartão.
-  const fimDoAno = X * k + mAno.actualBoundingBoxRight;
-  desenharSimbolo(x, (fimDoAno + (X0 + L) * k) / 2, linhaDeBase - mAno.actualBoundingBoxAscent / 2, raio);
-  x.textBaseline = 'top';
-  y += 66 + 16;
-  const colL = (L - 36 - 14) / 2;
-  // As letras pequenas: as do "PLAYING FROM" (a do sistema no iPhone, a Public Sans no PC).
-  const ROTULO = '-apple-system, BlinkMacSystemFont, "Public Sans", sans-serif';
-  const titulo = (t, xx, yy) => { fonte(600, 10.5, ROTULO, false); x.fillStyle = 'rgba(233,234,238,0.52)'; try { x.letterSpacing = `${0.11 * 10.5 * k}px`; } catch { /* */ } x.fillText(t, xx * k, yy * k); try { x.letterSpacing = '0px'; } catch { /* */ } };
-  titulo('TOP ARTISTS', X, y); titulo('TOP SONGS', X + colL + 14, y);
-  y += 18;
-  const linhas = (lista, xx) => lista.forEach((t, i) => {
-    fonte(800, 12, 'Archivo', true); x.fillStyle = c1t; x.fillText(String(i + 1), xx * k, (y + i * LINHA + 2) * k);
-    fonte(600, 14, '"Public Sans"', false); x.fillStyle = '#E9EAEE';
-    x.fillText(cortar(x, t, (colL - 18) * k), (xx + 16) * k, (y + i * LINHA) * k);
-  });
-  linhas(arts.map((a) => a.nome), X); linhas(mus.map((m) => m.titulo), X + colL + 14);
-  y += Math.max(arts.length, mus.length, 1) * LINHA + 10;
-  x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(X * k, y * k, (L - 36) * k, 1 * k);
-  y += 14;
-  const nums = [['MINUTES', fmt(A.minutos)], ['TOP GENRE', A.generos && A.generos[0] ? A.generos[0][0] : '—'], ['LISTENING AGE', A.idade ? String(A.idade.atual) : '—'], ['NEW ARTISTS', A.descobertas ? fmt(A.descobertas.total) : '—']];
-  nums.forEach(([t, v], i) => {
-    const xx = X + (i % 2) * (colL + 14), yy = y + Math.floor(i / 2) * BLOCO;
-    titulo(t, xx, yy);
-    // o maior que couber: "Rap/Hip Hop" encolhe em vez de ser cortado
-    let tam = 28;
-    fonte(900, tam, 'Archivo', true);
-    while (tam > 14 && x.measureText(v).width > colL * k) { tam -= 1; fonte(900, tam, 'Archivo', true); }
-    x.fillStyle = cromadoLeve(x, (yy + 16) * k, (yy + 16 + tam) * k, c1t);
-    x.fillText(cortar(x, v, colL * k), xx * k, (yy + 16 + (28 - tam) / 2) * k);
-  });
-  y += 2 * BLOCO + 8;
-  titulo('DUOTONE', X, y);
-  fonte(600, 10.5, ROTULO, false); x.textAlign = 'right'; x.fillStyle = 'rgba(233,234,238,0.52)';
-  try { x.letterSpacing = `${0.11 * 10.5 * k}px`; } catch { /* sem letterSpacing */ }
-  x.fillText(String(A.ano), (X0 + L - 18) * k, y * k); x.textAlign = 'left';
-  try { x.letterSpacing = '0px'; } catch { /* idem */ }
-  return tipo === 'png' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.92);
+  const heroi = quadroVivo ? quadroVivo.heroi : heroiDoFim();
+  const exportar = (h) => {
+    const q = quadroParaPartilhar();
+    try {
+      desenharQuadro(q, DUR_FIM, h);
+      return tipo === 'png' ? q.c.toDataURL('image/png') : q.c.toDataURL('image/jpeg', 0.92);
+    } finally { if (q.fundo) q.fundo.largar(); }
+  };
+  // Uma imagem que, mesmo assim, deixasse o canvas sujo: a mesma, com o ano em cima.
+  try { return exportar(heroi); } catch { return exportar({ tipo: 'ano', img: null }); }
+}
+// Só onde o aparelho grava vídeo do canvas; o iPhone só partilha mp4 (o Instagram não lê webm).
+const TIPO_DE_VIDEO = (() => {
+  try {
+    if (typeof MediaRecorder === 'undefined' || typeof HTMLCanvasElement.prototype.captureStream !== 'function') return null;
+    const tipos = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1', 'video/mp4'];
+    if (A.modo === 'pc') tipos.push('video/webm;codecs=vp9', 'video/webm');
+    return tipos.find((t) => MediaRecorder.isTypeSupported(t)) || null;
+  } catch { return null; }
+})();
+/** Os 8 s gravados em tempo real (o MediaRecorder não grava mais depressa), e meio segundo do fim parado. */
+async function gravarVideo(aCada) {
+  try { await document.fonts.ready; } catch { /* idem */ }
+  const heroi = quadroVivo ? quadroVivo.heroi : heroiDoFim();
+  const q = quadroParaPartilhar();
+  try {
+    desenharQuadro(q, 0, heroi);
+    q.x.getImageData(0, 0, 1, 1); // falha já se o canvas estiver sujo
+    const rec = new MediaRecorder(q.c.captureStream(30), { mimeType: TIPO_DE_VIDEO, videoBitsPerSecond: 8e6 });
+    const partes = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) partes.push(e.data); };
+    const parou = new Promise((ok, falha) => { rec.onstop = ok; rec.onerror = falha; });
+    rec.start(1000);
+    const t0 = performance.now();
+    await new Promise((ok) => {
+      const passo = () => {
+        const tt = (performance.now() - t0) / 1000;
+        desenharQuadro(q, Math.min(tt, DUR_FIM), heroi);
+        aCada(Math.max(1, Math.ceil(DUR_FIM + 0.5 - tt)));
+        if (tt < DUR_FIM + 0.5) requestAnimationFrame(passo); else ok();
+      };
+      passo();
+    });
+    rec.stop();
+    await parou;
+    if (!partes.length) throw new Error('vídeo vazio');
+    return new Blob(partes, { type: TIPO_DE_VIDEO.split(';')[0] });
+  } finally { if (q.fundo) q.fundo.largar(); }
+}
+// Na WebView do iPhone o vídeo passa em bocados de base64 (a ponte só leva texto): cada
+// um com um tamanho múltiplo de 4, para se descodificar sozinho do outro lado.
+async function enviarVideoAosBocados(blob, nome) {
+  const dados = await new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = falha; r.readAsDataURL(blob); });
+  const b64 = dados.slice(dados.indexOf(',') + 1);
+  const BOCADO = 512 * 1024;
+  const n = Math.max(1, Math.ceil(b64.length / BOCADO));
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  for (let i = 0; i < n; i++) {
+    enviar({ tipo: 'video', id, i, n, nome, dados: b64.slice(i * BOCADO, (i + 1) * BOCADO) });
+    if (i % 4 === 3) await new Promise((r) => setTimeout(r, 0));
+  }
+}
+function descarregar(blob, nome) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+let aGravar = false;
+async function partilharVideo(botao) {
+  if (aGravar || botao.disabled || !TIPO_DE_VIDEO) return;
+  aGravar = true;
+  const texto = botao.textContent;
+  const outro = document.getElementById('partilhar');
+  botao.disabled = true; if (outro) outro.disabled = true;
+  try {
+    const blob = await gravarVideo((s) => { botao.textContent = `Making video… ${s}`; });
+    botao.textContent = 'Preparing…';
+    const nome = `your-${A.ano}-on-duotone.${TIPO_DE_VIDEO.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
+    if (!ANFITRIAO) descarregar(blob, nome);
+    else if (window.ReactNativeWebView) await enviarVideoAosBocados(blob, nome);
+    else enviar({ tipo: 'video', video: blob, nome });
+  } catch (e) {
+    avisar("Couldn't make the video");
+  } finally {
+    aGravar = false;
+    botao.disabled = false; botao.textContent = texto;
+    if (outro) outro.disabled = false;
+  }
 }
 async function partilhar(botao) {
   if (botao.disabled) return;
@@ -1353,7 +1852,7 @@ function mostrarPrevia(imagem) {
 window.historia.imagem = imagemParaPartilhar;
 
 // ---- o ciclo
-window.addEventListener('resize', () => { medir(); ajustar(camada.firstElementChild); });
+window.addEventListener('resize', () => { medir(); ajustar(camada.firstElementChild); medirOFim(); });
 let antes = performance.now();
 function ciclo(agora) {
   const dt = Math.min(0.05, (agora - antes) / 1000); antes = agora;
@@ -1379,7 +1878,9 @@ function ciclo(agora) {
   }
   enchimentos.forEach((b, i) => { b.style.width = i < idx ? '100%' : i > idx ? '0%' : `${Math.min(100, (decorrido / dur) * 100)}%`; });
   posicionarEtiquetas();
-  if (U) pintar(gl, U, cv.width, cv.height, st);
+  // No fim, o cartão tapa o ecrã todo: o fundo da story não se pinta por baixo.
+  if (quadroVivo) avancarOFim(dt);
+  if (U && !(quadroVivo && quadroVivo.cobre)) pintar(gl, U, cv.width, cv.height, st);
   requestAnimationFrame(ciclo);
 }
 
@@ -1399,6 +1900,11 @@ function comecar() {
 if (!aComecar) { swT0 = performance.now(); animarIN(1, 1600, easeOut, null); }
 requestAnimationFrame(ciclo);
 enviar({ tipo: 'pronta' });
+// A peça de cima do fim carrega-se com tempo, depois da abertura.
+setTimeout(() => {
+  prepararHerois();
+  if (!HEROIS.foto.url && !HEROIS.capa.url) setTimeout(texturaDoAno, 1500);
+}, 2500);
 </script>
 </body>
 </html>

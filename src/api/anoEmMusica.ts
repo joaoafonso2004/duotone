@@ -48,7 +48,7 @@ export async function lerAnoEmMusica(ano: number): Promise<AnoEmMusica | null | 
       [nome.toLowerCase(), await comTempo(fotoDoArtista(nome), 2500, null)] as const)),
   ]);
   const catalogo = new Map<string, InfoDoCatalogo>();
-  for (const [k, f] of lidas) catalogo.set(k, { genero: f.genero ?? null, ano: f.ano ?? null });
+  for (const [k, f] of lidas) catalogo.set(k, { genero: f.genero ?? null, ano: f.ano ?? null, capa: f.capa ?? null });
   return calcularAnoEmMusica(rows, ano, { catalogo, fotos: new Map(fotos), artistaDe: artistaDasEscutas(rows, lidas) });
 }
 
