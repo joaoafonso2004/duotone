@@ -470,7 +470,7 @@ mod testes {
             &PARAMS_RADIO, &LETRA, &VERSAO_DO_ANDROID, &LINK_DA_APPLE, &LINK_CURTO_DO_DEEZER, &SPOTIFY_ID, &SUPABASE, &INNERTUBE_DO_MOTOR] {
             let _ = r.is_match("");
         }
-        assert_eq!(CAMINHOS_DO_CATALOGO.len(), 9);
+        assert_eq!(CAMINHOS_DO_CATALOGO.len(), 10);
         assert!(CONTINUACAO_PESQUISA.is_match(&"a%3D_-.".repeat(585)[..4095]));
         assert!(!CONTINUACAO_PESQUISA.is_match(&"a".repeat(4097)));
         assert!(CONTINUACAO_ARTISTA.is_match(&"Ab_-%=".repeat(700)[..4000]));
