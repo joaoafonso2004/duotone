@@ -112,6 +112,12 @@ export function injectDesktopDocumentStyles() {
        Isto so trata do que nao passa por componentes RN. */
     body{font-family:${FONT.body};-webkit-font-smoothing:antialiased}
     input,textarea,button{font-family:${FONT.body}}
+    /* Os ícones com o traço mais grosso (15/12, a B de docs/icones-do-pc-maquete.html; o
+       João: "parece que tem serrilha"). Os de linha tinham 1,2 px a 19 px e, num ecrã a
+       100 %, cada degrau via-se; em SVG ficavam iguais. O traço junta .026em à volta do
+       desenho (1,7 px a 19 px, proporcional ao tamanho). Os Ionicons são uma fonte, e o
+       react-native-web põe-lhes o font-family em linha: o seletor é esse. */
+    [style*="font-family: ionicons"],[style*="font-family:ionicons"]{-webkit-text-stroke:.026em currentColor}
     /* NAO por uma regra global aqui.
        Uma regra como '#root div, #root span' tem especificidade 2 e ganha aos
        proprios componentes — impedia os estilos de escolherem a sua fonte, e

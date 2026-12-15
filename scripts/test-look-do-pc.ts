@@ -137,5 +137,11 @@ caso('nenhum pedido novo, nada de className nem de backdrop-filter', () => {
   assert.ok(!/fetch\(|supabase|className\s*[=:]|backdrop-?[fF]ilter/.test(SECCOES + capas));
 });
 
+caso('os ícones com o traço da B (15/12): .026em à volta, pelo font-family em linha', () => {
+  assert.match(CASCA, /\[style\*="font-family: ionicons"\],\[style\*="font-family:ionicons"\]\{-webkit-text-stroke:\.026em currentColor\}/);
+  // O nome da fonte que o @expo/vector-icons põe no estilo (é o que o seletor procura).
+  assert.match(readFileSync('node_modules/@expo/vector-icons/build/Ionicons.js', 'utf8'), /createIconSet\(glyphMap, 'ionicons', font\)/);
+});
+
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }
 console.log('\ntudo certo');
