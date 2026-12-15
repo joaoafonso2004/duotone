@@ -385,7 +385,6 @@ export function injectDesktopDocumentStyles() {
       mask-image: linear-gradient(180deg, transparent 52px, #000 76px, #000 calc(100% - 40px), transparent); }
     [data-dt~="palco-heroi"]{ opacity: var(--palco-heroi, 1); transform-origin: 0 50%; will-change: opacity, transform;
       transform: translateY(var(--palco-subida, 0px)) scale(calc(.95 + .05 * var(--palco-heroi, 1))); }
-    [data-dt~="palco-capa"]{ transition: transform 150ms linear; will-change: transform; }
     /* A troca de música no Now Playing (26/9): a capa nova entra por cima da
        que sai, e o título vem logo atrás. */
     /* A Ocultação (C2, 1/11): a capa velha fica inteira até o disco a tapar

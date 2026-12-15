@@ -59,12 +59,8 @@ export function FichasDoPalco({ valor, aoEscolher }: { valor: FichaDaHome; aoEsc
   </View>;
 }
 
-const semMovimento = () => {
-  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
-};
-
 /**
- * O que toca, em grande: a capa a inclinar-se com o rato, o título, o play de metal,
+ * O que toca, em grande: a capa (parada: sem se inclinar com o rato, 15/12, o João), o título, o play de metal,
  * guardar e a letra. Com o rato numa música de uma prateleira, mostra essa (o refrão
  * dela está a chegar); sem nada no leitor, a Daily mix. Sem as duas, não há palco.
  */
@@ -76,32 +72,7 @@ export function HeroiDoPalco({ misturaDoDia }: { misturaDoDia: readonly Track[] 
   const doRadio = usePlayer((s) => s.doRadio);
   const emFoco = useSalaDoPalco((s) => s.foco?.faixa ?? null);
   const guardada = useSaved((s) => !!atual && s.keys.has(savedKey(atual)));
-  const capa = useRef<HTMLElement | null>(null);
-  const brilho = useRef<HTMLElement | null>(null);
   const reflexo = useRef<HTMLElement | null>(null);
-
-  // A capa inclina-se para o rato (no máximo 12°), e a luz anda por cima dela.
-  // Direto no DOM, um fotograma por movimento: nada disto passa pelo React.
-  useEffect(() => {
-    if (semMovimento()) return;
-    let pedido = 0;
-    let ultimo: PointerEvent | null = null;
-    const aplicar = () => {
-      pedido = 0;
-      const el = capa.current;
-      const e = ultimo;
-      if (!el || !e) return;
-      const r = el.getBoundingClientRect();
-      if (!r.width) return;
-      const dx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / 420));
-      const dy = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / 300));
-      el.style.transform = `perspective(900px) rotateY(${dx * 12}deg) rotateX(${-dy * 10}deg)`;
-      if (brilho.current) brilho.current.style.backgroundImage = `radial-gradient(60% 60% at ${50 + dx * 45}% ${50 + dy * 45}%, rgba(255,255,255,.2), transparent 60%)`;
-    };
-    const mexer = (e: PointerEvent) => { ultimo = e; if (!pedido) pedido = requestAnimationFrame(aplicar); };
-    window.addEventListener('pointermove', mexer, { passive: true });
-    return () => { window.removeEventListener('pointermove', mexer); cancelAnimationFrame(pedido); };
-  }, []);
 
   // O laço de luz do disco roda quando o play muda (o mesmo da barra do leitor).
   const antes = useRef(aTocar);
@@ -141,9 +112,8 @@ export function HeroiDoPalco({ misturaDoDia }: { misturaDoDia: readonly Track[] 
   const abrirLetra = () => { const p = usePainelDoLeitor.getState(); p.mudarAba('letras'); p.abrir(); };
 
   return <View {...marcar('palco-heroi')} style={estilos.heroi}>
-    <View ref={capa as any} {...marcar('palco-capa')} style={estilos.capa}>
+    <View style={estilos.capa}>
       <Artwork track={grande} size={LADO_DA_CAPA} />
-      <View ref={brilho as any} pointerEvents="none" style={estilos.brilho} />
     </View>
     <View style={{ flex: 1, minWidth: 0 }}>
       <Text numberOfLines={1} style={estilos.etiqueta}>{estado}{deOnde ? <>{' · '}<Text>{deOnde.antes}</Text>{' '}{deOnde.nome}</> : null}</Text>
@@ -389,7 +359,6 @@ const estilos = StyleSheet.create({
   heroi: { flexDirection: 'row', alignItems: 'center', gap: 34, minHeight: 300, paddingTop: ESP.sm, paddingBottom: ESP.xl },
   capa: { width: LADO_DA_CAPA, height: LADO_DA_CAPA, borderRadius: RAIO.cartao, overflow: 'hidden', flexShrink: 0,
     boxShadow: '0 30px 60px rgba(0,0,0,.55)' } as any,
-  brilho: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, mixBlendMode: 'screen' } as any,
   etiqueta: { ...TIPO.micro, fontSize: 11, color: 'rgba(233,234,238,.78)' },
   titulo: { fontFamily: FONT.display, fontWeight: '800', letterSpacing: -1.5, color: COR.texto, marginTop: ESP.md, marginBottom: 6,
     textShadow: '0 4px 30px rgba(0,0,0,.35)' } as any,

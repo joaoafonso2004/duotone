@@ -177,9 +177,9 @@ caso('o que toca em grande; com o rato numa música, essa ("Chorus preview"); se
   assert.match(PALCO, /const titulo = faixa \? tituloDaFaixa\(faixa\) : 'Your Daily mix';/);
   assert.match(home, /\{semPesquisa \? <HeroiDoPalco misturaDoDia=\{misturaDoDiaFaixas\} \/> : null\}/);
 });
-caso('a capa inclina-se com o rato fora do React, e nunca com o Reduce Motion', () => {
-  assert.match(PALCO, /el\.style\.transform = `perspective\(900px\) rotateY\(\$\{dx \* 12\}deg\) rotateX\(\$\{-dy \* 10\}deg\)`;/);
-  assert.match(PALCO, /if \(semMovimento\(\)\) return;/);
+caso('a capa fica parada com o rato (15/12, o João), e o palco sem transformar com o Reduce Motion', () => {
+  assert.doesNotMatch(PALCO, /pointermove|rotateY|perspective\(/);
+  assert.doesNotMatch(CASCA, /palco-capa/);
   assert.match(CASCA, /\[data-dt~="palco-heroi"\]\{ transform: none !important; \}/);
 });
 caso('o título do palco encolhe num nome comprido', () => {
