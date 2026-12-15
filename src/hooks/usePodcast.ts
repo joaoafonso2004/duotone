@@ -5,9 +5,12 @@ import { podcastEmDestaque, seguidoEmDestaque } from '../lib/podcastEmDestaque';
 import { estadoDoEpisodio, resumoDoEpisodio, type Episodio, type EstadoDoEpisodio, type Podcast } from '../lib/podcasts';
 import { filtrarEpisodios, mesesDaLista, type FiltroDosEpisodios } from '../lib/listaDeEpisodios';
 import { avisarErro, avisarRemocao } from '../lib/avisoDeRemocao';
-import { FRASES_DO_PODCAST } from '../lib/menuDoPodcast';
+import { FRASES_DO_CONTINUAR, FRASES_DO_PODCAST } from '../lib/menuDoPodcast';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
-import { alternarSeguir, episodiosDoPodcast, imagensDosEpisodios, marcarVisto, tocarEpisodio, usaPodcasts, usePodcasts } from '../state/podcasts';
+import {
+  alternarSeguir, episodiosDoPodcast, imagensDosEpisodios, marcarVisto, recomecarOEpisodio, reporAPosicao, tocarEpisodio, usaPodcasts, usePodcasts,
+  type PosicaoDoEpisodio,
+} from '../state/podcasts';
 import { usePlayer } from '../state/player';
 
 /**
@@ -68,6 +71,16 @@ export function tirarDaBiblioteca(p: Podcast): void {
     tipo: 'feito', texto: FRASES_DO_PODCAST.tirado, detalhe: p.titulo,
     desfazer: () => { if (!usePodcasts.getState().seguidos.some((x) => x.id === p.id)) seguirOPodcast(podcast); },
   });
+}
+
+/**
+ * Tirar um episódio do Continue listening (15/12, `lib/menuDoPodcast.ts`): volta ao
+ * início, com o aviso e o "Undo" (que o põe onde estava).
+ */
+export function tirarDoContinuar(p: PosicaoDoEpisodio): void {
+  const antes = recomecarOEpisodio(p.episodioId);
+  if (!antes) return;
+  avisarRemocao({ tipo: 'feito', texto: FRASES_DO_CONTINUAR.tirado, detalhe: p.titulo, desfazer: () => reporAPosicao(antes) });
 }
 
 const NENHUM: Episodio[] = [];

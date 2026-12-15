@@ -4,15 +4,15 @@ import { Image } from 'expo-image';
 import React, { useCallback, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { tirarDaBiblioteca, useEstadoDoEpisodio } from '../hooks/usePodcast';
+import { tirarDaBiblioteca, tirarDoContinuar, useEstadoDoEpisodio } from '../hooks/usePodcast';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { hapticImpact, hapticSelection, ImpactFeedbackStyle } from '../lib/haptics';
-import { menuDoPodcast, type AcaoDoPodcast } from '../lib/menuDoPodcast';
-import { textoDosNovos } from '../lib/podcasts';
+import { menuDoEpisodioAContinuar, menuDoPodcast, type AcaoDoPodcast, type LinhaDoPodcast } from '../lib/menuDoPodcast';
+import { textoDosNovos, type Podcast } from '../lib/podcasts';
 import { useDestinos } from '../navigation/destinos';
 import { useAlturaDosSeparadores } from '../state/doca';
 import {
-  aContinuar, atualizarSeguidos, continuarEpisodio, novosDoSeguido, usePodcasts,
+  aContinuar, atualizarSeguidos, continuarEpisodio, novosDoSeguido, podcastDoEpisodio, usePodcasts,
   type PodcastSeguido, type PosicaoDoEpisodio,
 } from '../state/podcasts';
 import { usePlayer } from '../state/player';
@@ -40,7 +40,8 @@ export function PodcastsDaBiblioteca({ cab, topo }: { cab: CabecalhoQueEncolhe; 
   const posicoes = usePodcasts((s) => s.posicoes);
   const continuar = aContinuar(posicoes);
   useFocusEffect(useCallback(() => { void atualizarSeguidos(); }, []));
-  useSemSalto(continuar.length > 0);
+  // Uma chave do que se desenha: a secção que chega e a linha que sai (ou volta com o Undo).
+  useSemSalto(continuar.map((p) => p.episodioId).join(' '));
   // Tirar um podcast (ou o Undo) fecha e abre a linha, e o resto desliza.
   useSemSalto(seguidos.length);
   // O menu ao segurar (14/12, `lib/menuDoPodcast.ts`): abre junto da linha, e a ação
@@ -62,8 +63,28 @@ export function PodcastsDaBiblioteca({ cab, topo }: { cab: CabecalhoQueEncolhe; 
     if (id === 'abrir') abrir(p);
     else tirarDaBiblioteca(p);
   };
+  // O de um episódio do Continue listening (15/12): ir ao podcast e tirá-lo dali.
+  const [menuDoEpisodio, setMenuDoEpisodio] = useState<{
+    p: PosicaoDoEpisodio; podcast: Podcast | null; linhas: LinhaDoPodcast[]; ancora: Ancora;
+  } | null>(null);
+  const escolhaDoEpisodio = useRef<{ id: AcaoDoPodcast; p: PosicaoDoEpisodio; podcast: Podcast | null } | null>(null);
+  const abrirMenuDoEpisodio = (p: PosicaoDoEpisodio, ancora: Ancora) => {
+    const podcast = podcastDoEpisodio(p.episodioId);
+    const c = usePlayer.getState().current;
+    const linhas = menuDoEpisodioAContinuar({ temPodcast: !!podcast, noLeitor: c?.source === 'podcast' && c.sourceId === p.episodioId });
+    if (!linhas.length) return;
+    hapticImpact(ImpactFeedbackStyle.Medium);
+    setMenuDoEpisodio({ p, podcast, linhas, ancora });
+  };
+  const accoesDoEpisodio: PlayerAction[] = (menuDoEpisodio?.linhas ?? []).map((l) => ({
+    label: l.rotulo, icon: l.icone as any, destructive: l.perigo, inicioDeGrupo: l.inicioDeGrupo,
+    onPress: () => {
+      if (menuDoEpisodio) escolhaDoEpisodio.current = { id: l.id, p: menuDoEpisodio.p, podcast: menuDoEpisodio.podcast };
+      setMenuDoEpisodio(null);
+    },
+  }));
 
-  const abrir = (p: PodcastSeguido) => {
+  const abrir = (p: Podcast) => {
     hapticSelection();
     irPara({ tipo: 'podcast', id: p.id, titulo: p.titulo, autor: p.autor || null, capa: p.capa, feed: p.feed });
   };
@@ -105,7 +126,7 @@ export function PodcastsDaBiblioteca({ cab, topo }: { cab: CabecalhoQueEncolhe; 
       }}
       ListFooterComponent={continuar.length ? <View style={{ marginTop: spacing.lg }}>
         <Text style={s.seccao}>Continue listening</Text>
-        {continuar.map((p) => <LinhaAContinuar key={p.episodioId} p={p} cor={theme.color} />)}
+        {continuar.map((p) => <LinhaAContinuar key={p.episodioId} p={p} cor={theme.color} aoMenu={(ancora) => abrirMenuDoEpisodio(p, ancora)} />)}
       </View> : null}
     />
     <MenuFlutuante visivel={!!menu} ancora={menu?.ancora ?? null} titulo={menu?.p.titulo ?? null} accoes={accoes}
@@ -115,23 +136,40 @@ export function PodcastsDaBiblioteca({ cab, topo }: { cab: CabecalhoQueEncolhe; 
         escolha.current = null;
         if (e) fazer(e.id, e.p);
       }} />
+    <MenuFlutuante visivel={!!menuDoEpisodio} ancora={menuDoEpisodio?.ancora ?? null} titulo={menuDoEpisodio?.p.titulo ?? null}
+      accoes={accoesDoEpisodio}
+      aoFechar={() => setMenuDoEpisodio(null)}
+      aoFechado={() => {
+        const e = escolhaDoEpisodio.current;
+        escolhaDoEpisodio.current = null;
+        if (e?.id === 'abrir' && e.podcast) abrir(e.podcast);
+        else if (e?.id === 'tirar') tirarDoContinuar(e.p);
+      }} />
   </>);
 }
 
-function LinhaAContinuar({ p, cor }: { p: PosicaoDoEpisodio; cor: string }) {
+/** Um episódio a meio: toca (ou pausa); segurar abre o menu junto da linha, como num seguido. */
+function LinhaAContinuar({ p, cor, aoMenu }: { p: PosicaoDoEpisodio; cor: string; aoMenu: (ancora: Ancora) => void }) {
   const { estado, aTocar, este } = useEstadoDoEpisodio({ id: p.episodioId, duracaoS: p.duracaoS });
   const legenda = [p.podcastTitulo, estado.tipo === 'a-meio' ? estado.falta : null].filter(Boolean).join(' · ');
+  const linha = useRef<View>(null);
+  const segurar = () => linha.current?.measureInWindow((x, y, width, height) => { if (width > 0 && height > 0) aoMenu({ x, y, width, height }); });
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${aTocar ? 'Pause' : 'Play'} ${p.titulo}`}
-      onPress={() => { hapticSelection(); if (este) void usePlayer.getState().togglePlay(); else void continuarEpisodio(p); }}
-      style={({ pressed }) => [s.linha, pressed && { opacity: 0.7 }]}>
-      <Capa uri={capaParaLista(p.capa)} />
-      <View style={s.texto}>
-        <Text numberOfLines={1} style={[type.headline, este && { color: cor }]}>{p.titulo}</Text>
-        <Text numberOfLines={1} style={type.caption}>{legenda}</Text>
-      </View>
-      <Ionicons name={aTocar ? 'pause' : 'play'} size={20} color={colors.textSecondary} />
-    </Pressable>
+    <View ref={linha} collapsable={false}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${aTocar ? 'Pause' : 'Play'} ${p.titulo}`}
+        onPress={() => { hapticSelection(); if (este) void usePlayer.getState().togglePlay(); else void continuarEpisodio(p); }}
+        onLongPress={segurar}
+        accessibilityActions={[{ name: 'longpress', label: 'Options' }]}
+        onAccessibilityAction={(ev) => { if (ev.nativeEvent.actionName === 'longpress') segurar(); }}
+        style={({ pressed }) => [s.linha, pressed && { opacity: 0.7 }]}>
+        <Capa uri={capaParaLista(p.capa)} />
+        <View style={s.texto}>
+          <Text numberOfLines={1} style={[type.headline, este && { color: cor }]}>{p.titulo}</Text>
+          <Text numberOfLines={1} style={type.caption}>{legenda}</Text>
+        </View>
+        <Ionicons name={aTocar ? 'pause' : 'play'} size={20} color={colors.textSecondary} />
+      </Pressable>
+    </View>
   );
 }
 

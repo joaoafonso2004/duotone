@@ -4,11 +4,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Revelar } from '../../components/Revelar';
 import { useCorDoAmbiente } from '../../hooks/useCorDoAmbiente';
 import {
-  seguirOPodcast, tirarDaBiblioteca, tocarOuPausar, useEstadoDoEpisodio, useListaDeEpisodios, usePesquisaDePodcasts, usePodcast,
+  seguirOPodcast, tirarDaBiblioteca, tirarDoContinuar, tocarOuPausar, useEstadoDoEpisodio, useListaDeEpisodios, usePesquisaDePodcasts, usePodcast,
 } from '../../hooks/usePodcast';
 import { avisarErro, avisarFeito, avisarInfo } from '../../lib/avisoDeRemocao';
 import { crescer, faltaMostrar, PRIMEIRO_LOTE, quantosMostrar } from '../../lib/grelhaQueCresce';
-import { menuDoPodcast } from '../../lib/menuDoPodcast';
+import { menuDoEpisodioAContinuar, menuDoPodcast } from '../../lib/menuDoPodcast';
 import { acaoDoEpisodio, capaComLado, capaNaLista, FILTROS_DOS_EPISODIOS, ligacaoDoPodcast } from '../../lib/listaDeEpisodios';
 import { fraseDaOrbita } from '../../lib/orbita';
 import {
@@ -16,7 +16,8 @@ import {
 } from '../../lib/podcasts';
 import { useOuvirJuntos } from '../../state/ouvirJuntos';
 import {
-  aContinuar, atualizarSeguidos, continuarEpisodio, novosDoSeguido, usePodcasts, type PodcastSeguido, type PosicaoDoEpisodio,
+  aContinuar, atualizarSeguidos, continuarEpisodio, novosDoSeguido, podcastDoEpisodio, usePodcasts, type PodcastSeguido,
+  type PosicaoDoEpisodio,
 } from '../../state/podcasts';
 import { usePlayer } from '../../state/player';
 import { copiarTexto } from '../copiarTexto.web';
@@ -209,29 +210,46 @@ export function PodcastsPage({ navigate }: { navigate: (r: Route) => void }) {
   // O menu de um seguido (14/12, `lib/menuDoPodcast.ts`): o botão direito e o "…".
   const [menu, setMenu] = useState<{ p: PodcastSeguido; ponto: PontoNoEcra } | null>(null);
   const abrirMenu = (p: PodcastSeguido, ev?: any) => { ev?.preventDefault?.(); setMenu({ p, ponto: pontoDoEvento(ev) }); };
+  // O de um episódio do Continue listening (15/12): ir ao podcast e tirá-lo dali.
+  const [menuDoEpisodio, setMenuDoEpisodio] = useState<{
+    p: PosicaoDoEpisodio; podcast: Podcast | null; linhas: ReturnType<typeof menuDoEpisodioAContinuar>; ponto: PontoNoEcra;
+  } | null>(null);
+  const abrirMenuDoEpisodio = (p: PosicaoDoEpisodio, ev?: any) => {
+    ev?.preventDefault?.();
+    const podcast = podcastDoEpisodio(p.episodioId);
+    const c = usePlayer.getState().current;
+    const linhas = menuDoEpisodioAContinuar({ temPodcast: !!podcast, noLeitor: c?.source === 'podcast' && c.sourceId === p.episodioId });
+    if (linhas.length) setMenuDoEpisodio({ p, podcast, linhas, ponto: pontoDoEvento(ev) });
+  };
   // Tirar fecha a linha e só depois a tira da lista; uma que chega depois de a página
   // abrir (o Undo) abre-se. O resto da lista desliza com elas.
   const [aSair, setASair] = useState<ReadonlySet<string>>(() => new Set());
   const aberta = useRef(false);
   useEffect(() => { aberta.current = true; }, []);
-  const tirar = (p: PodcastSeguido) => {
-    setASair((antes) => new Set(antes).add(p.id));
+  const fecharESair = (chave: string, depois: () => void) => {
+    setASair((antes) => new Set(antes).add(chave));
     setTimeout(() => {
-      tirarDaBiblioteca(p);
-      setASair((antes) => { const n = new Set(antes); n.delete(p.id); return n; });
+      depois();
+      setASair((antes) => { const n = new Set(antes); n.delete(chave); return n; });
     }, FECHAR_A_LINHA_MS);
   };
+  const tirar = (p: PodcastSeguido) => fecharESair(p.id, () => tirarDaBiblioteca(p));
+  // No rolo das outras fichas (15/12): com a margem da página, e rola com muitos podcasts.
   return <Page title="Library" subtitle={subtitulo} fichas={<FichasDaBiblioteca valor="podcasts" navigate={navigate} />}>
-    <Revelar aberto={continuar.length > 0}>{() => <View style={{ marginBottom: ESP.xl }}>
-      <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Continue listening</Text></View>
-      {continuar.map((p) => <LinhaAContinuar key={p.episodioId} p={p} />)}
-    </View>}</Revelar>
-    {seguidos.length ? <View style={e.lista}>
-      {seguidos.map((p) => <LinhaQueChega key={p.id} chegou={aberta.current} sai={aSair.has(p.id)}>{() =>
-        <SeguidoNaLista p={p} novos={textoDosNovos(novosDoSeguido(p, feeds))} aoAbrir={() => navigate(rotaDoPodcast(p))}
-          aoMenu={(ev) => abrirMenu(p, ev)} />}
-      </LinhaQueChega>)}
-    </View> : <Empty icon="mic-outline" title="Follow a podcast" body="Search for one and press Follow: it shows up here, with its new episodes." />}
+    <ContentScroll scrollKey="podcasts">
+      <Revelar aberto={continuar.length > 0}>{() => <View style={{ marginBottom: ESP.xl }}>
+        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Continue listening</Text></View>
+        {continuar.map((p) => <LinhaQueChega key={p.episodioId} chegou={aberta.current} sai={aSair.has(`e:${p.episodioId}`)}>{() =>
+          <LinhaAContinuar p={p} aoMenu={(ev) => abrirMenuDoEpisodio(p, ev)} />}
+        </LinhaQueChega>)}
+      </View>}</Revelar>
+      {seguidos.length ? <View style={e.lista}>
+        {seguidos.map((p) => <LinhaQueChega key={p.id} chegou={aberta.current} sai={aSair.has(p.id)}>{() =>
+          <SeguidoNaLista p={p} novos={textoDosNovos(novosDoSeguido(p, feeds))} aoAbrir={() => navigate(rotaDoPodcast(p))}
+            aoMenu={(ev) => abrirMenu(p, ev)} />}
+        </LinhaQueChega>)}
+      </View> : <Empty icon="mic-outline" title="Follow a podcast" body="Search for one and press Follow: it shows up here, with its new episodes." />}
+    </ContentScroll>
     {menu ? <MenuDeContexto
       rato={menu.ponto}
       rotulo={`Options for ${menu.p.titulo}`}
@@ -249,6 +267,24 @@ export function PodcastsPage({ navigate }: { navigate: (r: Route) => void }) {
         else if (id === 'tirar') tirar(p);
       }}
       aoFechar={() => setMenu(null)}
+    /> : null}
+    {menuDoEpisodio ? <MenuDeContexto
+      rato={menuDoEpisodio.ponto}
+      rotulo={`Options for ${menuDoEpisodio.p.titulo}`}
+      cabecalho={<View style={e.cabecalhoDoMenu}>
+        <Capa uri={menuDoEpisodio.p.capa} lado={40} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={e.nome}>{menuDoEpisodio.p.titulo}</Text>
+          {menuDoEpisodio.p.podcastTitulo ? <Text numberOfLines={1} style={e.legenda}>{menuDoEpisodio.p.podcastTitulo}</Text> : null}
+        </View>
+      </View>}
+      linhas={menuDoEpisodio.linhas}
+      aoEscolher={(id) => {
+        const { p, podcast } = menuDoEpisodio;
+        if (id === 'abrir' && podcast) navigate(rotaDoPodcast(podcast));
+        else if (id === 'tirar') fecharESair(`e:${p.episodioId}`, () => tirarDoContinuar(p));
+      }}
+      aoFechar={() => setMenuDoEpisodio(null)}
     /> : null}
   </Page>;
 }
@@ -281,19 +317,25 @@ function SeguidoNaLista({ p, novos, aoAbrir, aoMenu }: {
   </View>;
 }
 
-function LinhaAContinuar({ p }: { p: PosicaoDoEpisodio }) {
+/** Um episódio a meio: toca (ou pausa); o botão direito e o "…" abrem o menu, como num seguido. */
+function LinhaAContinuar({ p, aoMenu }: { p: PosicaoDoEpisodio; aoMenu: (ev?: any) => void }) {
   const { estado, aTocar, este } = useEstadoDoEpisodio({ id: p.episodioId, duracaoS: p.duracaoS });
   const legenda = [p.podcastTitulo, estado.tipo === 'a-meio' ? estado.falta : null].filter(Boolean).join(' · ');
-  return <Pressable {...marcar('premir')} accessibilityRole="button" accessibilityLabel={`${aTocar ? 'Pause' : 'Play'} ${p.titulo}`}
-    onPress={() => { if (este) void usePlayer.getState().togglePlay(); else void continuarEpisodio(p); }}
-    style={({ hovered }: any) => [e.seguido, hovered && { backgroundColor: COR.hover }]}>
-    <Capa uri={p.capa} lado={48} />
-    <View style={{ flex: 1, minWidth: 0 }}>
-      <Text numberOfLines={1} style={[e.nome, este && { color: COR.metalClaro }]}>{p.titulo}</Text>
-      <Text numberOfLines={1} style={e.legenda}>{legenda}</Text>
+  return <View {...marcar('podcast-seguido')} {...({ onContextMenu: aoMenu } as any)} style={e.linha}>
+    <Pressable {...marcar('premir')} accessibilityRole="button" accessibilityLabel={`${aTocar ? 'Pause' : 'Play'} ${p.titulo}`}
+      onPress={() => { if (este) void usePlayer.getState().togglePlay(); else void continuarEpisodio(p); }}
+      style={[e.seguido, { flex: 1, minWidth: 0 }]}>
+      <Capa uri={p.capa} lado={48} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={[e.nome, este && { color: COR.metalClaro }]}>{p.titulo}</Text>
+        <Text numberOfLines={1} style={e.legenda}>{legenda}</Text>
+      </View>
+      <Ionicons name={aTocar ? 'pause' : 'play'} size={18} color={COR.textoMedio} />
+    </Pressable>
+    <View {...marcar('episodio-mais')}>
+      <IconButton name="ellipsis-horizontal" label={`More options for ${p.titulo}`} onPress={() => aoMenu()} foraDoTab />
     </View>
-    <Ionicons name={aTocar ? 'pause' : 'play'} size={18} color={COR.textoMedio} />
-  </Pressable>;
+  </View>;
 }
 
 /** A ficha Podcasts da pesquisa: só pergunta à lista com a ficha escolhida. */

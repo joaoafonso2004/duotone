@@ -35,3 +35,21 @@ export function menuDoPodcast(): LinhaDoPodcast[] {
     { id: 'tirar', rotulo: FRASES_DO_PODCAST.tirar, icone: 'remove-circle-outline', inicioDeGrupo: true, perigo: true },
   ];
 }
+
+/**
+ * O menu de um episódio do Continue listening (15/12, o João: "o de cima não reage ao
+ * botão direito"). Tirar um volta-o ao início, como antes de o começar: não fica
+ * "Played", que não se ouviu. O que está no leitor não se tira (a posição dele voltava
+ * daqui a 5 s), e sem o podcast conhecido não há para onde ir.
+ */
+export const FRASES_DO_CONTINUAR = {
+  tirar: 'Remove from Continue listening',
+  tirado: 'Removed from Continue listening',
+} as const;
+
+export function menuDoEpisodioAContinuar(c: { temPodcast: boolean; noLeitor: boolean }): LinhaDoPodcast[] {
+  const linhas: LinhaDoPodcast[] = [];
+  if (c.temPodcast) linhas.push({ id: 'abrir', rotulo: FRASES_DO_PODCAST.abrir, icone: 'mic-outline' });
+  if (!c.noLeitor) linhas.push({ id: 'tirar', rotulo: FRASES_DO_CONTINUAR.tirar, icone: 'remove-circle-outline', inicioDeGrupo: linhas.length > 0, perigo: true });
+  return linhas;
+}

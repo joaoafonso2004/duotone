@@ -455,6 +455,31 @@ function anotarPosicao(f: Track, positionMs: number, durationMs: number, enviar:
   if (enviar || acabado !== p.acabado || Date.now() - enviadoEm >= POSICAO_NO_SERVIDOR_MS) enviarPosicao(f.sourceId);
 }
 
+/**
+ * Tira um episódio do Continue listening (15/12): volta ao início, como antes de o
+ * começar, aqui e na conta. Devolve onde estava, para o Undo.
+ */
+export function recomecarOEpisodio(id: string): PosicaoDoEpisodio | null {
+  const s = usePodcasts.getState();
+  const p = s.posicoes[id];
+  if (!p) return null;
+  usePodcasts.setState({ posicoes: { ...s.posicoes, [id]: { ...p, posicaoS: 0, acabado: false, atualizadoEm: Date.now() } } });
+  retomaDe.delete(id);
+  gravarDepois();
+  enviarPosicao(id);
+  return p;
+}
+
+/** O Undo do de cima: volta a pôr onde estava, se entretanto não se tocou. */
+export function reporAPosicao(antes: PosicaoDoEpisodio): void {
+  const s = usePodcasts.getState();
+  const agora = s.posicoes[antes.episodioId];
+  if (!agora || agora.posicaoS !== 0 || agora.acabado) return;
+  usePodcasts.setState({ posicoes: { ...s.posicoes, [antes.episodioId]: { ...antes, atualizadoEm: Date.now() } } });
+  gravarDepois();
+  enviarPosicao(antes.episodioId);
+}
+
 /** De onde retoma um episódio a meio: 2 s antes de onde ficou. Por ouvir ou já ouvido, do início. */
 function retomaDaPosicao(id: string): number | null {
   const p = usePodcasts.getState().posicoes[id];
