@@ -95,6 +95,7 @@ import { Saida } from '../desktop/Saida.web';
 import { SAIDA_DO_LEITOR_MS, useSaida } from '../desktop/useSaida.web';
 import { voarParaABarra, voarParaOLeitor } from '../desktop/vooDaCapa.web';
 import { useFotoDoArtista } from '../hooks/useVizinhancaDoArtista';
+import { chaveDaIdentidade, useFotoDaIdentidade } from '../hooks/useIdentidadeDoArtista';
 import { useCorDaConversa } from '../desktop/corDaConversa.web';
 import { fotoNoTamanho } from '../lib/catalogo';
 import { usePonteDoLeitor } from '../desktop/usePonteDoLeitor.web';
@@ -104,7 +105,7 @@ import { ModoLimpo } from '../desktop/ModoLimpo.web';
 import { BoasVindasPc } from '../desktop/BoasVindasPc.web';
 import { PaletaDoPc } from '../desktop/PaletaDoPc.web';
 import { type OrigemDoMenu, type Route, type ShareTarget } from '../desktop/rotas';
-import { rotaNoPc, type Destino } from '../lib/destinos';
+import { musicaDoLink, rotaNoPc, type Destino } from '../lib/destinos';
 import { DestinosProvider } from './destinos';
 import { AVISO_DO_NAO_INTERESSA, eSugestao, naoInteressa } from '../state/naoInteressa';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
@@ -781,7 +782,8 @@ function DesktopShell() {
       // O artista sai do `displayArtist` e nao do campo `artist`, que no
       // YouTube e o CANAL: com o campo cru abria-se a pagina de um canal de
       // uploads em vez da do artista.
-      case 'ver-artista': setTrackMenuOpen(false); navigate({ name: 'artist', value: artistasDoNome(nomeDoArtistaDoMenu)[0] ?? nomeDoArtistaDoMenu }); return;
+      // Com a música (15/12): a página decide quem é por ela (os dois Isak).
+      case 'ver-artista': setTrackMenuOpen(false); navigate({ name: 'artist', value: artistasDoNome(nomeDoArtistaDoMenu)[0] ?? nomeDoArtistaDoMenu, musica: musicaDoLink(t) }); return;
       // Quem pôs o vídeo (1/12, o B2): a página dele, com os uploads que parecem música.
       case 'ver-canal': {
         setTrackMenuOpen(false);
@@ -851,9 +853,16 @@ function DesktopShell() {
   // do catálogo dele. Só com a preferência "Now Playing colour" em "Whole
   // window", e só se a foto se souber: sem ela não há camada, e a superfície
   // fica como sempre. Ao sair da página a cor apaga-se, como a do Now Playing.
-  const [artistaDaCor, setArtistaDaCor] = useState('');
-  if (route.name === 'artist' && artistaDaCor !== route.value) setArtistaDaCor(route.value);
-  const fotoDaCor = useFotoDoArtista(artistaDaCor);
+  const [artistaDaCor, setArtistaDaCor] = useState<{ nome: string; musica?: Track }>({ nome: '' });
+  if (route.name === 'artist' && chaveDaIdentidade(artistaDaCor.nome, artistaDaCor.musica) !== chaveDaIdentidade(route.value, route.musica)) {
+    setArtistaDaCor({ nome: route.value, musica: route.musica });
+  }
+  // Aberto por uma música (15/12), a foto é a que a página decidiu: pelo nome seria
+  // a do artista da biblioteca, e num homónimo é a do outro.
+  const fotoPeloNome = useFotoDoArtista(artistaDaCor.musica ? '' : artistaDaCor.nome);
+  const chaveDaCor = chaveDaIdentidade(artistaDaCor.nome, artistaDaCor.musica);
+  const fotoDaIdentidade = useFotoDaIdentidade((s) => (s.chave === chaveDaCor ? s.foto : null));
+  const fotoDaCor = artistaDaCor.musica ? fotoDaIdentidade : fotoPeloNome;
   const corDoArtista = useSaida(corDoLeitor === 'janela' && route.name === 'artist' && !leitorAberto && !!fotoDaCor, SAIDA_DO_LEITOR_MS);
   const corDoArtistaApaga = corDoArtista.aSair && !corNaJanela;
   const corDoArtistaMontada = corDoArtista.montado && !corNaJanela;
@@ -881,7 +890,7 @@ function DesktopShell() {
   let page: ReactNode;
   switch (route.name) {
     case 'search': page = <SearchPage navigate={navigate} salaNaPagina={corDoLeitor !== 'janela'} {...common} />; break; case 'songs': page = <SongsPage {...common} />; break; case 'discover': page = <DescobrirPage salaNaPagina={corDoLeitor !== 'janela'} visivel={!leitorAberto && !jamOpen} aoAdicionarAPlaylist={abrirPlaylistsSozinhas} {...common} />; break; case 'artists': page = <ArtistsPage navigate={navigate} notify={notify} />; break;
-    case 'artist': page = <ArtistPage name={route.value} back={back} corNaJanela={corDoArtistaMontada && !corDoArtistaApaga} {...common} />; break; case 'playlists': page = <PlaylistsPage navigate={navigate} notify={notify} share={openShareDialog} />; break; case 'pasta-de-playlists': page = <PlaylistsPage key={route.nome} navigate={navigate} notify={notify} share={openShareDialog} pasta={route.nome} back={back} />; break; case 'albuns': page = <AlbunsGuardadosPage navigate={navigate} {...common} />; break; case 'playlist': // `key`: uma playlist nova NÃO herda as faixas da anterior (duas fixadas na lateral: a segunda abria com a lista da primeira e só o título mudava).
+    case 'artist': page = <ArtistPage name={route.value} musica={route.musica} back={back} corNaJanela={corDoArtistaMontada && !corDoArtistaApaga} {...common} />; break; case 'playlists': page = <PlaylistsPage navigate={navigate} notify={notify} share={openShareDialog} />; break; case 'pasta-de-playlists': page = <PlaylistsPage key={route.nome} navigate={navigate} notify={notify} share={openShareDialog} pasta={route.nome} back={back} />; break; case 'albuns': page = <AlbunsGuardadosPage navigate={navigate} {...common} />; break; case 'playlist': // `key`: uma playlist nova NÃO herda as faixas da anterior (duas fixadas na lateral: a segunda abria com a lista da primeira e só o título mudava).
     page = <PlaylistPage key={route.id} id={route.id} title={route.title} abrirPessoas={!!route.pessoas} back={back} navigate={navigate} {...common} />; break;
     case 'mistura': page = <MisturaPage key={route.id} id={route.id} titulo={route.titulo} back={back} {...common} />; break;
     // Um álbum do YouTube Music numa página (1/12): `key` para um álbum novo não herdar as músicas do anterior.

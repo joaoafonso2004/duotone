@@ -745,6 +745,7 @@ export const FR: Readonly<Record<string, string>> = {
   "Expand": "Agrandir",
   "Expand the lyrics": "Agrandir les paroles",
   "Explicit versions in imports": "Versions explicites dans les imports",
+  "Artists with the same name open their own page": "Les artistes homonymes ouvrent leur propre page",
   "Failed": "Échec",
   "Fans also like": "Les fans aiment aussi",
   "Fans Also Like": "Les fans aiment aussi",

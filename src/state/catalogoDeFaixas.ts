@@ -1,6 +1,9 @@
 import { create } from 'zustand';
-import { resolverFaixa, type FaixaResolvida } from '../api/catalogo';
-import { chaveDoCatalogo, guardarNoCatalogo, lerCatalogoDeFaixas, marcarSemEdicao } from '../api/catalogoDeFaixas';
+import { idDoArtistaResolvido, resolverFaixa, type FaixaResolvida } from '../api/catalogo';
+import {
+  chaveDoCatalogo, completarArtistaNoCatalogo, guardarNoCatalogo, lerCatalogoDeFaixas, marcarSemArtistaNoCatalogo,
+  marcarSemEdicao,
+} from '../api/catalogoDeFaixas';
 import { displayArtist, chaveDeArtista, nomesDeConfianca, tituloDaFaixa } from '../lib/artistName';
 import { achadoServe } from '../lib/catalogoDaFaixa';
 import type { Track } from '../types';
@@ -54,7 +57,8 @@ export async function garantirCatalogo(faixas: readonly Track[]): Promise<void> 
     const k = chaveDoCatalogo(t.source, t.sourceId);
     return !useCatalogoDeFaixas.getState().porFaixa[k] && !semResposta.has(k) && !aResolver.has(k);
   });
-  if (!porConhecer.length) return;
+  // Tudo resolvido: falta só o id do artista das de antes da coluna (15/12).
+  if (!porConhecer.length) { void completarIdsDosArtistas(uteis); return; }
 
   // A tabela partilhada só se pergunta UMA vez por faixa em cada sessão (23/10,
   // os logs do Supabase): só se resolvem doze de cada vez, e as que sobravam
@@ -107,6 +111,76 @@ export async function garantirCatalogo(faixas: readonly Track[]): Promise<void> 
       aResolver.delete(k);
     }
   }
+
+  // As de antes da coluna `artista_id` ganham o id aos poucos (15/12), sem fazer
+  // esperar quem chamou.
+  void completarIdsDosArtistas(uteis);
+}
+
+/** Já se procurou o id do artista desta faixa nesta sessão. */
+const idsProcurados = new Set<string>();
+/** Quantas faixas antigas ganham o id de cada vez: uma pesquisa ao Deezer cada. */
+const IDS_POR_VEZ = 6;
+
+/**
+ * O id do artista para as faixas que o catálogo resolveu antes de o guardar
+ * (15/12). Como o resto do catálogo, converge com o uso: seis de cada vez, à
+ * medida que as listas aparecem, uma vez por faixa e por sessão. O id fica no
+ * aparelho e, com o `supabase/artista-do-catalogo.sql` corrido, na tabela para
+ * toda a gente. Sem rede não se marca nada: tenta-se noutra sessão.
+ */
+async function completarIdsDosArtistas(faixas: readonly Track[]): Promise<void> {
+  const porFaixa = useCatalogoDeFaixas.getState().porFaixa;
+  const alvo: { t: Track; k: string }[] = [];
+  for (const t of faixas) {
+    const k = chaveDoCatalogo(t.source, t.sourceId);
+    const f = porFaixa[k];
+    if (!f || f.semEdicao || !f.artista || f.artistaId != null || idsProcurados.has(k)) continue;
+    idsProcurados.add(k);
+    alvo.push({ t, k });
+    if (alvo.length >= IDS_POR_VEZ) break;
+  }
+  for (const { t, k } of alvo) {
+    const antes = useCatalogoDeFaixas.getState().porFaixa[k];
+    if (!antes) continue;
+    const id = await idDoArtistaResolvido(antes).catch(() => null);
+    if (id === null) continue;
+    const agora = useCatalogoDeFaixas.getState().porFaixa[k] ?? antes;
+    guardar(k, { ...agora, artistaId: id });
+    const chave = { source: t.source, sourceId: t.sourceId };
+    if (id > 0) completarArtistaNoCatalogo(chave, agora, id);
+    else marcarSemArtistaNoCatalogo(chave, agora);
+  }
+}
+
+/** O id do artista que o catálogo deu à faixa, se o sabe (15/12). */
+export function idDoArtistaDaFaixa(faixa: Track | null | undefined): number | null {
+  const id = achadoDe(faixa)?.artistaId;
+  return typeof id === 'number' && id > 0 ? id : null;
+}
+
+/**
+ * O id do artista desta faixa, a procurar já se o catálogo ainda não o tem
+ * (15/12, ao abrir o artista de uma música): a faixa resolve-se, e a que já está
+ * resolvida sem id faz a pesquisa que o completa. `null`: não se sabe.
+ */
+export async function garantirIdDoArtista(faixa: Track): Promise<number | null> {
+  if (!faixa?.sourceId || !faixa?.source) return null;
+  const k = chaveDoCatalogo(faixa.source, faixa.sourceId);
+  if (!useCatalogoDeFaixas.getState().porFaixa[k]) await garantirCatalogo([faixa]);
+  const conhecido = idDoArtistaDaFaixa(faixa);
+  if (conhecido) return conhecido;
+  const f = useCatalogoDeFaixas.getState().porFaixa[k];
+  if (!f || f.semEdicao || !f.artista || f.artistaId === 0 || !achadoDe(faixa)) return null;
+  idsProcurados.add(k);
+  const id = await idDoArtistaResolvido(f).catch(() => null);
+  if (id === null) return null;
+  const agora = useCatalogoDeFaixas.getState().porFaixa[k] ?? f;
+  guardar(k, { ...agora, artistaId: id });
+  const chave = { source: faixa.source, sourceId: faixa.sourceId };
+  if (id > 0) completarArtistaNoCatalogo(chave, agora, id);
+  else marcarSemArtistaNoCatalogo(chave, agora);
+  return id > 0 ? id : null;
 }
 
 /** Já se perguntou à tabela partilhada por esta faixa nesta sessão. */

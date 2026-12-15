@@ -77,7 +77,7 @@ caso('o About do iPhone com o que o PC mostra (28/11)', () => {
     assert.ok(folha.includes(t), t);
   }
   assert.match(folha, /useArtistasFavoritos\.getState\(\)\.alternar\(d\.chave\)/, 'a estrela dos favoritos');
-  assert.match(folha, /if \(usePlayer\.getState\(\)\.expanded\) usePlayer\.getState\(\)\.setExpanded\(false\);\n\s+irParaNoIphone\(\{ tipo: 'artista', nome \}\);/, 'fecha o leitor antes de ir ao artista');
+  assert.match(folha, /if \(usePlayer\.getState\(\)\.expanded\) usePlayer\.getState\(\)\.setExpanded\(false\);\n(?:\s+\/\/[^\n]*\n)*\s+irParaNoIphone\(\{ tipo: 'artista', nome[,\s]/, 'fecha o leitor antes de ir ao artista');
   assert.doesNotMatch(folha, /borderRadius: 999|PillButton/, 'os parecidos em texto, sem pílulas');
   for (const t of ['Play from here', 'plays of theirs', 'songs in your library', '{0} plays', 'Add to your favourite artists', 'Go to artist, {0}']) assert.ok(FR[t], t);
 });

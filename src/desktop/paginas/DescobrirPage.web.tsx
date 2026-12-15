@@ -549,7 +549,7 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
           <Cena key={`${aba}:${carta.chave}`} carta={carta} faixa={faixa} lido={!carta.lancamento || resolvidas.has(carta.chave)}
             sentido={sentido} lado={lado} capa3D={capa3D} calada={calada} lerLetra={focado}
             aoCalar={calar} aoGostar={gostar} aoTocarInteira={tocarInteira}
-            aoArtista={() => irPara({ tipo: 'artista', nome: carta.artista })}
+            aoArtista={() => irPara({ tipo: 'artista', nome: carta.artista, ...(faixa ? { musica: faixa } : {}) })}
             aoGuardar={guardar} aoPlaylist={aoAdicionarAPlaylist} aoFila={porNaFila}
             aoPartilhar={(f) => share?.({ itemType: 'track', item: f, name: tituloDaFaixa(f) })}
             aoMenu={(f) => void more(f, contextoDaPrateleira(carta.lancamento ? 'nuncaLancado' : 'descobrir'), { de: { tipo: 'prateleira', nome: 'Discover' } })} />

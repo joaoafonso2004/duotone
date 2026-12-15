@@ -85,7 +85,8 @@ caso('o play/pause mantém o giro e o símbolo durante o carregamento', () => {
   assert.match(barra, /<IconePlayPause tocando=\{p\.isPlaying\} tamanho=\{GRELHA_DA_BARRA\}/);
   // 15/12: o nome do artista abre a página dele (cada um à parte); num episódio fica texto.
   assert.match(barra, /: <ArtistasLigados nome=\{displayArtist\(mostrada \?\? p\.current\)\} nomes=\{artistasDaFaixa\(mostrada \?\? p\.current\)\}/);
-  assert.match(barra, /aoAbrir=\{\(n\) => \{ if \(!swiping\.current\) irPara\(\{ tipo: 'artista', nome: n \}\); \}\}/);
+  // Com a música (15/12): a página do artista decide quem é por ela.
+  assert.match(barra, /aoAbrir=\{\(n\) => \{ const m = mostrada \?\? p\.current; if \(!swiping\.current\) irPara\(\{ tipo: 'artista', nome: n, \.\.\.\(m \? \{ musica: m \} : \{\}\) \}\); \}\}/);
   assert.match(barra, /: eEpisodio\n\s+\? <Text numberOfLines=\{1\} style=\{styles\.playerArtista\}>/);
   assert.doesNotMatch(barra, /hourglass/);
   assert.match(ICONES, /cor = '#111117'/, 'o símbolo é escuro sobre o metal claro, como o botão sempre foi');

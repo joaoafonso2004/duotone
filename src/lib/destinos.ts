@@ -15,6 +15,7 @@
  * (`scripts/test-destinos.ts`).
  */
 import type { Recente } from './recentes';
+import type { Track } from '../types';
 
 export type Plataforma = 'ios' | 'pc';
 
@@ -29,7 +30,11 @@ export type Destino =
   | { tipo: 'perfil'; userId?: string }
   | { tipo: 'definicoes' }
   | { tipo: 'a-tocar' }
-  | { tipo: 'artista'; nome: string }
+  /**
+   * `musica`: a música de onde se abriu (15/12, os dois Isak). A página decide quem é
+   * pelo artista DELA (o ID do catálogo, ou o canal), e não só pelo nome.
+   */
+  | { tipo: 'artista'; nome: string; musica?: Track }
   | { tipo: 'album'; nome: string }
   /** Um disco do YouTube Music (a playlist `OLAK5uy_…`, 1/12): a página `album` do PC, o ecrã `Album` do iPhone. */
   | { tipo: 'disco'; id: string; titulo: string; capa?: string | null; artista?: string | null; ano?: string | null; formato?: string | null }
@@ -82,7 +87,7 @@ const NO_PC: Tabela<RotaDoPc> = {
   perfil: (d) => (d.userId ? { name: 'friend-profile', userId: d.userId } : { name: 'profile' }),
   definicoes: () => ({ name: 'settings' }),
   'a-tocar': () => ({ name: 'now-playing' }),
-  artista: (d) => ({ name: 'artist', value: d.nome }),
+  artista: (d) => ({ name: 'artist', value: d.nome, ...(d.musica ? { musica: musicaDoLink(d.musica) } : {}) }),
   // Um álbum da BIBLIOTECA (as músicas guardadas, pelo nome): o PC não tem essa página.
   album: null,
   disco: (d) => ({ name: 'album', id: d.id, titulo: d.titulo, capa: d.capa ?? null, artista: d.artista ?? null, ano: d.ano ?? null, formato: d.formato ?? null }),
@@ -115,7 +120,7 @@ const NO_IPHONE: Tabela<RotaDoIphone> = {
   definicoes: () => ({ onde: 'pilha', ecra: 'Settings' }),
   // O leitor é uma camada por cima de tudo, não um sítio para onde se vai.
   'a-tocar': null,
-  artista: (d) => ({ onde: 'pilha', ecra: 'LibraryGroup', params: { type: 'artist', name: d.nome } }),
+  artista: (d) => ({ onde: 'pilha', ecra: 'LibraryGroup', params: { type: 'artist', name: d.nome, ...(d.musica ? { musica: musicaDoLink(d.musica) } : {}) } }),
   album: (d) => ({ onde: 'pilha', ecra: 'LibraryGroup', params: { type: 'album', name: d.nome } }),
   disco: (d) => ({ onde: 'pilha', ecra: 'Album', params: { id: d.id, titulo: d.titulo, capa: d.capa ?? null, artista: d.artista ?? null, ano: d.ano ?? null, tipo: d.formato ?? null } }),
   podcast: (d) => ({ onde: 'pilha', ecra: 'Podcast', params: { id: d.id, titulo: d.titulo, autor: d.autor ?? null, capa: d.capa ?? null, feed: d.feed } }),
@@ -181,4 +186,15 @@ export function destinoDoRecente(r: Pick<Recente, 'tipo' | 'nome' | 'id'>): Dest
       return r.id ? { tipo: 'prateleira', nome: r.id, titulo: r.nome } : null;
     default: return null;
   }
+}
+
+/**
+ * A música que vai num link para o artista (15/12): só o que a identifica e o que
+ * a página mostra. A rota do PC compara-se por JSON, e não leva o resto.
+ */
+export function musicaDoLink(t: Track): Track {
+  return {
+    source: t.source, sourceId: t.sourceId, title: t.title, artist: t.artist ?? null,
+    album: t.album ?? null, artworkUrl: t.artworkUrl ?? null, durationSeconds: t.durationSeconds ?? null,
+  };
 }

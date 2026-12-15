@@ -26,6 +26,8 @@ import { discografia, legendaDoDisco, metaDoArtista, musicasDoArtista } from '..
 import { useCorDoAmbiente } from '../../hooks/useCorDoAmbiente';
 import { degradeDaCorDaCapa } from '../../lib/profileImageCrop';
 import { useFotoDoArtista, useVizinhancaDoArtista } from '../../hooks/useVizinhancaDoArtista';
+import { chaveDaIdentidade, useFotoDaIdentidade, useIdentidadeDoArtista } from '../../hooks/useIdentidadeDoArtista';
+import { parecidosAVista } from '../../lib/musicasDoArtista';
 import { useDestinos } from '../../navigation/destinos';
 import { chaveDoTitulo } from '../../lib/albunsDoArtista';
 import { agruparPorArtista, chaveDeArtista, displayArtist, eDoArtista, extractArtist, tituloDaFaixa } from '../../lib/artistName';
@@ -1008,7 +1010,7 @@ export function AlbunsGuardadosPage({ navigate, ...props }: { navigate: NavegarF
   </>;
 }
 
-export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name: string; back: () => void; corNaJanela?: boolean } & CommonPageProps) {
+export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }: { name: string; back: () => void; corNaJanela?: boolean; musica?: Track } & CommonPageProps) {
   const data = useLibraryData();
   // A página do artista (23/10, variante A de docs/artista-pc-maquete.html,
   // escolhida pelo João): a foto grande à direita, a desfazer-se no fundo, com
@@ -1037,23 +1039,41 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
   const { abrirMenuDoArtista, menuDoArtista } = useMenuDoArtista(props.notify);
   // Na página dele, o "View artist" não iria a lado nenhum.
   const discoNoMenu = (a: AlbumDaPagina): DiscoDoMenu => ({ id: a.id, titulo: a.title, legenda: legendaDoDisco(a), capa: a.artworkUrl, tipo: a.tipo, artista: null, dono: name, ano: a.ano });
+  // Pela chave e nao pelo nome: a pagina tem de trazer as faixas das TRES
+  // grafias, senao o cartao dizia 5 faixas e a pagina abria com 2.
+  const doNome = useMemo(() => {
+    const alvo = chaveDeArtista(name);
+    return agruparPorArtista(data.tracks).find((g) => g.chave === alvo)?.faixas ?? [];
+  }, [data.tracks, name]);
+  // Aberta a partir de uma música (15/12, os dois Isak): quem é decide-se pelo artista
+  // DELA (`useIdentidadeDoArtista`). `pelaMusica`: um homónimo, ou alguém fora da
+  // biblioteca; nada se decide pelo nome (a foto, os parecidos, a pesquisa).
+  const identidade = useIdentidadeDoArtista(name, musica, doNome, !data.loading);
+  const tracks = identidade.faixas;
+  const pronta = !data.loading && identidade.pronta;
+  const pelaMusica = identidade.pelaMusica;
   // A que já se sabe (no aparelho) desenha-se logo: é a mesma da grelha.
   // `undefined`: ainda a caminho; `null`: o catálogo não a tem.
-  const [foto, setFoto] = useState<string | null | undefined>(() => fotoJaConhecida(name));
+  const [fotoPeloNome, setFoto] = useState<string | null | undefined>(() => (musica ? undefined : fotoJaConhecida(name)));
+  const semFotoPeloNome = !!musica && (!identidade.pronta || pelaMusica);
   useEffect(() => {
+    if (semFotoPeloNome) return;
     let vivo = true;
     const ja = fotoJaConhecida(name);
     setFoto(ja);
     if (ja !== undefined) return;
     void fotoDoArtista(name).then((url) => { if (vivo) setFoto(url); });
     return () => { vivo = false; };
-  }, [name]);
-  // Pela chave e nao pelo nome: a pagina tem de trazer as faixas das TRES
-  // grafias, senao o cartao dizia 5 faixas e a pagina abria com 2.
-  const tracks = useMemo(() => {
-    const alvo = chaveDeArtista(name);
-    return agruparPorArtista(data.tracks).find((g) => g.chave === alvo)?.faixas ?? [];
-  }, [data.tracks, name]);
+  }, [name, semFotoPeloNome]);
+  // A de um homónimo vem pelo ID do catálogo; enquanto se decide, nenhuma (a do nome
+  // podia ser a do outro).
+  const foto = !semFotoPeloNome ? fotoPeloNome
+    : !identidade.pronta ? undefined
+    : identidade.doCatalogo === undefined ? undefined : identidade.doCatalogo?.foto ?? null;
+  // A cor da janela (RootNavigator.web.tsx) usa esta foto, e não a do nome.
+  useEffect(() => {
+    if (musica) useFotoDaIdentidade.setState({ chave: chaveDaIdentidade(name, musica), foto: foto ?? null });
+  }, [name, musica, foto]);
 
   useEffect(() => {
     let cancelado = false;
@@ -1087,20 +1107,22 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
   // Danielson na página do Isak). Por isso espera pela biblioteca, e só volta a
   // correr se as provas mudarem.
   const [aProcurarAlbuns, setAProcurarAlbuns] = useState(true);
-  const provas = tracks.slice(0, 3).map((t) => t.sourceId).join(',');
+  const provas = identidade.provas.slice(0, 3).map((t) => t.sourceId).join(',');
   useEffect(() => {
-    if (data.loading) return;
+    if (!pronta) return;
     let cancelado = false;
     setAProcurarAlbuns(true);
-    void paginaDoArtista(name, tracks).then((p) => {
+    void paginaDoArtista(name, identidade.provas).then((p) => {
       if (!cancelado) setPagina(p);
     }).finally(() => {
       if (!cancelado) setAProcurarAlbuns(false);
     });
     return () => { cancelado = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `provas` resume as faixas que contam
-  }, [name, data.loading, provas]);
+  }, [name, pronta, provas]);
 
+  // A pesquisa pelo nome traz o da biblioteca: num homónimo não entra.
+  const outrasPeloNome = pelaMusica ? SEM_FAIXAS : outras;
   const chavesDaBiblioteca = useMemo(
     () => new Set(tracks.map((t) => `${t.source}:${t.sourceId}`)),
     [tracks],
@@ -1108,8 +1130,8 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
   // As do canal primeiro; sem canal (ou sem lista), a pesquisa pelo nome.
   const doCanal = pagina?.musicas.length ? pagina.musicas : null;
   const outrasSemRepetir = useMemo(
-    () => (doCanal ?? outras).filter((t) => !chavesDaBiblioteca.has(`${t.source}:${t.sourceId}`)),
-    [doCanal, outras, chavesDaBiblioteca],
+    () => (doCanal ?? outrasPeloNome).filter((t) => !chavesDaBiblioteca.has(`${t.source}:${t.sourceId}`)),
+    [doCanal, outrasPeloNome, chavesDaBiblioteca],
   );
   const aProcurarMusicas = aProcurarAlbuns || (!doCanal && aDescobrir);
   // "Most played" ou "Newest" (10/10, lib/ordemDoArtista.ts): as reproduções e
@@ -1119,9 +1141,9 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
   const escolherOrdem = (o: OrdemDoArtista) => { setOrdem(o); void setOrdemDoArtista(o).catch(() => {}); };
   // Sem lista no canal, as visualizações e a idade dos vídeos da pesquisa
   // (15/10): sem elas os dois botões davam a mesma lista.
-  const infoDaBusca = useMemo(() => (doCanal ? null : infoDaPesquisa(outras.map((t) => ({
+  const infoDaBusca = useMemo(() => (doCanal ? null : infoDaPesquisa(outrasPeloNome.map((t) => ({
     videoId: t.sourceId, titulo: tituloDaFaixa(t), ...detalhesDaPesquisa[t.sourceId],
-  })), chaveDoTitulo)), [doCanal, outras, detalhesDaPesquisa]);
+  })), chaveDoTitulo)), [doCanal, outrasPeloNome, detalhesDaPesquisa]);
   // Sem ano na página do canal, o do catálogo (3/12, `comAnoDoCatalogo`).
   const versaoDoCatalogo = useCatalogoDeFaixas((s) => s.versao);
   const infoDaFaixa = useCallback((t: Track) => comAnoDoCatalogo((pagina ? infoDe(pagina.info, t.sourceId, tituloDaFaixa(t), chaveDoTitulo) : null)
@@ -1180,7 +1202,8 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
   // Com o catálogo sem foto dele (15/12, o Isak), a do canal escolhido pelas músicas
   // dele vem antes da capa: é a cara do artista certo, e uma capa não é uma foto.
   const fotoProvadaDoCanal = foto === null && pagina?.provada ? pagina.foto : null;
-  const fotoDoHeroi = foto ?? fotoProvadaDoCanal ?? tracks[0]?.artworkUrl ?? fotoDoCanal ?? outras[0]?.artworkUrl ?? null;
+  const fotoDoHeroi = foto ?? fotoProvadaDoCanal ?? tracks[0]?.artworkUrl ?? fotoDoCanal ?? outrasPeloNome[0]?.artworkUrl
+    ?? (pelaMusica ? musica?.artworkUrl : null) ?? null;
   // A cor da foto por trás do cabeçalho (como no iPhone). Só a do catálogo: a
   // do canal vem sem Referer, e não se lê num canvas.
   // Com a cor na janela inteira (`RootNavigator.web.tsx`, a mesma camada do Now
@@ -1193,9 +1216,14 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
   }, [musicas, filtro]);
   // Os fãs e os parecidos (o catálogo, com as tuas como prova de quem ele é),
   // e a discografia partida em álbuns e em singles e EPs.
-  const vizinhanca = useVizinhancaDoArtista(name, tracks, !data.loading);
+  // Num homónimo, pelo ID do catálogo: os do nome são os parecidos do outro.
+  const vizinhancaPeloNome = useVizinhancaDoArtista(name, tracks, pronta && !pelaMusica);
+  const doCatalogo = identidade.doCatalogo;
+  const vizinhanca = useMemo(() => (pelaMusica
+    ? { fas: doCatalogo?.fas ?? null, parecidos: parecidosAVista(doCatalogo?.semelhantes ?? [], name, chaveDeArtista) }
+    : vizinhancaPeloNome), [pelaMusica, doCatalogo, name, vizinhancaPeloNome]);
   const discos = useMemo(() => discografia(pagina?.albuns ?? []), [pagina]);
-  const meta = metaDoArtista(tracks.length, data.loading, vizinhanca.fas);
+  const meta = metaDoArtista(tracks.length, !pronta, vizinhanca.fas);
   const { irPara } = useDestinos();
   const emCapa = (a: AlbumDaPagina) => ({ id: a.id, titulo: a.title, legenda: legendaDoDisco(a), capa: a.artworkUrl, novo: false });
   const abrirPorId = (id: string) => { const a = albuns.find((x) => x.id === id); if (a) void abrirAlbum(a); };
@@ -1246,7 +1274,7 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
           </View>
         </View>
 
-        {data.loading ? <Carregando forma="linhas" /> : <View style={artistStyles.duas}>
+        {!pronta ? <Carregando forma="linhas" /> : <View style={artistStyles.duas}>
           <View style={artistStyles.colunaDasMusicas}>
             <View style={artistStyles.cabecalhoDaSeccao}>
               <Text style={artistStyles.tituloDaSeccao}>Songs</Text>

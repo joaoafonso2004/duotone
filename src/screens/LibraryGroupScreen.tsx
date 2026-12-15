@@ -11,6 +11,7 @@ import { useConnectivity } from '../state/connectivity';
 import { MusicasDoArtistaSheet } from '../components/MusicasDoArtistaSheet';
 import { LinhaEmCascata, useVoltarDaPagina } from '../components/PaginaDoQuadrado';
 import { useVizinhancaDoArtista } from '../hooks/useVizinhancaDoArtista';
+import { useIdentidadeDoArtista } from '../hooks/useIdentidadeDoArtista';
 import { gruposDaBiblioteca } from '../state/gruposDaBiblioteca';
 import { anoDoCatalogoDe, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
 import { useFocusEffect } from '@react-navigation/native';
@@ -43,7 +44,7 @@ import { hapticSelection } from '../lib/haptics';
 import { chaveDeArtista, displayArtist, eDoArtista, tituloDaFaixa } from '../lib/artistName';
 import { comAnoDoCatalogo, detalheDaLinha, infoDaPesquisa, infoDe, modosComDados, OPCOES_DA_ORDEM, ordenarMusicasDoArtista } from '../lib/ordemDoArtista';
 import { SeletorDeTexto } from '../components/SeletorDeTexto';
-import { discografia, fasDoArtista, legendaDoDisco, metaDoAlbum, musicasAVista, musicasDoArtista, MUSICAS_NA_GRELHA } from '../lib/musicasDoArtista';
+import { discografia, fasDoArtista, legendaDoDisco, metaDoAlbum, musicasAVista, musicasDoArtista, MUSICAS_NA_GRELHA, parecidosAVista } from '../lib/musicasDoArtista';
 import { chaveDoTitulo } from '../lib/albunsDoArtista';
 import { getOrdemDoArtista, setOrdemDoArtista, type OrdemDoArtista } from '../lib/prefs';
 import { useAuth } from '../state/auth';
@@ -54,12 +55,13 @@ import { mensagemDeErro } from '../lib/mensagemDeErro';
 
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 type Props = NativeStackScreenProps<RootStackParamList, 'LibraryGroup'>;
+const SEM_FAIXAS: Track[] = [];
 
 /** Detalhe de um álbum ou artista (vista sobre as faixas guardadas). */
 export function LibraryGroupScreen({ route, navigation }: Props) {
   // Voltar encolhe até ao círculo de onde abriu, se abriu por um (24/11).
   const voltar = useVoltarDaPagina();
-  const { type, name } = route.params;
+  const { type, name, musica } = route.params;
   const insets = useSafeAreaInsets();
   // A barra dos separadores MEDIDA (auditoria 1.3), não um 49 à mão.
   const separadores = useAlturaDosSeparadores();
@@ -67,8 +69,15 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // Tocar numa música: com "Start Radio from a song" é o Radio (ver `tocarMusica`).
   const tocarMusica = usePlayer((s) => s.tocarMusica);
 
-  const [tracks, setTracks] = useState<Track[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [doNome, setTracks] = useState<Track[]>([]);
+  const [lendo, setLoading] = useState(true);
+  // Aberto a partir de uma música (15/12, os dois Isak): quem é decide-se pelo artista
+  // DELA (`useIdentidadeDoArtista`). `pelaMusica`: um homónimo, ou alguém fora da
+  // biblioteca; nada se decide pelo nome (a foto, os parecidos, a pesquisa).
+  const identidade = useIdentidadeDoArtista(name, type === 'artist' ? musica : undefined, doNome, !lendo);
+  const tracks = identidade.faixas;
+  const loading = lendo || !identidade.pronta;
+  const pelaMusica = type === 'artist' && identidade.pelaMusica;
   const leitura = useRef(0);
   const [actionTrack, setActionTrack] = useState<Track | null>(null);
   const { width } = useWindowDimensions();
@@ -161,13 +170,13 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // a biblioteca seja lida.
   const [pagina, setPagina] = useState<PaginaDoArtista | null>(null);
   useEffect(() => { setPagina(null); setCanalRespondeu(false); }, [type, name]);
-  const provas = tracks.slice(0, 3).map((t) => t.sourceId).join(',');
+  const provas = identidade.provas.slice(0, 3).map((t) => t.sourceId).join(',');
   useEffect(() => {
     if (type !== 'artist' || !name || loading) return;
     let alive = true;
     // A página, os discos e o "respondeu" no mesmo desenho (27/11). Uma releitura
     // (a biblioteca mudou) não volta a esperar: fica o que estava até chegar a nova.
-    void paginaDoArtista(name, tracks).then((res) => res, () => null).then((res) => {
+    void paginaDoArtista(name, identidade.provas).then((res) => res, () => null).then((res) => {
       if (!alive) return;
       if (res) { setPagina(res); setYtAlbums(res.albuns); }
       setCanalRespondeu(true);
@@ -179,16 +188,24 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // primeira música dele na biblioteca, e quem não tinha nenhuma via uma nota.
   // `undefined`: ainda a caminho; `null`: o catálogo não a tem. A que já se
   // sabe (no aparelho) desenha-se logo.
-  const [foto, setFoto] = useState<string | null | undefined>(() => (type === 'artist' ? fotoJaConhecida(name) : undefined));
+  const [fotoPeloNome, setFoto] = useState<string | null | undefined>(() => (type === 'artist' && !musica ? fotoJaConhecida(name) : undefined));
+  // Aberto por uma música: a do nome só depois de se saber que é o da biblioteca (podia ser a do outro).
+  const semFotoPeloNome = type === 'artist' && !!musica && (!identidade.pronta || identidade.pelaMusica);
   useEffect(() => {
-    if (type !== 'artist' || !name) return;
+    if (type !== 'artist' || !name || semFotoPeloNome) return;
     let vivo = true;
     const ja = fotoJaConhecida(name);
     setFoto(ja);
     if (ja !== undefined) return;
     void fotoDoArtista(name).then((url) => { if (vivo) setFoto(url); });
     return () => { vivo = false; };
-  }, [type, name]);
+  }, [type, name, semFotoPeloNome]);
+  // A de um homónimo vem pelo ID do catálogo.
+  const foto = !semFotoPeloNome ? fotoPeloNome
+    : !identidade.pronta ? undefined
+    : identidade.doCatalogo === undefined ? undefined : identidade.doCatalogo?.foto ?? null;
+  // A pesquisa pelo nome traz o da biblioteca: num homónimo não entra.
+  const ytPeloNome = pelaMusica ? SEM_FAIXAS : ytTracks;
   // As do canal primeiro; sem canal (ou sem lista), a pesquisa pelo nome.
   const doCanal = pagina?.musicas.length ? pagina.musicas : null;
   // "Most played" ou "Newest" (10/10, lib/ordemDoArtista.ts): as reproduções e
@@ -199,9 +216,9 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   const escolherOrdem = (o: OrdemDoArtista) => { setOrdem(o); void setOrdemDoArtista(o).catch(() => {}); };
   // Sem lista no canal, as visualizações e a idade dos vídeos da pesquisa
   // (15/10): sem elas os dois botões davam a mesma lista.
-  const infoDaBusca = useMemo(() => (doCanal ? null : infoDaPesquisa(ytTracks.map((t) => ({
+  const infoDaBusca = useMemo(() => (doCanal ? null : infoDaPesquisa(ytPeloNome.map((t) => ({
     videoId: t.sourceId, titulo: tituloDaFaixa(t), ...detalhesDaPesquisa[t.sourceId],
-  })), chaveDoTitulo)), [doCanal, ytTracks, detalhesDaPesquisa]);
+  })), chaveDoTitulo)), [doCanal, ytPeloNome, detalhesDaPesquisa]);
   // Sem ano na página do canal, o do catálogo (3/12, `comAnoDoCatalogo`).
   const versaoDoCatalogo = useCatalogoDeFaixas((s) => s.versao);
   const infoDaFaixa = useCallback((t: Track) => comAnoDoCatalogo((pagina ? infoDe(pagina.info, t.sourceId, tituloDaFaixa(t), chaveDoTitulo) : null)
@@ -212,8 +229,8 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     [type, ordem, infoDaFaixa]);
   const otherTracks = useMemo(() => {
     const ids = new Set(tracks.map(t => `${t.source}:${t.sourceId}`));
-    return ordenar((doCanal ?? ytTracks).filter(t => !ids.has(`${t.source}:${t.sourceId}`)));
-  }, [doCanal, ytTracks, tracks, ordenar]);
+    return ordenar((doCanal ?? ytPeloNome).filter(t => !ids.has(`${t.source}:${t.sourceId}`)));
+  }, [doCanal, ytPeloNome, tracks, ordenar]);
   const tracksDaAba = useMemo(() => ordenar(tracks), [tracks, ordenar]);
   // As do canal chegam com os álbuns; a pesquisa pelo nome é o recurso.
   const aCarregarOutras = type === 'artist' && !doCanal && (!canalRespondeu || loadingYtTracks);
@@ -288,19 +305,26 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // nenhuma: num canal sem foto era a silhueta cinzenta por omissão.
   const capaDeEntrada = route.params.capa
     ?? tracks.find((t) => t.artworkUrl)?.artworkUrl
-    ?? ytTracks.find((t) => t.artworkUrl)?.artworkUrl
+    ?? ytPeloNome.find((t) => t.artworkUrl)?.artworkUrl
+    ?? (pelaMusica ? musica?.artworkUrl : null)
     ?? null;
   // O catálogo provou quem é e que não tem foto (15/12, o Isak com a capa de uma
   // música): a do canal escolhido pelas músicas dele passa à frente da capa, e
   // fica guardada como a foto dele, para a grelha abrir já com ela.
   const fotoDoCanal = foto === null && pagina?.provada ? pagina.foto : null;
-  useEffect(() => { if (fotoDoCanal) lembrarFotoDoCanal(name, fotoDoCanal); }, [name, fotoDoCanal]);
+  // A de um homónimo não: ficava como a foto do da biblioteca (15/12).
+  useEffect(() => { if (fotoDoCanal && !pelaMusica) lembrarFotoDoCanal(name, fotoDoCanal); }, [name, fotoDoCanal, pelaMusica]);
   const capaDoArtista = foto ?? fotoDoCanal ?? capaDeEntrada ?? (foto === null ? pagina?.foto ?? null : null);
   // A cor do artista também na barra de cima, opaca (29/11): a mesma do fundo da página.
   const corDoArtista = useCorDoAmbiente(type === 'artist' ? capaDoArtista : null);
   // Os fãs e os parecidos (o catálogo, com as tuas como prova de quem ele é), e
   // a discografia partida em álbuns e em singles e EPs.
-  const vizinhanca = useVizinhancaDoArtista(name, tracks, type === 'artist' && !loading);
+  // Num homónimo, pelo ID do catálogo: os do nome são os parecidos do outro.
+  const vizinhancaPeloNome = useVizinhancaDoArtista(name, tracks, type === 'artist' && !loading && !pelaMusica);
+  const doCatalogo = identidade.doCatalogo;
+  const vizinhanca = useMemo(() => (pelaMusica
+    ? { fas: doCatalogo?.fas ?? null, parecidos: parecidosAVista(doCatalogo?.semelhantes ?? [], name, chaveDeArtista) }
+    : vizinhancaPeloNome), [pelaMusica, doCatalogo, name, vizinhancaPeloNome]);
   const discos = useMemo(() => discografia(ytAlbums as AlbumDaPagina[]), [ytAlbums]);
   // O álbum aberto (15/11): o artista, o ano e o tipo, para o coração da folha o guardar.
   const [albumAberto, setAlbumAberto] = useState<{ artista: string | null; ano: string | null; tipo: string | null } | undefined>(undefined);

@@ -103,7 +103,7 @@ caso('só mostra o que se sabe: sem bio nem créditos inventados, e cada bloco s
   assert.doesNotMatch(SOBRE, /RAIO\.pilula|>ARTIST</);
 });
 caso('o artista abre pelo `useDestinos`, favorita-se pela mesma store dos Artists, e tocar passa pelo `tocarMusica`', () => {
-  assert.match(SOBRE, /irPara\(\{ tipo: 'artista', nome: d\.nome \}\)/);
+  assert.match(SOBRE, /irPara\(\{ tipo: 'artista', nome: d\.nome, musica: track \}\)/);
   assert.match(SOBRE, /useArtistasFavoritos\.getState\(\)\.alternar\(d\.chave\)/);
   // De onde vem (25/11): o artista, no topo do leitor; era null (só o símbolo).
   assert.match(SOBRE, /usePlayer\.getState\(\)\.tocarMusica\(faixa, \[faixa\], false, undefined, temArtista \? \{ tipo: 'artista', nome: d\.nome \} : null\)/);

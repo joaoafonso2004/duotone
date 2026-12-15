@@ -267,6 +267,7 @@ const TESTES = [
   `${RESOLVER} scripts/test-menu-do-lancamento.ts`,
   `${TS} scripts/test-playlist-colaborativa.ts`,
   `${TS} scripts/test-destinos.ts`,
+  `${TS} scripts/test-identidade-do-artista.ts`,
   `${TS} scripts/test-radio-inteligente.ts`,
   `${TS} scripts/test-lancamentos-no-radio.ts`,
   `${TS} scripts/test-curva-do-volume.ts`,

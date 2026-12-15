@@ -179,7 +179,7 @@ export function FolhaDoAmigo() {
 
           <View style={{ alignItems: 'center', gap: 3 }}>
             <Text numberOfLines={2} style={styles.titulo}>{tituloDaFaixa(faixa)}</Text>
-            <Toque escala={ESCALA.cartao} onPress={() => fecharE(() => irPara({ tipo: 'artista', nome: displayArtist(faixa) }))}
+            <Toque escala={ESCALA.cartao} onPress={() => fecharE(() => irPara({ tipo: 'artista', nome: displayArtist(faixa), musica: faixa }))}
               accessibilityRole="link" accessibilityLabel={`View ${displayArtist(faixa)}`}>
               <Text numberOfLines={1} style={styles.artista}>{displayArtist(faixa)}</Text>
             </Toque>

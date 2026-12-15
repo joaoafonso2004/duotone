@@ -906,7 +906,7 @@ export function useProcurarAoLargar(): { arrasto: number | null; comecar: (event
  */
 function ArtistaDaLinha({ track }: { track: Track }) {
   return <View style={ui.colunaDoArtista}>
-    <ArtistasLigados nome={displayArtist(track)} nomes={artistasDaFaixa(track)} canal={canalParaMostrar(track)} style={ui.trackSource} />
+    <ArtistasLigados nome={displayArtist(track)} nomes={artistasDaFaixa(track)} canal={canalParaMostrar(track)} musica={track} style={ui.trackSource} />
   </View>;
 }
 
@@ -919,8 +919,13 @@ function ArtistaDaLinha({ track }: { track: Track }) {
  * artista ("Unknown artist") não é link nenhum. O realce de cada nome é CSS:
  * `artista` dentro de uma linha, `artista-ligado` fora delas (`foraDaLinha`).
  */
-export function ArtistasLigados({ nome, nomes: daFaixa, canal = null, style, foraDaLinha = false, numberOfLines = 1, aoAbrir, aoEntrar, aoSair }: {
+export function ArtistasLigados({ nome, nomes: daFaixa, canal = null, musica, style, foraDaLinha = false, numberOfLines = 1, aoAbrir, aoEntrar, aoSair }: {
   nome: string;
+  /**
+   * A música de que este é o artista (15/12): a página decide quem é por ela, e
+   * não só pelo nome (os dois Isak). Vai no link por omissão.
+   */
+  musica?: Track | null;
   /** Todos os artistas da faixa (`artistasDaFaixa`, 1/12); sem eles, os do `nome`. */
   nomes?: readonly string[];
   /**
@@ -939,7 +944,7 @@ export function ArtistasLigados({ nome, nomes: daFaixa, canal = null, style, for
   const { irPara } = useDestinos();
   const temArtista = !!nome && nome !== 'Unknown artist';
   if (!temArtista) return <Text numberOfLines={numberOfLines} style={style}>{nome}</Text>;
-  const abrir = aoAbrir ?? ((n: string) => irPara({ tipo: 'artista', nome: n }));
+  const abrir = aoAbrir ?? ((n: string) => irPara({ tipo: 'artista', nome: n, ...(musica ? { musica } : {}) }));
   const nomes = daFaixa?.length ? daFaixa : artistasDoNome(nome);
   const uploads = canal ? listaDeUploads(canal.id) : null;
   return <Text numberOfLines={numberOfLines} style={style}>

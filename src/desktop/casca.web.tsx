@@ -1627,7 +1627,7 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
               ? <Text numberOfLines={1} style={styles.playerArtista}>{displayArtist(mostrada ?? p.current)}</Text>
               : <ArtistasLigados nome={displayArtist(mostrada ?? p.current)} nomes={artistasDaFaixa(mostrada ?? p.current)}
                   style={styles.playerArtista} foraDaLinha
-                  aoAbrir={(n) => { if (!swiping.current) irPara({ tipo: 'artista', nome: n }); }} />}
+                  aoAbrir={(n) => { const m = mostrada ?? p.current; if (!swiping.current) irPara({ tipo: 'artista', nome: n, ...(m ? { musica: m } : {}) }); }} />}
         </TextoQueTroca>
       </Pressable>
     </View>

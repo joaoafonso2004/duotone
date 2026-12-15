@@ -41,7 +41,7 @@ function SobreDaMusica({ track, more, notify }: PropsDoSobre) {
   const { irPara } = useDestinos();
   useEffect(() => { void useArtistasFavoritos.getState().carregar(); }, []);
   const temArtista = !!d.chave;
-  const abrirArtista = () => { if (temArtista) irPara({ tipo: 'artista', nome: d.nome }); };
+  const abrirArtista = () => { if (temArtista) irPara({ tipo: 'artista', nome: d.nome, musica: track }); };
   const alternarFavorito = () => {
     if (!temArtista) return;
     useArtistasFavoritos.getState().alternar(d.chave);

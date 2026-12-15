@@ -45,6 +45,7 @@ import { Doca } from '../components/Doca';
 import { FundoDasPaginas } from '../components/FundoDasPaginas';
 import { atualizarDoca } from '../state/doca';
 import { DescobrirScreen } from '../screens/DescobrirScreen';
+import type { Track } from '../types';
 import type { FichaDaBiblioteca } from '../lib/fichasDaBiblioteca';
 import { AuthScreen } from '../screens/AuthScreen';
 import { ImportYouTubeScreen } from '../screens/ImportYouTubeScreen';
@@ -142,7 +143,8 @@ export type PilhaParamList = {
   ImportYouTube: undefined;
   Discover: undefined;
   /** `capa`: a imagem que se tocou para abrir o artista; a página abre com ela (23/10). */
-  LibraryGroup: { type: 'album' | 'artist'; name: string; capa?: string | null; voo?: string };
+  /** `musica`: a música de onde se abriu o artista (15/12, `lib/destinos.ts`). */
+  LibraryGroup: { type: 'album' | 'artist'; name: string; capa?: string | null; voo?: string; musica?: Track };
   /**
    * A lista completa de uma prateleira de recomendações ou de uma mistura.
    *

@@ -145,8 +145,9 @@ caso('os fãs e os parecidos pela vizinhança confirmada, e os parecidos abrem a
   const hook = ler('src/hooks/useVizinhancaDoArtista.ts');
   assert.match(hook, /vizinhancaConfirmada\(nome, provas\)/, 'com as tuas como prova, e não só pelo nome');
   assert.match(hook, /if \(!pronta \|\| !nome\) return;/, 'espera pela biblioteca');
-  assert.match(iphone, /useVizinhancaDoArtista\(name, tracks, type === 'artist' && !loading\)/);
-  assert.match(pc, /useVizinhancaDoArtista\(name, tracks, !data\.loading\)/);
+  // Num homónimo (15/12), pelo ID do catálogo e não pelo nome (test-identidade-do-artista.ts).
+  assert.match(iphone, /useVizinhancaDoArtista\(name, tracks, type === 'artist' && !loading && !pelaMusica\)/);
+  assert.match(pc, /useVizinhancaDoArtista\(name, tracks, pronta && !pelaMusica\)/);
   assert.match(iphone, /navigation\.push\('LibraryGroup', \{ type: 'artist', name: n, capa: f \}\)/, 'com a foto que se tocou');
   assert.match(pc, /irPara\(\{ tipo: 'artista', nome: n \}\)/);
 });
@@ -165,7 +166,7 @@ caso('nenhum cabeçalho diz "0 songs" ou "0 saved tracks"', () => {
   assert.match(iphone, /const tuas = !loading && tracks\.length > 0 \? `\$\{tracks\.length\} in your library` : null;/);
   assert.match(iphone, /<CapaDoArtista nome=\{name\} foto=\{capaDoArtista\} fas=\{fas\} tuas=\{tuas\}/);
   assert.match(iphone, /subtitle=\{metaDoAlbum\(tracks\.length, loading\)\}/);
-  assert.match(pc, /metaDoArtista\(tracks\.length, data\.loading, vizinhanca\.fas\)/);
+  assert.match(pc, /metaDoArtista\(tracks\.length, !pronta, vizinhanca\.fas\)/);
   assert.doesNotMatch(pc, /saved \{tracks\.length === 1 \? 'track' : 'tracks'\}/);
   assert.doesNotMatch(iphone, /`Album · \$\{tracks\.length\} songs`/);
   assert.match(ler('src/components/CabecalhoDaPlaylist.tsx'), /\{meta === null \? null : <(?:Text|TextoQueRola)(?: key=\{[^}]+\})? style=\{styles\.meta\}/);

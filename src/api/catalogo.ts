@@ -403,11 +403,18 @@ export type FaixaResolvida = {
   /** Capa QUADRADA. É a que resolve as barras pretas do YouTube na origem. */
   capa: string | null;
   prova: 'artista' | 'duracao';
+  /**
+   * O id do artista principal no Deezer (15/12, `supabase/artista-do-catalogo.sql`):
+   * é ele, e não o nome, que diz quem é o artista (os dois Isak). Um número: sabe-se;
+   * `null` ou ausente: ainda não se sabe; `0`: só no aparelho, já se procurou e não
+   * há (não se volta a procurar).
+   */
+  artistaId?: number | null;
 };
 
 type FaixaDeezer = {
   title?: string; duration?: number;
-  artist?: { name?: string };
+  artist?: { id?: number; name?: string };
   album?: { id?: number; title?: string; cover_big?: string; cover_xl?: string };
 };
 
@@ -418,6 +425,8 @@ const paraCandidato = (d: FaixaDeezer): Candidato => ({
   // O id do album vinha aqui desde sempre e era deitado fora. E ele que abre a
   // porta ao genero e ao ano -- ver `detalhesDoAlbum`.
   albumId: d.album?.id ?? null,
+  // O do artista também vinha e era deitado fora (15/12): é o que separa os homónimos.
+  artistaId: typeof d.artist?.id === 'number' && d.artist.id > 0 ? d.artist.id : null,
   capa: d.album?.cover_xl || d.album?.cover_big || null,
   duracao: d.duration ?? null,
 });
@@ -504,7 +513,57 @@ export async function resolverFaixa(local: FaixaLocal): Promise<FaixaResolvida |
     ano,
     capa: candidato.capa ?? null,
     prova,
+    artistaId: candidato.artistaId ?? null,
   };
+}
+
+/** O que a página de um artista aberto pelo id mostra do catálogo (15/12). */
+export type ArtistaPorId = { foto: string | null; fas: number | null; semelhantes: ArtistaDoCatalogo[] };
+const porIdEmMemoria = new Map<number, Promise<ArtistaPorId | null>>();
+
+/**
+ * Um artista pelo id do catálogo (15/12): a foto, os fãs e os parecidos, sem
+ * adivinhar pelo nome. É o caminho da página de um homónimo (o outro Isak), onde
+ * o nome daria o da biblioteca. Dois pedidos ao Deezer, guardados em memória pela
+ * sessão: um id é sempre o mesmo artista, e é raro abrir-se uma página assim.
+ */
+export function artistaPorId(id: number): Promise<ArtistaPorId | null> {
+  if (!Number.isInteger(id) || id <= 0) return Promise.resolve(null);
+  let pedido = porIdEmMemoria.get(id);
+  if (!pedido) {
+    pedido = (async () => {
+      const [a, rel] = await Promise.all([
+        pedir<any>(`/artist/${id}`),
+        pedir<{ data?: any[] }>(`/artist/${id}/related?limit=25`),
+      ]);
+      if (!a || typeof a !== 'object') return null;
+      return {
+        foto: fotoDoCatalogo(a),
+        fas: Number(a.nb_fan) || null,
+        semelhantes: Array.isArray(rel?.data) ? rel.data.map(paraArtista).filter((x) => x.nome) : [],
+      };
+    })().catch(() => null);
+    porIdEmMemoria.set(id, pedido);
+    // Uma falha (sem rede) não fica guardada.
+    void pedido.then((r) => { if (!r) porIdEmMemoria.delete(id); });
+  }
+  return pedido;
+}
+
+/**
+ * O id do artista de uma faixa que o catálogo já resolveu sem ele (15/12): as
+ * linhas de antes da coluna `artista_id`. Uma pesquisa ao Deezer, e só vale o
+ * dono da MESMA música com o MESMO nome (`donoDaMusica`): o que se guardou na
+ * linha não muda. `null`: o catálogo não respondeu (sem rede); `0`: respondeu
+ * e não há.
+ */
+export async function idDoArtistaResolvido(achado: Pick<FaixaResolvida, 'artista' | 'titulo'>): Promise<number | null> {
+  const nome = (achado.artista ?? '').trim();
+  const titulo = (achado.titulo ?? '').trim();
+  if (!nome || !titulo) return 0;
+  const r = await pedir<{ data?: any[] }>(`/search?q=${encodeURIComponent(`${nome} ${titulo}`)}&limit=10`);
+  if (!r || !Array.isArray(r.data)) return null;
+  return donoDaMusica(r.data, nome, titulo)?.id ?? 0;
 }
 
 /**

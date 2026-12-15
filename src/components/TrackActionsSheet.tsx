@@ -141,7 +141,8 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
       case 'por-em-playlist': setParaPlaylist(t); return;
       case 'ver-artista':
         // Com vários artistas, o primeiro (30/11); os outros pelo nome no leitor.
-        irParaNoIphone({ tipo: 'artista', nome: artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista });
+        // Com a música (15/12): a página decide quem é por ela (os dois Isak).
+        irParaNoIphone({ tipo: 'artista', nome: artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista, musica: t });
         return;
       case 'ver-canal': {
         const uploads = canal ? listaDeUploads(canal.id) : null;

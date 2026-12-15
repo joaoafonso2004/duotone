@@ -1784,7 +1784,8 @@ export function PlayerRoot() {
       return;
     }
     setExpanded(false);
-    irParaNoIphone({ tipo: 'artista', nome });
+    // Com a música (15/12): a página decide quem é por ela (os dois Isak).
+    irParaNoIphone({ tipo: 'artista', nome, ...(current ? { musica: current } : {}) });
   };
   const abrirArtista = () => {
     if (!temArtista || !navigationRef.isReady()) return;

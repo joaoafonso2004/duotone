@@ -34,6 +34,11 @@ export type PaginaDoArtista = {
   provada: boolean;
   /** As reproduções e o ano de cada música (10/10, lib/ordemDoArtista.ts): "Most played" e "Newest". */
   info: InfoDasMusicas;
+  /**
+   * O canal que se leu (15/12): duas páginas com o mesmo nome e canais diferentes
+   * são dois artistas (`useIdentidadeDoArtista`). Ausente: não se encontrou canal.
+   */
+  canal?: string | null;
 };
 
 const VAZIA: PaginaDoArtista = { albuns: [], maisRecente: null, musicas: [], mix: null, foto: null, provada: false, info: INFO_VAZIA };
@@ -155,6 +160,7 @@ async function procurar(nome: string, alvo: string, provas: Prova[], escolhido: 
     mix: mixDoCanal(paginaDoCanal),
     foto: fotoDoCanal(paginaDoCanal),
     provada: !!escolhido || provas.length > 0,
+    canal,
   };
 }
 

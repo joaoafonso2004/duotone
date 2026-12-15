@@ -59,6 +59,7 @@ export const MIGRACOES: readonly Migracao[] = [
   { ficheiro: 'track-catalog.sql', marca: 'tab:track_catalog', efeito: 'Track catalog' },
   { ficheiro: 'metadados-genero-e-ano.sql', marca: 'col:track_catalog.genero', efeito: 'Genre and year' },
   { ficheiro: 'sem-edicao-comercial.sql', marca: 'col:track_catalog.sem_edicao', efeito: 'Explicit versions in imports' },
+  { ficheiro: 'artista-do-catalogo.sql', marca: 'fn:completar_artistas_do_catalogo', efeito: 'Artists with the same name open their own page' },
   { ficheiro: 'track-adjustments.sql', marca: 'tab:user_track_adjustments', efeito: 'Speed and EQ per song' },
   { ficheiro: 'eq-padrao-sincronizado.sql', marca: 'con:user_track_adjustments.user_track_adjustments_source_check~padrao', efeito: 'Default speed and EQ sync' },
   { ficheiro: 'escritas-atomicas.sql', marca: 'fn:guardar_ajuste_da_faixa', efeito: 'Group and adjustment writes in one trip' },

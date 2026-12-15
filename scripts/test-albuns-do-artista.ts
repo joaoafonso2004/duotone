@@ -97,7 +97,9 @@ assert.ok(!FORMA_DA_LISTA.test('UCX24KmsuxFB4jacvMSd3G2Q'));
 // ---- as duas páginas usam isto, e não a pesquisa de playlists pelo nome
 for (const f of ['src/desktop/paginas/BibliotecaPages.web.tsx', 'src/screens/LibraryGroupScreen.tsx']) {
   const src = ler_(f);
-  assert.match(src, /paginaDoArtista\(name, tracks\)/, `${f}: os álbuns e as músicas vêm do canal`);
+  // As provas são as da identidade (15/12, test-identidade-do-artista.ts): as da biblioteca,
+  // ou a música de onde se abriu quando é a de um homónimo.
+  assert.match(src, /paginaDoArtista\(name, identidade\.provas\)/, `${f}: os álbuns e as músicas vêm do canal`);
   assert.match(src, /pagina\?\.maisRecente/, `${f}: o lançamento mais recente aparece`);
   assert.match(src, /pagina\?\.musicas\.length \? pagina\.musicas : null/, `${f}: as "More tracks" vêm do canal primeiro`);
   assert.match(src, /alternarFavorito\(/, `${f}: favoritar dentro da página`);

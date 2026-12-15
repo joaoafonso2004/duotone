@@ -25,6 +25,11 @@ export type Candidato = {
    * ano. Vinha na resposta da pesquisa desde sempre e era deitado fora.
    */
   albumId?: number | null;
+  /**
+   * O id do ARTISTA no catálogo (15/12): o que distingue dois artistas com o
+   * mesmo nome (os dois Isak). Como o do álbum, não entra na escolha.
+   */
+  artistaId?: number | null;
   capa?: string | null;
   /** Segundos, como o Deezer devolve. */
   duracao?: number | null;

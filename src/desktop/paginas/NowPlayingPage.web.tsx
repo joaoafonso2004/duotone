@@ -33,6 +33,7 @@ import type { Track } from '../../types';
 import { CoracaoAnimado } from '../../components/CoracaoAnimado';
 import { useCoracaoAoCarregar } from '../../hooks/useCoracaoAoCarregar';
 import { useCorDoAmbiente } from '../../hooks/useCorDoAmbiente';
+import { musicaDoLink } from '../../lib/destinos';
 import { artistasDaFaixa, artistasDoNome, displayArtist, tituloDaFaixa } from '../../lib/artistName';
 import { comCatalogo, garantirCatalogo, useCatalogoDeFaixas } from '../../state/catalogoDeFaixas';
 
@@ -293,7 +294,7 @@ export function NowPlayingPage({
   const artista = variosArtistas ? (
     <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
       <ArtistasLigados nome={nomeDoArtista} nomes={nomesDaFaixa} style={styles.npArtista} foraDaLinha numberOfLines={2}
-        aoAbrir={(n) => navigate({ name: 'artist', value: n })} />
+        aoAbrir={(n) => navigate({ name: 'artist', value: n, musica: musicaDoLink(track) })} />
     </View>
   ) : (
     <Pressable
@@ -304,7 +305,7 @@ export function NowPlayingPage({
       onHoverOut={() => setSobreOArtista(false)}
       onFocus={() => setNoArtista(true)}
       onBlur={() => setNoArtista(false)}
-      onPress={() => navigate({ name: 'artist', value: nomeDoArtista })}
+      onPress={() => navigate({ name: 'artist', value: nomeDoArtista, musica: musicaDoLink(track) })}
       style={[styles.npArtistaAlvo, !temArtista && styles.npArtistaAlvoInerte]}
     >
       <Text style={[
@@ -476,7 +477,7 @@ export function NowPlayingPage({
         <Text style={cn.pilulaTexto}>Add to playlist</Text>
       </Pressable>
       {temArtista ? (
-        <Pressable accessibilityRole="link" accessibilityLabel={`Go to ${artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista}`} onPress={() => navigate({ name: 'artist', value: artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista })}
+        <Pressable accessibilityRole="link" accessibilityLabel={`Go to ${artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista}`} onPress={() => navigate({ name: 'artist', value: artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista, musica: musicaDoLink(track) })}
           style={({ hovered, pressed }: any) => [cn.pilula, hovered && cn.pilulaHover, pressed && ui.pressed]}>
           <Ionicons name="mic-outline" size={16} color={COR.texto} />
           <Text style={cn.pilulaTexto}>Go to artist</Text>

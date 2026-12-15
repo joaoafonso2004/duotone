@@ -695,7 +695,7 @@ export function DescobrirScreen() {
                     hapticSelection();
                     void tocarMusica(f, [f], false, contextoDaPrateleira(c.lancamento ? 'nuncaLancado' : 'descobrir'));
                   }}
-                  aoArtista={() => irPara({ tipo: 'artista', nome: c.artista })}
+                  aoArtista={() => { const f = faixaDe(c); irPara({ tipo: 'artista', nome: c.artista, ...(f ? { musica: f } : {}) }); }}
                   aoGuardar={(f) => alternarGuardada(f).catch((e) => avisarErro(mensagemDeErro(e, "Couldn't update your library.")))}
                   aoPlaylist={setParaPlaylist}
                   aoFila={(f) => { hapticSelection(); addToQueue(f); avisarFeito('Added to queue', tituloDaFaixa(f)); }}

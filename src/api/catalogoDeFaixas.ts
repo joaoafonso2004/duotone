@@ -57,14 +57,13 @@ export async function lerCatalogoDeFaixas(
       try {
         const { data, error } = await supabase
           .from('track_catalog')
-          .select(temGeneroEAno
-            ? 'source,source_id,artist,title,album,artwork_url,prova,genero,ano,sem_edicao'
-            : 'source,source_id,artist,title,album,artwork_url,prova')
+          .select(colunasALer())
           .eq('source', source)
           .in('source_id', unicos.slice(i, i + LOTE));
-        if (error && temGeneroEAno && semColuna(error)) {
-          // A migração ainda não correu: desliga e tenta outra vez sem elas.
-          temGeneroEAno = false;
+        if (error && semColuna(error) && (temArtistaId || temGeneroEAno)) {
+          // Uma migração ainda não correu: desliga a coluna mais nova e tenta outra vez.
+          if (temArtistaId) temArtistaId = false;
+          else temGeneroEAno = false;
           i -= LOTE;
           continue;
         }
@@ -86,6 +85,8 @@ export async function lerCatalogoDeFaixas(
             capa: linha.artwork_url ?? null,
             semEdicao: linha.sem_edicao === true,
             prova: linha.prova === 'duracao' ? 'duracao' : 'artista',
+            // Sem a coluna (ou ainda por preencher) fica de fora: não se sabe.
+            ...(idValido(linha.artista_id) ? { artistaId: Number(linha.artista_id) } : {}),
           });
         }
       } catch {
@@ -128,6 +129,27 @@ export async function lerCatalogoDeFaixas(
 let temGeneroEAno = true;
 
 /**
+ * A coluna do id do artista (15/12, `supabase/artista-do-catalogo.sql`), com a
+ * mesma regra: começa optimista e desliga-se à primeira recusa. É a mais nova,
+ * por isso é a primeira a sair quando o PostgREST diz que falta uma coluna. Sem
+ * ela, o id fica só no aparelho (que é onde a página do artista o lê).
+ */
+let temArtistaId = true;
+
+function colunasALer(): string {
+  return [
+    'source,source_id,artist,title,album,artwork_url,prova',
+    ...(temGeneroEAno ? ['genero,ano,sem_edicao'] : []),
+    ...(temArtistaId ? ['artista_id'] : []),
+  ].join(',');
+}
+
+function idValido(v: unknown): boolean {
+  const n = typeof v === 'string' ? Number(v) : v;
+  return typeof n === 'number' && Number.isInteger(n) && n > 0;
+}
+
+/**
  * As escritas saem em LOTE (11/11): uma faixa resolvida era um pedido à API, e
  * o catálogo resolve doze de cada vez, mais as que o Deezer não conhece. Com a
  * app pública o `track_catalog` ia nas ~270 linhas de log por hora. Agora
@@ -138,6 +160,7 @@ type LinhaDoCatalogo = {
   source: string; source_id: string; artist: string; title: string; album: string | null;
   artwork_url: string | null; prova: 'duracao' | 'artista';
   genero?: string | null; ano?: number | null; sem_edicao?: boolean;
+  artista_id?: number | null;
 };
 const ESPERA_DO_LOTE_MS = 5_000;
 const MAXIMO_POR_LOTE = 100;
@@ -160,14 +183,21 @@ export async function escreverLote(): Promise<void> {
   porEscrever.clear();
   const opcoes = { onConflict: 'source,source_id', ignoreDuplicates: true } as const;
   try {
-    if (temGeneroEAno) {
+    if (temGeneroEAno && temArtistaId) {
       const { error } = await supabase.from('track_catalog').upsert(linhas, opcoes);
+      if (!error || !semColuna(error)) return;
+      // A coluna mais nova é a primeira a sair (`supabase/artista-do-catalogo.sql` por correr).
+      temArtistaId = false;
+    }
+    if (temGeneroEAno) {
+      const semId = linhas.map(({ artista_id: _id, ...resto }) => resto);
+      const { error } = await supabase.from('track_catalog').upsert(semId, opcoes);
       if (!error || !semColuna(error)) return;
       temGeneroEAno = false;
     }
     // Sem as colunas novas: só as faixas resolvidas, sem o género, o ano e as vazias.
     const base = linhas.filter((l) => !l.sem_edicao || l.artist || l.title)
-      .map(({ genero: _g, ano: _a, sem_edicao: _s, ...resto }) => resto);
+      .map(({ genero: _g, ano: _a, sem_edicao: _s, artista_id: _id, ...resto }) => resto);
     if (base.length) await supabase.from('track_catalog').upsert(base, opcoes);
   } catch {
     // Perder a partilha só faz o próximo dispositivo resolver outra vez.
@@ -195,7 +225,50 @@ export async function guardarNoCatalogo(
     // colunas de todas e preenche a que falta com null; a coluna é NOT NULL, e
     // o lote INTEIRO falhava (23502 nos logs, três por hora a 16/11).
     sem_edicao: faixa.semEdicao === true,
+    artista_id: idValido(faixa.artistaId) ? faixa.artistaId! : null,
   });
+}
+
+/**
+ * As linhas antigas ganham o id do artista (15/12). A tabela não aceita update
+ * (a primeira resolução fica), por isso vai pela função
+ * `completar_artistas_do_catalogo`, que só preenche um id que ainda esteja vazio
+ * e só na linha com o mesmo nome de artista. Em lote, como as escritas: um pedido
+ * por até cem faixas, uma vez por faixa para toda a gente.
+ */
+type IdPorCompletar = { source: string; source_id: string; artist: string; artista_id: number };
+const idsPorCompletar = new Map<string, IdPorCompletar>();
+let relogioDosIds: ReturnType<typeof setTimeout> | null = null;
+
+export function completarArtistaNoCatalogo(chave: ChaveDeFaixa, faixa: FaixaResolvida, artistaId: number): void {
+  void lembrarNoAparelho(chaveDoCatalogo(chave.source, chave.sourceId), { ...faixa, artistaId });
+  if (!idValido(artistaId) || !temArtistaId) return;
+  const k = chaveDoCatalogo(chave.source, chave.sourceId);
+  if (!idsPorCompletar.has(k)) {
+    idsPorCompletar.set(k, { source: chave.source, source_id: chave.sourceId, artist: faixa.artista, artista_id: artistaId });
+  }
+  if (idsPorCompletar.size >= MAXIMO_POR_LOTE) { void escreverIds(); return; }
+  if (!relogioDosIds) relogioDosIds = setTimeout(() => { void escreverIds(); }, ESPERA_DO_LOTE_MS);
+}
+
+/** Lembra no aparelho que esta linha não tem id no catálogo (`0`): não se volta a procurar. */
+export function marcarSemArtistaNoCatalogo(chave: ChaveDeFaixa, faixa: FaixaResolvida): void {
+  void lembrarNoAparelho(chaveDoCatalogo(chave.source, chave.sourceId), { ...faixa, artistaId: 0 });
+}
+
+/** Escreve os ids à espera. Exportada para os testes. */
+export async function escreverIds(): Promise<void> {
+  if (relogioDosIds) { clearTimeout(relogioDosIds); relogioDosIds = null; }
+  if (!idsPorCompletar.size) return;
+  const linhas = [...idsPorCompletar.values()];
+  idsPorCompletar.clear();
+  try {
+    const { error } = await supabase.rpc('completar_artistas_do_catalogo', { linhas });
+    // A função ainda não existe (o SQL por correr): não se volta a tentar nesta sessão.
+    if (error && (error.code === 'PGRST202' || error.code === '42883' || semColuna(error))) temArtistaId = false;
+  } catch {
+    // Perder isto só faz o próximo aparelho procurar outra vez.
+  }
 }
 
 /**

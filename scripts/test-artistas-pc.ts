@@ -172,7 +172,9 @@ caso('ao sair da página a cor apaga-se (como a do Now Playing) e a superfície 
   // A conversa (e a sala da Home, 8/12) entram no mesmo sítio, com a mesma regra.
   assert.match(NAVEGADOR, /\(corNaJanela && !aApagarACor\) \|\| \(corDoArtistaMontada && !corDoArtistaApaga\)( \|\| \(corDaConversaMontada && !corDaConversaApaga\))?( \|\| \(salaMontada && !salaApaga\))? \? \{ backgroundColor: 'transparent' \} : bgStyle/);
   assert.match(NAVEGADOR, /\{\.\.\.\(aApagarACor \|\| corDoArtistaApaga( \|\| corDaConversaApaga)?( \|\| salaApaga)? \? marcar\('main-a-voltar'\) : \{\}\)\}/);
-  assert.match(NAVEGADOR, /if \(route\.name === 'artist' && artistaDaCor !== route\.value\) setArtistaDaCor\(route\.value\);/);
+  // A chave é o nome e a música de onde se abriu (15/12): aberta por uma música, a foto
+  // é a que a página decidiu (`useFotoDaIdentidade`), e não a do nome.
+  assert.match(NAVEGADOR, /if \(route\.name === 'artist' && chaveDaIdentidade\(artistaDaCor\.nome, artistaDaCor\.musica\) !== chaveDaIdentidade\(route\.value, route\.musica\)\) \{\n\s+setArtistaDaCor\(\{ nome: route\.value, musica: route\.musica \}\);/);
 });
 caso('o véu e a camada são os de sempre: nenhuma afinação nova da cor', () => {
   const estilos = ler('src/desktop/estilos.web.ts');
@@ -180,9 +182,9 @@ caso('o véu e a camada são os de sempre: nenhuma afinação nova da cor', () =
   assert.match(estilos, /filter: 'blur\(70px\) saturate\(1\.2\) brightness\(\.62\)'/);
 });
 caso('com a cor na janela, a mancha local do cabeçalho não se repete', () => {
-  assert.match(paginaDoArtista, /corNaJanela = false, \.\.\.props \}: \{ name: string; back: \(\) => void; corNaJanela\?: boolean \}/);
+  assert.match(paginaDoArtista, /corNaJanela = false, musica, \.\.\.props \}: \{ name: string; back: \(\) => void; corNaJanela\?: boolean; musica\?: Track \}/);
   assert.match(paginaDoArtista, /const cor = useCorDoAmbiente\(corNaJanela \? null : foto \?\? null\);/);
-  assert.match(NAVEGADOR, /<ArtistPage name=\{route\.value\} back=\{back\} corNaJanela=\{corDoArtistaMontada && !corDoArtistaApaga\} \{\.\.\.common\} \/>/);
+  assert.match(NAVEGADOR, /<ArtistPage name=\{route\.value\} musica=\{route\.musica\} back=\{back\} corNaJanela=\{corDoArtistaMontada && !corDoArtistaApaga\} \{\.\.\.common\} \/>/);
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

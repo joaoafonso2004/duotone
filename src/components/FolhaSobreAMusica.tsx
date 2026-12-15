@@ -83,7 +83,8 @@ function Conteudo({ track, ativo, onClose }: { track: Track; ativo: boolean; onC
     hapticSelection();
     onClose();
     if (usePlayer.getState().expanded) usePlayer.getState().setExpanded(false);
-    irParaNoIphone({ tipo: 'artista', nome });
+    // O da música leva-a (15/12, os dois Isak); um parecido vai pelo nome.
+    irParaNoIphone({ tipo: 'artista', nome, ...(nome === d.nome ? { musica: track } : {}) });
   };
   const alternarFavorito = () => {
     if (!temArtista) return;
