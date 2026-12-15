@@ -39,13 +39,13 @@ import { MOLA_MS, refDoAlvo, type Alvo } from './Arrastar.web';
 import { alvoDaBarra, alvoDasGostadas, alvoQueAbreAsPlaylists } from './alvosDeLargar.web';
 import { criarRoda, volumeComARoda } from '../lib/rodaDoRato';
 import { useShallow } from 'zustand/react/shallow';
-import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { artistasDaFaixa, displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { useTheme } from '../state/theme';
 import { ALTURA_DA_BARRA_DA_JANELA, styles } from './estilos.web';
 import { BarraDoOutroAparelho, BotaoDoOutroAparelho } from './OutroAparelho.web';
 import { COR, cssDasFontes, ESP, ESTADO, FONT, RAIO } from './tokens.web';
 import { useLateralRecolhida } from './estadoDasBarras.web';
-import { ANEL_DO_REFRAO, Artwork, comDica, formatTime, IconButton, ui, marcar, useProcurarAoLargar } from './ui.web';
+import { ANEL_DO_REFRAO, ArtistasLigados, Artwork, comDica, formatTime, IconButton, ui, marcar, useProcurarAoLargar } from './ui.web';
 import { PRE_ESCUTA_S } from '../lib/refrao';
 import { TOM_CLARO, TOM_ESCURO } from '../lib/doisTons';
 import { ligarBrilhoDoCursor } from './duotone.web';
@@ -1620,7 +1620,14 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
                 <Ionicons name="alert-circle-outline" size={13} color={COR.aviso} />
                 <Text numberOfLines={1} style={[styles.playerArtista, { color: COR.aviso, marginTop: 0, flexShrink: 1 }]}>{p.error}</Text>
               </View>
-            : <Text numberOfLines={1} style={styles.playerArtista}>{displayArtist(mostrada ?? p.current)}</Text>}
+            // O nome do artista abre a página dele (15/12, o João), cada um à parte e
+            // com o realce do resto da app; o clique no nome não abre o Now Playing.
+            // Num episódio é o autor do podcast, e fica texto.
+            : eEpisodio
+              ? <Text numberOfLines={1} style={styles.playerArtista}>{displayArtist(mostrada ?? p.current)}</Text>
+              : <ArtistasLigados nome={displayArtist(mostrada ?? p.current)} nomes={artistasDaFaixa(mostrada ?? p.current)}
+                  style={styles.playerArtista} foraDaLinha
+                  aoAbrir={(n) => { if (!swiping.current) irPara({ tipo: 'artista', nome: n }); }} />}
         </TextoQueTroca>
       </Pressable>
     </View>

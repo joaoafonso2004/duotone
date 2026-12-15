@@ -82,7 +82,11 @@ caso('o repeat gira, e o "1" vai dentro do laço (já não é um selo no canto)'
   assert.match(ICONES, /rotate\(\$\{voltas\.current \* 360\}deg\)/);
 });
 caso('o play/pause mantém o giro e o símbolo durante o carregamento', () => {
-  assert.match(barra, /<IconePlayPause tocando=\{p\.isPlaying\} \/>/);
+  assert.match(barra, /<IconePlayPause tocando=\{p\.isPlaying\} tamanho=\{GRELHA_DA_BARRA\}/);
+  // 15/12: o nome do artista abre a página dele (cada um à parte); num episódio fica texto.
+  assert.match(barra, /: <ArtistasLigados nome=\{displayArtist\(mostrada \?\? p\.current\)\} nomes=\{artistasDaFaixa\(mostrada \?\? p\.current\)\}/);
+  assert.match(barra, /aoAbrir=\{\(n\) => \{ if \(!swiping\.current\) irPara\(\{ tipo: 'artista', nome: n \}\); \}\}/);
+  assert.match(barra, /: eEpisodio\n\s+\? <Text numberOfLines=\{1\} style=\{styles\.playerArtista\}>/);
   assert.doesNotMatch(barra, /hourglass/);
   assert.match(ICONES, /cor = '#111117'/, 'o símbolo é escuro sobre o metal claro, como o botão sempre foi');
   assert.match(CASCA, /\[data-dt~="ie-play"\]\[data-s="playing"\] \[data-dt~="ie-i1"\]\{ opacity: 0; transform: rotate\(-90deg\) scale\(\.35\); \}/);
