@@ -50,7 +50,7 @@ import { PRE_ESCUTA_S } from '../lib/refrao';
 import { TOM_CLARO, TOM_ESCURO } from '../lib/doisTons';
 import { ligarBrilhoDoCursor } from './duotone.web';
 import { IconeDoSalto, IconeJam, IconePlayPause, IconeRepeat, IconeShuffle, IconeVolume } from './IconesDeEstado.web';
-import { cssDoHoverDoDisco, estiloDoDisco, estiloDoReflexo, rodarReflexo } from './DiscoDeMetal.web';
+import { cssDoHoverDoDisco, estiloDoDisco, estiloDoReflexo, GRELHA_DA_BARRA, PAUSA_DA_BARRA, PLAY_DA_BARRA, rodarReflexo } from './DiscoDeMetal.web';
 import { useCapaQueSai } from './Ocultacao.web';
 import { sentidoDaOcultacao } from '../lib/ocultacao';
 import type { Track } from '../types';
@@ -1630,7 +1630,7 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
           desenho={(cor) => <IconeDoSalto segundos={SALTO_ATRAS_S} atras cor={cor} />} />
         : <IconButton name="play-skip-back" label="Previous" atalho="Ctrl+←" onPress={p.prev} />}
         {p.showRewindButton && !eEpisodio && <IconButton name="play-back" label="Rewind 15 seconds" onPress={() => p.seekTo(Math.max(0, usePlayer.getState().positionMs - 15000))} />}
-        <Pressable {...comDica(p.isPlaying ? 'Pause' : 'Play', 'Space')} accessibilityRole="button" accessibilityLabel={p.isPlaying ? 'Pause' : 'Play'} onPress={p.togglePlay} {...marcar('disco-metal')} style={({ pressed }) => [styles.playButton, pressed && { transform: [{ scale: .97 }] }]}><View ref={reflexo} {...marcar('reflexo')} /><View style={{ zIndex: 1 }}><IconePlayPause tocando={p.isPlaying} /></View></Pressable>
+        <Pressable {...comDica(p.isPlaying ? 'Pause' : 'Play', 'Space')} accessibilityRole="button" accessibilityLabel={p.isPlaying ? 'Pause' : 'Play'} onPress={p.togglePlay} {...marcar('disco-metal')} style={({ pressed }) => [styles.playButton, pressed && { transform: [{ scale: .97 }] }]}><View ref={reflexo} {...marcar('reflexo')} /><View style={{ zIndex: 1 }}><IconePlayPause tocando={p.isPlaying} tamanho={GRELHA_DA_BARRA} grelha={GRELHA_DA_BARRA} play={PLAY_DA_BARRA} pausa={PAUSA_DA_BARRA} /></View></Pressable>
         {eEpisodio ? <IconButton name="play-forward" label={`Forward ${SALTO_A_FRENTE_S} seconds`} onPress={() => saltarNoEpisodio(SALTO_A_FRENTE_S)}
           desenho={(cor) => <IconeDoSalto segundos={SALTO_A_FRENTE_S} cor={cor} />} />
         : <IconButton name="play-skip-forward" label="Next" atalho="Ctrl+→" onPress={p.next} />}

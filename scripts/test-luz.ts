@@ -212,6 +212,20 @@ caso('o símbolo fica ao centro do disco, e o hover não o mexe', () => {
   const miniLeitor = ler('src/janelaMini.web.tsx');
   assert.match(miniLeitor, /<path d=\{SIMBOLO_DO_PLAY\} \/>/);
   assert.match(miniLeitor, /<path d=\{SIMBOLO_DA_PAUSA\} \/>/);
+  // 15/12 (a B): na barra, mais pequenos, na grelha do disco e com as arestas direitas em píxeis inteiros.
+  assert.match(casca, /<IconePlayPause tocando=\{p\.isPlaying\} tamanho=\{GRELHA_DA_BARRA\} grelha=\{GRELHA_DA_BARRA\} play=\{PLAY_DA_BARRA\} pausa=\{PAUSA_DA_BARRA\} \/>/);
+  assert.equal(Number(/GRELHA_DA_BARRA = (\d+);/.exec(discoPc)?.[1]), lado, 'um píxel por unidade');
+  const pausa = /PAUSA_DA_BARRA = 'M(\d+) (\d+)h(\d+)v(\d+)h-\3zM(\d+) \2h\3v\4h-\3z'/.exec(discoPc);
+  assert.ok(pausa, 'a pausa só com números inteiros');
+  const [px, py, pl, pa, px2] = pausa!.slice(1).map(Number);
+  assert.equal(px + px2 + pl, lado, 'a pausa ao meio na horizontal');
+  assert.equal(2 * py + pa, lado, 'e na vertical');
+  assert.equal(pa, 12);
+  const tb = /PLAY_DA_BARRA = 'M(\d+) (\d+)v(\d+)l([\d.]+)-([\d.]+)z'/.exec(discoPc);
+  assert.ok(tb, 'o lado direito do play num píxel inteiro');
+  const [bx, by, bh, bw] = tb!.slice(1, 5).map(Number);
+  assert.equal(2 * by + bh, lado);
+  assert.ok(Math.abs(bx + bw / 3 - lado / 2) < 0.5, 'o centro de massa a menos de meio píxel do meio');
 });
 caso('o mini leitor (outro documento): o mesmo disco nos dois play, e o hover não tapa o metal', () => {
   const mini = ler('src/janelaMini.web.tsx');

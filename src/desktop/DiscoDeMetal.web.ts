@@ -28,6 +28,19 @@ export const SIMBOLO_DO_PLAY = 'M7.381 4v16l13.856-8z';
 export const SIMBOLO_DA_PAUSA = 'M6 4h4v16H6zM14 4h4v16h-4z';
 
 /**
+ * Os da barra do leitor, mais pequenos (15/12, o João escolheu a B da
+ * `docs/play-mais-pequeno-maquete.html`: "sinto que está grande no player debaixo").
+ * Desenhados na grelha do próprio disco (36 × 36, um píxel por unidade) e com as
+ * arestas direitas em píxeis inteiros, para não saírem esborratadas a meio píxel:
+ * 12 px de altura (a B tinha 12,7), barras de 3 com 4 entre elas, e o lado direito
+ * do play no 15 (o centro de massa fica 0,46 px à direita do meio, o lado para onde
+ * o olho já o puxa).
+ */
+export const GRELHA_DA_BARRA = 36;
+export const PLAY_DA_BARRA = 'M15 12v12l10.392-6z';
+export const PAUSA_DA_BARRA = 'M13 12h3v12h-3zM20 12h3v12h-3z';
+
+/**
  * As declarações do disco (o botão). Numa camada só dele: numa posição fracionária da
  * barra, o metal encostava a um píxel e o símbolo a outro, e ao premir o símbolo era
  * redesenhado. Assim o disco anda inteiro.

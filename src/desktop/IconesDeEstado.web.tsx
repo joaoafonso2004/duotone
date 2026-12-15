@@ -76,10 +76,15 @@ export function IconeRepeat({ modo, cor, tamanho = 20 }: Base & { modo: 'off' | 
  * vem do outro lado, com mola. O círculo à volta fica quieto. Cor por omissão a
  * do botão primário (escuro sobre o metal claro).
  */
-export function IconePlayPause({ tocando, tamanho = 24, cor = '#111117' }: { tocando: boolean; tamanho?: number; cor?: string }) {
+export function IconePlayPause({ tocando, tamanho = 24, cor = '#111117', grelha = 24, play = SIMBOLO_DO_PLAY, pausa = SIMBOLO_DA_PAUSA }: {
+  tocando: boolean; tamanho?: number; cor?: string;
+  /** Outros símbolos, desenhados num quadrado de `grelha` (os da barra: `PLAY_DA_BARRA`). */
+  grelha?: number; play?: string; pausa?: string;
+}) {
+  const caixaDoSvg = `0 0 ${grelha} ${grelha}`;
   return <span data-dt="ie ie-play" data-s={tocando ? 'playing' : 'paused'} style={caixa(cor, tamanho)}>
-    <span data-dt="ie-i1"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={SIMBOLO_DO_PLAY} /></svg></span>
-    <span data-dt="ie-i2"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={SIMBOLO_DA_PAUSA} /></svg></span>
+    <span data-dt="ie-i1"><svg viewBox={caixaDoSvg} fill="currentColor" aria-hidden="true"><path d={play} /></svg></span>
+    <span data-dt="ie-i2"><svg viewBox={caixaDoSvg} fill="currentColor" aria-hidden="true"><path d={pausa} /></svg></span>
   </span>;
 }
 
