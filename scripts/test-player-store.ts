@@ -293,6 +293,38 @@ await usePlayer.getState().next();
 await esperarUmTique();
 check('numa lista de 4, sugere já à segunda', ids().includes('curta'), ids().join(','));
 
+// REGRESSAO (15/12, um utilizador: "Smart shuffle always shows 'queue is empty'"):
+// uma música tocada sozinha era a fila inteira, e nada entrava até ela acabar.
+{
+  preparar({ current: null, queue: [], shuffle: true, shuffleInteligente: true, autoplayRadio: false });
+  controlo.candidatas = [faixa('s1'), faixa('s2'), faixa('s3'), faixa('s4')];
+  const so = faixa('sozinha');
+  await usePlayer.getState().playTrack(so, [so]);
+  eq('a música toca já, sem esperar pelas sugestões', usePlayer.getState().upcomingQueue().length, 0);
+  await esperarUmTique();
+  check('uma música sozinha com o Smart Shuffle fica com sugestões a seguir',
+    usePlayer.getState().upcomingQueue().length >= 2, ids().join(','));
+  await usePlayer.getState().next();
+  await usePlayer.getState().next();
+  await esperarUmTique();
+  check('e a fila volta a encher quando fica curta', usePlayer.getState().upcomingQueue().length >= 2, ids().join(','));
+
+  // Uma lista comprida não vai à rede por isto.
+  const longa = fila('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j');
+  preparar({ current: null, queue: [], shuffle: true, shuffleInteligente: true, autoplayRadio: false });
+  controlo.candidatas = [faixa('nova')];
+  await usePlayer.getState().playTrack(longa[0], longa, false, false, undefined, { tipo: 'playlist', nome: 'Longa', id: 'pl' });
+  await esperarUmTique();
+  eq('com a fila cheia não semeia nada', controlo.chamadas.candidatas, 0);
+
+  // Com o shuffle normal, nada.
+  preparar({ current: null, queue: [], shuffle: true, shuffleInteligente: false, autoplayRadio: false });
+  controlo.candidatas = [faixa('nova')];
+  await usePlayer.getState().playTrack(so, [so]);
+  await esperarUmTique();
+  eq('o shuffle normal não semeia', controlo.chamadas.candidatas, 0);
+}
+
 // E com repeat, cada volta traz sugestões novas: as da volta que acabou saem da
 // fila (fica a que toca), e a volta nova não começa pelas que acabaram de tocar.
 {
@@ -620,7 +652,8 @@ console.log('\nas recomendações que chegam atrasadas');
   await comecar('timer-antigo');
   usePlayer.setState({ desdeASugestao: 4 });
   await usePlayer.getState().next();
-  const aposTimer = fila('outra-lista-antes-do-timer');
+  // Com três: uma lista de uma só semeia por ser curta (15/12), e aqui mede-se o timer antigo.
+  const aposTimer = fila('outra-lista-antes-do-timer', 'outra-b', 'outra-c');
   await usePlayer.getState().playTrack(aposTimer[0], aposTimer);
   usePlayer.setState({ desdeASugestao: 7 });
   await esperarUmTique();

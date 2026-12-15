@@ -1107,6 +1107,26 @@ function iniciarPedidoDoSmartShuffle(): SessaoDoSmartShuffle | null {
   return pedido;
 }
 
+/** Com menos do que isto a seguir, o Smart Shuffle semeia sem esperar pela sua vez. */
+export const POUCAS_A_SEGUIR_NO_SMART = 2;
+/**
+ * O Smart Shuffle com a fila quase vazia (15/12, um utilizador: "Smart shuffle always
+ * shows 'queue is empty'"). Uma música tocada sozinha (da pesquisa, da Home, do
+ * Discover) era a fila inteira, e as sugestões só entravam no botão, no Shuffle de
+ * uma lista ou de quatro em quatro músicas: o Up next ficava vazio até ela acabar.
+ * Semeia-se depois de a música mudar, com o mesmo atraso do `next`, se ainda faltar.
+ * Custa uma descoberta por música só enquanto a fila está curta.
+ */
+function encherOSmartShuffleSeCurto(): void {
+  const sessao = sessaoDoSmartShuffle();
+  if (!sessaoDoSmartShuffleValida(sessao)) return;
+  setTimeout(() => {
+    if (!sessaoDoSmartShuffleValida(sessao) || seguindoAmigo()) return;
+    if (usePlayer.getState().upcomingQueue().length >= POUCAS_A_SEGUIR_NO_SMART) return;
+    void usePlayer.getState().semearSugestoes();
+  }, ATRASO_DA_SUGESTAO_MS);
+}
+
 /** A escolhida dá o contexto inicial; as anteriores só entram se deram som.
  * A posição na fila e o shuffleOrder dizem o que pode tocar, não o que tocou. */
 function contextoParaSmartShuffle(s: Pick<PlayerState, 'current' | 'escutasDaSessao'>): Track[] {
@@ -1674,6 +1694,7 @@ export const usePlayer = create<PlayerState>()(
       const ganhos = get().eqGanhos;
       setTimeout(() => { void aplicarEqNoMotor(ganhos); }, 900);
     }
+    if (listaNova) encherOSmartShuffleSeCurto();
   },
 
   replaceUnavailableTrack: (failedSourceId, replacement) => {
@@ -2050,7 +2071,7 @@ export const usePlayer = create<PlayerState>()(
           if (!entrou && sessaoDoSmartShuffleValida(sessaoDaSugestao)) set({ desdeASugestao: 0 });
         });
       }, ATRASO_DA_SUGESTAO_MS);
-    }
+    } else encherOSmartShuffleSeCurto();
 
     // A FILA LÊ-SE AQUI, DEPOIS DA SUGESTÃO, e não no início da função.
     //
