@@ -764,6 +764,22 @@ export function fotoDoArtista(nome: string): Promise<string | null> {
   return pedido;
 }
 
+/**
+ * A foto do canal dele no YouTube Music quando o catálogo não tem nenhuma (15/12,
+ * o João: o Isak ficava com a capa de uma música). O catálogo provou quem é e que
+ * esse não tem foto (a silhueta); o canal foi escolhido pelas mesmas músicas, por
+ * isso a cara é a dele. Fica no lugar do "sem foto", para a grelha e a Home
+ * mostrarem a mesma da página. Só o iPhone a guarda: no PC estas imagens só se
+ * pedem sem Referer (`CapaSemReferer`) e não se leem num canvas.
+ */
+export function lembrarFotoDoCanal(nome: string, url: string): void {
+  const chave = chaveDeCatalogo(nome ?? '');
+  const f = conhecidas.get(chave);
+  if (!chave || !/^https:\/\//.test(url) || !aindaVale(f) || f.url !== null || !f.forte) return;
+  lembrarFoto(chave, { url, forte: true });
+  fotos.delete(chave);
+}
+
 /** `null`: o catálogo não respondeu, e nada se decide. */
 async function decidirFoto(nome: string, chave: string, provas: readonly string[]): Promise<(FotoDecidida & { semRival?: boolean }) | null> {
   // A decisão das recomendações, com as mesmas provas: o artista já se sabe.

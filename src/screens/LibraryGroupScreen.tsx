@@ -21,7 +21,7 @@ import { tocarMixDoArtista } from '../state/mixDoArtista';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLibrary } from '../api/library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
-import { fotoDoArtista, fotoJaConhecida } from '../api/catalogo';
+import { fotoDoArtista, fotoJaConhecida, lembrarFotoDoCanal } from '../api/catalogo';
 import { paginaDoArtista, type AlbumDaPagina, type PaginaDoArtista } from '../api/albunsDoArtista';
 import { useArtistasFavoritos } from '../state/artistasFavoritos';
 import { pesquisarMusica, type DetalheDaPesquisa } from '../api/search';
@@ -290,7 +290,12 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     ?? tracks.find((t) => t.artworkUrl)?.artworkUrl
     ?? ytTracks.find((t) => t.artworkUrl)?.artworkUrl
     ?? null;
-  const capaDoArtista = foto ?? capaDeEntrada ?? (foto === null ? pagina?.foto ?? null : null);
+  // O catálogo provou quem é e que não tem foto (15/12, o Isak com a capa de uma
+  // música): a do canal escolhido pelas músicas dele passa à frente da capa, e
+  // fica guardada como a foto dele, para a grelha abrir já com ela.
+  const fotoDoCanal = foto === null && pagina?.provada ? pagina.foto : null;
+  useEffect(() => { if (fotoDoCanal) lembrarFotoDoCanal(name, fotoDoCanal); }, [name, fotoDoCanal]);
+  const capaDoArtista = foto ?? fotoDoCanal ?? capaDeEntrada ?? (foto === null ? pagina?.foto ?? null : null);
   // A cor do artista também na barra de cima, opaca (29/11): a mesma do fundo da página.
   const corDoArtista = useCorDoAmbiente(type === 'artist' ? capaDoArtista : null);
   // Os fãs e os parecidos (o catálogo, com as tuas como prova de quem ele é), e

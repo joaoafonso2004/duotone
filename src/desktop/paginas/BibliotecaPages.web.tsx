@@ -1035,11 +1035,12 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
   // Na página dele, o "View artist" não iria a lado nenhum.
   const discoNoMenu = (a: AlbumDaPagina): DiscoDoMenu => ({ id: a.id, titulo: a.title, legenda: legendaDoDisco(a), capa: a.artworkUrl, tipo: a.tipo, artista: null, dono: name, ano: a.ano });
   // A que já se sabe (no aparelho) desenha-se logo: é a mesma da grelha.
-  const [foto, setFoto] = useState<string | null>(() => fotoJaConhecida(name) ?? null);
+  // `undefined`: ainda a caminho; `null`: o catálogo não a tem.
+  const [foto, setFoto] = useState<string | null | undefined>(() => fotoJaConhecida(name));
   useEffect(() => {
     let vivo = true;
     const ja = fotoJaConhecida(name);
-    setFoto(ja ?? null);
+    setFoto(ja);
     if (ja !== undefined) return;
     void fotoDoArtista(name).then((url) => { if (vivo) setFoto(url); });
     return () => { vivo = false; };
@@ -1173,12 +1174,15 @@ export function ArtistPage({ name, back, corNaJanela = false, ...props }: { name
   const fotoDoCanal = foto ? null : pagina?.foto ?? null;
   // A ordem é a da grelha dos Artists (23/10): a foto, e sem ela a capa da
   // primeira música dele -- fora e dentro, a mesma imagem.
-  const fotoDoHeroi = foto ?? tracks[0]?.artworkUrl ?? fotoDoCanal ?? outras[0]?.artworkUrl ?? null;
+  // Com o catálogo sem foto dele (15/12, o Isak), a do canal escolhido pelas músicas
+  // dele vem antes da capa: é a cara do artista certo, e uma capa não é uma foto.
+  const fotoProvadaDoCanal = foto === null && pagina?.provada ? pagina.foto : null;
+  const fotoDoHeroi = foto ?? fotoProvadaDoCanal ?? tracks[0]?.artworkUrl ?? fotoDoCanal ?? outras[0]?.artworkUrl ?? null;
   // A cor da foto por trás do cabeçalho (como no iPhone). Só a do catálogo: a
   // do canal vem sem Referer, e não se lê num canvas.
   // Com a cor na janela inteira (`RootNavigator.web.tsx`, a mesma camada do Now
   // Playing), a mancha local seria a mesma cor outra vez: fica só uma.
-  const cor = useCorDoAmbiente(corNaJanela ? null : foto);
+  const cor = useCorDoAmbiente(corNaJanela ? null : foto ?? null);
   // O filtro procura nas que já estão em memória: nenhum pedido.
   const musicasFiltradas = useMemo(() => {
     const q = filtro.trim();

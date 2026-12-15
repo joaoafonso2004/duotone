@@ -342,6 +342,17 @@ assert.equal(pedidos, 2, 'O resultado negativo vem da cache');
   assert.equal(await cat.fotoDoArtista('Isak'), P('isak'), 'e passa a ser a do Isak das músicas');
   assert.equal(cat.fotoJaConhecida('Isak'), P('isak'));
 
+  // 15/12 (o João: o Isak ficava com a capa de uma música): o catálogo provou quem é
+  // e que não tem foto; a do canal escolhido pelas músicas dele fica no lugar dela.
+  const doCanal = 'https://yt3.googleusercontent.com/canal-do-release=w600-h600-p';
+  cat.lembrarFotoDoCanal('Release', doCanal);
+  assert.equal(cat.fotoJaConhecida('Release'), doCanal, 'sem foto no catálogo, fica a do canal');
+  assert.equal(await cat.fotoDoArtista('Release'), doCanal, 'e é a que a grelha e a Home pedem');
+  cat.lembrarFotoDoCanal('KoRn', doCanal);
+  assert.equal(cat.fotoJaConhecida('KoRn'), P('banda'), 'a do catálogo nunca se troca pela do canal');
+  cat.lembrarFotoDoCanal('Ghost', doCanal);
+  assert.equal(cat.fotoJaConhecida('Ghost'), null, 'nem uma ausência sem provas (podia ser outro Ghost)');
+
   // O Poster procura a cara pelo nome noutro sítio: só com quem é o maior com o nome.
   assert.equal(await cat.nomeSemConfusao('KoRn'), true, 'a KoЯn é a maior com este nome');
   assert.equal(await cat.nomeSemConfusao('Eve'), false, 'a Eve japonesa não: pelo nome viria a rapper');

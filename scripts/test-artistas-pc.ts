@@ -181,7 +181,7 @@ caso('o véu e a camada são os de sempre: nenhuma afinação nova da cor', () =
 });
 caso('com a cor na janela, a mancha local do cabeçalho não se repete', () => {
   assert.match(paginaDoArtista, /corNaJanela = false, \.\.\.props \}: \{ name: string; back: \(\) => void; corNaJanela\?: boolean \}/);
-  assert.match(paginaDoArtista, /const cor = useCorDoAmbiente\(corNaJanela \? null : foto\);/);
+  assert.match(paginaDoArtista, /const cor = useCorDoAmbiente\(corNaJanela \? null : foto \?\? null\);/);
   assert.match(NAVEGADOR, /<ArtistPage name=\{route\.value\} back=\{back\} corNaJanela=\{corDoArtistaMontada && !corDoArtistaApaga\} \{\.\.\.common\} \/>/);
 });
 

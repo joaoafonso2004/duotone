@@ -26,11 +26,17 @@ export type PaginaDoArtista = {
   mix: MixDoArtista | null;
   /** A foto do canal (30/9, `fotoDoCanal`): quando o catálogo não tem a dele. */
   foto: string | null;
+  /**
+   * O canal é o que assina as músicas dele na biblioteca, ou o que se escolheu na
+   * pesquisa (15/12): a foto é a do artista certo, e passa à frente da capa de uma
+   * música quando o catálogo não tem nenhuma (o Isak). Pelo nome, não.
+   */
+  provada: boolean;
   /** As reproduções e o ano de cada música (10/10, lib/ordemDoArtista.ts): "Most played" e "Newest". */
   info: InfoDasMusicas;
 };
 
-const VAZIA: PaginaDoArtista = { albuns: [], maisRecente: null, musicas: [], mix: null, foto: null, info: INFO_VAZIA };
+const VAZIA: PaginaDoArtista = { albuns: [], maisRecente: null, musicas: [], mix: null, foto: null, provada: false, info: INFO_VAZIA };
 /** Em memória, por sessão: não vale uma escrita no Supabase por página aberta. */
 const memoria = new Map<string, Promise<PaginaDoArtista>>();
 
@@ -148,6 +154,7 @@ async function procurar(nome: string, alvo: string, provas: Prova[], escolhido: 
     ),
     mix: mixDoCanal(paginaDoCanal),
     foto: fotoDoCanal(paginaDoCanal),
+    provada: !!escolhido || provas.length > 0,
   };
 }
 
