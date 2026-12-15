@@ -6,7 +6,7 @@
  * Correr: node --experimental-strip-types scripts/test-look-do-pc.ts
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 let falhas = 0;
 function caso(nome: string, fn: () => void): void {
@@ -141,6 +141,26 @@ caso('os ícones com o traço da B (15/12): .026em à volta, pelo font-family em
   assert.match(CASCA, /\[style\*="font-family: ionicons"\],\[style\*="font-family:ionicons"\]\{-webkit-text-stroke:\.026em currentColor\}/);
   // O nome da fonte que o @expo/vector-icons põe no estilo (é o que o seletor procura).
   assert.match(readFileSync('node_modules/@expo/vector-icons/build/Ionicons.js', 'utf8'), /createIconSet\(glyphMap, 'ionicons', font\)/);
+});
+
+console.log('\nsem sombras cortadas nos títulos');
+// 15/12 (o João: "tem uma sombra feia em Wild Ones (feat. Sia), tira isto e tira de
+// qualquer outro sitio"): no RNW o `numberOfLines` é um `overflow: hidden` no texto,
+// e uma sombra de texto fica cortada num retângulo. Nenhum texto com linhas contadas
+// no PC leva sombra (o nome do artista tem-na num invólucro; o do perfil não corta).
+caso('nenhum texto com numberOfLines no PC tem sombra', () => {
+  const pastas = ['src/desktop', 'src/desktop/paginas', 'src/components'];
+  const ficheiros = pastas.flatMap((p) => readdirSync(p).filter((f) => f.endsWith('.web.tsx')).map((f) => `${p}/${f}`));
+  const cortadas: string[] = [];
+  for (const f of ficheiros) {
+    const texto = ler(f);
+    for (const m of texto.matchAll(/<Text\b[^>]*?numberOfLines[^>]*?style=\{\[?\s*(\w+)\.(\w+)/g)) {
+      const estilo = new RegExp(`\\b${m[2]}: \\{[^}]*textShadow`);
+      if (estilo.test(texto)) cortadas.push(`${f}: ${m[1]}.${m[2]}`);
+    }
+  }
+  assert.ok(ficheiros.length > 50, 'leu os ecrãs do PC');
+  assert.deepEqual([...new Set(cortadas)], []);
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

@@ -360,8 +360,9 @@ const estilos = StyleSheet.create({
   capa: { width: LADO_DA_CAPA, height: LADO_DA_CAPA, borderRadius: RAIO.cartao, overflow: 'hidden', flexShrink: 0,
     boxShadow: '0 30px 60px rgba(0,0,0,.55)' } as any,
   etiqueta: { ...TIPO.micro, fontSize: 11, color: 'rgba(233,234,238,.78)' },
-  titulo: { fontFamily: FONT.display, fontWeight: '800', letterSpacing: -1.5, color: COR.texto, marginTop: ESP.md, marginBottom: 6,
-    textShadow: '0 4px 30px rgba(0,0,0,.35)' } as any,
+  // Sem sombra (15/12, o João: "tem uma sombra feia"): com o `numberOfLines` o RNW
+  // corta o texto (`overflow: hidden`), e a sombra de 30 px ficava num retângulo.
+  titulo: { fontFamily: FONT.display, fontWeight: '800', letterSpacing: -1.5, color: COR.texto, marginTop: ESP.md, marginBottom: 6 },
   artista: { fontFamily: FONT.body, fontSize: 18, fontWeight: '500', color: 'rgba(233,234,238,.85)' },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 22 },
   disco: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },

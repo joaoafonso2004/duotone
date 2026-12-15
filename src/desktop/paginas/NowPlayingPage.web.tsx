@@ -53,7 +53,7 @@ const cn = {
   estado: { ...TIPO.micro, color: COR.textoFraco },
   linhaDoTitulo: { flexDirection: 'row', alignItems: 'center', gap: ESP.xl, minWidth: 0 },
   capa: { borderRadius: RAIO.ctrl, overflow: 'hidden', boxShadow: '0 18px 40px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06)' },
-  titulo: { fontFamily: FONT.display, fontWeight: '800', color: COR.texto, flexShrink: 1, minWidth: 0, textShadow: '0 2px 30px rgba(0,0,0,.35)' },
+  titulo: { fontFamily: FONT.display, fontWeight: '800', color: COR.texto, flexShrink: 1, minWidth: 0 },
   meta: { ...TIPO.corpo, color: COR.textoMedio, fontWeight: '600' },
   progresso: { flexDirection: 'row', alignItems: 'center', gap: ESP.md, maxWidth: 560, marginTop: ESP.xs },
   tempo: { ...TIPO.numero, color: COR.textoMedio },
