@@ -227,6 +227,11 @@ assert.equal(dentro.musicas[0].titulo, perigoso.musicas[0]!.titulo, 'e o título
   assert.ok(pagina.includes("if (A.modo === 'pc') tipos.push('video/webm;codecs=vp9', 'video/webm');"), 'o iPhone só grava mp4');
   assert.ok(pagina.includes('if (U && !(quadroVivo && quadroVivo.cobre)) pintar(gl, U, cv.width, cv.height, st);'), 'o fundo da story não se pinta por baixo do fim');
   assert.ok(pagina.includes('  largarOFim();\n  camada.innerHTML'), 'ao sair do fim, o WebGL dele vai-se');
+  // Os Top artists pela ordem deles, as reproduções (15/12): com os minutos, o n.º 2 tinha a barra maior.
+  assert.ok(pagina.includes('const barra = (a) => (a.plays / Math.max(1, arts[0].plays)) * MAX_BARRA;'));
+  assert.ok(pagina.includes("${fmt(a.plays)} ${a.plays === 1 ? 'play' : 'plays'}</div>`;"));
+  assert.ok(!/a\.minutos \/ Math\.max\(1, arts\[0\]\.minutos\)/.test(pagina), 'nada de barras pelos minutos');
+  assert.ok(d.artistas.every((a, i) => i === 0 || d.artistas[i - 1]!.plays >= a.plays), 'os artistas vêm pelas reproduções');
   // Sem um único "YouTube" à vista na página.
   for (const [, codigo] of pagina.matchAll(/`([^`]*)`/g)) assert.ok(!/youtube/i.test(codigo!), 'a página não fala do YouTube');
 }

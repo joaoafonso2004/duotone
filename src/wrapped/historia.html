@@ -749,21 +749,26 @@ function construirPaginas() {
   }
   const arts = A.artistas || [];
   if (arts.length >= 5) {
+    // Pelas reproduções, que é a ordem dos artistas (a mesma das Stats) (15/12, o João: "isto
+    // está errado"). Com os minutos, o n.º 2 podia ter a barra maior do que o n.º 1, e a dele
+    // saía do ecrã: um artista de músicas curtas tem mais reproduções e menos minutos.
+    const barra = (a) => (a.plays / Math.max(1, arts[0].plays)) * MAX_BARRA;
+    const folga = arts[0].plays / Math.max(1, arts[1].plays);
     const quiz = (A.iscas || []).length >= 2;
     const ops = quiz ? [A.iscas[0], arts[0].nome, A.iscas[1]] : [];
     p.push({
       id: 'artistas', S: 5, c1: '#FF5FB0', c2: '#6C8CFF', irid: 0.35, dur: quiz ? 2600 : 7200, quiz,
-      D: arts.slice(0, 5).map((a) => (a.minutos / Math.max(1, arts[0].minutos)) * MAX_BARRA),
+      D: arts.slice(0, 5).map(barra),
       Q: quiz ? 0 : 1,
       html: () => `
         ${lin(0.35, '<div class="k">Your top artists</div>', 0.1)}
         ${arts.slice(0, 5).map((a, i) => {
           const yc = 0.2 - i * 0.092;
           const atraso = 0.25 + (4 - i) * 0.12;
-          const fim = (a.minutos / Math.max(1, arts[0].minutos)) * MAX_BARRA - 0.03 + 0.0165;
+          const fim = barra(a) - 0.03 + 0.0165;
           const escondido = i === 0 && quiz;
           return `<div class="fila ap" style="${at(yc + 0.036)};--d:${atraso}s"><span class="pos">${i + 1}</span><span class="nome ${escondido ? 'oculto' : ''}" ${i === 0 ? 'id="um"' : ''}>${esc(a.nome)}</span></div>
-            <div class="minutos ${escondido ? 'oculto' : ''}" ${i === 0 ? 'id="umMin"' : ''} style="${at(yc)};left:calc(${fim.toFixed(4)} * var(--H) + 10px)">${fmt(a.minutos)} min</div>`;
+            <div class="minutos ${escondido ? 'oculto' : ''}" ${i === 0 ? 'id="umMin"' : ''} style="${at(yc)};left:calc(${fim.toFixed(4)} * var(--H) + 10px)">${fmt(a.plays)} ${a.plays === 1 ? 'play' : 'plays'}</div>`;
         }).join('')}
         ${quiz ? `${lin(-0.255, '<div class="k">Who was your #1?</div>', 1.0)}
         <div class="opcoes tres" style="${at(-0.325)}">
@@ -782,7 +787,8 @@ function construirPaginas() {
             st.Qt = 1; st.PULSE = 1;
             el.querySelector('#um').classList.remove('oculto');
             el.querySelector('#umMin').classList.remove('oculto');
-            el.querySelector('#umF').innerHTML = acertou ? 'You knew it.' : `It was ${esc(arts[0].nome)}, by a mile.`;
+            // "By a mile" só quando é: com metade mais do que o n.º 2.
+            el.querySelector('#umF').innerHTML = acertou ? 'You knew it.' : `It was ${esc(arts[0].nome)}${folga >= 1.5 ? ', by a mile' : ''}.`;
             responder();
           }, 380);
         }));
