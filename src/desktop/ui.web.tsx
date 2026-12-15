@@ -1752,7 +1752,9 @@ export const ui = StyleSheet.create({
   chips: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 3, borderRadius: 16, borderWidth: 1, borderColor: COR.linha, backgroundColor: 'rgba(233,234,238,0.04)' },
   chip: { height: 24, paddingHorizontal: 12, borderRadius: 12, justifyContent: 'center' },
   chipTexto: { fontFamily: FONT.body, fontSize: 12, fontWeight: '600', color: COR.textoMedio },
-  abasEmTexto: { flexDirection: 'row', alignItems: 'stretch', gap: 26, height: 40, marginBottom: ESP.md,
+  // Entram direto no `Page`, por cima do rolo: levam a margem da página, como a `songsToolbar`
+  // (15/12: sem ela, as dos Artists ficavam 48 px à esquerda do título).
+  abasEmTexto: { flexDirection: 'row', alignItems: 'stretch', gap: 26, height: 40, marginBottom: ESP.md, marginHorizontal: ESP.xxxl,
     boxShadow: 'inset 0 -1px 0 rgba(233,234,238,.07)' } as any,
   abaEmTexto: { justifyContent: 'flex-end', paddingBottom: 11 },
   abaEmTextoTexto: { fontFamily: FONT.display, fontSize: 16, fontWeight: '650' as any, color: COR.textoMedio },

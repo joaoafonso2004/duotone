@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 
 let falhas = 0;
 function caso(nome: string, fn: () => void): void {
@@ -161,6 +162,48 @@ caso('nenhum texto com numberOfLines no PC tem sombra', () => {
   }
   assert.ok(ficheiros.length > 50, 'leu os ecrãs do PC');
   assert.deepEqual([...new Set(cortadas)], []);
+});
+
+console.log('\na margem da página');
+// 15/12, o João: os Artists e os Albums "demasiado perto da esquerda". O `Page` não tem margem
+// dos lados: quem a dá é o rolo (`ContentScroll`) e a `songsToolbar`. O que entra direto no
+// `Page` sem ela fica 48 px à esquerda do título (as abas "All · Favourites", a grelha dos
+// Albums, antes a ficha dos Podcasts).
+caso('o que entra direto num Page do PC leva a margem da página', () => {
+  const ts = createRequire(import.meta.url)('typescript');
+  // Com a margem: o rolo, a barra da pesquisa, as abas (`ui.abasEmTexto`) e o aviso dos
+  // favoritos com ela. Os menus e os diálogos flutuam; o vazio do leitor e o Social têm o seu.
+  // Um filho à condição (`{x ? <A /> : null}`, `{x ? null : <A />}`) conta pelo que mostra.
+  const comMargem = [
+    /^<ContentScroll\b/, /^<View style=\{styles\.songsToolbar\}>/, /^<AbasEmTexto\b/,
+    /^<ArtistFavoritesSyncStatus style=\{\{ paddingHorizontal: ESP\.xxxl \}\} \/>/,
+    /^menu\w*\}$/, /^<MenuDeContexto\b/, /^<Empty\b/, /^<SocialHub\b/,
+  ];
+  const semCondicao = (t: string) => t.replace(/^\{(?:[^<{}?]*\? (?:null : )?)?/, '');
+  const pastas = ['src/desktop', 'src/desktop/paginas'];
+  const ficheiros = pastas.flatMap((p) => readdirSync(p).filter((f) => f.endsWith('.web.tsx')).map((f) => `${p}/${f}`));
+  const semMargem: string[] = [];
+  let paginas = 0;
+  for (const f of ficheiros) {
+    const fonte = ts.createSourceFile(f, ler(f), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const visitar = (n: any): void => {
+      if (ts.isJsxElement(n) && n.openingElement.tagName.getText() === 'Page') {
+        paginas++;
+        for (const filho of n.children) {
+          if (ts.isJsxText(filho) || (ts.isJsxExpression(filho) && !filho.expression)) continue;
+          const texto = filho.getText().replace(/\s+/g, ' ');
+          if (!comMargem.some((r) => r.test(semCondicao(texto)))) semMargem.push(`${f}: ${texto.slice(0, 80)}`);
+        }
+      }
+      ts.forEachChild(n, visitar);
+    };
+    visitar(fonte);
+  }
+  assert.ok(paginas > 10, `leu as páginas do PC (${paginas})`);
+  assert.deepEqual(semMargem, []);
+});
+caso('as abas em texto levam a margem da página', () => {
+  assert.ok(/abasEmTexto: \{[^}]*marginHorizontal: ESP\.xxxl/.test(UI), 'ui.abasEmTexto sem marginHorizontal: ESP.xxxl');
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

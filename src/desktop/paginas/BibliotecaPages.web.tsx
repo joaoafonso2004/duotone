@@ -851,7 +851,8 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
   };
   return <Page title="Library" subtitle={data.semLista ? undefined : resumoDosArtistas(artists.length, ordemDaGrelha)}
     fichas={<FichasDaBiblioteca valor="artistas" navigate={navigate} />}>
-    <ArtistFavoritesSyncStatus />
+    {/* Na margem da página, como as abas e a pesquisa (15/12). */}
+    <ArtistFavoritesSyncStatus style={{ paddingHorizontal: ESP.xxxl }} />
     {/* Todos ou só os favoritos em texto, por cima da pesquisa e da ordem (7/12, 3B). */}
     {data.semLista ? null : <AbasEmTexto rotulo="Show artists" valor={vista} opcoes={VISTAS_DOS_ARTISTAS} aoMudar={mudarVista} />}
     <View style={styles.songsToolbar}>
@@ -983,7 +984,9 @@ export function AlbunsGuardadosPage({ navigate, ...props }: { navigate: NavegarF
     {/* Uma ficha da Library (8/12): as fichas fazem de voltar às Playlists. */}
     <Page title="Library" subtitle={FRASES_DOS_ALBUNS.guardados(albuns.length)}
       fichas={<FichasDaBiblioteca valor="albuns" navigate={navigate} />}>
-      {albuns.length ? (
+      {/* No rolo das outras fichas (15/12): direto no Page, a grelha ficava 48 px à esquerda
+          do título, não rolava, e o `grelhaQueEnche` media-a sem a margem. */}
+      <ContentScroll scrollKey="albuns">{albuns.length ? (
         <View style={styles.playlistGrid} onLayout={(e) => { const w = e.nativeEvent.layout.width; setLargura((antes) => (Math.abs(antes - w) > 1 ? w : antes)); }}>
           {albuns.map((a) => (
             <Pressable key={a.id} onPress={() => abrir(a)} onContextMenu={((e: any) => abrirMenuDoDisco(disco(a), e)) as any}
@@ -998,7 +1001,7 @@ export function AlbunsGuardadosPage({ navigate, ...props }: { navigate: NavegarF
             </Pressable>
           ))}
         </View>
-      ) : <Empty icon="disc-outline" title={FRASES_DOS_ALBUNS.vazio} body={FRASES_DOS_ALBUNS.vazioDetalhe} />}
+      ) : <Empty icon="disc-outline" title={FRASES_DOS_ALBUNS.vazio} body={FRASES_DOS_ALBUNS.vazioDetalhe} />}</ContentScroll>
     </Page>
     {dialogo.dialogoDoAlbum}
     {menuDoDisco}
