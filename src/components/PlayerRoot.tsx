@@ -195,6 +195,19 @@ const ESPERA_ANTES_DE_RESPIRAR_MS = 700;
 const ESPACO_DA_MARCA = 2.6;
 
 /**
+ * O −15/+30 de um episódio: a seta redonda (o `refresh` do Ionicons) e o número dentro.
+ *
+ * O círculo do `refresh` não está ao meio do desenho: a seta ocupa o topo, e o centro
+ * do círculo fica 38/512 do lado abaixo do centro da caixa (medido na fonte). O número,
+ * centrado na caixa, ficava 2,5 pt acima do centro do círculo e tocava na ponta da
+ * seta (17/12, feedback com um print: "these icons seem to be out of alignment").
+ * Desce até ao centro do círculo e mais 1 pt: a ponta da seta entra 4,2 pt acima do
+ * centro, e assim ficam 1,5 pt por cima dos algarismos e 1,2 pt nos cantos de baixo.
+ */
+const LADO_DO_SALTO = 34;
+const DESCIDA_DO_NUMERO_DO_SALTO = LADO_DO_SALTO * (38 / 512) + 1;
+
+/**
  * A cor dos símbolos do leitor, lida só por quem a pinta (28/11, A1 da análise do
  * iPhone): o coração, a letra, o temporizador, o download, os pontos, o shuffle,
  * o anel do play e o repeat. Na cor do destaque, ou brancos (16/11). Antes o
@@ -2392,7 +2405,7 @@ export function PlayerRoot() {
               {eEpisodio ? (
               <Toque escala={ESCALA.icone} style={styles.transportButton} onPress={() => saltarNoEpisodio(-SALTO_ATRAS_S)}
                 accessibilityRole="button" accessibilityLabel={`Back ${SALTO_ATRAS_S} seconds`}>
-                <Ionicons name="refresh" size={34} color={colors.text} style={{ transform: [{ scaleX: -1 }] }} />
+                <Ionicons name="refresh" size={LADO_DO_SALTO} color={colors.text} style={{ transform: [{ scaleX: -1 }] }} />
                 <Text style={styles.numeroDoSalto}>{SALTO_ATRAS_S}</Text>
               </Toque>
               ) : (
@@ -2454,7 +2467,7 @@ export function PlayerRoot() {
               {eEpisodio ? (
               <Toque escala={ESCALA.icone} style={styles.transportButton} onPress={() => saltarNoEpisodio(SALTO_A_FRENTE_S)}
                 accessibilityRole="button" accessibilityLabel={`Forward ${SALTO_A_FRENTE_S} seconds`}>
-                <Ionicons name="refresh" size={34} color={colors.text} />
+                <Ionicons name="refresh" size={LADO_DO_SALTO} color={colors.text} />
                 <Text style={styles.numeroDoSalto}>{SALTO_A_FRENTE_S}</Text>
               </Toque>
               ) : (
@@ -3171,8 +3184,12 @@ const styles = StyleSheet.create({
    *
    * A escala visual pode mudar sem reduzir os alvos de toque de 48 pt.
    */
-  // O −15/+30 de um episódio (9/12): o número dentro da seta redonda, a 11 pt.
-  numeroDoSalto: { position: 'absolute', fontSize: 11, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
+  // O −15/+30 de um episódio (9/12): o número dentro da seta redonda, a 11 pt, no centro
+  // do círculo e não da caixa (ver o DESCIDA_DO_NUMERO_DO_SALTO).
+  numeroDoSalto: {
+    position: 'absolute', fontSize: 11, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'],
+    transform: [{ translateY: DESCIDA_DO_NUMERO_DO_SALTO }],
+  },
   velocidadeDoEpisodio: { fontSize: 15, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
   transportButton: {
     width: 48,

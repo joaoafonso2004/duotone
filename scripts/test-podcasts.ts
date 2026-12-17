@@ -370,6 +370,26 @@ caso('no leitor do iPhone, um episódio tem Share e Notes em vez do coração e 
   assert.equal(leitor.match(/\{gosta \? <DuploToqueParaGostar aoGostar=\{aoGostar\} \/> : null\}/g)?.length, 2);
   assert.match(leitor, /const saveCurrentToLibrary = async \(\) => \{[\s\S]{0,420}if \(current\.source === 'podcast'\) return;\n\s+const wasSaved/);
 });
+caso('o número do −15/+30 do iPhone fica no centro do círculo, por baixo da ponta da seta (17/12)', () => {
+  // O círculo do `refresh` está 38/512 abaixo do centro do desenho; centrado na caixa,
+  // o número tocava na seta (o print do feedback de 17/12).
+  const leitor = ler('src/components/PlayerRoot.tsx');
+  assert.match(leitor, /const DESCIDA_DO_NUMERO_DO_SALTO = LADO_DO_SALTO \* \(38 \/ 512\) \+ 1;/);
+  assert.equal(leitor.match(/<Ionicons name="refresh" size=\{LADO_DO_SALTO\}/g)?.length, 2);
+  assert.match(leitor, /numeroDoSalto: \{[^}]*transform: \[\{ translateY: DESCIDA_DO_NUMERO_DO_SALTO \}\]/);
+});
+caso('a página do podcast no iPhone procura nos episódios, como a do PC (17/12)', () => {
+  const pagina = ler('src/screens/PodcastScreen.tsx');
+  assert.match(pagina, /const \{ filtro, setFiltro, termo, setTermo, lista, aFiltrar \} = useListaDeEpisodios\(episodios\);/);
+  assert.match(pagina, /<Input icon="search" placeholder="Search episodes"[^>]*value=\{termo\}\s+onChangeText=\{setTermo\}/);
+  // A procurar, o cabeçalho grande sai com o cartão do último, e o último volta às linhas.
+  assert.match(pagina, /ListHeaderComponent=\{procurando \? cabecalhoDaPesquisa : cabecalho\}/);
+  assert.match(pagina, /aFiltrar \|\| procurando \? lista : lista\.slice\(1\)/);
+  // O Cancel limpa o que se escreveu; a troca desliza; um toque numa linha não fecha só o teclado.
+  assert.match(pagina, /const fecharPesquisa = \(\) => \{[\s\S]{0,120}setTermo\(''\);[\s\S]{0,140}setProcurando\(false\);/);
+  assert.match(pagina, /useSemSalto\(procurando \? 'pesquisa' :/);
+  assert.match(pagina, /keyboardShouldPersistTaps="handled"/);
+});
 caso('enviar um episódio: diz EPISODE e não oferece ouvir junto, que na Jam não dá (14/12)', () => {
   for (const f of ['src/components/ShareFriendSheet.tsx', 'src/components/ShareFriendSheet.web.tsx']) {
     assert.match(ler(f), /\{item\?\.source === 'podcast' \? '(EPISODE|Episode)' : '(SONG|Song)'\}/, f);

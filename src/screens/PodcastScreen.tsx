@@ -3,13 +3,15 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, FlatList, Keyboard, KeyboardAvoidingView, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '../components/EmptyState';
 import { Ficha } from '../components/FichasDaHome';
+import { Input } from '../components/Input';
 import { LinhaDoEpisodio } from '../components/LinhaDoEpisodio';
 import { useVoltarDaPagina } from '../components/PaginaDoQuadrado';
 import { PlayDeMetal } from '../components/PlayDeMetal';
+import { useSemSalto } from '../components/Revelar';
 import { SkeletonDeFaixas } from '../components/Skeleton';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
 import { UltimoEpisodio } from '../components/UltimoEpisodio';
@@ -46,9 +48,18 @@ export function PodcastScreen({ route }: Props) {
   const cabeca = useMemo(() => ({ id: p.id, titulo: nome, capa: p.capa ?? null }), [p.id, nome, p.capa]);
   const cor = useCorDoAmbiente(p.capa ?? null);
   const lado = Math.min(170, Math.round(width * 0.385));
-  const { filtro, setFiltro, lista, aFiltrar } = useListaDeEpisodios(episodios);
-  // O último já está no cartão de cima: só volta às linhas com um filtro.
-  const linhas = useMemo(() => (aFiltrar ? lista : lista.slice(1)), [lista, aFiltrar]);
+  const { filtro, setFiltro, termo, setTermo, lista, aFiltrar } = useListaDeEpisodios(episodios);
+  /**
+   * A pesquisa dos episódios (17/12, feedback: "I would like to search for a podcast
+   * episode when I'm in the podcast profile"), a do PC (título e notas). A lupa de cima
+   * abre-a como a da playlist: a caixa fica presa em cima, o cabeçalho grande sai, e a
+   * lista são os episódios todos (o último incluído) com os filtros. O Cancel limpa e volta.
+   */
+  const [procurando, setProcurando] = useState(false);
+  useSemSalto(procurando ? 'pesquisa' : episodios?.length ? 'pagina' : 'vazia');
+  const listaRef = useRef<FlatList<Episodio>>(null);
+  // O último já está no cartão de cima: só volta às linhas com um filtro ou a procurar.
+  const linhas = useMemo(() => (aFiltrar || procurando ? lista : lista.slice(1)), [lista, aFiltrar, procurando]);
   const [comMenu, setComMenu] = useState<Episodio | null>(null);
   const abrirMenu = useCallback((e: Episodio) => setComMenu(e), []);
   const faixaDoMenu = useMemo(() => (comMenu ? faixaDoEpisodio(comMenu, cabeca) : null), [comMenu, cabeca]);
@@ -67,6 +78,19 @@ export function PodcastScreen({ route }: Props) {
     hapticSelection();
     void tocarEpisodio(episodios[0], cabeca);
   };
+  // Os dois voltam ao topo: a página e a pesquisa têm cabeçalhos de alturas diferentes.
+  const abrirPesquisa = () => {
+    hapticSelection();
+    listaRef.current?.scrollToOffset({ offset: 0, animated: false });
+    setProcurando(true);
+  };
+  const fecharPesquisa = () => {
+    hapticSelection();
+    Keyboard.dismiss();
+    setTermo('');
+    listaRef.current?.scrollToOffset({ offset: 0, animated: false });
+    setProcurando(false);
+  };
 
   // A barra de cima, como a do álbum: aparece quando o título grande passa por baixo dela.
   const alturaDaBarra = insets.top + 52;
@@ -80,6 +104,11 @@ export function PodcastScreen({ route }: Props) {
     ? rolagem.interpolate({ inputRange: [fimDoTitulo - alturaDaBarra - 24, fimDoTitulo - alturaDaBarra], outputRange: [0, 1], extrapolate: 'clamp' })
     : 0;
 
+  const fichas = (
+    <View style={s.fichas} accessibilityRole="tablist">
+      {FILTROS_DOS_EPISODIOS.map((f) => <Ficha key={f.id} rotulo={f.rotulo} on={filtro === f.id} aoTocar={() => setFiltro(f.id)} />)}
+    </View>
+  );
   const cabecalho = (
     <View style={[s.topo, { paddingTop: insets.top + 60 }]}>
       <View style={[s.capa, { width: lado, height: lado }]}>
@@ -109,22 +138,27 @@ export function PodcastScreen({ route }: Props) {
         <View style={s.ultimo}>
           <UltimoEpisodio episodio={episodios[0]} podcast={cabeca} novo={eNovo(episodios[0])} cor={theme.color} aoMenu={abrirMenu} />
         </View>
-        <View style={s.fichas} accessibilityRole="tablist">
-          {FILTROS_DOS_EPISODIOS.map((f) => <Ficha key={f.id} rotulo={f.rotulo} on={filtro === f.id} aoTocar={() => setFiltro(f.id)} />)}
-        </View>
+        {fichas}
       </> : null}
     </View>
   );
+  // A procurar, por cima das linhas só ficam os filtros; a caixa está presa em cima.
+  const cabecalhoDaPesquisa = (
+    <View style={[s.topoDaPesquisa, { paddingTop: insets.top + ALTURA_DA_PESQUISA }]}>{fichas}</View>
+  );
 
   return (
-    <View style={s.pagina}>
+    <KeyboardAvoidingView style={s.pagina} behavior="padding">
       {cor ? <LinearGradient colors={[cor, colors.bg]} locations={[0, 0.55]} style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} pointerEvents="none" /> : null}
       <Animated.FlatList<Episodio>
+        ref={listaRef}
         data={linhas}
         keyExtractor={(e) => e.id}
-        ListHeaderComponent={cabecalho}
+        ListHeaderComponent={procurando ? cabecalhoDaPesquisa : cabecalho}
         onScroll={aoRolar}
         scrollEventThrottle={16}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         initialNumToRender={8}
         ListEmptyComponent={aCarregar ? <SkeletonDeFaixas linhas={6} />
           : falhou ? <EmptyState icon="alert-circle-outline" title="Podcast unavailable" subtitle={falhou} acoes={[{ rotulo: 'Try again', aoTocar: tentar }]} />
@@ -133,21 +167,47 @@ export function PodcastScreen({ route }: Props) {
         contentContainerStyle={{ paddingBottom: insets.bottom + 140 }}
         renderItem={({ item }) => <LinhaDoEpisodio episodio={item} podcast={cabeca} novo={eNovo(item)} cor={theme.color} aoMenu={abrirMenu} />}
       />
-      <Animated.View pointerEvents="none" style={[s.barra, { height: alturaDaBarra, opacity: barraAparece }]}>
-        <View style={[s.fundoDaBarra, { height: alturaDoEcra }]}>
-          {cor ? <LinearGradient colors={[cor, colors.bg]} locations={[0, 0.55]} style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} /> : null}
+      {procurando ? (
+        <View style={[s.barra, { height: insets.top + ALTURA_DA_PESQUISA }]}>
+          <View style={[s.fundoDaBarra, { height: alturaDoEcra }]} pointerEvents="none">
+            {cor ? <LinearGradient colors={[cor, colors.bg]} locations={[0, 0.55]} style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} /> : null}
+          </View>
+          <View style={[s.linhaDaPesquisa, { top: insets.top + 8 }]}>
+            <Input icon="search" placeholder="Search episodes" accessibilityLabel="Search episodes" value={termo}
+              onChangeText={setTermo} onClear={() => setTermo('')} autoFocus autoCorrect={false} returnKeyType="search"
+              onSubmitEditing={() => Keyboard.dismiss()} containerStyle={s.caixaDaPesquisa} />
+            <Pressable onPress={fecharPesquisa} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel search">
+              <Text style={[type.body, { color: theme.color }]}>Cancel</Text>
+            </Pressable>
+          </View>
+          <View style={s.fioDaBarra} />
         </View>
-        <Text numberOfLines={1} style={[s.tituloDaBarra, { top: insets.top + 8 }]}>{nome}</Text>
-        <View style={s.fioDaBarra} />
-      </Animated.View>
-      <Pressable onPress={voltar} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"
-        style={[s.voltar, { top: insets.top + 8 }]}>
-        <Ionicons name="chevron-back" size={22} color={colors.text} />
-      </Pressable>
+      ) : <>
+        <Animated.View pointerEvents="none" style={[s.barra, { height: alturaDaBarra, opacity: barraAparece }]}>
+          <View style={[s.fundoDaBarra, { height: alturaDoEcra }]}>
+            {cor ? <LinearGradient colors={[cor, colors.bg]} locations={[0, 0.55]} style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} /> : null}
+          </View>
+          <Text numberOfLines={1} style={[s.tituloDaBarra, { top: insets.top + 8 }]}>{nome}</Text>
+          <View style={s.fioDaBarra} />
+        </Animated.View>
+        <Pressable onPress={voltar} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"
+          style={[s.botaoDeCima, s.voltar, { top: insets.top + 8 }]}>
+          <Ionicons name="chevron-back" size={22} color={colors.text} />
+        </Pressable>
+        {episodios?.length ? (
+          <Pressable onPress={abrirPesquisa} hitSlop={12} accessibilityRole="button" accessibilityLabel="Search episodes"
+            style={[s.botaoDeCima, s.procurar, { top: insets.top + 8 }]}>
+            <Ionicons name="search" size={19} color={colors.text} />
+          </Pressable>
+        ) : null}
+      </>}
       <TrackActionsSheet visible={!!comMenu} track={faixaDoMenu} origem={{ tipo: 'podcast', nome, id: p.id }} onClose={() => setComMenu(null)} />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
+
+/** A faixa da pesquisa presa em cima: a caixa (46 pt) com 8 pt por cima e por baixo. */
+const ALTURA_DA_PESQUISA = 62;
 
 const s = StyleSheet.create({
   pagina: { flex: 1, backgroundColor: colors.bg },
@@ -169,5 +229,10 @@ const s = StyleSheet.create({
   fundoDaBarra: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.bg },
   tituloDaBarra: { ...type.body, position: 'absolute', left: 64, right: 64, height: 36, lineHeight: 36, textAlign: 'center', fontWeight: '700' },
   fioDaBarra: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.08)' },
-  voltar: { position: 'absolute', left: spacing.lg, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
+  botaoDeCima: { position: 'absolute', width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
+  voltar: { left: spacing.lg },
+  procurar: { right: spacing.lg },
+  topoDaPesquisa: { paddingHorizontal: spacing.xl, paddingBottom: spacing.md },
+  linhaDaPesquisa: { position: 'absolute', left: spacing.lg, right: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  caixaDaPesquisa: { flex: 1 },
 });
