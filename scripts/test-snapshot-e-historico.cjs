@@ -95,6 +95,16 @@ async function main(){
   await counts.synchronizePlayCounts();failCheckpoint=false;await counts.synchronizePlayCounts();
   assert.equal((await counts.getMostPlayed())[0].count,70,'falha de persistência não adianta cursor e não perde alterações');
   await counts.clearPlayCounts();assert.equal((await counts.getMostPlayed(2000)).length,0,'clear é propagado por tombstones');
+  // 17/12, o PC: o localStorage cheio (10 MiB) e outra conta na lastUser. A troca só se marcava
+  // depois de uma leitura que gravasse, e cada música contada puxava o histórico inteiro de novo.
+  disk.set('playCounts:lastUser:v2','other');disk.delete('playCounts:snapshot:v1:one');const gravar=storage.setItem;
+  storage.setItem=async(k,v)=>{if(k.startsWith('playCounts:snapshot:')||k==='playCounts:v1')throw Error('QuotaExceededError');return gravar(k,v);};
+  load=runtime();counts=load('src/lib/playCounts.ts');const lidas=historyReads,paginas=Math.ceil(historyChanges.size/500);
+  for(let n=0;n<3;n++)await counts.incrementPlayCount(t);
+  assert.equal(historyReads-lidas,paginas,'com o disco cheio, a troca de conta lê o histórico uma vez, e não a cada música');
+  assert.equal(disk.get('playCounts:lastUser:v2'),'one','a troca fica marcada');
+  assert.equal((await counts.contagensNoAparelho()).find(x=>x.sourceId==='current')?.count,3,'e as contagens do aparelho não voltam a zero a cada música');
+  storage.setItem=gravar;await counts.enviarContagensPendentes();
   const names=load('src/lib/artistName.ts'),tracks=Array.from({length:1205},(_,n)=>({source:'spotify',title:'Track',artist:'Artist '+n}));
   const expected=names.aprenderVocabulario(tracks);let yields=0;
   await names.aprenderComABibliotecaEmBlocos(tracks,async()=>{yields++;});

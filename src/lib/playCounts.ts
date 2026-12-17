@@ -22,6 +22,8 @@ const SEQUENCE_PREFIX = 'playCounts:sequence:v3:';
 const SNAPSHOT_PREFIX = 'playCounts:snapshot:v1:';
 let memoryMap: PlayCounts | null = null;
 let remoteSnapshot: { uid: string; revision: number; map: PlayCounts } | null = null;
+/** O `remoteSnapshot` da memória ainda não chegou ao disco. */
+let snapshotPorGravar = false;
 let changesAvailable = true;
 
 export interface PlayCountEntry {
@@ -56,10 +58,17 @@ async function readMap(storageKey = KEY): Promise<PlayCounts> {
   }
 }
 
+/**
+ * As contagens do aparelho: a memória primeiro, o disco depois. No PC o
+ * `localStorage` tem um teto de 10 MiB, e a 17/12 estava cheio: a escrita
+ * rebentava, e o incremento perdia-se antes de entrar na fila do servidor.
+ * Agora o disco é melhor esforço, e a sessão continua com o que está na memória.
+ */
 async function writeMap(value: PlayCounts, storageKey = KEY): Promise<void> {
   const raw = medirTrabalho('history.serialize', () => JSON.stringify(value));
-  await medirEspera('history.persist', () => AsyncStorage.setItem(storageKey, raw));
-  if (storageKey === KEY) memoryMap = value;
+  if (storageKey !== KEY) { await medirEspera('history.persist', () => AsyncStorage.setItem(storageKey, raw)); return; }
+  memoryMap = value;
+  try { await medirEspera('history.persist', () => AsyncStorage.setItem(storageKey, raw)); } catch { /* fica na memória */ }
 }
 
 function rowToEntry(row: any): PlayCountEntry {
@@ -151,11 +160,18 @@ async function pullRemote(uid: string): Promise<PlayCounts | null> {
       }
       if (changesAvailable) {
         if (await userId() !== uid) return null;
-        if (changed || remoteSnapshot.revision !== revision) {
+        if (changed || snapshotPorGravar || remoteSnapshot.revision !== revision) {
           const snapshot = { revision, map };
           // Cursor e dados persistem juntos: uma escrita interrompida nunca
           // guarda um cursor adiantado em relação às contagens guardadas.
-          await AsyncStorage.setItem(SNAPSHOT_PREFIX + uid, medirTrabalho('history.snapshot.serialize', () => JSON.stringify(snapshot)));
+          // Uma escrita que falha (o disco cheio do PC, 17/12) não deita fora
+          // a leitura: o cursor fica na memória, e a próxima volta a gravar.
+          // Antes devolvia null, e cada leitura voltava a puxar o histórico
+          // inteiro desde a revisão 0 (8 páginas a cada música).
+          try {
+            await AsyncStorage.setItem(SNAPSHOT_PREFIX + uid, medirTrabalho('history.snapshot.serialize', () => JSON.stringify(snapshot)));
+            snapshotPorGravar = false;
+          } catch { snapshotPorGravar = true; }
         }
         remoteSnapshot = { uid, revision, map };
         return map;
@@ -220,6 +236,12 @@ function serialized<T>(operation: () => Promise<T>): Promise<T> {
 const INTERVALO_DE_LEITURA_MS = 60_000;
 const INTERVALO_LEGACY_MS = 30 * 60_000;
 let ultimaLeitura: { uid: string; em: number } | null = null;
+/**
+ * Uma conta que entrou neste aparelho e cujo histórico ainda não se leu. Os
+ * incrementos tentam de novo, mas depois de uma falha só ao fim disto.
+ */
+let trocaPorLer: { uid: string; falhouEm: number } | null = null;
+const ESPERA_DEPOIS_DE_FALHAR_MS = 10 * 60_000;
 
 async function syncUnsafe(forcarLeitura = false, semLeitura = false): Promise<PlayCounts> {
   let local = await readMap();
@@ -233,7 +255,16 @@ async function syncUnsafe(forcarLeitura = false, semLeitura = false): Promise<Pl
     AsyncStorage.getItem(LAST_USER_KEY),
   ]);
   const mudouConta = !!lastUser && lastUser !== uid;
-  if (mudouConta) { local = {}; await writeMap(local); ultimaLeitura = null; }
+  if (mudouConta) {
+    local = {}; await writeMap(local); ultimaLeitura = null;
+    // A troca marca-se logo (17/12). Só se marcava depois de uma leitura que
+    // gravasse, e no PC de disco cheio nenhuma gravava: a cada música contada
+    // a conta "mudava" outra vez, as contagens do aparelho iam a zero e o
+    // histórico inteiro vinha de novo (8 pedidos a cada ~3 min). A leitura
+    // que falte fica para o `trocaPorLer`.
+    try { await AsyncStorage.setItem(LAST_USER_KEY, uid); } catch { /* o trocaPorLer chega */ }
+    trocaPorLer = { uid, falhouEm: 0 };
+  }
 
   if (migrated !== '1') {
     // Importa o histórico pré-sincronização deste dispositivo uma única vez.
@@ -261,9 +292,13 @@ async function syncUnsafe(forcarLeitura = false, semLeitura = false): Promise<Pl
   // intervalo. Quem mostra as contagens (os ecrãs, `syncedEntries`) é que relê.
   if (semLeitura) return local;
   if (!forcarLeitura && ultimaLeitura?.uid === uid && Date.now() - ultimaLeitura.em < (changesAvailable ? INTERVALO_DE_LEITURA_MS : INTERVALO_LEGACY_MS)) return local;
+  const porLer = trocaPorLer?.uid === uid ? trocaPorLer : null;
+  if (!forcarLeitura && porLer && Date.now() - porLer.falhouEm < ESPERA_DEPOIS_DE_FALHAR_MS) return local;
   const remote = await pullRemote(uid);
-  if (!remote) return local;
-  await Promise.all([writeMap(remote), AsyncStorage.setItem(LAST_USER_KEY, uid)]);
+  if (!remote) { if (porLer) porLer.falhouEm = Date.now(); return local; }
+  if (porLer) trocaPorLer = null;
+  await writeMap(remote);
+  try { await AsyncStorage.setItem(LAST_USER_KEY, uid); } catch { /* fica a da troca */ }
   ultimaLeitura = { uid, em: Date.now() };
   return remote;
 }
@@ -276,7 +311,7 @@ export async function incrementPlayCount(track: Track): Promise<void> {
   await serialized(async () => {
     const uid = await userId();
     const lastUser = await AsyncStorage.getItem(LAST_USER_KEY);
-    if (uid && lastUser && lastUser !== uid) await syncUnsafe();
+    if (uid && ((lastUser && lastUser !== uid) || trocaPorLer?.uid === uid)) await syncUnsafe();
 
     const now = Date.now();
     const local = await readMap();
