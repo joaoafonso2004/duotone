@@ -17,7 +17,7 @@
  * erro do `<audio>` sem renovação possível) passa ESSA faixa ao IFrame.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { aquecerResolvedor, criarRenovacao, definirFetchDoYouTube, definirSondaDaCascata, resolveYouTubeStream } from '../api/ytstream';
+import { aquecerResolvedor, criarRenovacao, definirAdocaoDaIdentidade, definirFetchDoYouTube, definirSondaDaCascata, resolveYouTubeStream } from '../api/ytstream';
 import { YouTubePlayerView } from '../components/YouTubePlayerView';
 import { corteAoTocar, usePlayer } from '../state/player';
 import { FADE_DA_PAUSA_MS, FADE_DO_PLAY_MS } from '../lib/fadeDeEntrada';
@@ -73,6 +73,9 @@ function ligarOFetch(): void {
   // Sem a sonda de 2 bytes: um URL morto avisa-o a casca (`onAudioRecusado`), e
   // arranja-se outro. O `<audio>` sozinho não dava erro nenhum (14/12).
   definirSondaDaCascata(false);
+  // A identidade nova que uma renovação provou fica a ser a da app (17/12): as
+  // músicas seguintes deixam de levar o 403 da que ficou marcada.
+  definirAdocaoDaIdentidade(true);
   definirFetchDoYouTube(async (url, init) => {
     const p = ponte();
     const u = String(url);
@@ -441,7 +444,8 @@ async function caminhoDaFaixa(id: string, t0: number | null, fonte: Track['sourc
     if (t0 != null && marca?.id === id) marca.origem = 'cache';
     return caminho;
   }
-  const s = await resolveYouTubeStream(id, 'high', false, 'opus');
+  // Uma preparada que ficou sem URL resolve de novo: a memória ainda tinha o recusado.
+  const s = await resolveYouTubeStream(id, 'high', semUrlBom.delete(id), 'opus');
   if (t0 != null && marca?.id === id) { marca.origem = 'rede'; marca.resolvido = Math.round(performance.now() - t0); }
   if (s.isHls || !s.contentLength) throw new Error('sem ficheiro de áudio (HLS)');
   const mime = s.formato === 'opus' ? 'audio/webm; codecs="opus"' : 'audio/mp4; codecs="mp4a.40.2"';
@@ -451,6 +455,13 @@ async function caminhoDaFaixa(id: string, t0: number | null, fonte: Track['sourc
 
 /** O que se registou na casca por faixa: a renovação volta a registar o MESMO ficheiro com outro URL. */
 const registados = new Map<string, { tamanho: number; mime: string; formato: 'opus' | 'aac' }>();
+/**
+ * As preparadas que a casca recusou e as renovações não salvaram (17/12). Quando
+ * chegava a vez delas, o resolvedor dava o MESMO URL da memória (resolver 8 ms) e
+ * a conta das renovações vinha gasta da preparação: o 1.º 403 passava-as logo ao
+ * IFrame. Agora resolvem de novo, com as renovações todas.
+ */
+const semUrlBom = new Set<string>();
 /** Quantas renovações uma faixa tem direito por vez que toca (a 1.ª com identidade nova, a 2.ª a resolver de novo). */
 const RENOVACOES_POR_FAIXA = 2;
 /** As contas de uma faixa: as renovações, a que está a decorrer, e as recargas sem URL novo. */
@@ -1072,6 +1083,9 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
         const prep = preparada();
         if (!prep) return;
         prep.falhou = true; prep.pronta = false;
+        // Quando for a vez dela: URL acabado de resolver e as renovações por gastar.
+        semUrlBom.add(id);
+        contasRef.current.delete(id);
         if (passagemRef.current) abortarPassagem(false);
         largarVoz(g, emEspera(g));
       });
@@ -1255,6 +1269,8 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       // A preparada falhou: esquece-se, e quando chegar a vez dela vai pelo caminho de sempre.
       const prep = seguinteRef.current;
       if (prep) { prep.falhou = true; prep.pronta = false; }
+      // O erro pode ser o URL que a casca deixou de servir: a vez dela começa do zero.
+      if (prep && v.id === prep.sourceId) { semUrlBom.add(prep.sourceId); contasRef.current.delete(prep.sourceId); }
       if (passagemRef.current) abortarPassagem(false);
       registarNaCasca(`motor: ${v.id ?? '?'} sem crossfade, a preparada deu erro ${v.audio.error?.code ?? 0}`);
       largarVoz(g, v);

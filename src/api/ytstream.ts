@@ -103,6 +103,19 @@ export function definirFetchDoYouTube(f: FetchDoYouTube | null): void {
  * a sondar.
  */
 let sondarNaCascata = true;
+/**
+ * A identidade nova de uma renovação que funcionou passa a ser a da app (17/12,
+ * só no PC: o motor liga-o). Os relatos de 17/12: a identidade guardada a 16/12
+ * às 16:03 levava 403 no 2.º bocado (byte 262 144) de quase todas as músicas, e
+ * a renovação com identidade nova resolvia-o, uma música de cada vez, durante
+ * as 24 h do prazo. Às vezes nem as duas renovações chegavam, e a música
+ * recomeçava pelo IFrame (o "music lagged"). No iPhone fica desligado: lá o PO
+ * Token é cunhado para a identidade, e trocá-la obrigava a cunhar outro.
+ */
+let adotarIdentidadeQueRenova = false;
+export function definirAdocaoDaIdentidade(ligada: boolean): void {
+  adotarIdentidadeQueRenova = ligada;
+}
 export function definirSondaDaCascata(ligada: boolean): void {
   sondarNaCascata = ligada;
 }
@@ -466,6 +479,19 @@ async function getVisitorData(): Promise<string | null> {
   }
 }
 
+/**
+ * Uma identidade que acabou de dar um URL bom passa a ser a da app, com o prazo
+ * de 24 h a contar de agora (ver `definirAdocaoDaIdentidade`). Os URLs da
+ * memória vieram da de antes e levavam o mesmo 403: saem, e a música seguinte
+ * resolve já com esta.
+ */
+function adotarIdentidade(identidade: string): void {
+  if (visitorDataCache === identidade) return;
+  visitorDataCache = identidade;
+  clearStreamMemo();
+  AsyncStorage.setItem(VD_KEY, JSON.stringify({ value: identidade, expiresAt: Date.now() + VD_TTL_MS })).catch(() => {});
+}
+
 /** Um `visitorData` acabado de pedir, sem cache nenhuma. */
 async function pedirVisitorData(): Promise<string | null> {
   const res = await fetchDoYouTube(`${VISITOR_ENDPOINT}?key=${WEB_KEY}&prettyPrint=false`, {
@@ -524,7 +550,10 @@ export function criarRenovacao(
         const stream = streamFromPlayerResponse(data, quality, formato);
         if (!stream.isHls && (stream.formato ?? 'aac') === formato) {
           const status = await probeMediaUrl(stream.url);
-          if (status === 200 || status === 206) return stream.url;
+          if (status === 200 || status === 206) {
+            if (adotarIdentidadeQueRenova && identidade) adotarIdentidade(identidade);
+            return stream.url;
+          }
         }
       } catch {
         // Segue para a renovação de sempre.

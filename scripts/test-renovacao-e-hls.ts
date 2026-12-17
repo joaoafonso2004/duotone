@@ -10,7 +10,7 @@
  * O YouTube é um `fetch` falso: regista cada pedido e responde conforme o
  * cliente e o URL. Corre com o `registar-duplos.mjs` (AsyncStorage em memória).
  */
-import { criarRenovacao, resolveYouTubeHls, resolveYouTubeStream } from '../src/api/ytstream.ts';
+import { criarRenovacao, definirAdocaoDaIdentidade, resolveYouTubeHls, resolveYouTubeStream } from '../src/api/ytstream.ts';
 import { recuperacao } from '../src/lib/playbackDiagnostics.ts';
 
 let bad = 0;
@@ -130,6 +130,26 @@ console.log('\nrenovação depois de um 403');
   check('se a identidade nova falhar, faz a renovação de sempre na mesma vez',
     !!url && clientes[0] === 'VISIONOS' && clientes.length > 1, clientes.join(' > '));
   clientesRecusados = new Set();
+}
+
+console.log('\nno PC, a identidade que renovou fica a ser a da app (17/12)');
+{
+  // Os relatos de 17/12: a identidade guardada levava 403 em quase todas as
+  // músicas, e só a da renovação passava, uma música de cada vez.
+  definirAdocaoDaIdentidade(true);
+  await resolveYouTubeStream('jkl', 'high');
+  const deAntes = pedidos.filter((p) => p.url === 'player').at(-1)?.visitorData;
+  pedidos.length = 0;
+  await criarRenovacao('jkl', 'high')();
+  const daRenovacao = pedidos.filter((p) => p.url === 'player')[0]?.visitorData;
+  pedidos.length = 0;
+  await resolveYouTubeStream('jkl', 'high');
+  const depois = pedidos.filter((p) => p.url === 'player');
+  check('o URL da memória (da identidade de antes) sai', depois.length >= 1, `${depois.length} pedidos ao /player`);
+  check('e a música resolve já com a identidade que renovou',
+    !!daRenovacao && daRenovacao !== deAntes && depois[0]?.visitorData === daRenovacao, `${deAntes} -> ${daRenovacao}, usou ${depois[0]?.visitorData}`);
+  check('sem pedir outra identidade ao YouTube', !pedidos.some((p) => p.url === 'visitor_id'));
+  definirAdocaoDaIdentidade(false);
 }
 
 console.log('\nHLS de recurso');

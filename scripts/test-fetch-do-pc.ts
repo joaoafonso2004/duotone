@@ -108,6 +108,23 @@ await caso('o motor só liga numa casca com registarAudio, e o duotone:motor = i
   assert.match(MOTOR, /\} catch \{ \/\* sem armazenamento: fica ligado \*\/ \}/, 'sem localStorage fica ligado');
 });
 
+// Os relatos de 17/12 ("music lagged"): a identidade guardada levava 403 no 2.º
+// bocado, e uma preparada recusada chegava à vez dela com o mesmo URL da memória
+// e as renovações gastas, e ia logo ao IFrame.
+await caso('no PC, a identidade que uma renovação provou passa a ser a da app', () => {
+  const ligar = MOTOR.slice(MOTOR.indexOf('function ligarOFetch'), MOTOR.indexOf('definirFetchDoYouTube(async'));
+  assert.match(ligar, /definirAdocaoDaIdentidade\(true\)/);
+});
+
+await caso('uma preparada recusada resolve de novo na vez dela, com as renovações todas', () => {
+  assert.match(MOTOR, /resolveYouTubeStream\(id, 'high', semUrlBom\.delete\(id\), 'opus'\)/, 'o caminho da faixa força a resolução');
+  const naRecusa = MOTOR.indexOf('prep.falhou = true; prep.pronta = false;\n');
+  const recusada = MOTOR.slice(naRecusa, MOTOR.indexOf('largarVoz(g, emEspera(g));', naRecusa));
+  assert.match(recusada, /semUrlBom\.add\(id\);\s*contasRef\.current\.delete\(id\);/, 'na recusa sem URL novo');
+  const comErro = MOTOR.slice(MOTOR.indexOf('const aoErro'), MOTOR.indexOf('sem crossfade, a preparada deu erro'));
+  assert.match(comErro, /semUrlBom\.add\(prep\.sourceId\); contasRef\.current\.delete\(prep\.sourceId\);/, 'e no erro do <audio> dela');
+});
+
 if (falhas) {
   console.log(`\n${falhas} falha(s)`);
   process.exit(1);
