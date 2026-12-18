@@ -69,6 +69,15 @@ caso('o coração enche de baixo para cima e abre um anel (o Encolher e as Faís
   assert.match(CORACAO, /\.ca-por \.ca-ponto\{animation:ca-faisca/);
   assert.match(CORACAO, /\.ca \.ca-anel,?[^{]*\{animation:none !important\}|\.ca \.ca-ponto,\.ca \.ca-anel\{animation:none !important\}/, 'e com menos movimento fica sem o anel');
 });
+caso('a música muda sem toque: o coração mostra a dela, e não o fim do último toque (18/12)', () => {
+  // O `both` das animações segura o fim delas por cima do `style`; a classe tem de sair.
+  assert.match(CORACAO, /\.ca-por \.ca-cheio\{animation:ca-enche \$\{DURACAO\.aparece\}ms var\(--dt-curva\) both\}/);
+  assert.match(CORACAO, /const mudou = guardada !== guardadaVista\.current;/);
+  assert.match(CORACAO, /if \(tocou\) setAnimacao\(\(a\) => \(\{ tipo: animacaoPara\(guardada\), n: \(a\?\.n \?\? 0\) \+ 1 \}\)\);\n(?:\s*\/\/[^\n]*\n)*\s*else if \(mudou\) setAnimacao\(null\);/);
+  // A chave e a classe vêm da animação: sem ela, um span novo e sem `ca-por`/`ca-tirar`.
+  assert.match(CORACAO, /key=\{animacao\?\.n \?\? 0\}/);
+  assert.match(CORACAO, /className=\{`ca\$\{animacao \? ` ca-\$\{animacao\.tipo\}` : ''\}`\}/);
+});
 
 console.log('\nos ícones animados na barra');
 caso('o shuffle desenha as setas, e leva a estrela dourada do inteligente que já tinha', () => {

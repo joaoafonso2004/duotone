@@ -63,13 +63,23 @@ function garantirEstilo(doc: Document): void {
 export function CoracaoAnimado({ guardada, pulso, tamanho, cor, corCheio }: Props) {
   const raiz = useRef<HTMLSpanElement>(null);
   const pulsoVisto = useRef(pulso);
+  const guardadaVista = useRef(guardada);
   const [animacao, setAnimacao] = useState<{ tipo: AnimacaoDoCoracao; n: number } | null>(null);
 
   useEffect(() => { if (raiz.current) garantirEstilo(raiz.current.ownerDocument); }, []);
   useEffect(() => {
-    if (pulso === pulsoVisto.current) return;
+    const tocou = pulso !== pulsoVisto.current;
+    const mudou = guardada !== guardadaVista.current;
     pulsoVisto.current = pulso;
-    setAnimacao((a) => ({ tipo: animacaoPara(guardada), n: (a?.n ?? 0) + 1 }));
+    guardadaVista.current = guardada;
+    if (tocou) setAnimacao((a) => ({ tipo: animacaoPara(guardada), n: (a?.n ?? 0) + 1 }));
+    // Mudou sem toque (outra música, ou a guarda falhou): a animação do último
+    // toque sai, como no iPhone. Ficava a classe, e o `both` segurava o fim dela
+    // por cima do `style` (uma animação CSS ganha ao inline): depois de um like,
+    // a música seguinte, por guardar, mostrava o coração cheio (18/12, um relato
+    // do Windows com print: cheio na barra e no Now Playing, e o menu a dizer
+    // "Add to Liked Songs").
+    else if (mudou) setAnimacao(null);
   }, [pulso, guardada]);
 
   const alcance = alcanceDasFaiscas(tamanho);

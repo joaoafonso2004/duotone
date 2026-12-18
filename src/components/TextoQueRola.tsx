@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle } from 'react-native';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { bocadosDoTexto, duracaoDoRolar, ROLAR } from '../lib/textoQueRola';
 import { pedirFluidez } from '../state/fluidez';
@@ -26,8 +26,17 @@ export function TextoQueRola({ texto, style, atrasoMs = 0, rolarAoMontar = true 
   rolarAoMontar?: boolean;
 }) {
   const reduzido = useReducedMotion();
+  // O tamanho do texto do iPhone (Ajustes › Ecrã › Tamanho do texto) aumenta a letra
+  // e a altura de cada `Text`, e a coluna andava no passo sem ele: cada algarismo
+  // ficava desalinhado do resto, tanto mais quanto maior o algarismo (18/12, feedback:
+  // as horas da A tua escuta e a contagem de uma playlist). Os `Text` daqui não escalam
+  // sozinhos (`allowFontScaling={false}`): a escala aplica-se aqui, e a linha é um número
+  // inteiro de pontos, a mesma no passo da coluna e na altura de cada algarismo.
+  const { fontScale } = useWindowDimensions();
+  const escala = fontScale > 0 ? fontScale : 1;
   const plano = StyleSheet.flatten(style) ?? {};
-  const linha = plano.lineHeight ?? Math.round((plano.fontSize ?? 17) * 1.2);
+  const tamanho = plano.fontSize ?? 17;
+  const linha = Math.round((plano.lineHeight ?? Math.round(tamanho * 1.2)) * escala);
   const bocados = useMemo(() => bocadosDoTexto(texto), [texto]);
   const algarismos = bocados.filter((b) => b.algarismo !== null);
   // Uma coluna por casa, a contar da direita, que dura entre textos: um número
@@ -65,18 +74,18 @@ export function TextoQueRola({ texto, style, atrasoMs = 0, rolarAoMontar = true 
   if (reduzido) return <Text style={style}>{texto}</Text>;
   // As margens e o alinhamento são da linha inteira; a letra é de cada bocado.
   const { margin, marginTop, marginBottom, marginLeft, marginRight, marginVertical, marginHorizontal, alignSelf, textAlign: _alinhar, ...letra } = plano;
-  const comNumeros: StyleProp<TextStyle> = [letra, { lineHeight: linha, fontVariant: ['tabular-nums'] }];
+  const comNumeros: StyleProp<TextStyle> = [letra, { fontSize: tamanho * escala, lineHeight: linha, fontVariant: ['tabular-nums'] }];
   return (
     <View accessible accessibilityRole="text" accessibilityLabel={texto}
       style={[estilos.linha, { margin, marginTop, marginBottom, marginLeft, marginRight, marginVertical, marginHorizontal, alignSelf }]}>
       {bocados.map((b, i) => {
-        if (b.algarismo === null) return <Text key={i} style={comNumeros} importantForAccessibility="no">{b.ch}</Text>;
+        if (b.algarismo === null) return <Text key={i} allowFontScaling={false} style={comNumeros} importantForAccessibility="no">{b.ch}</Text>;
         // A casa deste algarismo, a contar da direita.
         const k = algarismos.length - 1 - bocados.slice(0, i).filter((x) => x.algarismo !== null).length;
         return (
           <View key={`c${k}`} style={{ height: linha, overflow: 'hidden' }} importantForAccessibility="no-hide-descendants">
             <Animated.View style={{ transform: [{ translateY: casas[k] }] }}>
-              {ALGARISMOS.map((d) => <Text key={d} style={comNumeros}>{d}</Text>)}
+              {ALGARISMOS.map((d) => <Text key={d} allowFontScaling={false} style={comNumeros}>{d}</Text>)}
             </Animated.View>
           </View>
         );

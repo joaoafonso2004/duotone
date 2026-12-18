@@ -36,6 +36,19 @@ caso('a peça: driver nativo, Reduzir movimento parado, e algarismos de largura 
   assert.match(p, /accessibilityLabel=\{texto\}/, 'o VoiceOver lê o número, não as colunas');
 });
 
+caso('com o texto do iPhone maior, cada algarismo fica na linha do resto (18/12)', () => {
+  const p = ler('src/components/TextoQueRola.tsx');
+  // O passo da coluna e a altura de cada algarismo são a mesma linha, já com a escala.
+  assert.match(p, /const \{ fontScale \} = useWindowDimensions\(\);/);
+  assert.match(p, /const linha = Math\.round\(\(plano\.lineHeight \?\? Math\.round\(tamanho \* 1\.2\)\) \* escala\);/);
+  assert.match(p, /\{ fontSize: tamanho \* escala, lineHeight: linha, fontVariant: \['tabular-nums'\] \}/);
+  // Nenhum Text da coluna escala sozinho (senão fica mais alto do que o passo).
+  const textos = p.match(/<Text\b[^>]*>/g) ?? [];
+  const daColuna = textos.filter((t) => !/style=\{style\}/.test(t));
+  assert.equal(daColuna.length, 2);
+  for (const t of daColuna) assert.match(t, /allowFontScaling=\{false\}/);
+});
+
 caso('um número que muda roda a partir do que estava; a contagem não rola ao abrir', () => {
   const p = ler('src/components/TextoQueRola.tsx');
   assert.match(p, /const casas = useRef<Animated\.Value\[\]>\(\[\]\)\.current;/, 'as colunas duram entre textos');
