@@ -483,7 +483,7 @@ export function PlaylistPage({ id, title, back, share, navigate, abrirPessoas = 
         cacheDePlaylist.delete(id);
         if (conta) useAtalhosDaLateral.getState().tirar(`playlist:${id}`);
         setTracks([]);
-        setLoadError(e.message);
+        setLoadError(mensagemDeErro(e, "Couldn't load this playlist."));
       }
       throw e;
     });
