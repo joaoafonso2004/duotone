@@ -8,14 +8,15 @@ import { avatarDoCanal, avatarJaConhecido } from '../api/avatarDoCanal';
  * Quem passa o canal já sabe que as músicas o provaram.
  */
 export function useAvatarDoCanal(canal: string | null | undefined): string | null | undefined {
-  const [avatar, setAvatar] = useState(() => avatarJaConhecido(canal));
+  const [resultado, setResultado] = useState<{ canal: typeof canal; avatar: string | null | undefined } | null>(null);
   useEffect(() => {
     let vivo = true;
     const ja = avatarJaConhecido(canal);
-    setAvatar(ja);
+    setResultado({ canal, avatar: ja });
     if (ja !== undefined) return;
-    void avatarDoCanal(canal).then((url) => { if (vivo) setAvatar(url); });
+    void avatarDoCanal(canal).then((avatar) => { if (vivo) setResultado({ canal, avatar }); });
     return () => { vivo = false; };
   }, [canal]);
-  return canal ? avatar : null;
+  // No primeiro render de um canal novo, o resultado do anterior não serve.
+  return resultado && resultado.canal === canal ? resultado.avatar : avatarJaConhecido(canal);
 }

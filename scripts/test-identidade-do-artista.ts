@@ -127,7 +127,10 @@ caso('PC: a barra, o Now Playing, o menu, o About, o Discover e as linhas das ta
   const ui = ler('src/desktop/ui.web.tsx');
   assert.match(ui, /<ArtistasLigados [^>]*musica=\{track\}/, 'a coluna do artista nas tabelas');
   assert.match(ui, /irPara\(\{ tipo: 'artista', nome: n, \.\.\.\(musica \? \{ musica \} : \{\}\) \}\)/);
-  assert.match(ler('src/navigation/RootNavigator.web.tsx'), /<ArtistPage name=\{route\.value\} musica=\{route\.musica\}/);
+  const pagina = ler('src/navigation/RootNavigator.web.tsx').match(/<ArtistPage\b[^>]*>/)?.[0] ?? '';
+  assert.match(pagina, /name=\{route\.value\} musica=\{route\.musica\}/);
+  assert.match(pagina, /key=\{chaveDaIdentidade\(route\.value, route\.musica\)\}/,
+    'cada identidade tem o seu próprio estado, mesmo entre artistas com o mesmo nome');
 });
 
 caso('iPhone: o leitor, o menu, o About, a folha do amigo e o Discover', () => {
@@ -151,8 +154,10 @@ caso('as duas páginas: o canal pelas provas da identidade, e nada pelo nome num
   }
   assert.match(ler('src/screens/LibraryGroupScreen.tsx'), /if \(fotoDoCanal && !pelaMusica\) lembrarFotoDoCanal/,
     'a foto do canal de um homónimo não fica como a do da biblioteca');
-  assert.match(ler('src/navigation/RootNavigator.web.tsx'), /const fotoDaCor = artistaDaCor\.musica \? fotoDaIdentidade : fotoPeloNome;/,
-    'a cor da janela é a da foto que a página decidiu');
+  const navegador = ler('src/navigation/RootNavigator.web.tsx');
+  assert.match(navegador, /const fotoDaCor = useFotoDaIdentidade\(\(s\) => \(s\.chave === chaveDaCor \? s\.foto : null\)\);/,
+    'a janela recebe a foto decidida pela página com a mesma chave');
+  assert.doesNotMatch(navegador, /useFotoDoArtista\(/, 'a janela usa a escolha da página também quando ela abre pelo nome');
 });
 
 console.log('fase 1: o ID do artista no catálogo');

@@ -6,6 +6,8 @@ import type { Track } from '../types';
 
 /** Quantas músicas dele na biblioteca servem de prova de quem ele é. */
 const PROVAS = 6;
+type Vizinhanca = { fas: number | null; parecidos: string[]; resolvida: boolean };
+const VIZINHANCA_VAZIA: Vizinhanca = { fas: null, parecidos: [], resolvida: false };
 
 /**
  * Os fãs e os parecidos de um artista, para a página dele (20/10, variante A
@@ -23,25 +25,25 @@ const PROVAS = 6;
  * toda a gente) -- uma vez por aparelho, não por visita. Os pedidos ao
  * catálogo (Deezer) não são do Supabase.
  */
-export function useVizinhancaDoArtista(nome: string, faixas: readonly Track[], pronta: boolean): {
-  fas: number | null; parecidos: string[];
-} {
-  const [estado, setEstado] = useState<{ fas: number | null; parecidos: string[] }>({ fas: null, parecidos: [] });
+export function useVizinhancaDoArtista(nome: string, faixas: readonly Track[], pronta: boolean): Vizinhanca {
+  const [estado, setEstado] = useState(VIZINHANCA_VAZIA);
   const provas = useMemo(
     () => [...new Set(faixas.slice(0, PROVAS * 2).map((f) => tituloNoLeitor(f)).filter(Boolean))].slice(0, PROVAS),
     [faixas],
   );
   const chaveDasProvas = provas.join('|');
   useEffect(() => {
-    setEstado({ fas: null, parecidos: [] });
+    setEstado(VIZINHANCA_VAZIA);
     if (!pronta || !nome) return;
     let vivo = true;
     void vizinhancaConfirmada(nome, provas)
+      .catch(() => null)
       .then((v) => {
-        if (!vivo || !v) return;
-        setEstado({ fas: v.artista.fas || null, parecidos: parecidosAVista(v.semelhantes, nome, chaveDeArtista) });
-      })
-      .catch(() => { /* sem catálogo, a página fica sem os fãs e sem os parecidos */ });
+        if (!vivo) return;
+        setEstado(v
+          ? { fas: v.artista.fas || null, parecidos: parecidosAVista(v.semelhantes, nome, chaveDeArtista), resolvida: true }
+          : { ...VIZINHANCA_VAZIA, resolvida: true });
+      });
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `chaveDasProvas` resume as provas
   }, [nome, pronta, chaveDasProvas]);

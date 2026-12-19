@@ -109,7 +109,7 @@ export function useIdentidadeDoArtista(
 }
 
 /**
- * A foto da página de um artista aberta por uma música (PC, a cor da janela no
+ * A foto escolhida pela página de um artista (PC, a cor da janela no
  * `RootNavigator.web.tsx`): a cor pelo nome seria a do artista da biblioteca, e
  * num homónimo é a do outro. A página publica a dela aqui, com esta chave.
  */

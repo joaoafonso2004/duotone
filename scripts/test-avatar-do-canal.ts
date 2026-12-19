@@ -14,6 +14,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { avatarNaResposta, eFotoDeCanal } from '../src/lib/avatarDoCanal.ts';
+import { PRAZO_DA_FOTO_DO_ARTISTA_MS, resolverFotoDoHeroi } from '../src/desktop/useFotoDoHeroiDoArtista.web.ts';
 
 const ler = (f: string) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
@@ -75,13 +76,32 @@ assert.match(folha, /const fotoDoArtista = d\.foto \?\? track\.artworkUrl \?\? n
 assert.match(folha, /\{fotoDoArtista \? <Image source=\{\{ uri: fotoDoArtista \}\}/, 'a silhueta só sem capa nenhuma');
 assert.match(ler('src/desktop/SobreAMusica.web.tsx'), /const imagem = d\.foto \?\? track\.artworkUrl \?\? null;/, 'a mesma regra do PC');
 
-// --- A página do PC: só o herói, sem Referer, e nada guardado ---
+// --- A página do PC: o herói escolhe uma vez por visita e pede a imagem sem Referer ---
 const pc = ler('src/desktop/paginas/BibliotecaPages.web.tsx');
-assert.match(pc, /const avatar = useAvatarDoCanal\(foto === null && pagina\?\.provada \? pagina\.canal : null\);/);
-assert.match(pc, /const fotoProvadaDoCanal = foto === null && pagina\?\.provada && avatar !== undefined \? avatar \?\? pagina\.foto : null;/);
-assert.match(pc, /const fotoDoHeroi = foto \?\? fotoProvadaDoCanal \?\? tracks\[0\]\?\.artworkUrl/);
-assert.match(pc, /<img src=\{fotoDoHeroi\} alt="" referrerPolicy="no-referrer"/, 'o herói pede-a sem Referer (as do yt3 dão 429 com ele)');
-assert.doesNotMatch(pc, /lembrarFotoDoCanal/, 'o PC não a guarda: as outras imagens do PC levam Referer e a cor lê-se num canvas');
+assert.match(pc, /const avatar = useAvatarDoCanal\(foto === null && pagina\?\.provada \? pagina\.canal : null\);/,
+  'usa o canal oficial provado quando o catálogo não tem foto');
+assert.match(pc, /const chaveDaFoto = chaveDaIdentidade\(name, musica\);/);
+assert.match(pc, /useFotoDoHeroiDoArtista\(`\$\{contaDaFoto \?\? ''\}\|\$\{chaveDaFoto\}`,/, 'o retrato pertence à conta e à identidade abertas');
+const imagemDoHeroi = pc.match(/<img\b[^>]*src=\{fotoDoHeroi\.url\}[^>]*>/)?.[0] ?? '';
+assert.match(imagemDoHeroi, /referrerPolicy="no-referrer"/, 'o herói pede-a sem Referer (as do yt3 dão 429 com ele)');
+assert.doesNotMatch(pc, /lembrarFotoDoCanal/, 'a foto do canal fica separada da foto do artista usada nas outras superfícies do PC');
+
+const fontes = {
+  catalogo: undefined, aProcurarCanal: true, canalProvado: false, avatar: undefined,
+  fotoDoCanal: null, capaDaBiblioteca: 'capa', capaDaBusca: null, capaDaMusica: null, aProcurarCapa: false,
+};
+assert.equal(PRAZO_DA_FOTO_DO_ARTISTA_MS, 1500);
+assert.equal(resolverFotoDoHeroi(fontes), undefined, 'a identidade pendente não mostra a capa');
+assert.deepEqual(resolverFotoDoHeroi({ ...fontes, catalogo: 'catálogo' }), { url: 'catálogo', doCatalogo: true });
+assert.equal(resolverFotoDoHeroi({ ...fontes, catalogo: null }), undefined, 'um catálogo sem foto ainda espera pela página do canal');
+const canalProvado = { ...fontes, catalogo: null, aProcurarCanal: false, canalProvado: true, fotoDoCanal: 'imagem do canal' };
+assert.equal(resolverFotoDoHeroi(canalProvado), undefined, 'o avatar oficial tem prioridade sobre a imagem do YouTube Music');
+assert.equal(resolverFotoDoHeroi({ ...canalProvado, avatar: 'avatar' })?.url, 'avatar');
+assert.equal(resolverFotoDoHeroi({ ...canalProvado, avatar: null })?.url, 'imagem do canal');
+assert.equal(resolverFotoDoHeroi({ ...canalProvado, canalProvado: false, avatar: 'avatar' })?.url, 'capa', 'um canal só pelo nome não passa à frente da capa');
+assert.equal(resolverFotoDoHeroi(fontes, true)?.url, 'capa', 'no prazo vale a melhor fonte disponível');
+assert.equal(resolverFotoDoHeroi(canalProvado, true)?.url, 'imagem do canal', 'no prazo pode entrar a imagem do canal sem o avatar');
+assert.equal(resolverFotoDoHeroi({ ...fontes, capaDaBiblioteca: null }, true), null, 'sem fontes no prazo, o fundo continua vazio');
 
 // --- A ponte do PC: o comando aceita só um canal e devolve só o cabeçalho ---
 const rede = ler('desktop/src/rede.rs');

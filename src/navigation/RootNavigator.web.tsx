@@ -94,7 +94,6 @@ import { useDicas } from '../desktop/useDicas.web';
 import { Saida } from '../desktop/Saida.web';
 import { SAIDA_DO_LEITOR_MS, useSaida } from '../desktop/useSaida.web';
 import { voarParaABarra, voarParaOLeitor } from '../desktop/vooDaCapa.web';
-import { useFotoDoArtista } from '../hooks/useVizinhancaDoArtista';
 import { chaveDaIdentidade, useFotoDaIdentidade } from '../hooks/useIdentidadeDoArtista';
 import { useCorDaConversa } from '../desktop/corDaConversa.web';
 import { fotoNoTamanho } from '../lib/catalogo';
@@ -857,12 +856,9 @@ function DesktopShell() {
   if (route.name === 'artist' && chaveDaIdentidade(artistaDaCor.nome, artistaDaCor.musica) !== chaveDaIdentidade(route.value, route.musica)) {
     setArtistaDaCor({ nome: route.value, musica: route.musica });
   }
-  // Aberto por uma música (15/12), a foto é a que a página decidiu: pelo nome seria
-  // a do artista da biblioteca, e num homónimo é a do outro.
-  const fotoPeloNome = useFotoDoArtista(artistaDaCor.musica ? '' : artistaDaCor.nome);
+  // A página publica a foto que escolheu. A janela acompanha a mesma decisão.
   const chaveDaCor = chaveDaIdentidade(artistaDaCor.nome, artistaDaCor.musica);
-  const fotoDaIdentidade = useFotoDaIdentidade((s) => (s.chave === chaveDaCor ? s.foto : null));
-  const fotoDaCor = artistaDaCor.musica ? fotoDaIdentidade : fotoPeloNome;
+  const fotoDaCor = useFotoDaIdentidade((s) => (s.chave === chaveDaCor ? s.foto : null));
   const corDoArtista = useSaida(corDoLeitor === 'janela' && route.name === 'artist' && !leitorAberto && !!fotoDaCor, SAIDA_DO_LEITOR_MS);
   const corDoArtistaApaga = corDoArtista.aSair && !corNaJanela;
   const corDoArtistaMontada = corDoArtista.montado && !corNaJanela;
@@ -890,7 +886,7 @@ function DesktopShell() {
   let page: ReactNode;
   switch (route.name) {
     case 'search': page = <SearchPage navigate={navigate} salaNaPagina={corDoLeitor !== 'janela'} {...common} />; break; case 'songs': page = <SongsPage {...common} />; break; case 'discover': page = <DescobrirPage salaNaPagina={corDoLeitor !== 'janela'} visivel={!leitorAberto && !jamOpen} aoAdicionarAPlaylist={abrirPlaylistsSozinhas} {...common} />; break; case 'artists': page = <ArtistsPage navigate={navigate} notify={notify} />; break;
-    case 'artist': page = <ArtistPage name={route.value} musica={route.musica} back={back} corNaJanela={corDoArtistaMontada && !corDoArtistaApaga} {...common} />; break; case 'playlists': page = <PlaylistsPage navigate={navigate} notify={notify} share={openShareDialog} />; break; case 'pasta-de-playlists': page = <PlaylistsPage key={route.nome} navigate={navigate} notify={notify} share={openShareDialog} pasta={route.nome} back={back} />; break; case 'albuns': page = <AlbunsGuardadosPage navigate={navigate} {...common} />; break; case 'playlist': // `key`: uma playlist nova NÃO herda as faixas da anterior (duas fixadas na lateral: a segunda abria com a lista da primeira e só o título mudava).
+    case 'artist': page = <ArtistPage key={chaveDaIdentidade(route.value, route.musica)} name={route.value} musica={route.musica} back={back} corNaJanela={corDoArtistaMontada && !corDoArtistaApaga} {...common} />; break; case 'playlists': page = <PlaylistsPage navigate={navigate} notify={notify} share={openShareDialog} />; break; case 'pasta-de-playlists': page = <PlaylistsPage key={route.nome} navigate={navigate} notify={notify} share={openShareDialog} pasta={route.nome} back={back} />; break; case 'albuns': page = <AlbunsGuardadosPage navigate={navigate} {...common} />; break; case 'playlist': // `key`: uma playlist nova NÃO herda as faixas da anterior (duas fixadas na lateral: a segunda abria com a lista da primeira e só o título mudava).
     page = <PlaylistPage key={route.id} id={route.id} title={route.title} abrirPessoas={!!route.pessoas} back={back} navigate={navigate} {...common} />; break;
     case 'mistura': page = <MisturaPage key={route.id} id={route.id} titulo={route.titulo} back={back} {...common} />; break;
     // Um álbum do YouTube Music numa página (1/12): `key` para um álbum novo não herdar as músicas do anterior.

@@ -101,6 +101,7 @@ import { grelhaQueEnche } from '../../lib/grelhaDeCartoes';
 import { FRASES_DOS_ESTADOS } from '../../lib/frasesDosEstados';
 import { removerDasGostadas } from '../acoesDasEscolhidas.web';
 import { Revelar } from '../Revelar.web';
+import { useFotoDoHeroiDoArtista } from '../useFotoDoHeroiDoArtista.web';
 /** A ficha da Home (8/12, o Palco): entre visitas. */
 let fichaDaHome: FichaDaHome = 'tudo';
 /**
@@ -1023,8 +1024,7 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
   // As visualizações e a idade de cada vídeo da pesquisa (15/10): a ordem de
   // um artista sem página musical.
   const [detalhesDaPesquisa, setDetalhesDaPesquisa] = useState<Record<string, DetalheDaPesquisa>>({});
-  const [pagina, setPagina] = useState<PaginaDoArtista | null>(null);
-  const albuns = pagina?.albuns ?? [];
+  const [leituraDoCanal, setLeituraDoCanal] = useState<{ provas: string; pagina: PaginaDoArtista | null } | null>(null);
   const favoritos = useArtistasFavoritos((s) => s.chaves);
   const alternarFavorito = useArtistasFavoritos((s) => s.alternar);
   useEffect(() => { void useArtistasFavoritos.getState().carregar(); }, []);
@@ -1071,17 +1071,11 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
   const foto = !semFotoPeloNome ? fotoPeloNome
     : !identidade.pronta ? undefined
     : identidade.doCatalogo === undefined ? undefined : identidade.doCatalogo?.foto ?? null;
-  // A cor da janela (RootNavigator.web.tsx) usa esta foto, e não a do nome.
-  useEffect(() => {
-    if (musica) useFotoDaIdentidade.setState({ chave: chaveDaIdentidade(name, musica), foto: foto ?? null });
-  }, [name, musica, foto]);
-
   useEffect(() => {
     let cancelado = false;
     setADescobrir(true);
     setOutras([]);
     setDetalhesDaPesquisa({});
-    setPagina(null);
     setFiltro('');
     fecharAlbum();
     useSaved.getState().refresh();
@@ -1107,17 +1101,17 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
   // 29/9, `paginaDoArtista`): pelo nome vinham os de um homónimo (o Isak
   // Danielson na página do Isak). Por isso espera pela biblioteca, e só volta a
   // correr se as provas mudarem.
-  const [aProcurarAlbuns, setAProcurarAlbuns] = useState(true);
   const provas = identidade.provas.slice(0, 3).map((t) => t.sourceId).join(',');
+  const aProcurarAlbuns = !pronta || leituraDoCanal?.provas !== provas;
+  const pagina = aProcurarAlbuns ? null : leituraDoCanal.pagina;
+  const albuns = pagina?.albuns ?? [];
+  const maisRecente = pagina?.maisRecente;
   useEffect(() => {
     if (!pronta) return;
     let cancelado = false;
-    setAProcurarAlbuns(true);
-    void paginaDoArtista(name, identidade.provas).then((p) => {
-      if (!cancelado) setPagina(p);
-    }).finally(() => {
-      if (!cancelado) setAProcurarAlbuns(false);
-    });
+    void paginaDoArtista(name, identidade.provas)
+      .then((p) => { if (!cancelado) setLeituraDoCanal({ provas, pagina: p }); })
+      .catch(() => { if (!cancelado) setLeituraDoCanal({ provas, pagina: null }); });
     return () => { cancelado = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `provas` resume as faixas que contam
   }, [name, pronta, provas]);
@@ -1140,11 +1134,11 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
   const [ordem, setOrdem] = useState<OrdemDoArtista>('ouvidas');
   useEffect(() => { void getOrdemDoArtista().then(setOrdem).catch(() => {}); }, []);
   const escolherOrdem = (o: OrdemDoArtista) => { setOrdem(o); void setOrdemDoArtista(o).catch(() => {}); };
-  // Sem lista no canal, as visualizações e a idade dos vídeos da pesquisa
-  // (15/10): sem elas os dois botões davam a mesma lista.
-  const infoDaBusca = useMemo(() => (doCanal ? null : infoDaPesquisa(outrasPeloNome.map((t) => ({
+  // As visualizações só se usam depois de o canal responder sem músicas.
+  // Mostrar a pesquisa antes disso trocava as contagens de views para plays.
+  const infoDaBusca = useMemo(() => (aProcurarAlbuns || doCanal ? null : infoDaPesquisa(outrasPeloNome.map((t) => ({
     videoId: t.sourceId, titulo: tituloDaFaixa(t), ...detalhesDaPesquisa[t.sourceId],
-  })), chaveDoTitulo)), [doCanal, outrasPeloNome, detalhesDaPesquisa]);
+  })), chaveDoTitulo)), [aProcurarAlbuns, doCanal, outrasPeloNome, detalhesDaPesquisa]);
   // Sem ano na página do canal, o do catálogo (3/12, `comAnoDoCatalogo`).
   const versaoDoCatalogo = useCatalogoDeFaixas((s) => s.versao);
   const infoDaFaixa = useCallback((t: Track) => comAnoDoCatalogo((pagina ? infoDe(pagina.info, t.sourceId, tituloDaFaixa(t), chaveDoTitulo) : null)
@@ -1170,9 +1164,9 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
   // O botão só aparece quando muda alguma coisa na lista (ou ainda a chegar).
   const mostrarOrdem = aProcurarMusicas || modosComDados(musicas, infoDaFaixa).length > 0;
   const detalheDaFaixa = useCallback((t: Track) => {
-    const d = detalheDaLinha(ordem, infoDaFaixa(t));
-    return d ? <Text numberOfLines={1} style={artistStyles.detalhe}>{d}</Text> : null;
-  }, [ordem, infoDaFaixa]);
+    const d = aProcurarMusicas ? null : detalheDaLinha(ordem, infoDaFaixa(t));
+    return <Revelar aberto={!!d}>{() => <Text numberOfLines={1} style={artistStyles.detalhe}>{d}</Text>}</Revelar>;
+  }, [aProcurarMusicas, ordem, infoDaFaixa]);
 
 
 
@@ -1195,27 +1189,30 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
     if (!podeTocarAba) return;
     void usePlayer.getState().tocarLista(faixasDaAba, ligado, inteligente, { tipo: 'artista', nome: name });
   };
-  // A foto do catálogo; sem ela, a do canal dele no YouTube Music (30/9); sem
-  // as duas, a capa de uma música dele.
-  const fotoDoCanal = foto ? null : pagina?.foto ?? null;
-  // A ordem é a da grelha dos Artists (23/10): a foto, e sem ela a capa da
-  // primeira música dele -- fora e dentro, a mesma imagem.
-  // Com o catálogo sem foto dele (15/12, o Isak), a do canal escolhido pelas músicas
-  // dele vem antes da capa: é a cara do artista certo, e uma capa não é uma foto.
-  // Desde 19/12 (o João: "usa a foto do canal oficial do YouTube"), a foto do canal
-  // oficial primeiro (um pedido pela casca, `yt_canal`, guardado 30 dias), e sem ela
-  // a imagem do canal no YouTube Music. Só aqui, no herói, um `<img>` sem Referer
-  // (`CapaSemReferer`): o PC não a guarda como a foto dele (15/12). À espera dela,
-  // fica a capa, e o herói muda uma vez só.
+  // A tela fica vazia enquanto o catálogo ou o canal provado ainda podem dar
+  // uma foto. A escolha de cada artista por música não se mistura com homónimos.
   const avatar = useAvatarDoCanal(foto === null && pagina?.provada ? pagina.canal : null);
-  const fotoProvadaDoCanal = foto === null && pagina?.provada && avatar !== undefined ? avatar ?? pagina.foto : null;
-  const fotoDoHeroi = foto ?? fotoProvadaDoCanal ?? tracks[0]?.artworkUrl ?? fotoDoCanal ?? outrasPeloNome[0]?.artworkUrl
-    ?? (pelaMusica ? musica?.artworkUrl : null) ?? null;
+  const chaveDaFoto = chaveDaIdentidade(name, musica);
+  const contaDaFoto = useAuth((s) => s.session?.user.id ?? s.offlineUserId);
+  const { fotoDoHeroi, imediata: fotoImediata } = useFotoDoHeroiDoArtista(`${contaDaFoto ?? ''}|${chaveDaFoto}`, {
+    catalogo: foto,
+    aProcurarCanal: aProcurarAlbuns,
+    canalProvado: !!pagina?.provada,
+    avatar,
+    fotoDoCanal: pagina?.foto,
+    capaDaBiblioteca: tracks[0]?.artworkUrl,
+    capaDaBusca: !musica || identidade.pronta ? outrasPeloNome[0]?.artworkUrl : null,
+    capaDaMusica: pelaMusica || !identidade.pronta ? musica?.artworkUrl : null,
+    aProcurarCapa: !pelaMusica && aDescobrir,
+  });
+  const [fotoCarregada, setFotoCarregada] = useState(false);
   // A cor da foto por trás do cabeçalho (como no iPhone). Só a do catálogo: a
   // do canal vem sem Referer, e não se lê num canvas.
   // Com a cor na janela inteira (`RootNavigator.web.tsx`, a mesma camada do Now
   // Playing), a mancha local seria a mesma cor outra vez: fica só uma.
-  const cor = useCorDoAmbiente(corNaJanela ? null : foto ?? null);
+  const fotoDaCor = fotoDoHeroi?.doCatalogo ? fotoDoHeroi.url : null;
+  useEffect(() => { useFotoDaIdentidade.setState({ chave: chaveDaFoto, foto: fotoDaCor }); }, [chaveDaFoto, fotoDaCor]);
+  const cor = useCorDoAmbiente(corNaJanela ? null : fotoDaCor);
   // O filtro procura nas que já estão em memória: nenhum pedido.
   const musicasFiltradas = useMemo(() => {
     const q = filtro.trim();
@@ -1231,6 +1228,7 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
     : vizinhancaPeloNome), [pelaMusica, doCatalogo, name, vizinhancaPeloNome]);
   const discos = useMemo(() => discografia(pagina?.albuns ?? []), [pagina]);
   const meta = metaDoArtista(tracks.length, !pronta, vizinhanca.fas);
+  const mostrarMeta = !aProcurarAlbuns && !!meta && (pelaMusica ? doCatalogo !== undefined : vizinhancaPeloNome.resolvida);
   const { irPara } = useDestinos();
   const emCapa = (a: AlbumDaPagina) => ({ id: a.id, titulo: a.title, legenda: legendaDoDisco(a), capa: a.artworkUrl, novo: false });
   const abrirPorId = (id: string) => { const a = albuns.find((x) => x.id === id); if (a) void abrirAlbum(a); };
@@ -1253,7 +1251,9 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
         {/* Um `<img>` a sério, sem Referer (as do canal davam 429 com ele, ver
             `CapaSemReferer`), desfeito para a esquerda e para baixo. */}
         {fotoDoHeroi ? <div style={{ ...FOTO_DO_HEROI, height: ALTURA_DO_HEROI + ALTURA_DA_BARRA_DA_JANELA }}>
-          <img src={fotoDoHeroi} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false}
+          <img src={fotoDoHeroi.url} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false}
+            data-dt="foto-do-heroi" data-carregada={fotoImediata ? 'imediata' : fotoCarregada || undefined}
+            onLoad={fotoImediata ? undefined : () => setFotoCarregada(true)}
             style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 20%', display: 'block' }} />
         </div> : null}
       </div>
@@ -1267,11 +1267,13 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
             <View style={artistStyles.sombraDoNome}><Text numberOfLines={2} style={artistStyles.heroiNome}>{name}</Text></View>
             {/* Os fãs e quantas são tuas, só quando são ("0 saved tracks"
                 parecia uma página que não carregou). */}
-            {meta ? <Text style={artistStyles.heroiMeta}>{meta}</Text> : null}
+            <View style={artistStyles.linhaDeMeta}>
+              <Revelar aberto={mostrarMeta}>{() => <Text style={artistStyles.heroiMeta}>{meta}</Text>}</Revelar>
+            </View>
             <View style={artistStyles.accoes}>
               <Button icon="play" onPress={playAll} disabled={!podeTocarAba}>Play</Button>
               <Button secondary marcado={ligado} brilho={inteligente} icon="shuffle" onPress={alternarShuffle} disabled={!podeTocarAba}>{inteligente ? 'Smart shuffle' : 'Shuffle'}</Button>
-              {pagina?.mix ? <Button secondary icon="radio-outline" onPress={() => void tocarMix()} ocupado={aAbrirMix}>{aAbrirMix ? 'Loading…' : 'Mix'}</Button> : null}
+              <Revelar aberto={!!pagina?.mix}>{() => <Button secondary icon="radio-outline" onPress={() => void tocarMix()} ocupado={aAbrirMix}>{aAbrirMix ? 'Loading…' : 'Mix'}</Button>}</Revelar>
               {/* O mesmo coração dos cartões da página Artists (29/9). */}
               <IconButton name={favorito ? 'heart' : 'heart-outline'} active={favorito}
                 label={favorito ? `Unfavourite ${name}` : `Favourite ${name}`}
@@ -1285,7 +1287,7 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
           <View style={artistStyles.colunaDasMusicas}>
             <View style={artistStyles.cabecalhoDaSeccao}>
               <Text style={artistStyles.tituloDaSeccao}>Songs</Text>
-              {!aProcurarMusicas && musicas.length ? <Text style={artistStyles.contagem}>{musicas.length}</Text> : null}
+              <Revelar aberto={!aProcurarMusicas && musicas.length > 0}>{() => <Text style={artistStyles.contagem}>{musicas.length}</Text>}</Revelar>
               <View style={{ flex: 1 }} />
               {musicas.length > LINHAS_SEM_FILTRO ? <View style={artistStyles.filtro}>
                 <Field icon="search" placeholder="Filter songs" value={filtro} onChangeText={setFiltro} />
@@ -1312,9 +1314,10 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
 
           {/* A coluna parada: fica à vista enquanto se rola pelas músicas. */}
           <View style={artistStyles.coluna}>
-            {pagina?.maisRecente ? <UltimoLancamento album={pagina.maisRecente} onPress={() => void abrirAlbum(pagina.maisRecente!)}
-              aoMenu={(e) => abrirMenuDoDisco(discoNoMenu(pagina.maisRecente!), e)} escolhido={discoDoMenu === pagina.maisRecente.id} /> : null}
-            {aProcurarAlbuns ? <Carregando forma="capas" /> : <>
+            <Revelar aberto={!!maisRecente}>{() => maisRecente && <UltimoLancamento album={maisRecente} onPress={() => void abrirAlbum(maisRecente)}
+              aoMenu={(e) => abrirMenuDoDisco(discoNoMenu(maisRecente), e)} escolhido={discoDoMenu === maisRecente.id} />}</Revelar>
+            {aProcurarAlbuns ? <Carregando forma="capas" /> : null}
+            <Revelar aberto={!aProcurarAlbuns && (discos.albuns.length > 0 || discos.singles.length > 0)}>{() => <>
               {discos.albuns.length ? <>
                 <Text style={artistStyles.subtitulo}>Albums <Text style={artistStyles.contagem}>{discos.albuns.length}</Text></Text>
                 <View style={artistStyles.grelhaDeDiscos}>
@@ -1339,14 +1342,14 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
                   </View>
                 </Pressable>)}
               </> : null}
-            </>}
-            {vizinhanca.parecidos.length ? <>
+            </>}</Revelar>
+            <Revelar aberto={vizinhanca.parecidos.length > 0}>{() => <>
               <Text style={artistStyles.subtitulo}>Fans also like</Text>
               <View style={artistStyles.parecidos}>
                 {vizinhanca.parecidos.map((n) => <ParecidoNoPc key={n} nome={n} aoAbrir={() => irPara({ tipo: 'artista', nome: n })}
                   aoMenu={(e) => abrirMenuDoArtista({ nome: n }, e)} />)}
               </View>
-            </> : null}
+            </>}</Revelar>
           </View>
         </View>}
       </ContentScroll>
@@ -1506,7 +1509,8 @@ const artistStyles = StyleSheet.create({
   // A sombra do nome, desenhada FORA da caixa do texto (um filtro não é cortado pelo
   // `overflow` dela): a mesma de antes, 30 px de raio, que no drop-shadow é metade.
   sombraDoNome: { filter: 'drop-shadow(0 2px 15px rgba(0,0,0,0.35))' } as any,
-  heroiMeta: { ...TIPO.corpo, color: COR.textoMedio, marginTop: ESP.sm },
+  linhaDeMeta: { minHeight: 20 + ESP.sm },
+  heroiMeta: { ...TIPO.corpo, color: COR.textoMedio, lineHeight: 20, marginTop: ESP.sm },
   accoes: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: ESP.sm, marginTop: ESP.xl },
   // As músicas à esquerda; a coluna parada à direita (por baixo delas numa janela estreita).
   duas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 40, rowGap: ESP.xl },

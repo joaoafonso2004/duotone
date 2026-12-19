@@ -931,6 +931,10 @@ export function injectDesktopDocumentStyles() {
        grelha para o cabeçalho da página. A raiz é a lateral e a barra, que não mudam. */
     ::view-transition-group(portrait){ animation-duration: var(--dt-entrada-ms); animation-timing-function: var(--dt-entrada); }
     ::view-transition-old(portrait), ::view-transition-new(portrait){ height: 100%; object-fit: cover; }
+    [data-dt~="foto-do-heroi"]:not([data-carregada]){ opacity: 0; }
+    [data-dt~="foto-do-heroi"][data-carregada="true"]{ animation: dt-foto-do-heroi 320ms var(--dt-curva) both; }
+    @keyframes dt-foto-do-heroi{ from{ opacity: 0; } to{ opacity: 1; } }
+    @media (prefers-reduced-motion: reduce){ [data-dt~="foto-do-heroi"][data-carregada="true"]{ animation: none; } }
     ::view-transition-old(root), ::view-transition-new(root){ animation-duration: 220ms; }
     /* A Passagem de luz (C6, 1/11, desktop/Luz.web.ts): só a página troca. A de agora sai depressa,
        e a nova sobe 8 px com a mola ENTRADA. O nome só existe durante a viagem, porque um
