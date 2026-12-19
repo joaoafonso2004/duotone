@@ -9,7 +9,6 @@ import {
   Animated,
   FlatList,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -27,9 +26,9 @@ import {
 import { metaDaPlaylist } from '../lib/playlistColaborativa';
 import { ArtworkCollage } from '../components/ArtworkCollage';
 import { PastaDosAlbuns } from '../components/PastaDosAlbuns';
-import { Ficha } from '../components/FichasDaHome';
+import { AbasDaBiblioteca } from '../components/AbasDaBiblioteca';
 import { Input } from '../components/Input';
-import { FICHAS_DA_BIBLIOTECA, type FichaDaBiblioteca } from '../lib/fichasDaBiblioteca';
+import type { FichaDaBiblioteca } from '../lib/fichasDaBiblioteca';
 import { getFichaDaBiblioteca, setFichaDaBiblioteca } from '../lib/prefs';
 import { FRASES_DOS_ALBUNS } from '../lib/albunsGuardados';
 import { ArtistasDaBiblioteca } from './ArtistsScreen';
@@ -384,9 +383,7 @@ export function PlaylistsScreen() {
       onBack={pastaAberta ? voltar : undefined}
       fixo={naRaiz ? (
         <View style={styles.fichas}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.filaDasFichas}>
-            {FICHAS_DA_BIBLIOTECA.map((f) => <Ficha key={f.id} rotulo={f.rotulo} on={ficha === f.id} aoTocar={() => escolherFicha(f.id)} />)}
-          </ScrollView>
+          <AbasDaBiblioteca valor={ficha} aoEscolher={escolherFicha} />
           {ficha === 'artistas' && procurarArtistas ? (
             <View style={styles.procura}>
               <Input icon="search" placeholder="Search artists" autoFocus value={procura} onChangeText={setProcura} onClear={() => setProcura('')} />
@@ -728,9 +725,9 @@ function descricaoDosDownloads(n: number): string {
 }
 
 const styles = StyleSheet.create({
-  // As fichas da Library (8/12), presas por baixo do título como a pesquisa da Home.
+  // As secções da Library (8/12), presas por baixo do título como a pesquisa da Home;
+  // em abas de texto desde 19/12 (components/AbasDaBiblioteca).
   fichas: { paddingBottom: spacing.sm },
-  filaDasFichas: { gap: spacing.sm, paddingHorizontal: spacing.xl, alignItems: 'center' },
   procura: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
   semRede: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.xl, paddingBottom: spacing.md },
   downloads: {

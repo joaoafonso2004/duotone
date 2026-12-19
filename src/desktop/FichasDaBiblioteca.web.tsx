@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { create } from 'zustand';
 import { FICHAS_DA_BIBLIOTECA, type FichaDaBiblioteca } from '../lib/fichasDaBiblioteca';
@@ -53,7 +53,7 @@ export function useFichaDaBiblioteca(ficha: FichaDaBiblioteca): void {
   }, [ficha]);
 }
 
-/** Uma ficha do PC (as da Home e as da Library): a escolhida a branco. */
+/** Uma ficha do PC (as da Home; as da Library eram assim até 19/12): a escolhida a branco. */
 export function FichaDoPc({ on, rotulo, aoPremir }: { on: boolean; rotulo: string; aoPremir: () => void }) {
   return <Pressable {...marcar('premir')} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={aoPremir}
     style={({ hovered }: any) => [estilos.ficha, on ? estilos.fichaOn : hovered && estilos.fichaHover]}>
@@ -61,16 +61,59 @@ export function FichaDoPc({ on, rotulo, aoPremir }: { on: boolean; rotulo: strin
   </Pressable>;
 }
 
-/** As fichas Playlists · Artists · Albums, por baixo do título das três páginas. */
+type Risca = { x: number; largura: number };
+/** Onde a risca estava na última página da Library: a seguinte começa aí e desliza. */
+let ultimaRisca: Risca | null = null;
+
+/**
+ * As secções da Library por baixo do título das páginas, em abas de texto (19/12, o
+ * João não gostava das pílulas: escolheu a A · Abas em texto de
+ * `docs/library-fichas-maquete.html`). É a forma das `AbasEmTexto` (as "All ·
+ * Favourites" dos Artists), com a risca branca por baixo da escolhida.
+ *
+ * Cada secção é uma página, por isso as abas montam-se de novo a cada troca. Para a
+ * risca deslizar em vez de aparecer no sítio novo, a página nova desenha-a primeiro
+ * onde a outra a deixou (`ultimaRisca`) e só depois a leva para a sua aba; o
+ * `desliza` (a regra de CSS dos separadores) faz o caminho. Sem medidas ainda não se
+ * desenha nada: uma risca em 0 a saltar para o sítio era pior do que não a ter.
+ */
 export function FichasDaBiblioteca({ valor, navigate }: { valor: FichaDaBiblioteca; navigate: (r: Route) => void }) {
   useFichaDaBiblioteca(valor);
-  return <View style={estilos.fichas}>
-    {FICHAS_DA_BIBLIOTECA.map(({ id, rotulo }) => (
-      <FichaDoPc key={id} on={id === valor} rotulo={rotulo}
-        aoPremir={() => { if (id !== valor) navigate({ name: ROTA_DA_FICHA[id] }); }} />
-    ))}
+  const [medidas, setMedidas] = useState<Partial<Record<FichaDaBiblioteca, Risca>>>({});
+  const [risca, setRisca] = useState<Risca | null>(ultimaRisca);
+  const aqui = medidas[valor];
+  useEffect(() => {
+    if (!aqui) return;
+    ultimaRisca = aqui;
+    // Dois fotogramas: o primeiro pinta a risca onde a outra página a deixou.
+    let segundo = 0;
+    const primeiro = requestAnimationFrame(() => { segundo = requestAnimationFrame(() => setRisca(aqui)); });
+    return () => { cancelAnimationFrame(primeiro); cancelAnimationFrame(segundo); };
+  }, [aqui?.x, aqui?.largura]);
+  return <View accessibilityRole={'tablist' as any} accessibilityLabel="Library" style={estilosDasAbas.abas}>
+    {risca ? <View pointerEvents="none" {...marcar('desliza')}
+      style={[estilosDasAbas.risca, { width: risca.largura, transform: [{ translateX: risca.x }] }]} /> : null}
+    {FICHAS_DA_BIBLIOTECA.map(({ id, rotulo }) => {
+      const aberta = id === valor;
+      return <Pressable key={id} {...marcar('premir')} accessibilityRole={'tab' as any} accessibilityState={{ selected: aberta }}
+        onLayout={(e: any) => {
+          const { x, width } = e.nativeEvent.layout;
+          setMedidas((m) => (m[id]?.x === x && m[id]?.largura === width ? m : { ...m, [id]: { x, largura: width } }));
+        }}
+        onPress={() => { if (!aberta) navigate({ name: ROTA_DA_FICHA[id] }); }} style={estilosDasAbas.aba}>
+        {({ hovered, focused }: any) => <Text style={[estilosDasAbas.abaTexto, (aberta || hovered || focused) && { color: COR.texto }]}>{rotulo}</Text>}
+      </Pressable>;
+    })}
   </View>;
 }
+
+const estilosDasAbas = StyleSheet.create({
+  // As medidas das `AbasEmTexto` (ui.web.tsx), sem a margem: aqui já estão na do título.
+  abas: { flexDirection: 'row', alignItems: 'stretch', gap: 26, height: 40, boxShadow: 'inset 0 -1px 0 rgba(233,234,238,.07)' } as any,
+  aba: { justifyContent: 'flex-end', paddingBottom: 11 },
+  abaTexto: { fontFamily: FONT.display, fontSize: 16, fontWeight: '650' as any, color: COR.textoMedio },
+  risca: { position: 'absolute', left: 0, bottom: 0, height: 2, borderRadius: 1, backgroundColor: COR.texto },
+});
 
 export const estilos = StyleSheet.create({
   fichas: { flexDirection: 'row', alignItems: 'center', gap: ESP.sm },

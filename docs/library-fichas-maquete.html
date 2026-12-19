@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duotone · A Library sem as pílulas (19/12)</title>
+<style>
+@font-face{font-family:'Archivo';font-weight:100 900;src:url(../assets/fonts/archivo-latin.woff2) format('woff2')}
+@font-face{font-family:'Public Sans';font-weight:100 900;src:url(../assets/fonts/publicsans-latin.woff2) format('woff2')}
+:root{
+  --fundo:#060608;--texto:#E9EAEE;--medio:#9DA0AA;--fraco:#84868F;--tema:#6E9BE0;
+  --linha:rgba(233,234,238,.10);--suave:rgba(233,234,238,.055);
+  --aco:linear-gradient(90deg,#34363E,#E9EAEE 50%,#34363E);
+  --curva:cubic-bezier(.2,.8,.2,1);
+  --display:"Archivo",system-ui,sans-serif;--body:"Public Sans",system-ui,sans-serif;
+  --ios:-apple-system,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0d0d11;color:var(--texto);font-family:var(--body)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+button:focus-visible{outline:2px solid var(--tema);outline-offset:3px}
+.pagina{max-width:1500px;margin:0 auto;padding:34px 20px 90px}
+h1{font-family:var(--display);font-size:30px;letter-spacing:-.5px;margin:0 0 10px}
+h3{font:650 15px var(--display);margin:0 0 8px;color:var(--medio)}
+.intro{color:#B0B3BC;font-size:14.5px;line-height:1.6;max-width:900px;margin:0 0 22px}
+.intro b,.nota b{color:var(--texto);font-weight:600}
+.seletor{display:flex;gap:22px;flex-wrap:wrap;margin:0 0 8px}
+.opcao{font:650 15px var(--body);color:#A5A6AB;padding:2px 0 7px;position:relative}
+.opcao:hover,.opcao[aria-pressed="true"]{color:var(--texto)}
+.opcao[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:1px;background:var(--aco)}
+.nota{color:#B0B3BC;font-size:13.5px;line-height:1.55;margin:0 0 18px;max-width:900px;min-height:42px}
+.lado{display:flex;gap:30px;align-items:flex-start;flex-wrap:wrap}
+.lado .pc{flex:1;min-width:520px}
+.pergunta{margin-top:44px;font-size:15px;line-height:1.6;max-width:86ch}
+.pergunta ol{margin:6px 0 10px;padding-left:22px}
+svg.i{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+svg.c{fill:currentColor;stroke:none}
+.cv{position:relative;overflow:hidden;flex:none;background:radial-gradient(90% 70% at 22% 12%,var(--a),transparent 70%),linear-gradient(160deg,var(--b),#0c0a0c)}
+.cv.r{border-radius:50%!important}
+.troca{transition:opacity .18s var(--curva),transform .18s var(--curva)}
+.troca.sai{opacity:0;transform:translateY(4px)}
+
+/* ---------- o PC ---------- */
+.palco{position:relative;width:100%}
+.janela{width:1100px;height:640px;transform-origin:top left;border-radius:10px;overflow:hidden;position:relative;background:#07070b;
+  box-shadow:0 26px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.07);display:grid;grid-template-columns:212px minmax(0,1fr)}
+.lavagem{position:absolute;inset:0 0 auto;height:380px;background:radial-gradient(70% 100% at 40% 0,rgba(52,74,122,.34),transparent 75%);pointer-events:none}
+.lateral{position:relative;background:rgba(9,9,13,.72);border-right:1px solid var(--suave);padding:12px 10px;font-size:13px;color:var(--medio)}
+.marca{display:flex;align-items:center;gap:9px;font-weight:650;padding:0 10px 18px;color:var(--texto)}
+.marca i{width:13px;height:13px;border-radius:50%;background:linear-gradient(90deg,#E9EAEE 50%,#34363E 50%)}
+.lit{padding:8px 12px;border-radius:6px;display:flex;gap:12px;align-items:center;width:100%}
+.lit.on{background:rgba(233,234,238,.09);color:var(--texto);font-weight:650}
+.lit.sub{padding:6px 12px 6px 42px;font-size:12.5px}
+.lit.sub small{margin-left:auto;color:var(--fraco);font-size:11.5px;font-variant-numeric:tabular-nums}
+.lit.sub:hover{color:var(--texto)}
+.lit.pai{color:var(--texto);font-weight:650}
+.rolo{position:relative;overflow:hidden;padding:30px 40px 30px}
+.olho{font:650 10px var(--body);letter-spacing:1.3px;color:var(--fraco);text-transform:uppercase;margin-bottom:4px}
+.tit{font:720 34px/40px var(--display);letter-spacing:-.55px;margin:0}
+.meta{color:var(--medio);font-size:13.5px;margin-top:4px}
+/* hoje: as pílulas */
+.fichas{display:flex;gap:8px;margin:16px 0 22px}
+.ficha{height:32px;border-radius:16px;padding:0 14px;display:inline-flex;align-items:center;font:600 13px var(--body);background:rgba(20,20,26,.72);border:1px solid var(--linha);transition:background .2s,color .2s}
+.ficha:hover{background:rgba(28,28,36,.86)}
+.ficha.on{background:var(--texto);color:var(--fundo);border-color:transparent}
+/* A: abas em texto, com a risca (as "All · Favourites" dos Artists) */
+.abas{position:relative;display:flex;gap:26px;height:42px;margin:14px 0 22px;box-shadow:inset 0 -1px 0 rgba(233,234,238,.07)}
+.abas button{display:flex;align-items:flex-end;padding-bottom:11px;font:650 16px var(--display);color:var(--medio);transition:color .2s}
+.abas button:hover,.abas button.on{color:var(--texto)}
+.abas .risca{position:absolute;bottom:0;left:0;height:2px;border-radius:1px;background:var(--texto);transition:transform .32s var(--curva),width .32s var(--curva)}
+/* B: só texto, grande */
+.grandes{display:flex;gap:24px;margin:16px 0 22px;align-items:baseline}
+.grandes button{font:720 24px var(--display);letter-spacing:-.4px;color:rgba(233,234,238,.3);transition:color .25s}
+.grandes button:hover{color:rgba(233,234,238,.6)}
+.grandes button.on{color:var(--texto)}
+/* C: segmentado, com a peça que desliza (os Separadores da pesquisa) */
+.seg{position:relative;display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:#111116;border:1px solid var(--suave);margin:16px 0 22px}
+.seg button{position:relative;z-index:1;height:30px;padding:0 16px;border-radius:8px;font:600 13px var(--body);color:var(--medio);transition:color .2s}
+.seg button:hover{color:var(--texto)}
+.seg button.on{color:var(--texto)}
+.seg .peca{position:absolute;top:3px;bottom:3px;left:0;border-radius:8px;background:linear-gradient(180deg,rgba(233,234,238,.16),rgba(233,234,238,.09));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 8px rgba(0,0,0,.35);transition:transform .32s var(--curva),width .32s var(--curva)}
+/* D: o título é o menu */
+.titmenu{display:inline-flex;align-items:center;gap:10px;border-radius:8px;padding:2px 8px 2px 0}
+.titmenu:hover .seta{color:var(--texto)}
+.titmenu .seta{color:var(--medio);transition:transform .25s var(--curva),color .2s}
+.titmenu.aberto .seta{transform:rotate(180deg)}
+.caixamenu{position:absolute;z-index:5;width:250px;padding:6px;border-radius:12px;background:#16161c;border:1px solid var(--linha);box-shadow:0 18px 48px rgba(0,0,0,.6);font-size:13.5px;opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .2s,transform .2s var(--curva)}
+.caixamenu.on{opacity:1;transform:none;pointer-events:auto}
+.caixamenu button{display:flex;align-items:center;gap:11px;width:100%;padding:9px 10px;border-radius:7px}
+.caixamenu button:hover{background:rgba(233,234,238,.07)}
+.caixamenu button small{margin-left:auto;color:var(--fraco);font-variant-numeric:tabular-nums}
+.caixamenu button.on{color:var(--texto);font-weight:650}
+.caixamenu .vis{width:16px;color:var(--texto)}
+/* o conteúdo do PC */
+.grelha{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px 18px}
+.cart .cv{width:100%;aspect-ratio:1;border-radius:8px}
+.cart b{display:block;font:650 13.5px var(--body);margin-top:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cart small{display:block;font-size:12px;color:var(--medio);margin-top:2px}
+.cart.art{text-align:center}
+.fx{display:grid;grid-template-columns:30px minmax(0,1.6fr) minmax(0,1fr) 52px;gap:16px;align-items:center;padding:6px 10px;border-radius:7px;font-size:13.5px}
+.fx:hover{background:rgba(233,234,238,.055)}
+.fx .n{color:var(--fraco);text-align:center}
+.fx .ti{display:flex;align-items:center;gap:12px;min-width:0}
+.fx .cv{width:40px;height:40px;border-radius:5px}
+.fx b{display:block;font-weight:650}
+.fx small{display:block;color:var(--medio);font-size:12.5px;margin-top:2px}
+.fx .al,.fx .du{color:var(--medio)}
+.fx .du{text-align:right;font-variant-numeric:tabular-nums}
+
+/* ---------- o iPhone ---------- */
+.moldura{width:336px;height:728px;border-radius:46px;overflow:hidden;position:relative;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 30px 70px rgba(0,0,0,.55);flex:none}
+.ios{width:390px;height:845px;transform:scale(.8615);transform-origin:0 0;position:absolute;left:0;top:0;font-family:var(--ios);background:linear-gradient(rgba(40,56,92,.5),#060608 380px),#060608;overflow:hidden}
+.ios .rola{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:62px 0 190px;scrollbar-width:none}
+.ios .rola::-webkit-scrollbar{display:none}
+.estado{position:absolute;inset:0 0 auto;height:56px;background:linear-gradient(rgba(22,28,44,.96) 70%,transparent);display:flex;justify-content:space-between;align-items:flex-end;padding:0 32px 6px;font:600 16px var(--ios);z-index:9;pointer-events:none}
+.ilha{position:absolute;top:11px;left:50%;width:120px;height:34px;margin-left:-60px;border-radius:18px;background:#000;z-index:10}
+.ios .topo{display:flex;align-items:flex-end;justify-content:space-between;padding:8px 20px 0}
+.ios .grande{font-size:32px;font-weight:800;letter-spacing:-.6px}
+.ios .mais{color:var(--tema);display:grid;place-items:center;margin-bottom:4px}
+.ios .olhoI{font-size:13px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:rgba(255,255,255,.5);padding:8px 20px 0}
+.ifichas{display:flex;gap:8px;padding:12px 20px 12px;overflow-x:auto;scrollbar-width:none}
+.ifichas::-webkit-scrollbar,.iabas::-webkit-scrollbar,.igrandes::-webkit-scrollbar{display:none}
+.ifichas button{font:600 14px var(--ios);padding:7px 14px;border-radius:17px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.85);white-space:nowrap;flex:none;transition:background .2s,color .2s}
+.ifichas button.on{background:#fff;color:#111}
+.iabas{position:relative;display:flex;gap:22px;padding:0 20px;margin:10px 0 14px;height:40px;overflow-x:auto;scrollbar-width:none;box-shadow:inset 0 -1px 0 rgba(255,255,255,.08)}
+.iabas button{flex:none;display:flex;align-items:flex-end;padding-bottom:10px;font:600 16px var(--ios);color:rgba(255,255,255,.55);white-space:nowrap;transition:color .2s}
+.iabas button.on{color:#fff}
+.iabas .risca{position:absolute;bottom:0;left:0;height:2px;border-radius:1px;background:#fff;transition:transform .32s var(--curva),width .32s var(--curva)}
+.igrandes{display:flex;gap:20px;padding:6px 20px 14px;overflow-x:auto;scrollbar-width:none;align-items:baseline}
+.igrandes button{flex:none;font:700 22px var(--ios);letter-spacing:-.4px;color:rgba(255,255,255,.3);white-space:nowrap;transition:color .25s}
+.igrandes button.on{color:#fff}
+.iseg{position:relative;display:flex;margin:12px 16px 16px;padding:2px;border-radius:9px;background:rgba(118,118,128,.24)}
+.iseg button{position:relative;z-index:1;flex:1;height:30px;font:600 12.5px var(--ios);color:rgba(255,255,255,.85);white-space:nowrap;text-align:center}
+.iseg .peca{position:absolute;top:2px;bottom:2px;left:0;border-radius:7px;background:#636366;box-shadow:0 3px 8px rgba(0,0,0,.25);transition:transform .32s var(--curva),width .32s var(--curva)}
+.ititmenu{display:inline-flex;align-items:center;gap:8px}
+.ititmenu .seta{transition:transform .25s var(--curva)}
+.ititmenu.aberto .seta{transform:rotate(180deg)}
+.imenu{position:absolute;left:16px;top:150px;width:270px;z-index:12;border-radius:14px;background:rgba(40,40,46,.98);overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.6);font-size:16px;opacity:0;transform:scale(.96);transform-origin:top left;pointer-events:none;transition:opacity .2s,transform .22s var(--curva)}
+.imenu.on{opacity:1;transform:none;pointer-events:auto}
+.imenu button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;border-bottom:.5px solid rgba(255,255,255,.08)}
+.imenu button:last-child{border-bottom:0}
+.imenu button small{margin-left:auto;color:rgba(255,255,255,.5);font-size:14px}
+.imenu .vis{width:16px}
+.ilista button{display:flex;align-items:center;gap:14px;width:100%;padding:9px 20px}
+.ilista .ico{width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.08);display:grid;place-items:center;color:var(--tema);flex:none}
+.ilista .nm{flex:1;font-size:17px;border-bottom:.5px solid rgba(255,255,255,.1);padding:10px 0;display:flex;align-items:center;gap:8px}
+.ilista .nm small{margin-left:auto;color:rgba(255,255,255,.45);font-size:15px}
+.ilista .nm svg{color:rgba(255,255,255,.35)}
+.isec{font-size:20px;font-weight:700;padding:22px 20px 10px}
+.voltarI{display:flex;align-items:center;gap:2px;color:var(--tema);font-size:17px;padding:6px 12px 0}
+.igrelha{display:grid;grid-template-columns:1fr 1fr;gap:16px 14px;padding:4px 20px}
+.igrelha .cv{width:100%;aspect-ratio:1;border-radius:8px}
+.igrelha b{display:block;font-size:14px;font-weight:600;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.igrelha small{display:block;font-size:13px;color:rgba(255,255,255,.55);margin-top:2px}
+.igrelha.art{grid-template-columns:1fr 1fr 1fr}
+.igrelha.art div{text-align:center}
+.il{display:flex;align-items:center;gap:12px;padding:8px 20px}
+.il .cv{width:52px;height:52px;border-radius:6px}
+.il b{display:block;font-size:16px;font-weight:600}
+.il small{display:block;font-size:13px;color:rgba(255,255,255,.55);margin-top:4px}
+.mini{position:absolute;left:12px;right:12px;bottom:92px;height:58px;border-radius:14px;background:rgba(36,36,42,.96);display:flex;align-items:center;gap:11px;padding:0 14px 0 8px;z-index:8}
+.mini .cv{width:42px;height:42px;border-radius:7px}
+.mini b{display:block;font-size:14px;font-weight:600}
+.mini small{font-size:12.5px;color:rgba(255,255,255,.6)}
+.tabs{position:absolute;left:18px;right:18px;bottom:20px;height:62px;border-radius:31px;background:rgba(34,34,38,.94);border:.5px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:space-around;font-size:10px;font-weight:600;z-index:8;color:rgba(255,255,255,.6)}
+.tabs span{display:grid;place-items:center;gap:3px}
+.tabs span.on{color:#fff}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="pagina">
+  <h1>A Library sem as pílulas</h1>
+  <p class="intro">As fichas <b>Playlists · Artists · Albums · Podcasts · Local files</b> trocam o que a Library mostra, no PC e no iPhone. Estas são cinco formas de fazer a mesma coisa sem pílulas, ao lado do que há hoje. Em todas se carrega para mudar de secção, e o que se escolhe <b>desliza ou desvanece, sem saltos</b>. O PC e o iPhone de cada variante estão lado a lado.</p>
+  <div class="seletor" id="sel"></div>
+  <p class="nota" id="nota"></p>
+  <div class="lado">
+    <div class="pc"><h3>PC</h3><div class="palco" id="palco"><div class="janela" id="janela"></div></div></div>
+    <div><h3>iPhone</h3><div class="moldura"><div class="ios" id="ios"></div></div></div>
+  </div>
+  <div class="pergunta"><b>Para escolher:</b>
+    <ol>
+      <li>Qual das cinco (ou ficam as pílulas).</li>
+      <li>O PC também tem pílulas na Home (All · Mixes · New…). Mudam para a mesma forma, ou só a Library?</li>
+      <li>O nome da última: "Local files" ou "Your files".</li>
+    </ol>
+    Eu ia para a <b>A · Abas em texto</b>. Já é a forma das "All · Favourites" dos Artists no PC, por isso a app fica com uma só maneira de trocar de vista. É discreta, e a risca a deslizar diz onde estás sem pintar nada de branco. No iPhone rola para o lado como as pílulas, e a escolhida fica sempre à vista. A C (segmentada) é a segunda: arrumada, mas no iPhone as cinco cabem à justa, e uma sexta já não cabia.
+  </div>
+</div>
+<script>
+const P = {
+  casa: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
+  cor: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  bus: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  bib: '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M6 5h12M8 2.5h8"/>',
+  soc: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5M16 6.5a3 3 0 0 1 0 5.5"/>',
+  pes: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5"/>',
+  baixo: '<path d="M6 9l6 6 6-6"/>', dir: '<path d="M9 5l7 7-7 7"/>', esq: '<path d="M15 5l-7 7 7 7"/>', vis: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  lista: '<path d="M4 6h11M4 12h11M4 18h7"/><circle cx="18.5" cy="17" r="2.5"/><path d="M21 17V8"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  disco: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
+  pod: '<circle cx="12" cy="11" r="2.5"/><path d="M8.5 15.5a5 5 0 1 1 7 0M5.8 18.2a8.8 8.8 0 1 1 12.4 0M12 14v7"/>',
+  nota: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  maisC: '<circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v9M7.5 12h9"/>', pausa: '<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>',
+};
+const ic = (n, t = 18, cheio = false) => `<svg class="i ${cheio ? 'c' : ''}" viewBox="0 0 24 24" width="${t}" height="${t}" aria-hidden="true">${P[n]}</svg>`;
+const CORES = [['#6E9BE0', '#14203a'], ['#b4472a', '#3a1410'], ['#9c7a3f', '#2a1f0e'], ['#6a4a9c', '#1b1230'], ['#3f9c7a', '#0e2a20'], ['#9c3f5d', '#2e1019'], ['#4a9c9c', '#0f2828'], ['#b0702c', '#2d1a08']];
+const cv = (i, cls = '') => `<div class="cv ${cls}" style="--a:${CORES[i % 8][0]};--b:${CORES[i % 8][1]}"></div>`;
+
+const SEC = [
+  { id: 'playlists', nome: 'Playlists', ico: 'lista', n: 8 },
+  { id: 'artistas', nome: 'Artists', ico: 'mic', n: 48 },
+  { id: 'albuns', nome: 'Albums', ico: 'disco', n: 6 },
+  { id: 'podcasts', nome: 'Podcasts', ico: 'pod', n: 3 },
+  { id: 'locais', nome: 'Local files', ico: 'nota', n: 12 },
+];
+const nomeDe = (id) => SEC.find((s) => s.id === id).nome;
+const DADOS = {
+  playlists: [['Late Night Drive', '42 songs'], ['Gym Rotation', '31 songs'], ['Sunday Slow', '18 songs'], ['Road Trip ’26', '64 songs'], ['Focus Hours', '27 songs'], ['Rainy Window', '22 songs'], ['Old Favourites', '90 songs'], ['Summer ’25', '35 songs']],
+  artistas: [['Lena Ardent'], ['Mara Quell'], ['Juno Vale'], ['Oskar Fenn'], ['Ivy Larkin'], ['The Pale Orchards'], ['Halcyon Drive'], ['Rhea Moss'], ['Tomo Reyes'], ['North Atlas']],
+  albuns: [['Paper Lanterns', 'Lena Ardent'], ['Low Tide Radio', 'Mara Quell'], ['Afterglow Sessions', 'Juno Vale'], ['Rooftop Kids', 'Oskar Fenn'], ['Night Transit', 'Halcyon Drive'], ['Coastline', 'Rhea Moss']],
+  podcasts: [['Slow Signals', 'Harbour Audio'], ['The Long Take', 'North Desk'], ['Field Recordings', 'Ivy Larkin']],
+  locais: [['Glass Harbour', 'Lena Ardent', 'Paper Lanterns', '3:34'], ['Midnight Static', 'Juno Vale', 'Afterglow Sessions', '3:51'], ['Saltwater Hymn', 'Lena Ardent', 'Paper Lanterns', '4:49'], ['Rooftop Kids', 'Oskar Fenn', 'Rooftop Kids', '2:56'], ['Hollow Bloom (Live)', 'The Pale Orchards', 'Live at the Lantern', '5:42'], ['Small Hours', 'Juno Vale', 'Afterglow Sessions', '3:25'], ['Slow Comet', 'Mara Quell', 'Slow Comet', '4:00']],
+};
+
+const VARIANTES = [
+  ['hoje', 'Hoje · Pílulas'],
+  ['a', 'A · Abas em texto'],
+  ['b', 'B · Só texto, grande'],
+  ['c', 'C · Segmentado'],
+  ['d', 'D · O título é o menu'],
+  ['e', 'E · Na lateral / numa lista'],
+];
+const NOTA = {
+  hoje: 'Como está: cinco pílulas, a escolhida a branco.',
+  a: 'As palavras em linha, a escolhida a branco, com uma risca por baixo que desliza de uma para a outra. É a forma das "All · Favourites" dos Artists no PC. No iPhone a fila rola para o lado e a escolhida fica sempre à vista.',
+  b: 'Só as palavras, maiores, sem fundo nem risca. A escolhida acende e as outras ficam apagadas, como os títulos de uma revista. É a mais limpa, mas a que menos parece um botão.',
+  c: 'Uma peça só, com um bloco que desliza para a escolhida (como os separadores da pesquisa no PC e o controlo do iOS). Arrumada, mas ocupa a largura toda no iPhone, e uma sexta secção já não cabia.',
+  d: 'Não há fila nenhuma: o título é a secção ("Local files ⌄"), e carregar nele abre um menu com as cinco e quantas tem cada uma. Fica o ecrã mais limpo, mas as secções ficam escondidas até se abrir.',
+  e: 'No PC as secções vivem na lateral, por baixo de "Library", com quantas tem cada uma. A página fica só com o título. No iPhone a Library é uma lista (como na Apple Music): cada secção abre a sua página, com o "‹ Library" para voltar. É mais um toque, mas nada compete com o conteúdo.',
+};
+let v = 'a', secPc = 'locais', secIp = 'locais', ipDentro = false;
+document.getElementById('sel').innerHTML = VARIANTES.map(([id, t]) => `<button class="opcao" data-v="${id}">${t}</button>`).join('');
+document.getElementById('sel').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) { v = b.dataset.v; ipDentro = false; tudo(); } };
+
+// ---- o conteúdo de cada secção
+function conteudoPc(id) {
+  const d = DADOS[id];
+  if (id === 'locais') return d.map(([t, a, al, du], i) => `<div class="fx"><span class="n">${i + 1}</span><span class="ti">${cv(i)}<span><b>${t}</b><small>${a}</small></span></span><span class="al">${al}</span><span class="du">${du}</span></div>`).join('');
+  if (id === 'artistas') return `<div class="grelha">${d.slice(0, 10).map(([n], i) => `<div class="cart art">${cv(i + 2, 'r')}<b>${n}</b><small>Artist</small></div>`).join('')}</div>`;
+  return `<div class="grelha">${d.map(([t, x], i) => `<div class="cart">${cv(i + (id === 'albuns' ? 3 : id === 'podcasts' ? 5 : 0))}<b>${t}</b><small>${x}</small></div>`).join('')}</div>`;
+}
+function conteudoIos(id) {
+  const d = DADOS[id];
+  if (id === 'locais') return d.map(([t, a], i) => `<div class="il">${cv(i)}<div><b>${t}</b><small>${a}</small></div></div>`).join('');
+  if (id === 'artistas') return `<div class="igrelha art">${d.slice(0, 9).map(([n], i) => `<div>${cv(i + 2, 'r')}<b>${n}</b></div>`).join('')}</div>`;
+  return `<div class="igrelha">${d.map(([t, x], i) => `<div>${cv(i + (id === 'albuns' ? 3 : id === 'podcasts' ? 5 : 0))}<b>${t}</b><small>${x}</small></div>`).join('')}</div>`;
+}
+const metaDe = (id) => { const s = SEC.find((x) => x.id === id); return `${s.n} ${s.id === 'locais' || s.id === 'playlists' ? '' : ''}${{ playlists: 'playlists', artistas: 'artists', albuns: 'albums', podcasts: 'podcasts', locais: 'songs' }[id]}`; };
+
+// ---- os trocadores (o mesmo para as duas plataformas, com classes diferentes)
+function trocador(sec, onde) {
+  const bts = (cls = '') => SEC.map((s) => `<button class="${s.id === sec ? 'on' : ''} ${cls}" data-sec="${s.id}">${s.nome}</button>`).join('');
+  if (onde === 'pc') {
+    if (v === 'hoje') return `<div class="fichas">${SEC.map((s) => `<button class="ficha ${s.id === sec ? 'on' : ''}" data-sec="${s.id}">${s.nome}</button>`).join('')}</div>`;
+    if (v === 'a') return `<div class="abas" data-ind="risca">${bts()}<i class="risca"></i></div>`;
+    if (v === 'b') return `<div class="grandes">${bts()}</div>`;
+    if (v === 'c') return `<div><div class="seg" data-ind="peca"><i class="peca"></i>${bts()}</div></div>`;
+    return '';
+  }
+  if (v === 'hoje') return `<div class="ifichas" data-rola>${bts()}</div>`;
+  if (v === 'a') return `<div class="iabas" data-ind="risca" data-rola>${bts()}<i class="risca"></i></div>`;
+  if (v === 'b') return `<div class="igrandes" data-rola>${bts()}</div>`;
+  if (v === 'c') return `<div class="iseg" data-ind="peca"><i class="peca"></i>${bts()}</div>`;
+  return '';
+}
+function menuDe(sec, cls) {
+  return `<div class="${cls}" id="${cls === 'imenu' ? 'menuIp' : 'menuPc'}">${SEC.map((s) => `<button class="${s.id === sec ? 'on' : ''}" data-sec="${s.id}"><span class="vis">${s.id === sec ? ic('vis', 16) : ''}</span>${ic(s.ico, 17)}${s.nome}<small>${s.n}</small></button>`).join('')}</div>`;
+}
+
+// ---- o PC
+function desenharPc() {
+  const lat = v === 'e'
+    ? [['casa', 'Home'], ['bus', 'Discover'], ['cor', 'Liked Songs']].map(([i, n]) => `<div class="lit">${ic(i)}${n}</div>`).join('')
+      + `<div class="lit pai">${ic('bib')}Library</div>` + SEC.map((s) => `<button class="lit sub ${s.id === secPc ? 'on' : ''}" data-sec="${s.id}">${s.nome}<small>${s.n}</small></button>`).join('')
+      + `<div class="lit">${ic('soc')}Social</div>`
+    : [['casa', 'Home'], ['bus', 'Discover'], ['cor', 'Liked Songs'], ['bib', 'Library', 1], ['soc', 'Social']].map(([i, n, on]) => `<div class="lit ${on ? 'on' : ''}">${ic(i)}${n}</div>`).join('');
+  let topo;
+  if (v === 'd') topo = `<div class="olho">Library</div><button class="titmenu" id="titPc"><span class="tit">${nomeDe(secPc)}</span><span class="seta">${ic('baixo', 24)}</span></button><div class="meta">${metaDe(secPc)}</div>${menuDe(secPc, 'caixamenu')}<div style="height:22px"></div>`;
+  else if (v === 'e') topo = `<div class="olho">Library</div><h2 class="tit" id="titE">${nomeDe(secPc)}</h2><div class="meta" id="metaE">${metaDe(secPc)}</div><div style="height:22px"></div>`;
+  else topo = `<h2 class="tit">Library</h2><div class="meta" id="metaPc">${metaDe(secPc)}</div>${trocador(secPc, 'pc')}`;
+  document.getElementById('janela').innerHTML = `<div class="lavagem"></div><aside class="lateral" id="latPc"><div class="marca"><i></i>Duotone</div>${lat}</aside>
+    <main class="rolo" id="roloPc">${topo}<div class="troca" id="contPc">${conteudoPc(secPc)}</div></main>`;
+  posicionar(document.getElementById('janela'));
+}
+// ---- o iPhone
+const barras = '<div class="ilha"></div><div class="estado"><span>21:07</span><span>5G</span></div>';
+const tabs = `<div class="tabs">${[['casa', 'Home'], ['cor', 'Songs'], ['bus', 'Discover'], ['bib', 'Library', 1], ['pes', 'Profile']].map(([i, n, on]) => `<span class="${on ? 'on' : ''}">${ic(i, 23)}${n}</span>`).join('')}</div>`;
+const mini = `<div class="mini">${cv(4)}<div style="flex:1;min-width:0"><b>Midnight Static</b><small>Juno Vale</small></div>${ic('pausa', 24, true)}</div>`;
+function desenharIos() {
+  let corpo;
+  const mais = `<span class="mais">${ic('maisC', 30)}</span>`;
+  if (v === 'd') corpo = `<div class="olhoI">Library</div><div class="topo"><button class="ititmenu" id="titIp"><span class="grande">${nomeDe(secIp)}</span><span class="seta">${ic('baixo', 24)}</span></button>${mais}</div><div style="height:14px"></div><div class="troca" id="contIp">${conteudoIos(secIp)}</div>`;
+  else if (v === 'e') {
+    corpo = ipDentro
+      ? `<button class="voltarI" data-voltar>${ic('esq', 22)}Library</button><div class="topo"><span class="grande">${nomeDe(secIp)}</span>${mais}</div><div style="height:14px"></div>${conteudoIos(secIp)}`
+      : `<div class="topo"><span class="grande">Library</span>${mais}</div><div class="ilista" style="margin-top:10px">${SEC.map((s) => `<button data-entrar="${s.id}"><span class="ico">${ic(s.ico, 20)}</span><span class="nm">${s.nome}<small>${s.n}</small>${ic('dir', 16)}</span></button>`).join('')}</div>
+         <div class="isec">Recently added</div><div class="igrelha">${DADOS.playlists.slice(0, 4).map(([t, x], i) => `<div>${cv(i)}<b>${t}</b><small>Playlist</small></div>`).join('')}</div>`;
+  } else corpo = `<div class="topo"><span class="grande">Library</span>${mais}</div>${trocador(secIp, 'ios')}<div class="troca" id="contIp">${conteudoIos(secIp)}</div>`;
+  document.getElementById('ios').innerHTML = `${barras}<div class="rola" id="rolaIp">${corpo}</div>${v === 'd' ? menuDe(secIp, 'imenu') : ''}${mini}${tabs}`;
+  posicionar(document.getElementById('ios'));
+}
+
+// a risca e a peça: vão para debaixo da escolhida (sem transição na primeira vez)
+function posicionar(raiz, animar = false) {
+  raiz.querySelectorAll('[data-ind]').forEach((c) => {
+    const ind = c.querySelector('.risca, .peca'), on = c.querySelector('button.on');
+    if (!ind || !on) return;
+    if (!animar) ind.style.transition = 'none';
+    ind.style.width = `${on.offsetWidth}px`;
+    ind.style.transform = `translateX(${on.offsetLeft}px)`;
+    if (!animar) { ind.getBoundingClientRect(); ind.style.transition = ''; }
+  });
+  raiz.querySelectorAll('[data-rola]').forEach((c) => { const on = c.querySelector('button.on'); if (on) c.scrollTo({ left: on.offsetLeft - 20, behavior: animar ? 'smooth' : 'auto' }); });
+}
+// mudar de secção sem redesenhar o trocador: a risca desliza e o conteúdo desvanece
+function escolher(onde, id) {
+  const raiz = document.getElementById(onde === 'pc' ? 'janela' : 'ios');
+  if (onde === 'pc') secPc = id; else secIp = id;
+  if (v === 'd' || v === 'e') { onde === 'pc' ? desenharPc() : desenharIos(); return; }
+  raiz.querySelectorAll('[data-sec]').forEach((b) => b.classList.toggle('on', b.dataset.sec === id));
+  posicionar(raiz, true);
+  const cont = raiz.querySelector(onde === 'pc' ? '#contPc' : '#contIp');
+  const meta = raiz.querySelector('#metaPc'); if (meta) meta.textContent = metaDe(id);
+  cont.classList.add('sai');
+  setTimeout(() => { cont.innerHTML = onde === 'pc' ? conteudoPc(id) : conteudoIos(id); cont.classList.remove('sai'); }, 170);
+}
+document.getElementById('janela').addEventListener('click', (e) => {
+  const tit = e.target.closest('#titPc');
+  if (tit) { const m = document.getElementById('menuPc'); const on = !m.classList.contains('on'); m.classList.toggle('on', on); tit.classList.toggle('aberto', on); m.style.left = `${tit.offsetLeft}px`; m.style.top = `${tit.offsetTop + tit.offsetHeight + 6}px`; return; }
+  const b = e.target.closest('[data-sec]'); if (b) escolher('pc', b.dataset.sec);
+});
+document.getElementById('ios').addEventListener('click', (e) => {
+  const tit = e.target.closest('#titIp');
+  if (tit) { const m = document.getElementById('menuIp'); const on = !m.classList.contains('on'); m.classList.toggle('on', on); tit.classList.toggle('aberto', on); return; }
+  if (e.target.closest('[data-voltar]')) { ipDentro = false; desenharIos(); return; }
+  const en = e.target.closest('[data-entrar]'); if (en) { secIp = en.dataset.entrar; ipDentro = true; desenharIos(); return; }
+  const b = e.target.closest('[data-sec]'); if (b) escolher('ios', b.dataset.sec);
+});
+function tudo() {
+  document.querySelectorAll('#sel .opcao').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  document.getElementById('nota').textContent = NOTA[v];
+  desenharPc(); desenharIos();
+}
+const caber = () => { const p = document.getElementById('palco'), j = document.getElementById('janela'), e = Math.min(1, p.clientWidth / 1100); j.style.transform = `scale(${e})`; p.style.height = `${640 * e}px`; };
+addEventListener('resize', caber);
+document.fonts.ready.then(() => { caber(); tudo(); });
+caber(); tudo();
+</script>
+</body>
+</html>
