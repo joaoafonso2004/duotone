@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Duotone · A capa do Discover com o rato (19/12)</title>
+<style>
+@font-face{font-family:'Public Sans';font-weight:100 900;src:url(../assets/fonts/publicsans-latin.woff2) format('woff2')}
+html,body{margin:0;height:100%;background:radial-gradient(90% 80% at 70% 30%,#16303a,#07090c 70%);color:#E9EAEE;font-family:'Public Sans',system-ui,sans-serif}
+.topo{position:fixed;left:0;right:0;top:0;display:flex;gap:26px;align-items:center;padding:18px 28px;font-size:14px;color:#8A8C96;z-index:2}
+.topo b{color:#E9EAEE;font-weight:650}
+.topo button{font:650 15px inherit;font-family:inherit;color:#A5A6AB;background:none;border:0;padding:2px 0 7px;cursor:pointer;position:relative}
+.topo button[aria-pressed="true"]{color:#E9EAEE}
+.topo button[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:1px;background:linear-gradient(90deg,#34363E,#E9EAEE 50%,#34363E)}
+.topo span{margin-left:auto;font-size:12.5px}
+.cena{position:fixed;inset:0;display:grid;place-items:center}
+.palco{width:440px;height:440px;perspective:2772px}
+.caixa{width:100%;height:100%;position:relative;transform-style:preserve-3d}
+.caixa>i{position:absolute;display:block}
+.face{inset:0;transform:translateZ(22px);background:linear-gradient(160deg,#f3efe8,#d9d3c9);box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+.face::after{content:"";position:absolute;left:28%;top:24%;width:44%;height:42%;background:linear-gradient(170deg,#3a3a3a,#9a9a9a 60%,#e2e2e2);filter:blur(.4px);transform:rotate(-2deg)}
+.lado{background:linear-gradient(#cfc8bd,#8f8a82)}
+.l-esq{width:44px;height:100%;left:-22px;transform:rotateY(-90deg)}
+.l-dir{width:44px;height:100%;right:-22px;transform:rotateY(90deg)}
+.l-cima{height:44px;width:100%;top:-22px;transform:rotateX(90deg)}
+.l-baixo{height:44px;width:100%;bottom:-22px;transform:rotateX(-90deg)}
+</style>
+</head>
+<body>
+<div class="topo">
+  <b>Mexe o rato pela janela</b>
+  <button data-v="0" aria-pressed="false">Hoje · 18°</button>
+  <button data-v="1" aria-pressed="true">A · 5°</button>
+  <button data-v="2" aria-pressed="false">B · 2,5°</button>
+  <button data-v="3" aria-pressed="false">C · 1°</button>
+  <span id="info"></span>
+</div>
+<div class="cena"><div class="palco"><div class="caixa" id="caixa"><i class="face"></i><i class="lado l-esq"></i><i class="lado l-dir"></i><i class="lado l-cima"></i><i class="lado l-baixo"></i></div></div></div>
+<script>
+// Hoje: segue o rato a cada movimento, até 18° de lado e 14° de cima a baixo.
+// A, B e C: muito menos, e a capa desliza até lá (não salta com o rato).
+const NIVEIS = [{ ry: 18, rx: 14, suave: 1 }, { ry: 5, rx: 4, suave: .06 }, { ry: 2.5, rx: 2, suave: .05 }, { ry: 1, rx: .8, suave: .04 }];
+let nivel = NIVEIS[1], alvo = [0, 0], agora = [0, 0];
+const caixa = document.getElementById('caixa');
+document.querySelectorAll('.topo button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('.topo button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  nivel = NIVEIS[+b.dataset.v];
+});
+addEventListener('pointermove', (e) => {
+  const r = caixa.getBoundingClientRect(), lim = (v) => Math.max(-1, Math.min(1, v));
+  alvo = [lim((e.clientX - r.left - r.width / 2) / 400), lim((e.clientY - r.top - r.height / 2) / 280)];
+});
+document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) alvo = [0, 0]; });
+(function laco() {
+  requestAnimationFrame(laco);
+  for (let i = 0; i < 2; i++) agora[i] += (alvo[i] - agora[i]) * nivel.suave;
+  const ry = agora[0] * nivel.ry, rx = -agora[1] * nivel.rx;
+  caixa.style.transform = `rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg)`;
+  document.getElementById('info').textContent = `agora: ${ry.toFixed(1)}° · ${rx.toFixed(1)}°`;
+})();
+</script>
+</body>
+</html>

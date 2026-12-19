@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { geometriaDaLateral } from '../lib/capaFlutuante3D';
-import { ESPESSURA_DA_CAIXA, PERSPETIVA_DA_CAIXA, ratoNaCaixa, transformDaCaixa } from '../lib/discoverNoPc';
+import { ESPESSURA_DA_CAIXA, passoDaCaixa, PERSPETIVA_DA_CAIXA, ratoNaCaixa, transformDaCaixa } from '../lib/discoverNoPc';
 import type { LadoDaCaixa } from '../lib/ocultacao';
 import { FaixaDaCapa, lateral, NO_IPHONE, PARA_TRAS } from './CapaMetal3D.web';
 import { useRecorteDaCapa } from './glitch/GlitchArtwork.web';
@@ -33,8 +33,9 @@ const LADOS: readonly LadoDaCaixa[] = ['esq', 'dir', 'cima', 'baixo'];
  * A pose (`lib/discoverNoPc.ts`): com a "3D cover" ligada, de frente, e o canto do lado
  * do rato cai para trás, a mostrar as laterais do lado de lá; desligada, plana e parada
  * (10/12, o João: "sem a 3D cover não deve haver 3D nenhum"). O rato mexe o transform
- * direto no DOM, um fotograma por movimento, sem passar pelo React. Com o Reduce
- * Motion, só o repouso.
+ * direto no DOM, sem passar pelo React; a caixa vai até ao rato aos poucos
+ * (`passoDaCaixa`, 19/12: "quase nada"), um fotograma de cada vez até lá chegar, e
+ * parada não pede nenhum. Com o Reduce Motion, só o repouso.
  */
 export function CaixaDaCapa({ uri, lado, capa3D, children }: {
   uri: string | null; lado: number; capa3D: boolean;
@@ -52,20 +53,34 @@ export function CaixaDaCapa({ uri, lado, capa3D, children }: {
     if (!capa3D || menosMovimento()) return;
     let pedido = 0;
     let ultimo: { x: number; y: number } | null = null;
-    const aplicar = () => {
+    // O rato mexeu-se desde o último fotograma: medir outra vez para onde vai.
+    let novo = false;
+    let alvo = { dx: 0, dy: 0 };
+    const atual = { dx: 0, dy: 0 };
+    let antes = 0;
+    const aplicar = (agora: number) => {
       pedido = 0;
       const p = palco.current;
-      if (!p || !caixa.current) return;
-      if (!ultimo) { caixa.current.style.transform = transformDaCaixa(capa3D, 0, 0); return; }
-      const r = p.getBoundingClientRect();
-      if (!r.width) return;
-      const { dx, dy } = ratoNaCaixa(ultimo, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
-      caixa.current.style.transform = transformDaCaixa(capa3D, dx, dy);
+      const c = caixa.current;
+      if (!p || !c) return;
+      if (novo) {
+        novo = false;
+        const r = p.getBoundingClientRect();
+        if (!ultimo) alvo = { dx: 0, dy: 0 };
+        else if (r.width) alvo = ratoNaCaixa(ultimo, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+      }
+      const dt = antes ? (agora - antes) / 1000 : 1 / 60;
+      antes = agora;
+      atual.dx = passoDaCaixa(atual.dx, alvo.dx, dt);
+      atual.dy = passoDaCaixa(atual.dy, alvo.dy, dt);
+      c.style.transform = transformDaCaixa(capa3D, atual.dx, atual.dy);
+      if (atual.dx !== alvo.dx || atual.dy !== alvo.dy) pedido = requestAnimationFrame(aplicar);
+      else antes = 0;
     };
     const pedir = () => { if (!pedido) pedido = requestAnimationFrame(aplicar); };
-    const mexer = (e: PointerEvent) => { ultimo = { x: e.clientX, y: e.clientY }; pedir(); };
+    const mexer = (e: PointerEvent) => { ultimo = { x: e.clientX, y: e.clientY }; novo = true; pedir(); };
     // O rato saiu da janela: a caixa volta ao repouso.
-    const saiu = (e: MouseEvent) => { if (!e.relatedTarget) { ultimo = null; pedir(); } };
+    const saiu = (e: MouseEvent) => { if (!e.relatedTarget) { ultimo = null; novo = true; pedir(); } };
     window.addEventListener('pointermove', mexer, { passive: true });
     document.addEventListener('mouseout', saiu);
     return () => {

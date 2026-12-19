@@ -429,7 +429,7 @@ export function injectDesktopDocumentStyles() {
        a transição curta só alisa os saltos entre fotogramas. O lábio é a aresta da
        frente de cada lateral, com um fio de luz, como na maquete. */
     [data-dt~="dc-palco"]{ position: relative; }
-    [data-dt~="dc-caixa"]{ position: absolute; left: 0; top: 0; transform-style: preserve-3d; will-change: transform; transition: transform .18s linear; }
+    [data-dt~="dc-caixa"]{ position: absolute; left: 0; top: 0; transform-style: preserve-3d; will-change: transform; }
     [data-dt~="dc-caixa"] img{ -webkit-user-drag: none; user-select: none; }
     [data-dt~="dc-caixa"] [data-dt~="m3-face"]::after{ content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.10); pointer-events: none; }
     [data-dt~="dc-labio"]{ position: absolute; inset: 0; pointer-events: none; }
@@ -485,7 +485,6 @@ export function injectDesktopDocumentStyles() {
       [data-dt~="dc-de-baixo"], [data-dt~="dc-de-cima"]{ animation: dt-aparecer 200ms linear both; }
       [data-dt~="dc-roda"]{ animation: none; }
       [data-dt~="dc-coluna"]{ transition: none; }
-      [data-dt~="dc-caixa"]{ transition: none; }
       [data-dt~="dc-aba"]::after{ transition: opacity 200ms linear; transform: none; }
     }
 

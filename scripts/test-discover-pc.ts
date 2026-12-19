@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import {
   acaoDoDiscover, ADIANTAR_A_CARTA_MS, ALCANCE_DO_RATO, CENA_DO_DISCOVER, ESPERA_DA_CARTA_MS, ESPESSURA_DA_CAIXA, inclinacaoDaCaixa,
   ladoDaCapa, LARGURA_DO_TEXTO, letraDoNome, passoDaRoda,
-  POSE_DA_CAIXA, ratoNaCaixa, transformDaCaixa, type TeclaNoDiscover,
+  passoDaCaixa, POSE_DA_CAIXA, ratoNaCaixa, SUAVIDADE_DA_CAIXA, transformDaCaixa, type TeclaNoDiscover,
 } from '../src/lib/discoverNoPc.ts';
 import { FR } from '../src/i18n/fr.ts';
 
@@ -31,11 +31,19 @@ caso('com a 3D cover desligada, plana: nem o rato a inclina', () => {
 caso('com a 3D cover ligada, de frente parada, e o canto do lado do rato cai para trás, até 18° e 14°', () => {
   assert.deepEqual(inclinacaoDaCaixa(true, 0, 0), { rotateY: 0, rotateX: 0 });
   // Rato em baixo à direita: o lado direito vai para trás (Y positivo) e o de baixo também (X negativo).
-  assert.deepEqual(inclinacaoDaCaixa(true, 1, 1), { rotateY: 18, rotateX: -14 });
-  assert.deepEqual(inclinacaoDaCaixa(true, -1, -1), { rotateY: -18, rotateX: 14 });
+  assert.deepEqual(inclinacaoDaCaixa(true, 1, 1), { rotateY: 7, rotateX: -5.6 });
+  assert.deepEqual(inclinacaoDaCaixa(true, -1, -1), { rotateY: -7, rotateX: 5.6 });
   // Fora do alcance, não passa do máximo.
-  assert.deepEqual(inclinacaoDaCaixa(true, 5, -7), { rotateY: 18, rotateX: 14 });
-  assert.deepEqual(POSE_DA_CAIXA, { ry: 18, rx: 14 }, 'a pose virada para o texto saiu');
+  assert.deepEqual(inclinacaoDaCaixa(true, 5, -7), { rotateY: 7, rotateX: 5.6 });
+  assert.deepEqual(POSE_DA_CAIXA, { ry: 7, rx: 5.6 }, 'quase nada (19/12): 7°, e 0,8 disso em cima e baixo');
+  // O passo até ao rato: o da maquete a 60 Hz, e o mesmo andamento a 120 Hz.
+  assert.equal(SUAVIDADE_DA_CAIXA, 0.06);
+  assert.ok(Math.abs(passoDaCaixa(0, 1, 1 / 60) - 0.06) < 1e-9);
+  assert.ok(Math.abs(passoDaCaixa(passoDaCaixa(0, 1, 1 / 120), 1, 1 / 120) - 0.06) < 1e-9);
+  assert.equal(passoDaCaixa(0.9995, 1, 1 / 60), 1, 'perto do fim chega, e o ciclo pára');
+  assert.equal(passoDaCaixa(0, 1, 10), 1, 'depois de uma pausa longa, salta para o rato');
+  let x = 0; for (let i = 0; i < 60; i++) x = passoDaCaixa(x, 1, 1 / 60);
+  assert.ok(x > 0.95 && x < 1, 'num segundo está quase lá');
 });
 caso('o rato conta a partir do centro da capa, até 400 por 280 px', () => {
   assert.deepEqual(ratoNaCaixa({ x: 500, y: 300 }, { x: 500, y: 300 }), { dx: 0, dy: 0 });
@@ -121,7 +129,10 @@ caso('a capa é a caixa do Now Playing (as mesmas laterais), com a pose da 3D co
   const c = ler('src/desktop/CaixaDaCapa.web.tsx');
   assert.match(c, /import \{ FaixaDaCapa, lateral, NO_IPHONE, PARA_TRAS \} from '\.\/CapaMetal3D\.web';/);
   assert.match(c, /el\.style\.transform = transformDaCaixa\(capa3D, 0, 0\);\n\s+if \(!capa3D \|\| menosMovimento\(\)\) return;/, 'sem a 3D cover ou com o Reduce Motion, só o repouso');
-  assert.match(c, /requestAnimationFrame\(aplicar\)/, 'um fotograma por movimento, fora do React');
+  assert.match(c, /requestAnimationFrame\(aplicar\)/, 'fora do React');
+  assert.match(c, /atual\.dx = passoDaCaixa\(atual\.dx, alvo\.dx, dt\);/, 'vai até ao rato aos poucos');
+  assert.match(c, /if \(atual\.dx !== alvo\.dx \|\| atual\.dy !== alvo\.dy\) pedido = requestAnimationFrame\(aplicar\);/, 'parada, não pede fotogramas');
+  assert.doesNotMatch(ler('src/desktop/casca.web.tsx'), /dc-caixa"\]\{[^}]*transition/, 'sem a transição do CSS por cima do passo');
   assert.match(pagina, /const capa3D = useCapaMetal\(\);/);
   assert.match(pagina, /<CaixaDaCapa uri=\{uri\} lado=\{lado\} capa3D=\{capa3D\}>/);
 });

@@ -22,8 +22,28 @@ export const ESPESSURA_DA_CAIXA = 0.1;
  * Com ela desligada a capa é plana, sem inclinar (o João, 10/12: "sem a 3D cover não
  * deve haver 3D nenhum"). Até aqui era ao contrário: desligada fazia isto, e ligada
  * ficava virada para o texto (essa pose saiu).
+ *
+ * 7° e 5,6° (19/12, o João: "a capa mexe demasiado com o rato, quero um movimento
+ * muito mas muito mais subtil"; na docs/discover-capa-subtil-maquete.html pediu 7°).
+ * Eram 18° e 14°; o de cima e baixo fica na proporção dos níveis da maquete (0,8).
  */
-export const POSE_DA_CAIXA = { ry: 18, rx: 14 } as const;
+export const POSE_DA_CAIXA = { ry: 7, rx: 5.6 } as const;
+
+/**
+ * Quanto do caminho até à pose do rato a caixa anda num fotograma a 60 fps (o da
+ * maquete): chega lá devagar, e um puxão do rato não a sacode.
+ */
+export const SUAVIDADE_DA_CAIXA = 0.06;
+
+/**
+ * Um passo da caixa (em `dx`/`dy`, de -1 a 1) até ao rato, passados `dt` segundos:
+ * o mesmo andamento a 60, 120 ou 144 Hz. Perto do fim, chega (o ciclo pára).
+ */
+export function passoDaCaixa(atual: number, alvo: number, dt: number): number {
+  const k = 1 - Math.pow(1 - SUAVIDADE_DA_CAIXA, Math.max(0, dt) * 60);
+  const novo = atual + (alvo - atual) * k;
+  return Math.abs(alvo - novo) < 0.001 ? alvo : novo;
+}
 
 /** A que distância do centro da capa (px) o rato inclina a caixa por inteiro. */
 export const ALCANCE_DO_RATO = { x: 400, y: 280 } as const;
