@@ -53,6 +53,10 @@
     if (f) f({ action: d.acao, seekTime: typeof d.segundos === 'number' ? d.segundos : undefined });
   });
 
+  // Os atalhos globais (desktop/src/atalhos.rs, 19/12): só na Duotone, nunca na Preview
+  // (as duas lado a lado roubavam as teclas uma à outra). Por substituir, sem eles.
+  const comAtalhos = '__ATALHOS_GLOBAIS__' === 'sim';
+
   const ponte = {
     platform: 'win32',
     // O Discord (desktop/src/discord.rs): de volta a 8/12 só com a presença, "A ouvir"
@@ -67,6 +71,11 @@
     lerSaude: () => invoke('saude_ler'),
     // F5, a barra de tarefas (desktop/src/barra.rs): os botões da miniatura e a lista de saltos.
     onAtalho: (listener) => ouvir('atalho', (acao) => listener(String(acao))),
+    // Os atalhos globais: a página valida e manda o atalho já feito (lib/atalhosGlobais.ts);
+    // a casca regista-o e guarda-o. As mesmas respostas do Electron.
+    lerAtalhos: comAtalhos ? () => pedir('atalhos_ler', {}) : undefined,
+    definirAtalho: comAtalhos ? (acao, tecla) => pedir('atalhos_definir', { acao: String(acao), accelerator: tecla && typeof tecla.accelerator === 'string' ? tecla.accelerator : null }) : undefined,
+    aGravarAtalho: comAtalhos ? (sim) => pedir('atalhos_a_gravar', { sim: !!sim }) : undefined,
     estadoDaBarra: (estado) => { pedir('barra_estado', { estado }).catch(() => {}); },
     tirarAcaoDaBarra: () => pedir('barra_tirar_acao', {}),
     onAcaoDaBarra: (listener) => ouvir('barra:acao', () => listener()),

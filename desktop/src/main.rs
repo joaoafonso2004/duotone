@@ -9,6 +9,7 @@
 
 mod ambiente;
 mod arranque;
+mod atalhos;
 mod atualizacao;
 mod audio;
 mod barra;
@@ -165,6 +166,8 @@ fn main() {
             // A lista de saltos com a app aberta (F5): a ação fica à espera da página.
             barra::pedir_acao(app, &argv);
         }))
+        // Os atalhos globais (atalhos.rs): o gestor das teclas, na thread principal.
+        .plugin(atalhos::plugin())
         .invoke_handler(tauri::generate_handler![
             registo_da_pagina,
             ponte::janela_minimizar, ponte::janela_alternar_maximizar, ponte::janela_fechar, ponte::janela_maximizada,
@@ -180,6 +183,7 @@ fn main() {
             podcasts::podcast_pesquisa, podcasts::podcast_feed, podcasts::podcast_registar,
             audio::audio_descarregar, audio::audio_cancelar_download, audio::audio_tirar_download, audio::audio_no_disco,
             discord::discord_presenca,
+            atalhos::atalhos_ler, atalhos::atalhos_definir, atalhos::atalhos_a_gravar,
         ])
         .on_window_event(|janela, evento| {
             // O fechar do Windows (Alt+F4, a barra de tarefas) faz o mesmo que o X da app.
@@ -323,6 +327,8 @@ fn main() {
             arranque::aplicar_de_origem(app.handle());
             // A amostra dos recursos com a janela escondida, uma vez por minuto (F8).
             saude::vigiar_escondida(app.handle().clone());
+            // Os atalhos globais antes da página, para valerem com a app no tabuleiro.
+            atalhos::arrancar(app.handle());
             if let Err(e) = criar_tabuleiro(app) {
                 registo::linha(&format!("tabuleiro falhou: {e}"));
             }

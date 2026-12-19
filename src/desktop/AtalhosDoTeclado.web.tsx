@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { ATALHOS_DA_JANELA } from '../lib/atalhosDaJanela';
+import { avisoDeAltGr, definir, doEvento, type AcaoGlobal } from '../lib/atalhosGlobais';
 import { styles } from './estilos.web';
 import { COR, ESP, FONT } from './tokens.web';
 import { Button } from './ui.web';
@@ -11,12 +12,13 @@ import { pausarAtalhosDaJanela } from './useAtalhosDaJanela.web';
  * docs/PLANO-OFFLINE-SOCIAL-DESCOBERTA-PC.md). NENHUM vem posto: cada linha
  * começa vazia e só ganha um atalho quando alguém carrega em "Set" e na tecla.
  *
- * A página só manda a tecla carregada; converter, validar e registar é do
- * processo principal (electron/atalhos.cjs). Enquanto se grava, os atalhos que
- * já existem saem, para a tecla chegar aqui.
+ * A tecla vira atalho aqui (19/12, `lib/atalhosGlobais.ts`): validada, com os
+ * conflitos vistos, e só então vai à casca, que a regista (no Tauri,
+ * `desktop/src/atalhos.rs`; o Electron ainda converte o `code` ele próprio).
+ * Enquanto se grava, os atalhos que já existem saem, para a tecla chegar aqui.
  */
 
-const ACOES: { id: string; nome: string }[] = [
+const ACOES: { id: AcaoGlobal; nome: string }[] = [
   { id: 'tocar-pausa', nome: 'Play / pause' },
   { id: 'seguinte', nome: 'Next track' },
   { id: 'anterior', nome: 'Previous track' },
@@ -109,13 +111,17 @@ export function AtalhosDoTeclado() {
       if (e.code === 'Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) { parar(); return; }
       if (ehModificador(e.code)) return;
       const acao = aGravar;
-      void ponte.definirAtalho!(acao, {
-        code: e.code, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey, metaKey: e.metaKey,
-      }).then((r) => {
+      const tecla = { code: e.code, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey, metaKey: e.metaKey };
+      const accelerator = doEvento(tecla);
+      if (!accelerator) { setMensagem({ acao, texto: mensagemDoErro({ erro: 'invalido' }), erro: true }); parar(); return; }
+      const pedido = definir(atalhos, acao, accelerator);
+      if (!pedido.ok || !pedido.accelerator) { setMensagem({ acao, texto: mensagemDoErro(pedido.ok ? {} : pedido), erro: true }); parar(); return; }
+      void ponte.definirAtalho!(acao, { ...tecla, accelerator: pedido.accelerator }).then((r) => {
         if (r.ok) {
           setAtalhos(r.atalhos ?? {});
           setPresos(r.presos ?? []);
-          setMensagem(r.aviso ? { acao, texto: `This also blocks typing "${r.aviso}" (AltGr) in every app.`, erro: false } : null);
+          const aviso = avisoDeAltGr(pedido.accelerator);
+          setMensagem(aviso ? { acao, texto: `This also blocks typing "${aviso}" (AltGr) in every app.`, erro: false } : null);
         } else {
           setMensagem({ acao, texto: mensagemDoErro(r), erro: true });
         }
@@ -124,7 +130,7 @@ export function AtalhosDoTeclado() {
     };
     window.addEventListener('keydown', aoCarregar, true);
     return () => window.removeEventListener('keydown', aoCarregar, true);
-  }, [aGravar, ponte, parar]);
+  }, [aGravar, atalhos, ponte, parar]);
 
   // Sair da página a meio de uma gravação repõe os atalhos.
   useEffect(() => () => { pausarAtalhosDaJanela(false); void ponte?.aGravarAtalho?.(false); }, [ponte]);

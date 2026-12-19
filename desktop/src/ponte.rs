@@ -13,6 +13,8 @@ pub fn script() -> String {
     include_str!("ponte.js")
         .replace("__ORIGEM__", &format!("http://localhost:{}", crate::canal::PORTA))
         .replace("__CANAL_DAS_ATUALIZACOES__", crate::canal::ATUALIZACAO_ENTRADA)
+        // Os atalhos globais (atalhos.rs, 19/12): a Preview não os tem.
+        .replace("__ATALHOS_GLOBAIS__", if crate::canal::E_A_PREVIEW { "nao" } else { "sim" })
 }
 
 /// Entrega um acontecimento à página (só ao frame principal).

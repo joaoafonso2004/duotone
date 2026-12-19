@@ -18,6 +18,7 @@
     "allow-innertube-pedir", "allow-innertube-aquecer", "allow-googlevideo-sondar", "allow-audio-registar", "allow-audio-adiantar", "allow-audio-na-cache",
     "allow-audio-descarregar", "allow-audio-cancelar-download", "allow-audio-tirar-download", "allow-audio-no-disco",
     "allow-discord-presenca",
+    "allow-atalhos-ler", "allow-atalhos-definir", "allow-atalhos-a-gravar",
     "allow-podcast-pesquisa", "allow-podcast-feed", "allow-podcast-registar"
   ]
 }

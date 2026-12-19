@@ -181,7 +181,8 @@ declare global {
       lerAtalhos?: () => Promise<{ atalhos: Record<string, string>; presos: string[] }>;
       definirAtalho?: (
         acao: string,
-        tecla: { code: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean } | null,
+        /** No Tauri a casca lê só o `accelerator`, já validado pela página (lib/atalhosGlobais.ts); o Electron converte o `code`. */
+        tecla: { code: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean; accelerator?: string } | null,
       ) => Promise<{ ok: boolean; erro?: string; outra?: string; accelerator?: string; atalhos?: Record<string, string>; presos?: string[]; aviso?: string | null }>;
       aGravarAtalho?: (sim: boolean) => Promise<boolean>;
       onAtalho?: (listener: (acao: string) => void) => () => void;

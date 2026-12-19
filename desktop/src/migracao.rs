@@ -123,6 +123,27 @@ fn pasta_de_dados(app: &AppHandle, roaming: bool) -> Option<PathBuf> {
     if roaming { app.path().app_data_dir().ok() } else { app.path().app_local_data_dir().ok() }
 }
 
+/// Os atalhos globais do Electron (19/12, para o `atalhos.rs`, que os converte): os da
+/// exportação mais recente que os traga, ou o `atalhos.json` que ficou na pasta do
+/// Electron. Só na Duotone de produção (a Preview não tem a pasta do Electron).
+pub fn atalhos_do_electron(app: &AppHandle) -> Option<Value> {
+    let electron = pasta_do_electron()?;
+    let candidatas = [pasta_de_dados(app, true).map(|p| p.join("migracao").join("exportacao.json")), Some(electron.join("migracao").join("exportacao.json"))];
+    let mut melhor: Option<Value> = None;
+    for ficheiro in candidatas.into_iter().flatten() {
+        let Ok(texto) = fs::read_to_string(&ficheiro) else { continue };
+        let e: Value = serde_json::from_str(&texto).unwrap_or(Value::Null);
+        if e["ficheiros"]["atalhos.json"].is_object() && melhor.as_ref().is_none_or(|m| e["em"].as_f64() > m["em"].as_f64()) {
+            melhor = Some(e);
+        }
+    }
+    if let Some(e) = melhor {
+        return Some(e["ficheiros"]["atalhos.json"].clone());
+    }
+    let texto = fs::read_to_string(electron.join("atalhos.json")).ok()?;
+    serde_json::from_str::<Value>(&texto).ok().filter(Value::is_object)
+}
+
 fn marca(app: &AppHandle) -> Option<PathBuf> {
     pasta_de_dados(app, true).map(|p| p.join("migracao.json"))
 }
@@ -280,7 +301,7 @@ mod testes {
         assert_eq!(copiados, vec!["windows-window.json", "mini-leitor.json"]);
         assert_eq!(fs::read_to_string(dados.join("windows-startup.json")).unwrap(), r#"{"ja":"estava"}"#, "o que já existe fica");
         assert_eq!(fs::read_to_string(local.join("mini-leitor.json")).unwrap(), r#"{"escala":1.2}"#, "o mini na pasta local");
-        assert!(!dados.join("atalhos.json").exists() && !local.join("atalhos.json").exists(), "os atalhos saíram da casca nova");
+        assert!(!dados.join("atalhos.json").exists() && !local.join("atalhos.json").exists(), "os atalhos não passam tal e qual: o atalhos.rs converte-os");
         let _ = fs::remove_dir_all(&raiz);
     }
 }
