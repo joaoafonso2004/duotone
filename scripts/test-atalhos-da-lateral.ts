@@ -71,6 +71,17 @@ caso('tirar e mover, presos às pontas', () => {
   assert.deepEqual(mover(lista, 'playlist:x', 1).map(chaveDoAtalho), ['playlist:a', 'playlist:b', 'playlist:c']);
 });
 
+caso('apagar na grelha ou na página tira o Pinned depois de o servidor confirmar', () => {
+  const codigo = readFileSync('src/desktop/paginas/PlaylistPages.web.tsx', 'utf8');
+  for (const id of ['apagar.id', 'id']) {
+    const eliminar = codigo.indexOf('await deletePlaylist(' + id + ');');
+    const proximo = codigo.slice(eliminar, eliminar + 370);
+    assert.ok(eliminar >= 0);
+    assert.ok(proximo.includes('useAtalhosDaLateral.getState().tirar(`playlist:${' + id + '}`);'));
+    assert.ok(proximo.includes('esquecerOrigem(' + id + ')'));
+  }
+});
+
 console.log('\ncom muitos atalhos, os de baixo alcançam-se');
 
 caso('a lateral tem a altura da janela, e a lista "Pinned" fica com o resto e rola', () => {

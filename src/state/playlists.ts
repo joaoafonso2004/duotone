@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { listPlaylists } from '../api/playlists';
+import { lerListaDePlaylists } from '../api/playlists';
 import { useAuth } from './auth';
 import { useConnectivity } from './connectivity';
 import type { Playlist } from '../types';
@@ -48,6 +48,8 @@ type Playlists = {
   erro: string;
   /** Quando a última resposta boa chegou. */
   carregadoEm: number;
+  /** Só uma leitura completa da rede pode confirmar o que saiu dos Pinned. */
+  listaCompleta: { conta: string; playlists: Playlist[] } | null;
   /**
    * Traz a lista. Sem `forcar`, não vai à rede se a que está for recente — e
    * nunca mostra esqueleto a quem já tem alguma coisa no ecrã.
@@ -86,24 +88,29 @@ export const usePlaylists = create<Playlists>((set, get) => ({
   estado: 'vazio',
   erro: '',
   carregadoEm: 0,
+  listaCompleta: null,
 
   limpar: () => {
     geracao++;
     emCurso = null;
-    set({ items: [], estado: 'vazio', erro: '', carregadoEm: 0 });
+    set({ items: [], estado: 'vazio', erro: '', carregadoEm: 0, listaCompleta: null });
   },
 
   aplicar: (fn) => set({ items: fn(get().items) }),
 
   carregar: async (forcar = false) => {
     if (emCurso) return emCurso;
+    const offline = useConnectivity.getState().offline;
+    if (offline && get().listaCompleta) set({ listaCompleta: null });
     if (!forcar && get().estado === 'pronto' && Date.now() - get().carregadoEm < FRESCO_MS) return;
     const atual = geracao;
     const conta = contaDoAparelho();
 
     // O esqueleto é SÓ para quem não tem nada. Com lista no ecrã, a
     // revalidação não se anuncia — era esse anúncio o pisca.
-    if (get().items.length === 0) set({ estado: 'a-carregar', erro: '' });
+    set(get().items.length === 0
+      ? { estado: 'a-carregar', erro: '', listaCompleta: null }
+      : { listaCompleta: null });
 
     const trabalho = (async () => {
       // Sem nada no ecrã, o disco primeiro: é instantâneo, e sem rede é tudo.
@@ -115,11 +122,12 @@ export const usePlaylists = create<Playlists>((set, get) => ({
         if (atual === geracao && get().items.length === 0) set({ estado: 'pronto', erro: 'Your playlists need an internet connection the first time.' });
         return;
       }
-      return listPlaylists();
+      return lerListaDePlaylists();
     })()
-      .then((rows) => {
-        if (!rows || atual !== geracao) return;
-        set({ items: rows, estado: 'pronto', erro: '', carregadoEm: Date.now() });
+      .then((leitura) => {
+        if (!leitura || atual !== geracao || leitura.conta !== contaDoAparelho()) return;
+        const rows = leitura.playlists;
+        set({ items: rows, estado: 'pronto', erro: '', carregadoEm: Date.now(), listaCompleta: leitura.completa ? leitura : null });
         if (conta) void AsyncStorage.setItem(CHAVE_DO_DISCO + conta, JSON.stringify(rows)).catch(() => {});
       })
       .catch(() => {
@@ -128,8 +136,8 @@ export const usePlaylists = create<Playlists>((set, get) => ({
         // de há trinta segundos vale muito mais do que uma mensagem de erro
         // por cima de um vazio.
         set(get().items.length > 0
-          ? { estado: 'pronto' }
-          : { estado: 'pronto', erro: "Couldn't load your playlists. Please try again." });
+          ? { estado: 'pronto', listaCompleta: null }
+          : { estado: 'pronto', erro: "Couldn't load your playlists. Please try again.", listaCompleta: null });
       })
       .finally(() => {
         if (atual === geracao) emCurso = null;

@@ -8,7 +8,6 @@ import { alvoDaPlaylist, alvoDoAmigo } from './alvosDeLargar.web';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { getLibrary } from '../api/library';
-import { listPlaylists } from '../api/playlists';
 import { FriendAvatar } from '../components/FriendAvatar';
 import { displayArtist, eListaDeUploads, tituloDaFaixa } from '../lib/artistName';
 import { agruparOsQueContam } from '../state/gruposDaBiblioteca';
@@ -16,12 +15,14 @@ import { chaveDoAtalho, estaFixado, MAXIMO_DE_ATALHOS, type Atalho } from '../li
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
 import { capaComBarras, molduraSemBarras } from '../lib/modoLimpo';
 import { useAtalhosDaLateral } from '../state/atalhosDaLateral';
+import { useAuth } from '../state/auth';
+import { useConnectivity } from '../state/connectivity';
 import { useMisturaDoDia } from '../state/misturaDoDia';
 import { usePlaylists } from '../state/playlists';
 import { usePlayer } from '../state/player';
 import { useSocial } from '../state/social';
 import { carregarAlbunsGuardados, useAlbunsGuardados } from '../state/albunsGuardados';
-import type { FaixaDeMusica, Playlist, Track } from '../types';
+import type { FaixaDeMusica, Track } from '../types';
 import type { Route } from './rotas';
 import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from './tokens.web';
 import { comDica, Dialog, Field, IconButton, marcar } from './ui.web';
@@ -58,11 +59,27 @@ export function AtalhosNaLateral({ navigate, notify, compacta = false }: { navig
   compacta?: boolean }) {
   const lista = useAtalhosDaLateral((s) => s.lista);
   const carregados = useAtalhosDaLateral((s) => s.carregados);
+  const conta = useAuth((s) => s.session?.user.id);
+  const listaCompleta = usePlaylists((s) => s.listaCompleta);
+  const temPlaylists = lista.some((a) => a.tipo === 'playlist');
   const amigos = useSocial((s) => s.friends);
   const [escolher, setEscolher] = useState(false);
   const [menu, setMenu] = useState<Atalho | null>(null);
   const [ondeMenu, setOndeMenu] = useState<PontoNoEcra>({ x: 0, y: 0 });
   useEffect(() => { if (!carregados) void useAtalhosDaLateral.getState().carregar(); }, [carregados]);
+  // Mesmo quando a app abre na Home, confirma os Pinned aproveitando a lista
+  // que as Playlists e a janela do "+" já usam.
+  useEffect(() => {
+    if (carregados && conta && temPlaylists) void usePlaylists.getState().carregar();
+  }, [carregados, conta, temPlaylists]);
+  useEffect(() => {
+    if (!carregados || !listaCompleta || listaCompleta.conta !== conta) return;
+    let vivo = true;
+    void useAtalhosDaLateral.getState().confirmarPlaylists(conta, listaCompleta.playlists.map((p) => p.id), () =>
+      vivo && useAuth.getState().session?.user.id === conta && !useConnectivity.getState().offline
+        && usePlaylists.getState().listaCompleta === listaCompleta);
+    return () => { vivo = false; };
+  }, [carregados, conta, listaCompleta]);
 
   const online = useMemo(() => new Set(amigos.filter((a) => a.online).map((a) => a.friendId)), [amigos]);
 
@@ -274,7 +291,7 @@ function EscolherAtalho({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
   // Os álbuns guardados (1/12): os mesmos da pasta Albums das Playlists.
   const albuns = useAlbunsGuardados((s) => s.albuns);
   const [filtro, setFiltro] = useState<Filtro>('tudo');
-  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const playlists = usePlaylists((s) => s.items);
   const [faixas, setFaixas] = useState<Track[]>([]);
   const [aviso, setAviso] = useState('');
 
@@ -282,7 +299,7 @@ function EscolherAtalho({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
     if (!aberto) return;
     let vivo = true;
     setTexto(''); setAviso('');
-    void listPlaylists().then((p) => { if (vivo) setPlaylists(p); }).catch(() => {});
+    void usePlaylists.getState().carregar();
     void carregarAlbunsGuardados();
     void lerFaixas(getLibrary).then((f) => { if (vivo) setFaixas(f); }).catch(() => {});
     return () => { vivo = false; };

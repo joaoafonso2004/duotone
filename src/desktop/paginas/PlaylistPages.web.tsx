@@ -19,7 +19,7 @@ import { menuDaPlaylist, type IdDaAcaoDaPlaylist } from '../../lib/menuDaPlaylis
 import { Image, Pressable, Text, View as NativeView, type LayoutChangeEvent } from 'react-native';
 import {
   addTracksToPlaylist, copiasGuardadas, createPlaylist, definirPasta, deletePlaylist, getPlaylistTracks, getPlaylistDetails, listPlaylists, mergePlaylists,
-  renamePlaylist, savePlaylistCopy, lerPessoasDaPlaylist, quemPosNaPlaylist, relerPlaylist, sairDaPlaylist, setPlaylistOrder,
+  renamePlaylist, savePlaylistCopy, lerPessoasDaPlaylist, PlaylistIndisponivel, quemPosNaPlaylist, relerPlaylist, sairDaPlaylist, setPlaylistOrder,
 } from '../../api/playlists';
 import { movidaPara } from '../../lib/arrastar';
 import { avisarErro, avisarRemocao } from '../../lib/avisoDeRemocao';
@@ -274,7 +274,16 @@ export function PlaylistsPage({ navigate, notify, share, pasta = null, back }: {
   };
   const confirmarApagar = async () => {
     if (!apagar) return;
-    try { await deletePlaylist(apagar.id); setApagar(null); void refresh(); void esquecerOrigem(apagar.id); }
+    const conta = useAuth.getState().session?.user.id;
+    try {
+      await deletePlaylist(apagar.id);
+      if (conta && conta === useAuth.getState().session?.user.id) {
+        useAtalhosDaLateral.getState().tirar(`playlist:${apagar.id}`);
+      }
+      setApagar(null);
+      void refresh();
+      void esquecerOrigem(apagar.id);
+    }
     catch (e: any) { avisarErro(mensagemDeErro(e, "Couldn't delete the playlist.")); }
   };
 
@@ -464,10 +473,30 @@ export function PlaylistPage({ id, title, back, share, navigate, abrirPessoas = 
   const refresh = useCallback(async (opcoes?: { silencioso?: boolean }) => {
     const silencioso=!!opcoes?.silencioso;
     const token=++detailRequest.current;
+    const conta = useAuth.getState().session?.user.id;
+    const atual = () => token === detailRequest.current && conta === useAuth.getState().session?.user.id;
     if(silencioso)setAReler(true);
     else{setLoading(true);setOwnerId(null);setLoadError('');}
-    try {const [info,rows,quem]=await Promise.all([getPlaylistDetails(id),silencioso?relerPlaylist(id):getPlaylistTracks(id),lerPessoasDaPlaylist(id).catch(()=>[] as PessoaDaPlaylist[])]);if(token!==detailRequest.current)return;cacheDePlaylist.set(id,{tracks:rows,ownerId:info.ownerId,name:info.name,pessoas:quem,em:Date.now()});setOwnerId(info.ownerId);setPessoas(quem);setPlaylistTitle(info.name);setRenameVal(info.name);setTracks(rows);}
-    catch(e:any){if(token!==detailRequest.current)return;if(silencioso){avisarErro(mensagemDeErro(e, "Couldn't refresh the playlist."));return;}setTracks([]);setLoadError(mensagemDeErro(e, "Couldn't load this playlist."));}
+    // Os detalhes confirmam a ausência mesmo que as faixas falhem primeiro.
+    const detalhes = getPlaylistDetails(id).catch((e: unknown) => {
+      if (e instanceof PlaylistIndisponivel && atual()) {
+        cacheDePlaylist.delete(id);
+        if (conta) useAtalhosDaLateral.getState().tirar(`playlist:${id}`);
+        setTracks([]);
+        setLoadError(e.message);
+      }
+      throw e;
+    });
+    try {const [info,rows,quem]=await Promise.all([detalhes,silencioso?relerPlaylist(id):getPlaylistTracks(id),lerPessoasDaPlaylist(id).catch(()=>[] as PessoaDaPlaylist[])]);if(!atual())return;cacheDePlaylist.set(id,{tracks:rows,ownerId:info.ownerId,name:info.name,pessoas:quem,em:Date.now()});setOwnerId(info.ownerId);setPessoas(quem);setPlaylistTitle(info.name);setRenameVal(info.name);setTracks(rows);}
+    catch (e: unknown) {
+      if (!atual() || e instanceof PlaylistIndisponivel) return;
+      if (silencioso) {
+        avisarErro(mensagemDeErro(e, "Couldn't refresh the playlist."));
+        return;
+      }
+      setTracks([]);
+      setLoadError(mensagemDeErro(e, "Couldn't load this playlist."));
+    }
     finally{if(token===detailRequest.current){setLoading(false);setAReler(false);}}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -490,7 +519,20 @@ export function PlaylistPage({ id, title, back, share, navigate, abrirPessoas = 
     window.addEventListener('duotone:refresh-playlist', atualizar);
     return()=>{detailRequest.current++;window.removeEventListener('duotone:refresh-playlist', atualizar);};
   }, [id, refresh]);
-  const remove = async () => { try { await deletePlaylist(id); cacheDePlaylist.delete(id); back(); void esquecerOrigem(id); } catch (e: any) { avisarErro(mensagemDeErro(e, "Couldn't delete playlist.")); } };
+  const remove = async () => {
+    const conta = useAuth.getState().session?.user.id;
+    try {
+      await deletePlaylist(id);
+      cacheDePlaylist.delete(id);
+      if (conta && conta === useAuth.getState().session?.user.id) {
+        useAtalhosDaLateral.getState().tirar(`playlist:${id}`);
+      }
+      back();
+      void esquecerOrigem(id);
+    } catch (e: unknown) {
+      avisarErro(mensagemDeErro(e, "Couldn't delete playlist."));
+    }
+  };
 
   const doRename = async () => {
     const trimmed = renameVal.trim();

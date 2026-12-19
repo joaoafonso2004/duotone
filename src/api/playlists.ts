@@ -123,11 +123,14 @@ function faltaAColaboracao(e: any): boolean {
  * por isso uma leitura sem filtro chega. Falhar é "nenhuma": a lista do dono
  * nunca depende disto.
  */
-async function lerColaboracoes(eu: string): Promise<{ colaboro: Set<string>; comColaboradores: Set<string> }> {
-  const r = { colaboro: new Set<string>(), comColaboradores: new Set<string>() };
+async function lerColaboracoes(eu: string) {
+  const r = { colaboro: new Set<string>(), comColaboradores: new Set<string>(), completa: true };
   if (semColaboradores) return r;
   const { data, error } = await supabase.from('playlist_colaboradores').select('playlist_id, user_id').limit(2000);
-  if (error) { if (faltaAColaboracao(error)) semColaboradores = true; return r; }
+  if (error) {
+    if (faltaAColaboracao(error)) semColaboradores = true;
+    return { ...r, completa: semColaboradores };
+  }
   for (const linha of (data ?? []) as any[]) {
     r.comColaboradores.add(linha.playlist_id);
     if (linha.user_id === eu) r.colaboro.add(linha.playlist_id);
@@ -158,6 +161,11 @@ async function lerPlaylistsDe(filtrar: (q: any) => any): Promise<{ lida: { data:
 }
 
 export async function listPlaylists(): Promise<Playlist[]> {
+  return (await lerListaDePlaylists()).playlists;
+}
+
+/** A grelha pode mostrar as próprias mesmo que a leitura das colaborativas falhe. */
+export async function lerListaDePlaylists() {
   const userId = await currentUserId();
   const ordenar = (q: any) => q.order('created_at', { ascending: false });
   // As minhas e as colaborações em paralelo: quem não colabora em nada não
@@ -190,7 +198,20 @@ export async function listPlaylists(): Promise<Playlist[]> {
     capa: row.capa ?? null,
   }));
   await corrigirContagensLimitadas(cortadas(playlists, unicas));
-  return assinarCapas(playlists);
+  return {
+    playlists: await assinarCapas(playlists),
+    conta: userId,
+    completa: colab.completa && !!minhas.lida.data && (!outras || (!outras.lida.error && !!outras.lida.data)),
+  };
+}
+
+/** Confirma também playlists partilhadas que se podem fixar fora da biblioteca. */
+export async function idsDasPlaylistsAcessiveis(ids: readonly string[], conta: string): Promise<Set<string> | null> {
+  if (await idDaConta() !== conta) return null;
+  const { data, error } = await supabase.from('playlists').select('id').in('id', ids);
+  if (error) throw error;
+  if (!data || await idDaConta() !== conta) return null;
+  return new Set(data.map((row) => row.id as string));
 }
 
 /** Dono e colaboradores, com nome e cara. Sem a migração, ninguém (só o dono decide). */
@@ -392,11 +413,21 @@ export async function unsavePlaylistCopy(sourceId: string): Promise<void> {
   mudouUmaPlaylist();
 }
 
+export class PlaylistIndisponivel extends Error {
+  constructor() {
+    super('This playlist is no longer available.');
+  }
+}
+
 /** Identidade e dono da playlist autorizada pela RLS, para abrir em modo de leitura. */
 export async function getPlaylistDetails(id:string):Promise<{id:string;name:string;ownerId:string}> {
+  const conta = await idDaConta();
   const {data,error}=await supabase.from('playlists').select('id,name,owner_id').eq('id',id).maybeSingle();
   if(error)throw error;
-  if(!data)throw new Error('This playlist is no longer available.');
+  if (!data) {
+    if (!conta || conta !== await idDaConta()) throw new Error('Session expired');
+    throw new PlaylistIndisponivel();
+  }
   return {id:data.id,name:data.name,ownerId:data.owner_id};
 }
 

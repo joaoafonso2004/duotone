@@ -609,7 +609,8 @@ assert.equal(grande.trackCount,2000);assert.equal(pedidosDeContagem,1);
     }}},
   });
   const api=env.carregar('src/api/playlists.ts');
-  const lista=await api.listPlaylists();
+  const { playlists: lista, completa } = await api.lerListaDePlaylists();
+  assert.equal(completa, true);
   assert.deepEqual(Array.from(lista,(p)=>p.id),['deles','minha'],'as de fora entram, pela data');
   assert.equal(lista[0].souColaborador,true);assert.equal(lista[0].ownerId,'outro');
   assert.equal(lista[1].souColaborador,false);
@@ -617,7 +618,9 @@ assert.equal(grande.trackCount,2000);assert.equal(pedidosDeContagem,1);
   assert.equal(JSON.stringify(pedidas.find((f)=>f[0]==='in')),JSON.stringify(['in','id',['deles']]),'só pede as de fora que me pertencem por colaboração');
 
   colaboradores={data:null,error:{code:'503',message:'offline'}};pedidas.length=0;
-  assert.deepEqual(Array.from(await api.listPlaylists(),(p)=>p.id),['minha'],'a falhar, ficam as minhas');
+  const parcial = await api.lerListaDePlaylists();
+  assert.deepEqual(Array.from(parcial.playlists,(p)=>p.id),['minha'],'a falhar, ficam as minhas');
+  assert.equal(parcial.completa, false, 'uma lista parcial não confirma a remoção de playlists');
   assert.equal(pedidas.length,1);
 
   colaboradores={data:null,error:{code:'42P01',message:'relation "public.playlist_colaboradores" does not exist'}};
@@ -626,6 +629,117 @@ assert.equal(grande.trackCount,2000);assert.equal(pedidosDeContagem,1);
   assert.deepEqual(Array.from(await api.listPlaylists(),(p)=>p.id),['minha']);
   assert.equal(leiturasDosColaboradores,antes,'sem a migração não se volta a perguntar');
   console.log('Playlists colaborativas: entram na lista, e a leitura delas nunca esconde as minhas.');
+}
+
+// Pinned: uma lista em cache, parcial ou com erro nunca confirma uma remoção.
+{
+  const pin = (id) => ({ tipo: 'playlist', id, nome: id });
+  let guardados = [pin('apagada-aqui'), pin('apagada-fora'), pin('minha'), pin('guardada'), pin('partilhada'), { tipo: 'mistura-do-dia' }];
+  let conta = 'eu', offline = false, erroDaLista = null, erroDaConfirmacao = null, suspenderConfirmacao;
+  const confirmacoes = [];
+  const rows = [
+    { id: 'minha', name: 'Minha', owner_id: 'eu', total: [] },
+    { id: 'guardada', name: 'Guardada', owner_id: 'eu', copied_from: 'publica', total: [] },
+    { id: 'partilhada', name: 'Partilhada', owner_id: 'amigo', total: [] },
+  ];
+  const carregar = ambiente(async () => {}, {
+    'src/api/library.ts': {},
+    'src/state/auth.ts': { useAuth: { getState: () => ({ session: conta ? { user: { id: conta } } : null }) } },
+    'src/state/connectivity.ts': { useConnectivity: { getState: () => ({ offline }) } },
+    'src/lib/prefs.ts': {
+      getAtalhosDaLateral: async () => guardados,
+      setAtalhosDaLateral: async (lista) => { guardados = lista; },
+    },
+    '@react-native-async-storage/async-storage': {
+      getItem: async (chave) => chave === 'conta-das-prefs' ? 'eu' : '[]',
+      setItem: async () => {},
+    },
+    'src/lib/supabase.ts': { supabase: {
+      auth: { getSession: async () => ({ data: { session: conta ? { user: { id: conta } } : null } }) },
+      from: (table) => {
+        let filtro, ids, soUm = false;
+        const q = {
+          select: () => q,
+          eq: (campo, valor) => { filtro = [campo, valor]; return q; },
+          in: (_campo, valores) => { ids = valores; return q; },
+          limit: () => q,
+          order: () => q,
+          maybeSingle: () => { soUm = true; return q; },
+          then: async (resolver) => {
+            if (table === 'playlist_colaboradores') return resolver({ data: [], error: null });
+            if (ids) {
+              confirmacoes.push(Array.from(ids));
+              if (suspenderConfirmacao) await suspenderConfirmacao;
+              return resolver({ data: rows.filter((r) => ids.includes(r.id)), error: erroDaConfirmacao });
+            }
+            const lidas = rows.filter((r) => r[filtro[0]] === filtro[1]);
+            return resolver({ data: soUm ? lidas[0] ?? null : lidas, error: erroDaLista });
+          },
+        };
+        return q;
+      },
+    } },
+  }).carregar;
+  const { useAtalhosDaLateral: atalhos } = carregar('src/state/atalhosDaLateral.ts');
+  const { usePlaylists: playlists } = carregar('src/state/playlists.ts');
+  const api = carregar('src/api/playlists.ts');
+  const ids = () => Array.from(atalhos.getState().lista, (a) => a.id ?? a.tipo);
+  const confirmar = () => {
+    const lida = playlists.getState().listaCompleta;
+    if (lida) return atalhos.getState().confirmarPlaylists(lida.conta, lida.playlists.map((p) => p.id), () => conta === lida.conta);
+  };
+  await atalhos.getState().carregar();
+  atalhos.getState().tirar('playlist:apagada-aqui');
+  await Promise.resolve();
+  assert.equal(guardados.some((a) => a.id === 'apagada-aqui'), false, 'a remoção imediata também fica guardada');
+
+  offline = true;
+  await playlists.getState().carregar();
+  assert.equal(confirmar(), undefined, 'uma lista do disco não confirma remoções');
+  offline = false;
+  erroDaLista = new Error('Failed to fetch');
+  await playlists.getState().carregar();
+  assert.equal(confirmar(), undefined, 'uma leitura falhada não confirma remoções');
+  assert.equal(confirmacoes.length, 0);
+  assert.ok(ids().includes('apagada-fora'));
+
+  await assert.rejects(api.getPlaylistDetails('apagada-fora'), (e) => e === erroDaLista);
+  erroDaLista = { code: '42501', message: 'permission denied' };
+  await assert.rejects(api.getPlaylistDetails('apagada-fora'), (e) => e === erroDaLista);
+  erroDaLista = null;
+  await assert.rejects(api.getPlaylistDetails('apagada-fora'), api.PlaylistIndisponivel);
+  conta = null;
+  await assert.rejects(api.getPlaylistDetails('apagada-fora'), /Session expired/);
+  conta = 'eu';
+
+  await playlists.getState().carregar();
+  assert.ok(playlists.getState().listaCompleta, 'a store comunica a leitura bem-sucedida');
+  offline = true;
+  await playlists.getState().carregar();
+  assert.equal(confirmar(), undefined, 'uma abertura offline invalida a confirmação anterior');
+  offline = false;
+  await playlists.getState().carregar(true);
+  erroDaConfirmacao = new Error('Failed to fetch');
+  await confirmar();
+  assert.equal(confirmacoes.length, 1, 'foi pedida a confirmação depois de ler a lista');
+  assert.ok(ids().includes('apagada-fora'), 'uma confirmação falhada não apaga atalhos');
+  erroDaConfirmacao = null;
+  let libertarConfirmacao;
+  suspenderConfirmacao = new Promise((resolve) => { libertarConfirmacao = resolve; });
+  const aConfirmar = confirmar();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(confirmacoes.length, 2, 'a nova confirmação ficou à espera da rede');
+  conta = 'outra';
+  libertarConfirmacao();
+  await aConfirmar;
+  assert.ok(ids().includes('apagada-fora'), 'uma confirmação tardia fica na conta onde começou');
+
+  conta = 'eu';
+  await confirmar();
+  assert.deepEqual(confirmacoes.at(-1), ['apagada-fora', 'partilhada'], 'só se confirmam os IDs ausentes da lista');
+  assert.deepEqual(ids(), ['minha', 'guardada', 'partilhada', 'mistura-do-dia']);
+  assert.deepEqual(Array.from(guardados, (a) => a.id ?? a.tipo), ids());
+  console.log('Pinned: eliminação local, reconciliação, playlists partilhadas, erros e mudança de conta passaram.');
 }
 
 let reads=0,failedSection='highlights';
