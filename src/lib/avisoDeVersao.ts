@@ -41,6 +41,22 @@ export function resumirNotas(notas: string, max: number = MAX_LINHAS_DAS_NOTAS):
     .slice(0, max);
 }
 
+/**
+ * A contagem até a versão nova ser obrigatória (19/12): "4:59:07", e só
+ * "12:07" na última hora. Nunca negativa.
+ */
+export function contagemAteObrigar(faltaMs: number): string {
+  const total = Math.max(0, Math.ceil((Number(faltaMs) || 0) / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const dois = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${dois(m)}:${dois(s)}` : `${m}:${dois(s)}`;
+}
+
+/** O setTimeout aceita no máximo ~24,8 dias; um prazo mais longe volta a armar-se. */
+export const MAIOR_ESPERA_MS = 2 ** 31 - 1;
+
 export type FaseDaAtualizacao = 'parada' | 'a-descarregar' | 'a-instalar' | 'falhou';
 
 /** O texto do botão principal do aviso, no PC. */

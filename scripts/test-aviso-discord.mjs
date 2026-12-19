@@ -20,9 +20,13 @@ const NOTAS = [
 ].join('\r\n');
 
 // A obrigatoriedade.
-assert.deepEqual(obrigatoriedade(NOTAS, '7.8.1'), { tipo: 'abaixo', minima: '7.8.0' });
-assert.deepEqual(obrigatoriedade(NOTAS, '7.8.0'), { tipo: 'obrigatoria', minima: '7.8.0' });
-assert.deepEqual(obrigatoriedade('- Fixed X', '7.8.1'), { tipo: 'opcional', minima: null });
+assert.deepEqual(obrigatoriedade(NOTAS, '7.8.1'), { tipo: 'abaixo', minima: '7.8.0', horas: null });
+assert.deepEqual(obrigatoriedade(NOTAS, '7.8.0'), { tipo: 'obrigatoria', minima: '7.8.0', horas: null });
+assert.deepEqual(obrigatoriedade('- Fixed X', '7.8.1'), { tipo: 'opcional', minima: null, horas: null });
+// Com prazo (19/12): obriga passadas as horas, e a linha também sai das notas.
+assert.deepEqual(obrigatoriedade('Minimum version: 8.9.0 in 5 hours', '8.9.0'), { tipo: 'obrigatoria', minima: '8.9.0', horas: 5 });
+assert.match(montarMensagem({ plataforma: 'ios', versao: '8.9.0', notas: 'Minimum version: 8.9.0 in 5 hours' }).embeds[0].fields[0].value, /Required in 5 hours/);
+assert.ok(!/minimum version/i.test(notasParaDiscord('- X\nMinimum version: 8.9.0 in 5 hours', 'ios', '8.9.0')));
 assert.equal(obrigatoriedade('Minimum version: 7.10.0', '7.9.0').tipo, 'obrigatoria');
 
 // As notas: sem a mínima, sem o changelog, sem o título repetido, com as secções a negrito.

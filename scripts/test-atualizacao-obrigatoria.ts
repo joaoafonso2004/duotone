@@ -32,7 +32,7 @@ async function caso(nome: string, fn: () => void | Promise<void>): Promise<void>
 }
 
 /** O `lib/updates.ts` verdadeiro, com a versão instalada, o `versions.json` e o disco dados. */
-function updates(instalada: string, ios: { version: string; notes: string; install?: string; asset?: object } | null, disco = new Map<string, string>()) {
+function updates(instalada: string, ios: { version: string; notes: string; install?: string; asset?: object; publishedAt?: string } | null, disco = new Map<string, string>()) {
   const versions = { apps: { duotone: { ios: ios && { tag: `ios-v${ios.version}`, asset: { name: 'Duotone.ipa', size: 1, url: 'x' }, install: 'x', ...ios } } } };
   const stubs: Record<string, unknown> = {
     'react-native': { Platform: { OS: 'ios' } },
@@ -90,13 +90,92 @@ await caso('sem versão nova não há aviso nenhum, nem com uma mínima acima', 
 });
 await caso('obrigatória não se fecha: sem "Not now", sem arrastar, e os passos à vista', () => {
   const folha = ler('src/components/UpdateSheet.tsx');
-  assert.match(folha, /const close = \(\) => \{ if \(!ocupada && !update\.obrigatoria\) setUpdate\(null\); \};/);
+  assert.match(folha, /const close = \(\) => \{\n    if \(ocupada \|\| update\.obrigatoria\) return;/);
   assert.match(folha, /<BottomSheet visible onClose=\{close\} gestureBlocked=\{update\.obrigatoria\}>/);
   assert.equal((folha.match(/!update\.obrigatoria && <PillButton label="Not now"/g) ?? []).length, 2, 'nem no PC nem no iPhone');
   assert.match(folha, /if \(info\?\.obrigatoria\) setAjuda\(true\);/);
   assert.match(folha, /\{update\.obrigatoria \? 'Update required' : 'New version available'\}/);
   // No PC o aviso cala-se (a atualização é automática), menos a obrigatória.
   assert.match(folha, /if \(ponte\?\.atualizacaoAutomatica && !update\?\.obrigatoria\) return null;/);
+});
+console.log('\na contagem até obrigar (19/12)');
+{
+  const { m } = updates('8.8.0', null);
+  await caso('a linha com prazo lê-se, e as horas contam desde a publicação', () => {
+    const notas = '- X\nMinimum version: 8.9.0 in 5 hours';
+    assert.equal(m.versaoMinimaDasNotas(notas), '8.9.0');
+    assert.equal(m.versaoMinimaDasNotas('Minimum version: 8.9.0 in 1h'), '8.9.0');
+    assert.equal(m.prazoDaMinima(notas, '2026-12-19T20:00:00Z'), Date.parse('2026-12-20T01:00:00Z'));
+    assert.equal(m.prazoDaMinima('Minimum version: 8.9.0', '2026-12-19T20:00:00Z'), null, 'sem prazo obriga já');
+    assert.equal(m.prazoDaMinima(notas, undefined), null, 'sem data obriga já');
+    assert.equal(m.notasSemMinima(notas), '- X', 'a linha com prazo também sai das notas');
+  });
+}
+await caso('antes do prazo: o aviso normal, com a hora a que obriga', async () => {
+  const daqui = new Date(Date.now() - 60 * 60_000).toISOString();
+  const info = await updates('8.8.0', { version: '8.9.0', notes: 'Minimum version: 8.9.0 in 5 hours', publishedAt: daqui }).m.checkForUpdate();
+  assert.equal(info?.obrigatoria, false);
+  assert.ok(Math.abs(info!.obrigatoriaEm! - (Date.parse(daqui) + 5 * 60 * 60_000)) < 1000);
+  assert.equal(info?.adiada, false);
+});
+await caso('passado o prazo: obrigatória, como a linha sem prazo', async () => {
+  const ha6h = new Date(Date.now() - 6 * 60 * 60_000).toISOString();
+  const info = await updates('8.8.0', { version: '8.9.0', notes: 'Minimum version: 8.9.0 in 5 hours', publishedAt: ha6h }).m.checkForUpdate();
+  assert.equal(info?.obrigatoria, true);
+  assert.equal(info?.obrigatoriaEm, null);
+});
+await caso('o "Not now" na contagem esconde o aviso, mas guarda o prazo para obrigar', async () => {
+  const agora = new Date().toISOString();
+  const disco = new Map([['update:dismissed:ios', '8.9.0']]);
+  const info = await updates('8.8.0', { version: '8.9.0', notes: 'Minimum version: 8.9.0 in 5 hours', publishedAt: agora }, disco).m.checkForUpdate();
+  assert.equal(info?.adiada, true);
+  assert.ok(info?.obrigatoriaEm);
+});
+await caso('já na mínima, o prazo não conta: é só um aviso', async () => {
+  const info = await updates('8.9.0', { version: '8.9.1', notes: 'Minimum version: 8.9.0 in 5 hours', publishedAt: new Date().toISOString() }).m.checkForUpdate();
+  assert.equal(info?.obrigatoria, false);
+  assert.equal(info?.obrigatoriaEm, null);
+});
+await caso('a folha mostra a contagem, esconde-se no "Not now" e obriga quando o prazo chega', () => {
+  const folha = ler('src/components/UpdateSheet.tsx');
+  assert.match(folha, /\{!update\.obrigatoria && update\.obrigatoriaEm != null && <ContagemParaObrigar ate=\{update\.obrigatoriaEm\} \/>\}/);
+  assert.match(folha, /if \(update\.adiada && !update\.obrigatoria\) return null;/);
+  assert.match(folha, /if \(update\.obrigatoriaEm != null\) setUpdate\(\{ \.\.\.update, adiada: true \}\);/);
+  assert.match(folha, /\{ \.\.\.u, obrigatoria: true, obrigatoriaEm: null, adiada: false \}/);
+  assert.match(folha, /if \(estado === 'active'\) armar\(\);/, 'ao voltar à frente vê o prazo');
+  assert.doesNotMatch(folha, /setInterval/);
+  const fr = ler('src/i18n/fr.ts');
+  assert.ok(fr.includes('"Required in":') && fr.includes('"After that, this version stops working.":'));
+});
+await caso('a contagem lê-se em horas, minutos e segundos', async () => {
+  const { contagemAteObrigar } = await import('../src/lib/avisoDeVersao.ts');
+  assert.equal(contagemAteObrigar(5 * 60 * 60_000), '5:00:00');
+  assert.equal(contagemAteObrigar(5 * 60 * 60_000 - 1), '5:00:00', 'arredonda para cima: nunca mostra 0 antes de tempo');
+  assert.equal(contagemAteObrigar(4 * 3600_000 + 59 * 60_000 + 7_000), '4:59:07');
+  assert.equal(contagemAteObrigar(12 * 60_000 + 7_000), '12:07');
+  assert.equal(contagemAteObrigar(-5), '0:00');
+});
+await caso('o build-ios.yml tira o prazo no fim das horas, para as versões que não o leem', () => {
+  const wf = ler('.github/workflows/build-ios.yml');
+  assert.match(wf, /obrigar-no-prazo:/);
+  assert.match(wf, /needs: build\n    if: startsWith\(github\.ref, 'refs\/tags\/ios-v'\)/);
+  assert.match(wf, /timeout-minutes: 35\d/);
+  assert.match(wf, /run: node scripts\/obrigar-no-prazo\.mjs/);
+});
+await caso('o script lê o prazo como a app, e tira só o prazo', async () => {
+  const { horasDoPrazo, tirarPrazo, MAIOR_PRAZO_HORAS } = await import('./obrigar-no-prazo.mjs');
+  const notas = 'Better.\r\n\r\nFixed\r\n- X\r\n\r\nMinimum version: 8.9.0 in 5 hours\r\n\r\nFull changelog: https://x';
+  assert.equal(horasDoPrazo(notas), 5);
+  assert.equal(horasDoPrazo('Minimum version: 8.9.0'), null);
+  assert.equal(horasDoPrazo('- in 5 hours we ship'), null);
+  const sem = tirarPrazo(notas);
+  assert.match(sem, /^Minimum version: 8\.9\.0$/m);
+  assert.ok(sem.includes('Full changelog: https://x') && sem.includes('- X'));
+  const { m } = updates('8.8.0', null);
+  assert.equal(m.versaoMinimaDasNotas(sem), '8.9.0', 'a app antiga e a nova leem a linha reescrita');
+  assert.equal(m.prazoDaMinima(sem, '2026-12-19T20:00:00Z'), null, 'e obriga já');
+  assert.equal(horasDoPrazo('Minimum version: 8.9.0 in 1h'), m.prazoDaMinima('Minimum version: 8.9.0 in 1h', '1970-01-01T00:00:00Z') / 3600_000);
+  assert.ok(MAIOR_PRAZO_HORAS < 6, 'cabe num job do GitHub');
 });
 await caso('volta a ver ao regressar à frente, no máximo de seis em seis horas', () => {
   const folha = ler('src/components/UpdateSheet.tsx');

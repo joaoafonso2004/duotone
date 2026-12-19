@@ -9,7 +9,9 @@ import {
   type UpdateInfo,
 } from '../lib/updates';
 import {
+  contagemAteObrigar,
   EVENTO_PROCURAR_ATUALIZACAO,
+  MAIOR_ESPERA_MS,
   resumirNotas,
   rotuloDaAtualizacao,
   type FaseDaAtualizacao,
@@ -44,6 +46,56 @@ const COMO_ATUALIZAR: Record<'ios' | 'windows' | 'windows-na-app', string[]> = {
 
 /** Voltar à frente só volta a perguntar ao portfólio passado isto. */
 const VER_OUTRA_VEZ_MS = 6 * 60 * 60_000;
+
+/**
+ * Quanto falta para a versão nova ser obrigatória (19/12, o João: "count-down de
+ * 5 horas", só nesta folha). Só ela se redesenha, uma vez por segundo, no
+ * segundo certo: conta-se do prazo, não dos tiques.
+ */
+function ContagemParaObrigar({ ate }: { ate: number }) {
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    let relogio: ReturnType<typeof setTimeout> | undefined;
+    const tique = () => {
+      const n = Date.now();
+      setAgora(n);
+      const falta = ate - n;
+      if (falta > 0) relogio = setTimeout(tique, (falta % 1000 || 1000) + 5);
+    };
+    tique();
+    return () => clearTimeout(relogio);
+  }, [ate]);
+
+  return (
+    <View style={{
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: colors.surfaceHigh,
+      borderRadius: radii.md,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: 10,
+      paddingHorizontal: spacing.md,
+      marginTop: 2,
+      marginBottom: 6,
+    }}>
+      <Ionicons name="time-outline" size={18} color={colors.textSecondary} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          <Text style={[type.caption, { color: colors.text }]}>Required in</Text>
+          <Text style={[type.caption, { color: colors.text, fontWeight: '700', fontVariant: ['tabular-nums'] }]}>
+            {contagemAteObrigar(ate - agora)}
+          </Text>
+        </View>
+        <Text style={[type.caption, { color: colors.textTertiary, marginTop: 2 }]}>
+          After that, this version stops working.
+        </Text>
+      </View>
+    </View>
+  );
+}
 
 /**
  * Aviso de nova versão disponível.
@@ -103,16 +155,48 @@ export function UpdateSheet() {
 
   useEffect(() => ponte?.onProgressoDaAtualizacao?.(setProgresso), [ponte]);
 
+  // A contagem acaba (19/12): a versão passa a obrigatória e o aviso volta, mesmo
+  // depois de um "Not now", sem se poder fechar. Com a app em segundo plano o
+  // relógio pode chegar tarde: ao voltar à frente vê-se logo.
+  const prazo = update?.obrigatoriaEm ?? null;
+  useEffect(() => {
+    if (prazo == null) return;
+    let relogio: ReturnType<typeof setTimeout> | undefined;
+    const armar = () => {
+      clearTimeout(relogio);
+      const falta = prazo - Date.now();
+      if (falta > 0) {
+        relogio = setTimeout(armar, Math.min(falta, MAIOR_ESPERA_MS));
+        return;
+      }
+      setAjuda(true);
+      setUpdate((u) => (u && u.obrigatoriaEm === prazo ? { ...u, obrigatoria: true, obrigatoriaEm: null, adiada: false } : u));
+    };
+    armar();
+    const sub = AppState.addEventListener('change', (estado) => { if (estado === 'active') armar(); });
+    return () => {
+      clearTimeout(relogio);
+      sub.remove();
+    };
+  }, [prazo]);
+
   // No Windows instalado a atualização é automática (27/9, João: "não quero
   // que avise e peça para instalar"): descarrega em segundo plano e instala
   // na abertura seguinte (electron/main.cjs). Aqui não há nada a dizer, a não
   // ser que a versão seja obrigatória (11/11): essa mostra-se, com o "Update now".
   if (ponte?.atualizacaoAutomatica && !update?.obrigatoria) return null;
   if (!update || tapado) return null;
+  // "Not now" durante a contagem: escondido até ela acabar.
+  if (update.adiada && !update.obrigatoria) return null;
 
   // A descarregar ou a instalar não se fecha: a app vai fechar-se sozinha.
-  // Obrigatória também não: esta versão já não é para usar.
-  const close = () => { if (!ocupada && !update.obrigatoria) setUpdate(null); };
+  // Obrigatória também não: esta versão já não é para usar. Durante a contagem,
+  // fechar esconde-o até ela acabar (o prazo fica guardado na folha).
+  const close = () => {
+    if (ocupada || update.obrigatoria) return;
+    if (update.obrigatoriaEm != null) setUpdate({ ...update, adiada: true });
+    else setUpdate(null);
+  };
 
   const later = () => {
     if (ocupada) return;
@@ -172,6 +256,7 @@ export function UpdateSheet() {
               This version of Duotone no longer works. Update to keep listening.
             </Text>
           )}
+          {!update.obrigatoria && update.obrigatoriaEm != null && <ContagemParaObrigar ate={update.obrigatoriaEm} />}
         </View>
         <Pressable
           accessibilityRole="button"

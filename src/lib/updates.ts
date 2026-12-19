@@ -36,6 +36,13 @@ export interface UpdateInfo {
   install: string;
   /** Esta versão está abaixo da mínima: o aviso não se fecha (ver `versaoMinimaDasNotas`). */
   obrigatoria: boolean;
+  /**
+   * Ainda não obriga, mas passa a obrigar a esta hora (ms): o aviso mostra a
+   * contagem (19/12, "Minimum version: X in 5 hours"). null sem prazo.
+   */
+  obrigatoriaEm: number | null;
+  /** Já se disse "Not now" a esta versão: durante a contagem, só volta quando obrigar. */
+  adiada: boolean;
 }
 
 /**
@@ -50,11 +57,32 @@ export interface UpdateInfo {
  * Quem estiver abaixo dessa versão vê o aviso sem o "Not now". A linha não
  * aparece nas notas mostradas. Só as versões com este código a entendem (as
  * anteriores mostram-na como mais uma linha das notas, o que também avisa).
+ *
+ * Com um prazo (19/12, o João: "count-down de 5 horas"), só obriga passadas
+ * essas horas desde que a release saiu (o `publishedAt`), e até lá o aviso
+ * mostra a contagem:
+ *
+ *     Minimum version: 8.9.0 in 5 hours
+ *
+ * As versões até à 8.8.0 não leem o prazo (mostram a linha como texto, e não
+ * obrigam): no fim das horas, o build-ios.yml reescreve-a sem o prazo, e aí
+ * obriga a todas.
  */
-const LINHA_DA_MINIMA = /^[ \t\-*]*(?:minimum version|vers[ãa]o m[íi]nima)\s*:\s*v?(\d+(?:\.\d+){1,2})\s*$/im;
+const LINHA_DA_MINIMA = /^[ \t\-*]*(?:minimum version|vers[ãa]o m[íi]nima)\s*:\s*v?(\d+(?:\.\d+){1,2})(?:\s+in\s+(\d+(?:\.\d+)?)\s*(?:h|hours?))?\s*$/im;
 
 export function versaoMinimaDasNotas(notas: string | null | undefined): string | null {
   return LINHA_DA_MINIMA.exec(notas ?? '')?.[1] ?? null;
+}
+
+/**
+ * A partir de quando a mínima obriga (ms), ou null se obriga já. Sem uma data de
+ * publicação que se leia, obriga já: é o que a linha sem prazo faria.
+ */
+export function prazoDaMinima(notas: string | null | undefined, publicadaEm: string | null | undefined): number | null {
+  const horas = Number(LINHA_DA_MINIMA.exec(notas ?? '')?.[2]);
+  const desde = Date.parse(publicadaEm ?? '');
+  if (!(horas > 0) || !Number.isFinite(desde)) return null;
+  return desde + horas * 60 * 60_000;
 }
 
 export function notasSemMinima(notas: string | null | undefined): string {
@@ -158,9 +186,14 @@ export async function checkForUpdate(
 
     if (compareVersions(release.version, APP_VERSION) <= 0) return null;
     const minima = versaoMinimaDasNotas(release.notes);
-    const obrigatoria = !!minima && compareVersions(APP_VERSION, minima) < 0;
-    // Um "Not now" antigo não cala uma atualização obrigatória.
-    if (!obrigatoria && !opcoes.ignorarDispensa && await wasDismissed(platform, release.version)) return null;
+    const abaixo = !!minima && compareVersions(APP_VERSION, minima) < 0;
+    const prazo = abaixo ? prazoDaMinima(release.notes, release.publishedAt) : null;
+    const obrigatoriaEm = prazo != null && prazo > Date.now() ? prazo : null;
+    const obrigatoria = abaixo && obrigatoriaEm == null;
+    // Um "Not now" antigo não cala uma atualização obrigatória. Durante a
+    // contagem, cala o aviso até ela acabar (a folha precisa do prazo para isso).
+    const adiada = !obrigatoria && !opcoes.ignorarDispensa && await wasDismissed(platform, release.version);
+    if (adiada && obrigatoriaEm == null) return null;
 
     return {
       platform,
@@ -170,6 +203,8 @@ export async function checkForUpdate(
       // O link do ficheiro (o IPA ou o instalador), tal como o portfólio o dá.
       install: release.install || release.asset.url,
       obrigatoria,
+      obrigatoriaEm,
+      adiada,
     };
   } catch (erro) {
     if (opcoes.atirarErro) throw erro;

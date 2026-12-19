@@ -2027,6 +2027,8 @@ export const FR: Readonly<Record<string, string>> = {
   "This track did not start. Skipping…": "Ce titre n'a pas démarré. Passage…",
   "This track is on repeat": "Ce titre est en boucle",
   "This version of Duotone no longer works. Update to keep listening.": "Cette version de Duotone ne fonctionne plus. Mettez-la à jour pour continuer à écouter.",
+  "Required in": "Obligatoire dans",
+  "After that, this version stops working.": "Ensuite, cette version ne fonctionnera plus.",
   "Thu": "jeu.",
   "TIME LISTENED": "TEMPS D'ÉCOUTE",
   "Time listening": "Temps d'écoute",

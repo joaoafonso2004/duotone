@@ -12,6 +12,8 @@
  *     Minimum version: 7.8.0
  *
  * - mínima igual a esta versão: obrigatória para todos;
+ * - com um prazo ("Minimum version: 8.9.0 in 5 hours", 19/12): obrigatória
+ *   passadas essas horas;
  * - mínima mais baixa: opcional, mas obrigatória para quem está abaixo dela;
  * - sem a linha: opcional.
  *
@@ -22,7 +24,7 @@
 import { fileURLToPath } from 'node:url';
 
 // A mesma expressão do `versaoMinimaDasNotas` (src/lib/updates.ts).
-const LINHA_DA_MINIMA = /^[ \t\-*]*(?:minimum version|vers[ãa]o m[íi]nima)\s*:\s*v?(\d+(?:\.\d+){1,2})\s*$/im;
+const LINHA_DA_MINIMA = /^[ \t\-*]*(?:minimum version|vers[ãa]o m[íi]nima)\s*:\s*v?(\d+(?:\.\d+){1,2})(?:\s+in\s+(\d+(?:\.\d+)?)\s*(?:h|hours?))?\s*$/im;
 const LINHA_DO_CHANGELOG = /^\s*(?:full changelog|comparar com)\b.*$/i;
 const SECCOES = /^(new|improved|fixed|changed|removed)$/i;
 
@@ -41,11 +43,13 @@ export function compararVersoes(a, b) {
   return 0;
 }
 
-/** 'obrigatoria' | 'abaixo' | 'opcional', e a mínima lida. */
+/** 'obrigatoria' | 'abaixo' | 'opcional', a mínima lida e as horas do prazo (ou null). */
 export function obrigatoriedade(notas, versao) {
-  const minima = LINHA_DA_MINIMA.exec(notas ?? '')?.[1] ?? null;
-  if (!minima) return { tipo: 'opcional', minima: null };
-  return { tipo: compararVersoes(minima, versao) >= 0 ? 'obrigatoria' : 'abaixo', minima };
+  const linha = LINHA_DA_MINIMA.exec(notas ?? '');
+  const minima = linha?.[1] ?? null;
+  if (!minima) return { tipo: 'opcional', minima: null, horas: null };
+  const horas = Number(linha[2]) > 0 ? Number(linha[2]) : null;
+  return { tipo: compararVersoes(minima, versao) >= 0 ? 'obrigatoria' : 'abaixo', minima, horas };
 }
 
 /** As notas como se leem no Discord: sem a mínima, sem o changelog, sem o título repetido. */
@@ -64,9 +68,11 @@ export function notasParaDiscord(notas, plataforma, versao) {
 export function montarMensagem({ plataforma, versao, notas, releaseUrl }) {
   const nome = NOMES[plataforma];
   if (!nome) throw new Error(`Plataforma desconhecida: ${plataforma}`);
-  const { tipo, minima } = obrigatoriedade(notas, versao);
+  const { tipo, minima, horas } = obrigatoriedade(notas, versao);
   const atualizacao =
-    tipo === 'obrigatoria'
+    tipo === 'obrigatoria' && horas
+      ? `🔴 **Required in ${horas} ${horas === 1 ? 'hour' : 'hours'}**: after that, older versions stop working until you update.`
+      : tipo === 'obrigatoria'
       ? '🔴 **Required**: older versions stop working until you update.'
       : tipo === 'abaixo'
         ? `🟢 Optional, but **required** if you're on a version below ${minima}.`
