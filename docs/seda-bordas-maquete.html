@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duotone · As bordas da Seda (19/12)</title>
+<style>
+@font-face{font-family:'Archivo';font-weight:100 900;src:url(../assets/fonts/archivo-latin.woff2) format('woff2')}
+@font-face{font-family:'Public Sans';font-weight:100 900;src:url(../assets/fonts/publicsans-latin.woff2) format('woff2')}
+:root{
+  --linha:rgba(233,234,238,.10);--texto:#E9EAEE;--medio:#B0B3BC;--fraco:#8A8C96;--inativo:#A5A6AB;--tema:#6E9BE0;
+  --aco:linear-gradient(90deg,#34363E,#E9EAEE 50%,#34363E);
+  --display:"Archivo",system-ui,sans-serif;--body:"Public Sans",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0b0b0f;color:var(--texto);font-family:var(--body);overflow-x:clip}
+.pagina{max-width:1320px;margin:0 auto;padding:34px 20px 90px}
+.selo{font:600 11px var(--body);letter-spacing:1.4px;color:var(--fraco);text-transform:uppercase}
+h1{font-family:var(--display);font-size:30px;letter-spacing:-.5px;margin:8px 0 10px}
+h2{font-family:var(--display);font-size:21px;letter-spacing:-.3px;margin:40px 0 10px}
+.intro{color:var(--medio);font-size:14.5px;line-height:1.6;max-width:960px;margin:0 0 18px}
+.intro b,.notas b,.cartaoOp b{color:var(--texto);font-weight:600}
+.controlos{display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px 40px;margin:0 0 18px}
+.grupo .rot{font:600 11px var(--body);letter-spacing:1.4px;color:var(--fraco);text-transform:uppercase;margin-bottom:8px}
+.seletor{display:flex;gap:20px;flex-wrap:wrap}
+.opcao{font:650 15px var(--body);color:var(--inativo);cursor:pointer;padding:2px 0 7px;position:relative;background:none;border:0}
+.opcao:hover,.opcao[aria-pressed="true"]{color:var(--texto)}
+.opcao[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:1px;background:var(--aco);box-shadow:0 0 8px rgba(233,234,238,.55)}
+.botao{font:600 13px var(--body);color:var(--texto);background:rgba(233,234,238,.07);border:1px solid var(--linha);border-radius:17px;height:34px;padding:0 16px;cursor:pointer}
+.botao:hover{background:rgba(233,234,238,.12)}
+.botao[aria-pressed="true"]{background:var(--texto);color:#060608}
+button:focus-visible{outline:2px solid var(--tema);outline-offset:3px}
+.aviso{display:none;padding:14px;border:1px solid #e5484d;border-radius:10px;color:#ffb4b4;margin-bottom:16px}
+
+.vista{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.janela{position:relative;width:100%;aspect-ratio:1914/1032;border-radius:10px;overflow:hidden;background:#050507;box-shadow:0 26px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.07);cursor:crosshair}
+.janela canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.janela .mira{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:1.5px solid rgba(255,255,255,.75);border-radius:4px;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.janela .etiqueta{position:absolute;left:14px;top:12px;font:650 11px var(--body);letter-spacing:1.2px;text-transform:uppercase;color:rgba(233,234,238,.75);background:rgba(6,6,8,.55);padding:5px 9px;border-radius:6px}
+.lado{display:flex;flex-direction:column;gap:10px}
+.lado .rot{font:600 11px var(--body);letter-spacing:1.4px;color:var(--fraco);text-transform:uppercase}
+.lupa{width:300px;height:300px;border-radius:10px;background:#050507;box-shadow:0 0 0 1px rgba(255,255,255,.07);image-rendering:pixelated}
+.lado p{margin:0;font-size:12.5px;line-height:1.5;color:var(--fraco)}
+
+.opcoes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
+.cartaoOp{border:1px solid var(--linha);border-radius:12px;padding:13px;background:rgba(233,234,238,.03);cursor:pointer;text-align:left;color:var(--medio);font:400 13px/1.5 var(--body);display:block}
+.cartaoOp:hover{background:rgba(233,234,238,.06)}
+.cartaoOp[aria-pressed="true"]{border-color:rgba(233,234,238,.45);background:rgba(233,234,238,.07)}
+.cartaoOp .nome{display:block;margin-bottom:6px;font:750 16px var(--display);color:var(--texto);letter-spacing:-.2px}
+.cartaoOp .nome em{font-style:normal;color:var(--fraco);margin-right:6px}
+.notas{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:26px 40px;margin-top:10px}
+.notas ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.notas li{font-size:14px;line-height:1.55;color:var(--medio);padding-left:16px;position:relative}
+.notas li::before{content:"";position:absolute;left:0;top:9px;width:6px;height:6px;border-radius:3px;background:var(--tema)}
+table.custo{border-collapse:collapse;font-size:13px;margin-top:8px;color:var(--medio)}
+table.custo td,table.custo th{padding:6px 14px 6px 0;text-align:left;border-bottom:1px solid var(--linha)}
+table.custo th{font-weight:600;color:var(--fraco);font-size:11px;letter-spacing:1px;text-transform:uppercase}
+table.custo td.n{font-variant-numeric:tabular-nums;color:var(--texto)}
+.pergunta{margin-top:34px;font-size:15px;border-left:2px solid var(--tema);padding-left:12px;max-width:84ch;line-height:1.55}
+</style>
+</head>
+<body>
+<div class="pagina">
+  <span class="selo">Maquete · 19/12 · O fundo da Home do PC</span>
+  <h1>As bordas da Seda, na cor da capa</h1>
+  <p class="intro">O shader é o da app. <b>Hoje</b> é a Seda da 8.8.0, com a borda em arco-íris, a 3/4 da resolução e esticada pelo ecrã. As outras três já são a Seda nova: <b>sem o rato</b>, desenhada <b>no tamanho do ecrã</b> e a <b>60 fps</b>, com a aresta suavizada também onde a fita passa por cima de si própria, e o escovado do metal sem cintilar. Só muda a cor da borda. <b>Toca na seda</b> para ver esse sítio ampliado à direita, e <b>Parar</b> deixa comparar o mesmo fotograma.</p>
+  <div class="aviso" id="aviso">Este browser não tem WebGL: a seda não se desenha aqui.</div>
+
+  <div class="controlos">
+    <div class="grupo"><div class="rot">A borda</div>
+      <div class="seletor" data-grupo="borda">
+        <button class="opcao" data-v="0" aria-pressed="false">Hoje</button>
+        <button class="opcao" data-v="1" aria-pressed="true">A · Viva e acento</button>
+        <button class="opcao" data-v="2" aria-pressed="false">B · Só a viva</button>
+        <button class="opcao" data-v="3" aria-pressed="false">C · Marcada</button>
+      </div>
+    </div>
+    <div class="grupo"><div class="rot">A capa</div>
+      <div class="seletor" data-grupo="capa">
+        <button class="opcao" data-v="0" aria-pressed="true">Grab Your Popcorn</button>
+        <button class="opcao" data-v="1" aria-pressed="false">Jon</button>
+        <button class="opcao" data-v="2" aria-pressed="false">Smaxk Or Die</button>
+        <button class="opcao" data-v="3" aria-pressed="false">HABIBTI</button>
+        <button class="opcao" data-v="4" aria-pressed="false">Nada a tocar</button>
+      </div>
+    </div>
+    <div class="grupo"><div class="rot">Accent</div>
+      <div class="seletor" data-grupo="acento">
+        <button class="opcao" data-v="steel" aria-pressed="true">Steel</button>
+        <button class="opcao" data-v="cover" aria-pressed="false">Follow the cover</button>
+      </div>
+    </div>
+    <div class="grupo"><div class="rot">Ver</div>
+      <div style="display:flex;gap:10px"><button class="botao" id="tocar" aria-pressed="true">A tocar</button><button class="botao" id="parar" aria-pressed="false">Parar</button></div>
+    </div>
+  </div>
+
+  <div class="vista">
+    <div class="janela" id="janela"><canvas id="tela"></canvas><span class="etiqueta" id="etiqueta"></span><span class="mira" id="mira"></span></div>
+    <div class="lado">
+      <span class="rot">Ampliado 8×, píxel a píxel</span>
+      <canvas class="lupa" id="lupa" width="300" height="300"></canvas>
+      <p id="sobreALupa">O que está no quadrado, como chega ao ecrã: cada quadradinho é um píxel do monitor.</p>
+    </div>
+  </div>
+
+  <div class="opcoes" id="cartoes">
+    <button class="cartaoOp" data-v="0"><span class="nome"><em>·</em>Hoje</span>A borda em <b>arco-íris</b>, que muda com o ângulo. A de 8.8.0, para comparar.</button>
+    <button class="cartaoOp" data-v="1"><span class="nome"><em>A</em>Viva e acento</span>A borda anda entre <b>as duas cores da capa</b>, a viva e o acento, com o mesmo movimento do arco-íris: muda com o ângulo e ao longo da fita. Discreta, como hoje.</button>
+    <button class="cartaoOp" data-v="2"><span class="nome"><em>B</em>Só a viva</span>A borda numa <b>cor só</b>, a viva da capa, que só muda de brilho com o ângulo. A mais calma.</button>
+    <button class="cartaoOp" data-v="3"><span class="nome"><em>C</em>Marcada</span>Como a A, mas a borda <b>mais larga e mais forte</b>: lê-se como um fio de cor a contornar a seda.</button>
+  </div>
+
+  <div class="notas">
+    <div><h2>O que muda além da borda</h2><ul>
+      <li><b>O rato</b> já não mexe na seda: a luz anda sempre sozinha. Passar o rato por uma capa continua a pintar o fundo e a tocar o refrão.</li>
+      <li><b>60 fps</b> sempre que se vê. Com a janela sem foco (outra à frente) desce a 30, e também com a Home rolada até a seda quase não se ver.</li>
+      <li><b>Menos serrilhado</b>: a tela no tamanho do ecrã (o navegador deixa de a esticar), a aresta suavizada onde a fita passa à frente de si própria, a faixa da borda nunca mais fina do que um píxel, e o escovado do metal mais largo e a esbater-se onde ficava mais fino do que um píxel.</li>
+      <li>Fora da Home e do Discover não corre nada, como hoje.</li>
+    </ul></div>
+    <div><h2>O que pesa</h2>
+      <p class="intro" style="margin:0">A de hoje gasta quase tudo nos passos com que cada raio procura a fita. A nova dá menos de metade dos passos: os píxeis do fundo nem procuram (só dentro de uma caixa à volta da fita), e cada passo é maior (medi quanto a fita dobrada deixa andar sem a atravessar). Assim desenha 2,2 vezes mais píxeis, a 60 fps, e gasta o mesmo. Numa janela maior do que 1920×1080 a tela fica nesse tamanho, e numa placa que não aguente desce sozinha. O tempo de placa de um fotograma, medido nesta máquina:</p>
+      <table class="custo" id="custo"><tr><th>O quê</th><th>Tela</th><th>Por fotograma</th><th>Por segundo</th></tr><tr><td colspan="4">A medir…</td></tr></table>
+    </div>
+  </div>
+
+  <p class="pergunta"><b>Qual das bordas: A, B ou C?</b> Ou diz-me o que mudavas numa delas.</p>
+</div>
+
+<script>
+(() => {
+// ---------------- Os shaders ----------------
+const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+// A Seda da 8.8.0, tal como está na app (desktop/SalaDoPalco.web.tsx).
+const FS_HOJE = `precision highp float;
+uniform vec2 uRes,uRato;uniform float uT,uVeu,uRatoOn;uniform vec3 uC1,uC2,uC3,uTint;
+uniform vec4 uOndaX,uOndaX2,uOndaA,uOndaA2;
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float q2(float x){return x*x;}
+float h11(float x){return fract(sin(x*127.1+.17)*43758.5453);}
+float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n11(float x){float i=floor(x),f=fract(x);return mix(h11(i),h11(i+1.),f*f*(3.-2.*f));}
+vec3 fres(vec3 F0,float c){return F0+(1.-F0)*pow(1.-clamp(c,0.,1.),5.);}
+vec3 metal(){return mix(vec3(.93),uTint,.55);}
+vec3 luzAtras(vec2 uv){
+  float asp=uRes.x/uRes.y;vec2 p=uv*vec2(asp,1.);float t=uT;
+  vec2 a=vec2(asp*.74+.2*sin(t*.11),.8+.07*cos(t*.15)),b=vec2(asp*.44+.26*cos(t*.09),.6+.1*sin(t*.13)),m=uRato*vec2(asp,1.);
+  vec3 c=uC1*1.4*exp(-dot(p-a,p-a)*2.4)+uC3*.8*exp(-dot(p-b,p-b)*3.2)+uC2*.3+uC1*1.1*exp(-dot(p-m,p-m)*8.)*uRatoOn;
+  return c*smoothstep(-.15,.75,uv.y);
+}
+vec3 acabar(vec3 c,vec2 fc){
+  c=max(c,0.);c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
+  c=pow(c,vec3(.4545));c*=mix(1.,.34,uVeu);
+  return c+(h21(fc+fract(uT*7.))-.5)/255.;
+}
+float caixa3(vec3 q,vec3 b){vec3 d=abs(q)-b;return length(max(d,0.))+min(max(d.x,max(d.y,d.z)),0.);}
+const float ESC=.4;const float LW=.62;
+float gMx;
+float umaOnda(float x,float px,float a){return a<.001?0.:a*exp(-q2(x-px)*.6);}
+float onda(float x){
+  return umaOnda(x,uOndaX.x,uOndaA.x)+umaOnda(x,uOndaX.y,uOndaA.y)+umaOnda(x,uOndaX.z,uOndaA.z)+umaOnda(x,uOndaX.w,uOndaA.w)
+    +umaOnda(x,uOndaX2.x,uOndaA2.x)+umaOnda(x,uOndaX2.y,uOndaA2.y)+umaOnda(x,uOndaX2.z,uOndaA2.z)+umaOnda(x,uOndaX2.w,uOndaA2.w);
+}
+vec3 local(vec3 p){
+  float t=uT*.2;
+  p-=vec3(1.95,.6,-1.7);
+  p.xy*=rot(-.42);
+  p.y-=.22*sin(p.x*.7+t);
+  p.z-=.35*cos(p.x*.5-t*.8);
+  float b=onda(p.x);
+  p.z-=.17*b;
+  p.yz*=rot(p.x*.5+t*1.1+.6+.8*uRatoOn*exp(-q2((p.x-gMx)*.8))+.26*b);
+  p.z-=.045*sin(p.y*5.+p.x*1.1-uT*.9)+.04*b*sin(p.y*6.-p.x*2.);
+  return p;
+}
+float mapa(vec3 p){return caixa3(local(p),vec3(6.,LW,.01))*ESC;}
+vec3 aresta(vec3 c,vec3 n,vec3 rd,vec3 q){
+  vec3 irid=.5+.5*cos(6.2832*(vec3(0.,.33,.67)+dot(n,-rd)*1.3+q.x*.08));
+  return mix(c,irid*mix(vec3(1.),uC1,.5),smoothstep(LW-.02,LW-.004,abs(q.y))*.2);
+}
+vec3 envSuave(vec3 r){
+  r.xz*=rot((uRato.x-.5)*1.1);r.yz*=rot((uRato.y-.5)*.3);
+  float az=atan(r.x,r.z),el=asin(clamp(r.y,-1.,1.));
+  vec3 c=vec3(.006)+uC2*.25*smoothstep(.1,-.9,el);
+  c+=mix(vec3(.8),uTint,.3)*.5*exp(-q2((az-.55)/.5)-q2((el-.25)/.65));
+  c+=uC1*1.15*exp(-q2((az+.8)/.45)-q2((el-.05)/.75));
+  c+=vec3(.18)*smoothstep(.5,1.3,el);
+  c+=uC3*.3*exp(-q2((abs(az)-2.7)/.55));
+  return c;
+}
+vec3 tangente(vec3 n){vec3 T=vec3(cos(.42),sin(.42),0.);return normalize(T-n*dot(n,T));}
+vec3 cor(vec3 p,vec3 rd,vec3 n){
+  vec3 q=local(p),r=reflect(rd,n),B=normalize(cross(n,tangente(n)));
+  vec3 s=vec3(0.);float W=0.;
+  for(int i=-4;i<=4;i++){float f=float(i)/4.;float w=exp(-f*f*2.);s+=envSuave(normalize(r+B*f*.6))*w;W+=w;}
+  s/=W;
+  bool frente=q.z>0.;
+  vec3 F0=frente?metal():vec3(.07,.075,.085)+uTint*.03;
+  vec3 c=s*fres(F0,dot(-rd,n))*(frente?1.:1.4)+(frente?vec3(0.):uC2*.05);
+  c*=.93+.07*n11(q.y*120.+floor(q.x*1.5)*11.);
+  return aresta(c,n,rd,q);
+}
+vec3 nrm(vec3 p){vec2 e=vec2(.001,-.001);return normalize(e.xyy*mapa(p+e.xyy)+e.yyx*mapa(p+e.yyx)+e.yxy*mapa(p+e.yxy)+e.xxx*mapa(p+e.xxx));}
+void main(){
+  vec2 fc=gl_FragCoord.xy,uv=fc/uRes;
+  float asp=uRes.x/uRes.y;vec2 m=(uRato-.5)*vec2(asp,1.)*(6./1.9)-vec2(1.95,.6);m*=rot(-.42);gMx=m.x;
+  vec3 ro=vec3(0.,0.,6.),rd=normalize(vec3((fc-.5*uRes)/uRes.y,-1.9));
+  float t=0.,md=1e9,mt=0.;bool bateu=false;
+  for(int i=0;i<170;i++){float d=mapa(ro+rd*t);if(d<md){md=d;mt=t;}if(d<.0005){bateu=true;break;}t+=d;if(t>13.)break;}
+  vec3 col=luzAtras(uv)*.035;
+  float cob=bateu?1.:1.-smoothstep(0.,ESC*mt/(uRes.y*1.9),md);
+  if(cob>0.){vec3 p=ro+rd*(bateu?t:mt);col=mix(col,cor(p,rd,nrm(p)),cob);}
+  col*=smoothstep(-.05,.42,uv.y);
+  gl_FragColor=vec4(acabar(col,fc),1.);
+}`;
+
+// O estúdio: o que a seda reflete, de cada direção (no referencial da fita). A rotação
+// da luz vem feita em JS (uEstudio). Ensaiou-se pô-lo num cubemap: nesta placa não
+// ganhou nada (o custo está nos passos da marcha), e ficou nas contas.
+const ESTUDIO = `uniform mat3 uEstudio;
+vec3 estudio(vec3 r){
+  r=uEstudio*r;
+  float az=atan(r.x,r.z),el=asin(clamp(r.y,-1.,1.));
+  vec3 c=vec3(.006)+uC2*.25*smoothstep(.1,-.9,el);
+  c+=mix(vec3(.8),uTint,.3)*.5*exp(-q2((az-.55)/.5)-q2((el-.25)/.65));
+  c+=uC1*1.15*exp(-q2((az+.8)/.45)-q2((el-.05)/.75));
+  c+=vec3(.18)*smoothstep(.5,1.3,el);
+  c+=uC3*.3*exp(-q2((abs(az)-2.7)/.55));
+  return c;
+}`;
+
+// A Seda nova. Tudo no referencial da fita (a posição e a inclinação, que são rígidas,
+// saem do raio uma vez só). O estúdio roda com a luz que anda sozinha (uEstudio, feito
+// em JS). Um raio só procura a fita dentro da caixa que a envolve (uCaixa).
+const FS_NOVO = `precision highp float;
+uniform vec2 uRes;uniform float uT,uVeu,uBorda;uniform vec3 uC1,uC2,uC3,uTint,uCaixa;
+uniform vec4 uOndaX,uOndaX2,uOndaA,uOndaA2;
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float q2(float x){return x*x;}
+float h11(float x){return fract(sin(x*127.1+.17)*43758.5453);}
+float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n11(float x){float i=floor(x),f=fract(x);return mix(h11(i),h11(i+1.),f*f*(3.-2.*f));}
+vec3 fres(vec3 F0,float c){return F0+(1.-F0)*pow(1.-clamp(c,0.,1.),5.);}
+vec3 metal(){return mix(vec3(.93),uTint,.55);}
+vec3 luzAtras(vec2 uv){
+  float asp=uRes.x/uRes.y;vec2 p=uv*vec2(asp,1.);float t=uT;
+  vec2 a=vec2(asp*.74+.2*sin(t*.11),.8+.07*cos(t*.15)),b=vec2(asp*.44+.26*cos(t*.09),.6+.1*sin(t*.13));
+  vec3 c=uC1*1.4*exp(-dot(p-a,p-a)*2.4)+uC3*.8*exp(-dot(p-b,p-b)*3.2)+uC2*.3;
+  return c*smoothstep(-.15,.75,uv.y);
+}
+vec3 acabar(vec3 c,vec2 fc){
+  c=max(c,0.);c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
+  c=pow(c,vec3(.4545));c*=mix(1.,.34,uVeu);
+  return c+(h21(fc+fract(uT*7.))-.5)/255.;
+}
+float caixa3(vec3 q,vec3 b){vec3 d=abs(q)-b;return length(max(d,0.))+min(max(d.x,max(d.y,d.z)),0.);}
+// O passo da marcha: a distância dobrada cresce no máximo 1,52 por unidade (medido em
+// 400 mil pontos; 1,33 perto da fita), por isso 0,6 da distância é seguro (a 8.8.0
+// usava 0,4, o pior caso do Jacobiano, e fazia mais 50 % de passos).
+const float ESC=.6;const float LW=.62;
+float umaOnda(float x,float px,float a){return a<.001?0.:a*exp(-q2(x-px)*.6);}
+float onda(float x){
+  return umaOnda(x,uOndaX.x,uOndaA.x)+umaOnda(x,uOndaX.y,uOndaA.y)+umaOnda(x,uOndaX.z,uOndaA.z)+umaOnda(x,uOndaX.w,uOndaA.w)
+    +umaOnda(x,uOndaX2.x,uOndaA2.x)+umaOnda(x,uOndaX2.y,uOndaA2.y)+umaOnda(x,uOndaX2.z,uOndaA2.z)+umaOnda(x,uOndaX2.w,uOndaA2.w);
+}
+vec3 dobrar(vec3 p){
+  float t=uT*.2;
+  p.y-=.22*sin(p.x*.7+t);
+  p.z-=.35*cos(p.x*.5-t*.8);
+  float b=onda(p.x);
+  p.z-=.17*b;
+  p.yz*=rot(p.x*.5+t*1.1+.6+.26*b);
+  p.z-=.045*sin(p.y*5.+p.x*1.1-uT*.9)+.04*b*sin(p.y*6.-p.x*2.);
+  return p;
+}
+float mapa(vec3 p){return caixa3(dobrar(p),vec3(6.,LW,.01))*ESC;}
+vec3 borda(vec3 c,vec3 n,vec3 rd,vec3 q,float px){
+  float k=dot(n,-rd)*1.3+q.x*.08;
+  if(uBorda<.5){
+    vec3 irid=.5+.5*cos(6.2832*(vec3(0.,.33,.67)+k));
+    return mix(c,irid*mix(vec3(1.),uC1,.5),smoothstep(LW-.02,LW-.004,abs(q.y))*.2);
+  }
+  float marcada=step(2.5,uBorda);
+  float w=max(mix(.016,.034,marcada),1.5*px);
+  float banda=smoothstep(LW-.004-w,LW-.004,abs(q.y));
+  float onda=.5+.5*cos(6.2832*k);
+  vec3 bc=uBorda<1.5||marcada>.5?mix(uC1,uC3,onda):uC1*(.75+.45*onda);
+  bc=mix(bc,vec3(1.),.18);
+  return mix(c,bc,banda*mix(.3,.55,marcada));
+}
+${ESTUDIO}
+// pw: o tamanho de um píxel do ecrã, em unidades da cena, onde está o ponto.
+vec3 cor(vec3 p,vec3 rd,vec3 n,float pw){
+  vec3 q=dobrar(p),r=reflect(rd,n);
+  vec3 B=normalize(cross(n,normalize(vec3(1.,0.,0.)-n*n.x)));
+  vec3 s=vec3(0.);float W=0.;
+  for(int i=-4;i<=4;i++){float f=float(i)/4.;float w=exp(-f*f*2.);s+=estudio(normalize(r+B*f*.6))*w;W+=w;}
+  s/=W;
+  bool frente=q.z>0.;
+  float ndv=dot(-rd,n);
+  vec3 F0=frente?metal():vec3(.07,.075,.085)+uTint*.03;
+  vec3 c=s*fres(F0,ndv)*(frente?1.:1.4)+(frente?vec3(0.):uC2*.05);
+  // O píxel visto de lado cobre mais da fita: o escovado esbate-se antes de cintilar.
+  float px=pw/max(abs(ndv),.12);
+  c*=.965+(n11(q.y*80.+floor(q.x*1.5)*11.)-.5)*.07*(1.-smoothstep(.3,.6,80.*px));
+  return borda(c,n,rd,q,px);
+}
+vec3 nrm(vec3 p){vec2 e=vec2(.001,-.001);return normalize(e.xyy*mapa(p+e.xyy)+e.yyx*mapa(p+e.yyx)+e.yxy*mapa(p+e.yxy)+e.xxx*mapa(p+e.xxx));}
+void main(){
+  vec2 fc=gl_FragCoord.xy,uv=fc/uRes;
+  vec3 col=luzAtras(uv)*.035;
+  vec3 ro=vec3(-1.95,-.6,7.7),rd=normalize(vec3((fc-.5*uRes)/uRes.y,-1.9));
+  ro.xy*=rot(-.42);rd.xy*=rot(-.42);
+  // A caixa: onde o raio entra e sai.
+  vec3 inv=1./(rd+vec3(1e-7));
+  vec3 ta=(-uCaixa-ro)*inv,tb=(uCaixa-ro)*inv,t0=min(ta,tb),t1=max(ta,tb);
+  float tE=max(max(t0.x,t0.y),t0.z),tS=min(min(t1.x,t1.y),t1.z);
+  if(tE<tS){
+    float px=ESC/(uRes.y*1.9);
+    float t=tE,md=1e9,mt=0.,ml=1e9,tl=0.;bool bateu=false;
+    for(int i=0;i<PASSOS;i++){
+      float d=mapa(ro+rd*t);
+      if(d<.3*px*t){bateu=true;break;}
+      // O mínimo de cada passagem perto da fita (o raio que roça uma aresta e segue).
+      if(d<ml){ml=d;tl=t;}else{if(ml<md){md=ml;mt=tl;}ml=1e9;}
+      t+=d;
+      if(t>tS)break;
+    }
+    if(!bateu&&ml<md){md=ml;mt=tl;}
+    if(bateu){vec3 p=ro+rd*t;col=cor(p,rd,nrm(p),px*t/ESC);}
+    // A aresta que o raio roçou fica por cima do que está atrás (o fundo, ou a fita).
+    float cob=bateu&&t-mt<.06?0.:1.-smoothstep(0.,px*mt,md);
+    if(cob>0.){vec3 p=ro+rd*mt;col=mix(col,cor(p,rd,nrm(p),px*mt/ESC),cob);}
+  }
+  col*=smoothstep(-.05,.42,uv.y);
+  gl_FragColor=vec4(acabar(col,fc),1.);
+}`;
+const PASSOS = 110;
+
+// ---------------- As contas da app (lib/salaDoPalco.ts) ----------------
+const ONDAS = 8, VIDA = 2.6, ENTRE = 0.33;
+const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const forma = (i) => (i < 0 || i >= VIDA ? 0 : suave(0, 0.2, i) * Math.exp(-i * 1.7) * suave(VIDA, 1.9, i));
+const posicao = (i) => -3.6 + i * 3.6;
+const idades = new Float32Array(ONDAS).fill(99), forcas = new Float32Array(ONDAS);
+function juntar(f) {
+  let nova = Infinity, lugar = 0;
+  for (let i = 0; i < ONDAS; i++) { if (idades[i] < nova) nova = idades[i]; if (idades[i] > idades[lugar]) lugar = i; }
+  if (nova < ENTRE || idades[lugar] < VIDA) return;
+  idades[lugar] = 0; forcas[lugar] = f;
+}
+const ondaX = new Float32Array(ONDAS), ondaA = new Float32Array(ONDAS);
+function ondasParaOShader() { for (let i = 0; i < ONDAS; i++) { ondaX[i] = posicao(idades[i]); ondaA[i] = forcas[i] * forma(idades[i]); } }
+/** A caixa que envolve a fita, no referencial dela, com as ondas que passam. */
+function caixa(alturas) {
+  let b = 0; for (let i = 0; i < ONDAS; i++) b += alturas[i];
+  const raio = 0.675 + 0.04 * b + 0.03;
+  return [6.05, 0.22 + raio, 0.35 + 0.17 * b + raio];
+}
+/** O estúdio roda com a luz: do referencial da fita para o do estúdio. */
+function estudio(luz) {
+  const ax = (luz[0] - 0.5) * 1.1, ay = (luz[1] - 0.5) * 0.3;
+  const c0 = Math.cos(0.42), s0 = Math.sin(0.42), c1 = Math.cos(ax), s1 = Math.sin(ax), c2 = Math.cos(ay), s2 = Math.sin(ay);
+  const f = ([x, y, z]) => {
+    [x, y] = [x * c0 - y * s0, x * s0 + y * c0];
+    [x, z] = [x * c1 - z * s1, x * s1 + z * c1];
+    [y, z] = [y * c2 - z * s2, y * s2 + z * c2];
+    return [x, y, z];
+  };
+  return new Float32Array([...f([1, 0, 0]), ...f([0, 1, 0]), ...f([0, 0, 1])]);
+}
+const luzEm = (tempo) => [0.66 + Math.sin(tempo * 0.23) * 0.22, 0.66 + Math.sin(tempo * 0.31 + 1) * 0.14];
+
+// ---------------- As capas (as paletas da maquete da Seda) ----------------
+const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+const CAPAS = [
+  { pal: ['#d660aa', '#281630', '#f0965a'], bpm: 150 },
+  { pal: ['#6096e6', '#121a2c', '#b4c8e6'], bpm: 88 },
+  { pal: ['#d64646', '#1e0e10', '#e6c8be'], bpm: 145 },
+  { pal: ['#ceb07e', '#2a221a', '#966e46'], bpm: 104 },
+  { pal: ['#96a0b4', '#1c1e26', '#607896'], bpm: 0 },
+];
+const ACO = [233 / 255, 234 / 255, 238 / 255];
+
+// ---------------- O desenho ----------------
+const $ = (s) => document.querySelector(s);
+const tela = $('#tela'), janela = $('#janela'), lupa = $('#lupa'), mira = $('#mira');
+const gl = tela.getContext('webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' });
+if (!gl) { $('#aviso').style.display = 'block'; return; }
+function programa(g, fs) {
+  const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(x)); return x; };
+  const p = g.createProgram();
+  g.attachShader(p, sh(g.VERTEX_SHADER, VS)); g.attachShader(p, sh(g.FRAGMENT_SHADER, fs)); g.linkProgram(p);
+  if (!g.getProgramParameter(p, g.LINK_STATUS)) console.error(g.getProgramInfoLog(p));
+  const u = {}; const n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const k = g.getActiveUniform(p, i).name; u[k] = g.getUniformLocation(p, k); }
+  return { p, u, a: g.getAttribLocation(p, 'p') };
+}
+function preparar(g) {
+  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+  g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+  return { hoje: programa(g, FS_HOJE), novo: programa(g, FS_NOVO.replace('PASSOS', String(PASSOS))) };
+}
+const progs = preparar(gl);
+window.__seda = { VS, FS_HOJE, FS_NOVO, PASSOS, estudio, caixa, forma, posicao, hex, ACO, luzEm, preparar, desenhar: (...a) => desenhar(...a), ondaX, ondaA };
+
+const est = { borda: 1, capa: 0, acento: 'steel', tocar: true, parar: false, foco: [0.62, 0.5] };
+const pal = hex(CAPAS[0].pal[0]).concat(hex(CAPAS[0].pal[1]), hex(CAPAS[0].pal[2]));
+const tinta = [...ACO];
+let tempo = 20, ultimo = 0, proximoBombo = 0;
+
+function cores(g, u, p, tin) {
+  g.uniform3f(u.uC1, p[0], p[1], p[2]); g.uniform3f(u.uC2, p[3], p[4], p[5]); g.uniform3f(u.uC3, p[6], p[7], p[8]);
+  g.uniform3f(u.uTint, tin[0], tin[1], tin[2]);
+}
+function desenhar(g, prog, w, h, t, p, tin, veu) {
+  const luz = luzEm(t);
+  g.viewport(0, 0, w, h);
+  g.useProgram(prog.p);
+  g.enableVertexAttribArray(prog.a); g.vertexAttribPointer(prog.a, 2, g.FLOAT, false, 0, 0);
+  const u = prog.u;
+  g.uniform2f(u.uRes, w, h); g.uniform1f(u.uT, t); g.uniform1f(u.uVeu, veu);
+  cores(g, u, p, tin);
+  g.uniform4fv(u.uOndaX, ondaX.subarray(0, 4)); g.uniform4fv(u.uOndaX2, ondaX.subarray(4));
+  g.uniform4fv(u.uOndaA, ondaA.subarray(0, 4)); g.uniform4fv(u.uOndaA2, ondaA.subarray(4));
+  if (u.uRato) { g.uniform2f(u.uRato, luz[0], luz[1]); g.uniform1f(u.uRatoOn, 0); }
+  if (u.uCaixa) { g.uniform3fv(u.uCaixa, caixa(ondaA)); g.uniform1f(u.uBorda, est.borda); }
+  if (u.uEstudio) g.uniformMatrix3fv(u.uEstudio, false, estudio(luz));
+  g.drawArrays(g.TRIANGLES, 0, 3);
+}
+
+const tmp = document.createElement('canvas'), tmpCtx = tmp.getContext('2d'), lupaCtx = lupa.getContext('2d');
+function ampliar() {
+  const dpr = devicePixelRatio || 1, cw = tela.clientWidth * dpr, ch = tela.clientHeight * dpr, N = 38;
+  const cx = est.foco[0] * cw, cy = est.foco[1] * ch, sx = tela.width / cw, sy = tela.height / ch;
+  tmp.width = N; tmp.height = N;
+  // Como o navegador a estica para o ecrã (com filtro), e depois píxel a píxel.
+  tmpCtx.imageSmoothingEnabled = true;
+  tmpCtx.drawImage(tela, (cx - N / 2) * sx, (cy - N / 2) * sy, N * sx, N * sy, 0, 0, N, N);
+  lupaCtx.imageSmoothingEnabled = false;
+  lupaCtx.drawImage(tmp, 0, 0, N, N, 0, 0, lupa.width, lupa.height);
+}
+
+function medirTela() {
+  const dpr = devicePixelRatio || 1;
+  // A nova: os píxeis do ecrã, até ~1920×1080 (o teto do custo).
+  const k = Math.min(dpr, Math.sqrt(2073600 / Math.max(1, tela.clientWidth * tela.clientHeight)));
+  const w = est.borda === 0 ? Math.min(1280, Math.round(tela.clientWidth * 0.75)) : Math.round(tela.clientWidth * k);
+  const h = Math.round(tela.clientHeight * w / tela.clientWidth);
+  if (tela.width !== w || tela.height !== h) { tela.width = w; tela.height = h; gl.viewport(0, 0, w, h); }
+  $('#etiqueta').textContent = est.borda === 0 ? `Hoje · ${w}×${h}, esticada · ${idades.some((a) => a < VIDA) ? 60 : 30} fps` : `Nova · ${w}×${h}, o ecrã · 60 fps`;
+}
+function laco(agora) {
+  requestAnimationFrame(laco);
+  const fps = est.borda === 0 && !idades.some((a) => a < VIDA) ? 30 : 60;
+  if (ultimo && agora - ultimo < 1000 / fps - 2) return;
+  const dt = ultimo ? Math.min(0.1, (agora - ultimo) / 1000) : 0;
+  ultimo = agora;
+  const c = CAPAS[est.capa], alvo = hex(c.pal[0]).concat(hex(c.pal[1]), hex(c.pal[2]));
+  const passo = 1 - Math.pow(1 - 0.08, (dt || 1 / 30) * 30);
+  for (let i = 0; i < 9; i++) pal[i] += (alvo[i] - pal[i]) * passo;
+  const ta = est.acento === 'cover' ? hex(c.pal[0]) : ACO;
+  for (let i = 0; i < 3; i++) tinta[i] += (ta[i] - tinta[i]) * passo;
+  if (!est.parar) {
+    tempo += dt;
+    for (let i = 0; i < ONDAS; i++) idades[i] += dt;
+    if (est.tocar && c.bpm && tempo >= proximoBombo) { juntar(0.55 + Math.random() * 0.45); proximoBombo = tempo + 60 / c.bpm * (Math.random() < 0.3 ? 0.5 : 1); }
+  }
+  ondasParaOShader();
+  medirTela();
+  desenhar(gl, est.borda === 0 ? progs.hoje : progs.novo, tela.width, tela.height, tempo, pal, tinta, 0);
+  ampliar();
+}
+requestAnimationFrame(laco);
+
+// ---------------- Os botões ----------------
+function escolher(grupo, v) {
+  document.querySelectorAll(`[data-grupo="${grupo}"] .opcao`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  if (grupo === 'borda') { est.borda = Number(v); document.querySelectorAll('#cartoes .cartaoOp').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); }
+  if (grupo === 'capa') est.capa = Number(v);
+  if (grupo === 'acento') est.acento = v;
+}
+document.querySelectorAll('[data-grupo] .opcao').forEach((b) => b.addEventListener('click', () => escolher(b.closest('[data-grupo]').dataset.grupo, b.dataset.v)));
+document.querySelectorAll('#cartoes .cartaoOp').forEach((b) => b.addEventListener('click', () => escolher('borda', b.dataset.v)));
+escolher('borda', '1');
+$('#tocar').addEventListener('click', (e) => { est.tocar = !est.tocar; e.currentTarget.setAttribute('aria-pressed', String(est.tocar)); e.currentTarget.textContent = est.tocar ? 'A tocar' : 'Em pausa'; });
+$('#parar').addEventListener('click', (e) => { est.parar = !est.parar; e.currentTarget.setAttribute('aria-pressed', String(est.parar)); });
+function porMira() { mira.style.left = `${est.foco[0] * 100}%`; mira.style.top = `${est.foco[1] * 100}%`; }
+janela.addEventListener('click', (e) => { const r = janela.getBoundingClientRect(); est.foco = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; porMira(); });
+porMira();
+
+// ---------------- O custo: o tempo de placa de cada um, sem ir ao ecrã ----------------
+async function medirCusto() {
+  await new Promise((r) => setTimeout(r, 1200));
+  const c = document.createElement('canvas'), g = c.getContext('webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' });
+  if (!g) return;
+  const pr = preparar(g), px = new Uint8Array(4);
+  const p = hex('#d660aa').concat(hex('#281630'), hex('#f0965a'));
+  const casos = [
+    ['Hoje, com música', pr.hoje, 1280, 691, true],
+    ['Hoje, sem música', pr.hoje, 1280, 691, false],
+    ['Nova, com música', pr.novo, 1914, 1032, true],
+    ['Nova, sem música', pr.novo, 1914, 1032, false],
+    ['Nova, ecrã de 2560', pr.novo, 2560, 1380, true],
+  ];
+  const linhas = [];
+  for (const [nome, prog, w, h, comOndas] of casos) {
+    c.width = w; c.height = h; g.viewport(0, 0, w, h);
+    const guardaX = ondaX.slice(), guardaA = ondaA.slice();
+    for (let i = 0; i < ONDAS; i++) { const idade = comOndas && i < 4 ? 0.15 + i * 0.6 : 99; ondaX[i] = posicao(idade); ondaA[i] = 0.85 * forma(idade); }
+    const correr = (n, t0) => { for (let i = 0; i < n; i++) desenhar(g, prog, w, h, t0 + i * 0.37, p, ACO, 0); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); };
+    correr(4, 3);
+    const n = 24, t0 = performance.now();
+    correr(n, 11);
+    const ms = (performance.now() - t0) / n;
+    ondaX.set(guardaX); ondaA.set(guardaA);
+    const fps = prog === pr.hoje ? (comOndas ? 60 : 30) : 60;
+    linhas.push({ nome, tela: `${w}×${h}`, ms, fps });
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  g.getExtension('WEBGL_lose_context')?.loseContext();
+  const ref = linhas[0].ms * linhas[0].fps;
+  $('#custo').innerHTML = '<tr><th>O quê</th><th>Tela</th><th>Por fotograma</th><th>Por segundo</th></tr>' + linhas.map((l) =>
+    `<tr><td>${l.nome}</td><td>${l.tela}</td><td class="n">${l.ms.toFixed(1)} ms</td><td class="n">${(l.ms * l.fps / 10).toFixed(0)} % de placa a ${l.fps} fps${l === linhas[0] ? ' (o teto)' : ` · ${Math.round(l.ms * l.fps / ref * 100)} % do teto`}</td></tr>`).join('');
+  window.__custo = linhas;
+}
+medirCusto();
+})();
+</script>
+</body>
+</html>

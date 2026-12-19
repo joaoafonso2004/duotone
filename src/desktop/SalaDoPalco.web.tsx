@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
 import {
-  envelhecerOndas, FPS_COM_ONDAS, FPS_DA_SALA, forcaDaOnda, haOndas, juntarOnda, LARGURA_MAXIMA_DA_SALA, novasOndas,
-  ondasParaOShader, ONDAS_DA_SEDA, PALETA_NEUTRA, PASSO_DA_COR, PASSO_DO_VEU, paletaDaSala, paraOShader, passoNoTempo,
-  RESOLUCAO_DA_SALA, type PaletaDaSala,
+  caixaDaSeda, envelhecerOndas, estudioDaLuz, FPS_DA_SALA, forcaDaOnda, fpsDaSala, juntarOnda, luzDaSala, medirFotograma,
+  novasOndas, novoRitmo, ondasParaOShader, ONDAS_DA_SEDA, PALETA_NEUTRA, PASSO_DA_COR, PASSO_DO_VEU, paletaDaSala,
+  paraOShader, passoNoTempo, tamanhoDaSala, type PaletaDaSala,
 } from '../lib/salaDoPalco';
 import { usePlayer } from '../state/player';
 import { useSalaDoPalco } from '../state/salaDoPalco';
@@ -19,8 +19,8 @@ import { capaDaFaixa, marcar } from './ui.web';
  * (`docs/home-fundo-seda-maquete.html`, o João: "faz o cetim"): uma fita larga de
  * metal acetinado que ondula devagar, desenhada em 3D (raymarching). O brilho é largo e
  * macio, sem pontos de luz (os reflexos de estúdio de antes faziam "manchas brancas").
- * Passar o rato por uma capa pinta-a com essa (`useSalaDoPalco`); o rato perto da seda
- * torce-a, e sem rato a luz anda sozinha. Ao rolar escurece.
+ * Passar o rato por uma capa pinta-a com essa (`useSalaDoPalco`). A seda não segue o rato
+ * (19/12, o João: "reage ao rato (nao quero)"): a luz anda sempre sozinha. Ao rolar escurece.
  *
  * **A batida** (o João: "tenha a batida da música que está a tocar de momento, se não
  * houver música a tocar não tem a batida"): cada bombo que o detetor do PC ouve
@@ -31,11 +31,15 @@ import { capaDaFaixa, marcar } from './ui.web';
  * forma abria a escolha de partilhar o ecrã.
  *
  * **O custo**: zero pedidos (a cor sai das células da capa que já está no ecrã,
- * `lerCelulasDaCapa`). Um shader a 3/4 da resolução da janela (`RESOLUCAO_DA_SALA`), a
- * 30 fps, e a 60 só com uma onda a passar; com música a tocar, o detetor do PC (um
- * relógio de 5 ms). Só com a Home à frente: com a janela escondida não desenha e larga o
- * detetor, e fora da Home ou com o Now Playing aberto a camada desmonta e o contexto do
- * WebGL larga-se. Com "Home background: Still" (`parada` da store) ou o Reduce Motion
+ * `lerCelulasDaCapa`). Desde 19/12 (o João: "60 fps", "menos serrilhado" e "que nao esteja
+ * a trabalhar quando fora do Home page") o shader desenha nos píxeis do ecrã, até ~1920×1080
+ * (`tamanhoDaSala`), a 60 fps, e custa o mesmo que o de antes com música (3/4 da janela
+ * esticada, 60 fps): os píxeis do fundo não procuram a fita e cada passo é maior. Numa placa
+ * que não aguente, a tela desce aos degraus (`medirFotograma`). Sem foco na janela, ou com a
+ * Home rolada até a seda quase não se ver, 30 fps. Com música a tocar, o detetor do PC (um
+ * relógio de 5 ms). Só com a Home (ou o Discover) à frente: com a janela escondida não
+ * desenha e larga o detetor; ao sair fica parada no último fotograma enquanto se apaga, e
+ * depois a camada desmonta e o contexto do WebGL larga-se. Com "Home background: Still" (`parada` da store) ou o Reduce Motion
  * do Windows é uma imagem parada que só se redesenha quando a cor ou o véu mudam. Sem
  * WebGL, um degradê com as mesmas três cores.
  *
@@ -49,10 +53,13 @@ import { capaDaFaixa, marcar } from './ui.web';
  * por baixo da lateral e do leitor, como a cor do artista; `pagina` fica só atrás da Home.
  */
 const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
-// O Cetim da maquete aprovada (s1), em WebGL 1. As ondas chegam já feitas: onde vai
-// cada uma (uOndaX) e a altura dela (uOndaA), contas de `lib/salaDoPalco.ts`.
+// O Cetim da maquete aprovada (s1), em WebGL 1, desde 19/12 mais liso e sem o rato
+// (`docs/seda-bordas-maquete.html`). Tudo no referencial da fita: a posição e a inclinação,
+// que são rígidas, saem do raio uma vez só. As ondas chegam já feitas: onde vai cada uma
+// (uOndaX) e a altura dela (uOndaA); a rotação do estúdio com a luz (uEstudio) e a caixa
+// que envolve a fita (uCaixa) também: contas de `lib/salaDoPalco.ts`.
 const FS = `precision highp float;
-uniform vec2 uRes,uRato;uniform float uT,uVeu,uRatoOn;uniform vec3 uC1,uC2,uC3,uTint;
+uniform vec2 uRes;uniform float uT,uVeu;uniform vec3 uC1,uC2,uC3,uTint,uCaixa;uniform mat3 uEstudio;
 uniform vec4 uOndaX,uOndaX2,uOndaA,uOndaA2;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float q2(float x){return x*x;}
@@ -63,8 +70,8 @@ vec3 fres(vec3 F0,float c){return F0+(1.-F0)*pow(1.-clamp(c,0.,1.),5.);}
 vec3 metal(){return mix(vec3(.93),uTint,.55);}
 vec3 luzAtras(vec2 uv){
   float asp=uRes.x/uRes.y;vec2 p=uv*vec2(asp,1.);float t=uT;
-  vec2 a=vec2(asp*.74+.2*sin(t*.11),.8+.07*cos(t*.15)),b=vec2(asp*.44+.26*cos(t*.09),.6+.1*sin(t*.13)),m=uRato*vec2(asp,1.);
-  vec3 c=uC1*1.4*exp(-dot(p-a,p-a)*2.4)+uC3*.8*exp(-dot(p-b,p-b)*3.2)+uC2*.3+uC1*1.1*exp(-dot(p-m,p-m)*8.)*uRatoOn;
+  vec2 a=vec2(asp*.74+.2*sin(t*.11),.8+.07*cos(t*.15)),b=vec2(asp*.44+.26*cos(t*.09),.6+.1*sin(t*.13));
+  vec3 c=uC1*1.4*exp(-dot(p-a,p-a)*2.4)+uC3*.8*exp(-dot(p-b,p-b)*3.2)+uC2*.3;
   return c*smoothstep(-.15,.75,uv.y);
 }
 vec3 acabar(vec3 c,vec2 fc){
@@ -73,32 +80,36 @@ vec3 acabar(vec3 c,vec2 fc){
   return c+(h21(fc+fract(uT*7.))-.5)/255.;
 }
 float caixa3(vec3 q,vec3 b){vec3 d=abs(q)-b;return length(max(d,0.))+min(max(d.x,max(d.y,d.z)),0.);}
-const float ESC=.4;const float LW=.62;
-float gMx;
+// O passo da marcha: a distância dobrada cresce no máximo 1,52 por unidade (medido em 400
+// mil pontos; 1,33 perto da fita), por isso andar 0,6 da distância nunca atravessa a fita.
+// Até 19/12 era 0,4 (o pior caso do Jacobiano), com mais 50 % de passos.
+const float ESC=.6;const float LW=.62;
 float umaOnda(float x,float px,float a){return a<.001?0.:a*exp(-q2(x-px)*.6);}
 float onda(float x){
   return umaOnda(x,uOndaX.x,uOndaA.x)+umaOnda(x,uOndaX.y,uOndaA.y)+umaOnda(x,uOndaX.z,uOndaA.z)+umaOnda(x,uOndaX.w,uOndaA.w)
     +umaOnda(x,uOndaX2.x,uOndaA2.x)+umaOnda(x,uOndaX2.y,uOndaA2.y)+umaOnda(x,uOndaX2.z,uOndaA2.z)+umaOnda(x,uOndaX2.w,uOndaA2.w);
 }
-vec3 local(vec3 p){
+vec3 dobrar(vec3 p){
   float t=uT*.2;
-  p-=vec3(1.95,.6,-1.7);
-  p.xy*=rot(-.42);
   p.y-=.22*sin(p.x*.7+t);
   p.z-=.35*cos(p.x*.5-t*.8);
   float b=onda(p.x);
   p.z-=.17*b;
-  p.yz*=rot(p.x*.5+t*1.1+.6+.8*uRatoOn*exp(-q2((p.x-gMx)*.8))+.26*b);
+  p.yz*=rot(p.x*.5+t*1.1+.6+.26*b);
   p.z-=.045*sin(p.y*5.+p.x*1.1-uT*.9)+.04*b*sin(p.y*6.-p.x*2.);
   return p;
 }
-float mapa(vec3 p){return caixa3(local(p),vec3(6.,LW,.01))*ESC;}
-vec3 aresta(vec3 c,vec3 n,vec3 rd,vec3 q){
-  vec3 irid=.5+.5*cos(6.2832*(vec3(0.,.33,.67)+dot(n,-rd)*1.3+q.x*.08));
-  return mix(c,irid*mix(vec3(1.),uC1,.5),smoothstep(LW-.02,LW-.004,abs(q.y))*.2);
+float mapa(vec3 p){return caixa3(dobrar(p),vec3(6.,LW,.01))*ESC;}
+// A borda na cor viva da capa, que só muda de brilho com o ângulo (19/12, o João escolheu
+// a "B · Só a viva"; antes era um arco-íris). A faixa nunca mais fina do que um píxel (px):
+// mais fina, aparecia e sumia aos bocados.
+vec3 aresta(vec3 c,vec3 n,vec3 rd,vec3 q,float px){
+  float brilho=.75+.45*(.5+.5*cos(6.2832*(dot(n,-rd)*1.3+q.x*.08)));
+  float w=max(.016,1.5*px);
+  return mix(c,mix(uC1*brilho,vec3(1.),.18),smoothstep(LW-.004-w,LW-.004,abs(q.y))*.3);
 }
-vec3 envSuave(vec3 r){
-  r.xz*=rot((uRato.x-.5)*1.1);r.yz*=rot((uRato.y-.5)*.3);
+vec3 estudio(vec3 r){
+  r=uEstudio*r;
   float az=atan(r.x,r.z),el=asin(clamp(r.y,-1.,1.));
   vec3 c=vec3(.006)+uC2*.25*smoothstep(.1,-.9,el);
   c+=mix(vec3(.8),uTint,.3)*.5*exp(-q2((az-.55)/.5)-q2((el-.25)/.65));
@@ -107,33 +118,55 @@ vec3 envSuave(vec3 r){
   c+=uC3*.3*exp(-q2((abs(az)-2.7)/.55));
   return c;
 }
-vec3 tangente(vec3 n){vec3 T=vec3(cos(.42),sin(.42),0.);return normalize(T-n*dot(n,T));}
-vec3 cor(vec3 p,vec3 rd,vec3 n){
-  vec3 q=local(p),r=reflect(rd,n),B=normalize(cross(n,tangente(n)));
+// pw: o tamanho de um píxel da tela, em unidades da cena, onde está o ponto.
+vec3 cor(vec3 p,vec3 rd,vec3 n,float pw){
+  vec3 q=dobrar(p),r=reflect(rd,n);
+  vec3 B=normalize(cross(n,normalize(vec3(1.,0.,0.)-n*n.x)));
   vec3 s=vec3(0.);float W=0.;
-  for(int i=-4;i<=4;i++){float f=float(i)/4.;float w=exp(-f*f*2.);s+=envSuave(normalize(r+B*f*.6))*w;W+=w;}
+  for(int i=-4;i<=4;i++){float f=float(i)/4.;float w=exp(-f*f*2.);s+=estudio(normalize(r+B*f*.6))*w;W+=w;}
   s/=W;
   bool frente=q.z>0.;
+  float ndv=dot(-rd,n);
   vec3 F0=frente?metal():vec3(.07,.075,.085)+uTint*.03;
-  vec3 c=s*fres(F0,dot(-rd,n))*(frente?1.:1.4)+(frente?vec3(0.):uC2*.05);
-  c*=.93+.07*n11(q.y*120.+floor(q.x*1.5)*11.);
-  return aresta(c,n,rd,q);
+  vec3 c=s*fres(F0,ndv)*(frente?1.:1.4)+(frente?vec3(0.):uC2*.05);
+  // O escovado: visto de lado, um píxel cobre mais da fita, e o risco esbate-se antes de cintilar.
+  float px=pw/max(abs(ndv),.12);
+  c*=.965+(n11(q.y*80.+floor(q.x*1.5)*11.)-.5)*.07*(1.-smoothstep(.3,.6,80.*px));
+  return aresta(c,n,rd,q,px);
 }
 vec3 nrm(vec3 p){vec2 e=vec2(.001,-.001);return normalize(e.xyy*mapa(p+e.xyy)+e.yyx*mapa(p+e.yyx)+e.yxy*mapa(p+e.yxy)+e.xxx*mapa(p+e.xxx));}
 void main(){
   vec2 fc=gl_FragCoord.xy,uv=fc/uRes;
-  float asp=uRes.x/uRes.y;vec2 m=(uRato-.5)*vec2(asp,1.)*(6./1.9)-vec2(1.95,.6);m*=rot(-.42);gMx=m.x;
-  vec3 ro=vec3(0.,0.,6.),rd=normalize(vec3((fc-.5*uRes)/uRes.y,-1.9));
-  float t=0.,md=1e9,mt=0.;bool bateu=false;
-  for(int i=0;i<170;i++){float d=mapa(ro+rd*t);if(d<md){md=d;mt=t;}if(d<.0005){bateu=true;break;}t+=d;if(t>13.)break;}
   vec3 col=luzAtras(uv)*.035;
-  float cob=bateu?1.:1.-smoothstep(0.,ESC*mt/(uRes.y*1.9),md);
-  if(cob>0.){vec3 p=ro+rd*(bateu?t:mt);col=mix(col,cor(p,rd,nrm(p)),cob);}
+  vec3 ro=vec3(-1.95,-.6,7.7),rd=normalize(vec3((fc-.5*uRes)/uRes.y,-1.9));
+  ro.xy*=rot(-.42);rd.xy*=rot(-.42);
+  // Os píxeis do fundo não procuram a fita: só o raio que entra na caixa à volta dela.
+  vec3 inv=1./(rd+vec3(1e-7));
+  vec3 ta=(-uCaixa-ro)*inv,tb=(uCaixa-ro)*inv,t0=min(ta,tb),t1=max(ta,tb);
+  float tE=max(max(t0.x,t0.y),t0.z),tS=min(min(t1.x,t1.y),t1.z);
+  if(tE<tS){
+    float px=ESC/(uRes.y*1.9);
+    float t=tE,md=1e9,mt=0.,ml=1e9,tl=0.;bool bateu=false;
+    for(int i=0;i<110;i++){
+      float d=mapa(ro+rd*t);
+      if(d<.3*px*t){bateu=true;break;}
+      // O mais perto de cada passagem pela fita: o raio que roça uma aresta e segue.
+      if(d<ml){ml=d;tl=t;}else{if(ml<md){md=ml;mt=tl;}ml=1e9;}
+      t+=d;
+      if(t>tS)break;
+    }
+    if(!bateu&&ml<md){md=ml;mt=tl;}
+    if(bateu){vec3 p=ro+rd*t;col=cor(p,rd,nrm(p),px*t/ESC);}
+    // A aresta que o raio roçou suaviza-se por cima do que está atrás: o fundo ou, onde a
+    // fita torcida passa à frente de si própria, a própria fita (até 19/12 ficava aos degraus).
+    float cob=bateu&&t-mt<.06?0.:1.-smoothstep(0.,px*mt,md);
+    if(cob>0.){vec3 p=ro+rd*mt;col=mix(col,cor(p,rd,nrm(p),px*mt/ESC),cob);}
+  }
   col*=smoothstep(-.05,.42,uv.y);
   gl_FragColor=vec4(acabar(col,fc),1.);
 }`;
 
-const UNIFORMES = ['uRes', 'uRato', 'uT', 'uVeu', 'uRatoOn', 'uC1', 'uC2', 'uC3', 'uTint', 'uOndaX', 'uOndaX2', 'uOndaA', 'uOndaA2'] as const;
+const UNIFORMES = ['uRes', 'uT', 'uVeu', 'uC1', 'uC2', 'uC3', 'uTint', 'uCaixa', 'uEstudio', 'uOndaX', 'uOndaX2', 'uOndaA', 'uOndaA2'] as const;
 type Uniformes = Record<(typeof UNIFORMES)[number], WebGLUniformLocation | null>;
 
 /**
@@ -211,6 +244,9 @@ let ultimaCor: number[] | null = null;
 
 export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagina'; aApagar?: boolean }) {
   const tela = useRef<HTMLCanvasElement | null>(null);
+  /** A sair (os 420 ms em que se apaga): fica no último fotograma, sem desenhar. */
+  const aSair = useRef(aApagar);
+  aSair.current = aApagar;
   const [semGl, setSemGl] = useState(false);
   /** O primeiro fotograma já está desenhado: até lá vê-se o degradê. */
   const [pronta, setPronta] = useState(false);
@@ -251,11 +287,6 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
     const pal = [...(ultimaCor ?? alvo.current)];
     const tinta = tintaDoAcento();
     let veu = useSalaDoPalco.getState().veu;
-    // O rato: a luz vai até ele, e perto da seda torce-a; sem rato, a luz anda sozinha.
-    const rato = [0.68, 0.62];
-    const ratoAlvo = [0.68, 0.62];
-    let ratoOn = 0;
-    let ultimoRato = -1e9;
     // A seda começa já mexida, como na maquete.
     let tempo = 20;
     let ultimo = 0;
@@ -268,9 +299,14 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
     let captura: Captura | null = null;
     let ataqueVisto = 0;
     const largar = () => { if (captura) { largarCaptura(captura); captura = null; } };
+    // A escala que se ajusta à placa, e o período do ecrã (o menor intervalo entre fotogramas).
+    const ritmo = novoRitmo();
+    let periodo = 1000 / 60;
+    let ultimoRaf = 0;
+    let dpr = window.devicePixelRatio || 1;
     const medir = () => {
-      const w = Math.max(1, Math.min(LARGURA_MAXIMA_DA_SALA, Math.round(canvas.clientWidth * RESOLUCAO_DA_SALA)));
-      const h = Math.max(1, Math.round((canvas.clientHeight * w) / Math.max(1, canvas.clientWidth)));
+      dpr = window.devicePixelRatio || 1;
+      const { w, h } = tamanhoDaSala(canvas.clientWidth, canvas.clientHeight, dpr, ritmo.escala);
       if (canvas.width === w && canvas.height === h) return;
       canvas.width = w;
       canvas.height = h;
@@ -280,28 +316,21 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
     const vigia = new ResizeObserver(medir);
     vigia.observe(canvas);
     medir();
-    // Parada (a opção ou o Reduce Motion), a luz fica onde está.
-    const mexer = (e: PointerEvent) => {
-      if (parado) return;
-      const r = canvas.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      const x = (e.clientX - r.left) / r.width;
-      const y = 1 - (e.clientY - r.top) / r.height;
-      if (x < 0 || x > 1 || y < 0 || y > 1) return;
-      ratoAlvo[0] = x;
-      ratoAlvo[1] = y;
-      ultimoRato = performance.now();
-    };
-    if (!reduzido) window.addEventListener('pointermove', mexer, { passive: true });
     const perdido = (e: Event) => { e.preventDefault(); cancelAnimationFrame(raf); largar(); setSemGl(true); };
     canvas.addEventListener('webglcontextlost', perdido);
 
     const laco = (agora: number) => {
       raf = requestAnimationFrame(laco);
+      if (ultimoRaf && agora - ultimoRaf > 2) periodo = Math.min(periodo + 0.01, agora - ultimoRaf);
+      ultimoRaf = agora;
       // A janela escondida (o tabuleiro, minimizada): não desenha nada, e o detetor sai.
       if (document.hidden) { ultimo = 0; largar(); return; }
       // O fotograma de antes já foi para o ecrã: o desenho pode aparecer.
       if (desenhou && !avisou) { avisou = true; setPronta(true); }
+      // A sair da Home: o último fotograma apaga-se parado, e nada mais trabalha.
+      if (aSair.current && desenhou) { ultimo = 0; largar(); return; }
+      // Outro monitor (outra escala do Windows): a tela volta a medir-se.
+      if ((window.devicePixelRatio || 1) !== dpr) medir();
       if (!u) {
         // A placa ainda a compilar: o degradê continua, e a página não espera.
         if (paralelo && !gl.getProgramParameter(prog, paralelo.COMPLETION_STATUS_KHR)) return;
@@ -309,9 +338,11 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
         if (!u) { cancelAnimationFrame(raf); setSemGl(true); return; }
         precisa = true;
       }
-      const fps = haOndas(ondas) ? FPS_COM_ONDAS : FPS_DA_SALA;
+      const fps = fpsDaSala(document.hasFocus(), useSalaDoPalco.getState().veu);
       if (ultimo && agora - ultimo < 1000 / fps - 2) return;
       const dt = ultimo ? Math.min(0.1, (agora - ultimo) / 1000) : 0;
+      // A placa a falhar o compasso (só a andar: parada não desenha a cada fotograma).
+      if (ultimo && !parado && medirFotograma(ritmo, agora - ultimo, periodo, fps)) medir();
       ultimo = agora;
       const agoraParada = estaParada();
       // Ao parar, as ondas saem: uma imagem parada não fica com uma onda presa a meio.
@@ -346,21 +377,14 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
       // Parada: só se redesenha quando a cor ou o véu mudam (ou o tamanho).
       if (parado && !mudou && !precisa) return;
       precisa = false;
+      // Parada, a luz fica onde está (o tempo não anda).
       if (!parado) tempo += dt;
-      if (!parado) {
-        const comRato = performance.now() - ultimoRato < 2500;
-        if (!comRato) { ratoAlvo[0] = 0.66 + Math.sin(tempo * 0.23) * 0.22; ratoAlvo[1] = 0.66 + Math.sin(tempo * 0.31 + 1) * 0.14; }
-        const k = 1 - Math.exp(-dt * 10);
-        rato[0] = rato[0]! + (ratoAlvo[0]! - rato[0]!) * k;
-        rato[1] = rato[1]! + (ratoAlvo[1]! - rato[1]!) * k;
-        ratoOn += ((comRato ? 1 : 0) - ratoOn) * (1 - Math.exp(-dt * 7));
-      }
       ondasParaOShader(ondas, ondaX, ondaA);
       gl.uniform2f(u.uRes, canvas.width, canvas.height);
       gl.uniform1f(u.uT, tempo);
       gl.uniform1f(u.uVeu, veu);
-      gl.uniform2f(u.uRato, rato[0]!, rato[1]!);
-      gl.uniform1f(u.uRatoOn, ratoOn);
+      gl.uniformMatrix3fv(u.uEstudio, false, estudioDaLuz(luzDaSala(tempo)));
+      gl.uniform3fv(u.uCaixa, caixaDaSeda(ondaA));
       gl.uniform3f(u.uC1, pal[0]!, pal[1]!, pal[2]!);
       gl.uniform3f(u.uC2, pal[3]!, pal[4]!, pal[5]!);
       gl.uniform3f(u.uC3, pal[6]!, pal[7]!, pal[8]!);
@@ -378,7 +402,6 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
       cancelAnimationFrame(raf);
       largar();
       vigia.disconnect();
-      window.removeEventListener('pointermove', mexer);
       canvas.removeEventListener('webglcontextlost', perdido);
       // Larga a memória da placa já, em vez de esperar pelo lixo do navegador.
       gl.getExtension('WEBGL_lose_context')?.loseContext();

@@ -15,6 +15,10 @@ import { corCaracteristica, luminancia, saturacao, type RGB } from './corDaCapa'
  * começar devagar, e morre devagar até zero. Nenhuma onda mexe no brilho, e nenhuma
  * nasce ou some de um fotograma para o outro. Sem música a tocar não há ondas.
  * Uma cor nova chega aos poucos (`PASSO_DA_COR` por fotograma a 30 fps, mais de um segundo).
+ *
+ * **Mais lisa e sem o rato** (19/12, `docs/seda-bordas-maquete.html`): a luz anda sozinha,
+ * a tela desenha nos píxeis do ecrã e a 60 fps, e custa o mesmo que a de antes com música
+ * (os píxeis do fundo não procuram a fita, e cada passo da procura é maior).
  */
 
 /** As três cores da sala: a da capa (`viva`), o fundo (`base`) e o acento. */
@@ -27,28 +31,135 @@ export const PALETA_NEUTRA: PaletaDaSala = [
   { r: 96, g: 120, b: 150 },
 ];
 
-/** Os fotogramas por segundo do desenho sem ondas: a seda sozinha mexe-se devagar. */
-export const FPS_DA_SALA = 30;
-/** Com uma onda a passar: a 30 fps a onda subia aos degraus (o dobro do salto por fotograma). */
-export const FPS_COM_ONDAS = 60;
-/** Quanto a cor anda para a nova a cada fotograma de 30 fps (~1,2 s até lá); a 60 fps conta pelo tempo. */
+/**
+ * Os fotogramas por segundo (19/12, o João: "queria q estivesse a 60 fps"). Antes eram 30,
+ * e 60 só com uma onda a passar; a Seda nova custa menos por píxel e vai a 60 sempre que
+ * se vê (`fpsDaSala`).
+ */
+export const FPS_DA_SALA = 60;
+/** Com a janela sem foco, ou a Home rolada até a seda quase não se ver: quem não olha não dá pela diferença. */
+export const FPS_SEM_OLHAR = 30;
+/** O véu a partir do qual a seda conta como "quase não se vê" (a 1 fica a 34 % do brilho). */
+export const VEU_SEM_OLHAR = 0.95;
+export function fpsDaSala(comFoco: boolean, veu: number): number {
+  return comFoco && veu < VEU_SEM_OLHAR ? FPS_DA_SALA : FPS_SEM_OLHAR;
+}
+/** O ritmo a que os passos da cor e do véu foram afinados (o da sala até 19/12). */
+const FPS_DO_PASSO = 30;
+/** Quanto a cor anda para a nova a cada fotograma de 30 fps (~1,2 s até lá); a outros fps conta pelo tempo. */
 export const PASSO_DA_COR = 0.08;
 /** O mesmo para o véu do rolar: mais depressa, para acompanhar a mão. */
 export const PASSO_DO_VEU = 0.15;
 /** O passo de um fotograma de `dt` segundos, para a cor andar ao mesmo ritmo a 30 e a 60 fps. */
-export const passoNoTempo = (passo: number, dt: number): number => 1 - Math.pow(1 - passo, dt * FPS_DA_SALA);
+export const passoNoTempo = (passo: number, dt: number): number => 1 - Math.pow(1 - passo, dt * FPS_DO_PASSO);
 /** Sair de uma capa: a cor espera um pouco, e de capa em capa desliza sem voltar ao meio. */
 export const VOLTA_DA_COR_MS = 350;
 /** O rato parado numa capa este tempo toca o refrão (o rato a passar não toca nada). */
 export const ESPERA_DO_REFRAO_MS = 900;
+// --- O tamanho da tela ------------------------------------------------------------
 /**
- * A resolução do desenho, em fração da largura da janela: a seda tem uma aresta, e a meia
- * resolução de antes (boa para a tinta, que era só névoa) via-se aos degraus. A aresta
- * leva a sua suavização no shader, e o resto é macio.
+ * Até 19/12 a tela desenhava a 3/4 da janela em píxeis CSS (até 1280) e o navegador
+ * esticava-a 1,5 a 1,9 vezes: era o serrilhado da aresta (o João: "parece meio serrilhado
+ * com pouca qualidade"). Agora desenha nos píxeis do ecrã, até este teto: a 1914×1032
+ * custa o mesmo que a de antes a 1280×691 com música (medido na
+ * `docs/seda-bordas-maquete.html`), e numa janela maior ficava mais cara.
  */
-export const RESOLUCAO_DA_SALA = 0.75;
-/** A largura máxima do desenho, em píxeis. */
-export const LARGURA_MAXIMA_DA_SALA = 1280;
+export const MAXIMO_DE_PIXEIS_DA_SALA = 1920 * 1080;
+/** O menos a que a escala desce numa placa que não aguenta (`medirFotograma`). */
+export const ESCALA_MINIMA_DA_SALA = 0.6;
+/** O tamanho da tela para uma janela de `largura`×`altura` píxeis CSS. */
+export function tamanhoDaSala(largura: number, altura: number, dpr: number, escala: number): { w: number; h: number } {
+  const area = Math.max(1, largura * altura);
+  const k = Math.min(dpr > 0 ? dpr : 1, Math.sqrt(MAXIMO_DE_PIXEIS_DA_SALA / area)) * escala;
+  return { w: Math.max(1, Math.round(largura * k)), h: Math.max(1, Math.round(altura * k)) };
+}
+
+/**
+ * A escala que se ajusta: com a placa a falhar o compasso, a tela desce um degrau; com
+ * folga, volta a subir, devagar, e não volta logo ao degrau que falhou (a tela não fica a
+ * mudar de tamanho a cada poucos segundos). Cada degrau é a mesma imagem, menos nítida.
+ */
+export type RitmoDaSala = { escala: number; vistos: number; falhas: number; calmos: number; falhou: number; desdeAFalha: number };
+export const novoRitmo = (): RitmoDaSala => ({ escala: 1, vistos: 0, falhas: 0, calmos: 0, falhou: 2, desdeAFalha: 0 });
+/** Os fotogramas de uma medição (cerca de um segundo). */
+const FOTOGRAMAS_POR_MEDICAO = 60;
+/** Segundos com folga antes de subir um degrau, e antes de tentar outra vez o que falhou. */
+const CALMA_PARA_SUBIR = 8;
+const ESPERA_DEPOIS_DA_FALHA = 60;
+/**
+ * Um fotograma desenhado `intervalo` ms depois do anterior, num ecrã que refresca a cada
+ * `periodo` ms, a querer `fps`. Um intervalo maior do que o esperado (mais meio período) é
+ * uma falha. Devolve true quando a escala muda.
+ */
+export function medirFotograma(r: RitmoDaSala, intervalo: number, periodo: number, fps: number): boolean {
+  // Uma paragem longa (outra janela, o lixo do navegador) não é a placa.
+  if (!(intervalo > 0) || intervalo > 250) return false;
+  const p = Math.max(2, periodo);
+  const esperado = Math.max(1, Math.ceil((1000 / fps - 2) / p)) * p;
+  r.vistos++;
+  if (intervalo > esperado + p * 0.5) r.falhas++;
+  if (r.vistos < FOTOGRAMAS_POR_MEDICAO) return false;
+  const quota = r.falhas / r.vistos;
+  r.vistos = 0;
+  r.falhas = 0;
+  r.desdeAFalha++;
+  const degrau = (e: number) => Math.round(e * 10) / 10;
+  if (quota > 0.25) {
+    r.calmos = 0;
+    if (r.escala <= ESCALA_MINIMA_DA_SALA) return false;
+    r.falhou = r.escala;
+    r.desdeAFalha = 0;
+    r.escala = Math.max(ESCALA_MINIMA_DA_SALA, degrau(r.escala - 0.1));
+    return true;
+  }
+  r.calmos = quota === 0 ? r.calmos + 1 : 0;
+  if (r.calmos < CALMA_PARA_SUBIR || r.escala >= 1) return false;
+  const proxima = Math.min(1, degrau(r.escala + 0.1));
+  if (proxima >= r.falhou && r.desdeAFalha < ESPERA_DEPOIS_DA_FALHA) return false;
+  r.calmos = 0;
+  r.escala = proxima;
+  return true;
+}
+
+// --- A luz, o estúdio e a caixa (contas por fotograma, fora do shader) -------------
+/**
+ * Onde está a luz, de 0 a 1 em cada eixo (19/12, o João: o fundo "reage ao rato (nao
+ * quero)"). Antes seguia o rato; agora anda sempre pelo caminho que fazia sem ele.
+ */
+export function luzDaSala(tempo: number): [number, number] {
+  return [0.66 + Math.sin(tempo * 0.23) * 0.22, 0.66 + Math.sin(tempo * 0.31 + 1) * 0.14];
+}
+/** A inclinação da fita na cena (a mesma de sempre: `rot(-.42)` no shader). */
+const INCLINACAO_DA_FITA = 0.42;
+/**
+ * O estúdio roda com a luz: a matriz (por colunas, para o `uniformMatrix3fv`) que leva uma
+ * direção do referencial da fita para o do estúdio. São as contas que o shader fazia em
+ * cada uma das nove amostras de cada píxel (desfazer a inclinação, e as duas rotações da luz).
+ */
+export function estudioDaLuz([lx, ly]: readonly [number, number]): Float32Array {
+  const ax = (lx - 0.5) * 1.1;
+  const ay = (ly - 0.5) * 0.3;
+  const c0 = Math.cos(INCLINACAO_DA_FITA), s0 = Math.sin(INCLINACAO_DA_FITA);
+  const c1 = Math.cos(ax), s1 = Math.sin(ax), c2 = Math.cos(ay), s2 = Math.sin(ay);
+  const levar = (x: number, y: number, z: number): [number, number, number] => {
+    [x, y] = [x * c0 - y * s0, x * s0 + y * c0];
+    [x, z] = [x * c1 - z * s1, x * s1 + z * c1];
+    [y, z] = [y * c2 - z * s2, y * s2 + z * c2];
+    return [x, y, z];
+  };
+  return new Float32Array([...levar(1, 0, 0), ...levar(0, 1, 0), ...levar(0, 0, 1)]);
+}
+/**
+ * A caixa que envolve a fita no referencial dela (meias medidas), com as ondas que passam:
+ * um raio que não lhe toca fica com o fundo sem dar um passo. A fita tem meia largura
+ * 0,62; as pregas e a torção somam-lhe 0,22 de lado e 0,35 de fundo, e as ondas o resto.
+ */
+export function caixaDaSeda(alturas: ArrayLike<number>): [number, number, number] {
+  let b = 0;
+  for (let i = 0; i < alturas.length; i++) b += Math.max(0, alturas[i]!);
+  const raio = 0.675 + 0.04 * b + 0.03;
+  return [6.05, 0.22 + raio, 0.35 + 0.17 * b + raio];
+}
 
 // --- As ondas da batida -----------------------------------------------------------
 /** Quantas ondas cabem ao mesmo tempo (duas `vec4` no shader). */

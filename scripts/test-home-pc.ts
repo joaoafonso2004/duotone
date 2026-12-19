@@ -16,9 +16,10 @@ import { readFileSync } from 'node:fs';
 import { intercalar, porqueDoAmigo } from '../src/lib/seccoesDaHome.ts';
 import { corDoNomeNoPc, PALETA_DO_PC } from '../src/lib/capasDaHome.ts';
 import {
-  ENTRE_ONDAS_S, envelhecerOndas, FPS_COM_ONDAS, FPS_DA_SALA, formaDaOnda, forcaDaOnda, haOndas, juntarOnda, novasOndas,
+  caixaDaSeda, ENTRE_ONDAS_S, envelhecerOndas, ESCALA_MINIMA_DA_SALA, estudioDaLuz, FPS_DA_SALA, FPS_SEM_OLHAR, formaDaOnda,
+  forcaDaOnda, fpsDaSala, haOndas, juntarOnda, luzDaSala, MAXIMO_DE_PIXEIS_DA_SALA, medirFotograma, novasOndas, novoRitmo,
   ONDAS_DA_SEDA, PALETA_NEUTRA, PASSO_DA_COR, passoNoTempo, ESPERA_DO_REFRAO_MS, letraDoTitulo, paletaDaSala, paraOShader,
-  rolarDoPalco, VIDA_DA_ONDA_S,
+  rolarDoPalco, tamanhoDaSala, VIDA_DA_ONDA_S,
 } from '../src/lib/salaDoPalco.ts';
 
 let falhas = 0;
@@ -93,21 +94,20 @@ console.log('\na sala: sem piscar');
 caso('uma cor nova demora mais de um segundo a chegar', () => {
   let falta = 1;
   let fotogramas = 0;
-  while (falta > 0.002) { falta *= 1 - PASSO_DA_COR; fotogramas++; }
+  while (falta > 0.002) { falta *= 1 - passoNoTempo(PASSO_DA_COR, 1 / FPS_DA_SALA); fotogramas++; }
   assert.ok(fotogramas / FPS_DA_SALA > 1, `${(fotogramas / FPS_DA_SALA).toFixed(2)} s`);
 });
-caso('a 60 fps a cor também demora o mesmo (o passo conta pelo tempo)', () => {
-  let falta = 1;
-  let fotogramas = 0;
-  while (falta > 0.002) { falta *= 1 - passoNoTempo(PASSO_DA_COR, 1 / FPS_COM_ONDAS); fotogramas++; }
-  assert.ok(fotogramas / FPS_COM_ONDAS > 1, `${(fotogramas / FPS_COM_ONDAS).toFixed(2)} s`);
+caso('a 30 e a 60 fps a cor demora o mesmo (o passo conta pelo tempo)', () => {
+  const demora = (fps: number) => { let falta = 1, n = 0; while (falta > 0.002) { falta *= 1 - passoNoTempo(PASSO_DA_COR, 1 / fps); n++; } return n / fps; };
+  assert.ok(Math.abs(demora(FPS_SEM_OLHAR) - demora(FPS_DA_SALA)) < 0.05, `${demora(FPS_SEM_OLHAR)} ${demora(FPS_DA_SALA)}`);
 });
 
 console.log('\na sala: a Seda e a batida (19/12)');
 caso('o shader é o Cetim da maquete aprovada: a fita larga, o brilho espalhado e sem estúdio de caixas', () => {
-  assert.match(SALA, /p-=vec3\(1\.95,\.6,-1\.7\);/);
-  assert.match(SALA, /const float ESC=\.4;const float LW=\.62;/);
-  assert.match(SALA, /for\(int i=-4;i<=4;i\+\+\)\{float f=float\(i\)\/4\.;float w=exp\(-f\*f\*2\.\);s\+=envSuave/);
+  // A câmara em (0,0,6) e a fita em (1.95,.6,-1.7): no referencial da fita, o raio parte daqui.
+  assert.match(SALA, /vec3 ro=vec3\(-1\.95,-\.6,7\.7\)/);
+  assert.match(SALA, /ro\.xy\*=rot\(-\.42\);rd\.xy\*=rot\(-\.42\);/);
+  assert.match(SALA, /for\(int i=-4;i<=4;i\+\+\)\{float f=float\(i\)\/4\.;float w=exp\(-f\*f\*2\.\);s\+=estudio/);
   // As tiras de luz de arestas duras eram as "manchas brancas".
   assert.doesNotMatch(SALA, /caixa\(vec2/);
   // O pow de uma base negativa não está definido no GLSL: os quadrados vão por q2.
@@ -115,8 +115,8 @@ caso('o shader é o Cetim da maquete aprovada: a fita larga, o brilho espalhado 
 });
 caso('a batida só dobra a seda: as ondas entram na forma, nunca no brilho', () => {
   const fs = SALA.slice(SALA.indexOf('const FS = `'), SALA.indexOf('`;', SALA.indexOf('const FS = `')));
-  // A onda só se lê dentro de local(), a forma da seda; fora dela nenhuma cor a vê.
-  const local = fs.slice(fs.indexOf('vec3 local(vec3 p){'), fs.indexOf('float mapa('));
+  // A onda só se lê dentro de dobrar(), a forma da seda; fora dela nenhuma cor a vê.
+  const local = fs.slice(fs.indexOf('vec3 dobrar(vec3 p){'), fs.indexOf('float mapa('));
   const resto = fs.replace(local, '').replace('uniform vec4 uOndaX,uOndaX2,uOndaA,uOndaA2;', '')
     .replace(/float umaOnda\(.*\n/, '').replace(/float onda\(float x\)\{[\s\S]*?\n}/, '');
   assert.doesNotMatch(resto, /onda\(|uOndaA|uOndaX/);
@@ -129,9 +129,9 @@ caso('uma onda nunca nasce nem morre de um fotograma para o outro', () => {
   assert.equal(formaDaOnda(VIDA_DA_ONDA_S), 0);
   let pico = 0;
   for (let t = 0; t < VIDA_DA_ONDA_S; t += 0.001) pico = Math.max(pico, formaDaOnda(t));
-  // Com uma onda a passar desenha-se a 60 fps. Na maquete de antes nascia inteira num fotograma (100 %).
+  // Desenha-se a 60 fps. Na maquete de antes nascia inteira num fotograma (100 %).
   let maior = 0;
-  for (let t = 0; t < VIDA_DA_ONDA_S + 0.1; t += 0.001) maior = Math.max(maior, Math.abs(formaDaOnda(t + 1 / FPS_COM_ONDAS) - formaDaOnda(t)));
+  for (let t = 0; t < VIDA_DA_ONDA_S + 0.1; t += 0.001) maior = Math.max(maior, Math.abs(formaDaOnda(t + 1 / FPS_DA_SALA) - formaDaOnda(t)));
   assert.ok(maior / pico < 0.15, `${(100 * maior / pico).toFixed(0)} % num fotograma`);
 });
 caso('a nona onda nunca apaga uma que ainda se vê, por mais juntos que venham os bombos', () => {
@@ -180,11 +180,74 @@ caso('o detetor do PC diz qual foi o último bombo, e esquece-o com a música no
 });
 
 console.log('\na sala: o custo');
-caso('30 fps (60 só com uma onda a passar) a 3/4 da resolução, e com a janela escondida não desenha', () => {
-  assert.equal(FPS_DA_SALA, 30);
-  assert.equal(FPS_COM_ONDAS, 60);
-  assert.match(SALA, /const fps = haOndas\(ondas\) \? FPS_COM_ONDAS : FPS_DA_SALA;/);
-  assert.match(SALA, /Math\.round\(canvas\.clientWidth \* RESOLUCAO_DA_SALA\)/);
+// 19/12, o João: "queria q estivesse a 60 fps", "meio serrilhado" e "que nao esteja a trabalhar quando fora do Home page".
+caso('60 fps a olhar, 30 sem foco ou com a seda quase tapada pelo véu', () => {
+  assert.equal(FPS_DA_SALA, 60);
+  assert.equal(fpsDaSala(true, 0), 60);
+  assert.equal(fpsDaSala(false, 0), 30);
+  assert.equal(fpsDaSala(true, 1), 30);
+  assert.equal(fpsDaSala(true, 0.5), 60);
+  assert.match(SALA, /const fps = fpsDaSala\(document\.hasFocus\(\), useSalaDoPalco\.getState\(\)\.veu\);/);
+});
+caso('a tela nos píxeis do ecrã (o navegador já não a estica), até ~1920×1080', () => {
+  assert.deepEqual(tamanhoDaSala(1914, 1032, 1, 1), { w: 1914, h: 1032 });
+  // O Windows a 125 %: os píxeis do ecrã, não os CSS.
+  assert.deepEqual(tamanhoDaSala(1531, 826, 1.25, 1), { w: 1914, h: 1033 });
+  const grande = tamanhoDaSala(2560, 1380, 1.5, 1);
+  assert.ok(grande.w * grande.h <= MAXIMO_DE_PIXEIS_DA_SALA * 1.01, `${grande.w}×${grande.h}`);
+  assert.ok(Math.abs(grande.w / grande.h - 2560 / 1380) < 0.01);
+  assert.deepEqual(tamanhoDaSala(1000, 500, 1, 0.6), { w: 600, h: 300 });
+  assert.match(SALA, /tamanhoDaSala\(canvas\.clientWidth, canvas\.clientHeight, dpr, ritmo\.escala\)/);
+  assert.doesNotMatch(SALA, /RESOLUCAO_DA_SALA|LARGURA_MAXIMA_DA_SALA/);
+});
+caso('a escala desce com a placa a falhar o compasso, sobe com folga, e não volta logo ao degrau que falhou', () => {
+  const r = novoRitmo();
+  const segundo = (intervalo: number) => { let mudou = false; for (let i = 0; i < 60; i++) mudou = medirFotograma(r, intervalo, 1000 / 60, 60) || mudou; return mudou; };
+  assert.equal(segundo(16.7), false);
+  assert.equal(r.escala, 1);
+  // Um ecrã de 144 Hz a desenhar a cada três fotogramas não é uma falha.
+  const r144 = novoRitmo();
+  for (let i = 0; i < 600; i++) medirFotograma(r144, 3 * 1000 / 144, 1000 / 144, 60);
+  assert.equal(r144.escala, 1);
+  assert.equal(segundo(33.4), true);
+  assert.equal(r.escala, 0.9);
+  for (let i = 0; i < 10; i++) segundo(33.4);
+  assert.equal(r.escala, ESCALA_MINIMA_DA_SALA);
+  // Com folga sobe, mas o degrau que falhou (0,7 -> 0,6) espera um minuto.
+  for (let i = 0; i < 20; i++) segundo(16.7);
+  assert.equal(r.escala, ESCALA_MINIMA_DA_SALA);
+  for (let i = 0; i < 60; i++) segundo(16.7);
+  assert.ok(r.escala > ESCALA_MINIMA_DA_SALA);
+  // Uma paragem (outra janela, o lixo do navegador) não conta.
+  const r2 = novoRitmo();
+  for (let i = 0; i < 300; i++) medirFotograma(r2, 900, 1000 / 60, 60);
+  assert.equal(r2.escala, 1);
+  assert.match(SALA, /if \(ultimo && !parado && medirFotograma\(ritmo, agora - ultimo, periodo, fps\)\) medir\(\);/);
+});
+caso('os píxeis do fundo não procuram a fita: a caixa envolve-a, também com as ondas', () => {
+  const [x, y, z] = caixaDaSeda(new Float32Array(8));
+  assert.ok(x >= 6 && y >= 0.62 + 0.22 && z >= 0.62 + 0.35);
+  const [, y2, z2] = caixaDaSeda(new Float32Array([1, 1, 0, 0, 0, 0, 0, 0]));
+  assert.ok(y2 > y && z2 > z + 0.34);
+  assert.match(SALA, /if\(tE<tS\)\{/);
+  assert.match(SALA, /const float ESC=\.6;/);
+});
+caso('o estúdio roda com a luz: a matriz é uma rotação (não estica o brilho)', () => {
+  const m = estudioDaLuz(luzDaSala(37.2));
+  for (let i = 0; i < 3; i++) assert.ok(Math.abs(Math.hypot(m[i * 3]!, m[i * 3 + 1]!, m[i * 3 + 2]!) - 1) < 1e-6);
+  assert.ok(Math.abs(m[0]! * m[3]! + m[1]! * m[4]! + m[2]! * m[5]!) < 1e-6);
+});
+caso('a borda na cor viva da capa, sem o arco-íris, e nunca mais fina do que um píxel', () => {
+  assert.doesNotMatch(SALA, /vec3\(0\.,\.33,\.67\)/);
+  assert.match(SALA, /return mix\(c,mix\(uC1\*brilho,vec3\(1\.\),\.18\)/);
+  assert.match(SALA, /float w=max\(\.016,1\.5\*px\);/);
+});
+caso('sem o rato: a seda não o segue (as capas com o rato continuam a pintar a sala)', () => {
+  assert.doesNotMatch(SALA, /pointermove|uRatoOn|uRato\b/);
+  assert.match(SALA, /gl\.uniformMatrix3fv\(u\.uEstudio, false, estudioDaLuz\(luzDaSala\(tempo\)\)\);/);
+});
+caso('a sair da Home fica parada no último fotograma, e o detetor sai logo', () => {
+  assert.match(SALA, /if \(aSair\.current && desenhou\) \{ ultimo = 0; largar\(\); return; \}/);
 });
 caso('com o Reduce Motion do Windows fica parada, e só se redesenha quando a cor ou o véu mudam', () => {
   assert.match(SALA, /prefers-reduced-motion: reduce/);
@@ -195,8 +258,8 @@ caso('"Home background: Still" para a sala ao vivo, sem refazer o WebGL; Moving 
   // A opção lê-se a cada fotograma (as Definições mudam-na ao vivo), e não é dependência do efeito.
   assert.match(SALA, /const estaParada = \(\) => reduzido \|\| useSalaDoPalco\.getState\(\)\.parada;/);
   assert.match(SALA, /const agoraParada = estaParada\(\);\n\s+\/\/ .*\n\s+if \(agoraParada !== parado\) \{ parado = agoraParada; precisa = true; if \(parado\) ondas\.idades\.fill\(99\); \}/);
-  // Parada, a luz do rato fica onde está.
-  assert.match(SALA, /const mexer = \(e: PointerEvent\) => \{\n\s+if \(parado\) return;/);
+  // Parada, a luz fica onde está: o tempo não anda.
+  assert.match(SALA, /\/\/ Parada, a luz fica onde está \(o tempo não anda\)\.\n\s+if \(!parado\) tempo \+= dt;/);
   const loja = ler('src/state/salaDoPalco.ts');
   assert.match(loja, /\(\) => \(\{ foco: null, veu: 0, parada: false \}\)/);
   assert.match(ler('src/lib/prefs.ts'), /return \(await AsyncStorage\.getItem\(KEY_SALA_PARADA\)\) === '1';/);
