@@ -63,6 +63,8 @@ export const DEFINICOES: readonly DefinicaoProcuravel[] = [
   { rotulo: 'Close to tray', palavras: 'tray minimise minimize background', pc: 'windows' },
   { rotulo: 'Start with Windows', palavras: 'startup boot login', pc: 'windows' },
   { rotulo: 'Discord status', palavras: 'rich presence', pc: 'windows' },
+  // Os atalhos do teclado (19/12, o João: "onde está a cena dos atalhos de teclas??").
+  { rotulo: ROTULOS.atalhos, palavras: 'shortcut shortcuts keyboard keys hotkeys hotkey space ctrl', pc: 'atalhos' },
   { rotulo: ROTULOS.recomendacoes, palavras: 'hidden songs artists less often', iphone: 'library', pc: 'biblioteca' },
   { rotulo: ROTULOS.contaDoSpotify, palavras: 'spotify import', iphone: 'library' },
   { rotulo: ROTULOS.identificar, palavras: 'fix names covers catalogue', iphone: 'library', pc: 'biblioteca' },

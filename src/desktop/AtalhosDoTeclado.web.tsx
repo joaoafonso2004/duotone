@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { ATALHOS_DA_JANELA } from '../lib/atalhosDaJanela';
 import { styles } from './estilos.web';
-import { COR, ESP } from './tokens.web';
+import { COR, ESP, FONT } from './tokens.web';
 import { Button } from './ui.web';
 import { pausarAtalhosDaJanela } from './useAtalhosDaJanela.web';
 
@@ -41,6 +42,46 @@ function mensagemDoErro(r: { erro?: string; outra?: string; accelerator?: string
 }
 
 const ehModificador = (code: string) => /^(Control|Alt|Shift|Meta|OS)(Left|Right)?$/.test(code);
+
+const estiloDaTecla = {
+  minWidth: 26,
+  paddingHorizontal: 8,
+  paddingVertical: 3,
+  borderRadius: 6,
+  borderWidth: 1,
+  borderColor: COR.linha,
+  borderBottomWidth: 2,
+  backgroundColor: COR.elevado,
+  alignItems: 'center' as const,
+};
+
+/**
+ * Os atalhos DENTRO da janela (19/12): não se configuram, mas têm de se poder
+ * descobrir, e é aqui que alguém os vem procurar. Uma linha por atalho, com as
+ * teclas à direita, saída da mesma lista que o teclado usa (`ATALHOS_DA_JANELA`).
+ * Mostra-se sempre, também sem os atalhos globais.
+ */
+export function AtalhosDaJanela() {
+  return (
+    <>
+      <View style={styles.settingLine}>
+        <Text style={[styles.settingDescription, { marginTop: 0 }]}>While Duotone is in front. Nothing to set up.</Text>
+      </View>
+      {ATALHOS_DA_JANELA.map((a) => (
+        <View key={a.acao} style={styles.settingLine}>
+          <Text style={[styles.settingLabel, { flex: 1 }]}>{a.nome}</Text>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {a.teclas.map((t) => (
+              <View key={t.rotulo} style={estiloDaTecla}>
+                <Text style={{ fontFamily: FONT.mono, fontSize: 12, color: COR.texto }}>{t.rotulo}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </>
+  );
+}
 
 export function AtalhosDoTeclado() {
   const ponte = typeof window !== 'undefined' ? window.duotoneDesktop : undefined;
@@ -110,13 +151,6 @@ export function AtalhosDoTeclado() {
       <View style={styles.settingLine}>
         <Text style={[styles.settingDescription, { marginTop: 0 }]}>
           Shortcuts work in every app, even with Duotone in the tray. None are set until you set one.
-        </Text>
-      </View>
-      {/* Os da janela (lib/atalhosDaJanela.ts) não se configuram, mas têm de
-          se poder descobrir -- é aqui que alguém os vem procurar. */}
-      <View style={styles.settingLine}>
-        <Text style={[styles.settingDescription, { marginTop: 0 }]}>
-          Inside the Duotone window: Space play/pause · Ctrl+F search · Ctrl+L like · ← → 10 seconds · Ctrl+← → previous/next.
         </Text>
       </View>
       {ACOES.map((a) => {

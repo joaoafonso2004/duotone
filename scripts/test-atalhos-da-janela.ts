@@ -4,7 +4,8 @@
  * Correr: node --experimental-strip-types scripts/test-atalhos-da-janela.ts
  */
 import assert from 'node:assert/strict';
-import { acaoDaJanela, type TeclaDaJanela } from '../src/lib/atalhosDaJanela.ts';
+import { readFileSync } from 'node:fs';
+import { acaoDaJanela, ATALHOS_DA_JANELA, type AcaoDaJanela, type TeclaDaJanela } from '../src/lib/atalhosDaJanela.ts';
 
 const tecla = (key: string, extra: Partial<TeclaDaJanela> = {}): TeclaDaJanela => ({
   key, ctrl: false, alt: false, shift: false, meta: false,
@@ -54,6 +55,33 @@ caso('Shift e teclas sem atalho não fazem nada', () => {
   assert.equal(acaoDaJanela(tecla('ArrowRight', { shift: true })), null);
   assert.equal(acaoDaJanela(tecla('a')), null);
   assert.equal(acaoDaJanela(tecla('p', { ctrl: true })), null);
+});
+
+caso('a lista das Definições (19/12) diz o que o teclado faz: cada tecla dá a sua ação', () => {
+  for (const a of ATALHOS_DA_JANELA) {
+    assert.ok(a.teclas.length > 0, a.nome);
+    for (const t of a.teclas) assert.equal(acaoDaJanela(tecla(t.key, { ctrl: !!t.ctrl })), a.acao, `${t.rotulo} (${a.nome})`);
+  }
+});
+
+caso('nenhuma ação da janela fica de fora da lista, nem aparece duas vezes', () => {
+  const todas: AcaoDaJanela[] = ['tocar-pausa', 'pesquisar', 'gostar', 'avancar-10', 'recuar-10', 'seguinte', 'anterior'];
+  assert.deepEqual([...ATALHOS_DA_JANELA.map((a) => a.acao)].sort(), [...todas].sort());
+});
+
+caso('a secção Shortcuts aparece sempre no PC, com a lista; os globais só com a ponte', () => {
+  const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const definicoes = ler('src/desktop/paginas/SettingsPage.web.tsx');
+  assert.ok(!/s\.id !== 'atalhos' \|\| temAtalhos/.test(definicoes), 'a secção já não depende do lerAtalhos');
+  assert.ok(/\{aberta === 'atalhos' && <SettingsCard title=\{ROTULOS\.atalhos\}>\n\s+<AtalhosDaJanela \/>/.test(definicoes), 'a lista da janela, sempre');
+  assert.ok(/\{aberta === 'atalhos' && temAtalhos && <SettingsCard title="Global shortcuts">\n\s+<AtalhosDoTeclado \/>/.test(definicoes), 'os globais só com a ponte');
+  const cartao = ler('src/desktop/AtalhosDoTeclado.web.tsx');
+  assert.ok(/ATALHOS_DA_JANELA\.map\(/.test(cartao), 'a lista sai do módulo do teclado');
+  assert.ok(!/Inside the Duotone window:/.test(cartao), 'a frase corrida deu lugar à lista');
+  const fr = ler('src/i18n/fr.ts');
+  for (const texto of ['Global shortcuts', 'While Duotone is in front. Nothing to set up.', ...ATALHOS_DA_JANELA.map((a) => a.nome), 'Space']) {
+    assert.ok(fr.includes(`"${texto}":`), `fr.ts: ${texto}`);
+  }
 });
 
 console.log(`\nAtalhos da janela: ${n} casos passaram.`);

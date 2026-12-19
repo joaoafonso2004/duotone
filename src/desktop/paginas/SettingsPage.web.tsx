@@ -48,7 +48,7 @@ import { RealceDaLinha } from '../../components/RealceDaLinha';
 import { NOMES_DAS_SECCOES_DO_PC, procurarDefinicoes, type DefinicaoProcuravel } from '../../lib/procuraDasDefinicoes';
 import { RecuperarPassword } from '../RecuperarPassword.web';
 import { BarraVelocidade } from '../BarraVelocidade.web';
-import { AtalhosDoTeclado } from '../AtalhosDoTeclado.web';
+import { AtalhosDaJanela, AtalhosDoTeclado } from '../AtalhosDoTeclado.web';
 import { DownloadsNasDefinicoes } from '../DownloadDaLista.web';
 import { BandasDoEqualizador, ReporEqualizador } from '../PainelEqualizador.web';
 import { GestorDePresets } from '../GestorDePresets.web';
@@ -458,7 +458,9 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   // relatório ficou, numa linha do About.
   const temWindows = !!window.duotoneDesktop?.notifyMessage;
   const temAtalhos = !!window.duotoneDesktop?.lerAtalhos;
-  const seccoes = SECCOES.filter((s) => (s.id !== 'windows' || temWindows) && (s.id !== 'atalhos' || temAtalhos));
+  // A "Shortcuts" mostra-se sempre (19/12): os atalhos da janela valem em todo o
+  // lado; os globais só com a ponte que os regista.
+  const seccoes = SECCOES.filter((s) => s.id !== 'windows' || temWindows);
   const aberta = seccoes.some((s) => s.id === seccao) ? seccao : 'reproducao';
   // Mudar de secção (24/11, a lista "Refinar o PC"): o cartão novo entra (`seccao-entra`,
   // na casca) em vez de trocar no mesmo fotograma. Ao abrir as Definições não: a página já entra.
@@ -641,7 +643,10 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                   efeito={efeitos.discord} />}
               </SettingsCard>}
 
-              {aberta === 'atalhos' && <SettingsCard title="Keyboard shortcuts">
+              {aberta === 'atalhos' && <SettingsCard title={ROTULOS.atalhos}>
+                <AtalhosDaJanela />
+              </SettingsCard>}
+              {aberta === 'atalhos' && temAtalhos && <SettingsCard title="Global shortcuts">
                 <AtalhosDoTeclado />
               </SettingsCard>}
 

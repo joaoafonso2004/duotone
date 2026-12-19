@@ -28,6 +28,8 @@ export const ROTULOS = {
   idioma: 'Language',
   duracao: 'Song length in lists',
   recuo: '15-second rewind',
+  /** Só no PC (19/12): a secção dos atalhos do teclado, procurável ("shortcut", "keys"). */
+  atalhos: 'Keyboard shortcuts',
   mensagens: 'Message notifications',
   /** O ecrã ambiente do PC (25/11): o modo limpo sozinho, em ecrã inteiro. */
   ecraAmbiente: 'Ambient full screen',

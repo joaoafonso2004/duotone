@@ -984,6 +984,8 @@ export const FR: Readonly<Record<string, string>> = {
   "Keeps the Jam going with music like what everyone is hearing, after the songs people picked.": "Prolonge la Jam avec de la musique proche de ce que tout le monde écoute, après les titres choisis.",
   "Keeps the one ticked.": "Garde celui qui est coché.",
   "Keyboard shortcuts": "Raccourcis clavier",
+  "Global shortcuts": "Raccourcis globaux",
+  "While Duotone is in front. Nothing to set up.": "Avec Duotone au premier plan. Rien à configurer.",
   "Language": "Langue",
   "Large": "Grand",
   "Last 30 days": "30 derniers jours",

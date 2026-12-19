@@ -63,3 +63,22 @@ export function acaoDaJanela(t: TeclaDaJanela): AcaoDaJanela | null {
   if (t.key === 'ArrowLeft') return 'recuar-10';
   return null;
 }
+
+/**
+ * A lista que as Definições do PC mostram (19/12, o João: "onde está a cena dos
+ * atalhos de teclas??"). Sai daqui, ao lado do `acaoDaJanela`, para o que se lê e
+ * o que acontece não se desencontrarem: `test-atalhos-da-janela.ts` passa cada
+ * tecla da lista pelo `acaoDaJanela`. Os nomes são os dos atalhos globais.
+ */
+export type TeclaDaLista = { rotulo: string; key: string; ctrl?: boolean };
+export type AtalhoDaLista = { acao: AcaoDaJanela; nome: string; teclas: readonly TeclaDaLista[] };
+
+export const ATALHOS_DA_JANELA: readonly AtalhoDaLista[] = [
+  { acao: 'tocar-pausa', nome: 'Play / pause', teclas: [{ rotulo: 'Space', key: ' ' }] },
+  { acao: 'pesquisar', nome: 'Search', teclas: [{ rotulo: 'Ctrl+F', key: 'f', ctrl: true }, { rotulo: 'Ctrl+K', key: 'k', ctrl: true }] },
+  { acao: 'gostar', nome: 'Save current track', teclas: [{ rotulo: 'Ctrl+L', key: 'l', ctrl: true }] },
+  { acao: 'recuar-10', nome: 'Back 10 seconds', teclas: [{ rotulo: '←', key: 'ArrowLeft' }] },
+  { acao: 'avancar-10', nome: 'Forward 10 seconds', teclas: [{ rotulo: '→', key: 'ArrowRight' }] },
+  { acao: 'anterior', nome: 'Previous track', teclas: [{ rotulo: 'Ctrl+←', key: 'ArrowLeft', ctrl: true }] },
+  { acao: 'seguinte', nome: 'Next track', teclas: [{ rotulo: 'Ctrl+→', key: 'ArrowRight', ctrl: true }] },
+];
