@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { ATALHOS_DA_JANELA } from '../lib/atalhosDaJanela';
 import { avisoDeAltGr, definir, doEvento, type AcaoGlobal } from '../lib/atalhosGlobais';
 import { styles } from './estilos.web';
-import { COR, ESP, FONT } from './tokens.web';
+import { COR, ESP, FONT, RAIO } from './tokens.web';
 import { Button } from './ui.web';
 import { pausarAtalhosDaJanela } from './useAtalhosDaJanela.web';
 
@@ -49,7 +49,7 @@ const estiloDaTecla = {
   minWidth: 26,
   paddingHorizontal: 8,
   paddingVertical: 3,
-  borderRadius: 6,
+  borderRadius: RAIO.ctrl,
   borderWidth: 1,
   borderColor: COR.linha,
   borderBottomWidth: 2,

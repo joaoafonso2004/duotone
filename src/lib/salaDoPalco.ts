@@ -150,6 +150,13 @@ export function estudioDaLuz([lx, ly]: readonly [number, number]): Float32Array 
   return new Float32Array([...levar(1, 0, 0), ...levar(0, 1, 0), ...levar(0, 0, 1)]);
 }
 /**
+ * Meio comprimento da fita. Era 6, e numa janela larga a ponta esquerda via-se a acabar em
+ * baixo, à esquerda (19/12, o João: "dá pra ver o fim do fundo à esquerda"; em 1920×1031
+ * só fica fora a partir de 7,5, e num 32:9 também a direita entra). Com 10 as duas pontas
+ * ficam fora do ecrã até 4:1; 12 dá folga. O que se via entre −6 e 6 não muda.
+ */
+export const MEIA_FITA = 12;
+/**
  * A caixa que envolve a fita no referencial dela (meias medidas), com as ondas que passam:
  * um raio que não lhe toca fica com o fundo sem dar um passo. A fita tem meia largura
  * 0,62; as pregas e a torção somam-lhe 0,22 de lado e 0,35 de fundo, e as ondas o resto.
@@ -158,7 +165,7 @@ export function caixaDaSeda(alturas: ArrayLike<number>): [number, number, number
   let b = 0;
   for (let i = 0; i < alturas.length; i++) b += Math.max(0, alturas[i]!);
   const raio = 0.675 + 0.04 * b + 0.03;
-  return [6.05, 0.22 + raio, 0.35 + 0.17 * b + raio];
+  return [MEIA_FITA + 0.05, 0.22 + raio, 0.35 + 0.17 * b + raio];
 }
 
 // --- As ondas da batida -----------------------------------------------------------

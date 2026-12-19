@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
 import {
-  caixaDaSeda, envelhecerOndas, estudioDaLuz, FPS_DA_SALA, forcaDaOnda, fpsDaSala, juntarOnda, luzDaSala, medirFotograma,
+  caixaDaSeda, envelhecerOndas, MEIA_FITA, estudioDaLuz, FPS_DA_SALA, forcaDaOnda, fpsDaSala, juntarOnda, luzDaSala, medirFotograma,
   novasOndas, novoRitmo, ondasParaOShader, ONDAS_DA_SEDA, PALETA_NEUTRA, PASSO_DA_COR, PASSO_DO_VEU, paletaDaSala,
   paraOShader, passoNoTempo, tamanhoDaSala, type PaletaDaSala,
 } from '../lib/salaDoPalco';
@@ -99,7 +99,7 @@ vec3 dobrar(vec3 p){
   p.z-=.045*sin(p.y*5.+p.x*1.1-uT*.9)+.04*b*sin(p.y*6.-p.x*2.);
   return p;
 }
-float mapa(vec3 p){return caixa3(dobrar(p),vec3(6.,LW,.01))*ESC;}
+float mapa(vec3 p){return caixa3(dobrar(p),vec3(${MEIA_FITA.toFixed(1)},LW,.01))*ESC;}
 // A borda na cor viva da capa, que só muda de brilho com o ângulo (19/12, o João escolheu
 // a "B · Só a viva"; antes era um arco-íris). A faixa nunca mais fina do que um píxel (px):
 // mais fina, aparecia e sumia aos bocados.

@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { intercalar, porqueDoAmigo } from '../src/lib/seccoesDaHome.ts';
 import { corDoNomeNoPc, PALETA_DO_PC } from '../src/lib/capasDaHome.ts';
 import {
-  caixaDaSeda, ENTRE_ONDAS_S, envelhecerOndas, ESCALA_MINIMA_DA_SALA, estudioDaLuz, FPS_DA_SALA, FPS_SEM_OLHAR, formaDaOnda,
+  caixaDaSeda, MEIA_FITA, ENTRE_ONDAS_S, envelhecerOndas, ESCALA_MINIMA_DA_SALA, estudioDaLuz, FPS_DA_SALA, FPS_SEM_OLHAR, formaDaOnda,
   forcaDaOnda, fpsDaSala, haOndas, juntarOnda, luzDaSala, MAXIMO_DE_PIXEIS_DA_SALA, medirFotograma, novasOndas, novoRitmo,
   ONDAS_DA_SEDA, PALETA_NEUTRA, PASSO_DA_COR, passoNoTempo, ESPERA_DO_REFRAO_MS, letraDoTitulo, paletaDaSala, paraOShader,
   rolarDoPalco, tamanhoDaSala, VIDA_DA_ONDA_S,
@@ -226,7 +226,10 @@ caso('a escala desce com a placa a falhar o compasso, sobe com folga, e não vol
 });
 caso('os píxeis do fundo não procuram a fita: a caixa envolve-a, também com as ondas', () => {
   const [x, y, z] = caixaDaSeda(new Float32Array(8));
-  assert.ok(x >= 6 && y >= 0.62 + 0.22 && z >= 0.62 + 0.35);
+  assert.ok(x >= MEIA_FITA && y >= 0.62 + 0.22 && z >= 0.62 + 0.35);
+  // A ponta da fita fora do ecrã (19/12): com 6 via-se a acabar à esquerda numa janela larga.
+  assert.ok(MEIA_FITA >= 10, 'abaixo de 10 as pontas entram no ecrã numa janela larga');
+  assert.match(SALA, /caixa3\(dobrar\(p\),vec3\(\$\{MEIA_FITA\.toFixed\(1\)\},LW,\.01\)\)/, 'o shader usa o mesmo comprimento que a caixa');
   const [, y2, z2] = caixaDaSeda(new Float32Array([1, 1, 0, 0, 0, 0, 0, 0]));
   assert.ok(y2 > y && z2 > z + 0.34);
   assert.match(SALA, /if\(tE<tS\)\{/);
