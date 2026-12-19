@@ -21,7 +21,7 @@ import { useSalaDoPalco } from '../state/salaDoPalco';
 import type { Track } from '../types';
 import { CapaDoDescobrirDoPc, CapaDoModoDoPc, capasDe } from './CapasDaHome.web';
 import { rodarReflexo } from './DiscoDeMetal.web';
-import { estilos as estilosDasFichas, FichaDoPc } from './FichasDaBiblioteca.web';
+import { AbasComRisca, type AbaDoPc } from './FichasDaBiblioteca.web';
 import { usePainelDoLeitor } from './estadoDoPainel.web';
 import { IconePlayPause } from './IconesDeEstado.web';
 import { COR, ESP, FONT, RAIO, TIPO } from './tokens.web';
@@ -37,26 +37,23 @@ import { Revelar } from './Revelar.web';
  * Aqui vivem as peças do palco; a página é a `SearchPage` (a pesquisa continua lá).
  */
 
-/** O contorno do "Your 2026": as cores das fitas da story, sem o roxo (o PC não tem roxo). */
-const CORES_DO_ANO = 'linear-gradient(90deg, #6fd3e6, #e98fd0)';
-
-/** As fichas do topo (as do iPhone, `FichasDaHome.tsx`): All, Your 2026 (na época), Mixes, New. */
+/**
+ * O topo da Home (as do iPhone, `FichasDaHome.tsx`): All, Your 2026 (na época), Mixes,
+ * New. Eram fichas; desde 19/12 são abas de texto com a risca, como as da Library (o
+ * João: "a Home também em abas"). Tocar na escolhida volta ao All, como no iPhone. O
+ * "Your 2026" abre a story, e a palavra vai nas cores dela (`palavra-do-ano`, na casca).
+ */
 export function FichasDoPalco({ valor, aoEscolher }: { valor: FichaDaHome; aoEscolher: (f: FichaDaHome) => void }) {
   const ano = useAnoNaHome((s) => s.ano);
-  const ficha = (id: FichaDaHome, rotulo: string) => {
-    const on = valor === id;
-    // Na escolhida volta ao All, como no iPhone.
-    return <FichaDoPc key={id} on={on} rotulo={rotulo} aoPremir={() => aoEscolher(on && id !== 'tudo' ? 'tudo' : id)} />;
-  };
-  return <View style={estilosDasFichas.fichas}>
-    {ficha('tudo', 'All')}
-    {ano !== null ? <Pressable {...marcar('premir')} accessibilityRole="button" accessibilityLabel={`Watch your ${ano}`}
-      onPress={() => abrirHistoriaDoAno(ano)} style={[estilos.contornoDoAno, { backgroundImage: CORES_DO_ANO } as any]}>
-      <View style={estilos.dentroDoAno}><Text style={estilosDasFichas.fichaTexto}>{`Your ${ano}`}</Text></View>
-    </Pressable> : null}
-    {ficha('misturas', 'Mixes')}
-    {ficha('novo', 'New')}
-  </View>;
+  const abas: AbaDoPc<FichaDaHome | 'ano'>[] = [
+    { id: 'tudo', rotulo: 'All' },
+    ...(ano !== null ? [{ id: 'ano' as const, rotulo: `Your ${ano}`, rotuloAcessivel: `Watch your ${ano}`, emCor: true, acao: () => abrirHistoriaDoAno(ano) }] : []),
+    { id: 'misturas', rotulo: 'Mixes' },
+    { id: 'novo', rotulo: 'New' },
+  ];
+  return <AbasComRisca abas={abas} valor={valor} semLinha rotulo="Home"
+    aoEscolher={(f) => { if (f !== 'ano') aoEscolher(f); }}
+    aoTocarNaEscolhida={(f) => { if (f !== 'tudo' && f !== 'ano') aoEscolher('tudo'); }} />;
 }
 
 /**
@@ -353,8 +350,6 @@ export function useFaixasPorId(listas: readonly (readonly Track[])[]): (id: stri
 const LADO_DA_CAPA = 232;
 
 const estilos = StyleSheet.create({
-  contornoDoAno: { height: 32, borderRadius: RAIO.pilula, padding: 1.5 },
-  dentroDoAno: { flex: 1, borderRadius: RAIO.pilula, paddingHorizontal: 13, justifyContent: 'center', backgroundColor: 'rgba(12,12,16,.92)' },
 
   heroi: { flexDirection: 'row', alignItems: 'center', gap: 34, minHeight: 300, paddingTop: ESP.sm, paddingBottom: ESP.xl },
   capa: { width: LADO_DA_CAPA, height: LADO_DA_CAPA, borderRadius: RAIO.cartao, overflow: 'hidden', flexShrink: 0,

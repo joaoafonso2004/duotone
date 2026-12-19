@@ -238,8 +238,8 @@ caso('só com a Home (ou o Discover, 9/12) à frente: na janela com "Whole windo
 });
 
 console.log('\no palco');
-caso('o topo preso: as fichas All · Your 2026 · Mixes · New e a pesquisa com o Ctrl F', () => {
-  assert.match(PALCO, /\{ficha\('tudo', 'All'\)\}[\s\S]*`Your \$\{ano\}`[\s\S]*\{ficha\('misturas', 'Mixes'\)\}\n\s+\{ficha\('novo', 'New'\)\}/);
+caso('o topo preso: All · Your 2026 · Mixes · New (em abas desde 19/12) e a pesquisa com o Ctrl F', () => {
+  assert.match(PALCO, /\{ id: 'tudo', rotulo: 'All' \},[\s\S]*`Your \$\{ano\}`[\s\S]*\{ id: 'misturas', rotulo: 'Mixes' \},\n\s+\{ id: 'novo', rotulo: 'New' \},/);
   assert.match(home, /\{semPesquisa \? <FichasDoPalco valor=\{ficha\} aoEscolher=\{escolherFicha\} \/>/);
   assert.match(home, /<Field ref=\{input\} pilula atalho="Ctrl F" icon="search"/);
   assert.match(home, /window\.addEventListener\('duotone:focus-search', focus\)/);

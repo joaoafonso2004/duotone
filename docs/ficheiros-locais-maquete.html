@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duotone · Os ficheiros locais (19/12)</title>
+<style>
+@font-face{font-family:'Archivo';font-weight:100 900;src:url(../assets/fonts/archivo-latin.woff2) format('woff2')}
+@font-face{font-family:'Public Sans';font-weight:100 900;src:url(../assets/fonts/publicsans-latin.woff2) format('woff2')}
+:root{
+  --fundo:#060608;--texto:#E9EAEE;--medio:#9DA0AA;--fraco:#84868F;--tema:#6E9BE0;--erro:#BE5F62;--erro-ios:#FF453A;
+  --linha:rgba(233,234,238,.10);--suave:rgba(233,234,238,.055);
+  --aco:linear-gradient(90deg,#34363E,#E9EAEE 50%,#34363E);
+  --metal:conic-gradient(from 210deg,#6b6e77,#d9dbe1 12%,#8d9099 24%,#eceef2 38%,#777a83 52%,#cfd2d9 66%,#80838c 80%,#e3e5ea 92%,#6b6e77);
+  --curva:cubic-bezier(.2,.8,.2,1);
+  --display:"Archivo",system-ui,sans-serif;--body:"Public Sans",system-ui,sans-serif;
+  --ios:-apple-system,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0d0d11;color:var(--texto);font-family:var(--body)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--tema);outline-offset:3px}
+.pagina{max-width:1260px;margin:0 auto;padding:34px 20px 90px}
+h1{font-family:var(--display);font-size:30px;letter-spacing:-.5px;margin:0 0 10px}
+h2{font-family:var(--display);font-size:22px;letter-spacing:-.3px;margin:52px 0 8px}
+h3{font:650 15px var(--display);margin:0 0 4px}
+.intro{color:#B0B3BC;font-size:14.5px;line-height:1.6;max-width:880px;margin:0 0 18px}
+.intro b,.nota b,li b{color:var(--texto);font-weight:600}
+.nota{color:#B0B3BC;font-size:13px;line-height:1.55;margin:0 0 14px;max-width:880px}
+.seletor{display:flex;gap:22px;flex-wrap:wrap;margin:0 0 6px}
+.opcao{font:650 15px var(--body);color:#A5A6AB;padding:2px 0 7px;position:relative}
+.opcao:hover,.opcao[aria-pressed="true"]{color:var(--texto)}
+.opcao[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:1px;background:var(--aco)}
+.simular{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px;font-size:12.5px;color:var(--fraco)}
+svg.i{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+svg.c{fill:currentColor;stroke:none}
+ul.resto{color:#B0B3BC;font-size:14px;line-height:1.65;max-width:880px;padding-left:20px}
+.pergunta{margin-top:40px;font-size:15px;line-height:1.6;max-width:84ch}
+.pergunta ol{margin:6px 0 10px;padding-left:22px}
+
+/* as capas: as etiquetas do mp3 trazem a imagem; sem ela, a nota */
+.capa{position:relative;overflow:hidden;flex:none;background:radial-gradient(90% 70% at 22% 12%,var(--a),transparent 70%),linear-gradient(160deg,var(--b),#0c0a0c)}
+.capa.sem{background:#1d1d23;display:grid;place-items:center;color:#5d5f68}
+.disco{display:grid;place-items:center;border-radius:50%;background:var(--metal);color:#141418;flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 16px rgba(0,0,0,.5)}
+.anel{border-radius:50%;flex:none;display:inline-block;background:radial-gradient(closest-side,var(--furo,#0b0b0f) 72%,transparent 75%),conic-gradient(var(--cor-anel,#E9EAEE) calc(var(--f)*1%),rgba(233,234,238,.2) 0);transition:background .3s}
+@keyframes entra{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.entra{animation:entra .45s var(--curva) both}
+
+/* ---------- a janela do PC ---------- */
+.palco{position:relative;width:100%}
+.janela{width:1200px;height:780px;transform-origin:top left;border-radius:10px;overflow:hidden;position:relative;background:#07070b;
+  box-shadow:0 26px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.07);display:grid;grid-template-columns:212px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 72px}
+.lavagem{position:absolute;inset:0 0 auto;height:420px;background:radial-gradient(70% 100% at 40% 0,rgba(52,74,122,.34),transparent 75%);pointer-events:none}
+.lateral{position:relative;background:rgba(9,9,13,.72);border-right:1px solid var(--suave);padding:12px 10px;font-size:13px;color:var(--medio)}
+.marca{display:flex;align-items:center;gap:9px;font-weight:650;padding:0 10px 18px;color:var(--texto)}
+.marca i{width:13px;height:13px;border-radius:50%;background:linear-gradient(90deg,#E9EAEE 50%,#34363E 50%)}
+.lit{padding:8px 12px;border-radius:6px;display:flex;gap:12px;align-items:center}
+.lit.on{background:rgba(233,234,238,.09);color:var(--texto);font-weight:650}
+.rolo{position:relative;overflow-y:auto;overflow-x:hidden;padding:30px 40px 40px;scrollbar-width:thin;scrollbar-color:rgba(233,234,238,.25) transparent}
+.tit{font:720 34px/40px var(--display);letter-spacing:-.55px;margin:0}
+.meta{color:var(--medio);font-size:13.5px;margin-top:4px}
+.fichas{display:flex;gap:8px;margin:16px 0 20px}
+.ficha{height:32px;border-radius:16px;padding:0 14px;display:inline-flex;align-items:center;font:600 13px var(--body);background:rgba(20,20,26,.72);border:1px solid var(--linha)}
+.ficha:hover{background:rgba(28,28,36,.86)}
+.ficha.on{background:var(--texto);color:var(--fundo);border-color:transparent}
+.ferra{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.proc{width:260px;height:34px;border-radius:8px;background:rgba(14,14,19,.9);border:1px solid var(--linha);color:var(--texto);padding:0 12px;font:500 13px var(--body)}
+.conta{font-size:12.5px;color:var(--fraco)}
+.bt{height:36px;padding:0 15px;border-radius:8px;border:1px solid rgba(233,234,238,.22);display:inline-flex;align-items:center;gap:8px;font:650 13px var(--body);white-space:nowrap}
+.bt:hover{background:rgba(233,234,238,.08)}
+.bt.cheio{background:var(--texto);color:#0b0b0f;border-color:transparent}
+.bt.cheio:hover{background:#fff}
+.bt.pequeno{height:30px;font-size:12.5px;padding:0 12px}
+/* a faixa do envio: abre e fecha a deslizar */
+.envio{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s var(--curva),opacity .35s;opacity:0}
+.envio.aberto{grid-template-rows:1fr;opacity:1}
+.envio>div{overflow:hidden}
+.envio .dentro{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:12px;border-radius:10px;background:rgba(110,155,224,.08);border:1px solid rgba(110,155,224,.18);font-size:13px}
+.envio .dentro b{font-weight:650}
+.envio .barra{flex:1;height:3px;border-radius:2px;background:rgba(233,234,238,.14);overflow:hidden;max-width:360px}
+.envio .barra i{display:block;height:100%;background:var(--texto);transition:width .3s linear}
+.envio .q{color:var(--medio);font-variant-numeric:tabular-nums;margin-left:auto}
+/* a caixa da B */
+.caixa{border:1.5px dashed rgba(233,234,238,.2);border-radius:12px;padding:16px 18px;margin-bottom:16px;display:flex;align-items:center;gap:16px;transition:border-color .2s,background .2s}
+.caixa.sobre{border-color:var(--tema);background:rgba(110,155,224,.08)}
+.caixa .ico{width:44px;height:44px;border-radius:10px;background:rgba(233,234,238,.07);display:grid;place-items:center;color:var(--medio);flex:none}
+.caixa .t{font:650 14px var(--body)}
+.caixa .t button{text-decoration:underline;text-underline-offset:3px}
+.caixa .x{font-size:12.5px;color:var(--fraco);margin-top:3px}
+.caixa .envio{flex:1;max-width:420px}
+.caixa .envio .dentro{margin:0;background:none;border:0;padding:0}
+/* a tabela */
+.cab,.fx{display:grid;grid-template-columns:34px minmax(0,1.7fr) minmax(0,1fr) 190px 52px 30px;gap:16px;align-items:center}
+.cab{font:650 11px var(--body);letter-spacing:.9px;text-transform:uppercase;color:var(--fraco);padding:0 10px 8px;border-bottom:1px solid var(--suave);margin-bottom:6px}
+.fx{padding:6px 10px;border-radius:7px;width:100%;font-size:13.5px}
+.fx:hover{background:rgba(233,234,238,.055)}
+.fx .n{color:var(--fraco);text-align:center;font-variant-numeric:tabular-nums}
+.fx .ti{display:flex;align-items:center;gap:12px;min-width:0}
+.fx .capa{width:42px;height:42px;border-radius:5px}
+.fx .ti b{display:block;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx .ti small{display:block;color:var(--medio);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx .al{color:var(--medio);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx .es{display:flex;align-items:center;gap:8px;color:var(--medio);font-size:12.5px;font-variant-numeric:tabular-nums}
+.fx .es .tentar{color:var(--texto);font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.fx .es.mal{color:var(--erro)}
+.fx .du{color:var(--medio);font-variant-numeric:tabular-nums;text-align:right}
+.fx .m{color:var(--fraco);opacity:0;display:grid;place-items:center}
+.fx:hover .m{opacity:1}
+.fx.toca .ti b{color:var(--tema)}
+.fx .ti small svg{vertical-align:-1px;margin-right:5px}
+.lit{cursor:pointer}
+.lit:hover{color:var(--texto)}
+.eye{font:650 10px var(--body);letter-spacing:1.3px;color:var(--fraco);text-transform:uppercase}
+.gost-topo{display:flex;align-items:flex-end;gap:24px;margin-bottom:26px}
+.gost-capa{width:150px;height:150px;border-radius:12px;background:linear-gradient(135deg,#2b3d6b,#6E9BE0 62%,#c4d5f3);display:grid;place-items:center;color:#fff;box-shadow:0 18px 44px rgba(0,0,0,.45);flex:none}
+.gost-topo .tit{font-size:44px;line-height:50px;margin-top:6px}
+.leitor .gl{color:var(--medio);display:grid;place-items:center;margin-left:4px}
+.leitor .gl.on{color:var(--texto)}
+.fx.espera .ti b,.fx.espera .al{color:var(--medio)}
+/* largar na janela (A) */
+.largar{position:absolute;left:212px;top:0;right:0;bottom:72px;z-index:20;display:grid;place-items:center;padding:28px;background:rgba(6,6,8,.78);opacity:0;pointer-events:none;transition:opacity .2s}
+.largar.on{opacity:1;pointer-events:auto}
+.largar .zona{width:100%;height:100%;border:2px dashed var(--tema);border-radius:16px;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;background:rgba(110,155,224,.06)}
+.largar .zona .t{font:720 24px var(--display);letter-spacing:-.3px}
+.largar .zona .x{color:var(--medio);font-size:13.5px}
+/* o leitor */
+.leitor{grid-column:1/-1;position:relative;background:rgba(7,7,11,.92);border-top:1px solid var(--suave);display:grid;grid-template-columns:270px 1fr 270px;align-items:center;padding:0 18px}
+.leitor .qm{display:flex;gap:11px;align-items:center;font:650 13px var(--body);min-width:0}
+.leitor .qm .capa{width:44px;height:44px;border-radius:5px}
+.leitor .qm b{display:block;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.leitor .qm small{display:block;font-weight:400;font-size:11.5px;color:var(--medio)}
+.leitor .ctl{display:flex;justify-content:center;align-items:center;gap:22px;color:var(--medio)}
+.leitor .tmp{display:flex;align-items:center;justify-content:center;gap:10px;font-size:10.5px;color:var(--fraco);margin-top:5px;font-variant-numeric:tabular-nums}
+.leitor .tmp i{width:380px;height:3px;border-radius:2px;background:linear-gradient(90deg,#E9EAEE 38%,rgba(233,234,238,.18) 38%)}
+.leitor .dir{display:flex;justify-content:flex-end;gap:16px;color:var(--medio)}
+/* o aviso, o menu e o diálogo do PC */
+.aviso{position:absolute;left:50%;bottom:88px;transform:translate(-50%,12px);z-index:40;max-width:620px;background:#1b1b22;border:1px solid var(--linha);border-radius:10px;padding:11px 16px;font-size:13px;line-height:1.45;box-shadow:0 14px 40px rgba(0,0,0,.5);display:flex;gap:10px;align-items:flex-start;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s var(--curva)}
+.aviso.on{opacity:1;transform:translate(-50%,0)}
+.menu{position:absolute;z-index:30;width:232px;padding:6px;border-radius:10px;background:#16161c;border:1px solid var(--linha);box-shadow:0 18px 48px rgba(0,0,0,.6);font-size:13px;display:none}
+.menu.on{display:block}
+.menu button{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border-radius:6px}
+.menu button:hover{background:rgba(233,234,238,.07)}
+.menu button[disabled]{color:var(--fraco);cursor:default}
+.menu button[disabled]:hover{background:none}
+.menu button small{margin-left:auto;font-size:11.5px;color:var(--fraco)}
+.menu .mal{color:var(--erro)}
+.menu hr{border:0;border-top:1px solid var(--suave);margin:5px 4px}
+.veu{position:absolute;inset:0;z-index:50;background:rgba(4,4,6,.6);display:none;place-items:center}
+.veu.on{display:grid}
+.dialogo{width:430px;background:#141419;border:1px solid var(--linha);border-radius:14px;padding:22px 22px 18px;box-shadow:0 26px 70px rgba(0,0,0,.6)}
+.dialogo h4{font:720 19px var(--display);margin:0 0 8px}
+.dialogo p{color:var(--medio);font-size:13.5px;line-height:1.55;margin:0 0 20px}
+.dialogo .ac{display:flex;justify-content:flex-end;gap:10px}
+.bt.apagar{background:var(--erro);border-color:transparent;color:#fff}
+
+/* ---------- os iPhones ---------- */
+.fones{display:flex;flex-wrap:wrap;gap:30px;align-items:flex-start}
+.fone{width:336px}
+.fone .nota{min-height:84px}
+.moldura{width:336px;height:728px;border-radius:46px;overflow:hidden;position:relative;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 30px 70px rgba(0,0,0,.55)}
+.ios{width:390px;height:845px;transform:scale(.8615);transform-origin:0 0;position:absolute;left:0;top:0;font-family:var(--ios);background:linear-gradient(rgba(40,56,92,.5),#060608 380px),#060608;overflow:hidden}
+.ios .rola{position:absolute;inset:0;overflow-y:auto;padding:62px 0 190px;scrollbar-width:none}
+.ios .rola::-webkit-scrollbar{display:none}
+.estado{position:absolute;inset:0 0 auto;height:56px;background:linear-gradient(rgba(22,28,44,.96) 70%,transparent);display:flex;justify-content:space-between;align-items:flex-end;padding:0 32px 6px;font:600 16px var(--ios);z-index:9;pointer-events:none}
+.ilha{position:absolute;top:11px;left:50%;width:120px;height:34px;margin-left:-60px;border-radius:18px;background:#000;z-index:10}
+.ios .topo{display:flex;align-items:flex-end;justify-content:space-between;padding:8px 20px 0}
+.ios .grande{font-size:32px;font-weight:800;letter-spacing:-.6px}
+.ios .sub{font-size:13px;color:rgba(255,255,255,.55);padding:2px 20px 0}
+.ios .mais{color:var(--tema);display:grid;place-items:center;margin-bottom:4px}
+.ifichas{display:flex;gap:8px;padding:12px 20px 10px;overflow-x:auto;scrollbar-width:none}
+.ifichas::-webkit-scrollbar{display:none}
+.ifichas span{font:600 14px var(--ios);padding:7px 14px;border-radius:17px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.85);white-space:nowrap;flex:none}
+.ifichas span.on{background:#fff;color:#111}
+.ienvio .dentro{margin:2px 20px 8px;padding:0;background:none;border:0;display:block;font-size:13px}
+:is(.ienvio,.cartao) .linha{display:flex;justify-content:space-between;color:rgba(255,255,255,.7);margin-bottom:6px}
+:is(.ienvio,.cartao) .linha b{color:#fff;font-weight:600}
+:is(.ienvio,.cartao) .barra{height:3px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
+:is(.ienvio,.cartao) .barra i{display:block;height:100%;background:#fff;transition:width .3s linear}
+.cartao{margin:4px 16px 10px;border-radius:16px;background:#141419;padding:14px;display:block}
+.cartao .cima{display:flex;align-items:center;gap:12px}
+.cartao .ico{width:42px;height:42px;border-radius:10px;background:rgba(110,155,224,.16);color:var(--tema);display:grid;place-items:center;flex:none}
+.cartao .t{font-size:16px;font-weight:700}
+.cartao .x{font-size:13px;color:rgba(255,255,255,.6);margin-top:2px}
+.cartao .pil{margin-left:auto}
+.cartao .envio .dentro{margin:12px 0 0;padding:0;background:none;border:0;display:block}
+.pil{height:34px;border-radius:17px;background:#fff;color:#111;display:inline-flex;align-items:center;gap:6px;padding:0 14px 0 11px;font-size:14px;font-weight:700;flex:none}
+.il{display:flex;align-items:center;gap:12px;padding:8px 20px;width:100%}
+.il .capa{width:52px;height:52px;border-radius:6px}
+.il .mt{flex:1;min-width:0}
+.il .mt b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.il .mt span{display:flex;align-items:center;gap:6px;font-size:13px;color:rgba(255,255,255,.55);margin-top:4px;white-space:nowrap;overflow:hidden}
+.il .mt span.mal{color:var(--erro-ios)}
+.il .mt span .tentar{color:#fff;font-weight:600}
+.il .dir{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.55);font-size:13px;font-variant-numeric:tabular-nums}
+.il .dir .tentar{font-size:13px;font-weight:700;border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:4px 11px;color:#fff}
+.il .tres{color:rgba(255,255,255,.55);padding:4px}
+.il .mt span .gostei{color:var(--tema);display:inline-flex}
+.imenu div.it{cursor:pointer}
+.imenu .conf{padding:18px 16px 14px;text-align:center}
+.imenu .conf b{display:block;font-size:17px;margin-bottom:6px}
+.imenu .conf p{font-size:14px;line-height:19px;color:rgba(255,255,255,.65);margin:0 0 14px}
+.imenu .conf .bts{display:flex;gap:10px}
+.imenu .conf .bts span{flex:1;height:40px;border-radius:20px;display:grid;place-items:center;font-weight:600;background:rgba(255,255,255,.1);cursor:pointer}
+.imenu .conf .bts span.mal{background:var(--erro-ios);color:#fff}
+.il.toca .mt b{color:var(--tema)}
+.il.espera .mt b{color:rgba(255,255,255,.6)}
+.ivazio{text-align:center;padding:70px 34px 0}
+.ivazio .ico{width:84px;height:84px;border-radius:22px;margin:0 auto 20px;background:rgba(110,155,224,.14);color:var(--tema);display:grid;place-items:center}
+.ivazio .t{font-size:22px;font-weight:700;letter-spacing:-.3px}
+.ivazio .x{font-size:15px;line-height:21px;color:rgba(255,255,255,.62);margin:10px 0 22px}
+.ivazio .pil{height:44px;border-radius:22px;padding:0 20px 0 16px;font-size:16px}
+.ivazio .y{font-size:13px;color:rgba(255,255,255,.4);margin-top:16px;line-height:18px}
+.mini{position:absolute;left:12px;right:12px;bottom:92px;height:58px;border-radius:14px;background:rgba(36,36,42,.96);display:flex;align-items:center;gap:11px;padding:0 14px 0 8px;z-index:8}
+.mini .capa{width:42px;height:42px;border-radius:7px}
+.mini b{display:block;font-size:14px;font-weight:600}
+.mini small{font-size:12.5px;color:rgba(255,255,255,.6)}
+.tabs{position:absolute;left:18px;right:18px;bottom:20px;height:62px;border-radius:31px;background:rgba(34,34,38,.94);border:.5px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:space-around;font-size:10px;font-weight:600;z-index:8;color:rgba(255,255,255,.6)}
+.tabs span{display:grid;place-items:center;gap:3px}
+.tabs span.on{color:#fff}
+.iaviso{position:absolute;left:16px;right:16px;bottom:162px;z-index:12;background:#2a2a31;border-radius:14px;padding:12px 14px;font-size:14px;line-height:19px;display:flex;gap:10px;align-items:flex-start;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transform:translateY(10px);transition:opacity .25s,transform .25s var(--curva);pointer-events:none}
+.iaviso.on{opacity:1;transform:none}
+.imenu-veu{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:11}
+.imenu{position:absolute;left:44px;right:20px;top:236px;z-index:12;border-radius:14px;background:rgba(40,40,46,.97);overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.6);font-size:16px}
+.imenu .cab-m{display:flex;align-items:center;gap:11px;padding:12px 14px;border-bottom:.5px solid rgba(255,255,255,.12)}
+.imenu .cab-m .capa{width:40px;height:40px;border-radius:6px}
+.imenu .cab-m b{display:block;font-size:15px}
+.imenu .cab-m small{font-size:13px;color:rgba(255,255,255,.55)}
+.imenu div.it{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;border-bottom:.5px solid rgba(255,255,255,.08)}
+.imenu div.it:last-child{border-bottom:0}
+.imenu div.it.mal{color:var(--erro-ios)}
+.imenu .sep{height:7px;background:rgba(0,0,0,.25)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="pagina">
+  <h1>Os ficheiros locais</h1>
+  <p class="intro">Importas um mp3 num aparelho e ele aparece no outro, <b>sem login nenhum</b>. O original fica onde o importaste; o outro aparelho descarrega cada música quando a tocas e fica com ela. A interface só diz <b>"synced to your account"</b>: não diz onde ficam guardadas. Está tudo ligado: os dois aparelhos partilham a mesma lista. Uma música importada no PC sobe (cerca de 20 por minuto) e, quando chega à conta, entra na lista do iPhone a deslizar. As capas são de mentira; na app vêm das etiquetas de cada ficheiro. As três sem capa são ficheiros que não a trazem.</p>
+
+  <h2>No PC</h2>
+  <div class="seletor" id="selPc">
+    <button class="opcao" data-v="a" aria-pressed="true">A · O botão, e largar em qualquer lado da janela</button>
+    <button class="opcao" data-v="b" aria-pressed="false">B · A caixa sempre à vista</button>
+  </div>
+  <p class="nota" id="notaPc"></p>
+  <div class="simular">Experimenta:
+    <button class="bt pequeno" id="simArrastar">Arrastar ficheiros para a janela</button>
+    <button class="bt pequeno" id="simMenu">Botão direito numa música</button>
+    <span>ou arrasta ficheiros a sério do teu PC para cima da janela: os que passam de 20 MB e os que não são áudio ficam de fora.</span>
+  </div>
+  <div class="palco" id="palco"><div class="janela" id="janela">
+    <div class="lavagem"></div>
+    <aside class="lateral"><div class="marca"><i></i>Duotone</div><div id="lat"></div></aside>
+    <main class="rolo" id="rolo"></main>
+    <footer class="leitor">
+      <div class="qm" id="qm"></div>
+      <div>
+        <div class="ctl" id="ctl"></div>
+        <div class="tmp">1:49<i></i><span id="durPc">4:49</span></div>
+      </div>
+      <div class="dir" id="dir"></div>
+    </footer>
+    <div class="largar" id="largar"><div class="zona">
+      <span id="icoLargar"></span>
+      <div class="t">Drop to add to Your files</div>
+      <div class="x">MP3, M4A, FLAC, WAV or OGG · up to 20 MB each</div>
+    </div></div>
+    <div class="menu" id="menu"></div>
+    <div class="aviso" id="avisoPc"></div>
+    <div class="veu" id="veu"><div class="dialogo" role="dialog" aria-labelledby="dlgT">
+      <h4 id="dlgT">Delete from all devices?</h4>
+      <p id="dlgX"></p>
+      <div class="ac"><button class="bt" id="dlgNao">Cancel</button><button class="bt apagar" id="dlgSim">Delete</button></div>
+    </div></div>
+  </div></div>
+
+  <h2>No iPhone</h2>
+  <p class="nota">O "+" (ou o Add do cartão) abre a app Ficheiros do sistema, onde se escolhem as músicas. Toca no "+" para veres o aviso de baixo, numa música por descarregar para a descarregares, e no "Retry" da que falhou.</p>
+  <div class="fones" id="fones"></div>
+
+  <h2>O que muda no resto da app</h2>
+  <ul class="resto">
+    <li><b>Liked Songs e playlists</b> (decidiste a 19/12): uma música local entra como as outras. Numa playlist partilhada, quem não é o dono vê-a como "Not available".</li>
+    <li><b>Funciona</b>: a fila, o shuffle, o Radio (parte do título e do artista), as letras, o AutoMix, o EQ, as estatísticas, o Connect para o teu outro aparelho e ouvir sem rede depois de descarregada.</li>
+    <li><b>Não vai</b> para amigos nem para a Jam: só tu tens o ficheiro. Por isso o menu não tem "Share with friends or groups…".</li>
+    <li><b>O teto</b>: 1000 músicas por conta, sem número à vista até perto do fim. Ao chegar lá, o aviso de baixo diz "You've reached 1000 songs. Delete some to add more."</li>
+    <li><b>Apagar</b> tira a música da conta, das playlists e de todos os aparelhos. O ficheiro de onde a importaste não é tocado. "Remove download" só liberta espaço no aparelho e não a tira da conta.</li>
+  </ul>
+
+  <div class="pergunta"><b>Para escolher:</b>
+    <ol>
+      <li>PC: A ou B.</li>
+      <li>iPhone: A ou B.</li>
+      <li>O nome: <b>"Your files"</b> (o João, 19/12). No aparelho que não importou, as músicas não são bem "locais".</li>
+    </ol>
+    Eu ia para a <b>A nos dois</b>. No PC a página fica limpa, e largar em qualquer lado da janela é o gesto que se espera. No iPhone uma música local parece uma música como as outras, e o estado só aparece quando há alguma coisa a dizer.
+  </div>
+</div>
+<script>
+const P = {
+  play: '<path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2z"/>',
+  pausa: '<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>',
+  ant: '<path d="M18 6v12L9 12zM6 6v12"/>', seg: '<path d="M6 6v12l9-6zM18 6v12"/>',
+  casa: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
+  cor: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  bus: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  bib: '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M6 5h12M8 2.5h8"/>',
+  soc: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5M16 6.5a3 3 0 0 1 0 5.5"/>',
+  pes: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5"/>',
+  nota: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  mais: '<circle cx="5.5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18.5" cy="12" r="1.5"/>',
+  nuvem: '<path d="M7 18.5h10.2a4.1 4.1 0 0 0 .5-8.2A6 6 0 0 0 6.2 9.4a4.6 4.6 0 0 0 .8 9.1z"/><path d="M12 10.8v5M9.9 13.8l2.1 2.1 2.1-2.1"/>',
+  nuvemOk: '<path d="M7 18.5h10.2a4.1 4.1 0 0 0 .5-8.2A6 6 0 0 0 6.2 9.4a4.6 4.6 0 0 0 .8 9.1z"/><path d="M9.4 13.8l1.9 1.9 3.4-3.6"/>',
+  sobe: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 14v4.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V14"/>',
+  alerta: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.2"/>',
+  relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
+  vis: '<path d="M5 12.5l4.5 4.5L19 7"/>', fila: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  seguinte: '<path d="M4 6h11M4 12h11M4 18h7M17 14v6M14 17h6"/>',
+  lista: '<rect x="3.5" y="5.5" width="13" height="13" rx="2"/><path d="M19.5 8v11.5H8"/>',
+  radio: '<circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.7v.2"/>',
+  lixo: '<path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/>',
+  desce: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v8M8.5 12.3l3.5 3.5 3.5-3.5"/>',
+  dir: '<path d="M9 5l7 7-7 7"/>', vol: '<path d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6"/>',
+  maisC: '<circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v9M7.5 12h9"/>', procurar: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',
+};
+const ic = (n, t = 18, cheio = false) => `<svg class="i ${cheio ? 'c' : ''}" viewBox="0 0 24 24" width="${t}" height="${t}" aria-hidden="true">${P[n]}</svg>`;
+// a seta da música descarregada, cheia como a do TrackRow (arrow-down-circle)
+const desceCheia = (t = 12, cor = 'rgba(255,255,255,.55)', furo = '#060608') => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="10" fill="${cor}"/><path d="M12 7v9M8.2 12.4l3.8 3.8 3.8-3.8" fill="none" stroke="${furo}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CORES = [['#6E9BE0', '#14203a'], ['#b4472a', '#3a1410'], ['#9c7a3f', '#2a1f0e'], ['#6a4a9c', '#1b1230'], ['#3f9c7a', '#0e2a20'], ['#9c3f5d', '#2e1019'], ['#4a9c9c', '#0f2828'], ['#b0702c', '#2d1a08']];
+const capa = (f, classe = '') => f.cor < 0
+  ? `<div class="capa sem ${classe}">${ic('nota', 20)}</div>`
+  : `<div class="capa ${classe}" style="--a:${CORES[f.cor][0]};--b:${CORES[f.cor][1]}"></div>`;
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---- os dados: uma lista só, vista dos dois aparelhos
+// de: quem importou. est (no aparelho que importou): enviar | espera | falhou | ok.
+// noPc / noIp (no outro): nuvem (por descarregar) | baixar | aqui (descarregada).
+let seq = 0;
+const nova = (t, a, al, d, cor, de, est, extra = {}) => ({ id: ++seq, t, a, al, d, cor, de, est, pct: 0, noPc: 'nuvem', noIp: 'nuvem', bpc: 0, biphone: 0, quando: 0, gosto: 0, ...extra });
+let F = [
+  nova('Glass Harbour', 'Lena Ardent', 'Paper Lanterns', 214, 0, 'pc', 'enviar', { pct: 38 }),
+  nova('Northbound', 'The Pale Orchards', 'Northbound EP', 198, 2, 'pc', 'espera'),
+  nova('Low Tide Radio', 'Mara Quell', 'Low Tide Radio', 247, 1, 'iphone', 'enviar', { pct: 22 }),
+  nova('Cinder Lights', 'Mara Quell', 'Low Tide Radio', 263, 3, 'iphone', 'espera'),
+  nova('demo_final_v3', '', '', 92, -1, 'iphone', 'falhou'),
+  nova('Midnight Static', 'Juno Vale', 'Afterglow Sessions', 231, 4, 'pc', 'ok', { noIp: 'aqui', gosto: 3 }),
+  nova('Saltwater Hymn', 'Lena Ardent', 'Paper Lanterns', 289, 0, 'iphone', 'ok', { noPc: 'aqui' }),
+  nova('Rooftop Kids', 'Oskar Fenn', 'Rooftop Kids', 176, 5, 'pc', 'ok'),
+  nova('Hollow Bloom (Live)', 'The Pale Orchards', 'Live at the Lantern', 342, 2, 'iphone', 'ok', { noPc: 'aqui', gosto: 2 }),
+  nova('Small Hours', 'Juno Vale', 'Afterglow Sessions', 205, 4, 'pc', 'ok'),
+  nova('Paper Moons', 'Ivy Larkin', 'Demos 2019', 188, -1, 'iphone', 'ok'),
+  nova('Fieldnotes', 'Oskar Fenn', 'Rooftop Kids', 221, 5, 'pc', 'ok', { noIp: 'aqui' }),
+  nova('Slow Comet', 'Mara Quell', 'Slow Comet', 240, 6, 'iphone', 'ok'),
+  nova('Driftwood', 'Ivy Larkin', 'Demos 2019', 199, -1, 'iphone', 'ok'),
+];
+// as Liked Songs de sempre (músicas normais), para as locais aparecerem no meio delas
+const NORMAIS = [
+  ['Neon Vigil', 'Halcyon Drive', 'Night Transit', 218, 3, 6], ['Coastline', 'Rhea Moss', 'Coastline', 201, 6, 5],
+  ['Second Window', 'Tomo Reyes', 'Second Window', 187, 7, 4], ['Afterimage', 'Sela Wynn', 'Afterimage', 244, 5, 1.5],
+  ['Quiet Engines', 'North Atlas', 'Quiet Engines', 229, 1, 1],
+].map(([t, a, al, d, cor, gosto], i) => ({ id: 1000 + i, t, a, al, d, cor, de: 'net', est: 'ok', gosto }));
+const achar = (id) => F.find((f) => f.id === id) || NORMAIS.find((f) => f.id === id);
+const gostadas = (p) => [...visiveis(p).filter((f) => f.gosto), ...NORMAIS.filter((f) => f.gosto)].sort((a, b) => b.gosto - a.gosto);
+const tocar = { pc: F.find((f) => f.t === 'Saltwater Hymn').id, iphone: F.find((f) => f.t === 'Midnight Static').id };
+const chaveDe = (p) => (p === 'pc' ? 'noPc' : 'noIp');
+const visiveis = (p) => F.filter((f) => f.de === p || f.est === 'ok');
+const estado = (f, p) => (f.de === 'net' ? 'net' : f.de === p ? f.est : f[chaveDe(p)]);
+const pctDe = (f, p) => (f.de === p ? f.pct : f['b' + p]);
+const pendentes = (p) => F.filter((f) => f.de === p && (f.est === 'enviar' || f.est === 'espera'));
+const songs = (n) => `${n} ${n === 1 ? 'song' : 'songs'}`;
+const ONDE = { pc: 'On this PC', iphone: 'On this iPhone' };
+
+// ---- o PC
+let versao = 'a';
+const NOTA = {
+  a: 'A página é como a das Liked Songs, com um botão "Add files" ao lado da pesquisa. Ao arrastar ficheiros para cima da janela, ela escurece e diz onde vão parar. Quando há músicas a subir, uma faixa por cima da lista diz quantas faltam, e fecha-se a deslizar quando acabam.',
+  b: 'Uma caixa tracejada no topo da lista, sempre à vista, para largar ficheiros ou escolher. É lá que aparece o progresso do envio. Mais óbvia na primeira vez, mas ocupa espaço todos os dias.',
+};
+function estadoPc(f) {
+  const e = estado(f, 'pc'), pct = pctDe(f, 'pc');
+  if (e === 'enviar') return `<span class="es"><span class="anel" data-anel="${f.id}" style="--f:${pct};width:16px;height:16px;--furo:#0b0b0f"></span><span data-pct="${f.id}">Syncing ${pct}%</span></span>`;
+  if (e === 'espera') return `<span class="es">${ic('relogio', 15)}Waiting to sync</span>`;
+  if (e === 'falhou') return `<span class="es mal">${ic('alerta', 15)}Couldn't sync · <button class="tentar" data-tentar="${f.id}">Retry</button></span>`;
+  if (e === 'baixar') return `<span class="es"><span class="anel" data-anel="${f.id}" style="--f:${pct};width:16px;height:16px;--furo:#0b0b0f"></span><span data-pct="${f.id}">Downloading ${pct}%</span></span>`;
+  if (e === 'nuvem') return `<span class="es" title="Downloads when you play it">${ic('nuvem', 17)}</span>`;
+  if (e === 'aqui') return `<span class="es" title="${ONDE.pc}">${desceCheia(13, '#9DA0AA', '#07070b')}</span>`;
+  return '<span class="es"></span>';
+}
+function faixaDoEnvio(p, classe = '') {
+  const pend = pendentes(p), a = pend.find((f) => f.est === 'enviar');
+  const pct = a ? a.pct : 100;
+  return `<div class="envio ${classe} ${pend.length ? 'aberto' : ''}" data-envio="${p}"><div><div class="dentro">
+    ${p === 'pc' ? `<span class="anel" style="--f:${pct};width:18px;height:18px;--furo:#0e1219" data-anel-envio="${p}"></span>` : ''}
+    ${p === 'pc' ? `<b data-envio-t="${p}">Syncing ${songs(pend.length)}</b><span class="barra"><i data-envio-b="${p}" style="width:${pct}%"></i></span><span class="q" data-envio-q="${p}">${pct}%</span>`
+      : `<div class="linha"><b data-envio-t="${p}">Syncing ${songs(pend.length)}</b><span data-envio-q="${p}">${pct}%</span></div><div class="barra"><i data-envio-b="${p}" style="width:${pct}%"></i></div>`}
+  </div></div></div>`;
+}
+let ultimos = {};
+const coracaoPc = `<svg viewBox="0 0 24 24" width="10" height="10" aria-label="In Liked Songs"><path fill="#E9EAEE" d="${P.cor.match(/d="([^"]+)"/)[1]}"/></svg>`;
+function linhasPc(lista = visiveis('pc'), k = 'pc') {
+  const antes = ultimos[k] || new Set();
+  ultimos[k] = new Set(lista.map((f) => f.id));
+  return lista.map((f, i) => {
+    const e = estado(f, 'pc');
+    return `<div class="fx ${f.id === tocar.pc ? 'toca' : ''} ${e === 'espera' ? 'espera' : ''} ${antes.size && !antes.has(f.id) ? 'entra' : ''}" data-id="${f.id}" role="button" tabindex="0">
+      <span class="n">${f.id === tocar.pc ? ic('vol', 15) : i + 1}</span>
+      <span class="ti">${capa(f)}<span style="min-width:0"><b>${esc(f.t)}</b><small>${f.gosto ? coracaoPc : ''}${esc(f.a || 'Artist unknown')}</small></span></span>
+      <span class="al">${esc(f.al)}</span>
+      ${estadoPc(f)}
+      <span class="du">${mmss(f.d)}</span>
+      <button class="m" data-menu="${f.id}" aria-label="More options">${ic('mais', 18, true)}</button>
+    </div>`;
+  }).join('');
+}
+let ecra = 'local';
+const cabTabela = `<div class="cab"><span style="text-align:center">#</span><span>Title</span><span>Album</span><span></span><span style="text-align:right">⏱</span><span></span></div>`;
+function paginaGostadas() {
+  const lista = gostadas('pc');
+  return `<div class="gost-topo"><div class="gost-capa">${ic('cor', 60, true)}</div><div><div class="eye">Playlist</div><h1 class="tit">Liked Songs</h1><div class="meta">${songs(lista.length)}</div></div></div>`
+    + cabTabela + `<div id="listaPc">${linhasPc(lista, 'pcg')}</div>`;
+}
+function paginaPc() {
+  if (ecra === 'gostadas') return paginaGostadas();
+  const n = visiveis('pc').length;
+  const cabeca = `<h1 class="tit">Library</h1><div class="meta">${songs(n)} · synced to your account</div>
+    <div class="fichas">${['Playlists', 'Artists', 'Albums', 'Podcasts', 'Your files'].map((f) => `<button class="ficha ${f === 'Your files' ? 'on' : ''}">${f}</button>`).join('')}</div>`;
+  const ferra = `<div class="ferra"><input class="proc" placeholder="Search local files" aria-label="Search local files"><span class="conta">${songs(n)}</span>
+    <span style="flex:1"></span>${versao === 'a' ? `<button class="bt cheio" data-add>${ic('maisC', 16)}Add files</button>` : ''}</div>`;
+  const caixa = versao === 'b' ? `<div class="caixa" id="caixa"><span class="ico">${ic('sobe', 22)}</span><div style="min-width:0"><div class="t">Drag songs here, or <button data-add>choose files</button></div>
+    <div class="x">MP3, M4A, FLAC, WAV or OGG · up to 20 MB each</div></div>${faixaDoEnvio('pc')}</div>` : '';
+  return cabeca + ferra + (versao === 'a' ? faixaDoEnvio('pc') : caixa)
+    + cabTabela + `<div id="listaPc">${linhasPc()}</div>`;
+}
+const rolo = document.getElementById('rolo');
+function desenharPc() {
+  const y = rolo.scrollTop;
+  rolo.innerHTML = paginaPc();
+  rolo.scrollTop = y;
+  document.getElementById('notaPc').textContent = NOTA[versao];
+  document.querySelectorAll('#selPc .opcao').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === versao)));
+  const f = achar(tocar.pc);
+  document.getElementById('qm').innerHTML = f ? `${capa(f)}<div style="min-width:0"><b>${esc(f.t)}</b><small>${esc(f.a || 'Artist unknown')}</small></div><button class="gl ${f.gosto ? 'on' : ''}" data-gl aria-label="${f.gosto ? 'Remove from Liked Songs' : 'Add to Liked Songs'}">${ic('cor', 18, !!f.gosto)}</button>` : '';
+  document.getElementById('lat').innerHTML = [['casa', 'Home'], ['bus', 'Discover'], ['cor', 'Liked Songs', 'gostadas'], ['bib', 'Library', 'local'], ['soc', 'Social']].map(([i, n, e]) => `<div class="lit ${e && e === ecra ? 'on' : ''}" ${e ? `data-ecra="${e}"` : ''}>${ic(i)}${n}</div>`).join('');
+  document.getElementById('durPc').textContent = f ? mmss(f.d) : '0:00';
+}
+document.getElementById('selPc').onclick = (ev) => { const b = ev.target.closest('[data-v]'); if (b) { versao = b.dataset.v; ultimos.pc = null; desenharPc(); } };
+document.getElementById('lat').onclick = (ev) => { const b = ev.target.closest('[data-ecra]'); if (b && b.dataset.ecra !== ecra) { ecra = b.dataset.ecra; rolo.scrollTop = 0; tudo(); } };
+// guardar: marca no toque (alternarGuardada), e a música entra nas Liked Songs dos dois aparelhos
+function alternarGosto(f, ondeAviso) {
+  f.gosto = f.gosto ? 0 : Date.now();
+  aviso(ondeAviso, `${ic(f.gosto ? 'cor' : 'vis', 17, !!f.gosto)}<span>${f.gosto ? 'Added to Liked Songs' : 'Removed from Liked Songs'}</span>`);
+  tudo();
+}
+document.getElementById('qm').onclick = (ev) => { if (ev.target.closest('[data-gl]')) { const f = achar(tocar.pc); if (f) alternarGosto(f, 'avisoPc'); } };
+document.getElementById('ctl').innerHTML = `${ic('ant', 18, true)}<span class="disco" style="width:36px;height:36px">${ic('pausa', 16, true)}</span>${ic('seg', 18, true)}`;
+document.getElementById('dir').innerHTML = ic('fila') + ic('vol');
+document.getElementById('icoLargar').innerHTML = ic('sobe', 46);
+
+// ---- avisos
+const timers = {};
+function aviso(id, html) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = html;
+  el.classList.add('on');
+  clearTimeout(timers[id]);
+  timers[id] = setTimeout(() => el.classList.remove('on'), 5200);
+}
+
+// ---- importar: os que passam ficam à espera, os outros vão para o aviso
+const AUDIO = /\.(mp3|m4a|aac|flac|wav|ogg|opus|aiff?)$/i;
+const NOVAS = [['Afterglow (Demo)', 'Juno Vale', 'Afterglow Sessions', 196, 4], ['Weathervane', 'Ivy Larkin', 'Weathervane', 227, 7], ['Kite Season', 'Oskar Fenn', 'Kite Season', 184, 3]];
+const NOVAS_IOS = [['Velvet Engine', 'Mara Quell', 'Velvet Engine', 233, 1], ['Lanternfish', 'The Pale Orchards', 'Northbound EP', 207, 2], ['voice memo 14', '', '', 64, -1]];
+function importar(p, ficheiros) {
+  const ok = [], fora = [];
+  for (const x of ficheiros) {
+    if (!AUDIO.test(x.nome)) fora.push([x.nome, 'audio']);
+    else if (x.mb > 20) fora.push([x.nome, 'grande']);
+    else ok.push(x);
+  }
+  if (F.length + ok.length > 1000) { aviso(p === 'pc' ? 'avisoPc' : `iaviso-${p}`, "You've reached 1000 songs. Delete some to add more."); return; }
+  const novas = ok.map((x) => nova(x.t ?? x.nome.replace(/\.[^.]+$/, ''), x.a ?? '', x.al ?? '', x.d ?? 200, x.cor ?? -1, p, 'espera'));
+  F = [...novas.reverse(), ...F];
+  const porque = (n, r) => (r === 'grande' ? `<b>${esc(n)}</b> is over 20 MB` : `<b>${esc(n)}</b> isn't an audio file`);
+  if (p === 'pc') {
+    const txt = !fora.length ? `${songs(ok.length)} added. ${ok.length === 1 ? 'It syncs' : 'They sync'} to your account in the background.`
+      : `${ok.length ? `${songs(ok.length)} added. ` : ''}${fora.length === 1 ? 'One wasn’t' : `${fora.length} weren’t`}: ${fora.map(([n, r]) => porque(n, r)).join(', and ')}.`;
+    aviso('avisoPc', `${ic(fora.length ? 'alerta' : 'vis', 17)}<span>${txt}</span>`);
+  }
+  tudo();
+}
+const simulados = (p) => [...NOVAS.map(([t, a, al, d, cor]) => ({ nome: `${t}.mp3`, t, a, al, d, cor, mb: 8 })), { nome: 'live-at-the-lantern.wav', mb: 48 }, { nome: 'setlist.pdf', mb: 0.2 }];
+
+// ---- largar ficheiros na janela (a sério ou simulado)
+const janela = document.getElementById('janela'), largar = document.getElementById('largar');
+let arrastos = 0;
+const mostrarLargar = (on) => {
+  if (versao === 'a') largar.classList.toggle('on', on);
+  else document.getElementById('caixa')?.classList.toggle('sobre', on);
+};
+janela.addEventListener('dragenter', (e) => { e.preventDefault(); arrastos++; mostrarLargar(true); });
+janela.addEventListener('dragover', (e) => e.preventDefault());
+janela.addEventListener('dragleave', () => { if (--arrastos <= 0) { arrastos = 0; mostrarLargar(false); } });
+janela.addEventListener('drop', (e) => {
+  e.preventDefault(); arrastos = 0; mostrarLargar(false);
+  const fs = [...(e.dataTransfer?.files || [])].map((f) => ({ nome: f.name, mb: f.size / 1048576 }));
+  if (fs.length) importar('pc', fs);
+});
+let simulando = false;
+document.getElementById('simArrastar').onclick = () => {
+  simulando = !simulando;
+  mostrarLargar(simulando);
+  if (simulando) aviso('avisoPc', `${ic('info', 17)}<span>Clica ${versao === 'a' ? 'na zona' : 'na caixa'} para largar 5 ficheiros (um wav de 48 MB e um pdf incluídos).</span>`);
+};
+largar.onclick = () => { if (!simulando) return; simulando = false; mostrarLargar(false); importar('pc', simulados('pc')); };
+
+// ---- o menu e apagar
+const menu = document.getElementById('menu');
+let comMenu = null;
+function abrirMenu(id, x, y) {
+  const f = achar(id); if (!f) return;
+  comMenu = id;
+  const e = estado(f, 'pc'), remota = f.de !== 'pc' && f.de !== 'net', local = f.de !== 'net';
+  const it = (n, t, d = {}) => `<button ${d.acao ? `data-acao="${d.acao}"` : ''} ${d.off ? 'disabled' : ''} class="${d.mal ? 'mal' : ''}">${ic(n, 16)}${t}${d.mais ? `<small>${d.mais}</small>` : ''}</button>`;
+  menu.innerHTML = (e === 'falhou' ? it('sobe', 'Retry sync', { acao: 'tentar' }) + '<hr>' : '')
+    + it('seguinte', 'Play next', { acao: 'feito:Playing next' }) + it('fila', 'Add to queue', { acao: 'feito:Added to queue' }) + '<hr>'
+    + it('lista', 'Add to playlist', { mais: '›' }) + it('cor', f.gosto ? 'Remove from Liked Songs' : 'Add to Liked Songs', { acao: 'gosto' }) + it('radio', 'Start Radio', { acao: 'feito:Radio started' }) + '<hr>'
+    + it('mic', 'View artist', { off: !f.a, mais: f.a ? '' : 'Artist unknown' }) + it('info', 'About this song')
+    + (remota ? '<hr>' + (e === 'aqui' ? it('desce', 'Remove download', { acao: 'tirar' }) : it('desce', 'Download', { acao: 'baixar', off: e === 'baixar' })) : '')
+    + (local ? '<hr>' + it('lixo', 'Delete from all devices', { acao: 'apagar', mal: true }) : '');
+  menu.classList.add('on');
+  const w = 232, h = menu.offsetHeight;
+  menu.style.left = `${Math.min(x, 1200 - w - 10)}px`;
+  menu.style.top = `${Math.max(10, Math.min(y, 780 - h - 10))}px`;
+}
+const fecharMenu = () => { menu.classList.remove('on'); };
+const escala = () => janela.getBoundingClientRect().width / 1200;
+function noJanela(ev) { const r = janela.getBoundingClientRect(), e = escala(); return [(ev.clientX - r.left) / e, (ev.clientY - r.top) / e]; }
+rolo.addEventListener('contextmenu', (ev) => { const l = ev.target.closest('.fx'); if (!l) return; ev.preventDefault(); const [x, y] = noJanela(ev); abrirMenu(+l.dataset.id, x, y); });
+rolo.addEventListener('click', (ev) => {
+  const t = ev.target;
+  if (t.closest('[data-add]')) { importar('pc', simulados('pc')); return; }
+  const r = t.closest('[data-tentar]'); if (r) { const f = F.find((x) => x.id === +r.dataset.tentar); if (f) { f.est = 'espera'; tudo(); } return; }
+  const m = t.closest('[data-menu]'); if (m) { ev.stopPropagation(); const [x, y] = noJanela(ev); abrirMenu(+m.dataset.menu, x - 220, y + 8); return; }
+  const l = t.closest('.fx'); if (l) tocarNo('pc', +l.dataset.id);
+});
+document.getElementById('simMenu').onclick = (ev) => {
+  ev.stopPropagation();
+  const f = visiveis('pc').find((x) => estado(x, 'pc') === 'nuvem') || visiveis('pc')[0];
+  const l = rolo.querySelector(`.fx[data-id="${f.id}"]`); if (!l) return;
+  const e = escala(), r = l.getBoundingClientRect(), j = janela.getBoundingClientRect();
+  abrirMenu(f.id, (r.left - j.left) / e + 380, (r.top - j.top) / e + 30);
+};
+document.addEventListener('click', (ev) => { if (!ev.target.closest('#menu')) fecharMenu(); });
+const veu = document.getElementById('veu');
+menu.onclick = (ev) => {
+  const b = ev.target.closest('[data-acao]'); if (!b) return;
+  const f = achar(comMenu); fecharMenu(); if (!f) return;
+  const a = b.dataset.acao;
+  if (a === 'gosto') alternarGosto(f, 'avisoPc');
+  else if (a.startsWith('feito:')) aviso('avisoPc', `${ic('vis', 17)}<span>${a.slice(6)}</span>`);
+  else if (a === 'tentar') { f.est = 'espera'; tudo(); }
+  else if (a === 'baixar') { f.noPc = 'baixar'; f.bpc = 0; tudo(); }
+  else if (a === 'tirar') { f.noPc = 'nuvem'; tudo(); aviso('avisoPc', `${ic('vis', 17)}<span>Download removed. It's still in your account.</span>`); }
+  else if (a === 'apagar') {
+    document.getElementById('dlgX').innerHTML = `<b style="color:var(--texto)">${esc(f.t)}</b> leaves your account, your playlists and Liked Songs, on this PC and on your iPhone. The file you imported it from stays where it is.`;
+    veu.classList.add('on');
+    document.getElementById('dlgSim').onclick = () => { veu.classList.remove('on'); F = F.filter((x) => x.id !== f.id); tudo(); aviso('avisoPc', `${ic('vis', 17)}<span>Deleted from all your devices</span>`); };
+  }
+};
+document.getElementById('dlgNao').onclick = () => veu.classList.remove('on');
+
+// ---- tocar: uma por descarregar descarrega primeiro, e depois fica
+function tocarNo(p, id) {
+  const f = achar(id); if (!f) return;
+  const e = estado(f, p);
+  if (e === 'net' || e === 'enviar' || e === 'espera' || e === 'falhou' || e === 'ok' || e === 'aqui') { tocar[p] = id; tudo(); return; }
+  if (e === 'nuvem') { f[chaveDe(p)] = 'baixar'; f['b' + p] = 0; f['tocarAo' + p] = true; tudo(); }
+}
+
+// ---- o iPhone
+const barras = '<div class="ilha"></div><div class="estado"><span>21:07</span><span>5G</span></div>';
+const tabs = `<div class="tabs">${[['casa', 'Home'], ['cor', 'Songs'], ['bus', 'Discover'], ['bib', 'Library', 1], ['pes', 'Profile']].map(([i, n, on]) => `<span class="${on ? 'on' : ''}">${ic(i, 23)}${n}</span>`).join('')}</div>`;
+const fichasIos = `<div class="ifichas" data-fim>${['Playlists', 'Artists', 'Albums', 'Podcasts', 'Your files'].map((f) => `<span class="${f === 'Your files' ? 'on' : ''}">${f}</span>`).join('')}</div>`;
+function marcaA(f) {
+  const e = estado(f, 'iphone'), pct = pctDe(f, 'iphone');
+  if (e === 'enviar') return `<span class="anel" data-anel="${f.id}" style="--f:${pct};width:12px;height:12px;--furo:#060608;--cor-anel:#fff"></span><span data-pct="${f.id}" data-curto>${pct}%</span><span>·</span>`;
+  if (e === 'espera') return `${ic('relogio', 13)}<span>Waiting</span><span>·</span>`;
+  if (e === 'baixar') return `<span class="anel" data-anel="${f.id}" style="--f:${pct};width:12px;height:12px;--furo:#060608;--cor-anel:#fff"></span>`;
+  if (e === 'nuvem') return ic('nuvem', 14);
+  if (e === 'aqui') return desceCheia(12);
+  return '';
+}
+const coracaoIos = `<span class="gostei">${ic('cor', 11, true)}</span>`;
+function linhaIos(f, v, antes) {
+  const e = estado(f, 'iphone'), pct = pctDe(f, 'iphone');
+  const nova = antes && antes.size && !antes.has(f.id) ? 'entra' : '';
+  const base = `class="il ${f.id === tocar.iphone ? 'toca' : ''} ${e === 'espera' ? 'espera' : ''} ${nova}" data-ios="${f.id}"`;
+  const tres = `<button class="tres" data-imenu="${f.id}" aria-label="More options">${ic('mais', 18, true)}</button>`;
+  if (e === 'falhou') {
+    return v === 'a'
+      ? `<div ${base}>${capa(f)}<div class="mt"><b>${esc(f.t)}</b><span class="mal">${ic('alerta', 13)}Couldn't sync · <button class="tentar" data-itentar="${f.id}">Retry</button></span></div>${tres}</div>`
+      : `<div ${base}>${capa(f)}<div class="mt"><b>${esc(f.t)}</b><span class="mal">Couldn't sync</span></div><span class="dir"><button class="tentar" data-itentar="${f.id}">Retry</button></span>${tres}</div>`;
+  }
+  if (v === 'a') return `<div ${base}>${capa(f)}<div class="mt"><b>${esc(f.t)}</b><span>${marcaA(f)}${f.gosto ? coracaoIos : ''}${esc(f.a)}</span></div>${tres}</div>`;
+  const dir = e === 'enviar' || e === 'baixar' ? `<span class="anel" data-anel="${f.id}" style="--f:${pct};width:22px;height:22px;--furo:#060608;--cor-anel:#fff"></span>`
+    : e === 'espera' ? 'Waiting' : e === 'nuvem' ? `<span style="color:#fff">${ic('nuvem', 22)}</span>` : mmss(f.d);
+  return `<div ${base}>${capa(f)}<div class="mt"><b>${esc(f.t)}</b><span>${e === 'aqui' ? desceCheia(12) : ''}${f.gosto ? coracaoIos : ''}${esc(f.a)}</span></div><span class="dir">${dir}</span>${tres}</div>`;
+}
+function cartaoB() {
+  const n = visiveis('iphone').filter((f) => estado(f, 'iphone') !== 'enviar' && estado(f, 'iphone') !== 'espera' && estado(f, 'iphone') !== 'falhou').length;
+  return `<div class="cartao"><div class="cima"><span class="ico">${ic('nuvemOk', 24)}</span><div style="min-width:0"><div class="t">Synced to your account</div><div class="x">${songs(n)} · on your PC too</div></div>
+    <button class="pil" data-iadd="iphone">${ic('maisC', 16)}Add</button></div>${faixaDoEnvio('iphone')}</div>`;
+}
+const mini = () => { const f = achar(tocar.iphone); return f ? `<div class="mini">${capa(f)}<div style="flex:1;min-width:0"><b>${esc(f.t)}</b><small>${esc(f.a || 'Artist unknown')}</small></div>${ic('pausa', 24, true)}</div>` : ''; };
+function conteudoIos(v) {
+  if (v === 'g') {
+    const lista = gostadas('iphone');
+    const antes = ultimos.ipg;
+    ultimos.ipg = new Set(lista.map((f) => f.id));
+    return `<div class="topo"><span class="grande">Liked Songs</span></div><div class="sub">${songs(lista.length)}</div><div style="height:10px"></div><div data-lista>${lista.map((f) => linhaIos(f, 'a', antes)).join('')}</div>`;
+  }
+  const lista = visiveis('iphone');
+  const antes = ultimos['ip' + v];
+  ultimos['ip' + v] = new Set(lista.map((f) => f.id));
+  const topo = `<div class="topo"><span class="grande">Library</span>${v === 'a' ? `<button class="mais" data-iadd="iphone" aria-label="Add files">${ic('maisC', 30)}</button>` : ''}</div><div class="sub">${songs(lista.length)}</div>${fichasIos}`;
+  return topo + (v === 'a' ? `<div class="ienvio">${faixaDoEnvio('iphone')}</div>` : cartaoB()) + `<div data-lista>${lista.map((f) => linhaIos(f, v, antes)).join('')}</div>`;
+}
+const fone = (id, tit, nota, dentro, extra = '', separador = 'Library') => `<div class="fone"><h3>${tit}</h3><p class="nota">${nota}</p><div class="moldura"><div class="ios" id="${id}">${barras}<div class="rola">${dentro}</div>${extra}${separador === 'Library' ? tabs : tabs.replace('<span class="on">', '<span class="">').replace(`<span class="">${ic('cor', 23)}Songs`, `<span class="on">${ic('cor', 23)}Songs`)}</div></div></div>`;
+const vazio = `<div class="topo"><span class="grande">Library</span><span class="mais">${ic('maisC', 30)}</span></div>${fichasIos}
+  <div class="ivazio"><div class="ico">${ic('nota', 40)}</div><div class="t">Add your own music</div>
+  <div class="x">Songs from your iPhone are synced to your account, so they play on your PC too.</div>
+  <span class="pil">${ic('maisC', 18)}Add files</span>
+  <div class="y">MP3, M4A, FLAC, WAV or OGG, up to 20 MB each.<br>The files stay on this iPhone.</div></div>`;
+const exM = F.find((f) => f.t === 'Rooftop Kids');
+// o menu de uma música no iPhone (MenuFlutuante): no 4.º iPhone fica aberto; em A, B e nas Liked Songs abre no "…"
+function menuIosDe(f, fixo = false) {
+  const e = estado(f, 'iphone'), local = f.de !== 'net', remota = local && f.de !== 'iphone';
+  const it = (i, t, acao, mal) => `<div class="it ${mal ? 'mal' : ''}" data-iacao="${acao}"><span>${t}</span>${ic(i, 20, i === 'cor' && !!f.gosto)}</div>`;
+  return `<div class="imenu-veu" ${fixo ? '' : 'data-ifechar'}></div><div class="imenu" data-iid="${f.id}">
+  <div class="cab-m">${capa(f)}<div><b>${esc(f.t)}</b><small>${esc(f.a || 'Artist unknown')}</small></div></div>
+  ${it('seguinte', 'Play next', 'feito:Playing next')}${it('fila', 'Add to queue', 'feito:Added to queue')}<div class="sep"></div>
+  ${it('lista', 'Add to playlist…', 'feito:Add to playlist')}${it('cor', f.gosto ? 'Remove from Liked Songs' : 'Add to Liked Songs', 'gosto')}${it('radio', 'Start Radio', 'feito:Radio started')}<div class="sep"></div>
+  ${it('mic', 'View artist', 'fechar')}${it('info', 'About this song', 'fechar')}${remota ? it('desce', e === 'aqui' ? 'Remove download' : 'Download', e === 'aqui' ? 'tirar' : 'baixar') : ''}
+  ${local ? `<div class="sep"></div>${it('lixo', 'Delete from all devices', 'apagar', true)}` : ''}</div>`;
+}
+const menuIos = `<div class="topo"><span class="grande">Library</span><span class="mais">${ic('maisC', 30)}</span></div><div class="sub">12 songs</div>${fichasIos}
+  ${F.filter((f) => f.est === 'ok').slice(0, 6).map((f) => `<div class="il">${capa(f)}<div class="mt"><b>${esc(f.t)}</b><span>${f.de === 'pc' && f.noIp === 'nuvem' ? ic('nuvem', 14) : f.de === 'pc' ? desceCheia(12) : ''}${esc(f.a)}</span></div><span class="tres">${ic('mais', 18, true)}</span></div>`).join('')}`;
+const menuIosPor = menuIosDe(exM, true);
+const avisoIos = (p, v) => `<div class="iaviso" id="iaviso-${v}" data-p="${p}"></div>`;
+const menuDoIos = (v) => `<div data-imenu-de="${v}"></div>`;
+document.getElementById('fones').innerHTML =
+  fone('ipA', 'A · Discreta', 'As linhas são as das Liked Songs. O estado vai antes do artista, no sítio da seta das músicas descarregadas, e só aparece quando há alguma coisa a dizer. O mesmo para o coração das que estão nas Liked Songs. A faixa do envio fica por baixo das fichas. Rola.', conteudoIos('a'), mini() + avisoIos('iphone', 'a') + menuDoIos('a'))
+  + fone('ipB', 'B · O cartão e o estado à direita', 'Um cartão no topo diz que está tudo na conta, com o "Add" à mão e o progresso. Cada linha mostra o estado à direita, no lugar da duração: o anel enquanto sobe e a nuvem para descarregar.', conteudoIos('b'), mini() + avisoIos('iphone', 'b') + menuDoIos('b'))
+  + fone('ipG', 'As Liked Songs', 'As músicas locais que guardaste aparecem aqui, no meio das outras, pela ordem em que as guardaste. No "…" de uma linha em A ou B, "Add to Liked Songs" põe-na no topo desta lista e da do PC. A que veio do outro aparelho mostra a nuvem e descarrega ao tocar.', conteudoIos('g'), mini() + avisoIos('iphone', 'g') + menuDoIos('g'), 'Songs')
+  + fone('ipV', 'A primeira vez', 'A ficha vazia explica numa frase o que acontece, e diz que os ficheiros ficam no iPhone.', vazio)
+  + fone('ipM', 'O menu de uma música local', 'O de sempre, sem "Share with friends or groups…". "Download" só aparece no aparelho que não a importou. Apagar pede confirmação, como no PC.', menuIos, menuIosPor);
+document.querySelectorAll('[data-fim]').forEach((el) => { el.scrollLeft = el.scrollWidth; });
+
+function desenharIos(v) {
+  const r = document.querySelector(`#ip${v.toUpperCase()} .rola`);
+  const y = r.scrollTop;
+  r.innerHTML = conteudoIos(v);
+  r.scrollTop = y;
+  const fichas = r.querySelector('[data-fim]'); if (fichas) fichas.scrollLeft = 999;
+  const m = document.querySelector(`#ip${v.toUpperCase()} .mini`);
+  if (m) m.outerHTML = mini();
+}
+function avisoDoFone(el) { const v = el.closest('.ios')?.id.slice(2).toLowerCase(); return `iaviso-${v}`; }
+document.getElementById('fones').addEventListener('click', (ev) => {
+  const t = ev.target;
+  const mm = t.closest('[data-imenu]');
+  if (mm) { const f = achar(+mm.dataset.imenu), caixa = mm.closest('.ios').querySelector('[data-imenu-de]'); if (f && caixa) caixa.innerHTML = menuIosDe(f); return; }
+  if (t.closest('[data-ifechar]')) { t.closest('[data-imenu-de]').innerHTML = ''; return; }
+  const ac = t.closest('[data-iacao]');
+  if (ac) {
+    const menuEl = ac.closest('.imenu'), f = achar(+menuEl.dataset.iid), a = ac.dataset.iacao, caixa = ac.closest('[data-imenu-de]'), onde = avisoDoFone(ac);
+    if (!caixa || !f) return;
+    const fechar = () => { caixa.innerHTML = ''; };
+    if (a === 'gosto') { fechar(); alternarGosto(f, onde); }
+    else if (a.startsWith('feito:')) { fechar(); aviso(onde, `${ic('vis', 18)}<span>${a.slice(6)}</span>`); }
+    else if (a === 'baixar') { fechar(); f.noIp = 'baixar'; f.biphone = 0; tudo(); }
+    else if (a === 'tirar') { fechar(); f.noIp = 'nuvem'; tudo(); aviso(onde, `${ic('vis', 18)}<span>Download removed. It's still in your account.</span>`); }
+    else if (a === 'apagar') {
+      menuEl.innerHTML = `<div class="conf"><b>Delete from all devices?</b><p>"${esc(f.t)}" leaves your account, your playlists and Liked Songs, on this iPhone and on your PC. The file you imported it from stays where it is.</p><div class="bts"><span data-iacao="fechar">Cancel</span><span class="mal" data-iacao="apagarJa">Delete</span></div></div>`;
+    } else if (a === 'apagarJa') { fechar(); F = F.filter((x) => x.id !== f.id); tudo(); aviso(onde, `${ic('vis', 18)}<span>Deleted from all your devices</span>`); }
+    else fechar();
+    return;
+  }
+  const add = t.closest('[data-iadd]'); if (add) { const v = add.closest('#ipA') ? 'a' : 'b'; importarIos(v); return; }
+  const r = t.closest('[data-itentar]'); if (r) { const f = F.find((x) => x.id === +r.dataset.itentar); if (f) { f.est = 'espera'; tudo(); } return; }
+  const l = t.closest('[data-ios]'); if (l) tocarNo('iphone', +l.dataset.ios);
+});
+function importarIos(v) {
+  const ok = NOVAS_IOS.map(([t, a, al, d, cor]) => ({ nome: `${t}.m4a`, t, a, al, d, cor, mb: 7 }));
+  importar('iphone', [...ok, { nome: 'concert.wav', mb: 61 }, { nome: 'tickets.pdf', mb: 0.3 }]);
+  aviso(`iaviso-${v}`, `${ic('alerta', 18)}<span>3 added. 2 weren't: one is over 20 MB, one isn't audio.</span>`);
+}
+
+// ---- tudo junto: redesenha o que mudou de forma, e só mexe nos números do resto
+let formas = {};
+const forma = (p) => visiveis(p).map((f) => `${f.id}${estado(f, p)}${f.gosto ? 'g' : ''}`).join(',') + '|' + tocar[p] + '|' + pendentes(p).length + '|' + (p === 'pc' ? ecra : '') + '|' + NORMAIS.map((f) => (f.gosto ? 1 : 0)).join('');
+function tudo() {
+  if (formas.pc !== forma('pc')) { formas.pc = forma('pc'); desenharPc(); }
+  if (formas.ip !== forma('iphone')) { formas.ip = forma('iphone'); desenharIos('a'); desenharIos('b'); desenharIos('g'); }
+  for (const p of ['pc', 'iphone']) {
+    for (const f of visiveis(p)) {
+      const pct = pctDe(f, p), e = estado(f, p);
+      if (e !== 'enviar' && e !== 'baixar') continue;
+      const raiz = p === 'pc' ? rolo : document.getElementById('fones');
+      raiz.querySelectorAll(`[data-anel="${f.id}"]`).forEach((el) => el.style.setProperty('--f', pct));
+      raiz.querySelectorAll(`[data-pct="${f.id}"]`).forEach((el) => { el.textContent = el.hasAttribute('data-curto') ? `${pct}%` : `${e === 'enviar' ? 'Syncing' : 'Downloading'} ${pct}%`; });
+    }
+    const pend = pendentes(p), a = pend.find((f) => f.est === 'enviar'), pct = a ? a.pct : 100;
+    document.querySelectorAll(`[data-envio="${p}"]`).forEach((el) => el.classList.toggle('aberto', pend.length > 0));
+    document.querySelectorAll(`[data-envio-t="${p}"]`).forEach((el) => { if (pend.length) el.textContent = `Syncing ${songs(pend.length)}`; });
+    document.querySelectorAll(`[data-envio-q="${p}"]`).forEach((el) => { el.textContent = `${pct}%`; });
+    document.querySelectorAll(`[data-envio-b="${p}"]`).forEach((el) => { el.style.width = `${pct}%`; });
+    document.querySelectorAll(`[data-anel-envio="${p}"]`).forEach((el) => el.style.setProperty('--f', pct));
+  }
+}
+// cada aparelho manda uma de cada vez (o Telegram aceita cerca de 20 por minuto; aqui vai mais depressa)
+function passo() {
+  let mexeu = false;
+  for (const p of ['pc', 'iphone']) {
+    let a = F.find((f) => f.de === p && f.est === 'enviar');
+    if (!a) { a = [...F].reverse().find((f) => f.de === p && f.est === 'espera'); if (a) { a.est = 'enviar'; a.pct = 0; } }
+    if (a) { a.pct = Math.min(100, a.pct + 1); mexeu = true; if (a.pct >= 100) { a.est = 'ok'; a.quando = Date.now(); } }
+    const k = chaveDe(p);
+    for (const f of F) {
+      if (f.de === p || f[k] !== 'baixar') continue;
+      f['b' + p] = Math.min(100, f['b' + p] + 8); mexeu = true;
+      if (f['b' + p] >= 100) { f[k] = 'aqui'; if (f['tocarAo' + p]) { tocar[p] = f.id; f['tocarAo' + p] = false; } }
+    }
+  }
+  if (mexeu) tudo();
+}
+setInterval(passo, 300);
+
+const caber = () => { const p = document.getElementById('palco'), e = Math.min(1, p.clientWidth / 1200); janela.style.transform = `scale(${e})`; p.style.height = `${780 * e}px`; };
+addEventListener('resize', caber); caber(); tudo();
+</script>
+</body>
+</html>

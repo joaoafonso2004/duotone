@@ -755,6 +755,10 @@ export function injectDesktopDocumentStyles() {
                           width var(--dt-normal) var(--dt-curva),
                           height var(--dt-normal) var(--dt-curva); }
 
+    /* O "Your 2026" nas abas da Home (19/12): a palavra nas cores da story. */
+    [data-dt~="palavra-do-ano"]{ background-image: linear-gradient(90deg, #6fd3e6, #e98fd0);
+                                 -webkit-background-clip: text; background-clip: text; color: transparent !important; }
+
     /* Guardar: o coracao anima-se a si proprio (components/CoracaoAnimado.web.tsx). */
 
     /* A capa a dois tons (30/10, desktop/duotone.web.tsx): em repouso a imagem

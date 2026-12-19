@@ -144,7 +144,7 @@ caso('os Artists vivem na Library nos dois lados (8/12): o Discover no iPhone, e
   const rotas = ler('src/desktop/rotas.ts');
   assert.doesNotMatch(rotas, /\{ id: 'artists', label/, 'a lateral do PC já não tem Artists');
   assert.match(rotas, /\{ id: 'playlists', label: 'Library', icon: `\$\{ICONES\.playlists\}-outline` \}/);
-  assert.match(ler('src/desktop/FichasDaBiblioteca.web.tsx'), /FICHAS_DA_BIBLIOTECA\.map/, 'as mesmas fichas do iPhone');
+  assert.match(ler('src/desktop/FichasDaBiblioteca.web.tsx'), /<AbasComRisca abas=\{FICHAS_DA_BIBLIOTECA\}/, 'as mesmas secções do iPhone');
 });
 caso('o coração nos dois lados; "Songs" no separador do iPhone, "Liked Songs" na lateral do PC (N1/N2, 1/11; o separador a 28/11)', () => {
   const barra = ler('src/navigation/BarraDeSeparadores.tsx');
