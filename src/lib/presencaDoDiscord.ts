@@ -78,6 +78,14 @@ function texto(valor: string | null | undefined): string {
 }
 
 /**
+ * Quanto tempo o cartão fica no perfil com a música em pausa (19/12). Até aqui ficava
+ * para sempre: o Discord conta o tempo desde que o cartão apareceu, e um amigo aparecia
+ * "a ouvir" há uma hora uma música que já não tocava (o João, com o perfil do zyn). Um
+ * minuto aguenta uma pausa curta e a troca de faixa sem o cartão piscar.
+ */
+export const PAUSA_ATE_SAIR_MS = 60_000;
+
+/**
  * A presença desta faixa, ou `null` se não houver nada para mostrar.
  *
  * `null` é uma resposta a sério: quem chama tem de LIMPAR a presença, e não
@@ -93,6 +101,11 @@ export function presencaDaFaixa(
     duracaoMs: number | null;
     /** Epoch ms. Entra por fora para o teste não depender do relógio. */
     agora: number;
+    /**
+     * Desde quando está parada (epoch ms; 0 = nunca tocou nesta sessão, como a última
+     * música carregada ao abrir a app). Passado `PAUSA_ATE_SAIR_MS`, não há presença.
+     */
+    pausadaDesde?: number | null;
   },
   titulo: (t: Track) => string,
   artista: (t: Track) => string,
@@ -102,6 +115,7 @@ export function presencaDaFaixa(
   } | null,
 ): ActividadeDoDiscord | null {
   if (!faixa) return null;
+  if (!estado.aTocar && estado.pausadaDesde != null && estado.agora - estado.pausadaDesde >= PAUSA_ATE_SAIR_MS) return null;
 
   const nome = texto(titulo(faixa));
   // Sem título não há presença: o `details` é o único campo obrigatório, e

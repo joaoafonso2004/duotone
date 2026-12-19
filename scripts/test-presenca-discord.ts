@@ -1,7 +1,7 @@
 // A presenca do Discord, em Node puro.
 import assert from 'node:assert/strict';
 import {
-  LOGO_DA_DUOTONE, presencaDaFaixa, presencaMudou, segredoDiscordDaSessao, sessaoDoSegredoDiscord,
+  LOGO_DA_DUOTONE, PAUSA_ATE_SAIR_MS, presencaDaFaixa, presencaMudou, segredoDiscordDaSessao, sessaoDoSegredoDiscord,
 } from '../src/lib/presencaDoDiscord.ts';
 import { createRequire } from 'node:module';
 
@@ -158,6 +158,26 @@ verificar('passar a pausa justifica reenviar, para a barra desaparecer', () => {
   const a = presencaDaFaixa(f(), aTocar, titulo, artista);
   const b = presencaDaFaixa(f(), { ...aTocar, aTocar: false }, titulo, artista);
   assert.equal(presencaMudou(a, b), true);
+});
+
+// 19/12, o João: o perfil do zyn dizia "a ouvir" ha uma hora uma musica que ja nao tocava.
+verificar('em pausa o cartao fica um minuto e depois sai; a musica carregada sem tocar nao aparece', () => {
+  const pausa = (ha: number) => presencaDaFaixa(f(), { ...aTocar, aTocar: false, pausadaDesde: aTocar.agora - ha }, titulo, artista);
+  assert.ok(pausa(5_000), 'uma pausa curta (ou a troca de faixa) nao tira o cartao');
+  assert.equal(pausa(PAUSA_ATE_SAIR_MS), null);
+  assert.equal(pausa(3_600_000), null);
+  assert.equal(presencaDaFaixa(f(), { ...aTocar, aTocar: false, pausadaDesde: 0 }, titulo, artista), null);
+  // A tocar, a pausa de antes nao conta.
+  assert.ok(presencaDaFaixa(f(), { ...aTocar, pausadaDesde: 0 }, titulo, artista)?.timestamps);
+  assert.equal(PAUSA_ATE_SAIR_MS, 60_000);
+});
+
+verificar('o hook volta a publicar no prazo da pausa, e comeca parado se nada toca', () => {
+  const hook = require('node:fs').readFileSync('src/hooks/usePresencaDoDiscord.ts', 'utf8').replace(/\r\n/g, '\n');
+  assert.match(hook, /let pausadaDesde: number \| null = usePlayer\.getState\(\)\.isPlaying \? null : 0;/);
+  assert.match(hook, /if \(falta > 0\) prazo = setTimeout\(publicar, falta \+ 50\);/);
+  assert.match(hook, /agora: Date\.now\(\),\n\s+pausadaDesde,/);
+  assert.match(hook, /if \(prazo\) clearTimeout\(prazo\);\n\s+pararPlayer\(\);/);
 });
 
 verificar('parar a musica justifica limpar', () => {

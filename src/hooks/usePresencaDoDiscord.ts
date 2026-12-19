@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import {
-  presencaDaFaixa, presencaMudou, type ActividadeDoDiscord,
+  PAUSA_ATE_SAIR_MS, presencaDaFaixa, presencaMudou, type ActividadeDoDiscord,
 } from '../lib/presencaDoDiscord';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { usePlayer } from '../state/player';
@@ -57,8 +57,20 @@ export function usePresencaDoDiscord(ligado: boolean, appId: string): void {
       return;
     }
 
+    // Em pausa, o cartão sai ao fim de um minuto (`PAUSA_ATE_SAIR_MS`): ninguém mexe na
+    // store durante uma pausa, por isso um relógio volta a publicar no prazo. Ao ligar sem
+    // nada a tocar (a última música carregada ao abrir a app) conta como parada há muito.
+    let pausadaDesde: number | null = usePlayer.getState().isPlaying ? null : 0;
+    let prazo: ReturnType<typeof setTimeout> | null = null;
     const publicar = () => {
       const p = usePlayer.getState();
+      if (p.isPlaying) pausadaDesde = null;
+      else if (pausadaDesde === null) pausadaDesde = Date.now();
+      if (prazo) { clearTimeout(prazo); prazo = null; }
+      if (pausadaDesde) {
+        const falta = pausadaDesde + PAUSA_ATE_SAIR_MS - Date.now();
+        if (falta > 0) prazo = setTimeout(publicar, falta + 50);
+      }
       const juntos = useOuvirJuntos.getState();
       // O Jam (o "Juntar-se" do Discord) só onde a casca o recebe: a do Tauri não
       // tem o Join (8/12), e aí a presença é sempre "A ouvir".
@@ -73,6 +85,7 @@ export function usePresencaDoDiscord(ligado: boolean, appId: string): void {
           posicaoMs: p.positionMs,
           duracaoMs: p.durationMs || null,
           agora: Date.now(),
+          pausadaDesde,
         },
         tituloDaFaixa,
         displayArtist,
@@ -93,6 +106,7 @@ export function usePresencaDoDiscord(ligado: boolean, appId: string): void {
     const pararPlayer = usePlayer.subscribe(publicar);
     const pararJam = useOuvirJuntos.subscribe(publicar);
     return () => {
+      if (prazo) clearTimeout(prazo);
       pararPlayer();
       pararJam();
       // Ao sair, limpa. Fechar a app com a presença de pé deixava-a lá até o
