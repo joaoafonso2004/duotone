@@ -78,6 +78,9 @@ function Conteudo({ track, ativo, onClose }: { track: Track; ativo: boolean; onC
   const medida = useMemo(() => andamentoDaFaixa(ritmoGuardado(track.sourceId)), [track.sourceId, versaoDosRitmosLidos]);
 
   const temArtista = !!d.chave;
+  // Sem foto do artista (nem do catálogo nem do canal dele), a capa desta música,
+  // como no PC (19/12, o João: "No about a song, não aparece imagem do artista").
+  const fotoDoArtista = d.foto ?? track.artworkUrl ?? null;
   /** Fecha a folha (e o leitor, se estava aberto) e abre a página do artista. */
   const irAoArtista = (nome: string) => {
     hapticSelection();
@@ -155,7 +158,7 @@ function Conteudo({ track, ativo, onClose }: { track: Track; ativo: boolean; onC
           <View style={styles.artistaLinha}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Go to artist, ${d.nome}`} onPress={() => irAoArtista(d.nome)}
               style={({ pressed }) => [styles.artistaToque, pressed && { opacity: 0.6 }]}>
-              {d.foto ? <Image source={{ uri: d.foto }} style={styles.foto} contentFit="cover" />
+              {fotoDoArtista ? <Image source={{ uri: fotoDoArtista }} style={styles.foto} contentFit="cover" />
                 : <View style={[styles.foto, styles.fotoVazia]}><Ionicons name="person" size={22} color={colors.textTertiary} /></View>}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={styles.nome}>{d.nome}</Text>

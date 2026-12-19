@@ -75,6 +75,8 @@ declare global {
       lerRefraoDoYouTube?: (pedido: { videoId: string; clientVersion: string }) => Promise<any>;
       /** A página de um artista no YouTube Music, para os álbuns (lib/albunsDoArtista.ts, 28/9). */
       lerArtistaDoYtMusic?: (pedido: { browseId?: string; continuation?: string; clientVersion: string }) => Promise<any>;
+      /** O cabeçalho e os metadados de um canal do YouTube, para a foto dele (19/12, `api/avatarDoCanal.ts`). Só no Tauri. */
+      lerCanalDoYouTube?: (pedido: { browseId: string; clientVersion: string }) => Promise<any>;
       /** O Mix de um artista (`RDEM...`), pelo `next` do YouTube Music (29/9). */
       lerRadioDoYtMusic?: (pedido: { playlistId: string; videoId: string; params: string | null; clientVersion: string }) => Promise<any>;
       /** A letra de um vídeo no YouTube Music (10/10, lib/letrasDoYtMusic.ts). */

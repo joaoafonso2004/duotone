@@ -24,6 +24,7 @@ import { addSearchHistoryEntry, clearSearchHistory, getOrdemDasGostadas, getOrde
 import { comAnoDoCatalogo, detalheDaLinha, infoDaPesquisa, infoDe, modosComDados, ordenarMusicasDoArtista } from '../../lib/ordemDoArtista';
 import { discografia, legendaDoDisco, metaDoArtista, musicasDoArtista } from '../../lib/musicasDoArtista';
 import { useCorDoAmbiente } from '../../hooks/useCorDoAmbiente';
+import { useAvatarDoCanal } from '../../hooks/useAvatarDoCanal';
 import { degradeDaCorDaCapa } from '../../lib/profileImageCrop';
 import { useFotoDoArtista, useVizinhancaDoArtista } from '../../hooks/useVizinhancaDoArtista';
 import { chaveDaIdentidade, useFotoDaIdentidade, useIdentidadeDoArtista } from '../../hooks/useIdentidadeDoArtista';
@@ -1201,7 +1202,13 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
   // primeira música dele -- fora e dentro, a mesma imagem.
   // Com o catálogo sem foto dele (15/12, o Isak), a do canal escolhido pelas músicas
   // dele vem antes da capa: é a cara do artista certo, e uma capa não é uma foto.
-  const fotoProvadaDoCanal = foto === null && pagina?.provada ? pagina.foto : null;
+  // Desde 19/12 (o João: "usa a foto do canal oficial do YouTube"), a foto do canal
+  // oficial primeiro (um pedido pela casca, `yt_canal`, guardado 30 dias), e sem ela
+  // a imagem do canal no YouTube Music. Só aqui, no herói, um `<img>` sem Referer
+  // (`CapaSemReferer`): o PC não a guarda como a foto dele (15/12). À espera dela,
+  // fica a capa, e o herói muda uma vez só.
+  const avatar = useAvatarDoCanal(foto === null && pagina?.provada ? pagina.canal : null);
+  const fotoProvadaDoCanal = foto === null && pagina?.provada && avatar !== undefined ? avatar ?? pagina.foto : null;
   const fotoDoHeroi = foto ?? fotoProvadaDoCanal ?? tracks[0]?.artworkUrl ?? fotoDoCanal ?? outrasPeloNome[0]?.artworkUrl
     ?? (pelaMusica ? musica?.artworkUrl : null) ?? null;
   // A cor da foto por trás do cabeçalho (como no iPhone). Só a do catálogo: a

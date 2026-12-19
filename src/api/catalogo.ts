@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cacheGet, cacheSet, DIA_MS } from './cache';
 import { artistasDaFaixa, chaveDeArtista, tituloNoLeitor, type FaixaParaAprender } from '../lib/artistName';
 import { cederParaInterface, medirTrabalho } from '../lib/trabalhoLocal';
+import { eFotoDeCanal } from '../lib/avatarDoCanal';
 import { escolher, type Candidato, type FaixaLocal } from '../lib/catalogoDaFaixa';
 import {
   candidatoInequivoco, candidatosPlausiveis, candidatosProvados, chaveDeCatalogo,
@@ -667,6 +668,8 @@ type FotoConhecida = FotoDecidida & {
   em: number;
   /** O artista é o maior com este nome no catálogo (o Poster precisa disto). */
   semRival?: boolean;
+  /** A foto do canal oficial (19/12, `lembrarFotoDoCanal`): a imagem do YouTube Music já não a troca. */
+  avatar?: boolean;
 };
 const conhecidas = new Map<string, FotoConhecida>();
 let fotosLidas: Promise<void> | null = null;
@@ -686,7 +689,7 @@ function lerFotosDoDisco(): Promise<void> {
 }
 const aindaVale = (f: FotoConhecida | undefined): f is FotoConhecida =>
   !!f && Date.now() - f.em < (f.url ? VALIDADE_DA_FOTO : VALIDADE_SEM_FOTO);
-function lembrarFoto(chave: string, f: FotoDecidida & { semRival?: boolean }, em = Date.now()) {
+function lembrarFoto(chave: string, f: FotoDecidida & { semRival?: boolean; avatar?: boolean }, em = Date.now()) {
   conhecidas.set(chave, { ...f, em });
   // Uma escrita por rajada (uma grelha pede várias de seguida), e não uma por foto.
   clearTimeout(gravarFotos);
@@ -824,18 +827,27 @@ export function fotoDoArtista(nome: string): Promise<string | null> {
 }
 
 /**
- * A foto do canal dele no YouTube Music quando o catálogo não tem nenhuma (15/12,
- * o João: o Isak ficava com a capa de uma música). O catálogo provou quem é e que
- * esse não tem foto (a silhueta); o canal foi escolhido pelas mesmas músicas, por
- * isso a cara é a dele. Fica no lugar do "sem foto", para a grelha e a Home
+ * A foto do canal dele quando o catálogo não tem nenhuma (15/12, o João: o Isak
+ * ficava com a capa de uma música). O catálogo provou quem é e que esse não tem
+ * foto (a silhueta); o canal foi escolhido pelas mesmas músicas, por isso a cara
+ * é a dele. Fica no lugar do "sem foto", para a grelha, a Home e o About
  * mostrarem a mesma da página. Só o iPhone a guarda: no PC estas imagens só se
  * pedem sem Referer (`CapaSemReferer`) e não se leem num canvas.
+ *
+ * Desde 19/12 há duas: a foto do canal oficial (`avatar`, `api/avatarDoCanal.ts`),
+ * e sem ela a imagem do canal no YouTube Music (a do Isak é a capa do "HOE HOE
+ * HOE"). A foto troca a imagem guardada; a imagem nunca troca a foto. Nenhuma
+ * troca uma foto do catálogo nem uma ausência fraca.
  */
-export function lembrarFotoDoCanal(nome: string, url: string): void {
+export function lembrarFotoDoCanal(nome: string, url: string, avatar = false): void {
   const chave = chaveDeCatalogo(nome ?? '');
   const f = conhecidas.get(chave);
-  if (!chave || !/^https:\/\//.test(url) || !aindaVale(f) || f.url !== null || !f.forte) return;
-  lembrarFoto(chave, { url, forte: true });
+  if (!chave || !/^https:\/\//.test(url) || !aindaVale(f) || !f.forte) return;
+  const doCanal = f.url !== null && eFotoDeCanal(f.url);
+  if (f.url !== null && !doCanal) return;
+  if (doCanal && f.avatar && !avatar) return;
+  if (f.url === url && !!f.avatar === avatar) return;
+  lembrarFoto(chave, { url, forte: true, ...(avatar ? { avatar: true } : {}) });
   fotos.delete(chave);
 }
 

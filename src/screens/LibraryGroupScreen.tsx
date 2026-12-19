@@ -31,6 +31,8 @@ import { SkeletonDeFaixas, SkeletonDePrateleira } from '../components/Skeleton';
 import { PillButton } from '../components/PillButton';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
+import { useAvatarDoCanal } from '../hooks/useAvatarDoCanal';
+import { eFotoDeCanal } from '../lib/avatarDoCanal';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
 import { TrackRow } from '../components/TrackRow';
@@ -311,10 +313,20 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // O catálogo provou quem é e que não tem foto (15/12, o Isak com a capa de uma
   // música): a do canal escolhido pelas músicas dele passa à frente da capa, e
   // fica guardada como a foto dele, para a grelha abrir já com ela.
-  const fotoDoCanal = foto === null && pagina?.provada ? pagina.foto : null;
+  // A ordem desde 19/12 (o João: "usa a foto do canal oficial do YouTube"): a do
+  // catálogo; a foto do canal oficial (o canal que as músicas provaram, um pedido
+  // a mais, guardado 30 dias); a imagem do canal no YouTube Music (a do Isak é a
+  // capa do "HOE HOE HOE"); e só depois uma capa. A guardada de um canal (a
+  // imagem de 15/12, ou a foto) não é do catálogo: a foto pode tomar-lhe o lugar.
+  const fotoDoCatalogo = foto && !eFotoDeCanal(foto) ? foto : null;
+  const semFotoNoCatalogo = foto === null || (!!foto && !fotoDoCatalogo);
+  const canalProvado = semFotoNoCatalogo && pagina?.provada ? pagina.canal : null;
+  const avatar = useAvatarDoCanal(canalProvado);
+  // À espera da foto, nada troca (fica a capa, ou a guardada): o topo muda uma vez só.
+  const fotoDoCanal = semFotoNoCatalogo && pagina?.provada && avatar !== undefined ? avatar ?? pagina.foto : null;
   // A de um homónimo não: ficava como a foto do da biblioteca (15/12).
-  useEffect(() => { if (fotoDoCanal && !pelaMusica) lembrarFotoDoCanal(name, fotoDoCanal); }, [name, fotoDoCanal, pelaMusica]);
-  const capaDoArtista = foto ?? fotoDoCanal ?? capaDeEntrada ?? (foto === null ? pagina?.foto ?? null : null);
+  useEffect(() => { if (fotoDoCanal && !pelaMusica) lembrarFotoDoCanal(name, fotoDoCanal, fotoDoCanal === avatar); }, [name, fotoDoCanal, avatar, pelaMusica]);
+  const capaDoArtista = fotoDoCatalogo ?? fotoDoCanal ?? foto ?? capaDeEntrada ?? (foto === null ? pagina?.foto ?? null : null);
   // A cor do artista também na barra de cima, opaca (29/11): a mesma do fundo da página.
   const corDoArtista = useCorDoAmbiente(type === 'artist' ? capaDoArtista : null);
   // Os fãs e os parecidos (o catálogo, com as tuas como prova de quem ele é), e

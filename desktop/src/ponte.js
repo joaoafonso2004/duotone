@@ -92,6 +92,7 @@
     lerMixDoYouTube: (pedido) => pedir('yt_mix', { pedido }),
     lerRefraoDoYouTube: (pedido) => pedir('yt_refrao', { pedido }),
     lerArtistaDoYtMusic: (pedido) => pedir('ytmusic_artista', { pedido }),
+    lerCanalDoYouTube: (pedido) => pedir('yt_canal', { pedido }),
     lerRadioDoYtMusic: (pedido) => pedir('ytmusic_radio', { pedido }),
     lerLetraDoYtMusic: (pedido) => pedir('ytmusic_letra', { pedido }),
     pedirAoCatalogo: (caminho) => pedir('catalogo_pedir', { caminho }),

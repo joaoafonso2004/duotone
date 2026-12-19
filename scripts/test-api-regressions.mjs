@@ -353,6 +353,20 @@ assert.equal(pedidos, 2, 'O resultado negativo vem da cache');
   cat.lembrarFotoDoCanal('Ghost', doCanal);
   assert.equal(cat.fotoJaConhecida('Ghost'), null, 'nem uma ausência sem provas (podia ser outro Ghost)');
 
+  // 19/12 (o João: "usa a foto do canal oficial do YouTube"): a foto do canal oficial
+  // toma o lugar da imagem do YouTube Music guardada (a do Isak era a capa do "HOE HOE
+  // HOE"); a imagem nunca toma o lugar da foto; nenhuma toma o da do catálogo.
+  const avatar = 'https://yt3.googleusercontent.com/foto-do-release=s900-c-k-c0x00ffffff-no-rj';
+  cat.lembrarFotoDoCanal('Release', avatar, true);
+  assert.equal(cat.fotoJaConhecida('Release'), avatar, 'a foto do canal oficial passa à frente da imagem do canal');
+  assert.equal(await cat.fotoDoArtista('Release'), avatar, 'e é a que a grelha, a Home e o About pedem');
+  cat.lembrarFotoDoCanal('Release', doCanal);
+  assert.equal(cat.fotoJaConhecida('Release'), avatar, 'a imagem do YouTube Music não volta para o lugar da foto');
+  cat.lembrarFotoDoCanal('KoRn', avatar, true);
+  assert.equal(cat.fotoJaConhecida('KoRn'), P('banda'), 'nem a foto do canal troca a do catálogo');
+  cat.lembrarFotoDoCanal('Ghost', avatar, true);
+  assert.equal(cat.fotoJaConhecida('Ghost'), null, 'nem entra numa ausência sem provas');
+
   // O Poster procura a cara pelo nome noutro sítio: só com quem é o maior com o nome.
   assert.equal(await cat.nomeSemConfusao('KoRn'), true, 'a KoЯn é a maior com este nome');
   assert.equal(await cat.nomeSemConfusao('Eve'), false, 'a Eve japonesa não: pelo nome viria a rapper');

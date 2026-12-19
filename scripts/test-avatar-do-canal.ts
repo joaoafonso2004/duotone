@@ -1,0 +1,95 @@
+// A foto do canal oficial de um artista sem foto no catálogo (19/12, o João: "usa
+// a foto do canal oficial do YouTube"). O Isak: sem foto no catálogo, e a imagem
+// do canal dele no YouTube Music era a capa do "HOE HOE HOE".
+//
+// As respostas são as formas conhecidas do `browse` de um canal (cliente WEB),
+// escritas à mão: nada se pediu ao YouTube a partir daqui.
+//
+// A ordem do que fica guardado (a do catálogo, a foto, a imagem do canal) testa-se
+// no módulo real, em test-api-regressions.mjs. Aqui: a leitura da foto, a ordem
+// nas duas páginas e no About, o pedido (um por canal, guardado) e a ponte do PC.
+//
+// Lê código como texto: normaliza os finais de linha (o CI do Windows faz
+// checkout com CRLF).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { avatarNaResposta, eFotoDeCanal } from '../src/lib/avatarDoCanal.ts';
+
+const ler = (f: string) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+
+// --- A leitura da foto ---
+const YT3 = 'https://yt3.googleusercontent.com/AbCdEf_isak';
+const novo = { header: { pageHeaderRenderer: { content: { pageHeaderViewModel: { image: { decoratedAvatarViewModel: { avatar: { avatarViewModel: { image: { sources: [
+  { url: `${YT3}=s72-c-k-c0x00ffffff-no-rj`, width: 72, height: 72 },
+  { url: `${YT3}=s160-c-k-c0x00ffffff-no-rj`, width: 160, height: 160 },
+] } } } } } } } } } };
+assert.equal(avatarNaResposta(novo), `${YT3}=s900-c-k-c0x00ffffff-no-rj`, 'o cabeçalho novo: a maior, pedida a 900');
+const antigo = { header: { c4TabbedHeaderRenderer: { avatar: { thumbnails: [
+  { url: '//yt3.ggpht.com/isak-antigo=s48-c-k-c0x00ffffff-no-rj', width: 48 },
+  { url: '//yt3.ggpht.com/isak-antigo=s176-c-k-c0x00ffffff-no-rj', width: 176 },
+] } } } };
+assert.equal(avatarNaResposta(antigo), 'https://yt3.ggpht.com/isak-antigo=s900-c-k-c0x00ffffff-no-rj', 'o cabeçalho antigo, com o esquema');
+const metadados = { metadata: { channelMetadataRenderer: { avatar: { thumbnails: [{ url: `${YT3}=s900-c-k-c0x00ffffff-no-rj`, width: 900 }] } } }, ...antigo };
+assert.equal(avatarNaResposta(metadados), `${YT3}=s900-c-k-c0x00ffffff-no-rj`, 'os metadados primeiro');
+assert.equal(avatarNaResposta({ metadata: { channelMetadataRenderer: { avatar: { thumbnails: [{ url: 'https://evil.example.com/x.jpg', width: 900 }] } } } }), null,
+  'só imagens dos canais');
+assert.equal(avatarNaResposta({ metadata: { channelMetadataRenderer: { avatar: { thumbnails: [{ url: 'https://yt3.ggpht.com/a/default-user=s900-c-k', width: 900 }] } } } }), null,
+  'a silhueta do YouTube não é a cara de ninguém');
+assert.equal(avatarNaResposta({ metadata: { channelMetadataRenderer: { avatar: { thumbnails: [{ url: 'javascript:alert(1)', width: 900 }] } } } }), null);
+assert.equal(avatarNaResposta({}), null);
+assert.equal(avatarNaResposta(null), null);
+
+assert.equal(eFotoDeCanal(`${YT3}=s900`), true);
+assert.equal(eFotoDeCanal('https://lh3.googleusercontent.com/hoe-hoe-hoe=w600-h600-p'), true, 'a imagem do YouTube Music também é de um canal');
+assert.equal(eFotoDeCanal('https://cdn-images.dzcdn.net/images/artist/x/1000x1000-000000-80-0-0.jpg'), false, 'a do catálogo não');
+assert.equal(eFotoDeCanal(null), false);
+
+// --- O pedido: um por canal, guardado no aparelho, nunca com o YouTube a recusar ---
+const api = ler('src/api/avatarDoCanal.ts');
+assert.match(api, /const VALIDADE = 30 \* DIA_MS;/, 'guardada 30 dias');
+assert.match(api, /const VALIDADE_SEM_FOTO = 7 \* DIA_MS;/, 'e "não tem" 7');
+assert.match(api, /AsyncStorage\.getItem\(CHAVE\)/, 'no aparelho, e não no yt_cache do Supabase');
+assert.doesNotMatch(api, /from '[^']*(supabase|\/cache)'/, 'nem importa o Supabase ou a cache que vai lá');
+assert.match(api, /if \(emRecuo\(\)\) return null;/, 'com o YouTube a recusar, não se pede');
+assert.match(api, /contarPedido\('canal', /, 'e conta nos pedidos ao YouTube');
+assert.match(api, /const jaVai = aPedir\.get\(canal\);\n {2}if \(jaVai\) return jaVai;/, 'os pedidos do mesmo canal juntam-se');
+assert.match(api, /const FORMA_DO_CANAL = \/\^UC\[A-Za-z0-9_-\]\{22\}\$\/;/, 'só um canal (UC + 22)');
+assert.match(ler('src/lib/pedidosAoYouTube.ts'), /'refrao', 'canal', 'outro'\]/, 'o tipo novo no relatório');
+
+// --- A ordem na página do iPhone ---
+const iphone = ler('src/screens/LibraryGroupScreen.tsx');
+assert.match(iphone, /const fotoDoCatalogo = foto && !eFotoDeCanal\(foto\) \? foto : null;/);
+assert.match(iphone, /const canalProvado = semFotoNoCatalogo && pagina\?\.provada \? pagina\.canal : null;/,
+  'o canal é o que as músicas provaram, nunca um escolhido só pelo nome');
+assert.match(iphone, /const avatar = useAvatarDoCanal\(canalProvado\);/);
+assert.match(iphone, /const fotoDoCanal = semFotoNoCatalogo && pagina\?\.provada && avatar !== undefined \? avatar \?\? pagina\.foto : null;/,
+  'a foto do canal oficial; sem ela, a imagem do canal; à espera dela, nada troca');
+assert.match(iphone, /const capaDoArtista = fotoDoCatalogo \?\? fotoDoCanal \?\? foto \?\? capaDeEntrada/,
+  'o catálogo, o canal, a guardada, e só por fim uma capa');
+assert.match(iphone, /if \(fotoDoCanal && !pelaMusica\) lembrarFotoDoCanal\(name, fotoDoCanal, fotoDoCanal === avatar\)/,
+  'fica como a foto dele (a grelha e o About), e a de um homónimo não');
+
+// --- O About do iPhone: sem foto, a capa da música (como no PC) ---
+const folha = ler('src/components/FolhaSobreAMusica.tsx');
+assert.match(folha, /const fotoDoArtista = d\.foto \?\? track\.artworkUrl \?\? null;/);
+assert.match(folha, /\{fotoDoArtista \? <Image source=\{\{ uri: fotoDoArtista \}\}/, 'a silhueta só sem capa nenhuma');
+assert.match(ler('src/desktop/SobreAMusica.web.tsx'), /const imagem = d\.foto \?\? track\.artworkUrl \?\? null;/, 'a mesma regra do PC');
+
+// --- A página do PC: só o herói, sem Referer, e nada guardado ---
+const pc = ler('src/desktop/paginas/BibliotecaPages.web.tsx');
+assert.match(pc, /const avatar = useAvatarDoCanal\(foto === null && pagina\?\.provada \? pagina\.canal : null\);/);
+assert.match(pc, /const fotoProvadaDoCanal = foto === null && pagina\?\.provada && avatar !== undefined \? avatar \?\? pagina\.foto : null;/);
+assert.match(pc, /const fotoDoHeroi = foto \?\? fotoProvadaDoCanal \?\? tracks\[0\]\?\.artworkUrl/);
+assert.match(pc, /<img src=\{fotoDoHeroi\} alt="" referrerPolicy="no-referrer"/, 'o herói pede-a sem Referer (as do yt3 dão 429 com ele)');
+assert.doesNotMatch(pc, /lembrarFotoDoCanal/, 'o PC não a guarda: as outras imagens do PC levam Referer e a cor lê-se num canvas');
+
+// --- A ponte do PC: o comando aceita só um canal e devolve só o cabeçalho ---
+const rede = ler('desktop/src/rede.rs');
+const comando = rede.slice(rede.indexOf('pub async fn yt_canal'), rede.indexOf('/// `catalogo:pedir`'));
+assert.match(comando, /if !CANAL\.is_match\(&canal\) \{/, 'só um canal');
+assert.match(comando, /"https:\/\/www\.youtube\.com\/youtubei\/v1\/browse\?prettyPrint=false"/);
+assert.match(comando, /Ok\(json!\(\{ "metadata": j\.get\("metadata"\)[^\n]*"header": j\.get\("header"\)/, 'só o cabeçalho e os metadados');
+assert.match(ler('desktop/src/ponte.js'), /lerCanalDoYouTube: \(pedido\) => pedir\('yt_canal', \{ pedido \}\),/);
+assert.match(api, /if \(!ponte\.lerCanalDoYouTube\) return null;/, 'uma casca sem o comando não pede pela janela (o CORS recusava)');
+
+console.log('A foto do canal oficial: lida do cabeçalho, um pedido por canal guardado 30 dias, antes da imagem do canal e da capa, e no PC só no herói.');

@@ -241,6 +241,23 @@ pub async fn yt_refrao(janela: WebviewWindow, pedido: Value) -> Result<Value, St
     json_ou_erro(r, "YouTube").await
 }
 
+/// `yt:canal`: o `browse` de um canal (`UC` + 22), para a foto dele (19/12,
+/// `src/api/avatarDoCanal.ts`). Só o cabeçalho e os metadados voltam à página:
+/// a resposta inteira tem a página do canal toda.
+#[tauri::command]
+pub async fn yt_canal(janela: WebviewWindow, pedido: Value) -> Result<Value, String> {
+    da_janela_principal(&janela)?;
+    let canal = texto(&pedido, "browseId");
+    if !CANAL.is_match(&canal) {
+        return Err("Canal invalido.".into());
+    }
+    let v = versao(&pedido, "clientVersion", VERSAO_WEB);
+    let corpo = json!({ "context": { "client": { "clientName": "WEB", "clientVersion": v, "hl": "en", "gl": "US" } }, "browseId": canal });
+    let r = post_json("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false", &[("X-YouTube-Client-Name", "1"), ("X-YouTube-Client-Version", &v)], corpo, Some(15)).await?;
+    let j = json_ou_erro(r, "YouTube").await?;
+    Ok(json!({ "metadata": j.get("metadata").cloned().unwrap_or(Value::Null), "header": j.get("header").cloned().unwrap_or(Value::Null) }))
+}
+
 /// `catalogo:pedir`: só os caminhos que o `src/api/catalogo.ts` usa; `null` num HTTP mau.
 #[tauri::command]
 pub async fn catalogo_pedir(janela: WebviewWindow, caminho: String) -> Result<Value, String> {

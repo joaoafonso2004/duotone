@@ -185,13 +185,15 @@ const iphone = ler_('src/screens/LibraryGroupScreen.tsx');
 assert.match(pc, /const fotoDoCanal = foto \? null : pagina\?\.foto \?\? null;/);
 // No iPhone a do canal só entra se o catálogo disser que não tem foto (23/10):
 // a imagem do topo muda no máximo uma vez (test-play-aba-artista.cjs).
-assert.match(iphone, /const capaDoArtista = foto \?\? fotoDoCanal \?\? capaDeEntrada \?\? \(foto === null \? pagina\?\.foto \?\? null : null\);/);
+// 19/12: a do catálogo é só a que não vem de um canal (a guardada do canal pode dar lugar à foto dele).
+assert.match(iphone, /const capaDoArtista = fotoDoCatalogo \?\? fotoDoCanal \?\? foto \?\? capaDeEntrada \?\? \(foto === null \? pagina\?\.foto \?\? null : null\);/);
 // 15/12 (o Isak com a capa de uma música): com o catálogo sem foto dele, a do canal
 // escolhido pelas músicas dele passa à frente da capa, nas duas plataformas.
-assert.match(iphone, /const fotoDoCanal = foto === null && pagina\?\.provada \? pagina\.foto : null;/);
-assert.match(iphone, /lembrarFotoDoCanal\(name, fotoDoCanal\)/, 'iPhone: e fica como a foto dele, para a grelha');
+// 19/12 (test-avatar-do-canal.ts): a foto do canal oficial primeiro, e sem ela a imagem do canal.
+assert.match(iphone, /const fotoDoCanal = semFotoNoCatalogo && pagina\?\.provada && avatar !== undefined \? avatar \?\? pagina\.foto : null;/);
+assert.match(iphone, /lembrarFotoDoCanal\(name, fotoDoCanal, fotoDoCanal === avatar\)/, 'iPhone: e fica como a foto dele, para a grelha');
 assert.match(pc, /const fotoDoHeroi = foto \?\? fotoProvadaDoCanal \?\? tracks\[0\]\?\.artworkUrl/);
-assert.match(pc, /const fotoProvadaDoCanal = foto === null && pagina\?\.provada \? pagina\.foto : null;/);
+assert.match(pc, /const fotoProvadaDoCanal = foto === null && pagina\?\.provada && avatar !== undefined \? avatar \?\? pagina\.foto : null;/);
 // Uma página só (20/10, variante A): o Play toca as músicas da página toda.
 assert.match(pc, /const faixasDaAba = musicas;/, 'PC: o Play toca a página toda');
 assert.match(iphone, /const faixasDaAba = musicas;/, 'iPhone: o Play toca a página toda');

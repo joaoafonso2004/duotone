@@ -44,7 +44,9 @@ const SO_DO_TAURI = new Set(['pedirAoInnerTube', 'aquecerLigacoes', 'sondarAudio
   // A partilha da Lyra (3/12): chegou depois de o Electron deixar de sair.
   'lerPartilhaDaLyra',
   // Os podcasts (9/12, desktop/src/podcasts.rs): só no Tauri.
-  'pesquisarPodcasts', 'lerFeedDoPodcast', 'registarEpisodio']);
+  'pesquisarPodcasts', 'lerFeedDoPodcast', 'registarEpisodio',
+  // A foto do canal oficial de um artista (19/12, desktop/src/rede.rs `yt_canal`): só no Tauri.
+  'lerCanalDoYouTube']);
 assert.match(ponte, /canalDasAtualizacoes: '__CANAL_DAS_ATUALIZACOES__',/);
 assert.match(ler('desktop/src/ponte.rs'), /\.replace\("__CANAL_DAS_ATUALIZACOES__", crate::canal::ATUALIZACAO_ENTRADA\)/, 'a casca põe o canal da identidade');
 for (const chave of doTauri) assert.ok(doElectron.has(chave) || SO_DO_TAURI.has(chave), `"${chave}" não existe no preload do Electron (erro de nome?)`);

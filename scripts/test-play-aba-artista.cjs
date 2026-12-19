@@ -70,6 +70,9 @@ const mocks = {
   },
   // A cor do artista também na barra de cima, opaca (29/11).
   '../hooks/useCorDoAmbiente': { useCorDoAmbiente: () => null },
+  // A foto do canal oficial (19/12): aqui o catálogo tem a dele, e não se pede.
+  '../hooks/useAvatarDoCanal': { useAvatarDoCanal: () => null },
+  '../lib/avatarDoCanal': { eFotoDeCanal: (url) => /googleusercontent|ggpht/.test(url ?? '') },
   '../components/BrilhoDoEcra': { BrilhoDoEcra: 'Glow' }, '../components/EmptyState': { EmptyState: 'Empty' },
   '../components/Skeleton': { SkeletonDeFaixas: 'Skeleton', SkeletonDePrateleira: 'ShelfSkeleton' },
   '../state/gruposDaBiblioteca': { gruposDaBiblioteca: tracks => [{chave:'isak',faixas:tracks}] },

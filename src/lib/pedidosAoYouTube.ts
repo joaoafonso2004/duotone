@@ -31,9 +31,11 @@ export type TipoDePedido =
   | 'ytm-radio'
   /** O ponto mais repetido de uma música, para o refrão primeiro (25/10, `next`). */
   | 'refrao'
+  /** A página de um canal, para a foto dele (19/12, `api/avatarDoCanal.ts`). */
+  | 'canal'
   | 'outro';
 
-export const TIPOS: readonly TipoDePedido[] = ['pesquisa', 'procura-de-musica', 'ytm-pesquisa', 'ytm-pagina', 'ytm-radio', 'refrao', 'outro'];
+export const TIPOS: readonly TipoDePedido[] = ['pesquisa', 'procura-de-musica', 'ytm-pesquisa', 'ytm-pagina', 'ytm-radio', 'refrao', 'canal', 'outro'];
 
 export const RECUO_INICIAL_MS = 5 * 60_000;
 export const RECUO_MAXIMO_MS = 30 * 60_000;
