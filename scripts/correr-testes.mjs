@@ -317,6 +317,7 @@ const TESTES = [
   'scripts/test-perfil-imagens.cjs',
   'scripts/test-fundo-da-musica-partilhado.cjs',
   `${TS} scripts/test-base-e-barrinhas.ts`,
+  `${TS} scripts/test-barra-de-scroll-ios.ts`,
   `${TS} scripts/test-mensagem-de-erro.ts`,
   `${TS} scripts/test-arrastar-barra.ts`,
   `${TS} scripts/test-recentes.ts`,

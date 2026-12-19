@@ -4,7 +4,7 @@ import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import React, { useEffect, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Toque } from './Toque';
 import { BotaoDoRefrao } from './BotaoDoRefrao';
 import { BarrasDaFaixa } from './BarrasDaFaixa';
@@ -287,9 +287,27 @@ function TrackRowComponent({
         </Toque>
       ) : null}
     </Toque>
+    {/* A barra de scroll do iOS (19/12, o João: "quando tento arrastar a barra de
+        scroll do lado direito, seleciona a música"). Segurar e arrastar o
+        indicador é um gesto do próprio UIScrollView, e não cancela o toque do
+        JS como um scroll normal: a linha por baixo acendia, aquecia a música e,
+        aos 350 ms, abria o menu. Esta faixa, por cima da linha e encostada à
+        direita, fica com o toque; o gesto nativo do indicador continua. Não
+        chega ao "…" (só à folga dele). */}
+    {Platform.OS === 'ios' ? (
+      <View style={styles.faixaDoIndicador} onStartShouldSetResponder={ficaComOToque} accessible={false} />
+    ) : null}
     </View>
   );
 }
+
+/**
+ * A largura da faixa da barra de scroll, a contar da borda direita: até à folga
+ * do "…" (a margem da linha, `spacing.xl`, menos o `hitSlop` dele), para o
+ * botão continuar inteiro. O indicador do iOS fica a ~3-8 pt da borda.
+ */
+export const LARGURA_DA_FAIXA_DO_INDICADOR = 14;
+const ficaComOToque = () => true;
 
 export const TrackRow = React.memo(TrackRowComponent);
 
@@ -340,5 +358,12 @@ const styles = StyleSheet.create({
   contextLabel: { ...type.caption, fontSize: 11, color: colors.textTertiary, flex: 1 },
   actionBtn: {
     padding: 4,
+  },
+  faixaDoIndicador: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: LARGURA_DA_FAIXA_DO_INDICADOR,
   },
 });
