@@ -51,6 +51,9 @@ export type Captura = {
   agudos(): number;
   /** O andamento dos ultimos ataques, se ja se puder acreditar nele. */
   andamento(): { bpm: number; confianca: number } | null;
+  /** O ultimo ataque: quando (relogio do `performance.now()`) e com que forca (0,82 a 1).
+   * A Seda da Home (19/12) solta uma onda por cada um que ainda nao viu. */
+  ultimoAtaque(): { ms: number; forca: number } | null;
   /** Os 256 bins suavizados que desenham as linhas do equalizador. O array e
    * sempre o mesmo: quem chama pode envia-lo para a GPU sem alocar. */
   espetro(): Uint8Array;
@@ -164,6 +167,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
   let energia = 0;
   let energiaAguda = 0;
   let ultimaBatidaMs = 0;
+  let ultimaForca = 0;
   let relogio: ReturnType<typeof setInterval> | null = null;
   let desejadaAtiva = true;
   let desarmarGesto: (() => void) | null = null;
@@ -231,7 +235,8 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       // O detetor ja foi medido contra batidas reais; aqui nao se muda o
       // limiar, apenas a amplitude VISUAL. Mesmo um ataque pouco acima do
       // limiar tem de se ler inequivocamente na capa.
-      picoAmplitude = Math.max(pico, 0.82 + 0.18 * excesso);
+      ultimaForca = 0.82 + 0.18 * excesso;
+      picoAmplitude = Math.max(pico, ultimaForca);
       picoMs = agoraMs;
     }
 
@@ -378,6 +383,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
     batida: (agoraMs = performance.now()) => envelope(agoraMs),
     agudos: () => energiaAguda,
     andamento: () => andamentoDosAtaques(ataques),
+    ultimoAtaque: () => (ultimaBatidaMs ? { ms: ultimaBatidaMs, forca: ultimaForca } : null),
     espetro: () => espetro,
     definirAtiva(ativa) {
       desejadaAtiva=ativa;
@@ -398,6 +404,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       energia = 0;
       energiaAguda = 0;
       ultimaBatidaMs = 0;
+      ultimaForca = 0;
     },
     terminou: () => parado || definitivo,
     parar() {

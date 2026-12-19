@@ -6,9 +6,15 @@ import { corCaracteristica, luminancia, saturacao, type RGB } from './corDaCapa'
  * cores que o shader mistura, quanto a sala escurece ao rolar e o tamanho do título.
  * O desenho vive em `desktop/SalaDoPalco.web.tsx`.
  *
- * **Sem batida, de propósito** (o João, à segunda maquete: "não gosto do piscar que
- * tem, é epilético"): nada aqui depende do som. A tinta só se mexe devagar, e uma cor
- * nova chega aos poucos (`PASSO_DA_COR` por fotograma, mais de um segundo).
+ * **A Seda** (19/12, `docs/home-fundo-seda-maquete.html`, o João: "faz o cetim"): a
+ * tinta deu lugar a uma fita larga de metal acetinado, com as cores da capa no brilho.
+ *
+ * **A batida só dobra, nunca pisca** (o João, à segunda maquete do Palco: o piscar "é
+ * epilético"; e à da Seda: "parece q em 1 frame muda"). Cada bombo da música que toca
+ * manda uma onda pela seda, da esquerda para a direita: a onda cresce em 0,2 s, a
+ * começar devagar, e morre devagar até zero. Nenhuma onda mexe no brilho, e nenhuma
+ * nasce ou some de um fotograma para o outro. Sem música a tocar não há ondas.
+ * Uma cor nova chega aos poucos (`PASSO_DA_COR` por fotograma a 30 fps, mais de um segundo).
  */
 
 /** As três cores da sala: a da capa (`viva`), o fundo (`base`) e o acento. */
@@ -21,18 +27,90 @@ export const PALETA_NEUTRA: PaletaDaSala = [
   { r: 96, g: 120, b: 150 },
 ];
 
-/** Os fotogramas por segundo do desenho: a tinta mexe-se tão devagar que mais não se vê. */
+/** Os fotogramas por segundo do desenho sem ondas: a seda sozinha mexe-se devagar. */
 export const FPS_DA_SALA = 30;
-/** Quanto a cor anda para a nova a cada fotograma (a 30 fps, ~1,2 s até lá). */
+/** Com uma onda a passar: a 30 fps a onda subia aos degraus (o dobro do salto por fotograma). */
+export const FPS_COM_ONDAS = 60;
+/** Quanto a cor anda para a nova a cada fotograma de 30 fps (~1,2 s até lá); a 60 fps conta pelo tempo. */
 export const PASSO_DA_COR = 0.08;
 /** O mesmo para o véu do rolar: mais depressa, para acompanhar a mão. */
 export const PASSO_DO_VEU = 0.15;
+/** O passo de um fotograma de `dt` segundos, para a cor andar ao mesmo ritmo a 30 e a 60 fps. */
+export const passoNoTempo = (passo: number, dt: number): number => 1 - Math.pow(1 - passo, dt * FPS_DA_SALA);
 /** Sair de uma capa: a cor espera um pouco, e de capa em capa desliza sem voltar ao meio. */
 export const VOLTA_DA_COR_MS = 350;
 /** O rato parado numa capa este tempo toca o refrão (o rato a passar não toca nada). */
 export const ESPERA_DO_REFRAO_MS = 900;
-/** A largura máxima do desenho, em píxeis: desenha-se a meia resolução da janela. */
-export const LARGURA_MAXIMA_DA_SALA = 960;
+/**
+ * A resolução do desenho, em fração da largura da janela: a seda tem uma aresta, e a meia
+ * resolução de antes (boa para a tinta, que era só névoa) via-se aos degraus. A aresta
+ * leva a sua suavização no shader, e o resto é macio.
+ */
+export const RESOLUCAO_DA_SALA = 0.75;
+/** A largura máxima do desenho, em píxeis. */
+export const LARGURA_MAXIMA_DA_SALA = 1280;
+
+// --- As ondas da batida -----------------------------------------------------------
+/** Quantas ondas cabem ao mesmo tempo (duas `vec4` no shader). */
+export const ONDAS_DA_SEDA = 8;
+/** Quanto vive uma onda, em segundos: a partir daqui a forma é zero. */
+export const VIDA_DA_ONDA_S = 2.6;
+/**
+ * O menos que pode haver entre duas ondas. Com oito lugares e esta folga, o lugar mais
+ * velho já tem uma onda morta quando é preciso (8 × 0,33 s > 2,6 s): na maquete, a nona
+ * apagava uma que ainda se via, e era o "muda num frame". Bombos mais juntos do que isto
+ * (os rolos de 808) vão na onda que já passa.
+ */
+export const ENTRE_ONDAS_S = 0.33;
+
+const suave = (a: number, b: number, x: number) => {
+  const t = limitarDe(0, 1, (x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+function limitarDe(a: number, b: number, v: number) { return Math.min(b, Math.max(a, v)); }
+
+/** A altura de uma onda com `idade` segundos: sobe em 0,2 s a começar devagar e morre até zero. */
+export function formaDaOnda(idade: number): number {
+  if (idade < 0 || idade >= VIDA_DA_ONDA_S) return 0;
+  return suave(0, 0.2, idade) * Math.exp(-idade * 1.7) * suave(VIDA_DA_ONDA_S, 1.9, idade);
+}
+/** Onde vai a onda, na largura da seda: nasce à esquerda e atravessa-a. */
+export const posicaoDaOnda = (idade: number): number => -3.6 + idade * 3.6;
+
+/** As ondas vivas: há quanto tempo nasceu cada uma e com que força. */
+export type OndasDaSeda = { idades: Float32Array; forcas: Float32Array };
+export function novasOndas(): OndasDaSeda {
+  return { idades: new Float32Array(ONDAS_DA_SEDA).fill(99), forcas: new Float32Array(ONDAS_DA_SEDA) };
+}
+export function envelhecerOndas(o: OndasDaSeda, dt: number): void {
+  for (let i = 0; i < ONDAS_DA_SEDA; i++) o.idades[i] = o.idades[i]! + dt;
+}
+/**
+ * A onda de um bombo. `idade`: há quanto tempo foi (o detetor corre à frente do desenho).
+ * Fica de fora (false) a que vem perto demais da anterior, e nunca se apaga uma viva.
+ */
+export function juntarOnda(o: OndasDaSeda, forca: number, idade = 0): boolean {
+  let maisNova = Infinity;
+  let lugar = 0;
+  for (let i = 0; i < ONDAS_DA_SEDA; i++) {
+    if (o.idades[i]! < maisNova) maisNova = o.idades[i]!;
+    if (o.idades[i]! > o.idades[lugar]!) lugar = i;
+  }
+  if (maisNova - idade < ENTRE_ONDAS_S || o.idades[lugar]! < VIDA_DA_ONDA_S) return false;
+  o.idades[lugar] = idade;
+  o.forcas[lugar] = forca;
+  return true;
+}
+export const haOndas = (o: OndasDaSeda): boolean => o.idades.some((a) => a < VIDA_DA_ONDA_S);
+/** A força visual de um bombo do detetor do PC (0,82 a 1): de 0,55 a 1, para o forte se distinguir. */
+export const forcaDaOnda = (doDetetor: number): number => limitarDe(0.4, 1, 0.55 + ((doDetetor - 0.82) / 0.18) * 0.45);
+/** Para o shader: onde vai cada onda e a altura dela (força × forma). */
+export function ondasParaOShader(o: OndasDaSeda, posicoes: Float32Array, alturas: Float32Array): void {
+  for (let i = 0; i < ONDAS_DA_SEDA; i++) {
+    posicoes[i] = posicaoDaOnda(o.idades[i]!);
+    alturas[i] = o.forcas[i]! * formaDaOnda(o.idades[i]!);
+  }
+}
 
 type HSL = { h: number; s: number; l: number };
 
