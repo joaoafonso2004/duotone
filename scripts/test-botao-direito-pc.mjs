@@ -54,7 +54,7 @@ console.log('\num disco');
 caso('nos discos, singles e último lançamento do artista, sem "View artist" (é a página dele)', () => {
   assert.match(home, /const discoNoMenu = \(a: AlbumDaPagina\): DiscoDoMenu => \(\{[^\n]+artista: null, dono: name, ano: a\.ano \}\);/);
   assert.equal(home.match(/onContextMenu: \(e: any\) => abrirMenuDoDisco\(discoNoMenu\(a\), e\)/g)?.length, 2, 'discos e singles');
-  assert.match(home, /aoMenu=\{\(e\) => abrirMenuDoDisco\(discoNoMenu\(pagina\.maisRecente!\), e\)\}/);
+  assert.match(home, /aoMenu=\{\(e\) => abrirMenuDoDisco\(discoNoMenu\(maisRecente\), e\)\}/);
 });
 caso('nos álbuns e nas playlists da pesquisa', () => {
   assert.match(home, /aoMenu=\{abrirMenuDoDisco\} escolhido=\{discoDoMenu\}/);

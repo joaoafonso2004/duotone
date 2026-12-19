@@ -176,7 +176,7 @@ caso('abrir a playlist atualiza-a sozinha (PC e iPhone), com aviso e Undo; as qu
 caso('apagar a playlist esquece o link dela, nos quatro sítios onde se apaga', () => {
   const pc = ler('src/desktop/paginas/PlaylistPages.web.tsx');
   assert.match(pc, /void esquecerOrigem\(apagar\.id\);/);
-  assert.match(pc, /back\(\); void esquecerOrigem\(id\);/);
+  assert.match(pc, /back\(\);\s+void esquecerOrigem\(id\);/);
   assert.match(ler('src/screens/PlaylistDetailScreen.tsx'), /await deletePlaylist\(id\);\n\s+void esquecerOrigem\(id\);/);
   assert.match(ler('src/screens/PlaylistsScreen.tsx'), /await deletePlaylist\(deleteFor\.id\);\n\s+void esquecerOrigem\(deleteFor\.id\);/);
 });
