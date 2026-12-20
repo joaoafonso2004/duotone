@@ -16,7 +16,7 @@ import { ESCALA } from '../lib/movimento';
 import { continuarAqui, usePosicaoDoOutro } from '../lib/sessionSync';
 import { useAparencia } from '../state/aparencia';
 import { pedirFluidez } from '../state/fluidez';
-import { fecharLeitorDoOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
+import { fecharLeitorDoOutroAparelho, useMusicaDoOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
 import { useTheme } from '../state/theme';
 import { colors } from '../theme';
 import { BotaoGuardar } from './BotaoGuardar';
@@ -91,6 +91,7 @@ function Conteudo({ sessao, ligado }: { sessao: RemoteSession; ligado: boolean }
   const posicao = usePosicaoDoOutro(ligado ? sessao : null);
   const { comandar, aMandar, aviso } = useComandarOutro(sessao);
   const { aTocar, alternar } = useTocarPausaNoOutro(sessao, comandar, aviso);
+  const musica = useMusicaDoOutroAparelho(sessao) ?? sessao.track;
 
   const nome = deviceLabel(sessao);
   const ouve = estaAcordado(sessao);
@@ -98,7 +99,7 @@ function Conteudo({ sessao, ligado }: { sessao: RemoteSession; ligado: boolean }
   const iconeDoAparelho = noComputador ? 'desktop-outline' : 'phone-portrait-outline';
   const duracao = (sessao.track.durationSeconds ?? 0) * 1000;
   const fracao = duracao > 0 ? Math.min(1, posicao / duracao) : 0;
-  const capa = capaParaLista(sessao.track.artworkUrl);
+  const capa = capaParaLista(musica.artworkUrl);
   const lado = Math.round(Math.min(W - MARGEM_DA_CAPA, H * TETO_DA_CAPA));
   const { proxima } = resumoDaFila(sessao);
   const desligados = aMandar || !ouve;
@@ -147,8 +148,8 @@ function Conteudo({ sessao, ligado }: { sessao: RemoteSession; ligado: boolean }
       <View style={estilos.linhaDoTitulo}>
         <View style={estilos.ladoDoTitulo} />
         <View style={estilos.textos}>
-          <Text numberOfLines={1} style={estilos.titulo}>{tituloDaFaixa(sessao.track)}</Text>
-          <Text numberOfLines={1} style={estilos.artista}>{displayArtist(sessao.track)}</Text>
+          <Text numberOfLines={1} style={estilos.titulo}>{tituloDaFaixa(musica)}</Text>
+          <Text numberOfLines={1} style={estilos.artista}>{displayArtist(musica)}</Text>
         </View>
         <View style={estilos.ladoDoTitulo}><BotaoGuardar track={sessao.track} tamanho={24} /></View>
       </View>

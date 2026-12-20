@@ -13,7 +13,7 @@ import { detente, hapticSelection } from '../lib/haptics';
 import { DiscoDePlay } from './PlayDeMetal';
 import { continuarAqui, usePosicaoDoOutro } from '../lib/sessionSync';
 import { desvioDaMusica, desvioDoVidro, useAlturaDosSeparadores } from '../state/doca';
-import { abrirLeitorDoOutroAparelho, abrirOutroAparelho, fecharOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
+import { abrirLeitorDoOutroAparelho, abrirOutroAparelho, fecharOutroAparelho, useMusicaDoOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
 import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii } from '../theme';
 import { pedirFluidez } from '../state/fluidez';
@@ -144,21 +144,22 @@ export function LinguetaDoOutroAparelho({ alturaDoVidro }: { alturaDoVidro: numb
   const cor = useTheme((s) => s.theme.color);
   const entrada = useRef(new Animated.Value(0)).current;
   const visivel = !!oferta && !aviso;
+  const musica = useMusicaDoOutroAparelho(oferta);
   useEffect(() => {
     if (!visivel) { entrada.setValue(0); return; }
     pedirFluidez(600); // 28/11, A3 da análise do iPhone
     Animated.spring(entrada, { toValue: 1, damping: 18, stiffness: 220, mass: 1, useNativeDriver: true }).start();
   }, [visivel, entrada]);
-  if (!oferta || aviso) return null;
+  if (!oferta || !musica || aviso) return null;
   const nome = deviceLabel(oferta);
   return (
     <Animated.View style={[estilos.lingueta, { bottom: alturaDoVidro, transform: [{ translateY: desvioDoVidro },
       { translateY: entrada.interpolate({ inputRange: [0, 1], outputRange: [30, 0] }) }] }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Playing on ${nome}: ${tituloDaFaixa(oferta.track)}`}
+      <Pressable accessibilityRole="button" accessibilityLabel={`Playing on ${nome}: ${tituloDaFaixa(musica)}`}
         onPress={() => { hapticSelection(); abrirOutroAparelho(); }} style={estilos.linguetaToque}>
         <PontoAoVivo cor={cor} aTocar={oferta.isPlaying} />
         <Text style={[estilos.linguetaNome, { color: cor }]}>{nome}</Text>
-        <Text numberOfLines={1} style={estilos.linguetaFaixa}>{tituloDaFaixa(oferta.track)}</Text>
+        <Text numberOfLines={1} style={estilos.linguetaFaixa}>{tituloDaFaixa(musica)}</Text>
       </Pressable>
     </Animated.View>
   );
@@ -175,21 +176,22 @@ export function MiniDoOutroAparelho() {
   const { comandar, aMandar, aviso } = useComandarOutro(oferta);
   const { aTocar, alternar } = useTocarPausaNoOutro(oferta, comandar, aviso);
   const vidro = useVidro();
-  if (!oferta) return null;
+  const musica = useMusicaDoOutroAparelho(oferta);
+  if (!oferta || !musica) return null;
   const nome = deviceLabel(oferta);
   const ouve = estaAcordado(oferta);
   const duracao = (oferta.track.durationSeconds ?? 0) * 1000;
   const fracao = duracao > 0 ? Math.min(1, posicao / duracao) : 0;
-  const capa = capaParaLista(oferta.track.artworkUrl);
+  const capa = capaParaLista(musica.artworkUrl);
   return (
     <Animated.View style={[estilos.mini, vidro && estilos.miniNoVidro, { bottom: separadores + insets.bottom + 4, transform: [{ translateY: desvioDaMusica }] }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Playing on ${nome}: ${tituloDaFaixa(oferta.track)}`}
+      <Pressable accessibilityRole="button" accessibilityLabel={`Playing on ${nome}: ${tituloDaFaixa(musica)}`}
         onPress={() => { hapticSelection(); abrirLeitorDoOutroAparelho(); }} style={[estilos.miniDentro, vidro && estilos.miniDentroNoVidro]}>
         <DiscoDoOutroAparelho capa={capa} fracao={fracao} cor={cor} corDaMarca={tema.textColorOnGradient} marca={marcaDoAparelho(oferta)}
           lado={(vidro ? MUSICA_NO_VIDRO.capa : 48) + 4} />
         <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-          <Text numberOfLines={1} style={estilos.miniTitulo}>{tituloDaFaixa(oferta.track)}</Text>
-          <Text numberOfLines={1} style={estilos.miniArtista}>{displayArtist(oferta.track)}</Text>
+          <Text numberOfLines={1} style={estilos.miniTitulo}>{tituloDaFaixa(musica)}</Text>
+          <Text numberOfLines={1} style={estilos.miniArtista}>{displayArtist(musica)}</Text>
         </View>
         <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={`${aTocar ? 'Pause' : 'Play'} on ${nome}`}
           disabled={aMandar || !ouve} onPress={() => { hapticSelection(); alternar(); }} style={[estilos.miniBotao, !ouve && { opacity: 0.4 }]}>
@@ -211,14 +213,15 @@ export function FolhaDoOutroAparelho() {
   const tema = useTheme((s) => s.theme);
   const posicao = usePosicaoDoOutro(aberto ? oferta : null);
   const { comandar, aMandar, aviso } = useComandarOutro(oferta);
+  const musica = useMusicaDoOutroAparelho(oferta);
   const nome = oferta ? deviceLabel(oferta) : '';
   return (
     <BottomSheet visible={aberto && !!oferta} onClose={fecharOutroAparelho} titulo={oferta ? `Playing on ${nome}` : undefined}>
-      {oferta ? (() => {
+      {oferta && musica ? (() => {
         const ouve = estaAcordado(oferta);
         const duracao = (oferta.track.durationSeconds ?? 0) * 1000;
         const fracao = duracao > 0 ? Math.min(1, posicao / duracao) : 0;
-        const capa = capaParaLista(oferta.track.artworkUrl);
+        const capa = capaParaLista(musica.artworkUrl);
         const grande = (rotulo: string, icone: React.ComponentProps<typeof Ionicons>['name'], tipo: TipoDePedido, principal = false) => (
           <Pressable accessibilityRole="button" accessibilityLabel={`${rotulo} on ${nome}`} disabled={aMandar || !ouve}
             onPress={() => { if (!principal) hapticSelection(); comandar(tipo); }} {...(principal ? detente : {})}
@@ -236,8 +239,8 @@ export function FolhaDoOutroAparelho() {
                   <PontoAoVivo cor={tema.color} aTocar={oferta.isPlaying} />
                   <Text style={[estilos.olho, { color: tema.color }]}>{oferta.isPlaying ? 'PLAYING' : 'PAUSED'} ON {nome.toUpperCase()}</Text>
                 </View>
-                <Text numberOfLines={1} style={estilos.cartaoTitulo}>{tituloDaFaixa(oferta.track)}</Text>
-                <Text numberOfLines={1} style={estilos.cartaoArtista}>{displayArtist(oferta.track)}</Text>
+                <Text numberOfLines={1} style={estilos.cartaoTitulo}>{tituloDaFaixa(musica)}</Text>
+                <Text numberOfLines={1} style={estilos.cartaoArtista}>{displayArtist(musica)}</Text>
               </View>
             </View>
             <View style={estilos.barra}><View style={{ height: 4, borderRadius: 2, width: `${fracao * 100}%`, backgroundColor: tema.color }} /></View>

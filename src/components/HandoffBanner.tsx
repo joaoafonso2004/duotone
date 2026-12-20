@@ -12,6 +12,7 @@ import { deviceLabel, resumoDaFila } from '../lib/handoff';
 import { hapticSelection } from '../lib/haptics';
 import { useHandoffSession } from '../lib/sessionSync';
 import { useAlturaDosSeparadores } from '../state/doca';
+import { useMusicaDoOutroAparelho } from '../state/outroAparelho';
 import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii } from '../theme';
@@ -39,12 +40,13 @@ export function HandoffBanner() {
   const { session, aviso, positionMs, dismiss, adopt } = useHandoffSession();
   const { comandar, aMandar, aviso: avisoDoComando } = useComandarOutro(session);
   const reduzido = useReducedMotion();
+  const musica = useMusicaDoOutroAparelho(session);
   const saida = useRef(new Animated.Value(0)).current;
   useEffect(() => { saida.setValue(0); }, [session?.deviceId, aviso, saida]);
 
   // Com o Now Playing aberto o banner ficaria por baixo do overlay.
   useSemSalto(!!session && !!aviso && !expanded);
-  if (!session || !aviso || expanded) return null;
+  if (!session || !musica || !aviso || expanded) return null;
 
   // O X: desce e encolhe para onde vai ficar (a lingueta à direita, ou o mini por baixo).
   const fechar = () => {
@@ -57,7 +59,7 @@ export function HandoffBanner() {
   const nome = deviceLabel(session);
   const { proxima, depois } = resumoDaFila(session);
   const segunda = [
-    displayArtist(session.track),
+    displayArtist(musica),
     proxima ? `Next: ${tituloDaFaixa(proxima)}${depois ? ` · ${depois} more` : ''}` : '',
   ].filter(Boolean).join(' · ');
   const nota = avisoDoComando || (!estaAcordado(session) ? `${nome} isn't taking commands right now.` : aTocarAqui ? 'Replaces what’s playing here' : '');
@@ -65,7 +67,7 @@ export function HandoffBanner() {
   const bottom = separadores + insets.bottom + 8 + MINI_PLAYER_HEIGHT + 10;
   const durationMs = (session.track.durationSeconds ?? 0) * 1000;
   const fraction = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
-  const capa = capaParaLista(session.track.artworkUrl);
+  const capa = capaParaLista(musica.artworkUrl);
 
   return (
     <Animated.View style={[styles.wrap, { bottom, borderColor: theme.soft, opacity: saida.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
@@ -83,7 +85,7 @@ export function HandoffBanner() {
               {session.isPlaying ? 'PLAYING' : 'PAUSED'} ON {nome.toUpperCase()}{durationMs > 0 ? ` · ${fmtRelogio(positionMs)}` : ''}
             </Text>
           </View>
-          <Text numberOfLines={1} style={styles.titulo}>{tituloDaFaixa(session.track)}</Text>
+          <Text numberOfLines={1} style={styles.titulo}>{tituloDaFaixa(musica)}</Text>
           <Text numberOfLines={1} style={styles.segunda}>{segunda}</Text>
         </View>
         <Pressable onPress={fechar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss" style={styles.fechar}>

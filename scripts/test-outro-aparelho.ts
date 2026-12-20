@@ -73,15 +73,33 @@ caso('iPhone: a lingueta com música aqui, o mini do outro sem ela, e a folha', 
   assert.match(doca, /const temMusica = \(comMusicaNaLoja && !aFechar\) \|\| \(doOutro && !comMusicaNaLoja\);/);
   assert.match(ler('src/navigation/RootNavigator.tsx'), /<HandoffBanner \/>[\s\S]{0,200}<FolhaDoOutroAparelho \/>/);
   const aviso = ler('src/components/HandoffBanner.tsx');
-  assert.match(aviso, /if \(!session \|\| !aviso \|\| expanded\) return null;/);
+  assert.match(aviso, /if \(!session \|\| !musica \|\| !aviso \|\| expanded\) return null;/);
   assert.ok(!/Control .* from here/.test(aviso), 'a linha solta "Control PC from here" saiu');
+});
+caso('iPhone: a música do PC mostra-se como o PC a mostra, pelo catálogo, e toca-se a crua (20/12)', () => {
+  const estado = ler('src/state/outroAparelho.ts');
+  assert.match(estado, /export function useMusicaDoOutroAparelho\(sessao: RemoteSession \| null \| undefined\): Track \| null \{/);
+  // Só o PC: o leitor do iPhone não usa o catálogo, e um iPhone mostra-se como se mostra.
+  assert.match(estado, /const doPc = sessao\?\.deviceKind === 'desktop' && !!faixa;/);
+  assert.match(estado, /if \(chave && faixa\) void garantirCatalogo\(\[faixa\]\);/);
+  assert.match(estado, /return faixa && doPc \? comCatalogo\(faixa\) : faixa;/);
+  const aviso = ler('src/components/HandoffBanner.tsx');
+  const outro = ler('src/components/OutroAparelho.tsx');
+  const leitor = ler('src/components/LeitorDoOutroAparelho.tsx');
+  for (const [f, t] of [['HandoffBanner', aviso], ['OutroAparelho', outro], ['LeitorDoOutroAparelho', leitor]] as const) {
+    assert.ok(!/(?:session|oferta|sessao)\.track\.artworkUrl/.test(t), `${f}: a capa vem da música do outro, não da faixa crua`);
+    assert.ok(!/(?:tituloDaFaixa|displayArtist)\((?:session|oferta|sessao)\.track\)/.test(t), `${f}: o título e o artista também`);
+  }
+  assert.equal(outro.match(/useMusicaDoOutroAparelho\(oferta\)/g)?.length, 3, 'a lingueta, o mini e a folha');
+  // O coração guarda a faixa crua, como o "Continue here" a toca.
+  assert.match(leitor, /<BotaoGuardar track=\{sessao\.track\}/);
 });
 caso('iPhone: o mini do PC é um disco com o anel e a marca, com o artista por baixo, e abre o leitor (20/12)', () => {
   const outro = ler('src/components/OutroAparelho.tsx');
   const mini = outro.slice(outro.indexOf('export function MiniDoOutroAparelho'), outro.indexOf('export function FolhaDoOutroAparelho'));
   assert.match(mini, /<DiscoDoOutroAparelho capa=\{capa\} fracao=\{fracao\}/);
   assert.match(mini, /marca=\{marcaDoAparelho\(oferta\)\}/);
-  assert.match(mini, /<Text numberOfLines=\{1\} style=\{estilos\.miniArtista\}>\{displayArtist\(oferta\.track\)\}<\/Text>/);
+  assert.match(mini, /<Text numberOfLines=\{1\} style=\{estilos\.miniArtista\}>\{displayArtist\(musica\)\}<\/Text>/);
   assert.doesNotMatch(mini, />Playing on \{nome\}</, 'o "Playing on PC" escrito saiu: o disco já diz onde toca');
   assert.match(mini, /accessibilityLabel=\{`Playing on \$\{nome\}: /, 'o VoiceOver continua a dizer onde toca');
   assert.match(mini, /abrirLeitorDoOutroAparelho\(\)/);
