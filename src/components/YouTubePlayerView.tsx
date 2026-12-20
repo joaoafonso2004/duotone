@@ -803,6 +803,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     erroDoDownload: unknown;
     /** A rede de segurança já está a passar isto para o ficheiro. */
     socorrida: boolean;
+    /** Quando o ficheiro inteiro ficou no disco (para o `primeira_nota`, 20/12). */
+    inteiroEm: number | null;
   } | null>(null);
   const fecharTransmissao = () => {
     const t = transmissaoRef.current;
@@ -2081,13 +2083,14 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           playableUri = t.uri;
           transmissaoRef.current = {
             sessao: t.sessao, fechar: t.fechar, run: runId, tocou: false, downloadFalhou: false, erroDoDownload: null,
-            socorrida: false,
+            socorrida: false, inteiroEm: null,
           };
           const estaTransmissao = transmissaoRef.current;
           const minha = () => alive() && transmissaoRef.current === estaTransmissao;
           t.ficheiro.then(
             () => {
               if (!minha()) return;
+              estaTransmissao.inteiroEm = Date.now();
               descarregarRef.current.ativo = false;
               setDownloadProgress(null);
               // Com o ficheiro inteiro no disco, o watchdog volta a poder
@@ -2620,7 +2623,15 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         const soou = inicioDoSom(agora, currentTime, ritmo);
         const medida = primeiraNota(nota.pedidaEm, soou >= nota.pedidaEm ? soou : agora, nota.origem);
         if (medida) {
-          registarEvento('primeira_nota', medida);
+          // Num stream, se o som só veio depois de a música inteira estar no disco
+          // (20/12: era o que os números diziam, e o `tocarSeJaChega` do módulo de
+          // áudio é a correção). `false` é o stream a fazer o que deve.
+          const tr = transmissaoRef.current;
+          const dados: Record<string, string | number | boolean> = { ...medida };
+          if (medida.origem === 'stream' && tr && tr.run === runIdRef.current) {
+            dados.depois_do_ficheiro = tr.inteiroEm != null && tr.inteiroEm <= soou;
+          }
+          registarEvento('primeira_nota', dados);
           // O mesmo número, com as fases, no relatório do aparelho (27/9).
           anotarPrimeiroSom(track.sourceId, tituloDaFaixa(track), medida.origem, medida.ms, nota.pedidaEm);
         }

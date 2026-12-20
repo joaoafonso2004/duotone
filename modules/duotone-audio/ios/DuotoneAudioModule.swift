@@ -63,6 +63,9 @@ public class DuotoneAudioModule: Module {
      */
     weak var tapVivo: EstadoDoTap?
     weak var itemDoTap: AVPlayerItem?
+    /** Ver `tocarSeJaChega`: o estado do leitor e o que o item ja tem carregado. */
+    var naEspera: NSKeyValueObservation?
+    var noBuffer: NSKeyValueObservation?
 
     init(_ player: AVPlayer) {
       self.player = player
@@ -73,6 +76,10 @@ public class DuotoneAudioModule: Module {
       noItemAtual = nil
       aEsperarPeloItem?.invalidate()
       aEsperarPeloItem = nil
+      naEspera?.invalidate()
+      naEspera = nil
+      noBuffer?.invalidate()
+      noBuffer = nil
     }
   }
 
@@ -798,10 +805,75 @@ public class DuotoneAudioModule: Module {
       let item = jogador.currentItem
       DispatchQueue.main.async {
         guard let self, let motor else { return }
+        self.vigiarOBuffer(item, de: motor)
         self.aplicarNoItem(item, de: motor)
       }
     }
+    motor.naEspera = p.observe(\.timeControlStatus, options: [.new]) { [weak self] jogador, _ in
+      DispatchQueue.main.async { self?.tocarSeJaChega(jogador) }
+    }
     return motor
+  }
+
+  // MARK: - Comecar com uns segundos a frente
+
+  /** Quanto som a frente chega para comecar (ver `tocarSeJaChega`). */
+  private static let segundosParaComecar = 3.0
+
+  /** O item novo de um motor: passa-se a ouvir o que ele vai carregando. */
+  private func vigiarOBuffer(_ item: AVPlayerItem?, de motor: Motor) {
+    guard motor.player?.currentItem === item else { return }
+    motor.noBuffer?.invalidate()
+    motor.noBuffer = item?.observe(\.loadedTimeRanges, options: [.new]) { [weak self, weak motor] _, _ in
+      DispatchQueue.main.async {
+        guard let self, let jogador = motor?.player else { return }
+        self.tocarSeJaChega(jogador)
+      }
+    }
+  }
+
+  /**
+   * Comecar com uns segundos a frente (20/12, um amigo do Joao: "Some songs and
+   * podcast take a little bit too much time to load, I'm wondering if there is a
+   * way to start a song or podcast after loading the first couple of seconds").
+   *
+   * Os `app_events` do iPhone diziam que tocar enquanto descarrega era MAIS LENTO
+   * do que esperar pelo ficheiro (6,6 s contra 3,4 s de mediana), e que o primeiro
+   * som chegava depois de a musica inteira ter chegado (4,3 s). Com a espera do
+   * buffer ligada (`automaticallyWaitsToMinimizeStalling`) o AVPlayer so toca
+   * quando preve que nao vai engasgar, e com um resource loader (o
+   * `duotone-stream`, que entrega os bytes aos saltos, um bocado de cada vez)
+   * essa previsao nao funciona: a Apple avisa disso na documentacao da propriedade
+   * ("poor start-up times"). O mesmo com um episodio, que espera pela previsao.
+   *
+   * Por isso: um leitor que esta A ESPERA para tocar (a taxa ja pedida), com o item
+   * pronto e pelo menos `segundosParaComecar` de som carregados a frente (ou o que
+   * falta da musica), toca ja com o que tem (`playImmediately`). A espera continua
+   * ligada: se o som acabar a meio, o leitor volta a esperar sozinho, e isto volta
+   * a pô-lo a tocar quando houver outra vez 3 s. Quem desligou a espera de
+   * proposito (a velocidade, a entrada agendada do AutoMix) nao passa por aqui.
+   */
+  private func tocarSeJaChega(_ p: AVPlayer) {
+    guard p.timeControlStatus == .waitingToPlayAtSpecifiedRate,
+          p.automaticallyWaitsToMinimizeStalling,
+          let razao = p.reasonForWaitingToPlay,
+          razao == .toMinimizeStalls || razao == .evaluatingBufferingRate,
+          p.rate > 0,
+          let item = p.currentItem, item.status == .readyToPlay else { return }
+    let agora = CMTimeGetSeconds(item.currentTime())
+    guard agora.isFinite else { return }
+    var aFrente = 0.0
+    for valor in item.loadedTimeRanges {
+      let intervalo = valor.timeRangeValue
+      let inicio = CMTimeGetSeconds(intervalo.start)
+      let fim = CMTimeGetSeconds(CMTimeRangeGetEnd(intervalo))
+      guard inicio.isFinite, fim.isFinite, inicio <= agora + 0.5, fim > agora else { continue }
+      aFrente = max(aFrente, fim - agora)
+    }
+    let duracao = CMTimeGetSeconds(item.duration)
+    let falta = duracao.isFinite && duracao > 0 ? max(0, duracao - agora) : Double.infinity
+    guard aFrente >= min(DuotoneAudioModule.segundosParaComecar, falta - 0.25) else { return }
+    p.playImmediately(atRate: p.rate)
   }
 
   private func aplicarNoItem(_ item: AVPlayerItem?, de motor: Motor) {

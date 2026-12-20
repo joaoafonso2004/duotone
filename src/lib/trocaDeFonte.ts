@@ -69,9 +69,10 @@ type Motor = { replaceAsync(fonte: unknown): Promise<unknown>; bufferOptions?: u
  * demora extra a começar a música"). O AVPlayer, por omissão
  * (`automaticallyWaitsToMinimizeStalling`), atrasa o arranque para não engasgar a
  * meio: numa fonte da rede faz sentido, num ficheiro que já está todo em disco só
- * atrasa o som. As fontes `file:` não esperam; as da rede (o HLS, o recurso)
- * esperam, como sempre. Se o "tocar enquanto descarrega" voltar (um ficheiro que
- * cresce), esse caminho tem de esperar. Um episódio de podcast vem da rede e espera.
+ * atrasa o som. As fontes `file:` não esperam; as da rede (o HLS, o recurso, o
+ * stream do "tocar enquanto descarrega", um episódio de podcast) esperam. Mas não
+ * pela previsão toda: com uns segundos de som à frente, o módulo de áudio põe-nas a
+ * tocar (`tocarSeJaChega`, 20/12), e a espera fica para quando o som acaba a meio.
  */
 export function esperaPeloBuffer(fonte: unknown): boolean {
   const uri = (fonte as { uri?: unknown } | null)?.uri;
