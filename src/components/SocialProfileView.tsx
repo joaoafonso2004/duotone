@@ -469,7 +469,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
           <View style={{gap:tudoRecente?4:12}}>
             {titulo('Recently played',recent.length>0?{rotulo:tudoRecente?'Show less':'See all',onPress:()=>setTudoRecente(!tudoRecente)}:undefined,true)}
             {!!sectionErrors.recent&&sectionFailure(sectionErrors.recent)}
-            {recent.length?vistaRecente:loading?<ActivityIndicator color={accent}/>:!sectionErrors.recent&&<Text style={s.muted}>Your listening history appears here.</Text>}
+            {recent.length?vistaRecente:loading?<ActivityIndicator color={accent}/>:!sectionErrors.recent&&<Text style={s.muted}>{own?'Your listening history appears here.':'Nothing played yet.'}</Text>}
             {tudoRecente&&recent.length>0&&recent.length%20===0&&<Pressable accessibilityRole="button" onPress={()=>{void getSocialProfileTracks(userId,true,recent.length).then(r=>setRecent([...recent,...r])).catch(e=>setError(mensagemDeErro(e,"Couldn't load more songs.")));}} style={{paddingVertical:12,alignItems:'center'}}>
               <Text style={{fontSize:15,fontWeight:'600',color:accent}}>Show more</Text></Pressable>}
           </View>
@@ -488,7 +488,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
 
 const estilos=StyleSheet.create({
   seccaoPlaylists:{gap:8,borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:colors.border,paddingTop:18},
-  tituloPlaylists:{fontSize:22,lineHeight:28,fontWeight:'600',letterSpacing:-0.5,color:colors.text},
+  tituloPlaylists:{fontSize:22,lineHeight:28,fontWeight:'800',letterSpacing:-0.5,color:colors.text},
   linhaPlaylist:{flex:1,minWidth:0,minHeight:64,flexDirection:'row',alignItems:'center',gap:14},
   rotuloEditorial:{fontSize:12,lineHeight:18,fontWeight:'500',color:colors.textSecondary},
   cartao:{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:18,borderCurve:'continuous',backgroundColor:colors.surface},

@@ -112,7 +112,7 @@ export function HandoffBanner() {
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute', left: 10, right: 10, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden',
-    backgroundColor: 'rgba(30, 30, 40, 0.97)', borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgb(30, 30, 40)', borderWidth: StyleSheet.hairlineWidth,
     shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.45, shadowRadius: 20, elevation: 8,
   },
   cima: { flexDirection: 'row', gap: 12, paddingTop: 12, paddingHorizontal: 12, paddingBottom: 8 },
