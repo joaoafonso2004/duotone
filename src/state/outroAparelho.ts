@@ -19,9 +19,15 @@ type Estado = {
   vistos: string[];
   /** O cartão (PC) ou a folha (iPhone) do outro aparelho está aberto. */
   aberto: boolean;
+  /**
+   * O leitor do outro aparelho está aberto (iPhone, 20/12): o mini dele abre-o
+   * em vez da folha. A lingueta continua a abrir a folha, porque aí há duas
+   * músicas. Ver `LeitorDoOutroAparelho`.
+   */
+  leitor: boolean;
 };
 
-export const useOutroAparelho = create<Estado>(() => ({ oferta: null, aviso: false, vistos: [], aberto: false }));
+export const useOutroAparelho = create<Estado>(() => ({ oferta: null, aviso: false, vistos: [], aberto: false, leitor: false }));
 
 /** O X do aviso: já se viu, e ele recolhe para o sítio que fica. */
 export function verOAviso(deviceId: string): void {
@@ -35,6 +41,14 @@ export function abrirOutroAparelho(): void {
 
 export function fecharOutroAparelho(): void {
   useOutroAparelho.setState({ aberto: false });
+}
+
+export function abrirLeitorDoOutroAparelho(): void {
+  if (useOutroAparelho.getState().oferta) useOutroAparelho.setState({ leitor: true });
+}
+
+export function fecharLeitorDoOutroAparelho(): void {
+  useOutroAparelho.setState({ leitor: false });
 }
 
 /**

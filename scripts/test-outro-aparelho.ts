@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { deveAvisar, vistosQueFicam, type RemoteSession } from '../src/lib/handoff.ts';
+import { deveAvisar, marcaDoAparelho, vistosQueFicam, type RemoteSession } from '../src/lib/handoff.ts';
 
 let falhas = 0;
 function caso(nome: string, fn: () => void): void {
@@ -43,7 +43,7 @@ const sync = ler('src/lib/sessionSync.ts');
 caso('o X chama o verOAviso, e os 15 min ficam só para quem assume', () => {
   assert.match(sync, /const dismiss = useCallback\(\(\) => \{\n\s+if \(oferta\) verOAviso\(oferta\.deviceId\);/);
   assert.match(sync, /dismissDevice\(session\.deviceId\);/, 'o takeOverSession continua a silenciar a origem');
-  assert.match(sync, /useOutroAparelho\.setState\(oferta \? \{ oferta, aviso \} : \{ oferta: null, aviso: false, aberto: false \}\);/);
+  assert.match(sync, /useOutroAparelho\.setState\(oferta \? \{ oferta, aviso \} : \{ oferta: null, aviso: false, aberto: false, leitor: false \}\);/);
 });
 caso('uma só leitura das sessões: o hook só se chama nos dois avisos', () => {
   const todos = (pasta: string): string[] => readdirSync(pasta).flatMap((n) => {
@@ -52,7 +52,7 @@ caso('uma só leitura das sessões: o hook só se chama nos dois avisos', () => 
   });
   const chamam = todos('src').filter((f) => /useHandoffSession\(\)/.test(ler(f)) && !f.endsWith('lib/sessionSync.ts'));
   assert.deepEqual(chamam.sort(), ['src/components/HandoffBanner.tsx', 'src/components/HandoffBanner.web.tsx']);
-  for (const f of ['src/components/OutroAparelho.tsx', 'src/desktop/OutroAparelho.web.tsx', 'src/state/outroAparelho.ts', 'src/lib/comandarOutro.ts']) {
+  for (const f of ['src/components/OutroAparelho.tsx', 'src/components/LeitorDoOutroAparelho.tsx', 'src/desktop/OutroAparelho.web.tsx', 'src/state/outroAparelho.ts', 'src/lib/comandarOutro.ts']) {
     assert.ok(!/fetchOtherSessions|supabase\./.test(ler(f)), `${f} não vai à rede por si`);
   }
 });
@@ -75,6 +75,41 @@ caso('iPhone: a lingueta com música aqui, o mini do outro sem ela, e a folha', 
   const aviso = ler('src/components/HandoffBanner.tsx');
   assert.match(aviso, /if \(!session \|\| !aviso \|\| expanded\) return null;/);
   assert.ok(!/Control .* from here/.test(aviso), 'a linha solta "Control PC from here" saiu');
+});
+caso('iPhone: o mini do PC é um disco com o anel e a marca, com o artista por baixo, e abre o leitor (20/12)', () => {
+  const outro = ler('src/components/OutroAparelho.tsx');
+  const mini = outro.slice(outro.indexOf('export function MiniDoOutroAparelho'), outro.indexOf('export function FolhaDoOutroAparelho'));
+  assert.match(mini, /<DiscoDoOutroAparelho capa=\{capa\} fracao=\{fracao\}/);
+  assert.match(mini, /marca=\{marcaDoAparelho\(oferta\)\}/);
+  assert.match(mini, /<Text numberOfLines=\{1\} style=\{estilos\.miniArtista\}>\{displayArtist\(oferta\.track\)\}<\/Text>/);
+  assert.doesNotMatch(mini, />Playing on \{nome\}</, 'o "Playing on PC" escrito saiu: o disco já diz onde toca');
+  assert.match(mini, /accessibilityLabel=\{`Playing on \$\{nome\}: /, 'o VoiceOver continua a dizer onde toca');
+  assert.match(mini, /abrirLeitorDoOutroAparelho\(\)/);
+  assert.doesNotMatch(mini, /abrirOutroAparelho\(\)/);
+  // A lingueta (com música aqui e lá) continua a abrir a folha: são duas músicas.
+  const lingueta = outro.slice(outro.indexOf('export function LinguetaDoOutroAparelho'), outro.indexOf('export function MiniDoOutroAparelho'));
+  assert.match(lingueta, /abrirOutroAparelho\(\)/);
+  assert.equal(marcaDoAparelho(sessao('pc')), 'PC');
+  assert.equal(marcaDoAparelho({ deviceKind: 'phone', deviceName: 'iPad' } as RemoteSession), 'iPad');
+});
+caso('iPhone: o ⏯ do PC muda no toque e volta atrás sozinho', () => {
+  const outro = ler('src/components/OutroAparelho.tsx');
+  assert.match(outro, /useEffect\(\(\) => \{ if \(aviso\) setPedido\(null\); \}, \[aviso\]\);/, 'um pedido recusado volta atrás');
+  assert.match(outro, /const t = setTimeout\(\(\) => setPedido\(null\), 4000\);/, 'sem resposta, volta ao que a sessão diz');
+  assert.match(outro, /onPress=\{\(\) => \{ hapticSelection\(\); alternar\(\); \}\}/);
+});
+caso('iPhone: o leitor do PC diz onde toca, sem se confundir com o de cá (a V3)', () => {
+  const leitor = ler('src/components/LeitorDoOutroAparelho.tsx');
+  assert.match(leitor, /\{aTocar \? `Playing on \$\{nome\}` : `Paused on \$\{nome\}`\}/, 'a pílula no lugar do "Playing from"');
+  assert.equal((leitor.match(/style=\{\[StyleSheet\.absoluteFill, estilos\.semCor\]\}/g) ?? []).length, 2, 'a capa e o fundo sem cor');
+  assert.match(leitor, /semCor: \{ backgroundColor: '#808080', mixBlendMode: 'saturation' \}/);
+  assert.match(leitor, /`Controlling Duotone on \$\{nome\}`/);
+  assert.match(leitor, /accessibilityLabel="Play here"\n\s+onPress=\{\(\) => \{ hapticSelection\(\); void continuarAqui\(\); \}\}/);
+  assert.match(leitor, /comandar\(tipo\)/, 'os botões comandam o outro aparelho');
+  assert.doesNotMatch(leitor, /usePlayer|state\/player/, 'nada toca aqui sem o "Play here"');
+  assert.match(ler('src/navigation/RootNavigator.tsx'), /<FolhaDoOutroAparelho \/>[\s\S]{0,200}<LeitorDoOutroAparelho \/>/);
+  // Some a sessão (ou passa para aqui): o leitor fecha, e não reabre sozinho com a próxima.
+  assert.match(ler('src/lib/sessionSync.ts'), /useOutroAparelho\.setState\(\{ aberto: false, leitor: false \}\);\r?\n\s+if \(oferta\) await takeOverSession\(oferta\);/);
 });
 caso('o leitor do iPhone (Now Playing e o mini de cá) não mudou', () => {
   assert.ok(!/OutroAparelho|outroAparelho/.test(ler('src/components/PlayerRoot.tsx')));

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -8,11 +8,11 @@ import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { useComandarOutro } from '../lib/comandarOutro';
 import { estaAcordado, type TipoDePedido } from '../lib/duotoneConnect';
-import { deviceLabel, type RemoteSession } from '../lib/handoff';
+import { deviceLabel, marcaDoAparelho, type RemoteSession } from '../lib/handoff';
 import { hapticSelection } from '../lib/haptics';
 import { continuarAqui, usePosicaoDoOutro } from '../lib/sessionSync';
 import { desvioDaMusica, desvioDoVidro, useAlturaDosSeparadores } from '../state/doca';
-import { abrirOutroAparelho, fecharOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
+import { abrirLeitorDoOutroAparelho, abrirOutroAparelho, fecharOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
 import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii } from '../theme';
 import { pedirFluidez } from '../state/fluidez';
@@ -26,9 +26,12 @@ import { MUSICA_NO_VIDRO } from '../lib/vidroDaBase';
  * O aviso (`HandoffBanner.tsx`) é só a chegada. O que fica:
  *  - com música aqui, uma LINGUETA presa ao canto do vidro da base ("● PC ·
  *    Beverly Hills…"), enquanto o outro tocar;
- *  - sem música aqui, o MINI do outro aparelho, na linha da música da base:
- *    "● Playing on PC", com o ⏯ e o ⏭ a comandá-lo.
- * Os dois abrem a folha (`FolhaDoOutroAparelho`). Tudo lê a mesma sessão
+ *  - sem música aqui, o MINI do outro aparelho, na linha da música da base,
+ *    com o ⏯ e o ⏭ a comandá-lo. Desde 20/12 (`docs/leitor-no-pc-maquete.html`)
+ *    a capa é um disco com o anel do progresso e a marca do aparelho ("PC"), e
+ *    a segunda linha é o artista, como no mini de cá: o disco já diz onde toca.
+ * A lingueta abre a folha (`FolhaDoOutroAparelho`); o mini abre o leitor do
+ * outro aparelho (`LeitorDoOutroAparelho`). Tudo lê a mesma sessão
  * (`state/outroAparelho.ts`): nenhum pedido novo. O leitor do iPhone (Now
  * Playing e o mini de cá) não muda.
  */
@@ -52,6 +55,64 @@ export function PontoAoVivo({ cor, aTocar }: { cor: string; aTocar: boolean }) {
     return () => ciclo.stop();
   }, [reduzido, aTocar, brilho]);
   return <Animated.View style={[estilos.ponto, { backgroundColor: cor, opacity: brilho }]} />;
+}
+
+/**
+ * O ⏯ do outro aparelho muda no toque (a regra de 8/12), e a verdade chega
+ * depois, pelo Realtime. Volta ao que a sessão diz quando ela confirma, quando
+ * o pedido corre mal (há `aviso`) ou ao fim de 4 s sem resposta.
+ */
+export function useTocarPausaNoOutro(sessao: RemoteSession | null, comandar: (tipo: TipoDePedido) => void, aviso: string) {
+  const [pedido, setPedido] = useState<boolean | null>(null);
+  const real = !!sessao?.isPlaying;
+  useEffect(() => { if (pedido !== null && real === pedido) setPedido(null); }, [real, pedido]);
+  useEffect(() => { if (aviso) setPedido(null); }, [aviso]);
+  useEffect(() => {
+    if (pedido === null) return;
+    const t = setTimeout(() => setPedido(null), 4000);
+    return () => clearTimeout(t);
+  }, [pedido]);
+  const aTocar = pedido ?? real;
+  return { aTocar, alternar: () => { setPedido(!aTocar); comandar('tocar-pausa'); } };
+}
+
+/**
+ * O disco do outro aparelho (20/12): a capa redonda, o anel do progresso à
+ * volta e a marca do aparelho no canto. Sem SVG no binário, o anel são duas
+ * metades: cada uma mostra um meio-disco da cor que roda por trás de uma
+ * janela com metade da largura (a da direita até meio, a da esquerda depois).
+ */
+export function DiscoDoOutroAparelho({ capa, fracao, cor, corDaMarca, marca, lado }: {
+  capa: string | null; fracao: number; cor: string; corDaMarca: string; marca: string; lado: number;
+}) {
+  const f = Math.max(0, Math.min(1, fracao));
+  const meio = lado / 2;
+  const metade = (onde: 'direita' | 'esquerda', graus: number) => (
+    <View style={[estilos.janelaDoAnel, { width: meio, height: lado }, onde === 'direita' ? { right: 0 } : { left: 0 }]}>
+      <View style={{ position: 'absolute', top: 0, left: onde === 'direita' ? -meio : 0, width: lado, height: lado, transform: [{ rotate: `${graus}deg` }] }}>
+        <View style={[
+          { position: 'absolute', top: 0, width: meio, height: lado, backgroundColor: cor },
+          onde === 'direita'
+            ? { left: 0, borderTopLeftRadius: meio, borderBottomLeftRadius: meio }
+            : { right: 0, borderTopRightRadius: meio, borderBottomRightRadius: meio },
+        ]} />
+      </View>
+    </View>
+  );
+  // Um anel de 3 pt: a capa fica com o lado menos 6.
+  return (
+    <View style={{ width: lado, height: lado }}>
+      <View style={[estilos.fundoDoAnel, { width: lado, height: lado, borderRadius: meio }]} />
+      {metade('direita', Math.min(f, 0.5) * 360)}
+      {metade('esquerda', Math.max(0, f - 0.5) * 360)}
+      <View style={[estilos.dentroDoAnel, { top: 3, left: 3, width: lado - 6, height: lado - 6, borderRadius: (lado - 6) / 2 }]}>
+        {capa ? <Image source={{ uri: capa }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+      </View>
+      <View style={[estilos.marca, { backgroundColor: cor }]}>
+        <Text numberOfLines={1} style={[estilos.marcaTexto, { color: corDaMarca }]}>{marca}</Text>
+      </View>
+    </View>
+  );
 }
 
 /** ⏮ ⏯ ⏭ numa pílula: comandam o outro aparelho. Apagados se ele não ouve ordens. */
@@ -105,11 +166,13 @@ export function LinguetaDoOutroAparelho({ alturaDoVidro }: { alturaDoVidro: numb
 /** O mini do outro aparelho, na linha da música da base, quando aqui não toca nada. */
 export function MiniDoOutroAparelho() {
   const oferta = useOutroAparelho((s) => s.oferta);
-  const cor = useTheme((s) => s.theme.color);
+  const tema = useTheme((s) => s.theme);
+  const cor = tema.color;
   const insets = useSafeAreaInsets();
   const separadores = useAlturaDosSeparadores();
   const posicao = usePosicaoDoOutro(oferta);
-  const { comandar, aMandar } = useComandarOutro(oferta);
+  const { comandar, aMandar, aviso } = useComandarOutro(oferta);
+  const { aTocar, alternar } = useTocarPausaNoOutro(oferta, comandar, aviso);
   const vidro = useVidro();
   if (!oferta) return null;
   const nome = deviceLabel(oferta);
@@ -120,27 +183,22 @@ export function MiniDoOutroAparelho() {
   return (
     <Animated.View style={[estilos.mini, vidro && estilos.miniNoVidro, { bottom: separadores + insets.bottom + 4, transform: [{ translateY: desvioDaMusica }] }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Playing on ${nome}: ${tituloDaFaixa(oferta.track)}`}
-        onPress={() => { hapticSelection(); abrirOutroAparelho(); }} style={[estilos.miniDentro, vidro && estilos.miniDentroNoVidro]}>
-        {capa ? <Image source={{ uri: capa }} style={[estilos.miniCapa, vidro && estilos.miniCapaNoVidro]} contentFit="cover" /> : <View style={[estilos.miniCapa, vidro && estilos.miniCapaNoVidro]} />}
+        onPress={() => { hapticSelection(); abrirLeitorDoOutroAparelho(); }} style={[estilos.miniDentro, vidro && estilos.miniDentroNoVidro]}>
+        <DiscoDoOutroAparelho capa={capa} fracao={fracao} cor={cor} corDaMarca={tema.textColorOnGradient} marca={marcaDoAparelho(oferta)}
+          lado={(vidro ? MUSICA_NO_VIDRO.capa : 48) + 4} />
         <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
           <Text numberOfLines={1} style={estilos.miniTitulo}>{tituloDaFaixa(oferta.track)}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <PontoAoVivo cor={cor} aTocar={oferta.isPlaying} />
-            <Text numberOfLines={1} style={[estilos.miniOnde, { color: cor }]}>Playing on {nome}</Text>
-          </View>
+          <Text numberOfLines={1} style={estilos.miniArtista}>{displayArtist(oferta.track)}</Text>
         </View>
-        <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={`${oferta.isPlaying ? 'Pause' : 'Play'} on ${nome}`}
-          disabled={aMandar || !ouve} onPress={() => { hapticSelection(); comandar('tocar-pausa'); }} style={[estilos.miniBotao, !ouve && { opacity: 0.4 }]}>
-          <Ionicons name={oferta.isPlaying ? 'pause' : 'play'} size={22} color={colors.text} />
+        <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={`${aTocar ? 'Pause' : 'Play'} on ${nome}`}
+          disabled={aMandar || !ouve} onPress={() => { hapticSelection(); alternar(); }} style={[estilos.miniBotao, !ouve && { opacity: 0.4 }]}>
+          <Ionicons name={aTocar ? 'pause' : 'play'} size={22} color={colors.text} />
         </Pressable>
         <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={`Next on ${nome}`}
           disabled={aMandar || !ouve} onPress={() => { hapticSelection(); comandar('seguinte'); }} style={[estilos.miniBotao, !ouve && { opacity: 0.4 }]}>
           <Ionicons name="play-skip-forward" size={20} color={colors.text} />
         </Pressable>
       </Pressable>
-      <View style={[estilos.miniFio, vidro && estilos.miniFioNoVidro]} pointerEvents="none">
-        <View style={{ height: 2, borderRadius: 1, width: `${fracao * 100}%`, backgroundColor: cor }} />
-      </View>
     </Animated.View>
   );
 }
@@ -218,15 +276,17 @@ const estilos = StyleSheet.create({
   mini: { position: 'absolute', left: 0, right: 0, height: MINI_PLAYER_HEIGHT, overflow: 'hidden' },
   // Na cápsula de vidro da música (o Liquid Glass, `lib/vidroDaBase.ts`), como a do PlayerRoot.
   miniNoVidro: { left: MUSICA_NO_VIDRO.margem, right: MUSICA_NO_VIDRO.margem, height: MUSICA_NO_VIDRO.altura, borderRadius: MUSICA_NO_VIDRO.altura / 2, borderCurve: 'continuous' },
-  miniCapaNoVidro: { width: MUSICA_NO_VIDRO.capa, height: MUSICA_NO_VIDRO.capa, borderRadius: MUSICA_NO_VIDRO.raioDaCapa },
   miniDentroNoVidro: { paddingLeft: MUSICA_NO_VIDRO.dentro, paddingRight: 8 },
-  miniFioNoVidro: { left: MUSICA_NO_VIDRO.progressoEsquerda, right: MUSICA_NO_VIDRO.progressoDireita, bottom: MUSICA_NO_VIDRO.progressoFundo },
   miniDentro: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, paddingRight: 10 },
-  miniCapa: { width: 48, height: 48, borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: colors.surface },
   miniTitulo: { fontSize: 13, fontWeight: '600', color: colors.text },
-  miniOnde: { fontSize: 11, fontWeight: '600' },
+  miniArtista: { fontSize: 12, fontWeight: '500', color: colors.textSecondary },
   miniBotao: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  miniFio: { position: 'absolute', left: 16, right: 16, bottom: 0, height: 2, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.10)' },
+  // O disco do outro aparelho (20/12): o anel por trás da capa redonda.
+  fundoDoAnel: { position: 'absolute', top: 0, left: 0, backgroundColor: 'rgba(255,255,255,0.16)' },
+  janelaDoAnel: { position: 'absolute', top: 0, overflow: 'hidden' },
+  dentroDoAnel: { position: 'absolute', overflow: 'hidden', backgroundColor: colors.surface },
+  marca: { position: 'absolute', right: -5, bottom: -3, paddingHorizontal: 4, borderRadius: radii.sm, borderCurve: 'continuous', borderWidth: 1.5, borderColor: colors.bg },
+  marcaTexto: { fontSize: 11, lineHeight: 14, fontWeight: '800' },
   cartao: { borderRadius: 20, borderCurve: 'continuous', padding: 14, borderWidth: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.04)', marginBottom: 8 },
   cartaoCapa: { width: 72, height: 72, borderRadius: 12, borderCurve: 'continuous', backgroundColor: colors.surface },
   olho: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5 },

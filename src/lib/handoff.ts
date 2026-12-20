@@ -331,6 +331,11 @@ export function deviceLabel(session: RemoteSession): string {
   return session.deviceKind === 'desktop' ? 'PC' : 'phone';
 }
 
+/** A marca curta do aparelho, no canto do disco do mini e da capa do leitor (20/12): "PC" para o computador. */
+export function marcaDoAparelho(session: Pick<RemoteSession, 'deviceKind' | 'deviceName'>): string {
+  return session.deviceKind === 'desktop' ? 'PC' : deviceLabel(session as RemoteSession);
+}
+
 /**
  * O que vem a seguir na sessão do outro aparelho: a próxima faixa e quantas
  * ficam depois dela.

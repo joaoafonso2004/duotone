@@ -39,6 +39,7 @@ import { raioDosCantosDoEcra } from '../lib/gaveta';
 import { initialWindowMetrics } from 'react-native-safe-area-context';
 import { HandoffBanner } from '../components/HandoffBanner';
 import { FolhaDoOutroAparelho } from '../components/OutroAparelho';
+import { LeitorDoOutroAparelho } from '../components/LeitorDoOutroAparelho';
 import { PlayerRoot } from '../components/PlayerRoot';
 import { PreEscutaDoRefrao } from '../components/PreEscutaDoRefrao';
 import { Doca } from '../components/Doca';
@@ -614,6 +615,8 @@ export function RootNavigator() {
             <HandoffBanner />
             {/* A folha do outro aparelho (1/11): da lingueta e do mini dele. */}
             <FolhaDoOutroAparelho />
+            {/* O leitor do outro aparelho (20/12): do mini dele, com a capa a dois tons. */}
+            <LeitorDoOutroAparelho />
             {/* O que um amigo está a ouvir (9/10): aberta do Social e da Home. */}
             <FolhaDoAmigo />
             {/* Um preset da Customise mandado por um amigo (28/11): ver, usar, guardar. */}

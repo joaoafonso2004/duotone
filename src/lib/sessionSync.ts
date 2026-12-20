@@ -347,7 +347,7 @@ export function useHandoffSession(): {
 
   // Para quem lê da store. Sem oferta não há cartão aberto.
   useEffect(() => {
-    useOutroAparelho.setState(oferta ? { oferta, aviso } : { oferta: null, aviso: false, aberto: false });
+    useOutroAparelho.setState(oferta ? { oferta, aviso } : { oferta: null, aviso: false, aberto: false, leitor: false });
   }, [oferta, aviso]);
 
   // Enquanto há oferta, um tique por segundo move a barra de progresso (a
@@ -378,7 +378,7 @@ export function useHandoffSession(): {
 /** "Continue here" de fora do aviso (o cartão do PC, a folha e o mini do iPhone). */
 export async function continuarAqui(): Promise<void> {
   const { oferta } = useOutroAparelho.getState();
-  useOutroAparelho.setState({ aberto: false });
+  useOutroAparelho.setState({ aberto: false, leitor: false });
   if (oferta) await takeOverSession(oferta);
 }
 
