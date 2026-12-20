@@ -8,7 +8,7 @@ import Foundation
  * dizer o mesmo. E isto que decide o que o AVPlayer recebe e quando.
  *
  * O Windows nao compila Swift; corre no CI (`.github/workflows/swift-puro.yml`):
- *   swiftc -O -parse-as-library modules/duotone-stream/ios/Puro/*.swift scripts/swift/teste-stream.swift -o teste
+ *   swiftc -O -parse-as-library modules/duotone-stream/ios/Puro/PedacosNoDisco.swift scripts/swift/teste-stream.swift -o teste
  *   ./teste <pasta dos casos>
  */
 
