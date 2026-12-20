@@ -3221,7 +3221,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   bigArtwork: {
-    borderRadius: radii.lg,
+    borderRadius: 16, // o raio de antes da escala de 20/12: o leitor não muda sem o João pedir
     backgroundColor: colors.surfaceHigh,
   },
   artFallback: {
@@ -3361,7 +3361,7 @@ const styles = StyleSheet.create({
   upNextCard: {
     marginTop: spacing.xl,
     backgroundColor: colors.surface,
-    borderRadius: radii.lg,
+    borderRadius: 16, // o raio de antes da escala de 20/12: o leitor não muda sem o João pedir
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,

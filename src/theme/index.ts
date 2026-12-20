@@ -56,14 +56,27 @@ export const spacing = {
  */
 export const HOME = { entreSeccoes: spacing.xxl, tituloAoConteudo: spacing.md } as const;
 
+/**
+ * Os raios do iPhone (20/12, a fase 2 da auditoria de design): 6 · 8 · 12 · 18 · 24 ·
+ * pílula, e os círculos (metade do lado). O 18 tomou o lugar do 16: já era o mais usado
+ * depois do 12. `test-escalas.ts` falha com outro valor fora das exceções nomeadas.
+ */
 export const radii = {
+  xs: 6,
   sm: 8,
   md: 12,
-  lg: 16,
+  lg: 18,
   xl: 24,
   pill: 999,
 } as const;
 
+/**
+ * A letra do iPhone (20/12, a fase 2): oito tamanhos, 32 · 28 · 22 · 17 · 15 · 13 · 12 · 11
+ * (o 32 é o título da Home, que o João quis como está), e dois pesos para destacar: 600
+ * no texto e 800 nos títulos (o 700 fazia o mesmo papel que os dois, sem regra). A letra
+ * de cartaz (o nome do artista, os números do Your 2026) fica fora, com nome, no
+ * `test-escalas.ts`.
+ */
 export const type = {
   largeTitle: {
     fontSize: 32,
@@ -73,7 +86,7 @@ export const type = {
   },
   title: {
     fontSize: 22,
-    fontWeight: '700' as const,
+    fontWeight: '800' as const,
     color: colors.text,
   },
   headline: {
