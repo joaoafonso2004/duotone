@@ -790,7 +790,7 @@ export const FR: Readonly<Record<string, string>> = {
   "For every song that has no {0} of its own": "Pour chaque titre sans {0} propre",
   "For every song without its own EQ": "Pour chaque titre sans égaliseur propre",
   "For every song without its own EQ, on this iPhone": "Pour chaque titre sans égaliseur propre, sur cet iPhone",
-  "For songs you haven't set on their own. Pitch follows the speed, so slower sounds slowed.": "Pour les titres sans réglage propre. La hauteur suit la vitesse : plus lent sonne ralenti.",
+  "For songs you haven't set on their own.": "Pour les titres sans réglage propre.",
   "Forgot password?": "Mot de passe oublié ?",
   "Forgotten favourites": "Favoris oubliés",
   "Forward 10 seconds": "Avancer de 10 secondes",
@@ -2831,6 +2831,14 @@ export const FR: Readonly<Record<string, string>> = {
   "Skipping the parts of this song that aren’t music": "Les parties sans musique de ce titre sont sautées",
   "Intros and outros marked by the community · a start and end you set yourself wins": "Intros et fins repérées par la communauté · un début et une fin choisis par vous l’emportent",
   "The parts that aren’t music are skipped for you. Reset plays the whole song.": "Les parties sans musique sont sautées pour vous. Réinitialiser lit le titre en entier.",
+  // "Keep original pitch" (20/12, state/tomDaVelocidade.ts).
+  "Keep original pitch": "Garder la hauteur d’origine",
+  "Change the speed without changing the pitch. Off, slower sounds slowed.": "Changer la vitesse sans changer la hauteur. Désactivé, plus lent sonne ralenti.",
+  "Podcast voices always keep their pitch": "Les voix des podcasts gardent toujours leur hauteur",
+  "Only changes anything at speeds other than 1×": "Ne change rien qu’à une vitesse autre que 1×",
+  "Now playing at {0}× in the original pitch": "En lecture à {0}× à la hauteur d’origine",
+  "Now playing at {0}×, lower in pitch, like a slowed version": "En lecture à {0}×, plus grave, comme une version ralentie",
+  "Now playing at {0}×, higher in pitch, like a sped-up version": "En lecture à {0}×, plus aigu, comme une version accélérée",
   // "What's playing?" (7/12, state/reconhecerMusica.ts).
   "What's playing?": "Qu’est-ce qui passe ?",
   "Find the song playing around you": "Trouver le titre qui passe autour de vous",

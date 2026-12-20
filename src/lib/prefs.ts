@@ -29,6 +29,8 @@ const KEY_PRE_AMP_AUTOMATICO = 'pref:preAmpAutomatico';
 const KEY_PERMITIR_EXPLICITAS = 'pref:permitirExplicitas';
 /** "Skip non-music parts" (7/12). Ver `getSaltarPartesSemMusica`. */
 const KEY_SALTAR_PARTES_SEM_MUSICA = 'pref:saltarPartesSemMusica';
+/** "Keep original pitch" (20/12). Ver `getManterTomNaVelocidade`. */
+const KEY_MANTER_TOM_NA_VELOCIDADE = 'pref:manterTomNaVelocidade';
 const KEY_ATUALIZAR_IMPORTADAS = 'pref:atualizarImportadas';
 const KEY_CAPA_DO_ECRA_BLOQUEADO = 'pref:capaDoEcraBloqueado';
 const KEY_JAM_AUTO_FILA = 'pref:jamAutoFila';
@@ -187,6 +189,17 @@ export async function getSaltarPartesSemMusica(): Promise<boolean> {
 }
 export async function setSaltarPartesSemMusica(v: boolean): Promise<void> {
   await setBool(KEY_SALTAR_PARTES_SEM_MUSICA, v);
+}
+
+/**
+ * Manter o tom ao mudar a velocidade (20/12, `state/tomDaVelocidade.ts`). Desligada de
+ * origem: o tom acompanha a velocidade (o lento soa a "slowed"). Do aparelho.
+ */
+export async function getManterTomNaVelocidade(): Promise<boolean> {
+  return getBool(KEY_MANTER_TOM_NA_VELOCIDADE, false);
+}
+export async function setManterTomNaVelocidade(v: boolean): Promise<void> {
+  await setBool(KEY_MANTER_TOM_NA_VELOCIDADE, v);
 }
 
 /**

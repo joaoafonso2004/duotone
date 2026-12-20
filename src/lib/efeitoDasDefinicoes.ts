@@ -186,6 +186,21 @@ export function efeitoDasPartesSemMusica(e: { ligado: boolean; nestaMusica: bool
   return 'Intros and outros marked by the community · a start and end you set yourself wins';
 }
 
+/**
+ * "Keep original pitch" (20/12): o que se ouve AGORA. A 1× a opção não muda nada, e é
+ * isso que se diz (ligada) ou nada (desligada, explica-se sozinha). Num episódio a voz
+ * fica sempre no tom dela (13/12), com a opção ou sem ela.
+ */
+export function efeitoDoTom(e: { manter: boolean; rate: number; episodio: boolean }): string | null {
+  if (e.episodio) return 'Podcast voices always keep their pitch';
+  const rate = Number(e.rate.toFixed(2));
+  if (Math.abs(rate - 1) < 0.005) return e.manter ? 'Only changes anything at speeds other than 1×' : null;
+  if (e.manter) return `Now playing at ${rate}× in the original pitch`;
+  return rate < 1
+    ? `Now playing at ${rate}×, lower in pitch, like a slowed version`
+    : `Now playing at ${rate}×, higher in pitch, like a sped-up version`;
+}
+
 // ---------------------------------------------------------------------------
 // O resto
 // ---------------------------------------------------------------------------

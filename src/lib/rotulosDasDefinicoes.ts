@@ -14,6 +14,8 @@ export const ROTULOS = {
   automix: 'AutoMix',
   refraoNaBarra: 'Chorus on the progress bar',
   velocidade: 'Playback speed',
+  /** Manter o tom ao mudar a velocidade (20/12, `state/tomDaVelocidade.ts`): desligada de origem. */
+  manterTom: 'Keep original pitch',
   temporizador: 'Sleep timer',
   autoplay: 'Autoplay similar music',
   /** As versões explícitas (1/12, `lib/explicitas.ts`): ligada de origem. */

@@ -8,7 +8,7 @@ import {
   efeitoDaNormalizacao, efeitoDaQualidade, efeitoDeLimparACache, efeitoDeManterOEcra,
   efeitoDoCrossfade, efeitoDoSmartShuffle, efeitoDoDiscord, efeitoDoGostoDoSpotify, efeitoDoPadrao, efeitoDoPoToken,
   efeitoDoAutomix, efeitoDoRadio, efeitoDoRecomendado, efeitoDoTemporizador, tamanho,
-  efeitoDoOutroAparelho, efeitoDasGostadas, efeitoDoIdioma,
+  efeitoDoOutroAparelho, efeitoDasGostadas, efeitoDoIdioma, efeitoDoTom,
 } from '../src/lib/efeitoDasDefinicoes.ts';
 
 let falhas = 0;
@@ -172,6 +172,28 @@ caso('nenhuma frase passa de 80 caracteres nem traz português', () => {
   for (const f of frases) {
     assert.ok(f.length <= 80, `${f.length}: ${f}`);
     assert.ok(!PT.test(f), f);
+  }
+});
+
+console.log('\no tom ao mudar a velocidade (20/12): o que se ouve agora');
+caso('a 1×, desligada não diz nada e ligada diz que só conta fora do 1×', () => {
+  assert.equal(efeitoDoTom({ manter: false, rate: 1, episodio: false }), null);
+  assert.equal(efeitoDoTom({ manter: true, rate: 1.001, episodio: false }), 'Only changes anything at speeds other than 1×');
+});
+caso('desligada, o lento soa a slowed e o rápido a sped up', () => {
+  assert.equal(efeitoDoTom({ manter: false, rate: 0.8, episodio: false }), 'Now playing at 0.8×, lower in pitch, like a slowed version');
+  assert.equal(efeitoDoTom({ manter: false, rate: 1.25, episodio: false }), 'Now playing at 1.25×, higher in pitch, like a sped-up version');
+});
+caso('ligada, a velocidade sem mexer no tom, com o número sem ruído de vírgula flutuante', () => {
+  assert.equal(efeitoDoTom({ manter: true, rate: 0.5 + 0.01 * 3, episodio: false }), 'Now playing at 0.53× in the original pitch');
+});
+caso('num episódio a voz fica sempre no tom dela, com a opção ou sem ela', () => {
+  for (const manter of [true, false]) assert.equal(efeitoDoTom({ manter, rate: 1.5, episodio: true }), 'Podcast voices always keep their pitch');
+});
+caso('as frases do tom cabem na linha e estão em inglês', () => {
+  for (const f of [efeitoDoTom({ manter: false, rate: 0.55, episodio: false }), efeitoDoTom({ manter: false, rate: 1.95, episodio: false }),
+    efeitoDoTom({ manter: true, rate: 0.55, episodio: false }), efeitoDoTom({ manter: true, rate: 1, episodio: false })]) {
+    assert.ok(f && f.length <= 80, `${f?.length}: ${f}`);
   }
 });
 

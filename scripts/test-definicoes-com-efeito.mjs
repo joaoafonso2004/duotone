@@ -79,6 +79,9 @@ const TABELA = [
   // 7/12: escrita pela store (`saltarPartesSemMusica`), lida pelo corte que os três motores leem ao arrancar.
   { opcao: 'Skip non-music parts', escreve: ['setSaltarPartesSemMusica'],
     leitores: [['src/state/partesSemMusica.ts', /if \(!ligado\) return null;/], ['src/state/player.ts', /if \(!linha\) return corteSemMusica\(faixa/]] },
+  // 20/12: escrita pela store (`manterTomNaVelocidade`), lida pelos dois motores ao vivo.
+  { opcao: 'Keep original pitch', escreve: ['setManterTomNaVelocidade'],
+    leitores: [['src/components/YouTubePlayerView.tsx', /const mantemTom = eEpisodio \|\| manterTomNasMusicas;/], ['src/desktop/motorDeAudio.web.tsx', /const manterTomNasMusicas = \(\): boolean => useTomDaVelocidade\.getState\(\)\.manter;/]] },
   // 2/12: escrita pela store do leitor (`setPreAmpAutomatico`), lida pelo cálculo da margem que vai aos motores.
   { opcao: 'Auto pre-amp', escreve: ['setPreAmpAutomatico'],
     leitores: [['src/lib/equalizer.ts', /if \(!preAmp\) return 0;/], ['App.tsx', /getPreAmpAutomaticoGuardado\(\)/]] },

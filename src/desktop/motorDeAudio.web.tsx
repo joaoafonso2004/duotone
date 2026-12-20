@@ -20,6 +20,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { aquecerResolvedor, criarRenovacao, definirAdocaoDaIdentidade, definirFetchDoYouTube, definirSondaDaCascata, resolveYouTubeStream } from '../api/ytstream';
 import { YouTubePlayerView } from '../components/YouTubePlayerView';
 import { corteAoTocar, usePlayer } from '../state/player';
+import { useTomDaVelocidade } from '../state/tomDaVelocidade';
 import { FADE_DA_PAUSA_MS, FADE_DO_PLAY_MS } from '../lib/fadeDeEntrada';
 import { chegouAoFim, inicioEmMs } from '../lib/corteDaFaixa';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
@@ -267,8 +268,9 @@ function oGrafo(): Grafo {
   const voz = (ganho: number): Voz => {
     const audio = new Audio();
     audio.preload = 'auto';
-    // O tom acompanha a velocidade (o "slowed" soa a fita mais lenta, não a time-stretch).
-    (audio as any).preservesPitch = false;
+    // O tom acompanha a velocidade (o "slowed" soa a fita mais lenta, não a time-stretch),
+    // a não ser com o "Keep original pitch" (20/12).
+    (audio as any).preservesPitch = manterTomNasMusicas();
     const fader = ctx.createGain();
     fader.gain.value = ganho;
     ctx.createMediaElementSource(audio).connect(fader);
@@ -301,7 +303,7 @@ function oGrafo(): Grafo {
       return { ok: true, margem: comp, limitador: g.limitadorNovo ? 'antecipado' : 'compressor' };
     },
     naoEsticarOTempo: async () => {
-      for (const v of grafo!.vozes) (v.audio as any).preservesPitch = v === ativa(grafo!) && tocaUmEpisodio();
+      for (const v of grafo!.vozes) (v.audio as any).preservesPitch = v === ativa(grafo!) ? mantemOTom() : manterTomNasMusicas();
       return { ok: true, agora: false, rate: ativa(grafo!).audio.playbackRate };
     },
     /**
@@ -328,6 +330,13 @@ const ativa = (g: Grafo): Voz => g.vozes[g.ativa];
  * esquilo. A faixa que entra por crossfade é sempre uma música.
  */
 const tocaUmEpisodio = (): boolean => usePlayer.getState().current?.source === 'podcast';
+/**
+ * O tom das músicas (20/12, `state/tomDaVelocidade.ts`): com o "Keep original pitch" a
+ * velocidade muda e o tom fica; sem ele (de origem) o tom acompanha a velocidade.
+ */
+const manterTomNasMusicas = (): boolean => useTomDaVelocidade.getState().manter;
+/** O tom da que toca: o da voz num episódio (13/12), o da opção numa música. */
+const mantemOTom = (): boolean => tocaUmEpisodio() || manterTomNasMusicas();
 const emEspera = (g: Grafo): Voz => g.vozes[g.ativa === 0 ? 1 : 0];
 
 /** O fader de uma voz num valor, já, sem nada agendado. */
@@ -642,7 +651,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       const inicio = prep.inicioS ?? 0;
       if (inicio > 0) e.audio.addEventListener('loadedmetadata', () => { try { e.audio.currentTime = inicio; } catch { /* entra do início */ } }, { once: true });
       e.audio.playbackRate = prep.rate;
-      (e.audio as any).preservesPitch = false;
+      (e.audio as any).preservesPitch = manterTomNasMusicas();
       e.audio.volume = volumeDoMotor(usePlayer.getState().volume);
       // Sem `load()`: pôr o `src` já carrega, e o `load()` repunha a velocidade a 1.
     }).catch((err: unknown) => {
@@ -803,7 +812,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     const { avancoS, posicaoS } = arranqueDaEntrada(plano, taxaEntra);
     try { entra.audio.currentTime = posicaoS; } catch { /* sem metadados: o acerto corrige */ }
     entra.audio.playbackRate = taxaEntra;
-    (entra.audio as any).preservesPitch = false;
+    (entra.audio as any).preservesPitch = manterTomNasMusicas();
     entra.audio.volume = volumeDoMotor(st.volume);
     passagemRef.current = {
       fade: plano.duracaoS,
@@ -982,7 +991,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       passagemRef.current = { fade: c.duracaoDoFade };
       // A velocidade DELA, e não a da que sai.
       e.audio.playbackRate = rate;
-      (e.audio as any).preservesPitch = false;
+      (e.audio as any).preservesPitch = manterTomNasMusicas();
       e.audio.volume = volumeDoMotor(st.volume);
       agendarPassagem(g, decorridoDaPassagem(c), c.duracaoDoFade, velocidade);
       void g.ctx.resume().catch(() => {});
@@ -1042,7 +1051,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       // Outro endereço para o `<audio>` (o mesmo `src` não recarregava); a casca ignora o `?`.
       v.audio.src = `/audio/${id}?v=${Date.now()}`;
       v.audio.playbackRate = velocidadeDoMotor();
-      (v.audio as any).preservesPitch = tocaUmEpisodio();
+      (v.audio as any).preservesPitch = mantemOTom();
       if (pos > 0) v.audio.addEventListener('loadedmetadata', () => { try { v.audio.currentTime = pos; } catch { /* fica no início */ } }, { once: true });
       if (tocava) await v.audio.play().catch((err: unknown) => { if (!naoEhDoPlay(v, err)) throw err; });
       registarNaCasca(`motor: ${id} carregada de novo aos ${pos.toFixed(1)} s`);
@@ -1385,7 +1394,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       a.src = caminho;
       // Depois do `src` (que repõe a velocidade a 1): 1x numa Jam, a do amigo seguido.
       a.playbackRate = velocidadeDoMotor();
-      (a as any).preservesPitch = tocaUmEpisodio();
+      (a as any).preservesPitch = mantemOTom();
       a.volume = volumeDoMotor(agora.volume);
       // Numa Jam a tocar: já na posição da sala (lida agora, depois de resolver),
       // e calada até ao primeiro som. Senão, a posição guardada ou o "Continue here".
@@ -1414,14 +1423,16 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
   const emJam = useOuvirJuntos((s) => !!s.sessao);
   const ritmoSeguido = useSeguirAmigo((s) => s.ritmo);
   const velocidade = ritmoSeguido ?? velocidadeNaSessao(velocidadeEscolhida || 1, emJam);
+  // O "Keep original pitch" (20/12) vale já na que toca: o efeito corre também quando muda.
+  const manterTom = useTomDaVelocidade((s) => s.manter);
   useEffect(() => {
     const g = oGrafo();
     // A meio da rampa de uma passagem na batida (2/12), a rampa é que lá chega.
     const rampa = rampaRef.current;
     if (rampa && rampa.inicio > 0 && rampa.id === ativa(g).id) rampa.para = velocidade;
     else ativa(g).audio.playbackRate = velocidade;
-    for (const v of g.vozes) (v.audio as any).preservesPitch = v === ativa(g) && tocaUmEpisodio();
-  }, [velocidade]);
+    for (const v of g.vozes) (v.audio as any).preservesPitch = v === ativa(g) ? mantemOTom() : manterTomNasMusicas();
+  }, [velocidade, manterTom]);
   // Sair da Jam a meio de um arranque calado devolve o som logo.
   useEffect(() => { if (!emJam) soltarAlinhamento(); }, [emJam, soltarAlinhamento]);
 

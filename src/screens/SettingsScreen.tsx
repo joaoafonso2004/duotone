@@ -23,6 +23,7 @@ import { lerMarcaDoRefrao, ligarMarcaDoRefrao, useMarcaDoRefrao } from '../state
 import { lerMostrarOutroAparelho, mostrarOutroAparelho, useMostrarOutroAparelho } from '../state/outroAparelho';
 import { lerPermitirExplicitas, permitirExplicitas, usePermitirExplicitas } from '../state/explicitas';
 import { saltarPartesSemMusica, useCorteSemMusica, usePartesSemMusica } from '../state/partesSemMusica';
+import { manterTomNaVelocidade, useTomDaVelocidade } from '../state/tomDaVelocidade';
 import {
   CHAVE_DAS_GOSTADAS, contarGostadas, faixasGostadas, lerDescarregarGostadas, ligarDescarregarGostadas,
   tirarDownloadsDasGostadas, useDescarregarGostadas,
@@ -44,7 +45,7 @@ import {
   efeitoDaNormalizacao, efeitoDaQualidade, efeitoDeLimparACache, efeitoDeManterOEcra,
   efeitoDoCrossfade, efeitoDoSmartShuffle, efeitoDoGostoDoSpotify, efeitoDoPadrao, efeitoDoRadio,
   efeitoDoAutomix, efeitoDoRecomendado, efeitoDoTemporizador, efeitoDaMarcaDoRefrao, efeitoDoOutroAparelho,
-  efeitoDasGostadas, efeitoDoIdioma, efeitoDasExplicitas, efeitoDasPartesSemMusica, efeitoDoPreAmp,
+  efeitoDasGostadas, efeitoDoIdioma, efeitoDasExplicitas, efeitoDasPartesSemMusica, efeitoDoPreAmp, efeitoDoTom,
 } from '../lib/efeitoDasDefinicoes';
 import { IDIOMAS, idiomaAtual, idiomaEscolhido, type Idioma } from '../i18n';
 import { escolherIdioma } from '../i18n/escolher';
@@ -399,6 +400,8 @@ export function SettingsScreen({ navigation }: Props) {
   useEffect(lerPermitirExplicitas, []);
   // "Skip non-music parts" (7/12): ligada de origem; lida no arranque (App.tsx).
   const semMusica = usePartesSemMusica((s) => s.ligado);
+  // "Keep original pitch" (20/12): desligada de origem, o tom acompanha a velocidade.
+  const manterTom = useTomDaVelocidade((s) => s.manter);
   const semMusicaNestaMusica = !!useCorteSemMusica(atual);
 
   const toggleAutoplayRadio = async (v: boolean) => {
@@ -551,6 +554,7 @@ export function SettingsScreen({ navigation }: Props) {
     radio: efeitoDoRadio({ ligado: autoplayRadio, aTocarRadio: radioActivo }),
     explicitas: efeitoDasExplicitas(comExplicitas),
     semMusica: efeitoDasPartesSemMusica({ ligado: semMusica, nestaMusica: semMusicaNestaMusica }),
+    tom: efeitoDoTom({ manter: manterTom, rate: atual ? rateDaFaixa : padraoRate, episodio: atual?.source === 'podcast' }),
     preAmp: efeitoDoPreAmp(preAmpAutomatico),
     ecra: efeitoDeManterOEcra(keepAwakeOn),
     outroAparelho: efeitoDoOutroAparelho({ mostrar: mostrarOutro, outro: 'PC' }),
@@ -672,7 +676,8 @@ export function SettingsScreen({ navigation }: Props) {
         <GrupoQueAbre titulo="Playback" aberto={abertas.has('playback')} aoAlternar={() => alternar('playback')} aoMedir={medir('playback')}
           rodape={[{ rotulo: ROTULOS.smartShuffle, frase: efeitos.smart }, { rotulo: ROTULOS.crossfade, frase: efeitos.crossfade }]}
           rodapeDoResto={[{ rotulo: ROTULOS.automix, frase: efeitos.automix }, { rotulo: ROTULOS.refraoNaBarra, frase: efeitos.refrao },
-            { rotulo: ROTULOS.velocidade, frase: efeitos.velocidade }, { rotulo: ROTULOS.temporizador, frase: efeitos.temporizador },
+            { rotulo: ROTULOS.velocidade, frase: efeitos.velocidade }, { rotulo: ROTULOS.manterTom, frase: efeitos.tom ?? 'Change the speed without changing the pitch. Off, slower sounds slowed.' },
+            { rotulo: ROTULOS.temporizador, frase: efeitos.temporizador },
             { rotulo: ROTULOS.autoplay, frase: efeitos.radio }, { rotulo: ROTULOS.explicitas, frase: efeitos.explicitas },
             { rotulo: ROTULOS.semMusica, frase: efeitos.semMusica ?? 'Start songs after spoken intros and stop before outros that aren’t music.' }]}
           resto={<>
@@ -686,6 +691,8 @@ export function SettingsScreen({ navigation }: Props) {
             <LinhaAlta icone="speedometer-outline" rotulo={ROTULOS.velocidade}>
               <BarraVelocidade valor={padraoRate} aoMudar={(v) => setPlaybackRate(v, true)} />
             </LinhaAlta>
+            <LinhaInterruptor icone="musical-note-outline" rotulo={ROTULOS.manterTom} valor={manterTom}
+              aoMudar={(v) => { hapticSelection(); manterTomNaVelocidade(v); }} />
             <Linha
               icone="moon"
               rotulo={ROTULOS.temporizador}

@@ -93,6 +93,7 @@ import { iniciarNovosLancamentos } from './src/state/novosLancamentos';
 import { useAparencia } from './src/state/aparencia';
 import { lerPermitirExplicitas } from './src/state/explicitas';
 import { ligarPartesSemMusica } from './src/state/partesSemMusica';
+import { lerManterTom } from './src/state/tomDaVelocidade';
 import { carregarArtistasDosVideos } from './src/state/artistasDosVideos';
 import { ligarPreenchimentoDosArtistas } from './src/state/preencherArtistas';
 import { ligarLinhaDoCarro } from './src/state/linhaDoCarro';
@@ -403,6 +404,8 @@ export default function App() {
     // "Skip non-music parts" (7/12, state/partesSemMusica.ts): a opção, as marcas
     // guardadas, e as da música que toca e da seguinte a cada troca.
     ligarPartesSemMusica();
+    // "Keep original pitch" (20/12, state/tomDaVelocidade.ts): os dois motores leem-na ao vivo.
+    lerManterTom();
     // Os artistas de cada vídeo (11/10): corrigem as músicas guardadas com o artista da página.
     // Depois de lidos, o preenchimento devagar dos que faltam (3/12, state/preencherArtistas.ts).
     void carregarArtistasDosVideos().then(ligarPreenchimentoDosArtistas);

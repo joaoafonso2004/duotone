@@ -60,6 +60,7 @@ import {
 import { procurarCopia } from '../api/copiaDaFaixa';
 import { applyPlaybackAlternative, rememberPlaybackAlternative } from '../lib/playbackAlternatives';
 import { baseDoEq, corteAoTocar, ganhosEmVigor, usePlayer } from '../state/player';
+import { useTomDaVelocidade } from '../state/tomDaVelocidade';
 import { chegouAoFim, fimComCorte, inicioEmMs, pertoDoFim } from '../lib/corteDaFaixa';
 import { abafoDoRefrao, seguirOAbafo } from '../state/refrao';
 import { useSaudeDaReproducao } from '../state/saudeDaReproducao';
@@ -463,18 +464,22 @@ export function YouTubePlayerView({ track }: { track: Track }) {
 
   // Num episódio de podcast a voz fica no tom dela a qualquer velocidade (13/12): a
   // 1,5× o `.varispeed` das músicas (de propósito, é o "slowed") punha quem fala com
-  // voz de esquilo. Só se mexe quando muda entre música e episódio; corre antes de a
-  // fonte nova entrar, que é assíncrona.
+  // voz de esquilo. Nas músicas, o mesmo com o "Keep original pitch" ligado (20/12,
+  // `state/tomDaVelocidade.ts`): a velocidade muda e o tom fica. Só se mexe quando isso
+  // muda (entre música e episódio, ou a opção); corre antes de a fonte nova entrar, que
+  // é assíncrona. O módulo nativo guarda a escolha e aplica-a também aos itens seguintes.
   const tomDaVozRef = useRef(false);
   const eEpisodio = track.source === 'podcast';
+  const manterTomNasMusicas = useTomDaVelocidade((s) => s.manter);
+  const mantemTom = eEpisodio || manterTomNasMusicas;
   useEffect(() => {
-    if (tomDaVozRef.current === eEpisodio) return;
-    tomDaVozRef.current = eEpisodio;
+    if (tomDaVozRef.current === mantemTom) return;
+    tomDaVozRef.current = mantemTom;
     for (const m of [motorA, motorB]) {
-      try { m.preservesPitch = eEpisodio; } catch { /* motor largado */ }
+      try { m.preservesPitch = mantemTom; } catch { /* motor largado */ }
     }
-    definirTomDaVelocidade(eEpisodio);
-  }, [eEpisodio, motorA, motorB]);
+    definirTomDaVelocidade(mantemTom);
+  }, [mantemTom, motorA, motorB]);
 
   /**
    * Qual dos motores manda AGORA -- e nao qual mandava quando esta funcao foi

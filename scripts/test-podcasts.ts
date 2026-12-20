@@ -298,15 +298,24 @@ caso('um episódio que falha pára nele, com o "Try again" a pedi-lo outra vez (
   const desistir = ios.slice(ios.indexOf("if (acao === 'desistir')"));
   assert.ok(desistir.indexOf('pararOEpisodio(') < desistir.indexOf('skipUnavailableTrack('), 'sem procurar uma cópia nem saltar');
 });
-caso('a voz de um episódio fica no tom dela a qualquer velocidade, nas duas (13/12)', () => {
+caso('a voz de um episódio fica no tom dela a qualquer velocidade, nas duas (13/12), e as músicas com o "Keep original pitch" (20/12)', () => {
   const ios = ler('src/components/YouTubePlayerView.tsx');
-  assert.match(ios, /m\.preservesPitch = eEpisodio;/);
-  assert.match(ios, /definirTomDaVelocidade\(eEpisodio\);/);
+  assert.match(ios, /const mantemTom = eEpisodio \|\| manterTomNasMusicas;/);
+  assert.match(ios, /m\.preservesPitch = mantemTom;/);
+  assert.match(ios, /definirTomDaVelocidade\(mantemTom\);/);
+  assert.match(ios, /\}, \[mantemTom, motorA, motorB\]\);/);
   const pc = ler('src/desktop/motorDeAudio.web.tsx');
-  // Todos os sítios que mexem no tom (a recarga da vigia é o quarto, 14/12).
-  const doTom = pc.split('\n').filter((l) => /preservesPitch = (?!false)/.test(l));
-  assert.equal(doTom.length, 4);
-  for (const l of doTom) assert.match(l, /tocaUmEpisodio\(\)/);
+  assert.match(pc, /const mantemOTom = \(\): boolean => tocaUmEpisodio\(\) \|\| manterTomNasMusicas\(\);/);
+  // Todos os sítios que mexem no tom: nenhum o escreve à mão. A que toca segue o episódio
+  // ou a opção (os quatro de 13/12 e 14/12); as que entram, só a opção.
+  const doTom = pc.split('\n').filter((l) => /preservesPitch = /.test(l));
+  assert.equal(doTom.length, 8);
+  for (const l of doTom) {
+    assert.match(l, /preservesPitch = (v === ativa\(g(rafo!)?\) \? mantemOTom\(\) : manterTomNasMusicas\(\)|mantemOTom\(\)|manterTomNasMusicas\(\));/, l.trim());
+  }
+  assert.equal(doTom.filter((l) => /mantemOTom\(\)/.test(l)).length, 4);
+  // A opção mudada a meio vale já na que toca.
+  assert.match(pc, /\}, \[velocidade, manterTom\]\);/);
 });
 caso('o SQL tem marca, RLS nas duas tabelas, e a app instala os podcasts no arranque', () => {
   const sql = ler('supabase/podcasts.sql');

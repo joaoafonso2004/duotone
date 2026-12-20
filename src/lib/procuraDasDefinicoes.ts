@@ -30,6 +30,7 @@ export const DEFINICOES: readonly DefinicaoProcuravel[] = [
   { rotulo: ROTULOS.automix, palavras: 'dj beat transition mix', iphone: 'playback' },
   { rotulo: ROTULOS.refraoNaBarra, palavras: 'chorus refrain hook', iphone: 'playback', pc: 'reproducao' },
   { rotulo: ROTULOS.velocidade, palavras: 'speed rate tempo faster slower', iphone: 'playback' },
+  { rotulo: ROTULOS.manterTom, palavras: 'pitch key tone slowed sped up nightcore speed time stretch', iphone: 'playback', pc: 'reproducao' },
   { rotulo: ROTULOS.temporizador, palavras: 'sleep stop timer night', iphone: 'playback', pc: 'reproducao' },
   { rotulo: ROTULOS.autoplay, palavras: 'radio continue queue end', iphone: 'playback', pc: 'reproducao' },
   { rotulo: ROTULOS.explicitas, palavras: 'explicit clean censored swearing lyrics parental', iphone: 'playback', pc: 'reproducao' },

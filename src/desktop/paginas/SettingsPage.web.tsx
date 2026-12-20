@@ -66,9 +66,10 @@ import { definirDoisTons } from '../doisTons.web';
 import { definirCapaMetal } from '../CapaMetal3D.web';
 import { DURACOES_DO_CROSSFADE, type DuracaoDoCrossfade } from '../../lib/crossfade';
 import { haMotorSoDeAudio } from '../motorDeAudio.web';
-import { efeitoDaMarcaDoRefrao, efeitoDasExplicitas, efeitoDasPartesSemMusica, efeitoDoAutomix, efeitoDoPreAmp, efeitoDoCrossfade, efeitoDoDiscord, efeitoDoEcraAmbiente, efeitoDoOutroAparelho, efeitoDoPadrao, efeitoDoRadio, efeitoDoRecomendado, efeitoDoSmartShuffle, efeitoDoTemporizador } from '../../lib/efeitoDasDefinicoes';
+import { efeitoDaMarcaDoRefrao, efeitoDasExplicitas, efeitoDasPartesSemMusica, efeitoDoAutomix, efeitoDoPreAmp, efeitoDoCrossfade, efeitoDoDiscord, efeitoDoEcraAmbiente, efeitoDoOutroAparelho, efeitoDoPadrao, efeitoDoRadio, efeitoDoRecomendado, efeitoDoSmartShuffle, efeitoDoTemporizador, efeitoDoTom } from '../../lib/efeitoDasDefinicoes';
 import { lerPermitirExplicitas, permitirExplicitas, usePermitirExplicitas } from '../../state/explicitas';
 import { saltarPartesSemMusica, useCorteSemMusica, usePartesSemMusica } from '../../state/partesSemMusica';
+import { manterTomNaVelocidade, useTomDaVelocidade } from '../../state/tomDaVelocidade';
 import { lerMarcaDoRefrao, ligarMarcaDoRefrao, useMarcaDoRefrao } from '../../state/refrao';
 import { lerMostrarOutroAparelho, mostrarOutroAparelho, useMostrarOutroAparelho } from '../../state/outroAparelho';
 import { IDIOMAS, idiomaEscolhido, lerIdioma } from '../../i18n';
@@ -293,12 +294,15 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   useEffect(lerPermitirExplicitas, []);
   // "Skip non-music parts" (7/12): ligada de origem; lida no arranque (App.tsx).
   const semMusica = usePartesSemMusica((s) => s.ligado);
+  // "Keep original pitch" (20/12): desligada de origem, o tom acompanha a velocidade.
+  const manterTom = useTomDaVelocidade((s) => s.manter);
   const semMusicaNestaMusica = !!useCorteSemMusica(atual);
   // O "Auto pre-amp" (2/12): de cada aparelho, desligado de origem.
   const preAmpAutomatico = usePlayer((s) => s.preAmpAutomatico);
   const efeitos = {
     explicitas: efeitoDasExplicitas(comExplicitas),
     semMusica: efeitoDasPartesSemMusica({ ligado: semMusica, nestaMusica: semMusicaNestaMusica }),
+    tom: efeitoDoTom({ manter: manterTom, rate: atual ? rateDaFaixa : padraoRate, episodio: atual?.source === 'podcast' }),
     preAmp: efeitoDoPreAmp(preAmpAutomatico),
     refrao: efeitoDaMarcaDoRefrao({ ligada: marcaDoRefrao }),
     outroAparelho: efeitoDoOutroAparelho({ mostrar: mostrarOutro, outro: 'iPhone' }),
@@ -535,11 +539,12 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                 <View style={[styles.settingLine, { flexDirection: 'column', alignItems: 'stretch', gap: ESP.md }]}>
                   <View>
                     <Text style={styles.settingLabel}>{ROTULOS.velocidade}</Text>
-                    <Text style={styles.settingDescription}>For songs you haven't set on their own. Pitch follows the speed, so slower sounds slowed.</Text>
+                    <Text style={styles.settingDescription}>For songs you haven't set on their own.</Text>
                     <Efeito texto={efeitos.velocidade} />
                   </View>
                   <BarraVelocidade valor={padraoRate} aoMudar={(v) => setPlaybackRate(v, true)} />
                 </View>
+                <ToggleLine label={ROTULOS.manterTom} description="Change the speed without changing the pitch. Off, slower sounds slowed." value={manterTom} onChange={manterTomNaVelocidade} efeito={efeitos.tom} />
               </SettingsCard>}
 
               {/* O equalizador base: vale para as faixas que não tenham o seu, e
