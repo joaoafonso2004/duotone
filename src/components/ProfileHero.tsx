@@ -160,11 +160,13 @@ export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,
     {onStats&&<BotaoDasEstatisticas onPress={onStats}/>}
     {web&&<BotaoDeVidro label="Refresh profile" icon="refresh-outline" onPress={onRefresh}/>}
   </View>;
-  const pilula=(rotulo:string,onPress:()=>void,{icone,branca=false,cor}:{icone?:keyof typeof Ionicons.glyphMap;branca?:boolean;cor?:string}={})=>
+  // Todas em contorno (20/12, docs/social-perfil-maquete.html): o Message e o Add friend eram brancos
+  // cheios, e o branco cheio é só para o que põe música a tocar.
+  const pilula=(rotulo:string,onPress:()=>void,{icone,cor}:{icone?:keyof typeof Ionicons.glyphMap;cor?:string}={})=>
     <Pressable key={rotulo} accessibilityRole="button" accessibilityLabel={rotulo} onPress={onPress}
-      style={({pressed,hovered}:any)=>[estilos.pilula,{backgroundColor:branca?'#fff':pressed||hovered?colors.surfacePressed:'transparent',borderColor:branca?'transparent':colors.borderStrong,opacity:pressed&&branca?0.85:1}]}>
-      {icone&&<Ionicons name={icone} size={17} color={cor??(branca?colors.bg:colors.text)}/>}
-      <Text numberOfLines={1} style={[estilos.pilulaTexto,{color:branca?colors.bg:colors.text}]}>{rotulo}</Text>
+      style={({pressed,hovered}:any)=>[estilos.pilula,{backgroundColor:pressed||hovered?colors.surfacePressed:'transparent',borderColor:colors.borderStrong}]}>
+      {icone&&<Ionicons name={icone} size={17} color={cor??colors.text}/>}
+      <Text numberOfLines={1} style={[estilos.pilulaTexto,{color:colors.text}]}>{rotulo}</Text>
     </Pressable>;
 
   // Sem capa não há onde assentar: a identidade fica logo por baixo dos botões.
@@ -200,9 +202,9 @@ export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,
         {own
           ? pilula('Edit profile',onEdit)
           : profile.canView
-            ? <>{pilula('Message',onMessage,{icone:'chatbubble-outline',branca:true})}
+            ? <>{pilula('Message',onMessage,{icone:'chatbubble-outline'})}
                 {onVocesOsDois&&pilula('You two',onVocesOsDois,{icone:'sparkles-outline',cor:acento})}</>
-            : pilula(pending?'Request pending':'Add friend',pending?()=>{}:onAddFriend,{icone:pending?'time-outline':'person-add-outline',branca:!pending})}
+            : pilula(pending?'Request pending':'Add friend',pending?()=>{}:onAddFriend,{icone:pending?'time-outline':'person-add-outline'})}
       </View>
     </View>}
   </View>;

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import React, { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
@@ -28,6 +28,14 @@ import { useSemSalto } from './Revelar';
  * É só a CHEGADA: o X recolhe-o para a lingueta no canto da base (com música
  * aqui) ou para o mini do outro aparelho (sem música aqui), e marca a sessão
  * como vista. Antes calava o aparelho 15 minutos, sem porta para voltar.
+ *
+ * Desde 20/12 (a B de `docs/social-perfil-maquete.html`) recolhe sozinho ao fim
+ * de 4 s: diz uma vez que o PC está a tocar e sai da frente (tapava o fim das
+ * listas). Um toque no cartão recomeça a conta, e com o VoiceOver são 15 s. A
+ * lingueta volta a abri-lo (`reverOAviso`). A animação de recolher foi refinada
+ * a pedido: em vez de encolher para um ponto (a escala a 0,2), desce um pouco
+ * para a base e para o lado da lingueta, a acelerar, e a lingueta nasce com uma
+ * mola.
  * Também é aqui que vive o `useHandoffSession` (uma vez só): o resto lê a store.
  */
 export function HandoffBanner() {
@@ -42,19 +50,38 @@ export function HandoffBanner() {
   const reduzido = useReducedMotion();
   const musica = useMusicaDoOutroAparelho(session);
   const saida = useRef(new Animated.Value(0)).current;
-  useEffect(() => { saida.setValue(0); }, [session?.deviceId, aviso, saida]);
+  const aRecolher = useRef(false);
+  useEffect(() => { saida.setValue(0); aRecolher.current = false; }, [session?.deviceId, aviso, saida]);
+  const visivel = !!session && !!musica && !!aviso && !expanded;
+
+  // Desce para onde vai ficar (a lingueta à direita, ou o mini por baixo). O X e a conta dos 4 s.
+  const recolher = useCallback((comToque: boolean) => {
+    if (aRecolher.current) return;
+    aRecolher.current = true;
+    if (comToque) hapticSelection();
+    if (reduzido) { dismiss(); return; }
+    pedirFluidez(500); // 28/11, A3 da análise do iPhone
+    // A curva de saída "acelerada": começa devagar e sai depressa, sem ressalto.
+    Animated.timing(saida, { toValue: 1, duration: 300, easing: Easing.bezier(0.3, 0, 0.8, 0.15), useNativeDriver: true })
+      .start(() => dismiss());
+  }, [reduzido, dismiss, saida]);
+
+  // Recolhe sozinho (20/12). Um toque no cartão recomeça a conta.
+  const [mexido, setMexido] = useState(0);
+  useEffect(() => {
+    if (!visivel) return;
+    let vivo = true;
+    let relogio: ReturnType<typeof setTimeout> | undefined;
+    const contar = (ms: number) => { relogio = setTimeout(() => recolher(false), ms); };
+    void AccessibilityInfo.isScreenReaderEnabled()
+      .then((leitor) => { if (vivo) contar(leitor ? 15_000 : 4_000); })
+      .catch(() => { if (vivo) contar(4_000); });
+    return () => { vivo = false; if (relogio) clearTimeout(relogio); };
+  }, [visivel, session?.deviceId, mexido, recolher]);
 
   // Com o Now Playing aberto o banner ficaria por baixo do overlay.
   useSemSalto(!!session && !!aviso && !expanded);
   if (!session || !musica || !aviso || expanded) return null;
-
-  // O X: desce e encolhe para onde vai ficar (a lingueta à direita, ou o mini por baixo).
-  const fechar = () => {
-    hapticSelection();
-    if (reduzido) { dismiss(); return; }
-    pedirFluidez(500); // 28/11, A3 da análise do iPhone
-    Animated.timing(saida, { toValue: 1, duration: 380, useNativeDriver: true }).start(() => dismiss());
-  };
 
   const nome = deviceLabel(session);
   const { proxima, depois } = resumoDaFila(session);
@@ -70,11 +97,12 @@ export function HandoffBanner() {
   const capa = capaParaLista(musica.artworkUrl);
 
   return (
-    <Animated.View style={[styles.wrap, { bottom, borderColor: theme.soft, opacity: saida.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+    <Animated.View onTouchStart={() => setMexido((n) => n + 1)}
+      style={[styles.wrap, { bottom, borderColor: theme.soft, opacity: saida.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 0.25, 0] }),
       transform: [
-        { translateX: saida.interpolate({ inputRange: [0, 1], outputRange: [0, comMusicaAqui ? 110 : 0] }) },
-        { translateY: saida.interpolate({ inputRange: [0, 1], outputRange: [0, comMusicaAqui ? 70 : 110] }) },
-        { scale: saida.interpolate({ inputRange: [0, 1], outputRange: [1, 0.2] }) },
+        { translateX: saida.interpolate({ inputRange: [0, 1], outputRange: [0, comMusicaAqui ? 44 : 0] }) },
+        { translateY: saida.interpolate({ inputRange: [0, 1], outputRange: [0, comMusicaAqui ? 34 : 56] }) },
+        { scale: saida.interpolate({ inputRange: [0, 1], outputRange: [1, 0.9] }) },
       ] }]}>
       <View style={styles.cima}>
         {capa ? <Image source={{ uri: capa }} style={styles.capa} contentFit="cover" /> : <View style={styles.capa} />}
@@ -88,7 +116,7 @@ export function HandoffBanner() {
           <Text numberOfLines={1} style={styles.titulo}>{tituloDaFaixa(musica)}</Text>
           <Text numberOfLines={1} style={styles.segunda}>{segunda}</Text>
         </View>
-        <Pressable onPress={fechar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss" style={styles.fechar}>
+        <Pressable onPress={() => recolher(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss" style={styles.fechar}>
           <Ionicons name="close" size={16} color={colors.textTertiary} />
         </Pressable>
       </View>

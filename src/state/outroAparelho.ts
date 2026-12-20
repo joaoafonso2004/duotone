@@ -38,6 +38,15 @@ export function verOAviso(deviceId: string): void {
 }
 
 /**
+ * A lingueta volta a abrir o aviso (20/12, a B de `docs/social-perfil-maquete.html`):
+ * deixa de estar visto, o cartão aparece outra vez e recolhe-se sozinho ao fim de 4 s.
+ */
+export function reverOAviso(deviceId: string): void {
+  const { vistos } = useOutroAparelho.getState();
+  if (vistos.includes(deviceId)) useOutroAparelho.setState({ vistos: vistos.filter((id) => id !== deviceId) });
+}
+
+/**
  * A música do outro aparelho como ELE a mostra, só para mostrar (20/12, o João: "a
  * mesma música tem imagens diferentes no PC e no iOS"). O PC mostra a música que
  * toca pelo catálogo (`comCatalogo`, 1/11: a capa quadrada do álbum, o título e o

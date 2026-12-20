@@ -13,7 +13,7 @@ import { detente, hapticSelection } from '../lib/haptics';
 import { DiscoDePlay } from './PlayDeMetal';
 import { continuarAqui, usePosicaoDoOutro } from '../lib/sessionSync';
 import { desvioDaMusica, desvioDoVidro, useAlturaDosSeparadores } from '../state/doca';
-import { abrirLeitorDoOutroAparelho, abrirOutroAparelho, fecharOutroAparelho, useMusicaDoOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
+import { abrirLeitorDoOutroAparelho, fecharOutroAparelho, reverOAviso, useMusicaDoOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
 import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii } from '../theme';
 import { pedirFluidez } from '../state/fluidez';
@@ -31,8 +31,9 @@ import { MUSICA_NO_VIDRO } from '../lib/vidroDaBase';
  *    com o ⏯ e o ⏭ a comandá-lo. Desde 20/12 (`docs/leitor-no-pc-maquete.html`)
  *    a capa é um disco com o anel do progresso e a marca do aparelho ("PC"), e
  *    a segunda linha é o artista, como no mini de cá: o disco já diz onde toca.
- * A lingueta abre a folha (`FolhaDoOutroAparelho`); o mini abre o leitor do
- * outro aparelho (`LeitorDoOutroAparelho`). Tudo lê a mesma sessão
+ * A lingueta volta a abrir o aviso (20/12: ele recolhe-se sozinho ao fim de 4 s);
+ * o mini abre o leitor do outro aparelho (`LeitorDoOutroAparelho`).
+ * A folha (`FolhaDoOutroAparelho`) ficou sem porta no iPhone desde então. Tudo lê a mesma sessão
  * (`state/outroAparelho.ts`): nenhum pedido novo. O leitor do iPhone (Now
  * Playing e o mini de cá) não muda.
  */
@@ -148,15 +149,19 @@ export function LinguetaDoOutroAparelho({ alturaDoVidro }: { alturaDoVidro: numb
   useEffect(() => {
     if (!visivel) { entrada.setValue(0); return; }
     pedirFluidez(600); // 28/11, A3 da análise do iPhone
-    Animated.spring(entrada, { toValue: 1, damping: 18, stiffness: 220, mass: 1, useNativeDriver: true }).start();
+    // Nasce do canto quando o aviso acaba de descer (20/12): sobe pouco, cresce e acende.
+    Animated.spring(entrada, { toValue: 1, damping: 16, stiffness: 260, mass: 0.9, useNativeDriver: true }).start();
   }, [visivel, entrada]);
   if (!oferta || !musica || aviso) return null;
   const nome = deviceLabel(oferta);
   return (
-    <Animated.View style={[estilos.lingueta, { bottom: alturaDoVidro, transform: [{ translateY: desvioDoVidro },
-      { translateY: entrada.interpolate({ inputRange: [0, 1], outputRange: [30, 0] }) }] }]}>
+    <Animated.View style={[estilos.lingueta, { bottom: alturaDoVidro,
+      opacity: entrada.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }),
+      transform: [{ translateY: desvioDoVidro },
+        { translateY: entrada.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) },
+        { scale: entrada.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }] }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Playing on ${nome}: ${tituloDaFaixa(musica)}`}
-        onPress={() => { hapticSelection(); abrirOutroAparelho(); }} style={estilos.linguetaToque}>
+        onPress={() => { hapticSelection(); reverOAviso(oferta.deviceId); }} style={estilos.linguetaToque}>
         <PontoAoVivo cor={cor} aTocar={oferta.isPlaying} />
         <Text style={[estilos.linguetaNome, { color: cor }]}>{nome}</Text>
         <Text numberOfLines={1} style={estilos.linguetaFaixa}>{tituloDaFaixa(musica)}</Text>

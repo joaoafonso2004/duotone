@@ -197,7 +197,8 @@ export function SocialOverview(props: Props) {
 
       {semConversa.length ? (
         <View>
-          <Text accessibilityRole="header" style={styles.subtitulo}>Friends</Text>
+          {/* Ao nível do "Chats" (20/12, docs/social-perfil-maquete.html): pequeno e cinzento parecia uma nota. */}
+          <Text accessibilityRole="header" style={styles.titulo}>Friends</Text>
           {semConversa.map(linha)}
         </View>
       ) : null}
@@ -216,7 +217,6 @@ export function SocialOverview(props: Props) {
 const styles = StyleSheet.create({
   raiz: { gap: 26 },
   titulo: { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.3, marginBottom: 4 },
-  subtitulo: { fontSize: 13, fontWeight: '600', color: colors.textTertiary, marginBottom: 2 },
   pedidos: {
     alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, height: 32,
     paddingHorizontal: 12, borderRadius: 16, borderCurve: 'continuous',

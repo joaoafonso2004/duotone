@@ -108,9 +108,10 @@ caso('iPhone: o mini do PC é um disco com o anel e a marca, com o artista por b
   assert.match(mini, /accessibilityLabel=\{`Playing on \$\{nome\}: /, 'o VoiceOver continua a dizer onde toca');
   assert.match(mini, /abrirLeitorDoOutroAparelho\(\)/);
   assert.doesNotMatch(mini, /abrirOutroAparelho\(\)/);
-  // A lingueta (com música aqui e lá) continua a abrir a folha: são duas músicas.
+  // A lingueta (com música aqui e lá) volta a abrir o aviso, que se recolhe sozinho (20/12, a B).
   const lingueta = outro.slice(outro.indexOf('export function LinguetaDoOutroAparelho'), outro.indexOf('export function MiniDoOutroAparelho'));
-  assert.match(lingueta, /abrirOutroAparelho\(\)/);
+  assert.match(lingueta, /reverOAviso\(oferta\.deviceId\)/);
+  assert.doesNotMatch(lingueta, /abrirOutroAparelho\(\)/);
   assert.equal(marcaDoAparelho(sessao('pc')), 'PC');
   assert.equal(marcaDoAparelho({ deviceKind: 'phone', deviceName: 'iPad' } as RemoteSession), 'iPad');
 });
@@ -136,6 +137,28 @@ caso('iPhone: o leitor do PC diz onde toca, sem se confundir com o de cá (a V3)
 });
 caso('o leitor do iPhone (Now Playing e o mini de cá) não mudou', () => {
   assert.ok(!/OutroAparelho|outroAparelho/.test(ler('src/components/PlayerRoot.tsx')));
+});
+
+caso('iPhone: o cartão do PC recolhe sozinho ao fim de 4 s, e a lingueta volta a abri-lo (20/12, a B)', () => {
+  const aviso = ler('src/components/HandoffBanner.tsx');
+  // A conta: 4 s, ou 15 s com o VoiceOver; um toque no cartão recomeça-a.
+  assert.match(aviso, /contar\(leitor \? 15_000 : 4_000\)/);
+  assert.match(aviso, /relogio = setTimeout\(\(\) => recolher\(false\), ms\)/);
+  assert.match(aviso, /onTouchStart=\{\(\) => setMexido\(\(n\) => n \+ 1\)\}/);
+  assert.match(aviso, /\}, \[visivel, session\?\.deviceId, mexido, recolher\]\);/);
+  // O X usa o mesmo caminho, com o háptico; a conta não.
+  assert.match(aviso, /onPress=\{\(\) => recolher\(true\)\}/);
+  assert.match(aviso, /if \(aRecolher\.current\) return;/, 'o X e a conta não recolhem duas vezes');
+  // A animação refinada: sem encolher para um ponto.
+  assert.doesNotMatch(aviso, /outputRange: \[1, 0\.2\]/);
+  assert.match(aviso, /Easing\.bezier\(0\.3, 0, 0\.8, 0\.15\)/);
+  // Os hooks vêm antes do return null.
+  assert.ok(aviso.indexOf('const recolher = useCallback') < aviso.indexOf('if (!session || !musica || !aviso || expanded) return null;'));
+  // Rever o aviso tira o aparelho dos vistos, e o deveAvisar volta a dar true.
+  const estado = ler('src/state/outroAparelho.ts');
+  assert.match(estado, /export function reverOAviso\(deviceId: string\): void \{/);
+  assert.match(estado, /vistos: vistos\.filter\(\(id\) => id !== deviceId\)/);
+  assert.equal(deveAvisar(sessao('pc'), []), true);
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

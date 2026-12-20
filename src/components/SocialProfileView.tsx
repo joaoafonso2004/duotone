@@ -371,11 +371,14 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
     : fila(recent.slice(0,20).map(e=><Pressable key={`${e.source}:${e.sourceId}`} accessibilityRole="button" accessibilityLabel={`Play ${e.title}`}
         onPress={()=>void usePlayer.getState().tocarMusica(e,recent,undefined,undefined,origemDe('recentes'))} {...segurar(e,'recentes')}
         {...(aoMenuDaFaixa?({onContextMenu:(ev:any)=>{ev.preventDefault?.();abrirMenu(e,'recentes');}} as any):{})}
-        style={({pressed}:any)=>({opacity:pressed?0.7:1})}>
-        <View style={{width:76,height:76,borderRadius:radii.sm,overflow:'hidden',backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'}}>
-          {e.artworkUrl?<Image source={{uri:capaParaLista(e.artworkUrl)!}} style={{width:76,height:76}}/>:<Ionicons name="musical-notes" color={colors.textSecondary} size={22}/>}
+        style={({pressed}:any)=>({width:104,opacity:pressed?0.7:1})}>
+        <View style={{width:104,height:104,borderRadius:radii.sm,overflow:'hidden',backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'}}>
+          {e.artworkUrl?<Image source={{uri:capaParaLista(e.artworkUrl)!}} style={{width:104,height:104}}/>:<Ionicons name="musical-notes" color={colors.textSecondary} size={22}/>}
         </View>
-      </Pressable>),10);
+        {/* Com o nome e o artista (20/12, docs/social-perfil-maquete.html): só com as capas, duas do mesmo álbum pareciam a mesma, repetida. */}
+        <Text numberOfLines={1} style={{fontSize:13,lineHeight:17,fontWeight:'600',color:colors.text,marginTop:7}}>{tituloDaFaixa(e)}</Text>
+        <Text numberOfLines={1} style={{fontSize:12,lineHeight:16,color:colors.textSecondary}}>{displayArtist(e)}</Text>
+      </Pressable>),12);
 
   const nome=profile?.profile.name||'';
   const capaPorPagina=web&&!!profile?.appearance?.cover_path;
@@ -479,7 +482,9 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
     </Animated.ScrollView>
     {/* iPhone: a barra com o nome e os botões, por cima de tudo. No PC não há (CimaDoPerfil.web.tsx). */}
     <CimaDoPerfil nome={nome} rolagem={rolagem} fimDoNome={fimDoNome} own={own} unread={unread}
-      onBack={onBack} onSocial={onSocial} onSettings={onSettings} onStats={abrirEstatisticas}/>
+      onBack={onBack} onSocial={onSocial} onSettings={onSettings}
+      // Num amigo, um só Stats (20/12, docs/social-perfil-maquete.html): o do lado do "Listening", onde se percebe de quê.
+      onStats={own?abrirEstatisticas:undefined}/>
     {editing&&profile&&<ProfileEditor profile={profile} highlights={highlightsLoaded&&!sectionErrors.playlists?highlights:null} playlists={playlists} onClose={()=>setEditing(false)} onSaved={()=>{void load(true);void useSocial.getState().refresh();}}/>}
     <TrackActionsSheet visible={!!track} track={track} onClose={()=>{setTrack(null);setTrackDoMomento(false);}}
       momentoDoPerfil={own&&trackDoMomento?{aoTirar:()=>void tirarMoment()}:null} origem={origemDoMenu}/>
