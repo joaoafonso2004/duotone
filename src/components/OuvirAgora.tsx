@@ -86,8 +86,8 @@ const styles = StyleSheet.create({
     borderRadius: 18, borderCurve: 'continuous', borderWidth: 1, borderColor: colors.border,
   },
   jamCapa: { width: 48, height: 48, borderRadius: radii.sm, backgroundColor: colors.surfaceHigh },
-  jamQuem: { fontSize: 15, fontWeight: '700', color: colors.text },
+  jamQuem: { fontSize: 15, fontWeight: '600', color: colors.text },
   jamFaixa: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   entrar: { height: 34, paddingHorizontal: spacing.lg, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  entrarTexto: { fontSize: 14, fontWeight: '700' },
+  entrarTexto: { fontSize: 15, fontWeight: '600' },
 });

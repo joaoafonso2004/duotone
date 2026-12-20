@@ -1515,12 +1515,12 @@ const styles = StyleSheet.create({
   },
   destaqueArtista: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   destaqueFoto: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surfaceHigh },
-  destaqueNome: { ...type.body, fontSize: 19, fontWeight: '700', color: colors.text },
+  destaqueNome: { ...type.body, fontSize: 17, fontWeight: '600', color: colors.text },
   destaqueMix: {
     flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14,
     borderRadius: 18, backgroundColor: colors.text,
   },
-  destaqueMixTexto: { fontSize: 14, fontWeight: '700', color: colors.bg },
+  destaqueMixTexto: { fontSize: 15, fontWeight: '600', color: colors.bg },
   linhaPorTipo: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, minHeight: 68,
@@ -1583,7 +1583,7 @@ const styles = StyleSheet.create({
   atalhoNome: {
     flex: 1,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.text,
     paddingRight: spacing.sm,
   },
@@ -1601,7 +1601,7 @@ const styles = StyleSheet.create({
   // 16, e as prateleiras liam-se como listas.
   sectionTitle: {
     fontSize: 22,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: -0.2,
     color: colors.text,
   },

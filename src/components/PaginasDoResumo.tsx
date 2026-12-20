@@ -195,7 +195,7 @@ function Calendario({ resumo, largura, reduzido }: { resumo: Resumo; largura: nu
     const de = (600 + d * 22) / total, ate = (1100 + d * 22) / total;
     celulas.push(
       <Animated.View key={d} accessibilityLabel={`${d + 1}: ${horasOuMinutos(min)}`} style={{
-        width: lado, height: Math.round(lado / 1.35), borderRadius: 4, backgroundColor: '#fff',
+        width: lado, height: Math.round(lado / 1.35), borderRadius: 6, backgroundColor: '#fff',
         opacity: acende.interpolate({ inputRange: [de, Math.min(1, ate)], outputRange: [0, o], extrapolate: 'clamp' }),
       }} />,
     );
@@ -481,7 +481,7 @@ function PaginaDoCartaz({ resumo, reduzido, aoFechar }: PropsDaPagina) {
       <Entra i={3} reduzido={reduzido}>
         <Pressable accessibilityRole="button" onPress={aoFechar}
           style={({ pressed }) => [e.botaoBranco, { alignSelf: 'stretch', justifyContent: 'center', height: 48, borderRadius: 24 }, pressed && { transform: [{ scale: 0.97 }] }]}>
-          <Text style={[e.botaoBrancoTexto, { fontSize: 16 }]}>Done</Text>
+          <Text style={[e.botaoBrancoTexto, { fontSize: 15 }]}>Done</Text>
         </Pressable>
       </Entra>
     </View>
@@ -492,52 +492,52 @@ export const PAGINAS_DO_RESUMO = [PaginaDoMes, PaginaDoTempo, PaginaDoArtista, P
 
 const e = StyleSheet.create({
   cheia: { flex: 1 },
-  rotulo: { fontSize: 12, fontWeight: '700', letterSpacing: 2.2, color: 'rgba(255,255,255,0.72)' },
+  rotulo: { fontSize: 12, fontWeight: '600', letterSpacing: 2.2, color: 'rgba(255,255,255,0.72)' },
   mes: { fontWeight: '800', letterSpacing: -3.5, color: '#fff' },
-  ano: { fontSize: 26, fontWeight: '600', letterSpacing: -0.5, color: 'rgba(255,255,255,0.7)', marginTop: 10 },
+  ano: { fontSize: 28, fontWeight: '600', letterSpacing: -0.5, color: 'rgba(255,255,255,0.7)', marginTop: 10 },
   linhaDoResumo: { flexDirection: 'row', gap: 16, marginTop: 18 },
   miudo: { fontSize: 15, fontWeight: '600', color: 'rgba(255,255,255,0.85)' },
   forte: { fontWeight: '800', color: '#fff' },
   comecar: { marginTop: 22, fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.6)' },
-  titulo: { fontSize: 26, fontWeight: '700', letterSpacing: -0.4, color: '#fff', marginTop: 14 },
+  titulo: { fontSize: 28, fontWeight: '800', letterSpacing: -0.4, color: '#fff', marginTop: 14 },
   numero: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 4 },
   numeroGrande: { fontWeight: '800', letterSpacing: -6, color: '#fff', fontVariant: ['tabular-nums'] },
-  unidade: { fontSize: 28, fontWeight: '700', color: '#fff' },
+  unidade: { fontSize: 28, fontWeight: '800', color: '#fff' },
   frase: { fontSize: 17, color: 'rgba(255,255,255,0.82)', marginTop: 6 },
   cartao: { padding: 14, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.28)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
   cabDoCartao: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
   cabTexto: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.6)' },
   grelha: { flexDirection: 'row', flexWrap: 'wrap' },
-  semana: { fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.45)', textAlign: 'center' },
+  semana: { fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.45)', textAlign: 'center' },
   comparar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   compararNome: { width: 30, fontSize: 13, color: 'rgba(255,255,255,0.7)' },
-  compararValor: { minWidth: 54, textAlign: 'right', fontSize: 13, fontWeight: '700', color: '#fff', fontVariant: ['tabular-nums'] },
+  compararValor: { minWidth: 54, textAlign: 'right', fontSize: 13, fontWeight: '600', color: '#fff', fontVariant: ['tabular-nums'] },
   nomeGrande: { fontSize: 44, lineHeight: 53, fontWeight: '800', letterSpacing: -1.8, color: '#fff' },
   meta: { fontSize: 15, color: 'rgba(255,255,255,0.8)', marginTop: 8 },
   linhaDoTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   posicao: { width: 18, fontSize: 15, fontWeight: '800', color: 'rgba(255,255,255,0.55)', fontVariant: ['tabular-nums'] },
-  nomeDoTop: { fontSize: 16, fontWeight: '700', color: '#fff' },
-  contagem: { fontSize: 14, color: 'rgba(255,255,255,0.7)', fontVariant: ['tabular-nums'] },
+  nomeDoTop: { fontSize: 17, fontWeight: '600', color: '#fff' },
+  contagem: { fontSize: 13, color: 'rgba(255,255,255,0.7)', fontVariant: ['tabular-nums'] },
   pilula: { alignSelf: 'flex-start', marginTop: 12, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)' },
-  pilulaTexto: { fontSize: 14, fontWeight: '700', color: '#fff' },
-  nomeDaMusica: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  pilulaTexto: { fontSize: 15, fontWeight: '600', color: '#fff' },
+  nomeDaMusica: { fontSize: 15, fontWeight: '600', color: '#fff' },
   artistaDaMusica: { fontSize: 13, fontWeight: '500', color: 'rgba(255,255,255,0.62)' },
   botaoBranco: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, paddingHorizontal: 20, borderRadius: 23, backgroundColor: '#fff' },
-  botaoBrancoTexto: { fontSize: 15, fontWeight: '700', color: '#060608' },
-  horaDoPico: { fontSize: 30, fontWeight: '800', letterSpacing: -1, color: '#fff' },
+  botaoBrancoTexto: { fontSize: 15, fontWeight: '600', color: '#060608' },
+  horaDoPico: { fontSize: 28, fontWeight: '800', letterSpacing: -1, color: '#fff' },
   horaDoPicoLegenda: { fontSize: 12, color: 'rgba(255,255,255,0.7)' },
-  tipo: { fontSize: 30, lineHeight: 36, fontWeight: '800', letterSpacing: -1, color: '#fff' },
+  tipo: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -1, color: '#fff' },
   tipoLegenda: { fontSize: 15, fontWeight: '500', color: 'rgba(255,255,255,0.75)', marginTop: 6 },
   ladrilhos: { flexDirection: 'row', gap: 10, marginTop: 20 },
   ladrilho: { flex: 1, padding: 14, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.28)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
-  ladrilhoNumero: { fontSize: 34, fontWeight: '800', letterSpacing: -1, color: '#fff', fontVariant: ['tabular-nums'] },
+  ladrilhoNumero: { fontSize: 32, fontWeight: '800', letterSpacing: -1, color: '#fff', fontVariant: ['tabular-nums'] },
   ladrilhoLinha: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   ladrilhoTexto: { fontSize: 13, color: 'rgba(255,255,255,0.75)' },
   cartaz: { borderRadius: 24, padding: 20, backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 30, shadowOffset: { width: 0, height: 30 } },
   cartazCab: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  cartazTitulo: { fontSize: 30, fontWeight: '800', letterSpacing: -1.2, color: '#fff' },
-  cartazMarca: { fontSize: 11, fontWeight: '700', letterSpacing: 2, color: 'rgba(255,255,255,0.6)' },
+  cartazTitulo: { fontSize: 28, fontWeight: '800', letterSpacing: -1.2, color: '#fff' },
+  cartazMarca: { fontSize: 11, fontWeight: '600', letterSpacing: 2, color: 'rgba(255,255,255,0.6)' },
   cartazGrelha: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 },
-  cartazRotulo: { fontSize: 11, fontWeight: '700', letterSpacing: 1.6, color: 'rgba(255,255,255,0.6)' },
-  cartazValor: { fontSize: 26, lineHeight: 32, fontWeight: '800', letterSpacing: -0.6, color: '#fff', marginTop: 4 },
+  cartazRotulo: { fontSize: 11, fontWeight: '600', letterSpacing: 1.6, color: 'rgba(255,255,255,0.6)' },
+  cartazValor: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.6, color: '#fff', marginTop: 4 },
 });

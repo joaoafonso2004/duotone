@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   numerao: { fontSize: 64, fontWeight: '800', letterSpacing: -2 },
-  legendaGrande: { fontSize: 14, fontWeight: '600' },
+  legendaGrande: { fontSize: 15, fontWeight: '600' },
   linha: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -261,5 +261,5 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   divisor: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: colors.border },
-  numeroMedio: { fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
+  numeroMedio: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
 });

@@ -856,7 +856,7 @@ function Abas({ aba, aoEscolher, topo, reduzido }: { aba: AbaDoFeed; aoEscolher:
 }
 /** As abas que não estão escolhidas: apagadas, e de 18 pt para 16. */
 const OPACIDADE_DA_ABA = 0.4;
-const ESCALA_DA_ABA = 16 / 18;
+const ESCALA_DA_ABA = 15 / 17;
 /** O metal polido do Play song (M1): as cores do metal, mais claras. */
 const METAL_POLIDO = ['#f1f2f5', '#c9ccd2', '#8d9099'] as const;
 const PARAGENS_DO_METAL = [0, 0.48, 1] as const;
@@ -1118,7 +1118,7 @@ const styles = StyleSheet.create({
   veuDoFundo: { backgroundColor: 'rgba(6,6,8,0.6)' },
   abas: { position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center' },
   filaDasAbas: { flexDirection: 'row', gap: 30 },
-  aba: { fontSize: 18, lineHeight: 22, fontWeight: '700', letterSpacing: -0.2, color: '#fff', paddingTop: 6, paddingBottom: 10 },
+  aba: { fontSize: 17, lineHeight: 21, fontWeight: '600', letterSpacing: -0.2, color: '#fff', paddingTop: 6, paddingBottom: 10 },
   cartao: {
     position: 'absolute', borderRadius: RAIO_DO_CARTAO, borderCurve: 'continuous', backgroundColor: SUPERFICIE,
     shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 30, shadowOffset: { width: 0, height: 24 },
@@ -1134,8 +1134,8 @@ const styles = StyleSheet.create({
   sombraDoCoracao: { textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 14, textShadowOffset: { width: 0, height: 4 } },
   corpo: { flex: 1, marginTop: 22, minHeight: 0 },
   corpoSemLetra: { justifyContent: 'center', marginTop: 0 },
-  titulo: { fontSize: 26, lineHeight: 32, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
-  convidado: { color: 'rgba(255,255,255,0.55)', fontWeight: '700' },
+  titulo: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
+  convidado: { color: 'rgba(255,255,255,0.55)', fontWeight: '600' },
   /** O lugar do nome enquanto o disco de um álbum se lê: a mesma altura, sem nome trocado. */
   tituloALer: { height: 31, justifyContent: 'center' },
   barraDoTitulo: { height: 18, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.12)' },
@@ -1150,7 +1150,7 @@ const styles = StyleSheet.create({
   circuloDoPorque: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   textoDoPorque: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: '500', color: 'rgba(255,255,255,0.5)' },
   verso: { flex: 1, marginTop: 18, overflow: 'hidden' },
-  textoDoVerso: { fontSize: 20, lineHeight: 27, fontWeight: '600', color: '#fff', marginBottom: 10 },
+  textoDoVerso: { fontSize: 22, lineHeight: 30, fontWeight: '600', color: '#fff', marginBottom: 10 },
   colunaDoVerso: { position: 'absolute', left: 0, right: 0, top: 0 },
   botoes: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
   icone: { width: LARGURA_DO_ICONE, height: 52, alignItems: 'center', justifyContent: 'center' },
@@ -1166,6 +1166,6 @@ const styles = StyleSheet.create({
   fioDentro: { position: 'absolute', left: LARGURA_DO_FIO / 2 - 1, top: 6, bottom: 6, width: 2, borderRadius: 1 },
   arestaDeCima: { position: 'absolute', left: 0, right: 0, top: 0, height: StyleSheet.hairlineWidth * 3 },
   arestaDeBaixo: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth * 3 },
-  textoDaInteira: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: NO_BRANCO },
-  contagem: { marginLeft: 'auto', minWidth: 30, fontSize: 14, fontWeight: '600', color: 'rgba(6,6,8,0.5)', textAlign: 'right', fontVariant: ['tabular-nums'] },
+  textoDaInteira: { flexShrink: 1, fontSize: 17, fontWeight: '600', color: NO_BRANCO },
+  contagem: { marginLeft: 'auto', minWidth: 30, fontSize: 13, fontWeight: '600', color: 'rgba(6,6,8,0.5)', textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

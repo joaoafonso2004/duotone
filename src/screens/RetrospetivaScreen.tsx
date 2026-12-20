@@ -283,11 +283,11 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: colors.surface,
   },
-  pilulaTexto: { ...type.caption, fontWeight: '700', color: colors.text },
+  pilulaTexto: { ...type.caption, fontWeight: '600', color: colors.text },
 
   hero: { marginHorizontal: spacing.md, borderRadius: radii.lg, padding: spacing.lg },
   heroAno: { fontSize: 48, fontWeight: '800', letterSpacing: -1 },
-  heroTempo: { fontSize: 18, fontWeight: '700', marginTop: 2 },
+  heroTempo: { fontSize: 17, fontWeight: '600', marginTop: 2 },
   heroNota: { fontSize: 11, marginTop: 6, opacity: 0.8 },
 
   frase: { paddingHorizontal: spacing.md, marginTop: spacing.md },
@@ -355,7 +355,7 @@ const styles = StyleSheet.create({
   posicao: { width: 18, textAlign: 'center', fontWeight: '800', fontSize: 13 },
   capa: { width: 44, height: 44, borderRadius: radii.sm, backgroundColor: colors.surfaceHigh },
   semCapa: { alignItems: 'center', justifyContent: 'center' },
-  vezes: { ...type.caption, fontWeight: '700', color: colors.textSecondary },
+  vezes: { ...type.caption, fontWeight: '600', color: colors.textSecondary },
 
   aviso: {
     ...type.caption,

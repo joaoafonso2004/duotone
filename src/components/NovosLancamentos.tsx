@@ -63,7 +63,7 @@ export function NovosLancamentos({ aoAbrir }: { aoAbrir: (l: Lancamento) => void
 const styles = StyleSheet.create({
   seccao: { marginTop: HOME.entreSeccoes, gap: HOME.tituloAoConteudo },
   cabecalho: { paddingHorizontal: spacing.xl },
-  titulo: { fontSize: 22, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
+  titulo: { fontSize: 22, fontWeight: '800', letterSpacing: -0.2, color: colors.text },
   nota: { fontSize: 12, color: colors.textTertiary, marginTop: 2 },
   fila: { paddingHorizontal: spacing.xl, gap: spacing.md },
   cartao: { width: LADO, gap: 4 },

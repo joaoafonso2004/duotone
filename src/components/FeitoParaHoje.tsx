@@ -209,7 +209,7 @@ function Cartao({ rotulo, nome, legenda, capas, aFazer = false, icone = 'musical
 
 const styles = StyleSheet.create({
   seccao: { marginTop: spacing.md },
-  titulo: { fontSize: 22, fontWeight: '700', letterSpacing: -0.2, color: colors.text, paddingHorizontal: spacing.xl },
+  titulo: { fontSize: 22, fontWeight: '800', letterSpacing: -0.2, color: colors.text, paddingHorizontal: spacing.xl },
   fila: { paddingHorizontal: spacing.xl, gap: spacing.md, paddingTop: HOME.tituloAoConteudo },
   cartao: { width: LADO_DE_HOJE },
   capa: {
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   quarto: { width: LADO_DE_HOJE / 2, height: LADO_DE_HOJE / 2 },
   semCapa: { alignItems: 'center', justifyContent: 'center' },
   rotulo: { fontSize: 12, color: colors.textTertiary, marginTop: 7 },
-  nome: { fontSize: 14, fontWeight: '700', color: colors.text, marginTop: 1 },
+  nome: { fontSize: 15, fontWeight: '600', color: colors.text, marginTop: 1 },
   legenda: { fontSize: 13, color: colors.textSecondary },
   numero: {
     position: 'absolute', left: 10, top: 8, fontSize: 13, fontWeight: '800', color: '#FFFFFF',
@@ -228,8 +228,8 @@ const styles = StyleSheet.create({
   risca: { position: 'absolute', left: 0, right: 0, bottom: 14, paddingHorizontal: 10, paddingVertical: 3 },
   riscaTexto: { fontSize: 15, fontWeight: '800', letterSpacing: -0.2, color: '#FFFFFF' },
   etiqueta: { position: 'absolute', left: 8, top: 8, paddingHorizontal: 7, paddingVertical: 3, borderRadius: radii.sm, backgroundColor: 'rgba(110,155,224,0.95)' },
-  etiquetaTexto: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4, color: '#06101F' },
+  etiquetaTexto: { fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: '#06101F' },
   brilho: { position: 'absolute', right: 12, top: 10 },
-  descobrirNome: { position: 'absolute', left: 12, bottom: 30, fontSize: 24, lineHeight: 29, fontWeight: '800', letterSpacing: -0.5, color: '#FFFFFF' },
+  descobrirNome: { position: 'absolute', left: 12, bottom: 30, fontSize: 22, lineHeight: 27, fontWeight: '800', letterSpacing: -0.5, color: '#FFFFFF' },
   descobrirQuantas: { position: 'absolute', left: 12, bottom: 12, fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.8)' },
 });

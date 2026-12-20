@@ -23,9 +23,9 @@ export function BotaoDaHistoria({ ano, style }: { ano: number; style?: object })
 
 const estilos = StyleSheet.create({
   placa: {
-    height: 50, borderRadius: 14, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+    height: 50, borderRadius: 12, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
     shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 6 },
   },
-  aresta: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.7)', borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.3)' },
+  aresta: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.7)', borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.3)' },
   texto: { color: '#121318', fontSize: 15, fontWeight: '800', letterSpacing: 0.2 },
 });

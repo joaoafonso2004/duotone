@@ -285,8 +285,9 @@ caso('as abas: centradas, só a palavra, sem a risca (a T1, 9/12)', () => {
   assert.doesNotMatch(ecra, /marginHorizontal: '20%'/, 'a percentagem saía da linha inteira');
   assert.match(ecra, /filaDasAbas: \{ flexDirection: 'row', gap: 30 \}/);
   assert.doesNotMatch(ecra, /RISCA_BASE|styles\.risca/, 'a risca disputava o topo com a aresta do cartão');
-  assert.match(ecra, /aba: \{ fontSize: 18,[^}]*color: '#fff'/, 'desenhada a 18 e a encolher: escalar texto para cima deixava-o baço');
-  assert.match(ecra, /const ESCALA_DA_ABA = 16 \/ 18;/);
+  // 17 e 15 desde a escala de 20/12 (eram 18 e 16).
+  assert.match(ecra, /aba: \{ fontSize: 17,[^}]*color: '#fff'/, 'desenhada a 17 e a encolher: escalar texto para cima deixava-o baço');
+  assert.match(ecra, /const ESCALA_DA_ABA = 15 \/ 17;/);
   assert.match(ecra, /Animated\.timing\(onde, \{ toValue: indice, duration: 300, easing: Easing\.bezier\(0\.2, 0\.8, 0\.2, 1\), useNativeDriver: true \}\)/, 'um valor só, no driver nativo');
   assert.match(ecra, /<Abas aba=\{aba\} aoEscolher=\{escolherAba\}/);
 });

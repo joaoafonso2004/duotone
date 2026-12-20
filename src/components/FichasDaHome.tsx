@@ -69,5 +69,5 @@ const styles = StyleSheet.create({
     height: ALTURA, borderRadius: ALTURA / 2, paddingHorizontal: 15, justifyContent: 'center',
     backgroundColor: colors.surfaceHigh, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
   },
-  texto: { fontSize: 14, fontWeight: '600', color: colors.text },
+  texto: { fontSize: 15, fontWeight: '600', color: colors.text },
 });

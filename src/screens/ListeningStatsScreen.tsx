@@ -114,7 +114,7 @@ export function ListeningStatsScreen({ navigation, route }: Props) {
           >
             <Ionicons name="calendar" size={18} color={theme.color} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[type.body, { fontWeight: '700' }]}>{`Your ${nomeDoResumo()}`}</Text>
+              <Text style={[type.body, { fontWeight: '600' }]}>{`Your ${nomeDoResumo()}`}</Text>
               <Text style={type.caption}>Your month in music, again</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
@@ -130,7 +130,7 @@ export function ListeningStatsScreen({ navigation, route }: Props) {
           >
             <Ionicons name="sparkles" size={18} color={theme.color} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[type.body, { fontWeight: '700' }]}>Year in review</Text>
+              <Text style={[type.body, { fontWeight: '600' }]}>Year in review</Text>
               <Text style={type.caption}>Your year, month by month</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   heroLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1.4, opacity: 0.85 },
-  heroValue: { fontSize: 34, fontWeight: '800', marginTop: 6, letterSpacing: -0.5 },
+  heroValue: { fontSize: 32, fontWeight: '800', marginTop: 6, letterSpacing: -0.5 },
   heroNote: { fontSize: 11, marginTop: 4, opacity: 0.8 },
 
   grid: {
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   rank: { width: 18, textAlign: 'center', fontWeight: '800', fontSize: 13 },
   art: { width: 44, height: 44, borderRadius: radii.sm, backgroundColor: colors.surfaceHigh },
   artFallback: { alignItems: 'center', justifyContent: 'center' },
-  count: { ...type.caption, fontWeight: '700', color: colors.textSecondary },
+  count: { ...type.caption, fontWeight: '600', color: colors.textSecondary },
 
   artistArt: {
     width: 64,

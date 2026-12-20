@@ -161,9 +161,9 @@ function LinhaEnviada({ item, aoTocar }: { item: SharedItem; aoTocar: (faixa: Tr
 
 const estilos = StyleSheet.create({
   // O título das secções da pesquisa (`sectionTitle` do SearchScreen): 22 pt.
-  titulo: { fontSize: 22, lineHeight: 27, fontWeight: '700', letterSpacing: -0.2, color: colors.text, paddingHorizontal: spacing.xl, marginBottom: spacing.sm },
+  titulo: { fontSize: 22, lineHeight: 27, fontWeight: '800', letterSpacing: -0.2, color: colors.text, paddingHorizontal: spacing.xl, marginBottom: spacing.sm },
   cabecalho: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, marginBottom: spacing.sm },
-  limpar: { fontSize: 14, lineHeight: 18, fontWeight: '600', color: colors.textSecondary },
+  limpar: { fontSize: 13, lineHeight: 17, fontWeight: '600', color: colors.textSecondary },
   linha: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xl, paddingVertical: 8 },
   capaDaLinha: { width: 48, height: 48, borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface },
   quem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -177,6 +177,6 @@ const estilos = StyleSheet.create({
   etiquetas: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: spacing.xl },
   etiqueta: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%', borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: colors.surface },
   etiquetaToque: { flexShrink: 1, paddingLeft: 12, paddingVertical: 9 },
-  etiquetaTexto: { fontSize: 14, lineHeight: 18, color: colors.textSecondary },
+  etiquetaTexto: { fontSize: 13, lineHeight: 17, color: colors.textSecondary },
   tirar: { paddingLeft: 6, paddingRight: 10, paddingVertical: 9 },
 });
