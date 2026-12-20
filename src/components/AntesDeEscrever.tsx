@@ -24,14 +24,14 @@ import { useSemSalto } from './Revelar';
  *
  * Era só "Recent searches", texto com um relógio em cada linha. Agora é o que
  * se tem à mão para procurar sem escrever:
+ *  - **Searched**: as pesquisas confirmadas, em etiquetas com ×, em cima, no
+ *    lugar do cartão grande "What's playing?" da maquete (o João, 20/12: "tira o
+ *    retângulo do whats playing e coloca aí o searched"; o ouvido vive no campo);
  *  - **Sent to you**: o que os amigos mandaram há pouco e ainda não está nas
  *    Liked Songs (`lib/enviadasParaTi.ts`, da inbox que o Social já tem);
  *  - **You opened**: as capas do que se abriu a partir da pesquisa
- *    (`state/abertosDaPesquisa.ts`, só do aparelho), o artista redondo;
- *  - **Searched**: as pesquisas confirmadas, em etiquetas com ×, por baixo,
- *    porque são as menos úteis das três.
- * O cartão grande "What's playing?" da maquete ficou de fora (o João, 20/12): o
- * ouvido vive dentro do campo. Nenhum pedido novo ao abrir.
+ *    (`state/abertosDaPesquisa.ts`, só do aparelho), o artista redondo.
+ * Nenhum pedido novo ao abrir.
  */
 export function AntesDeEscrever({ topo, fundo, historico, aoEscolherPesquisa, aoTirarPesquisa, aoLimpar, aoAbrir, aoTocarEnviada }: {
   topo: number;
@@ -69,6 +69,31 @@ export function AntesDeEscrever({ topo, fundo, historico, aoEscolherPesquisa, ao
       keyboardDismissMode="on-drag"
       contentContainerStyle={{ paddingTop: topo, paddingBottom: fundo, gap: spacing.xl }}
     >
+      {historico.length > 0 ? (
+        <EntradaEmCascata indice={indice++}>
+          <View style={estilos.cabecalho}>
+            <Text style={[estilos.titulo, { paddingHorizontal: 0, marginBottom: 0 }]} accessibilityRole="header">Searched</Text>
+            <Pressable hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear recent searches" onPress={aoLimpar}>
+              <Text style={estilos.limpar}>Clear</Text>
+            </Pressable>
+          </View>
+          <View style={estilos.etiquetas}>
+            {historico.map((q) => (
+              <View key={q} style={estilos.etiqueta}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Search again for ${q}`} onPress={() => aoEscolherPesquisa(q)}
+                  style={estilos.etiquetaToque}>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={estilos.etiquetaTexto}>{q}</Text>
+                </Pressable>
+                <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove ${q}`}
+                  onPress={() => { hapticSelection(); aoTirarPesquisa(q); }} style={estilos.tirar}>
+                  <Ionicons name="close" size={14} color={colors.textTertiary} />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        </EntradaEmCascata>
+      ) : null}
+
       {enviadas.length > 0 ? (
         <EntradaEmCascata indice={indice++}>
           <Text style={estilos.titulo} accessibilityRole="header">Sent to you</Text>
@@ -100,31 +125,6 @@ export function AntesDeEscrever({ topo, fundo, historico, aoEscolherPesquisa, ao
               );
             })}
           </ScrollView>
-        </EntradaEmCascata>
-      ) : null}
-
-      {historico.length > 0 ? (
-        <EntradaEmCascata indice={indice++}>
-          <View style={estilos.cabecalho}>
-            <Text style={[estilos.titulo, { paddingHorizontal: 0, marginBottom: 0 }]} accessibilityRole="header">Searched</Text>
-            <Pressable hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear recent searches" onPress={aoLimpar}>
-              <Text style={estilos.limpar}>Clear</Text>
-            </Pressable>
-          </View>
-          <View style={estilos.etiquetas}>
-            {historico.map((q) => (
-              <View key={q} style={estilos.etiqueta}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Search again for ${q}`} onPress={() => aoEscolherPesquisa(q)}
-                  style={estilos.etiquetaToque}>
-                  <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={estilos.etiquetaTexto}>{q}</Text>
-                </Pressable>
-                <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove ${q}`}
-                  onPress={() => { hapticSelection(); aoTirarPesquisa(q); }} style={estilos.tirar}>
-                  <Ionicons name="close" size={14} color={colors.textTertiary} />
-                </Pressable>
-              </View>
-            ))}
-          </View>
         </EntradaEmCascata>
       ) : null}
     </Animated.ScrollView>

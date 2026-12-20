@@ -1,7 +1,7 @@
 /**
  * A pesquisa antes de escrever (20/12, `docs/pesquisa-maquete.html`, a P1): o
- * "Sent to you" (a inbox que o Social já tem, sem as guardadas), o "You opened"
- * (só do aparelho, por conta) e o "Searched" em etiquetas com ×. Sem o cartão
+ * "Searched" em etiquetas com × em cima, o "Sent to you" (a inbox que o Social já
+ * tem, sem as guardadas) e o "You opened" (só do aparelho, por conta). Sem o cartão
  * "What's playing?" (o João: "remove o quadrado"). As regras são puras; a
  * ligação lê-se como TEXTO.
  *
@@ -89,6 +89,9 @@ caso('sem o cartão "What\'s playing?": o ouvido vive no campo', () => {
   assert.match(antes, /enviadasParaTi\(recebidas, \(f\) => guardadas\.has\(savedKey\(f\)\)\)/, 'a inbox do Social, sem pedidos');
   assert.match(antes, /useSemSalto\(`\$\{enviadas\.length\}:\$\{abertos\.length\}:\$\{historico\.length\}`\);/);
   assert.ok(!/supabase|getInboxItems|fetch\(/.test(antes), 'não vai à rede ao abrir');
+  // O Searched em cima, no lugar do cartão (o João, 20/12); depois o Sent to you e o You opened.
+  const ordem = ['>Searched<', '>Sent to you<', '>You opened<'].map((t) => codigo.indexOf(t));
+  assert.ok(ordem.every((i) => i > 0) && ordem[0]! < ordem[1]! && ordem[1]! < ordem[2]!, `ordem ${ordem}`);
 });
 caso('o que se abre da pesquisa fica lembrado (artista, álbum ou playlist, música)', () => {
   const ecra = ler('src/screens/SearchScreen.tsx');
