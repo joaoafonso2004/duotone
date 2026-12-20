@@ -287,8 +287,8 @@ caso('o leitor abre no próprio toque, com a música tocada à vista (30/11)', (
   // (2/12: e se a mola já assentou antes de a música entrar, a prévia sai aí.)
   assert.match(leitor, /if \(alvo && abertaNoToque\.current\) \{\n\s*abertaNoToque\.current = false;\n[\s\S]{0,200}if \(molaDeAbrirAssentou\.current\) largarPrevia\(\);\n\s*return;\n\s*\}/);
   // A grande na prévia assim que está em memória (8/12); a da lista enquanto não.
-  assert.match(leitor, /const grandeDaPrevia = useSyncExternalStore\(ouvirCapasGrandes, \(\) => \(emPrevia && vista \? capaGrandePronta\(vista\) : null\)\);/);
-  assert.match(leitor, /const artVisto = emPrevia && vista \? \(grandeDaPrevia \?\? capaParaLista\(vista\.artworkUrl\) \?\? capaDeRecurso\(vista\)\) : artSource;/);
+  assert.match(leitor, /const grandeDaPrevia = useSyncExternalStore\(ouvirCapasGrandes, \(\) => \(emPrevia && vistaMostrada \? capaGrandePronta\(vistaMostrada\) : null\)\);/);
+  assert.match(leitor, /const artVisto = emPrevia && vistaMostrada \? \(grandeDaPrevia \?\? capaParaLista\(vistaMostrada\.artworkUrl\) \?\? capaDeRecurso\(vistaMostrada\)\) : artSource;/);
   assert.match(leitor, /if \(alvo\) \{ molaDeAbrirAssentou\.current = true; marcarNaAbertura\('fim'\); largarPrevia\(\); \}/);
   assert.match(leitor, /track=\{faixaVista\}[\s\S]{0,300}artSource=\{artVisto\}/);
   // Sem o playTrack a abrir, volta ao mini; e a primeira música abre como antes.
@@ -358,8 +358,8 @@ caso('as molas do toque arrancam com a prévia no ecrã, e a música nova entra 
     for (let ms = 0; ms < 3000; ms++) if (Math.abs(x(ms / 1000)) > 0.0006 || Math.abs(v(ms / 1000)) > 0.02) ultimo = ms;
     assert.ok(ultimo + 1 <= 720 && ultimo + 1 >= 690, `a mola de abrir assenta aos ${ultimo + 1} ms`);
   }
-  tem('if (!offline) preCarregarCapasGrandes([faixa]);', 'a capa grande pedida no toque');
-  tem('const fundo = desfoqueLeve(vista ? (candidatasDaCapaGrande(vista)[0] ?? artVisto) : artVisto, 64);', 'o fundo sempre com o raio da grande');
+  tem('if (!offline) preCarregarCapasGrandes([comCatalogo(faixa)]);', 'a capa grande pedida no toque (a do catálogo, 20/12)');
+  tem('const fundo = desfoqueLeve(vistaMostrada ? (candidatasDaCapaGrande(vistaMostrada)[0] ?? artVisto) : artVisto, 64);', 'o fundo sempre com o raio da grande');
   assert.match(leitor, /onPress=\{previaSemAStore \? undefined : saveCurrentToLibrary\}/);
   assert.match(leitor, /previaMs=\{previaSemAStore && previa \? \(previa\.durationSeconds \?\? 0\) \* 1000 : null\}/);
   assert.match(leitor, /if \(previaSemAStore\) return;\n\s*if \(deveGuardar\(guardadaAgora\)\)/);
@@ -406,9 +406,27 @@ caso('sem música o leitor fica montado, parado, e a seguinte abre no toque (1/1
   assert.match(leitor, /entrouNoToque\.current = !st\.current;/);
   assert.match(leitor, /if \(entrouNoToque\.current\) \{ entrouNoToque\.current = false; limparOrigem\(\); return; \}/);
   // O que o leitor desenha é a do leitor; o que age é a da store.
-  assert.match(leitor, /const faixaVista = vista \?\? faixaDoLeitor;/);
+  assert.match(leitor, /const faixaVista = vistaMostrada \?\? faixaMostrada;/);
   assert.match(leitor, /if \(current\) void alternarDownload\(current\);/);
   assert.doesNotMatch(leitor, /current\.artworkUrl|tituloDaFaixa\(current\)|displayArtist\(current\)/);
+});
+
+caso('o leitor do iPhone mostra a música pelo catálogo, como o PC, e toca a crua (20/12)', () => {
+  const leitor = readFileSync(new URL('../src/components/PlayerRoot.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  // O que se desenha: a capa grande, o fundo, o título, o artista e o mini.
+  assert.match(leitor, /const mostrada = useComCatalogo\(current\);/);
+  assert.match(leitor, /const artSource = useSyncExternalStore\(ouvirCapasGrandes, \(\) => mostrada \? capaGrande\(mostrada\) : null\);/);
+  assert.match(leitor, /const previaMostrada = useComCatalogo\(previa\);/);
+  assert.match(leitor, /const faixaMostrada = \(faixaDoLeitor === current \? mostrada : faixaDoLeitor === previa \? previaMostrada : null\) \?\? faixaDoLeitor;/);
+  assert.match(leitor, /\{tituloDaFaixa\(faixaMostrada\)\}/);
+  assert.match(leitor, /\{displayArtist\(faixaMostrada\)\}/);
+  assert.doesNotMatch(leitor, /tituloDaFaixa\(faixaDoLeitor\)|displayArtist\(faixaDoLeitor\)|faixaDoLeitor\.artworkUrl/, 'nada do que se vê sai da crua');
+  // A capa do toque e a da seguinte pedem-se já pelo catálogo.
+  assert.match(leitor, /preCarregarCapasGrandes\(\[comCatalogo\(faixa\)\]\)/);
+  assert.match(leitor, /void garantirCatalogo\(\[seguinte\]\)\.then\(\(\) => \{ if \(viva\) preCarregarCapasGrandes\(\[comCatalogo\(seguinte\)\]\); \}\);/);
+  // O que toca e o que se guarda: a crua.
+  assert.match(leitor, /<YouTubePlayerView track=\{current\} \/>/);
+  assert.match(leitor, /<SessaoDoHandoff current=\{current\}/);
 });
 
 if (falhas) { console.error(`\n${falhas} caso(s) falharam`); process.exit(1); }

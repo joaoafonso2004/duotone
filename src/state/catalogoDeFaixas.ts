@@ -1,3 +1,4 @@
+import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 import { idDoArtistaResolvido, resolverFaixa, type FaixaResolvida } from '../api/catalogo';
 import {
@@ -275,6 +276,24 @@ function achadoDe(faixa: Track | null | undefined): FaixaResolvida | null {
   if (!faixa?.sourceId || !faixa?.source) return null;
   const achado = useCatalogoDeFaixas.getState().porFaixa[chaveDoCatalogo(faixa.source, faixa.sourceId)];
   return achado && achadoServe(tituloDaFaixa(faixa), achado) ? achado : null;
+}
+
+/**
+ * Uma faixa como se mostra (20/12): pelo catálogo, que se pede da primeira vez.
+ * É o que o PC faz com a música que toca desde 1/11, e o iPhone passou a fazer no
+ * leitor (o João: "sim, passa"). Só para MOSTRAR: o motor, o coração, o Continue
+ * here e a sessão continuam com a faixa crua. A mesma faixa dá o mesmo objeto
+ * enquanto o catálogo não mudar. Um episódio não se procura no catálogo.
+ */
+export function useComCatalogo<T extends Track>(faixa: T | null | undefined): T | null {
+  const versao = useCatalogoDeFaixas((s) => (faixa ? s.versao : 0));
+  const chave = faixa && faixa.source !== 'podcast' ? chaveDoCatalogo(faixa.source, faixa.sourceId) : '';
+  useEffect(() => {
+    if (chave && faixa) void garantirCatalogo([faixa]);
+    // A faixa é a mesma enquanto a chave for a mesma.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave]);
+  return useMemo(() => (faixa ? comCatalogo(faixa) : null), [faixa, versao]);
 }
 
 export function comCatalogo<T extends Track>(faixa: T): T {

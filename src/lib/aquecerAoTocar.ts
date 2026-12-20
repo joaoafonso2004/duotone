@@ -5,6 +5,7 @@ import { codecParaTocarJa } from './codecDeAudio';
 import { ligacaoParaTransmitir } from '../state/saudeDoStream';
 import { getAudioQuality } from './prefs';
 import { preCarregarCapasGrandes } from '../state/capasGrandes';
+import { comCatalogo } from '../state/catalogoDeFaixas';
 import { useConnectivity } from '../state/connectivity';
 
 /**
@@ -17,7 +18,8 @@ import { useConnectivity } from '../state/connectivity';
  */
 export function aquecerCapaAoPousar(track: Track): void {
   if (useConnectivity.getState().offline) return;
-  preCarregarCapasGrandes([track]);
+  // A que o leitor vai mostrar: a do catálogo, se ele já a conhece (20/12).
+  preCarregarCapasGrandes([comCatalogo(track)]);
 }
 
 /**

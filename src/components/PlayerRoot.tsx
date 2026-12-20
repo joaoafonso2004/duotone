@@ -12,6 +12,7 @@ import { useMontagemDaCapa, type AnimacaoDaMontagem } from '../hooks/useMontagem
 import type { Track } from '../types';
 import { candidatasDaCapaGrande, capaDeRecurso, desfoqueLeve } from '../lib/capaGrande';
 import { capaGrande, capaGrandePronta, marcarCapaFalhada, ouvirCapasGrandes, preCarregarCapasGrandes } from '../state/capasGrandes';
+import { comCatalogo, garantirCatalogo, useComCatalogo } from '../state/catalogoDeFaixas';
 import { partilharRelatorioDoArranque } from '../lib/partilharRelatorioDoArranque';
 import { ModoCarro } from './ModoCarro';
 import { loadCapaIOS, useCapaIOS } from '../state/capaIOS';
@@ -981,7 +982,7 @@ export function PlayerRoot() {
     queueMicrotask(() => setPrevia(faixa));
     // A capa grande começa a chegar já (2/12), e não quando a música entra na store
     // (~0,3 s depois): troca quando a folha pára, e tem de lá estar.
-    if (!offline) preCarregarCapasGrandes([faixa]);
+    if (!offline) preCarregarCapasGrandes([comCatalogo(faixa)]);
     if (segurancaDoToque.current) clearTimeout(segurancaDoToque.current);
     segurancaDoToque.current = setTimeout(() => {
       segurancaDoToque.current = null;
@@ -1377,10 +1378,23 @@ export function PlayerRoot() {
   // capa já está na cache quando se carrega em seguinte (14/9).
   // Derivada da faixa NO render: setState num efeito mostrava primeiro a capa
   // antiga no cubo novo, perdendo a transição e revelando o fundo cinzento.
-  const artSource = useSyncExternalStore(ouvirCapasGrandes, () => current ? capaGrande(current) : null);
+  //
+  // A música como se MOSTRA (20/12, o João: "sim, passa"): pelo catálogo, como o PC
+  // desde 1/11 -- a capa quadrada do álbum, o título e o artista. Só o que se desenha:
+  // o motor, o coração, os menus e a sessão continuam com a `current` crua.
+  const mostrada = useComCatalogo(current);
+  const artSource = useSyncExternalStore(ouvirCapasGrandes, () => mostrada ? capaGrande(mostrada) : null);
   useEffect(() => {
-    if (current && !offline) preCarregarCapasGrandes([current]);
-  }, [current?.source, current?.sourceId, current?.artworkUrl, offline]);
+    if (mostrada && !offline) preCarregarCapasGrandes([mostrada]);
+  }, [mostrada?.source, mostrada?.sourceId, mostrada?.artworkUrl, offline]);
+  // A seguinte também: o catálogo dela pede-se já, e a capa chega antes do skip.
+  useEffect(() => {
+    const seguinte = usePlayer.getState().proximaFaixa();
+    if (!seguinte || offline || seguinte.source === 'podcast') return;
+    let viva = true;
+    void garantirCatalogo([seguinte]).then(() => { if (viva) preCarregarCapasGrandes([comCatalogo(seguinte)]); });
+    return () => { viva = false; };
+  }, [current?.sourceId, offline]);
 
   // A música que o leitor mostra (30/11): a prévia do toque enquanto a mola corre.
   // Outra música que não a da prévia (outro toque, uma alternativa) deixa de a
@@ -1390,6 +1404,10 @@ export function PlayerRoot() {
   const vista: Track | null = previa && (!current
     || chaveDoAtual === `${previa.source}:${previa.sourceId}` || chaveDoAtual === atualNoToque.current) ? previa : current;
   const emPrevia = !!previa && vista === previa;
+  // A do toque também pelo catálogo, se ele já a conhece: sem isso a capa trocava
+  // quando a música entrava na store.
+  const previaMostrada = useComCatalogo(previa);
+  const vistaMostrada = vista && vista === current ? mostrada : vista && vista === previa ? previaMostrada : vista;
   // A prévia ANTES de a música nova entrar na store (1/12: só entra quando a folha
   // assenta). O coração e a barra são os da música tocada, e não os da que estava;
   // e o coração não guarda nada, que a `current` ainda é a outra.
@@ -1410,14 +1428,14 @@ export function PlayerRoot() {
   // resolução e só passado uns segundos fica HD"). Já descodificada pelo prefetch,
   // trocar é só pôr a imagem na camada; se chegar a meio da abertura entra logo, e
   // não no fim da mola (~0,7 s de miniatura esticada).
-  const grandeDaPrevia = useSyncExternalStore(ouvirCapasGrandes, () => (emPrevia && vista ? capaGrandePronta(vista) : null));
-  const artVisto = emPrevia && vista ? (grandeDaPrevia ?? capaParaLista(vista.artworkUrl) ?? capaDeRecurso(vista)) : artSource;
+  const grandeDaPrevia = useSyncExternalStore(ouvirCapasGrandes, () => (emPrevia && vistaMostrada ? capaGrandePronta(vistaMostrada) : null));
+  const artVisto = emPrevia && vistaMostrada ? (grandeDaPrevia ?? capaParaLista(vistaMostrada.artworkUrl) ?? capaDeRecurso(vistaMostrada)) : artSource;
   // O fundo desfoca-se SEMPRE como o da capa grande (2/12, vídeo do João: o fundo
   // só aparecia com a HD). O `desfoqueLeve` usa a miniatura de 320 px nos dois
   // casos, mas o raio dependia da que se lhe dava: 64 com a pequena (na prévia, ou
   // enquanto a grande não chega), 16 com a grande. Era a mesma imagem desfocada de
   // outra maneira, com 450 ms de fade, à vista no fim da abertura e a cada skip.
-  const fundo = desfoqueLeve(vista ? (candidatasDaCapaGrande(vista)[0] ?? artVisto) : artVisto, 64);
+  const fundo = desfoqueLeve(vistaMostrada ? (candidatasDaCapaGrande(vistaMostrada)[0] ?? artVisto) : artVisto, 64);
   // O Poster (16/11): uma foto do artista para esta música (uma por música; sem
   // fotos, a capa) e a cor dela nas bordas de cima e de baixo. Antes do
   // `if (!current)`: são hooks. A cor lê-se de uma versão pequena, em cache.
@@ -1428,8 +1446,8 @@ export function PlayerRoot() {
 
   const onArtError = useCallback(() => {
     // Passa à seguinte sem moldura. A de recurso fica: é a última que há.
-    if (current && artSource && artSource !== capaDeRecurso(current)) void marcarCapaFalhada(artSource);
-  }, [current, artSource]);
+    if (mostrada && artSource && artSource !== capaDeRecurso(mostrada)) void marcarCapaFalhada(artSource);
+  }, [mostrada, artSource]);
 
   const onToggleShuffle = () => {
     toggleShuffle();
@@ -1570,6 +1588,9 @@ export function PlayerRoot() {
       </>
     );
   }
+
+  // A que se desenha, pelo catálogo (ver `mostrada`).
+  const faixaMostrada = (faixaDoLeitor === current ? mostrada : faixaDoLeitor === previa ? previaMostrada : null) ?? faixaDoLeitor;
 
   // O que toca no motor nativo (o `YouTubePlayerView`): as músicas e os episódios de
   // podcast. Um episódio ficava de fora (9/12 a 13/12) e o motor nem era montado: 0:00
@@ -1793,7 +1814,7 @@ export function PlayerRoot() {
    * "Unknown artist" não é um artista. Aí o nome continua a aparecer, mas não
    * é um botão: levava a uma página vazia.
    */
-  const faixaVista = vista ?? faixaDoLeitor;
+  const faixaVista = vistaMostrada ?? faixaMostrada;
   const nomeDoArtista = displayArtist(faixaVista);
   const temArtista = !!nomeDoArtista && nomeDoArtista !== 'Unknown artist';
   // Todos os artistas (1/12): cada um é um toque na linha do artista, separados
@@ -2593,9 +2614,9 @@ export function PlayerRoot() {
             {tocaNoMotor ? (
               // slot — o WebView flutua exatamente por cima desta área
               <View style={[styles.miniVideoSlot, vidro && styles.miniArtNoVidro]} />
-            ) : faixaDoLeitor.artworkUrl ? (
+            ) : faixaMostrada.artworkUrl ? (
               <Image
-                source={{ uri: faixaDoLeitor.artworkUrl }}
+                source={{ uri: faixaMostrada.artworkUrl }}
                 style={[styles.miniArt, vidro && styles.miniArtNoVidro]}
                 contentFit="cover"
               />
@@ -2610,11 +2631,11 @@ export function PlayerRoot() {
                 numberOfLines={1}
                 style={[type.body, { fontWeight: '600', fontSize: 13.5 }]}
               >
-                {tituloDaFaixa(faixaDoLeitor)}
+                {tituloDaFaixa(faixaMostrada)}
               </Text>
               {/* O artista, e não "Downloading…": ver a nota no leitor grande. */}
               <Text numberOfLines={1} style={[type.caption, { fontSize: 11 }]}>
-                {displayArtist(faixaDoLeitor)}
+                {displayArtist(faixaMostrada)}
               </Text>
             </View>
 
@@ -2804,7 +2825,7 @@ export function PlayerRoot() {
                   aberto, onde ela não se vê. */}
               <OcultacaoDaCapa
                 chave={chaveDaCapa} sentido={transicaoDaCapa.current?.sentido === -1 ? -1 : 1} lado={vidFull.w}
-                capa={origemDaEntrada?.uri || capaParaLista(artSource) || null} corDe={faixaDoLeitor.artworkUrl ?? null}
+                capa={origemDaEntrada?.uri || capaParaLista(artSource) || null} corDe={faixaMostrada.artworkUrl ?? null}
                 ligada={!origemDaEntrada && !aberto}
               >
                 <Image

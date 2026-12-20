@@ -14,6 +14,17 @@
 type FaixaComCapa = { source: string; sourceId: string; artworkUrl?: string | null };
 
 /**
+ * A capa do catálogo (20/12): a `cover_xl` do Deezer, quadrada e de 1000 px
+ * (`https://cdn-images.dzcdn.net/images/cover/<id>/1000x1000-000000-80-0-0.jpg`).
+ * O leitor do iPhone mostra a música pelo catálogo, como o PC (`useComCatalogo`), e
+ * uma capa destas é melhor do que qualquer imagem do vídeo: vai tal como está.
+ */
+const CAPA_DO_DEEZER = /^https:\/\/(?:e-)?cdn-images\.dzcdn\.net\/.+\/(\d+)x\1-[^/]*\.jpg$/;
+export function eCapaDoCatalogo(url: string | null | undefined): boolean {
+  return !!url && CAPA_DO_DEEZER.test(url);
+}
+
+/**
  * As imagens que servem de capa grande, da melhor para a que existe sempre.
  *
  * **Só as 16:9, nunca as 4:3** (30/9). A `hqdefault` e a `sddefault` são 4:3:
@@ -27,6 +38,7 @@ type FaixaComCapa = { source: string; sourceId: string; artworkUrl?: string | nu
  * (320x180) existe sempre, e é a mesma das listas -- quase sempre já em cache.
  */
 export function candidatasDaCapaGrande(t: FaixaComCapa): string[] {
+  if (eCapaDoCatalogo(t.artworkUrl)) return [t.artworkUrl as string];
   if (t.source === 'youtube' && t.sourceId) {
     const base = `https://i.ytimg.com/vi/${t.sourceId}`;
     return [`${base}/maxresdefault.jpg`, `${base}/hq720.jpg`, `${base}/mqdefault.jpg`];
@@ -91,6 +103,14 @@ const MINIATURA_RE = /^https?:\/\/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]{6,})\/([A-Za
  */
 export function desfoqueLeve(uri: string | null | undefined, raio: number): { uri: string; raio: number } | null {
   if (!uri) return null;
+  // A do catálogo também tem uma pequena: a de 250 px, com o raio na mesma proporção.
+  const deezer = CAPA_DO_DEEZER.exec(uri);
+  if (deezer) {
+    const lado = Number(deezer[1]);
+    return lado > 250
+      ? { uri: uri.replace(`/${lado}x${lado}-`, '/250x250-'), raio: Math.max(1, Math.round((raio * 250) / lado)) }
+      : { uri, raio };
+  }
   const m = MINIATURA_RE.exec(uri);
   const largura = m ? LARGURAS[m[2]] : undefined;
   if (!m || !largura) return { uri, raio };

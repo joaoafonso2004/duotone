@@ -106,6 +106,7 @@ async function main() {
   // --- o catálogo ---
   const lidas = [];
   const catalogo = carregar('src/state/catalogoDeFaixas.ts', {
+    react: { useEffect: () => {}, useMemo: (f) => f() },
     zustand: { create: (f) => createStore(f) },
     '../api/catalogo': { resolverFaixa: async () => null },
     '../api/catalogoDeFaixas': {

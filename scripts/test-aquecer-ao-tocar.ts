@@ -34,7 +34,8 @@ assert.doesNotMatch(fonte, /downloadProgressiveAudio|descarregar/i, 'só resolve
 assert.ok(ESPERA >= 60 && ESPERA <= 150, `espera curta (${ESPERA} ms)`);
 const linha = readFileSync(new URL('../src/components/TrackRow.tsx', import.meta.url), 'utf8');
 assert.match(linha, /onPressIn=\{selectMode \? undefined : \(\) => \{\s*aquecerCapaAoPousar\(track\);/, 'a capa grande pede-se logo, sem a espera (8/12)');
-assert.match(fonte, /export function aquecerCapaAoPousar\(track: Track\): void \{\s*if \(useConnectivity\.getState\(\)\.offline\) return;\s*preCarregarCapasGrandes\(\[track\]\);/);
+// A que o leitor vai mostrar: a do catálogo, se ele já a conhece (20/12).
+assert.match(fonte, /export function aquecerCapaAoPousar\(track: Track\): void \{\s*if \(useConnectivity\.getState\(\)\.offline\) return;[^}]*preCarregarCapasGrandes\(\[comCatalogo\(track\)\]\);/);
 assert.match(linha, /setTimeout\(\(\) => \{ aquecer\.current = null; aquecerAoTocar\(track\); \}, ESPERA_AO_POUSAR_MS\)/);
 assert.match(linha, /onPressOut=\{\(\) => \{ largarAquecer\(\); onPressOut\?\.\(\); \}\}/, 'largar o dedo (ou um scroll) cancela');
 

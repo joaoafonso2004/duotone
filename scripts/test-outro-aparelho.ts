@@ -79,10 +79,14 @@ caso('iPhone: a lingueta com música aqui, o mini do outro sem ela, e a folha', 
 caso('iPhone: a música do PC mostra-se como o PC a mostra, pelo catálogo, e toca-se a crua (20/12)', () => {
   const estado = ler('src/state/outroAparelho.ts');
   assert.match(estado, /export function useMusicaDoOutroAparelho\(sessao: RemoteSession \| null \| undefined\): Track \| null \{/);
-  // Só o PC: o leitor do iPhone não usa o catálogo, e um iPhone mostra-se como se mostra.
+  // Só o PC: um iPhone mostra-se como se mostra (o leitor dele já passa pelo catálogo).
   assert.match(estado, /const doPc = sessao\?\.deviceKind === 'desktop' && !!faixa;/);
-  assert.match(estado, /if \(chave && faixa\) void garantirCatalogo\(\[faixa\]\);/);
-  assert.match(estado, /return faixa && doPc \? comCatalogo\(faixa\) : faixa;/);
+  assert.match(estado, /const mostrada = useComCatalogo\(doPc \? faixa : null\);/);
+  assert.match(estado, /return doPc \? mostrada : faixa;/);
+  // O hook pede o catálogo da primeira vez, e um episódio não se procura lá.
+  const catalogo = ler('src/state/catalogoDeFaixas.ts');
+  assert.match(catalogo, /const chave = faixa && faixa\.source !== 'podcast' \? chaveDoCatalogo\(faixa\.source, faixa\.sourceId\) : '';/);
+  assert.match(catalogo, /if \(chave && faixa\) void garantirCatalogo\(\[faixa\]\);/);
   const aviso = ler('src/components/HandoffBanner.tsx');
   const outro = ler('src/components/OutroAparelho.tsx');
   const leitor = ler('src/components/LeitorDoOutroAparelho.tsx');

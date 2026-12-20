@@ -1,9 +1,8 @@
-import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { RemoteSession } from '../lib/handoff';
 import { getMostrarOutroAparelho, setMostrarOutroAparelho } from '../lib/prefs';
 import type { Track } from '../types';
-import { comCatalogo, garantirCatalogo, useCatalogoDeFaixas } from './catalogoDeFaixas';
+import { useComCatalogo } from './catalogoDeFaixas';
 
 /**
  * O outro aparelho a tocar (1/11, `docs/continuar-aqui-maquete.html`).
@@ -43,20 +42,15 @@ export function verOAviso(deviceId: string): void {
  * mesma música tem imagens diferentes no PC e no iOS"). O PC mostra a música que
  * toca pelo catálogo (`comCatalogo`, 1/11: a capa quadrada do álbum, o título e o
  * artista), e a sessão traz a faixa crua, com a miniatura do vídeo. O "Continue
- * here" e o coração continuam com a crua, e o leitor do próprio iPhone não muda.
- * Custa uma leitura da `track_catalog` por música nova do PC, e só com ele à vista.
+ * here" e o coração continuam com a crua. O leitor do próprio iPhone faz o mesmo
+ * desde o mesmo dia (`useComCatalogo` no `PlayerRoot`). Custa uma leitura da
+ * `track_catalog` por música nova do PC, e só com ele à vista.
  */
 export function useMusicaDoOutroAparelho(sessao: RemoteSession | null | undefined): Track | null {
   const faixa = sessao?.track ?? null;
   const doPc = sessao?.deviceKind === 'desktop' && !!faixa;
-  useCatalogoDeFaixas((s) => (doPc ? s.versao : 0));
-  const chave = doPc && faixa ? `${faixa.source}:${faixa.sourceId}` : '';
-  useEffect(() => {
-    if (chave && faixa) void garantirCatalogo([faixa]);
-    // A faixa é a mesma enquanto a chave for a mesma.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chave]);
-  return faixa && doPc ? comCatalogo(faixa) : faixa;
+  const mostrada = useComCatalogo(doPc ? faixa : null);
+  return doPc ? mostrada : faixa;
 }
 
 export function abrirOutroAparelho(): void {

@@ -1,4 +1,4 @@
-import { ESPERAS_PARA_REPETIR_MS, candidatasDaCapaGrande, capaDeRecurso, capaGrandeDaFaixa, desfoqueLeve, faltaConfirmada } from '../src/lib/capaGrande.ts';
+import { ESPERAS_PARA_REPETIR_MS, candidatasDaCapaGrande, capaDeRecurso, capaGrandeDaFaixa, desfoqueLeve, eCapaDoCatalogo, faltaConfirmada } from '../src/lib/capaGrande.ts';
 
 let mau = 0;
 const eq = (rotulo: string, veio: unknown, esperado: unknown) => {
@@ -47,6 +47,18 @@ eq('a mqdefault fica igual', desfoqueLeve('https://i.ytimg.com/vi/abc123/mqdefau
 eq('fora do YouTube não mexe', desfoqueLeve('https://img/x.jpg', 64), { uri: 'https://img/x.jpg', raio: 64 });
 eq('sem capa, nada', desfoqueLeve(null, 64), null);
 eq('nunca raio zero', desfoqueLeve('https://i.ytimg.com/vi/abc123/maxresdefault.jpg', 1)?.raio, 1);
+
+// A capa do catálogo (20/12): o leitor do iPhone mostra a música pelo catálogo, como o PC.
+const DEEZER = 'https://cdn-images.dzcdn.net/images/cover/0003c10f2613/1000x1000-000000-80-0-0.jpg';
+eq('a cover_xl do Deezer é do catálogo', eCapaDoCatalogo(DEEZER), true);
+eq('uma miniatura do vídeo não é', eCapaDoCatalogo('https://i.ytimg.com/vi/abc123/mqdefault.jpg'), false);
+eq('sem capa, não é', eCapaDoCatalogo(null), false);
+eq('com a do catálogo, a grande é ela e só ela', candidatasDaCapaGrande({ source: 'youtube', sourceId: 'abc123', artworkUrl: DEEZER }), [DEEZER]);
+eq('e é também a de recurso', capaDeRecurso({ source: 'youtube', sourceId: 'abc123', artworkUrl: DEEZER }), DEEZER);
+eq('desfoca-se pela de 250 px, com o raio na proporção',
+  desfoqueLeve(DEEZER, 64), { uri: 'https://cdn-images.dzcdn.net/images/cover/0003c10f2613/250x250-000000-80-0-0.jpg', raio: 16 });
+eq('a de 250 fica igual', desfoqueLeve('https://cdn-images.dzcdn.net/images/cover/x/250x250-000000-80-0-0.jpg', 28),
+  { uri: 'https://cdn-images.dzcdn.net/images/cover/x/250x250-000000-80-0-0.jpg', raio: 28 });
 
 console.log(mau === 0 ? '\n  Todos os casos passaram.\n' : `\n  ${mau} caso(s) a falhar.\n`);
 process.exit(mau === 0 ? 0 : 1);
