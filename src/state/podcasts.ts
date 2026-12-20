@@ -414,10 +414,20 @@ export function continuarEpisodio(p: PosicaoDoEpisodio): Promise<void> {
 
 // ------------------------------------------------------------ o leitor de um episódio
 
-/** −15 s ou +30 s no episódio que toca (os botões que tomam o lugar de anterior e seguinte). */
+/** −15 s ou +15 s no episódio que toca (os botões que tomam o lugar de anterior e seguinte). */
 export function saltarNoEpisodio(segundos: number): void {
+  if (usePlayer.getState().current?.source !== 'podcast') return;
+  saltarNaFaixa(segundos);
+}
+
+/**
+ * Um salto no que toca, música ou episódio: os ±15 s da opção "15-second skip" (20/12) e
+ * os do ecrã bloqueado. Parte de onde a reprodução está AGORA, e não do último
+ * `positionMs` (que fica até um segundo para trás).
+ */
+export function saltarNaFaixa(segundos: number): void {
   const s = usePlayer.getState();
-  if (s.current?.source !== 'podcast') return;
+  if (!s.current) return;
   const agora = s.positionMs + (s.isPlaying ? Math.max(0, Date.now() - s.positionAt) * (s.playbackRate || 1) : 0);
   void s.seekTo(posicaoDoSalto(agora, segundos, s.durationMs || (s.current.durationSeconds ?? 0) * 1000));
 }

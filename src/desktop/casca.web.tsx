@@ -28,7 +28,7 @@ import { useAuth } from '../state/auth';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { useSeguirAmigo } from '../state/seguirAmigo';
 import { usePlayer } from '../state/player';
-import { proximaVelocidadeDoEpisodio, saltarNoEpisodio } from '../state/podcasts';
+import { proximaVelocidadeDoEpisodio, saltarNaFaixa, saltarNoEpisodio } from '../state/podcasts';
 import { rotuloDaVelocidade, SALTO_A_FRENTE_S, SALTO_ATRAS_S } from '../lib/podcasts';
 import { getLikedSongs } from '../api/library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
@@ -1651,7 +1651,7 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
     <View style={styles.playerCenter} {...marcar('barra-e', 'barra-e-2')}>
       <View style={styles.playerControls}>
         {/* Um episódio de podcast (9/12, a A de docs/feedback-9-12-maquete.html): a
-            velocidade no lugar do shuffle, −15 s e +30 s no lugar de anterior e seguinte. */}
+            velocidade no lugar do shuffle, −15 s e +15 s (eram +30 até 20/12) no lugar de anterior e seguinte. */}
         {eEpisodio ? <IconButton name="speedometer-outline" label={`Playback speed ${rotuloDaVelocidade(p.playbackRate)}`} onPress={proximaVelocidadeDoEpisodio}
           desenho={(cor) => <Text style={{ color: cor, fontFamily: FONT.body, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] } as any}>{rotuloDaVelocidade(p.playbackRate)}</Text>} />
         : <IconButton name="shuffle" label={rotuloDoModo(modoDeShuffle(p.shuffle, p.shuffleInteligente))} active={p.shuffle} estrela={p.shuffleInteligente} onPress={p.toggleShuffle}
@@ -1659,8 +1659,12 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
         {eEpisodio ? <IconButton name="play-back" label={`Back ${SALTO_ATRAS_S} seconds`} onPress={() => saltarNoEpisodio(-SALTO_ATRAS_S)}
           desenho={(cor) => <IconeDoSalto segundos={SALTO_ATRAS_S} atras cor={cor} />} />
         : <IconButton name="play-skip-back" label="Previous" atalho="Ctrl+←" onPress={p.prev} />}
-        {p.showRewindButton && !eEpisodio && <IconButton name="play-back" label="Rewind 15 seconds" onPress={() => p.seekTo(Math.max(0, usePlayer.getState().positionMs - 15000))} />}
+        {/* O "15-second skip" das Definições (20/12, era só o recuo): −15 e +15 numa música. */}
+        {p.showRewindButton && !eEpisodio && <IconButton name="play-back" label={`Back ${SALTO_ATRAS_S} seconds`} onPress={() => saltarNaFaixa(-SALTO_ATRAS_S)}
+          desenho={(cor) => <IconeDoSalto segundos={SALTO_ATRAS_S} atras cor={cor} />} />}
         <Pressable {...comDica(p.isPlaying ? 'Pause' : 'Play', 'Space')} accessibilityRole="button" accessibilityLabel={p.isPlaying ? 'Pause' : 'Play'} onPress={p.togglePlay} {...marcar('disco-metal')} style={({ pressed }) => [styles.playButton, pressed && { transform: [{ scale: .97 }] }]}><View ref={reflexo} {...marcar('reflexo')} /><View style={{ zIndex: 1 }}><IconePlayPause tocando={p.isPlaying} tamanho={GRELHA_DA_BARRA} grelha={GRELHA_DA_BARRA} play={PLAY_DA_BARRA} pausa={PAUSA_DA_BARRA} /></View></Pressable>
+        {p.showRewindButton && !eEpisodio && <IconButton name="play-forward" label={`Forward ${SALTO_A_FRENTE_S} seconds`} onPress={() => saltarNaFaixa(SALTO_A_FRENTE_S)}
+          desenho={(cor) => <IconeDoSalto segundos={SALTO_A_FRENTE_S} cor={cor} />} />}
         {eEpisodio ? <IconButton name="play-forward" label={`Forward ${SALTO_A_FRENTE_S} seconds`} onPress={() => saltarNoEpisodio(SALTO_A_FRENTE_S)}
           desenho={(cor) => <IconeDoSalto segundos={SALTO_A_FRENTE_S} cor={cor} />} />
         : <IconButton name="play-skip-forward" label="Next" atalho="Ctrl+→" onPress={p.next} />}

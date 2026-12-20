@@ -17,10 +17,16 @@ import UIKit
  *     observa o `mediaServicesWereReset`, e sem este aviso uma chamada ou um
  *     video do Instagram calava a musica com a app a mostrar-se a tocar.
  *  4. O Now Playing como AUDIO — ver `marcarComoAudio`.
+ *  5. Os saltos do ecrã bloqueado com o tamanho do leitor — ver `instalarSaltos`.
  */
 public class DuotoneRemoteCommandsModule: Module {
   private var nextTarget: Any?
   private var prevTarget: Any?
+  /** Os ultimos pedidos do JS, para o `setSaltos` poder reaplicar ja. */
+  private var ultimoNext = false
+  private var ultimoPrev = false
+  /** Os segundos dos saltos do ecra bloqueado; 0 deixa os do expo-video (±10 s). */
+  private var saltoS: Double = 0
 
   private var capaTask: URLSessionDataTask?
   private var capaUrlAtual: String?
@@ -54,7 +60,7 @@ public class DuotoneRemoteCommandsModule: Module {
     Name("DuotoneRemoteCommands")
 
     Events(
-      "onNextTrack", "onPreviousTrack",
+      "onNextTrack", "onPreviousTrack", "onSkip",
       "onAudioInterrupted", "onAudioResumable",
       "onAudioOutputRemoved", "onAudioOutputChanged"
     )
@@ -96,6 +102,15 @@ public class DuotoneRemoteCommandsModule: Module {
     Function("setCommandsEnabled") { (next: Bool, previous: Bool) in
       DispatchQueue.main.async { [weak self] in
         self?.apply(next: next, previous: previous)
+      }
+    }
+
+    // Os saltos do ecra bloqueado (20/12): ver `instalarSaltos`.
+    Function("setSaltos") { (segundos: Double) in
+      DispatchQueue.main.async { [weak self] in
+        guard let self else { return }
+        self.saltoS = segundos.isFinite && segundos > 0 ? segundos : 0
+        self.apply(next: self.ultimoNext, previous: self.ultimoPrev)
       }
     }
 
@@ -284,6 +299,8 @@ public class DuotoneRemoteCommandsModule: Module {
 
   private func apply(next: Bool, previous: Bool) {
     let center = MPRemoteCommandCenter.shared()
+    ultimoNext = next
+    ultimoPrev = previous
 
     if let t = nextTarget {
       center.nextTrackCommand.removeTarget(t)
@@ -302,6 +319,7 @@ public class DuotoneRemoteCommandsModule: Module {
     let takeover = next || previous
     center.skipForwardCommand.isEnabled = !takeover
     center.skipBackwardCommand.isEnabled = !takeover
+    if !takeover && saltoS > 0 { instalarSaltos(center) }
 
     center.nextTrackCommand.isEnabled = next
     if next {
@@ -321,6 +339,34 @@ public class DuotoneRemoteCommandsModule: Module {
 
     // Os mesmos momentos em que o expo-video reescreve o Now Playing como vídeo.
     reafirmarAudio()
+  }
+
+  /**
+   * Os saltos do ecra bloqueado com o tamanho dos do leitor (20/12, um amigo do
+   * Joao: "I kinda miss the fast forward 15s and go back 15s"). Num episodio o
+   * ecra bloqueado mostra os saltos, e os do expo-video sao ±10 s, presos no
+   * `NowPlayingManager` dele. Ficam os nossos: o intervalo que o iOS desenha e
+   * um alvo que manda os segundos ao JS, que e quem sabe onde a reproducao vai
+   * e o que toca (o mesmo `saltarNaFaixa` dos botoes).
+   *
+   * `removeTarget(nil)` tira TODOS os alvos, os do expo-video tambem. Ele volta
+   * a po-los a cada item novo, e a cada um destes momentos o
+   * `src/lib/comandosDeFaixa.ts` reafirma, e isto tira-os outra vez.
+   */
+  private func instalarSaltos(_ center: MPRemoteCommandCenter) {
+    center.skipForwardCommand.removeTarget(nil)
+    center.skipBackwardCommand.removeTarget(nil)
+    let segundos = saltoS
+    center.skipForwardCommand.preferredIntervals = [NSNumber(value: segundos)]
+    center.skipBackwardCommand.preferredIntervals = [NSNumber(value: segundos)]
+    _ = center.skipForwardCommand.addTarget { [weak self] _ in
+      self?.sendEvent("onSkip", ["segundos": segundos])
+      return .success
+    }
+    _ = center.skipBackwardCommand.addTarget { [weak self] _ in
+      self?.sendEvent("onSkip", ["segundos": -segundos])
+      return .success
+    }
   }
 
   // MARK: - Áudio, e não vídeo

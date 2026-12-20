@@ -28,6 +28,22 @@ export function addRemoteCommandListeners(
 }
 
 /**
+ * Os saltos do ecrã bloqueado (20/12): ±`segundos` em vez dos ±10 s do expo-video, e
+ * cada toque chega a `aoSaltar` com os segundos, para trás negativos (o JS é quem sabe
+ * onde a reprodução está). Devolve o unsubscribe. Um binário anterior não tem o
+ * `setSaltos`: ficam os ±10 s, e nem se ouve o evento (que ele não declara).
+ */
+export function addSkipListener(segundos: number, aoSaltar: (segundos: number) => void): () => void {
+  if (typeof native?.setSaltos !== 'function') return () => {};
+  const a = native.addListener('onSkip', (e: { segundos?: unknown } | undefined) => {
+    const s = e?.segundos;
+    if (typeof s === 'number' && Number.isFinite(s) && s !== 0) aoSaltar(s);
+  });
+  native.setSaltos(segundos);
+  return () => a.remove();
+}
+
+/**
  * O sistema a tirar e a devolver o áudio: uma chamada, um alarme, um vídeo do
  * Instagram a começar com som. Devolve o unsubscribe.
  *

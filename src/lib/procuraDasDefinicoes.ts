@@ -46,7 +46,7 @@ export const DEFINICOES: readonly DefinicaoProcuravel[] = [
   { rotulo: 'Artwork style', palavras: 'cover 3d floating poster', iphone: 'appearance' },
   { rotulo: 'Two-tone lock screen', palavras: 'lock screen cover duotone', iphone: 'appearance' },
   { rotulo: ROTULOS.duracao, palavras: 'duration time column', iphone: 'appearance', pc: 'aspeto' },
-  { rotulo: ROTULOS.recuo, palavras: 'rewind back skip', iphone: 'appearance', pc: 'aspeto' },
+  { rotulo: ROTULOS.recuo, palavras: 'rewind back skip forward 15 seconds', iphone: 'appearance', pc: 'aspeto' },
   { rotulo: 'Now Playing layout', palavras: 'classic cinema', pc: 'aspeto' },
   { rotulo: 'Now Playing background', pc: 'aspeto' },
   { rotulo: 'Now Playing colour', palavras: 'whole window color', pc: 'aspeto' },

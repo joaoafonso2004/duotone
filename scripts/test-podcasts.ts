@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import {
   dataDoEpisodio, dataDoFeed, duracaoDoEpisodio, duracaoDoFeed, estadoDoEpisodio, faixaDoEpisodio, idDoEpisodio,
   legendaDoEpisodio, resumoDoEpisodio, lerFeed, lerFeedSemPrender, lerPesquisaDePodcasts, limitesDosItens, MAXIMO_DE_EPISODIOS, posicaoDoSalto, quantosNovos,
+  SALTO_A_FRENTE_S, SALTO_ATRAS_S,
   rotuloDaVelocidade, semHtml, textoDosNovos, urlDaPesquisaDePodcasts, velocidadeSeguinte, type Episodio,
 } from '../src/lib/podcasts.ts';
 import {
@@ -379,13 +380,34 @@ caso('no leitor do iPhone, um episódio tem Share e Notes em vez do coração e 
   assert.equal(leitor.match(/\{gosta \? <DuploToqueParaGostar aoGostar=\{aoGostar\} \/> : null\}/g)?.length, 2);
   assert.match(leitor, /const saveCurrentToLibrary = async \(\) => \{[\s\S]{0,420}if \(current\.source === 'podcast'\) return;\n\s+const wasSaved/);
 });
-caso('o número do −15/+30 do iPhone fica no centro do círculo, por baixo da ponta da seta (17/12)', () => {
+caso('o número do −15/+15 do iPhone fica no centro do círculo, por baixo da ponta da seta (17/12)', () => {
   // O círculo do `refresh` está 38/512 abaixo do centro do desenho; centrado na caixa,
-  // o número tocava na seta (o print do feedback de 17/12).
+  // o número tocava na seta (o print do feedback de 17/12). Desde 20/12 há um desenho só
+  // (`DesenhoDoSalto`), para os do episódio e para os ±15 s de uma música.
   const leitor = ler('src/components/PlayerRoot.tsx');
   assert.match(leitor, /const DESCIDA_DO_NUMERO_DO_SALTO = LADO_DO_SALTO \* \(38 \/ 512\) \+ 1;/);
-  assert.equal(leitor.match(/<Ionicons name="refresh" size=\{LADO_DO_SALTO\}/g)?.length, 2);
+  assert.equal(leitor.match(/<Ionicons name="refresh" size=\{LADO_DO_SALTO\}/g)?.length, 1);
+  assert.match(leitor, /function DesenhoDoSalto\([\s\S]{0,300}<Ionicons name="refresh" size=\{LADO_DO_SALTO\}[\s\S]{0,200}<Text style=\{\[styles\.numeroDoSalto, \{ color: cor \}\]\}>\{segundos\}<\/Text>/);
+  assert.equal(leitor.match(/<DesenhoDoSalto segundos=/g)?.length, 4);
   assert.match(leitor, /numeroDoSalto: \{[^}]*transform: \[\{ translateY: DESCIDA_DO_NUMERO_DO_SALTO \}\]/);
+});
+caso('os saltos são de 15 s para os dois lados, e as músicas têm-nos com a opção (20/12)', () => {
+  // "I kinda miss the fast forward 15s and go back 15s" (um amigo do João, 20/12).
+  assert.equal(SALTO_ATRAS_S, 15);
+  assert.equal(SALTO_A_FRENTE_S, 15);
+  const leitor = ler('src/components/PlayerRoot.tsx');
+  assert.match(leitor, /\{showRewindButton && !eEpisodio \? \([\s\S]{0,400}saltarNaFaixa\(-SALTO_ATRAS_S\)[\s\S]{0,400}saltarNaFaixa\(SALTO_A_FRENTE_S\)/);
+  const casca = ler('src/desktop/casca.web.tsx');
+  assert.match(casca, /\{p\.showRewindButton && !eEpisodio && <IconButton name="play-back" label=\{`Back \$\{SALTO_ATRAS_S\} seconds`\} onPress=\{\(\) => saltarNaFaixa\(-SALTO_ATRAS_S\)\}/);
+  assert.match(casca, /\{p\.showRewindButton && !eEpisodio && <IconButton name="play-forward" label=\{`Forward \$\{SALTO_A_FRENTE_S\} seconds`\} onPress=\{\(\) => saltarNaFaixa\(SALTO_A_FRENTE_S\)\}/);
+  // O ecrã bloqueado: os mesmos ±15 s, e não os ±10 s do expo-video.
+  assert.match(leitor, /useEffect\(\(\) => addSkipListener\(SALTO_A_FRENTE_S, saltarNaFaixa\), \[\]\);/);
+  const modulo = ler('modules/duotone-remote-commands/ios/DuotoneRemoteCommandsModule.swift');
+  assert.match(modulo, /if !takeover && saltoS > 0 \{ instalarSaltos\(center\) \}/);
+  assert.match(modulo, /center\.skipForwardCommand\.removeTarget\(nil\)[\s\S]{0,400}preferredIntervals = \[NSNumber\(value: segundos\)\]/);
+  const ponte = ler('modules/duotone-remote-commands/index.ts');
+  // Um binário anterior não tem a função: nem se ouve o evento.
+  assert.match(ponte, /if \(typeof native\?\.setSaltos !== 'function'\) return \(\) => \{\};/);
 });
 caso('a página do podcast no iPhone procura nos episódios, como a do PC (17/12)', () => {
   const pagina = ler('src/screens/PodcastScreen.tsx');

@@ -460,9 +460,13 @@ export function quantosNovos(episodios: readonly Pick<Episodio, 'publicado'>[], 
   return n;
 }
 
-/** Os saltos do leitor de um episódio (9/12): −15 s e +30 s no lugar de anterior e seguinte. */
+/**
+ * Os saltos do leitor (9/12 nos episódios, no lugar de anterior e seguinte; 20/12 também
+ * nas músicas, com a opção "15-second skip"). Eram −15/+30; a 20/12 um amigo do João:
+ * "I kinda miss the fast forward 15s and go back 15s", e ficaram os dois a 15.
+ */
 export const SALTO_ATRAS_S = 15;
-export const SALTO_A_FRENTE_S = 30;
+export const SALTO_A_FRENTE_S = 15;
 
 /** Para onde vai um salto: nunca antes do início, nem para lá dos últimos 2 s. */
 export function posicaoDoSalto(posicaoMs: number, saltoS: number, duracaoMs: number | null | undefined): number {

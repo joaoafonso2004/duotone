@@ -29,7 +29,7 @@ export const ROTULOS = {
   /** A língua da interface (15/11, src/i18n): English por omissão, ou Français. */
   idioma: 'Language',
   duracao: 'Song length in lists',
-  recuo: '15-second rewind',
+  recuo: '15-second skip',
   /** Só no PC (19/12): a secção dos atalhos do teclado, procurável ("shortcut", "keys"). */
   atalhos: 'Keyboard shortcuts',
   mensagens: 'Message notifications',

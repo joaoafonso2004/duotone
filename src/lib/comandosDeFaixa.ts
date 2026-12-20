@@ -22,9 +22,10 @@ function calcular(): [next: boolean, previous: boolean] {
   const temFaixa = !!s.current;
   const jam = useOuvirJuntos.getState();
   if (jam.sessao) return [temFaixa && jam.possoControlar() && !!s.proximaFaixa(), temFaixa && jam.possoControlar()];
-  // Um episódio de podcast (13/12): sem anterior nem seguinte, o módulo deixa os
-  // saltos do expo-video no ecrã bloqueado (±10 s). O "anterior" recomeçava do
-  // zero um episódio de duas horas.
+  // Um episódio de podcast (13/12): sem anterior nem seguinte, o ecrã bloqueado
+  // mostra os saltos, de ±15 s (20/12, o `setSaltos` do módulo; um binário anterior
+  // fica com os ±10 s do expo-video). O "anterior" recomeçava do zero um episódio
+  // de duas horas.
   if (s.current?.source === 'podcast') return [false, false];
   // "Anterior" fica sempre ativo com faixa carregada: com >3 s de reprodução
   // recomeça a faixa (comportamento padrão), senão recua na fila.

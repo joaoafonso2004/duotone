@@ -63,7 +63,7 @@ import { setRepeatMode as persistRepeatMode } from '../lib/prefs';
 import { savedKey, useSaved } from '../state/saved';
 import { garantirGuardadas } from '../lib/guardarFaixa';
 import { contextoDaRecomendacaoAtual, usePlayer } from '../state/player';
-import { podcastDoEpisodio, proximaVelocidadeDoEpisodio, saltarNoEpisodio } from '../state/podcasts';
+import { podcastDoEpisodio, proximaVelocidadeDoEpisodio, saltarNaFaixa, saltarNoEpisodio } from '../state/podcasts';
 import { rotuloDaVelocidade, SALTO_A_FRENTE_S, SALTO_ATRAS_S } from '../lib/podcasts';
 import { usePontoNaBarra } from '../state/refrao';
 import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
@@ -115,7 +115,7 @@ import { useSemSalto } from './Revelar';
 import { endSession, publishSession, publishSessionNow } from '../lib/sessionSync';
 import { useAutoplayRadio } from '../lib/radioSync';
 import {
-  addAudioInterruptionListeners, addAudioOutputRemovedListener, addRemoteCommandListeners,
+  addAudioInterruptionListeners, addAudioOutputRemovedListener, addRemoteCommandListeners, addSkipListener,
 } from '../../modules/duotone-remote-commands';
 import { addIntentListener } from '../../modules/duotone-intents';
 import { accaoParaComando } from '../lib/comandosDaSiri';
@@ -195,7 +195,7 @@ const ESPERA_ANTES_DE_RESPIRAR_MS = 700;
 const ESPACO_DA_MARCA = 2.6;
 
 /**
- * O −15/+30 de um episódio: a seta redonda (o `refresh` do Ionicons) e o número dentro.
+ * O −15/+15 de um episódio (e de uma música, com a opção): a seta redonda (o `refresh` do Ionicons) e o número dentro.
  *
  * O círculo do `refresh` não está ao meio do desenho: a seta ocupa o topo, e o centro
  * do círculo fica 38/512 do lado abaixo do centro da caixa (medido na fonte). O número,
@@ -206,6 +206,16 @@ const ESPACO_DA_MARCA = 2.6;
  */
 const LADO_DO_SALTO = 34;
 const DESCIDA_DO_NUMERO_DO_SALTO = LADO_DO_SALTO * (38 / 512) + 1;
+
+/** O −15/+15: o número dentro da seta redonda (a de trás é a mesma, ao espelho). */
+function DesenhoDoSalto({ segundos, atras, cor }: { segundos: number; atras?: boolean; cor: string }) {
+  return (
+    <>
+      <Ionicons name="refresh" size={LADO_DO_SALTO} color={cor} style={atras ? { transform: [{ scaleX: -1 }] } : undefined} />
+      <Text style={[styles.numeroDoSalto, { color: cor }]}>{segundos}</Text>
+    </>
+  );
+}
 
 /**
  * A cor dos símbolos do leitor, lida só por quem a pinta (28/11, A1 da análise do
@@ -678,6 +688,9 @@ export function PlayerRoot() {
       ),
     []
   );
+  // Os saltos do ecrã bloqueado (20/12): ±15 s, como os do leitor, e não os ±10 s do
+  // expo-video. Aparecem num episódio (numa música lá estão o anterior e o seguinte).
+  useEffect(() => addSkipListener(SALTO_A_FRENTE_S, saltarNaFaixa), []);
 
   // Uma chamada, um alarme, um vídeo do Instagram: o iOS tira o áudio e o
   // AVPlayer pára. Isso chegava como uma pausa igual às outras, e a máquina
@@ -2352,7 +2365,7 @@ export function PlayerRoot() {
               previaMs={previaSemAStore && previa ? (previa.durationSeconds ?? 0) * 1000 : null} />
               <PlayerControlRow>
               {/* Um episódio de podcast (9/12, a A de docs/feedback-9-12-maquete.html):
-                  a velocidade no lugar do shuffle, −15 s e +30 s no lugar de anterior e
+                  a velocidade no lugar do shuffle, −15 s e +15 s (eram +30 até 20/12) no lugar de anterior e
                   seguinte, e sem repeat. */}
               {/* (O PlayerControlRow conta os filhos para as larguras: um por lugar, sem fragmentos.) */}
               {eEpisodio ? (
@@ -2405,8 +2418,7 @@ export function PlayerRoot() {
               {eEpisodio ? (
               <Toque escala={ESCALA.icone} style={styles.transportButton} onPress={() => saltarNoEpisodio(-SALTO_ATRAS_S)}
                 accessibilityRole="button" accessibilityLabel={`Back ${SALTO_ATRAS_S} seconds`}>
-                <Ionicons name="refresh" size={LADO_DO_SALTO} color={colors.text} style={{ transform: [{ scaleX: -1 }] }} />
-                <Text style={styles.numeroDoSalto}>{SALTO_ATRAS_S}</Text>
+                <DesenhoDoSalto segundos={SALTO_ATRAS_S} atras cor={colors.text} />
               </Toque>
               ) : (
               <Toque
@@ -2467,8 +2479,7 @@ export function PlayerRoot() {
               {eEpisodio ? (
               <Toque escala={ESCALA.icone} style={styles.transportButton} onPress={() => saltarNoEpisodio(SALTO_A_FRENTE_S)}
                 accessibilityRole="button" accessibilityLabel={`Forward ${SALTO_A_FRENTE_S} seconds`}>
-                <Ionicons name="refresh" size={LADO_DO_SALTO} color={colors.text} />
-                <Text style={styles.numeroDoSalto}>{SALTO_A_FRENTE_S}</Text>
+                <DesenhoDoSalto segundos={SALTO_A_FRENTE_S} cor={colors.text} />
               </Toque>
               ) : (
               <Toque
@@ -2519,16 +2530,20 @@ export function PlayerRoot() {
 
           {/* Grupo de Rodapé: Botão Recuar & Botões Utilitários (Fila & Equalizador) */}
           <Animated.View style={[styles.bottomGroup, { opacity: ESCADA[4].opacidade, transform: [{ translateY: ESCADA[4].subir }] }]}>
-            {showRewindButton ? (
-              <Toque
-                escala={ESCALA.icone}
-                hitSlop={14}
-                onPress={() => seekTo(Math.max(0, usePlayer.getState().positionMs - 15000))}
-                accessibilityLabel="Rewind 15 seconds"
-                style={{ alignSelf: 'center', marginBottom: spacing.md }}
-              >
-                <Ionicons name="play-back" size={20} color={colors.textSecondary} />
-              </Toque>
+            {/* O "15-second skip" das Definições (20/12, era só o recuo): −15 e +15 numa
+                música, com o desenho dos saltos de um episódio, mais apagado. Um episódio
+                já os tem no lugar de anterior e seguinte. */}
+            {showRewindButton && !eEpisodio ? (
+              <View style={styles.saltosDaMusica}>
+                <Toque escala={ESCALA.icone} style={styles.transportButton} onPress={() => saltarNaFaixa(-SALTO_ATRAS_S)}
+                  accessibilityRole="button" accessibilityLabel={`Back ${SALTO_ATRAS_S} seconds`}>
+                  <DesenhoDoSalto segundos={SALTO_ATRAS_S} atras cor={colors.textSecondary} />
+                </Toque>
+                <Toque escala={ESCALA.icone} style={styles.transportButton} onPress={() => saltarNaFaixa(SALTO_A_FRENTE_S)}
+                  accessibilityRole="button" accessibilityLabel={`Forward ${SALTO_A_FRENTE_S} seconds`}>
+                  <DesenhoDoSalto segundos={SALTO_A_FRENTE_S} cor={colors.textSecondary} />
+                </Toque>
+              </View>
             ) : null}
 
             {/* Os botões de baixo soltos, também com o Liquid Glass (28/11, o João: "um
@@ -2633,7 +2648,7 @@ export function PlayerRoot() {
                 />
               </NoMetal>
             </Toque>
-            {/* Num episódio (9/12), o seguinte do mini leitor é o +30 s. */}
+            {/* Num episódio (9/12), o seguinte do mini leitor é o +15 s. */}
             {eEpisodio ? (
               <Toque escala={ESCALA.icone} hitSlop={8} onPress={() => saltarNoEpisodio(SALTO_A_FRENTE_S)}
                 accessibilityRole="button" accessibilityLabel={`Forward ${SALTO_A_FRENTE_S} seconds`} style={styles.miniBtn}>
@@ -3184,8 +3199,10 @@ const styles = StyleSheet.create({
    *
    * A escala visual pode mudar sem reduzir os alvos de toque de 48 pt.
    */
-  // O −15/+30 de um episódio (9/12): o número dentro da seta redonda, a 11 pt, no centro
-  // do círculo e não da caixa (ver o DESCIDA_DO_NUMERO_DO_SALTO).
+  // Os ±15 s de uma música (20/12), por baixo do transporte.
+  saltosDaMusica: { flexDirection: 'row', alignSelf: 'center', gap: spacing.xl, marginBottom: spacing.sm },
+  // O −15/+15 (9/12): o número dentro da seta redonda, a 11 pt, no centro do círculo e
+  // não da caixa (ver o DESCIDA_DO_NUMERO_DO_SALTO). A cor vem do `DesenhoDoSalto`.
   numeroDoSalto: {
     position: 'absolute', fontSize: 11, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'],
     transform: [{ translateY: DESCIDA_DO_NUMERO_DO_SALTO }],

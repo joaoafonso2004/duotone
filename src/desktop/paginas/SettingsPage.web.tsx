@@ -617,7 +617,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                 <Revelar aberto={!!vidro && vidro.efeito !== 'off'}>{() => <ChoiceLine label="Window strength" description={FRASES_DO_VIDRO.forca}
                   value={String(forcaDoVidro)} choices={FORCAS.map(([v, n]) => [v, n] as [string, string])} onChange={(v) => void mudarForca(v)} />}</Revelar>
                 <ToggleLine label={ROTULOS.duracao} description="Show a time column in track lists." value={duration} onChange={(v) => { setDurationState(v); setShowTrackDuration(v); setShowTrackDurationCache(v); }} />
-                <ToggleLine label={ROTULOS.recuo} description="Show a rewind button in the player." value={rewind} onChange={(v) => { setRewindState(v); setShowRewindButton(v); usePlayer.getState().setShowRewindButton(v); }} />
+                <ToggleLine label={ROTULOS.recuo} description="Show back and forward 15-second buttons in the player." value={rewind} onChange={(v) => { setRewindState(v); setShowRewindButton(v); usePlayer.getState().setShowRewindButton(v); }} />
               </SettingsCard>}
 
               {aberta === 'windows' && <SettingsCard title="Windows">
