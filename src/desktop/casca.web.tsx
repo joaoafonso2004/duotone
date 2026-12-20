@@ -376,14 +376,20 @@ export function injectDesktopDocumentStyles() {
     [data-dt~="main-a-voltar"]{ transition: background-color 420ms var(--dt-curva); }
     @keyframes dt-np-fundo{ from{ opacity:0 } to{ opacity:1 } }
     /* O Palco da Home (8/12, desktop/PalcoDaHome.web.tsx e SalaDoPalco.web.tsx). A sala
-       acende como a cor na janela (a "sala" é a dela só atrás da página); o desenho
+       acende como a cor na janela; o desenho
        enche a camada. Ao rolar, o código escreve as variáveis na raiz (--palco-*): o
        palco sobe devagar e apaga-se. O topo não tem fundo: o rolo apaga-se em cima, dos
        52 aos 76 px (o topo tem 60 e o palco começa abaixo), e em baixo como as outras. */
-    [data-dt~="sala"]{ animation: dt-np-fundo 450ms var(--dt-curva) both; }
-    [data-dt~="sala-tela"]{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity 450ms var(--dt-curva); }
+    /* A transição inverte a partir da opacidade atual numa volta rápida. */
+    [data-dt~="sala-do-palco"]{ opacity: 1; transition: opacity 450ms var(--dt-curva); }
+    [data-dt~="sala-do-palco"][data-dt~="a-apagar"]{ opacity: 0; transition-duration: 420ms; }
+    @starting-style { [data-dt~="sala-do-palco"]{ opacity: 0; } }
+    @media (prefers-reduced-motion: reduce){ [data-dt~="sala-do-palco"]{ transition: none; } }
+    [data-dt~="sala-tela"] > canvas{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity 450ms var(--dt-curva); }
     /* Até ao primeiro fotograma, o degradê de baixo (10/12: voltar do Now Playing ficava preto). */
-    [data-dt~="sala-tela"][data-espera]{ opacity: 0; }
+    [data-dt~="sala-tela"] > canvas[data-espera]{ opacity: 0; }
+    /* A tela reaproveitada chega no primeiro fotograma da entrada da sala. */
+    [data-dt~="sala-tela"] > canvas[data-retoma]{ transition: none; }
     [data-dt~="palco"]{ isolation: isolate; }
     [data-dt~="palco-topo"]{ pointer-events: auto; }
     [data-dt~="palco"] [data-dt~="rolo-da-pagina"]{
@@ -547,8 +553,13 @@ export function injectDesktopDocumentStyles() {
     /* 30/9: 150 ms e 6 px não se viam ("só a aba da esquerda é smooth"). A
        nova entra em 260 ms, a subir 14 px; a de agora esbate-se enquanto a
        nova se prepara (a-sair) -- só a opacidade, pela razão do "fixed". */
+    /* A Home montada fora dela (RootNavigator.web.tsx): sem pintar nem fazer layout, mas
+       guardado para a volta. Nunca display:none, que deita o layout e o scroll fora. */
+    [data-dt~="home-fora"]{ content-visibility: hidden; }
     [data-dt~="pagina"]{ animation: dt-pagina 260ms var(--dt-curva) backwards; }
+    [data-dt~="pagina"][data-entrada-alternada]{ animation-name: dt-pagina-alternada; }
     @keyframes dt-pagina{ from{ opacity:0; transform: translateY(14px); } to{ opacity:1; transform:none; } }
+    @keyframes dt-pagina-alternada{ from{ opacity:0; transform: translateY(14px); } to{ opacity:1; transform:none; } }
     [data-dt~="a-sair"]{ opacity:.35; transition: opacity 140ms var(--dt-curva); }
     /* Os cartões das grelhas e das prateleiras entram em cascata curta, os
        doze primeiros. "backwards" pela mesma razão: o hover manda no transform. */
@@ -1132,7 +1143,6 @@ export function injectDesktopDocumentStyles() {
       [data-dt~="np-a-sair"], [data-dt~="janela-cor"][data-dt~="a-apagar"]{ animation: none !important; opacity: 0 !important; }
       /* O Palco: o palco apaga-se ao rolar sem subir, e a capa não se inclina (o código já não a mexe). */
       [data-dt~="palco-heroi"]{ transform: none !important; }
-      [data-dt~="sala"]{ animation: none !important; }
       [data-dt~="cartao"]:hover{ transform: none !important; }
       [data-dt~="amigo"]:hover [data-dt~="rola"]{ animation: none !important; overflow: hidden !important; text-overflow: ellipsis !important; }
       [data-dt~="amigo"]:hover [data-dt~="rola-caixa"]{ -webkit-mask-image: none; mask-image: none; }

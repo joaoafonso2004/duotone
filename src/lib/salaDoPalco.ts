@@ -44,12 +44,10 @@ export const VEU_SEM_OLHAR = 0.95;
 export function fpsDaSala(comFoco: boolean, veu: number): number {
   return comFoco && veu < VEU_SEM_OLHAR ? FPS_DA_SALA : FPS_SEM_OLHAR;
 }
-/** O ritmo a que os passos da cor e do véu foram afinados (o da sala até 19/12). */
+/** O ritmo a que os passos da cor foram afinados (o da sala até 19/12). */
 const FPS_DO_PASSO = 30;
 /** Quanto a cor anda para a nova a cada fotograma de 30 fps (~1,2 s até lá); a outros fps conta pelo tempo. */
 export const PASSO_DA_COR = 0.08;
-/** O mesmo para o véu do rolar: mais depressa, para acompanhar a mão. */
-export const PASSO_DO_VEU = 0.15;
 /** O passo de um fotograma de `dt` segundos, para a cor andar ao mesmo ritmo a 30 e a 60 fps. */
 export const passoNoTempo = (passo: number, dt: number): number => 1 - Math.pow(1 - passo, dt * FPS_DO_PASSO);
 /** Sair de uma capa: a cor espera um pouco, e de capa em capa desliza sem voltar ao meio. */

@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { FichaDaHome } from '../components/FichasDaHome';
 import { abrirHistoriaDoAno, useAnoNaHome } from '../components/HistoriaDoAno';
@@ -25,7 +25,7 @@ import { AbasComRisca, type AbaDoPc } from './FichasDaBiblioteca.web';
 import { usePainelDoLeitor } from './estadoDoPainel.web';
 import { IconePlayPause } from './IconesDeEstado.web';
 import { COR, ESP, FONT, RAIO, TIPO } from './tokens.web';
-import { Artwork, capaDaFaixa, marcar, PlayDoCartao } from './ui.web';
+import { Artwork, capaDaFaixa, marcar, PlayDoCartao, posicaoGuardadaDoScroll } from './ui.web';
 import { Revelar } from './Revelar.web';
 
 /**
@@ -251,12 +251,12 @@ function CartaoDeHoje({ lado, rotulo, nome, legenda, capas, aoTocar, aoAbrir, ao
  * Um ouvinte só, na raiz da Home (delegação): as capas não sabem disto. A música sai
  * do `data-yt` do cartão (`faixaDoRato`), e a capa da imagem que ele já mostra.
  */
-export function useRatoNasCapas(raiz: React.RefObject<HTMLElement | null>, faixaDoId: (id: string) => Track | null): void {
+export function useRatoNasCapas(raiz: React.RefObject<HTMLElement | null>, faixaDoId: (id: string) => Track | null, visivel: boolean): void {
   const procurar = useRef(faixaDoId);
   procurar.current = faixaDoId;
   useEffect(() => {
     const el = raiz.current;
-    if (!el) return;
+    if (!el || !visivel) return;
     let cartao: HTMLElement | null = null;
     let espera: ReturnType<typeof setTimeout> | undefined;
     let volta: ReturnType<typeof setTimeout> | undefined;
@@ -306,7 +306,7 @@ export function useRatoNasCapas(raiz: React.RefObject<HTMLElement | null>, faixa
       calarODoRato();
       useSalaDoPalco.setState({ foco: null });
     };
-  }, [raiz]);
+  }, [raiz, visivel]);
 }
 
 /**
@@ -314,27 +314,30 @@ export function useRatoNasCapas(raiz: React.RefObject<HTMLElement | null>, faixa
  * fotograma por evento, sem passar pelo React. `cheio`: a pesquisar, a sala fica escura,
  * haja o rolar que houver.
  */
-export function useRolarDoPalco(raiz: React.RefObject<HTMLElement | null>, cheio: boolean): void {
-  useEffect(() => {
+export function useRolarDoPalco(raiz: React.RefObject<HTMLElement | null>, cheio: boolean, visivel: boolean): void {
+  const ultimaPosicao = useRef<number | null>(null);
+  useLayoutEffect(() => {
     const el = raiz.current;
     const rolo = el?.querySelector('[data-dt~="rolo-da-pagina"]') as HTMLElement | null;
-    if (!el || !rolo) return;
+    if (!el || !rolo || !visivel) return;
     let pedido = 0;
-    const aplicar = () => {
-      pedido = 0;
-      const r = rolarDoPalco(rolo.scrollTop);
+    const aplicar = (y: number) => {
+      ultimaPosicao.current = y;
+      const r = rolarDoPalco(y);
       el.style.setProperty('--palco-heroi', String(r.heroi));
       el.style.setProperty('--palco-subida', `${r.subida}px`);
       const veu = cheio ? 1 : r.veu;
       if (Math.abs(useSalaDoPalco.getState().veu - veu) > 0.01 || (veu === 0 && useSalaDoPalco.getState().veu !== 0)) useSalaDoPalco.setState({ veu });
     };
-    const rolar = () => { if (!pedido) pedido = requestAnimationFrame(aplicar); };
+    const rolar = () => {
+      if (pedido) return;
+      pedido = requestAnimationFrame(() => { pedido = 0; aplicar(rolo.scrollTop); });
+    };
     rolo.addEventListener('scroll', rolar, { passive: true });
-    aplicar();
+    // O rolo pode ainda estar à espera do conteúdo para repor esta posição.
+    aplicar(ultimaPosicao.current ?? posicaoGuardadaDoScroll('home'));
     return () => { rolo.removeEventListener('scroll', rolar); cancelAnimationFrame(pedido); };
-  }, [raiz, cheio]);
-  // A sair da Home, a sala (que pode ficar a apagar-se) volta sem véu.
-  useEffect(() => () => useSalaDoPalco.setState({ veu: 0 }), []);
+  }, [raiz, cheio, visivel]);
 }
 
 /** Um mapa do id de cada música das prateleiras para a música (o refrão precisa dela inteira). */

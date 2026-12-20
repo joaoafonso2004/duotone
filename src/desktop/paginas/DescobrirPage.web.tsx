@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { fetchLyrics } from '../../api/lyrics';
 import { saveToLibrary } from '../../api/library';
@@ -315,9 +315,9 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
   useEffect(() => {
     useSalaDoPalco.setState({ foco: capaPequena ? { capa: capaPequena, faixa } : null });
   }, [capaPequena, faixa]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     useSalaDoPalco.setState({ veu: VEU_DO_DISCOVER });
-    return () => useSalaDoPalco.setState({ foco: null, veu: 0 });
+    return () => useSalaDoPalco.setState({ foco: null });
   }, []);
 
   // A pré-escuta da carta à frente: com o Discover parado à frente e a janela à vista,

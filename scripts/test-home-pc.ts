@@ -168,8 +168,8 @@ caso('a batida é a da música que toca: só a tocar, a andar e com o som do mot
   assert.match(SALA, /if \(querBatida && !captura\) \{ captura = pedirCaptura\(\);/);
   assert.match(SALA, /else if \(!querBatida\) largar\(\);/);
   // Ao desmontar, e com a janela escondida, o detetor sai.
-  assert.match(SALA, /return \(\) => \{\n\s+cancelAnimationFrame\(raf\);\n\s+largar\(\);/);
-  assert.match(SALA, /if \(document\.hidden\) \{ ultimo = 0; largar\(\); return; \}/);
+  assert.match(SALA, /const pararCiclo = \(\) => \{\s+cancelAnimationFrame\(raf\);[\s\S]*?largar\(\);/);
+  assert.match(SALA, /if \(document\.hidden\) pararCiclo\(\);/);
   // Parada, as ondas saem.
   assert.match(SALA, /if \(parado\) ondas\.idades\.fill\(99\);/);
 });
@@ -247,22 +247,23 @@ caso('a borda na cor viva da capa, sem o arco-íris, e nunca mais fina do que um
 });
 caso('sem o rato: a seda não o segue (as capas com o rato continuam a pintar a sala)', () => {
   assert.doesNotMatch(SALA, /pointermove|uRatoOn|uRato\b/);
-  assert.match(SALA, /gl\.uniformMatrix3fv\(u\.uEstudio, false, estudioDaLuz\(luzDaSala\(tempo\)\)\);/);
+  assert.match(SALA, /gl\.uniformMatrix3fv\(u\.uEstudio, false, estudioDaLuz\(luzDaSala\(tela\.tempo\)\)\);/);
 });
 caso('a sair da Home fica parada no último fotograma, e o detetor sai logo', () => {
-  assert.match(SALA, /if \(aSair\.current && desenhou\) \{ ultimo = 0; largar\(\); return; \}/);
+  assert.match(SALA, /ativarSeda\.current\?\.\(!aApagar\)/);
+  assert.match(SALA, /if \(!ativa\) \{ cancelarArranque\(\); parar\?\.\(\); parar = undefined; return; \}/);
 });
-caso('com o Reduce Motion do Windows fica parada, e só se redesenha quando a cor ou o véu mudam', () => {
+caso('com o Reduce Motion do Windows fica parada, e só se redesenha quando a cor ou o tamanho mudam', () => {
   assert.match(SALA, /prefers-reduced-motion: reduce/);
   assert.match(SALA, /if \(parado && !mudou && !precisa\) return;/);
-  assert.match(SALA, /if \(!parado\) tempo \+= dt;/);
+  assert.match(SALA, /if \(!parado\) tela\.tempo \+= dt;/);
 });
 caso('"Home background: Still" para a sala ao vivo, sem refazer o WebGL; Moving de origem', () => {
   // A opção lê-se a cada fotograma (as Definições mudam-na ao vivo), e não é dependência do efeito.
   assert.match(SALA, /const estaParada = \(\) => reduzido \|\| useSalaDoPalco\.getState\(\)\.parada;/);
   assert.match(SALA, /const agoraParada = estaParada\(\);\n\s+\/\/ .*\n\s+if \(agoraParada !== parado\) \{ parado = agoraParada; precisa = true; if \(parado\) ondas\.idades\.fill\(99\); \}/);
   // Parada, a luz fica onde está: o tempo não anda.
-  assert.match(SALA, /\/\/ Parada, a luz fica onde está \(o tempo não anda\)\.\n\s+if \(!parado\) tempo \+= dt;/);
+  assert.match(SALA, /\/\/ Parada, a luz fica onde está \(o tempo não anda\)\.\n\s+if \(!parado\) tela\.tempo \+= dt;/);
   const loja = ler('src/state/salaDoPalco.ts');
   assert.match(loja, /\(\) => \(\{ foco: null, veu: 0, parada: false \}\)/);
   assert.match(ler('src/lib/prefs.ts'), /return \(await AsyncStorage\.getItem\(KEY_SALA_PARADA\)\) === '1';/);
@@ -280,27 +281,62 @@ caso('nenhum pedido: a cor sai das células da capa que já está no ecrã, guar
   assert.match(SALA, /paletaDaSala\(await lerCelulasDaCapa\(uri\)\)/);
   assert.match(SALA, /if \(PALETAS\.size > 80\)/);
 });
-caso('ao desmontar larga o contexto do WebGL, e sem WebGL fica um degradê com as mesmas cores', () => {
+caso('ao desmontar retém apenas o contexto pronto, e sem WebGL fica um degradê com as mesmas cores', () => {
+  assert.match(SALA, /tela\.canvas\.remove\(\);\s+if \(tela\.uniformes && !tela\.gl\.isContextLost\(\) && !telasEmRepouso\.has\(onde\)\) \{\s+telasEmRepouso\.set\(onde, tela\);/);
   assert.match(SALA, /gl\.getExtension\('WEBGL_lose_context'\)\?\.loseContext\(\);/);
   assert.match(SALA, /<View style=\{\[styles\.salaSemGl/);
-  assert.match(SALA, /\{semGl \? null : <canvas ref=\{tela\}/);
+  assert.match(SALA, /if \(!gl\) return null;/);
 });
 // 10/12, o João: voltar do Now Playing para o Discover deixava o fundo preto uns segundos.
 caso('ao voltar não fica preto: o degradê por baixo até ao primeiro fotograma, sem prender a página a compilar', () => {
   assert.doesNotMatch(SALA, /\{semGl\n\s+\? <View/, 'o degradê já não é só sem WebGL');
-  assert.match(SALA, /data-dt="sala-tela" data-espera=\{pronta \? undefined : ''\}/);
-  assert.match(SALA, /if \(desenhou && !avisou\) \{ avisou = true; setPronta\(true\); \}/);
+  assert.match(SALA, /canvas\.setAttribute\('data-espera', ''\)/);
+  assert.match(SALA, /if \(desenhou && !visivel\) mostrar\(\);/);
   assert.match(SALA, /getExtension\('KHR_parallel_shader_compile'\)/);
-  assert.match(SALA, /if \(paralelo && !gl\.getProgramParameter\(prog, paralelo\.COMPLETION_STATUS_KHR\)\) return;/);
+  assert.match(SALA, /if \(paralelo && !gl\.getProgramParameter\(programa, paralelo\.COMPLETION_STATUS_KHR\)\) return;/);
   assert.doesNotMatch(SALA, /COMPILE_STATUS/, 'perguntar pelo estado de cada shader prendia a página');
-  assert.match(SALA, /const pal = \[\.\.\.\(ultimaCor \?\? alvo\.current\)\];/, 'a cor começa na última desenhada');
-  assert.match(ler('src/desktop/casca.web.tsx'), /\[data-dt~="sala-tela"\]\[data-espera\]\{ opacity: 0; \}/);
+  assert.match(SALA, /paleta: \[\.\.\.\(ultimaCor \?\? alvo\)\]/, 'a cor começa na última desenhada');
+  assert.match(CASCA, /\[data-dt~="sala-tela"\] > canvas\[data-espera\]\{ opacity: 0; \}/);
+});
+caso('a Home usa o scroll guardado antes de pintar, mesmo enquanto o rolo ainda está a restaurar', () => {
+  assert.equal(rolarDoPalco(420).veu, 1);
+  const rolar = PALCO.slice(PALCO.indexOf('export function useRolarDoPalco('), PALCO.indexOf('export function useFaixasPorId('));
+  assert.match(rolar, /useLayoutEffect\(\(\) =>/);
+  assert.match(rolar, /aplicar\(ultimaPosicao\.current \?\? posicaoGuardadaDoScroll\('home'\)\);/);
+  assert.doesNotMatch(rolar, /setState\(\{ veu: 0 \}\)/, 'sair não clareia o último fotograma');
+});
+caso('o degradê e a Seda partilham o véu e a tela preparada volta logo no primeiro fotograma', () => {
+  assert.match(SALA, /useLayoutEffect\([\s\S]*aplicar\(useSalaDoPalco\.getState\(\)\.veu\)/);
+  assert.match(SALA, /<div ref=\{destino\}[^>]*\/>\s*<div ref=\{escurecimento\}/);
+  assert.doesNotMatch(SALA, /uVeu/);
+  assert.match(SALA, /if \(tela\) \{ ligar\(\); return; \}[\s\S]*requestIdleCallback\(arrancar/);
+  assert.match(SALA, /gl\.drawArrays[\s\S]*?if \(retoma && !visivel\) mostrar\(\);/);
+  assert.match(CASCA, /\[data-dt~="sala-tela"\] > canvas\[data-retoma\]\{ transition: none; \}/);
+});
+caso('voltar durante a saída inverte a transição da sala', () => {
+  assert.match(CASCA, /\[data-dt~="sala-do-palco"\]\{ opacity: 1; transition: opacity 450ms/);
+  assert.match(CASCA, /\[data-dt~="sala-do-palco"\]\[data-dt~="a-apagar"\]\{ opacity: 0; transition-duration: 420ms;/);
+});
+caso('voltar à Home reutiliza as prateleiras e evita recalcular o layout para reiniciar a animação', () => {
+  // 20/12: o display:none do <Activity> deitava o layout fora (85 ms ao voltar); o
+  // content-visibility guarda-o, e os efeitos que só valem à vista leem a visibilidade.
+  assert.doesNotMatch(NAVEGADOR, /<Activity\b/);
+  assert.match(NAVEGADOR, /\{\.\.\.\(naHome \? \{\} : marcar\('home-fora'\)\)\}>\s*<VisibilidadeDaHome\.Provider value=\{naHome\}>[\s\S]*?<HomeRetida /);
+  assert.match(CASCA, /\[data-dt~="home-fora"\]\{ content-visibility: hidden; \}/);
+  assert.doesNotMatch(CASCA, /\[data-dt~="home-fora"\][^}]*display:\s*none/);
+  assert.match(PAGINA, /const visivel = useContext\(VisibilidadeDaHome\);\s*useRatoNasCapas\(raiz, faixaDoId, visivel\);\s*useRolarDoPalco\(raiz, cheio, visivel\);\s*useVistaDasSeccoes\(raiz, chaveDasSeccoes, visivel\);/);
+  assert.equal((PAGINA.match(/raiz\.current\?\.closest\('\[data-dt~="home-fora"\]'\)/g) ?? []).length, 2, 'a Home escondida não apanha o Ctrl F nem a pesquisa da paleta');
+  assert.match(NAVEGADOR, /else if \(descartarHome\) setHomeMontada\(false\);/);
+  assert.match(PAGINA, /const podeReter = !query && !menuDaMist && !menuDoArtista && !menuDoDisco;/);
+  const transicao = ler('src/desktop/TransicaoDePagina.web.tsx');
+  assert.doesNotMatch(transicao, /offsetHeight|getBoundingClientRect/);
+  assert.match(transicao, /toggleAttribute\('data-entrada-alternada'\)/);
 });
 caso('só com a Home (ou o Discover, 9/12) à frente: na janela com "Whole window", fora do Now Playing, e apaga-se como as outras cores', () => {
   assert.match(NAVEGADOR, /const salaDaHome = useSaida\(corDoLeitor === 'janela' && \(route\.name === 'search' \|\| route\.name === 'discover'\) && !leitorAberto, SAIDA_DO_LEITOR_MS\);/);
   assert.match(NAVEGADOR, /\{salaMontada && <SalaDoPalco onde="janela" aApagar=\{salaApaga\} \/>\}/);
-  assert.match(NAVEGADOR, /<SearchPage navigate=\{navigate\} salaNaPagina=\{corDoLeitor !== 'janela'\}/);
-  assert.match(home, /\{salaNaPagina \? <SalaDoPalco onde="pagina" \/> : null\}/);
+  assert.match(NAVEGADOR, /<HomeRetida navigate=\{navigate\} salaNaPagina=\{corDoLeitor !== 'janela'\}/);
+  assert.match(PAGINA, /return salaNaPagina \? <SalaDoPalco onde="pagina" aApagar=\{!visivel\} \/> : null;/);
 });
 
 console.log('\no palco');
@@ -391,7 +427,8 @@ caso('o que está no Picked for today sai dos amigos, e o rádio do artista do M
   assert.equal(porqueDoAmigo(amigo([])), null);
 });
 caso('o contador aprende no PC: as secções que se veem contam, e os álbuns e os artistas contam o toque', () => {
-  assert.match(home, /useVistaDasSeccoes\(raiz, doMeio\.map\(\(x\) => `\$\{x\}\$\{temConteudo\[x\] \? 1 : 0\}`\)\.join\(\)\);/);
+  assert.match(home, /const chaveDasSeccoes = doMeio\.map\(\(x\) => `\$\{x\}\$\{temConteudo\[x\] \? 1 : 0\}`\)\.join\(\);/);
+  assert.match(home, /useVistaDasSeccoes\(raiz, chaveDasSeccoes, visivel\);/, 'só conta o que se vê com a Home à frente');
   assert.match(home, /dataSet: temConteudo\[secao\] \? \{ secao \} : \{\}/);
   assert.match(SECCOES, /if \(secao\) marcarVista\(secao as SecaoDaHome\);/);
   assert.match(home, /contar\('albuns', 'tocadas'\);/);
@@ -414,7 +451,7 @@ caso('passar pinta a sala; parado 0,9 s toca o refrão; sair cala o que o rato c
   assert.match(PALCO, /useSalaDoPalco\.setState\(\{ foco: \{ capa, faixa: comRefrao \} \}\);/);
   assert.match(PALCO, /espera = setTimeout\(\(\) => \{[\s\S]{0,160}ouvirRefrao\(comRefrao\);/);
   assert.match(PALCO, /if \(doRato && useRefrao\.getState\(\)\.faixa\?\.sourceId === doRato\) pararRefrao\(\);/);
-  assert.match(home, /useRatoNasCapas\(raiz, faixaDoId\);/);
+  assert.match(home, /useRatoNasCapas\(raiz, faixaDoId, visivel\);/);
 });
 caso('um ouvinte só, na raiz da Home: as capas não sabem disto', () => {
   assert.match(PALCO, /el\.addEventListener\('pointerover', entrar\);/);

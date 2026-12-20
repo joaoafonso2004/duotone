@@ -17,9 +17,8 @@ import { marcar } from './ui.web';
  * aparecer do nada. Agora é uma animação CSS (`pagina`, na `casca.web.tsx`):
  * 150 ms, e o compositor corre-a mesmo com a thread ocupada.
  *
- * Recomeça a cada página nova sem remontar nada: tira-se a animação, força-se
- * um reflow e devolve-se. No `useLayoutEffect`, antes de o browser pintar, para
- * a página nova nunca aparecer um fotograma inteira antes de entrar. Remontar
+ * Recomeça a cada página nova alternando entre duas animações iguais, sem
+ * medir o layout antes de o browser pintar. Remontar
  * (uma `key`) deitava fora o scroll e o estado de uma página que só mudou de
  * playlist.
  *
@@ -46,10 +45,8 @@ export function TransicaoDePagina({ chave, aSair = false, volta = false, childre
     if (volta || document.documentElement.hasAttribute('data-viagem')) no.setAttribute('data-chegada', 'calada');
     else no.removeAttribute('data-chegada');
     if (primeira.current) { primeira.current = false; return; }
-    no.style.animation = 'none';
-    void no.offsetHeight;
-    no.style.animation = '';
     if (document.documentElement.hasAttribute('data-viagem')) passarLuzNaPagina(no, volta);
+    else if (!volta) no.toggleAttribute('data-entrada-alternada');
   }, [chave]);
   return <View ref={ref} style={{ flex: 1, minHeight: 0 }} {...(aSair ? marcar('pagina', 'pagina-da-janela', 'a-sair') : marcar('pagina', 'pagina-da-janela'))}>
     {children}

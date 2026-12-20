@@ -276,6 +276,10 @@ export function Page({ title, subtitle, eyebrow, action, lavagem, fichas, childr
 
 const posicoesDeScroll = new Map<string, number>();
 
+export function posicaoGuardadaDoScroll(chave: string): number {
+  return posicoesDeScroll.get(chave) ?? 0;
+}
+
 /** Mantém a posição quando uma rota desktop desmonta para abrir o leitor. */
 export function ContentScroll({ children, scrollKey, aoChegarAoFim }: {
   children: ReactNode; scrollKey?: string;
@@ -296,7 +300,7 @@ export function ContentScroll({ children, scrollKey, aoChegarAoFim }: {
   useEffect(() => { restaurado.current = !scrollKey; }, [scrollKey]);
   const tentarRestaurar = (alturaConteudo: number) => {
     if (!scrollKey || restaurado.current) return;
-    const y = posicoesDeScroll.get(scrollKey) ?? 0;
+    const y = posicaoGuardadaDoScroll(scrollKey);
     // Espera pelo conteúdo real; restaurar enquanto só existe o spinner faz o
     // browser limitar a posição a zero e perder o sítio guardado.
     if (y > 0 && alturaConteudo < y + alturaVisivel.current) return;

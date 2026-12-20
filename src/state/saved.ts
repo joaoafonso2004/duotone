@@ -42,7 +42,9 @@ export const useSaved = create<SavedState>()((set, get) => ({
 
   refresh: async () => {
     try {
-      set({ keys: await getLibraryKeys(), loaded: true });
+      const keys = await getLibraryKeys();
+      set((s) => s.loaded && keys.size === s.keys.size && Array.from(keys).every((key) => s.keys.has(key))
+        ? s : { keys, loaded: true });
     } catch {
       // Sem rede ou sessão expirada: fica o que já se sabia. Marcar tudo como
       // não guardado seria pior — o utilizador via corações a apagar-se.

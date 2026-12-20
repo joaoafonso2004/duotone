@@ -174,10 +174,10 @@ export function ArtistasDaHome({ artistas, aoAbrir, aoMenu }: {
  * do contador, `state/contadorDasSeccoes.ts`): uma vez por abertura cada. As secções
  * levam `data-secao` quando têm o que mostrar; `chave` muda quando chegam outras.
  */
-export function useVistaDasSeccoes(raiz: React.RefObject<HTMLElement | null>, chave: string): void {
+export function useVistaDasSeccoes(raiz: React.RefObject<HTMLElement | null>, chave: string, visivel: boolean): void {
   useEffect(() => {
     const el = raiz.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
+    if (!el || !visivel || typeof IntersectionObserver === 'undefined') return;
     const observador = new IntersectionObserver((entradas) => {
       for (const e of entradas) {
         if (!e.isIntersecting) continue;
@@ -188,7 +188,7 @@ export function useVistaDasSeccoes(raiz: React.RefObject<HTMLElement | null>, ch
     }, { threshold: 0.25 });
     el.querySelectorAll('[data-secao]').forEach((n) => observador.observe(n));
     return () => observador.disconnect();
-  }, [raiz, chave]);
+  }, [raiz, chave, visivel]);
 }
 
 const estilos = StyleSheet.create({

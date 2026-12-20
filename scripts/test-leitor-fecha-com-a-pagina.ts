@@ -12,7 +12,7 @@ const nav = readFileSync(new URL('../src/navigation/RootNavigator.web.tsx', impo
 // `useTransition`, que também dá o "pendente" para a página de agora se esbater).
 assert.match(nav, /const \[aMudarDePagina, startTransition\] = useTransition\(\);/);
 assert.match(nav, /<TransicaoDePagina chave=\{JSON\.stringify\(route\)\} aSair=\{aMudarDePagina\} volta=\{chegouDeVolta\}>/);
-assert.match(nav, /startTransition\(\(\) => \{\n\s+setRoute\(next\);\n\s+setChegouDeVolta\(volta\);\n\s+if \(fecharLeitor\) setNowPlayingOpen\(false\);\n\s+\}\);/,
+assert.match(nav, /startTransition\(\(\) => \{\n\s+setRoute\(next\);\n\s+setChegouDeVolta\(volta\);\n(?:\s+(?:if \(next\.name === 'search'\) setHomeMontada\(true\);|else if \(descartarHome\) setHomeMontada\(false\);)\n)*\s+if \(fecharLeitor\) setNowPlayingOpen\(false\);\n\s+\}\);/,
   'o leitor fecha dentro da transição da página');
 
 const corpo = (nome: string) => {

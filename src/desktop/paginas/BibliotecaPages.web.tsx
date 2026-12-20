@@ -8,7 +8,7 @@ import { VoltarAOuvir } from '../VoltarAOuvir.web';
  * para a mesma coisa.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FILTROS_DE_VERSAO, filtrosComResultados, versaoPassa, type FiltroDeVersao } from '../../lib/filtroDeVersao';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fotoDoArtista, fotoJaConhecida } from '../../api/catalogo';
@@ -116,10 +116,11 @@ const DAS_MISTURAS = new Set<SecaoDaHome>(['estilos', 'radios', 'decadas']);
 /** A altura do topo do Palco (as fichas e a pesquisa), que fica preso por cima do rolo. */
 const ALTURA_DO_TOPO = 60;
 
-export function SearchPage({ play, tocarMusica, notify, more, share, navigate, salaNaPagina = false }: CommonPageProps & {
+export function SearchPage({ play, tocarMusica, notify, more, share, navigate, salaNaPagina = false, aoMudarRetencao }: CommonPageProps & {
   navigate: NavegarFn;
   /** "Now Playing colour: This page": a sala fica só atrás da Home, e não na janela. */
   salaNaPagina?: boolean;
+  aoMudarRetencao?: (podeReter: boolean) => void;
 }) {
   const [ficha, setFicha] = useState<FichaDaHome>(fichaDaHome);
   const escolherFicha = (f: FichaDaHome) => { fichaDaHome = f; setFicha(f); };
@@ -191,9 +192,9 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
   // no-op. Existe para o caso de a app nao as ter comecado no arranque.
   useEffect(() => { void recs.carregar(); }, []);
   // Conjunto das faixas já guardadas, para marcar os resultados com um coração.
-  useEffect(() => { useSaved.getState().refresh(); getSearchHistory().then(setHistory); const focus = () => input.current?.focus(); window.addEventListener('duotone:focus-search', focus); return () => window.removeEventListener('duotone:focus-search', focus); }, []);
+  useEffect(() => { useSaved.getState().refresh(); getSearchHistory().then(setHistory); const focus = () => { if (!raiz.current?.closest('[data-dt~="home-fora"]')) input.current?.focus(); }; window.addEventListener('duotone:focus-search', focus); return () => window.removeEventListener('duotone:focus-search', focus); }, []);
   // O "See all results" da paleta do Ctrl+F (26/11): chega com o texto, e procura já.
-  useEffect(() => { const pesquisar = (e: Event) => { const q = (e as CustomEvent<string>).detail; if (typeof q === 'string' && q.trim()) { setQuery(q); input.current?.focus(); } }; window.addEventListener('duotone:pesquisar', pesquisar); return () => window.removeEventListener('duotone:pesquisar', pesquisar); }, []);
+  useEffect(() => { const pesquisar = (e: Event) => { const q = (e as CustomEvent<string>).detail; if (typeof q === 'string' && q.trim() && !raiz.current?.closest('[data-dt~="home-fora"]')) { setQuery(q); input.current?.focus(); } }; window.addEventListener('duotone:pesquisar', pesquisar); return () => window.removeEventListener('duotone:pesquisar', pesquisar); }, []);
   const { results, naBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora } = useMusicSearch(query, (q) => {
     void addSearchHistoryEntry(q).then(setHistory).catch(() => {});
   });
@@ -222,8 +223,6 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
   const amigosAMostrar = useMemo(() => amigos.filter((t) => !porqueDaEscolha.has(trackKey(t))), [amigos, porqueDaEscolha]);
   const faixaDoId = useFaixasPorId([descobrir, nuncaLancado, amigos, ouvirDeNovo, maisTocadas, esquecidas, misturaDoDiaFaixas,
     faixasEscolhidas, maisComo?.faixas ?? SEM_FAIXAS, comecar]);
-  useRatoNasCapas(raiz, faixaDoId);
-  useRolarDoPalco(raiz, !semPesquisa);
   // O mesmo do iPhone (20/10, lib/estadoDaPesquisa.ts): com resultados da
   // biblioteca, uma falha online calava-se; e nenhuma falha deixava repetir.
   const estado = estadoDaPesquisa({
@@ -251,6 +250,8 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
   const { abrirMenuDoDisco, menuDoDisco, discoDoMenu } = useMenuDoDisco(dialogo, share);
   const { abrirMenuDoArtista, menuDoArtista, artistaDoMenu } = useMenuDoArtista(notify);
   const [menuDaMist, setMenuDaMist] = useState<{ id: string; ponto: PontoNoEcra } | null>(null);
+  const podeReter = !query && !menuDaMist && !menuDoArtista && !menuDoDisco;
+  useLayoutEffect(() => { aoMudarRetencao?.(podeReter); }, [podeReter, aoMudarRetencao]);
   const fazerNaMistura = async (id: string, acao: AcaoDaMistura) => {
     const m = recs.misturas.find((x) => x.id === id);
     if (!m || !m.faixas.length) return;
@@ -322,7 +323,7 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
     albuns: albuns.length >= 2, estilos: asMisturas.length > 0, artistas: paraTi.length >= 4, amigos: amigosAMostrar.length > 0,
     decadas: decadas.length > 0, ouvirDeNovo: ouvirDeNovo.length > 0, maisTocadas: maisTocadas.length > 0, esquecidas: esquecidas.length > 0,
   };
-  useVistaDasSeccoes(raiz, doMeio.map((x) => `${x}${temConteudo[x] ? 1 : 0}`).join());
+  const chaveDasSeccoes = doMeio.map((x) => `${x}${temConteudo[x] ? 1 : 0}`).join();
   const prateleira = (nome: RecommendationShelf, titulo: string, faixas: Track[], extra: Partial<React.ComponentProps<typeof Shelf>> = {}) =>
     <Shelf titulo={titulo} nota={notaDaPrateleira(nome)} tracks={faixas} onPlay={tocarMusica} onMore={more} contexto={contextoPrateleira(nome)} {...extra} />;
   /** Cada secção do meio desenha-se aqui pelo nome, com a forma dela (a maquete). */
@@ -358,7 +359,7 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
   {/* O Palco (8/12, `PalcoDaHome.web.tsx`): o topo preso por cima do rolo, e a sala
       por trás (na janela, pelo RootNavigator; aqui só com a cor na página). */}
   <View ref={raiz as any} {...marcar('palco')} style={estilosDoPalco.raiz}>
-    {salaNaPagina ? <SalaDoPalco onde="pagina" /> : null}
+    <EfeitosDaHome raiz={raiz} cheio={!semPesquisa} faixaDoId={faixaDoId} chaveDasSeccoes={chaveDasSeccoes} salaNaPagina={salaNaPagina} />
     <ContentScroll scrollKey="home">
       <View style={{ height: ALTURA_DO_TOPO }} />
       {semPesquisa ? <HeroiDoPalco misturaDoDia={misturaDoDiaFaixas} /> : null}
@@ -464,6 +465,20 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
     {menuDaMist ? <MenuDaMistura mistura={recs.misturas.find((x) => x.id === menuDaMist.id) ?? null} ponto={menuDaMist.ponto} semRede={semRede}
       aoEscolher={(id, acao) => void fazerNaMistura(id, acao)} aoFechar={() => setMenuDaMist(null)} /> : null}
   </>;
+}
+
+export const VisibilidadeDaHome = createContext(true);
+
+/** A visibilidade só muda estes efeitos. As prateleiras conservam o layout e o scroll. */
+function EfeitosDaHome({ raiz, cheio, faixaDoId, chaveDasSeccoes, salaNaPagina }: {
+  raiz: React.RefObject<HTMLElement | null>; cheio: boolean; faixaDoId: (id: string) => Track | null;
+  chaveDasSeccoes: string; salaNaPagina: boolean;
+}) {
+  const visivel = useContext(VisibilidadeDaHome);
+  useRatoNasCapas(raiz, faixaDoId, visivel);
+  useRolarDoPalco(raiz, cheio, visivel);
+  useVistaDasSeccoes(raiz, chaveDasSeccoes, visivel);
+  return salaNaPagina ? <SalaDoPalco onde="pagina" aApagar={!visivel} /> : null;
 }
 
 const estilosDoPalco = StyleSheet.create({

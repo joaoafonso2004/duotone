@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
 import {
   caixaDaSeda, envelhecerOndas, MEIA_FITA, estudioDaLuz, FPS_DA_SALA, forcaDaOnda, fpsDaSala, juntarOnda, luzDaSala, medirFotograma,
-  novasOndas, novoRitmo, ondasParaOShader, ONDAS_DA_SEDA, PALETA_NEUTRA, PASSO_DA_COR, PASSO_DO_VEU, paletaDaSala,
+  novasOndas, novoRitmo, ondasParaOShader, ONDAS_DA_SEDA, PALETA_NEUTRA, PASSO_DA_COR, paletaDaSala,
   paraOShader, passoNoTempo, tamanhoDaSala, type PaletaDaSala,
 } from '../lib/salaDoPalco';
 import { usePlayer } from '../state/player';
@@ -39,9 +39,10 @@ import { capaDaFaixa, marcar } from './ui.web';
  * Home rolada até a seda quase não se ver, 30 fps. Com música a tocar, o detetor do PC (um
  * relógio de 5 ms). Só com a Home (ou o Discover) à frente: com a janela escondida não
  * desenha e larga o detetor; ao sair fica parada no último fotograma enquanto se apaga, e
- * depois a camada desmonta e o contexto do WebGL larga-se. Com "Home background: Still" (`parada` da store) ou o Reduce Motion
- * do Windows é uma imagem parada que só se redesenha quando a cor ou o véu mudam. Sem
- * WebGL, um degradê com as mesmas três cores.
+ * depois a tela descansa sem fotogramas nem detetor. Ao voltar reutiliza o programa
+ * WebGL e retoma a luz no mesmo ponto. Com "Home background: Still" (`parada` da store) ou o Reduce Motion
+ * do Windows é uma imagem parada que só se redesenha quando a cor ou o tamanho mudam.
+ * O compositor escurece a imagem e o degradê, mesmo antes de haver WebGL.
  *
  * **Ao voltar** (10/12, o João: voltar do Now Playing para o Discover deixava o fundo
  * preto uns segundos): o degradê está sempre por baixo, e o desenho só aparece, a
@@ -59,7 +60,7 @@ const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 // (uOndaX) e a altura dela (uOndaA); a rotação do estúdio com a luz (uEstudio) e a caixa
 // que envolve a fita (uCaixa) também: contas de `lib/salaDoPalco.ts`.
 const FS = `precision highp float;
-uniform vec2 uRes;uniform float uT,uVeu;uniform vec3 uC1,uC2,uC3,uTint,uCaixa;uniform mat3 uEstudio;
+uniform vec2 uRes;uniform float uT;uniform vec3 uC1,uC2,uC3,uTint,uCaixa;uniform mat3 uEstudio;
 uniform vec4 uOndaX,uOndaX2,uOndaA,uOndaA2;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float q2(float x){return x*x;}
@@ -76,7 +77,7 @@ vec3 luzAtras(vec2 uv){
 }
 vec3 acabar(vec3 c,vec2 fc){
   c=max(c,0.);c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
-  c=pow(c,vec3(.4545));c*=mix(1.,.34,uVeu);
+  c=pow(c,vec3(.4545));
   return c+(h21(fc+fract(uT*7.))-.5)/255.;
 }
 float caixa3(vec3 q,vec3 b){vec3 d=abs(q)-b;return length(max(d,0.))+min(max(d.x,max(d.y,d.z)),0.);}
@@ -166,7 +167,7 @@ void main(){
   gl_FragColor=vec4(acabar(col,fc),1.);
 }`;
 
-const UNIFORMES = ['uRes', 'uT', 'uVeu', 'uC1', 'uC2', 'uC3', 'uTint', 'uCaixa', 'uEstudio', 'uOndaX', 'uOndaX2', 'uOndaA', 'uOndaA2'] as const;
+const UNIFORMES = ['uRes', 'uT', 'uC1', 'uC2', 'uC3', 'uTint', 'uCaixa', 'uEstudio', 'uOndaX', 'uOndaX2', 'uOndaA', 'uOndaA2'] as const;
 type Uniformes = Record<(typeof UNIFORMES)[number], WebGLUniformLocation | null>;
 
 /**
@@ -242,20 +243,187 @@ const comSomDoMotor = () => typeof (window as any).__duotoneMotor?.fluxoDoSom ==
 /** A cor do último fotograma (as nove componentes): a sala que volta começa nela. */
 let ultimaCor: number[] | null = null;
 
-export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagina'; aApagar?: boolean }) {
-  const tela = useRef<HTMLCanvasElement | null>(null);
-  /** A sair (os 420 ms em que se apaga): fica no último fotograma, sem desenhar. */
-  const aSair = useRef(aApagar);
-  aSair.current = aApagar;
-  const [semGl, setSemGl] = useState(false);
-  /** O primeiro fotograma já está desenhado: até lá vê-se o degradê. */
-  const [pronta, setPronta] = useState(false);
+type LugarDaSala = 'janela' | 'pagina';
+type TelaDaSala = {
+  canvas: HTMLCanvasElement;
+  gl: WebGLRenderingContext;
+  programa: WebGLProgram;
+  paralelo: { COMPLETION_STATUS_KHR: number } | null;
+  uniformes: Uniformes | null;
+  paleta: number[];
+  tempo: number;
+  ritmo: ReturnType<typeof novoRitmo>;
+};
+
+// Uma tela em repouso por local. Janela e página podem coexistir durante uma saída.
+const telasEmRepouso = new Map<LugarDaSala, TelaDaSala>();
+
+function criarTela(alvo: number[]): TelaDaSala | null {
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.setAttribute('data-espera', '');
+  const gl = canvas.getContext('webgl', {
+    antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power', preserveDrawingBuffer: false,
+  });
+  if (!gl) return null;
+  const programa = comecar(gl);
+  if (!programa) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return null; }
+  const paralelo = gl.getExtension('KHR_parallel_shader_compile') as TelaDaSala['paralelo'];
+  return { canvas, gl, programa, paralelo, uniformes: null, paleta: [...(ultimaCor ?? alvo)], tempo: 20, ritmo: novoRitmo() };
+}
+
+function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => void {
+  const { canvas, gl, programa, paralelo, paleta: pal, ritmo } = tela;
+  let u = tela.uniformes;
+  const retoma = u !== null;
+  let desenhou = false;
+  let visivel = !canvas.hasAttribute('data-espera');
+  const reduzido = menosMovimento();
+  const estaParada = () => reduzido || useSalaDoPalco.getState().parada;
+  let parado = estaParada();
+  const tinta = tintaDoAcento();
+  let ultimo = 0;
+  let precisa = true;
+  let raf = 0;
+  const ondas = novasOndas();
+  const ondaX = new Float32Array(ONDAS_DA_SEDA);
+  const ondaA = new Float32Array(ONDAS_DA_SEDA);
+  let captura: Captura | null = null;
+  let ataqueVisto = 0;
+  const largar = () => { if (captura) { largarCaptura(captura); captura = null; } };
+  let periodo = 1000 / 60;
+  let ultimoRaf = 0;
+  let dpr = 0;
+  let mudouTamanho = true;
+  const medir = () => {
+    mudouTamanho = false;
+    dpr = window.devicePixelRatio || 1;
+    const { w, h } = tamanhoDaSala(canvas.clientWidth, canvas.clientHeight, dpr, ritmo.escala);
+    if (canvas.width === w && canvas.height === h) return;
+    canvas.width = w;
+    canvas.height = h;
+    gl.viewport(0, 0, w, h);
+    precisa = true;
+  };
+  const vigia = new ResizeObserver(() => { mudouTamanho = true; });
+  vigia.observe(canvas);
+  const pararCiclo = () => {
+    cancelAnimationFrame(raf);
+    raf = ultimo = ultimoRaf = 0;
+    largar();
+  };
+  const perdido = () => {
+    pararCiclo();
+    tela.uniformes = null;
+    canvas.remove();
+  };
+  canvas.addEventListener('webglcontextlost', perdido);
+
+  const mostrar = () => { canvas.removeAttribute('data-espera'); visivel = true; };
+  const laco = (agora: number) => {
+    raf = requestAnimationFrame(laco);
+    if (ultimoRaf && agora - ultimoRaf > 2) periodo = Math.min(periodo + 0.01, agora - ultimoRaf);
+    ultimoRaf = agora;
+    if (desenhou && !visivel) mostrar();
+    if (mudouTamanho || (window.devicePixelRatio || 1) !== dpr) medir();
+    if (!u) {
+      // Em frio, o degradê continua enquanto a placa compila.
+      if (paralelo && !gl.getProgramParameter(programa, paralelo.COMPLETION_STATUS_KHR)) return;
+      u = tela.uniformes = montar(gl, programa);
+      if (!u) { perdido(); return; }
+      // A resolução inicial pode coincidir com a do canvas criado pelo navegador.
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    const fps = fpsDaSala(document.hasFocus(), useSalaDoPalco.getState().veu);
+    if (ultimo && agora - ultimo < 1000 / fps - 2) return;
+    const dt = ultimo ? Math.min(0.1, (agora - ultimo) / 1000) : retoma ? 1 / fps : 0;
+    // A placa a falhar o compasso (só a andar: parada não desenha a cada fotograma).
+    if (ultimo && !parado && medirFotograma(ritmo, agora - ultimo, periodo, fps)) medir();
+    ultimo = agora;
+    const agoraParada = estaParada();
+    // Ao parar, as ondas saem: uma imagem parada não fica com uma onda presa a meio.
+    if (agoraParada !== parado) { parado = agoraParada; precisa = true; if (parado) ondas.idades.fill(99); }
+    let mudou = false;
+    const a = alvo.current;
+    const passoCor = passoNoTempo(PASSO_DA_COR, dt || 1 / FPS_DA_SALA);
+    for (let i = 0; i < 9; i++) {
+      const d = a[i]! - pal[i]!;
+      if (Math.abs(d) > 0.002) { pal[i] = pal[i]! + d * passoCor; mudou = true; } else pal[i] = a[i]!;
+    }
+    const ta = tintaDoAcento();
+    for (let i = 0; i < 3; i++) {
+      const d = ta[i]! - tinta[i]!;
+      if (Math.abs(d) > 0.002) { tinta[i] = tinta[i]! + d * passoCor; mudou = true; } else tinta[i] = ta[i]!;
+    }
+    // A batida: os bombos da música que toca, a andar e com o som do motor. Em pausa,
+    // as ondas que já iam acabam de passar, e não nasce nenhuma.
+    const querBatida = !parado && usePlayer.getState().isPlaying && comSomDoMotor();
+    if (querBatida && !captura) { captura = pedirCaptura(); ataqueVisto = captura.ultimoAtaque()?.ms ?? 0; }
+    else if (!querBatida) largar();
+    if (!parado) envelhecerOndas(ondas, dt);
+    const ataque = captura?.ultimoAtaque();
+    if (ataque && ataque.ms !== ataqueVisto) {
+      ataqueVisto = ataque.ms;
+      juntarOnda(ondas, forcaDaOnda(ataque.forca), Math.max(0, (performance.now() - ataque.ms) / 1000));
+    }
+
+    // Parada: só se redesenha quando muda a cor ou o tamanho.
+    if (parado && !mudou && !precisa) return;
+    precisa = false;
+    // Parada, a luz fica onde está (o tempo não anda).
+    if (!parado) tela.tempo += dt;
+    ondasParaOShader(ondas, ondaX, ondaA);
+    gl.uniform2f(u.uRes, canvas.width, canvas.height);
+    gl.uniform1f(u.uT, tela.tempo);
+    gl.uniformMatrix3fv(u.uEstudio, false, estudioDaLuz(luzDaSala(tela.tempo)));
+    gl.uniform3fv(u.uCaixa, caixaDaSeda(ondaA));
+    gl.uniform3f(u.uC1, pal[0]!, pal[1]!, pal[2]!);
+    gl.uniform3f(u.uC2, pal[3]!, pal[4]!, pal[5]!);
+    gl.uniform3f(u.uC3, pal[6]!, pal[7]!, pal[8]!);
+    gl.uniform3f(u.uTint, tinta[0]!, tinta[1]!, tinta[2]!);
+    gl.uniform4fv(u.uOndaX, ondaX.subarray(0, 4));
+    gl.uniform4fv(u.uOndaX2, ondaX.subarray(4));
+    gl.uniform4fv(u.uOndaA, ondaA.subarray(0, 4));
+    gl.uniform4fv(u.uOndaA2, ondaA.subarray(4));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    desenhou = true;
+    ultimaCor = pal;
+    if (retoma && !visivel) mostrar();
+  };
+  const visibilidade = () => {
+    if (document.hidden) pararCiclo();
+    else if (!raf && canvas.isConnected) raf = requestAnimationFrame(laco);
+  };
+  document.addEventListener('visibilitychange', visibilidade);
+  visibilidade();
+  return () => {
+    pararCiclo();
+    vigia.disconnect();
+    document.removeEventListener('visibilitychange', visibilidade);
+    canvas.removeEventListener('webglcontextlost', perdido);
+  };
+}
+
+export function SalaDoPalco({ onde, aApagar = false }: { onde: LugarDaSala; aApagar?: boolean }) {
+  const destino = useRef<HTMLDivElement | null>(null);
+  const escurecimento = useRef<HTMLDivElement | null>(null);
+  const ativarSeda = useRef<((ativa: boolean) => void) | null>(null);
   const atual = usePlayer((s) => s.current);
   const foco = useSalaDoPalco((s) => s.foco?.capa ?? null);
   const uri = foco ?? (atual ? capaDaFaixa(atual) : null);
   const [paletaCss, setPaletaCss] = useState<PaletaDaSala>(() => (uri && PALETAS.get(uri)) || PALETA_NEUTRA);
-  /** Para onde a cor vai (de 0 a 1, as nove componentes): o desenho anda até lá. */
   const alvo = useRef<number[]>(paraOShader((uri && PALETAS.get(uri)) || PALETA_NEUTRA));
+
+  useLayoutEffect(() => {
+    const no = escurecimento.current;
+    if (!no || aApagar) return;
+    // O mesmo véu cobre o degradê e a Seda. Vale antes do primeiro fotograma.
+    const aplicar = (veu: number) => { no.style.opacity = String(veu * 0.66); };
+    aplicar(useSalaDoPalco.getState().veu);
+    return useSalaDoPalco.subscribe((estado, anterior) => {
+      if (estado.veu !== anterior.veu) aplicar(estado.veu);
+    });
+  }, [aApagar]);
 
   useEffect(() => {
     let vivo = true;
@@ -268,153 +436,74 @@ export function SalaDoPalco({ onde, aApagar = false }: { onde: 'janela' | 'pagin
     return () => { vivo = false; };
   }, [uri]);
 
-  useEffect(() => {
-    const canvas = tela.current;
-    if (!canvas) return;
-    const gl = canvas.getContext('webgl', {
-      antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power', preserveDrawingBuffer: false,
-    }) as WebGLRenderingContext | null;
-    const prog = gl ? comecar(gl) : null;
-    if (!gl || !prog) { setSemGl(true); return; }
-    const paralelo = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
-    let u: Uniformes | null = null;
-    let desenhou = false;
-    let avisou = false;
-    // A opção muda ao vivo: lê-se a cada fotograma, sem refazer o contexto do WebGL.
-    const reduzido = menosMovimento();
-    const estaParada = () => reduzido || useSalaDoPalco.getState().parada;
-    let parado = estaParada();
-    const pal = [...(ultimaCor ?? alvo.current)];
-    const tinta = tintaDoAcento();
-    let veu = useSalaDoPalco.getState().veu;
-    // A seda começa já mexida, como na maquete.
-    let tempo = 20;
-    let ultimo = 0;
-    let precisa = true;
-    let raf = 0;
-    // As ondas dos bombos, e o detetor só enquanto toca música.
-    const ondas = novasOndas();
-    const ondaX = new Float32Array(ONDAS_DA_SEDA);
-    const ondaA = new Float32Array(ONDAS_DA_SEDA);
-    let captura: Captura | null = null;
-    let ataqueVisto = 0;
-    const largar = () => { if (captura) { largarCaptura(captura); captura = null; } };
-    // A escala que se ajusta à placa, e o período do ecrã (o menor intervalo entre fotogramas).
-    const ritmo = novoRitmo();
-    let periodo = 1000 / 60;
-    let ultimoRaf = 0;
-    let dpr = window.devicePixelRatio || 1;
-    const medir = () => {
-      dpr = window.devicePixelRatio || 1;
-      const { w, h } = tamanhoDaSala(canvas.clientWidth, canvas.clientHeight, dpr, ritmo.escala);
-      if (canvas.width === w && canvas.height === h) return;
-      canvas.width = w;
-      canvas.height = h;
-      gl.viewport(0, 0, w, h);
-      precisa = true;
+  useLayoutEffect(() => {
+    const no = destino.current;
+    if (!no) return;
+    let tela: TelaDaSala | null = null;
+    let parar: (() => void) | undefined;
+    let quadro = 0;
+    let ocioso: number | undefined;
+    let espera: number | undefined;
+    let tentou = false;
+    const cancelarArranque = () => {
+      cancelAnimationFrame(quadro);
+      if (ocioso !== undefined) window.cancelIdleCallback(ocioso);
+      window.clearTimeout(espera);
+      quadro = 0;
+      ocioso = espera = undefined;
     };
-    const vigia = new ResizeObserver(medir);
-    vigia.observe(canvas);
-    medir();
-    const perdido = (e: Event) => { e.preventDefault(); cancelAnimationFrame(raf); largar(); setSemGl(true); };
-    canvas.addEventListener('webglcontextlost', perdido);
-
-    const laco = (agora: number) => {
-      raf = requestAnimationFrame(laco);
-      if (ultimoRaf && agora - ultimoRaf > 2) periodo = Math.min(periodo + 0.01, agora - ultimoRaf);
-      ultimoRaf = agora;
-      // A janela escondida (o tabuleiro, minimizada): não desenha nada, e o detetor sai.
-      if (document.hidden) { ultimo = 0; largar(); return; }
-      // O fotograma de antes já foi para o ecrã: o desenho pode aparecer.
-      if (desenhou && !avisou) { avisou = true; setPronta(true); }
-      // A sair da Home: o último fotograma apaga-se parado, e nada mais trabalha.
-      if (aSair.current && desenhou) { ultimo = 0; largar(); return; }
-      // Outro monitor (outra escala do Windows): a tela volta a medir-se.
-      if ((window.devicePixelRatio || 1) !== dpr) medir();
-      if (!u) {
-        // A placa ainda a compilar: o degradê continua, e a página não espera.
-        if (paralelo && !gl.getProgramParameter(prog, paralelo.COMPLETION_STATUS_KHR)) return;
-        u = montar(gl, prog);
-        if (!u) { cancelAnimationFrame(raf); setSemGl(true); return; }
-        precisa = true;
+    const ligar = () => {
+      if (!tela || parar) return;
+      if (!no.contains(tela.canvas)) {
+        tela.canvas.setAttribute('data-espera', '');
+        tela.canvas.toggleAttribute('data-retoma', tela.uniformes !== null);
+        no.append(tela.canvas);
       }
-      const fps = fpsDaSala(document.hasFocus(), useSalaDoPalco.getState().veu);
-      if (ultimo && agora - ultimo < 1000 / fps - 2) return;
-      const dt = ultimo ? Math.min(0.1, (agora - ultimo) / 1000) : 0;
-      // A placa a falhar o compasso (só a andar: parada não desenha a cada fotograma).
-      if (ultimo && !parado && medirFotograma(ritmo, agora - ultimo, periodo, fps)) medir();
-      ultimo = agora;
-      const agoraParada = estaParada();
-      // Ao parar, as ondas saem: uma imagem parada não fica com uma onda presa a meio.
-      if (agoraParada !== parado) { parado = agoraParada; precisa = true; if (parado) ondas.idades.fill(99); }
-      let mudou = false;
-      const a = alvo.current;
-      const passoCor = passoNoTempo(PASSO_DA_COR, dt || 1 / FPS_DA_SALA);
-      for (let i = 0; i < 9; i++) {
-        const d = a[i]! - pal[i]!;
-        if (Math.abs(d) > 0.002) { pal[i] = pal[i]! + d * passoCor; mudou = true; } else pal[i] = a[i]!;
-      }
-      const ta = tintaDoAcento();
-      for (let i = 0; i < 3; i++) {
-        const d = ta[i]! - tinta[i]!;
-        if (Math.abs(d) > 0.002) { tinta[i] = tinta[i]! + d * passoCor; mudou = true; } else tinta[i] = ta[i]!;
-      }
-      const dv = useSalaDoPalco.getState().veu - veu;
-      if (Math.abs(dv) > 0.002) { veu += dv * passoNoTempo(PASSO_DO_VEU, dt || 1 / FPS_DA_SALA); mudou = true; } else veu += dv;
-
-      // A batida: os bombos da música que toca, a andar e com o som do motor. Em pausa,
-      // as ondas que já iam acabam de passar, e não nasce nenhuma.
-      const querBatida = !parado && usePlayer.getState().isPlaying && comSomDoMotor();
-      if (querBatida && !captura) { captura = pedirCaptura(); ataqueVisto = captura.ultimoAtaque()?.ms ?? 0; }
-      else if (!querBatida) largar();
-      if (!parado) envelhecerOndas(ondas, dt);
-      const ataque = captura?.ultimoAtaque();
-      if (ataque && ataque.ms !== ataqueVisto) {
-        ataqueVisto = ataque.ms;
-        juntarOnda(ondas, forcaDaOnda(ataque.forca), Math.max(0, (performance.now() - ataque.ms) / 1000));
-      }
-
-      // Parada: só se redesenha quando a cor ou o véu mudam (ou o tamanho).
-      if (parado && !mudou && !precisa) return;
-      precisa = false;
-      // Parada, a luz fica onde está (o tempo não anda).
-      if (!parado) tempo += dt;
-      ondasParaOShader(ondas, ondaX, ondaA);
-      gl.uniform2f(u.uRes, canvas.width, canvas.height);
-      gl.uniform1f(u.uT, tempo);
-      gl.uniform1f(u.uVeu, veu);
-      gl.uniformMatrix3fv(u.uEstudio, false, estudioDaLuz(luzDaSala(tempo)));
-      gl.uniform3fv(u.uCaixa, caixaDaSeda(ondaA));
-      gl.uniform3f(u.uC1, pal[0]!, pal[1]!, pal[2]!);
-      gl.uniform3f(u.uC2, pal[3]!, pal[4]!, pal[5]!);
-      gl.uniform3f(u.uC3, pal[6]!, pal[7]!, pal[8]!);
-      gl.uniform3f(u.uTint, tinta[0]!, tinta[1]!, tinta[2]!);
-      gl.uniform4fv(u.uOndaX, ondaX.subarray(0, 4));
-      gl.uniform4fv(u.uOndaX2, ondaX.subarray(4));
-      gl.uniform4fv(u.uOndaA, ondaA.subarray(0, 4));
-      gl.uniform4fv(u.uOndaA2, ondaA.subarray(4));
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      desenhou = true;
-      ultimaCor = pal;
+      parar = animarTela(tela, alvo);
     };
-    raf = requestAnimationFrame(laco);
+    const arrancar = () => {
+      tentou = true;
+      tela = criarTela(alvo.current);
+      ligar();
+    };
+    ativarSeda.current = (ativa) => {
+      if (!ativa) { cancelarArranque(); parar?.(); parar = undefined; return; }
+      if (!tela) {
+        const guardada = telasEmRepouso.get(onde);
+        telasEmRepouso.delete(onde);
+        if (guardada && !guardada.gl.isContextLost()) tela = guardada;
+      }
+      if (tela) { ligar(); return; }
+      if (tentou || quadro) return;
+      // Primeira abertura: aproveita a primeira folga depois de o compositor
+      // ter recebido a página. Nas seguintes já há programa, sem esta espera.
+      quadro = requestAnimationFrame(() => {
+        if (typeof window.requestIdleCallback === 'function') {
+          ocioso = window.requestIdleCallback(arrancar, { timeout: 200 });
+        } else espera = window.setTimeout(arrancar, 0);
+      });
+    };
     return () => {
-      cancelAnimationFrame(raf);
-      largar();
-      vigia.disconnect();
-      canvas.removeEventListener('webglcontextlost', perdido);
-      // Larga a memória da placa já, em vez de esperar pelo lixo do navegador.
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      ativarSeda.current?.(false);
+      ativarSeda.current = null;
+      if (!tela) return;
+      tela.canvas.remove();
+      if (tela.uniformes && !tela.gl.isContextLost() && !telasEmRepouso.has(onde)) {
+        telasEmRepouso.set(onde, tela);
+      } else tela.gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
-  }, []);
+  }, [onde]);
+
+  useLayoutEffect(() => { ativarSeda.current?.(!aApagar); }, [onde, aApagar]);
 
   const [viva, base, acento] = paletaCss;
   return <View pointerEvents="none" style={onde === 'janela' ? styles.janelaCor : styles.salaNaPagina}
-    {...marcar(onde === 'janela' ? 'janela-cor' : 'sala', ...(aApagar ? ['a-apagar'] : []))}>
+    {...marcar('sala-do-palco', aApagar ? 'a-apagar' : '')}>
     {/* Sem WebGL, ou até o primeiro fotograma, o degradê com as mesmas três cores. */}
     <View style={[styles.salaSemGl, { backgroundImage: `radial-gradient(70% 80% at 68% 28%, ${rgb(viva, 0.55)}, transparent 70%),`
       + ` radial-gradient(60% 70% at 18% 82%, ${rgb(acento, 0.4)}, transparent 70%), linear-gradient(${rgb(base)}, ${rgb(base)})` } as any]} />
-    {semGl ? null : <canvas ref={tela} data-dt="sala-tela" data-espera={pronta ? undefined : ''} aria-hidden="true" />}
+    <div ref={destino} data-dt="sala-tela" aria-hidden="true" style={{ position: 'absolute', inset: 0 }} />
+    <div ref={escurecimento} aria-hidden="true" style={{ position: 'absolute', inset: 0, backgroundColor: '#000', opacity: 0 }} />
     <View style={onde === 'janela' ? styles.salaVeu : styles.salaVeuNaPagina} />
   </View>;
 }
