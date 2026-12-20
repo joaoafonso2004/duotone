@@ -9,7 +9,8 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { useComandarOutro } from '../lib/comandarOutro';
 import { estaAcordado, type TipoDePedido } from '../lib/duotoneConnect';
 import { deviceLabel, marcaDoAparelho, resumoDaFila, type RemoteSession } from '../lib/handoff';
-import { hapticSelection } from '../lib/haptics';
+import { detente, hapticSelection } from '../lib/haptics';
+import { PilulaDeMetal } from './PlayDeMetal';
 import { LADO_DO_PLAY, MARGEM_DA_CAPA, TETO_DA_CAPA } from '../lib/medidasDoLeitor';
 import { ESCALA } from '../lib/movimento';
 import { continuarAqui, usePosicaoDoOutro } from '../lib/sessionSync';
@@ -163,7 +164,7 @@ function Conteudo({ sessao, ligado }: { sessao: RemoteSession; ligado: boolean }
       <View style={estilos.controlos}>
         {botao('Previous', 'play-skip-back', 'anterior')}
         <Toque escala={ESCALA.botao} accessibilityRole="button" accessibilityLabel={`${aTocar ? 'Pause' : 'Play'} on ${nome}`}
-          disabled={desligados} onPress={() => { hapticSelection(); alternar(); }}
+          disabled={desligados} onPress={alternar} {...detente}
           style={[estilos.play, metal && estilos.playMetal, !ouve && estilos.apagado]}>
           <NoMetal ligado={metal} lado={LADO_DO_PLAY} aTocar={aTocar}>
             <StateIcon trocar name={aTocar ? 'pause' : 'play'} size={27} color={metal ? COR_DO_ICONE_NO_METAL : colors.bg}
@@ -184,11 +185,8 @@ function Conteudo({ sessao, ligado }: { sessao: RemoteSession; ligado: boolean }
           <Text numberOfLines={2} style={estilos.comandoTexto}>
             {aviso || (ouve ? `Controlling Duotone on ${nome}` : `${nome} isn't taking commands right now. Open Duotone there.`)}
           </Text>
-          <Toque escala={ESCALA.botao} accessibilityRole="button" accessibilityLabel="Play here"
-            onPress={() => { hapticSelection(); void continuarAqui(); }} style={estilos.aqui}>
-            <Ionicons name="phone-portrait-outline" size={15} color={colors.bg} />
-            <Text style={estilos.aquiTexto}>Play here</Text>
-          </Toque>
+          {/* Trazer a música para cá faz som: a pílula de metal (fase 7, 20/12). */}
+          <PilulaDeMetal icone="phone-portrait-outline" rotulo="Play here" onPress={() => void continuarAqui()} />
         </View>
       </View>
     </>
@@ -226,6 +224,4 @@ const estilos = StyleSheet.create({
   seguinte: { fontSize: 13, lineHeight: 17, color: colors.textTertiary, textAlign: 'center' },
   comando: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   comandoTexto: { flex: 1, fontSize: 13, lineHeight: 17, color: colors.textSecondary },
-  aqui: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingHorizontal: 16, borderRadius: 20, borderCurve: 'continuous', backgroundColor: colors.text },
-  aquiTexto: { fontSize: 15, lineHeight: 19, fontWeight: '600', color: colors.bg },
 });

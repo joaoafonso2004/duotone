@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
-import { ActivityIndicator, Pressable, View, type Insets, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type Insets, type StyleProp, type ViewStyle } from 'react-native';
 import { SIMBOLO_DO_PLAY } from '../desktop/DiscoDeMetal.web';
 import { marcar } from '../desktop/ui.web';
 import { COR_DO_ICONE_NO_METAL } from './DiscoDeMetal';
@@ -46,7 +46,7 @@ export function DiscoDePlay({ lado, ocupado = false, icone }: {
 }
 
 /** O play com o seu próprio clique. */
-export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado = false, hitSlop, style }: {
+export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado = false, hitSlop, style, icone }: {
   lado: number;
   label: string;
   onPress: () => void;
@@ -54,13 +54,51 @@ export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado =
   ocupado?: boolean;
   hitSlop?: number | Insets;
   style?: StyleProp<ViewStyle>;
+  /** Outro símbolo de som (o shuffle de uma vez), como no iPhone. */
+  icone?: React.ComponentProps<typeof Ionicons>['name'];
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: desligado, busy: ocupado }}
       disabled={desligado} onPress={onPress} hitSlop={hitSlop}
       style={({ pressed }) => [{ width: lado, height: lado, borderRadius: lado / 2 },
         pressed && { transform: [{ scale: 0.97 }] }, desligado && { opacity: 0.5 }, style]}>
-      <DiscoDePlay lado={lado} ocupado={ocupado} />
+      <DiscoDePlay lado={lado} ocupado={ocupado} icone={icone} />
     </Pressable>
   );
 }
+
+/**
+ * O par do PC da pílula de metal do iPhone (20/12, a fase 7): o mesmo metal do disco
+ * (`disco-metal`, o fundo e as arestas), numa pílula e sem o laço, que é redondo. No PC
+ * não há háptica: o detente é só do iPhone.
+ */
+export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false, ocupado = false, altura = 40, hitSlop, style }: {
+  icone: React.ComponentProps<typeof Ionicons>['name'];
+  rotulo: string;
+  label?: string;
+  onPress: () => void;
+  desligado?: boolean;
+  ocupado?: boolean;
+  altura?: number;
+  hitSlop?: number | Insets;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label ?? rotulo} accessibilityState={{ disabled: desligado, busy: ocupado }}
+      disabled={desligado || ocupado} onPress={onPress} hitSlop={hitSlop}
+      style={({ pressed }) => [estilos.pilula, { height: altura, borderRadius: altura / 2 },
+        pressed && { transform: [{ scale: 0.97 }] }, desligado && { opacity: 0.5 }, style]}>
+      <View {...marcar('disco-metal')} style={[StyleSheet.absoluteFill, { borderRadius: altura / 2 }]} />
+      <View style={estilos.dentro}>
+        {ocupado ? <ActivityIndicator size="small" color={COR_DO_ICONE_NO_METAL} /> : <Ionicons name={icone} size={16} color={COR_DO_ICONE_NO_METAL} />}
+        <Text numberOfLines={1} style={estilos.rotulo}>{rotulo}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const estilos = StyleSheet.create({
+  pilula: { justifyContent: 'center', paddingHorizontal: 16, overflow: 'hidden' },
+  dentro: { zIndex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  rotulo: { flexShrink: 1, fontSize: 15, lineHeight: 19, fontWeight: '600', color: COR_DO_ICONE_NO_METAL },
+});

@@ -313,6 +313,7 @@ const TESTES = [
   `${TS} scripts/test-letra-sem-corte.ts`,
   `${TS} scripts/test-pesquisas-recentes.ts`,
   `${TS} scripts/test-escalas.ts`,
+  `${TS} scripts/test-metal-so-no-som.ts`,
   `${TS} scripts/test-estados-dos-controlos.ts`,
   `${TS} scripts/test-rotulo-da-atualizacao.ts`,
   `${TS} scripts/test-separadores-a-montar.ts`,

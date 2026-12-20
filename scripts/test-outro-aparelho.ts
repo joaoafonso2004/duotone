@@ -104,7 +104,8 @@ caso('iPhone: o leitor do PC diz onde toca, sem se confundir com o de cá (a V3)
   assert.equal((leitor.match(/style=\{\[StyleSheet\.absoluteFill, estilos\.semCor\]\}/g) ?? []).length, 2, 'a capa e o fundo sem cor');
   assert.match(leitor, /semCor: \{ backgroundColor: '#808080', mixBlendMode: 'saturation' \}/);
   assert.match(leitor, /`Controlling Duotone on \$\{nome\}`/);
-  assert.match(leitor, /accessibilityLabel="Play here"\n\s+onPress=\{\(\) => \{ hapticSelection\(\); void continuarAqui\(\); \}\}/);
+  // O "Play here" faz som: a pílula de metal, com o detente (20/12, a fase 7).
+  assert.match(leitor, /<PilulaDeMetal icone="phone-portrait-outline" rotulo="Play here" onPress=\{\(\) => void continuarAqui\(\)\} \/>/);
   assert.match(leitor, /comandar\(tipo\)/, 'os botões comandam o outro aparelho');
   assert.doesNotMatch(leitor, /usePlayer|state\/player/, 'nada toca aqui sem o "Play here"');
   assert.match(ler('src/navigation/RootNavigator.tsx'), /<FolhaDoOutroAparelho \/>[\s\S]{0,200}<LeitorDoOutroAparelho \/>/);

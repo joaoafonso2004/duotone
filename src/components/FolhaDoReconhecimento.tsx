@@ -15,6 +15,7 @@ import { useTheme } from '../state/theme';
 import { colors, radii, spacing, type } from '../theme';
 import { BottomSheet } from './BottomSheet';
 import { PillButton } from './PillButton';
+import { PilulaDeMetal } from './PlayDeMetal';
 
 /**
  * "What's playing?" no iPhone (7/12, `state/reconhecerMusica.ts`): ouve 12 s, diz
@@ -51,7 +52,6 @@ export function FolhaDoReconhecimento({ visible, onClose, aoPesquisar }: {
   const fechar = (tocouOutra = false) => { fecharReconhecimento(tocouOutra); onClose(); };
   const tocar = () => {
     if (!faixa) return;
-    hapticSelection();
     fechar(true);
     void usePlayer.getState().tocarMusica(faixa, undefined, true, undefined, null);
   };
@@ -112,7 +112,8 @@ export function FolhaDoReconhecimento({ visible, onClose, aoPesquisar }: {
             {faixa || aProcurarFaixa ? (
               <View style={styles.acoes}>
                 <View style={{ flex: 1 }}>
-                  <PillButton label="Play" onPress={tocar} loading={aProcurarFaixa} disabled={!faixa} />
+                  {/* Faz som: a pílula de metal, com o detente (fase 7, 20/12). */}
+                  <PilulaDeMetal icone="play" rotulo="Play" onPress={tocar} ocupado={aProcurarFaixa} desligado={!faixa} altura={48} />
                 </View>
                 <Pressable accessibilityRole="button" accessibilityLabel={guardada ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
                   disabled={!faixa} hitSlop={8} onPress={() => void gostar()}

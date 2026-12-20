@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { BotaoGuardar } from './BotaoGuardar';
 import { DiscoDePlay } from './PlayDeMetal';
+import { detente } from '../lib/haptics';
 import { CapaDaFaixaPartilhada, EtiquetaDaFaixaPartilhada } from './CapaDaFaixaPartilhada';
 import { FriendAvatar } from './FriendAvatar';
 import { SocialIconButton } from './socialUI';
@@ -148,7 +149,7 @@ export function FaixaPartilhada({
       {/* Guardar sem sair da conversa: tocar e reagir já se faziam aqui. */}
       {faixa.source === 'podcast' ? null : <BotaoGuardar track={faixa} tamanho={17} />}
       {onTocar ? (
-        <Toque escala={ESCALA.icone} hitSlop={6} onPress={onTocar} accessibilityRole="button"
+        <Toque escala={ESCALA.icone} hitSlop={6} onPress={onTocar} accessibilityRole="button" {...detente}
           accessibilityLabel={`Play ${tituloDaFaixa(faixa)}`} style={styles.tocarCheio}>
           {/* O play de metal (24/11), como todos os da app. */}
           <DiscoDePlay lado={34} />

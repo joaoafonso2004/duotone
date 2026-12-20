@@ -10,7 +10,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { FILTROS_DE_VERSAO, filtrosComResultados, versaoPassa, type FiltroDeVersao } from '../lib/filtroDeVersao';
 import {
-  ActivityIndicator,
   FlatList,
   Keyboard,
   Pressable,
@@ -102,6 +101,7 @@ import { eOrdemDeOrigem, secoesVisiveis, type SecaoDaHome } from '../lib/aparenc
 import { contar, marcarVista, ordenarParaEstaAbertura, useContadorDasSeccoes } from '../state/contadorDasSeccoes';
 import { useAparencia } from '../state/aparencia';
 import { useSemSalto } from '../components/Revelar';
+import { PilulaDeMetal } from '../components/PlayDeMetal';
 
 /** Quantas linhas por página na primeira secção. */
 const LINHAS_NA_LISTA = 3;
@@ -1476,11 +1476,8 @@ function ArtistaEmDestaque({ artista, aoAbrir, aoTocarMix, aAbrirMix }: {
       {/* 36 pt de desenho e 44 de alvo (20/10, revisão de qualidade Q7): o
           `hitSlop` cabe no padding do cartão, que é o pai -- no Fabric um
           alvo não sai dos limites do pai. */}
-      <Pressable onPress={aoTocarMix} disabled={aAbrirMix} accessibilityRole="button" accessibilityLabel={`${artista.nome} Mix`}
-        hitSlop={4} accessibilityState={{ busy: aAbrirMix }} style={({ pressed }) => [styles.destaqueMix, (pressed || aAbrirMix) && { opacity: 0.6 }]}>
-        {aAbrirMix ? <ActivityIndicator size="small" color={colors.bg} /> : <Ionicons name="radio-outline" size={16} color={colors.bg} />}
-        <Text style={styles.destaqueMixTexto} maxFontSizeMultiplier={ESCALA_MAXIMA.lista}>Mix</Text>
-      </Pressable>
+      {/* Faz som: a pílula de metal, com o detente (fase 7, 20/12). */}
+      <PilulaDeMetal icone="radio-outline" rotulo="Mix" label={`${artista.nome} Mix`} onPress={aoTocarMix} ocupado={aAbrirMix} altura={36} hitSlop={4} />
     </View>
   );
 }
@@ -1516,11 +1513,6 @@ const styles = StyleSheet.create({
   destaqueArtista: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   destaqueFoto: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surfaceHigh },
   destaqueNome: { ...type.body, fontSize: 17, fontWeight: '600', color: colors.text },
-  destaqueMix: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14,
-    borderRadius: 18, backgroundColor: colors.text,
-  },
-  destaqueMixTexto: { fontSize: 15, fontWeight: '600', color: colors.bg },
   linhaPorTipo: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, minHeight: 68,

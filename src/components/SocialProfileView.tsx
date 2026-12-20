@@ -31,7 +31,7 @@ import { guardarPerfil, ouvirPerfis, perfilEmCache } from '../lib/cachePerfil';
 import { SkeletonDoPerfil } from './Skeleton';
 import { TrackActionsSheet } from './TrackActionsSheet';
 import { DiscoDePlay } from './PlayDeMetal';
-import { hapticSelection } from '../lib/haptics';
+import { detente, hapticSelection } from '../lib/haptics';
 import { entrarPeloQuadrado } from '../state/vooDoQuadrado';
 import { origemDoPerfil, type OrigemDaFila, type SeccaoDoPerfil } from '../lib/origemDaFila';
 import { SocialIconButton,socialStyles as s } from './socialUI';
@@ -405,7 +405,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
       {profile&&<>
         {/* A versão da app desta pessoa no iPhone e no Windows (27/11): só na conta do João. */}
         {!own&&<VersoesDaApp userId={userId}/>}
-        {friend?.currentlyPlaying&&profile.canView&&<Pressable accessibilityRole="button" accessibilityLabel={`Play ${friend.currentlyPlaying.title}`}
+        {friend?.currentlyPlaying&&profile.canView&&<Pressable accessibilityRole="button" accessibilityLabel={`Play ${friend.currentlyPlaying.title}`} {...detente}
           onPress={()=>{const t=friend.currentlyPlaying;if(t)void usePlayer.getState().playTrack({...t,id:t.id??undefined,album:null},undefined,undefined,undefined,undefined,origemDe('a-ouvir'));}}
           style={({pressed}:any)=>[estilos.cartao,pressed&&{opacity:0.75}]}>
           <Ionicons name="radio-outline" size={26} color={accent}/>
@@ -427,7 +427,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
           {highlights.moment&&<View style={{gap:11}}>
             <Text style={estilos.rotuloEditorial}>Song of the moment</Text>
             <View style={[s.row,{gap:8}]}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Play ${highlights.moment.title}`} onPress={()=>void usePlayer.getState().tocarMusica(highlights.moment!,[highlights.moment!],undefined,undefined,origemDe('momento'))}
+            <Pressable accessibilityRole="button" accessibilityLabel={`Play ${highlights.moment.title}`} {...detente} onPress={()=>void usePlayer.getState().tocarMusica(highlights.moment!,[highlights.moment!],undefined,undefined,origemDe('momento'))}
               {...segurar(highlights.moment,'momento')}
               {...(aoMenuDaFaixa?({onContextMenu:(e:any)=>{e.preventDefault?.();if(highlights.moment)abrirMenu(highlights.moment,'momento');}} as any):{})}
               style={[s.row,{flex:1,minWidth:0,gap:12}]}>

@@ -11,6 +11,7 @@ import { acaoDoEpisodio, capaComLado } from '../lib/listaDeEpisodios';
 import { dataDoEpisodio, duracaoDoEpisodio, resumoDoEpisodio, type Episodio } from '../lib/podcasts';
 import { colors, ESCALA_MAXIMA, radii, spacing } from '../theme';
 import type { PodcastDaLinha } from './LinhaDoEpisodio';
+import { PilulaDeMetal } from './PlayDeMetal';
 
 /**
  * O último episódio em destaque, no topo da página de um podcast do iPhone (13/12, a A
@@ -44,11 +45,9 @@ export function UltimoEpisodio({ episodio: ep, podcast, novo, cor, aoMenu }: {
         </View>
       </View>
       {resumo ? <Text numberOfLines={2} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={s.resumo}>{resumo}</Text> : null}
-      <Pressable onPress={() => { hapticSelection(); tocarOuPausar(ep, podcast); }} hitSlop={8} accessibilityRole="button"
-        accessibilityLabel={`${acaoDoEpisodio(estado, aTocar)} ${ep.titulo}`} style={({ pressed }) => [s.play, pressed && { opacity: 0.75 }]}>
-        <Ionicons name={aTocar ? 'pause' : 'play'} size={16} color="#111" />
-        <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={s.playTexto}>{[acaoDoEpisodio(estado, aTocar), quanto].filter(Boolean).join(' · ')}</Text>
-      </Pressable>
+      {/* Faz som: a pílula de metal, com o detente (fase 7, 20/12). */}
+      <PilulaDeMetal icone={aTocar ? 'pause' : 'play'} rotulo={[acaoDoEpisodio(estado, aTocar), quanto].filter(Boolean).join(' · ')}
+        label={`${acaoDoEpisodio(estado, aTocar)} ${ep.titulo}`} onPress={() => tocarOuPausar(ep, podcast)} hitSlop={8} altura={38} style={s.play} />
     </Pressable>
   );
 }
@@ -63,6 +62,5 @@ const s = StyleSheet.create({
   data: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: 'rgba(255,255,255,0.68)' },
   titulo: { fontSize: 17, lineHeight: 21, fontWeight: '600', color: colors.text, marginTop: 5 },
   resumo: { fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.72)', marginTop: 11 },
-  play: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 38, borderRadius: 19, paddingLeft: 13, paddingRight: spacing.lg, marginTop: 13, backgroundColor: '#fff' },
-  playTexto: { fontSize: 15, fontWeight: '600', color: '#111', fontVariant: ['tabular-nums'] },
+  play: { alignSelf: 'flex-start', marginTop: 13 },
 });

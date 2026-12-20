@@ -36,7 +36,7 @@ import {
 } from '../lib/feedDescobrir';
 import { SEMENTE_DA_SESSAO } from '../lib/sessao';
 import { alternarGuardada } from '../lib/guardarFaixa';
-import { hapticImpact, hapticSelection } from '../lib/haptics';
+import { detente, hapticImpact, hapticSelection } from '../lib/haptics';
 import { lyricsIdentity } from '../lib/lyricsMatch';
 import type { LyricLine } from '../lib/lyricsParser';
 import { linhasDoVerso, luzDoVerso } from '../lib/versoDoDescobrir';
@@ -692,7 +692,7 @@ export function DescobrirScreen() {
                   aoTocarInteira={() => {
                     const f = faixaDe(c);
                     if (!f) return;
-                    hapticSelection();
+                    // O clique vem do detente do botão de metal (fase 7, 20/12).
                     void tocarMusica(f, [f], false, contextoDaPrateleira(c.lancamento ? 'nuncaLancado' : 'descobrir'));
                   }}
                   aoArtista={() => { const f = faixaDe(c); irPara({ tipo: 'artista', nome: c.artista, ...(f ? { musica: f } : {}) }); }}
@@ -1072,7 +1072,7 @@ function Cartao({
           {icone('add-circle-outline', 'Add to playlist', faixa ? () => aoPlaylist(faixa) : undefined)}
           {icone('list', 'Add to queue', faixa ? () => aoFila(faixa) : undefined)}
           {icone('paper-plane-outline', 'Share', faixa ? () => aoPartilhar(faixa) : undefined)}
-          <Pressable onPress={faixa ? aoTocarInteira : undefined} disabled={!faixa} accessibilityRole="button" accessibilityLabel="Play the whole song"
+          <Pressable onPress={faixa ? aoTocarInteira : undefined} disabled={!faixa} accessibilityRole="button" accessibilityLabel="Play the whole song" {...detente}
             onLayout={(e: LayoutChangeEvent) => larguraDoPlay.setValue(e.nativeEvent.layout.width)}
             style={({ pressed }) => [styles.inteira, metal && styles.inteiraDeMetal, (!faixa || pressed) && { opacity: !faixa ? 0.4 : 0.85 }]}>
             {metal ? (

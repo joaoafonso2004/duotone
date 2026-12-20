@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { DissolverEmBaixo } from './DissolverEmBaixo';
 import { PlayDeMetal } from './PlayDeMetal';
 import { AlvoDoVoo } from './PaginaDoQuadrado';
@@ -137,24 +137,6 @@ export function BolaDeVidro({ icone, label, onPress, ativo = false, lado = 44, d
       style={({ pressed }) => [styles.vidro, { width: lado, height: lado, borderRadius: lado / 2 },
         ativo && styles.vidroAtivo, pressed && styles.vidroCarregado, desligado && { opacity: 0.5 }]}>
       <Ionicons name={icone} size={Math.round(lado * 0.44)} color={colors.text} />
-    </Pressable>
-  );
-}
-
-/** Uma pílula de vidro com texto (o Mix). */
-export function PilulaDeVidro({ icone, texto, label, onPress, ocupado = false }: {
-  icone: keyof typeof Ionicons.glyphMap;
-  texto: string;
-  label: string;
-  onPress: () => void;
-  ocupado?: boolean;
-}) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ busy: ocupado }}
-      disabled={ocupado} onPress={onPress} hitSlop={4}
-      style={({ pressed }) => [styles.vidro, styles.pilula, pressed && styles.vidroCarregado]}>
-      {ocupado ? <ActivityIndicator size="small" color={colors.text} /> : <Ionicons name={icone} size={18} color={colors.text} />}
-      <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.pilulaTexto}>{texto}</Text>
     </Pressable>
   );
 }
@@ -377,8 +359,6 @@ const styles = StyleSheet.create({
   },
   vidroAtivo: { backgroundColor: 'rgba(233,234,238,0.22)', borderColor: 'rgba(255,255,255,0.45)' },
   vidroCarregado: { backgroundColor: colors.surfacePressed },
-  pilula: { flexDirection: 'row', gap: 8, height: 42, borderRadius: 21, paddingLeft: 12, paddingRight: 16 },
-  pilulaTexto: { fontSize: 15, fontWeight: '600', color: colors.text },
   tocar: {
     alignItems: 'center', justifyContent: 'center', backgroundColor: '#E9EAEE',
     shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 10 },

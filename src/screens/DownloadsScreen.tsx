@@ -9,6 +9,7 @@ import { getLibrary } from '../api/library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
 import { EmptyState } from '../components/EmptyState';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
+import { PilulaDeMetal } from '../components/PlayDeMetal';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { avisarRemocao } from '../lib/avisoDeRemocao';
@@ -212,7 +213,6 @@ export function DownloadsScreen({ navigation }: Props) {
   };
   const tocarTudo = (baralhar: boolean) => {
     if (!tocaveis.length) return;
-    hapticSelection();
     if (baralhar) void playShuffled(tocaveis, false, origem);
     else void playTrack(tocaveis[0], tocaveis, true, false, undefined, origem);
   };
@@ -247,16 +247,9 @@ export function DownloadsScreen({ navigation }: Props) {
                 {/* O texto leva a cor que o tema diz para ir em cima da cor
                     dele. Era branco fixo, e com o tema claro o "Play" ficava
                     branco sobre branco -- parecia desligado. */}
-                <Pressable onPress={() => tocarTudo(false)} style={({ pressed }) => [styles.botaoGrande, { backgroundColor: tema.color }, pressed && { opacity: 0.8 }]}
-                  accessibilityRole="button" accessibilityLabel="Play everything on this phone">
-                  <Ionicons name="play" size={18} color={tema.textColorOnGradient} />
-                  <Text style={[type.body, { color: tema.textColorOnGradient, fontWeight: '600' }]}>Play</Text>
-                </Pressable>
-                <Pressable onPress={() => tocarTudo(true)} style={({ pressed }) => [styles.botaoGrande, styles.botaoSecundario, pressed && { opacity: 0.8 }]}
-                  accessibilityRole="button" accessibilityLabel="Shuffle everything on this phone">
-                  <Ionicons name="shuffle" size={18} color={colors.text} />
-                  <Text style={[type.body, { fontWeight: '600' }]}>Shuffle</Text>
-                </Pressable>
+                {/* Os dois fazem som: as pílulas de metal, com o detente (fase 7, 20/12). */}
+                <PilulaDeMetal icone="play" rotulo="Play" label="Play everything on this phone" onPress={() => tocarTudo(false)} altura={44} style={{ flex: 1 }} />
+                <PilulaDeMetal icone="shuffle" rotulo="Shuffle" label="Shuffle everything on this phone" onPress={() => tocarTudo(true)} altura={44} style={{ flex: 1 }} />
               </View>
             ) : null}
 
@@ -367,11 +360,6 @@ const styles = StyleSheet.create({
   },
   semDownloads: { marginHorizontal: spacing.md, marginBottom: spacing.md },
   tocarTudo: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.md, marginBottom: spacing.lg },
-  botaoGrande: {
-    flex: 1, height: 44, borderRadius: radii.pill ?? 22, flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
-  },
-  botaoSecundario: { backgroundColor: colors.surface },
   seccao: { marginHorizontal: spacing.md, marginTop: spacing.lg, marginBottom: spacing.sm, letterSpacing: 0.5 },
 
   linha: {

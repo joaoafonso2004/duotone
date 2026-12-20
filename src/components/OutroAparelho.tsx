@@ -9,7 +9,8 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { useComandarOutro } from '../lib/comandarOutro';
 import { estaAcordado, type TipoDePedido } from '../lib/duotoneConnect';
 import { deviceLabel, marcaDoAparelho, type RemoteSession } from '../lib/handoff';
-import { hapticSelection } from '../lib/haptics';
+import { detente, hapticSelection } from '../lib/haptics';
+import { DiscoDePlay } from './PlayDeMetal';
 import { continuarAqui, usePosicaoDoOutro } from '../lib/sessionSync';
 import { desvioDaMusica, desvioDoVidro, useAlturaDosSeparadores } from '../state/doca';
 import { abrirLeitorDoOutroAparelho, abrirOutroAparelho, fecharOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
@@ -220,9 +221,10 @@ export function FolhaDoOutroAparelho() {
         const capa = capaParaLista(oferta.track.artworkUrl);
         const grande = (rotulo: string, icone: React.ComponentProps<typeof Ionicons>['name'], tipo: TipoDePedido, principal = false) => (
           <Pressable accessibilityRole="button" accessibilityLabel={`${rotulo} on ${nome}`} disabled={aMandar || !ouve}
-            onPress={() => { hapticSelection(); comandar(tipo); }}
+            onPress={() => { if (!principal) hapticSelection(); comandar(tipo); }} {...(principal ? detente : {})}
             style={[principal ? estilos.grandePrincipal : estilos.grande, !ouve && { opacity: 0.35 }]}>
-            <Ionicons name={icone} size={26} color={principal ? colors.bg : colors.text} />
+            {/* O play/pausa faz som: o disco de metal, com o detente (fase 7, 20/12). */}
+            {principal ? <DiscoDePlay lado={58} icone={icone} /> : <Ionicons name={icone} size={26} color={colors.text} />}
           </Pressable>
         );
         return (
@@ -297,7 +299,7 @@ const estilos = StyleSheet.create({
   tempo: { fontSize: 12, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
   grandes: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 34, marginTop: 10, marginBottom: 14 },
   grande: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  grandePrincipal: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.text },
+  grandePrincipal: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
   nota: { fontSize: 13, color: colors.textTertiary, textAlign: 'center', marginTop: -4, marginBottom: 12 },
   continuar: { height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   continuarTexto: { fontSize: 17, fontWeight: '600' },

@@ -20,7 +20,7 @@ import { FRASES_DOS_ALBUNS } from '../lib/albunsGuardados';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { textoDasReproducoes } from '../lib/ordemDoArtista';
 import type { OrigemDaFila } from '../lib/origemDaFila';
-import { hapticNotification, hapticSelection } from '../lib/haptics';
+import { hapticNotification } from '../lib/haptics';
 import { alternarAlbumGuardado, useAlbumGuardado } from '../state/albunsGuardados';
 import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
@@ -108,7 +108,6 @@ export function AlbumScreen({ route }: Props) {
 
   const tocar = (aleatorio: boolean) => {
     if (!faixas?.length) return;
-    hapticSelection();
     void usePlayer.getState().tocarLista(faixas, aleatorio, false, origem);
   };
   const alternarGuardado = async () => {
@@ -172,9 +171,8 @@ export function AlbumScreen({ route }: Props) {
           <Ionicons name={guardado ? 'heart' : 'heart-outline'} size={22} color={guardado ? theme.color : colors.text} />
         </Pressable> : <View style={styles.redondo} />}
         <PlayDeMetal lado={LADO_DO_PLAY} label={`Play ${titulo}`} onPress={() => tocar(false)} desligado={!faixas?.length} ocupado={!faixas} />
-        <Pressable onPress={() => tocar(true)} disabled={!faixas?.length} hitSlop={10} accessibilityRole="button" accessibilityLabel="Shuffle" style={styles.redondo}>
-          <Ionicons name="shuffle" size={22} color={colors.text} />
-        </Pressable>
+        {/* Baralhar e tocar faz som: o disco de metal, com o detente (fase 7, 20/12). */}
+        <PlayDeMetal lado={48} icone="shuffle" label="Shuffle" onPress={() => tocar(true)} desligado={!faixas?.length} hitSlop={10} />
       </View>
     </View>
   );

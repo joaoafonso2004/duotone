@@ -18,6 +18,18 @@ export function hapticSelection(): void {
   if (isHapticsEnabledSync()) Haptics.selectionAsync();
 }
 
+/**
+ * O detente dos botões de som (20/12, a fase 7 da auditoria de design: "metal só para
+ * o que faz som, e o som sente-se no dedo"): um toque leve ao premir e um clique ao
+ * largar, como o botão de uma mesa de mistura. Só os botões de metal o têm (tudo o que
+ * põe música a tocar); os outros não vibram por serem premidos. Espalha-se no
+ * `Pressable`: `{...detente}`.
+ */
+export const detente = {
+  onPressIn: (): void => hapticImpact(Haptics.ImpactFeedbackStyle.Light),
+  onPressOut: (): void => hapticSelection(),
+};
+
 export function hapticNotification(
   type: Haptics.NotificationFeedbackType = Haptics.NotificationFeedbackType.Success
 ): void {

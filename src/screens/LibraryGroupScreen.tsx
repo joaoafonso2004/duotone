@@ -1,8 +1,9 @@
 import { abrirAlbum } from '../navigation/abrirAlbum';
 import {
   alturaDaCapaDoArtista, BolaDeVidro, BotaoDeTocar, CabecalhoDaSeccao, CapaDoArtista, DiscosDoArtista, FundoDaCorDoArtista,
-  GrelhaDeMusicas, LancamentoEmDestaque, ParecidosDoArtista, PilulaDeVidro, SobreOArtista, type Disco,
+  GrelhaDeMusicas, LancamentoEmDestaque, ParecidosDoArtista, SobreOArtista, type Disco,
 } from '../components/SeccoesDoArtista';
+import { PilulaDeMetal } from '../components/PlayDeMetal';
 import { discoSemAbrir, guardarDiscoComoPlaylist } from '../state/acoesDoDisco';
 import { alternarAlbumGuardado, useAlbunsGuardados } from '../state/albunsGuardados';
 import { FRASES_DOS_ALBUNS } from '../lib/albunsGuardados';
@@ -383,7 +384,8 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   }), [rolagem, fimDoNome]);
 
   const accoes = <>
-    <PilulaDeVidro icone="radio-outline" texto="Mix" label={`${name} Mix`} ocupado={aAbrirMix} onPress={() => void tocarMix()} />
+    {/* O Mix faz som: a pílula de metal, com o detente (fase 7, 20/12). Era de vidro. */}
+    <PilulaDeMetal icone="radio-outline" rotulo="Mix" label={`${name} Mix`} ocupado={aAbrirMix} onPress={() => void tocarMix()} altura={42} />
     <View style={{ flex: 1 }} />
     {faixasDaAba.length || waiting ? <>
       {/* Não se apagam à espera da lista: acendiam quando ela chegava. */}
