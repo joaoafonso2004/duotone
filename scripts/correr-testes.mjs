@@ -83,6 +83,9 @@ const TESTES = [
   'scripts/test-mp4-ao-vivo.mjs',
   'scripts/test-mp4-no-ficheiro.mjs',
   'scripts/test-download-nativo.mjs',
+  // O stream pelo download nativo e as guardas contra saltos e paragens (20/12, 9.0.1).
+  'scripts/test-stream-nativo.mjs',
+  `${TS} scripts/test-stream-sem-saltos.ts`,
   `${TS} scripts/test-audio-range.ts`,
   `${TS} scripts/test-publicar-download.ts`,
   `${TS} scripts/test-limpeza-cache.ts`,

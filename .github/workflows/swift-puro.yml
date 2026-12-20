@@ -16,6 +16,7 @@ on:
       - 'src/lib/converterOpus.ts'
       - 'src/lib/audioRange.ts'
       - 'src/lib/limitador.ts'
+      - 'src/lib/pedacosNoDisco.ts'
       - '.github/workflows/swift-puro.yml'
 
 jobs:
@@ -59,3 +60,23 @@ jobs:
 
       - name: Comparar com o JavaScript
         run: '"$RUNNER_TEMP/teste-limitador" "$RUNNER_TEMP/casos"'
+
+  # O que a sessão do stream dá ao AVPlayer (20/12, 9.0.1): o início seguido e os
+  # pedaços soltos (o fim do ficheiro, pedido logo com o início), contra o JS.
+  stream:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Casos tirados do JavaScript
+        run: node --experimental-strip-types scripts/swift/gerar-casos-stream.ts "$RUNNER_TEMP/casos"
+
+      - name: Compilar
+        run: swiftc -O -parse-as-library modules/duotone-stream/ios/Puro/*.swift scripts/swift/teste-stream.swift -o "$RUNNER_TEMP/teste-stream"
+
+      - name: Comparar com o JavaScript
+        run: '"$RUNNER_TEMP/teste-stream" "$RUNNER_TEMP/casos"'

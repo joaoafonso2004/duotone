@@ -168,3 +168,69 @@ export function duracaoParaDetetarOFim(
   }
   return 0;
 }
+
+/**
+ * Um fim que não é fim: a música estava a tocar ENQUANTO DESCARREGAVA (o stream,
+ * `transmitirAudio`) e o motor diz que acabou (20/12, 9.0.1).
+ *
+ * Foi por aqui que, em setembro, uma música saltava sozinha para a seguinte a
+ * meio, sem ninguém lhe tocar: o `playToEnd` avançava a fila sem perguntar de
+ * onde vinha o som. Com o download por acabar, o motor só pode ter chegado ao
+ * fim do que já tinha, e não ao da música -- a não ser que esteja mesmo no fim
+ * (o fim do ficheiro chega logo com o início, e um salto para lá toca-o). Com o
+ * download inteiro, o motor tinha tudo: um fim muito antes da duração conhecida
+ * também não se aceita. Nos dois casos quem chama passa a faixa para o ficheiro,
+ * no mesmo ponto, e é ESSE que diz quando acaba: depois da troca já não se está
+ * no stream, e um fim a sério (uma duração de catálogo errada) avança na mesma.
+ *
+ * Sem duração conhecida e com o download por acabar, desconfia-se sempre: o
+ * pior que acontece é esperar pelo ficheiro para tocar o último segundo.
+ */
+export const FIM_CEDO_DE_MAIS_S = 10;
+
+export function fimFalsoNoStream(e: {
+  /** A faixa toca do stream (`transmissaoRef`), e ainda não passou para o ficheiro. */
+  aTransmitir: boolean;
+  /** O download do stream já acabou. */
+  inteiro: boolean;
+  posicaoSegundos: number;
+  /** 0 quando desconhecida. */
+  duracaoSegundos: number;
+}): boolean {
+  if (!e.aTransmitir) return false;
+  const sabe = Number.isFinite(e.duracaoSegundos) && e.duracaoSegundos > 0;
+  const posicao = Number.isFinite(e.posicaoSegundos) ? e.posicaoSegundos : 0;
+  if (!e.inteiro) return !sabe || posicao < e.duracaoSegundos - PERTO_DO_FIM_S - 1;
+  return sabe && posicao < e.duracaoSegundos - FIM_CEDO_DE_MAIS_S;
+}
+
+/**
+ * O motor parou sozinho por falta de dados, a meio de um stream (20/12, 9.0.1).
+ *
+ * Com a velocidade mudada (e na entrada do AutoMix) a espera do buffer está
+ * desligada (`semEsperar`, no módulo de áudio): sem bytes à frente, o AVPlayer
+ * não fica "à espera", PÁRA -- e para o JS isso era igual a uma pausa no ecrã
+ * bloqueado (`pausaDeFora`), que punha a app em pausa. Era a música que parava
+ * sozinha. Distingue-se pelo que está carregado à frente: numa pausa de quem
+ * ouve há som à frente; aqui o carregado acaba onde a posição está.
+ *
+ * Só num stream com o download por acabar: com o ficheiro inteiro não há falta
+ * de dados possível. `carregadoAteSegundos` é o `bufferedPosition` do
+ * expo-video (-1, ou outra coisa sem sentido, quando não se sabe: aí não se
+ * adivinha, e a pausa de fora decide como sempre).
+ */
+export const SEM_DADOS_A_FRENTE_S = 1.5;
+
+export function paradoSemDados(e: {
+  aTransmitir: boolean;
+  inteiro: boolean;
+  posicaoSegundos: number;
+  carregadoAteSegundos: number;
+  duracaoSegundos: number;
+}): boolean {
+  if (!e.aTransmitir || e.inteiro) return false;
+  if (!Number.isFinite(e.carregadoAteSegundos) || e.carregadoAteSegundos < 0) return false;
+  if (!Number.isFinite(e.posicaoSegundos)) return false;
+  if (e.duracaoSegundos > 0 && e.posicaoSegundos >= e.duracaoSegundos - PERTO_DO_FIM_S) return false;
+  return e.carregadoAteSegundos - e.posicaoSegundos < SEM_DADOS_A_FRENTE_S;
+}

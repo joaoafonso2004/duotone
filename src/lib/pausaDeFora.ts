@@ -56,8 +56,15 @@ export function pausaDeFora(e: {
   duracaoS: number | null;
   msDesdeOUltimoAvanco: number;
   entregaAMeio: boolean;
+  /**
+   * O motor parou por falta de bytes num stream (`paradoSemDados`, 20/12): não
+   * foi ninguém de fora. Sem isto, a música que tocava enquanto descarregava,
+   * com a velocidade mudada, ficava em pausa sozinha.
+   */
+  semDadosAFrente?: boolean;
 }): boolean {
   if (!e.queriaTocar || !e.motorAtivoEDestaFaixa || e.aTocar || e.entregaAMeio) return false;
+  if (e.semDadosAFrente) return false;
   if (estadoDoMotor(e.estadoNativo) !== 0) return false;
   if (e.posicaoS <= (e.inicioS ?? 0) + 1) return false;
   if (e.duracaoS && e.posicaoS > e.duracaoS - 2) return false;

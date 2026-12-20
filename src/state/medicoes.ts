@@ -25,6 +25,9 @@ export function dadosDoFimDeDownload(fim: FimDeDownload): Record<string, string 
     // Quanto o fim do download prendeu o JavaScript (3/10): o que decide se o
     // processamento passa para nativo. Converter (Opus) ou corrigir (AAC) e
     // escrever, de uma vez.
+    // Num stream (20/12): pelo download nativo, e se o fim do ficheiro foi dado
+    // ao motor logo com o início (`servida`) -- o que a 9.0.1 pôs a funcionar.
+    ...(fim.stream ? { stream_nativo: fim.stream.nativo, cauda: fim.stream.cauda } : {}),
     ...(fim.processamento ? {
       formato: fim.processamento.formato,
       ms_js: Math.round(maiorBloqueio(fim.processamento)),

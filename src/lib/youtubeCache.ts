@@ -72,6 +72,14 @@ const CHUNK_PACING_MS = 0;
  * esperar por 1 MB inteiro num 4G fraco era esperar segundos a mais.
  */
 const PRIMEIRO_BOCADO_A_TOCAR = 262_144;
+/**
+ * O fim do ficheiro que o stream pede junto com o início (20/12). O AVPlayer
+ * espreita o fim de um mp4 antes de tocar (procura o índice dos fragmentos);
+ * com o stream a servir só por ordem, esse pedido esperava pelo download
+ * inteiro, e o som também. 64 KB cobrem a espreitadela com folga; um pedido
+ * maior espera pelo resto, como antes.
+ */
+export const CAUDA_A_TOCAR = 65_536;
 const MAX_ATTEMPTS_PER_CHUNK = 4;
 /**
  * Quantos bocados de cada vez (26/11, um comentário no Reddit: "sometimes when I
@@ -729,7 +737,17 @@ export type EstadoDoDownload = {
   urlRenovado: boolean;
   /** Quanto o fim do download prendeu o JavaScript (3/10, lib/processamentoDoAudio.ts). */
   processamento?: ProcessamentoMedido;
+  /** Num stream (20/12): se foi pelo download nativo, e o que aconteceu ao fim pedido logo. */
+  stream?: { nativo: boolean; cauda: CaudaDoStream };
 };
+
+/**
+ * O fim do ficheiro pedido com o início, num stream (20/12): `nao` (não se pediu,
+ * ou não chegou a tempo de ser dado ao motor antes de o resto lá chegar),
+ * `servida` (o motor podia lê-lo logo), `mudou` (servida, e a correção da duração
+ * mexeu-lhe depois: o motor leu bytes que não são os do ficheiro final).
+ */
+export type CaudaDoStream = 'nao' | 'servida' | 'mudou';
 
 export type ProcessamentoMedido = Processamento & { formato: 'aac' | 'opus' };
 
@@ -775,6 +793,8 @@ export type FimDeDownload = {
   urlRenovado: boolean;
   /** Só nos downloads para ficheiro que chegaram ao fim. */
   processamento: ProcessamentoMedido | null;
+  /** Só nos streams (20/12). */
+  stream: { nativo: boolean; cauda: CaudaDoStream } | null;
 };
 
 const ouvintesDoFim = new Set<(fim: FimDeDownload) => void>();
@@ -802,6 +822,7 @@ function avisarFim(registo: EstadoDoDownload, resultado: FimDeDownload['resultad
     bytes: registo.bytes,
     urlRenovado: registo.urlRenovado,
     processamento: registo.processamento ?? null,
+    stream: registo.stream ?? null,
   };
   for (const ouvir of [...ouvintesDoFim]) {
     try { ouvir(fim); } catch { /* quem mede não parte o download */ }
@@ -944,9 +965,11 @@ async function pedirBocados(
   /**
    * Quantos bocados de cada vez depois do primeiro (`bocadosEmParalelo`). Só para
    * quem recebe fora de ordem (o ficheiro, ou o buffer pelo offset): o que toca
-   * enquanto descarrega quer os bocados por ordem e fica em 1.
+   * enquanto descarrega pelo JS quer os bocados por ordem e fica em 1.
    */
   emParalelo: number = 1,
+  /** O que toca enquanto descarrega pelo download nativo (20/12): ver `ExtrasDosBocados`. */
+  extras?: ExtrasDosBocados,
 ): Promise<void> {
   let currentUrl = url;
   let chunkSize = CHUNK_BYTES;
@@ -964,71 +987,135 @@ async function pedirBocados(
       registo.tentativas = 0;
       avisarDownloads();
     }
+    extras?.aoAvancar?.(offset);
   };
-  while (offset < total) {
-    if (opts.shouldAbort?.()) throw new Error(DOWNLOAD_ABORTED);
-    if (!first) await sleep(CHUNK_PACING_MS);
-    if (!first && opts.entreBocados) {
-      await opts.entreBocados(total);
-      if (opts.shouldAbort?.()) throw new Error(DOWNLOAD_ABORTED);
-    }
-    // Depois do primeiro, com o URL confirmado: um lote de bocados ao mesmo
-    // tempo. Sem renovação dentro do lote (vários pedidos a renovar eram várias
-    // resoluções de uma vez); um bocado que falhe faz o resto seguir um a um a
-    // partir dele, e os que já tinham chegado depois dele voltam a pedir-se.
-    if (!first && !semParalelo && chunkSize === CHUNK_BYTES && total - offset > chunkSize) {
-      const lote: { inicio: number; fim: number }[] = [];
-      for (let o = offset; lote.length < emParalelo && o < total; ) {
-        const fim = Math.min(o + chunkSize, total) - 1;
-        lote.push({ inicio: o, fim });
-        o = fim + 1;
-      }
-      const chegados = await Promise.allSettled(lote.map((b) =>
-        fetchChunkWithRetry(currentUrl, b.inicio, b.fim, undefined, opts.shouldAbort, total, registo, paraFicheiro)));
-      if (opts.shouldAbort?.()) throw new Error(DOWNLOAD_ABORTED);
-      for (let i = 0; i < lote.length; i++) {
-        const r = chegados[i], b = lote[i];
-        if (r.status === 'rejected' || r.value.escritos !== b.fim - b.inicio + 1) { semParalelo = true; break; }
-        if (r.value.bytes && receber) receber(r.value.bytes, b.inicio);
-        offset = b.fim + 1;
+
+  // O FIM DO FICHEIRO JUNTO COM O PRIMEIRO BOCADO (20/12). Só para um destino
+  // em ficheiro: os bytes chegam fora de ordem, e o `receber` quer-nos por ordem.
+  // Sem renovação (o primeiro bocado é que renova) e sem registo (as tentativas
+  // são as do bocado da frente). Falhar aqui não é falhar o download: o fim
+  // vem depois, por ordem, como sempre.
+  const caudaBytes = paraFicheiro ? Math.max(0, Math.floor(extras?.cauda ?? 0)) : 0;
+  let limite = total;
+  let cauda: Promise<boolean> | null = null;
+  let acabou = false;
+  if (caudaBytes > 0 && total > Math.min(CHUNK_BYTES, primeiroBocado) + caudaBytes) {
+    const inicioDaCauda = total - caudaBytes;
+    limite = inicioDaCauda;
+    cauda = fetchChunkWithRetry(
+      url, inicioDaCauda, total - 1, undefined, () => acabou || !!opts.shouldAbort?.(), total, undefined, paraFicheiro,
+    ).then((r) => {
+      if (r.escritos !== caudaBytes || acabou) return false;
+      extras?.aoChegarACauda?.(inicioDaCauda);
+      return true;
+    }, () => false);
+  }
+
+  try {
+    for (;;) {
+      while (offset < limite) {
+        if (opts.shouldAbort?.()) throw new Error(DOWNLOAD_ABORTED);
+        if (!first) await sleep(CHUNK_PACING_MS);
+        if (!first && opts.entreBocados) {
+          await opts.entreBocados(total);
+          if (opts.shouldAbort?.()) throw new Error(DOWNLOAD_ABORTED);
+        }
+        // Depois do primeiro, com o URL confirmado: um lote de bocados ao mesmo
+        // tempo. Sem renovação dentro do lote (vários pedidos a renovar eram várias
+        // resoluções de uma vez); um bocado que falhe faz o resto seguir um a um a
+        // partir dele, e os que já tinham chegado depois dele voltam a pedir-se.
+        if (!first && !semParalelo && chunkSize === CHUNK_BYTES && limite - offset > chunkSize) {
+          const lote: { inicio: number; fim: number }[] = [];
+          for (let o = offset; lote.length < emParalelo && o < limite; ) {
+            const fim = Math.min(o + chunkSize, limite) - 1;
+            lote.push({ inicio: o, fim });
+            o = fim + 1;
+          }
+          // Por ordem, à medida que cada um chega (20/12): quem toca enquanto
+          // descarrega recebe o primeiro do lote sem esperar pelo mais lento. Antes
+          // de seguir um a um, ou de sair, esperam-se TODOS: nenhum fica a escrever
+          // no ficheiro por baixo do que vem a seguir.
+          const chegados = lote.map((b) =>
+            fetchChunkWithRetry(currentUrl, b.inicio, b.fim, undefined, opts.shouldAbort, total, registo, paraFicheiro)
+              .then((v) => ({ ok: true as const, v }), () => ({ ok: false as const, v: null })));
+          const todos = () => Promise.all(chegados);
+          for (let i = 0; i < lote.length; i++) {
+            const r = await chegados[i], b = lote[i];
+            if (opts.shouldAbort?.()) { await todos(); throw new Error(DOWNLOAD_ABORTED); }
+            if (!r.ok || r.v.escritos !== b.fim - b.inicio + 1) { semParalelo = true; break; }
+            if (r.v.bytes && receber) receber(r.v.bytes, b.inicio);
+            offset = b.fim + 1;
+            avancar();
+          }
+          await todos();
+          if (opts.shouldAbort?.()) throw new Error(DOWNLOAD_ABORTED);
+          continue;
+        }
+        const pedido = first ? Math.min(chunkSize, primeiroBocado) : chunkSize;
+        first = false;
+        const end = Math.min(offset + pedido, limite) - 1;
+        let part: Uint8Array | null;
+        let escritos: number;
+        try {
+          const got = await fetchChunkWithRetry(currentUrl, offset, end, opts.renewUrl, opts.shouldAbort, total, registo, paraFicheiro);
+          part = got.bytes;
+          escritos = got.escritos;
+          currentUrl = got.url; // se foi renovado, os chunks seguintes usam o novo
+        } catch (e) {
+          // Um 403 nem sempre quer dizer URL morto: sem PO Token o CDN também
+          // rejeita pedidos GRANDES de propósito. Já renovámos o URL sem
+          // sucesso, por isso a hipótese seguinte é o tamanho — encolher e
+          // repetir o MESMO offset, até ao mínimo, antes de desistir.
+          // SÓ quando o servidor RECUSOU (há código HTTP no erro). Encolhia com
+          // qualquer erro, e numa rede que não respondia eram 4 tentativas vezes
+          // 3 tamanhos -- ~113 s nos 0:00 (27/9, revisão do Codex).
+          const recusado = typeof (e as any)?.http === 'number' && (e as any).http >= 400;
+          if (e instanceof Error && e.message !== DOWNLOAD_ABORTED && recusado && chunkSize > MIN_CHUNK_BYTES) {
+            chunkSize = Math.max(MIN_CHUNK_BYTES, Math.floor(chunkSize / 4));
+            continue;
+          }
+          throw e;
+        }
+        const expected = end - offset + 1;
+        if (escritos !== expected) {
+          throw new Error(`Chunk incompleto (${escritos}/${expected} bytes) @${offset}`);
+        }
+        if (part && receber) receber(part, offset);
+        offset = end + 1;
         avancar();
       }
-      continue;
-    }
-    const pedido = first ? Math.min(chunkSize, primeiroBocado) : chunkSize;
-    first = false;
-    const end = Math.min(offset + pedido, total) - 1;
-    let part: Uint8Array | null;
-    let escritos: number;
-    try {
-      const got = await fetchChunkWithRetry(currentUrl, offset, end, opts.renewUrl, opts.shouldAbort, total, registo, paraFicheiro);
-      part = got.bytes;
-      escritos = got.escritos;
-      currentUrl = got.url; // se foi renovado, os chunks seguintes usam o novo
-    } catch (e) {
-      // Um 403 nem sempre quer dizer URL morto: sem PO Token o CDN também
-      // rejeita pedidos GRANDES de propósito. Já renovámos o URL sem
-      // sucesso, por isso a hipótese seguinte é o tamanho — encolher e
-      // repetir o MESMO offset, até ao mínimo, antes de desistir.
-      // SÓ quando o servidor RECUSOU (há código HTTP no erro). Encolhia com
-      // qualquer erro, e numa rede que não respondia eram 4 tentativas vezes
-      // 3 tamanhos -- ~113 s nos 0:00 (27/9, revisão do Codex).
-      const recusado = typeof (e as any)?.http === 'number' && (e as any).http >= 400;
-      if (e instanceof Error && e.message !== DOWNLOAD_ABORTED && recusado && chunkSize > MIN_CHUNK_BYTES) {
-        chunkSize = Math.max(MIN_CHUNK_BYTES, Math.floor(chunkSize / 4));
-        continue;
+      if (limite >= total) break;
+      // A frente chegou ao fim que se pediu logo: se ele chegou bem, está tudo.
+      const caudaChegou = cauda ? await cauda : false;
+      if (opts.shouldAbort?.()) throw new Error(DOWNLOAD_ABORTED);
+      limite = total;
+      if (caudaChegou) {
+        offset = total;
+        avancar();
+        break;
       }
-      throw e;
     }
-    const expected = end - offset + 1;
-    if (escritos !== expected) {
-      throw new Error(`Chunk incompleto (${escritos}/${expected} bytes) @${offset}`);
-    }
-    if (part && receber) receber(part, offset);
-    offset = end + 1;
-    avancar();
+  } finally {
+    // O fim pedido à parte não fica a escrever depois de isto acabar (um erro
+    // a meio, um cancelamento): cancela-se já, sem esperar pelo segundo.
+    acabou = true;
+    if (cauda) verificarCancelamentos();
   }
 }
+
+/**
+ * O que o stream pelo download nativo pede a mais ao `pedirBocados` (20/12).
+ * Os bocados vão direto para o ficheiro, por isso os bytes nunca passam por
+ * aqui: diz-se só onde já há bytes.
+ */
+type ExtrasDosBocados = {
+  /** Pede também os últimos `cauda` bytes, junto com o primeiro bocado. */
+  cauda?: number;
+  /** Já há `seguidos` bytes no ficheiro, sem buracos, a contar do 0 (chamado por ordem). */
+  aoAvancar?: (seguidos: number) => void;
+  /** O fim pedido à parte chegou: de `inicio` até ao fim do ficheiro. */
+  aoChegarACauda?: (inicio: number) => void;
+};
 
 async function descarregarAgora(
   videoId: string,
@@ -1227,6 +1314,12 @@ export type LigacaoAoMotor = {
   abrir(sessao: string, caminho: string, total: number): string;
   /** Já há `disponiveis` bytes no disco, a contar do início. */
   cresceu(sessao: string, disponiveis: number): void;
+  /**
+   * Um pedaço [inicio, fim) já está no disco, com um buraco antes dele (o fim do
+   * ficheiro, 20/12). Opcional: um binário anterior à 9.0.1 não o tem, e aí o
+   * fim chega por ordem, como antes.
+   */
+  chegou?(sessao: string, inicio: number, fim: number): void;
   /** O ficheiro está todo no disco. */
   concluir(sessao: string): void;
   /** Esquece a sessão; os pedidos do motor por responder falham. */
@@ -1389,7 +1482,8 @@ async function transmitirAgora(
   let escrita: any = null;
   try {
     parcial.create();
-    escrita = parcial.open('w');
+    const nativo = descarregadorNativo;
+    escrita = parcial.open(nativo ? 'rw' : 'w');
     let uriDoMotor: string | null = null;
     try {
       uriDoMotor = ligacao.abrir(sessao, parcial.uri, total);
@@ -1398,6 +1492,126 @@ async function transmitirAgora(
     }
 
     const remendo = criarMp4AoVivo(durationSeconds);
+    if (nativo) {
+      // PELO DOWNLOAD NATIVO (20/12, 9.0.1). O mesmo da música que se descarrega
+      // sem tocar (`descarregarParaFicheiro`): vários bocados de cada vez, direto
+      // do URLSession para o `.part`. O stream ia um bocado de cada vez pelo
+      // `fetch` do JS, a metade da velocidade (0,4 a 0,8 MB/s contra 1,2 a 1,8
+      // nos mesmos dias), e era mais lento a dar som do que esperar pelo
+      // ficheiro. A correção da duração continua a ser a do `mp4AoVivo`: os
+      // bytes que já estão seguidos no disco passam por ela por ordem, e o que
+      // ela solta volta ao mesmo sítio antes de o motor o poder ler.
+      const h = escrita;
+      registo.stream = { nativo: true, cauda: 'nao' };
+      let lidos = 0;
+      let libertados = 0;
+      /** O fim servido cru ao motor, à espera de que o início chegue a ele. */
+      let caudaPorDar: number | null = null;
+      let caudaDada: number | null = null;
+      /**
+       * O corpo é de fragmentos: a primeira box de topo depois da cabeça é um
+       * `moof` (`null` enquanto não se sabe). Num m4a do YouTube é sempre; num mp4
+       * de outro feitio (um `mdat` logo a seguir, e o `moov` no fim) o fim do
+       * ficheiro é a cabeça, e cru estaria errado.
+       */
+      let deFragmentos: boolean | null = null;
+      const verSeEDeFragmentos = () => {
+        if (deFragmentos !== null) return;
+        let pos = 0;
+        for (let boxes = 0; boxes < 64 && pos + 16 <= lidos; boxes++) {
+          h.offset = pos;
+          const c: Uint8Array = h.readBytes(16);
+          if (c.length < 16) return;
+          let tamanho = ((c[0] << 24) | (c[1] << 16) | (c[2] << 8) | c[3]) >>> 0;
+          const tipo = String.fromCharCode(c[4], c[5], c[6], c[7]);
+          if (tamanho === 1) {
+            // Tamanho de 64 bits: só se sabe medir com a metade de cima a zero.
+            const alto = ((c[8] << 24) | (c[9] << 16) | (c[10] << 8) | c[11]) >>> 0;
+            tamanho = alto !== 0 ? -1 : ((c[12] << 24) | (c[13] << 16) | (c[14] << 8) | c[15]) >>> 0;
+          }
+          if (tipo === 'moof' || tipo === 'mdat') { deFragmentos = tipo === 'moof'; return; }
+          if (tamanho < 8) { deFragmentos = false; return; }
+          pos += tamanho;
+        }
+      };
+      const darAoMotor = () => {
+        if (!uriDoMotor) return;
+        try { ligacao.cresceu(sessao, libertados); } catch { /* o motor espera pelo fim */ }
+        // O fim só vai depois de a cabeça estar corrigida (o `mp4AoVivo` soltou-a)
+        // e de se saber que o corpo é de fragmentos (`verSeEDeFragmentos`).
+        if (caudaPorDar !== null && libertados > 0) verSeEDeFragmentos();
+        if (caudaPorDar !== null && libertados > 0 && deFragmentos === true && libertados < caudaPorDar && ligacao.chegou) {
+          try {
+            ligacao.chegou(sessao, caudaPorDar, total);
+            caudaDada = caudaPorDar;
+            if (registo.stream) registo.stream.cauda = 'servida';
+          } catch { /* sem a função: o fim chega por ordem */ }
+          caudaPorDar = null;
+        } else if (caudaPorDar !== null && libertados >= caudaPorDar) {
+          // O início já lá chegou: o fim vai por ordem.
+          caudaPorDar = null;
+        }
+        if (libertados > 0) aoArrancar(uriDoMotor);
+      };
+      const devolver = (saida: Uint8Array) => {
+        if (!saida.length) return;
+        const pos = libertados;
+        // O que o motor já leu cru e a correção mudou: fica dito no evento.
+        if (caudaDada !== null && pos + saida.length > caudaDada && registo.stream?.cauda === 'servida') {
+          const de = Math.max(pos, caudaDada);
+          h.offset = de;
+          const antes: Uint8Array = h.readBytes(pos + saida.length - de);
+          for (let i = 0; i < antes.length; i++) {
+            if (antes[i] !== saida[de - pos + i]) { registo.stream.cauda = 'mudou'; break; }
+          }
+        }
+        h.offset = pos;
+        h.writeBytes(saida);
+        libertados += saida.length;
+        darAoMotor();
+      };
+      const seguir = (ate: number) => {
+        while (lidos < ate) {
+          const n = Math.min(ate - lidos, CHUNK_BYTES);
+          h.offset = lidos;
+          const bytes: Uint8Array = h.readBytes(n);
+          if (bytes.length !== n) throw new Error(AUDIO_INCOMPLETO);
+          lidos += n;
+          devolver(remendo.receber(bytes));
+        }
+      };
+      await pedirBocados(
+        url, total, opts, registo, null, PRIMEIRO_BOCADO_A_TOCAR, parcial.uri, bocadosEmParalelo(opts.prioridade),
+        {
+          cauda: uriDoMotor && ligacao.chegou ? CAUDA_A_TOCAR : 0,
+          aoAvancar: seguir,
+          aoChegarACauda: (inicio) => {
+            caudaPorDar = inicio;
+            darAoMotor();
+          },
+        },
+      );
+      seguir(total);
+      const { resto, exato } = remendo.acabar();
+      devolver(resto);
+      h.close();
+      escrita = null;
+      if (libertados !== total || parcial.size !== total) throw new Error(AUDIO_INCOMPLETO);
+      if (uriDoMotor) {
+        try { ligacao.concluir(sessao); } catch { /* idem */ }
+      }
+      if (opts.shouldAbort?.()) throw new Error(DOWNLOAD_ABORTED);
+      if (!exato) return null;
+      if (dest.exists) return dest.uri;
+      parcial.moveSync(dest);
+      publicado = true;
+      cachedIdsIndex?.add(videoId); changed();
+      return dest.uri;
+    }
+
+    // Sem o módulo do download (um binário antigo): pelo JS, um bocado de cada
+    // vez e por ordem, como até à 9.0.0.
+    registo.stream = { nativo: false, cauda: 'nao' };
     let escritos = 0;
     const escrever = (dados: Uint8Array) => {
       if (!dados.length) return;

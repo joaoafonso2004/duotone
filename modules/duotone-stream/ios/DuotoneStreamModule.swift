@@ -5,11 +5,10 @@ import Foundation
 /**
  * Tocar enquanto descarrega.
  *
- * O download continua no JS (`transmitirAudio`, em src/lib/youtubeCache.ts):
+ * O download e decidido no JS (`transmitirAudio`, em src/lib/youtubeCache.ts):
  * e la que vivem as renovacoes depois de um 403, o encolher dos bocados, a fila
- * e o cancelamento, todos testados. A diferenca e que os bocados vao para um
- * `.part` a medida que chegam, e este modulo serve esse ficheiro ao AVPlayer
- * enquanto ele cresce.
+ * e o cancelamento, todos testados. Os bocados vao para um `.part` a medida que
+ * chegam, e este modulo serve esse ficheiro ao AVPlayer enquanto ele cresce.
  *
  * A entrada no expo-video e publica: o `VideoAssetTransportRegistry` deixa um
  * modulo de fora dar o `AVAssetResourceLoaderDelegate` de um esquema proprio
@@ -18,7 +17,12 @@ import Foundation
  * item) continuam a ser os de sempre.
  *
  * A correcao da duracao (mp4Fixer) ja vem feita do JS: o que chega ao disco e
- * exatamente o que o AVPlayer le.
+ * exatamente o que o AVPlayer le. A excecao e o fim do ficheiro (`chegou`,
+ * 20/12), servido cru antes de o JS la chegar: num m4a do YouTube o fim e o
+ * meio de um `mdat`, que o fixer nunca muda.
+ *
+ * Desde a 9.0.1 os bocados vem do download nativo (`duotone-download`), varios
+ * de cada vez, e o JS so diz a esta sessao o que ja esta no disco.
  */
 public class DuotoneStreamModule: Module {
   public func definition() -> ModuleDefinition {
@@ -40,6 +44,12 @@ public class DuotoneStreamModule: Module {
     Function("cresceu") { (sessao: String, disponiveis: Int) in
       guard let aberta = DuotoneStreamSessoes.shared.obter(sessao) else { return }
       aberta.cresceu(Int64(disponiveis))
+    }
+
+    /** Um pedaco [inicio, fim) ja esta no disco, antes de o resto ate ele chegar (o fim do ficheiro, 20/12). */
+    Function("chegou") { (sessao: String, inicio: Int, fim: Int) in
+      guard let aberta = DuotoneStreamSessoes.shared.obter(sessao) else { return }
+      aberta.chegou(Int64(inicio), Int64(fim))
     }
 
     Function("concluir") { (sessao: String) in

@@ -12,6 +12,8 @@ import type { LigacaoAoMotor } from '../../src/lib/youtubeCache';
 const nativo = requireOptionalNativeModule<{
   abrir(sessao: string, caminho: string, total: number): string;
   cresceu(sessao: string, disponiveis: number): void;
+  /** Só a partir da 9.0.1: um binário anterior não o tem (`chegou` fica de fora). */
+  chegou?(sessao: string, inicio: number, fim: number): void;
   concluir(sessao: string): void;
   fechar(sessao: string): void;
   diagnostico(sessao: string): string;
@@ -21,6 +23,10 @@ export const ligacaoAoMotor: LigacaoAoMotor | null = nativo
   ? {
       abrir: (sessao, caminho, total) => nativo.abrir(sessao, caminho, total),
       cresceu: (sessao, disponiveis) => nativo.cresceu(sessao, disponiveis),
+      // Sem a função no binário, o fim chega pela ordem, como antes.
+      chegou: typeof nativo.chegou === 'function'
+        ? (sessao, inicio, fim) => nativo.chegou!(sessao, inicio, fim)
+        : undefined,
       concluir: (sessao) => nativo.concluir(sessao),
       fechar: (sessao) => nativo.fechar(sessao),
     }

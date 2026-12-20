@@ -19,7 +19,7 @@ import {
   decorridoDaPassagem, deveComecarCrossfade, podeCrossfade, seguemNoMesmoDisco, volumesDoCrossfade,
   intervaloDaPosicao,
 } from '../lib/crossfade';
-import { acaoDoWatchdog, DESISTIR_MS, duracaoParaDetetarOFim, fimPorFaltaDeDados } from '../lib/fimDeFaixa';
+import { acaoDoWatchdog, DESISTIR_MS, duracaoParaDetetarOFim, fimFalsoNoStream, fimPorFaltaDeDados, paradoSemDados } from '../lib/fimDeFaixa';
 import { definirCapaDoEcraBloqueado, temCapaNativa } from '../../modules/duotone-remote-commands';
 import { getLastBotGuardError } from '../lib/botguardBridge';
 import { getAudioQuality } from '../lib/prefs';
@@ -811,6 +811,17 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     transmissaoRef.current = null;
     t?.fechar();
   };
+  /**
+   * A faixa que toca agora vem do stream, e ainda não passou para o ficheiro
+   * (20/12): `inteiro` quando o download já acabou, `socorrida` quando a troca
+   * para o ficheiro já está a caminho. `null` fora disso. É o que as guardas do
+   * fim, da pausa e da passagem perguntam (ver `fimFalsoNoStream`).
+   */
+  const streamAtual = (): { inteiro: boolean; socorrida: boolean } | null => {
+    const t = transmissaoRef.current;
+    if (!t || t.run !== runIdRef.current) return null;
+    return { inteiro: t.inteiroEm != null, socorrida: t.socorrida };
+  };
 
   /** Quando se pediu a faixa e de onde veio o som: o evento `primeira_nota`. */
   const primeiraNotaRef = useRef<{ run: number; pedidaEm: number; origem: OrigemDoSom | null } | null>(null);
@@ -1015,6 +1026,16 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // mesma música ao mesmo tempo, não sobre a costura entre elas -- que aliás
     // nunca ficaria igual nos dois telemóveis.
     if (useOuvirJuntos.getState().sessao) return;
+
+    // A TOCAR ENQUANTO DESCARREGA (20/12): nenhuma passagem (AutoMix ou
+    // crossfade) começa com o download desta por acabar. A que sai tem de ter o
+    // fim no disco: a análise do ritmo lê o ficheiro dela, e uma falta de bytes a
+    // meio da curva -- com a velocidade acertada e a espera do buffer desligada --
+    // era a passagem a encravar com as duas a tocar. Isto corre a cada
+    // `timeUpdate`, por isso volta a tentar-se sozinho, e o download acaba em
+    // segundos.
+    const emStream = streamAtual();
+    if (emStream && !emStream.inteiro) return;
 
     const duracao = duracaoDeConfianca();
     if (st.automix && temAutomixNativo && !(duracao != null && Number.isFinite(duracao) && duracao > 0)) {
@@ -2093,6 +2114,20 @@ export function YouTubePlayerView({ track }: { track: Track }) {
               estaTransmissao.inteiroEm = Date.now();
               descarregarRef.current.ativo = false;
               setDownloadProgress(null);
+              // O motor que parou por falta de bytes (20/12) volta já: agora há
+              // tudo. Sem passagem nenhuma a meio (o `prepararSeguinte` espera
+              // por este fim), o motor ativo é o desta faixa.
+              if (wantsPlayRef.current && usePlayer.getState().isPlaying && nativeTrackIdRef.current === track.sourceId) {
+                try {
+                  const m = motorActivo();
+                  if (!m.playing) {
+                    registarNoStream(`${track.sourceId}: download done with the engine stopped, playing again | ${fotoDaVelocidade(m)}`);
+                    m.play();
+                  }
+                } catch {
+                  // motor largado: o watchdog continua por trás
+                }
+              }
               // Com o ficheiro inteiro no disco, o watchdog volta a poder
               // trocar para ele se o stream não andar -- e o relógio dele
               // recomeça: o motor precisa de um instante para ler o fim.
@@ -2293,7 +2328,12 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   // longas no 4G) pelo download do ficheiro inteiro aos pedaços — que provei
   // descarregar sem estancar. Retoma na posição atual (não recomeça). Devolve
   // `true` se assumiu o caso (arrancou o download ou desistiu p/ embed).
-  const runDownloadFallback = async (): Promise<boolean> => {
+  /**
+   * `retomarEm`: onde a música ia (20/12). Depois de um fim falso no stream o
+   * `currentTime` do motor pode já estar no fim que ele julgou ver; retomar dali
+   * era tocar o fim e saltar. Quem sabe a posição que se ouviu passa-a.
+   */
+  const runDownloadFallback = async (retomarEm?: number): Promise<boolean> => {
     // O motor recusou um Opus (erro do AVPlayer ou o watchdog a ver a posição
     // presa): recua-se para o AAC ANTES de tudo o resto -- descarregar outra
     // vez devolvia o mesmo ficheiro, e sem stream em memória (tocou da cache)
@@ -2312,7 +2352,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     if (transmissao) transmissao.socorrida = true;
     downloadTriedRef.current = true;
     const myRun = runIdRef.current;
-    const resumeAt = motorActivo().currentTime;
+    let resumeAt = 0;
+    try { resumeAt = retomarEm ?? motorActivo().currentTime; } catch { resumeAt = retomarEm ?? 0; }
     // Se não foi a rede a falhar, foi o motor que não aguentou o stream -- e
     // isso conta para o desligar.
     if (transmissao) {
@@ -2513,18 +2554,38 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       let posicaoS = 0;
       let duracao: number | null = null;
       let estadoNativo = '';
+      let carregadoAteS = -1;
       try {
         aTocar = !!motor.playing;
         posicaoS = motor.currentTime || 0;
         duracao = motor.duration || null;
         estadoNativo = estadoDaVelocidadeNativa(motor);
+        carregadoAteS = motor.bufferedPosition;
       } catch { return; }
       if (aTocar !== aTocarAgora) return;
       const motorAtivoEDestaFaixa = motorActivo() === motor && nativeTrackIdRef.current === faixa;
       const st = usePlayer.getState();
+      // Parou por falta de bytes, a tocar enquanto descarrega (20/12,
+      // `paradoSemDados`): não foi ninguém de fora. Volta a tocar, com a espera do
+      // buffer (o módulo de áudio religa-a quando o motor pára), e o som regressa
+      // sozinho quando os bytes chegarem -- o download continua por baixo.
+      const emStream = motorAtivoEDestaFaixa ? streamAtual() : null;
+      const semDadosAFrente = !!emStream && paradoSemDados({
+        aTransmitir: true, inteiro: emStream.inteiro, posicaoSegundos: posicaoS,
+        carregadoAteSegundos: carregadoAteS, duracaoSegundos: duracaoDaFaixa ?? duracao ?? 0,
+      });
+      if (!aTocarAgora && semDadosAFrente && wantsPlayRef.current && st.isPlaying) {
+        registarNoStream(
+          `${faixa}: the engine stopped at ${posicaoS.toFixed(1)}s with nothing loaded ahead (to ${carregadoAteS.toFixed(1)}s):`
+          + ` not a pause, playing again | ${fotoDaVelocidade(motor)}`,
+        );
+        try { motor.play(); } catch { /* motor largado */ }
+        return;
+      }
       if (!aTocarAgora && pausaDeFora({
         queriaTocar: wantsPlayRef.current && st.isPlaying, motorAtivoEDestaFaixa, aTocar, estadoNativo,
         posicaoS, inicioS, duracaoS: duracaoDaFaixa ?? duracao, msDesdeOUltimoAvanco, entregaAMeio: !!entregaRef.current,
+        semDadosAFrente,
       })) {
         registarNaVelocidade(`paused outside the app (lock screen, Control Center, headphones) -> pause | ${fotoDaVelocidade(motor)}`);
         marcarPausaDeFora();
@@ -2630,6 +2691,16 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           const dados: Record<string, string | number | boolean> = { ...medida };
           if (medida.origem === 'stream' && tr && tr.run === runIdRef.current) {
             dados.depois_do_ficheiro = tr.inteiroEm != null && tr.inteiroEm <= soou;
+            // O que o AVPlayer fez antes de tocar (20/12, a sessão nativa):
+            // `alem` conta os pedidos para lá do que estava seguido no arranque
+            // (a espreitadela ao fim), `motor_ms` quando lhe saiu o primeiro byte.
+            try {
+              const d = JSON.parse(diagnosticoDoStream(tr.sessao) || '{}');
+              if (typeof d.alemAntesDoSom === 'number') dados.alem = d.alemAntesDoSom;
+              if (typeof d.primeiroServidoMs === 'number') dados.motor_ms = d.primeiroServidoMs;
+            } catch {
+              // sem módulo, ou a sessão já fechou
+            }
           }
           registarEvento('primeira_nota', dados);
           // O mesmo número, com as fases, no relatório do aparelho (27/9).
@@ -2772,6 +2843,26 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         terminarPassagem();
         return;
       }
+      // UM FIM QUE NÃO É FIM (20/12, `fimFalsoNoStream`): a tocar enquanto
+      // descarregava, o motor chegou ao fim do que tinha e não ao da música. Era
+      // a música que saltava sozinha para a seguinte, a meio. Passa para o
+      // ficheiro no mesmo ponto, e é ele que acaba.
+      const emStream = streamAtual();
+      if (emStream) {
+        // A troca para o ficheiro já vai a caminho: é ela que decide.
+        if (emStream.socorrida) return;
+        const ouvido = lastProgressRef.current.time;
+        const duracao = duracaoParaDetetarOFim(track.durationSeconds || streamRef.current?.durationSeconds, player.duration);
+        if (fimFalsoNoStream({ aTransmitir: true, inteiro: emStream.inteiro, posicaoSegundos: ouvido, duracaoSegundos: duracao })) {
+          registarNaFila(
+            `${track.sourceId}: engine reported the end at ${ouvido.toFixed(1)}s of ${duracao || '?'}s while streaming`
+            + ` (${emStream.inteiro ? 'download done' : 'still downloading'}): not the end, switching to the file at the same point`,
+          );
+          registarEvento('trocou_para_ficheiro', { motivo: 'fim_falso', inteiro: emStream.inteiro });
+          void fallbackRef.current(ouvido);
+          return;
+        }
+      }
       registarNaFila(
         `${track.sourceId}: engine reported the end at ${lastProgressRef.current.time.toFixed(1)}s`
         + ` of ${track.durationSeconds ?? streamRef.current?.durationSeconds ?? '?'}s`,
@@ -2822,6 +2913,18 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         ),
       })
     ) {
+      // A tocar enquanto descarrega (20/12): perto do fim e à espera de bytes é o
+      // download que ainda lá não chegou, e não um contentor que declara mais do
+      // que tem. Passa para o ficheiro no mesmo ponto; se ESSE encravar ali, é
+      // então que se avança.
+      const emStream = streamAtual();
+      if (emStream && !emStream.inteiro) {
+        if (!emStream.socorrida) {
+          registarEvento('trocou_para_ficheiro', { motivo: 'fim_sem_dados' });
+          void fallbackRef.current(lastProgressRef.current.time);
+        }
+        return;
+      }
       // Um fim que o AVPlayer não anunciou. Vale a pena saber quantos são.
       registarEvento('fim_encravado');
       avancarPorFimSilencioso();
