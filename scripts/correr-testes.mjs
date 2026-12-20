@@ -309,6 +309,8 @@ const TESTES = [
   `${RESOLVER} scripts/test-menu-da-mensagem.ts`,
   `${TS} scripts/test-arrastar.ts`,
   `${TS} scripts/test-letra-minima.ts`,
+  `${TS} scripts/test-letra-sem-corte.ts`,
+  `${TS} scripts/test-pesquisas-recentes.ts`,
   `${TS} scripts/test-escalas.ts`,
   `${TS} scripts/test-estados-dos-controlos.ts`,
   `${TS} scripts/test-rotulo-da-atualizacao.ts`,

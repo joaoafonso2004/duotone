@@ -755,6 +755,10 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             </Pressable>
           </View>
 
+          {/* A barra de ações (20/12, auditoria de design): os ícones todos a 20 e os
+              rótulos numa só cor. Eram 22, 20, 19, 18 e 16, com o Add tracks e o
+              Save na cor da playlist e o resto a cinzento: o Edit subia 3 pt e a
+              barra tinha uma hierarquia que ninguém escolheu. */}
           <View style={styles.playlistToolbar}>
             {podeMexerAVista&&<Pressable
               style={styles.toolbarItem}
@@ -764,8 +768,8 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
                 setAddTracksOpen(true);
               }}
             >
-              <Ionicons name="add" size={22} color={theme.color} />
-              <Text style={[styles.toolbarLabel, { color: theme.color }]}>Add tracks</Text>
+              <Ionicons name="add" size={TAMANHO_DA_BARRA} color={colors.text} />
+              <Text style={styles.toolbarLabel}>Add tracks</Text>
             </Pressable>}
 
             {estadoGuardar!=='escondido'&&!offline&&<Pressable
@@ -778,8 +782,8 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
                 void guardar();
               }}
             >
-              <Ionicons name={estadoGuardar==='abrir-copia'?'checkmark-circle':'add-circle-outline'} size={20} color={theme.color} />
-              <Text style={[styles.toolbarLabel, { color: theme.color }]}>
+              <Ionicons name={estadoGuardar==='abrir-copia'?'checkmark-circle':'add-circle-outline'} size={TAMANHO_DA_BARRA} color={colors.text} />
+              <Text style={styles.toolbarLabel}>
                 {estadoGuardar==='abrir-copia'?'Open copy':aGuardar?'Saving…':'Save'}
               </Text>
             </Pressable>}
@@ -796,7 +800,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
                 setShareFriendOpen(true);
               }}
             >
-              <Ionicons name="share-social-outline" size={19} color={colors.text} />
+              <Ionicons name="share-social-outline" size={TAMANHO_DA_BARRA} color={colors.text} />
               <Text style={styles.toolbarLabel}>Share</Text>
             </Pressable>}
 
@@ -807,7 +811,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
                 setSortOpen(true);
               }}
             >
-              <Ionicons name="swap-vertical" size={18} color={colors.text} />
+              <Ionicons name="swap-vertical" size={TAMANHO_DA_BARRA} color={colors.text} />
               <Text style={styles.toolbarLabel}>Sort</Text>
             </Pressable>
 
@@ -817,7 +821,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
               disabled={previa}
               onPress={abrirEdicao}
             >
-              <Ionicons name="pencil" size={16} color={colors.text} />
+              <Ionicons name="pencil" size={TAMANHO_DA_BARRA} color={colors.text} />
               <Text style={styles.toolbarLabel}>Edit</Text>
             </Pressable>}
           </View>
@@ -1348,6 +1352,9 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
     </Screen>
   );
 }
+
+/** Os ícones da barra de ações, todos do mesmo tamanho (20/12). */
+const TAMANHO_DA_BARRA = 20;
 
 const styles = StyleSheet.create({
   semRede: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: -spacing.sm, marginBottom: spacing.md },

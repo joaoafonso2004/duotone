@@ -432,9 +432,14 @@ export function SearchScreen() {
   // O filtro por versão (26/9), o mesmo do PC (lib/filtroDeVersao.ts).
   const [versao, setVersao] = useState<FiltroDeVersao>('todas');
   useEffect(() => { setVersao('todas'); }, [query]);
-  const { results, naBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora } = useMusicSearch(query, (q) => {
-    void addSearchHistoryEntry(q).then(setHistory).catch(() => {});
-  });
+  // As recentes guardam o que se CONFIRMOU (20/12, auditoria): o Enter ou um
+  // resultado tocado. Antes guardava-se cada pausa ao escrever ("sacrifi",
+  // "sacrificio n"...), e cada uma era um upsert na search_history.
+  const { results, naBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora } = useMusicSearch(query, () => {});
+  const gravarPesquisa = useCallback(() => {
+    const q = query.trim();
+    if (q.length >= 2) void addSearchHistoryEntry(q).then(setHistory).catch(() => {});
+  }, [query]);
   // O que é teu aparece sem esperar pela rede, e uma falha tem "Try again"
   // (20/10, lib/estadoDaPesquisa.ts): o esqueleto e o erro vinham antes da
   // lista e escondiam as músicas da biblioteca.
@@ -469,8 +474,8 @@ export function SearchScreen() {
     if (!ok) avisarErro("Couldn't load the mix.", 'Check your connection and try again.');
   };
   const cartaoDoDestaque = destaque ? (
-    <ArtistaEmDestaque artista={destaque} aoAbrir={() => abrirArtista(destaque)}
-      aoTocarMix={() => void tocarMixDoDestaque(destaque)} aAbrirMix={aAbrirMix} />
+    <ArtistaEmDestaque artista={destaque} aoAbrir={() => { gravarPesquisa(); abrirArtista(destaque); }}
+      aoTocarMix={() => { gravarPesquisa(); void tocarMixDoDestaque(destaque); }} aAbrirMix={aAbrirMix} />
   ) : null;
   // E o podcast em destaque (14/12), por baixo do artista: só para quem já usa podcasts.
   const podcast = usePodcastEmDestaque(query, tipoAtivo === 'musicas');
@@ -1054,7 +1059,7 @@ export function SearchScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 returnKeyType="search"
-                onSubmitEditing={() => { pesquisarAgora(); Keyboard.dismiss(); }}
+                onSubmitEditing={() => { pesquisarAgora(); gravarPesquisa(); Keyboard.dismiss(); }}
               />
             </View>
             {isFocused || query.length > 0 ? (
@@ -1311,6 +1316,7 @@ export function SearchScreen() {
                     acompanharATocar
                     onPress={() => {
                       Keyboard.dismiss();
+                      gravarPesquisa();
                       tocarMusica(t, naBiblioteca, true, undefined, origemDaPesquisa);
                     }}
                     onAction={() => { setActionTrack(t); setActionOrigem(origemDaPesquisa); }}
@@ -1320,7 +1326,7 @@ export function SearchScreen() {
                 {/* "From the lyrics" (9/12): as canções cuja letra tem o que se escreveu. */}
                 <View style={naBiblioteca.length > 0 && pelaLetra.length > 0 ? { marginTop: spacing.lg } : null}>
                   <PelaLetra itens={pelaLetra}
-                    aoTocar={(t) => { Keyboard.dismiss(); tocarMusica(t, undefined, true, undefined, origemDaPesquisa); }}
+                    aoTocar={(t) => { Keyboard.dismiss(); gravarPesquisa(); tocarMusica(t, undefined, true, undefined, origemDaPesquisa); }}
                     aoMenu={(t) => { setActionTrack(t); setActionOrigem(origemDaPesquisa); }} />
                 </View>
                 {(naBiblioteca.length > 0 || pelaLetra.length > 0) && results.length > 0 && (
@@ -1351,6 +1357,7 @@ export function SearchScreen() {
                 acompanharATocar
                 onPress={() => {
                   Keyboard.dismiss();
+                  gravarPesquisa();
                   // Só a faixa escolhida, nunca os resultados: ver o mesmo
                   // sítio no BibliotecaPages.web.tsx. O rádio continua daqui.
                   tocarMusica(item, undefined, true, undefined, origemDaPesquisa);

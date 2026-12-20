@@ -191,7 +191,7 @@ export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,
       <View style={[s.row,{gap:8,marginTop:12,maxWidth:'100%'}]}
         onLayout={aoMedirNome?(e=>aoMedirNome(alturaDaCaixa-sobreposicao+AVATAR+ANEL*2+12+e.nativeEvent.layout.height)):undefined}>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header"
-          style={{fontSize:42,lineHeight:46,fontWeight:'800',letterSpacing:-1.2,color:colors.text,flexShrink:1}}>{profile.profile.name}</Text>
+          style={{fontSize:42,lineHeight:51,fontWeight:'800',letterSpacing:-1.2,color:colors.text,flexShrink:1}}>{profile.profile.name}</Text>
       </View>
       <Text style={[s.muted,{fontSize:14,lineHeight:19,marginTop:2}]}>@{profile.profile.username}</Text>
       {!!status&&<Text style={[s.muted,{color:status.startsWith('●')?colors.online:colors.textSecondary,fontWeight:'600',marginTop:4}]}>{status}</Text>}

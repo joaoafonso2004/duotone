@@ -1134,7 +1134,7 @@ const styles = StyleSheet.create({
   sombraDoCoracao: { textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 14, textShadowOffset: { width: 0, height: 4 } },
   corpo: { flex: 1, marginTop: 22, minHeight: 0 },
   corpoSemLetra: { justifyContent: 'center', marginTop: 0 },
-  titulo: { fontSize: 26, lineHeight: 31, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
+  titulo: { fontSize: 26, lineHeight: 32, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
   convidado: { color: 'rgba(255,255,255,0.55)', fontWeight: '700' },
   /** O lugar do nome enquanto o disco de um álbum se lê: a mesma altura, sem nome trocado. */
   tituloALer: { height: 31, justifyContent: 'center' },

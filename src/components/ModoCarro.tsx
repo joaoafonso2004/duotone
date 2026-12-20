@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   },
   texto: { gap: 4, alignItems: 'center' },
   // Grande a sério: isto lê-se de um metro, com o telemóvel num suporte.
-  titulo: { ...type.largeTitle, fontSize: 34, lineHeight: 38, textAlign: 'center' },
+  titulo: { ...type.largeTitle, fontSize: 34, lineHeight: 41, textAlign: 'center' },
   artista: { ...type.title, fontSize: 20, color: colors.textSecondary, textAlign: 'center' },
   barra: { height: 8, borderRadius: 4, backgroundColor: colors.surfaceHigh, overflow: 'hidden' },
   barraCheia: { height: '100%', borderRadius: 4 },

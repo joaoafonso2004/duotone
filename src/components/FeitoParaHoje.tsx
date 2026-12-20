@@ -230,6 +230,6 @@ const styles = StyleSheet.create({
   etiqueta: { position: 'absolute', left: 8, top: 8, paddingHorizontal: 7, paddingVertical: 3, borderRadius: radii.sm, backgroundColor: 'rgba(110,155,224,0.95)' },
   etiquetaTexto: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4, color: '#06101F' },
   brilho: { position: 'absolute', right: 12, top: 10 },
-  descobrirNome: { position: 'absolute', left: 12, bottom: 30, fontSize: 24, lineHeight: 25, fontWeight: '800', letterSpacing: -0.5, color: '#FFFFFF' },
+  descobrirNome: { position: 'absolute', left: 12, bottom: 30, fontSize: 24, lineHeight: 29, fontWeight: '800', letterSpacing: -0.5, color: '#FFFFFF' },
   descobrirQuantas: { position: 'absolute', left: 12, bottom: 12, fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.8)' },
 });

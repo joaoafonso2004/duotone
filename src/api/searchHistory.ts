@@ -5,6 +5,7 @@ import {
   clearSearchHistory as clearLocal,
   getSearchHistory as getLocal,
 } from '../lib/prefs';
+import { semPedacos } from '../lib/pesquisasRecentes';
 
 /**
  * Pesquisas recentes ligadas à CONTA (Supabase), com fallback LOCAL.
@@ -18,6 +19,8 @@ import {
  */
 
 const MAX = 10;
+/** Lêem-se mais do que as que se mostram: os pedaços de antes de 20/12 saem (`semPedacos`). */
+const LIDAS = 20;
 
 export async function getSearchHistory(): Promise<string[]> {
   try {
@@ -25,9 +28,9 @@ export async function getSearchHistory(): Promise<string[]> {
       .from('search_history')
       .select('query')
       .order('searched_at', { ascending: false })
-      .limit(MAX);
+      .limit(LIDAS);
     if (error) throw error;
-    return (data ?? []).map((r: any) => r.query as string);
+    return semPedacos((data ?? []).map((r: any) => r.query as string)).slice(0, MAX);
   } catch {
     return getLocal();
   }

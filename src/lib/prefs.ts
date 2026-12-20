@@ -4,6 +4,7 @@ import { DURACOES_DO_CROSSFADE, type DuracaoDoCrossfade } from './crossfade';
 import { lerDisposicaoEscolhida, lerFundoDoLeitor, type DisposicaoEscolhida, type FundoDoLeitor } from './leitorDoPc';
 import { arredondar as arredondarRate, daPreferenciaAntiga } from './playbackRate';
 import { escreverLimite, LIMITE_DE_ORIGEM, lerLimite } from './limiteDoAudio';
+import { semPedacos } from './pesquisasRecentes';
 import {
   daPersistencia, ganhosPorOmissao, normalizar as normalizarGanhos,
   type MemoriaDeAjustes,
@@ -395,7 +396,8 @@ export async function getSearchHistory(): Promise<string[]> {
   if (!raw) return [];
   try {
     const arr = JSON.parse(raw);
-    return Array.isArray(arr) ? arr.filter((x) => typeof x === 'string') : [];
+    // Sem os pedaços de antes de 20/12 (lib/pesquisasRecentes.ts).
+    return Array.isArray(arr) ? semPedacos(arr.filter((x) => typeof x === 'string')) : [];
   } catch {
     return [];
   }
