@@ -1,0 +1,136 @@
+name: iPhone na Revyl (dev client)
+
+# A app do iPhone num simulador na nuvem da Revyl, com o JavaScript a vir do Metro
+# deste PC (`revyl dev`): uma mudança de código aparece em segundos, sem compilar
+# (20/12, o João: "algo que seja fácil de verificar o que vamos fazendo"; o
+# ios-simulador.yml, com o Maestro, levava 20 a 60 min por volta).
+#
+# Este workflow só compila o dev client: Debug, para o simulador, arm64 e assinado
+# ad hoc (sem assinatura o Keychain falha com -34018 e a sessão não fica guardada).
+# Só volta a ser preciso quando muda o nativo: a build fica em cache pela impressão
+# nativa (@expo/fingerprint) e pelas nossas pastas nativas.
+#
+# Corre à mão:  gh workflow run ios-simulador-revyl.yml
+# Sai como artefacto (Duotone-simulador.zip). Com o secret REVYL_API_KEY e a
+# variável REVYL_IOS_APP_ID, sobe também para a Revyl. Não mexe nas builds de
+# lançamento (build-ios.yml) nem publica nada.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulador-revyl
+  cancel-in-progress: true
+
+jobs:
+  dev-client:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+
+      # O JavaScript não conta (vem do Metro): só o que vai no binário.
+      - name: Impressão do nativo (a chave da build em cache)
+        id: chave
+        run: |
+          IMPRESSAO=$(npx @expo/fingerprint fingerprint:generate --platform ios | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).hash")
+          NOSSAS=$(git ls-files -s -- targets plugins modules patches | shasum | cut -c1-40)
+          echo "chave=$IMPRESSAO-$NOSSAS" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build em cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: app-dev
+          key: duotone-dev-client-v1-${{ steps.chave.outputs.chave }}
+
+      # O mesmo Xcode das builds de lançamento (o expo-video pede Swift 6.2).
+      - name: Selecionar o Xcode
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Criar .env a partir do secret
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: printf '%s' "$ENV_FILE" > .env
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+
+      - name: Gerar projeto nativo iOS
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: npx expo prebuild --platform ios --no-install --clean
+        env:
+          CI: 1
+
+      # Até três tentativas, como no build-ios.yml (2/12: a ligação do runner caiu a meio).
+      - name: Instalar pods
+        if: steps.cache.outputs.cache-hit != 'true'
+        timeout-minutes: 60
+        run: |
+          cd ios
+          for tentativa in 1 2 3; do
+            if pod install; then exit 0; fi
+            echo "::warning::pod install falhou (tentativa $tentativa de 3)"
+            sleep 30
+          done
+          exit 1
+
+      # Debug: o JavaScript não vai dentro, vem do Metro pelo túnel da Revyl.
+      # Assinado ad hoc (`-`), sem equipa nem perfil: no simulador chega.
+      - name: Compilar o dev client para o simulador
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Duotone.xcworkspace \
+            -scheme Duotone \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            build | tail -n 200
+          mkdir -p app-dev
+          cp -R build/dd/Build/Products/Debug-iphonesimulator/Duotone.app app-dev/
+
+      # A Revyl recusa uma build sem arm64.
+      - name: Confirmar a arquitetura e empacotar
+        run: |
+          ARQ=$(lipo -archs app-dev/Duotone.app/Duotone)
+          echo "Arquiteturas: $ARQ"
+          case " $ARQ " in *" arm64 "*) ;; *) echo "::error::A build não tem arm64"; exit 1;; esac
+          ditto -c -k --keepParent app-dev/Duotone.app Duotone-simulador.zip
+          ls -lh Duotone-simulador.zip
+
+      - name: Guardar o dev client
+        uses: actions/upload-artifact@v4
+        with:
+          name: Duotone-simulador-${{ steps.chave.outputs.short_sha }}
+          path: Duotone-simulador.zip
+          retention-days: 30
+
+      - name: Subir para a Revyl
+        env:
+          REVYL_API_KEY: ${{ secrets.REVYL_API_KEY }}
+          REVYL_IOS_APP_ID: ${{ vars.REVYL_IOS_APP_ID }}
+          SHORT_SHA: ${{ steps.chave.outputs.short_sha }}
+        run: |
+          if [ -z "$REVYL_API_KEY" ] || [ -z "$REVYL_IOS_APP_ID" ]; then
+            echo "::notice::Sem REVYL_API_KEY ou REVYL_IOS_APP_ID: fica só o artefacto."
+            exit 0
+          fi
+          curl -fsSL https://revyl.com/install.sh | sh
+          "$HOME/.revyl/bin/revyl" build upload --file Duotone-simulador.zip \
+            --app "$REVYL_IOS_APP_ID" --platform ios --version "dev-$SHORT_SHA" --yes
