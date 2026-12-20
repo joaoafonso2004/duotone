@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   caixa: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.12)' },
   fila: { gap: 22, paddingHorizontal: spacing.xl, height: ALTURA, alignItems: 'stretch' },
   aba: { justifyContent: 'flex-end', paddingBottom: 10 },
-  texto: { fontSize: 16, fontWeight: '600', color: colors.textSecondary },
+  texto: { fontSize: 15, fontWeight: '600', color: colors.textSecondary },
   textoAberto: { color: colors.text },
   risca: {
     position: 'absolute', left: 0, bottom: 0, width: BASE, height: 2, backgroundColor: colors.text,

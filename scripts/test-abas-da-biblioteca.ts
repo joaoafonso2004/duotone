@@ -54,8 +54,8 @@ caso('a escolhida vem para a vista quando a fila não cabe', () => {
   assert.match(ABAS, /if \(antes < rolado\.current\) rolo\.current\?\.scrollTo\(\{ x: Math\.max\(0, antes\), animated: !reduzido \}\);/);
   assert.match(ABAS, /else if \(depois > rolado\.current\) rolo\.current\?\.scrollTo\(\{ x: depois, animated: !reduzido \}\);/);
 });
-caso('letra de 16', () => {
-  assert.match(ABAS, /texto: \{ fontSize: 16,/);
+caso('letra de 15 (a escala do iPhone de 20/12; era 16)', () => {
+  assert.match(ABAS, /texto: \{ fontSize: 15,/);
 });
 
 console.log('\no PC');

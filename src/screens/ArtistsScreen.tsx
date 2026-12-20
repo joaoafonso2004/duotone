@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 0, left: 0, width: 13, height: 13, borderRadius: 6.5, borderWidth: 2, borderColor: colors.bg,
   },
   coracao: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  name: { ...type.body, fontSize: 16, fontWeight: '600' },
+  name: { ...type.body, fontSize: 15, fontWeight: '600' },
   fallback: { backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
   orderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: spacing.sm, minHeight: 44 },
 });

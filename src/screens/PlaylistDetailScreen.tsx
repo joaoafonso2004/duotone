@@ -891,7 +891,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             <Pressable hitSlop={10} onPress={cancelarEdicao} disabled={busy} accessibilityRole="button">
               <Text style={[type.body, { color: colors.textSecondary }]}>Cancel</Text>
             </Pressable>
-            <Text style={[type.body, { fontWeight: '700' }]}>Edit playlist</Text>
+            <Text style={[type.body, { fontWeight: '600' }]}>Edit playlist</Text>
             <Pressable
               hitSlop={10}
               onPress={() => void gravarEdicao()}
@@ -900,7 +900,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
               accessibilityState={{ disabled: !podeGravar }}
             >
               {busy ? <ActivityIndicator size="small" color={theme.color} /> : (
-                <Text style={[type.body, { fontWeight: '700', color: podeGravar ? theme.color : colors.textTertiary }]}>Save</Text>
+                <Text style={[type.body, { fontWeight: '600', color: podeGravar ? theme.color : colors.textTertiary }]}>Save</Text>
               )}
             </Pressable>
           </View>
@@ -1087,7 +1087,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             accessibilityRole="button"
             onPress={() => { hapticSelection(); setRascunho((r) => (r ? desfazerTirada(r) : r)); }}
           >
-            <Text style={[type.body, { fontWeight: '700', color: theme.color }]}>Undo</Text>
+            <Text style={[type.body, { fontWeight: '600', color: theme.color }]}>Undo</Text>
           </Pressable>
         </View>
       ) : null}
@@ -1411,7 +1411,7 @@ const styles = StyleSheet.create({
   },
   toolbarLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.textSecondary,
     letterSpacing: 0.3,
   },
@@ -1449,7 +1449,7 @@ const styles = StyleSheet.create({
   },
   modalDoneText: {
     ...type.body,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   modalSearchBox: {
     paddingHorizontal: spacing.xl,
@@ -1496,12 +1496,12 @@ const styles = StyleSheet.create({
   },
   buttonTextPlay: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.bg,
   },
   buttonTextShuffle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.text,
   },
   /** A barra de cima fora da edição: a lupa e o •••, com alvos de dedo a sério. */

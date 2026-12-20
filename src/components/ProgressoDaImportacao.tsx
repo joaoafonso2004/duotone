@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   textos: { flex: 1, minWidth: 0, gap: 2 },
-  titulo: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  titulo: { color: colors.text, fontSize: 15, fontWeight: '600' },
   corpo: { color: colors.textSecondary, fontSize: type.caption.fontSize },
   fechar: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   calha: { height: 4, borderRadius: 2, backgroundColor: colors.surfacePressed, overflow: 'hidden' },

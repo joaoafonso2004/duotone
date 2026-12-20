@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
   },
   grupo: {
     backgroundColor: colors.surface,
-    borderRadius: 22,
+    borderRadius: 24,
     borderCurve: 'continuous',
     overflow: 'hidden',
   },
@@ -313,9 +313,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rotulo: { ...type.body, fontSize: 16, flex: 1 },
+  rotulo: { ...type.body, fontSize: 15, flex: 1 },
   acao: { fontWeight: '500' },
-  valor: { ...type.body, fontSize: 16, color: colors.textSecondary, flexShrink: 1, maxWidth: '55%' },
+  valor: { ...type.body, fontSize: 15, color: colors.textSecondary, flexShrink: 1, maxWidth: '55%' },
   apagada: { opacity: 0.4 },
   // A linha que a procura encontrou (27/11).
   acesa: { backgroundColor: 'rgba(255,255,255,0.12)' },

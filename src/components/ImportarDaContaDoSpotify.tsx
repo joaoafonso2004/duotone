@@ -97,7 +97,7 @@ export function ImportarDaContaDoSpotify({ aoComecar }: { aoComecar: () => void 
       <BottomSheet visible={fase === 'pronta' && !!biblioteca} onClose={() => { if (!aLer) parar(); }} titulo="Choose what to import">
         <Pressable accessibilityRole="button" onPress={() => setEscolhidas(todas ? new Set() : new Set(listas.map((l) => l.id)))}
           hitSlop={8} style={{ alignSelf: 'flex-end', marginBottom: spacing.sm }}>
-          <Text style={[type.caption, { color: theme.color, fontWeight: '700' }]}>{todas ? 'Deselect all' : 'Select all'}</Text>
+          <Text style={[type.caption, { color: theme.color, fontWeight: '600' }]}>{todas ? 'Deselect all' : 'Select all'}</Text>
         </Pressable>
         <BottomSheetScrollView style={{ maxHeight: 420 }}>
           {listas.map((l) => {
@@ -132,7 +132,7 @@ export function ImportarDaContaDoSpotify({ aoComecar }: { aoComecar: () => void 
             {biblioteca?.conta
               ? <Text numberOfLines={1} style={[type.caption, { color: colors.textSecondary, flexShrink: 1 }]}>{`Signed in as ${biblioteca.conta}`}</Text>
               : null}
-            <Text style={[type.caption, { color: theme.color, fontWeight: '700' }]}>Use another account</Text>
+            <Text style={[type.caption, { color: theme.color, fontWeight: '600' }]}>Use another account</Text>
           </Pressable>
         ) : null}
       </BottomSheet>

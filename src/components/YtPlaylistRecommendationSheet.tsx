@@ -346,13 +346,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnTextPlay: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
     color: colors.bg,
   },
   btnTextSave: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
     color: colors.text,
   },
   previewTitle: {

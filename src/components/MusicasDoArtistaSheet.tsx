@@ -104,5 +104,5 @@ const styles = StyleSheet.create({
   },
   botaoTexto: { fontSize: 15, fontWeight: '600', color: colors.text },
   grupo: { fontSize: 13, fontWeight: '600', letterSpacing: 0.2, color: colors.textTertiary, paddingHorizontal: spacing.xl, paddingTop: 16, paddingBottom: 6 },
-  vazio: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', paddingVertical: 28, paddingHorizontal: spacing.xl },
+  vazio: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', paddingVertical: 28, paddingHorizontal: spacing.xl },
 });

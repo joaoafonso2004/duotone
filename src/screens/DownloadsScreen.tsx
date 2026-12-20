@@ -250,12 +250,12 @@ export function DownloadsScreen({ navigation }: Props) {
                 <Pressable onPress={() => tocarTudo(false)} style={({ pressed }) => [styles.botaoGrande, { backgroundColor: tema.color }, pressed && { opacity: 0.8 }]}
                   accessibilityRole="button" accessibilityLabel="Play everything on this phone">
                   <Ionicons name="play" size={18} color={tema.textColorOnGradient} />
-                  <Text style={[type.body, { color: tema.textColorOnGradient, fontWeight: '700' }]}>Play</Text>
+                  <Text style={[type.body, { color: tema.textColorOnGradient, fontWeight: '600' }]}>Play</Text>
                 </Pressable>
                 <Pressable onPress={() => tocarTudo(true)} style={({ pressed }) => [styles.botaoGrande, styles.botaoSecundario, pressed && { opacity: 0.8 }]}
                   accessibilityRole="button" accessibilityLabel="Shuffle everything on this phone">
                   <Ionicons name="shuffle" size={18} color={colors.text} />
-                  <Text style={[type.body, { fontWeight: '700' }]}>Shuffle</Text>
+                  <Text style={[type.body, { fontWeight: '600' }]}>Shuffle</Text>
                 </Pressable>
               </View>
             ) : null}

@@ -146,7 +146,7 @@ export function PessoasDaPlaylist({ visible, onClose, playlistId, papel, pessoas
                       style={[styles.tirar, confirmar && { backgroundColor: colors.danger }]}
                     >
                       {confirmar
-                        ? <Text style={[type.caption, { color: '#fff', fontWeight: '700' }]}>Remove</Text>
+                        ? <Text style={[type.caption, { color: '#fff', fontWeight: '600' }]}>Remove</Text>
                         : <Ionicons name="close" size={18} color={colors.textSecondary} />}
                     </Pressable>
                   ) : null}
@@ -168,7 +168,7 @@ export function PessoasDaPlaylist({ visible, onClose, playlistId, papel, pessoas
                 style={[styles.botao, { backgroundColor: tema.color }, vagas === 0 && { opacity: 0.45 }]}
               >
                 <Ionicons name="person-add-outline" size={17} color={colors.bg} />
-                <Text style={[type.body, { color: colors.bg, fontWeight: '700' }]}>
+                <Text style={[type.body, { color: colors.bg, fontWeight: '600' }]}>
                   {vagas === 0 ? `Up to ${MAXIMO_DE_COLABORADORES} collaborators` : 'Add collaborators'}
                 </Text>
               </Toque>
@@ -244,7 +244,7 @@ export function PessoasDaPlaylist({ visible, onClose, playlistId, papel, pessoas
               style={[styles.botao, { backgroundColor: tema.color }, (!escolhidos.length || ocupado) && { opacity: 0.45 }]}
             >
               {ocupado ? <ActivityIndicator size="small" color={colors.bg} /> : (
-                <Text style={[type.body, { color: colors.bg, fontWeight: '700' }]}>
+                <Text style={[type.body, { color: colors.bg, fontWeight: '600' }]}>
                   {escolhidos.length ? `Add ${escolhidos.length}` : 'Choose friends'}
                 </Text>
               )}

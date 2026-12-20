@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   caixa: {
     minHeight: 120, paddingHorizontal: 14, paddingTop: 13, paddingBottom: 13, borderRadius: radii.md, borderCurve: 'continuous',
     backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong,
-    color: colors.text, fontSize: 16, lineHeight: 22, textAlignVertical: 'top',
+    color: colors.text, fontSize: 15, lineHeight: 21, textAlignVertical: 'top',
   },
   dica: { ...type.caption, marginTop: spacing.sm, lineHeight: 18 },
   cartao: {
@@ -154,5 +154,5 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong,
   },
   pilulaAcesa: { backgroundColor: colors.surfaceHigh, borderColor: colors.textTertiary },
-  pilulaTexto: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
+  pilulaTexto: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
 });

@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl, paddingTop: 34, paddingBottom: 12,
   },
   seccaoToque: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  tituloDaSeccao: { fontSize: 23, fontWeight: '700', letterSpacing: -0.4, color: colors.text },
+  tituloDaSeccao: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, color: colors.text },
   pontos: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
   ponto: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.22)' },
   pontoAtivo: { backgroundColor: 'rgba(255,255,255,0.8)' },
@@ -396,8 +396,8 @@ const styles = StyleSheet.create({
   lancamentoCapa: {
     width: 148, height: 148, borderRadius: radii.md, borderCurve: 'continuous', backgroundColor: colors.surface,
   },
-  lancamentoAno: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, color: colors.textSecondary },
-  lancamentoTitulo: { fontSize: 20, lineHeight: 24, fontWeight: '700', letterSpacing: -0.3, color: colors.text, marginTop: 6 },
+  lancamentoAno: { fontSize: 12, fontWeight: '600', letterSpacing: 0.8, color: colors.textSecondary },
+  lancamentoTitulo: { fontSize: 22, lineHeight: 27, fontWeight: '800', letterSpacing: -0.3, color: colors.text, marginTop: 6 },
   fila: { paddingHorizontal: spacing.xl, gap: 14 },
   capa: { borderRadius: radii.md, borderCurve: 'continuous', backgroundColor: colors.surface },
   semCapa: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
@@ -405,9 +405,9 @@ const styles = StyleSheet.create({
   legenda: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   parecido: { width: LADO_DO_PARECIDO, alignItems: 'center', gap: 10 },
   fotoRedonda: { width: LADO_DO_PARECIDO, height: LADO_DO_PARECIDO, borderRadius: LADO_DO_PARECIDO / 2, backgroundColor: colors.surface },
-  nomeDoParecido: { fontSize: 14, fontWeight: '500', color: colors.text, textAlign: 'center', alignSelf: 'stretch' },
+  nomeDoParecido: { fontSize: 15, fontWeight: '500', color: colors.text, textAlign: 'center', alignSelf: 'stretch' },
   sobre: {
-    marginHorizontal: spacing.xl, height: 300, borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface,
+    marginHorizontal: spacing.xl, height: 300, borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface,
   },
   sobreDentro: { position: 'absolute', left: 18, right: 18, bottom: 18 },
   sobreValor: { fontSize: 40, lineHeight: 48, fontWeight: '800', letterSpacing: -1, color: colors.text },
@@ -416,5 +416,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row', gap: 22, marginTop: 16, paddingTop: 14,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.22)',
   },
-  sobreNumero: { fontSize: 18, fontWeight: '700', color: colors.text },
+  sobreNumero: { fontSize: 17, fontWeight: '600', color: colors.text },
 });

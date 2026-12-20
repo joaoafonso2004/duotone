@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   selectButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: colors.textSecondary,
   },
@@ -525,7 +525,7 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   actionLabel: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: colors.text,
   },
