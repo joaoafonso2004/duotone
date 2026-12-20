@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   raiz: { paddingBottom: spacing.md },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.lg },
   capa: { width: 52, height: 52, borderRadius: 8 },
-  titulo: { ...type.body, color: colors.text, fontWeight: '700' },
+  titulo: { ...type.body, color: colors.text, fontWeight: '600' },
   artista: { ...type.caption, color: colors.textSecondary },
   resumoLinha: { minHeight: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   resumo: { ...type.body, color: colors.textSecondary, flexShrink: 1, fontVariant: ['tabular-nums'] },
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   pontas: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.xs },
   ponta: { gap: 2 },
   micro: { ...type.micro },
-  tempo: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.text, fontVariant: ['tabular-nums'] },
+  tempo: { fontSize: 22, fontWeight: '800', letterSpacing: -0.3, color: colors.text, fontVariant: ['tabular-nums'] },
   // "Set to now": texto na cor do tema, sem fundo (o "Play from here" do About).
   agora: { paddingVertical: 4 },
   agoraTexto: { ...type.caption, fontWeight: '600' },

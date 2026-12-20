@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   raiz: { paddingBottom: spacing.md, minHeight: 200 },
   centro: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
   circulo: { width: 76, height: 76, borderRadius: 38, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
-  estado: { ...type.body, fontWeight: '700', color: colors.text },
+  estado: { ...type.body, fontWeight: '600', color: colors.text },
   nota: { ...type.caption, color: colors.textSecondary, textAlign: 'center' },
   trilho: { alignSelf: 'stretch', height: 3, borderRadius: 2, backgroundColor: colors.surface, overflow: 'hidden', marginTop: spacing.md },
   enchimento: { height: 3 },

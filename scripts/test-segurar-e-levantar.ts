@@ -78,7 +78,7 @@ caso('um menu maior do que o ecrã rola por dentro, ainda sem tapar a linha', ()
 caso('a linha levantada tem os cantos redondos e entra uns pontos dos lados; os cartões não', () => {
   const m = ler('src/components/MenuFlutuante.tsx');
   assert.match(m, /left: previaVisivel\.ret\.x \+ \(previaVisivel\.semFundo \? 0 : RECUO_DA_PLACA\)/);
-  assert.match(m, /recorteDaPlaca: \{ flex: 1, borderRadius: 14, overflow: 'hidden' \}/);
+  assert.match(m, /recorteDaPlaca: \{ flex: 1, borderRadius: 12, overflow: 'hidden' \}/);
   assert.match(m, /translateY: entrada\.interpolate\(\{ inputRange: \[0, 1\], outputRange: \[0, desvioDaPrevia\] \}\)/);
 });
 

@@ -69,5 +69,5 @@ export const LinhaDaLetra=memo(function LinhaDaLetra({text,timeMs,index,estado,o
 export function useLinhaDoRefrao(_track:Track,_tempos:readonly number[]):number{return -1;}
 
 const styles=StyleSheet.create({
-  line:{paddingVertical:9},words:{color:'#fff',fontSize:23,lineHeight:31,fontWeight:'700'},
+  line:{paddingVertical:9},words:{color:'#fff',fontSize:22,lineHeight:30,fontWeight:'800'},
 });

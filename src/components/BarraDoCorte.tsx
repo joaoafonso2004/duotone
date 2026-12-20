@@ -153,7 +153,7 @@ export function BarraDoCorte({
         {previa ? (
           <Text style={[type.caption, {
             position: 'absolute', left: `${(previa.qual === 'inicio' ? fInicio : fFim) * 100}%`, width: 60, marginLeft: -30,
-            textAlign: 'center', color: colors.text, fontWeight: '700', fontVariant: ['tabular-nums'],
+            textAlign: 'center', color: colors.text, fontWeight: '600', fontVariant: ['tabular-nums'],
           }]}>
             {relogioDoCorte(previa.qual === 'inicio' ? previa.inicio : previa.fim)}
           </Text>

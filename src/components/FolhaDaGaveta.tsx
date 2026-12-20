@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(233,234,238,0.12)',
   },
   categoria: { height: 34, justifyContent: 'center' },
-  categoriaTexto: { color: '#A5A6AB', fontSize: 14, fontWeight: '700' },
+  categoriaTexto: { color: '#A5A6AB', fontSize: 13, fontWeight: '600' },
   luz: {
     position: 'absolute', left: 0, right: 0, bottom: -1, height: 2, borderRadius: 1, backgroundColor: '#E9EAEE',
     shadowColor: '#E9EAEE', shadowOpacity: 0.6, shadowRadius: 5, shadowOffset: { width: 0, height: 0 },
@@ -187,5 +187,5 @@ const styles = StyleSheet.create({
   sub: { color: colors.textSecondary, fontSize: 12, marginTop: 1 },
   botao: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#E9EAEE', alignItems: 'center', justifyContent: 'center' },
   botaoFeito: { backgroundColor: 'transparent', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(233,234,238,0.25)' },
-  nada: { color: colors.textSecondary, fontSize: 14, paddingVertical: 20, textAlign: 'center' },
+  nada: { color: colors.textSecondary, fontSize: 13, paddingVertical: 20, textAlign: 'center' },
 });

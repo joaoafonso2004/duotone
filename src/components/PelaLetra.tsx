@@ -53,8 +53,8 @@ const RECUO = spacing.xl + 52 + spacing.md;
 const estilos = StyleSheet.create({
   bloco: { marginBottom: spacing.sm },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, marginBottom: spacing.sm },
-  titulo: { fontSize: 22, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
+  titulo: { fontSize: 22, fontWeight: '800', letterSpacing: -0.2, color: colors.text },
   verso: { marginTop: -6, paddingLeft: RECUO, paddingRight: spacing.xl, paddingBottom: spacing.sm, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
   nota: { color: colors.textTertiary },
-  acesa: { color: colors.text, fontWeight: '700' },
+  acesa: { color: colors.text, fontWeight: '600' },
 });

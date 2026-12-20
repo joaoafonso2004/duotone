@@ -85,7 +85,7 @@ export function FolhaDoPresetPartilhado() {
 const styles = StyleSheet.create({
   corpo: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.md },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  nome: { fontSize: 17, fontWeight: '700', color: colors.text },
+  nome: { fontSize: 17, fontWeight: '600', color: colors.text },
   legenda: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   botoes: { gap: spacing.sm },
   nota: { fontSize: 12, color: colors.textTertiary, textAlign: 'center' },

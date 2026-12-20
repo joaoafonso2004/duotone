@@ -516,7 +516,7 @@ const styles = StyleSheet.create({
   ligada: { backgroundColor: LIGADA, borderColor: LIGADA },
   pequena: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
   larga: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 },
-  nome: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  nome: { color: colors.text, fontSize: 13, fontWeight: '600' },
   nomePequeno: { fontSize: 11, fontWeight: '600' },
   sub: { color: colors.textSecondary, fontSize: 12, marginTop: 1 },
   micro: { color: colors.textTertiary, fontSize: 11, fontWeight: '600', letterSpacing: 0.6 },

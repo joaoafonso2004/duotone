@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
   raiz: { paddingBottom: spacing.md },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
   capa: { width: 52, height: 52, borderRadius: 8 },
-  titulo: { ...type.body, color: colors.text, fontWeight: '700' },
+  titulo: { ...type.body, color: colors.text, fontWeight: '600' },
   artista: { ...type.caption, color: colors.textSecondary },
   linha: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 44,
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
   numeros: { flexDirection: 'row' },
   numero: { paddingRight: spacing.xl },
   numeroComFio: { paddingLeft: spacing.xl, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: 'rgba(255,255,255,0.12)' },
-  numeroValor: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5, color: colors.text, fontVariant: ['tabular-nums'] },
+  numeroValor: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5, color: colors.text, fontVariant: ['tabular-nums'] },
   lista: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 6 },
   listaTitulo: { ...type.body, color: colors.text, fontWeight: '600' },
   capaDoLancamento: { width: 48, height: 48, borderRadius: radii.sm },

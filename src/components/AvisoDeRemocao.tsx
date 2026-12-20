@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingLeft: 12,
     paddingRight: 8,
-    borderRadius: 16,
+    borderRadius: 18,
     borderCurve: 'continuous',
     backgroundColor: 'rgba(32,32,42,0.97)',
     borderWidth: StyleSheet.hairlineWidth,
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
   texto: { color: colors.text, fontSize: 15, fontWeight: '500' },
   detalhe: { color: colors.textSecondary, fontSize: 13, marginTop: 1 },
   botao: { paddingVertical: 8, paddingHorizontal: 8 },
-  desfazer: { fontSize: 15, fontWeight: '700' },
+  desfazer: { fontSize: 15, fontWeight: '600' },
   trilho: { position: 'absolute', left: 14, right: 14, bottom: 0, height: 2, borderRadius: 1, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.06)' },
   tempo: { height: 2, backgroundColor: 'rgba(255,255,255,0.28)', transformOrigin: 'left' },
 });

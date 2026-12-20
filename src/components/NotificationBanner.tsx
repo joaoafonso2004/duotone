@@ -39,7 +39,7 @@ export function NotificationBanner({onOpen}: {onOpen: (target: NotificationTarge
           <Text style={styles.body} numberOfLines={2}>{item.body}</Text></View>
       </Pressable>
       {Platform.OS === 'web' && <Pressable accessibilityRole="button" onPress={open} style={styles.reply}>
-        <Text style={{color:accent,fontWeight:'700',fontSize:13}}>{item.kind === 'message' ? 'Reply' : 'View'}</Text>
+        <Text style={{color:accent,fontWeight:'600',fontSize:13}}>{item.kind === 'message' ? 'Reply' : 'View'}</Text>
       </Pressable>}
       <Pressable accessibilityRole="button" accessibilityLabel="Dismiss notification"
         onPress={() => useNotifications.getState().dismiss(item.id)} style={styles.close}>
@@ -55,10 +55,10 @@ const styles = StyleSheet.create({
   desktopHost:{left:'auto',right:20,top:48,width:420,maxWidth:'94%',alignItems:'flex-end'},
   reply:{paddingHorizontal:12,minHeight:44,justifyContent:'center'},
   card:{width:'100%',maxWidth:520,flexDirection:'row',alignItems:'center',backgroundColor:'#1C1C23',
-    borderWidth:1,borderColor:'#36363F',borderRadius:20,shadowColor:'#000',shadowOpacity:0.3,shadowRadius:16,shadowOffset:{width:0,height:6}},
+    borderWidth:1,borderColor:'#36363F',borderRadius:18,shadowColor:'#000',shadowOpacity:0.3,shadowRadius:16,shadowOffset:{width:0,height:6}},
   content:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:12,padding:14},
   icon:{width:36,height:36,borderRadius:12,backgroundColor:'#292931',alignItems:'center',justifyContent:'center'},
-  text:{flex:1,minWidth:0,gap:3},brand:{color:'#AAAAB4',fontSize:11,fontWeight:'700',letterSpacing:2},
-  title:{color:'#E9EAEE',fontSize:14,fontWeight:'700'},body:{color:'#CDCDD4',fontSize:13,lineHeight:18},
+  text:{flex:1,minWidth:0,gap:3},brand:{color:'#AAAAB4',fontSize:11,fontWeight:'600',letterSpacing:2},
+  title:{color:'#E9EAEE',fontSize:15,fontWeight:'600'},body:{color:'#CDCDD4',fontSize:13,lineHeight:18},
   close:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',alignSelf:'stretch'},
 });

@@ -88,7 +88,7 @@ const estilos = StyleSheet.create({
     gap: spacing.md,
   },
   titulo: { color: colors.text, fontSize: 17, fontWeight: '600', textAlign: 'center' },
-  texto: { color: colors.textSecondary, fontSize: 14, textAlign: 'center' },
+  texto: { color: colors.textSecondary, fontSize: 13, textAlign: 'center' },
   botao: {
     marginTop: spacing.sm,
     paddingHorizontal: spacing.xl,

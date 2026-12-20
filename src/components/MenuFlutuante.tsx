@@ -349,12 +349,12 @@ export function MenuFlutuante({ visivel, ancora, accoes, aoFechar, aoFechado, ti
 const styles = StyleSheet.create({
   veu: { backgroundColor: colors.overlay },
   previa: {
-    position: 'absolute', borderRadius: 14, overflow: 'visible', backgroundColor: colors.surfaceHigh,
+    position: 'absolute', borderRadius: 12, overflow: 'visible', backgroundColor: colors.surfaceHigh,
     shadowColor: '#000', shadowRadius: 22, shadowOffset: { width: 0, height: 14 },
   },
   // Um cartão levanta-se como é: a capa e o nome, sem a placa das linhas.
   previaSemFundo: { backgroundColor: 'transparent', borderRadius: 0 },
-  recorteDaPlaca: { flex: 1, borderRadius: 14, overflow: 'hidden' },
+  recorteDaPlaca: { flex: 1, borderRadius: 12, overflow: 'hidden' },
   menu: {
     position: 'absolute',
     borderRadius: radii.lg,

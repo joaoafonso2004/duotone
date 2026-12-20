@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(233,234,238,0.12)',
   },
   espaco: { height: 40, justifyContent: 'center', maxWidth: 140 },
-  espacoTexto: { color: '#A5A6AB', fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+  espacoTexto: { color: '#A5A6AB', fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
   nomeAEditar: { color: colors.text, padding: 0, minWidth: 60 },
   luz: {
     position: 'absolute', left: 0, right: 0, bottom: -1, height: 2, borderRadius: 1, backgroundColor: '#E9EAEE',
@@ -495,15 +495,15 @@ const styles = StyleSheet.create({
   },
   mais: { height: 40, width: 26, alignItems: 'center', justifyContent: 'center' },
   vazio: {
-    color: colors.textSecondary, fontSize: 14, lineHeight: 20, padding: 18, borderRadius: 18, marginBottom: 12,
+    color: colors.textSecondary, fontSize: 13, lineHeight: 19, padding: 18, borderRadius: 18, marginBottom: 12,
     borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(233,234,238,0.18)',
   },
   acrescentar: {
-    height: 46, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    height: 46, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(233,234,238,0.25)',
   },
-  acrescentarTexto: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  apagar: { color: colors.danger, fontSize: 14, fontWeight: '600' },
+  acrescentarTexto: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  apagar: { color: colors.danger, fontSize: 15, fontWeight: '600' },
   canto: { position: 'absolute', right: -3, bottom: -3, width: 30, height: 30 },
   cantoToque: { flex: 1, alignItems: 'flex-end', justifyContent: 'flex-end' },
   // Um quarto de círculo branco no canto, como o puxador dos widgets do iPhone.

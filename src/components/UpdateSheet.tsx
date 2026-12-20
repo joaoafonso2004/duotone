@@ -85,7 +85,7 @@ function ContagemParaObrigar({ ate }: { ate: number }) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
           <Text style={[type.caption, { color: colors.text }]}>Required in</Text>
-          <Text style={[type.caption, { color: colors.text, fontWeight: '700', fontVariant: ['tabular-nums'] }]}>
+          <Text style={[type.caption, { color: colors.text, fontWeight: '600', fontVariant: ['tabular-nums'] }]}>
             {contagemAteObrigar(ate - agora)}
           </Text>
         </View>

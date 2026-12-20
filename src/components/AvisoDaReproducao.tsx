@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
   host: { position: 'absolute', left: 12, right: 12, zIndex: 10000, elevation: 30, alignItems: 'center' },
   cartao: {
     width: '100%', maxWidth: 520, flexDirection: 'row', alignItems: 'flex-start',
-    backgroundColor: colors.surfaceHigh, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 20,
+    backgroundColor: colors.surfaceHigh, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 18,
     shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 6 },
   },
   conteudo: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14 },
@@ -93,10 +93,10 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   textos: { flex: 1, minWidth: 0, gap: 3 },
-  marca: { color: colors.textSecondary, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
-  titulo: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  marca: { color: colors.textSecondary, fontSize: 11, fontWeight: '600', letterSpacing: 2 },
+  titulo: { color: colors.text, fontSize: 15, fontWeight: '600' },
   corpo: { color: colors.textSecondary, fontSize: 13, lineHeight: 18 },
   acao: { alignSelf: 'flex-start', marginTop: 6, minHeight: 28, justifyContent: 'center' },
-  acaoTexto: { fontSize: 13, fontWeight: '700' },
+  acaoTexto: { fontSize: 13, fontWeight: '600' },
   fechar: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

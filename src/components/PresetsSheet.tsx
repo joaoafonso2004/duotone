@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
     ...type.micro,
     letterSpacing: 1.4,
     color: colors.textTertiary,
-    fontWeight: '700',
+    fontWeight: '600',
     marginTop: spacing.lg,
     marginBottom: spacing.xs,
   },

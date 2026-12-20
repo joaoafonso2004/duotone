@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
   },
   // O rótulo das secções das folhas (o "IN THE SESSION" do Jam), igual ao
   // "Speed" que a barra desenha.
-  titulo: { ...type.micro, letterSpacing: 1.4, fontWeight: '700', color: colors.textTertiary },
+  titulo: { ...type.micro, letterSpacing: 1.4, fontWeight: '600', color: colors.textTertiary },
   // A mesma linha pequena do `AdjustmentSyncStatus`, que ela substitui no carro.
   nota: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 6 },
   textoDaNota: { fontSize: 11, color: colors.textTertiary },

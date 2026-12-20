@@ -200,7 +200,7 @@ const styles=StyleSheet.create({
     borderCurve:'continuous',borderWidth:StyleSheet.hairlineWidth,borderColor:'rgba(233,234,238,0.22)',backgroundColor:'transparent'},
   pastilhaLigada:{borderColor:'rgba(233,234,238,0.26)'},
   // O fundo de ligada, num enchimento que cresce da esquerda (18/10).
-  enchimento:{backgroundColor:'rgba(233,234,238,0.12)',borderRadius:14,transformOrigin:'left center'},
+  enchimento:{backgroundColor:'rgba(233,234,238,0.12)',borderRadius:12,transformOrigin:'left center'},
   apagada:{opacity:0.45}, premida:{opacity:0.7},
   icone:{width:15,height:15,transform:[{scale:0.7}]},
   texto:{...type.caption,fontWeight:'600',color:colors.textSecondary},
