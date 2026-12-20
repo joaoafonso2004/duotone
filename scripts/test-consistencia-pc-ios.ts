@@ -157,6 +157,15 @@ caso('o Jam usa os auscultadores, não o ícone do Social', () => {
   assert.match(ler('src/components/AmigosAOuvir.tsx'), /sessao \? ICONES\.jam/);
   assert.match(ler('src/desktop/AmigosNaLateral.web.tsx'), /sessoes\.has\(alvo\.friendId\) \? ICONES\.jam/);
 });
+caso('o ícone da página aberta fica cheio na lateral do PC, como na barra do iPhone (20/12)', () => {
+  const casca = ler('src/desktop/casca.web.tsx');
+  assert.match(casca, /return ativo && icon\.endsWith\('-outline'\) \? icon\.slice\(0, -'-outline'\.length\)/);
+  assert.match(casca, /<Ionicons name=\{iconeDaNav\(icon, active\)\} size=\{19\}/);
+  // Todos os da lateral são de contorno, para haver o que encher.
+  const itens = [...ler('src/desktop/rotas.ts').matchAll(/\{ id: '\w+', label: '[^']+', icon: ('[^']+'|`[^`]+`) \}/g)].map((m) => m[1].trim());
+  assert.equal(itens.length, 5);
+  for (const icone of itens) assert.match(icone, /-outline['`]$/, icone);
+});
 caso('a lateral do PC não chama "DISCOVER" à biblioteca', () => {
   assert.ok(!ler('src/desktop/casca.web.tsx').includes('>DISCOVER<'));
 });

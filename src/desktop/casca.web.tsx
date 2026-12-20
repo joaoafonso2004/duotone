@@ -1334,6 +1334,15 @@ export function Sidebar({ route, navigate, notify, voltar, leitorAberto = false 
   </View>;
 }
 
+/**
+ * O ícone de um item da lateral: cheio quando é a página aberta, de contorno nos
+ * outros (20/12, o João: "consegues fazer com que o logo se preencha quando
+ * selecionado?"), como a barra de baixo do iPhone.
+ */
+export function iconeDaNav(icon: keyof typeof Ionicons.glyphMap, ativo: boolean): keyof typeof Ionicons.glyphMap {
+  return ativo && icon.endsWith('-outline') ? icon.slice(0, -'-outline'.length) as keyof typeof Ionicons.glyphMap : icon;
+}
+
 export function NavItem({ id, label, icon, active, badge, onPress, aoMenu, alvo = null, aoMedir, semFundo, medicao, compacta = false }: { id?: string; label: string; icon: keyof typeof Ionicons.glyphMap; active: boolean; badge?: boolean; onPress: () => void;
   /** Na régua de ícones (31/10): sem o nome, com ele numa legenda, e o ícone ao meio. */
   compacta?: boolean;
@@ -1361,7 +1370,7 @@ export function NavItem({ id, label, icon, active, badge, onPress, aoMenu, alvo 
   return <P ref={(n: any) => { ref.current = n; alvoRef(n); }} {...(compacta ? comDica(label, undefined, 'premir', ...(id ? [`nav-${id}`] : [])) : marcar('premir', ...(id ? [`nav-${id}`] : [])))} accessibilityLabel={compacta ? label : undefined} onPress={onPress}
     onContextMenu={(e: any) => { if (!aoMenu) return; e.preventDefault(); aoMenu(e); }}
     onLayout={(e: any) => aoMedir?.(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}
-    style={({ hovered, focused, pressed }: any) => [styles.navItem, compacta && { justifyContent: 'center', paddingHorizontal: 0, gap: 0 }, (hovered || focused) && styles.navHover, active && !semFundo && { backgroundColor: theme.soft }, pressed && ui.pressed]}><Ionicons name={icon} size={19} color={active ? theme.color : COR.textoMedio} />{compacta ? null : <Text numberOfLines={1} style={[styles.navText, active && styles.navTextActive, active && { color: theme.color }]}>{label}</Text>}{badge && (compacta ? <View style={{ position: 'absolute', top: 7, right: 9 }}><BolinhaDeAviso /></View> : <BolinhaDeAviso />)}</P>;
+    style={({ hovered, focused, pressed }: any) => [styles.navItem, compacta && { justifyContent: 'center', paddingHorizontal: 0, gap: 0 }, (hovered || focused) && styles.navHover, active && !semFundo && { backgroundColor: theme.soft }, pressed && ui.pressed]}><Ionicons name={iconeDaNav(icon, active)} size={19} color={active ? theme.color : COR.textoMedio} />{compacta ? null : <Text numberOfLines={1} style={[styles.navText, active && styles.navTextActive, active && { color: theme.color }]}>{label}</Text>}{badge && (compacta ? <View style={{ position: 'absolute', top: 7, right: 9 }}><BolinhaDeAviso /></View> : <BolinhaDeAviso />)}</P>;
 }
 
 /**
