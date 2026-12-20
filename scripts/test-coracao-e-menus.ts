@@ -189,11 +189,13 @@ caso('W5: a falha diz-se no lugar do artista, e não numa linha de 10 px ao lado
 });
 caso('I5: a pesquisa da Home do iPhone tem "Cancel"', () => {
   const s = ler('src/screens/SearchScreen.tsx');
-  assert.match(s, /\{isFocused \|\| query\.length > 0 \? \([\s\S]{0,500}Keyboard\.dismiss\(\); setQuery\(''\); setIsFocused\(false\);[\s\S]{0,120}>Cancel</);
-  // E entra pela direita com a mola (25/11, item 16 do plano de melhorias).
-  assert.match(s, /\{isFocused \|\| query\.length > 0 \? \([\s\S]{0,200}<EntradaPelaDireita>/);
-  // E as pesquisas recentes chegam uma a uma, cada uma com o seu lugar.
-  assert.match(s, /<EntradaEmCascata key=\{q\} indice=\{i \+ 1\}>/);
+  assert.match(s, /const fecharPesquisa = \(\) => \{\n\s+hapticSelection\(\); Keyboard\.dismiss\(\); campo\.current\?\.blur\(\);\n\s+setQuery\(''\); setIsFocused\(false\); setPesquisaAberta\(false\);/);
+  assert.match(s, /onPress=\{fecharPesquisa\}>\n\s+<Text style=\{\[type\.body, \{ color: corDoTema \}\]\}>Cancel</);
+  // Desde 20/12 o Cancel vem com o campo, que entra no lugar do título a crescer da
+  // direita (`noLugarDoTitulo` do Screen); antes entrava sozinho pela direita (25/11).
+  assert.match(s, /noLugarDoTitulo=\{/);
+  // E o que se tem antes de escrever chega por secções, cada uma com o seu lugar.
+  assert.match(ler('src/components/AntesDeEscrever.tsx'), /<EntradaEmCascata indice=\{indice\+\+\}>/);
   assert.match(ler('src/components/EntradaEmCascata.tsx'), /useNativeDriver: true/);
 });
 caso('o EQ do PC não escurece o leitor por trás', () => {

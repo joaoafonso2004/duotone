@@ -1421,6 +1421,13 @@ export const FR: Readonly<Record<string, string>> = {
   "Playing on": "Lecture sur",
   "Playing on {0}": "Lecture sur {0}",
   "Playing on {0}: {1}": "Lecture sur {0} : {1}",
+  // A pesquisa antes de escrever (20/12).
+  "Sent to you": "Envoyés pour vous",
+  "You opened": "Ouverts récemment",
+  "Searched": "Recherches",
+  "Clear recent searches": "Effacer les recherches récentes",
+  "Search again for {0}": "Rechercher à nouveau {0}",
+  "{0}, {1}, sent by {2}": "{0}, {1}, envoyé par {2}",
   // O leitor do outro aparelho no iPhone (20/12).
   "Paused on {0}": "En pause sur {0}",
   "Controlling Duotone on {0}": "Vous contrôlez Duotone sur {0}",

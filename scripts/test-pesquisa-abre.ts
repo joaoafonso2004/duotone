@@ -57,9 +57,27 @@ caso('o que se pesquisa encosta ao campo e não mexe no cabeçalho', () => {
   assert.match(conteudo, /estiloDaCasa\]\}\n\s+>\n\s+\{\/\* Default state - Show Recommendations \*\/\}/);
 });
 
-caso('o Cancel pela direita e as recentes em cascata continuam (25/11)', () => {
-  assert.match(ecra, /<EntradaPelaDireita>/);
-  assert.match(ecra, /<EntradaEmCascata key=\{q\} indice=\{i \+ 1\}>/);
+caso('o campo entra no lugar do título, e o título apaga-se em vez de saltar (20/12)', () => {
+  assert.match(ecra, /noLugarDoTitulo=\{\n\s+<View style=\{styles\.linhaDaPesquisa\}>/);
+  assert.match(ecra, /trocaDoTitulo=\{troca\}\n\s+tituloTrocado=\{emPesquisa\}/);
+  assert.match(ecra, /const emPesquisa = pesquisaAberta \|\| isFocused \|\| query\.length > 0;/);
+  assert.match(ecra, /Animated\.spring\(troca, \{ toValue: emPesquisa \? 1 : 0, \.\.\.ENTRADA, useNativeDriver: true \}\)/);
+  assert.match(ecra, /setPesquisaAberta\(true\); campo\.current\?\.focus\(\);/, 'a lupa dá o foco ao campo');
+  // O ouvido dentro do campo, só sem texto; fora dele, no topo, já não.
+  assert.match(ecra, /right=\{!query && podeReconhecer\(\) \? \(/);
+  const direita = ecra.slice(ecra.indexOf('      right={\n        <View style={styles.direitaDaHome}>'), ecra.indexOf('<KeyboardAvoidingView'));
+  assert.ok(direita.length > 0 && !/ear-outline/.test(direita), 'o ouvido saiu dos ícones do topo');
+  assert.match(ecra, /onPress=\{fecharPesquisa\}/);
+  const screen = ler('src/components/Screen.tsx');
+  assert.match(screen, /troca \? \{ opacity: troca\.sai \} : null/);
+  assert.match(screen, /transform: \[\{ translateY: anim\.voltar \}, \{ translateX: troca\.desliza \}\]/);
+  assert.doesNotMatch(screen, /scaleX: troca/, 'sem espremer o campo');
+});
+
+caso('antes de escrever vem primeiro, e as recentes entram em cascata', () => {
+  assert.match(conteudo, /\{!modoPesquisa \? null : query\.trim\(\)\.length < 2 \? \(\n\s+\/\/ Antes de escrever/);
+  assert.doesNotMatch(conteudo, /Recent searches/, 'a lista antiga das recentes saiu');
+  assert.match(ler('src/components/AntesDeEscrever.tsx'), /<EntradaEmCascata indice=\{indice\+\+\}>/);
 });
 
 console.log(falhas ? `\n  ${falhas} caso(s) falharam.\n` : '\n  Todos os casos passaram.\n');

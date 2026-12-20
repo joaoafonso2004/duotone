@@ -4,6 +4,7 @@ import {
   addSearchHistoryEntry as addLocal,
   clearSearchHistory as clearLocal,
   getSearchHistory as getLocal,
+  removeSearchHistoryEntry as removeLocal,
 } from '../lib/prefs';
 import { semPedacos } from '../lib/pesquisasRecentes';
 
@@ -58,6 +59,22 @@ export async function addSearchHistoryEntry(query: string): Promise<string[]> {
     // sem conta/rede/tabela — a cópia local já ficou guardada
   }
   return getSearchHistory();
+}
+
+/**
+ * Tira UMA pesquisa (o × de cada etiqueta do "Searched", 20/12): da conta e da
+ * cópia local. Um pedido por toque, e só quando se carrega.
+ */
+export async function removeSearchHistoryEntry(query: string): Promise<void> {
+  const q = query.trim();
+  if (!q) return;
+  removeLocal(q).catch(() => {});
+  try {
+    const uid = await idDaConta();
+    if (uid) await supabase.from('search_history').delete().eq('user_id', uid).eq('query', q);
+  } catch {
+    // sem conta/rede/tabela -- já saiu da lista e da cópia local
+  }
 }
 
 export async function clearSearchHistory(): Promise<void> {

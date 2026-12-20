@@ -98,6 +98,18 @@ interface Props {
    * com o degradê da barra do álbum. Sem ela, a barra tem só o fundo da app.
    */
   corDaBarra?: string | null;
+  /**
+   * Outra coisa na linha do título (só com `encolhe`; a pesquisa da Home, 20/12,
+   * `docs/pesquisa-maquete.html`): o campo entra a deslizar da direita, ao lado
+   * do `antes`, e o título e o `right` apagam-se, com `trocaDoTitulo` de 0 (o
+   * título) a 1 (isto). Acompanha o `antes` quando o cabeçalho compacta. Sem
+   * isto, o título "Home" passava de 32 pt à esquerda a 17 pt ao centro por
+   * cima do campo.
+   */
+  noLugarDoTitulo?: React.ReactNode;
+  trocaDoTitulo?: Animated.Value;
+  /** Quem recebe os toques: o título e o `right` (false) ou o `noLugarDoTitulo` (true). */
+  tituloTrocado?: boolean;
 }
 
 /** Wrapper de ecrã: fundo, safe area e cabeçalho com título grande. */
@@ -215,7 +227,7 @@ type Caixa = { x: number; y: number; width: number; height: number };
  * para o centro, o subtítulo desvanece, os botões e o `fixo` sobem, e o fundo
  * desfocado aparece mal haja conteúdo por baixo.
  */
-function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, antes, children, style, fixo, cab }: Props & { cab: CabecalhoQueEncolhe }) {
+function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, antes, children, style, fixo, cab, noLugarDoTitulo, trocaDoTitulo, tituloTrocado = false }: Props & { cab: CabecalhoQueEncolhe }) {
   const insets = useSafeAreaInsets();
   const fonte = fonteDosTitulos(useAparencia((s) => s.titulos));
   const { width, height: alturaDoEcra } = useWindowDimensions();
@@ -275,6 +287,14 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, antes, chil
     };
   }, [cab.rolagem, g]);
 
+  // O que entra no lugar do título (a pesquisa da Home): o título e o `right` apagam-se.
+  const troca = useMemo(() => trocaDoTitulo ? {
+    sai: trocaDoTitulo.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+    entra: trocaDoTitulo,
+    // Só desliza e acende: um scaleX espremia o texto e a lupa a meio da entrada.
+    desliza: trocaDoTitulo.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }),
+  } : null, [trocaDoTitulo]);
+
   return (
     <View style={styles.root}>
       <View style={[{ flex: 1 }, style]}>{children}</View>
@@ -322,6 +342,7 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, antes, chil
                   fonte,
                   styles.tituloQueEncolhe,
                   { transform: [{ translateX: anim.dx }, { translateY: anim.dy }, { scale: anim.escala }] },
+                  troca ? { opacity: troca.sai } : null,
                 ]}
               >
                 {title}
@@ -333,8 +354,24 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, antes, chil
               ) : null}
             </View>
             {right ? (
-              <Animated.View onLayout={caixa(setDireita)} style={{ transform: [{ translateY: anim.direita }] }}>
+              <Animated.View onLayout={caixa(setDireita)} pointerEvents={tituloTrocado ? 'none' : 'auto'}
+                style={[{ transform: [{ translateY: anim.direita }] }, troca ? { opacity: troca.sai } : null]}>
                 {right}
+              </Animated.View>
+            ) : null}
+            {noLugarDoTitulo && troca ? (
+              <Animated.View
+                pointerEvents={tituloTrocado ? 'box-none' : 'none'}
+                accessibilityElementsHidden={!tituloTrocado}
+                importantForAccessibility={tituloTrocado ? 'auto' : 'no-hide-descendants'}
+                style={[styles.noLugarDoTitulo, {
+                  left: voltar ? voltar.x + voltar.width + 12 : spacing.xl,
+                  height: voltar?.height ?? 44,
+                  opacity: troca.entra,
+                  transform: [{ translateY: anim.voltar }, { translateX: troca.desliza }],
+                }]}
+              >
+                {noLugarDoTitulo}
               </Animated.View>
             ) : null}
           </View>
@@ -386,6 +423,12 @@ const styles = StyleSheet.create({
   tituloCompacto: {
     position: 'absolute', left: 104, right: 104, height: 22, lineHeight: 22,
     textAlign: 'center', fontSize: 17, fontWeight: '600', color: colors.text,
+  },
+  // O campo da pesquisa na linha do título: da direita do `antes` até à margem,
+  // à altura dele, a entrar da direita (onde estava a lupa).
+  noLugarDoTitulo: {
+    position: 'absolute', right: spacing.xl, bottom: spacing.lg,
+    flexDirection: 'row', alignItems: 'center',
   },
   // A largura do próprio texto (e não a da coluna): é ela que se centra.
   tituloQueEncolhe: { alignSelf: 'flex-start', maxWidth: '100%', transformOrigin: 'left center' },

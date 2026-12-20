@@ -169,7 +169,8 @@ console.log('\no iPhone');
 caso('o módulo é opcional e o botão só aparece com ele e com rede', () => {
   assert.match(ler('modules/duotone-escuta/index.ts'), /requireOptionalNativeModule<Nativo>\('DuotoneEscuta'\)/);
   assert.match(ler('src/state/reconhecerMusica.ts'), /return haEscuta\(\) && !useConnectivity\.getState\(\)\.offline;/);
-  assert.match(ler('src/screens/SearchScreen.tsx'), /<View style=\{styles\.direitaDaHome\}>\s*\{podeReconhecer\(\) \? \(/);
+  // Desde 20/12 o ouvido vive dentro do campo da pesquisa, enquanto não se escreve.
+  assert.match(ler('src/screens/SearchScreen.tsx'), /right=\{!query && podeReconhecer\(\) \? \(/);
   assert.match(ler('app.json'), /"NSMicrophoneUsageDescription": "Duotone listens for a few seconds to find the song playing around you\."/);
   // O crash de 8/12: o "microphonePermission": false do expo-image-picker APAGAVA esta chave
   // do Info.plist no prebuild, e o iOS mata a app que pede o microfone sem ela. Nenhum

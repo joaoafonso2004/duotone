@@ -1,6 +1,5 @@
 import { abrirAlbum } from '../navigation/abrirAlbum';
 import { levantar } from '../components/levantarAoSegurar';
-import { EntradaEmCascata, EntradaPelaDireita } from '../components/EntradaEmCascata';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { ENTRADA } from '../lib/movimento';
 import { pedirFluidez } from '../state/fluidez';
@@ -21,6 +20,7 @@ import {
   View,
   KeyboardAvoidingView,
   Platform,
+  TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMusicSearch } from '../hooks/useMusicSearch';
@@ -74,7 +74,10 @@ import { PodcastEmDestaque, ResultadosDePodcasts } from '../components/Resultado
 import { usePodcastEmDestaque } from '../hooks/usePodcast';
 import { PelaLetra } from '../components/PelaLetra';
 import { TrackRow } from '../components/TrackRow';
-import { addSearchHistoryEntry, clearSearchHistory, getSearchHistory } from '../api/searchHistory';
+import { addSearchHistoryEntry, clearSearchHistory, getSearchHistory, removeSearchHistoryEntry } from '../api/searchHistory';
+import { AntesDeEscrever } from '../components/AntesDeEscrever';
+import { abertoDaMusica, type AbertoDaPesquisa } from '../lib/abertosDaPesquisa';
+import { carregarAbertosDaPesquisa, lembrarAberto } from '../state/abertosDaPesquisa';
 import { hapticImpact, hapticNotification, hapticSelection } from '../lib/haptics';
 import { usePlayer } from '../state/player';
 import { colors, ESCALA_MAXIMA, HOME, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
@@ -259,6 +262,8 @@ export function SearchScreen() {
   // A Home A (8/12): a pesquisa é uma lupa no topo, e o campo só aparece depois de
   // lhe tocar; até lá, por baixo do título ficam as fichas (All, Your 2026, Mixes, New).
   const [pesquisaAberta, setPesquisaAberta] = useState(false);
+  /** O campo da pesquisa, na linha do título (20/12): a lupa dá-lhe o foco. */
+  const campo = useRef<TextInput>(null);
   const [ficha, setFicha] = useState<FichaDaHome>('tudo');
   // "What's playing?" (7/12, state/reconhecerMusica.ts): o ouvido ao lado da pesquisa.
   const [aReconhecer, setAReconhecer] = useState(false);
@@ -457,6 +462,7 @@ export function SearchScreen() {
   // O artista abre pelo CANAL escolhido, sem adivinhar pelo nome (homónimos).
   const abrirArtista = (a: ArtistaEncontrado) => {
     Keyboard.dismiss();
+    lembrarAberto({ tipo: 'artista', chave: a.canal, nome: a.nome, capa: a.foto, canal: a.canal });
     lembrarCanalDoArtista(a.nome, a.canal);
     navigation.navigate('LibraryGroup', { type: 'artist', name: a.nome });
   };
@@ -497,6 +503,7 @@ export function SearchScreen() {
 
   useEffect(() => {
     getSearchHistory().then(setHistory);
+    void carregarAbertosDaPesquisa();
     // Conjunto das faixas já guardadas, para marcar os resultados. Um pedido
     // para a lista toda, em vez de um checkIsSaved por linha.
     refreshSaved();
@@ -506,6 +513,19 @@ export function SearchScreen() {
     setHistory([]);
     hapticImpact();
     clearSearchHistory();
+  };
+  /** O × de uma etiqueta do "Searched" (20/12): sai já, e a conta acompanha. */
+  const tirarPesquisa = (q: string) => {
+    setHistory((h) => h.filter((x) => x !== q));
+    void removeSearchHistoryEntry(q);
+  };
+  /** Uma capa do "You opened": abre o mesmo sítio, e sobe para a frente. */
+  const abrirOAberto = (a: AbertoDaPesquisa) => {
+    if (a.tipo === 'artista') { abrirArtista({ nome: a.nome, canal: a.canal, legenda: '', foto: a.capa }); return; }
+    Keyboard.dismiss();
+    lembrarAberto(a);
+    if (a.tipo === 'musica') { tocarMusica(a.faixa, undefined, true); return; }
+    abrirAlbum(navigation, { id: a.id, titulo: a.nome, capa: a.capa });
   };
 
   const bottomPad = alturaDosSeparadores + insets.bottom + MINI_PLAYER_HEIGHT + 32;
@@ -1023,6 +1043,23 @@ export function SearchScreen() {
     ],
   }), [recuo]);
 
+  // O campo no lugar do título (20/12, `docs/pesquisa-maquete.html`, a P1): a lupa
+  // abre-o a entrar de onde estava, e o "Home" apaga-se enquanto o cabeçalho
+  // compacta, em vez de saltar de 32 pt à esquerda para 17 pt ao centro.
+  const emPesquisa = pesquisaAberta || isFocused || query.length > 0;
+  const troca = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduzido) { troca.setValue(emPesquisa ? 1 : 0); return; }
+    pedirFluidez(700);
+    Animated.spring(troca, { toValue: emPesquisa ? 1 : 0, ...ENTRADA, useNativeDriver: true }).start();
+  }, [emPesquisa, reduzido, troca]);
+  // As fichas da Home saem e o seletor do que se procura entra: o resto desliza.
+  useSemSalto(`${emPesquisa}:${query.trim().length >= 2}`);
+  const fecharPesquisa = () => {
+    hapticSelection(); Keyboard.dismiss(); campo.current?.blur();
+    setQuery(''); setIsFocused(false); setPesquisaAberta(false);
+  };
+
   // O refrescar vive no cabecalho, como no PC -- um icone, nao uma linha de
   // texto encostada a direita por cima de tudo. E so aparece quando ha
   // recomendacoes: antes disso nao ha nada para refrescar, e o botao chegava
@@ -1036,80 +1073,73 @@ export function SearchScreen() {
       encolhe={cab}
       // O campo de pesquisa vive no cabeçalho (3/10): fica preso por baixo da
       // barra compacta e não perde o foco quando a lista por baixo muda.
-      fixo={!pesquisaAberta && !isFocused && query.length === 0 ? (
+      noLugarDoTitulo={
+        <View style={styles.linhaDaPesquisa}>
+          <View style={{ flex: 1 }}>
+            <Input
+              ref={campo}
+              icon="search"
+              placeholder="Songs, artists, playlists…"
+              value={query}
+              onChangeText={setQuery}
+              onClear={() => setQuery('')}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => { setIsFocused(false); if (!query.trim()) setPesquisaAberta(false); }}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              onSubmitEditing={() => { pesquisarAgora(); gravarPesquisa(); Keyboard.dismiss(); }}
+              // O ouvido (7/12) vive dentro do campo (20/12): reconhecer a música que
+              // toca à volta também é procurar. Sai quando se escreve (entra o ✕).
+              right={!query && podeReconhecer() ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Find the song playing around you"
+                  hitSlop={8}
+                  onPress={() => { hapticSelection(); Keyboard.dismiss(); setAReconhecer(true); }}
+                  style={({ pressed }) => [styles.ouvidoNoCampo, pressed && { opacity: 0.5 }]}
+                >
+                  <Ionicons name="ear-outline" size={20} color={colors.textSecondary} />
+                </Pressable>
+              ) : undefined}
+            />
+          </View>
+          {/* "Cancel", como em qualquer pesquisa do iOS (16/10): fecha o teclado,
+              limpa e volta à Home. O ✕ da caixa continua a só apagar o texto. */}
+          <Pressable accessibilityRole="button" accessibilityLabel="Cancel search" hitSlop={10} onPress={fecharPesquisa}>
+            <Text style={[type.body, { color: corDoTema }]}>Cancel</Text>
+          </Pressable>
+        </View>
+      }
+      trocaDoTitulo={troca}
+      tituloTrocado={emPesquisa}
+      // Por baixo do título: as fichas da Home; a pesquisar, o que se procura.
+      fixo={!emPesquisa ? (
         <View style={styles.controls}>
           <FichasDaHome valor={ficha} aoEscolher={(f) => { setFicha(f); topoDaPagina.current?.scrollTo?.({ y: 0, animated: false }); }} />
         </View>
-      ) : (
+      ) : query.trim().length >= 2 ? (
         <View style={styles.controls}>
-          {/* "Cancel" enquanto se pesquisa, como em qualquer pesquisa do iOS
-              (16/10, I5 de docs/ui-seguinte.html): fecha o teclado, limpa e
-              volta à Home. O ✕ da caixa continua a só apagar o texto. */}
-          <View style={styles.linhaDaPesquisa}>
-            <View style={{ flex: 1 }}>
-              <Input
-                icon="search"
-                placeholder="Songs, artists, playlists…"
-                value={query}
-                onChangeText={setQuery}
-                onClear={() => setQuery('')}
-                onFocus={() => setIsFocused(true)}
-                onBlur={() => { setIsFocused(false); if (!query.trim()) setPesquisaAberta(false); }}
-                autoFocus={pesquisaAberta}
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="search"
-                onSubmitEditing={() => { pesquisarAgora(); gravarPesquisa(); Keyboard.dismiss(); }}
-              />
-            </View>
-            {isFocused || query.length > 0 ? (
-              // Entra pela direita com a mola (25/11, item 16 do plano de melhorias).
-              <EntradaPelaDireita>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Cancel search"
-                  hitSlop={10}
-                  onPress={() => { hapticSelection(); Keyboard.dismiss(); setQuery(''); setIsFocused(false); setPesquisaAberta(false); }}
-                >
-                  <Text style={[type.body, { color: corDoTema }]}>Cancel</Text>
-                </Pressable>
-              </EntradaPelaDireita>
-            ) : null}
-          </View>
-          {query.trim().length >= 2 ? (
-            // O que se procura: texto com a linha de luz (28/11, E6 da análise do
-            // iPhone), o seletor da gaveta; era uma pílula.
-            <SeletorDeTexto tamanho="pequeno" fio rotulo="Search in"
-              opcoes={[{ id: 'musicas', label: 'Songs' }, { id: 'artistas', label: 'Artists' }, { id: 'albuns', label: 'Albums' }, { id: 'playlists', label: 'Playlists' }, { id: 'podcasts', label: 'Podcasts' }] as const}
-              valor={tipo} aoEscolher={setTipo} />
-          ) : null}
+          {/* O que se procura: texto com a linha de luz (28/11, E6 da análise do
+              iPhone), o seletor da gaveta; era uma pílula. */}
+          <SeletorDeTexto tamanho="pequeno" fio rotulo="Search in"
+            opcoes={[{ id: 'musicas', label: 'Songs' }, { id: 'artistas', label: 'Artists' }, { id: 'albuns', label: 'Albums' }, { id: 'playlists', label: 'Playlists' }, { id: 'podcasts', label: 'Podcasts' }] as const}
+            valor={tipo} aoEscolher={setTipo} />
         </View>
-      )}
+      ) : null}
       // Só as mensagens (29/11, E17 da análise do iPhone, o João): o ↻ que estava ao
       // lado fazia o mesmo que puxar a Home para baixo (`puxar`, as recomendações e o Social).
-      // A Home A (8/12): a lupa abre o campo; o ouvido (7/12) veio do lado do campo.
+      // A Home A (8/12): a lupa abre o campo. O ouvido (7/12) passou para dentro dele (20/12).
       right={
         <View style={styles.direitaDaHome}>
-          {podeReconhecer() ? (
-            // Ouvir a música que toca à volta (7/12): só com o módulo do microfone e com rede.
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Find the song playing around you"
-              hitSlop={6}
-              onPress={() => { hapticSelection(); setAReconhecer(true); }}
-              style={({ pressed }) => [styles.botaoDeOuvir, pressed && { opacity: 0.5 }]}
-            >
-              <Ionicons name="ear-outline" size={22} color={colors.text} />
-            </Pressable>
-          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Search"
             hitSlop={6}
-            onPress={() => { hapticSelection(); setPesquisaAberta(true); }}
+            onPress={() => { hapticSelection(); setPesquisaAberta(true); campo.current?.focus(); }}
             style={({ pressed }) => [styles.botaoDeOuvir, pressed && { opacity: 0.5 }]}
           >
-            {/* A versão de contorno, com o traço do ouvido e das conversas (8/12). */}
+            {/* A versão de contorno, com o traço das conversas (8/12). */}
             <Ionicons name="search-outline" size={22} color={colors.text} />
           </Pressable>
           <BotaoDasMensagens onPress={() => irPara({ tipo: 'social' })} />
@@ -1197,7 +1227,13 @@ export function SearchScreen() {
               )}
             </Animated.ScrollView>
         </Animated.View>
-        {!modoPesquisa ? null : tipoAtivo === 'podcasts' ? (
+        {!modoPesquisa ? null : query.trim().length < 2 ? (
+          // Antes de escrever (20/12): Sent to you, You opened e Searched.
+          <AntesDeEscrever topo={topoDaPesquisa} fundo={bottomPad} historico={history}
+            aoEscolherPesquisa={(q) => { setQuery(q); Keyboard.dismiss(); }}
+            aoTirarPesquisa={tirarPesquisa} aoLimpar={doClearHistory} aoAbrir={abrirOAberto}
+            aoTocarEnviada={(t, de) => { Keyboard.dismiss(); tocarMusica(t, undefined, true, undefined, { tipo: 'conversa', nome: de }); }} />
+        ) : tipoAtivo === 'podcasts' ? (
           // A ficha Podcasts (9/12, components/ResultadosDePodcasts.tsx): só ela pergunta à lista de podcasts.
           <ResultadosDePodcasts termo={query} topo={topoDaPesquisa} fundo={bottomPad} />
         ) : tipoAtivo !== 'musicas' ? (
@@ -1226,7 +1262,11 @@ export function SearchScreen() {
                   onPress={() => abrirArtista(item)} />
               ) : (
                 <LinhaDoResultado capa={item.capa} titulo={item.titulo} legenda={item.legenda}
-                  onPress={() => { Keyboard.dismiss(); abrirAlbum(navigation, { id: item.id, titulo: item.titulo, capa: item.capa }); }} />
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    lembrarAberto({ tipo: tipoAtivo === 'playlists' ? 'playlist' : 'album', chave: item.id, nome: item.titulo, capa: item.capa, id: item.id });
+                    abrirAlbum(navigation, { id: item.id, titulo: item.titulo, capa: item.capa });
+                  }} />
               ))}
             />
           )
@@ -1242,45 +1282,6 @@ export function SearchScreen() {
               <PillButton label={FRASES_DA_PESQUISA.tentarDeNovo} onPress={pesquisarAgora} />
             </EmptyState>
           </Pressable>
-        ) : query.trim().length < 2 && isFocused && history.length > 0 ? (
-          /* Focused Search input - Show Search History */
-          <Animated.ScrollView
-            scrollIndicatorInsets={{ top: topoDaPesquisa }}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingTop: topoDaPesquisa, paddingBottom: bottomPad }}
-          >
-            {/* As recentes chegam uma a uma (25/11, item 16 do plano de melhorias). */}
-            <EntradaEmCascata indice={0}>
-            <View style={styles.historyHeader}>
-              <Text style={type.micro}>Recent searches</Text>
-              <Pressable hitSlop={8} onPress={doClearHistory}>
-                <Text style={[type.caption, { color: colors.text, fontWeight: '700' }]}>
-                  Clear
-                </Text>
-              </Pressable>
-            </View>
-            </EntradaEmCascata>
-            {history.map((q, i) => (
-              <EntradaEmCascata key={q} indice={i + 1}>
-              <Pressable
-                onPress={() => {
-                  setQuery(q);
-                  Keyboard.dismiss();
-                }}
-                style={({ pressed }) => [
-                  styles.historyRow,
-                  pressed && { backgroundColor: colors.surface },
-                ]}
-              >
-                <Ionicons name="time-outline" size={16} color={colors.textSecondary} />
-                <Text numberOfLines={1} style={[type.body, { flex: 1 }]}>
-                  {q}
-                </Text>
-              </Pressable>
-              </EntradaEmCascata>
-            ))}
-          </Animated.ScrollView>
         ) : estado.tipo !== 'resultados' ? (
           <Pressable accessible={false} style={{ flex: 1, paddingTop: topoDaPesquisa }} onPress={Keyboard.dismiss}>
             <EmptyState
@@ -1317,6 +1318,7 @@ export function SearchScreen() {
                     onPress={() => {
                       Keyboard.dismiss();
                       gravarPesquisa();
+                      lembrarAberto(abertoDaMusica(t));
                       tocarMusica(t, naBiblioteca, true, undefined, origemDaPesquisa);
                     }}
                     onAction={() => { setActionTrack(t); setActionOrigem(origemDaPesquisa); }}
@@ -1326,7 +1328,7 @@ export function SearchScreen() {
                 {/* "From the lyrics" (9/12): as canções cuja letra tem o que se escreveu. */}
                 <View style={naBiblioteca.length > 0 && pelaLetra.length > 0 ? { marginTop: spacing.lg } : null}>
                   <PelaLetra itens={pelaLetra}
-                    aoTocar={(t) => { Keyboard.dismiss(); gravarPesquisa(); tocarMusica(t, undefined, true, undefined, origemDaPesquisa); }}
+                    aoTocar={(t) => { Keyboard.dismiss(); gravarPesquisa(); lembrarAberto(abertoDaMusica(t)); tocarMusica(t, undefined, true, undefined, origemDaPesquisa); }}
                     aoMenu={(t) => { setActionTrack(t); setActionOrigem(origemDaPesquisa); }} />
                 </View>
                 {(naBiblioteca.length > 0 || pelaLetra.length > 0) && results.length > 0 && (
@@ -1358,6 +1360,7 @@ export function SearchScreen() {
                 onPress={() => {
                   Keyboard.dismiss();
                   gravarPesquisa();
+                  lembrarAberto(abertoDaMusica(item));
                   // Só a faixa escolhida, nunca os resultados: ver o mesmo
                   // sítio no BibliotecaPages.web.tsx. O rádio continua daqui.
                   tocarMusica(item, undefined, true, undefined, origemDaPesquisa);
@@ -1526,6 +1529,8 @@ const styles = StyleSheet.create({
   linhaDaPesquisa: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   // O ouvido (7/12): o alvo de toque mínimo do iOS, à altura da caixa.
   botaoDeOuvir: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  // O ouvido dentro do campo (20/12), no lugar do ✕ enquanto não se escreve.
+  ouvidoNoCampo: { width: 32, height: 32, marginRight: -6, alignItems: 'center', justifyContent: 'center' },
   // Três caixas de 44 pt com o ícone de 22 ao centro: o mesmo espaço entre os três, e
   // o último encosta à margem da direita como o botão da gaveta encosta à da esquerda.
   direitaDaHome: { flexDirection: 'row', alignItems: 'center', marginRight: -11 },
@@ -1533,20 +1538,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     gap: spacing.md,
     marginBottom: spacing.md,
-  },
-  historyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  historyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: 10,
-    borderRadius: radii.sm,
-    borderCurve: 'continuous',
   },
   /**
    * A grelha de atalhos: duas colunas de rectangulos baixos.

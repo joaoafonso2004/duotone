@@ -419,6 +419,14 @@ export async function clearSearchHistory(): Promise<void> {
   await AsyncStorage.removeItem(KEY_SEARCH_HISTORY);
 }
 
+/** Tira UMA pesquisa (o × da etiqueta, 20/12). */
+export async function removeSearchHistoryEntry(query: string): Promise<string[]> {
+  const q = query.trim().toLowerCase();
+  const next = (await getSearchHistory()).filter((x) => x.toLowerCase() !== q);
+  await AsyncStorage.setItem(KEY_SEARCH_HISTORY, JSON.stringify(next));
+  return next;
+}
+
 /** URL do servidor bgutil-ytdlp-pot-provider (ex.: http://192.168.1.10:4416).
  * Vazio = funcionalidade desligada, comportamento igual a antes. Ver
  * src/api/potProvider.ts e GUIA-POT-TOKEN.md. */
