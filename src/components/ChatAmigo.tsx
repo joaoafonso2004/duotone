@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingVertical: 2,
   },
-  nome: { ...type.body, fontWeight: '700', fontSize: 17 },
+  nome: { ...type.body, fontWeight: '600', fontSize: 17 },
   online: {
     position: 'absolute',
     right: -1,
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.surfaceHigh,
   },
-  faixaTitulo: { fontSize: 15, color: colors.text, fontWeight: '700' },
+  faixaTitulo: { fontSize: 15, color: colors.text, fontWeight: '600' },
   faixaArtista: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   tocarCheio: {
     width: 34,

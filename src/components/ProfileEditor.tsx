@@ -215,7 +215,7 @@ export function ProfileEditor({profile,highlights,playlists,onClose,onSaved}:{pr
     <Pressable accessibilityRole="button" disabled={!!stage} onPress={onClose} hitSlop={10}><Text style={[e.navBotao,stage&&{opacity:0.4}]}>Cancel</Text></Pressable>
     <Text style={e.navTitulo}>Edit profile</Text>
     <Pressable accessibilityRole="button" accessibilityState={{disabled:!podeGuardar}} disabled={!podeGuardar} onPress={()=>void save()} hitSlop={10}>
-      {stage?<ActivityIndicator size="small" color={colors.text}/>:<Text style={[e.navBotao,{fontWeight:'700',color:podeGuardar?colors.text:colors.textTertiary}]}>Save</Text>}
+      {stage?<ActivityIndicator size="small" color={colors.text}/>:<Text style={[e.navBotao,{fontWeight:'600',color:podeGuardar?colors.text:colors.textTertiary}]}>Save</Text>}
     </Pressable>
   </View>;
 
@@ -366,17 +366,17 @@ const e=StyleSheet.create({
   navTitulo:{fontSize:17,fontWeight:'600',color:colors.text},
   navBotao:{fontSize:17,color:colors.text},
   // Um pouco mais claro do que a folha (que é o `surfaceHigh` do SocialModal).
-  grupo:{marginHorizontal:16,borderRadius:20,borderCurve:'continuous',backgroundColor:'rgba(255,255,255,0.05)',overflow:'hidden'},
+  grupo:{marginHorizontal:16,borderRadius:18,borderCurve:'continuous',backgroundColor:'rgba(255,255,255,0.05)',overflow:'hidden'},
   separador:{height:StyleSheet.hairlineWidth,backgroundColor:'rgba(255,255,255,0.1)',marginLeft:16},
   cabecalho:{fontSize:13,fontWeight:'600',color:colors.textTertiary,textTransform:'uppercase',letterSpacing:0.3},
   rodape:{fontSize:13,color:colors.textSecondary,lineHeight:18,paddingHorizontal:20,paddingTop:7},
   linha:{flexDirection:'row',alignItems:'center',gap:12,minHeight:50,paddingHorizontal:16,paddingVertical:6},
-  rotulo:{width:84,fontSize:16,color:colors.text},
-  campo:{flex:1,fontSize:16,color:colors.text,padding:0},
+  rotulo:{width:84,fontSize:15,color:colors.text},
+  campo:{flex:1,fontSize:15,color:colors.text,padding:0},
   contador:{position:'absolute',right:14,bottom:8,fontSize:12,color:colors.textTertiary},
-  nome:{fontSize:16,color:colors.text},
+  nome:{fontSize:15,color:colors.text},
   sub:{fontSize:13,color:colors.textSecondary},
-  valor:{fontSize:16,color:colors.textSecondary},
+  valor:{fontSize:15,color:colors.textSecondary},
   circulo:{width:22,height:22,borderRadius:11,alignItems:'center',justifyContent:'center'},
   numero:{width:22,height:22,borderRadius:11,backgroundColor:colors.text,alignItems:'center',justifyContent:'center'},
   chipDaCapa:{position:'absolute',right:10,bottom:10,flexDirection:'row',alignItems:'center',gap:6,height:32,paddingHorizontal:12,borderRadius:16,backgroundColor:'rgba(6,6,8,0.62)'},

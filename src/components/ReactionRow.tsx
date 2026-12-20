@@ -151,13 +151,13 @@ export function ReactionRow({reactions,myId,own,aberto,onEscolher,onFechar,onRes
         style={({pressed,hovered}:any)=>[s.row,{height:36,gap:5,paddingHorizontal:10,borderRadius:18,alignItems:'center'},
           (pressed||hovered)&&{backgroundColor:colors.surfacePressed}]}>
         <Ionicons name="arrow-undo-outline" size={17} color={colors.text}/>
-        <Text style={[s.text,{fontSize:14}]}>Reply</Text>
+        <Text style={[s.text,{fontSize:13}]}>Reply</Text>
       </Pressable>}
       {RAPIDAS.map(e=><Pressable key={e} accessibilityRole="button" accessibilityLabel={`React with ${e}`}
         onPress={()=>onEscolher(minha===e?null:e)}
         style={({pressed,hovered}:any)=>[{width:36,height:36,borderRadius:18,alignItems:'center',justifyContent:'center'},
           (pressed||hovered)&&{backgroundColor:colors.surfacePressed},minha===e&&{backgroundColor:colors.surfacePressed}]}>
-        <Text style={{fontSize:20}}>{e}</Text>
+        <Text style={{fontSize:22}}>{e}</Text>
       </Pressable>)}
       {/* O teclado de emoji do sistema. O React Native não expõe um selector,
           por isso abre-se um campo invisível e fica-se com o primeiro emoji

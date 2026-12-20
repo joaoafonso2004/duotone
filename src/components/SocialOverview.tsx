@@ -215,7 +215,7 @@ export function SocialOverview(props: Props) {
 
 const styles = StyleSheet.create({
   raiz: { gap: 26 },
-  titulo: { fontSize: 20, fontWeight: '700', color: colors.text, letterSpacing: -0.3, marginBottom: 4 },
+  titulo: { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.3, marginBottom: 4 },
   subtitulo: { fontSize: 13, fontWeight: '600', color: colors.textTertiary, marginBottom: 2 },
   pedidos: {
     alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, height: 32,
@@ -238,15 +238,15 @@ const styles = StyleSheet.create({
   },
   meio: { flex: 1, minWidth: 0, gap: 3 },
   cima: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  nome: { flex: 1, minWidth: 0, fontSize: 16, fontWeight: '600', color: colors.text },
+  nome: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: '600', color: colors.text },
   nomeNaoLido: { fontWeight: '800' },
   hora: { fontSize: 13, color: colors.textTertiary },
   baixo: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   miniCapa: { width: 16, height: 16, borderRadius: 3 },
-  previa: { flex: 1, minWidth: 0, fontSize: 14, color: colors.textSecondary },
+  previa: { flex: 1, minWidth: 0, fontSize: 13, color: colors.textSecondary },
   previaNaoLida: { color: colors.text, fontWeight: '500' },
   contagem: { minWidth: 21, height: 21, paddingHorizontal: 6, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   contagemTexto: { fontSize: 12, fontWeight: '800' },
   vazio: { alignItems: 'center', gap: 10, paddingVertical: 36 },
-  vazioTexto: { fontSize: 14, color: colors.textSecondary, textAlign: 'center' },
+  vazioTexto: { fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
 });

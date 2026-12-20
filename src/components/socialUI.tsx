@@ -44,7 +44,7 @@ export const socialStyles = StyleSheet.create({
   iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md },
   input: { ...type.body, minHeight: 46, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.md, padding: 13 },
   error: { ...type.caption, color: colors.danger, lineHeight: 19 },
-  badge: { ...type.caption, fontSize: 12, fontWeight: '700', color: colors.text },
+  badge: { ...type.caption, fontSize: 12, fontWeight: '600', color: colors.text },
 });
 
 export function SocialButton({ children, onPress, disabled = false, quiet = false, primary = false, danger = false, icon, badge }: {
@@ -133,7 +133,7 @@ export function SocialModal({ visible, title, onClose, children, wide = false, f
     {folha && <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong, alignSelf: 'center', marginTop: 8 }}/>}
     {header ?? <View style={[socialStyles.row, { paddingHorizontal: 20, paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.border }]}>
       {fullScreen && <SocialIconButton label="Back to chats" icon="chevron-back" onPress={onClose}/>}
-      <Text numberOfLines={1} style={[socialStyles.title, { flex: 1, fontSize: 19 }]}>{title}</Text>
+      <Text numberOfLines={1} style={[socialStyles.title, { flex: 1, fontSize: 17 }]}>{title}</Text>
       {!fullScreen && <SocialIconButton label="Close" icon="close" onPress={onClose}/>}
     </View>}
   </>;

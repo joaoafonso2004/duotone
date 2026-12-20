@@ -300,8 +300,8 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
   const sectionFailure=(message:string)=><Text accessibilityRole="alert" style={s.muted}>{message}</Text>;
   /** O título de uma secção, com o link à direita ("See all", "Edit", "Stats"). */
   const titulo=(texto:string,link?:{rotulo:string;onPress:()=>void},pequeno=false)=><View style={[s.row,{justifyContent:'space-between',alignItems:'baseline'}]}>
-    <Text accessibilityRole="header" style={pequeno?{fontSize:18,fontWeight:'700',color:colors.text}:[s.title,{fontSize:22}]}>{texto}</Text>
-    {link&&<Pressable accessibilityRole="button" onPress={link.onPress} hitSlop={10}><Text style={{fontSize:14,fontWeight:'600',color:accent}}>{link.rotulo}</Text></Pressable>}
+    <Text accessibilityRole="header" style={pequeno?{fontSize:17,fontWeight:'600',color:colors.text}:[s.title,{fontSize:22}]}>{texto}</Text>
+    {link&&<Pressable accessibilityRole="button" onPress={link.onPress} hitSlop={10}><Text style={{fontSize:15,fontWeight:'600',color:accent}}>{link.rotulo}</Text></Pressable>}
   </View>;
   /** Cartões que deslizam no iPhone; no PC, uma grelha que dobra. */
   const fila=(filhos:React.ReactNode,gap=12)=>web
@@ -329,7 +329,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
           style={({pressed,hovered}:any)=>[estilos.linhaPlaylist,(pressed||hovered)&&{opacity:0.8}]}>
           <View ref={(v)=>{quadrados.set(`pl:${pl.id}`,v);}} collapsable={false}><ArtworkCollage artworks={pl.artworks} size={64}/></View>
           <View style={{flex:1,minWidth:0}}>
-            <Text numberOfLines={1} style={{fontWeight:'600',fontSize:14,lineHeight:20,color:colors.text}}>{pl.name}</Text>
+            <Text numberOfLines={1} style={{fontWeight:'600',fontSize:15,lineHeight:21,color:colors.text}}>{pl.name}</Text>
             <Text style={{fontSize:11,lineHeight:17,color:colors.textSecondary,marginTop:2}}>{pl.trackCount} {pl.trackCount===1?'song':'songs'}</Text>
           </View>
           <Ionicons name="chevron-forward" size={17} color={colors.textSecondary}/>
@@ -435,7 +435,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
                 ? <Image source={{uri:capaParaLista(highlights.moment.artworkUrl)!}} style={{width:64,height:64,borderRadius:radii.sm}}/>
                 : <View style={{width:64,height:64,borderRadius:radii.sm,backgroundColor:colors.surfaceHigh,alignItems:'center',justifyContent:'center'}}><Ionicons name="musical-notes" size={26} color={accent}/></View>}
               <View style={{flex:1,minWidth:0}}>
-                <Text numberOfLines={1} style={{fontSize:14,lineHeight:21,fontWeight:'600',color:colors.text}}>{tituloDaFaixa(highlights.moment)}</Text>
+                <Text numberOfLines={1} style={{fontSize:15,lineHeight:22,fontWeight:'600',color:colors.text}}>{tituloDaFaixa(highlights.moment)}</Text>
                 <Text numberOfLines={1} style={{fontSize:12,lineHeight:19,color:colors.textSecondary,marginTop:2}}>{displayArtist(highlights.moment)}</Text>
               </View>
               {/* O play de metal (24/11), como todos os da app. */}
@@ -456,7 +456,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
               <View ref={(v)=>{quadrados.set(`ar:${a.nome}`,v);}} collapsable={false} style={{width:92,height:92,borderRadius:46,overflow:'hidden',backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'}}>
                 {a.capa?<Image source={{uri:capaParaLista(a.capa)!}} style={{width:92,height:92}}/>:<Ionicons name="person" size={30} color={colors.textSecondary}/>}
               </View>
-              <Text numberOfLines={1} style={[s.text,{fontSize:14,fontWeight:'600',marginTop:8,textAlign:'center'}]}>{a.nome}</Text>
+              <Text numberOfLines={1} style={[s.text,{fontSize:15,fontWeight:'600',marginTop:8,textAlign:'center'}]}>{a.nome}</Text>
             </Pressable>),16)}
           </View>
           <View style={{gap:4}}>
@@ -464,14 +464,14 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
             {!!sectionErrors.most&&sectionFailure(sectionErrors.most)}
             {most.length?(tudoMais?most:most.slice(0,5)).map((e,i)=>row(e,i)):loading?<ActivityIndicator color={accent}/>:!sectionErrors.most&&<Text style={s.muted}>Nothing played yet.</Text>}
             {tudoMais&&most.length>0&&most.length%20===0&&<Pressable accessibilityRole="button" onPress={()=>{void getSocialProfileTracks(userId,false,most.length).then(m=>setMost([...most,...m])).catch(e=>setError(mensagemDeErro(e,"Couldn't load more songs.")));}} style={{paddingVertical:12,alignItems:'center'}}>
-              <Text style={{fontSize:14,fontWeight:'600',color:accent}}>Show more</Text></Pressable>}
+              <Text style={{fontSize:15,fontWeight:'600',color:accent}}>Show more</Text></Pressable>}
           </View>
           <View style={{gap:tudoRecente?4:12}}>
             {titulo('Recently played',recent.length>0?{rotulo:tudoRecente?'Show less':'See all',onPress:()=>setTudoRecente(!tudoRecente)}:undefined,true)}
             {!!sectionErrors.recent&&sectionFailure(sectionErrors.recent)}
             {recent.length?vistaRecente:loading?<ActivityIndicator color={accent}/>:!sectionErrors.recent&&<Text style={s.muted}>Your listening history appears here.</Text>}
             {tudoRecente&&recent.length>0&&recent.length%20===0&&<Pressable accessibilityRole="button" onPress={()=>{void getSocialProfileTracks(userId,true,recent.length).then(r=>setRecent([...recent,...r])).catch(e=>setError(mensagemDeErro(e,"Couldn't load more songs.")));}} style={{paddingVertical:12,alignItems:'center'}}>
-              <Text style={{fontSize:14,fontWeight:'600',color:accent}}>Show more</Text></Pressable>}
+              <Text style={{fontSize:15,fontWeight:'600',color:accent}}>Show more</Text></Pressable>}
           </View>
         </>}
       </>}
@@ -488,10 +488,10 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
 
 const estilos=StyleSheet.create({
   seccaoPlaylists:{gap:8,borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:colors.border,paddingTop:18},
-  tituloPlaylists:{fontSize:20,lineHeight:25,fontWeight:'600',letterSpacing:-0.5,color:colors.text},
+  tituloPlaylists:{fontSize:22,lineHeight:28,fontWeight:'600',letterSpacing:-0.5,color:colors.text},
   linhaPlaylist:{flex:1,minWidth:0,minHeight:64,flexDirection:'row',alignItems:'center',gap:14},
   rotuloEditorial:{fontSize:12,lineHeight:18,fontWeight:'500',color:colors.textSecondary},
   cartao:{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:18,borderCurve:'continuous',backgroundColor:colors.surface},
-  rotulo:{fontSize:11,fontWeight:'700',letterSpacing:0.6,textTransform:'uppercase',color:colors.textTertiary,marginBottom:2},
+  rotulo:{fontSize:11,fontWeight:'600',letterSpacing:0.6,textTransform:'uppercase',color:colors.textTertiary,marginBottom:2},
   play:{width:44,height:44,borderRadius:22,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'},
 });

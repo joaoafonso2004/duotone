@@ -111,7 +111,7 @@ export function HandoffBanner() {
 
 const styles = StyleSheet.create({
   wrap: {
-    position: 'absolute', left: 10, right: 10, borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden',
+    position: 'absolute', left: 10, right: 10, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden',
     backgroundColor: 'rgba(30, 30, 40, 0.97)', borderWidth: StyleSheet.hairlineWidth,
     shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.45, shadowRadius: 20, elevation: 8,
   },
@@ -119,13 +119,13 @@ const styles = StyleSheet.create({
   capa: { width: 56, height: 56, borderRadius: radii.md, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh },
   textos: { flex: 1, minWidth: 0 },
   olhoLinha: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  olho: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5, flexShrink: 1 },
-  titulo: { fontSize: 16, fontWeight: '700', color: colors.text, marginTop: 3 },
+  olho: { fontSize: 11, fontWeight: '600', letterSpacing: 0.5, flexShrink: 1 },
+  titulo: { fontSize: 17, fontWeight: '600', color: colors.text, marginTop: 3 },
   segunda: { fontSize: 13, color: colors.textSecondary, marginTop: 1 },
   fechar: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.06)' },
   baixo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingBottom: 12 },
   cta: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 38, paddingHorizontal: 16, borderRadius: 19 },
-  ctaTexto: { fontSize: 15, fontWeight: '700' },
+  ctaTexto: { fontSize: 15, fontWeight: '600' },
   nota: { fontSize: 12, color: colors.textTertiary, paddingHorizontal: 12, paddingBottom: 10, marginTop: -4 },
   fio: { height: 3, backgroundColor: 'rgba(255,255,255,0.06)' },
   fioCheio: { height: 3 },

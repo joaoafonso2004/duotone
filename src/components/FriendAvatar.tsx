@@ -36,7 +36,7 @@ export function FriendAvatar({ avatarUrl, name, size = 36 }: Props) {
 
   return (
     <View style={[round, styles.center, styles.fallback]}>
-      <Text style={{ color: colors.text, fontWeight: '700', fontSize: size * 0.42 }}>
+      <Text style={{ color: colors.text, fontWeight: '600', fontSize: size * 0.42 }}>
         {avatar.letter}
       </Text>
     </View>

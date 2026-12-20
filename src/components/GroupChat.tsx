@@ -40,7 +40,7 @@ export function GroupChatHeader({group,onBack,onDetails,split=false}:{group:Chat
       onPress={onDetails} style={({pressed})=>[s.row,{flex:1,minWidth:0,gap:12,opacity:pressed?0.7:1}]}>
       <GroupAvatar group={group}/>
       <View style={{flex:1,minWidth:0,gap:2}}>
-        <Text numberOfLines={1} style={[s.title,{fontSize:18}]}>{group.name}</Text>
+        <Text numberOfLines={1} style={[s.title,{fontSize:17}]}>{group.name}</Text>
         <Text numberOfLines={1} style={s.muted}>{group.membros.length} {group.membros.length===1?'member':'members'} · View details</Text>
       </View>
     </Pressable>

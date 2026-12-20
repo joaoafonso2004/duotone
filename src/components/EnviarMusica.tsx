@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   premida: { backgroundColor: 'rgba(255,255,255,0.05)' },
   capa: { width: 44, height: 44, borderRadius: radii.sm, backgroundColor: colors.surfaceHigh },
   semCapa: { alignItems: 'center', justifyContent: 'center' },
-  rotulo: { fontSize: 11, fontWeight: '700', color: colors.textTertiary, marginBottom: 1 },
+  rotulo: { fontSize: 11, fontWeight: '600', color: colors.textTertiary, marginBottom: 1 },
   titulo: { fontSize: 15, fontWeight: '600', color: colors.text },
   seccao: { fontSize: 13, fontWeight: '600', color: colors.textTertiary, marginTop: spacing.md, marginBottom: 2 },
   vazio: { ...type.caption, textAlign: 'center', paddingVertical: spacing.xl },

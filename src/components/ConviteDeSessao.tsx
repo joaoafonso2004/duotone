@@ -141,7 +141,7 @@ export function ConviteDeSessao({ id, mensagem, minha = false, quem }: {
             {aEntrar ? (
               <ActivityIndicator size="small" color={textoSobre(tema.color)} />
             ) : (
-              <Text style={[type.body, { color: textoSobre(tema.color), fontWeight: '700' }]}>Join</Text>
+              <Text style={[type.body, { color: textoSobre(tema.color), fontWeight: '600' }]}>Join</Text>
             )}
           </Toque>
           {!!recusa && (
@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   cartao: {
     gap: spacing.sm,
     padding: spacing.md,
-    borderRadius: 20,
+    borderRadius: 18,
     borderCurve: 'continuous',
     width: 280,
     maxWidth: '86%',
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   sistema: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
   sistemaTexto: { fontSize: type.caption.fontSize, fontWeight: '600', color: colors.textTertiary },
   linha: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  etiqueta: { ...type.micro, letterSpacing: 1.2, fontWeight: '700' },
+  etiqueta: { ...type.micro, letterSpacing: 1.2, fontWeight: '600' },
   capa: { width: 52, height: 52, borderRadius: radii.sm },
   semCapa: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceHigh },
   titulo: { ...type.body, fontWeight: '600' },

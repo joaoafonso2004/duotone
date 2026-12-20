@@ -202,8 +202,8 @@ const estilos = StyleSheet.create({
   cabecalho: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
   botaoDoTopo: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   pilula: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7, height: 34, paddingLeft: 11, paddingRight: 14, borderRadius: 17, borderCurve: 'continuous' },
-  pilulaTexto: { fontSize: 14, lineHeight: 18, fontWeight: '800', flexShrink: 1 },
-  capa: { alignSelf: 'center', marginTop: 20, borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface },
+  pilulaTexto: { fontSize: 15, lineHeight: 19, fontWeight: '800', flexShrink: 1 },
+  capa: { alignSelf: 'center', marginTop: 20, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface },
   selo: {
     position: 'absolute', top: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 10,
     borderRadius: 15, borderCurve: 'continuous', borderWidth: 1, backgroundColor: 'rgba(6,6,8,0.72)',
@@ -212,8 +212,8 @@ const estilos = StyleSheet.create({
   linhaDoTitulo: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 24, paddingHorizontal: 16 },
   ladoDoTitulo: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   textos: { flex: 1, minWidth: 0, alignItems: 'center' },
-  titulo: { fontSize: 22, lineHeight: 27, fontWeight: '700', color: colors.text, letterSpacing: -0.4 },
-  artista: { fontSize: 14, lineHeight: 18, fontWeight: '500', color: colors.textSecondary, marginTop: 4 },
+  titulo: { fontSize: 22, lineHeight: 27, fontWeight: '800', color: colors.text, letterSpacing: -0.4 },
+  artista: { fontSize: 13, lineHeight: 17, fontWeight: '500', color: colors.textSecondary, marginTop: 4 },
   barra: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden', marginTop: 20, marginHorizontal: 26 },
   tempos: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6, marginHorizontal: 26 },
   tempo: { fontSize: 12, lineHeight: 15, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
@@ -227,5 +227,5 @@ const estilos = StyleSheet.create({
   comando: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   comandoTexto: { flex: 1, fontSize: 13, lineHeight: 17, color: colors.textSecondary },
   aqui: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingHorizontal: 16, borderRadius: 20, borderCurve: 'continuous', backgroundColor: colors.text },
-  aquiTexto: { fontSize: 14, lineHeight: 18, fontWeight: '700', color: colors.bg },
+  aquiTexto: { fontSize: 15, lineHeight: 19, fontWeight: '600', color: colors.bg },
 });

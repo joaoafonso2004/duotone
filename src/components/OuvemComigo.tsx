@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   pessoa: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   anel: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, borderColor: METAL, alignItems: 'center', justifyContent: 'center' },
-  nome: { fontSize: 16, fontWeight: '600', color: colors.text },
+  nome: { fontSize: 15, fontWeight: '600', color: colors.text },
   estado: { fontSize: 13, color: colors.textSecondary, marginTop: 1 },
   mensagem: {
     flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12,

@@ -193,7 +193,7 @@ export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header"
           style={{fontSize:42,lineHeight:51,fontWeight:'800',letterSpacing:-1.2,color:colors.text,flexShrink:1}}>{profile.profile.name}</Text>
       </View>
-      <Text style={[s.muted,{fontSize:14,lineHeight:19,marginTop:2}]}>@{profile.profile.username}</Text>
+      <Text style={[s.muted,{fontSize:13,lineHeight:18,marginTop:2}]}>@{profile.profile.username}</Text>
       {!!status&&<Text style={[s.muted,{color:status.startsWith('●')?colors.online:colors.textSecondary,fontWeight:'600',marginTop:4}]}>{status}</Text>}
       {!!bio&&<Text style={{fontSize:15,lineHeight:21,color:colors.text,marginTop:10,maxWidth:web?520:undefined}}>{bio}</Text>}
       <View style={[s.row,{gap:10,marginTop:16,justifyContent:'flex-start',flexWrap:'wrap',maxWidth:'100%'}]}>

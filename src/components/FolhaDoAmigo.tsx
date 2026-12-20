@@ -162,7 +162,7 @@ export function FolhaDoAmigo() {
               accessibilityRole="button" accessibilityLabel={`View ${nome}`} style={styles.quem}>
               <FriendAvatar avatarUrl={amigo.avatarUrl} name={nome} size={28} />
               <Text numberOfLines={1} style={styles.quemTexto}>
-                <Text style={{ color: colors.text, fontWeight: '700' }}>{nome}</Text>
+                <Text style={{ color: colors.text, fontWeight: '600' }}>{nome}</Text>
                 {aOuvir ? ' is listening' : ` · ${actividade ? musicActivityLabel(actividade, agora) : ''}`}
               </Text>
               {aOuvir ? <View style={styles.ponto} /> : null}
@@ -261,9 +261,9 @@ const styles = StyleSheet.create({
   quem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
   quemTexto: { ...type.caption, flexShrink: 1 },
   ponto: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.online },
-  capa: { width: 220, height: 220, borderRadius: 16, borderCurve: 'continuous', alignSelf: 'center', backgroundColor: colors.surfaceHigh },
+  capa: { width: 220, height: 220, borderRadius: 18, borderCurve: 'continuous', alignSelf: 'center', backgroundColor: colors.surfaceHigh },
   semCapa: { alignItems: 'center', justifyContent: 'center' },
-  titulo: { fontSize: 21, fontWeight: '800', color: colors.text, textAlign: 'center', letterSpacing: -0.3 },
+  titulo: { fontSize: 22, fontWeight: '800', color: colors.text, textAlign: 'center', letterSpacing: -0.3 },
   artista: { fontSize: 15, color: colors.textSecondary, textAlign: 'center' },
   barra: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
   cheio: { height: '100%', backgroundColor: colors.text, borderRadius: 2 },
@@ -273,19 +273,19 @@ const styles = StyleSheet.create({
     height: 50, borderRadius: 25, borderCurve: 'continuous', flexDirection: 'row',
     alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
   },
-  principalTexto: { fontSize: 16, fontWeight: '700' },
+  principalTexto: { fontSize: 17, fontWeight: '600' },
   accoes: { flexDirection: 'row', gap: spacing.sm },
   accao: {
     flex: 1, height: 42, borderRadius: 21, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.07)',
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
   },
-  accaoTexto: { fontSize: 14, fontWeight: '600', color: colors.text },
+  accaoTexto: { fontSize: 15, fontWeight: '600', color: colors.text },
   reacoes: {
     flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.sm, paddingVertical: 4,
-    borderRadius: 26, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 24, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.05)',
   },
   reacao: { width: 48, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  emoji: { fontSize: 26 },
+  emoji: { fontSize: 28 },
   seccao: { ...type.caption, color: colors.textTertiary, fontWeight: '600', marginBottom: 2 },
   proxima: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 5 },
   miniCapa: { width: 36, height: 36, borderRadius: radii.sm, backgroundColor: colors.surfaceHigh },

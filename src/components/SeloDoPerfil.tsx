@@ -74,7 +74,7 @@ const estilos = StyleSheet.create({
   },
   texto: {
     color: '#17181d',
-    fontWeight: '900',
+    fontWeight: '800',
     includeFontPadding: false,
     textShadowColor: 'rgba(255,255,255,0.55)',
     textShadowOffset: { width: 0, height: 1 },

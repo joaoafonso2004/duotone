@@ -630,10 +630,10 @@ const styles = StyleSheet.create({
   capa: { width: 52, height: 52, borderRadius: radii.sm, backgroundColor: colors.surfacePressed, overflow: 'hidden' },
   mosaico: { flexDirection: 'row', flexWrap: 'wrap' },
   semCapa: { alignItems: 'center', justifyContent: 'center' },
-  tipo: { fontSize: 11, fontWeight: '700', letterSpacing: 1.2, color: colors.textTertiary },
-  oQueTitulo: { fontSize: 16, fontWeight: '700', color: colors.text, marginTop: 2 },
+  tipo: { fontSize: 11, fontWeight: '600', letterSpacing: 1.2, color: colors.textTertiary },
+  oQueTitulo: { fontSize: 17, fontWeight: '600', color: colors.text, marginTop: 2 },
   seccao: {
-    fontSize: 11, fontWeight: '700', letterSpacing: 1.2, color: colors.textTertiary,
+    fontSize: 11, fontWeight: '600', letterSpacing: 1.2, color: colors.textTertiary,
     marginTop: spacing.md, marginBottom: spacing.xs, marginHorizontal: spacing.xs,
   },
   linha: {
@@ -664,7 +664,7 @@ const styles = StyleSheet.create({
     height: 44, minWidth: 80, paddingHorizontal: spacing.lg, borderRadius: radii.md, borderCurve: 'continuous',
     backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center',
   },
-  enviarTexto: { fontSize: 15, fontWeight: '700', color: colors.bg },
+  enviarTexto: { fontSize: 15, fontWeight: '600', color: colors.bg },
   // O visto do Send (8/12).
   sitioDoEnviar: { height: 44, alignItems: 'flex-end' },
   circulo: { height: 44, borderCurve: 'continuous', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
@@ -677,5 +677,5 @@ const styles = StyleSheet.create({
     height: 44, marginTop: spacing.sm, borderRadius: radii.md, borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong,
   },
-  secundarioTexto: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
+  secundarioTexto: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
 });

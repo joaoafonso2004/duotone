@@ -427,7 +427,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
     }else if(m.playlistId&&m.message?.trim()===MENSAGEM_DO_CONVITE){
       corpo=<View style={{alignSelf:'stretch',alignItems:'center',gap:8,paddingVertical:4}}>
         <Text style={estiloDeSistema}>{minha?`You added ${title} to ${nomeDaPlaylist}`:`${m.sender.name} added you to ${nomeDaPlaylist}`}</Text>
-        <View style={{backgroundColor:colors.surface,borderRadius:20,padding:10,maxWidth:'86%'}}>
+        <View style={{backgroundColor:colors.surface,borderRadius:18,padding:10,maxWidth:'86%'}}>
           <SharedPlaylistCard semFundo playlist={playlistsDoChat.get(m.playlistId)} onPress={()=>onPlaylist(m.playlistId!)}/>
         </View>
       </View>;
