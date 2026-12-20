@@ -677,7 +677,7 @@ const styles = StyleSheet.create({
   },
   splashText: {
     fontSize: 22,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#8E8E93',
     letterSpacing: -0.5,
     textAlign: 'center',

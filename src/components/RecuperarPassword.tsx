@@ -104,16 +104,16 @@ export function RecuperarPassword({ emailInicial = '', emailFixo = false, aoVolt
 
 const s = StyleSheet.create({
   caixa: { gap: spacing.md, marginTop: spacing.lg },
-  texto: { fontSize: 14, lineHeight: 20, color: '#8E8E93' },
+  texto: { fontSize: 13, lineHeight: 19, color: '#8E8E93' },
   campo: {
-    backgroundColor: '#121217', borderRadius: 14, borderCurve: 'continuous', borderColor: '#242430', borderWidth: 1, paddingHorizontal: spacing.md,
+    backgroundColor: '#121217', borderRadius: 12, borderCurve: 'continuous', borderColor: '#242430', borderWidth: 1, paddingHorizontal: spacing.md,
   },
   erro: { fontSize: 13, color: colors.danger, textAlign: 'center' },
   botao: {
     backgroundColor: colors.text, borderRadius: 27, borderCurve: 'continuous', minHeight: 54,
     alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm, width: '100%',
   },
-  botaoTexto: { fontSize: 16, fontWeight: '700', color: colors.bg },
+  botaoTexto: { fontSize: 17, fontWeight: '600', color: colors.bg },
   linha: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.xs },
   ligacao: { alignSelf: 'center', marginTop: spacing.xs },
   ligacaoTexto: { fontSize: 13, fontWeight: '500', color: '#8E8E93' },

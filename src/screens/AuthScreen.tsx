@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
   },
   wordmark: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     // Cinzento translúcido — presente mas discreto, integra-se no fundo
     color: 'rgba(235, 235, 245, 0.32)',
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
   },
   inputCustom: {
     backgroundColor: '#121217',
-    borderRadius: 14,
+    borderRadius: 12,
     borderCurve: 'continuous',
     borderColor: '#242430',
     borderWidth: 1,
@@ -382,8 +382,8 @@ const styles = StyleSheet.create({
     paddingLeft: spacing.sm,
   },
   recuperarTitulo: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
     color: '#FFFFFF',
     textAlign: 'center',
   },
@@ -430,8 +430,8 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   submitBtnText: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '600',
     color: colors.bg,
   },
 });

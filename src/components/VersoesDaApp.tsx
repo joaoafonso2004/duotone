@@ -60,8 +60,8 @@ export function VersoesDaApp({ userId }: { userId: string }) {
 
 const estilos = StyleSheet.create({
   cartao: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderCurve: 'continuous', backgroundColor: colors.surface },
-  rotulo: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textTertiary },
-  linha: { fontSize: 14, lineHeight: 20 },
+  rotulo: { fontSize: 11, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textTertiary },
+  linha: { fontSize: 13, lineHeight: 19 },
   versao: { fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'] },
   quando: { color: colors.textSecondary },
 });

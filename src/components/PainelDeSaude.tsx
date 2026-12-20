@@ -141,7 +141,7 @@ function Vazio() {
 const estilos = StyleSheet.create({
   periodos: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   periodo: { paddingHorizontal: 14, height: 32, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong, justifyContent: 'center' },
-  periodoTexto: { ...type.caption, fontWeight: '700', color: colors.text },
+  periodoTexto: { ...type.caption, fontWeight: '600', color: colors.text },
   numeros: { flexDirection: 'row', gap: spacing.sm },
   numero: { flex: 1, padding: spacing.md, borderRadius: radii.md, borderCurve: 'continuous', backgroundColor: colors.surface },
   numeroValor: { fontSize: 22, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
