@@ -2,9 +2,9 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
 import {
-  caixaDaSeda, envelhecerOndas, MEIA_FITA, estudioDaLuz, FPS_DA_SALA, forcaDaOnda, fpsDaSala, juntarOnda, luzDaSala, medirFotograma,
-  novasOndas, novoRitmo, ondasParaOShader, ONDAS_DA_SEDA, PALETA_NEUTRA, PASSO_DA_COR, paletaDaSala,
-  paraOShader, passoNoTempo, tamanhoDaSala, type PaletaDaSala,
+  alvoDaPancada, arrepioDaPancada, caixaDaSeda, MEIA_FITA, estudioDaLuz, FPS_DA_SALA, fpsDaSala, luzDaSala, medirFotograma,
+  novaPancada, novoRitmo, PALETA_NEUTRA, PASSO_DA_COR, paletaDaSala, paraOShader, passoDaPancada, passoNoTempo,
+  tamanhoDaSala, type PaletaDaSala,
 } from '../lib/salaDoPalco';
 import { usePlayer } from '../state/player';
 import { useSalaDoPalco } from '../state/salaDoPalco';
@@ -23,12 +23,15 @@ import { capaDaFaixa, marcar } from './ui.web';
  * (19/12, o João: "reage ao rato (nao quero)"): a luz anda sempre sozinha. Ao rolar escurece.
  *
  * **A batida** (o João: "tenha a batida da música que está a tocar de momento, se não
- * houver música a tocar não tem a batida"): cada bombo que o detetor do PC ouve
- * (`glitch/beat.web.ts`, o mesmo que faz a capa pulsar, no som do motor) solta uma onda
- * que atravessa a seda. A onda só dobra a seda, nunca muda o brilho, e cresce e morre
- * devagar (`formaDaOnda`). Sem música a tocar, parada ou com o Reduce Motion, não há
- * ondas. Fora da casca do Tauri (sem o som do motor) também não: pedir o som de outra
- * forma abria a escolha de partilhar o ecrã.
+ * houver música a tocar não tem a batida"): desde 20/12 com o algoritmo da capa do Now
+ * Playing ("o mesmo algoritmo do currently playing... só que para efeitos diferentes").
+ * A cada fotograma lê-se do detetor do PC (`glitch/beat.web.ts`, no som do motor) o que a
+ * capa lê: a batida, os graves e os agudos. A pancada funda as pregas e torce a fita, e
+ * os agudos põem-lhe um arrepio fino; nunca muda o brilho, e segue a batida por uma mola
+ * (`passoDaPancada`), sem saltar de um fotograma para o outro. Antes eram ondas que só
+ * chegavam ao meio do ecrã um segundo depois do bombo. Sem música a tocar, parada ou com
+ * o Reduce Motion, não há pancada. Fora da casca do Tauri (sem o som do motor) também
+ * não: pedir o som de outra forma abria a escolha de partilhar o ecrã.
  *
  * **O custo**: zero pedidos (a cor sai das células da capa que já está no ecrã,
  * `lerCelulasDaCapa`). Desde 19/12 (o João: "60 fps", "menos serrilhado" e "que nao esteja
@@ -56,12 +59,12 @@ import { capaDaFaixa, marcar } from './ui.web';
 const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 // O Cetim da maquete aprovada (s1), em WebGL 1, desde 19/12 mais liso e sem o rato
 // (`docs/seda-bordas-maquete.html`). Tudo no referencial da fita: a posição e a inclinação,
-// que são rígidas, saem do raio uma vez só. As ondas chegam já feitas: onde vai cada uma
-// (uOndaX) e a altura dela (uOndaA); a rotação do estúdio com a luz (uEstudio) e a caixa
-// que envolve a fita (uCaixa) também: contas de `lib/salaDoPalco.ts`.
+// que são rígidas, saem do raio uma vez só. A pancada chega já feita (uPancada: a pancada e
+// o arrepio dos agudos); a rotação do estúdio com a luz (uEstudio) e a caixa que envolve a
+// fita (uCaixa) também: contas de `lib/salaDoPalco.ts`.
 const FS = `precision highp float;
 uniform vec2 uRes;uniform float uT;uniform vec3 uC1,uC2,uC3,uTint,uCaixa;uniform mat3 uEstudio;
-uniform vec4 uOndaX,uOndaX2,uOndaA,uOndaA2;
+uniform vec2 uPancada;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float q2(float x){return x*x;}
 float h11(float x){return fract(sin(x*127.1+.17)*43758.5453);}
@@ -83,21 +86,17 @@ vec3 acabar(vec3 c,vec2 fc){
 float caixa3(vec3 q,vec3 b){vec3 d=abs(q)-b;return length(max(d,0.))+min(max(d.x,max(d.y,d.z)),0.);}
 // O passo da marcha: a distância dobrada cresce no máximo 1,52 por unidade (medido em 400
 // mil pontos; 1,33 perto da fita), por isso andar 0,6 da distância nunca atravessa a fita.
+// Com a pancada no teto (PANCADA_MAXIMA), 1,47 perto da fita (20/12).
 // Até 19/12 era 0,4 (o pior caso do Jacobiano), com mais 50 % de passos.
 const float ESC=.6;const float LW=.62;
-float umaOnda(float x,float px,float a){return a<.001?0.:a*exp(-q2(x-px)*.6);}
-float onda(float x){
-  return umaOnda(x,uOndaX.x,uOndaA.x)+umaOnda(x,uOndaX.y,uOndaA.y)+umaOnda(x,uOndaX.z,uOndaA.z)+umaOnda(x,uOndaX.w,uOndaA.w)
-    +umaOnda(x,uOndaX2.x,uOndaA2.x)+umaOnda(x,uOndaX2.y,uOndaA2.y)+umaOnda(x,uOndaX2.z,uOndaA2.z)+umaOnda(x,uOndaX2.w,uOndaA2.w);
-}
+// A pancada (b) funda as pregas que a fita já tem e torce-a um pouco mais, em todo o lado
+// ao mesmo tempo; o arrepio (a) é a ondulação fina dos agudos. Só a forma: a cor não a vê.
 vec3 dobrar(vec3 p){
-  float t=uT*.2;
+  float t=uT*.2,b=uPancada.x,a=uPancada.y;
   p.y-=.22*sin(p.x*.7+t);
-  p.z-=.35*cos(p.x*.5-t*.8);
-  float b=onda(p.x);
-  p.z-=.17*b;
-  p.yz*=rot(p.x*.5+t*1.1+.6+.26*b);
-  p.z-=.045*sin(p.y*5.+p.x*1.1-uT*.9)+.04*b*sin(p.y*6.-p.x*2.);
+  p.z-=(.35+.22*b)*cos(p.x*.5-t*.8);
+  p.yz*=rot(p.x*.5+t*1.1+.6+.28*b*sin(p.x*.6-t*.7));
+  p.z-=.045*sin(p.y*5.+p.x*1.1-uT*.9)+.04*a*sin(p.y*6.-p.x*2.+uT*3.);
   return p;
 }
 float mapa(vec3 p){return caixa3(dobrar(p),vec3(${MEIA_FITA.toFixed(1)},LW,.01))*ESC;}
@@ -167,7 +166,7 @@ void main(){
   gl_FragColor=vec4(acabar(col,fc),1.);
 }`;
 
-const UNIFORMES = ['uRes', 'uT', 'uC1', 'uC2', 'uC3', 'uTint', 'uCaixa', 'uEstudio', 'uOndaX', 'uOndaX2', 'uOndaA', 'uOndaA2'] as const;
+const UNIFORMES = ['uRes', 'uT', 'uC1', 'uC2', 'uC3', 'uTint', 'uCaixa', 'uEstudio', 'uPancada'] as const;
 type Uniformes = Record<(typeof UNIFORMES)[number], WebGLUniformLocation | null>;
 
 /**
@@ -285,11 +284,8 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
   let ultimo = 0;
   let precisa = true;
   let raf = 0;
-  const ondas = novasOndas();
-  const ondaX = new Float32Array(ONDAS_DA_SEDA);
-  const ondaA = new Float32Array(ONDAS_DA_SEDA);
+  const pancada = novaPancada();
   let captura: Captura | null = null;
-  let ataqueVisto = 0;
   const largar = () => { if (captura) { largarCaptura(captura); captura = null; } };
   let periodo = 1000 / 60;
   let ultimoRaf = 0;
@@ -341,8 +337,8 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
     if (ultimo && !parado && medirFotograma(ritmo, agora - ultimo, periodo, fps)) medir();
     ultimo = agora;
     const agoraParada = estaParada();
-    // Ao parar, as ondas saem: uma imagem parada não fica com uma onda presa a meio.
-    if (agoraParada !== parado) { parado = agoraParada; precisa = true; if (parado) ondas.idades.fill(99); }
+    // Ao parar, a pancada sai: uma imagem parada não fica com a seda presa a meio de uma.
+    if (agoraParada !== parado) { parado = agoraParada; precisa = true; if (parado) { pancada.x = 0; pancada.v = 0; } }
     let mudou = false;
     const a = alvo.current;
     const passoCor = passoNoTempo(PASSO_DA_COR, dt || 1 / FPS_DA_SALA);
@@ -355,36 +351,31 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
       const d = ta[i]! - tinta[i]!;
       if (Math.abs(d) > 0.002) { tinta[i] = tinta[i]! + d * passoCor; mudou = true; } else tinta[i] = ta[i]!;
     }
-    // A batida: os bombos da música que toca, a andar e com o som do motor. Em pausa,
-    // as ondas que já iam acabam de passar, e não nasce nenhuma.
+    // A batida: a da música que toca, a andar e com o som do motor. Em pausa, a pancada
+    // que ia acaba de assentar, e não vem outra.
     const querBatida = !parado && usePlayer.getState().isPlaying && comSomDoMotor();
-    if (querBatida && !captura) { captura = pedirCaptura(); ataqueVisto = captura.ultimoAtaque()?.ms ?? 0; }
+    if (querBatida && !captura) captura = pedirCaptura();
     else if (!querBatida) largar();
-    if (!parado) envelhecerOndas(ondas, dt);
-    const ataque = captura?.ultimoAtaque();
-    if (ataque && ataque.ms !== ataqueVisto) {
-      ataqueVisto = ataque.ms;
-      juntarOnda(ondas, forcaDaOnda(ataque.forca), Math.max(0, (performance.now() - ataque.ms) / 1000));
-    }
+    // O que a capa do Now Playing lê a cada fotograma: a batida, os graves (o `nivel`, que
+    // também mede os agudos) e os agudos.
+    let batida = 0, graves = 0, agudos = 0;
+    if (captura) { batida = captura.batida(agora); graves = captura.nivel(); agudos = captura.agudos(); }
+    const b = parado ? 0 : passoDaPancada(pancada, alvoDaPancada(batida, graves), dt);
 
     // Parada: só se redesenha quando muda a cor ou o tamanho.
     if (parado && !mudou && !precisa) return;
     precisa = false;
     // Parada, a luz fica onde está (o tempo não anda).
     if (!parado) tela.tempo += dt;
-    ondasParaOShader(ondas, ondaX, ondaA);
     gl.uniform2f(u.uRes, canvas.width, canvas.height);
     gl.uniform1f(u.uT, tela.tempo);
     gl.uniformMatrix3fv(u.uEstudio, false, estudioDaLuz(luzDaSala(tela.tempo)));
-    gl.uniform3fv(u.uCaixa, caixaDaSeda(ondaA));
+    gl.uniform3fv(u.uCaixa, caixaDaSeda(b));
     gl.uniform3f(u.uC1, pal[0]!, pal[1]!, pal[2]!);
     gl.uniform3f(u.uC2, pal[3]!, pal[4]!, pal[5]!);
     gl.uniform3f(u.uC3, pal[6]!, pal[7]!, pal[8]!);
     gl.uniform3f(u.uTint, tinta[0]!, tinta[1]!, tinta[2]!);
-    gl.uniform4fv(u.uOndaX, ondaX.subarray(0, 4));
-    gl.uniform4fv(u.uOndaX2, ondaX.subarray(4));
-    gl.uniform4fv(u.uOndaA, ondaA.subarray(0, 4));
-    gl.uniform4fv(u.uOndaA2, ondaA.subarray(4));
+    gl.uniform2f(u.uPancada, b, arrepioDaPancada(b, agudos));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     desenhou = true;
     ultimaCor = pal;
