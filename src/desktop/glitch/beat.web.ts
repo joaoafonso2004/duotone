@@ -104,11 +104,21 @@ const ATAQUES_GUARDADOS = 64;
 /** Um silencio maior do que isto (uma pausa, uma ponte) desencontra a grelha: recomeca-se. */
 const SILENCIO_QUE_RECOMECA_MS = 3000;
 
+/**
+ * Na casca do Tauri o motor ainda não existe (a app abriu já no Now Playing e nada tocou).
+ * Volta-se a tentar daqui a pouco, sem ir ao `getDisplayMedia` (20/12): no WebView2 isso
+ * falhava de vez, e a capa ficava sem som até à música seguinte.
+ */
+const SEM_MOTOR = 'SemMotor';
+/** De quanto em quanto tempo se volta a procurar o motor. */
+const ESPERA_PELO_MOTOR_MS = 1000;
+
 async function pedirFluxo(): Promise<MediaStream> {
   // Na casca Tauri o som vem do próprio motor só de áudio (21/11), sem captura
   // do ecrã e sem esperar por um gesto (`fluxoDoSom` no motorDeAudio.web.tsx).
   const doMotor = (window as any).__duotoneMotor?.fluxoDoSom?.() as MediaStream | undefined;
   if (doMotor?.getAudioTracks().length) return doMotor;
+  if ((window as any).__TAURI_INTERNALS__) throw Object.assign(new Error('o motor ainda não arrancou'), { name: SEM_MOTOR });
   const md = navigator.mediaDevices as any;
   if (!md?.getDisplayMedia) throw new Error('sem getDisplayMedia');
   // So queremos som. Ha ambientes em que o getDisplayMedia recusa um pedido
@@ -171,7 +181,9 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
   let relogio: ReturnType<typeof setInterval> | null = null;
   let desejadaAtiva = true;
   let desarmarGesto: (() => void) | null = null;
+  let esperaPeloMotor: ReturnType<typeof setTimeout> | null = null;
   let definitivo = false;
+  let ultimaRetoma = 0;
 
   const envelope = (agoraMs: number) => {
     if (!picoAmplitude) return 0;
@@ -189,6 +201,13 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
    */
   const passoDeDetecao = (agoraMs: number) => {
     if (!desejadaAtiva || estado !== 'ativa' || !detecao || !tempo) return;
+    // Querida a andar mas suspensa por fora (o Windows a trocar a saída de som, 20/12): o
+    // analisador ficava com o último quadro para sempre e nenhum bombo chegava. Retoma-se,
+    // no máximo uma vez por segundo.
+    if (ctx && ctx.state === 'suspended' && agoraMs - ultimaRetoma > 1000) {
+      ultimaRetoma = agoraMs;
+      void ctx.resume().catch(() => {});
+    }
 
     // --- cadeia de detecao: RMS no dominio do tempo ------------------------
     detecao.getFloatTimeDomainData(tempo as any);
@@ -309,6 +328,11 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       montar(s);
     } catch (e: any) {
       if (parado) return;
+      if (e?.name === SEM_MOTOR) {
+        // Ainda não há motor: não é uma falha, é cedo. Fica a pedir, sem gesto e sem ecrã.
+        esperaPeloMotor = setTimeout(() => { esperaPeloMotor = null; void tentar(); }, ESPERA_PELO_MOTOR_MS);
+        return;
+      }
       mudar('indisponivel');
       // Falta de ativacao do utilizador: volta-se a tentar no proximo gesto.
       // Qualquer outra falha (sem suporte, sem handler no main) e definitiva.
@@ -411,6 +435,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       parado = true;
       desligarRelogio();
       desarmarGesto?.();
+      if (esperaPeloMotor !== null) { clearTimeout(esperaPeloMotor); esperaPeloMotor = null; }
       stream?.getTracks().forEach((t) => t.stop());
       stream = null;
       // Fechar o contexto liberta o thread de audio. Deixa-lo aberto era
@@ -434,35 +459,120 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
  * sozinha não tem gesto: o pedido falhava e o efeito ficava parado até ao
  * próximo clique. Por isso o clique na capa "o arranjava".
  *
- * Agora quem pede recebe a mesma captura enquanto ela viver, e uma música nova
- * só esquece os ataques (`recomecar`). Largada por todos, fica suspensa uns
- * segundos (o tempo de a capa seguinte a pedir) e depois pára de vez, como
- * antes: "desligado" continua a desligar.
+ * Agora quem pede recebe a mesma captura enquanto ela viver. Largada por todos,
+ * fica suspensa uns segundos (o tempo de a capa seguinte a pedir) e depois pára
+ * de vez, como antes: "desligado" continua a desligar.
+ *
+ * **Quem pede acorda-a** (20/12, o João: a capa do Now Playing "freezada" e a Seda da
+ * Home e do Discover sem reagir). A captura largada por todos fica suspensa; até aqui,
+ * pedi-la outra vez dentro da folga devolvia-a suspensa, e só a capa a acordava (com o
+ * seu `definirAtiva`). A Seda larga-a a cada pausa e pede-a outra vez ao tocar, por
+ * isso uma pausa curta, ou vir do Now Playing, deixava-a muda até se largar mais de
+ * 15 s. Agora `pedirCaptura` acorda-a sempre (com a janela à vista), e a visibilidade
+ * da janela vive aqui, uma vez para todos.
+ *
+ * **Quem a tem fica com ela** (20/12). Quem pede recebe uma fachada que dura enquanto a
+ * partilha durar: se a captura de dentro morrer (a pista acabou, a casca recusou), a
+ * próxima leitura arranja outra (no máximo uma tentativa a cada `NOVA_TENTATIVA_MS`, e
+ * só com o motor do Tauri: no navegador seria abrir a escolha de partilhar o ecrã).
+ * Antes, quem a tinha ficava com uma captura morta até remontar.
+ *
+ * **Uma música nova esquece os ataques** (`chave`, a música de quem pede): quando a
+ * captura estava largada, ou quando quem pede traz outra música. Até aqui cada pedido
+ * esquecia, e a Seda a voltar de uma pausa apagava o andamento que a capa ia medindo.
  */
 const FOLGA_ANTES_DE_PARAR_MS = 15_000;
-let partilhada: { captura: Captura; donos: number; adeus: ReturnType<typeof setTimeout> | null } | null = null;
+const NOVA_TENTATIVA_MS = 3000;
+type Partilhada = {
+  interna: Captura;
+  fachada: Captura;
+  donos: number;
+  adeus: ReturnType<typeof setTimeout> | null;
+  chave: string | null;
+  trocadaEm: number;
+};
+let partilhada: Partilhada | null = null;
 
-export function pedirCaptura(): Captura {
-  if (partilhada && !partilhada.captura.terminou()) {
-    if (partilhada.adeus) { clearTimeout(partilhada.adeus); partilhada.adeus = null; }
-    partilhada.donos++;
-    partilhada.captura.recomecar();
-    return partilhada.captura;
+const escondida = (): boolean => typeof document !== 'undefined' && document.hidden === true;
+const temMotor = (): boolean => typeof window !== 'undefined' && typeof (window as any).__duotoneMotor?.fluxoDoSom === 'function';
+
+/** Uma captura nova no lugar da de dentro, já acordada (ou não, com a janela escondida). */
+function trocarInterna(p: Partilhada): void {
+  p.interna.parar();
+  p.interna = iniciarCaptura();
+  p.trocadaEm = performance.now();
+  p.interna.definirAtiva(!escondida());
+}
+
+/** A captura de dentro, viva: a que morreu dá lugar a outra (só com o motor, e sem pressa). */
+function viva(p: Partilhada): Captura {
+  if (partilhada === p && p.donos > 0 && p.interna.terminou() && temMotor()
+    && performance.now() - p.trocadaEm >= NOVA_TENTATIVA_MS) trocarInterna(p);
+  return p.interna;
+}
+
+function criarFachada(p: Partilhada): Captura {
+  return {
+    nivel: () => viva(p).nivel(),
+    batida: (agoraMs) => viva(p).batida(agoraMs),
+    agudos: () => viva(p).agudos(),
+    andamento: () => viva(p).andamento(),
+    ultimoAtaque: () => viva(p).ultimoAtaque(),
+    espetro: () => viva(p).espetro(),
+    estado: () => viva(p).estado(),
+    definirAtiva: (ativa) => viva(p).definirAtiva(ativa),
+    recomecar: () => viva(p).recomecar(),
+    // A fachada só acaba com a partilha.
+    terminou: () => partilhada !== p,
+    parar() {
+      if (partilhada === p) {
+        if (p.adeus) clearTimeout(p.adeus);
+        partilhada = null;
+      }
+      p.interna.parar();
+    },
+  };
+}
+
+if (typeof document !== 'undefined') {
+  // A janela escondida suspende a captura de todos; à vista, acorda-a se alguém a tem.
+  document.addEventListener('visibilitychange', () => {
+    const p = partilhada;
+    if (p && p.donos > 0) p.interna.definirAtiva(!document.hidden);
+  });
+}
+
+export function pedirCaptura(chave?: string): Captura {
+  const p = partilhada;
+  if (p) {
+    if (p.adeus) { clearTimeout(p.adeus); p.adeus = null; }
+    const estavaLargada = p.donos === 0;
+    p.donos++;
+    if (p.interna.terminou()) trocarInterna(p);
+    else {
+      const outraMusica = chave !== undefined && p.chave !== null && chave !== p.chave;
+      if (estavaLargada || outraMusica) p.interna.recomecar();
+      p.interna.definirAtiva(!escondida());
+    }
+    if (chave !== undefined) p.chave = chave;
+    return p.fachada;
   }
-  partilhada?.captura.parar();
-  partilhada = { captura: iniciarCaptura(), donos: 1, adeus: null };
-  return partilhada.captura;
+  const nova: Partilhada = { interna: iniciarCaptura(), fachada: null as unknown as Captura, donos: 1, adeus: null, chave: chave ?? null, trocadaEm: performance.now() };
+  nova.fachada = criarFachada(nova);
+  nova.interna.definirAtiva(!escondida());
+  partilhada = nova;
+  return nova.fachada;
 }
 
 export function largarCaptura(captura: Captura): void {
-  if (!partilhada || partilhada.captura !== captura) { captura.parar(); return; }
-  partilhada.donos = Math.max(0, partilhada.donos - 1);
-  if (partilhada.donos > 0) return;
-  captura.definirAtiva(false);
-  const esta = partilhada;
-  esta.adeus = setTimeout(() => {
-    if (partilhada !== esta || esta.donos > 0) return;
-    esta.captura.parar();
+  const p = partilhada;
+  if (!p || p.fachada !== captura) { captura.parar(); return; }
+  p.donos = Math.max(0, p.donos - 1);
+  if (p.donos > 0) return;
+  p.interna.definirAtiva(false);
+  p.adeus = setTimeout(() => {
+    if (partilhada !== p || p.donos > 0) return;
+    p.interna.parar();
     partilhada = null;
   }, FOLGA_ANTES_DE_PARAR_MS);
 }

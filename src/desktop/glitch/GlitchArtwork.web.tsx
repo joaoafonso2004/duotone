@@ -6,6 +6,7 @@ import type { EffectIntensity, GlitchMode } from '../../lib/prefs';
 import { criarRenderer, recorteDaCapa, type Recorte } from './renderer.web';
 import { largarCaptura, pedirCaptura, type Captura } from './beat.web';
 import { medirCompasso } from '../../state/compasso.web';
+import { usePlayer } from '../../state/player';
 
 /**
  * A capa do Now Playing, com o glitch equalizer por cima.
@@ -192,8 +193,6 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
       const u = ultimo;
       if (r.desenhar(u.nivel, u.batida, u.agudos, u.t, captura?.espetro() ?? ESPETRO_ESTATICO)) { mostrar(); aoDesenharRef.current?.(canvas, u.limpa); }
     };
-    const visibilidade=()=>captura?.definirAtiva(!document.hidden);
-    document.addEventListener('visibilitychange',visibilidade);
 
     const imagem = new window.Image();
     // Testado com i.ytimg.com: as miniaturas deixam-se ler. Sem isto a tela
@@ -212,8 +211,9 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
         return;
       }
       // A mesma captura da capa anterior (11/11): uma música nova não pede outra, que sem um gesto falhava.
-      captura = pedirCaptura();
-      captura.definirAtiva(!document.hidden);
+      // Acorda-a e segue a janela escondida sozinha (20/12); a música diz-lhe se é para esquecer os ataques.
+      const atual = usePlayer.getState().current;
+      captura = pedirCaptura(atual ? `${atual.source}:${atual.sourceId}` : undefined);
       const inicio = performance.now();
       const laco = (agora: number) => {
         if (!vivo) return;
@@ -261,7 +261,6 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
       // analisar som para ninguem ver gasta CPU e mantem aberta uma permissao
       // de captura sem motivo.
       if (captura) largarCaptura(captura);
-      document.removeEventListener('visibilitychange',visibilidade);
       imagem.onload = null;
       imagem.onerror = null;
       r.destruir();

@@ -74,7 +74,8 @@ function montarMundo(som) {
     getByteFrequencyData(buf) { buf.fill(0); },
   });
 
-  const pista = { addEventListener() {}, stop() {} };
+  const ouvintesDaPista = [];
+  const pista = { addEventListener(nome, fn) { if (nome === 'ended') ouvintesDaPista.push(fn); }, stop() {} };
   const fluxo = {
     getVideoTracks: () => [],
     getAudioTracks: () => [pista],
@@ -100,6 +101,12 @@ function montarMundo(som) {
       return id;
     },
     clearInterval(id) { temporizadores.delete(id); },
+    setTimeout(fn, ms) {
+      const id = proximoId++;
+      temporizadores.set(id, { fn, ms, proximo: agora + ms, uma: true });
+      return id;
+    },
+    clearTimeout(id) { temporizadores.delete(id); },
   };
   vm.createContext(caixa);
 
@@ -108,14 +115,22 @@ function montarMundo(som) {
     const fim = agora + ms;
     while (agora < fim) {
       agora = Math.min(fim, agora + 1);
-      for (const t of temporizadores.values()) {
+      for (const [id, t] of [...temporizadores]) {
+        if (t.uma) { if (t.proximo <= agora) { temporizadores.delete(id); t.fn(); } continue; }
         while (t.proximo <= agora) { t.proximo += t.ms; t.fn(); }
       }
       aCadaMs?.(agora);
     }
   };
 
-  return { caixa, andar, quandoEstamos: () => agora, quantosRelogios: () => temporizadores.size };
+  return {
+    caixa, andar, fluxo,
+    quandoEstamos: () => agora,
+    // Os relógios do detetor (os setInterval); as esperas de um disparo não contam.
+    quantosRelogios: () => [...temporizadores.values()].filter((t) => !t.uma).length,
+    /** A pista acaba por fora (a casca a fechar o som). */
+    acabarPista: () => { for (const fn of ouvintesDaPista.splice(0)) fn(); },
+  };
 }
 
 function carregar(ficheiro, duplos, caixa) {
@@ -266,7 +281,109 @@ async function run() {
     for (const fn of [...adeus.values()]) fn();
   }
 
-  console.log('Batida do glitch: relógio próprio, nenhum bombo perdido de 90 a 190 BPM, e quieto em silêncio.');
+
+  // --- Quem pede acorda-a (20/12) -------------------------------------------
+  // A Seda da Home larga a captura a cada pausa e pede-a outra vez ao tocar; vir do Now
+  // Playing também a deixava largada. Pedida dentro da folga vinha suspensa, e só a capa
+  // (com o seu definirAtiva) a acordava: a Seda ficava sem uma única batida.
+  {
+    const { som } = faixa(120, 8);
+    const mundo = montarMundo(som);
+    const { pedirCaptura, largarCaptura } = carregar('src/desktop/glitch/beat.web.ts', {
+      '../../lib/compasso': { andamentoDosAtaques: () => null },
+    }, mundo.caixa);
+    const a = pedirCaptura('yt:um');
+    await vazio(); await vazio();
+    mundo.andar(1000);
+    largarCaptura(a); // a pausa
+    assert.equal(mundo.quantosRelogios(), 0, 'largada por todos, suspende-se');
+    mundo.andar(2000);
+    const b = pedirCaptura('yt:um'); // o play, dois segundos depois: dentro da folga
+    assert.equal(b, a, 'a mesma captura');
+    assert.equal(mundo.quantosRelogios(), 1, 'quem a pede acorda-a, sem precisar de chamar definirAtiva');
+    let ataques = 0;
+    let visto = b.ultimoAtaque()?.ms ?? 0;
+    mundo.andar(4000, () => { const u = b.ultimoAtaque(); if (u && u.ms !== visto) { visto = u.ms; ataques++; } });
+    assert.ok(ataques >= 6, `depois da pausa, os bombos voltam a chegar (${ataques} em 4 s a 120 BPM)`);
+
+    // Um segundo dono da mesma música não apaga o que o primeiro ia ouvindo; outra música sim.
+    const antes = b.ultimoAtaque();
+    const c = pedirCaptura('yt:um');
+    assert.deepEqual(c.ultimoAtaque(), antes, 'quem chega com a mesma música não esquece os ataques');
+    const d = pedirCaptura('yt:dois');
+    assert.equal(d.ultimoAtaque(), null, 'uma música nova esquece-os');
+    largarCaptura(b); largarCaptura(c); largarCaptura(d);
+    assert.equal(mundo.quantosRelogios(), 0);
+  }
+
+  // --- A janela escondida suspende todos, num sítio só (20/12) ----------------
+  {
+    const { som } = faixa(120, 3);
+    const mundo = montarMundo(som);
+    let aoMudar = null;
+    mundo.caixa.document = {
+      hidden: false,
+      addEventListener(nome, fn) { if (nome === 'visibilitychange') aoMudar = fn; },
+    };
+    const { pedirCaptura, largarCaptura } = carregar('src/desktop/glitch/beat.web.ts', {
+      '../../lib/compasso': { andamentoDosAtaques: () => null },
+    }, mundo.caixa);
+    const a = pedirCaptura();
+    await vazio(); await vazio();
+    assert.equal(mundo.quantosRelogios(), 1);
+    mundo.caixa.document.hidden = true; aoMudar();
+    assert.equal(mundo.quantosRelogios(), 0, 'escondida, o detetor pára');
+    const b = pedirCaptura();
+    assert.equal(mundo.quantosRelogios(), 0, 'e quem a pede escondida não a acorda');
+    mundo.caixa.document.hidden = false; aoMudar();
+    assert.equal(mundo.quantosRelogios(), 1, 'à vista outra vez, acorda');
+    largarCaptura(a); largarCaptura(b);
+  }
+
+  // --- Na casca do Tauri, sem motor ainda: espera por ele, nunca pede o ecrã (20/12) ----
+  {
+    const { som } = faixa(120, 4);
+    const mundo = montarMundo(som);
+    let pedidosAoEcra = 0;
+    mundo.caixa.navigator.mediaDevices.getDisplayMedia = async () => { pedidosAoEcra++; throw new Error('não no WebView2'); };
+    mundo.caixa.window.__TAURI_INTERNALS__ = {};
+    const { pedirCaptura, largarCaptura } = carregar('src/desktop/glitch/beat.web.ts', {
+      '../../lib/compasso': { andamentoDosAtaques: () => null },
+    }, mundo.caixa);
+    const a = pedirCaptura();
+    await vazio(); await vazio();
+    assert.notEqual(a.estado(), 'ativa', 'ainda sem motor');
+    assert.equal(a.terminou(), false, 'sem motor não é uma falha: fica à espera');
+    mundo.andar(2500);
+    await vazio(); await vazio();
+    assert.equal(pedidosAoEcra, 0, 'nunca vai ao getDisplayMedia na casca');
+    let doMotor = 0;
+    mundo.caixa.window.__duotoneMotor = { fluxoDoSom: () => { doMotor++; return mundo.fluxo; } };
+    mundo.andar(1100);
+    await vazio(); await vazio();
+    assert.equal(a.estado(), 'ativa', 'o motor arrancou: a captura monta-se sozinha, sem gesto');
+    assert.equal(doMotor, 1);
+
+    // A pista morre por fora: quem a tem não fica com uma captura morta.
+    mundo.acabarPista();
+    a.batida(mundo.quandoEstamos()); // uma leitura qualquer de quem a tem
+    await vazio(); await vazio();
+    assert.equal(doMotor, 2, 'a leitura seguinte pede outra ao motor');
+    assert.equal(a.estado(), 'ativa', 'e a mesma fachada volta a ouvir');
+    // Outra vez logo a seguir: espera o intervalo, sem pedir ao motor a cada fotograma.
+    mundo.acabarPista();
+    for (let i = 0; i < 30; i++) a.batida(mundo.quandoEstamos());
+    assert.equal(doMotor, 2, 'dentro do intervalo não se pede outra');
+    assert.equal(a.estado(), 'indisponivel');
+    mundo.andar(3100);
+    a.batida(mundo.quandoEstamos());
+    await vazio(); await vazio();
+    assert.equal(doMotor, 3, 'passado o intervalo, sim');
+    assert.equal(a.estado(), 'ativa');
+    largarCaptura(a);
+  }
+
+  console.log('Batida do glitch: relógio próprio, nenhum bombo perdido de 90 a 190 BPM, quieto em silêncio, e a captura partilhada acorda com quem a pede.');
 }
 
 run().catch((error) => { console.error(error); process.exitCode = 1; });
