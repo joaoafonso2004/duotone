@@ -49,6 +49,14 @@ export type Captura = {
   batida(agoraMs?: number): number;
   /** Presenca 0..1 de pratos, hats e transientes altos. Nao dispara sozinho. */
   agudos(): number;
+  /**
+   * Os medios (400 a 1800 Hz, 0..1), onde esta a voz (21/12, o "Balanco" da Seda). Tambem
+   * guitarras, pianos e sintetizadores: nao e a voz isolada. Le-se depois do `nivel()`,
+   * que e quem enche o espetro.
+   */
+  medios(): number;
+  /** O som inteiro (RMS, com o volume da app desfeito): a "Respiracao" da Seda (21/12). */
+  volume(): number;
   /** O andamento dos ultimos ataques, se ja se puder acreditar nele. */
   andamento(): { bpm: number; confianca: number } | null;
   /** O ultimo ataque: quando (relogio do `performance.now()`) e com que forca (0,82 a 1).
@@ -243,6 +251,8 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
   let picoMs = 0;
   let energia = 0;
   let energiaAguda = 0;
+  let energiaMedia = 0;
+  let rmsDaMusica = 0;
   let ultimaBatidaMs = 0;
   let ultimaForca = 0;
   let relogio: ReturnType<typeof setInterval> | null = null;
@@ -313,6 +323,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       for (let i = 0; i < tempoTotal.length; i++) somaTotal += tempoTotal[i] * tempoTotal[i];
       rmsTotal = Math.sqrt(somaTotal / tempoTotal.length);
     }
+    rmsDaMusica = rmsTotal;
 
     // So as diferencas POSITIVAS: o que interessa e o ataque, nao a queda. Com o volume a
     // assentar, o salto é do botão e não da música: não conta, nem para o limiar.
@@ -522,6 +533,13 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       const rmsAgudo = Math.sqrt(quadradosAgudos / Math.max(1, agudoFim - agudoInicio)) / 255;
       energiaAguda = Math.max(0, Math.min(1, (rmsAgudo - 0.045) / 0.32));
 
+      // 400-1800 Hz: a voz (e o que mais la estiver). A media dos bins, como os graves.
+      const medioInicio = Math.max(1, Math.floor(400 / hzPorBin));
+      const medioFim = Math.min(espetro.length, Math.ceil(1800 / hzPorBin));
+      let totalMedio = 0;
+      for (let i = medioInicio; i < medioFim; i++) totalMedio += espetro[i];
+      energiaMedia = totalMedio / (Math.max(1, medioFim - medioInicio) * 255);
+
       // No Pen e a media suavizada que comanda continuamente o efeito. A
       // batida segue separada para o shader poder dar-lhe um ataque claro sem
       // transformar a energia de fundo numa sucessao de picos indistintos.
@@ -529,6 +547,8 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
     },
     batida: (agoraMs = performance.now()) => envelope(agoraMs),
     agudos: () => energiaAguda,
+    medios: () => energiaMedia,
+    volume: () => rmsDaMusica,
     andamento: () => andamentoDosAtaques(ataques),
     ultimoAtaque: () => (ultimaBatidaMs ? { ms: ultimaBatidaMs, forca: ultimaForca } : null),
     espetro: () => espetro,
@@ -552,6 +572,8 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       picoMs = 0;
       energia = 0;
       energiaAguda = 0;
+      energiaMedia = 0;
+      rmsDaMusica = 0;
       ultimaBatidaMs = 0;
       ultimaForca = 0;
     },
@@ -656,6 +678,8 @@ function criarFachada(p: Partilhada): Captura {
     nivel: () => viva(p).nivel(),
     batida: (agoraMs) => viva(p).batida(agoraMs),
     agudos: () => viva(p).agudos(),
+    medios: () => viva(p).medios(),
+    volume: () => viva(p).volume(),
     andamento: () => viva(p).andamento(),
     ultimoAtaque: () => viva(p).ultimoAtaque(),
     espetro: () => viva(p).espetro(),

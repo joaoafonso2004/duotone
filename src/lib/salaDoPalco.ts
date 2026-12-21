@@ -161,10 +161,15 @@ export const MEIA_FITA = 12;
  * pregas e a torção somam-lhe 0,22 de lado e 0,35 de fundo, e a pancada funda as pregas
  * (0,22 por unidade) e põe-lhe o arrepio (no máximo 0,04 por unidade).
  */
-export function caixaDaSeda(pancada: number): [number, number, number] {
+export function caixaDaSeda(pancada: number, r?: Pick<Reacoes, 'respira' | 'pratos' | 'voz'>): [number, number, number] {
   const b = Math.min(PANCADA_MAXIMA, Math.max(0, pancada));
-  const raio = 0.675 + ARREPIO_DA_PANCADA * b + 0.03;
-  return [MEIA_FITA + 0.05, 0.22 + raio, 0.35 + FUNDO_DA_PANCADA * b + raio];
+  // As reações de 21/12: a respiração alarga as pregas, a voz levanta a fita e os pratos
+  // somam o tremor fino.
+  const respira = r ? limitar(r.respira, RESPIRA_MINIMA, RESPIRA_MAXIMA) : 1;
+  const voz = r ? limitar(r.voz, 0, 1) : 0;
+  const pratos = r ? limitar(r.pratos, 0, 1) : 0;
+  const raio = 0.675 + ARREPIO_DA_PANCADA * b + CETIM_DOS_PRATOS * pratos + 0.03;
+  return [MEIA_FITA + 0.05, 0.22 * respira + BALANCO_DA_VOZ * voz + raio, 0.35 * respira + FUNDO_DA_PANCADA * b + raio];
 }
 
 // --- A pancada da batida (20/12) -------------------------------------------------
@@ -257,6 +262,151 @@ export function passoDaPancada(p: Pancada, alvo: number, dt: number): number {
 /** O arrepio fino: os agudos, só durante a pancada e na medida dela. */
 export const arrepioDaPancada = (pancada: number, agudos: number): number =>
   limitar(pancada, 0, PANCADA_MAXIMA) * limitar(agudos || 0, 0, 1);
+
+// --- As reações da Seda (21/12) -----------------------------------------------------
+/**
+ * A Seda a ouvir mais do que o bombo (21/12, o João escolheu-os na maquete
+ * `docs/seda-reacoes-maquete.html`: "faz estes"). Além da pancada:
+ * - **o Cetim** (os pratos): um tremor fino enquanto há pratos e hi-hats (os `agudos`);
+ * - **a Respiração** (o volume da música, não o do botão): nas partes altas as pregas
+ *   alargam e, nas calmas, assentam;
+ * - **o Passo** (o andamento): com o BPM sabido, a fita avança aos passos, um por tempo,
+ *   a abrandar no fim de cada um; sem ele, anda como sempre;
+ * - **o Balanço** (os médios, onde está a voz): enquanto se canta, a fita levanta-se numa
+ *   curva larga que balança; calada, assenta.
+ * Ficaram de fora a onda da caixa e a tensão do drop. Tudo só na forma (`dobrar`), nunca
+ * no brilho. Sem música, cada uma volta a zero (a respiração a 1): a Seda de sempre.
+ * Medido como a pancada (3 milhões de pontos): com tudo no máximo, o gradiente da distância
+ * fica em ~1,45, e o passo de 0,6 aguenta 1,67.
+ */
+export const RESPIRA_MINIMA = 0.75;
+export const RESPIRA_MAXIMA = 1.25;
+/** Quanto a voz levanta a fita (em unidades da cena). */
+export const BALANCO_DA_VOZ = 0.3;
+/** O tremor fino dos pratos (em unidades da cena). */
+export const CETIM_DOS_PRATOS = 0.016;
+/** O andar de sempre, por segundo (era `uT*.2` no shader). */
+export const FLUXO_LIVRE = 0.2;
+/** O que a fita avança por tempo da música, com o Passo: uma ondulação a cada 8 compassos. */
+export const FLUXO_POR_TEMPO = (2 * Math.PI) / 32;
+
+export type Reacoes = {
+  /** O andar das ondas (o `t` do `dobrar`). */
+  fluxo: number;
+  /** A fase da música em tempos (o Passo). */
+  fase: number;
+  /** O último ataque visto. */
+  ataqueVisto: number;
+  /** Quantos ataques seguidos caíram longe de um tempo (três mudam a fase de vez). */
+  foraDeFase: number;
+  respira: number;
+  /** O volume suavizado e o mais alto recente, para a respiração ser relativa à música. */
+  volume: number;
+  volumePico: number;
+  pratos: number;
+  voz: number;
+  /** O mais baixo e o mais alto recentes dos médios. */
+  mediosMin: number;
+  mediosMax: number;
+  /** A fase do balanço: só anda enquanto há voz. */
+  vozFase: number;
+};
+
+export const novasReacoes = (fluxo = 4): Reacoes => ({
+  fluxo, fase: 0, ataqueVisto: 0, foraDeFase: 0, respira: 1, volume: 0, volumePico: 0, pratos: 0, voz: 0, mediosMin: 1, mediosMax: 0, vozFase: 0,
+});
+
+/** O que se ouve num fotograma; `null` sem música (ou sem o som do motor). */
+export type Ouvido = {
+  volume: number;
+  medios: number;
+  agudos: number;
+  /** O andamento do detetor, se já se acredita nele. */
+  bpm: number | null;
+  /** O último ataque (ms do `performance.now()`), para acertar a fase. */
+  ataqueMs: number | null;
+};
+
+/** Ir de `atual` para `alvo` com uma constante de tempo para subir e outra para descer. */
+function seguir(atual: number, alvo: number, dt: number, subir: number, descer: number): number {
+  return atual + (alvo - atual) * (1 - Math.exp(-Math.max(0, dt) / (alvo > atual ? subir : descer)));
+}
+
+/** O passo dentro de um tempo: avança no começo e abranda até parar aos 60 %. */
+export const passoDoTempo = (f: number): number => Math.floor(f) + (1 - Math.pow(1 - Math.min(1, (f - Math.floor(f)) / 0.6), 3));
+
+/** A respiração: o volume relativo ao mais alto dos últimos ~20 s, entre 0,75 e 1,25. */
+export function passoDaRespiracao(r: Reacoes, volume: number | null, dt: number): number {
+  if (volume == null) {
+    r.volume = seguir(r.volume, 0, dt, 0.5, 1.5);
+    r.respira = seguir(r.respira, 1, dt, 0.4, 0.8);
+    return r.respira;
+  }
+  r.volume = seguir(r.volume, Math.max(0, volume), dt, 0.5, 1.5);
+  r.volumePico = Math.max(r.volume, r.volumePico * Math.exp(-Math.max(0, dt) / 20), 0.02);
+  const relativo = limitar(r.volume / r.volumePico, 0, 1);
+  r.respira = seguir(r.respira, RESPIRA_MINIMA + (RESPIRA_MAXIMA - RESPIRA_MINIMA) * relativo, dt, 0.4, 0.8);
+  return r.respira;
+}
+
+/** O balanço: os médios entre o mais baixo e o mais alto recentes (~30 s), e a fase só anda com voz. */
+export function passoDoBalanco(r: Reacoes, medios: number | null, dt: number): number {
+  let alvo = 0;
+  if (medios != null) {
+    const m = limitar(medios, 0, 1);
+    const k = 1 - Math.exp(-Math.max(0, dt) / 30);
+    r.mediosMin = m < r.mediosMin ? m : r.mediosMin + (m - r.mediosMin) * k;
+    r.mediosMax = m > r.mediosMax ? m : r.mediosMax + (m - r.mediosMax) * k;
+    const faixa = r.mediosMax - r.mediosMin;
+    alvo = faixa > 0.04 ? limitar((m - r.mediosMin) / faixa, 0, 1) : 0;
+  }
+  r.voz = seguir(r.voz, alvo, dt, 0.25, 0.9);
+  r.vozFase += Math.max(0, dt) * 1.1 * r.voz;
+  return r.voz;
+}
+
+/** O cetim: os agudos (pratos e hi-hats), a subir depressa e a descer devagar. */
+export function passoDoCetim(r: Reacoes, agudos: number | null, dt: number): number {
+  r.pratos = seguir(r.pratos, agudos == null ? 0 : limitar(agudos, 0, 1), dt, 0.15, 0.6);
+  return r.pratos;
+}
+
+/**
+ * O passo: com o andamento, a fita avança `FLUXO_POR_TEMPO` (vezes a respiração) por tempo,
+ * aos passos; um ataque perto de um tempo puxa a fase para ele (metade do erro), e um solto
+ * no contratempo não mexe. Três seguidos longe de um tempo (a fita arrancou desencontrada,
+ * ou a música mudou) mudam a fase de vez para o último. Sem andamento, o andar de sempre.
+ */
+export function passoDoFluxo(r: Reacoes, bpm: number | null, ataqueMs: number | null, dt: number): number {
+  const tempo = Math.max(0, dt);
+  if (!bpm || !(bpm > 0)) {
+    r.fluxo += tempo * FLUXO_LIVRE;
+    return r.fluxo;
+  }
+  if (ataqueMs != null && ataqueMs !== r.ataqueVisto) {
+    r.ataqueVisto = ataqueMs;
+    const erro = Math.round(r.fase) - r.fase;
+    if (Math.abs(erro) < 0.2) { r.fase += erro * 0.5; r.foraDeFase = 0; }
+    else if (++r.foraDeFase >= 3) { r.fase += erro; r.foraDeFase = 0; }
+  }
+  const antes = passoDoTempo(r.fase);
+  r.fase += (tempo * bpm) / 60;
+  r.fluxo += (passoDoTempo(r.fase) - antes) * FLUXO_POR_TEMPO * r.respira;
+  return r.fluxo;
+}
+
+/** Um fotograma das quatro reações novas (a pancada anda à parte). */
+export function passoDasReacoes(r: Reacoes, ouvido: Ouvido | null, dt: number): void {
+  passoDaRespiracao(r, ouvido ? ouvido.volume : null, dt);
+  passoDoBalanco(r, ouvido ? ouvido.medios : null, dt);
+  passoDoCetim(r, ouvido ? ouvido.agudos : null, dt);
+  passoDoFluxo(r, ouvido ? ouvido.bpm : null, ouvido ? ouvido.ataqueMs : null, dt);
+}
+
+/** Parada (Still ou o Reduce Motion): a forma de sempre, e a fita não anda. */
+export function reacoesEmRepouso(r: Reacoes): void {
+  r.respira = 1; r.volume = 0; r.pratos = 0; r.voz = 0;
+}
 
 type HSL = { h: number; s: number; l: number };
 
