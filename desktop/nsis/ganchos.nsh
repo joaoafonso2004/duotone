@@ -166,5 +166,10 @@ FunctionEnd
   ${If} $UpdateMode <> 1
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${BUNDLEID}"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${BUNDLEID}"
+    ; O protocolo do "Participar" do Discord (21/12, desktop/src/discord.rs): só a
+    ; Duotone o regista, e ela volta a gravá-lo ao abrir.
+    !if "${BUNDLEID}" == "com.joao.duotone.desktop"
+      DeleteRegKey HKCU "Software\Classes\discord-1547625164328538133"
+    !endif
   ${EndIf}
 !macroend

@@ -165,6 +165,11 @@ fn main() {
             mostrar_janela(app);
             // A lista de saltos com a app aberta (F5): a ação fica à espera da página.
             barra::pedir_acao(app, &argv);
+            // O "Participar" do Discord com a app aberta (21/12): o protocolo não leva o
+            // segredo; liga-se ao Discord e ele entrega-o pelo pipe (discord.rs).
+            if discord::veio_do_discord(&argv) {
+                discord::preparar();
+            }
         }))
         // Os atalhos globais (atalhos.rs): o gestor das teclas, na thread principal.
         .plugin(atalhos::plugin())
@@ -182,7 +187,7 @@ fn main() {
             rede::innertube_pedir, rede::innertube_aquecer, rede::googlevideo_sondar, audio::audio_registar, audio::audio_adiantar, audio::audio_na_cache,
             podcasts::podcast_pesquisa, podcasts::podcast_feed, podcasts::podcast_registar,
             audio::audio_descarregar, audio::audio_cancelar_download, audio::audio_tirar_download, audio::audio_no_disco,
-            discord::discord_presenca,
+            discord::discord_presenca, discord::discord_tirar_juncoes,
             atalhos::atalhos_ler, atalhos::atalhos_definir, atalhos::atalhos_a_gravar,
         ])
         .on_window_event(|janela, evento| {
@@ -228,6 +233,8 @@ fn main() {
                 app.handle().exit(0);
                 return Ok(());
             }
+            // O Discord (21/12): o protocolo do "Participar" e, aberta por ele, a ligação já.
+            discord::iniciar(app.handle());
             let (web, de_onde) = fonte_da_web();
             registo::linha(&de_onde);
             if let Err(e) = servidor::arrancar(web, canal::PORTA) {

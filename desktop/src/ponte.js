@@ -60,11 +60,19 @@
   const ponte = {
     platform: 'win32',
     // O Discord (desktop/src/discord.rs): de volta a 8/12 só com a presença, "A ouvir"
-    // com a capa e o símbolo (o Discord mostrava "Jogando Duotone" com um "?"). Sem o
-    // Join (tirado a 22/11): não há `onDiscordJoin`, e por isso a página nunca manda
-    // o segredo de um Jam.
+    // com a capa e o símbolo (o Discord mostrava "Jogando Duotone" com um "?").
     discordApplicationId: '1547625164328538133',
     definirPresencaNoDiscord: (clientId, actividade) => invoke('discord_presenca', { clientId, actividade }).catch(() => false),
+    // O "Participar" de um Jam (21/12, de volta; tirado a 22/11). A casca guarda cada
+    // segredo até a página o tirar (podia chegar com ela no login ou a carregar) e
+    // avisa quando chega outro. Com isto a página manda o Jam no cartão.
+    onDiscordJoin: (listener) => {
+      const tirar = () => pedir('discord_tirar_juncoes', {})
+        .then((lista) => { for (const s of Array.isArray(lista) ? lista : []) if (typeof s === 'string') listener(s); })
+        .catch(() => {});
+      tirar();
+      return ouvir('discord:juntar', tirar);
+    },
     // F5, o arranque com o Windows (desktop/src/arranque.rs). Na Preview nunca se liga sozinho.
     getStartup: () => invoke('arranque_ler'),
     setStartup: (enabled, mode) => pedir('arranque_definir', { enabled, mode }),

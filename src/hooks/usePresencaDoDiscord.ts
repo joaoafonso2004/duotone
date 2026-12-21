@@ -72,8 +72,8 @@ export function usePresencaDoDiscord(ligado: boolean, appId: string): void {
         if (falta > 0) prazo = setTimeout(publicar, falta + 50);
       }
       const juntos = useOuvirJuntos.getState();
-      // O Jam (o "Juntar-se" do Discord) só onde a casca o recebe: a do Tauri não
-      // tem o Join (8/12), e aí a presença é sempre "A ouvir".
+      // O Jam (o "Participar" do Discord) só onde a casca o recebe. A do Tauri tem-no
+      // outra vez desde 21/12 (desktop/src/discord.rs); sem ele, sempre "A ouvir".
       const comJoin = !!window.duotoneDesktop?.onDiscordJoin;
       const jam = comJoin && juntos.sessao && !juntos.sessao.acabouEm
         ? { sessao: juntos.sessao.id, membros: juntos.membros.length }

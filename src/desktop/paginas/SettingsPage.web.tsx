@@ -241,8 +241,8 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   const avisarDiscord=(on:boolean)=>
     window.dispatchEvent(new CustomEvent('duotone:discord',{detail:{on}}));
   /** A opção só aparece onde a casca publica a presença, para não ficar um
-   * interruptor que nada faz. A do Tauri tem-na desde 8/12, mas sem o Join (tirado
-   * a 22/11): aí a frase não promete o Jam. */
+   * interruptor que nada faz. A do Tauri tem-na desde 8/12, e o Join (tirado
+   * a 22/11) desde 21/12; sem ele, a frase não promete o Jam. */
   const temDiscord=!!window.duotoneDesktop?.definirPresencaNoDiscord;
   const discordComJoin=!!window.duotoneDesktop?.onDiscordJoin;
   const padraoGanhos = usePlayer((s) => s.padraoGanhos);

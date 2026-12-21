@@ -156,5 +156,17 @@ assert.match(ler('desktop/src/mini.rs'), /#\[tauri::command\]\npub async fn mini
 assert.match(main, /"mini" => \{\n\s*let app = app\.clone\(\);\n\s*std::thread::spawn\(move \|\| mini::alternar\(&app\)\);\n\s*\}/);
 assert.match(ler('desktop/src/mini.rs'), /if A_MEXER\.swap\(true, Ordering::SeqCst\) \{\n\s*return;\n\s*\}/, 'dois toques seguidos não abrem duas janelas');
 
+// O "Participar" do Discord (21/12, a A de docs/discord-ouvir-junto-maquete.html): a ponte
+// tira os segredos guardados ao ligar-se e a cada aviso; a casca liga-se ao Discord quando
+// foi aberta por ele (no arranque e na 2.ª instância) e o desinstalador tira o protocolo.
+assert.match(ponte, /onDiscordJoin: \(listener\) => \{\n\s*const tirar = \(\) => pedir\('discord_tirar_juncoes', \{\}\)/);
+assert.match(ponte, /tirar\(\);\n\s*return ouvir\('discord:juntar', tirar\);/, 'tira o que chegou antes de a página ouvir');
+assert.match(main, /if discord::veio_do_discord\(&argv\) \{\n\s*discord::preparar\(\);\n\s*\}/, 'a 2.ª instância aberta pelo Discord liga-se');
+assert.match(main, /discord::iniciar\(app\.handle\(\)\);/, 'o arranque regista o protocolo e, aberto pelo Discord, liga-se');
+const discord = ler('desktop/src/discord.rs');
+assert.match(discord, /if !crate::canal::E_A_PREVIEW \{\n\s*if let Ok\(exe\) = std::env::current_exe\(\)/, 'só a Duotone regista o protocolo (a Preview tirava-lhe os convites)');
+assert.match(discord, /"cmd": "SUBSCRIBE", "evt": "ACTIVITY_JOIN"/, 'sem a subscrição o segredo nunca chega');
+assert.match(ler('desktop/nsis/ganchos.nsh'), /!if "\$\{BUNDLEID\}" == "com\.joao\.duotone\.desktop"\n\s*DeleteRegKey HKCU "Software\\Classes\\discord-1547625164328538133"/);
+
 const faltam = [...doElectron].filter((k) => !doTauri.includes(k));
 console.log(`Ponte Tauri: ${doTauri.filter((k) => doElectron.has(k)).length} de ${doElectron.size} chaves do preload (mais ${doTauri.filter((k) => SO_DO_TAURI.has(k)).length} só do Tauri), ${comandos.length} comandos declarados, autorizados e registados. Por fazer: ${faltam.length}.`);
