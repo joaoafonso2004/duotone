@@ -49,7 +49,6 @@ const METAL: Record<string, string> = {
   'src/screens/AlbumScreen.tsx': 'tocar e baralhar o álbum',
   'src/screens/DescobrirScreen.tsx': 'o "Play song"',
   'src/screens/DownloadsScreen.tsx': 'tocar e baralhar o que está no telemóvel',
-  'src/screens/LibraryGroupScreen.tsx': 'o Mix do artista',
   'src/screens/PersonalizarScreen.tsx': 'a prévia do "Play button" no Customise',
   'src/screens/PlaylistDetailScreen.tsx': 'tocar a playlist',
   'src/screens/PodcastScreen.tsx': 'tocar o último episódio',

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { DissolverEmBaixo } from './DissolverEmBaixo';
 import { PlayDeMetal } from './PlayDeMetal';
 import { AlvoDoVoo } from './PaginaDoQuadrado';
@@ -137,6 +137,30 @@ export function BolaDeVidro({ icone, label, onPress, ativo = false, lado = 44, d
       style={({ pressed }) => [styles.vidro, { width: lado, height: lado, borderRadius: lado / 2 },
         ativo && styles.vidroAtivo, pressed && styles.vidroCarregado, desligado && { opacity: 0.5 }]}>
       <Ionicons name={icone} size={Math.round(lado * 0.44)} color={colors.text} />
+    </Pressable>
+  );
+}
+
+/**
+ * Uma pílula de vidro com o nome escrito: o Mix do artista (21/12, a C de
+ * `docs/mix-artista-maquete.html`). Ao lado do Play e do Shuffle, do mesmo vidro
+ * que o Shuffle: o metal fica só no Play, e é a palavra que diz que é um Mix.
+ */
+export function PilulaDeVidro({ icone, rotulo, label, onPress, ocupado = false, altura = 46 }: {
+  icone: keyof typeof Ionicons.glyphMap;
+  rotulo: string;
+  /** O nome para o VoiceOver, se o rótulo não chegar. */
+  label?: string;
+  onPress: () => void;
+  ocupado?: boolean;
+  altura?: number;
+}) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label ?? rotulo} accessibilityState={{ busy: ocupado, disabled: ocupado }}
+      disabled={ocupado} onPress={onPress} hitSlop={6}
+      style={({ pressed }) => [styles.vidro, styles.pilula, { height: altura, borderRadius: altura / 2 }, pressed && styles.vidroCarregado]}>
+      {ocupado ? <ActivityIndicator size="small" color={colors.text} /> : <Ionicons name={icone} size={17} color={colors.text} />}
+      <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.rotuloDaPilula}>{rotulo}</Text>
     </Pressable>
   );
 }
@@ -359,6 +383,8 @@ const styles = StyleSheet.create({
   },
   vidroAtivo: { backgroundColor: 'rgba(233,234,238,0.22)', borderColor: 'rgba(255,255,255,0.45)' },
   vidroCarregado: { backgroundColor: colors.surfacePressed },
+  pilula: { flexDirection: 'row', gap: 7, paddingLeft: 15, paddingRight: 18 },
+  rotuloDaPilula: { fontSize: 15, lineHeight: 19, fontWeight: '600', color: colors.text },
   tocar: {
     alignItems: 'center', justifyContent: 'center', backgroundColor: '#E9EAEE',
     shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 10 },

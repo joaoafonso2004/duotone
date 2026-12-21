@@ -1,9 +1,8 @@
 import { abrirAlbum } from '../navigation/abrirAlbum';
 import {
   alturaDaCapaDoArtista, BolaDeVidro, BotaoDeTocar, CabecalhoDaSeccao, CapaDoArtista, DiscosDoArtista, FundoDaCorDoArtista,
-  GrelhaDeMusicas, LancamentoEmDestaque, ParecidosDoArtista, SobreOArtista, type Disco,
+  GrelhaDeMusicas, LancamentoEmDestaque, ParecidosDoArtista, PilulaDeVidro, SobreOArtista, type Disco,
 } from '../components/SeccoesDoArtista';
-import { PilulaDeMetal } from '../components/PlayDeMetal';
 import { discoSemAbrir, guardarDiscoComoPlaylist } from '../state/acoesDoDisco';
 import { alternarAlbumGuardado, useAlbunsGuardados } from '../state/albunsGuardados';
 import { FRASES_DOS_ALBUNS } from '../lib/albunsGuardados';
@@ -383,17 +382,20 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     inputRange: [fimDoNome - 6, fimDoNome + 10], outputRange: [0, 1], extrapolate: 'clamp',
   }), [rolagem, fimDoNome]);
 
+  // Play, Shuffle e Mix juntos à esquerda (21/12, a C de docs/mix-artista-maquete.html,
+  // o João: "o botão de mix parece que não pertence aqui"). O Mix sozinho à esquerda,
+  // de metal, lia-se como um terceiro botão principal; agora é de vidro, como o
+  // Shuffle, e o metal fica só no Play.
   const accoes = <>
-    {/* O Mix faz som: a pílula de metal, com o detente (fase 7, 20/12). Era de vidro. */}
-    <PilulaDeMetal icone="radio-outline" rotulo="Mix" label={`${name} Mix`} ocupado={aAbrirMix} onPress={() => void tocarMix()} altura={42} />
-    <View style={{ flex: 1 }} />
     {faixasDaAba.length || waiting ? <>
       {/* Não se apagam à espera da lista: acendiam quando ela chegava. */}
+      <BotaoDeTocar label={`Play ${name}`} desligado={loading} onPress={tocarTudo} />
       <BolaDeVidro icone="shuffle" lado={46} ativo={shuffleLigado} desligado={loading}
         label={shuffleInteligente ? 'Smart shuffle on' : shuffleLigado ? 'Shuffle on' : 'Shuffle off'}
         onPress={() => { hapticSelection(); alternarShuffle(); }} />
-      <BotaoDeTocar label={`Play ${name}`} desligado={loading} onPress={tocarTudo} />
     </> : null}
+    <PilulaDeVidro icone="radio-outline" rotulo="Mix" label={`${name} Mix`} ocupado={aAbrirMix} onPress={() => void tocarMix()} />
+    <View style={{ flex: 1 }} />
   </>;
   const barraDoArtista = <View style={styles.barra} pointerEvents="box-none">
     <BolaDeVidro icone="chevron-back" label="Back" onPress={voltar} />
