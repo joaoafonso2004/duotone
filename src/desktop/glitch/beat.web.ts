@@ -389,7 +389,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
         return;
       }
       mudar('indisponivel');
-      registar(`sem som (${e?.name ?? 'erro'}: ${String(e?.message ?? e).slice(0, 120)})`);
+      registar(`sem som (${e?.name ?? 'erro'}: ${String((e as Error | undefined)?.["message"] ?? e).slice(0, 120)})`);
       // Falta de ativacao do utilizador: volta-se a tentar no proximo gesto.
       // Qualquer outra falha (sem suporte, sem handler no main) e definitiva.
       const semGesto = e?.name === 'InvalidStateError' || e?.name === 'NotAllowedError';
