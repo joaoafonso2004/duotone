@@ -3059,7 +3059,14 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           : null,
       });
 
-      if (acao === 'descarregar') { registarEvento('trocou_para_ficheiro'); fallbackRef.current(); }
+      if (acao === 'descarregar') {
+        // Com a app escondida e o motor em que estado (21/12): o arranque com o ecrã
+        // bloqueado descarregava e ficava parado, e o evento não dizia porquê.
+        let estado = '?';
+        try { estado = String(player.status); } catch { /* sem motor */ }
+        registarEvento('trocou_para_ficheiro', { app: AppState.currentState, motor: estado });
+        fallbackRef.current();
+      }
       // Nunca arrancou e nada mexe ha muito tempo. Nao ha recuperacao a
       // tentar -- ha um estado por destrancar. Ficar calado aqui era o que
       // deixava a faixa em 0:00 ate a app ser reiniciada.

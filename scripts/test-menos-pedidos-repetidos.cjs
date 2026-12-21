@@ -116,9 +116,9 @@ async function main() {
     },
     '../lib/artistName': {
       displayArtist: (t) => t.artist, chaveDeArtista: (n) => String(n).toLowerCase(),
-      nomesDeConfianca: () => new Set(), tituloDaFaixa: (t) => t.title,
+      nomesDeConfianca: () => new Set(), tituloDaFaixa: (t) => t.title, nomeDeFonteFiavel: () => null,
     },
-    '../lib/catalogoDaFaixa': { achadoServe: () => true },
+    '../lib/catalogoDaFaixa': { achadoServe: () => true, artistasCompativeis: () => true },
   });
   const faixa = (id) => ({ source: 'youtube', sourceId: id, title: id, artist: 'X', durationSeconds: 200 });
   const biblioteca = Array.from({ length: 30 }, (_, i) => faixa(`f${i}`));

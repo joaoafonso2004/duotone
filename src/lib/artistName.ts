@@ -352,7 +352,7 @@ export function ladosPorConfirmar(faixa: FaixaParaAprender, vocabulario: Vocabul
 /** Um canal `- Topic` é gerado pelo YouTube a partir dos metadados da
  * editora, e um VEVO é oficial. São as duas fontes em que o nome do artista
  * vem escrito como deve ser. */
-function nomeDeFonteFiavel(canal: string | null): string | null {
+export function nomeDeFonteFiavel(canal: string | null | undefined): string | null {
   if (!canal) return null;
   if (/ - Topic$/.test(canal)) return clean(canal.replace(/ - Topic$/, '')) || null;
   const vevo = canal.match(/^(.+?)\s*VEVO$/i);

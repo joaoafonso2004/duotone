@@ -136,6 +136,26 @@ caso('o Swift abre a tarefa do iOS na thread principal e fecha-a no fim do prazo
   assert.equal((semStrings.match(/\/\*/g) ?? []).length, (semStrings.match(/\*\//g) ?? []).length, 'comentários equilibrados');
 });
 
+caso('desde o toque até soar, a sessão fica ativa a tocar silêncio, e nunca se desativa (21/12)', () => {
+  // Na 9.0.2 a tarefa só não chegou: com o ecrã bloqueado o stream descarregava em 1 a 4 s
+  // e o AVPlayer não começava até a app voltar à frente (o João: "continua a não tocar").
+  const s = ler('modules/duotone-stream/ios/DuotoneStreamModule.swift');
+  assert.match(s, /^import AVFoundation$/m);
+  const classe = s.slice(s.indexOf('final class AcordadaNoArranque'), s.indexOf('final class DuotoneStreamProvider'));
+  assert.match(classe, /func segurar\(\) -> Bool \{\n\s+ligarSilencio\(\)/, 'o silêncio liga logo no toque, com a app à frente');
+  assert.match(classe, /func largar\(\) \{\n\s+desligarSilencio\(\)/, 'e desliga quando a música soa, na pausa ou ao desistir');
+  assert.match(classe, /try sessao\.setCategory\(\.playback, mode: \.moviePlayback, options: opcoes\)/, 'a categoria do expo-video, para ele não a mudar');
+  assert.match(classe, /subtracting\(\[\.mixWithOthers, \.duckOthers\]\)/);
+  assert.match(classe, /try sessao\.setActive\(true\)/);
+  assert.doesNotMatch(classe, /setActive\(false/, 'a sessão é da música a seguir: nunca se desativa aqui');
+  assert.match(classe, /scheduleBuffer\(bocado, at: nil, options: \.loops/);
+  assert.match(classe, /\} catch \{\n[^\n]*\n\s+desligarSilencio\(\)/, 'se a sessão recusar, fica a tarefa (o mesmo que a 9.0.2)');
+});
+caso('o vigia diz se a app estava escondida e em que estado estava o motor', () => {
+  const p = ler('src/components/YouTubePlayerView.tsx');
+  assert.match(p, /registarEvento\('trocou_para_ficheiro', \{ app: AppState\.currentState, motor: estado \}\);/);
+});
+
 if (falhas) {
   console.log(`\n${falhas} caso(s) falharam.`);
   process.exit(1);

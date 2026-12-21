@@ -1,3 +1,4 @@
+import AVFoundation
 import ExpoModulesCore
 import ExpoVideo
 import Foundation
@@ -91,12 +92,24 @@ public class DuotoneStreamModule: Module {
  * principal (as duas funcoes correm la, e o iOS chama o fim do prazo la).
  * O JS larga-a antes do prazo (src/lib/acordadaNoArranque.ts); se nao largar,
  * o fim do prazo larga-a aqui, para o iOS nao matar a app.
+ *
+ * So a tarefa nao chegou (21/12, na 9.0.2): com o ecra bloqueado o stream
+ * descarregava em 1 a 4 s, mas o AVPlayer nao comecava ate a app voltar a
+ * frente. O iOS nao deixa uma app que nao esta a tocar comecar a tocar escondida.
+ * Por isso, desde o toque (com a app a frente) ate o som sair, a sessao de audio
+ * fica ativa e um motor toca silencio: escondida, a app ja esta a tocar, e o
+ * AVPlayer entra por cima. A categoria e a do expo-video (playback, moviePlayback,
+ * sem misturar), para ele nao a voltar a mudar. Nunca se desativa a sessao aqui:
+ * a seguir e a musica que a usa.
  */
 final class AcordadaNoArranque {
   static let shared = AcordadaNoArranque()
   private var tarefa: UIBackgroundTaskIdentifier = .invalid
+  private var motor: AVAudioEngine?
+  private var no: AVAudioPlayerNode?
 
   func segurar() -> Bool {
+    ligarSilencio()
     if tarefa != .invalid { return true }
     tarefa = UIApplication.shared.beginBackgroundTask(withName: "duotone-arranque") { [weak self] in
       self?.largar()
@@ -105,9 +118,50 @@ final class AcordadaNoArranque {
   }
 
   func largar() {
+    desligarSilencio()
     let id = tarefa
     tarefa = .invalid
     if id != .invalid { UIApplication.shared.endBackgroundTask(id) }
+  }
+
+  private func ligarSilencio() {
+    if motor != nil { return }
+    let sessao = AVAudioSession.sharedInstance()
+    do {
+      let opcoes = sessao.categoryOptions.subtracting([.mixWithOthers, .duckOthers])
+      if sessao.category != .playback || sessao.mode != .moviePlayback || sessao.categoryOptions != opcoes {
+        try sessao.setCategory(.playback, mode: .moviePlayback, options: opcoes)
+      }
+      try sessao.setActive(true)
+      guard let formato = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2),
+            let bocado = AVAudioPCMBuffer(pcmFormat: formato, frameCapacity: 4410) else { return }
+      bocado.frameLength = 4410
+      if let canais = bocado.floatChannelData {
+        for c in 0..<Int(formato.channelCount) {
+          canais[c].update(repeating: 0, count: Int(bocado.frameLength))
+        }
+      }
+      let motor = AVAudioEngine()
+      let no = AVAudioPlayerNode()
+      motor.attach(no)
+      motor.connect(no, to: motor.mainMixerNode, format: formato)
+      motor.prepare()
+      try motor.start()
+      no.scheduleBuffer(bocado, at: nil, options: .loops, completionHandler: nil)
+      no.play()
+      self.motor = motor
+      self.no = no
+    } catch {
+      // Sem silencio fica a tarefa: o mesmo que a 9.0.2, nunca pior.
+      desligarSilencio()
+    }
+  }
+
+  private func desligarSilencio() {
+    no?.stop()
+    motor?.stop()
+    no = nil
+    motor = nil
   }
 }
 

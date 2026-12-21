@@ -5,8 +5,8 @@ import {
   chaveDoCatalogo, completarArtistaNoCatalogo, guardarNoCatalogo, lerCatalogoDeFaixas, marcarSemArtistaNoCatalogo,
   marcarSemEdicao,
 } from '../api/catalogoDeFaixas';
-import { displayArtist, chaveDeArtista, nomesDeConfianca, tituloDaFaixa } from '../lib/artistName';
-import { achadoServe } from '../lib/catalogoDaFaixa';
+import { displayArtist, chaveDeArtista, nomeDeFonteFiavel, nomesDeConfianca, tituloDaFaixa } from '../lib/artistName';
+import { achadoServe, artistasCompativeis } from '../lib/catalogoDaFaixa';
 import type { Track } from '../types';
 
 /**
@@ -94,6 +94,7 @@ export async function garantirCatalogo(faixas: readonly Track[]): Promise<void> 
         titulo: tituloDaFaixa(t),
         artista,
         artistaFiavel: artista !== 'Unknown artist' && confianca.has(chaveDeArtista(artista)),
+        artistaOficial: !!canalOficial(t),
         duracaoSegundos: t.durationSeconds ?? null,
       });
       if (achado) {
@@ -136,7 +137,8 @@ async function completarIdsDosArtistas(faixas: readonly Track[]): Promise<void> 
   for (const t of faixas) {
     const k = chaveDoCatalogo(t.source, t.sourceId);
     const f = porFaixa[k];
-    if (!f || f.semEdicao || !f.artista || f.artistaId != null || idsProcurados.has(k)) continue;
+    // Um achado que não serve a esta faixa (outro artista, 21/12) não gasta uma pesquisa.
+    if (!f || f.semEdicao || !f.artista || f.artistaId != null || idsProcurados.has(k) || !achadoDe(t)) continue;
     idsProcurados.add(k);
     alvo.push({ t, k });
     if (alvo.length >= IDS_POR_VEZ) break;
@@ -272,10 +274,23 @@ export function artistaDoCatalogoDe(faixa: Track): string | null {
   return achadoDe(faixa)?.artista || null;
 }
 
+/** O nome do artista quando a faixa vem do canal dele ("Isak - Topic", um VEVO). */
+function canalOficial(faixa: Track): string | null {
+  return faixa.source === 'youtube' ? nomeDeFonteFiavel(faixa.artist) : null;
+}
+
+const mesmaChave = (a: string, b: string) => !!chaveDeArtista(a) && chaveDeArtista(a) === chaveDeArtista(b);
+
 function achadoDe(faixa: Track | null | undefined): FaixaResolvida | null {
   if (!faixa?.sourceId || !faixa?.source) return null;
   const achado = useCatalogoDeFaixas.getState().porFaixa[chaveDoCatalogo(faixa.source, faixa.sourceId)];
-  return achado && achadoServe(tituloDaFaixa(faixa), achado) ? achado : null;
+  if (!achado || !achadoServe(tituloDaFaixa(faixa), achado)) return null;
+  // A faixa do canal do próprio artista mostra esse artista (21/12, o João: a barra do
+  // PC dizia "Duplex · Yung Wizze" e a lista "Duplex · Isak"). Um achado com outro
+  // nome é de outra música; a tabela partilhada tem destes, aceites noutro aparelho.
+  const oficial = canalOficial(faixa);
+  if (oficial && achado.artista && !artistasCompativeis(oficial, achado.artista, mesmaChave)) return null;
+  return achado;
 }
 
 /**
@@ -358,6 +373,7 @@ export async function varrerCatalogo(
         titulo: tituloDaFaixa(t),
         artista,
         artistaFiavel: artista !== 'Unknown artist' && confianca.has(chaveDeArtista(artista)),
+        artistaOficial: !!canalOficial(t),
         duracaoSegundos: t.durationSeconds ?? null,
       });
       if (achado) {

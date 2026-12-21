@@ -40,6 +40,11 @@ export type FaixaLocal = {
   /** O artista que a app adivinhou, e se se pode confiar nele. */
   artista: string;
   artistaFiavel: boolean;
+  /**
+   * O artista vem do canal do próprio artista (um "- Topic" ou um VEVO, 21/12): o
+   * nome é o certo, e o catálogo não o troca por outro só porque a duração bate.
+   */
+  artistaOficial?: boolean;
   duracaoSegundos?: number | null;
 };
 
@@ -130,6 +135,22 @@ export function achadoServe(tituloLocal: string, achado: { titulo?: string | nul
   return true;
 }
 
+/**
+ * Dois nomes que podem ser o mesmo artista (21/12): a mesma chave, ou um dentro do
+ * outro por palavras inteiras ("Isak" em "Isak & Yung Wizze"). "Isak" e "Yung
+ * Wizze" não são.
+ */
+export function artistasCompativeis(
+  a: string,
+  b: string,
+  mesmaChaveDeArtista: (a: string, b: string) => boolean,
+): boolean {
+  if (mesmaChaveDeArtista(a, b)) return true;
+  const x = normalizar(a), y = normalizar(b);
+  if (!x || !y) return false;
+  return ` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `);
+}
+
 export type Aceitacao = 'artista' | 'duracao' | null;
 
 /**
@@ -152,7 +173,12 @@ export function aceitar(
   if (!titulosCasam(local.titulo, candidato.titulo)) return null;
   // Outra versão (um remix no lugar da original) ou um artista que é uma etiqueta.
   if (!achadoServe(local.titulo, candidato)) return null;
-  if (local.artistaFiavel && mesmaChaveDeArtista(local.artista, candidato.artista)) return 'artista';
+  const sabido = local.artistaFiavel || !!local.artistaOficial;
+  if (sabido && mesmaChaveDeArtista(local.artista, candidato.artista)) return 'artista';
+  // Um artista que se sabe não se troca por outro só porque a duração bate (21/12):
+  // o "Duplex" do Isak (do canal "Isak - Topic") virava "Yung Wizze", que tem uma
+  // música com o mesmo nome e quase a mesma duração.
+  if (sabido && !artistasCompativeis(local.artista, candidato.artista, mesmaChaveDeArtista)) return null;
   if (normalizar(local.titulo) === normalizar(candidato.titulo)
     && duracoesCasam(local.duracaoSegundos, candidato.duracao)) return 'duracao';
   return null;

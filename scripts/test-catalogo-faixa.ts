@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  achadoServe, aceitar, artistaDeVerdade, escolher, mesmaVersao, titulosCasam, duracoesCasam, normalizar, versoesDoTitulo,
+  achadoServe, aceitar, artistaDeVerdade, artistasCompativeis, escolher, mesmaVersao, titulosCasam, duracoesCasam, normalizar, versoesDoTitulo,
 } from '../src/lib/catalogoDaFaixa.ts';
 import { chaveDeArtista } from '../src/lib/artistName.ts';
 
@@ -43,6 +43,23 @@ assert.equal(aceitar(semArtista, { titulo: 'Devil In A New Dress (Live)', artist
 const semNada = { titulo: 'Broke Boys', artista: 'lowkeypatch', artistaFiavel: false, duracaoSegundos: null };
 assert.equal(aceitar(semNada, { titulo: 'Broke Boys', artista: 'Drake', duracao: 200 }, mesmaChave), null,
   'sem prova nenhuma fica com o que já tinha');
+
+// --- um artista que se sabe não se troca pela duração (21/12) ---
+// O caso real: "Duplex" do canal "Isak - Topic" mostrava "Yung Wizze" na barra do PC,
+// que tem uma música com o mesmo nome e quase a mesma duração.
+const duplex = { titulo: 'Duplex', artista: 'Isak', artistaFiavel: false, artistaOficial: true, duracaoSegundos: 150 };
+assert.equal(aceitar(duplex, { titulo: 'Duplex', artista: 'Yung Wizze', duracao: 151 }, mesmaChave), null,
+  'o canal do próprio artista não perde o nome');
+assert.equal(aceitar(duplex, { titulo: 'Duplex', artista: 'Isak', duracao: 151 }, mesmaChave), 'artista');
+assert.equal(aceitar(duplex, { titulo: 'Duplex', artista: 'Isak & Yung Wizze', duracao: 151 }, mesmaChave), 'duracao',
+  'o mesmo artista com um convidado ainda serve');
+assert.equal(aceitar({ ...carti, titulo: 'Sky' }, { titulo: 'Sky', artista: 'Outro Qualquer', duracao: 148 }, mesmaChave), null,
+  'um artista de confiança também não se troca pela duração');
+assert.equal(aceitar({ ...duplex, artistaOficial: false }, { titulo: 'Duplex', artista: 'Yung Wizze', duracao: 151 }, mesmaChave), 'duracao',
+  'sem artista sabido, a duração continua a salvar (o canal de quem fez upload)');
+assert.equal(artistasCompativeis('Isak', 'Yung Wizze', mesmaChave), false);
+assert.equal(artistasCompativeis('Isak', 'ISAK', mesmaChave), true);
+assert.equal(artistasCompativeis('Isak', 'Isaksen', mesmaChave), false, 'por palavras inteiras');
 
 // --- escolher percorre e devolve a prova ---
 const escolhido = escolher(carti, [
