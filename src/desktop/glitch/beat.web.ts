@@ -49,14 +49,6 @@ export type Captura = {
   batida(agoraMs?: number): number;
   /** Presenca 0..1 de pratos, hats e transientes altos. Nao dispara sozinho. */
   agudos(): number;
-  /**
-   * Os medios (400 a 1800 Hz, 0..1), onde esta a voz (21/12, o "Balanco" da Seda). Tambem
-   * guitarras, pianos e sintetizadores: nao e a voz isolada. Le-se depois do `nivel()`,
-   * que e quem enche o espetro.
-   */
-  medios(): number;
-  /** O som inteiro (RMS, com o volume da app desfeito): a "Respiracao" da Seda (21/12). */
-  volume(): number;
   /** O andamento dos ultimos ataques, se ja se puder acreditar nele. */
   andamento(): { bpm: number; confianca: number } | null;
   /** O ultimo ataque: quando (relogio do `performance.now()`) e com que forca (0,82 a 1).
@@ -104,10 +96,18 @@ const PARTE_DO_SOM_INTEIRO = 0.08;
 const CORTE_DO_BOMBO_HZ = 100;
 /** Q de Butterworth no Web Audio: nos passa-baixos o Q vem em dB (1/√2 = −3,01 dB). */
 const Q_BUTTERWORTH_DB = -3.01;
-/** Abaixo disto o volume da app é mudo, e não há o que compensar. */
-const VOLUME_MINIMO = 0.02;
-/** Depois de o volume mudar, o tempo em que o salto do som não conta como ataque. */
-const VOLUME_ASSENTA_MS = 80;
+/**
+ * Só o mudo fica sem compensação (21/12, o João: "devia ser constante mesmo com o volume,
+ * só desativaria se estivesse mute"). Até aqui era 0,02: abaixo de ~32 % da barra (que vai
+ * a -50 dB) o efeito não era desfeito e enfraquecia com o volume. O som é em vírgula
+ * flutuante, e desfazer -50 dB não perde nada.
+ */
+const VOLUME_MINIMO = 1e-4;
+/**
+ * Depois de o volume mudar, o tempo em que o salto do som não conta como ataque. O ganho
+ * fino da barra (o nó `margem`) chega até 60 ms depois do `<audio>` e numa rampa de 20 ms.
+ */
+const VOLUME_ASSENTA_MS = 150;
 /**
  * O relogio do detetor, independente do laco de desenho.
  *
@@ -219,8 +219,10 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
   let entrada: AudioNode | null = null;
   /**
    * Desfaz o volume da app (21/12, o João: "o quão alto está o volume influencia a
-   * intensidade do efeito"). O volume entra no `<audio>`, antes do grafo: sem isto, o mesmo
-   * bombo dava metade do efeito com metade do volume. O efeito segue a música, não o botão.
+   * intensidade do efeito"). O volume entra no `<audio>`, antes do grafo, e no fundo da barra
+   * também no ganho fino (a `margem`, antes da tomada): o motor dá os dois juntos. Sem isto,
+   * o mesmo bombo dava metade do efeito com metade do volume. O efeito segue a música, não o
+   * botão; só o mudo o cala.
    */
   let compensa: GainNode | null = null;
   let lerVolume: (() => number) | null = null;
@@ -251,8 +253,6 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
   let picoMs = 0;
   let energia = 0;
   let energiaAguda = 0;
-  let energiaMedia = 0;
-  let rmsDaMusica = 0;
   let ultimaBatidaMs = 0;
   let ultimaForca = 0;
   let relogio: ReturnType<typeof setInterval> | null = null;
@@ -323,7 +323,6 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       for (let i = 0; i < tempoTotal.length; i++) somaTotal += tempoTotal[i] * tempoTotal[i];
       rmsTotal = Math.sqrt(somaTotal / tempoTotal.length);
     }
-    rmsDaMusica = rmsTotal;
 
     // So as diferencas POSITIVAS: o que interessa e o ataque, nao a queda. Com o volume a
     // assentar, o salto é do botão e não da música: não conta, nem para o limiar.
@@ -533,13 +532,6 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       const rmsAgudo = Math.sqrt(quadradosAgudos / Math.max(1, agudoFim - agudoInicio)) / 255;
       energiaAguda = Math.max(0, Math.min(1, (rmsAgudo - 0.045) / 0.32));
 
-      // 400-1800 Hz: a voz (e o que mais la estiver). A media dos bins, como os graves.
-      const medioInicio = Math.max(1, Math.floor(400 / hzPorBin));
-      const medioFim = Math.min(espetro.length, Math.ceil(1800 / hzPorBin));
-      let totalMedio = 0;
-      for (let i = medioInicio; i < medioFim; i++) totalMedio += espetro[i];
-      energiaMedia = totalMedio / (Math.max(1, medioFim - medioInicio) * 255);
-
       // No Pen e a media suavizada que comanda continuamente o efeito. A
       // batida segue separada para o shader poder dar-lhe um ataque claro sem
       // transformar a energia de fundo numa sucessao de picos indistintos.
@@ -547,8 +539,6 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
     },
     batida: (agoraMs = performance.now()) => envelope(agoraMs),
     agudos: () => energiaAguda,
-    medios: () => energiaMedia,
-    volume: () => rmsDaMusica,
     andamento: () => andamentoDosAtaques(ataques),
     ultimoAtaque: () => (ultimaBatidaMs ? { ms: ultimaBatidaMs, forca: ultimaForca } : null),
     espetro: () => espetro,
@@ -572,8 +562,6 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       picoMs = 0;
       energia = 0;
       energiaAguda = 0;
-      energiaMedia = 0;
-      rmsDaMusica = 0;
       ultimaBatidaMs = 0;
       ultimaForca = 0;
     },
@@ -678,8 +666,6 @@ function criarFachada(p: Partilhada): Captura {
     nivel: () => viva(p).nivel(),
     batida: (agoraMs) => viva(p).batida(agoraMs),
     agudos: () => viva(p).agudos(),
-    medios: () => viva(p).medios(),
-    volume: () => viva(p).volume(),
     andamento: () => viva(p).andamento(),
     ultimoAtaque: () => viva(p).ultimoAtaque(),
     espetro: () => viva(p).espetro(),

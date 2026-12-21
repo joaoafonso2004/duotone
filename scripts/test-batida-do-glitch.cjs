@@ -646,11 +646,27 @@ async function run() {
     // O volume da app a um quarto: o mesmo efeito (desfaz-se o volume, que entra antes do grafo).
     const baixinho = contar(await ouvir(musica, () => 0.25), bombos);
     assert.deepEqual(baixinho, cheio, 'com o volume a 25 % vê-se o mesmo que a 100 %');
+    // E no fundo da barra (-48 dB; até 21/12 abaixo de 0,02 não se desfazia nada, o João:
+    // "devia ser constante mesmo com o volume"). Só o mudo cala o efeito.
+    const noFundo = contar(await ouvir(musica, () => 1 / 256), bombos);
+    assert.deepEqual(noFundo, cheio, 'no fundo da barra vê-se o mesmo que a 100 %');
+    const mudo = await ouvir(musica, () => 0);
+    assert.equal(mudo.length, 0, 'com o som mudo não há bombos');
 
     // Mexer no volume a meio não é um bombo: o salto do botão não conta, nem com o som do
     // elemento a chegar 20 ms depois do volume novo (o que estava no buffer).
     const mexido = await ouvir(musica, (ms) => (ms < 7250 ? 0.25 : 1), 20); // entre dois bombos (7,0 s e 7,5 s)
     assert.ok(!mexido.some((x) => x > 7250 && x < 7450), 'subir o volume entre dois bombos não acende nada');
+  }
+
+  // O volume que o motor dá é o que chega à tomada: o do `<audio>` e o ganho fino da barra
+  // (a `margem`), que a página lhe manda à parte.
+  {
+    const motor = fs.readFileSync(path.join(root, 'src/desktop/motorDeAudio.web.tsx'), 'utf8').replace(/\r\n/g, '\n');
+    assert.match(motor, /saida: g\.margem, volume: \(\) => ativa\(g\)\.audio\.volume \* g\.fino \}/);
+    assert.match(motor, /g\.fino = Number\.isFinite\(fino\) && fino > 0 && fino <= 1 \? fino : 1;/);
+    const loja = fs.readFileSync(path.join(root, 'src/state/player.ts'), 'utf8');
+    assert.match(loja, /ponte\.aplicarEqualizador\(\{ ganhos, compensacao, fino: ganhoFinoEnviado \}\)/);
   }
 
   console.log('Batida do glitch: relógio próprio, nenhum bombo perdido de 90 a 190 BPM, quieto em silêncio, a captura partilhada acorda com quem a pede, no Tauri liga-se ao grafo do motor sem suspender nada, a voz não é bombo e o volume não muda o efeito.');

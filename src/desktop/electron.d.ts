@@ -153,7 +153,8 @@ declare global {
        * A `compensacao` e o multiplicador de amplitude que impede a curva de
        * cortar a onda — calculada no `lib/equalizer.ts`. */
       aplicarEqualizador?: (
-        ajuste: { ganhos: number[]; compensacao: number },
+        // `fino`: a parte do volume que vai na compensação (o motor do Tauri desfá-la na batida).
+        ajuste: { ganhos: number[]; compensacao: number; fino?: number },
       ) => Promise<{ ok: boolean; porque?: string }>;
       /** Faz o tom acompanhar a velocidade em vez de o browser esticar o
        * tempo — e o time-stretch que estraga a camara lenta. */

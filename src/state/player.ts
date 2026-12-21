@@ -936,7 +936,8 @@ async function aplicarEqNoMotor(ganhos: number[]): Promise<void> {
     // consegue baixar. Nunca acima de 1 -- a ponte trata um valor maior como 1.
     ganhoFinoEnviado = ganhoFinoDaBarra(st.volume);
     const compensacao = Math.min(1, compensacaoLinear(ganhos) * ganhoFinoEnviado);
-    const r = await ponte.aplicarEqualizador({ ganhos, compensacao });
+    // `fino` à parte: a batida do PC desfaz o volume, e o ganho fino é volume (21/12).
+    const r = await ponte.aplicarEqualizador({ ganhos, compensacao, fino: ganhoFinoEnviado });
     usePlayer.setState({ eqAtivo: !!r?.ok });
   } catch {
     usePlayer.setState({ eqAtivo: false });

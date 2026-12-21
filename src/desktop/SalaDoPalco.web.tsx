@@ -2,9 +2,9 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
 import {
-  alvoDaPancada, ARREPIO_DA_PANCADA, arrepioDaPancada, BALANCO_DA_VOZ, caixaDaSeda, CETIM_DOS_PRATOS, FUNDO_DA_PANCADA, MEIA_FITA, TORCAO_DA_PANCADA, estudioDaLuz, FPS_DA_SALA, fpsDaSala, luzDaSala, medirFotograma,
-  novaPancada, novasReacoes, novoRitmo, PALETA_NEUTRA, PASSO_DA_COR, paletaDaSala, paraOShader, passoDaPancada, passoDasReacoes, passoNoTempo,
-  reacoesEmRepouso, tamanhoDaSala, type Ouvido, type PaletaDaSala, type Reacoes,
+  alvoDaPancada, caixaDaSeda, FUNDO_DA_PANCADA, MEIA_FITA, TORCAO_DA_PANCADA, estudioDaLuz, FPS_DA_SALA, fpsDaSala, luzDaSala, medirFotograma,
+  novaPancada, novoRitmo, PALETA_NEUTRA, PASSO_DA_COR, paletaDaSala, paraOShader, passoDaPancada, passoNoTempo,
+  tamanhoDaSala, type PaletaDaSala,
 } from '../lib/salaDoPalco';
 import { usePlayer } from '../state/player';
 import { useSalaDoPalco } from '../state/salaDoPalco';
@@ -26,13 +26,13 @@ import { capaDaFaixa, marcar } from './ui.web';
  * houver música a tocar não tem a batida"): desde 20/12 com o algoritmo da capa do Now
  * Playing ("o mesmo algoritmo do currently playing... só que para efeitos diferentes").
  * A cada fotograma lê-se do detetor do PC (`glitch/beat.web.ts`, no som do motor) o que a
- * capa lê: a batida, os graves e os agudos. A pancada funda as pregas e torce a fita, e
- * os agudos põem-lhe um arrepio fino; nunca muda o brilho, e segue a batida por uma mola
- * (`passoDaPancada`), sem saltar de um fotograma para o outro. Desde 21/12 ouve mais
- * (`docs/seda-reacoes-maquete.html`, o João: "faz estes"): o cetim treme com os pratos, as
- * pregas respiram com o volume da música, a fita avança aos passos com o andamento e
- * levanta-se e balança com a voz (`passoDasReacoes` em `lib/salaDoPalco.ts`). Antes eram ondas que só
- * chegavam ao meio do ecrã um segundo depois do bombo. Sem música a tocar, parada ou com
+ * capa lê: a batida e os graves. A pancada funda as pregas e torce a fita; nunca muda o
+ * brilho, e segue a batida por uma mola (`passoDaPancada`), sem saltar de um fotograma para
+ * o outro. **Só o bombo** (21/12, o João: "eu so queria que reagisse ao bass, tem musicas
+ * que ele só treme e parece que nem ta on beat"): o cetim dos pratos, a respiração do
+ * volume, o passo do andamento e o balanço da voz, que tinham entrado nessa manhã
+ * (`docs/seda-reacoes-maquete.html`), saíram, e o arrepio dos agudos também. Antes de 20/12
+ * eram ondas que só chegavam ao meio do ecrã um segundo depois do bombo. Sem música a tocar, parada ou com
  * o Reduce Motion, não há pancada. Fora da casca do Tauri (sem o som do motor) também
  * não: pedir o som de outra forma abria a escolha de partilhar o ecrã.
  *
@@ -41,8 +41,8 @@ import { capaDaFaixa, marcar } from './ui.web';
  * a trabalhar quando fora do Home page") o shader desenha nos píxeis do ecrã, até ~1920×1080
  * (`tamanhoDaSala`), a 60 fps, e custa o mesmo que o de antes com música (3/4 da janela
  * esticada, 60 fps): os píxeis do fundo não procuram a fita e cada passo é maior. Numa placa
- * que não aguente, a tela desce aos degraus (`medirFotograma`). Sem foco na janela, ou com a
- * Home rolada até a seda quase não se ver, 30 fps. Com música a tocar, o detetor do PC (um
+ * que não aguente, a tela desce aos degraus (`medirFotograma`). Sem foco na janela, 30 fps;
+ * com a Home rolada, 60 na mesma (21/12). Com música a tocar, o detetor do PC (um
  * relógio de 5 ms). Só com a Home (ou o Discover) à frente: com a janela escondida não
  * desenha e larga o detetor; ao sair fica parada no último fotograma enquanto se apaga, e
  * depois a tela descansa sem fotogramas nem detetor. Ao voltar reutiliza o programa
@@ -62,15 +62,12 @@ import { capaDaFaixa, marcar } from './ui.web';
 const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 // O Cetim da maquete aprovada (s1), em WebGL 1, desde 19/12 mais liso e sem o rato
 // (`docs/seda-bordas-maquete.html`). Tudo no referencial da fita: a posição e a inclinação,
-// que são rígidas, saem do raio uma vez só. A pancada chega já feita (uPancada: a pancada e
-// o arrepio dos agudos); a rotação do estúdio com a luz (uEstudio) e a caixa que envolve a
-// fita (uCaixa) também: contas de `lib/salaDoPalco.ts`.
+// que são rígidas, saem do raio uma vez só. A pancada chega já feita (uPancada); a rotação do
+// estúdio com a luz (uEstudio) e a caixa que envolve a fita (uCaixa) também: contas de
+// `lib/salaDoPalco.ts`.
 const FS = `precision highp float;
 uniform vec2 uRes;uniform float uT;uniform vec3 uC1,uC2,uC3,uTint,uCaixa;uniform mat3 uEstudio;
-uniform vec2 uPancada;
-// As reações de 21/12: o andar das ondas (uFluxo, era uT*.2) e a respiração, os pratos, a voz
-// e a fase do balanço (uReacoes).
-uniform float uFluxo;uniform vec4 uReacoes;
+uniform float uPancada;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float q2(float x){return x*x;}
 float h11(float x){return fract(sin(x*127.1+.17)*43758.5453);}
@@ -96,17 +93,13 @@ float caixa3(vec3 q,vec3 b){vec3 d=abs(q)-b;return length(max(d,0.))+min(max(d.x
 // Até 19/12 era 0,4 (o pior caso do Jacobiano), com mais 50 % de passos.
 const float ESC=.6;const float LW=.62;
 // A pancada (b) funda as pregas que a fita já tem e torce-a um pouco mais, em todo o lado
-// ao mesmo tempo; o arrepio (a) é a ondulação fina dos agudos. Só a forma: a cor não a vê.
+// ao mesmo tempo. Só a forma: a cor não a vê. É a única reação: só o bombo (21/12).
 vec3 dobrar(vec3 p){
-  float t=uFluxo,b=uPancada.x,a=uPancada.y,r=uReacoes.x;
-  p.y-=.22*r*sin(p.x*.7+t);
-  // A voz levanta a fita numa curva larga, que só balança enquanto se canta.
-  p.y-=${BALANCO_DA_VOZ.toFixed(4)}*uReacoes.z*sin(p.x*.32-uReacoes.w+1.);
-  p.z-=(.35*r+${FUNDO_DA_PANCADA.toFixed(4)}*b)*cos(p.x*.5-t*.8);
+  float t=uT*.2,b=uPancada;
+  p.y-=.22*sin(p.x*.7+t);
+  p.z-=(.35+${FUNDO_DA_PANCADA.toFixed(4)}*b)*cos(p.x*.5-t*.8);
   p.yz*=rot(p.x*.5+t*1.1+.6+${TORCAO_DA_PANCADA.toFixed(4)}*b*sin(p.x*.6-t*.7));
-  p.z-=.045*sin(p.y*5.+p.x*1.1-uT*.9)+${ARREPIO_DA_PANCADA.toFixed(4)}*a*sin(p.y*6.-p.x*2.+uT*3.);
-  // Os pratos: um tremor fino no cetim.
-  p.z-=${CETIM_DOS_PRATOS.toFixed(4)}*uReacoes.y*sin(p.y*9.-p.x*3.2+uT*9.);
+  p.z-=.045*sin(p.y*5.+p.x*1.1-uT*.9);
   return p;
 }
 float mapa(vec3 p){return caixa3(dobrar(p),vec3(${MEIA_FITA.toFixed(1)},LW,.01))*ESC;}
@@ -176,7 +169,7 @@ void main(){
   gl_FragColor=vec4(acabar(col,fc),1.);
 }`;
 
-const UNIFORMES = ['uRes', 'uT', 'uC1', 'uC2', 'uC3', 'uTint', 'uCaixa', 'uEstudio', 'uPancada', 'uFluxo', 'uReacoes'] as const;
+const UNIFORMES = ['uRes', 'uT', 'uC1', 'uC2', 'uC3', 'uTint', 'uCaixa', 'uEstudio', 'uPancada'] as const;
 type Uniformes = Record<(typeof UNIFORMES)[number], WebGLUniformLocation | null>;
 
 /**
@@ -261,8 +254,6 @@ type TelaDaSala = {
   uniformes: Uniformes | null;
   paleta: number[];
   tempo: number;
-  /** As reações (21/12): como o tempo, ficam com a tela, e a fita volta a andar de onde estava. */
-  reacoes: Reacoes;
   ritmo: ReturnType<typeof novoRitmo>;
 };
 
@@ -280,11 +271,11 @@ function criarTela(alvo: number[]): TelaDaSala | null {
   const programa = comecar(gl);
   if (!programa) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return null; }
   const paralelo = gl.getExtension('KHR_parallel_shader_compile') as TelaDaSala['paralelo'];
-  return { canvas, gl, programa, paralelo, uniformes: null, paleta: [...(ultimaCor ?? alvo)], tempo: 20, reacoes: novasReacoes(20 * 0.2), ritmo: novoRitmo() };
+  return { canvas, gl, programa, paralelo, uniformes: null, paleta: [...(ultimaCor ?? alvo)], tempo: 20, ritmo: novoRitmo() };
 }
 
 function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => void {
-  const { canvas, gl, programa, paralelo, paleta: pal, ritmo, reacoes } = tela;
+  const { canvas, gl, programa, paralelo, paleta: pal, ritmo } = tela;
   let u = tela.uniformes;
   const retoma = u !== null;
   let desenhou = false;
@@ -298,8 +289,6 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
   let raf = 0;
   const pancada = novaPancada();
   let captura: Captura | null = null;
-  // O andamento só se recalcula quando chega um ataque novo (não a cada fotograma).
-  let andamentoDoAtaque: { ms: number; bpm: number | null } = { ms: -1, bpm: null };
   const largar = () => { if (captura) { largarCaptura(captura); captura = null; } };
   let periodo = 1000 / 60;
   let ultimoRaf = 0;
@@ -344,7 +333,7 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
       // A resolução inicial pode coincidir com a do canvas criado pelo navegador.
       gl.viewport(0, 0, canvas.width, canvas.height);
     }
-    const fps = fpsDaSala(document.hasFocus(), useSalaDoPalco.getState().veu);
+    const fps = fpsDaSala(document.hasFocus());
     if (ultimo && agora - ultimo < 1000 / fps - 2) return;
     const dt = ultimo ? Math.min(0.1, (agora - ultimo) / 1000) : retoma ? 1 / fps : 0;
     // A placa a falhar o compasso (só a andar: parada não desenha a cada fotograma).
@@ -352,7 +341,7 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
     ultimo = agora;
     const agoraParada = estaParada();
     // Ao parar, a pancada sai: uma imagem parada não fica com a seda presa a meio de uma.
-    if (agoraParada !== parado) { parado = agoraParada; precisa = true; if (parado) { pancada.x = 0; pancada.v = 0; reacoesEmRepouso(reacoes); } }
+    if (agoraParada !== parado) { parado = agoraParada; precisa = true; if (parado) { pancada.x = 0; pancada.v = 0; } }
     let mudou = false;
     const a = alvo.current;
     const passoCor = passoNoTempo(PASSO_DA_COR, dt || 1 / FPS_DA_SALA);
@@ -370,19 +359,11 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
     const querBatida = !parado && usePlayer.getState().isPlaying && comSomDoMotor();
     if (querBatida && !captura) captura = pedirCaptura();
     else if (!querBatida) largar();
-    // O que a capa do Now Playing lê a cada fotograma: a batida, os graves (o `nivel`, que
-    // também mede os agudos) e os agudos.
-    let batida = 0, graves = 0, agudos = 0;
-    let ouvido: Ouvido | null = null;
-    if (captura) {
-      batida = captura.batida(agora); graves = captura.nivel(); agudos = captura.agudos();
-      // O resto do que se ouve (21/12): os médios leem-se depois do `nivel()`, que enche o espetro.
-      const ataque = captura.ultimoAtaque();
-      if (ataque && ataque.ms !== andamentoDoAtaque.ms) andamentoDoAtaque = { ms: ataque.ms, bpm: captura.andamento()?.bpm ?? null };
-      ouvido = { volume: captura.volume(), medios: captura.medios(), agudos, bpm: ataque ? andamentoDoAtaque.bpm : null, ataqueMs: ataque?.ms ?? null };
-    }
+    // Só o bombo (21/12): a batida do detetor (que só ouve abaixo dos 100 Hz) com a força
+    // dos graves, como a capa do Now Playing.
+    let batida = 0, graves = 0;
+    if (captura) { batida = captura.batida(agora); graves = captura.nivel(); }
     const b = parado ? 0 : passoDaPancada(pancada, alvoDaPancada(batida, graves), dt);
-    if (!parado) passoDasReacoes(reacoes, ouvido, dt);
 
     // Parada: só se redesenha quando muda a cor ou o tamanho.
     if (parado && !mudou && !precisa) return;
@@ -392,14 +373,12 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
     gl.uniform2f(u.uRes, canvas.width, canvas.height);
     gl.uniform1f(u.uT, tela.tempo);
     gl.uniformMatrix3fv(u.uEstudio, false, estudioDaLuz(luzDaSala(tela.tempo)));
-    gl.uniform3fv(u.uCaixa, caixaDaSeda(b, reacoes));
+    gl.uniform3fv(u.uCaixa, caixaDaSeda(b));
     gl.uniform3f(u.uC1, pal[0]!, pal[1]!, pal[2]!);
     gl.uniform3f(u.uC2, pal[3]!, pal[4]!, pal[5]!);
     gl.uniform3f(u.uC3, pal[6]!, pal[7]!, pal[8]!);
     gl.uniform3f(u.uTint, tinta[0]!, tinta[1]!, tinta[2]!);
-    gl.uniform2f(u.uPancada, b, arrepioDaPancada(b, agudos));
-    gl.uniform1f(u.uFluxo, reacoes.fluxo);
-    gl.uniform4f(u.uReacoes, reacoes.respira, reacoes.pratos, reacoes.voz, reacoes.vozFase);
+    gl.uniform1f(u.uPancada, b);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     desenhou = true;
     ultimaCor = pal;

@@ -207,6 +207,11 @@ type Grafo = {
   limitadorNovo?: AudioWorkletNode;
   /** Se o EQ tem alguma banda fora do zero (o limiter só atua assim). */
   eqAtivo: boolean;
+  /**
+   * O ganho fino do volume que está na `margem` (5/11, `lib/curvaDoVolume.ts`): a parte da
+   * barra que o `<audio>` não consegue baixar. A batida desfá-lo com o do `<audio>` (21/12).
+   */
+  fino: number;
   /** A saída para o glitch, criada no primeiro pedido (`fluxoDoSom`). */
   destino?: MediaStreamAudioDestinationNode;
 };
@@ -284,7 +289,7 @@ function oGrafo(): Grafo {
     cortes[cortes.length - 1].connect(filtros[0]);
     return { audio, fader, cortes, id: null };
   };
-  grafo = { ctx, vozes: [voz(1), voz(0)], ativa: 0, filtros, margem, limitador, eqAtivo: false };
+  grafo = { ctx, vozes: [voz(1), voz(0)], ativa: 0, filtros, margem, limitador, eqAtivo: false, fino: 1 };
   instalarLimitadorNovo(grafo);
   // A ponte (ponte.js) manda o EQ e o tom para aqui.
   (window as any).__duotoneMotor = {
@@ -296,6 +301,8 @@ function oGrafo(): Grafo {
       const t = g.ctx.currentTime;
       g.filtros.forEach((f, i) => f.gain.setTargetAtTime(Number(ganhos[i]) || 0, t, 0.02));
       g.margem.gain.setTargetAtTime(Number.isFinite(comp) && comp > 0 && comp <= 1 ? comp : 1, t, 0.02);
+      const fino = Number(Array.isArray(ajuste) ? 1 : ajuste?.fino);
+      g.fino = Number.isFinite(fino) && fino > 0 && fino <= 1 ? fino : 1;
       const ativo = ganhos.some((v) => Math.abs(Number(v) || 0) >= 0.05);
       g.eqAtivo = ativo;
       g.limitador.ratio.setTargetAtTime(ativo ? 20 : 1, t, 0.02);
@@ -321,9 +328,9 @@ function oGrafo(): Grafo {
      */
     tomadaDoSom: (): { ctx: AudioContext; saida: AudioNode; volume: () => number } => {
       const g = grafo!;
-      // O volume do `<audio>` que toca (o da barra, já na curva): a batida desfá-lo, para o
-      // efeito seguir a música e não o botão (21/12).
-      return { ctx: g.ctx, saida: g.margem, volume: () => ativa(g).audio.volume };
+      // O volume que chega à `margem`: o do `<audio>` que toca e o ganho fino que ela leva (o
+      // fundo da barra). A batida desfá-lo, para o efeito seguir a música e não o botão (21/12).
+      return { ctx: g.ctx, saida: g.margem, volume: () => ativa(g).audio.volume * g.fino };
     },
     fluxoDoSom: (): MediaStream => {
       const g = grafo!;
