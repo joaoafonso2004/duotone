@@ -63,7 +63,7 @@ final class Nativo {
   private let cadeadoDaVelocidade = NSLock()
   __SEM_ESPERAR__
   __REPOR__
-  // O tom do item (21/12): um duplo de `acertarOTom`, que no módulo usa o AVPlayerItem a sério.
+  // O tom do item (21/12): um duplo de acertarOTom, que no módulo usa o AVPlayerItem a sério.
   var mantemTom = false
   var tomAcertado = 0
   @discardableResult func acertarOTom(_ item: Item) -> Bool {
