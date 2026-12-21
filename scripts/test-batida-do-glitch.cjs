@@ -93,6 +93,7 @@ function montarMundo(som) {
       createMediaStreamSource() { return { connect() {} }; }
       createAnalyser() { return analisador(); }
       createBiquadFilter() { return { type: '', frequency: { value: 0 }, Q: { value: 0 }, connect() {} }; }
+      createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; }
       async suspend() {} async resume() {} async close() {}
     },
     setInterval(fn, ms) {
@@ -427,7 +428,7 @@ async function run() {
     let capa = pedirCaptura('yt:um');
     await vazio(); await vazio();
     assert.equal(capa.estado(), 'ativa');
-    assert.equal(ligados.size, 2, 'os analisadores ligam-se à saída do motor (o visual e o passa-banda)');
+    assert.equal(ligados.size, 1, 'liga-se à saída do motor por um nó só (o que desfaz o volume)');
     assert.ok(contar(capa, 4000) >= 6, 'a primeira música bate');
 
     // Cinco trocas de música: a capa larga e pede com a música nova, a Seda larga e pede
@@ -487,7 +488,172 @@ async function run() {
     largarCaptura(a);
   }
 
-  console.log('Batida do glitch: relógio próprio, nenhum bombo perdido de 90 a 190 BPM, quieto em silêncio, a captura partilhada acorda com quem a pede, e no Tauri liga-se ao grafo do motor sem suspender nada.');
+  // --- A voz não é bombo, e o volume não muda o efeito (21/12) -------------------
+  // O João, na app de teste: "às vezes sinto que não tocou um grave mas vê-se o efeito
+  // visual, ou então na voz do artista", e "o quão alto está o volume influencia a
+  // intensidade do efeito". Aqui o grafo filtra a sério (os biquads do Web Audio, RBJ), e
+  // as músicas têm bombo, baixo, pratos e uma voz com sílabas. O passa-banda de antes
+  // (150 Hz, Q 1,1) dava 3 ataques por segundo só com a voz, e com a voz alta 59 a mais
+  // contra 34 dos 38 bombos.
+  {
+    const biquad = (x, tipo, f0, Q) => {
+      const w0 = (2 * Math.PI * f0) / TAXA, c = Math.cos(w0), s = Math.sin(w0);
+      const al = s / (2 * (tipo === 'lowpass' || tipo === 'highpass' ? Math.pow(10, Q / 20) : Q));
+      const [b0, b1, b2] = tipo === 'lowpass' ? [(1 - c) / 2, 1 - c, (1 - c) / 2]
+        : tipo === 'bandpass' ? [al, 0, -al] : (() => { throw new Error('filtro ' + tipo); })();
+      const a0 = 1 + al, a1 = -2 * c, a2 = 1 - al;
+      const y = new Float32Array(x.length);
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (let i = 0; i < x.length; i++) {
+        const v = (b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+        x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
+      }
+      return y;
+    };
+    /** Um grafo que soma, filtra e multiplica de verdade: cada nó calcula o sinal inteiro, e guarda-o. */
+    const grafoReal = (mundo, som, volumeEm, atrasoDoSomMs) => {
+      const nos = [];
+      const no = (calc) => nos[nos.push({
+        entradas: [], _sinal: null, connect(d) { d.entradas.push(this); return d; }, disconnect() {},
+        sinal() {
+          if (!this._sinal) {
+            const xs = this.entradas.map((e) => e.sinal());
+            this._sinal = calc(xs.length === 1 ? xs[0] : xs.reduce((a, b) => a.map((v, i) => v + b[i])));
+          }
+          return this._sinal;
+        },
+      }) - 1];
+      // O volume entra no `<audio>`, antes do grafo: a música chega já com ele, amostra a amostra,
+      // e o que já estava no buffer do elemento ainda sai com o volume de antes (o atraso).
+      const daMusica = Float32Array.from(som, (v, i) => v * volumeEm((i / TAXA) * 1000 - atrasoDoSomMs));
+      const saida = no(() => daMusica);
+      saida.sinal = () => daMusica;
+      const ctx = {
+        sampleRate: TAXA, state: 'running',
+        createAnalyser() {
+          const a = no((x) => x);
+          a.fftSize = 2048;
+          a.getFloatTimeDomainData = (buf) => {
+            const s = a.sinal();
+            const fim = Math.min(s.length, Math.round((mundo.quandoEstamos() / 1000) * TAXA));
+            for (let i = 0; i < buf.length; i++) { const j = fim - buf.length + i; buf[i] = j >= 0 ? s[j] : 0; }
+          };
+          a.getByteFrequencyData = (b) => b.fill(0);
+          return a;
+        },
+        createBiquadFilter() {
+          const b = no((x) => biquad(x, b.type, b.frequency.value, b.Q.value));
+          b.type = 'lowpass'; b.frequency = { value: 350 }; b.Q = { value: 1 };
+          return b;
+        },
+        createGain() {
+          // Cada valor fica com o instante em que se pôs, e o sinal refaz-se: o ganho muda no tempo.
+          const mudancas = [[0, 1]];
+          const g = no((x) => x.map((v, i) => {
+            const ms = (i / TAXA) * 1000;
+            let k = mudancas.length - 1;
+            while (k > 0 && mudancas[k][0] > ms) k--;
+            return v * mudancas[k][1];
+          }));
+          g.gain = {
+            get value() { return mudancas[mudancas.length - 1][1]; },
+            set value(v) { mudancas.push([mundo.quandoEstamos(), v]); for (const n of nos) n._sinal = null; },
+          };
+          return g;
+        },
+        async suspend() { throw new Error('o contexto do motor não se suspende'); },
+        async close() { throw new Error('nem se fecha'); },
+      };
+      return { tomadaDoSom: () => ({ ctx, saida, volume: () => volumeEm(mundo.quandoEstamos()) }) };
+    };
+    const ruido = aleatorio(11);
+    const bombo = (som, t, amp) => {
+      const i0 = Math.round(t * TAXA);
+      for (let i = 0; i < TAXA * 0.35 && i0 + i < som.length; i++) {
+        const s = i / TAXA;
+        som[i0 + i] += amp * Math.sin(2 * Math.PI * (50 * s + 1.8 * (1 - Math.exp(-s / 0.03)))) * Math.exp(-s / 0.12);
+      }
+    };
+    const voz = (som, semente, amp) => {
+      const r = aleatorio(semente);
+      for (let t = 0.5; t < som.length / TAXA;) {
+        const dur = 0.12 + r() * 0.26, f0 = 110 + r() * 110, i0 = Math.round(t * TAXA);
+        for (let i = 0; i < dur * TAXA && i0 + i < som.length; i++) {
+          const s = i / TAXA, env = Math.min(1, s / 0.012) * Math.min(1, (dur - s) / 0.03);
+          const f = f0 * (1 + 0.012 * Math.sin(2 * Math.PI * 5.5 * s));
+          let v = 0;
+          for (let h = 1; h <= 8; h++) v += Math.sin(2 * Math.PI * f * h * s) / h;
+          som[i0 + i] += amp * env * v * 0.5;
+        }
+        t += dur + 0.03 + r() * 0.12;
+      }
+    };
+    const baixoEPratos = (som, bpm) => {
+      const notas = [55, 65.4, 73.4, 49], passo = (60 / bpm) * 2;
+      for (let k = 0; k * passo * TAXA < som.length; k++) {
+        const i0 = Math.round(k * passo * TAXA);
+        for (let i = 0; i < passo * TAXA && i0 + i < som.length; i++) {
+          const s = i / TAXA;
+          som[i0 + i] += 0.3 * Math.min(1, s / 0.015) * Math.exp(-s / 0.8) * Math.sin(2 * Math.PI * notas[k % 4] * s);
+        }
+      }
+      for (let k = 0; (k * 30 / bpm) * TAXA < som.length; k++) {
+        const i0 = Math.round((k * 30 / bpm) * TAXA);
+        let p = 0;
+        for (let i = 0; i < 0.05 * TAXA && i0 + i < som.length; i++) { const n = ruido() * 2 - 1; som[i0 + i] += 0.12 * (n - p) * Math.exp(-i / TAXA / 0.015); p = n; }
+      }
+    };
+    const S = 20;
+    const ouvir = async (som, volumeEm, atrasoDoSomMs = 0) => {
+      const mundo = montarMundo(som);
+      mundo.caixa.window.__duotoneMotor = grafoReal(mundo, som, volumeEm, atrasoDoSomMs);
+      const { pedirCaptura, largarCaptura } = carregar('src/desktop/glitch/beat.web.ts', {
+        '../../lib/compasso': { andamentoDosAtaques: () => null },
+      }, mundo.caixa);
+      const c = pedirCaptura();
+      await vazio(); await vazio();
+      const vistos = [];
+      let antes = null;
+      mundo.andar(S * 1000, () => {
+        const u = c.ultimoAtaque();
+        if (u && u.ms !== antes) { antes = u.ms; vistos.push(u.ms); }
+      });
+      largarCaptura(c);
+      return vistos.filter((t) => t > 500);
+    };
+    const contar = (vistos, bombos) => {
+      const k = bombos.filter((t) => t > 500 && t < S * 1000 - 200);
+      const perto = (x, t) => x >= t - 10 && x <= t + 70;
+      return { certos: k.filter((t) => vistos.some((x) => perto(x, t))).length, total: k.length, aMais: vistos.filter((x) => !k.some((t) => perto(x, t))).length };
+    };
+
+    // Só a voz: quase nada (era 3 por segundo).
+    const soVoz = new Float32Array(TAXA * S);
+    voz(soVoz, 3, 0.35);
+    const daVoz = contar(await ouvir(soVoz, () => 1), []);
+    assert.ok(daVoz.aMais <= 15, `só com a voz, ${daVoz.aMais} ataques em ${S} s`);
+
+    // A voz alta e o bombo baixo: os bombos todos, e poucos a mais (eram 34/38 e 59 a mais).
+    const musica = new Float32Array(TAXA * S);
+    const bombos = [];
+    for (let t = 0; t < S; t += 0.5) { bombo(musica, t, 0.5); bombos.push(t * 1000); }
+    voz(musica, 9, 0.5);
+    baixoEPratos(musica, 120);
+    const cheio = contar(await ouvir(musica, () => 1), bombos);
+    assert.ok(cheio.certos >= cheio.total - 1, `com a voz alta, ${cheio.certos} de ${cheio.total} bombos`);
+    assert.ok(cheio.aMais <= 16, `com a voz alta, ${cheio.aMais} ataques que não são bombos`);
+
+    // O volume da app a um quarto: o mesmo efeito (desfaz-se o volume, que entra antes do grafo).
+    const baixinho = contar(await ouvir(musica, () => 0.25), bombos);
+    assert.deepEqual(baixinho, cheio, 'com o volume a 25 % vê-se o mesmo que a 100 %');
+
+    // Mexer no volume a meio não é um bombo: o salto do botão não conta, nem com o som do
+    // elemento a chegar 20 ms depois do volume novo (o que estava no buffer).
+    const mexido = await ouvir(musica, (ms) => (ms < 7250 ? 0.25 : 1), 20); // entre dois bombos (7,0 s e 7,5 s)
+    assert.ok(!mexido.some((x) => x > 7250 && x < 7450), 'subir o volume entre dois bombos não acende nada');
+  }
+
+  console.log('Batida do glitch: relógio próprio, nenhum bombo perdido de 90 a 190 BPM, quieto em silêncio, a captura partilhada acorda com quem a pede, no Tauri liga-se ao grafo do motor sem suspender nada, a voz não é bombo e o volume não muda o efeito.');
 }
 
 run().catch((error) => { console.error(error); process.exitCode = 1; });

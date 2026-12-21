@@ -319,9 +319,11 @@ function oGrafo(): Grafo {
      * aplicado, antes do limiter): o limiter troca de nó quando o worklet carrega, e
      * a margem fica a mesma a vida toda. Nunca se suspende nem se fecha de lá.
      */
-    tomadaDoSom: (): { ctx: AudioContext; saida: AudioNode } => {
+    tomadaDoSom: (): { ctx: AudioContext; saida: AudioNode; volume: () => number } => {
       const g = grafo!;
-      return { ctx: g.ctx, saida: g.margem };
+      // O volume do `<audio>` que toca (o da barra, já na curva): a batida desfá-lo, para o
+      // efeito seguir a música e não o botão (21/12).
+      return { ctx: g.ctx, saida: g.margem, volume: () => ativa(g).audio.volume };
     },
     fluxoDoSom: (): MediaStream => {
       const g = grafo!;

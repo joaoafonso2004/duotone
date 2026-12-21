@@ -154,7 +154,8 @@ caso('o andamento sai dos ataques do detetor, sem mexer nos limiares nem noutra 
   const beat = ler('src/desktop/glitch/beat.web.ts');
   assert.match(beat, /ataques\.push\(agoraMs\);/);
   assert.match(beat, /andamento: \(\) => andamentoDosAtaques\(ataques\),/);
-  assert.match(beat, /const limiar = media \+ 1\.6 \* desvio \+ 2e-4;/);
+  // O limiar é o do detetor (DESVIOS_DO_LIMIAR, 1,9 desde 21/12, pela voz que disparava): o andamento não o muda.
+  assert.match(beat, /const limiar = media \+ DESVIOS_DO_LIMIAR \* desvio \+ 2e-4;/);
   assert.match(ler('src/desktop/glitch/GlitchArtwork.web.tsx'), /if \(agora - ultimoAndamento > MEDIR_ANDAMENTO_CADA_MS\) \{/);
 });
 caso('guarda-se por música no aparelho, à velocidade normal, e uma medida só troca outra se for melhor', () => {

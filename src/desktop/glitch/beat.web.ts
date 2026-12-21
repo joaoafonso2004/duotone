@@ -14,7 +14,7 @@
  * DUAS CADEIAS A PARTIR DA MESMA FONTE, e nao se misturam:
  *
  *   visual   -> analyser com suavizacao. Mede a forca grave de cada ataque.
- *   detecao  -> passa-banda 100-200 Hz -> analyser com smoothingTimeConstant=0
+ *   detecao  -> dois passa-baixos a 100 Hz -> analyser com smoothingTimeConstant=0 (21/12)
  *               -> RMS no dominio do tempo -> diferencas positivas -> limiar
  *               adaptativo.
  *
@@ -79,6 +79,28 @@ const INTERVALO_NORMAL_MS = 145;
  * voltar a introduzir o tremor constante entre batidas. */
 const INTERVALO_RAPIDO_MS = 72;
 /**
+ * O limiar adaptativo: a média do fluxo mais isto vezes o desvio (21/12; eram 1,6).
+ * Com o filtro novo e o portão do som inteiro, 1,9 mantém todos os bombos na simulação
+ * e corta quase todos os ataques que não o são (o João: "às vezes parece demasiado sensível").
+ */
+const DESVIOS_DO_LIMIAR = 1.9;
+/** Dentro da janela curta (dois bombos colados), o ataque tem de ser o dobro do limiar (eram 1,24). */
+const FORCA_DO_ATAQUE_RAPIDO = 2;
+/**
+ * Só é bombo se a subida dos graves for pelo menos esta parte do som inteiro (21/12). Uma voz
+ * que mal toca nos graves faz subir um nada a banda baixa, e o limiar adaptativo, que só vê
+ * a banda, achava que era um bombo; ao lado do som inteiro esse nada fica nada.
+ */
+const PARTE_DO_SOM_INTEIRO = 0.08;
+/** O corte da banda do bombo (21/12): dois passa-baixos de Butterworth, 24 dB por oitava. */
+const CORTE_DO_BOMBO_HZ = 100;
+/** Q de Butterworth no Web Audio: nos passa-baixos o Q vem em dB (1/√2 = −3,01 dB). */
+const Q_BUTTERWORTH_DB = -3.01;
+/** Abaixo disto o volume da app é mudo, e não há o que compensar. */
+const VOLUME_MINIMO = 0.02;
+/** Depois de o volume mudar, o tempo em que o salto do som não conta como ataque. */
+const VOLUME_ASSENTA_MS = 80;
+/**
  * O relogio do detetor, independente do laco de desenho.
  *
  * A janela do analisador sao 1024 amostras: 21 ms a 48 kHz. Enquanto a
@@ -128,13 +150,15 @@ function registar(texto: string): void {
  * dela, um fluxo: o do motor de uma versão de antes, ou a captura do ecrã.
  */
 type Fonte =
-  | { tipo: 'motor'; ctx: AudioContext; saida: AudioNode }
+  | { tipo: 'motor'; ctx: AudioContext; saida: AudioNode; volume?: () => number }
   | { tipo: 'fluxo'; stream: MediaStream };
 
 async function pedirFonte(): Promise<Fonte> {
   const motor = (window as any).__duotoneMotor;
   const tomada = typeof motor?.tomadaDoSom === 'function' ? motor.tomadaDoSom() : null;
-  if (tomada?.ctx && tomada?.saida) return { tipo: 'motor', ctx: tomada.ctx, saida: tomada.saida };
+  if (tomada?.ctx && tomada?.saida) {
+    return { tipo: 'motor', ctx: tomada.ctx, saida: tomada.saida, volume: typeof tomada.volume === 'function' ? tomada.volume : undefined };
+  }
   return { tipo: 'fluxo', stream: await pedirFluxo() };
 }
 
@@ -183,9 +207,19 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
   let ctx: AudioContext | null = null;
   /** O contexto é desta captura (o fluxo) ou do motor (que nunca se suspende nem fecha daqui). */
   let proprio = false;
-  /** O nó de onde se lê, e o filtro: para os desligar do grafo do motor ao parar. */
+  /** O nó de onde se lê: para desligar dele a compensação ao parar. */
   let entrada: AudioNode | null = null;
-  let banda: BiquadFilterNode | null = null;
+  /**
+   * Desfaz o volume da app (21/12, o João: "o quão alto está o volume influencia a
+   * intensidade do efeito"). O volume entra no `<audio>`, antes do grafo: sem isto, o mesmo
+   * bombo dava metade do efeito com metade do volume. O efeito segue a música, não o botão.
+   */
+  let compensa: GainNode | null = null;
+  let lerVolume: (() => number) | null = null;
+  let volumeVisto = 1;
+  let volumeAssentaAte = 0;
+  /** O som inteiro (o analisador visual no domínio do tempo), para o portão do bombo. */
+  let tempoTotal: Float32Array | null = null;
   /** Desde quando o detetor só lê silêncio exato com a captura querida (para o registo). */
   let mudoDesde = 0;
   let mudoRegistado = false;
@@ -242,6 +276,16 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       void ctx.resume().catch(() => {});
     }
 
+    if (lerVolume && compensa) {
+      let v = 1;
+      try { v = lerVolume(); } catch { /* sem motor */ }
+      if (Number.isFinite(v) && Math.abs(v - volumeVisto) > 1e-3) {
+        volumeVisto = v;
+        compensa.gain.value = v >= VOLUME_MINIMO ? 1 / v : 1;
+        volumeAssentaAte = agoraMs + VOLUME_ASSENTA_MS;
+      }
+    }
+
     // --- cadeia de detecao: RMS no dominio do tempo ------------------------
     detecao.getFloatTimeDomainData(tempo as any);
     let soma = 0;
@@ -261,8 +305,18 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       mudoRegistado = false;
     }
 
-    // So as diferencas POSITIVAS: o que interessa e o ataque, nao a queda.
-    const fluxo = Math.max(0, rms - rmsAnterior);
+    // O som inteiro, para o portão: quanto da subida é graves de verdade.
+    let rmsTotal = 0;
+    if (visual && tempoTotal) {
+      visual.getFloatTimeDomainData(tempoTotal as any);
+      let somaTotal = 0;
+      for (let i = 0; i < tempoTotal.length; i++) somaTotal += tempoTotal[i] * tempoTotal[i];
+      rmsTotal = Math.sqrt(somaTotal / tempoTotal.length);
+    }
+
+    // So as diferencas POSITIVAS: o que interessa e o ataque, nao a queda. Com o volume a
+    // assentar, o salto é do botão e não da música: não conta, nem para o limiar.
+    const fluxo = agoraMs < volumeAssentaAte ? 0 : Math.max(0, rms - rmsAnterior);
     rmsAnterior = rms;
 
     // Limiar adaptativo: media + 1.6 desvios da janela ANTERIOR. Incluir o
@@ -279,7 +333,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       variancia += d * d;
     }
     const desvio = Math.sqrt(variancia / (escritos || 1));
-    const limiar = media + 1.6 * desvio + 2e-4;
+    const limiar = media + DESVIOS_DO_LIMIAR * desvio + 2e-4;
 
     const pico = envelope(agoraMs);
     const desdeUltima = agoraMs - ultimaBatidaMs;
@@ -288,10 +342,11 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
     // envelope anterior ja tenha descido. Isto acompanha double-kicks e
     // drops acelerados sem confundir a ressonancia do mesmo kick com outro.
     const ataqueRapidoSeparado = desdeUltima > INTERVALO_RAPIDO_MS
-      && fluxo > limiar * 1.24
+      && fluxo > limiar * FORCA_DO_ATAQUE_RAPIDO
       && pico < 0.55;
 
-    if (escritos >= AQUECIMENTO && rms > 0.008 && fluxo > limiar && (passouJanelaNormal || ataqueRapidoSeparado)) {
+    if (escritos >= AQUECIMENTO && rms > 0.008 && fluxo > limiar && fluxo > PARTE_DO_SOM_INTEIRO * rmsTotal
+      && (passouJanelaNormal || ataqueRapidoSeparado)) {
       if (desdeUltima > SILENCIO_QUE_RECOMECA_MS) ataques.length = 0;
       ataques.push(agoraMs);
       if (ataques.length > ATAQUES_GUARDADOS) ataques.shift();
@@ -332,31 +387,43 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       ctx = f.ctx;
       proprio = false;
       entrada = f.saida;
+      lerVolume = f.volume ?? null;
     } else {
       stream = f.stream;
       ctx = new AudioContext();
       proprio = true;
       entrada = ctx.createMediaStreamSource(f.stream);
     }
-    const fonte = entrada;
+    compensa = ctx.createGain();
+    compensa.gain.value = 1;
+    volumeVisto = 1;
+    entrada.connect(compensa);
+    const fonte: AudioNode = compensa;
 
     visual = ctx.createAnalyser();
     visual.fftSize = 1024;
     visual.smoothingTimeConstant = 0.68;
     fonte.connect(visual);
 
-    // 100-200 Hz: bombo e a fundamental do baixo. Acima disto a voz e as
-    // guitarras disparam o detetor em sitios que ninguem ouve como batida.
-    const passaBanda = banda = ctx.createBiquadFilter();
-    passaBanda.type = 'bandpass';
-    passaBanda.frequency.value = 150;
-    passaBanda.Q.value = 1.1;
+    // Abaixo dos 100 Hz, a 24 dB por oitava: o bombo e a fundamental do baixo (21/12). O
+    // passa-banda de antes (150 Hz, Q 1,1) deixava passar a voz quase inteira (a 250 Hz
+    // perdia só 3 dB) e cortava 8 dB ao bombo nos 60 Hz: a voz disparava a capa e a Seda.
+    const passaBanda = ctx.createBiquadFilter();
+    passaBanda.type = 'lowpass';
+    passaBanda.frequency.value = CORTE_DO_BOMBO_HZ;
+    passaBanda.Q.value = Q_BUTTERWORTH_DB;
+    const segundoCorte = ctx.createBiquadFilter();
+    segundoCorte.type = 'lowpass';
+    segundoCorte.frequency.value = CORTE_DO_BOMBO_HZ;
+    segundoCorte.Q.value = Q_BUTTERWORTH_DB;
+    tempoTotal = new Float32Array(visual.fftSize);
 
     detecao = ctx.createAnalyser();
     detecao.fftSize = 1024;
     detecao.smoothingTimeConstant = 0;
     fonte.connect(passaBanda);
-    passaBanda.connect(detecao);
+    passaBanda.connect(segundoCorte);
+    segundoCorte.connect(detecao);
 
     // NENHUM dos dois vai ao `ctx.destination`: o som ja sai pelas colunas
     // atraves do `enableLocalEcho`. Ligar aqui era ouvi-lo duas vezes.
@@ -503,11 +570,12 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
         void ctx?.close().catch(() => {});
       } else {
         // O do motor fica (é o da música): só saem os nossos nós.
-        try { if (visual) entrada?.disconnect(visual); } catch { /* já desligado */ }
-        try { if (banda) entrada?.disconnect(banda); } catch { /* já desligado */ }
+        try { if (compensa) entrada?.disconnect(compensa); } catch { /* já desligado */ }
       }
       ctx = null;
-      entrada = banda = null;
+      entrada = compensa = null;
+      lerVolume = null;
+      tempoTotal = null;
       visual = detecao = null;
       mudar('inativa');
     },
