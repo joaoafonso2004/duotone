@@ -287,7 +287,8 @@ jobs:
   # As versões até à 8.8.0 não leem o prazo: no fim das horas o
   # scripts/obrigar-no-prazo.mjs reescreve a linha sem ele, e aí obriga a todas.
   # Sem prazo nas notas, sai logo. Num runner Linux de um repositório público a
-  # espera não gasta minutos pagos; um job dura no máximo 6 h.
+  # espera não gasta minutos pagos; um job dura no máximo 6 h, por isso a espera
+  # vai em dois jobs seguidos de até 5 h 30 (21/12, a 9.1.0 com 10 h).
   obrigar-no-prazo:
     needs: build
     if: startsWith(github.ref, 'refs/tags/ios-v')
@@ -301,4 +302,22 @@ jobs:
           PORTFOLIO_TOKEN: ${{ secrets.PORTFOLIO_DISPATCH_TOKEN }}
           REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
+          PLATAFORMA: ios
+        run: node scripts/obrigar-no-prazo.mjs
+
+  obrigar-no-prazo-2:
+    needs: obrigar-no-prazo
+    if: startsWith(github.ref, 'refs/tags/ios-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Esperar pelo prazo e obrigar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PORTFOLIO_TOKEN: ${{ secrets.PORTFOLIO_DISPATCH_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          PLATAFORMA: ios
+          ULTIMO: '1'
         run: node scripts/obrigar-no-prazo.mjs

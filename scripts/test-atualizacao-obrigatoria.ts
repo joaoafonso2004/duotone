@@ -161,6 +161,17 @@ await caso('o build-ios.yml tira o prazo no fim das horas, para as versões que 
   assert.match(wf, /needs: build\n    if: startsWith\(github\.ref, 'refs\/tags\/ios-v'\)/);
   assert.match(wf, /timeout-minutes: 35\d/);
   assert.match(wf, /run: node scripts\/obrigar-no-prazo\.mjs/);
+  // A espera em dois jobs seguidos (21/12, a 9.1.0 com 10 h): o último falha se o prazo não chegou.
+  assert.match(wf, /obrigar-no-prazo-2:\n    needs: obrigar-no-prazo\n    if: startsWith\(github\.ref, 'refs\/tags\/ios-v'\)/);
+  assert.match(wf, /PLATAFORMA: ios\n          ULTIMO: '1'\n        run: node scripts\/obrigar-no-prazo\.mjs/);
+});
+await caso('o Windows também tira o prazo no fim das horas (21/12, a 9.1.0)', () => {
+  const wf = ler('.github/workflows/release-windows-tauri.yml');
+  assert.match(wf, /obrigar-no-prazo:\n    needs: release\n    if: startsWith\(github\.ref, 'refs\/tags\/win-v'\)/);
+  assert.match(wf, /obrigar-no-prazo-2:\n    needs: obrigar-no-prazo\n    if: startsWith\(github\.ref, 'refs\/tags\/win-v'\)/);
+  const jobs = wf.slice(wf.indexOf('  obrigar-no-prazo:'));
+  assert.equal(jobs.match(/PLATAFORMA: windows/g)?.length, 2);
+  assert.equal(jobs.match(/timeout-minutes: 35\d/g)?.length, 2);
 });
 await caso('o script lê o prazo como a app, e tira só o prazo', async () => {
   const { horasDoPrazo, tirarPrazo, MAIOR_PRAZO_HORAS } = await import('./obrigar-no-prazo.mjs');
@@ -175,7 +186,16 @@ await caso('o script lê o prazo como a app, e tira só o prazo', async () => {
   assert.equal(m.versaoMinimaDasNotas(sem), '8.9.0', 'a app antiga e a nova leem a linha reescrita');
   assert.equal(m.prazoDaMinima(sem, '2026-12-19T20:00:00Z'), null, 'e obriga já');
   assert.equal(horasDoPrazo('Minimum version: 8.9.0 in 1h'), m.prazoDaMinima('Minimum version: 8.9.0 in 1h', '1970-01-01T00:00:00Z') / 3600_000);
-  assert.ok(MAIOR_PRAZO_HORAS < 6, 'cabe num job do GitHub');
+  assert.ok(MAIOR_PRAZO_HORAS >= 10, 'as 10 h da 9.1.0 cabem');
+});
+await caso('cada job espera até 5 h 30: o prazo, ou o fim da espera dele', async () => {
+  const { ESPERA_POR_JOB_HORAS, JOBS_DA_ESPERA, MAIOR_PRAZO_HORAS, esperarAte } = await import('./obrigar-no-prazo.mjs');
+  assert.ok(ESPERA_POR_JOB_HORAS < 6, 'cabe num job do GitHub');
+  assert.equal(MAIOR_PRAZO_HORAS, ESPERA_POR_JOB_HORAS * JOBS_DA_ESPERA);
+  const h = 3600_000;
+  assert.equal(esperarAte(5 * h, 0), 5 * h, 'um prazo curto acaba no primeiro job');
+  assert.equal(esperarAte(10 * h, 0), 5.5 * h, 'um de 10 h passa ao segundo');
+  assert.equal(esperarAte(10 * h, 5.6 * h), 10 * h, 'e o segundo chega a ele');
 });
 await caso('volta a ver ao regressar à frente, no máximo de seis em seis horas', () => {
   const folha = ler('src/components/UpdateSheet.tsx');

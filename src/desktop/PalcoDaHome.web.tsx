@@ -126,12 +126,12 @@ export function HeroiDoPalco({ misturaDoDia }: { misturaDoDia: readonly Track[] 
         {atual ? <>
           <Pressable {...marcar('premir')} accessibilityRole="button" accessibilityState={{ selected: guardada }} onPress={guardar}
             style={({ hovered }: any) => [estilos.botao, hovered && estilos.botaoHover]}>
-            <Ionicons name={guardada ? 'heart' : 'heart-outline'} size={16} color={COR.texto} />
+            <Ionicons name={guardada ? 'heart' : 'heart-outline'} size={18} color={COR.texto} style={estilos.botaoIcone} />
             <Text style={estilos.botaoTexto}>{guardada ? 'Saved' : 'Save'}</Text>
           </Pressable>
           <Pressable {...marcar('premir')} accessibilityRole="button" onPress={abrirLetra}
             style={({ hovered }: any) => [estilos.botao, hovered && estilos.botaoHover]}>
-            <Ionicons name="text-outline" size={16} color={COR.texto} />
+            <Ionicons name="text-outline" size={18} color={COR.texto} style={estilos.botaoIcone} />
             <Text style={estilos.botaoTexto}>Lyrics</Text>
           </Pressable>
         </> : null}
@@ -364,10 +364,16 @@ const estilos = StyleSheet.create({
   artista: { fontFamily: FONT.body, fontSize: 18, fontWeight: '500', color: 'rgba(233,234,238,.85)' },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 22 },
   disco: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  botao: { height: 38, paddingHorizontal: ESP.lg, borderRadius: RAIO.pilula, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)',
-    backgroundColor: 'rgba(10,10,14,.35)', flexDirection: 'row', alignItems: 'center', gap: ESP.sm },
-  botaoHover: { backgroundColor: 'rgba(24,24,30,.7)' },
-  botaoTexto: { fontFamily: FONT.body, fontSize: 13, fontWeight: '600', color: COR.texto },
+  // Save e Lyrics (21/12, o João: "não estão muito bonitos e não estão centrados"): ao lado do
+  // disco de 56 a pílula de 38 com letra de 13 parecia pequena e apagada. Agora 44, letra de 14,
+  // um vidro claro, e a altura da linha fixa no ícone e no texto: a tinta dos dois fica a menos de
+  // 1 px do meio (medido com a Public Sans e os Ionicons). O ícone tem folga dos lados, por isso
+  // o lado dele leva menos 2 px.
+  botao: { height: 44, paddingLeft: 18, paddingRight: 20, borderRadius: RAIO.pilula, borderWidth: 1, borderColor: 'rgba(255,255,255,.12)',
+    backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center', gap: ESP.sm },
+  botaoHover: { backgroundColor: 'rgba(255,255,255,.12)', borderColor: 'rgba(255,255,255,.18)' },
+  botaoIcone: { lineHeight: 18 },
+  botaoTexto: { fontFamily: FONT.body, fontSize: 14, lineHeight: 18, fontWeight: '600', color: COR.texto },
 
   tituloDaSeccao: { ...TIPO.titulo, color: COR.texto, marginBottom: ESP.md },
   linhaDeHoje: { flexDirection: 'row', gap: ESP.lg },

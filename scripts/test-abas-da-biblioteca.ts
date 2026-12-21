@@ -80,5 +80,19 @@ caso('a Home do PC em abas, sem a linha, e o "Your 2026" nas cores da story', ()
   assert.doesNotMatch(PALCO + PC, /FichaDoPc/, 'as pílulas saíram das duas');
 });
 
+caso('a risca segue a aba quando o "Your 2026" chega depois das outras (21/12)', () => {
+  // O onLayout do RNW só avisa quando uma aba muda de tamanho: as medidas leem-se todas do DOM.
+  assert.match(PC, /if \(no\) novas\[a\.id\] = \{ x: no\.offsetLeft, largura: no\.offsetWidth \};/);
+  assert.match(PC, /useLayoutEffect\(medirTodas, \[chaveDasAbas\]\);/);
+  assert.match(PC, /onLayout=\{medirTodas\}/);
+  assert.doesNotMatch(PC, /e\.nativeEvent\.layout/, 'nenhuma medida de uma aba só');
+});
+caso('a cor do "Your 2026" anda devagar, e pára com o Reduce Motion (21/12)', () => {
+  const casca = ler('src/desktop/casca.web.tsx');
+  assert.match(casca, /background-size: 300% 100%; animation: dt-palavra-do-ano 12s linear infinite alternate;/);
+  assert.match(casca, /@keyframes dt-palavra-do-ano\{/);
+  assert.match(casca, /@media \(prefers-reduced-motion: reduce\)\{ \[data-dt~="palavra-do-ano"\]\{ animation: none; \} \}/);
+});
+
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }
 console.log('\ntudo certo');

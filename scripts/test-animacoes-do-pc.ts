@@ -311,7 +311,8 @@ caso('as boas-vindas e o modo limpo entram e saem a apagar-se', () => {
   const ml = emLf('src/desktop/ModoLimpo.web.tsx');
   // A saída do ecrã ambiente é mais lenta e leva a marca `suave` (3/12).
   assert.match(ml, /return <Saida aberto=\{aberto\} ms=\{saidaSuave \? AMBIENTE\.saidaMs : SAIDA_MS\}>\{\(\) => <EcraLimpo \/>\}<\/Saida>;/);
-  assert.match(ml, /\{\.\.\.marcar\('veu', aSair \? 'a-sair' : '', aSair && saidaSuave \? 'suave' : ''\)\} style=\{\[estilos\.fundo,/);
+  // O ecrã inteiro automático (21/12): ao entrar, só o fundo cobre a app enquanto a janela cresce.
+  assert.match(ml, /\{\.\.\.marcar\('veu', aSair \? 'a-sair' : '', aSair && saidaSuave \? 'suave' : '', automatico && !aSair \? 'ambiente' : ''\)\} style=\{\[estilos\.fundo,/);
 });
 caso('as opções que aparecem no meio das Definições abrem e fecham o lugar', () => {
   const r = emLf('src/desktop/Revelar.web.tsx');

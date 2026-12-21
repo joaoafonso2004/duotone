@@ -11,18 +11,31 @@
  * e aí obriga a todas; depois avisa o portfólio, que copia as notas para o
  * `versions.json`.
  *
- * Corre no job `obrigar-no-prazo` do build-ios.yml, depois de a release sair.
- * Sem prazo nas notas, sai logo. Um job do GitHub dura no máximo 6 h: um prazo
- * acima de 5 h 30 falha aqui, e a linha reescreve-se à mão.
+ * Corre nos jobs `obrigar-no-prazo` e `obrigar-no-prazo-2` do build-ios.yml e do
+ * release-windows-tauri.yml, um a seguir ao outro, depois de a release sair. Sem
+ * prazo nas notas, sai logo. Um job do GitHub dura no máximo 6 h, por isso cada
+ * um espera até 5 h 30 (21/12, a 9.1.0 com 10 h): se o prazo chega, reescreve; se
+ * não, o seguinte continua. O último (`ULTIMO=1`) falha se ainda não chegou, e aí a
+ * linha reescreve-se à mão. Um prazo acima de 11 h falha logo no primeiro.
  *
- * Variáveis: GH_TOKEN, REPO (dono/nome), TAG, PORTFOLIO_TOKEN (opcional).
+ * Variáveis: GH_TOKEN, REPO (dono/nome), TAG, PORTFOLIO_TOKEN (opcional),
+ * PLATAFORMA (ios ou windows, para o portfólio; ios por omissão), ULTIMO.
  */
 import { fileURLToPath } from 'node:url';
 
 // A linha com prazo, como o `LINHA_DA_MINIMA` de src/lib/updates.ts a lê.
 const LINHA_COM_PRAZO = /^([ \t\-*]*(?:minimum version|vers[ãa]o m[íi]nima)[ \t]*:[ \t]*v?\d+(?:\.\d+){1,2})[ \t]+in[ \t]+(\d+(?:\.\d+)?)[ \t]*(?:h|hours?)[ \t]*$/im;
 
-export const MAIOR_PRAZO_HORAS = 5.5;
+/** Quanto cada job espera, no máximo (um job dura até 6 h). */
+export const ESPERA_POR_JOB_HORAS = 5.5;
+/** Os jobs da espera, um a seguir ao outro. */
+export const JOBS_DA_ESPERA = 2;
+export const MAIOR_PRAZO_HORAS = ESPERA_POR_JOB_HORAS * JOBS_DA_ESPERA;
+
+/** Até quando este job espera: o prazo, ou o fim da espera dele se o prazo for depois. */
+export function esperarAte(prazo, inicioDoJob) {
+  return Math.min(prazo, inicioDoJob + ESPERA_POR_JOB_HORAS * 60 * 60_000);
+}
 
 /** As horas do prazo nas notas, ou null. */
 export function horasDoPrazo(notas) {
@@ -53,6 +66,9 @@ const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 async function principal() {
   const { REPO, TAG, PORTFOLIO_TOKEN } = process.env;
+  const plataforma = process.env.PLATAFORMA || 'ios';
+  const ultimo = process.env.ULTIMO === '1';
+  const inicio = Date.now();
   if (!REPO || !TAG || !process.env.GH_TOKEN) throw new Error('Faltam REPO, TAG ou GH_TOKEN.');
 
   const release = await github(`/repos/${REPO}/releases/tags/${encodeURIComponent(TAG)}`);
@@ -62,14 +78,20 @@ async function principal() {
     return;
   }
   if (horas > MAIOR_PRAZO_HORAS) {
-    throw new Error(`${TAG}: um prazo de ${horas} h passa do limite de um job. Tira o prazo da linha à mão quando acabar.`);
+    throw new Error(`${TAG}: um prazo de ${horas} h passa do limite dos jobs (${MAIOR_PRAZO_HORAS} h). Tira o prazo da linha à mão quando acabar.`);
   }
   const prazo = Date.parse(release.published_at) + horas * 60 * 60_000;
-  console.log(`${TAG}: obriga às ${new Date(prazo).toISOString()} (${horas} h depois de sair).`);
-  while (Date.now() < prazo) {
-    const falta = prazo - Date.now();
-    console.log(`Faltam ${Math.ceil(falta / 60_000)} min.`);
+  const ate = esperarAte(prazo, inicio);
+  console.log(`${TAG}: obriga às ${new Date(prazo).toISOString()} (${horas} h depois de sair); este job espera até ${new Date(ate).toISOString()}.`);
+  while (Date.now() < ate) {
+    const falta = ate - Date.now();
+    console.log(`Faltam ${Math.ceil((prazo - Date.now()) / 60_000)} min para o prazo.`);
     await esperar(Math.min(falta, 30 * 60_000));
+  }
+  if (Date.now() < prazo) {
+    if (ultimo) throw new Error(`${TAG}: o prazo ainda não chegou no último job. Tira o prazo da linha à mão às ${new Date(prazo).toISOString()}.`);
+    console.log(`${TAG}: o prazo ainda não chegou; o job seguinte continua a espera.`);
+    return;
   }
 
   // As notas outra vez: podem ter mudado à mão durante a espera.
@@ -91,7 +113,7 @@ async function principal() {
   await esperar(75_000);
   await github('/repos/joaoafonso2004/Portfolio/dispatches', {
     method: 'POST',
-    body: JSON.stringify({ event_type: 'release-published', client_payload: { platform: 'ios', tag: TAG } }),
+    body: JSON.stringify({ event_type: 'release-published', client_payload: { platform: plataforma, tag: TAG } }),
   }, PORTFOLIO_TOKEN);
   console.log('Portfólio avisado.');
 }

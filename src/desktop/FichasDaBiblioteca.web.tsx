@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { create } from 'zustand';
 import { FICHAS_DA_BIBLIOTECA, type FichaDaBiblioteca } from '../lib/fichasDaBiblioteca';
@@ -71,6 +71,12 @@ export type AbaDoPc<T extends string> = { id: T; rotulo: string; acao?: () => vo
  * montam-se de novo a cada troca: a página nova desenha a risca onde a outra a deixou
  * e, dois fotogramas depois, leva-a para a sua aba. Sem medidas ainda não se desenha
  * nada: uma risca em 0 a saltar para o sítio era pior do que não a ter.
+ *
+ * As medidas leem-se todas do DOM de uma vez (21/12, o João: "a barra não está a seguir
+ * corretamente"). O `onLayout` do RNW vem de um ResizeObserver, que só avisa quando uma
+ * aba muda de TAMANHO: quando o "Your 2026" chegava depois das outras, Mixes e New andavam
+ * para a direita sem aviso, e a risca ficava uma aba atrás. Agora qualquer `onLayout`, e
+ * qualquer mudança na lista das abas, mede todas.
  */
 export function AbasComRisca<T extends string>({ abas, valor, aoEscolher, aoTocarNaEscolhida, memoria, semLinha, rotulo }: {
   abas: readonly AbaDoPc<T>[];
@@ -84,6 +90,17 @@ export function AbasComRisca<T extends string>({ abas, valor, aoEscolher, aoToca
 }) {
   const [medidas, setMedidas] = useState<Partial<Record<string, Risca>>>({});
   const [risca, setRisca] = useState<Risca | null>(memoria ? ultimaRisca.get(memoria) ?? null : null);
+  const nos = useRef(new Map<string, HTMLElement>());
+  const chaveDasAbas = abas.map((a) => `${a.id}${a.acao ? '*' : ''}`).join('|');
+  const medirTodas = () => {
+    const novas: Partial<Record<string, Risca>> = {};
+    for (const a of abas) {
+      const no = a.acao ? null : nos.current.get(a.id);
+      if (no) novas[a.id] = { x: no.offsetLeft, largura: no.offsetWidth };
+    }
+    setMedidas((m) => (abas.every((a) => m[a.id]?.x === novas[a.id]?.x && m[a.id]?.largura === novas[a.id]?.largura) ? m : novas));
+  };
+  useLayoutEffect(medirTodas, [chaveDasAbas]);
   const aqui = medidas[valor];
   useEffect(() => {
     if (!aqui) return;
@@ -100,10 +117,8 @@ export function AbasComRisca<T extends string>({ abas, valor, aoEscolher, aoToca
       const aberta = !a.acao && a.id === valor;
       return <Pressable key={a.id} {...marcar('premir')} accessibilityRole={(a.acao ? 'button' : 'tab') as any}
         accessibilityLabel={a.rotuloAcessivel} accessibilityState={a.acao ? undefined : { selected: aberta }}
-        onLayout={a.acao ? undefined : (e: any) => {
-          const { x, width } = e.nativeEvent.layout;
-          setMedidas((m) => (m[a.id]?.x === x && m[a.id]?.largura === width ? m : { ...m, [a.id]: { x, largura: width } }));
-        }}
+        ref={(no: any) => { if (no) nos.current.set(a.id, no as HTMLElement); else nos.current.delete(a.id); }}
+        onLayout={medirTodas}
         onPress={() => { if (a.acao) a.acao(); else if (aberta) aoTocarNaEscolhida?.(a.id); else aoEscolher(a.id); }} style={estilosDasAbas.aba}>
         {({ hovered, focused }: any) => <Text {...(a.emCor ? marcar('palavra-do-ano') : {})}
           style={[estilosDasAbas.abaTexto, (aberta || hovered || focused) && { color: COR.texto }]}>{a.rotulo}</Text>}
