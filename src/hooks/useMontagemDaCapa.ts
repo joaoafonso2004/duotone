@@ -13,6 +13,8 @@ import { usePlayer } from '../state/player';
 import { useReducedMotion } from './useReducedMotion';
 
 const ENCAIXAR_MS = 420;
+/** Quando o som chega antes das arestas: o intervalo entre as que faltam. */
+const ENTRE_PECAS_MS = 160;
 /** Quanto demora a aproximação entre bocados: longa, para quase nunca chegar ao fim. */
 const APROXIMAR_MS = 5400;
 const SAIDA = Easing.out(Easing.cubic);
@@ -185,17 +187,21 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
     const terminar = () => {
       if (terminado) return;
       pararTudo();
-      // A face é a última a chegar: se as arestas ainda não encaixaram (uma música
-      // curta, ou pronta antes dos bocados), espera por elas.
-      const esperaDaFace = encaixadas[0] && encaixadas[1] ? 0 : 2 * 90;
-      [0, 1, 2].forEach((i, k) => {
+      // O som chegou antes de as arestas encaixarem (o Smart Cache já tinha o
+      // início, por exemplo): as que faltam entram pela ordem, ao seu passo, e a
+      // face só bate depois delas (21/12, o João: "chega a meio e termina").
+      // Antes entravam todas de uma vez, e lia-se como um salto.
+      const faltam = [0, 1].filter((i) => !encaixadas[i]);
+      const esperaDaFace = faltam.length ? faltam.length * ENTRE_PECAS_MS + 120 : 0;
+      [0, 1, 2].forEach((i) => {
+        if (i < 2 && encaixadas[i]) return;
         emCurso[i]?.stop();
         if (quieto) { a.pecas[i].setValue(1); a.opacidades[i].setValue(1); return; }
         // A face chega a ACELERAR, de onde estava, e bate: é o contacto que
         // empurra a caixa (lib/recuoDoEncaixe.ts). As arestas pousam como sempre.
         Animated.timing(a.pecas[i], i === 2
           ? { toValue: 1, duration: RECUO_DO_ENCAIXE.baterMs, delay: esperaDaFace, easing: Easing.in(Easing.cubic), useNativeDriver: true }
-          : { toValue: 1, duration: ENCAIXAR_MS, delay: k * 90, easing: SAIDA, useNativeDriver: true }).start();
+          : { toValue: 1, duration: ENCAIXAR_MS, delay: faltam.indexOf(i) * ENTRE_PECAS_MS, easing: SAIDA, useNativeDriver: true }).start();
         para(a.opacidades[i], 1, 250);
       });
       para(a.contorno, 0, 300); para(a.luzBase, 0, 250); para(a.luzPulso, 0, 250); para(a.recuoAtivo, 0, 250);

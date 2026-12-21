@@ -1,6 +1,7 @@
 // A capa 3D a montar-se com o download, os dois presos e o relatório.
 // Ver src/lib/montagemDaCapa.ts e src/lib/relatorioDoArranque.ts.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   alvosDasPecas, bocadosPrevistos, estadoPreso, faseDoArranque, NAO_COMECOU_MS, PRESO_A_MEIO_MS,
   type LeituraDoDownload,
@@ -50,11 +51,24 @@ for (const total of [1, 2, 3, 4, 5, 9]) {
   }
   assert.ok(estados.at(-1)!.every((a) => a.encaixada), `${total} bocados: pronta, montada`);
 }
-const tres = alvosDasPecas('a-descarregar', download(1, 3));
-assert.equal(tres[0].encaixada, true, 'o 1.º bocado encaixa a aresta esquerda');
-assert.equal(tres[1].visivel && !tres[1].encaixada, true, 'e a de baixo passa a aproximar-se');
-assert.equal(tres[2].visivel, false, 'a face ainda não se vê');
+// 21/12: monta-se até ao som, não até ao ficheiro (o som entra logo a seguir ao 1.º bocado).
+const comecou = alvosDasPecas('a-descarregar', download(0, 3));
+assert.equal(comecou[0].encaixada, true, 'o download começar encaixa a aresta esquerda');
+assert.equal(comecou[1].visivel && !comecou[1].encaixada, true, 'e a de baixo passa a aproximar-se');
+assert.equal(comecou[2].visivel, false, 'a face ainda não se vê');
+const primeiro = alvosDasPecas('a-descarregar', download(1, 3));
+assert.equal(primeiro[1].encaixada, true, 'o 1.º bocado encaixa a de baixo');
+assert.equal(primeiro[2].visivel && !primeiro[2].encaixada, true, 'e a face aproxima-se, à espera do som');
 assert.equal(alvosDasPecas('a-descarregar', download(2, 3))[2].encaixada, false, 'a face só pousa com a faixa pronta');
+assert.ok(alvosDasPecas('a-preparar', download(0, 3)).every((a) => !a.encaixada), 'na fila ainda não é download: nada encaixa');
+{
+  const gancho = readFileSync('src/hooks/useMontagemDaCapa.ts', 'utf8').replace(/\r\n/g, '\n');
+  const terminar = gancho.slice(gancho.indexOf('const terminar = '), gancho.indexOf('const avaliar = '));
+  assert.match(terminar, /const faltam = \[0, 1\]\.filter\(\(i\) => !encaixadas\[i\]\);/, 'o som antes das arestas: só as que faltam');
+  assert.match(terminar, /delay: faltam\.indexOf\(i\) \* ENTRE_PECAS_MS/, 'pela ordem, uma de cada vez');
+  assert.match(terminar, /const esperaDaFace = faltam\.length \? faltam\.length \* ENTRE_PECAS_MS \+ 120 : 0;/, 'e a face depois delas');
+  assert.match(terminar, /if \(i < 2 && encaixadas\[i\]\) return;/, 'uma aresta já encaixada não volta a animar');
+}
 assert.ok(alvosDasPecas('a-preparar', null).every((a) => !a.visivel && !a.encaixada), 'antes de haver download, nenhuma peça mexe');
 assert.ok(alvosDasPecas('em-disco', null).every((a) => a.encaixada), 'em disco aparece montada');
 console.log('Montagem da capa: fases, presos e peças que só avançam passaram.');

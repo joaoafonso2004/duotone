@@ -3,13 +3,19 @@
  *
  * Decidido com o João numa preview interativa (14/9, "A capa a montar-se").
  *
- * ## O download chega aos BOCADOS, não aos poucos
+ * ## Monta-se até ao som, não até ao ficheiro (21/12)
  *
- * O `youtubeCache` descarrega de 1 MB em 1 MB, por isso uma música normal são
- * três saltos de 33%. A caixa não finge percentagens: cada bocado avança uma
- * peça. O 1.º encaixa a aresta esquerda, o 2.º a de baixo, e a face com a arte
- * só pousa quando a faixa está pronta a tocar. Numa música longa os bocados do
- * meio aproximam a face aos poucos. Nada volta atrás -- a primeira versão
+ * Era a cada bocado de 1 MB: o 1.º encaixava a aresta esquerda, o 2.º a de
+ * baixo, e a face pousava com a faixa pronta. Isso era quando a música só
+ * começava com o ficheiro todo. Desde que começa com 3 s à frente (20/12), o
+ * som entra logo depois do primeiro bocado, e a caixa saltava para montada com
+ * uma aresta a meio caminho (o João: "a animação chega a meio e termina").
+ * Escolhida a B da maquete `docs/mix-e-capa-maquete.html`: cada passo do que
+ * vem ANTES do som põe uma peça. O download começar encaixa a aresta
+ * esquerda, o primeiro bocado a de baixo, e a face bate quando o som entra.
+ * Quando a música ainda espera pelo ficheiro todo (sem o stream), os bocados
+ * seguintes aproximam a face aos poucos. O JS só sabe do download ao bocado,
+ * por isso são estes os passos que há. Nada volta atrás -- a primeira versão
  * recomeçava a aproximação a cada bocado e as etapas pareciam repetir-se.
  *
  * Entre bocados, a peça seguinte continua a aproximar-se devagar, só até meio
@@ -97,20 +103,21 @@ export type AlvoDaPeca = {
  */
 export function alvosDasPecas(fase: FaseDoArranque, download: LeituraDoDownload): [AlvoDaPeca, AlvoDaPeca, AlvoDaPeca] {
   const montada = fase === 'em-disco' || fase === 'pronta';
+  const aDescarregar = fase === 'a-descarregar';
   const bocados = download?.bocados ?? 0;
-  const encaixadas = [montada || bocados >= 1, montada || bocados >= 2, montada];
+  const encaixadas = [montada || aDescarregar, montada || (aDescarregar && bocados >= 1), montada];
   const total = bocadosPrevistos(download);
   const alvo = (i: number): AlvoDaPeca => {
     if (encaixadas[i]) return { encaixada: true, passo: 1, limite: 1, visivel: true };
     const proxima = encaixadas.slice(0, i).every(Boolean);
     if (!proxima || fase !== 'a-descarregar') return { encaixada: false, passo: 0, limite: 0, visivel: false };
     if (i < 2) return { encaixada: false, passo: 0, limite: 0.9 * APROXIMAR_ATE, visivel: true };
-    // A face. Numa música de três bocados vai direta ao último; com mais, os
-    // bocados do meio aproximam-na um passo cada, sem nunca a pousar.
-    const troco = Math.max(1, total - 2);
-    const feitos = Math.max(0, bocados - 2);
-    const passo = total > 3 ? (0.75 * Math.min(feitos, troco)) / troco : 0;
-    const seguinte = total > 3 && feitos + 1 < troco ? (0.75 * (feitos + 1)) / troco : 0.9;
+    // A face. Os bocados depois do primeiro aproximam-na um passo cada, sem
+    // nunca a pousar: é o som que a faz bater.
+    const troco = Math.max(1, total - 1);
+    const feitos = Math.max(0, bocados - 1);
+    const passo = total > 2 ? (0.75 * Math.min(feitos, troco)) / troco : 0;
+    const seguinte = total > 2 && feitos + 1 < troco ? (0.75 * (feitos + 1)) / troco : 0.9;
     return { encaixada: false, passo, limite: passo + (Math.max(seguinte, passo) - passo) * APROXIMAR_ATE, visivel: true };
   };
   return [alvo(0), alvo(1), alvo(2)];
