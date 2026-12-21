@@ -57,6 +57,13 @@ caso('no arranque de uma música que começa fora do 0 também não é pausa de 
   assert.equal(pausaDeFora({ ...base, posicaoS: 12.3, inicioS: 12 }), false);
   assert.equal(pausaDeFora({ ...base, posicaoS: 12.9, inicioS: 12 }), false);
 });
+// O relato de 21/12 (9.1.1, no carro): a tocar enquanto descarregava, o stream acabou
+// aos 19,9 s, a app passou para o ficheiro nesse ponto e o AVPlayer parou logo a seguir
+// ao play (status 0). A troca conta como um arranque a partir dos 19,9 s.
+caso('logo depois de trocar de fonte a meio, no ponto onde ia, não é pausa de ninguém', () => {
+  assert.equal(pausaDeFora({ ...base, posicaoS: 20.2, inicioS: 19.9, msDesdeOUltimoAvanco: 300 }), false);
+  assert.equal(pausaDeFora({ ...base, posicaoS: 20.2, inicioS: 0, msDesdeOUltimoAvanco: 300 }), true, 'sem isso, era o que acontecia');
+});
 caso('uma pausa a sério depois de a música começar fora do 0 continua a contar', () =>
   assert.equal(pausaDeFora({ ...base, posicaoS: 40, inicioS: 12 }), true));
 caso('no fim da música é o fim, não uma pausa', () => assert.equal(pausaDeFora({ ...base, posicaoS: 239 }), false));
@@ -95,6 +102,14 @@ caso('o motor do iPhone decide no playingChange, depois de esperar', () => {
   assert.match(y, /posicaoS, inicioS, duracaoS: duracaoDaFaixa \?\? duracao,/, 'a pausa de fora');
   assert.match(y, /\(m\.currentTime \|\| 0\) > a\.inicioS \+ 1\) return;/, 'e o tocar outra vez de quem parou ao arrancar');
   assert.match(y, /\?\? a\.inicioS \* 1000\) \/ 1000;/, 'que volta ao início dela, e não ao 0');
+  // As trocas de fonte a meio (21/12): as três voltas da recuperação armam os vigias do
+  // arranque no ponto onde a fonte nova começa, antes do play.
+  assert.match(y, /const vigiarComoArranque = \(inicioS: number\) => \{\n\s+arranqueRef\.current = \{ run: runIdRef\.current, em: Date\.now\(\), repetido: false, inicioS: Math\.max\(0, inicioS\) \};/);
+  for (const n of [1, 2]) {
+    assert.match(y, new RegExp(`vigiarComoArranque\\(resumeAt > 1 \\? resumeAt : 0\\);\\n\\s+registarNaVelocidade\\(\`play from recovery path #${n} `), `a volta #${n}`);
+  }
+  assert.match(y, /vigiarComoArranque\(retomarEm > 1 \? retomarEm : 0\);\n\s+registarNaVelocidade\(`play from recovery path #3 /, 'a volta #3 (o HLS)');
+  assert.equal((y.match(/play from recovery path #\d/g) ?? []).length, 3, 'uma volta nova também tem de armar os vigias');
   const r = ler('src/components/PlayerRoot.tsx');
   assert.match(r, /tocavaAntes: st\.isPlaying \|\| pausouDeForaHaPouco\(\)/, 'a chamada a seguir ainda retoma');
 });

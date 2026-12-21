@@ -848,6 +848,17 @@ export function YouTubePlayerView({ track }: { track: Track }) {
      */
     inicioS: number;
   } | null>(null);
+  /**
+   * Uma troca de fonte a meio da música é um arranque (21/12, o relato da 9.1.1): ao
+   * passar do stream para o ficheiro (ou para o HLS) no ponto onde ia, o AVPlayer
+   * parou um instante logo depois do play (status 0, o mesmo de uma pausa), e a pausa
+   * de fora, que só poupava o arranque a partir do início da música, julgou-o o ecrã
+   * bloqueado: a música ficou em pausa sozinha aos 20 s. Os dois vigias do arranque
+   * (a pausa de fora e o tocar outra vez) passam a contar de onde a fonte nova começou.
+   */
+  const vigiarComoArranque = (inicioS: number) => {
+    arranqueRef.current = { run: runIdRef.current, em: Date.now(), repetido: false, inicioS: Math.max(0, inicioS) };
+  };
 
   // [duration-debug] log único por faixa do player.duration (o valor que o
   // expo-video envia para o Lock Screen) — remover depois de validar.
@@ -2316,6 +2327,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       }
       lastProgressRef.current = { time: lastProgressRef.current.time, at: Date.now() };
       if (wantsPlayRef.current) {
+        vigiarComoArranque(resumeAt > 1 ? resumeAt : 0);
         registarNaVelocidade(`play from recovery path #1 | ${fotoDaVelocidade(motorActivo())}`);
         motorActivo().play();
         fadeIn();
@@ -2417,6 +2429,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       // Quem pausou continua em pausa: a troca pode vir de um download que
       // falhou com a música parada, e não só do watchdog (que só corre a tocar).
       if (wantsPlayRef.current) {
+        vigiarComoArranque(resumeAt > 1 ? resumeAt : 0);
         registarNaVelocidade(`play from recovery path #2 | ${fotoDaVelocidade(motorActivo())}`);
         motorActivo().play();
         fadeIn();
@@ -2456,6 +2469,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           }
           lastProgressRef.current = { time: lastProgressRef.current.time, at: Date.now() };
           if (wantsPlayRef.current) {
+            vigiarComoArranque(retomarEm > 1 ? retomarEm : 0);
             registarNaVelocidade(`play from recovery path #3 | ${fotoDaVelocidade(motorActivo())}`);
             motorActivo().play();
             fadeIn();
