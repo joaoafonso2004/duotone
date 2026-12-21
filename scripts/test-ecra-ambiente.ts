@@ -89,9 +89,16 @@ caso('os dois comandos entram no build, nas capabilities e no registo', () => {
 
 console.log('\no modo limpo');
 const ml = ler('src/desktop/ModoLimpo.web.tsx');
-caso('entra primeiro na janela, apaga o conteúdo à volta da mudança de tamanho, e volta', () => {
+caso('entra só com o fundo, a janela cresce debaixo dele, e o conteúdo surge uma vez (21/12)', () => {
+  // O João: "encrava e pisca e não sai e entra de maneira smooth". A gravação do ecrã
+  // mostrou o modo limpo a aparecer na janela, a apagar-se e a voltar em ecrã inteiro.
   const entrar = ml.slice(ml.indexOf('async function entrarNoAmbiente'), ml.indexOf('async function sairDoAmbiente'));
-  const ordem = ["aberto: true, automatico: true", 'esperar(AMBIENTE.apagarMs)', 'aMudar: true', 'ponte.ecraAmbiente(true)', 'aMudar: false'];
+  const ordem = ["aberto: true, automatico: true, aMudar: true", 'esperar(AMBIENTE.apagarMs)', 'ponte.ecraAmbiente(true)', 'aMudar: false'];
+  assert.equal(entrar.split('aMudar: true').length - 1, 1, 'o conteúdo não aparece na janela para se apagar logo a seguir');
+  assert.match(ml, /marcar\('veu', [^)]*automatico && !aSair \? 'ambiente' : ''\)/);
+  assert.match(ler('src/desktop/casca.web.tsx'), /\[data-dt~="veu"\]\[data-dt~="ambiente"\]\{ animation: dt-aparecer \$\{AMBIENTE\.apagarMs\}ms/);
+  assert.match(ml, /transition: `opacity \$\{aMudar \? AMBIENTE\.mudarMs : AMBIENTE\.surgirMs\}ms/);
+  assert.ok(AMBIENTE.surgirMs > AMBIENTE.mudarMs, 'surge mais devagar do que se apaga');
   let antes = -1;
   for (const passo of ordem) {
     const i = entrar.indexOf(passo, antes + 1);
@@ -107,6 +114,8 @@ caso('sai sem piscar: apaga tudo, espera a janela assentar e dois fotogramas, e 
   const sair = ml.slice(ml.indexOf('async function sairDoAmbiente'), ml.indexOf('function appOcupada'));
   const ordem = ['aMudar: true', 'esperar(AMBIENTE.mudarMs)', 'const encolheu = quandoAJanelaAssentar();', 'ecraAmbiente?.(false)',
     'await encolheu;', 'await doisFotogramas();', 'saidaSuave: true', 'aberto: false, automatico: false'];
+  // O conteúdo não volta antes de o fundo se dissolver (21/12: reaparecia 2 a 3 fotogramas).
+  assert.doesNotMatch(sair, /aMudar: false/);
   let antes = -1;
   for (const passo of ordem) {
     const i = sair.indexOf(passo, antes + 1);

@@ -176,15 +176,15 @@ async function entrarNoAmbiente(): Promise<void> {
   const ponte = window.duotoneDesktop;
   if (!ponte?.ecraAmbiente || useModoLimpo.getState().aberto) return;
   const esta = ++vez;
-  // 1. O modo limpo aparece por cima da app, ainda na janela.
-  useModoLimpo.setState({ aberto: true, automatico: true, aMudar: false, saidaSuave: false });
+  // 1. Só o fundo (a capa desfocada) cobre a app, devagar, ainda na janela; o conteúdo fica
+  // apagado (21/12, o João: "encrava e pisca e não sai e entra de maneira smooth"). Antes o
+  // modo limpo aparecia inteiro na janela, apagava-se meio segundo depois para a janela
+  // crescer, e voltava: a gravação do ecrã mostrou-o a aparecer duas vezes.
+  useModoLimpo.setState({ aberto: true, automatico: true, aMudar: true, saidaSuave: false });
   await esperar(AMBIENTE.apagarMs);
   if (esta !== vez) return;
-  // 2. O conteúdo apaga-se, a janela cresce, e volta já no tamanho novo -- depois de
-  // ela assentar, e não a meio (3/12).
-  useModoLimpo.setState({ aMudar: true });
-  await esperar(AMBIENTE.mudarMs);
-  if (esta !== vez) return;
+  // 2. A janela cresce debaixo do fundo, e o conteúdo surge uma vez, já no tamanho novo --
+  // depois de ela assentar, e não a meio (3/12).
   const cresceu = quandoAJanelaAssentar();
   try { await ponte.ecraAmbiente(true); } catch { /* fica na janela: o modo limpo cobre-a na mesma */ }
   await cresceu;
@@ -210,8 +210,11 @@ async function sairDoAmbiente(): Promise<void> {
   await encolheu;
   await doisFotogramas();
   if (esta !== vez) return;
+  // O fundo dissolve-se para a app SEM o conteúdo voltar (21/12): com o `aMudar` desligado
+  // aqui, a gravação mostrou o modo limpo a reaparecer 2 a 3 fotogramas antes de se ir. O
+  // `aMudar` fica ligado até à próxima abertura, que o põe como precisa.
   useModoLimpo.setState({ saidaSuave: true });
-  useModoLimpo.setState({ aberto: false, automatico: false, aMudar: false });
+  useModoLimpo.setState({ aberto: false, automatico: false });
 }
 
 /** Alguém a meio de algo: um diálogo, um menu, uma caixa de texto com o foco. */
@@ -507,7 +510,7 @@ function EcraLimpo() {
   const aSair = useASair();
   const saidaSuave = useModoLimpo((s) => s.saidaSuave);
   return (
-    <V ref={ecra} {...({ tabIndex: -1 } as any)} {...marcar('veu', aSair ? 'a-sair' : '', aSair && saidaSuave ? 'suave' : '')} style={[estilos.fundo, { cursor: quieto ? 'none' : 'default' }]}>
+    <V ref={ecra} {...({ tabIndex: -1 } as any)} {...marcar('veu', aSair ? 'a-sair' : '', aSair && saidaSuave ? 'suave' : '', automatico && !aSair ? 'ambiente' : '')} style={[estilos.fundo, { cursor: quieto ? 'none' : 'default' }]}>
       {/* O fundo é a capa desfocada (a da maquete), e troca ao mesmo passo que o
           Eclipse: quando o disco tapa a capa (`useAtrasadoPelaOcultacao`). */}
       <FundoDaCapa uri={faixa?.artworkUrl ?? null} />
@@ -555,7 +558,8 @@ function EcraLimpo() {
       </View>
 
       {/* Enquanto a janela muda de tamanho (o ecrã ambiente), o conteúdo apaga-se. */}
-      <View style={[StyleSheet.absoluteFill, { opacity: aMudar ? 0 : 1, transition: `opacity ${AMBIENTE.mudarMs}ms var(--dt-curva)` } as any]} pointerEvents="box-none">
+      {/* Apaga-se depressa e surge devagar (21/12): ao entrar no ecrã ambiente é o que se vê chegar. */}
+      <View style={[StyleSheet.absoluteFill, { opacity: aMudar ? 0 : 1, transition: `opacity ${aMudar ? AMBIENTE.mudarMs : AMBIENTE.surgirMs}ms var(--dt-curva)` } as any]} pointerEvents="box-none">
         {/* A letra ao lado: a linha que se canta acesa, e esbate-se em cima e em baixo. */}
         {d.aoLado && faixa ? (
           <View pointerEvents={aoLado ? 'auto' : 'none'} {...marcar('limpo-letra')}

@@ -1052,6 +1052,7 @@ export function injectDesktopDocumentStyles() {
        e não apanha o rato. Os menus deixam uma cópia a desvanecer (desktop/fantasma.web.ts),
        e lá dentro nada mais mexe. */
     [data-dt~="a-sair"]{ pointer-events: none !important; }
+    [data-dt~="veu"][data-dt~="ambiente"]{ animation: dt-aparecer ${AMBIENTE.apagarMs}ms var(--dt-curva) both; }
     [data-dt~="veu"][data-dt~="a-sair"]{ animation: dt-desaparecer var(--dt-sair-ms) var(--dt-sair) both; }
     /* O ecrã ambiente a sair (3/12): dissolve-se devagar para a app, já no tamanho certo. */
     [data-dt~="veu"][data-dt~="a-sair"][data-dt~="suave"]{ animation: dt-desaparecer ${AMBIENTE.saidaMs}ms var(--dt-curva) both; }

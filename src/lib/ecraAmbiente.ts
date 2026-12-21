@@ -17,6 +17,8 @@ export const AMBIENTE = {
   apagarMs: 520,
   /** O conteúdo apaga-se à volta da mudança de tamanho, para não se ver a saltar. */
   mudarMs: 160,
+  /** E surge, uma vez, com a janela já no tamanho novo (21/12): devagar, é o que se vê chegar. */
+  surgirMs: 450,
   /**
    * A janela "assentou" quando passa isto sem `resize` (3/12, o João: "quando volto
    * a mexer o rato, a app pisca e buga ao sair do full screen, devia ser smooth").
