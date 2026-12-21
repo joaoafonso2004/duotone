@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { intercalar, porqueDoAmigo } from '../src/lib/seccoesDaHome.ts';
 import { corDoNomeNoPc, PALETA_DO_PC } from '../src/lib/capasDaHome.ts';
 import {
-  alvoDaPancada, arrepioDaPancada, caixaDaSeda, MEIA_FITA, ESCALA_MINIMA_DA_SALA, estudioDaLuz, FPS_DA_SALA, FPS_SEM_OLHAR,
+  alvoDaPancada, ARREPIO_DA_PANCADA, arrepioDaPancada, caixaDaSeda, FORCA_DA_PANCADA, FUNDO_DA_PANCADA, MEIA_FITA, TORCAO_DA_PANCADA, ESCALA_MINIMA_DA_SALA, estudioDaLuz, FPS_DA_SALA, FPS_SEM_OLHAR,
   fpsDaSala, luzDaSala, MAXIMO_DE_PIXEIS_DA_SALA, medirFotograma, novaPancada, novoRitmo, PALETA_NEUTRA, PANCADA_MAXIMA,
   PASSO_DA_COR, passoDaPancada, passoNoTempo, ESPERA_DO_REFRAO_MS, letraDoTitulo, paletaDaSala, paraOShader,
   rolarDoPalco, tamanhoDaSala,
@@ -197,6 +197,17 @@ caso('o arrepio dos agudos só vem com a pancada, como as riscas da capa só vê
   assert.ok(Math.abs(arrepioDaPancada(1, 0.5) - 0.5) < 1e-9);
   assert.ok(arrepioDaPancada(9, 9) <= PANCADA_MAXIMA);
 });
+caso('a pancada mexe na fita com o peso das ondas de antes, não com um safanão (21/12)', () => {
+  // O João, na 9.0.2: "o efeito da seda ficou demasiado forte, antes estava bem".
+  assert.ok(FORCA_DA_PANCADA <= 0.5, 'a menos de metade da de 20/12');
+  // No teto, o fundo a mais não passa do pico de uma onda de antes (0,17 a ~0,7 da força, só num bocado da fita).
+  assert.ok(FUNDO_DA_PANCADA * PANCADA_MAXIMA <= 0.17 * 0.75, `fundo no teto ${FUNDO_DA_PANCADA * PANCADA_MAXIMA}`);
+  assert.ok(TORCAO_DA_PANCADA * PANCADA_MAXIMA <= 0.26 * 0.75, `torção no teto ${TORCAO_DA_PANCADA * PANCADA_MAXIMA}`);
+  // O shader usa as mesmas medidas que a caixa.
+  assert.match(SALA, /p\.z-=\(\.35\+\$\{FUNDO_DA_PANCADA\.toFixed\(4\)\}\*b\)/);
+  assert.match(SALA, /\$\{TORCAO_DA_PANCADA\.toFixed\(4\)\}\*b\*sin/);
+  assert.match(SALA, /\$\{ARREPIO_DA_PANCADA\.toFixed\(4\)\}\*a\*sin/);
+});
 caso('a batida é a da música que toca: só a tocar, a andar e com o som do motor (sem pedir o ecrã)', () => {
   assert.match(SALA, /const querBatida = !parado && usePlayer\.getState\(\)\.isPlaying && comSomDoMotor\(\);/);
   assert.match(SALA, /const comSomDoMotor = \(\) => typeof \(window as any\)\.__duotoneMotor\?\.fluxoDoSom === 'function';/);
@@ -264,9 +275,9 @@ caso('os píxeis do fundo não procuram a fita: a caixa envolve-a, também com a
   // A ponta da fita fora do ecrã (19/12): com 6 via-se a acabar à esquerda numa janela larga.
   assert.ok(MEIA_FITA >= 10, 'abaixo de 10 as pontas entram no ecrã numa janela larga');
   assert.match(SALA, /caixa3\(dobrar\(p\),vec3\(\$\{MEIA_FITA\.toFixed\(1\)\},LW,\.01\)\)/, 'o shader usa o mesmo comprimento que a caixa');
-  // A pancada funda as pregas 0,22 por unidade, e o arrepio 0,04: a caixa cresce com elas.
+  // A pancada funda as pregas e arrepia a fita (FUNDO e ARREPIO por unidade): a caixa cresce com elas.
   const [, y2, z2] = caixaDaSeda(1);
-  assert.ok(y2 >= y + 0.039 && z2 >= z + 0.259);
+  assert.ok(y2 >= y + ARREPIO_DA_PANCADA - 1e-9 && z2 >= z + FUNDO_DA_PANCADA + ARREPIO_DA_PANCADA - 1e-9);
   // Acima do teto não cresce mais (a pancada nunca passa dele).
   assert.deepEqual(caixaDaSeda(99), caixaDaSeda(PANCADA_MAXIMA));
   assert.match(SALA, /if\(tE<tS\)\{/);

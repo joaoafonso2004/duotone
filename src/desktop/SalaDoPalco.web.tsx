@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
 import {
-  alvoDaPancada, arrepioDaPancada, caixaDaSeda, MEIA_FITA, estudioDaLuz, FPS_DA_SALA, fpsDaSala, luzDaSala, medirFotograma,
+  alvoDaPancada, ARREPIO_DA_PANCADA, arrepioDaPancada, caixaDaSeda, FUNDO_DA_PANCADA, MEIA_FITA, TORCAO_DA_PANCADA, estudioDaLuz, FPS_DA_SALA, fpsDaSala, luzDaSala, medirFotograma,
   novaPancada, novoRitmo, PALETA_NEUTRA, PASSO_DA_COR, paletaDaSala, paraOShader, passoDaPancada, passoNoTempo,
   tamanhoDaSala, type PaletaDaSala,
 } from '../lib/salaDoPalco';
@@ -94,9 +94,9 @@ const float ESC=.6;const float LW=.62;
 vec3 dobrar(vec3 p){
   float t=uT*.2,b=uPancada.x,a=uPancada.y;
   p.y-=.22*sin(p.x*.7+t);
-  p.z-=(.35+.22*b)*cos(p.x*.5-t*.8);
-  p.yz*=rot(p.x*.5+t*1.1+.6+.28*b*sin(p.x*.6-t*.7));
-  p.z-=.045*sin(p.y*5.+p.x*1.1-uT*.9)+.04*a*sin(p.y*6.-p.x*2.+uT*3.);
+  p.z-=(.35+${FUNDO_DA_PANCADA.toFixed(4)}*b)*cos(p.x*.5-t*.8);
+  p.yz*=rot(p.x*.5+t*1.1+.6+${TORCAO_DA_PANCADA.toFixed(4)}*b*sin(p.x*.6-t*.7));
+  p.z-=.045*sin(p.y*5.+p.x*1.1-uT*.9)+${ARREPIO_DA_PANCADA.toFixed(4)}*a*sin(p.y*6.-p.x*2.+uT*3.);
   return p;
 }
 float mapa(vec3 p){return caixa3(dobrar(p),vec3(${MEIA_FITA.toFixed(1)},LW,.01))*ESC;}

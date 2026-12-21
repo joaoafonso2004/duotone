@@ -312,6 +312,17 @@ function oGrafo(): Grafo {
      * O nó só nasce no primeiro pedido, e cada pedido leva uma CÓPIA da pista:
      * o glitch para-a ao sair, e a original continua para o pedido seguinte.
      */
+    /**
+     * O som do motor para a batida (21/12), no MESMO contexto: o glitch liga os seus
+     * analisadores aqui, sem cópia da pista nem um segundo AudioContext (os efeitos
+     * reativos ficavam desligados depois da primeira música). A `margem` (o EQ já
+     * aplicado, antes do limiter): o limiter troca de nó quando o worklet carrega, e
+     * a margem fica a mesma a vida toda. Nunca se suspende nem se fecha de lá.
+     */
+    tomadaDoSom: (): { ctx: AudioContext; saida: AudioNode } => {
+      const g = grafo!;
+      return { ctx: g.ctx, saida: g.margem };
+    },
     fluxoDoSom: (): MediaStream => {
       const g = grafo!;
       if (!g.destino) {

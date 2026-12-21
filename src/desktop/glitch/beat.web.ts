@@ -60,6 +60,8 @@ export type Captura = {
   estado(): EstadoCaptura;
   /** Suspende/retoma o AudioContext sem perder a captura. */
   definirAtiva(ativa: boolean): void;
+  /** Se está querida a andar (o último `definirAtiva`). A partilha confere-o a cada leitura. */
+  querida(): boolean;
   /** Esquece os ataques e o andamento, mas fica com o som: uma música nova (11/11). */
   recomecar(): void;
   /** Já não volta: a pista acabou, ou a falha não foi de falta de um gesto. */
@@ -113,6 +115,29 @@ const SEM_MOTOR = 'SemMotor';
 /** De quanto em quanto tempo se volta a procurar o motor. */
 const ESPERA_PELO_MOTOR_MS = 1000;
 
+/** Uma linha no registo da casca do Tauri (`duotone.log`): o que a batida fez (21/12). */
+function registar(texto: string): void {
+  try { (window as any).__TAURI_INTERNALS__?.invoke('registo_da_pagina', { texto: `batida: ${texto}` }); } catch { /* sem casca */ }
+}
+
+/**
+ * De onde vem o som. Na casca do Tauri, desde 21/12, o próprio grafo do motor, no
+ * contexto dele (`tomadaDoSom`, em motorDeAudio.web.tsx): sem cópia da pista, sem um
+ * segundo AudioContext e sem suspender nem retomar nada (o João, 21/12: os efeitos só
+ * reagiam à primeira música, e ao mudar ficavam desligados, a capa e a Seda). Fora
+ * dela, um fluxo: o do motor de uma versão de antes, ou a captura do ecrã.
+ */
+type Fonte =
+  | { tipo: 'motor'; ctx: AudioContext; saida: AudioNode }
+  | { tipo: 'fluxo'; stream: MediaStream };
+
+async function pedirFonte(): Promise<Fonte> {
+  const motor = (window as any).__duotoneMotor;
+  const tomada = typeof motor?.tomadaDoSom === 'function' ? motor.tomadaDoSom() : null;
+  if (tomada?.ctx && tomada?.saida) return { tipo: 'motor', ctx: tomada.ctx, saida: tomada.saida };
+  return { tipo: 'fluxo', stream: await pedirFluxo() };
+}
+
 async function pedirFluxo(): Promise<MediaStream> {
   // Na casca Tauri o som vem do próprio motor só de áudio (21/11), sem captura
   // do ecrã e sem esperar por um gesto (`fluxoDoSom` no motorDeAudio.web.tsx).
@@ -156,6 +181,14 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
   let parado = false;
   let stream: MediaStream | null = null;
   let ctx: AudioContext | null = null;
+  /** O contexto é desta captura (o fluxo) ou do motor (que nunca se suspende nem fecha daqui). */
+  let proprio = false;
+  /** O nó de onde se lê, e o filtro: para os desligar do grafo do motor ao parar. */
+  let entrada: AudioNode | null = null;
+  let banda: BiquadFilterNode | null = null;
+  /** Desde quando o detetor só lê silêncio exato com a captura querida (para o registo). */
+  let mudoDesde = 0;
+  let mudoRegistado = false;
   let visual: AnalyserNode | null = null;
   let detecao: AnalyserNode | null = null;
   let tempo: Float32Array | null = null;
@@ -204,7 +237,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
     // Querida a andar mas suspensa por fora (o Windows a trocar a saída de som, 20/12): o
     // analisador ficava com o último quadro para sempre e nenhum bombo chegava. Retoma-se,
     // no máximo uma vez por segundo.
-    if (ctx && ctx.state === 'suspended' && agoraMs - ultimaRetoma > 1000) {
+    if (proprio && ctx && ctx.state === 'suspended' && agoraMs - ultimaRetoma > 1000) {
       ultimaRetoma = agoraMs;
       void ctx.resume().catch(() => {});
     }
@@ -214,6 +247,19 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
     let soma = 0;
     for (let i = 0; i < tempo.length; i++) soma += tempo[i] * tempo[i];
     const rms = Math.sqrt(soma / tempo.length);
+    // Silêncio exato muito tempo seguido (uma pausa também o dá): uma linha no registo,
+    // uma vez, com o que se precisa para ver se a música tocava e o som não chegava.
+    if (rms === 0) {
+      if (!mudoDesde) mudoDesde = agoraMs;
+      else if (!mudoRegistado && agoraMs - mudoDesde > 10_000) {
+        mudoRegistado = true;
+        registar(`10 s de silêncio exato (${proprio ? 'fluxo' : 'motor'}, contexto ${ctx?.state ?? '-'}${stream ? `, pista ${stream.getAudioTracks()[0]?.readyState ?? '-'}` : ''})`);
+      }
+    } else {
+      if (mudoRegistado) registar('o som voltou');
+      mudoDesde = 0;
+      mudoRegistado = false;
+    }
 
     // So as diferencas POSITIVAS: o que interessa e o ataque, nao a queda.
     const fluxo = Math.max(0, rms - rmsAnterior);
@@ -281,10 +327,18 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
     aoMudarEstado?.(e);
   };
 
-  const montar = (s: MediaStream) => {
-    stream = s;
-    ctx = new AudioContext();
-    const fonte = ctx.createMediaStreamSource(s);
+  const montar = (f: Fonte) => {
+    if (f.tipo === 'motor') {
+      ctx = f.ctx;
+      proprio = false;
+      entrada = f.saida;
+    } else {
+      stream = f.stream;
+      ctx = new AudioContext();
+      proprio = true;
+      entrada = ctx.createMediaStreamSource(f.stream);
+    }
+    const fonte = entrada;
 
     visual = ctx.createAnalyser();
     visual.fftSize = 1024;
@@ -293,7 +347,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
 
     // 100-200 Hz: bombo e a fundamental do baixo. Acima disto a voz e as
     // guitarras disparam o detetor em sitios que ninguem ouve como batida.
-    const passaBanda = ctx.createBiquadFilter();
+    const passaBanda = banda = ctx.createBiquadFilter();
     passaBanda.type = 'bandpass';
     passaBanda.frequency.value = 150;
     passaBanda.Q.value = 1.1;
@@ -310,9 +364,10 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
     // A pista morre se a captura for revogada por fora (fim do frame, o
     // utilizador a parar a partilha). Sem isto ficava a devolver zeros para
     // sempre e ninguem sabia porque.
-    s.getAudioTracks()[0]?.addEventListener('ended', () => { definitivo = true; mudar('indisponivel'); });
+    stream?.getAudioTracks()[0]?.addEventListener('ended', () => { definitivo = true; registar('a pista acabou'); mudar('indisponivel'); });
     mudar('ativa');
-    if(!desejadaAtiva)void ctx.suspend().catch(()=>{});
+    registar(`ligada ao ${proprio ? 'fluxo' : 'motor'} (contexto ${ctx.state})`);
+    if (!desejadaAtiva) { if (proprio) void ctx.suspend().catch(() => {}); }
     else ligarRelogio();
   };
 
@@ -320,12 +375,12 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
     if (parado || estado === 'ativa') return;
     mudar('a-pedir');
     try {
-      const s = await pedirFluxo();
+      const f = await pedirFonte();
       if (parado) {
-        s.getTracks().forEach((t) => t.stop());
+        if (f.tipo === 'fluxo') f.stream.getTracks().forEach((t) => t.stop());
         return;
       }
-      montar(s);
+      montar(f);
     } catch (e: any) {
       if (parado) return;
       if (e?.name === SEM_MOTOR) {
@@ -334,6 +389,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
         return;
       }
       mudar('indisponivel');
+      registar(`sem som (${e?.name ?? 'erro'}: ${String(e?.message ?? e).slice(0, 120)})`);
       // Falta de ativacao do utilizador: volta-se a tentar no proximo gesto.
       // Qualquer outra falha (sem suporte, sem handler no main) e definitiva.
       const semGesto = e?.name === 'InvalidStateError' || e?.name === 'NotAllowedError';
@@ -414,9 +470,11 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       // Sair do ecra para o detetor tambem: um relogio de 5 ms a olhar para um
       // contexto suspenso era trabalho continuo para ninguem ver.
       if(ativa&&estado==='ativa')ligarRelogio();else desligarRelogio();
-      if(!ctx)return;
+      // O contexto do motor é o da música: suspendê-lo calava-a. Só o próprio (o fluxo).
+      if(!ctx||!proprio)return;
       void (ativa?ctx.resume():ctx.suspend()).catch(()=>{});
     },
+    querida: () => desejadaAtiva,
     recomecar() {
       fluxos.fill(0);
       escritos = 0;
@@ -438,11 +496,18 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       if (esperaPeloMotor !== null) { clearTimeout(esperaPeloMotor); esperaPeloMotor = null; }
       stream?.getTracks().forEach((t) => t.stop());
       stream = null;
-      // Fechar o contexto liberta o thread de audio. Deixa-lo aberto era
-      // manter uma captura viva para ninguem ver — que e precisamente o que
-      // "desligado" tem de evitar.
-      void ctx?.close().catch(() => {});
+      if (proprio) {
+        // Fechar o contexto liberta o thread de audio. Deixa-lo aberto era
+        // manter uma captura viva para ninguem ver — que e precisamente o que
+        // "desligado" tem de evitar.
+        void ctx?.close().catch(() => {});
+      } else {
+        // O do motor fica (é o da música): só saem os nossos nós.
+        try { if (visual) entrada?.disconnect(visual); } catch { /* já desligado */ }
+        try { if (banda) entrada?.disconnect(banda); } catch { /* já desligado */ }
+      }
       ctx = null;
+      entrada = banda = null;
       visual = detecao = null;
       mudar('inativa');
     },
@@ -494,7 +559,8 @@ type Partilhada = {
 let partilhada: Partilhada | null = null;
 
 const escondida = (): boolean => typeof document !== 'undefined' && document.hidden === true;
-const temMotor = (): boolean => typeof window !== 'undefined' && typeof (window as any).__duotoneMotor?.fluxoDoSom === 'function';
+const temMotor = (): boolean => typeof window !== 'undefined'
+  && (typeof (window as any).__duotoneMotor?.tomadaDoSom === 'function' || typeof (window as any).__duotoneMotor?.fluxoDoSom === 'function');
 
 /** Uma captura nova no lugar da de dentro, já acordada (ou não, com a janela escondida). */
 function trocarInterna(p: Partilhada): void {
@@ -508,6 +574,12 @@ function trocarInterna(p: Partilhada): void {
 function viva(p: Partilhada): Captura {
   if (partilhada === p && p.donos > 0 && p.interna.terminou() && temMotor()
     && performance.now() - p.trocadaEm >= NOVA_TENTATIVA_MS) trocarInterna(p);
+  // Quem lê tem-na: se a de dentro ficou largada (uma conta de donos trocada, uma
+  // janela que voltou sem o evento), acorda-a aqui, em vez de ficar desligada.
+  if (partilhada === p && p.donos > 0 && !escondida() && !p.interna.terminou() && !p.interna.querida()) {
+    registar('acordada por quem a lia');
+    p.interna.definirAtiva(true);
+  }
   return p.interna;
 }
 
@@ -521,6 +593,7 @@ function criarFachada(p: Partilhada): Captura {
     espetro: () => viva(p).espetro(),
     estado: () => viva(p).estado(),
     definirAtiva: (ativa) => viva(p).definirAtiva(ativa),
+    querida: () => viva(p).querida(),
     recomecar: () => viva(p).recomecar(),
     // A fachada só acaba com a partilha.
     terminou: () => partilhada !== p,

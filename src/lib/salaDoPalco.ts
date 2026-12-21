@@ -163,8 +163,8 @@ export const MEIA_FITA = 12;
  */
 export function caixaDaSeda(pancada: number): [number, number, number] {
   const b = Math.min(PANCADA_MAXIMA, Math.max(0, pancada));
-  const raio = 0.675 + 0.04 * b + 0.03;
-  return [MEIA_FITA + 0.05, 0.22 + raio, 0.35 + 0.22 * b + raio];
+  const raio = 0.675 + ARREPIO_DA_PANCADA * b + 0.03;
+  return [MEIA_FITA + 0.05, 0.22 + raio, 0.35 + FUNDO_DA_PANCADA * b + raio];
 }
 
 // --- A pancada da batida (20/12) -------------------------------------------------
@@ -194,6 +194,22 @@ const GANHO_DA_PANCADA = 2.6;
  * dela (o passo de 0,6 aguenta 1,67) e em 1,87 longe, menos do que as ondas de antes (2,2).
  */
 export const PANCADA_MAXIMA = 1.3;
+
+/**
+ * Quanto a pancada mexe na forma (21/12, o João na 9.0.2: "o efeito da seda ficou
+ * demasiado forte, antes estava bem"). As ondas de antes dobravam só um bocado da fita
+ * de cada vez (0,17 de fundo no meio da onda, a ~0,7 da força); a pancada dobra-a toda
+ * ao mesmo tempo, e com 0,22 por unidade lia-se como um safanão. Fica a menos de metade:
+ * a mesma batida, já e em todo o lado, com o peso das ondas. A pancada (0 a 1,3) não
+ * muda; só o que ela faz à fita.
+ */
+export const FORCA_DA_PANCADA = 0.4;
+/** O fundo das pregas por unidade de pancada (eram 0,22). */
+export const FUNDO_DA_PANCADA = 0.22 * FORCA_DA_PANCADA;
+/** A torção a mais por unidade de pancada (eram 0,28). */
+export const TORCAO_DA_PANCADA = 0.28 * FORCA_DA_PANCADA;
+/** O arrepio dos agudos por unidade (eram 0,04). */
+export const ARREPIO_DA_PANCADA = 0.04 * FORCA_DA_PANCADA;
 
 /** A mola: onde vai (`x`) e a que velocidade (`v`). */
 export type Pancada = { x: number; v: number };

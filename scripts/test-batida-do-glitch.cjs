@@ -383,7 +383,111 @@ async function run() {
     largarCaptura(a);
   }
 
-  console.log('Batida do glitch: relógio próprio, nenhum bombo perdido de 90 a 190 BPM, quieto em silêncio, e a captura partilhada acorda com quem a pede.');
+  // --- Na casca do Tauri, ligada ao grafo do motor (21/12) ----------------------
+  // O João, na 9.0.2: os efeitos reativos só reagiam à primeira música; ao mudar, a capa
+  // e a Seda ficavam desligadas. A batida lia uma cópia da pista do motor num segundo
+  // AudioContext, que se suspendia e retomava a cada troca. Agora liga-se ao grafo do
+  // motor, no contexto dele: nada se suspende, nada se fecha, e a música muda à vontade.
+  {
+    const { som } = faixa(120, 60);
+    const mundo = montarMundo(som);
+    const registo = [];
+    mundo.caixa.window.__TAURI_INTERNALS__ = { invoke: (_cmd, a) => { registo.push(a.texto); } };
+    const Base = mundo.caixa.AudioContext;
+    const ctxMotor = new Base();
+    ctxMotor.state = 'running';
+    let suspensoes = 0, fechos = 0, retomas = 0, contextosNovos = 0, fluxos = 0;
+    ctxMotor.suspend = async () => { suspensoes++; };
+    ctxMotor.close = async () => { fechos++; };
+    ctxMotor.resume = async () => { retomas++; };
+    mundo.caixa.AudioContext = class extends Base { constructor() { super(); contextosNovos++; } };
+    const ligados = new Set();
+    const saida = { connect(n) { ligados.add(n); }, disconnect(n) { ligados.delete(n); } };
+    mundo.caixa.window.__duotoneMotor = {
+      tomadaDoSom: () => ({ ctx: ctxMotor, saida }),
+      fluxoDoSom: () => { fluxos++; return mundo.fluxo; },
+    };
+    const adeus = new Map();
+    let proximo = 1;
+    mundo.caixa.setTimeout = (fn) => { const id = proximo++; adeus.set(id, fn); return id; };
+    mundo.caixa.clearTimeout = (id) => { adeus.delete(id); };
+    const { pedirCaptura, largarCaptura } = carregar('src/desktop/glitch/beat.web.ts', {
+      '../../lib/compasso': { andamentoDosAtaques: () => null },
+    }, mundo.caixa);
+
+    const contar = (captura, ms) => {
+      let n = 0;
+      let visto = captura.ultimoAtaque()?.ms ?? 0;
+      mundo.andar(ms, () => { const u = captura.ultimoAtaque(); if (u && u.ms !== visto) { visto = u.ms; n++; } });
+      return n;
+    };
+
+    // A primeira música: a Seda e a capa do Now Playing.
+    let seda = pedirCaptura();
+    let capa = pedirCaptura('yt:um');
+    await vazio(); await vazio();
+    assert.equal(capa.estado(), 'ativa');
+    assert.equal(ligados.size, 2, 'os analisadores ligam-se à saída do motor (o visual e o passa-banda)');
+    assert.ok(contar(capa, 4000) >= 6, 'a primeira música bate');
+
+    // Cinco trocas de música: a capa larga e pede com a música nova, a Seda larga e pede
+    // (o isPlaying cai durante a troca), umas vezes juntas, outras não.
+    for (let i = 2; i <= 6; i++) {
+      largarCaptura(capa);
+      if (i % 2 === 0) { largarCaptura(seda); seda = null; }
+      mundo.andar(300);
+      if (!seda) seda = pedirCaptura();
+      capa = pedirCaptura(`yt:${i}`);
+      const n = contar(capa, 4000);
+      assert.ok(n >= 6, `a música ${i} também bate na capa (${n} em 4 s a 120 BPM)`);
+      assert.ok(seda.batida(mundo.quandoEstamos()) >= 0 && seda.ultimoAtaque(), `e na Seda (música ${i})`);
+    }
+
+    // Uma pausa longa (todos largam mais do que a folga) e volta a tocar.
+    largarCaptura(capa); largarCaptura(seda);
+    for (const fn of [...adeus.values()]) fn();
+    assert.equal(ligados.size, 0, 'parada de vez, os nós saem do grafo do motor');
+    capa = pedirCaptura('yt:7');
+    await vazio(); await vazio();
+    assert.equal(capa.estado(), 'ativa');
+    assert.ok(contar(capa, 4000) >= 6, 'depois de parada, uma captura nova volta a bater');
+
+    assert.equal(contextosNovos, 0, 'nenhum AudioContext novo: é o do motor');
+    assert.equal(suspensoes, 0, 'o contexto do motor nunca se suspende (calava a música)');
+    assert.equal(fechos, 0, 'nem se fecha');
+    assert.equal(retomas, 0, 'nem se retoma daqui');
+    assert.equal(fluxos, 0, 'nem se pede a cópia da pista');
+    assert.ok(registo.some((l) => /ligada ao motor/.test(l)), 'o registo da casca diz de onde vem o som');
+
+    // A vigia: com donos e à vista, uma de dentro largada por engano acorda na leitura.
+    capa.definirAtiva(false);
+    assert.equal(mundo.quantosRelogios(), 0);
+    capa.batida(mundo.quandoEstamos());
+    assert.equal(mundo.quantosRelogios(), 1, 'quem a lê acorda-a');
+    assert.ok(registo.some((l) => /acordada por quem a lia/.test(l)));
+    largarCaptura(capa);
+    for (const fn of [...adeus.values()]) fn();
+  }
+
+  // --- O silêncio teimoso fica no registo, uma vez (21/12) ------------------------
+  {
+    const mundo = montarMundo(new Float32Array(48000 * 30));
+    const registo = [];
+    mundo.caixa.window.__TAURI_INTERNALS__ = { invoke: (_cmd, a) => { registo.push(a.texto); } };
+    const ctxMotor = new mundo.caixa.AudioContext();
+    ctxMotor.state = 'running';
+    mundo.caixa.window.__duotoneMotor = { tomadaDoSom: () => ({ ctx: ctxMotor, saida: { connect() {}, disconnect() {} } }) };
+    const { pedirCaptura, largarCaptura } = carregar('src/desktop/glitch/beat.web.ts', {
+      '../../lib/compasso': { andamentoDosAtaques: () => null },
+    }, mundo.caixa);
+    const a = pedirCaptura();
+    await vazio(); await vazio();
+    mundo.andar(25_000);
+    assert.equal(registo.filter((l) => /silêncio exato/.test(l)).length, 1, 'uma linha só, ao fim de 10 s');
+    largarCaptura(a);
+  }
+
+  console.log('Batida do glitch: relógio próprio, nenhum bombo perdido de 90 a 190 BPM, quieto em silêncio, a captura partilhada acorda com quem a pede, e no Tauri liga-se ao grafo do motor sem suspender nada.');
 }
 
 run().catch((error) => { console.error(error); process.exitCode = 1; });
