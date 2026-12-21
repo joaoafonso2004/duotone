@@ -331,6 +331,36 @@ export function paraOShader(p: PaletaDaSala): number[] {
   return p.flatMap((c) => [c.r / 255, c.g / 255, c.b / 255]);
 }
 
+// --- A Seda na app toda (21/12) -----------------------------------------------------
+/**
+ * A Seda por trás de todas as páginas menos do Social (21/12, a B de
+ * `docs/seda-app-toda-maquete.html`; o João: "mantem o layout das liked songs ... mas coloca a
+ * seda como na maquete ... Quero o B"). Uma tela só, na janela: ao mudar de página não
+ * recomeça, só o véu por cima dela muda. Só com "Now Playing colour: Whole window" (a de
+ * origem); com "Page only" fica como estava (a Seda dentro da Home e do Discover).
+ * No Now Playing é a Seda, menos com o fundo "Artist photo" ou o layout Cinema, que
+ * continuam com a capa (ou a foto) na janela.
+ */
+export function sedaNaJanela(o: { janela: boolean; rota: string; leitorAberto: boolean; leitorComFotoOuCinema: boolean }): boolean {
+  if (!o.janela) return false;
+  if (o.leitorAberto) return !o.leitorComFotoOuCinema;
+  return o.rota !== 'social';
+}
+/** O véu do Now Playing: a Seda quase inteira, por baixo da capa e da fila. */
+export const VEU_DO_LEITOR = 0.15;
+/** O véu das listas, para as linhas se lerem: o preto a 62 % por cima da Seda, como na maquete. */
+export const VEU_DAS_LISTAS = 0.94;
+/**
+ * O véu de cada página, ou `null` onde a página o decide: a Home pelo rolar e o Discover
+ * pelo dele. Inteira onde a música é o assunto (a Home, o Discover, o Now Playing); mais
+ * escura nas listas e no resto (as playlists, a Library, um artista, as Definições).
+ */
+export function veuDaPagina(rota: string, leitorAberto: boolean): number | null {
+  if (leitorAberto) return VEU_DO_LEITOR;
+  if (rota === 'search' || rota === 'discover') return null;
+  return VEU_DAS_LISTAS;
+}
+
 /**
  * Ao rolar (y em píxeis): o véu da sala (0 a 1, escurece para as prateleiras se lerem)
  * e o palco a apagar-se. O topo não ganha fundo (8/12): o rolo apaga-se antes dele.

@@ -46,7 +46,7 @@ import { capaDaFaixa, marcar } from './ui.web';
  * relógio de 5 ms). Só com a Home (ou o Discover) à frente: com a janela escondida não
  * desenha e larga o detetor; ao sair fica parada no último fotograma enquanto se apaga, e
  * depois a tela descansa sem fotogramas nem detetor. Ao voltar reutiliza o programa
- * WebGL e retoma a luz no mesmo ponto. Com "Home background: Still" (`parada` da store) ou o Reduce Motion
+ * WebGL e retoma a luz no mesmo ponto. Com "Background: Still" (`parada` da store) ou o Reduce Motion
  * do Windows é uma imagem parada que só se redesenha quando a cor ou o tamanho mudam.
  * O compositor escurece a imagem e o degradê, mesmo antes de haver WebGL.
  *
@@ -57,7 +57,13 @@ import { capaDaFaixa, marcar } from './ui.web';
  * em vez de vir do cinzento.
  *
  * `onde`: `janela` (com "Now Playing colour: Whole window", o de origem) enche a janela
- * por baixo da lateral e do leitor, como a cor do artista; `pagina` fica só atrás da Home.
+ * por baixo da lateral e do leitor; `pagina` fica só atrás da Home (ou do Discover).
+ *
+ * **Na app toda** (21/12, a B de `docs/seda-app-toda-maquete.html`): na janela, a mesma
+ * tela fica por trás de todas as páginas menos do Social (`sedaNaJanela`), e não recomeça
+ * ao mudar de página. `veu` é o da página (`veuDaPagina`): mudar de página desliza-o, e onde
+ * vem `null` (a Home, o Discover) manda o da loja, que o rolar escreve. `capa` pinta-a com
+ * outra imagem que não a da música (a foto de um artista, na página dele).
  */
 const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 // O Cetim da maquete aprovada (s1), em WebGL 1, desde 19/12 mais liso e sem o rato
@@ -398,26 +404,36 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
   };
 }
 
-export function SalaDoPalco({ onde, aApagar = false }: { onde: LugarDaSala; aApagar?: boolean }) {
+export function SalaDoPalco({ onde, aApagar = false, veu = null, capa = null }: {
+  onde: LugarDaSala; aApagar?: boolean; veu?: number | null; capa?: string | null;
+}) {
   const destino = useRef<HTMLDivElement | null>(null);
   const escurecimento = useRef<HTMLDivElement | null>(null);
   const ativarSeda = useRef<((ativa: boolean) => void) | null>(null);
   const atual = usePlayer((s) => s.current);
   const foco = useSalaDoPalco((s) => s.foco?.capa ?? null);
-  const uri = foco ?? (atual ? capaDaFaixa(atual) : null);
+  const uri = foco ?? capa ?? (atual ? capaDaFaixa(atual) : null);
   const [paletaCss, setPaletaCss] = useState<PaletaDaSala>(() => (uri && PALETAS.get(uri)) || PALETA_NEUTRA);
   const alvo = useRef<number[]>(paraOShader((uri && PALETAS.get(uri)) || PALETA_NEUTRA));
 
+  const veuJaPosto = useRef(false);
   useLayoutEffect(() => {
     const no = escurecimento.current;
     if (!no || aApagar) return;
-    // O mesmo véu cobre o degradê e a Seda. Vale antes do primeiro fotograma.
-    const aplicar = (veu: number) => { no.style.opacity = String(veu * 0.66); };
+    // O mesmo véu cobre o degradê e a Seda. Vale antes do primeiro fotograma (aí sem
+    // deslizar). Ao mudar de página desliza (21/12); o rolar da Home, a cada fotograma, não.
+    const suaveAte = veuJaPosto.current && !menosMovimento() ? performance.now() + 450 : 0;
+    veuJaPosto.current = true;
+    const aplicar = (v: number) => {
+      no.style.transition = performance.now() < suaveAte ? 'opacity 420ms var(--dt-curva)' : 'none';
+      no.style.opacity = String(v * 0.66);
+    };
+    if (veu != null) { aplicar(veu); return; }
     aplicar(useSalaDoPalco.getState().veu);
     return useSalaDoPalco.subscribe((estado, anterior) => {
       if (estado.veu !== anterior.veu) aplicar(estado.veu);
     });
-  }, [aApagar]);
+  }, [aApagar, veu]);
 
   useEffect(() => {
     let vivo = true;

@@ -50,7 +50,8 @@ import { getCapaMetal3D, getCorNaJanela, getDiscordRichPresence, getDisposicaoDo
 import { definirSalaParada } from '../state/salaDoPalco';
 import { definirDoisTons } from '../desktop/doisTons.web';
 import { definirCapaMetal } from '../desktop/CapaMetal3D.web';
-import { definirDisposicaoDoLeitor, definirFundoDoLeitor, useDisposicaoDoLeitor, useFotoDoFundo } from '../desktop/aparenciaDoLeitor.web';
+import { definirDisposicaoDoLeitor, definirFundoDoLeitor, useDisposicaoDoLeitor, useFotoDoFundo, useFundoDoLeitor } from '../desktop/aparenciaDoLeitor.web';
+import { sedaNaJanela, veuDaPagina } from '../lib/salaDoPalco';
 import { PapelDoWindows } from '../desktop/PapelDoWindows.web';
 import { FundoDaCapa } from '../desktop/FundoDaCapa.web';
 import { SalaDoPalco } from '../desktop/SalaDoPalco.web';
@@ -520,7 +521,7 @@ function DesktopShell() {
   const [corDoLeitor, setCorDoLeitor] = useState<CorDoLeitor>('janela');
   // As capas a dois tons: desligadas de origem, e as Definições ligam-nas (30/10).
   useEffect(() => { void getDoisTons().then(definirDoisTons); }, []);
-  // A sala do Palco parada ("Home background: Still", 8/12): Moving de origem.
+  // A sala do Palco parada ("Background: Still", 8/12): Moving de origem.
   useEffect(() => { void getSalaParada().then(definirSalaParada); }, []);
   // A capa de metal em 3D do Now Playing: desligada de origem (5/11).
   useEffect(() => { void getCapaMetal3D().then(definirCapaMetal); }, []);
@@ -851,15 +852,18 @@ function DesktopShell() {
   // de baixo: ao carregar noutra entrada, a rota da lateral muda logo e a da página
   // só no fim da transição (que é quando o leitor fecha), e o realce não espera.
   const leitorNaLateral = leitorAberto && JSON.stringify(rotaDaLateral) === JSON.stringify(route);
+  // O Now Playing leva a Seda na janela (21/12), como as outras páginas. Com o fundo
+  // "Artist photo" ou o layout Cinema fica a capa (ou a foto) na janela, como antes.
+  const cinemaNoLeitor = useDisposicaoDoLeitor() === 'cinema';
+  const leitorComFotoOuCinema = useFundoDoLeitor() === 'artista' || cinemaNoLeitor;
+  const sedaNoLeitor = corDoLeitor === 'janela' && !leitorComFotoOuCinema;
   // A sair, a cor fica na janela a apagar-se (`a-apagar`), e a superfície
   // volta ao fundo dela ao mesmo passo (`main-a-voltar`): sem salto no fim.
-  const corNaJanela = corDoLeitor === 'janela' && (leitorAberto || saidaDoLeitor.aSair) && !!currentTrack;
+  const corNaJanela = corDoLeitor === 'janela' && leitorComFotoOuCinema && (leitorAberto || saidaDoLeitor.aSair) && !!currentTrack;
   const aApagarACor = corNaJanela && saidaDoLeitor.aSair;
-  // A cor da foto do artista na janela (30/10): a MESMA camada do Now Playing
-  // (`FundoDaCapa onde="janela"`, o mesmo véu e a mesma intensidade), com a foto
-  // do catálogo dele. Só com a preferência "Now Playing colour" em "Whole
-  // window", e só se a foto se souber: sem ela não há camada, e a superfície
-  // fica como sempre. Ao sair da página a cor apaga-se, como a do Now Playing.
+  // A foto do artista pinta a Seda na página dele (21/12; de 30/10 a 21/12 era a capa
+  // desfocada na janela, a camada do Now Playing). Só a foto do catálogo, que se lê
+  // num canvas; sem ela, a Seda fica com as cores do que toca.
   const [artistaDaCor, setArtistaDaCor] = useState<{ nome: string; musica?: Track }>({ nome: '' });
   if (route.name === 'artist' && chaveDaIdentidade(artistaDaCor.nome, artistaDaCor.musica) !== chaveDaIdentidade(route.value, route.musica)) {
     setArtistaDaCor({ nome: route.value, musica: route.musica });
@@ -867,9 +871,7 @@ function DesktopShell() {
   // A página publica a foto que escolheu. A janela acompanha a mesma decisão.
   const chaveDaCor = chaveDaIdentidade(artistaDaCor.nome, artistaDaCor.musica);
   const fotoDaCor = useFotoDaIdentidade((s) => (s.chave === chaveDaCor ? s.foto : null));
-  const corDoArtista = useSaida(corDoLeitor === 'janela' && route.name === 'artist' && !leitorAberto && !!fotoDaCor, SAIDA_DO_LEITOR_MS);
-  const corDoArtistaApaga = corDoArtista.aSair && !corNaJanela;
-  const corDoArtistaMontada = corDoArtista.montado && !corNaJanela;
+  const capaDaSeda = route.name === 'artist' && !leitorAberto && fotoDaCor ? fotoNoTamanho(fotoDaCor, 250) : null;
   // A cor da conversa no Social (22/11, a B4): com a conversa aberta de um amigo que
   // está a ouvir, a capa dele na MESMA camada (`FundoDaCapa onde="janela"`), com as
   // mesmas regras da do artista: só com "Whole window", e o Now Playing manda.
@@ -878,23 +880,26 @@ function DesktopShell() {
   const ultimaCapaDaConversa = useRef<string | null>(null);
   if (capaDaConversa) ultimaCapaDaConversa.current = capaDaConversa;
   const corDaConversaApaga = corDaConversa.aSair && !corNaJanela;
-  const corDaConversaMontada = corDaConversa.montado && !corNaJanela && !corDoArtistaMontada && !!ultimaCapaDaConversa.current;
-  // A sala do Palco (8/12, a Home): a MESMA camada da janela, com a tinta viva das cores
-  // do que toca (`SalaDoPalco.web.tsx`). Com "This page", fica só atrás da Home. O Now
-  // Playing manda, e ao sair da Home apaga-se como as outras cores.
-  const salaDaHome = useSaida(corDoLeitor === 'janela' && (route.name === 'search' || route.name === 'discover') && !leitorAberto, SAIDA_DO_LEITOR_MS);
-  const salaApaga = salaDaHome.aSair && !corNaJanela;
-  const salaMontada = salaDaHome.montado && !corNaJanela && !corDoArtistaMontada && !corDaConversaMontada;
+  const corDaConversaMontada = corDaConversa.montado && !corNaJanela && !!ultimaCapaDaConversa.current;
+  // A Seda (8/12 na Home; 21/12 na app toda, a B de docs/seda-app-toda-maquete.html): a
+  // MESMA camada da janela, com a tinta viva das cores do que toca (`SalaDoPalco.web.tsx`),
+  // por trás de todas as páginas menos do Social. É uma tela só: ao mudar de página não
+  // recomeça, só o véu desliza (`veuDaPagina`). Com "Page only" fica só atrás da Home e do
+  // Discover, dentro deles. A capa do leitor na janela manda, e ao ir para o Social
+  // apaga-se como as outras cores.
+  const sedaAVista = sedaNaJanela({ janela: corDoLeitor === 'janela', rota: route.name, leitorAberto, leitorComFotoOuCinema });
+  const salaDaJanela = useSaida(sedaAVista, SAIDA_DO_LEITOR_MS);
+  const salaApaga = salaDaJanela.aSair && !corNaJanela;
+  const salaMontada = salaDaJanela.montado && !corNaJanela && !corDaConversaMontada;
   // A cor do Now Playing na janela leva o layout e o fundo escolhidos (5/11): a
   // foto do artista, nítida, em vez da capa, e o véu do Cinema. Só se procura a
   // foto com o leitor aberto e "Artist photo" escolhido.
-  const cinemaNoLeitor = useDisposicaoDoLeitor() === 'cinema';
   const fotoDoFundo = useFotoDoFundo(leitorAberto ? currentTrack : null);
   const common = { play, tocarMusica, notify, more, share: openShareDialog };
   let page: ReactNode;
   switch (route.name) {
     case 'search': page = null; break; case 'songs': page = <SongsPage {...common} />; break; case 'discover': page = <DescobrirPage salaNaPagina={corDoLeitor !== 'janela'} visivel={!leitorAberto && !jamOpen} aoAdicionarAPlaylist={abrirPlaylistsSozinhas} {...common} />; break; case 'artists': page = <ArtistsPage navigate={navigate} notify={notify} />; break;
-    case 'artist': page = <ArtistPage key={chaveDaIdentidade(route.value, route.musica)} name={route.value} musica={route.musica} back={back} corNaJanela={corDoArtistaMontada && !corDoArtistaApaga} {...common} />; break; case 'playlists': page = <PlaylistsPage navigate={navigate} notify={notify} share={openShareDialog} />; break; case 'pasta-de-playlists': page = <PlaylistsPage key={route.nome} navigate={navigate} notify={notify} share={openShareDialog} pasta={route.nome} back={back} />; break; case 'albuns': page = <AlbunsGuardadosPage navigate={navigate} {...common} />; break; case 'playlist': // `key`: uma playlist nova NÃO herda as faixas da anterior (duas fixadas na lateral: a segunda abria com a lista da primeira e só o título mudava).
+    case 'artist': page = <ArtistPage key={chaveDaIdentidade(route.value, route.musica)} name={route.value} musica={route.musica} back={back} corNaJanela={salaMontada && !salaApaga} {...common} />; break; case 'playlists': page = <PlaylistsPage navigate={navigate} notify={notify} share={openShareDialog} />; break; case 'pasta-de-playlists': page = <PlaylistsPage key={route.nome} navigate={navigate} notify={notify} share={openShareDialog} pasta={route.nome} back={back} />; break; case 'albuns': page = <AlbunsGuardadosPage navigate={navigate} {...common} />; break; case 'playlist': // `key`: uma playlist nova NÃO herda as faixas da anterior (duas fixadas na lateral: a segunda abria com a lista da primeira e só o título mudava).
     page = <PlaylistPage key={route.id} id={route.id} title={route.title} abrirPessoas={!!route.pessoas} back={back} navigate={navigate} {...common} />; break;
     case 'mistura': page = <MisturaPage key={route.id} id={route.id} titulo={route.titulo} back={back} {...common} />; break;
     // Um álbum do YouTube Music numa página (1/12): `key` para um álbum novo não herdar as músicas do anterior.
@@ -909,7 +914,7 @@ function DesktopShell() {
     case 'library-check': page = <LibraryCheckPage back={back} play={play} />; break;
     case 'social': page = <SocialPage friendId={route.friendId} groupId={route.groupId} visible={!nowPlayingOpen && !jamOpen} aoMenuDaFaixa={(t, origem) => void more(t, undefined, origem)} {...common} />; break;
     case 'friend-profile': page = <ProfilePage userId={route.userId} back={back} aoMenuDaFaixa={(t, origem) => void more(t, undefined, origem)} />; break;
-    case 'now-playing': page = <NowPlayingPage fundoNaJanela={corNaJanela} share={openShareDialog} play={play} tocarMusica={tocarMusica} notify={notify} more={more} currentIsSaved={currentIsSaved} toggleSaveCurrent={toggleSaveCurrent} navigate={navigate} back={back} aoAdicionarAPlaylist={abrirPlaylistsSozinhas} />; break;
+    case 'now-playing': page = <NowPlayingPage fundoNaJanela={corNaJanela || sedaNoLeitor} share={openShareDialog} play={play} tocarMusica={tocarMusica} notify={notify} more={more} currentIsSaved={currentIsSaved} toggleSaveCurrent={toggleSaveCurrent} navigate={navigate} back={back} aoAdicionarAPlaylist={abrirPlaylistsSozinhas} />; break;
   }
 
   // Painel dos tokens, com a opacidade que o utilizador escolher nas
@@ -935,7 +940,7 @@ function DesktopShell() {
   // O nome da página que está atrás (5/10, lib/voltarPara.ts). Com o Now
   // Playing por cima, o voltar fecha-o e mostra a página de baixo.
   const rotuloDoVoltar = nomeDaRota(nowPlayingOpen ? route : history.current[history.current.length - 1]);
-  return <DestinosProvider value={irPara}><RotuloDoVoltar.Provider value={rotuloDoVoltar}><View style={[styles.root, { backgroundColor: 'transparent' }]}>{camada.vidro && vidro.papel && <PapelDoWindows marca={vidro.papel} />}<View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: camada.capa }]}>{corNaJanela && <FundoDaCapa onde="janela" aApagar={aApagarACor} uri={currentTrack?.artworkUrl ?? null} foto={fotoDoFundo} cinema={cinemaNoLeitor} />}{corDoArtistaMontada && fotoDaCor && <FundoDaCapa onde="janela" aApagar={corDoArtistaApaga} uri={fotoNoTamanho(fotoDaCor, 250)} />}{corDaConversaMontada && <FundoDaCapa onde="janela" aApagar={corDaConversaApaga} uri={ultimaCapaDaConversa.current} />}{salaMontada && <SalaDoPalco onde="janela" aApagar={salaApaga} />}</View><ThemeCssSync panelOpacity={camada.superficie}/><CompassoNoCss/><V style={[styles.superficie, (corNaJanela && !aApagarACor) || (corDoArtistaMontada && !corDoArtistaApaga) || (corDaConversaMontada && !corDaConversaApaga) || (salaMontada && !salaApaga) ? { backgroundColor: 'transparent' } : bgStyle]} {...(aApagarACor || corDoArtistaApaga || corDaConversaApaga || salaApaga ? marcar('main-a-voltar') : {})}><View style={styles.main}><View style={styles.sidebar}><Sidebar route={rotaDaLateral} navigate={navigate} notify={notify} voltar={back} leitorAberto={leitorNaLateral} /><SeparadorDaLateral /></View><View style={styles.colunaDaPagina}><TitleBar comPainel semMarca /><PainelDoLeitor more={more} notify={notify} sobre={saidaDoLeitor.montado?<View pointerEvents={saidaDoLeitor.aSair?'none':'auto'} {...marcar('np-camada', saidaDoLeitor.aSair?'np-a-sair':'')} style={[StyleSheet.absoluteFill,{zIndex:35,backgroundColor:'transparent'}]}><BarreiraDeErros onde="pagina:now-playing-painel"><NowPlayingPage fundoNaJanela={corNaJanela} share={openShareDialog} play={play} tocarMusica={tocarMusica} notify={notify} more={more} currentIsSaved={currentIsSaved} toggleSaveCurrent={toggleSaveCurrent} navigate={navigate} back={back} aoAdicionarAPlaylist={abrirPlaylistsSozinhas} /></BarreiraDeErros></View>:null}><View style={styles.content} {...marcar('conteudo-da-pagina')}><View style={{ flex: 1, minHeight: 0 }} {...marcar('pagina-sob-o-leitor', nowPlayingOpen?'escondida':'')}><TransicaoDePagina chave={JSON.stringify(route)} aSair={aMudarDePagina} volta={chegouDeVolta}>{home}{!naHome ? <BarreiraDeErros onde={`pagina:${route.name}`} chave={JSON.stringify(route)}>{page}</BarreiraDeErros> : null}</TransicaoDePagina></View><BarraDaSelecao notify={notify} /></View></PainelDoLeitor></View></View><PlayerBar currentIsSaved={currentIsSaved} toggleSaveCurrent={toggleSaveCurrent} onJam={() => void abrirJam()} discordLigado={discordLigado} onAviso={notify} aoMenuDaFaixa={() => { if (currentTrack) void more(currentTrack, undefined, { leitor: 'barra' }); }} /></V><HandoffBanner /><NotificationBanner onOpen={abrirSocial} /><ModoLimpo /><BoasVindasPc /><PaletaDoPc aberta={paletaAberta} aoFechar={fecharPaleta} navigate={navigate} tocarMusica={tocarMusica} abrirJam={() => void abrirJam()} more={more} share={openShareDialog} />{toast && <Toast message={toast.texto} tipo={toast.tipo} onDone={() => setToast('')} />}<Saida aberto={!!avisoComDesfazer}>{() => <AvisoComDesfazer aviso={avisoComDesfazer!} />}</Saida><CamadaDoArrasto /><PreEscutaDoRefrao />
+  return <DestinosProvider value={irPara}><RotuloDoVoltar.Provider value={rotuloDoVoltar}><View style={[styles.root, { backgroundColor: 'transparent' }]}>{camada.vidro && vidro.papel && <PapelDoWindows marca={vidro.papel} />}<View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: camada.capa }]}>{corNaJanela && <FundoDaCapa onde="janela" aApagar={aApagarACor} uri={currentTrack?.artworkUrl ?? null} foto={fotoDoFundo} cinema={cinemaNoLeitor} />}{corDaConversaMontada && <FundoDaCapa onde="janela" aApagar={corDaConversaApaga} uri={ultimaCapaDaConversa.current} />}{salaMontada && <SalaDoPalco onde="janela" aApagar={salaApaga} veu={veuDaPagina(route.name, leitorAberto)} capa={capaDaSeda} />}</View><ThemeCssSync panelOpacity={camada.superficie}/><CompassoNoCss/><V style={[styles.superficie, (corNaJanela && !aApagarACor) || (corDaConversaMontada && !corDaConversaApaga) || (salaMontada && !salaApaga) ? { backgroundColor: 'transparent' } : bgStyle]} {...(aApagarACor || corDaConversaApaga || salaApaga ? marcar('main-a-voltar') : {})}><View style={styles.main}><View style={styles.sidebar}><Sidebar route={rotaDaLateral} navigate={navigate} notify={notify} voltar={back} leitorAberto={leitorNaLateral} /><SeparadorDaLateral /></View><View style={styles.colunaDaPagina}><TitleBar comPainel semMarca /><PainelDoLeitor more={more} notify={notify} sobre={saidaDoLeitor.montado?<View pointerEvents={saidaDoLeitor.aSair?'none':'auto'} {...marcar('np-camada', saidaDoLeitor.aSair?'np-a-sair':'')} style={[StyleSheet.absoluteFill,{zIndex:35,backgroundColor:'transparent'}]}><BarreiraDeErros onde="pagina:now-playing-painel"><NowPlayingPage fundoNaJanela={corNaJanela || sedaNoLeitor} share={openShareDialog} play={play} tocarMusica={tocarMusica} notify={notify} more={more} currentIsSaved={currentIsSaved} toggleSaveCurrent={toggleSaveCurrent} navigate={navigate} back={back} aoAdicionarAPlaylist={abrirPlaylistsSozinhas} /></BarreiraDeErros></View>:null}><View style={styles.content} {...marcar('conteudo-da-pagina')}><View style={{ flex: 1, minHeight: 0 }} {...marcar('pagina-sob-o-leitor', nowPlayingOpen?'escondida':'')}><TransicaoDePagina chave={JSON.stringify(route)} aSair={aMudarDePagina} volta={chegouDeVolta}>{home}{!naHome ? <BarreiraDeErros onde={`pagina:${route.name}`} chave={JSON.stringify(route)}>{page}</BarreiraDeErros> : null}</TransicaoDePagina></View><BarraDaSelecao notify={notify} /></View></PainelDoLeitor></View></View><PlayerBar currentIsSaved={currentIsSaved} toggleSaveCurrent={toggleSaveCurrent} onJam={() => void abrirJam()} discordLigado={discordLigado} onAviso={notify} aoMenuDaFaixa={() => { if (currentTrack) void more(currentTrack, undefined, { leitor: 'barra' }); }} /></V><HandoffBanner /><NotificationBanner onOpen={abrirSocial} /><ModoLimpo /><BoasVindasPc /><PaletaDoPc aberta={paletaAberta} aoFechar={fecharPaleta} navigate={navigate} tocarMusica={tocarMusica} abrirJam={() => void abrirJam()} more={more} share={openShareDialog} />{toast && <Toast message={toast.texto} tipo={toast.tipo} onDone={() => setToast('')} />}<Saida aberto={!!avisoComDesfazer}>{() => <AvisoComDesfazer aviso={avisoComDesfazer!} />}</Saida><CamadaDoArrasto /><PreEscutaDoRefrao />
     <JanelaDoJam open={jamOpen} onClose={fecharJam} notify={notify} />
     
     {/* O menu de uma faixa abre no cursor (5/10, auditoria M1): era um

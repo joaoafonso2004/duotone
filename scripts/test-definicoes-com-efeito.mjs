@@ -107,7 +107,7 @@ const TABELA = [
   { opcao: 'Two-tone covers', escreve: ['setDoisTons'],
     leitores: [['src/navigation/RootNavigator.web.tsx', /getDoisTons\(/], ['src/desktop/duotone.web.tsx', /useDoisTons\(/]] },
   // 8/12: a sala do Palco parada; a casca lê-a ao arrancar e a sala a cada fotograma.
-  { opcao: 'Home background', escreve: ['setSalaParada'],
+  { opcao: 'Background', escreve: ['setSalaParada'],
     leitores: [['src/navigation/RootNavigator.web.tsx', /getSalaParada\(\)\.then\(definirSalaParada\)/], ['src/desktop/SalaDoPalco.web.tsx', /useSalaDoPalco\.getState\(\)\.parada/]] },
   { opcao: 'Ambient full screen', escreve: ['setEcraAmbiente'],
     leitores: [['src/desktop/ModoLimpo.web.tsx', /getEcraAmbiente\(/]] },

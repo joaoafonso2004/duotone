@@ -123,7 +123,8 @@ caso('a rota e a lateral: Discover entre as Liked Songs e a Library', () => {
 caso('o RootNavigator monta a página, cala-a por baixo do leitor e do Jam, e a sala fica', () => {
   const n = ler('src/navigation/RootNavigator.web.tsx');
   assert.match(n, /case 'discover': page = <DescobrirPage salaNaPagina=\{corDoLeitor !== 'janela'\} visivel=\{!leitorAberto && !jamOpen\} aoAdicionarAPlaylist=\{abrirPlaylistsSozinhas\} \{\.\.\.common\} \/>;/);
-  assert.match(n, /useSaida\(corDoLeitor === 'janela' && \(route\.name === 'search' \|\| route\.name === 'discover'\) && !leitorAberto/);
+  // A sala da janela (21/12, a Seda na app toda): o Discover entra nela (`sedaNaJanela`, test-home-pc).
+  assert.match(n, /const sedaAVista = sedaNaJanela\(\{ janela: corDoLeitor === 'janela', rota: route\.name, leitorAberto, leitorComFotoOuCinema \}\);/);
 });
 caso('a capa é a caixa do Now Playing (as mesmas laterais), com a pose da 3D cover', () => {
   const c = ler('src/desktop/CaixaDaCapa.web.tsx');

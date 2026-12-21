@@ -155,37 +155,31 @@ caso('o destaque também viaja, com o retrato dele', () => {
   assert.match(grelha, /aoAbrir=\{\(\) => viajar\(retratoDe\(RETRATO\.artistaEmDestaque\(destaque\.grupo\.chave\)\), \(\) => navigate\(\{ name: 'artist', value: destaque\.grupo\.nome \}\)\)\}/);
 });
 
-console.log('\na cor do artista na janela inteira');
-caso('é a MESMA camada do Now Playing (o mesmo véu e a mesma intensidade), com a foto do catálogo', () => {
-  assert.match(NAVEGADOR, /\{corDoArtistaMontada && fotoDaCor && <FundoDaCapa onde="janela" aApagar=\{corDoArtistaApaga\} uri=\{fotoNoTamanho\(fotoDaCor, 250\)\} \/>\}/);
-  // A terceira é a da conversa do Social (22/11, a B4), com as mesmas regras.
-  assert.equal((NAVEGADOR.match(/<FundoDaCapa /g) ?? []).length, 3, 'só três camadas: a do leitor, a do artista e a da conversa');
-});
-caso('só com a preferência "Whole window", só na página do artista, e só se a foto se souber', () => {
-  assert.match(NAVEGADOR, /const corDoArtista = useSaida\(corDoLeitor === 'janela' && route\.name === 'artist' && !leitorAberto && !!fotoDaCor, SAIDA_DO_LEITOR_MS\);/);
-});
-caso('a do Now Playing manda: com a cor do leitor na janela, a do artista não se monta', () => {
-  assert.match(NAVEGADOR, /const corDoArtistaMontada = corDoArtista\.montado && !corNaJanela;/);
-  assert.match(NAVEGADOR, /const corDoArtistaApaga = corDoArtista\.aSair && !corNaJanela;/);
+console.log('\na foto do artista pinta a Seda (21/12; de 30/10 a 21/12 era a capa desfocada na janela)');
+caso('a Seda da janela leva a foto do catálogo do artista, e não há outra camada por cima', () => {
+  assert.match(NAVEGADOR, /const capaDaSeda = route\.name === 'artist' && !leitorAberto && fotoDaCor \? fotoNoTamanho\(fotoDaCor, 250\) : null;/);
+  assert.match(NAVEGADOR, /<SalaDoPalco onde="janela" [^>]*capa=\{capaDaSeda\} \/>/);
+  // Ficam duas: a do leitor (com "Artist photo" ou o Cinema) e a da conversa do Social.
+  assert.equal((NAVEGADOR.match(/<FundoDaCapa /g) ?? []).length, 2, 'só duas camadas: a do leitor e a da conversa');
+  assert.doesNotMatch(NAVEGADOR, /corDoArtista/);
 });
 caso('ao sair da página a cor apaga-se (como a do Now Playing) e a superfície volta ao mesmo passo', () => {
-  // A conversa (e a sala da Home, 8/12) entram no mesmo sítio, com a mesma regra.
-  assert.match(NAVEGADOR, /\(corNaJanela && !aApagarACor\) \|\| \(corDoArtistaMontada && !corDoArtistaApaga\)( \|\| \(corDaConversaMontada && !corDaConversaApaga\))?( \|\| \(salaMontada && !salaApaga\))? \? \{ backgroundColor: 'transparent' \} : bgStyle/);
-  assert.match(NAVEGADOR, /\{\.\.\.\(aApagarACor \|\| corDoArtistaApaga( \|\| corDaConversaApaga)?( \|\| salaApaga)? \? marcar\('main-a-voltar'\) : \{\}\)\}/);
+  assert.match(NAVEGADOR, /\(corNaJanela && !aApagarACor\) \|\| \(corDaConversaMontada && !corDaConversaApaga\) \|\| \(salaMontada && !salaApaga\) \? \{ backgroundColor: 'transparent' \} : bgStyle/);
+  assert.match(NAVEGADOR, /\{\.\.\.\(aApagarACor \|\| corDaConversaApaga \|\| salaApaga \? marcar\('main-a-voltar'\) : \{\}\)\}/);
   // A chave do retrato escolhido junta o nome e a música de origem, quando há uma.
   assert.match(NAVEGADOR, /if \(route\.name === 'artist' && chaveDaIdentidade\(artistaDaCor\.nome, artistaDaCor\.musica\) !== chaveDaIdentidade\(route\.value, route\.musica\)\) \{\n\s+setArtistaDaCor\(\{ nome: route\.value, musica: route\.musica \}\);/);
 });
-caso('o véu e a camada são os de sempre: nenhuma afinação nova da cor', () => {
+caso('o véu e a camada da capa na janela são os de sempre: nenhuma afinação nova da cor', () => {
   const estilos = ler('src/desktop/estilos.web.ts');
   assert.match(estilos, /janelaCorVeu: \{[^}]*rgba\(6,6,8,\.46\) 0px,rgba\(6,6,8,\.40\) 240px,rgba\(6,6,8,\.30\) 34%,rgba\(6,6,8,\.46\) 55%,rgba\(6,6,8,\.72\) 72%,rgba\(6,6,8,\.82\) 100%/);
   assert.match(estilos, /filter: 'blur\(70px\) saturate\(1\.2\) brightness\(\.62\)'/);
 });
-caso('com a cor na janela, a mancha local do cabeçalho não se repete', () => {
+caso('com a Seda na janela, a mancha local do cabeçalho não se repete', () => {
   assert.match(paginaDoArtista, /corNaJanela = false, musica, \.\.\.props \}: \{ name: string; back: \(\) => void; corNaJanela\?: boolean; musica\?: Track \}/);
   assert.match(paginaDoArtista, /const fotoDaCor = fotoDoHeroi\?\.doCatalogo \? fotoDoHeroi\.url : null;/,
     'a mancha usa o retrato escolhido quando é do catálogo');
   assert.match(paginaDoArtista, /const cor = useCorDoAmbiente\(corNaJanela \? null : fotoDaCor\);/);
-  assert.match(NAVEGADOR, /<ArtistPage\b[^>]*corNaJanela=\{corDoArtistaMontada && !corDoArtistaApaga\}/);
+  assert.match(NAVEGADOR, /<ArtistPage\b[^>]*corNaJanela=\{salaMontada && !salaApaga\}/);
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

@@ -184,7 +184,7 @@ caso('a cor da conversa é a camada do Now Playing, só com "Whole window", e o 
   const NAV = ler('src/navigation/RootNavigator.web.tsx');
   assert.match(NAV, /const corDaConversa = useSaida\(corDoLeitor === 'janela' && route\.name === 'social' && !leitorAberto && !!capaDaConversa, SAIDA_DO_LEITOR_MS\);/);
   assert.match(NAV, /\{corDaConversaMontada && <FundoDaCapa onde="janela" aApagar=\{corDaConversaApaga\} uri=\{ultimaCapaDaConversa\.current\} \/>\}/);
-  assert.match(NAV, /const corDaConversaMontada = corDaConversa\.montado && !corNaJanela && !corDoArtistaMontada/);
+  assert.match(NAV, /const corDaConversaMontada = corDaConversa\.montado && !corNaJanela && !!ultimaCapaDaConversa\.current;/);
 });
 caso('os diálogos do Social são o Dialog do PC (com a saída), e o SocialModal de sempre no iPhone', () => {
   assert.ok(!/<SocialModal /.test(HUB), 'o SocialHub já não chama o SocialModal diretamente');

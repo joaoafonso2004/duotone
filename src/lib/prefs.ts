@@ -943,7 +943,7 @@ export async function setDoisTons(v: boolean): Promise<void> {
 }
 
 /**
- * A sala do Palco parada (8/12, "Home background: Still"): as cores do que toca ficam
+ * A sala do Palco parada (8/12, "Background: Still"): as cores do que toca ficam
  * quietas por trás da Home do PC, e só mudam quando muda a música. **Moving de origem**,
  * como a Home foi aprovada (`desktop/SalaDoPalco.web.tsx`).
  */

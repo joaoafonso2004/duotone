@@ -19,7 +19,7 @@ import {
   alvoDaPancada, caixaDaSeda, FORCA_DA_PANCADA, FUNDO_DA_PANCADA, MEIA_FITA, TORCAO_DA_PANCADA, ESCALA_MINIMA_DA_SALA, estudioDaLuz, FPS_DA_SALA, FPS_SEM_OLHAR,
   fpsDaSala, luzDaSala, MAXIMO_DE_PIXEIS_DA_SALA, medirFotograma, novaPancada, novoRitmo, PALETA_NEUTRA, PANCADA_MAXIMA,
   PASSO_DA_COR, passoDaPancada, passoNoTempo, ESPERA_DO_REFRAO_MS, letraDoTitulo, paletaDaSala, paraOShader,
-  rolarDoPalco, tamanhoDaSala,
+  rolarDoPalco, sedaNaJanela, tamanhoDaSala, VEU_DAS_LISTAS, VEU_DO_LEITOR, veuDaPagina,
 } from '../src/lib/salaDoPalco.ts';
 
 let falhas = 0;
@@ -313,7 +313,7 @@ caso('com o Reduce Motion do Windows fica parada, e só se redesenha quando a co
   assert.match(SALA, /if \(parado && !mudou && !precisa\) return;/);
   assert.match(SALA, /if \(!parado\) tela\.tempo \+= dt;/);
 });
-caso('"Home background: Still" para a sala ao vivo, sem refazer o WebGL; Moving de origem', () => {
+caso('"Background: Still" para a sala ao vivo, sem refazer o WebGL; Moving de origem', () => {
   // A opção lê-se a cada fotograma (as Definições mudam-na ao vivo), e não é dependência do efeito.
   assert.match(SALA, /const estaParada = \(\) => reduzido \|\| useSalaDoPalco\.getState\(\)\.parada;/);
   assert.match(SALA, /const agoraParada = estaParada\(\);\n\s+\/\/ .*\n\s+if \(agoraParada !== parado\) \{ parado = agoraParada; precisa = true; if \(parado\) \{ pancada\.x = 0; pancada\.v = 0; \} \}/);
@@ -325,11 +325,11 @@ caso('"Home background: Still" para a sala ao vivo, sem refazer o WebGL; Moving 
   // A casca lê-a ao arrancar e quando as preferências da conta chegam depois.
   assert.equal(NAVEGADOR.match(/getSalaParada\(\)\.then\(definirSalaParada\)/g)?.length, 2);
   const definicoes = ler('src/desktop/paginas/SettingsPage.web.tsx');
-  assert.match(definicoes, /label="Home background"/);
+  assert.match(definicoes, /label="Background"/);
   assert.match(definicoes, /choices=\{\[\['a-andar', 'Moving'\], \['parada', 'Still'\]\]\}/);
   assert.match(definicoes, /definirSalaParada\(parada\); void setSalaParada\(parada\);/);
   const fr = ler('src/i18n/fr.ts');
-  for (const k of ['Home background', 'Moving', 'Still']) assert.ok(fr.includes(`  "${k}": `), k);
+  for (const k of ['Background', 'Moving', 'Still']) assert.ok(fr.includes(`  "${k}": `), k);
 });
 caso('nenhum pedido: a cor sai das células da capa que já está no ecrã, guardadas por capa', () => {
   assert.doesNotMatch(semComentarios(SALA), /fetch\(|supabase|innertube|ytmusic/i);
@@ -387,9 +387,29 @@ caso('voltar à Home reutiliza as prateleiras e evita recalcular o layout para r
   assert.doesNotMatch(transicao, /offsetHeight|getBoundingClientRect/);
   assert.match(transicao, /toggleAttribute\('data-entrada-alternada'\)/);
 });
-caso('só com a Home (ou o Discover, 9/12) à frente: na janela com "Whole window", fora do Now Playing, e apaga-se como as outras cores', () => {
-  assert.match(NAVEGADOR, /const salaDaHome = useSaida\(corDoLeitor === 'janela' && \(route\.name === 'search' \|\| route\.name === 'discover'\) && !leitorAberto, SAIDA_DO_LEITOR_MS\);/);
-  assert.match(NAVEGADOR, /\{salaMontada && <SalaDoPalco onde="janela" aApagar=\{salaApaga\} \/>\}/);
+caso('na app toda menos no Social (21/12, a B): uma tela só na janela com "Whole window", o véu por página, e apaga-se como as outras cores', () => {
+  assert.match(NAVEGADOR, /const sedaAVista = sedaNaJanela\(\{ janela: corDoLeitor === 'janela', rota: route\.name, leitorAberto, leitorComFotoOuCinema \}\);\n\s+const salaDaJanela = useSaida\(sedaAVista, SAIDA_DO_LEITOR_MS\);/);
+  assert.match(NAVEGADOR, /\{salaMontada && <SalaDoPalco onde="janela" aApagar=\{salaApaga\} veu=\{veuDaPagina\(route\.name, leitorAberto\)\} capa=\{capaDaSeda\} \/>\}/);
+  assert.equal((NAVEGADOR.match(/<SalaDoPalco /g) ?? []).length, 1, 'uma tela só: mudar de página não a recomeça');
+  // O Now Playing não pinta a capa por baixo da Seda; com "Artist photo" ou o Cinema, a capa na janela como antes.
+  assert.equal((NAVEGADOR.match(/<NowPlayingPage fundoNaJanela=\{corNaJanela \|\| sedaNoLeitor\} /g) ?? []).length, 2);
+  assert.match(NAVEGADOR, /const corNaJanela = corDoLeitor === 'janela' && leitorComFotoOuCinema && \(leitorAberto \|\| saidaDoLeitor\.aSair\) && !!currentTrack;/);
+  const v = { janela: true, leitorAberto: false, leitorComFotoOuCinema: false };
+  for (const rota of ['search', 'discover', 'songs', 'playlist', 'artist', 'settings', 'albuns']) assert.equal(sedaNaJanela({ ...v, rota }), true, rota);
+  assert.equal(sedaNaJanela({ ...v, rota: 'social' }), false, 'o Social fica liso');
+  assert.equal(sedaNaJanela({ ...v, rota: 'social', leitorAberto: true }), true, 'o Now Playing por cima do Social leva-a');
+  assert.equal(sedaNaJanela({ ...v, rota: 'songs', leitorAberto: true, leitorComFotoOuCinema: true }), false);
+  assert.equal(sedaNaJanela({ ...v, janela: false, rota: 'search' }), false, '"Page only": fica dentro da Home e do Discover');
+  assert.equal(veuDaPagina('search', false), null, 'a Home decide pelo rolar');
+  assert.equal(veuDaPagina('discover', false), null, 'o Discover tem o dele');
+  assert.equal(veuDaPagina('songs', true), VEU_DO_LEITOR);
+  for (const rota of ['songs', 'playlist', 'artist', 'settings']) assert.equal(veuDaPagina(rota, false), VEU_DAS_LISTAS, rota);
+  assert.ok(VEU_DAS_LISTAS * 0.66 > 0.6 && VEU_DO_LEITOR * 0.66 < 0.11, 'o preto a 62 % nas listas e a 10 % no leitor, como na maquete');
+  // Ao mudar de página o véu desliza; o rolar da Home não espera por transições.
+  assert.match(SALA, /no\.style\.transition = performance\.now\(\) < suaveAte \? 'opacity 420ms var\(--dt-curva\)' : 'none';/);
+  // O artista pinta-a com a foto dele (a do catálogo), e a camada da capa desfocada do artista saiu.
+  assert.match(NAVEGADOR, /const capaDaSeda = route\.name === 'artist' && !leitorAberto && fotoDaCor \? fotoNoTamanho\(fotoDaCor, 250\) : null;/);
+  assert.match(SALA, /const uri = foco \?\? capa \?\? \(atual \? capaDaFaixa\(atual\) : null\);/);
   assert.match(NAVEGADOR, /<HomeRetida navigate=\{navigate\} salaNaPagina=\{corDoLeitor !== 'janela'\}/);
   assert.match(PAGINA, /return salaNaPagina \? <SalaDoPalco onde="pagina" aApagar=\{!visivel\} \/> : null;/);
 });

@@ -597,10 +597,10 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                 <Revelar aberto={disposicao !== 'cinema' && glitch !== 'off'}>{() => <ChoiceLine label="Effect strength" value={effectIntensity} choices={[['subtle', 'Subtle'], ['normal', 'Normal'], ['strong', 'Strong']]} onChange={changeEffectIntensity} />}</Revelar>
                 {/* A capa de metal em 3D (5/11): desligada de origem. */}
                 <Revelar aberto={disposicao !== 'cinema'}>{() => <ToggleLine label="3D cover" description="Show the Now Playing artwork as a 3D block that sinks where your mouse is, with light running along its edges. Drag it sideways to turn it to the lyrics." value={capaMetal} onChange={(v) => { setCapaMetalState(v); definirCapaMetal(v); void setCapaMetal3D(v); }} />}</Revelar>
-                {/* A cor da capa a encher a janela (26/9); a de origem. */}
-                <ChoiceLine label="Now Playing colour" description="Let the artwork's colour (and an artist's photo) fill the whole window, or keep it inside the page." value={corDoLeitor} choices={[['janela', 'Whole window'], ['pagina', 'Page only']]} onChange={mudarCorDoLeitor} />
-                {/* A sala do Palco (8/12): as cores do que toca por trás da Home, a andar de origem. */}
-                <ChoiceLine label="Home background" description="The colours of what's playing, behind the Home. Moving drifts slowly. Still holds them in place and uses less power."
+                {/* A cor do que toca a encher a janela (26/9; a Seda na app toda desde 21/12); a de origem. */}
+                <ChoiceLine label="Now Playing colour" description="Whole window puts the colours of what's playing behind every page but Social. Page only keeps them inside the Home, Discover and Now Playing." value={corDoLeitor} choices={[['janela', 'Whole window'], ['pagina', 'Page only']]} onChange={mudarCorDoLeitor} />
+                {/* A Seda (8/12 na Home, 21/12 na app toda): as cores do que toca, a andar de origem. */}
+                <ChoiceLine label="Background" description="The colours of what's playing, behind every page but Social. Moving drifts slowly. Still holds them in place and uses less power."
                   value={salaParada ? 'parada' : 'a-andar'} choices={[['a-andar', 'Moving'], ['parada', 'Still']]}
                   onChange={(v) => { const parada = v === 'parada'; definirSalaParada(parada); void setSalaParada(parada); }} />
                 {/* As capas a dois tons (30/10): desligadas de origem. */}
