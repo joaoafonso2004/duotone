@@ -1,6 +1,6 @@
 # Verificar a 9.1.1 (só iPhone)
 
-Só iPhone: o Windows não tem nada de novo desde a 9.1.0 (o `useFotoDoHeroiDoArtista` mudou de pasta, igual por dentro). **O prazo da 9.1.0 não recomeça**: a linha é `Minimum version: 9.1.0 in 9.3 hours`, as horas que faltavam às ~16:52 UTC quando a 9.1.1 saiu. Swift mexido (o tom): pede esta build. Sem SQL novo. Suite inteira na cópia com CRLF antes da tag.
+Só iPhone: o Windows não tem nada de novo desde a 9.1.0 (o `useFotoDoHeroiDoArtista` mudou de pasta, igual por dentro). **O prazo da 9.1.0 não recomeça**: a linha é `Minimum version: 9.1.0 in 9.2 hours`, as horas que faltavam às ~16:52 UTC quando a 9.1.1 saiu. Swift mexido (o tom): pede esta build. Sem SQL novo. Suite inteira na cópia com CRLF antes da tag.
 
 ## O "Keep original pitch" (`885514c8`)
 1. Definições com o "Keep original pitch" desligado (o de origem). Numa música, pôr 1.25x: o tom sobe.

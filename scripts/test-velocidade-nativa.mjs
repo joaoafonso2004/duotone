@@ -28,7 +28,7 @@ const fixture = String.raw`
 import Foundation
 @objc enum Estado: Int { case paused, waitingToPlayAtSpecifiedRate, playing }
 enum EstadoDoItem { case readyToPlay }
-final class Item { var status = EstadoDoItem.readyToPlay; var isPlaybackBufferEmpty = false }
+final class Item { var status = EstadoDoItem.readyToPlay; var isPlaybackBufferEmpty = false; var tom = "varispeed" }
 final class AVPlayer: NSObject {
   @objc dynamic var rate: Float = 1 { didSet { escritas += 1 } }
   @objc dynamic var timeControlStatus = Estado.playing
@@ -63,6 +63,16 @@ final class Nativo {
   private let cadeadoDaVelocidade = NSLock()
   __SEM_ESPERAR__
   __REPOR__
+  // O tom do item (21/12): um duplo de `acertarOTom`, que no módulo usa o AVPlayerItem a sério.
+  var mantemTom = false
+  var tomAcertado = 0
+  @discardableResult func acertarOTom(_ item: Item) -> Bool {
+    tomAcertado += 1
+    let algoritmo = mantemTom ? "spectral" : "varispeed"
+    guard item.tom != algoritmo else { return false }
+    item.tom = algoritmo
+    return true
+  }
   func aplicarVelocidade(_ referencia: SharedRef<AVPlayer>, velocidade: Double) -> Bool { __APLICAR__ }
 }
 func verificar(_ condicao: @autoclosure () -> Bool, _ nome: String) {
@@ -102,6 +112,11 @@ externo.automaticallyWaitsToMinimizeStalling = false
 _ = nativo.aplicarVelocidade(SharedRef(ref: externo), velocidade: 0.8)
 externo.rate = 0; externo.timeControlStatus = .paused
 verificar(!externo.automaticallyWaitsToMinimizeStalling, "mudou uma política de buffering de outro dono")
+// O tom que a opção pede entra no item antes de a taxa mudar (21/12, o "Keep original pitch").
+let comTom = AVPlayer(), nativoComTom = Nativo()
+nativoComTom.mantemTom = true
+_ = nativoComTom.aplicarVelocidade(SharedRef(ref: comTom), velocidade: 1.25)
+verificar(nativoComTom.tomAcertado == 1 && comTom.currentItem?.tom == "spectral", "o tom não se acertou antes da taxa")
 print("Swift nativo: uma escrita por mudança, KVO sincronizado, esperas transitórias e pausa/retoma passaram.")
 `
   .replace('__SETTER__', bloco(expo, 'var playbackRate: Float = 1.0'))

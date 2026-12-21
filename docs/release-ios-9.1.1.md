@@ -10,6 +10,6 @@ Improved
 Fixed
 - With "Keep original pitch" off, changing the speed changes the pitch again, and switching it takes effect right away.
 
-Minimum version: 9.1.0 in 9.3 hours
+Minimum version: 9.1.0 in 9.2 hours
 
 Full changelog: https://github.com/joaoafonso2004/duotone/compare/ios-v9.1.0...ios-v9.1.1
