@@ -767,10 +767,10 @@ export function injectDesktopDocumentStyles() {
 
     /* O "Your 2026" nas abas da Home (19/12): a palavra nas cores da story. Desde 21/12 (o
        João: "faz com que vá mudando de cor subtilmente") as cores andam devagar pela palavra:
-       um degradê três vezes mais largo (o ciano e o rosa da story, e um lilás entre eles) que
-       desliza 12 s para um lado e 12 s para o outro. */
+       um degradê três vezes mais largo (o ciano e o rosa da story, e um azul suave: o lilás
+       do iPhone é roxo, e o PC não tem roxo) que desliza 12 s para um lado e 12 s para o outro. */
     @keyframes dt-palavra-do-ano{ from{ background-position: 0% 50%; } to{ background-position: 100% 50%; } }
-    [data-dt~="palavra-do-ano"]{ background-image: linear-gradient(90deg, #6fd3e6, #e98fd0, #a99cf2, #6fd3e6);
+    [data-dt~="palavra-do-ano"]{ background-image: linear-gradient(90deg, #6fd3e6, #e98fd0, #8fb4f0, #6fd3e6);
                                  background-size: 300% 100%; animation: dt-palavra-do-ano 12s linear infinite alternate;
                                  -webkit-background-clip: text; background-clip: text; color: transparent !important; }
     @media (prefers-reduced-motion: reduce){ [data-dt~="palavra-do-ano"]{ animation: none; } }
