@@ -69,7 +69,10 @@ const mocks = {
   // Quem é o artista (15/12): aberto sem música, a biblioteca tal como está.
   '../hooks/useIdentidadeDoArtista': {
     useIdentidadeDoArtista: (_nome, _musica, doNome, pronta) => ({ pronta, pelaMusica: false, faixas: doNome, provas: doNome, doCatalogo: undefined }),
+    chaveDaIdentidade: (nome, musica) => `${nome.toLowerCase()}|${musica ? musica.sourceId : ''}`,
   },
+  // A conta, para a escolha da imagem do topo (21/12).
+  '../state/auth': { useAuth: selector => selector({ session: { user: { id: 'conta' } }, offlineUserId: null }) },
   // A cor do artista também na barra de cima, opaca (29/11).
   '../hooks/useCorDoAmbiente': { useCorDoAmbiente: () => null },
   // A foto do canal oficial (19/12): aqui o catálogo tem a dele, e não se pede.
@@ -115,6 +118,14 @@ const mocks = {
     agruparPorArtista: tracks => [{ chave: 'isak', faixas: tracks }], eDoArtista: (t, chave) => t.artist.toLowerCase() === chave },
   '../lib/capaDoEcraBloqueado': { capaParaLista: x => x },
 };
+// A escolha da imagem do topo (21/12) é a verdadeira, a mesma do PC.
+{
+  const fonte = fs.readFileSync(path.join(__dirname, '..', 'src/hooks/useFotoDoHeroiDoArtista.ts'), 'utf8');
+  const js = ts.transpileModule(fonte, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const m = { exports: {} };
+  vm.runInNewContext(js, { module: m, exports: m.exports, setTimeout, clearTimeout, require: id => { assert.equal(id, 'react'); return React; } });
+  mocks['../hooks/useFotoDoHeroiDoArtista'] = m.exports;
+}
 // As regras da lista e do cabeçalho (20/10) são as verdadeiras, e não um duplo.
 {
   const fonte = fs.readFileSync(path.join(__dirname, '..', 'src/lib/musicasDoArtista.ts'), 'utf8');

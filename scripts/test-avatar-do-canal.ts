@@ -14,7 +14,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { avatarNaResposta, eFotoDeCanal } from '../src/lib/avatarDoCanal.ts';
-import { PRAZO_DA_FOTO_DO_ARTISTA_MS, resolverFotoDoHeroi } from '../src/desktop/useFotoDoHeroiDoArtista.web.ts';
+import { PRAZO_DA_FOTO_DO_ARTISTA_MS, resolverFotoDoHeroi } from '../src/hooks/useFotoDoHeroiDoArtista.ts';
 
 const ler = (f: string) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
@@ -65,7 +65,9 @@ assert.match(iphone, /const canalProvado = semFotoNoCatalogo && pagina\?\.provad
 assert.match(iphone, /const avatar = useAvatarDoCanal\(canalProvado\);/);
 assert.match(iphone, /const fotoDoCanal = semFotoNoCatalogo && pagina\?\.provada && avatar !== undefined \? avatar \?\? pagina\.foto : null;/,
   'a foto do canal oficial; sem ela, a imagem do canal; à espera dela, nada troca');
-assert.match(iphone, /const capaDoArtista = fotoDoCatalogo \?\? fotoDoCanal \?\? foto \?\? capaDeEntrada/,
+// 21/12: a ordem (o catálogo, a foto do canal oficial, a imagem do canal, e só por fim
+// uma capa) é a do `resolverFotoDoHeroi`, a mesma do PC: ver os casos mais abaixo.
+assert.match(iphone, /useFotoDoHeroiDoArtista\(`[^`]+`,\s*\{\s*catalogo: foto,/,
   'o catálogo, o canal, a guardada, e só por fim uma capa');
 assert.match(iphone, /if \(fotoDoCanal && !pelaMusica\) lembrarFotoDoCanal\(name, fotoDoCanal, fotoDoCanal === avatar\)/,
   'fica como a foto dele (a grelha e o About), e a de um homónimo não');
@@ -91,6 +93,16 @@ const fontes = {
   fotoDoCanal: null, capaDaBiblioteca: 'capa', capaDaBusca: null, capaDaMusica: null, aProcurarCapa: false,
 };
 assert.equal(PRAZO_DA_FOTO_DO_ARTISTA_MS, 1500);
+// O iPhone usa a mesma escolha (21/12, o João: "repara quantas imagens do artista aparecem").
+{
+  const ios = ler('src/screens/LibraryGroupScreen.tsx');
+  assert.match(ios, /useFotoDoHeroiDoArtista\(`\$\{conta \?\? ''\}\|\$\{chaveDaIdentidade\(name, musica\)\}`,/, 'a mesma chave do PC: a conta e a identidade');
+  assert.match(ios, /const capaDoArtista = decidida \? fotoDoHeroi\?\.url \?\? capaTocada : capaTocada;/, 'à espera, só a que se tocou (ou nada); decidida, uma vez');
+  assert.match(ios, /aEsperar=\{!decidida\}/);
+  assert.doesNotMatch(ios, /capaDeEntrada/, 'sem a cadeia antiga, que trocava a cada fonte');
+  const heroi = ler('src/components/SeccoesDoArtista.tsx');
+  assert.match(heroi, /\{aEsperar \? null : <Ionicons name="person"/, 'a silhueta só sem imagem nenhuma');
+}
 assert.equal(resolverFotoDoHeroi(fontes), undefined, 'a identidade pendente não mostra a capa');
 assert.deepEqual(resolverFotoDoHeroi({ ...fontes, catalogo: 'catálogo' }), { url: 'catálogo', doCatalogo: true });
 assert.equal(resolverFotoDoHeroi({ ...fontes, catalogo: null }), undefined, 'um catálogo sem foto ainda espera pela página do canal');

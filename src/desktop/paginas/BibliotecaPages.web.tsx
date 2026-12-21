@@ -101,7 +101,7 @@ import { grelhaQueEnche } from '../../lib/grelhaDeCartoes';
 import { FRASES_DOS_ESTADOS } from '../../lib/frasesDosEstados';
 import { removerDasGostadas } from '../acoesDasEscolhidas.web';
 import { Revelar } from '../Revelar.web';
-import { useFotoDoHeroiDoArtista } from '../useFotoDoHeroiDoArtista.web';
+import { useFotoDoHeroiDoArtista } from '../../hooks/useFotoDoHeroiDoArtista';
 /** A ficha da Home (8/12, o Palco): entre visitas. */
 let fichaDaHome: FichaDaHome = 'tudo';
 /**

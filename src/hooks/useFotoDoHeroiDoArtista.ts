@@ -1,5 +1,16 @@
 import { useEffect, useState } from 'react';
 
+/**
+ * A imagem do topo da página de um artista, nas duas plataformas: espera pela
+ * fonte que vem antes, entra uma vez e fica até se sair da página.
+ *
+ * Nasceu no PC (19/12, `a7f14417`: o Lil Uzi Vert abria com a capa de uma música e
+ * trocava logo para a foto). Passou a ser também a do iPhone a 21/12 (o João, num
+ * vídeo: "repara quantas imagens do artista aparecem ... pouco profissional"): a
+ * silhueta, a capa de uma música, a imagem do canal e só depois a foto, quatro em
+ * dois segundos. Sem nada do PC nem do iPhone: só React.
+ */
+
 export const PRAZO_DA_FOTO_DO_ARTISTA_MS = 1500;
 
 type FontesDaFoto = {
@@ -58,5 +69,6 @@ export function useFotoDoHeroiDoArtista(chave: string, fontes: FontesDaFoto) {
     if (url && (doCatalogo || !fotosDaSessao.has(chave))) fotosDaSessao.set(chave, { url, doCatalogo });
   }, [chave, url, doCatalogo]);
 
-  return { fotoDoHeroi: escolha?.foto ?? null, imediata: escolha?.imediata ?? false };
+  // `decidida`: já há escolha (uma foto, ou nenhuma). Antes disso o topo espera.
+  return { fotoDoHeroi: escolha?.foto ?? null, imediata: escolha?.imediata ?? false, decidida: escolha !== null };
 }

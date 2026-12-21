@@ -11,7 +11,8 @@ import { useConnectivity } from '../state/connectivity';
 import { MusicasDoArtistaSheet } from '../components/MusicasDoArtistaSheet';
 import { LinhaEmCascata, useVoltarDaPagina } from '../components/PaginaDoQuadrado';
 import { useVizinhancaDoArtista } from '../hooks/useVizinhancaDoArtista';
-import { useIdentidadeDoArtista } from '../hooks/useIdentidadeDoArtista';
+import { chaveDaIdentidade, useIdentidadeDoArtista } from '../hooks/useIdentidadeDoArtista';
+import { useFotoDoHeroiDoArtista } from '../hooks/useFotoDoHeroiDoArtista';
 import { gruposDaBiblioteca } from '../state/gruposDaBiblioteca';
 import { anoDoCatalogoDe, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
 import { useFocusEffect } from '@react-navigation/native';
@@ -300,16 +301,18 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // A imagem do topo muda no máximo uma vez, num fundido (23/10, João: "a foto
   // de fora do artista não é a mesma de dentro ... faz uma transição clean
   // quando muda de foto"). Abre com a que se tocou (a capa do cartão dos
-  // Artists, a foto de um parecido) e passa para a definitiva quando se souber
-  // qual é: a do catálogo. Sem ela, FICA a que se tocou (a da grelha, que é a
-  // mesma regra: 23/10, "as imagens continuam diferentes de fora para
-  // dentro"), e a do canal dele no YouTube Music (30/9) só se não houver
-  // nenhuma: num canal sem foto era a silhueta cinzenta por omissão.
-  const capaDeEntrada = route.params.capa
-    ?? tracks.find((t) => t.artworkUrl)?.artworkUrl
-    ?? ytPeloNome.find((t) => t.artworkUrl)?.artworkUrl
-    ?? (pelaMusica ? musica?.artworkUrl : null)
-    ?? null;
+  // Artists, a foto de um parecido), que já estava à vista, e passa para a
+  // escolhida quando se souber qual é.
+  //
+  // A escolha é a do PC (21/12, `hooks/useFotoDoHeroiDoArtista.ts`; o João, num
+  // vídeo: "repara quantas imagens do artista aparecem"). Aberto pelo "View
+  // artist" de uma música, passava pela silhueta, pela capa de uma música dele,
+  // pela imagem do canal e só depois pela foto: cada fonte que chegava tomava o
+  // lugar da anterior. Agora, enquanto uma fonte que vem antes ainda está a
+  // caminho, o topo espera (vazio, ou com a que se tocou); decidida, a imagem
+  // entra uma vez e fica. Teto de 1,5 s. A ordem é a de sempre: a do catálogo, a
+  // foto do canal oficial, a imagem do canal provado, e só depois uma capa.
+  const capaTocada = route.params.capa ?? null;
   // O catálogo provou quem é e que não tem foto (15/12, o Isak com a capa de uma
   // música): a do canal escolhido pelas músicas dele passa à frente da capa, e
   // fica guardada como a foto dele, para a grelha abrir já com ela.
@@ -326,7 +329,19 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   const fotoDoCanal = semFotoNoCatalogo && pagina?.provada && avatar !== undefined ? avatar ?? pagina.foto : null;
   // A de um homónimo não: ficava como a foto do da biblioteca (15/12).
   useEffect(() => { if (fotoDoCanal && !pelaMusica) lembrarFotoDoCanal(name, fotoDoCanal, fotoDoCanal === avatar); }, [name, fotoDoCanal, avatar, pelaMusica]);
-  const capaDoArtista = fotoDoCatalogo ?? fotoDoCanal ?? foto ?? capaDeEntrada ?? (foto === null ? pagina?.foto ?? null : null);
+  const conta = useAuth((s) => s.session?.user.id ?? s.offlineUserId);
+  const { fotoDoHeroi, decidida } = useFotoDoHeroiDoArtista(`${conta ?? ''}|${chaveDaIdentidade(name, musica)}`, {
+    catalogo: foto,
+    aProcurarCanal: type === 'artist' && (!identidade.pronta || !canalRespondeu),
+    canalProvado: !!pagina?.provada,
+    avatar,
+    fotoDoCanal: pagina?.foto,
+    capaDaBiblioteca: tracks.find((t) => t.artworkUrl)?.artworkUrl,
+    capaDaBusca: !musica || identidade.pronta ? ytPeloNome.find((t) => t.artworkUrl)?.artworkUrl : null,
+    capaDaMusica: pelaMusica || !identidade.pronta ? musica?.artworkUrl : null,
+    aProcurarCapa: !pelaMusica && aCarregarOutras,
+  });
+  const capaDoArtista = decidida ? fotoDoHeroi?.url ?? capaTocada : capaTocada;
   // A cor do artista também na barra de cima, opaca (29/11): a mesma do fundo da página.
   const corDoArtista = useCorDoAmbiente(type === 'artist' ? capaDoArtista : null);
   // Os fãs e os parecidos (o catálogo, com as tuas como prova de quem ele é), e
@@ -476,7 +491,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
           // A página começa na foto, por baixo da barra (que flutua sobre ela).
           contentContainerStyle={{ paddingBottom: bottomPad }}>
           <FundoDaCorDoArtista foto={capaDoArtista} altura={alturaDaCapaDoArtista(width)} />
-          <CapaDoArtista nome={name} foto={capaDoArtista} fas={fas} tuas={tuas} accoes={accoes} aoMedirNome={setFimDoNome} />
+          <CapaDoArtista nome={name} foto={capaDoArtista} aEsperar={!decidida} fas={fas} tuas={tuas} accoes={accoes} aoMedirNome={setFimDoNome} />
 
           {/* As secções entram em cascata quando a foto pousa (3/12, o resto do item 3 do plano de 25/11). */}
           <LinhaEmCascata indice={0}>

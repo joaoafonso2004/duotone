@@ -185,7 +185,9 @@ const iphone = ler_('src/screens/LibraryGroupScreen.tsx');
 // No iPhone a do canal só entra se o catálogo disser que não tem foto (23/10):
 // a imagem do topo muda no máximo uma vez (test-play-aba-artista.cjs).
 // 19/12: a do catálogo é só a que não vem de um canal (a guardada do canal pode dar lugar à foto dele).
-assert.match(iphone, /const capaDoArtista = fotoDoCatalogo \?\? fotoDoCanal \?\? foto \?\? capaDeEntrada \?\? \(foto === null \? pagina\?\.foto \?\? null : null\);/);
+// 21/12: a escolha passou a ser a do PC (`hooks/useFotoDoHeroiDoArtista.ts`, test-avatar-do-canal.ts),
+// com a mesma ordem: o catálogo, a foto do canal oficial, a imagem do canal provado, e só depois uma capa.
+assert.match(iphone, /useFotoDoHeroiDoArtista\(`[^`]+`,\s*\{[^}]*catalogo: foto,[^}]*avatar,[^}]*fotoDoCanal: pagina\?\.foto,/);
 // 15/12 (o Isak com a capa de uma música): com o catálogo sem foto dele, a do canal
 // escolhido pelas músicas dele passa à frente da capa, nas duas plataformas.
 // 19/12 (test-avatar-do-canal.ts): a foto do canal oficial primeiro, e sem ela a imagem do canal.

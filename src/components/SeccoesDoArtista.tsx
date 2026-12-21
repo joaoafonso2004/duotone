@@ -50,9 +50,11 @@ export function FundoDaCorDoArtista({ foto, altura }: { foto: string | null; alt
  * os números e as ações por cima. A barra de cima flutua sobre ela (`Screen`
  * em modo herói).
  */
-export function CapaDoArtista({ nome, foto, fas, tuas, accoes, aoMedirNome }: {
+export function CapaDoArtista({ nome, foto, aEsperar = false, fas, tuas, accoes, aoMedirNome }: {
   nome: string;
   foto: string | null;
+  /** A imagem ainda se está a escolher (21/12): o fundo vazio, sem a silhueta. */
+  aEsperar?: boolean;
   /** "839K fans", ou nada. */
   fas: string | null;
   /** "29 in your library", ou nada (nunca "0"). */
@@ -91,7 +93,9 @@ export function CapaDoArtista({ nome, foto, fas, tuas, accoes, aoMedirNome }: {
             transition={{ duration: 450, effect: 'cross-dissolve', timing: 'ease-in-out' }} />
         ) : (
           <View style={[StyleSheet.absoluteFill, styles.semFoto]}>
-            <Ionicons name="person" size={96} color={colors.textTertiary} />
+            {/* A silhueta só quando se sabe que não há imagem nenhuma: à espera era a
+                primeira de quatro imagens a passar (21/12). */}
+            {aEsperar ? null : <Ionicons name="person" size={96} color={colors.textTertiary} />}
           </View>
         )}
       </DissolverEmBaixo>
