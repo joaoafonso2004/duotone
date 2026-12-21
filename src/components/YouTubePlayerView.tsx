@@ -36,7 +36,7 @@ import { inicioDoSom, primeiraNota, type OrigemDoSom } from '../lib/tocarEnquant
 import { anotarTransmissao, ligacaoParaTransmitir } from '../state/saudeDoStream';
 import { episodioConhecido } from '../state/podcasts';
 import { paraHttps } from '../api/podcasts';
-import { diagnosticoDoStream } from '../../modules/duotone-stream';
+import { diagnosticoDoStream, largarNoArranque, segurarNoArranque } from '../../modules/duotone-stream';
 import { quantasAdiantar, quantoPoupar } from '../lib/adiantarFaixas';
 import { estaNoCarro } from '../lib/presetsDoEqualizador';
 import { useSaidaDeAudio } from '../state/carro';
@@ -1640,6 +1640,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     fecharTransmissao();
     primeiraNotaRef.current = { run: myRun, pedidaEm: Date.now(), origem: null };
     comecarArranque(track.sourceId);
+    // A app acordada até soar, mesmo com o ecrã bloqueado logo a seguir ao toque
+    // (21/12, lib/acordadaNoArranque.ts): sem isto o iOS suspendia-a antes do som.
+    segurarNoArranque();
     // O download da faixa que sai cancela já, e não na verificação seguinte.
     verificarCancelamentos();
     nativeTrackIdRef.current = null;
@@ -1732,6 +1735,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    */
   const pararOEpisodio = (frase: string) => {
     wantsPlayRef.current = false;
+    largarNoArranque();
     try { motorActivo().pause(); } catch { /* motor sem fonte */ }
     usePlayer.getState().pararNaFalha(frase);
   };
@@ -2339,6 +2343,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // vez devolvia o mesmo ficheiro, e sem stream em memória (tocou da cache)
     // a regra de baixo mandava a faixa para o embed.
     if (recuoDoOpusRef.current === runIdRef.current) return true;
+    // Parada à espera do ficheiro: sem som, o iOS suspendia a app com o ecrã apagado.
+    segurarNoArranque();
     if (temOpusEmDisco(track.sourceId)) return recuarDoOpus();
     const stream = streamRef.current;
     if (!stream || stream.isHls) return false;
@@ -2669,6 +2675,13 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     if (backend !== 'native' || nativeTrackIdRef.current !== track.sourceId) return;
     // Regista avanço real da posição (para o watchdog de stream preso).
     if (currentTime !== lastProgressRef.current.time) {
+      // A posição a andar com o motor a tocar: o som saiu, e o modo de áudio
+      // mantém a app viva daqui em diante (um seek parado não conta).
+      if (currentTime > lastProgressRef.current.time && currentTime > 0) {
+        let aTocar = false;
+        try { aTocar = player.playing; } catch { /* motor largado */ }
+        if (aTocar) largarNoArranque();
+      }
       lastProgressRef.current = { time: currentTime, at: Date.now() };
     }
     // O áudio começou mesmo → deixa de estar "a carregar" (pára o pulsar).
@@ -3052,6 +3065,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       // deixava a faixa em 0:00 ate a app ser reiniciada.
       if (acao === 'desistir') {
         registarEvento('desistiu_de_arrancar');
+        largarNoArranque();
         registar({
           quando: Date.now(),
           videoId: track.sourceId,
@@ -3150,6 +3164,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     const sub = AppState.addEventListener('change', (estado) => setAppAFrente(estado !== 'background'));
     return () => sub.remove();
   }, []);
+  // Sem leitor, ninguém espera por um arranque (lib/acordadaNoArranque.ts).
+  useEffect(() => () => largarNoArranque(), []);
   // No carro, quatro mesmo escondida (7/12, `ADIANTAR_NO_CARRO`): túneis e estradas sem
   // rede. O mesmo "carro" do preset do equalizador (o CarPlay, ou o Bluetooth marcado).
   const noCarro = useSaidaDeAudio((st) => estaNoCarro(st.saida, usePresets.getState().memoria));
@@ -3312,6 +3328,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         pause: () => {
           wantsPlayRef.current = false;
           mantidoVivoRef.current = null;
+          largarNoArranque();
           // A pausa gradual (8/12): o som desce até ao 0 e só então o motor pára.
           // O prazo é à parte do fade (que outros caminhos podem cancelar): a pausa
           // acontece sempre, a não ser que um play chegue antes. Depois o volume

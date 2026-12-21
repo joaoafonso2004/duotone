@@ -1,5 +1,6 @@
 import { requireOptionalNativeModule } from 'expo';
 import type { LigacaoAoMotor } from '../../src/lib/youtubeCache';
+import { criarAcordadaNoArranque } from '../../src/lib/acordadaNoArranque';
 
 /**
  * Ponte JS para o módulo que serve ao AVPlayer um ficheiro ainda a ser escrito
@@ -17,7 +18,32 @@ const nativo = requireOptionalNativeModule<{
   concluir(sessao: string): void;
   fechar(sessao: string): void;
   diagnostico(sessao: string): string;
+  /** Só a partir da 9.0.2: a app acordada enquanto uma música arranca. */
+  segurarArranque?(): Promise<boolean>;
+  largarArranque?(): Promise<void>;
 }>('DuotoneStream');
+
+const acordada = criarAcordadaNoArranque(
+  typeof nativo?.segurarArranque === 'function' && typeof nativo?.largarArranque === 'function'
+    ? {
+        segurar: () => { nativo.segurarArranque!().catch(() => {}); },
+        largar: () => { nativo.largarArranque!().catch(() => {}); },
+      }
+    : null,
+);
+
+/**
+ * A app fica acordada até a música soar, mesmo com o ecrã bloqueado logo a
+ * seguir ao toque (lib/acordadaNoArranque.ts). Sem a função no binário, nada.
+ */
+export function segurarNoArranque(): void {
+  acordada.segurar();
+}
+
+/** O som saiu (ou já não se quer): o iOS pode voltar a decidir sozinho. */
+export function largarNoArranque(): void {
+  acordada.largar();
+}
 
 export const ligacaoAoMotor: LigacaoAoMotor | null = nativo
   ? {

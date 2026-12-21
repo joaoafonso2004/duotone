@@ -1,6 +1,7 @@
 import ExpoModulesCore
 import ExpoVideo
 import Foundation
+import UIKit
 
 /**
  * Tocar enquanto descarrega.
@@ -67,6 +68,46 @@ public class DuotoneStreamModule: Module {
       guard let aberta = DuotoneStreamSessoes.shared.obter(sessao) else { return "" }
       return aberta.diagnostico()
     }
+
+    /** A app acordada ate a musica soar (21/12, ver `AcordadaNoArranque`). */
+    AsyncFunction("segurarArranque") { () -> Bool in
+      return AcordadaNoArranque.shared.segurar()
+    }.runOnQueue(.main)
+
+    AsyncFunction("largarArranque") { () in
+      AcordadaNoArranque.shared.largar()
+    }.runOnQueue(.main)
+  }
+}
+
+/**
+ * A app acordada enquanto uma musica arranca (21/12, o Joao: carregava numa
+ * musica, bloqueava logo o telemovel e ela so comecava quando voltava a abrir).
+ *
+ * Antes de o som sair, o iOS nao ve a app a tocar e suspende-a uns segundos
+ * depois de o ecra apagar: o download, este delegate e o JS paravam. Uma tarefa
+ * de segundo plano da-lhe o tempo de arrancar (cerca de 30 s); quando o som
+ * sai, e o modo de audio que a mantem viva. Uma de cada vez, e tudo na thread
+ * principal (as duas funcoes correm la, e o iOS chama o fim do prazo la).
+ * O JS larga-a antes do prazo (src/lib/acordadaNoArranque.ts); se nao largar,
+ * o fim do prazo larga-a aqui, para o iOS nao matar a app.
+ */
+final class AcordadaNoArranque {
+  static let shared = AcordadaNoArranque()
+  private var tarefa: UIBackgroundTaskIdentifier = .invalid
+
+  func segurar() -> Bool {
+    if tarefa != .invalid { return true }
+    tarefa = UIApplication.shared.beginBackgroundTask(withName: "duotone-arranque") { [weak self] in
+      self?.largar()
+    }
+    return tarefa != .invalid
+  }
+
+  func largar() {
+    let id = tarefa
+    tarefa = .invalid
+    if id != .invalid { UIApplication.shared.endBackgroundTask(id) }
   }
 }
 
