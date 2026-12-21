@@ -305,6 +305,17 @@ caso('a voz de um episódio fica no tom dela a qualquer velocidade, nas duas (13
   assert.match(ios, /m\.preservesPitch = mantemTom;/);
   assert.match(ios, /definirTomDaVelocidade\(mantemTom\);/);
   assert.match(ios, /\}, \[mantemTom, motorA, motorB\]\);/);
+  // 21/12: o módulo nativo vive mais do que o componente; ao montar, diz-se sempre.
+  assert.match(ios, /const tomDaVozRef = useRef<boolean \| null>\(null\);/);
+  const swift = ler('modules/duotone-audio/ios/DuotoneAudioModule.swift');
+  const aplicar = swift.slice(swift.indexOf('Function("aplicarVelocidade")'), swift.indexOf('Function("estadoDaVelocidade")'));
+  assert.ok(aplicar.indexOf('self.acertarOTom(item)') > -1 && aplicar.indexOf('self.acertarOTom(item)') < aplicar.indexOf('guard p.rate != 0'),
+    'o algoritmo certo antes de qualquer mudança da taxa');
+  const definir = swift.slice(swift.indexOf('Function("definirTomDaVelocidade")'), swift.indexOf('OnDestroy'));
+  assert.match(definir, /self\.acertarOTom\(item\)/);
+  assert.match(definir, /item\.seek\(to: item\.currentTime\(\), toleranceBefore: \.zero, toleranceAfter: \.zero/, 'a mudança ouve-se já, não na música seguinte');
+  assert.match(definir, /abs\(self\.taxaDe\(p\) - 1\) > 0\.001/, 'a 1× não se corta nada');
+  assert.match(swift, /texto \+= " tom=\\\(item\.audioTimePitchAlgorithm\.rawValue\)"/, 'o relatório diz o tom que o item tem');
   const pc = ler('src/desktop/motorDeAudio.web.tsx');
   assert.match(pc, /const mantemOTom = \(\): boolean => tocaUmEpisodio\(\) \|\| manterTomNasMusicas\(\);/);
   // Todos os sítios que mexem no tom: nenhum o escreve à mão. A que toca segue o episódio

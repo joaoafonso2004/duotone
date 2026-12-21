@@ -468,7 +468,11 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   // `state/tomDaVelocidade.ts`): a velocidade muda e o tom fica. Só se mexe quando isso
   // muda (entre música e episódio, ou a opção); corre antes de a fonte nova entrar, que
   // é assíncrona. O módulo nativo guarda a escolha e aplica-a também aos itens seguintes.
-  const tomDaVozRef = useRef(false);
+  // Começa em `null` (21/12, o João: "dizia desativado e tava ativado"): o módulo nativo
+  // vive mais do que este componente, e um motor montado de novo (depois de um episódio,
+  // por exemplo) partia do princípio de que ele estava desligado e nunca lho dizia, e a
+  // escolha velha ficava em todas as músicas seguintes. Ao montar, diz-se sempre.
+  const tomDaVozRef = useRef<boolean | null>(null);
   const eEpisodio = track.source === 'podcast';
   const manterTomNasMusicas = useTomDaVelocidade((s) => s.manter);
   const mantemTom = eEpisodio || manterTomNasMusicas;

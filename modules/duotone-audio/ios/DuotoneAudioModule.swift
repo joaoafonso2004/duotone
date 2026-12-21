@@ -570,6 +570,9 @@ public class DuotoneAudioModule: Module {
       guard velocidade.isFinite, velocidade >= 0.5, velocidade <= 2 else { return false }
       let p = referencia.ref
       let nova = Float(velocidade)
+      // O tom que a opção pede, já no item, antes de a taxa mudar (21/12): é na mudança
+      // da taxa que o AVPlayer o passa ao som. Normalmente já lá está e não se escreve.
+      if let item = p.currentItem { self.acertarOTom(item) }
       guard p.rate != 0 else {
         if p.defaultRate != nova { p.defaultRate = nova }
         return true
@@ -621,6 +624,9 @@ public class DuotoneAudioModule: Module {
       var texto = String(format: "rate=%.3f", p.rate)
       if #available(iOS 16.0, tvOS 16.0, *) { texto += String(format: " default=%.3f", p.defaultRate) }
       texto += " status=\(p.timeControlStatus.rawValue)"
+      // O tom que o item tem MESMO (21/12): `varispeed` acompanha a velocidade, os
+      // outros mantêm-no. É o que prova no relatório o "Keep original pitch".
+      if let item = p.currentItem { texto += " tom=\(item.audioTimePitchAlgorithm.rawValue)" }
       // Porque é que está à espera, e se a espera do buffer está ligada: é o
       // que confirma no aparelho que uma mudança já não passa pelo caminho lento.
       if let razao = p.reasonForWaitingToPlay { texto += " waiting=\(razao.rawValue)" }
@@ -633,9 +639,14 @@ public class DuotoneAudioModule: Module {
         guard let self else { return }
         self.mantemTom = mantemTom
         for motor in self.motores {
-          guard let item = motor.player?.currentItem else { continue }
-          let algoritmo: AVAudioTimePitchAlgorithm = mantemTom ? .spectral : .varispeed
-          if item.audioTimePitchAlgorithm != algoritmo { item.audioTimePitchAlgorithm = algoritmo }
+          guard let p = motor.player, let item = p.currentItem, self.acertarOTom(item) else { continue }
+          // Mudar o algoritmo de um item que já toca não chega ao som (21/12, o João:
+          // "dizia desativado e tava ativado"): o AVPlayer só o usa quando volta a
+          // preparar o que vai tocar. O salto para o mesmo instante obriga-o a isso, com
+          // o corte que este interruptor sempre custou. A 1× não se ouve diferença, e aí
+          // não se corta nada.
+          guard item.status == .readyToPlay, abs(self.taxaDe(p) - 1) > 0.001 else { continue }
+          item.seek(to: item.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil)
         }
       }
     }
@@ -669,6 +680,26 @@ public class DuotoneAudioModule: Module {
    * O cadeado nunca está fechado enquanto se mexe no leitor: o KVO pode
    * disparar lá dentro, na mesma thread, e ir ao `reporEspera`.
    */
+  /**
+   * Põe no item o algoritmo que a opção pede (`mantemTom`). Devolve se mudou.
+   * Pode correr fora da main: o setter `preservesPitch` do expo-video escreve o
+   * mesmo campo da thread do JS.
+   */
+  @discardableResult
+  private func acertarOTom(_ item: AVPlayerItem) -> Bool {
+    let algoritmo: AVAudioTimePitchAlgorithm = mantemTom ? .spectral : .varispeed
+    guard item.audioTimePitchAlgorithm != algoritmo else { return false }
+    item.audioTimePitchAlgorithm = algoritmo
+    return true
+  }
+
+  /** A velocidade a que o motor toca, ou tocará ao retomar. */
+  private func taxaDe(_ p: AVPlayer) -> Float {
+    if p.rate != 0 { return p.rate }
+    if #available(iOS 16.0, tvOS 16.0, *) { return p.defaultRate }
+    return 1
+  }
+
   private func semEsperar(_ p: AVPlayer, _ mudar: () -> Void) {
     let chave = ObjectIdentifier(p)
     cadeadoDaVelocidade.lock()
@@ -906,8 +937,7 @@ public class DuotoneAudioModule: Module {
     // `configurarMotor`), que o estampa na propria criacao do item. Aqui e a
     // rede de seguranca: sem isso um item nasceria `.spectral` e ficava assim
     // ate este KVO chegar.
-    let algoritmo: AVAudioTimePitchAlgorithm = mantemTom ? .spectral : .varispeed
-    if item.audioTimePitchAlgorithm != algoritmo { item.audioTimePitchAlgorithm = algoritmo }
+    acertarOTom(item)
 
     // 2. COM O EQ PLANO NAO HA TAP (1/10).
     //
