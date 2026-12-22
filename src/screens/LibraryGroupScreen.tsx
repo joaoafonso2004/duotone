@@ -34,7 +34,6 @@ import { PillButton } from '../components/PillButton';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
 import { useAvatarDoCanal } from '../hooks/useAvatarDoCanal';
-import { eFotoDeCanal } from '../lib/avatarDoCanal';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
 import { TrackRow } from '../components/TrackRow';
@@ -299,50 +298,27 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     setAAbrirMix(false);
     if (!ok) avisarErro("Couldn't load the mix.", 'Check your connection and try again.');
   };
-  // A imagem do topo muda no máximo uma vez, num fundido (23/10, João: "a foto
-  // de fora do artista não é a mesma de dentro ... faz uma transição clean
-  // quando muda de foto"). Abre com a que se tocou (a capa do cartão dos
-  // Artists, a foto de um parecido), que já estava à vista, e passa para a
-  // escolhida quando se souber qual é.
-  //
-  // A escolha é a do PC (21/12, `hooks/useFotoDoHeroiDoArtista.ts`; o João, num
-  // vídeo: "repara quantas imagens do artista aparecem"). Aberto pelo "View
-  // artist" de uma música, passava pela silhueta, pela capa de uma música dele,
-  // pela imagem do canal e só depois pela foto: cada fonte que chegava tomava o
-  // lugar da anterior. Agora, enquanto uma fonte que vem antes ainda está a
-  // caminho, o topo espera (vazio, ou com a que se tocou); decidida, a imagem
-  // entra uma vez e fica. Teto de 1,5 s. A ordem é a de sempre: a do catálogo, a
-  // foto do canal oficial, a imagem do canal provado, e só depois uma capa.
-  const capaTocada = route.params.capa ?? null;
-  // O catálogo provou quem é e que não tem foto (15/12, o Isak com a capa de uma
-  // música): a do canal escolhido pelas músicas dele passa à frente da capa, e
-  // fica guardada como a foto dele, para a grelha abrir já com ela.
-  // A ordem desde 19/12 (o João: "usa a foto do canal oficial do YouTube"): a do
-  // catálogo; a foto do canal oficial (o canal que as músicas provaram, um pedido
-  // a mais, guardado 30 dias); a imagem do canal no YouTube Music (a do Isak é a
-  // capa do "HOE HOE HOE"); e só depois uma capa. A guardada de um canal (a
-  // imagem de 15/12, ou a foto) não é do catálogo: a foto pode tomar-lhe o lugar.
-  const fotoDoCatalogo = foto && !eFotoDeCanal(foto) ? foto : null;
-  const semFotoNoCatalogo = foto === null || (!!foto && !fotoDoCatalogo);
-  const canalProvado = semFotoNoCatalogo && pagina?.provada ? pagina.canal : null;
-  const avatar = useAvatarDoCanal(canalProvado);
-  // À espera da foto, nada troca (fica a capa, ou a guardada): o topo muda uma vez só.
-  const fotoDoCanal = semFotoNoCatalogo && pagina?.provada && avatar !== undefined ? avatar ?? pagina.foto : null;
-  // A de um homónimo não: ficava como a foto do da biblioteca (15/12).
-  useEffect(() => { if (fotoDoCanal && !pelaMusica) lembrarFotoDoCanal(name, fotoDoCanal, fotoDoCanal === avatar); }, [name, fotoDoCanal, avatar, pelaMusica]);
+  // A imagem do topo entra uma vez, num fundido (23/10 e 21/12, o João: "repara
+  // quantas imagens do artista aparecem"), e é sempre uma foto dele (22/12, o
+  // João: "prefiro isso do que usar uma foto de uma musica"): a do catálogo, ou a
+  // do canal do artista, escolhido pelas músicas dele
+  // (`hooks/useFotoDoHeroiDoArtista.ts`, a escolha do PC). Sem nenhuma, a silhueta.
+  // À espera, só a imagem que se tocou para abrir, se já for uma foto dele: o
+  // cartão dos Artists pode trazer a capa de uma música.
+  const capa = route.params.capa ?? null;
+  const capaTocada = capa && (capa === foto || /\/images\/artist\//.test(capa)) ? capa : null;
+  const avatar = useAvatarDoCanal(foto === null && pagina?.provada ? pagina.canal : null, { nome: name, titulos: pagina?.musicas.map((t) => t.title) ?? [] });
+  // Fica como a foto dele (a grelha, a Home e o About). A de um homónimo não:
+  // ficava como a do da biblioteca (15/12).
+  useEffect(() => { if (avatar && !pelaMusica) lembrarFotoDoCanal(name, avatar); }, [name, avatar, pelaMusica]);
   const conta = useAuth((s) => s.session?.user.id ?? s.offlineUserId);
   const { fotoDoHeroi, decidida } = useFotoDoHeroiDoArtista(`${conta ?? ''}|${chaveDaIdentidade(name, musica)}`, {
     catalogo: foto,
     aProcurarCanal: type === 'artist' && (!identidade.pronta || !canalRespondeu),
     canalProvado: !!pagina?.provada,
     avatar,
-    fotoDoCanal: pagina?.foto,
-    capaDaBiblioteca: tracks.find((t) => t.artworkUrl)?.artworkUrl,
-    capaDaBusca: !musica || identidade.pronta ? ytPeloNome.find((t) => t.artworkUrl)?.artworkUrl : null,
-    capaDaMusica: pelaMusica || !identidade.pronta ? musica?.artworkUrl : null,
-    aProcurarCapa: !pelaMusica && aCarregarOutras,
   });
-  const capaDoArtista = decidida ? fotoDoHeroi?.url ?? capaTocada : capaTocada;
+  const capaDoArtista = fotoDoHeroi?.url ?? (decidida ? null : capaTocada);
   // A cor do artista também na barra de cima, opaca (29/11): a mesma do fundo da página.
   const corDoArtista = useCorDoAmbiente(type === 'artist' ? capaDoArtista : null);
   // Os fãs e os parecidos (o catálogo, com as tuas como prova de quem ele é), e

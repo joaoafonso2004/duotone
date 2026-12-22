@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   canalPelasProvas, canalSemProvas, chaveDoTitulo, FORMA_DA_CONTINUACAO, FORMA_DA_LISTA, juntarAlbunsDaPesquisa, legendaDoAlbum, lerAlbunsDoCanal,
-  fotoDoCanal, lerCancoesComArtistas, lerMusicasDoCanal, lerPaginaDaPlaylist, lerRadioDoYtMusic, maisRecente, mixDoCanal,
+  lerCancoesComArtistas, lerMusicasDoCanal, lerPaginaDaPlaylist, lerRadioDoYtMusic, maisRecente, mixDoCanal,
 } from '../src/lib/albunsDoArtista.ts';
 
 const ler = (nome: string) => JSON.parse(readFileSync(new URL(`./fixtures/${nome}`, import.meta.url), 'utf8'));
@@ -164,37 +164,9 @@ assert.match(ler_('electron/preload.cjs'), /lerRadioDoYtMusic: \(pedido\) => ipc
 assert.match(ler_('src/desktop/paginas/BibliotecaPages.web.tsx'), /tocarMixDoArtista\(name, \{ mix: pagina\.mix, musicas: pagina\.musicas \}\)/);
 assert.match(ler_('src/screens/LibraryGroupScreen.tsx'), /tocarMixDoArtista\(name, \{ mix: pagina\?\.mix, faixas: tracks, musicas: pagina\?\.musicas \}\)/);
 
-// ---- a foto do canal (30/9): a do Dave Blunts faltava, com o catálogo sem
-// foto. A redonda de primeiro plano primeiro; o fundo largo, pedido quadrado.
-const mini = (...lados: [number, number][]) => ({ musicThumbnailRenderer: { thumbnail: { thumbnails:
-  lados.map(([w, h]) => ({ url: `https://lh3.googleusercontent.com/abc=w${w}-h${h}-p-l90-rj`, width: w, height: h })) } } });
-assert.equal(fotoDoCanal({ header: { musicImmersiveHeaderRenderer: { thumbnail: mini([540, 225], [2880, 1200]) } } }),
-  'https://lh3.googleusercontent.com/abc=w600-h600-p-l90-rj', 'o fundo largo maior, pedido quadrado');
-assert.equal(fotoDoCanal({ header: { musicVisualHeaderRenderer: { thumbnail: mini([1440, 600]), foregroundThumbnail: mini([120, 120], [544, 544]) } } }),
-  'https://lh3.googleusercontent.com/abc=w600-h600-p-l90-rj', 'a de primeiro plano antes do fundo');
-assert.equal(fotoDoCanal({ header: { musicImmersiveHeaderRenderer: { thumbnail: { musicThumbnailRenderer: { thumbnail: { thumbnails: [
-  { url: 'https://yt3.googleusercontent.com/xyz', width: 900, height: 900 }] } } } } } }),
-  'https://yt3.googleusercontent.com/xyz', 'sem tamanho no URL, fica como veio');
-assert.equal(fotoDoCanal({ header: { musicImmersiveHeaderRenderer: { thumbnail: { musicThumbnailRenderer: { thumbnail: { thumbnails: [
-  { url: 'javascript:alert(1)', width: 900 }] } } } } } }), null, 'só https');
-assert.equal(fotoDoCanal(ler('ytmusic-canal-cabecalho.json')), null, 'um cabeçalho sem imagem não inventa uma');
-assert.equal(fotoDoCanal({}), null);
-// E as duas páginas usam-na quando o catálogo não tem foto. O Play toca a aba.
+// O Play toca a página toda. A imagem do topo tem o seu teste (test-avatar-do-canal.ts).
 const pc = ler_('src/desktop/paginas/BibliotecaPages.web.tsx');
 const iphone = ler_('src/screens/LibraryGroupScreen.tsx');
-// No iPhone a do canal só entra se o catálogo disser que não tem foto (23/10):
-// a imagem do topo muda no máximo uma vez (test-play-aba-artista.cjs).
-// 19/12: a do catálogo é só a que não vem de um canal (a guardada do canal pode dar lugar à foto dele).
-// 21/12: a escolha passou a ser a do PC (`hooks/useFotoDoHeroiDoArtista.ts`, test-avatar-do-canal.ts),
-// com a mesma ordem: o catálogo, a foto do canal oficial, a imagem do canal provado, e só depois uma capa.
-assert.match(iphone, /useFotoDoHeroiDoArtista\(`[^`]+`,\s*\{[^}]*catalogo: foto,[^}]*avatar,[^}]*fotoDoCanal: pagina\?\.foto,/);
-// 15/12 (o Isak com a capa de uma música): com o catálogo sem foto dele, a do canal
-// escolhido pelas músicas dele passa à frente da capa, nas duas plataformas.
-// 19/12 (test-avatar-do-canal.ts): a foto do canal oficial primeiro, e sem ela a imagem do canal.
-assert.match(iphone, /const fotoDoCanal = semFotoNoCatalogo && pagina\?\.provada && avatar !== undefined \? avatar \?\? pagina\.foto : null;/);
-assert.match(iphone, /lembrarFotoDoCanal\(name, fotoDoCanal, fotoDoCanal === avatar\)/, 'iPhone: e fica como a foto dele, para a grelha');
-assert.match(pc, /useFotoDoHeroiDoArtista\([^,\n]+,\s*\{[^}]*fotoDoCanal: pagina\?\.foto,/,
-  'PC: a página do canal vai para a escolha do retrato');
 // Uma página só (20/10, variante A): o Play toca as músicas da página toda.
 assert.match(pc, /const faixasDaAba = musicas;/, 'PC: o Play toca a página toda');
 assert.match(iphone, /const faixasDaAba = musicas;/, 'iPhone: o Play toca a página toda');

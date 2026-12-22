@@ -152,7 +152,7 @@ caso('as duas páginas: o canal pelas provas da identidade, e nada pelo nome num
     assert.match(s, /pelaMusica \? SEM_FAIXAS : /, `${ficheiro}: sem a pesquisa pelo nome num homónimo`);
     assert.match(s, /identidade\.doCatalogo\?\.foto/, `${ficheiro}: a foto pelo ID`);
   }
-  assert.match(ler('src/screens/LibraryGroupScreen.tsx'), /if \(fotoDoCanal && !pelaMusica\) lembrarFotoDoCanal/,
+  assert.match(ler('src/screens/LibraryGroupScreen.tsx'), /if \(avatar && !pelaMusica\) lembrarFotoDoCanal/,
     'a foto do canal de um homónimo não fica como a do da biblioteca');
   const navegador = ler('src/navigation/RootNavigator.web.tsx');
   assert.match(navegador, /const fotoDaCor = useFotoDaIdentidade\(\(s\) => \(s\.chave === chaveDaCor \? s\.foto : null\)\);/,

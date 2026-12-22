@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { avatarNaResposta } from '../lib/avatarDoCanal';
+import { chaveDoTitulo } from '../lib/albunsDoArtista';
+import { chaveDeArtista } from '../lib/artistName';
+import { avatarNaResposta, eCanalAutomatico, fotoDoCanalProprio } from '../lib/avatarDoCanal';
 import { contarPedido, emRecuo } from '../lib/pedidosAoYouTube';
-import { CLIENT } from './ytSearchFree';
+import { CLIENT, searchYouTubeFreeWithChannel } from './ytSearchFree';
 
 /**
  * A foto do canal oficial de um artista (19/12, `lib/avatarDoCanal.ts`): UM
@@ -13,11 +15,18 @@ import { CLIENT } from './ytSearchFree';
  * No iPhone o `fetch` é nativo. No PC a janela não pode pedir a outro site:
  * vai pelo processo da casca (`yt_canal`, desktop/src/rede.rs), que devolve só
  * o cabeçalho e os metadados. Sem a ponte (uma casca antiga), não há foto e
- * fica a do YouTube Music. Com o YouTube a recusar (`emRecuo()`), não se pede.
+ * a página fica sem imagem. Com o YouTube a recusar (`emRecuo()`), não se pede.
+ *
+ * Um canal automático ("- Topic", 22/12) tem a capa do último single no lugar da
+ * foto: procura-se então o canal do próprio artista, por até duas músicas dele
+ * (uma pesquisa cada, só até acertar). No máximo três pedidos por artista sem foto
+ * no catálogo, uma vez por mês (ou por semana, se não houver nenhuma).
  */
 const ENDPOINT = 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false';
 const PRAZO_MS = 15_000;
-const CHAVE = 'duotone:avatares-dos-canais:v1';
+/** v2 (22/12): a v1 guardou capas de canais automáticos como se fossem fotos. */
+const CHAVE = 'duotone:avatares-dos-canais:v2';
+const CHAVE_ANTIGA = 'duotone:avatares-dos-canais:v1';
 const DIA_MS = 86_400_000;
 const VALIDADE = 30 * DIA_MS;
 const VALIDADE_SEM_FOTO = 7 * DIA_MS;
@@ -39,6 +48,7 @@ function lerDoDisco(): Promise<void> {
         if (!conhecidos.has(k) && v && typeof v.em === 'number') conhecidos.set(k, v);
       }
     }).catch(() => {});
+    void AsyncStorage.removeItem(CHAVE_ANTIGA).catch(() => {});
   }
   return lido;
 }
@@ -86,6 +96,21 @@ async function pedirOCanal(canal: string): Promise<unknown> {
   }
 }
 
+/** Quantas músicas dele se experimentam para encontrar o canal que ele fez. */
+const MUSICAS_A_PROCURAR = 2;
+/** De quem é o canal, para o procurar quando este é automático: o nome e as músicas dele. */
+export type DonoDoCanal = { nome: string; titulos: readonly string[] };
+
+async function procurarCanalProprio({ nome, titulos }: DonoDoCanal): Promise<string | null> {
+  for (const titulo of titulos.slice(0, MUSICAS_A_PROCURAR)) {
+    const achados = await searchYouTubeFreeWithChannel(`${nome} ${titulo}`);
+    const foto = fotoDoCanalProprio(achados.map((r) => ({ canal: r.channel, fotoDoCanal: r.fotoDoCanal, titulo: r.track.title })),
+      nome, titulo, chaveDeArtista, chaveDoTitulo);
+    if (foto) return foto;
+  }
+  return null;
+}
+
 /** A foto do canal se já se souber: `undefined` ainda não se sabe; `null` não tem. */
 export function avatarJaConhecido(canal: string | null | undefined): string | null | undefined {
   if (!canal || !FORMA_DO_CANAL.test(canal)) return null;
@@ -99,7 +124,7 @@ export function avatarJaConhecido(canal: string | null | undefined): string | nu
  * uma falha (rede, recusa, casca antiga) não fica guardada: responde `null` e
  * a próxima abertura tenta outra vez.
  */
-export function avatarDoCanal(canal: string | null | undefined): Promise<string | null> {
+export function avatarDoCanal(canal: string | null | undefined, dono: DonoDoCanal): Promise<string | null> {
   if (!canal || !FORMA_DO_CANAL.test(canal)) return Promise.resolve(null);
   const jaVai = aPedir.get(canal);
   if (jaVai) return jaVai;
@@ -111,7 +136,7 @@ export function avatarDoCanal(canal: string | null | undefined): Promise<string 
     const resposta = await contarPedido('canal', () => pedirOCanal(canal));
     // A casca antiga não tem a ponte: não se sabe, e nada fica.
     if (resposta == null) return null;
-    const url = avatarNaResposta(resposta);
+    const url = eCanalAutomatico(resposta) ? await procurarCanalProprio(dono) : avatarNaResposta(resposta);
     lembrar(canal, url);
     return url;
   })().catch(() => null).finally(() => aPedir.delete(canal));

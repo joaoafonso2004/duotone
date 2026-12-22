@@ -344,7 +344,7 @@ assert.equal(pedidos, 2, 'O resultado negativo vem da cache');
 
   // 15/12 (o João: o Isak ficava com a capa de uma música): o catálogo provou quem é
   // e que não tem foto; a do canal escolhido pelas músicas dele fica no lugar dela.
-  const doCanal = 'https://yt3.googleusercontent.com/canal-do-release=w600-h600-p';
+  const doCanal = 'https://yt3.googleusercontent.com/canal-do-release=s900-c-k-c0x00ffffff-no-rj';
   cat.lembrarFotoDoCanal('Release', doCanal);
   assert.equal(cat.fotoJaConhecida('Release'), doCanal, 'sem foto no catálogo, fica a do canal');
   assert.equal(await cat.fotoDoArtista('Release'), doCanal, 'e é a que a grelha e a Home pedem');
@@ -353,19 +353,13 @@ assert.equal(pedidos, 2, 'O resultado negativo vem da cache');
   cat.lembrarFotoDoCanal('Ghost', doCanal);
   assert.equal(cat.fotoJaConhecida('Ghost'), null, 'nem uma ausência sem provas (podia ser outro Ghost)');
 
-  // 19/12 (o João: "usa a foto do canal oficial do YouTube"): a foto do canal oficial
-  // toma o lugar da imagem do YouTube Music guardada (a do Isak era a capa do "HOE HOE
-  // HOE"); a imagem nunca toma o lugar da foto; nenhuma toma o da do catálogo.
-  const avatar = 'https://yt3.googleusercontent.com/foto-do-release=s900-c-k-c0x00ffffff-no-rj';
-  cat.lembrarFotoDoCanal('Release', avatar, true);
-  assert.equal(cat.fotoJaConhecida('Release'), avatar, 'a foto do canal oficial passa à frente da imagem do canal');
-  assert.equal(await cat.fotoDoArtista('Release'), avatar, 'e é a que a grelha, a Home e o About pedem');
-  cat.lembrarFotoDoCanal('Release', doCanal);
-  assert.equal(cat.fotoJaConhecida('Release'), avatar, 'a imagem do YouTube Music não volta para o lugar da foto');
-  cat.lembrarFotoDoCanal('KoRn', avatar, true);
-  assert.equal(cat.fotoJaConhecida('KoRn'), P('banda'), 'nem a foto do canal troca a do catálogo');
-  cat.lembrarFotoDoCanal('Ghost', avatar, true);
-  assert.equal(cat.fotoJaConhecida('Ghost'), null, 'nem entra numa ausência sem provas');
+  // 22/12 (o João: "prefiro isso do que usar uma foto de uma musica"): só entra uma imagem de um canal,
+  // e a que o artista trocar no canal toma o lugar da de antes.
+  const trocada = 'https://yt3.googleusercontent.com/foto-nova-do-release=s900-c-k-c0x00ffffff-no-rj';
+  cat.lembrarFotoDoCanal('Release', 'https://i.ytimg.com/vi/abc/hqdefault.jpg');
+  assert.equal(cat.fotoJaConhecida('Release'), doCanal, 'a imagem de um vídeo não é a foto de um canal');
+  cat.lembrarFotoDoCanal('Release', trocada);
+  assert.equal(cat.fotoJaConhecida('Release'), trocada);
 
   // O Poster procura a cara pelo nome noutro sítio: só com quem é o maior com o nome.
   assert.equal(await cat.nomeSemConfusao('KoRn'), true, 'a KoЯn é a maior com este nome');

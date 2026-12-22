@@ -1194,7 +1194,7 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
   };
   // A tela fica vazia enquanto o catálogo ou o canal provado ainda podem dar
   // uma foto. A escolha de cada artista por música não se mistura com homónimos.
-  const avatar = useAvatarDoCanal(foto === null && pagina?.provada ? pagina.canal : null);
+  const avatar = useAvatarDoCanal(foto === null && pagina?.provada ? pagina.canal : null, { nome: name, titulos: pagina?.musicas.map((t) => t.title) ?? [] });
   const chaveDaFoto = chaveDaIdentidade(name, musica);
   const contaDaFoto = useAuth((s) => s.session?.user.id ?? s.offlineUserId);
   const { fotoDoHeroi, imediata: fotoImediata } = useFotoDoHeroiDoArtista(`${contaDaFoto ?? ''}|${chaveDaFoto}`, {
@@ -1202,11 +1202,6 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
     aProcurarCanal: aProcurarAlbuns,
     canalProvado: !!pagina?.provada,
     avatar,
-    fotoDoCanal: pagina?.foto,
-    capaDaBiblioteca: tracks[0]?.artworkUrl,
-    capaDaBusca: !musica || identidade.pronta ? outrasPeloNome[0]?.artworkUrl : null,
-    capaDaMusica: pelaMusica || !identidade.pronta ? musica?.artworkUrl : null,
-    aProcurarCapa: !pelaMusica && aDescobrir,
   });
   const [fotoCarregada, setFotoCarregada] = useState(false);
   // A cor da foto por trás do cabeçalho (como no iPhone). Só a do catálogo: a

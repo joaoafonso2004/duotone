@@ -44,6 +44,8 @@ export interface FreeSearchResult {
   visualizacoes?: string | null;
   /** "12 years ago": há quanto tempo o vídeo saiu, relativo, como o YouTube o escreve. */
   publicado?: string | null;
+  /** O círculo do canal que pôs o vídeo (22/12, `api/avatarDoCanal.ts`). */
+  fotoDoCanal?: string | null;
 }
 
 /** O texto de um campo do InnerTube, venha em `simpleText` ou em `runs`. */
@@ -205,6 +207,7 @@ async function pedirPagina(
       channel,
       visualizacoes: textoDe(v?.viewCountText),
       publicado: textoDe(v?.publishedTimeText),
+      fotoDoCanal: v?.channelThumbnailSupportedRenderers?.channelThumbnailWithLinkRenderer?.thumbnail?.thumbnails?.[0]?.url ?? null,
       track: {
         source: 'youtube',
         sourceId,

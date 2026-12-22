@@ -79,7 +79,6 @@ const mocks = {
   '../hooks/useCorDoAmbiente': { useCorDoAmbiente: () => null },
   // A foto do canal oficial (19/12): aqui o catálogo tem a dele, e não se pede.
   '../hooks/useAvatarDoCanal': { useAvatarDoCanal: () => null },
-  '../lib/avatarDoCanal': { eFotoDeCanal: (url) => /googleusercontent|ggpht/.test(url ?? '') },
   '../components/EmptyState': { EmptyState: 'Empty' },
   '../components/Skeleton': { SkeletonDeFaixas: 'Skeleton', SkeletonDePrateleira: 'ShelfSkeleton' },
   '../state/gruposDaBiblioteca': { gruposDaBiblioteca: tracks => [{chave:'isak',faixas:tracks}] },
@@ -147,7 +146,7 @@ vm.runInNewContext(code, { setTimeout, clearTimeout, requestAnimationFrame: fn =
 } });
 const Screen = moduleUnderTest.exports.LibraryGroupScreen;
 let tree;
-// A imagem do topo a cada desenho (23/10): abre com a que se tocou e muda no máximo uma vez.
+// A imagem do topo a cada desenho (23/10): a capa do cartão que se tocou não entra (22/12), e a foto entra uma vez.
 const herois = [];
 function render() { cursor = 0; tree = Screen({ route: { params: { type: 'artist', name: 'Isak', capa: 'capa-tocada.jpg' } }, navigation: { goBack() {}, push: (...args) => pushes.push(args) } });
   const heroi = find(n => n.type === 'ArtistHero'); if (heroi) herois.push(heroi.props.foto);
@@ -231,9 +230,9 @@ async function main() {
   assert.equal(sobre.props.numeros.map(x => `${x.valor} ${x.rotulo}`).join(' | '), '2 in your library | 7 songs | 1 album');
   find(n => n.type === 'Silk' && n.props.label === 'Isak Mix').props.onPress(); await flush();
   const mix = calls.find(c => c[0] === 'mix'); assert.equal(mix[1], 'Isak'); assert.equal(mix[2].mix.playlistId, 'radio');
-  // A imagem do topo: a capa que se tocou, e depois a do catálogo, uma vez e sem passar pela do canal.
+  // A imagem do topo: nunca a capa do cartão que se tocou (22/12), e a do catálogo uma vez.
   const trocas = herois.filter((f, i) => i === 0 || f !== herois[i - 1]);
-  assert.deepEqual(trocas, ['capa-tocada.jpg', 'catalogo.jpg'], 'a imagem do topo muda uma vez: ' + trocas.join(' -> '));
+  assert.deepEqual(trocas, [null, 'catalogo.jpg'], 'a imagem do topo muda uma vez: ' + trocas.join(' -> '));
   console.log('Página do artista: as tuas primeiro e marcadas na grelha, a folha com todas, o cabeçalho sem "0 songs", a fila da página toda, shuffle, discografia, parecidos, About, Mix e a imagem que muda uma vez passaram.');
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });
