@@ -21,7 +21,7 @@ import { useImportacaoPreparada } from '../../hooks/useImportacaoPreparada';
 import { useImportacoes } from '../../state/importacoes';
 import { avisarInfo } from '../../lib/avisoDeRemocao';
 import type { NavegarFn } from '../rotas';
-import { BotaoVoltar, Button, Chips, ContentScroll, Page } from '../ui.web';
+import { Button, Chips, ContentScroll, Page } from '../ui.web';
 import { ContaDoSpotifyPc } from '../ContaDoSpotifyPc.web';
 import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from '../tokens.web';
 
@@ -117,7 +117,7 @@ export function ImportPage({ back, navigate }: { back: () => void; notify: (s: s
   }
 
   return (
-    <Page title="Import music" subtitle="Bring your music from Spotify, YouTube, Deezer or Apple Music." action={<BotaoVoltar onPress={back} />}>
+    <Page title="Import music" subtitle="Bring your music from Spotify, YouTube, Deezer or Apple Music." voltar={back}>
       <ContentScroll scrollKey="import">
         <View style={{ maxWidth: 720, paddingBottom: ESP.xxxl }}>
           <ContaDoSpotifyPc aoComecar={back} />

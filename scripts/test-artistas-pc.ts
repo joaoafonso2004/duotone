@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  artistaEmDestaque, horasDoArtista, jogadasEmCurto, OPCOES_DOS_ARTISTAS, ordenarGrelhaDeArtistas, posicoesDaBiblioteca, resumoDosArtistas,
+  OPCOES_DOS_ARTISTAS, ordenarGrelhaDeArtistas, posicoesDaBiblioteca, resumoDosArtistas,
 } from '../src/lib/grelhaDeArtistas.ts';
 
 let falhas = 0;
@@ -58,27 +58,7 @@ caso('"Recently added" com uma faixa que a biblioteca não conhece vai para o fi
   assert.equal(ordenarGrelhaDeArtistas(com, 'recent', posicoesDaBiblioteca(biblioteca)).at(-1)!.nome, 'Aaa');
 });
 
-console.log('\nas contas do cartão em destaque');
-caso('o destaque é o primeiro por escuta que tem reproduções e músicas', () => {
-  const d = artistaEmDestaque(lista, new Map([['eden', 12], ['drake', 90]]));
-  assert.equal(d!.grupo.nome, 'Éden');
-  assert.equal(d!.jogadas, 12);
-});
-caso('sem nenhuma reprodução não há destaque (nada de "o mais ouvido" sem ouvir)', () => {
-  assert.equal(artistaEmDestaque(lista, new Map()), null);
-  assert.equal(artistaEmDestaque([], new Map([['a', 5]])), null);
-});
-caso('as horas: minutos, uma casa e inteiras', () => {
-  assert.equal(horasDoArtista([F('a', 600), F('b', 1200)]), '30 min');
-  assert.equal(horasDoArtista([F('a', 9000)]), '2.5 h');
-  assert.equal(horasDoArtista([F('a', 3600 * 18)]), '18 h');
-  assert.equal(horasDoArtista([F('a', null)]), '1 min', 'sem duração, o mínimo é 1 min e não 0');
-});
-caso('as reproduções: o número, e "6.1k" a partir de mil', () => {
-  assert.equal(jogadasEmCurto(247), '247');
-  assert.equal(jogadasEmCurto(6100), '6.1k');
-  assert.equal(jogadasEmCurto(18400), '18k');
-});
+console.log('\na linha do título');
 caso('a linha por baixo do título diz como está ordenado', () => {
   assert.equal(resumoDosArtistas(332, 'plays'), '332 artists · by how much you listen');
   assert.equal(resumoDosArtistas(332, 'az'), '332 artists · A to Z');
@@ -96,16 +76,16 @@ caso('a ordem por escuta é a que já havia (favoritos primeiro), e as outras pa
   assert.match(grelha, /const porEscuta = useMemo\(\s*(?:\/\/[^\n]*\n\s*)?\(\) => ordenarArtistas\(cartoesDosArtistas\(gruposDaBiblioteca\(data\.tracks, versaoDoCatalogo\), favoritos\), ranking, favoritos\)/);
   assert.match(grelha, /ordenarGrelhaDeArtistas\(porEscuta, ordemDaGrelha, posicoes\)/);
 });
-caso('as reproduções vêm do MESMO pedido do ranking: nenhum pedido novo', () => {
+caso('o ranking é um pedido só', () => {
   assert.equal((grelha.match(/getTopArtists\(/g) ?? []).length, 1);
-  assert.match(grelha, /const plays = new Map\(tops\.map\(\(a\) => \[chaveDeArtista\(a\.name\), a\.plays\] as \[string, number\]\)\);/);
-  assert.match(grelha, /rankingGuardado = \{ conta, mapa, jogadas: plays, em: Date\.now\(\) \};/);
+  assert.match(grelha, /rankingGuardado = \{ conta, mapa, em: Date\.now\(\) \};/);
 });
-caso('o cartão em destaque só com a ordem por escuta, sem pesquisa e em todos os artistas, e antes da grelha', () => {
-  assert.match(grelha, /\{!query && vista === 'todos' && ordemDaGrelha === 'plays' && destaque \? <ArtistaEmRepeticao /);
-  assert.ok(grelha.indexOf('<ArtistaEmRepeticao') < grelha.indexOf('<View style={styles.playlistGrid}>'));
+caso('sem o cartão "Most played" (22/12: repetia o primeiro da grelha) e com um botão para os favoritos', () => {
+  assert.doesNotMatch(PAGINAS + RETRATOS, /ArtistaEmRepeticao|artistaEmDestaque\(porEscuta/);
+  assert.match(grelha, /marcado=\{vista === 'favoritos'\}/);
+  assert.match(grelha, /onPress=\{\(\) => mudarVista\(vista === 'favoritos' \? 'todos' : 'favoritos'\)\}>Favourites<\/Button>/);
 });
-caso('o Play do destaque toca as músicas dele da biblioteca, com a origem "artista"', () => {
+caso('o Play de um cartão toca as músicas dele da biblioteca, com a origem "artista"', () => {
   assert.match(grelha, /void leitor\.tocarLista\(\[\.\.\.faixas\], leitor\.shuffle, leitor\.shuffleInteligente, \{ tipo: 'artista', nome \}\);/);
 });
 caso('cada cartão é um retrato que viaja para a página, e o coração e o ponto de novidade ficam lá dentro', () => {
@@ -135,11 +115,6 @@ caso('o vinil sai para o lado e roda só com transform (um por cartão), e o ret
   assert.match(RETRATOS, /retrato: \{[^}]*zIndex: 2/);
   assert.match(RETRATOS, /vinil: \{[^}]*zIndex: 1/);
 });
-caso('o destaque leva o brilho, a cor da foto por trás e três capas em leque', () => {
-  assert.match(RETRATOS, /<View \{\.\.\.marcar\('cartao', 'brilho'\)\} style=\{\[estilos\.destaque, fundo as any\]\}>/);
-  assert.match(RETRATOS, /color-mix\(in oklab, \$\{cor\} 38%, transparent\)/);
-  assert.match(RETRATOS, /faixas\.slice\(0, 3\)/);
-});
 caso('nada de className nem de backdrop-filter', () => {
   assert.ok(!/className\s*[=:]/.test(RETRATOS.replace(/\/\*[\s\S]*?\*\//g, '')));
   assert.ok(!/backdrop-?[fF]ilter/.test(RETRATOS));
@@ -150,9 +125,6 @@ caso('a foto da página é onde o retrato chega: leva o mesmo nome, e o CSS faz 
   assert.match(PAGINAS, /import \{ guardarRetrato, NOME_DO_RETRATO, retratoDe, viajar \} from '\.\.\/viagem\.web';/);
   assert.match(PAGINAS, /pointerEvents: 'none', viewTransitionName: NOME_DO_RETRATO,/);
   assert.match(CASCA, /::view-transition-old\(portrait\), ::view-transition-new\(portrait\)\{ height: 100%; object-fit: cover; \}/);
-});
-caso('o destaque também viaja, com o retrato dele', () => {
-  assert.match(grelha, /aoAbrir=\{\(\) => viajar\(retratoDe\(RETRATO\.artistaEmDestaque\(destaque\.grupo\.chave\)\), \(\) => navigate\(\{ name: 'artist', value: destaque\.grupo\.nome \}\)\)\}/);
 });
 
 console.log('\na foto do artista pinta a Seda (21/12; de 30/10 a 21/12 era a capa desfocada na janela)');

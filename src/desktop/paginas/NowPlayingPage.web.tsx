@@ -19,7 +19,7 @@ import { PainelEqualizador } from '../PainelEqualizador.web';
 import { GlitchArtwork } from '../glitch/GlitchArtwork.web';
 import { styles } from '../estilos.web';
 import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from '../tokens.web';
-import { ArtistasLigados, BotaoVoltar, Artwork, Dialog, Empty, formatTime, IconButton, marcar, Page, ui } from '../ui.web';
+import { ArtistasLigados, Artwork, Dialog, Empty, formatTime, marcar, Page, ui } from '../ui.web';
 import { FundoDaCapa } from '../FundoDaCapa.web';
 import { preCarregarCapaGrande, useCapaGrande } from '../useCapaGrande.web';
 import { useCapaQueSai } from '../Ocultacao.web';
@@ -262,7 +262,7 @@ export function NowPlayingPage({
   const seguinte = upNext[0]?.track;
   useEffect(() => { preCarregarCapaGrande(seguinte ? comCatalogo(seguinte) : null); }, [seguinte?.sourceId]);
   if (!track) {
-    return <Page title="Now Playing" action={<BotaoVoltar onPress={back} />}><Empty icon="play-circle-outline" title={FRASES_DOS_ESTADOS.nadaATocar.titulo} body={FRASES_DOS_ESTADOS.nadaATocar.corpo} /></Page>;
+    return <Page title="Now Playing" voltar={back}><Empty icon="play-circle-outline" title={FRASES_DOS_ESTADOS.nadaATocar.titulo} body={FRASES_DOS_ESTADOS.nadaATocar.corpo} /></Page>;
   }
   const { duasColunas, lado: ladoCapa } = disposicaoDoLeitor(area.largura || 1192, area.altura || 788);
   // O artista sai do `displayArtist` e não do campo `artist`, que no YouTube é

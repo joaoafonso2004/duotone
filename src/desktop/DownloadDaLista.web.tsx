@@ -8,7 +8,7 @@ import { contarDaLista, downloadDaLista, TEXTO_DO_LOTE_PARADO, textoDoDescarrega
 import { useConnectivity } from '../state/connectivity';
 import type { Track } from '../types';
 import { styles } from './estilos.web';
-import { Button, Dialog, IconButton } from './ui.web';
+import { BotaoDeSeda, Button, Dialog } from './ui.web';
 
 /**
  * O download de uma playlist inteira no PC (25/11, "ouvir sem rede"): um botão
@@ -48,7 +48,7 @@ export function BotaoDoDownloadDaLista({ chave, nome, faixas }: { chave: string;
     else descarregarLista(chave, faixas);
   };
   return <>
-    <IconButton name={icone} label={rotulo} active={estado === 'completo' || estado === 'a-descarregar'} onPress={carregar} />
+    <BotaoDeSeda name={icone} label={rotulo} marcado={estado === 'completo' || estado === 'a-descarregar'} onPress={carregar} />
     <Dialog open={tirar} title="Remove download?" onClose={() => setTirar(false)}>
       <Text style={styles.dialogBody}>{`The songs stay in "${nome}", but they won't play without internet. A song downloaded from another playlist also leaves this PC.`}</Text>
       <View style={styles.dialogActions}>

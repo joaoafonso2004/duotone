@@ -28,11 +28,10 @@ console.log('\npara onde volta cada retrato');
 caso('a página de uma playlist volta ao cartão dela nas Playlists, e mais nenhum', () => {
   assert.deepEqual(retratosDaVolta({ name: 'playlist', id: 'p1' }, { name: 'playlists' }), ['playlist:p1']);
 });
-caso('a página de um artista volta ao cartão dele nos Artists, e a seguir ao do destaque', () => {
+caso('a página de um artista volta ao cartão dele nos Artists', () => {
   const chaves = retratosDaVolta({ name: 'artist', value: 'Juice WRLD' }, { name: 'artists' })!;
-  assert.equal(chaves.length, 2);
+  assert.equal(chaves.length, 1);
   assert.match(chaves[0], /^artista:[^:]+$/);
-  assert.equal(chaves[1], `${chaves[0]}:destaque`);
 });
 caso('o mesmo artista escrito de outra maneira volta ao mesmo cartão (a chave canónica)', () => {
   assert.deepEqual(retratosDaVolta({ name: 'artist', value: 'JUICE WRLD' }, { name: 'artists' }),
@@ -48,7 +47,6 @@ caso('qualquer outro caminho volta como sempre, sem viagem', () => {
 caso('quem parte e quem chega escrevem a chave da mesma maneira', () => {
   assert.equal(RETRATO.playlist('x'), 'playlist:x');
   assert.equal(RETRATO.artista('k'), 'artista:k');
-  assert.equal(RETRATO.artistaEmDestaque('k'), 'artista:k:destaque');
 });
 
 console.log('\na ponte');
@@ -93,7 +91,6 @@ caso('as duas grelhas registam o cartão pela mesma ponte (já não cada uma o s
   assert.ok(!/mosaicos\s*=\s*useRef|retratos\s*=\s*useRef/.test(PLAYLISTS + BIBLIOTECA), 'sobrou um mapa por página');
   assert.match(PLAYLISTS, /ref=\{guardarRetrato\(RETRATO\.playlist\(item\.id\)\) as any\}/);
   assert.match(BIBLIOTECA, /aoMontar=\{guardarRetrato\(RETRATO\.artista\(chave\)\)\}/);
-  assert.match(BIBLIOTECA, /aoMontar=\{guardarRetrato\(RETRATO\.artistaEmDestaque\(destaque\.grupo\.chave\)\)\}/);
 });
 caso('nenhum pedido novo, nenhum temporizador a correr: só fotogramas durante a volta', () => {
   assert.ok(!/fetch\(|supabase|setInterval/.test(VIAGEM));
@@ -138,7 +135,7 @@ caso('a primeira abertura de uma playlist também voa: o mosaico está na págin
   // A carregar, o mosaico da grelha (é dele que a capa parte), e nada mexe quando as músicas chegam.
   assert.match(PLAYLISTS, /: loading && !tracks\.length \? daLista\?\.artworks \?\? \[\]/);
   assert.match(pagina, /\{loading \? \(daLista \? linhaDeMeta\(daLista\.trackCount, null\) : ' '\) : linhaDeMeta\(tracks\.length, duracaoTotal\)\}/);
-  assert.match(pagina, /\{loading \? <View pointerEvents="none" aria-hidden style=\{\[styles\.detailHeroActions, \{ opacity: 0 \}\]\}>/, 'o lugar dos botões guardado');
+  assert.match(pagina, /\{loading \? <View pointerEvents="none" aria-hidden style=\{\[styles\.detailHeroActions, \{ opacity: 0, height: LADO_DO_PLAY \}\]\} \/>/, 'o lugar dos botões guardado');
   // A viagem fecha quando a rota entra, e não quando a página acaba de carregar.
   assert.match(NAVEGADOR, /useEffect\(\(\) => \{ viagemChegou\(\); \}, \[route\]\);/);
 });

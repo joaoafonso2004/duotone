@@ -42,8 +42,8 @@ import { useAuth } from '../../state/auth';
 import { usePlayer } from '../../state/player';
 import { useTheme } from '../../state/theme';
 import { styles } from '../estilos.web';
-import { COR, ESP } from '../tokens.web';
-import { Button, ContentScroll, Dialog, Field, Interruptor, marcar } from '../ui.web';
+import { COR, ESP, FONT } from '../tokens.web';
+import { Button, Chips, ContentScroll, Dialog, Field, Interruptor, marcar } from '../ui.web';
 import { RealceDaLinha } from '../../components/RealceDaLinha';
 import { NOMES_DAS_SECCOES_DO_PC, procurarDefinicoes, type DefinicaoProcuravel } from '../../lib/procuraDasDefinicoes';
 import { RecuperarPassword } from '../RecuperarPassword.web';
@@ -800,11 +800,11 @@ export function SettingAction({ label, description, onPress, danger = false, dis
  * O que a opção está a fazer agora (lib/efeitoDasDefinicoes.ts), por baixo da
  * descrição: a descrição diz a regra, isto diz o momento.
  */
-export function Efeito({ texto }: { texto?: string | null }) { if (!texto) return null; return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 5 }}><View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: COR.texto, opacity: 0.6 }} /><Text style={{ color: COR.texto, fontSize: 12, lineHeight: 17, flex: 1 }}>{texto}</Text></View>; }
+export function Efeito({ texto }: { texto?: string | null }) { if (!texto) return null; return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 5 }}><View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: COR.texto, opacity: 0.6 }} /><Text style={{ fontFamily: FONT.body, color: COR.texto, fontSize: 12, lineHeight: 17, flex: 1 }}>{texto}</Text></View>; }
 
 export function ToggleLine({ label, description, value, onChange, efeito }: { label: string; description: string; value: boolean; onChange: (v: boolean) => void; efeito?: string | null }) { const acesa = useContext(RealceDaLinha) === label; return <View style={[styles.settingLine, acesa && styles.settingAcesa]}><View style={{ flex: 1 }}><Text style={styles.settingLabel}>{label}</Text><Text style={styles.settingDescription}>{description}</Text><Efeito texto={efeito} /></View><Interruptor accessibilityLabel={label} value={value} onValueChange={onChange} /></View>; }
 
-export function ChoiceLine({ label, description, value, choices, onChange, efeito }: { label: string; description?: string; value: string; choices: [string, string][]; onChange: (v: string) => void; efeito?: string | null }) { const acesa = useContext(RealceDaLinha) === label; return <View style={[styles.settingLine, { alignItems: 'flex-start' }, acesa && styles.settingAcesa]}><View style={{ flex: 1, marginTop: 8, paddingRight: ESP.md }}><Text style={styles.settingLabel}>{label}</Text>{description ? <Text style={styles.settingDescription}>{description}</Text> : null}<Efeito texto={efeito} /></View><View style={styles.smallSegment}>{choices.map(([id, text]) => <Pressable key={id} onPress={() => onChange(id)} style={[styles.smallSegmentItem, value === id && styles.smallSegmentActive]}><Text style={[styles.smallSegmentText, value === id && { color: COR.texto }]}>{text}</Text></Pressable>)}</View></View>; }
+export function ChoiceLine({ label, description, value, choices, onChange, efeito }: { label: string; description?: string; value: string; choices: [string, string][]; onChange: (v: string) => void; efeito?: string | null }) { const acesa = useContext(RealceDaLinha) === label; return <View style={[styles.settingLine, { alignItems: 'flex-start' }, acesa && styles.settingAcesa]}><View style={{ flex: 1, marginTop: 8, paddingRight: ESP.md }}><Text style={styles.settingLabel}>{label}</Text>{description ? <Text style={styles.settingDescription}>{description}</Text> : null}<Efeito texto={efeito} /></View><Chips rotulo={label} valor={value} opcoes={choices.map(([id, rotulo]) => ({ id, rotulo }))} aoMudar={onChange} /></View>; }
 
 /**
  * A conta do Spotify nas Definições (11/11, pedido do João). O login e a

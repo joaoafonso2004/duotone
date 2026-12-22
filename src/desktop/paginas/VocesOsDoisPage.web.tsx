@@ -8,7 +8,7 @@ import { useTheme } from '../../state/theme';
 import type { Track } from '../../types';
 import type { CommonPageProps } from '../rotas';
 import { styles } from '../estilos.web';
-import { BotaoVoltar, Button, ContentScroll, Empty, Page } from '../ui.web';
+import { Button, ContentScroll, Empty, Page } from '../ui.web';
 import { Carregando } from '../Carregando.web';
 import { COR } from '../tokens.web';
 
@@ -51,7 +51,7 @@ export function VocesOsDoisPage({ userId, nome, back, play }: {
   const primeiro = nome?.split(' ')[0] || nome || 'them';
   const d = dados;
 
-  return <Page title="You two" subtitle={nome ? `You and ${nome}` : undefined} action={<BotaoVoltar onPress={back} />}>
+  return <Page title="You two" subtitle={nome ? `You and ${nome}` : undefined} voltar={back}>
     <ContentScroll>
       {aCarregar ? <Carregando forma="blocos" />
         : !valeAPena(d) || !d ? <Empty icon="sparkles-outline" title="Not enough yet" body={`Once you and ${primeiro} have both listened for a while, this page fills up with what you share — and what you don't.`} />

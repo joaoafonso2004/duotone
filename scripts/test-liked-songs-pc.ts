@@ -60,7 +60,7 @@ caso('Recent / Title / Artist, no mesmo estado do cabeçalho da tabela', () => {
 caso('os chips são um grupo de opções, com o estado de escolhido da app', () => {
   assert.match(UI, /accessibilityRole=\{'radiogroup' as any\} accessibilityLabel=\{rotulo\}/);
   assert.match(UI, /accessibilityRole=\{'radio' as any\} accessibilityState=\{\{ checked: aceso \}\}/);
-  assert.match(UI, /aceso \? ESTADO\.escolhido : hovered && \{ backgroundColor: ESTADO\.hover \}/);
+  assert.match(UI, /ui\.chip, aceso && ESTADO\.linhaEscolhida/);
 });
 
 console.log('\no cabeçalho da tabela (sem faixa escura, 30/10)');

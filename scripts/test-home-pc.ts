@@ -370,7 +370,7 @@ caso('a Home usa o scroll guardado antes de pintar, mesmo enquanto o rolo ainda 
   assert.doesNotMatch(rolar, /setState\(\{ veu: 0 \}\)/, 'sair não clareia o último fotograma');
 });
 caso('o degradê e a Seda partilham o véu e a tela preparada volta logo no primeiro fotograma', () => {
-  assert.match(SALA, /useLayoutEffect\([\s\S]*aplicar\(useSalaDoPalco\.getState\(\)\.veu\)/);
+  assert.match(SALA, /useLayoutEffect\([\s\S]*Math\.max\(\(veu \?\? rolado\) \* 0\.66, vazios \? 0\.86 : 0\)[\s\S]*\n    aplicar\(\);\n    return useSalaDoPalco\.subscribe/);
   assert.match(SALA, /<div ref=\{destino\}[^>]*\/>\s*<div ref=\{escurecimento\}/);
   assert.doesNotMatch(SALA, /uVeu/);
   assert.match(SALA, /if \(tela\) \{ ligar\(\); return; \}[\s\S]*requestIdleCallback\(arrancar/);

@@ -27,8 +27,16 @@ export const useSalaDoPalco = create<{
   parada: boolean;
   /** A capa que pinta a Seda neste momento (ou a foto do artista), para os botões a seguirem. */
   capaDaSala: string | null;
+  /** Quantos vazios enchem uma página agora: com um, a Seda recua para a frase se ler (22/12). */
+  vazios: number;
   donoDaCapa: object | null;
-}>(() => ({ foco: null, veu: 0, parada: false, capaDaSala: null, donoDaCapa: null }));
+}>(() => ({ foco: null, veu: 0, parada: false, capaDaSala: null, vazios: 0, donoDaCapa: null }));
+
+/** Um vazio (ou uma falha) tomou o lugar do conteúdo de uma página; devolve o que o desfaz. */
+export function recuarASala(): () => void {
+  useSalaDoPalco.setState((s) => ({ vazios: s.vazios + 1 }));
+  return () => useSalaDoPalco.setState((s) => ({ vazios: Math.max(0, s.vazios - 1) }));
+}
 
 export function definirSalaParada(parada: boolean): void {
   if (useSalaDoPalco.getState().parada !== parada) useSalaDoPalco.setState({ parada });

@@ -464,8 +464,11 @@ console.log('\no lote pequeno da lista "Refinar o PC" (24/11)');
 caso('um interruptor só, o de metal: nenhum Switch do RN sem cores nos ficheiros do PC', () => {
   const ui = emLf('src/desktop/ui.web.tsx');
   assert.match(ui, /export function Interruptor\(/);
-  assert.match(ui, /trackColor=\{\{ false: COR\.elevado, true: COR\.metalClaro \}\} thumbColor=\{COR\.fundo\}/);
-  const comSwitch = FICHEIROS.filter((f) => f !== 'src/desktop/ui.web.tsx' && /<Switch\b/.test(emLf(f)));
+  // Desenhado aqui (22/12): o Switch do RNW pintava a bola de verde-azulado e não deixava mudá-la.
+  assert.doesNotMatch(ui, /<Switch\b/);
+  assert.match(ui, /accessibilityRole="switch" accessibilityState=\{\{ checked: value, disabled \}\}/);
+  assert.match(ui, /interruptorLigado: \{ backgroundColor: COR\.metalClaro \}/);
+  const comSwitch = FICHEIROS.filter((f) => /<Switch\b/.test(emLf(f)));
   assert.deepEqual(comSwitch, [], 'os do Jam vinham no verde-azulado do react-native-web');
   assert.equal((emLf('src/desktop/JanelaDoJam.web.tsx').match(/<Interruptor /g) ?? []).length, 4);
 });

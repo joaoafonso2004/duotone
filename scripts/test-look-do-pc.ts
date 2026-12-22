@@ -202,9 +202,6 @@ caso('o que entra direto num Page do PC leva a margem da página', () => {
   assert.ok(paginas > 10, `leu as páginas do PC (${paginas})`);
   assert.deepEqual(semMargem, []);
 });
-caso('as abas em texto levam a margem da página', () => {
-  assert.ok(/abasEmTexto: \{[^}]*marginHorizontal: ESP\.xxxl/.test(UI), 'ui.abasEmTexto sem marginHorizontal: ESP.xxxl');
-});
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }
 console.log('\ntudo certo');

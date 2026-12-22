@@ -12,7 +12,7 @@
 
 export type IdDaAcaoDaPlaylist =
   | 'tocar' | 'baralhar' | 'fila'
-  | 'partilhar' | 'fixar'
+  | 'partilhar' | 'fixar' | 'atualizar'
   | 'editar' | 'capa' | 'tirar-capa' | 'juntar' | 'apagar' | 'pasta'
   | 'colaboradores' | 'sair'
   | 'descarregar' | 'cancelar-download' | 'tirar-downloads';
@@ -92,6 +92,8 @@ export function menuDaPlaylist(s: SituacaoDaPlaylist): AcaoDaPlaylist[] {
   acoes.push({ id: 'partilhar', rotulo: 'Send to friends', icone: 'paper-plane-outline', inicioDeGrupo: acoes.length > 0 });
   // Os atalhos da lateral só existem no PC.
   if (s.plataforma === 'pc') acoes.push({ id: 'fixar', rotulo: s.fixada ? 'Unpin from sidebar' : 'Pin to sidebar', icone: 'pin-outline' });
+  // Reler a playlist (22/12): era um ícone solto no canto da lista.
+  if (s.plataforma === 'pc' && s.onde === 'pagina' && (s.minha || s.colaboro)) acoes.push({ id: 'atualizar', rotulo: 'Refresh playlist', icone: 'refresh' });
   const colaboro = !s.minha && !!s.colaboro;
   if (s.minha || colaboro) {
     const grupo: AcaoDaPlaylist[] = [];

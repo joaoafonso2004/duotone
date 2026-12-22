@@ -32,6 +32,11 @@ caso('a de outra pessoa só se partilha', () => {
   assert.deepEqual(ids({ ...base, minha: false, onde: 'pagina' }), ['partilhar']);
   assert.deepEqual(ids({ ...base, minha: false, onde: 'pagina', plataforma: 'pc' }), ['partilhar', 'fixar']);
 });
+caso('reler só no PC, dentro da playlist, a quem a edita (22/12: era um ícone solto na lista)', () => {
+  const de = (x: object) => ids({ ...base, onde: 'pagina', plataforma: 'pc', ...x }).includes('atualizar');
+  assert.ok(de({}) && de({ minha: false, colaboro: true }));
+  assert.ok(!de({ onde: 'cartao' }) && !de({ minha: false }) && !de({ plataforma: 'ios' }));
+});
 caso('fixar só no PC, e diz o estado', () => {
   assert.ok(!ids(base).includes('fixar'));
   const pc = menuDaPlaylist({ ...base, plataforma: 'pc', fixada: true });

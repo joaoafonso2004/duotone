@@ -29,7 +29,8 @@ import { MenuDeContexto, pontoDoEvento, type PontoNoEcra } from '../MenuDeContex
 import { orbitar } from '../Orbita.web';
 import type { CommonPageProps, Route } from '../rotas';
 import { COR, ESP, RAIO, TIPO } from '../tokens.web';
-import { BotaoVoltar, Button, ContentScroll, Empty, Field, IconButton, marcar, Page } from '../ui.web';
+import { BotaoDeSeda, BotaoVoltar, Button, Chips, ContentScroll, Empty, Field, IconButton, marcar, Page, TentarDeNovo } from '../ui.web';
+import { PilulaDeMetal } from '../../components/PlayDeMetal.web';
 import { PlaylistArtwork } from './comum.web';
 import { LavagemDaPlaylist } from './PlaylistPages.web';
 
@@ -72,7 +73,7 @@ export function PodcastPage({ podcast: rota, back, more, notify }: {
     <Button secondary marcado={seguido} icon={seguido ? 'checkmark' : 'add'} onPress={() => seguirOPodcast({ ...podcast, titulo: nome })}>
       {seguido ? 'Following' : 'Follow'}
     </Button>
-    {ligacao ? <IconButton name="share-outline" label="Copy link" onPress={copiar} /> : null}
+    {ligacao ? <BotaoDeSeda name="link-outline" label="Copy link" onPress={copiar} /> : null}
   </View>;
   return <View style={styles.paginaDaPlaylist}>
     <LavagemDaPlaylist capa={podcast.capa} />
@@ -90,21 +91,13 @@ export function PodcastPage({ podcast: rota, back, more, notify }: {
         {estreita ? null : accoes}
       </View>
       {aCarregar ? <Carregando forma="linhas" quantas={8} aoTentar={tentar} />
-        : falhou ? <Empty icon="alert-circle-outline" title="Podcast unavailable" body={falhou}
-          action={<Button onPress={tentar}>Try again</Button>} />
+        : falhou ? <Empty icon="alert-circle-outline" title="Couldn't load this podcast" body={falhou}
+          action={<TentarDeNovo onPress={tentar} />} />
         : !episodios?.length ? <Empty icon="mic-outline" title="No episodes yet" body="This podcast hasn't published anything you can play." />
         : <>
           <UltimoEpisodio episodio={episodios[0]} podcast={cabeca} novo={eNovo(episodios[0])} estreita={estreita} more={more} notify={notify} />
           <View style={e.ferramentas}>
-            <View accessibilityRole={'radiogroup' as any} accessibilityLabel="Filter episodes" style={styles.chips}>
-              {FILTROS_DOS_EPISODIOS.map((f) => {
-                const aceso = f.id === filtro;
-                return <Pressable key={f.id} {...marcar('premir')} onPress={() => setFiltro(f.id)} accessibilityRole={'radio' as any} accessibilityState={{ checked: aceso }}
-                  style={({ hovered }: any) => [styles.chip, hovered && styles.chipHover, aceso && { backgroundColor: COR.texto }]}>
-                  <Text style={[styles.chipText, e.filtro, aceso && { color: COR.fundo }]}>{f.rotulo}</Text>
-                </Pressable>;
-              })}
-            </View>
+            <Chips rotulo="Filter episodes" valor={filtro} opcoes={FILTROS_DOS_EPISODIOS} aoMudar={setFiltro} />
             <View style={e.pesquisa}><Field icon="search" placeholder="Search episodes" accessibilityLabel="Search episodes" value={termo} onChangeText={setTermo} /></View>
           </View>
           <View style={e.lista}>
@@ -149,7 +142,7 @@ function UltimoEpisodio({ episodio: ep, podcast, novo, estreita, more, notify }:
       <Text numberOfLines={2} style={e.tituloDoUltimo}>{ep.titulo}</Text>
       {resumo ? <Text numberOfLines={2} style={e.resumoDoUltimo}>{resumo}</Text> : null}
       <View style={e.accoesDoUltimo}>
-        <Button icon={aTocar ? 'pause' : 'play'} onPress={() => tocarOuPausar(ep, podcast)}>{acao}</Button>
+        <PilulaDeMetal icone={aTocar ? 'pause' : 'play'} rotulo={acao} label={`${acao} ${ep.titulo}`} onPress={() => tocarOuPausar(ep, podcast)} />
         <Button secondary disabled={este} onPress={porNaFila}>Add to queue</Button>
         {estado.tipo === 'a-meio' ? <Text style={e.estado}>{estado.falta}</Text>
           : estado.tipo === 'ouvido' ? <Text style={e.estado}>✓ Played</Text> : null}
@@ -344,7 +337,7 @@ export function ResultadosDePodcasts({ termo, navigate }: { termo: string; navig
   const { resultados, falhou, tentar, aProcurar } = usePesquisaDePodcasts(termo, true);
   if (aProcurar) return <Carregando forma="linhas" quantas={6} />;
   if (falhou) return <Empty icon="cloud-offline-outline" title="Couldn't search podcasts" body={falhou}
-    action={<Button onPress={tentar}>Try again</Button>} />;
+    action={<TentarDeNovo onPress={tentar} />} />;
   if (!resultados) return null;
   if (!resultados.length) return <Empty icon="mic-outline" title="No podcasts found" body="Try the show's name or its host." />;
   return <View style={e.lista}>
@@ -420,7 +413,6 @@ const e = StyleSheet.create({
   estado: { ...TIPO.legenda, color: COR.textoMedio, marginLeft: ESP.xs, fontVariant: ['tabular-nums'] },
   // Os filtros e a pesquisa.
   ferramentas: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: ESP.md, marginBottom: ESP.sm },
-  filtro: { fontWeight: '600', color: COR.texto },
   pesquisa: { width: 250 },
   mes: { ...TIPO.legenda, color: COR.textoFraco, fontWeight: '600', paddingHorizontal: ESP.sm, paddingTop: ESP.md, paddingBottom: 6 },
   nenhum: { ...TIPO.corpo, color: COR.textoMedio, paddingHorizontal: ESP.sm, paddingVertical: ESP.xxl },

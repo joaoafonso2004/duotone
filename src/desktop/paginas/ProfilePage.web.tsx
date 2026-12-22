@@ -23,9 +23,7 @@ import type { Track } from '../../types';
 import type { CommonPageProps, OrigemDoMenu } from '../rotas';
 import { useDestinos } from '../../navigation/destinos';
 import { styles } from '../estilos.web';
-import { BotaoVoltar,
-  Button, ContentScroll, Empty, Page,
-} from '../ui.web';
+import { Button, Chips, ContentScroll, Empty, Page } from '../ui.web';
 import { Carregando } from '../Carregando.web';
 import { COR, ESTADO, RAIO } from '../tokens.web';
 
@@ -58,12 +56,9 @@ export function StatsPage({ back, play, userId }: { userId?:string; back: () => 
     play(track, [track], undefined, { tipo: 'prateleira', nome: userId && userId !== ownId ? 'Listening stats' : 'Your listening' });
   };
 
-  const periodPicker = <View style={styles.smallSegment}>{STATS_PERIODS.map(([value, label]) => (
-    <P key={value} onPress={() => setPeriod(value)} style={({ hovered }: any) => [styles.smallSegmentItem, period === value && styles.smallSegmentActive, hovered && period !== value && { backgroundColor: ESTADO.hover }]}>
-      <Text style={[styles.smallSegmentText, period === value && { color: COR.texto }]}>{label}</Text>
-    </P>))}</View>;
+  const periodPicker = <Chips rotulo="Period" valor={period} opcoes={STATS_PERIODS.map(([id, rotulo]) => ({ id, rotulo }))} aoMudar={setPeriod} />;
 
-  return <Page title={userId&&userId!==ownId?"Listening stats":"Your listening"} action={<View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>{periodPicker}{/* O mês passado, para o rever (1/11). Só nas tuas. */}{(!userId || userId === ownId) && (stats?.totalPlays ?? 0) > 0 ? <Button secondary icon="calendar-outline" onPress={abrirResumoDoMes}>{`Your ${nomeDoResumo()}`}</Button> : null}{podeIrPara('retrospetiva') ? <Button secondary icon="sparkles-outline" onPress={() => irPara({ tipo: 'retrospetiva', userId })}>Year in review</Button> : null}<BotaoVoltar onPress={back} /></View>}>
+  return <Page title={userId&&userId!==ownId?"Listening stats":"Your listening"} action={<View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>{periodPicker}{/* O mês passado, para o rever (1/11). Só nas tuas. */}{(!userId || userId === ownId) && (stats?.totalPlays ?? 0) > 0 ? <Button secondary icon="calendar-outline" onPress={abrirResumoDoMes}>{`Your ${nomeDoResumo()}`}</Button> : null}{podeIrPara('retrospetiva') ? <Button secondary icon="sparkles-outline" onPress={() => irPara({ tipo: 'retrospetiva', userId })}>Year in review</Button> : null}</View>} voltar={back}>
     <ContentScroll>
       {loading ? <Carregando forma="blocos" />
         : result?.unavailable ? <Empty icon="cloud-offline-outline" title="Stats unavailable" body="Your listening history couldn't be loaded. Try again later." />

@@ -3,7 +3,7 @@ import { useSaida } from './useSaida.web';
 import {StateIcon} from '../components/StateIcon';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { ReactNode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SimboloCentrado } from '../components/SimboloCentrado';
 import { colors } from '../theme';
 import type { Track } from '../types';
@@ -33,6 +33,7 @@ import { criarPilhaDeCamadas, dentesDaTecla, focoAoTab, teclaNaLista } from '../
 import { useDestinos } from '../navigation/destinos';
 import { duracaoDoAviso, type TipoDeAviso } from '../lib/avisoDeRemocao';
 import { direcaoDoAviso, poseDoVazio } from '../lib/luz';
+import { recuarASala } from '../state/salaDoPalco';
 import { SimboloDoVazio } from '../components/SimboloDoVazio';
 import { varrerLuz } from './Luz.web';
 import { Revelar } from './Revelar.web';
@@ -150,8 +151,13 @@ export function IconButton({ name, label, onPress, onPressIn, onPressOut, desenh
 export function Interruptor({ value, onValueChange, disabled = false, accessibilityLabel }: {
   value: boolean; onValueChange: (v: boolean) => void; disabled?: boolean; accessibilityLabel?: string;
 }) {
-  return <Switch value={value} onValueChange={onValueChange} disabled={disabled} accessibilityLabel={accessibilityLabel}
-    trackColor={{ false: COR.elevado, true: COR.metalClaro }} thumbColor={COR.fundo} />;
+  // Desenhado aqui (22/12): o `Switch` do react-native-web pinta a bola de verde-azulado
+  // quando está ligado, e não deixa mudá-la.
+  return <Pressable accessibilityRole="switch" accessibilityState={{ checked: value, disabled }} accessibilityLabel={accessibilityLabel}
+    disabled={disabled} onPress={() => onValueChange(!value)} hitSlop={8}
+    style={[ui.interruptor, value && ui.interruptorLigado, disabled && ui.disabled]}>
+    <View style={[ui.interruptorBola, value && ui.interruptorBolaLigada]} />
+  </Pressable>;
 }
 
 /**
@@ -160,10 +166,20 @@ export function Interruptor({ value, onValueChange, disabled = false, accessibil
  */
 export const RotuloDoVoltar = createContext('Back');
 
-/** "← Search": o voltar de todas as páginas, com o nome do sítio para onde vai. */
+/**
+ * "‹ Search": o voltar de todas as páginas, com o nome do sítio para onde vai. Texto e
+ * seta, sem caixa (22/12, a maquete dos botões): voltar não é uma ação da página, e uma
+ * caixa ao lado do título disputava-lhe o lugar.
+ */
 export function BotaoVoltar({ onPress }: { onPress: () => void }) {
   const rotulo = useContext(RotuloDoVoltar);
-  return <Button secondary icon="arrow-back" onPress={onPress}>{rotulo}</Button>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${rotulo}`} onPress={onPress} hitSlop={6}
+    style={({ pressed }) => [ui.voltar, pressed && ui.pressed]}>
+    {({ hovered, focused }: any) => { const cor = hovered || focused ? COR.texto : COR.textoMedio; return <>
+      <Ionicons name="chevron-back" size={18} color={cor} />
+      <Text style={[ui.voltarTexto, { color: cor }]}>{rotulo}</Text>
+    </>; }}
+  </Pressable>;
 }
 
 export function Button({ children, onPress, icon, iconNode, secondary = false, danger = false, disabled = false, ocupado = false, brilho = false, marcado }: {
@@ -260,8 +276,10 @@ const ContextoDoRolo = React.createContext<((rolado: boolean) => void) | null>(n
  * tracks you saved with the heart button."). Saíram a 25/9: o título ganha a
  * hierarquia sozinho. `eyebrow` fica para quando disser alguma coisa.
  */
-export function Page({ title, subtitle, eyebrow, action, lavagem, fichas, children }: {
+export function Page({ title, subtitle, eyebrow, action, voltar, lavagem, fichas, children }: {
   title: string; subtitle?: ReactNode; eyebrow?: string; action?: ReactNode; children: ReactNode;
+  /** Voltar, por cima do título e à esquerda, como nas páginas de uma playlist e de um artista. */
+  voltar?: () => void;
   /** Fichas por baixo do título (8/12, as da Library): ficam com o cabeçalho encolhido. */
   fichas?: ReactNode;
   /**
@@ -277,13 +295,16 @@ export function Page({ title, subtitle, eyebrow, action, lavagem, fichas, childr
     {lavagem ? <View {...marcar('lavagem', 'fundo-da-pagina')} pointerEvents="none" aria-hidden style={[ui.lavagem, { backgroundImage: `linear-gradient(180deg, ${lavagem}, rgba(6,6,8,0))` } as any]} /> : null}
     {/* O cabeçalho entra por blocos, como as prateleiras (30/10). */}
     <View {...marcar('bloco')} style={[ui.pageHeader, rolado && ui.pageHeaderCurto]}>
-      <View style={{ flex: 1 }}>
+      {voltar ? <BotaoVoltar onPress={voltar} /> : null}
+      <View style={ui.linhaDoTitulo}><View style={{ flex: 1, minWidth: 0 }}>
         {eyebrow ? <Text style={ui.eyebrow}>{eyebrow}</Text> : null}
         <Text style={[ui.title, rolado && ui.tituloCurto]}>{title}</Text>
         {subtitle && <Text style={[ui.subtitle, rolado && ui.subtituloEscondido]}>{subtitle}</Text>}
-        {fichas ? <View style={{ marginTop: ESP.md }}>{fichas}</View> : null}
       </View>
-      {action}
+      {action}</View>
+      {/* Por baixo do título e das ações, de ponta a ponta (22/12): com os botões ao lado
+          delas, a linha das abas parava a meio da página. */}
+      {fichas ? <View style={{ marginTop: ESP.md }}>{fichas}</View> : null}
     </View>
     <ContextoDoRolo.Provider value={setRolado}>{children}</ContextoDoRolo.Provider>
   </View>;
@@ -358,7 +379,15 @@ export function ContentScroll({ children, scrollKey, aoChegarAoFim }: {
  * (`SimboloDoVazio`, 8/12; apagado sem rede, `poseDoVazio`), o título e a frase.
  */
 export function Empty({ icon, title, body, action }: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string; action?: ReactNode }) {
-  return <View style={ui.empty}><SimboloDoVazio pose={poseDoVazio(icon)} /><Text style={ui.emptyTitle}>{title}</Text><Text style={ui.emptyBody}>{body}</Text>{action}</View>;
+  const caixa = useRef<any>(null);
+  // Só o que enche a página faz a Seda recuar: um vazio num painel do lado não.
+  useEffect(() => ((caixa.current as HTMLElement | null)?.getBoundingClientRect().width ?? 0) > 560 ? recuarASala() : undefined, []);
+  return <View ref={caixa} style={ui.empty}><SimboloDoVazio pose={poseDoVazio(icon)} /><Text style={ui.emptyTitle}>{title}</Text><Text style={ui.emptyBody}>{body}</Text>{action}</View>;
+}
+
+/** O botão de uma falha no lugar do conteúdo: o mesmo em todas as páginas (22/12). */
+export function TentarDeNovo({ onPress }: { onPress: () => void }) {
+  return <Button secondary icon="refresh" onPress={onPress}>Try again</Button>;
 }
 
 /**
@@ -1052,9 +1081,10 @@ function alvoDaOrdem(lista: string, aoMover: (de: number, para: number) => void,
 }
 
 /**
- * Opções lado a lado, uma escolhida (30/10): a ordem de uma lista (Recent / Title /
- * Artist). O escolhido leva o estado da app (`ESTADO.escolhido`); o hover não se
- * confunde com ele. É um grupo de opções para o leitor de ecrã.
+ * Opções lado a lado, uma escolhida: a ordem de uma lista, os filtros, as escolhas das
+ * Definições. Em texto, com a linha de aço por baixo da escolhida (22/12): eram três
+ * pílulas diferentes, e o João não quer pílulas como seletores. É um grupo de opções
+ * para o leitor de ecrã.
  */
 export function Chips<T extends string>({ opcoes, valor, aoMudar, rotulo }: {
   opcoes: readonly { id: T; rotulo: string }[]; valor: T; aoMudar: (id: T) => void; rotulo: string;
@@ -1064,27 +1094,8 @@ export function Chips<T extends string>({ opcoes, valor, aoMudar, rotulo }: {
       const aceso = o.id === valor;
       return <Pressable key={o.id} {...marcar('premir')} accessibilityRole={'radio' as any} accessibilityState={{ checked: aceso }}
         onPress={() => aoMudar(o.id)}
-        style={({ hovered }: any) => [ui.chip, aceso ? ESTADO.escolhido : hovered && { backgroundColor: ESTADO.hover }]}>
-        <Text style={[ui.chipTexto, aceso && { color: COR.texto }]}>{o.rotulo}</Text>
-      </Pressable>;
-    })}
-  </View>;
-}
-
-/**
- * As vistas de uma página em texto (7/12, os Artists na variante 3B): a linha de aço
- * por baixo da escolhida (`ESTADO.linhaEscolhida`) e o fio a toda a largura, como as
- * abas do painel do leitor. O João não quer pílulas como seletores.
- */
-export function AbasEmTexto<T extends string>({ opcoes, valor, aoMudar, rotulo }: {
-  opcoes: readonly { id: T; rotulo: string }[]; valor: T; aoMudar: (id: T) => void; rotulo: string;
-}) {
-  return <View accessibilityRole={'tablist' as any} accessibilityLabel={rotulo} style={ui.abasEmTexto}>
-    {opcoes.map((o) => {
-      const aberta = o.id === valor;
-      return <Pressable key={o.id} accessibilityRole="tab" accessibilityState={{ selected: aberta }}
-        onPress={() => aoMudar(o.id)} style={[ui.abaEmTexto, aberta && ESTADO.linhaEscolhida]}>
-        {({ hovered, focused }: any) => <Text style={[ui.abaEmTextoTexto, (aberta || hovered || focused) && { color: COR.texto }]}>{o.rotulo}</Text>}
+        style={[ui.chip, aceso && ESTADO.linhaEscolhida]}>
+        {({ hovered, focused }: any) => <Text style={[ui.chipTexto, (aceso || hovered || focused) && { color: COR.texto }]}>{o.rotulo}</Text>}
       </Pressable>;
     })}
   </View>;
@@ -1717,12 +1728,21 @@ export const ui = StyleSheet.create({
   page: { flex: 1, minWidth: 0 },
   pageHeader: {
     minHeight: 108, paddingHorizontal: ESP.xxxl, paddingTop: ESP.xxl, paddingBottom: ESP.xl,
-    flexDirection: 'row', alignItems: 'flex-end', gap: ESP.xl,
+    justifyContent: 'flex-end',
     // O react-native-web deixa passar as propriedades de transição do CSS; a
     // curva é a mesma do resto do PC (ver a `casca.web.tsx`).
     transitionProperty: 'min-height, padding-top, padding-bottom',
     transitionDuration: '180ms', transitionTimingFunction: 'var(--dt-curva)',
   } as any,
+  linhaDoTitulo: { flexDirection: 'row', alignItems: 'flex-end', gap: ESP.xl },
+  // Um degrau para a esquerda: a seta tem folga na letra dos ícones, e assim alinha com o título.
+  voltar: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, marginLeft: -5, paddingRight: ESP.sm },
+  voltarTexto: { ...TIPO.corpo, fontWeight: '600' as any },
+  // Aceso é a cor clara do metal e a bola escura; apagado, a bola clara num trilho que se vê.
+  interruptor: { width: 42, height: 24, borderRadius: 12, padding: 3, backgroundColor: 'rgba(233,234,238,0.16)', transitionProperty: 'background-color', transitionDuration: '180ms' } as any,
+  interruptorLigado: { backgroundColor: COR.metalClaro },
+  interruptorBola: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#b9bcc6', transitionProperty: 'transform, background-color', transitionDuration: '180ms', transitionTimingFunction: 'var(--dt-curva)' } as any,
+  interruptorBolaLigada: { transform: [{ translateX: 18 }], backgroundColor: COR.fundo },
   pageHeaderCurto: { minHeight: 74, paddingTop: ESP.lg, paddingBottom: ESP.md },
   tituloCurto: { fontSize: 20 },
   subtituloEscondido: { opacity: 0, maxHeight: 0, marginTop: 0, overflow: 'hidden' } as any,
@@ -1766,15 +1786,10 @@ export const ui = StyleSheet.create({
   // de uma tabela aberta é só as letras e um fio, e rola com a lista. Preso, precisava de um fundo
   // quase opaco para a lista não passar por trás das letras, e via-se como um bloco preto no meio da cor.
   tableHeaderPlain: { paddingHorizontal: ESP.sm, borderTopWidth: 1, borderTopColor: COR.linhaSuave, backgroundColor: 'transparent' } as any,
-  chips: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 3, borderRadius: 16, borderWidth: 1, borderColor: COR.linha, backgroundColor: 'rgba(233,234,238,0.04)' },
-  chip: { height: 24, paddingHorizontal: 12, borderRadius: 12, justifyContent: 'center' },
-  chipTexto: { fontFamily: FONT.body, fontSize: 12, fontWeight: '600', color: COR.textoMedio },
-  // Entram direto no `Page`, por cima do rolo: levam a margem da página, como a `songsToolbar`
-  // (15/12: sem ela, as dos Artists ficavam 48 px à esquerda do título).
-  abasEmTexto: { flexDirection: 'row', alignItems: 'stretch', gap: 26, height: 40, marginBottom: ESP.md, marginHorizontal: ESP.xxxl,
-    boxShadow: 'inset 0 -1px 0 rgba(233,234,238,.07)' } as any,
-  abaEmTexto: { justifyContent: 'flex-end', paddingBottom: 11 },
-  abaEmTextoTexto: { fontFamily: FONT.display, fontSize: 16, fontWeight: '650' as any, color: COR.textoMedio },
+  // Em texto, com a linha de aço na escolhida (22/12), como as abas: sem a pílula à volta.
+  chips: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 18, rowGap: 2 } as any,
+  chip: { height: 32, justifyContent: 'center' },
+  chipTexto: { fontFamily: FONT.body, fontSize: 13, lineHeight: 18, fontWeight: '600', color: COR.textoMedio },
   // Redondo e discreto: e um atalho, nao um controlo do formulario.
   fieldLimpar: { width: 22, height: 22, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   // A marca de modo (o "1" do repeat) vive no canto, como a estrelinha do

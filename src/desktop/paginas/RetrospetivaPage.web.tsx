@@ -8,7 +8,7 @@ import { useTheme } from '../../state/theme';
 import type { Track } from '../../types';
 import type { CommonPageProps } from '../rotas';
 import { styles } from '../estilos.web';
-import { BotaoVoltar, ContentScroll, Empty, Page } from '../ui.web';
+import { Chips, ContentScroll, Empty, Page } from '../ui.web';
 import { Carregando } from '../Carregando.web';
 import { COR, ESTADO, RAIO } from '../tokens.web';
 import { StatCell, StatsChart } from './ProfilePage.web';
@@ -52,12 +52,9 @@ export function RetrospetivaPage({ back, play, userId, ano: anoInicial }: {
   const faixaDoAno = r?.base.topTracks[0] ?? null;
   const artistaDoAno = r?.base.topArtists[0] ?? null;
 
-  const anos = (resultado?.anos.length ?? 0) > 1 ? <View style={styles.smallSegment}>{resultado!.anos.map((a) => (
-    <P key={a} onPress={() => setAno(a)} style={({ hovered }: any) => [styles.smallSegmentItem, a === r?.ano && styles.smallSegmentActive, hovered && a !== r?.ano && { backgroundColor: ESTADO.hover }]}>
-      <Text style={[styles.smallSegmentText, a === r?.ano && { color: COR.texto }]}>{a}</Text>
-    </P>))}</View> : null;
+  const anos = (resultado?.anos.length ?? 0) > 1 ? <Chips rotulo="Year" valor={String(r?.ano ?? '')} opcoes={resultado!.anos.map((a) => ({ id: String(a), rotulo: String(a) }))} aoMudar={(a) => setAno(Number(a))} /> : null;
 
-  return <Page title="Year in review" action={<View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>{anos}<BotaoVoltar onPress={back} /></View>}>
+  return <Page title="Year in review" action={anos} voltar={back}>
     <ContentScroll>
       {aCarregar ? <Carregando forma="blocos" />
         : resultado?.unavailable ? <Empty icon="cloud-offline-outline" title="Stats unavailable" body="Your listening history couldn't be loaded. Try again later." />

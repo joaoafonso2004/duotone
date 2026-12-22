@@ -28,7 +28,7 @@ caso('1-A: abrir um álbum vai para a página dele, nas duas plataformas', () =>
 
 caso('a página: o cabeçalho das playlists, o artista como link, e as durações', () => {
   const pagina = ler('src/desktop/paginas/AlbumPage.web.tsx');
-  assert.match(pagina, /<View style=\{styles\.detailHero\}>/);
+  assert.match(pagina, /<View style=\{\[styles\.detailHero,/);
   assert.match(pagina, /onPress=\{\(\) => navigate\(\{ name: 'artist', value: artista! \}\)\}/);
   assert.match(pagina, /linhaDeMeta\(faixas\.length, duracao\)/, 'as músicas e o tempo total');
   assert.match(ler('src/desktop/paginas/BibliotecaPages.web.tsx'), /durationSeconds: item\.durationSeconds \?\? null,/, 'a duração do YouTube Music');

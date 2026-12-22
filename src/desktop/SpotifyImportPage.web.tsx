@@ -17,7 +17,7 @@ import {
 import type { Playlist, Track } from '../types';
 import { SpotifyReview } from './SpotifyReview.web';
 import { ContaDoSpotifyPc } from './ContaDoSpotifyPc.web';
-import { BotaoVoltar, Button, ContentScroll, Field, Page } from './ui.web';
+import { Button, ContentScroll, Field, Page } from './ui.web';
 import { COR, ESTADO, RAIO } from './tokens.web';
 
 import { avisarErro, avisarInfo } from '../lib/avisoDeRemocao';
@@ -268,9 +268,7 @@ export function SpotifyImportPage({ back, notify }: { back: () => void; notify: 
     <Page
       title="Import from Spotify"
       subtitle="Connect your account, or bring an Exportify CSV."
-      action={
-        <BotaoVoltar onPress={back} />
-      }
+      voltar={back}
     >
       <ContentScroll>
         <ContaDoSpotifyPc aoComecar={back} />

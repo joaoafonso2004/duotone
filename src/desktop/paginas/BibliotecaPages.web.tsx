@@ -53,10 +53,10 @@ import { SalaDoPalco } from '../SalaDoPalco.web';
 import { TituloMaisComoDoPc } from '../CapasDaHome.web';
 import { AlbunsDaHome, ArtistasDaHome, ComecarAOuvir, MisturasDaHome, useVistaDasSeccoes } from '../SeccoesDaHome.web';
 import { FichasDaBiblioteca } from '../FichasDaBiblioteca.web';
-import { ArtistaEmRepeticao, RetratoDoArtista } from '../RetratosDosArtistas.web';
+import { RetratoDoArtista } from '../RetratosDosArtistas.web';
 import { guardarRetrato, NOME_DO_RETRATO, retratoDe, viajar } from '../viagem.web';
 import { RETRATO } from '../../lib/retratosQueViajam';
-import { artistaEmDestaque, OPCOES_DOS_ARTISTAS, ordenarGrelhaDeArtistas, posicoesDaBiblioteca, resumoDosArtistas, VISTAS_DOS_ARTISTAS, type OrdemDosArtistas } from '../../lib/grelhaDeArtistas';
+import { OPCOES_DOS_ARTISTAS, ordenarGrelhaDeArtistas, posicoesDaBiblioteca, resumoDosArtistas, type OrdemDosArtistas } from '../../lib/grelhaDeArtistas';
 import { CapaDuotone } from '../duotone.web';
 import { useMusicSearch } from '../../hooks/useMusicSearch';
 import { aproximarDoVerso } from '../../lib/pesquisaPelaLetra';
@@ -71,10 +71,9 @@ import { useSaved } from '../../state/saved';
 import type { Track } from '../../types';
 import { crescer, faltaMostrar, PRIMEIRO_LOTE, quantosMostrar } from '../../lib/grelhaQueCresce';
 import { ALTURA_DA_BARRA_DA_JANELA, styles } from '../estilos.web';
-import { AbasEmTexto, BotaoVoltar,
-  Artwork, Button, ContentScroll, Dialog, Empty, Field, IconButton, marcar, Page,
-  capaDaFaixa, Chips, Separadores, Shelf, ShelfDeLancamentos, TrackTable, type ColunaOrdenavel,
-} from '../ui.web';
+import { BotaoDeSeda, BotaoVoltar, Button, Chips, ContentScroll, Empty, Field, IconButton, marcar, Page, Separadores, Shelf, ShelfDeLancamentos, TentarDeNovo, TrackTable, type ColunaOrdenavel } from '../ui.web';
+import { BotaoDoShuffle, LADO_DO_PLAY } from '../BotaoDoShuffle.web';
+import { PlayDeMetal } from '../../components/PlayDeMetal.web';
 
 import { Carregando } from '../Carregando.web';
 import { useMisturaDoDia } from '../../state/misturaDoDia';
@@ -399,11 +398,8 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
           : estado.rodape === 'falhou' ? <FalhaDaPesquisaOnline mensagem={errorMsg} aoTentar={pesquisarAgora} />
           : results.length ? <>
             {naBiblioteca.length || pelaLetra.length ? <Text style={[styles.sectionTitle, { marginTop: 24 }]}>More results</Text> : null}
-            {filtrosDaVersao.length > 2 ? <View style={[styles.chips, { marginBottom: 12 }]}>{FILTROS_DE_VERSAO.filter((f) => filtrosDaVersao.includes(f.id)).map((f) => (
-              <Pressable key={f.id} onPress={() => setVersao(f.id)} accessibilityRole="button" accessibilityState={{ selected: versao === f.id }}
-                style={({ hovered }) => [styles.chip, hovered && styles.chipHover, versao === f.id && { backgroundColor: COR.texto }]}>
-                <Text style={[styles.chipText, versao === f.id && { color: COR.fundo }]}>{f.nome}</Text>
-              </Pressable>))}</View> : null}
+            {filtrosDaVersao.length > 2 ? <View style={{ marginBottom: 12 }}><Chips rotulo="Filter versions" valor={versao} aoMudar={setVersao}
+              opcoes={FILTROS_DE_VERSAO.filter((f) => filtrosDaVersao.includes(f.id)).map((f) => ({ id: f.id, rotulo: f.nome }))} /></View> : null}
             {/* Só a faixa escolhida, NUNCA os resultados: são o que o YouTube
                 casou com o texto, não uma lista de ninguém. Procurar "6:30" e
                 ter o shuffle ligado dava um temporizador de 7 h a seguir (14/9).
@@ -733,7 +729,7 @@ export function SongsPage(props: CommonPageProps) {
 
   // O resumo conta a lista TODA, e não a filtrada (a pesquisa diz "12 of 73" ao lado dela).
   const resumo = data.loading || data.semLista ? undefined : resumoDaLista(data.tracks);
-  return <><Page title="Liked Songs" eyebrow="Playlist" lavagem="rgba(200,205,218,.2)" subtitle={resumo} action={<View style={{ flexDirection: 'row', gap: 8 }}><Button icon="play" onPress={playAll}>Play all</Button><Button secondary marcado={ligado} brilho={inteligente} icon="shuffle" onPress={alternarShuffle}>{inteligente ? 'Smart shuffle' : 'Shuffle'}</Button><BotaoDoDownloadDaLista chave="gostadas" nome="Liked Songs" faixas={data.tracks} /></View>}>
+  return <><Page title="Liked Songs" eyebrow="Playlist" lavagem="rgba(200,205,218,.2)" subtitle={resumo} action={<View style={styles.accoesDaPagina}><BotaoDoShuffle /><BotaoDoDownloadDaLista chave="gostadas" nome="Liked Songs" faixas={data.tracks} /><PlayDeMetal lado={LADO_DO_PLAY} label="Play Liked Songs" onPress={playAll} desligado={!data.tracks.length} /></View>}>
     <View style={styles.songsToolbar}>
       <View style={styles.songsSearch}><Field icon="search" placeholder="Search your library" value={query} onChangeText={setQuery} /></View>
       {/* O download das Liked Songs (25/11): a descarregar, ou quantas estão no PC. */}
@@ -751,12 +747,12 @@ export function SongsPage(props: CommonPageProps) {
         void data.refresh().then((ok) => { if (!ok && comLista) avisarErro("Couldn't refresh your liked songs."); });
       }} />
     </View>
-    <ContentScroll scrollKey="songs">{data.loading ? <Carregando forma="linhas" quantas={10} aoTentar={() => void data.refresh()} /> : data.semLista ? <Empty icon="alert-circle-outline" title="Couldn't load your library" body="Check your connection. Nothing was removed: your songs are still saved." action={<Button onPress={() => void data.refresh()}>Try again</Button>} /> : <TrackTable plain saltoParaAtual saoGostadas removerVarias={removerDasGostadas} listKey={`songs:${ordem ?? 'recent'}`} ordenacao={{ modo: ordem, aoMudar: setOrdem }} tracks={filteredTracks} onPlay={(t) => props.tocarMusica(t, filteredTracks, undefined, { tipo: 'guardadas', nome: 'Liked Songs' })} onMore={(t, c) => props.more(t, c, { de: { tipo: 'guardadas', nome: 'Liked Songs' } })} empty={query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'songs')} /> : <Empty icon="heart-outline" title={FRASES_DOS_ESTADOS.semGostadas.titulo} body={FRASES_DOS_ESTADOS.semGostadas.corpo} />} />}</ContentScroll>
+    <ContentScroll scrollKey="songs">{data.loading ? <Carregando forma="linhas" quantas={10} aoTentar={() => void data.refresh()} /> : data.semLista ? <Empty icon="alert-circle-outline" title="Couldn't load your library" body="Check your connection. Nothing was removed: your songs are still saved." action={<TentarDeNovo onPress={() => void data.refresh()} />} /> : <TrackTable plain saltoParaAtual saoGostadas removerVarias={removerDasGostadas} listKey={`songs:${ordem ?? 'recent'}`} ordenacao={{ modo: ordem, aoMudar: setOrdem }} tracks={filteredTracks} onPlay={(t) => props.tocarMusica(t, filteredTracks, undefined, { tipo: 'guardadas', nome: 'Liked Songs' })} onMore={(t, c) => props.more(t, c, { de: { tipo: 'guardadas', nome: 'Liked Songs' } })} empty={query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'songs')} /> : <Empty icon="heart-outline" title={FRASES_DOS_ESTADOS.semGostadas.titulo} body={FRASES_DOS_ESTADOS.semGostadas.corpo} />} />}</ContentScroll>
   </Page></>;
 }
 
 /** O ranking dos artistas pelo histórico, entre visitas à página. */
-let rankingGuardado: { conta: string | undefined; mapa: Map<string, number>; jogadas: Map<string, number>; em: number } | null = null;
+let rankingGuardado: { conta: string | undefined; mapa: Map<string, number>; em: number } | null = null;
 /**
  * O agrupamento da biblioteca por artista, entre visitas: aprende o vocabulário
  * da biblioteca inteira e percorre-a toda, e só muda quando a biblioteca (a
@@ -789,8 +785,7 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
   const conta = useAuth((st) => st.session?.user.id);
   const [ranking, setRanking] = useState<Map<string, number>>(() => { const g = rankingGuardado; return g && g.conta === conta ? g.mapa : new Map(); });
   // As reproduções de cada um, do MESMO pedido do ranking (30/10): o cartão em destaque diz quantas.
-  const [jogadas, setJogadas] = useState<Map<string, number>>(() => { const g = rankingGuardado; return g && g.conta === conta ? g.jogadas : new Map(); });
-  // A ordem da grelha (30/10): não se guarda entre visitas, como a das Playlists.
+    // A ordem da grelha (30/10): não se guarda entre visitas, como a das Playlists.
   const [ordemDaGrelha, setOrdemDaGrelha] = useState<OrdemDosArtistas>('plays');
   // Todos ou só os favoritos (7/12, o feedback de um amigo), guardado no aparelho.
   const [vista, setVista] = useState<VistaDosArtistas>('todos');
@@ -811,10 +806,8 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
       // historico, onde o mesmo artista pode estar escrito de outra maneira.
       .then((tops) => {
         const mapa = new Map(tops.map((a, i) => [chaveDeArtista(a.name), i] as [string, number]));
-        const plays = new Map(tops.map((a) => [chaveDeArtista(a.name), a.plays] as [string, number]));
-        rankingGuardado = { conta, mapa, jogadas: plays, em: Date.now() };
+        rankingGuardado = { conta, mapa, em: Date.now() };
         setRanking(mapa);
-        setJogadas(plays);
       })
       .catch(() => {});
   }, [conta]);
@@ -832,8 +825,6 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
   );
   const posicoes = useMemo(() => posicoesDaBiblioteca(data.tracks), [data.tracks]);
   const artists = useMemo(() => ordenarGrelhaDeArtistas(porEscuta, ordemDaGrelha, posicoes), [porEscuta, ordemDaGrelha, posicoes]);
-  // O que mais ouves, à frente da grelha: só na ordem por escuta e sem pesquisa.
-  const destaque = useMemo(() => artistaEmDestaque(porEscuta, jogadas), [porEscuta, jogadas]);
   // A grelha monta por lotes: com centenas de artistas, montar tudo de uma vez
   // era mandar buscar centenas de capas no mesmo fotograma e a app inteira
   // engasgava-se ao abrir o separador. Ver `lib/grelhaQueCresce.ts`.
@@ -872,17 +863,17 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
     fichas={<FichasDaBiblioteca valor="artistas" navigate={navigate} />}>
     {/* Na margem da página, como as abas e a pesquisa (15/12). */}
     <ArtistFavoritesSyncStatus style={{ paddingHorizontal: ESP.xxxl }} />
-    {/* Todos ou só os favoritos em texto, por cima da pesquisa e da ordem (7/12, 3B). */}
-    {data.semLista ? null : <AbasEmTexto rotulo="Show artists" valor={vista} opcoes={VISTAS_DOS_ARTISTAS} aoMudar={mudarVista} />}
     <View style={styles.songsToolbar}>
       <View style={styles.songsSearch}><Field icon="search" placeholder="Search artists" value={query} onChangeText={setQuery} /></View>
-      {data.semLista ? null : <Text style={styles.songsResultCount}>{query ? `${filteredArtists.length} of ` : ''}{artists.length} {artists.length === 1 ? 'artist' : 'artists'}</Text>}
+      {/* Só os favoritos: um botão que acende (22/12). Era uma segunda fila de abas logo por baixo das da Library. */}
+      {data.semLista ? null : <Button secondary marcado={vista === 'favoritos'} icon={vista === 'favoritos' ? 'heart' : 'heart-outline'}
+        onPress={() => mudarVista(vista === 'favoritos' ? 'todos' : 'favoritos')}>Favourites</Button>}
+      <View style={{ flex: 1 }} />
+      {/* O total já está por baixo do título: aqui só quantos a pesquisa apanhou. */}
+      {data.semLista || !query ? null : <Text style={styles.songsResultCount}>{`${filteredArtists.length} of ${artists.length}`}</Text>}
       {data.semLista ? null : <Chips rotulo="Sort artists" valor={ordemDaGrelha} opcoes={OPCOES_DOS_ARTISTAS} aoMudar={setOrdemDaGrelha} />}
     </View>
-    <ContentScroll scrollKey="artists" aoChegarAoFim={mostrarMais}>{data.loading ? <Carregando forma="grelha" quantas={12} aoTentar={() => void data.refresh()} /> : data.semLista ? <Empty icon="alert-circle-outline" title="Couldn't load your library" body="Check your connection. Nothing was removed: your songs are still saved." action={<Button onPress={() => void data.refresh()}>Try again</Button>} /> : filteredArtists.length ? <>
-      {!query && vista === 'todos' && ordemDaGrelha === 'plays' && destaque ? <ArtistaEmRepeticao nome={destaque.grupo.nome} faixas={destaque.grupo.faixas} jogadas={destaque.jogadas}
-        aoTocar={() => tocarArtista(destaque.grupo.nome, destaque.grupo.faixas)} aoMontar={guardarRetrato(RETRATO.artistaEmDestaque(destaque.grupo.chave))}
-        aoAbrir={() => viajar(retratoDe(RETRATO.artistaEmDestaque(destaque.grupo.chave)), () => navigate({ name: 'artist', value: destaque.grupo.nome }))} /> : null}
+    <ContentScroll scrollKey="artists" aoChegarAoFim={mostrarMais}>{data.loading ? <Carregando forma="grelha" quantas={12} aoTentar={() => void data.refresh()} /> : data.semLista ? <Empty icon="alert-circle-outline" title="Couldn't load your library" body="Check your connection. Nothing was removed: your songs are still saved." action={<TentarDeNovo onPress={() => void data.refresh()} />} /> : filteredArtists.length ? <>
       <View style={styles.playlistGrid}>{visiveis.map(({ nome, chave, faixas }) => { const favorito = favoritos.has(chave); return (
       <Pressable key={chave} onPress={() => viajar(retratoDe(RETRATO.artista(chave)), () => navigate({ name: 'artist', value: nome }))}
         {...({ onContextMenu: (e: any) => abrirMenuDoArtista({ nome, capa: faixas[0]?.artworkUrl ?? null }, e) } as any)}
@@ -962,15 +953,12 @@ export function MisturaPage({ id, titulo, back, ...props }: {
   return <Page
     title={mistura?.nome ?? titulo}
     subtitle={faixas.length ? `${faixas.length} ${faixas.length === 1 ? 'song' : 'songs'} · put together for you` : undefined}
-    action={<View style={{ flexDirection: 'row', gap: 8 }}>
-      {faixas.length ? <>
-        <Button icon="play" onPress={() => void tocarLista(faixas, ligado, inteligente, { tipo: 'mistura', nome: mistura?.nome ?? titulo, id })}>Play</Button>
-        <Button secondary marcado={ligado} brilho={inteligente} icon="shuffle" onPress={alternarShuffle}>
-          {inteligente ? 'Smart shuffle' : 'Shuffle'}
-        </Button>
-      </> : null}
-      <BotaoVoltar onPress={back} />
-    </View>}>
+    voltar={back}
+    action={faixas.length ? <View style={styles.accoesDaPagina}>
+      <BotaoDoShuffle />
+      <PlayDeMetal lado={LADO_DO_PLAY} label={`Play ${mistura?.nome ?? titulo}`}
+        onPress={() => void tocarLista(faixas, ligado, inteligente, { tipo: 'mistura', nome: mistura?.nome ?? titulo, id })} />
+    </View> : undefined}>
     <ContentScroll scrollKey={`mistura:${id}`}>
       {!prontas && !mistura ? <Carregando forma="linhas" />
         : !mistura ? <Empty icon="sparkles-outline" title={FRASES_DOS_ESTADOS.misturaQueSaiu.titulo}
@@ -1286,11 +1274,11 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
               <Revelar aberto={mostrarMeta}>{() => <Text style={artistStyles.heroiMeta}>{meta}</Text>}</Revelar>
             </View>
             <View style={artistStyles.accoes}>
-              <Button icon="play" onPress={playAll} disabled={!podeTocarAba}>Play</Button>
-              <Button secondary marcado={ligado} brilho={inteligente} icon="shuffle" onPress={alternarShuffle} disabled={!podeTocarAba}>{inteligente ? 'Smart shuffle' : 'Shuffle'}</Button>
+              <PlayDeMetal lado={LADO_DO_PLAY} label={`Play ${name}`} onPress={playAll} desligado={!podeTocarAba} />
+              <BotaoDoShuffle disabled={!podeTocarAba} />
               <Revelar aberto={!!pagina?.mix}>{() => <Button secondary icon="radio-outline" onPress={() => void tocarMix()} ocupado={aAbrirMix}>{aAbrirMix ? 'Loading…' : 'Mix'}</Button>}</Revelar>
               {/* O mesmo coração dos cartões da página Artists (29/9). */}
-              <IconButton name={favorito ? 'heart' : 'heart-outline'} active={favorito}
+              <BotaoDeSeda name={favorito ? 'heart' : 'heart-outline'} marcado={favorito}
                 label={favorito ? `Unfavourite ${name}` : `Favourite ${name}`}
                 onPress={() => alternarFavorito(chaveDoArtista)} />
               <BotaoDeFixar atalho={{ tipo: 'artista', nome: name, capa: tracks[0]?.artworkUrl ?? null }} />
@@ -1307,13 +1295,8 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
               {musicas.length > LINHAS_SEM_FILTRO ? <View style={artistStyles.filtro}>
                 <Field icon="search" placeholder="Filter songs" value={filtro} onChangeText={setFiltro} />
               </View> : null}
-              {mostrarOrdem && <View style={artistStyles.ordem} accessibilityRole={'radiogroup' as any}>
-                {([['ouvidas', 'Most played'], ['recentes', 'Newest']] as const).map(([o, rotulo]) => <Pressable key={o}
-                  accessibilityRole={'radio' as any} accessibilityState={{ checked: ordem === o }} onPress={() => escolherOrdem(o)}
-                  style={({ hovered }: any) => [artistStyles.ordemOpcao, ordem === o && artistStyles.ordemOpcaoAtiva, hovered && ordem !== o && artistStyles.ordemHover]}>
-                  <Text style={[artistStyles.ordemTexto, ordem === o && artistStyles.ordemTextoAtivo]}>{rotulo}</Text>
-                </Pressable>)}
-              </View>}
+              {mostrarOrdem && <Chips rotulo="Sort songs" valor={ordem} aoMudar={escolherOrdem}
+                opcoes={[{ id: 'ouvidas', rotulo: 'Most played' }, { id: 'recentes', rotulo: 'Newest' }] as const} />}
             </View>
             {/* Todas, sem botão, numa lista só pela ordem escolhida: as tuas com o
                 coração, e as outras dele entram quando chegarem. A tabela monta ao rolar. */}
@@ -1571,12 +1554,6 @@ const artistStyles = StyleSheet.create({
   ultimoRotulo: { ...TIPO.legenda, color: COR.textoFraco, letterSpacing: 1.2, fontWeight: '700' as any },
   ultimoTitulo: { fontFamily: FONT.display, color: COR.texto, fontSize: 16, lineHeight: 22, fontWeight: '650' as any, marginTop: 2 },
   // "Most played" / "Newest" (10/10), à direita do título "Songs".
-  ordem: { flexDirection: 'row', marginLeft: 'auto', gap: 2, padding: 2, borderRadius: 999, borderWidth: 1, borderColor: COR.linhaSuave } as any,
-  ordemOpcao: { paddingHorizontal: ESP.md, paddingVertical: 5, borderRadius: 999 },
-  ordemOpcaoAtiva: ESTADO.escolhido,
-  ordemHover: { backgroundColor: ESTADO.hover },
-  ordemTexto: { ...TIPO.legenda, color: COR.textoFraco, fontWeight: '600' as any },
-  ordemTextoAtivo: { color: COR.texto },
   detalhe: { ...TIPO.legenda, color: COR.textoFraco, marginRight: ESP.md, fontVariant: ['tabular-nums'] as any },
   albumGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: ESP.xxl, rowGap: ESP.xxl },
   /** A falha da parte online, por baixo do que é teu (`FalhaDaPesquisaOnline`). */

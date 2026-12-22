@@ -99,7 +99,7 @@ function ensaiar(inicial) {
   const vazia = arvore => {
     assert.equal(arvore.type, 'Page');
     assert.equal(encontrar(arvore, 'Empty').props.title, 'Nothing playing');
-    arvore.props.action.props.onPress();
+    arvore.props.voltar();
     assert.ok(voltas > 0, 'o voltar continua disponível depois de fechar');
     assert.equal(ouvintes.get('keydown')?.size ?? 0, 0, 'sem música não fica um Escape da letra expandida');
   };

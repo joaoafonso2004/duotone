@@ -431,16 +431,18 @@ export function SalaDoPalco({ onde, aApagar = false, veu = null, capa = null }: 
     if (!no || aApagar) return;
     // O mesmo véu cobre o degradê e a Seda. Vale antes do primeiro fotograma (aí sem
     // deslizar). Ao mudar de página desliza (21/12); o rolar da Home, a cada fotograma, não.
-    const suaveAte = veuJaPosto.current && !menosMovimento() ? performance.now() + 450 : 0;
+    let suaveAte = veuJaPosto.current && !menosMovimento() ? performance.now() + 450 : 0;
     veuJaPosto.current = true;
-    const aplicar = (v: number) => {
+    const aplicar = () => {
+      const { veu: rolado, vazios } = useSalaDoPalco.getState();
       no.style.transition = performance.now() < suaveAte ? 'opacity 420ms var(--dt-curva)' : 'none';
-      no.style.opacity = String(v * 0.66);
+      // Numa página que só tem uma frase (22/12), a risca clara da Seda passava por cima dela.
+      no.style.opacity = String(Math.max((veu ?? rolado) * 0.66, vazios ? 0.86 : 0));
     };
-    if (veu != null) { aplicar(veu); return; }
-    aplicar(useSalaDoPalco.getState().veu);
+    aplicar();
     return useSalaDoPalco.subscribe((estado, anterior) => {
-      if (estado.veu !== anterior.veu) aplicar(estado.veu);
+      if (estado.vazios !== anterior.vazios && !menosMovimento()) suaveAte = performance.now() + 450;
+      if (estado.vazios !== anterior.vazios || estado.veu !== anterior.veu) aplicar();
     });
   }, [aApagar, veu]);
 

@@ -180,7 +180,7 @@ caso('W3: as Definições do PC leem-se sem chegar a cabeça ao ecrã', () => {
   // Era 13,5 px; desde 20/10 (revisão de qualidade, B1) é o degrau do corpo, 14.
   assert.match(e, /settingLabel: \{ \.\.\.TIPO\.corpo,/);
   assert.match(e, /settingDescription: \{[^}]*fontSize: 12/);
-  assert.match(e, /smallSegmentText: \{[^}]*fontSize: 11/);
+  assert.match(ler('src/desktop/ui.web.tsx'), /chipTexto: \{[^}]*fontSize: 13/, 'as escolhas são as mesmas opções em texto das listas (22/12)');
 });
 caso('W5: a falha diz-se no lugar do artista, e não numa linha de 10 px ao lado do volume', () => {
   const c = ler('src/desktop/casca.web.tsx');

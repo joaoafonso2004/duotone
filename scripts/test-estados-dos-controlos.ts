@@ -64,12 +64,15 @@ caso('o hover nunca pinta por cima do escolhido', () => {
   // aberta; o rato acende só o texto, nunca põe um fundo por cima da escolhida.
   assert.match(painel, /style=\{\[s\.aba, estado\.aba === aba && ESTADO\.linhaEscolhida\]\}/);
   assert.match(painel, /\(estado\.aba === aba \|\| hovered \|\| focused\) && \{ color: COR\.texto \}/);
-  const biblioteca = ler('src/desktop/paginas/BibliotecaPages.web.tsx');
-  assert.match(biblioteca, /hovered && ordem !== o && artistStyles\.ordemHover/);
-  for (const f of ['src/desktop/paginas/ProfilePage.web.tsx', 'src/desktop/paginas/RetrospetivaPage.web.tsx']) {
-    assert.doesNotMatch(ler(f), /smallSegmentActive, hovered && styles\.settingHover/, f);
+  // As opções lado a lado (22/12): uma peça só, em texto, com a mesma linha de aço das abas.
+  const ui = ler('src/desktop/ui.web.tsx');
+  assert.match(ui, /style=\{\[ui\.chip, aceso && ESTADO\.linhaEscolhida\]\}/);
+  assert.match(ui, /\(aceso \|\| hovered \|\| focused\) && \{ color: COR\.texto \}/);
+  for (const f of ['BibliotecaPages', 'ProfilePage', 'RetrospetivaPage', 'SettingsPage', 'PodcastPages']) {
+    const p = ler(`src/desktop/paginas/${f}.web.tsx`);
+    assert.match(p, /<Chips rotulo=/, f);
+    assert.doesNotMatch(p, /smallSegment|ordemOpcao|backgroundColor: COR\.texto \}\]\}>/, f);
   }
-  assert.match(ler('src/desktop/estilos.web.ts'), /smallSegmentActive: ESTADO\.escolhido/);
 });
 
 console.log('\no anel do foco do PC');

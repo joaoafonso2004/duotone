@@ -20,7 +20,9 @@ import { Carregando } from '../Carregando.web';
 import { styles } from '../estilos.web';
 import { MenuDeContexto, ultimoClique, type PontoNoEcra } from '../MenuDeContexto.web';
 import type { CommonPageProps, Route } from '../rotas';
-import { BotaoVoltar, Button, ContentScroll, Empty, IconButton, TrackTable } from '../ui.web';
+import { BotaoDeSeda, BotaoVoltar, Button, ContentScroll, Empty, TentarDeNovo, TrackTable } from '../ui.web';
+import { BotaoDoShuffle, LADO_DO_PLAY } from '../BotaoDoShuffle.web';
+import { PlayDeMetal } from '../../components/PlayDeMetal.web';
 import { faixasDoDisco } from './BibliotecaPages.web';
 import { PlaylistArtwork } from './comum.web';
 import { LavagemDaPlaylist } from './PlaylistPages.web';
@@ -69,7 +71,8 @@ export function AlbumPage({ album, back, navigate, ...props }: {
     faixasDoDisco(album.id).then((r) => {
       if (!vivo) return;
       setFaixas(r.faixas);
-      if (r.titulo && r.titulo !== 'Playlist') setTitulo(r.titulo);
+      // Sem músicas o título é o de recurso de quem lê a lista, e não o do disco.
+      if (r.faixas.length && r.titulo && r.titulo !== 'Playlist') setTitulo(r.titulo);
     }).catch((e) => {
       if (vivo) setFalhou(mensagemDeErro(e, "Couldn't load this album."));
     }).finally(() => { if (vivo) setACarregar(false); });
@@ -186,9 +189,10 @@ export function AlbumPage({ album, back, navigate, ...props }: {
     <LavagemDaPlaylist capa={capa} />
     <ContentScroll scrollKey={`album:${album.id}`}>
       <View style={styles.voltarDaPlaylist}><BotaoVoltar onPress={back} /></View>
-      {falhou && !aCarregar ? <Empty icon="alert-circle-outline" title={eCanal ? 'Channel unavailable' : 'Album unavailable'} body={falhou}
-        action={<Button onPress={() => setTentativa((n) => n + 1)}>Try again</Button>} /> : <>
-        <View style={styles.detailHero}>
+      {falhou && !aCarregar ? <Empty icon="alert-circle-outline" title={eCanal ? "Couldn't load this channel" : "Couldn't load this album"} body={falhou}
+        action={<TentarDeNovo onPress={() => setTentativa((n) => n + 1)} />} /> : <>
+        {/* Sem o fio por baixo: a tabela vem logo a seguir e já traz o seu. */}
+        <View style={[styles.detailHero, { borderBottomWidth: 0, marginBottom: 0 }]}>
           <PlaylistArtwork artworks={capa ? [capa] : []} lado={220} aoFalhar={capaFalhou} />
           <View style={styles.detailHeroBody}>
             <Text style={styles.detailHeroEyebrow}>{olho}</Text>
@@ -200,12 +204,14 @@ export function AlbumPage({ album, back, navigate, ...props }: {
               {meta}
             </Text>
             <View style={[styles.detailHeroActions, aCarregar && { opacity: 0 }]} pointerEvents={aCarregar ? 'none' : 'auto'}>
-              <Button icon="play" onPress={tocar} disabled={!faixas.length}>Play</Button>
-              <Button secondary icon="shuffle" onPress={baralhar} disabled={!faixas.length}>Shuffle</Button>
+              <PlayDeMetal lado={LADO_DO_PLAY} label={`Play ${titulo}`} onPress={tocar} desligado={!faixas.length} />
+              {/* O modo do leitor, como nas playlists (22/12): aqui baralhava uma vez só, e o
+                  mesmo botão fazia outra coisa noutra página. Baralhar já está no •••. */}
+              <BotaoDoShuffle />
               {eDisco ? <Button secondary marcado={guardado} icon={guardado ? 'heart' : 'heart-outline'} ocupado={aAlternar}
                 onPress={() => void alternarGuardado()}>{guardado ? FRASES_DOS_ALBUNS.guardado : FRASES_DOS_ALBUNS.guardar}</Button> : null}
               <BotaoDeFixar atalho={atalho} />
-              <IconButton name="ellipsis-horizontal" label="More album actions" onPress={() => setMenu(ultimoClique())} />
+              <BotaoDeSeda name="ellipsis-horizontal" label="More album actions" onPress={() => setMenu(ultimoClique())} />
             </View>
           </View>
         </View>

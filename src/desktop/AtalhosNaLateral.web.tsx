@@ -25,7 +25,7 @@ import { carregarAlbunsGuardados, useAlbunsGuardados } from '../state/albunsGuar
 import type { FaixaDeMusica, Track } from '../types';
 import type { Route } from './rotas';
 import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from './tokens.web';
-import { comDica, Dialog, Field, IconButton, marcar } from './ui.web';
+import { BotaoDeSeda, comDica, Dialog, Field, marcar } from './ui.web';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 
 // Sem tipos instalados para o react-dom; só se usa o portal.
@@ -394,7 +394,7 @@ export function BotaoDeFixar({ atalho }: { atalho: Atalho }) {
   const fixado = useAtalhosDaLateral((s) => estaFixado(s.lista, chaveDoAtalho(atalho)));
   const carregados = useAtalhosDaLateral((s) => s.carregados);
   useEffect(() => { if (!carregados) void useAtalhosDaLateral.getState().carregar(); }, [carregados]);
-  return <IconButton name={fixado ? 'pin' : 'pin-outline'} active={fixado}
+  return <BotaoDeSeda name={fixado ? 'pin' : 'pin-outline'} marcado={fixado}
     label={fixado ? 'Unpin from sidebar' : 'Pin to sidebar'}
     onPress={() => { useAtalhosDaLateral.getState().alternar(atalho); }} />;
 }
