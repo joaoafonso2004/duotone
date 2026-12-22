@@ -77,6 +77,12 @@ caso('o campo entra no lugar do título, e o título apaga-se em vez de saltar (
   assert.doesNotMatch(screen, /scaleX: troca/, 'sem espremer o campo');
 });
 
+caso('o botão da gaveta desenha um painel, e não o símbolo da Library (22/12)', () => {
+  const gaveta = ler('src/components/BordaDaGaveta.tsx');
+  assert.match(gaveta, /desenho=\{<View style=\{styles\.moldura\}><View style=\{styles\.lateral\} \/><\/View>\}/);
+  assert.doesNotMatch(gaveta, /icone="albums/);
+});
+
 caso('antes de escrever vem primeiro, e as recentes entram em cascata', () => {
   assert.match(conteudo, /\{!modoPesquisa \? null : query\.trim\(\)\.length < 2 \? \(\n\s+\/\/ Antes de escrever/);
   assert.doesNotMatch(conteudo, />Recent searches</, 'as recentes vivem no AntesDeEscrever');

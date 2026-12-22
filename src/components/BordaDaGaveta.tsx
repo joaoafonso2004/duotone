@@ -149,12 +149,14 @@ export function VeuDaGaveta({ largura, deslize, visto, raio }: {
 
 /**
  * O botão da gaveta, ao lado do título da Home: para quem não conhece o gesto.
- * De vidro, como a lupa e as conversas do outro lado (22/12); era uma moldura desenhada com vistas.
+ * De vidro, como a lupa e as conversas do outro lado (22/12), com a moldura e a lateral
+ * marcada da maquete: diz que se abre um painel. Nunca o `albums-outline`, que é a Library.
  */
 export function BotaoDaGaveta() {
   return (
     <View>
-      <BolaDeVidro claro seleciona={false} icone="albums-outline" label="Open your drawer"
+      <BolaDeVidro claro seleciona={false} label="Open your drawer"
+        desenho={<View style={styles.moldura}><View style={styles.lateral} /></View>}
         onPress={() => { hapticSelection(); abrirGaveta(dadosDaPrimeiraGaveta); }} />
       <PontoDaGaveta />
     </View>
@@ -224,6 +226,8 @@ export function CosturaDaGaveta() {
 
 const styles = StyleSheet.create({
   borda: { position: 'absolute', left: 0, top: 0, bottom: 0, width: BORDA },
+  moldura: { width: 19, height: 16, borderRadius: 3.5, borderWidth: 1.7, borderColor: colors.text },
+  lateral: { position: 'absolute', left: 4.6, top: 0, bottom: 0, width: 1.7, backgroundColor: colors.text },
   ponto: {
     position: 'absolute', top: 2, right: 2, width: 8, height: 8, borderRadius: 4, backgroundColor: '#E9EAEE',
     shadowColor: '#E9EAEE', shadowOpacity: 0.8, shadowRadius: 5, shadowOffset: { width: 0, height: 0 },

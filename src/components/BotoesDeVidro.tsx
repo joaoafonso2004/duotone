@@ -12,8 +12,10 @@ import { SimboloCentrado } from './SimboloCentrado';
 export const LADO_DE_CIMA = 36;
 
 /** Um botão redondo de vidro (voltar, coração, shuffle), como os do perfil. */
-export function BolaDeVidro({ icone, label, onPress, ativo = false, lado = 44, desligado = false, tamanho, cor = colors.text, claro = false, seleciona = true }: {
-  icone: keyof typeof Ionicons.glyphMap;
+export function BolaDeVidro({ icone, label, onPress, ativo = false, lado = 44, desligado = false, tamanho, cor = colors.text, claro = false, seleciona = true, desenho }: {
+  icone?: keyof typeof Ionicons.glyphMap;
+  /** Em vez de um símbolo do Ionicons (a moldura da gaveta). */
+  desenho?: React.ReactNode;
   label: string;
   onPress: () => void;
   ativo?: boolean;
@@ -33,7 +35,7 @@ export function BolaDeVidro({ icone, label, onPress, ativo = false, lado = 44, d
       disabled={desligado} onPress={onPress} hitSlop={lado < 44 ? 10 : 6}
       style={({ pressed }) => [styles.vidro, claro && styles.vidroClaro, { width: lado, height: lado, borderRadius: lado / 2 },
         ativo && styles.vidroAtivo, pressed && styles.vidroCarregado, desligado && { opacity: 0.5 }]}>
-      <SimboloCentrado name={icone} size={tamanho ?? Math.round(lado * 0.44)} color={cor} />
+      {desenho ?? (icone ? <SimboloCentrado name={icone} size={tamanho ?? Math.round(lado * 0.44)} color={cor} /> : null)}
     </Pressable>
   );
 }
