@@ -122,12 +122,16 @@ caso('o motor do iPhone decide no playingChange, depois de esperar', () => {
   assert.match(y, /\?\? a\.inicioS \* 1000\) \/ 1000;/, 'que volta ao início dela, e não ao 0');
   // As trocas de fonte a meio (21/12): as três voltas da recuperação armam os vigias do
   // arranque no ponto onde a fonte nova começa, antes do play.
-  assert.match(y, /const vigiarComoArranque = \(inicioS: number\) => \{\n\s+arranqueRef\.current = \{ run: runIdRef\.current, em: Date\.now\(\), tentativas: 0, esperas: 0, aVer: false, inicioS: Math\.max\(0, inicioS\) \};/);
+  assert.match(y, /const vigiarComoArranque = \(inicioS: number\) => \{\n\s+arranqueRef\.current = \{ run: runIdRef\.current, em: Date\.now\(\), tentativas: 0, esperas: 0, aVer: false, troca: true, inicioS: Math\.max\(0, inicioS\) \};/);
   for (const n of [1, 2]) {
     assert.match(y, new RegExp(`vigiarComoArranque\\(resumeAt > 1 \\? resumeAt : 0\\);\\n\\s+registarNaVelocidade\\(\`play from recovery path #${n} `), `a volta #${n}`);
   }
   assert.match(y, /vigiarComoArranque\(retomarEm > 1 \? retomarEm : 0\);\n\s+registarNaVelocidade\(`play from recovery path #3 /, 'a volta #3 (o HLS)');
   assert.equal((y.match(/play from recovery path #\d/g) ?? []).length, 3, 'uma volta nova também tem de armar os vigias');
+  // O corte de uma troca a meio é o mais curto que dá (22/12): nem a espera do
+  // arranque, nem a subida de 1 s de quem retoma de uma pausa.
+  assert.match(y, /verOArranque\(a, a\.troca \? VER_A_TROCA_MS : VER_O_ARRANQUE_MS\);/);
+  assert.equal((y.match(/motorActivo\(\)\.play\(\);\n\s+fadeIn\(FADE_DA_TROCA_MS\);/g) ?? []).length, 3, 'nas três voltas');
   const r = ler('src/components/PlayerRoot.tsx');
   assert.match(r, /tocavaAntes: st\.isPlaying \|\| pausouDeForaHaPouco\(\)/, 'a chamada a seguir ainda retoma');
 });

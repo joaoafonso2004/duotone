@@ -336,6 +336,12 @@ function metadadosDoEcraBloqueado(track: Track) {
 
 /** Quanto tempo depois de arrancar uma paragem sozinha conta como arranque falhado (`arranqueRef`). */
 const ARRANQUE_A_VIGIAR_MS = 4000;
+/** Quanto se espera antes de tocar outra vez um motor que parou ao arrancar: uma chamada ou os auscultadores avisam antes disto. */
+const VER_O_ARRANQUE_MS = 400;
+/** Numa troca de fonte a meio a música já se ouvia, e cada instante é silêncio (22/12). */
+const VER_A_TROCA_MS = 150;
+/** O som volta depressa depois de uma troca a meio: a subida de 1 s é para retomar de uma pausa (22/12). */
+const FADE_DA_TROCA_MS = 150;
 export function YouTubePlayerView({ track }: { track: Track }) {
   // No carro, a curva do carro e não a da faixa (ver `carro` na store).
   const eqGanhos = usePlayer(ganhosEmVigor);
@@ -827,6 +833,14 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     return { inteiro: t.inteiroEm != null, socorrida: t.socorrida };
   };
 
+  /** A duração e o que está carregado, segundo o motor: só para o relatório. */
+  const oQueOMotorTem = (): string => {
+    try {
+      const m = motorActivo();
+      return `engine at ${m.currentTime.toFixed(1)}s, thinks it lasts ${m.duration.toFixed(1)}s, loaded to ${m.bufferedPosition.toFixed(1)}s`;
+    } catch { return 'engine ?'; }
+  };
+
   /** Quando se pediu a faixa e de onde veio o som: o evento `primeira_nota`. */
   const primeiraNotaRef = useRef<{ run: number; pedidaEm: number; origem: OrigemDoSom | null } | null>(null);
   /**
@@ -843,6 +857,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     tentativas: number; esperas: number;
     /** Já há uma verificação marcada. */
     aVer: boolean;
+    /** Uma troca de fonte a meio, e não o princípio da música. */
+    troca?: boolean;
     /**
      * Onde a música começou, em segundos (8/12): o 0, ou o início marcado à mão, o
      * fim da intro sem música, a sala da Jam. A paragem do arranque mede-se a partir
@@ -861,7 +877,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    * (a pausa de fora e o tocar outra vez) passam a contar de onde a fonte nova começou.
    */
   const vigiarComoArranque = (inicioS: number) => {
-    arranqueRef.current = { run: runIdRef.current, em: Date.now(), tentativas: 0, esperas: 0, aVer: false, inicioS: Math.max(0, inicioS) };
+    arranqueRef.current = { run: runIdRef.current, em: Date.now(), tentativas: 0, esperas: 0, aVer: false, troca: true, inicioS: Math.max(0, inicioS) };
   };
 
   // [duration-debug] log único por faixa do player.duration (o valor que o
@@ -2135,6 +2151,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
             () => {
               if (!minha()) return;
               estaTransmissao.inteiroEm = Date.now();
+              // O que o motor julga que a música dura (22/12): um fim falso aos 19,9 s
+              // calhou no fim de um fragmento, e falta saber se ele já o esperava ali.
+              registarNoStream(`${track.sourceId}: download done | ${oQueOMotorTem()}`);
               descarregarRef.current.ativo = false;
               setDownloadProgress(null);
               // O motor que parou por falta de bytes (20/12) volta já: agora há
@@ -2334,7 +2353,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         vigiarComoArranque(resumeAt > 1 ? resumeAt : 0);
         registarNaVelocidade(`play from recovery path #1 | ${fotoDaVelocidade(motorActivo())}`);
         motorActivo().play();
-        fadeIn();
+        fadeIn(FADE_DA_TROCA_MS);
       } else {
         motorActivo().volume = ceilingRef.current;
       }
@@ -2436,7 +2455,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         vigiarComoArranque(resumeAt > 1 ? resumeAt : 0);
         registarNaVelocidade(`play from recovery path #2 | ${fotoDaVelocidade(motorActivo())}`);
         motorActivo().play();
-        fadeIn();
+        fadeIn(FADE_DA_TROCA_MS);
       } else {
         motorActivo().volume = ceilingRef.current;
       }
@@ -2476,7 +2495,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
             vigiarComoArranque(retomarEm > 1 ? retomarEm : 0);
             registarNaVelocidade(`play from recovery path #3 | ${fotoDaVelocidade(motorActivo())}`);
             motorActivo().play();
-            fadeIn();
+            fadeIn(FADE_DA_TROCA_MS);
           } else {
             motorActivo().volume = ceilingRef.current;
           }
@@ -2631,7 +2650,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   const recuperarSeParouAoArrancar = () => {
     const a = arranqueRef.current;
     if (!a || a.aVer || a.run !== runIdRef.current || Date.now() - a.em > ARRANQUE_A_VIGIAR_MS) return;
-    verOArranque(a, 400);
+    verOArranque(a, a.troca ? VER_A_TROCA_MS : VER_O_ARRANQUE_MS);
   };
   /** Olha para o motor daqui a pouco, e outra vez depois de cada tentativa (22/12, `paragemNoArranque`). */
   const verOArranque = (a: NonNullable<typeof arranqueRef.current>, daquiAMs: number) => {
@@ -2922,7 +2941,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         if (fimFalsoNoStream({ aTransmitir: true, inteiro: emStream.inteiro, posicaoSegundos: ouvido, duracaoSegundos: duracao })) {
           registarNaFila(
             `${track.sourceId}: engine reported the end at ${ouvido.toFixed(1)}s of ${duracao || '?'}s while streaming`
-            + ` (${emStream.inteiro ? 'download done' : 'still downloading'}): not the end, switching to the file at the same point`,
+            + ` (${emStream.inteiro ? 'download done' : 'still downloading'}): not the end, switching to the file at the same point | ${oQueOMotorTem()}`,
           );
           registarEvento('trocou_para_ficheiro', { motivo: 'fim_falso', inteiro: emStream.inteiro });
           void fallbackRef.current(ouvido);
