@@ -60,6 +60,8 @@ const METAL: Record<string, string> = {
   'src/screens/SongsScreen.tsx': 'tocar as Liked Songs',
   // A story do ano tem o seu desenho (7.8.0): o disco do cartão abre-a. Não toca
   // música; fica até o João dizer o que quer para ela.
+  // 22/12: o "26" de metal que o João escolheu para o perfil (`docs/your-2026-perfil-maquete.html`).
+  'src/components/DiscoDoAno.tsx': 'abrir a story do ano (exceção pedida pelo João)',
   'src/components/CartaoDoAno.tsx': 'abrir a story do ano (exceção: a story tem o seu desenho)',
 };
 /** Rótulos que tocam: um play, um shuffle, um Mix, uma pausa, um "Play here" (e o

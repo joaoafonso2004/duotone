@@ -16,10 +16,16 @@ import { HISTORIA_DO_ANO_HTML } from '../wrapped/historiaDoAno.gerado';
 import { PalcoDaHistoria, type ControloDoPalco } from './PalcoDaHistoria';
 import { origemAVista, PassagemDaHistoria, type FaseDaPassagem, type Origem } from './PassagemDaHistoria';
 
-/** Pedir a story de um ano, de fora (o cartão da Home, o Year in review). */
-const usePedido = create<{ n: number; ano: number | null }>(() => ({ n: 0, ano: null }));
-export function abrirHistoriaDoAno(ano: number): void {
-  usePedido.setState((s) => ({ n: s.n + 1, ano }));
+type MedirOrigem = () => Promise<Origem | null>;
+
+/**
+ * Pedir a story de um ano, de fora (o disco do perfil, a Home do PC, o Year in review).
+ * Com `medir`, sai de quem a pediu e volta para lá, só desta vez: um separador escondido
+ * também se mede no ecrã, e um disco registado de vez fazia-a sair de um sítio que não se vê.
+ */
+const usePedido = create<{ n: number; ano: number | null; medir: MedirOrigem | null }>(() => ({ n: 0, ano: null, medir: null }));
+export function abrirHistoriaDoAno(ano: number, medir: MedirOrigem | null = null): void {
+  usePedido.setState((s) => ({ n: s.n + 1, ano, medir }));
 }
 
 /**
@@ -30,15 +36,15 @@ export function abrirHistoriaDoAno(ano: number): void {
 export const useHistoriaDoAnoAFrente = create<{ aFrente: boolean }>(() => ({ aFrente: false }));
 
 /**
- * O ano do cartão da Home (3/12/2026): depois de aparecer uma vez, a story fica na Home,
- * por cima da Daily mix, durante a época (dezembro e janeiro). `null`: não há cartão.
+ * O ano da story que se pode voltar a ver (3/12/2026), durante a época (dezembro e janeiro):
+ * no PC na Home, no iPhone no próprio perfil (o `DiscoDoAno`, 22/12). `null`: não há.
  * `estreia`: a primeira vez desta conta: o cartão entra (as fitas a desenharem-se, as
  * luas a juntarem-se) e a story abre a partir dele. O cartão gasta-a ao entrar.
  */
 export const useAnoNaHome = create<{ ano: number | null; estreia: boolean }>(() => ({ ano: null, estreia: false }));
 
 /** Onde está o cartão da Home, para a passagem nascer nele (o cartão regista-se ao montar). */
-export const useOrigemDoAno = create<{ medir: (() => Promise<Origem | null>) | null }>(() => ({ medir: null }));
+export const useOrigemDoAno = create<{ medir: MedirOrigem | null }>(() => ({ medir: null }));
 
 /** O que o cartão faz quando a passagem sai dele (`abrir`: um clarão) ou volta (`pousar`). */
 export const useSinalDoCartao = create<{ tipo: 'abrir' | 'pousar' | null; n: number }>(() => ({ tipo: null, n: 0 }));
@@ -56,13 +62,13 @@ const PRONTA_NO_MAXIMO_MS = 6000;
 const PREPARAR_DEPOIS_MS = 25_000;
 let preparado = false;
 
-type Sessao = { ano: number; estreia: boolean; n: number };
+type Sessao = { ano: number; estreia: boolean; n: number; medir: MedirOrigem | null };
 
 /**
  * "Your 2026" (2/12/2026, `docs/wrapped-faixas-maquete.html`): a story do ano em
  * faixas de metal. Aparece sozinha uma vez por conta (em dezembro, ou na primeira
- * semana de janeiro para o ano que acabou); depois fica num cartão na Home, por cima
- * da Daily mix (CartaoDoAno), e no Year in review.
+ * semana de janeiro para o ano que acabou); depois fica no Year in review e, na época, na
+ * Home do PC e no perfil do iPhone (o disco com o "26").
  *
  * Entra e sai por um eclipse (3/12, PassagemDaHistoria): nasce no cartão e tapa o
  * ecrã, a story começa por baixo dele, e ao fechar volta para dentro do cartão. Ao
@@ -115,7 +121,7 @@ export function HistoriaDoAno() {
         pedidoAtual.current = -1;
         setFalhou(false);
         setAno(r);
-        setAberta({ ano: qual, estreia: naHome, n: Date.now() });
+        setAberta({ ano: qual, estreia: naHome, n: Date.now(), medir: null });
       } else {
         // Sem música que chegue não há story; sem rede, tenta na próxima abertura.
         if (r === null) void setAnoVistoEm(String(qual)).catch(() => {});
@@ -134,7 +140,7 @@ export function HistoriaDoAno() {
     useHistoriaDoAnoAFrente.setState({ aFrente: true });
     setFalhou(false);
     setAno(null);
-    setAberta({ ano: qual, estreia: false, n });
+    setAberta({ ano: qual, estreia: false, n, medir: pedido.medir });
     void (async () => {
       const r = await lerAnoEmMusica(qual).catch(() => 'indisponivel' as const);
       if (pedidoAtual.current !== n) return;
@@ -142,7 +148,7 @@ export function HistoriaDoAno() {
       else if (!r) { avisarInfo(`Not enough music in ${qual} for a story.`); setFalhou(true); }
       else setAno(r);
     })();
-  }, [pedido.n, pedido.ano]);
+  }, [pedido.n, pedido.ano, pedido.medir]);
 
   const terminar = useCallback(() => {
     pedidoAtual.current = 0;
@@ -187,10 +193,10 @@ function StoryDoAno({ sessao, ano, falhou, aoTerminar }: {
   );
 
   const medirOrigem = useCallback(async (): Promise<Origem | null> => {
-    const medir = useOrigemDoAno.getState().medir;
+    const medir = sessao.medir ?? useOrigemDoAno.getState().medir;
     const o = medir ? await medir().catch(() => null) : null;
     return origemAVista(o, ecra.current.width, ecra.current.height) ? o : null;
-  }, []);
+  }, [sessao.medir]);
 
   // Começar: a estreia deixa o cartão entrar (se ele estiver na Home); um toque, logo.
   useEffect(() => {

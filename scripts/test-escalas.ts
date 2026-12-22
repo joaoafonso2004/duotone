@@ -79,6 +79,7 @@ const VALORES_DE_FORA: Record<string, { letra?: number[]; raio?: number[]; motiv
   'src/components/ProfileHero.tsx': { letra: [10, 42], motivo: 'o número no emblema do perfil; o nome no cabeçalho' },
   'src/components/SeccoesDoArtista.tsx': { letra: [58, 40], motivo: 'o nome do artista no cabeçalho' },
   'src/components/PaginasDoResumo.tsx': { letra: [44], motivo: 'o número grande de uma página do Your 2026' },
+  'src/components/DiscoDoAno.tsx': { letra: [36], motivo: 'o "26" gravado no disco de metal' },
   'src/screens/RetrospetivaScreen.tsx': { letra: [48, 8], motivo: 'o número grande do ano; os meses do gráfico' },
   'src/screens/VocesOsDoisScreen.tsx': { letra: [64], motivo: 'a percentagem em cartaz' },
   // Círculos com o lado noutro estilo.

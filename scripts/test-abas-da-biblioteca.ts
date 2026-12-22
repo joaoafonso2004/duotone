@@ -25,18 +25,19 @@ caso('a Library usa as abas, e não as fichas da Home', () => {
   assert.match(BIB, /<AbasDaBiblioteca valor=\{ficha\} aoEscolher=\{escolherFicha\} \/>/);
   assert.doesNotMatch(BIB, /<Ficha /);
   assert.match(BIB_ABAS, /<AbasDeTexto abas=\{FICHAS_DA_BIBLIOTECA\} valor=\{valor\} aoEscolher=\{aoEscolher\} \/>/, 'as mesmas secções; tocar na escolhida não faz nada');
-  assert.match(ABAS, /accessibilityRole=\{a\.acao \? 'button' : 'tab'\}/);
+  assert.match(ABAS, /accessibilityRole="tab"/);
 });
 caso('a Home também (19/12, "a Home também em abas"): tocar na escolhida volta ao All', () => {
-  assert.match(HOME, /<AbasDeTexto abas=\{abas\} valor=\{valor\} style=\{styles\.abas\}/);
-  assert.match(HOME, /aoTocarNaEscolhida=\{\(f\) => \{ if \(f !== 'tudo' && f !== 'ano'\) aoEscolher\('tudo'\); \}\}/);
+  assert.match(HOME, /<AbasDeTexto abas=\{FICHAS\} valor=\{valor\} style=\{styles\.abas\} aoEscolher=\{aoEscolher\}/);
+  assert.match(HOME, /aoTocarNaEscolhida=\{\(f\) => \{ if \(f !== 'tudo'\) aoEscolher\('tudo'\); \}\}/);
   assert.doesNotMatch(HOME, /<ScrollView|<Ficha /);
 });
-caso('o "Your 2026" é um botão no meio das abas, com a palavra nas cores da story', () => {
-  assert.match(HOME, /id: 'ano' as const, rotulo: `Your \$\{ano\}`, rotuloAcessivel: `Watch your \$\{ano\}`, cores: CORES_DO_ANO,\n\s+acao: \(\) => abrirHistoriaDoAno\(ano\),/);
-  assert.match(ABAS, /const aberta = !a\.acao && a\.id === valor;/, 'nunca fica escolhido');
-  assert.match(ABAS, /onLayout=\{a\.acao \? undefined : medir\(a\.id\)\}/, 'a risca não vai para ele');
-  assert.match(ABAS, /<MaskedView maskElement=\{texto\}>/);
+caso('o "Your 2026" saiu da Home do iPhone para o próprio perfil (22/12): o primeiro círculo do "Your listening"', () => {
+  assert.doesNotMatch(HOME, /useAnoNaHome|abrirHistoriaDoAno|Watch your/);
+  assert.doesNotMatch(ABAS, /MaskedView|\bacao\b/, 'uma aba é sempre uma vista');
+  const perfil = ler('src/components/SocialProfileView.tsx');
+  assert.match(perfil, /const discoDoAno=!web&&own\?anoDaStory:null;\n\s+useSemSalto\(discoDoAno!==null\);/, 'só no próprio, e sem salto');
+  assert.match(perfil, /fila\(<>\{discoDoAno!==null&&<DiscoDoAno ano=\{discoDoAno\}\/>\}\{artistas\.map/, 'antes dos artistas');
 });
 caso('a risca desliza no nativo, a 120 Hz, e sem um parallel', () => {
   assert.equal(ABAS.match(/useNativeDriver: true/g)?.length, 3, 'o acender e as duas do deslizar');

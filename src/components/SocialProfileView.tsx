@@ -47,6 +47,9 @@ import { savePlaylistCopy, unsavePlaylistCopy } from '../api/playlists';
 import { useDestinos } from '../navigation/destinos';
 import { useMenuDoAmigoNoPc } from './MenuDoAmigoNoPc';
 import { VersoesDaApp } from './VersoesDaApp';
+import { DiscoDoAno } from './DiscoDoAno';
+import { useAnoNaHome } from './HistoriaDoAno';
+import { useSemSalto } from './Revelar';
 
 export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaFaixa}:{userId:string;onBack?:()=>void;active?:boolean;
   /**
@@ -126,6 +129,10 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
   const cover=useProfileMedia(profile?.appearance?.cover_path?`storage:${profile.appearance.cover_path}`:null,'cover');
   // A seda deste perfil é da cor da fotografia dele (22/12), e não da música que toca.
   const seda=useSedaDoPerfil(cover);
+  // O "Your 2026" (22/12): na época, o primeiro círculo do "Your listening", só no iPhone e só no próprio.
+  const anoDaStory=useAnoNaHome(x=>x.ano);
+  const discoDoAno=!web&&own?anoDaStory:null;
+  useSemSalto(discoDoAno!==null);
   /**
    * `silencioso` atualiza por baixo, sem apagar o que já está no ecrã.
    *
@@ -480,13 +487,13 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
               completas abrem na página própria. */}
           <View style={{gap:14}}>
             {titulo(own?'Your listening':'Listening',{rotulo:'Stats',onPress:onStats})}
-            {artistas.length>1&&fila(artistas.map(a=><Pressable key={a.nome} accessibilityRole="button" accessibilityLabel={a.nome} onPress={()=>abrirArtista(a.nome,a.capa??null)}
+            {(artistas.length>1||(discoDoAno!==null&&!loading))&&fila(<>{discoDoAno!==null&&<DiscoDoAno ano={discoDoAno}/>}{artistas.map(a=><Pressable key={a.nome} accessibilityRole="button" accessibilityLabel={a.nome} onPress={()=>abrirArtista(a.nome,a.capa??null)}
               style={({pressed}:any)=>({width:92,alignItems:'center',opacity:pressed?0.7:1})}>
               <View ref={(v)=>{quadrados.set(`ar:${a.nome}`,v);}} collapsable={false} style={{width:92,height:92,borderRadius:46,overflow:'hidden',backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'}}>
                 {a.capa?<Image source={{uri:capaParaLista(a.capa)!}} style={{width:92,height:92}}/>:<Ionicons name="person" size={30} color={colors.textSecondary}/>}
               </View>
               <Text numberOfLines={1} style={[s.text,{fontSize:15,fontWeight:'600',marginTop:8,textAlign:'center'}]}>{a.nome}</Text>
-            </Pressable>),16)}
+            </Pressable>)}</>,16)}
           </View>
           <View style={{gap:4}}>
             {titulo('On repeat',most.length>5&&!tudoMais?{rotulo:'See all',onPress:()=>setTudoMais(true)}:undefined,true)}

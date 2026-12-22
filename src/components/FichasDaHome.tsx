@@ -5,8 +5,7 @@ import { textoSobre } from '../lib/corDaCapa';
 import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
 import { colors, ESCALA_MAXIMA, spacing } from '../theme';
-import { AbasDeTexto, type AbaDeTexto } from './AbasDeTexto';
-import { abrirHistoriaDoAno, useAnoNaHome } from './HistoriaDoAno';
+import { AbasDeTexto } from './AbasDeTexto';
 
 /** O que as fichas filtram (8/12, a Home A). */
 export type FichaDaHome = 'tudo' | 'misturas' | 'novo';
@@ -16,30 +15,18 @@ const FICHAS: readonly { id: FichaDaHome; rotulo: string }[] = [
   { id: 'misturas', rotulo: 'Mixes' },
   { id: 'novo', rotulo: 'New' },
 ];
-/** A palavra do ano: as cores das fitas da story do "Your 2026". */
-const CORES_DO_ANO = ['#9b8cf2', '#6fd3e6', '#e98fd0'] as const;
 
 /**
- * O topo da Home: All, Your 2026 (na época), Mixes e New. Eram fichas (8/12, a Home A
+ * O topo da Home: All, Mixes e New. Eram fichas (8/12, a Home A
  * de `docs/home-direta-maquete.html`); desde 19/12 são abas de texto, como as da
- * Library (o João: "a Home também em abas"). All, Mixes e New filtram o que se vê, e
- * tocar na escolhida volta ao All. O "Your 2026" não é uma vista: abre a story do ano,
- * e a palavra vai nas cores dela (era o contorno da ficha, como o "Wrapped").
+ * Library (o João: "a Home também em abas"). Filtram o que se vê, e tocar na escolhida
+ * volta ao All. O "Your 2026" esteve aqui até 22/12: passou para o próprio perfil
+ * (`DiscoDoAno`), porque se vê uma vez e não é para ser o centro das atenções.
  */
 export function FichasDaHome({ valor, aoEscolher }: { valor: FichaDaHome; aoEscolher: (f: FichaDaHome) => void }) {
-  const ano = useAnoNaHome((s) => s.ano);
-  const abas: AbaDeTexto<FichaDaHome | 'ano'>[] = [
-    FICHAS[0],
-    ...(ano !== null ? [{
-      id: 'ano' as const, rotulo: `Your ${ano}`, rotuloAcessivel: `Watch your ${ano}`, cores: CORES_DO_ANO,
-      acao: () => abrirHistoriaDoAno(ano),
-    }] : []),
-    ...FICHAS.slice(1),
-  ];
   return (
-    <AbasDeTexto abas={abas} valor={valor} style={styles.abas}
-      aoEscolher={(f) => { if (f !== 'ano') aoEscolher(f); }}
-      aoTocarNaEscolhida={(f) => { if (f !== 'tudo' && f !== 'ano') aoEscolher('tudo'); }} />
+    <AbasDeTexto abas={FICHAS} valor={valor} style={styles.abas} aoEscolher={aoEscolher}
+      aoTocarNaEscolhida={(f) => { if (f !== 'tudo') aoEscolher('tudo'); }} />
   );
 }
 

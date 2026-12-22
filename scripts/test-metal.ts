@@ -47,10 +47,10 @@ caso('as imagens do iPhone são as que a função desenha hoje (senão: node --e
   const imagens = imagensDoMetal() as { nome: string; passo: number; pintar: () => Pixeis }[];
   const pasta = new URL('../assets/metal/', import.meta.url);
   assert.deepEqual(readdirSync(pasta).sort(), imagens.map((i) => `${i.nome}@3x.png`).sort());
-  assert.equal(imagens.length, METAIS.length * 5 * PASSOS);
+  assert.equal(imagens.length, METAIS.length * 6 * PASSOS);
   // Uma de cada forma e metal, com a luz num sítio diferente em cada uma: pintá-las todas leva 15 s.
   const provas = imagens.filter((im, i) => im.passo === (Math.floor(i / PASSOS) * 5) % PASSOS);
-  assert.equal(provas.length, METAIS.length * 5);
+  assert.equal(provas.length, METAIS.length * 6);
   for (const { nome, pintar } of provas) {
     const feitas = linhasDoPng(readFileSync(new URL(`${nome}@3x.png`, pasta))), certas = Buffer.from(linhas(pintar()));
     assert.equal(feitas.length, certas.length, nome);
@@ -61,11 +61,11 @@ caso('as imagens do iPhone são as que a função desenha hoje (senão: node --e
   }
 });
 caso('cada tamanho do iPhone usa um desenho que quase não se escala', () => {
-  for (const lado of [32, 34, 44, 48, 72]) {
+  for (const lado of [32, 34, 44, 48, 72, 92]) {
     const d = ladoDoDesenho(lado);
     assert.ok(d >= lado && d / lado < 1.15, `${lado} usa o de ${d}`);
   }
-  assert.equal(ladoDoDesenho(90), 72);
+  assert.equal(ladoDoDesenho(120), 92);
 });
 caso('o disco é redondo, a pílula tem a altura do botão, e os dois são opacos por dentro', () => {
   for (const m of METAIS) for (const [l, a] of [[40, 40], [90, 40]] as const) {

@@ -136,7 +136,7 @@ caso('só se destapa com o eclipse completo E a story pronta; uma WebView muda n
   assert.match(historia, /PRONTA_NO_MAXIMO_MS/);
 });
 caso('ao tocar, o eclipse começa já e a story carrega por baixo; se falhar, volta para o cartão', () => {
-  assert.match(historia, /setAberta\(\{ ano: qual, estreia: false, n \}\);\n    void \(async \(\) => \{/);
+  assert.match(historia, /setAberta\(\{ ano: qual, estreia: false, n, medir: pedido\.medir \}\);\n    void \(async \(\) => \{/);
   assert.match(historia, /useEffect\(\(\) => \{ if \(falhou\) fechar\(\); \}, \[falhou, fechar\]\);/);
   assert.match(historia, /return f === 'abrir' \? 'fechar' : 'tapar'|setFase\(f === 'abrir' \? 'fechar' : 'tapar'\);/);
 });
@@ -147,6 +147,16 @@ caso('o eclipse: um círculo só com cor, escalado no relógio nativo, com a tax
   assert.match(passagem, /useNativeDriver: NATIVO/);
   assert.match(passagem, /pedirFluidez\(ms \+ 150\);/);
   assert.match(passagem, /const AURA = Platform\.OS === 'web' \? 'rgba\(233,234,238,0\.22\)'/);
+});
+
+caso('do disco do perfil (22/12): a story sai dele e volta a ele, só no pedido que ele fez', () => {
+  const disco = ler('src/components/DiscoDoAno.tsx');
+  assert.match(disco, /abrirHistoriaDoAno\(ano, medir\);/);
+  assert.doesNotMatch(disco, /useOrigemDoAno/, 'um separador escondido também se mede: não se regista de vez');
+  assert.match(historia, /const medir = sessao\.medir \?\? useOrigemDoAno\.getState\(\)\.medir;/);
+  assert.match(passagem, /const pequeno = doDisco \? Math\.min\(origem!\.w, origem!\.h\) \/ D : 0;/, 'do tamanho do disco');
+  assert.match(passagem, /toValue: pequeno, duration: ms, easing: curva/, 'e de volta a ele');
+  assert.equal(passagem.match(/\{doDisco \? null : <Animated\.View/g)?.length, 2, 'sem a aura roxa');
 });
 
 console.log('\nas fotos e o catálogo da story (3/12)');

@@ -1,5 +1,3 @@
-import MaskedView from '@react-native-masked-view/masked-view';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View,
@@ -16,17 +14,7 @@ const DESLIZA_MS = 300;
 const BASE = 100;
 const CURVA = Easing.bezier(0.2, 0.8, 0.2, 1);
 
-/**
- * Uma aba. Com `acao` não é uma vista, é um botão no meio delas (o "Your 2026" da Home,
- * que abre a story): não fica escolhida e, com `cores`, a palavra vai nessas cores.
- */
-export type AbaDeTexto<T extends string> = {
-  id: T;
-  rotulo: string;
-  acao?: () => void;
-  cores?: readonly [string, string, ...string[]];
-  rotuloAcessivel?: string;
-};
+export type AbaDeTexto<T extends string> = { id: T; rotulo: string };
 type Medida = { x: number; largura: number };
 
 /**
@@ -97,21 +85,19 @@ export function AbasDeTexto<T extends string>({ abas, valor, aoEscolher, aoTocar
         onScroll={(e) => { rolado.current = e.nativeEvent.contentOffset.x; }}
         contentContainerStyle={styles.fila}>
         {abas.map((a) => {
-          const aberta = !a.acao && a.id === valor;
+          const aberta = a.id === valor;
           return (
-            <Pressable key={a.id} accessibilityRole={a.acao ? 'button' : 'tab'} accessibilityLabel={a.rotuloAcessivel}
-              accessibilityState={a.acao ? undefined : { selected: aberta }} hitSlop={{ top: 6, bottom: 4, left: 11, right: 11 }}
-              onLayout={a.acao ? undefined : medir(a.id)} style={styles.aba}
+            <Pressable key={a.id} accessibilityRole="tab" accessibilityState={{ selected: aberta }}
+              hitSlop={{ top: 6, bottom: 4, left: 11, right: 11 }}
+              onLayout={medir(a.id)} style={styles.aba}
               onPress={() => {
                 hapticSelection();
-                if (a.acao) a.acao();
-                else if (aberta) aoTocarNaEscolhida?.(a.id);
+                if (aberta) aoTocarNaEscolhida?.(a.id);
                 else aoEscolher(a.id);
               }}>
               {({ pressed }) => (
                 <View style={pressed && !aberta ? { opacity: 0.6 } : undefined}>
-                  {a.cores ? <PalavraEmCor rotulo={a.rotulo} cores={a.cores} />
-                    : <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.texto, aberta && styles.textoAberto]}>{a.rotulo}</Text>}
+                  <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.texto, aberta && styles.textoAberto]}>{a.rotulo}</Text>
                 </View>
               )}
             </Pressable>
@@ -121,18 +107,6 @@ export function AbasDeTexto<T extends string>({ abas, valor, aoEscolher, aoTocar
           style={[styles.risca, { opacity: acende, transform: [{ translateX: x }, { scaleX: escala }] }]} />
       </ScrollView>
     </View>
-  );
-}
-
-/** A palavra pintada num degradê (a máscara é o próprio texto). */
-function PalavraEmCor({ rotulo, cores }: { rotulo: string; cores: readonly [string, string, ...string[]] }) {
-  const texto = <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.texto, styles.textoAberto]}>{rotulo}</Text>;
-  return (
-    <MaskedView maskElement={texto}>
-      <LinearGradient colors={cores} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}>
-        <View style={{ opacity: 0 }}>{texto}</View>
-      </LinearGradient>
-    </MaskedView>
   );
 }
 

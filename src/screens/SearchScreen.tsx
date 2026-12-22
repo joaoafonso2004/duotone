@@ -981,7 +981,7 @@ export function SearchScreen() {
         </View>
       );
       // A Daily mix: desde 8/12 (a Home A) é uma capa da primeira linha
-      // (`FeitoParaHoje`), e o "Your 2026" uma ficha do topo (`FichasDaHome`).
+      // (`FeitoParaHoje`), e o "Your 2026" vive no próprio perfil (`DiscoDoAno`, 22/12).
       case 'misturaDoDia': return null;
       // Os novos lançamentos dos teus artistas (10/10): mudam todos os dias. Um
       // álbum abre a mesma folha dos álbuns da página do artista.
