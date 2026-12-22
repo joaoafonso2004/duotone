@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fotoDoArtista, fotoJaConhecida, vizinhancaConfirmada } from '../api/catalogo';
+import { fotoOficialDoArtista, fotoOficialJaConhecida, vizinhancaConfirmada } from '../api/catalogo';
 import { chaveDeArtista, tituloNoLeitor } from '../lib/artistName';
 import { parecidosAVista } from '../lib/musicasDoArtista';
+import { useFotoDeOrigem, useFotoEscolhida } from '../state/fotosDosArtistas';
 import type { Track } from '../types';
 
 /** Quantas músicas dele na biblioteca servem de prova de quem ele é. */
@@ -56,14 +57,18 @@ export function useVizinhancaDoArtista(nome: string, faixas: readonly Track[], p
  * se sabe desenha-se logo. Não passa pelo Supabase.
  */
 export function useFotoDoArtista(nome: string): string | null {
-  const [foto, setFoto] = useState<string | null>(() => fotoJaConhecida(nome) ?? null);
+  const [foto, setFoto] = useState<string | null>(() => fotoOficialJaConhecida(nome) ?? null);
   useEffect(() => {
     let vivo = true;
-    const ja = fotoJaConhecida(nome);
+    const ja = fotoOficialJaConhecida(nome);
     setFoto(ja ?? null);
     if (ja !== undefined) return;
-    void fotoDoArtista(nome).then((url) => { if (vivo) setFoto(url); });
+    void fotoOficialDoArtista(nome).then((url) => { if (vivo) setFoto(url); });
     return () => { vivo = false; };
   }, [nome]);
-  return foto;
+  // A que a pessoa escolheu ganha, e a de um vídeo entra quando não há outra (22/12): as
+  // duas mudam com a página aberta, e a grelha tem de as acompanhar.
+  const minha = useFotoEscolhida(nome)?.url;
+  const deOrigem = useFotoDeOrigem(nome);
+  return minha ?? (foto || deOrigem);
 }

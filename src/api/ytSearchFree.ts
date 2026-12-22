@@ -46,6 +46,8 @@ export interface FreeSearchResult {
   publicado?: string | null;
   /** O círculo do canal que pôs o vídeo (22/12, `api/avatarDoCanal.ts`). */
   fotoDoCanal?: string | null;
+  /** Tem a imagem grande 16:9 (`hq720`): sem ela, a de 480 px tem barras (22/12, `lib/fotoDoArtista.ts`). */
+  imagemGrande?: boolean;
 }
 
 /** O texto de um campo do InnerTube, venha em `simpleText` ou em `runs`. */
@@ -208,6 +210,7 @@ async function pedirPagina(
       visualizacoes: textoDe(v?.viewCountText),
       publicado: textoDe(v?.publishedTimeText),
       fotoDoCanal: v?.channelThumbnailSupportedRenderers?.channelThumbnailWithLinkRenderer?.thumbnail?.thumbnails?.[0]?.url ?? null,
+      imagemGrande: !!v?.thumbnail?.thumbnails?.some((t: any) => typeof t?.url === 'string' && /\/(hq720|maxresdefault)/.test(t.url)),
       track: {
         source: 'youtube',
         sourceId,

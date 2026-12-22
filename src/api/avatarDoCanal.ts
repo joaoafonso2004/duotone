@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { chaveDoTitulo } from '../lib/albunsDoArtista';
 import { chaveDeArtista } from '../lib/artistName';
 import { avatarNaResposta, eCanalAutomatico, fotoDoCanalProprio } from '../lib/avatarDoCanal';
+import type { VideoAchado } from '../lib/fotoDoArtista';
 import { contarPedido, emRecuo } from '../lib/pedidosAoYouTube';
 import { CLIENT, searchYouTubeFreeWithChannel } from './ytSearchFree';
 
@@ -34,7 +35,9 @@ const VALIDADE_SEM_FOTO = 7 * DIA_MS;
 const ATE = 300;
 const FORMA_DO_CANAL = /^UC[A-Za-z0-9_-]{22}$/;
 
-type Conhecido = { url: string | null; em: number };
+type Conhecido = { url: string | null; em: number;
+  /** Os vídeos que a procura do canal próprio trouxe (`lib/fotoDoArtista.ts`): de graça, para a foto de origem. */
+  videos?: VideoAchado[] };
 const conhecidos = new Map<string, Conhecido>();
 const aPedir = new Map<string, Promise<string | null>>();
 let lido: Promise<void> | null = null;
@@ -56,9 +59,9 @@ function lerDoDisco(): Promise<void> {
 const aindaVale = (c: Conhecido | undefined): c is Conhecido =>
   !!c && Date.now() - c.em < (c.url ? VALIDADE : VALIDADE_SEM_FOTO);
 
-function lembrar(canal: string, url: string | null) {
+function lembrar(canal: string, url: string | null, videos: VideoAchado[]) {
   conhecidos.delete(canal);
-  conhecidos.set(canal, { url, em: Date.now() });
+  conhecidos.set(canal, { url, em: Date.now(), ...(videos.length ? { videos } : {}) });
   // O Map guarda pela ordem de entrada: os primeiros são os mais antigos.
   for (const k of conhecidos.keys()) {
     if (conhecidos.size <= ATE) break;
@@ -96,17 +99,31 @@ async function pedirOCanal(canal: string): Promise<unknown> {
   }
 }
 
+/** Quantos vídeos se guardam de um artista sem canal próprio. */
+const VIDEOS_A_GUARDAR = 12;
+
+/** Os vídeos que a procura do canal trouxe. Só depois de o `avatarDoCanal` responder `null`. */
+export function videosDoCanal(canal: string | null | undefined): readonly VideoAchado[] {
+  return (canal && conhecidos.get(canal)?.videos) || SEM_VIDEOS;
+}
+const SEM_VIDEOS: readonly VideoAchado[] = [];
+
 /** Quantas músicas dele se experimentam para encontrar o canal que ele fez. */
 const MUSICAS_A_PROCURAR = 2;
 /** De quem é o canal, para o procurar quando este é automático: o nome e as músicas dele. */
 export type DonoDoCanal = { nome: string; titulos: readonly string[] };
 
-async function procurarCanalProprio({ nome, titulos }: DonoDoCanal): Promise<string | null> {
+async function procurarCanalProprio({ nome, titulos }: DonoDoCanal, videos: VideoAchado[]): Promise<string | null> {
   for (const titulo of titulos.slice(0, MUSICAS_A_PROCURAR)) {
     const achados = await searchYouTubeFreeWithChannel(`${nome} ${titulo}`);
     const foto = fotoDoCanalProprio(achados.map((r) => ({ canal: r.channel, fotoDoCanal: r.fotoDoCanal, titulo: r.track.title })),
       nome, titulo, chaveDeArtista, chaveDoTitulo);
     if (foto) return foto;
+    const tidos = new Set(videos.map((v) => v.id));
+    for (const r of achados) {
+      if (/ - Topic$/.test(r.channel.trim()) || tidos.has(r.track.sourceId) || !r.imagemGrande) continue;
+      videos.push({ id: r.track.sourceId, titulo: r.track.title, canal: r.channel, visualizacoes: r.visualizacoes ?? null });
+    }
   }
   return null;
 }
@@ -136,8 +153,9 @@ export function avatarDoCanal(canal: string | null | undefined, dono: DonoDoCana
     const resposta = await contarPedido('canal', () => pedirOCanal(canal));
     // A casca antiga não tem a ponte: não se sabe, e nada fica.
     if (resposta == null) return null;
-    const url = eCanalAutomatico(resposta) ? await procurarCanalProprio(dono) : avatarNaResposta(resposta);
-    lembrar(canal, url);
+    const videos: VideoAchado[] = [];
+    const url = eCanalAutomatico(resposta) ? await procurarCanalProprio(dono, videos) : avatarNaResposta(resposta);
+    lembrar(canal, url, videos.slice(0, VIDEOS_A_GUARDAR));
     return url;
   })().catch(() => null).finally(() => aPedir.delete(canal));
   aPedir.set(canal, pedido);

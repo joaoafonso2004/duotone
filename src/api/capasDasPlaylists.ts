@@ -46,10 +46,16 @@ function guardarLinks(conta: string): void {
  */
 export async function assinarCapas<T extends Playlist>(lista: T[]): Promise<T[]> {
   if (!lista.some((p) => p.capa)) return lista;
+  const ha = await linksDasImagens(lista.map((p) => p.capa));
+  return lista.map((p) => comCapa(p, p.capa ? ha.get(p.capa)?.url : null));
+}
+
+/** Os links de imagens deste balde (as capas, e as fotos dos artistas: `state/fotosDosArtistas.ts`), num pedido só. */
+export async function linksDasImagens(caminhos: readonly unknown[]): Promise<ReadonlyMap<string, LinkDaCapa>> {
   const conta = await idDaConta().catch(() => null);
-  if (!conta) return lista.map((p) => comCapa(p, null));
+  if (!conta) return new Map();
   await carregarLinks(conta);
-  const pedir = quaisAssinar(lista.map((p) => p.capa), links, Date.now());
+  const pedir = quaisAssinar(caminhos, links, Date.now());
   if (pedir.length) {
     try {
       const { data } = await supabase.storage.from(BALDE_DAS_CAPAS).createSignedUrls(pedir, LINK_DA_CAPA_VALE_S);
@@ -58,7 +64,15 @@ export async function assinarCapas<T extends Playlist>(lista: T[]): Promise<T[]>
       if (contaDosLinks === conta) guardarLinks(conta);
     } catch { /* fica o mosaico */ }
   }
-  return lista.map((p) => comCapa(p, p.capa ? links.get(p.capa)?.url : null));
+  return links;
+}
+
+/** Carrega uma imagem para a pasta da conta e devolve o caminho. */
+export async function carregarImagem(conta: string, bytes: ArrayBuffer): Promise<string> {
+  const caminho = caminhoDaCapa(conta, Crypto.randomUUID());
+  const { error } = await supabase.storage.from(BALDE_DAS_CAPAS).upload(caminho, bytes, { contentType: 'image/jpeg', upsert: false });
+  if (error) throw error;
+  return caminho;
 }
 
 /** Apaga imagens de capas que deixaram de ser usadas. Sem pressa: um ficheiro órfão não se vê. */
@@ -80,9 +94,7 @@ export async function escolherCapa(playlistId: string, antiga: string | null | u
   const imagem = await pickProfileImage();
   if (!imagem) return null;
   const bytes = await prepareProfileImage(imagem, 'avatar');
-  const capa = caminhoDaCapa(eu, Crypto.randomUUID());
-  const { error: falhou } = await supabase.storage.from(BALDE_DAS_CAPAS).upload(capa, bytes, { contentType: 'image/jpeg', upsert: false });
-  if (falhou) throw falhou;
+  const capa = await carregarImagem(eu, bytes);
   const { data, error } = await supabase.from('playlists').update({ capa }).eq('id', playlistId).eq('owner_id', eu).select('id').maybeSingle();
   if (error || !data) {
     void apagarCapas([capa]).catch(() => {});

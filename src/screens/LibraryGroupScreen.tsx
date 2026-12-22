@@ -9,7 +9,7 @@ import { FRASES_DOS_ALBUNS } from '../lib/albunsGuardados';
 import { menuDoLancamento, type AcaoDoLancamento } from '../lib/menuDoLancamento';
 import { useConnectivity } from '../state/connectivity';
 import { MusicasDoArtistaSheet } from '../components/MusicasDoArtistaSheet';
-import { LinhaEmCascata, useVoltarDaPagina } from '../components/PaginaDoQuadrado';
+import { LinhaEmCascata, useSegurarAPagina, useVoltarDaPagina } from '../components/PaginaDoQuadrado';
 import { useVizinhancaDoArtista } from '../hooks/useVizinhancaDoArtista';
 import { chaveDaIdentidade, useIdentidadeDoArtista } from '../hooks/useIdentidadeDoArtista';
 import { useFotoDoHeroiDoArtista } from '../hooks/useFotoDoHeroiDoArtista';
@@ -24,7 +24,11 @@ import { tocarMixDoArtista } from '../state/mixDoArtista';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLibrary } from '../api/library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
-import { fotoDoArtista, fotoJaConhecida, lembrarFotoDoCanal } from '../api/catalogo';
+import { fotoOficialDoArtista, fotoOficialJaConhecida, lembrarFotoDoCanal } from '../api/catalogo';
+import { ApagaSe, PainelDaFoto } from '../components/FotoDoArtista';
+import { useEditorDaFoto, useImagensDosVideos } from '../hooks/useFotoDoArtistaNaPagina';
+import { ENQUADRAMENTO_DE_VIDEO, imagemDoVideo, videoDaImagem } from '../lib/fotoDoArtista';
+import { useFotoDeOrigem, useFotoEscolhida, useLembrarDeOrigem } from '../state/fotosDosArtistas';
 import { paginaDoArtista, type AlbumDaPagina, type PaginaDoArtista } from '../api/albunsDoArtista';
 import { useArtistasFavoritos } from '../state/artistasFavoritos';
 import { pesquisarMusica, type DetalheDaPesquisa } from '../api/search';
@@ -191,16 +195,16 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // primeira música dele na biblioteca, e quem não tinha nenhuma via uma nota.
   // `undefined`: ainda a caminho; `null`: o catálogo não a tem. A que já se
   // sabe (no aparelho) desenha-se logo.
-  const [fotoPeloNome, setFoto] = useState<string | null | undefined>(() => (type === 'artist' && !musica ? fotoJaConhecida(name) : undefined));
+  const [fotoPeloNome, setFoto] = useState<string | null | undefined>(() => (type === 'artist' && !musica ? fotoOficialJaConhecida(name) : undefined));
   // Aberto por uma música: a do nome só depois de se saber que é o da biblioteca (podia ser a do outro).
   const semFotoPeloNome = type === 'artist' && !!musica && (!identidade.pronta || identidade.pelaMusica);
   useEffect(() => {
     if (type !== 'artist' || !name || semFotoPeloNome) return;
     let vivo = true;
-    const ja = fotoJaConhecida(name);
+    const ja = fotoOficialJaConhecida(name);
     setFoto(ja);
     if (ja !== undefined) return;
-    void fotoDoArtista(name).then((url) => { if (vivo) setFoto(url); });
+    void fotoOficialDoArtista(name).then((url) => { if (vivo) setFoto(url); });
     return () => { vivo = false; };
   }, [type, name, semFotoPeloNome]);
   // A de um homónimo vem pelo ID do catálogo.
@@ -260,6 +264,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   const bottomPad = separadores + insets.bottom + MINI_PLAYER_HEIGHT + 32;
   const cab = useCabecalhoQueEncolhe();
   const [fimDoNome, setFimDoNome] = useState(260);
+  const [topoDoPainel, setTopoDoPainel] = useState(0);
   // De onde vem a lista: o "Jump back in" da Home volta aqui (lib/recentes.ts).
   const origemDaPagina = useMemo(() => ({ tipo: type === 'artist' ? 'artista' : 'album', nome: name } as const), [type, name]);
   // Cada aba é uma lista nova, que começa no topo: o cabeçalho volta a abrir.
@@ -312,13 +317,35 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // ficava como a do da biblioteca (15/12).
   useEffect(() => { if (avatar && !pelaMusica) lembrarFotoDoCanal(name, avatar); }, [name, avatar, pelaMusica]);
   const conta = useAuth((s) => s.session?.user.id ?? s.offlineUserId);
+  // Sem foto nenhuma, a imagem de um vídeo dele (22/12, `lib/fotoDoArtista.ts`), das
+  // pesquisas que a página já fez. Num homónimo não fica lembrada: o nome é do outro.
+  const deOrigem = useFotoDeOrigem(name);
+  const imagens = useImagensDosVideos({ ativo: type === 'artist' && foto === null && !avatar, nome: name, canal: pagina?.provada && avatar === null ? pagina.canal ?? null : null,
+    pesquisa: ytTracks, detalhes: detalhesDaPesquisa, minhas: tracks, dele: pagina?.musicas });
   const { fotoDoHeroi, decidida } = useFotoDoHeroiDoArtista(`${conta ?? ''}|${chaveDaIdentidade(name, musica)}`, {
     catalogo: foto,
     aProcurarCanal: type === 'artist' && (!identidade.pronta || !canalRespondeu),
     canalProvado: !!pagina?.provada,
     avatar,
+    deVideo: imagens.origem ? imagemDoVideo(imagens.origem) : null,
+    aProcurarVideos: loadingYtTracks,
+    deOrigem: pelaMusica || !identidade.pronta ? null : deOrigem,
   });
-  const capaDoArtista = fotoDoHeroi?.url ?? (decidida ? null : capaTocada);
+  useLembrarDeOrigem(name, type === 'artist' && !pelaMusica && fotoDoHeroi?.deVideo ? videoDaImagem(fotoDoHeroi.url) : null);
+  // A que se escolheu à mão ganha a todas (a A de docs/foto-do-artista-maquete.html).
+  const escolhida = useFotoEscolhida(type === 'artist' && !pelaMusica ? name : '');
+  const semEscolha = fotoDoHeroi?.url ?? (decidida ? null : capaTocada);
+  const editor = useEditorDaFoto({
+    nome: name, minha: escolhida, original: fotoDoHeroi && !fotoDoHeroi.deVideo ? fotoDoHeroi.url : null,
+    atual: escolhida ? { url: escolhida.url, e: escolhida } : semEscolha ? { url: semEscolha, e: videoDaImagem(semEscolha) ? ENQUADRAMENTO_DE_VIDEO : null } : null,
+  });
+  // Quem tem uma foto a sério não precisa do botão. Espera-se pela decisão: não aparece e some.
+  const podeEscolherFoto = type === 'artist' && !loading && !pelaMusica && (!!escolhida || (decidida && (!fotoDoHeroi || !!fotoDoHeroi.deVideo)));
+  const rolo = useRef<any>(null);
+  const escolherFoto = () => { rolo.current?.scrollTo?.({ y: 0, animated: true }); editor.abrir(); };
+  // A arrastar a foto, o gesto de voltar não leva a página atrás do dedo.
+  useSegurarAPagina(editor.aEditar, navigation);
+  const capaDoArtista = escolhida?.url ?? semEscolha;
   // A cor do artista também na barra de cima, opaca (29/11): a mesma do fundo da página.
   const corDoArtista = useCorDoAmbiente(type === 'artist' ? capaDoArtista : null);
   // Os fãs e os parecidos (o catálogo, com as tuas como prova de quem ele é), e
@@ -388,7 +415,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     <BotaoDeSeda icone="radio-outline" rotulo="Mix" label={`${name} Mix`} ocupado={aAbrirMix} onPress={() => void tocarMix()} />
     <View style={{ flex: 1 }} />
   </>;
-  const barraDoArtista = <View style={styles.barra} pointerEvents="box-none">
+  const barraDoArtista = <ApagaSe apagado={editor.aEditar} style={styles.barra}>
     <BolaDeVidro icone="chevron-back" label="Back" onPress={voltar} />
     <View style={{ flex: 1 }} pointerEvents="none" />
     {faixasDaAba.length ? <Animated.View style={{ opacity: playPequeno }} pointerEvents={passouONome ? 'auto' : 'none'}
@@ -399,7 +426,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     <BolaDeVidro icone={favorito ? 'heart' : 'heart-outline'} ativo={favorito}
       label={favorito ? `Unfavourite ${name}` : `Favourite ${name}`}
       onPress={() => { hapticSelection(); alternarFavorito(chaveDeArtista(name)); }} />
-  </View>;
+  </ApagaSe>;
 
   const fas = fasDoArtista(vizinhanca.fas);
   // A página do canal respondeu, e não há discos nenhuns.
@@ -462,12 +489,13 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     return (
       // O nome grande da capa dá lugar ao pequeno na barra de cima (3/10).
       <Screen encolhe={cab} tituloCompacto={{ texto: name, aparecerEm: fimDoNome }} corDaBarra={corDoArtista} onBack={voltar} topLeft={barraDoArtista}>
-        <Animated.ScrollView onScroll={cab.onScroll} scrollEventThrottle={cab.scrollEventThrottle} showsVerticalScrollIndicator={false}
+        <Animated.ScrollView ref={rolo} scrollEnabled={!editor.aEditar} onScroll={cab.onScroll} scrollEventThrottle={cab.scrollEventThrottle} showsVerticalScrollIndicator={false}
           onScrollEndDrag={verSeOPassou} onMomentumScrollEnd={verSeOPassou}
           // A página começa na foto, por baixo da barra (que flutua sobre ela).
           contentContainerStyle={{ paddingBottom: bottomPad }}>
           <FundoDaCorDoArtista foto={capaDoArtista} altura={alturaDaCapaDoArtista(width)} />
-          <CapaDoArtista nome={name} foto={capaDoArtista} aEsperar={!decidida} fas={fas} tuas={tuas} accoes={accoes} aoMedirNome={setFimDoNome} />
+          <CapaDoArtista nome={name} foto={editor.foto} editor={editor} aoEscolherFoto={podeEscolherFoto ? escolherFoto : undefined} aEsperar={!decidida && !escolhida} fas={fas} tuas={tuas} accoes={accoes} aoMedirNome={setFimDoNome}
+            subirNome={editor.aEditar && topoDoPainel ? Math.max(0, fimDoNome - topoDoPainel) : 0} />
 
           {/* As secções entram em cascata quando a foto pousa (3/12, o resto do item 3 do plano de 25/11). */}
           <LinhaEmCascata indice={0}>
@@ -495,6 +523,8 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
           {fas ? <LinhaEmCascata indice={6}><SobreOArtista foto={capaDoArtista} fas={fas} numeros={numerosDoArtista} /></LinhaEmCascata> : null}
         </Animated.ScrollView>
 
+        {podeEscolherFoto || editor.aEditar ? <PainelDaFoto editor={editor} aoMedirTopo={setTopoDoPainel} acima={bottomPad - 12} original={escolhida && fotoDoHeroi && !fotoDoHeroi.deVideo ? fotoDoHeroi.url : null}
+          sugestoes={imagens.sugestoes.length ? imagens.sugestoes : editor.escolhido && !editor.fotoDaConta ? [editor.escolhido] : []} /> : null}
         {folhas}
         <MusicasDoArtistaSheet
           visible={verTodas}

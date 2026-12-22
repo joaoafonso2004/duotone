@@ -795,13 +795,33 @@ const porRever = (chave: string, f: FotoConhecida, nome: string) =>
  * sabe (e começa-se a ler o disco); `null`: sabe-se que não tem.
  */
 export function fotoJaConhecida(nome: string): string | null | undefined {
+  const minha = fotosDaPessoa.escolhida(nome);
+  if (minha) return minha;
+  const f = fotoOficialJaConhecida(nome);
+  return f === null ? fotosDaPessoa.deVideo(nome) : f;
+}
+
+/**
+ * As fotos que não são do catálogo (22/12, `state/fotosDosArtistas.ts`): a que a pessoa
+ * escolheu ganha a tudo, e a de um vídeo dele só entra quando não há nenhuma. Ligadas
+ * por quem as guarda, para o catálogo não conhecer a conta.
+ */
+let fotosDaPessoa: { escolhida: (nome: string) => string | null; deVideo: (nome: string) => string | null } = { escolhida: () => null, deVideo: () => null };
+export function ligarFotosDaPessoa(ler: typeof fotosDaPessoa): void { fotosDaPessoa = ler; }
+
+export async function fotoDoArtista(nome: string): Promise<string | null> {
+  return fotosDaPessoa.escolhida(nome) ?? await fotoOficialDoArtista(nome) ?? fotosDaPessoa.deVideo(nome);
+}
+
+/** Só a do catálogo (ou a do canal dele): a que a página de um artista mostra como original. */
+export function fotoOficialJaConhecida(nome: string): string | null | undefined {
   void lerFotosDoDisco();
   const chave = chaveDeCatalogo(nome ?? '');
   const f = conhecidas.get(chave);
   return aindaVale(f) && !porRever(chave, f, nome) ? f.url : undefined;
 }
 
-export function fotoDoArtista(nome: string): Promise<string | null> {
+export function fotoOficialDoArtista(nome: string): Promise<string | null> {
   const chave = chaveDeCatalogo(nome ?? '');
   if (!chave) return Promise.resolve(null);
   const jaVem = fotos.get(chave);
@@ -887,7 +907,7 @@ async function decidirFoto(nome: string, chave: string, provas: readonly string[
  */
 export async function nomeSemConfusao(nome: string): Promise<boolean> {
   const chave = chaveDeCatalogo(nome ?? '');
-  if (!chave || !(await fotoDoArtista(nome))) return false;
+  if (!chave || !(await fotoOficialDoArtista(nome))) return false;
   const f = conhecidas.get(chave);
   if (!f?.forte || typeof f.id !== 'number') return false;
   if (typeof f.semRival === 'boolean') return f.semRival;

@@ -15,6 +15,8 @@ const ENTRADA_SEM_AVISO_MS = 1200;
 /** O voltar da página que abriu por um quadrado: encolhe até ele (24/11). */
 const VoltarDoQuadrado = createContext<(() => void) | null>(null);
 /** A cascata das linhas quando a capa pousa (25/11): a animação da página, de 0 a 1. */
+/** Quem segura a página: enquanto se arrasta uma fotografia nela, o dedo não a leva para trás (22/12). */
+const SegurarDoQuadrado = createContext<((sim: boolean) => void) | null>(null);
 const CascataDaPagina = createContext<Animated.Value | null>(null);
 
 /**
@@ -57,6 +59,7 @@ export function PaginaDoQuadrado({ voo, navigation, children }: {
    * `onAppear`, que também vem sem animação), ou de um prazo se ele nunca vier.
    */
   const [entrou, setEntrou] = useState(false);
+  const [segura, setSegura] = useState(false);
   useEffect(() => {
     const parar = navigation.addListener?.('transitionEnd', (e) => { if (!e?.data?.closing) setEntrou(true); });
     const prazo = setTimeout(() => setEntrou(true), ENTRADA_SEM_AVISO_MS);
@@ -145,12 +148,14 @@ export function PaginaDoQuadrado({ voo, navigation, children }: {
   );
   return (
     <VoltarDoQuadrado.Provider value={voltar}>
+      <SegurarDoQuadrado.Provider value={setSegura}>
       <CascataDaPagina.Provider value={cascata}>
         {temVoltaADeslizar
-          ? <VoltaADeslizar cartao={cartao} capaDoCartao={capaDoCartao} ativa={comVolta && fase === 'aberta'} sair={sairJa}
+          ? <VoltaADeslizar cartao={cartao} capaDoCartao={capaDoCartao} ativa={comVolta && fase === 'aberta' && !segura} sair={sairJa}
               medirCapa={medirCapa} esconderCapa={esconderCapa}>{pagina}</VoltaADeslizar>
           : pagina}
       </CascataDaPagina.Provider>
+      </SegurarDoQuadrado.Provider>
     </VoltarDoQuadrado.Provider>
   );
 }
@@ -184,6 +189,23 @@ export function useVoltarDaPagina(): () => void {
   const doQuadrado = useContext(VoltarDoQuadrado);
   const navigation = useNavigation();
   return doQuadrado ?? (() => navigation.goBack());
+}
+
+/**
+ * Segura a página enquanto `segurar`: nem o deslizar que a encolhe até ao quadrado, nem
+ * o da borda. O da borda só se repõe em quem o tinha: com o deslizar, já estava desligado.
+ */
+export function useSegurarAPagina(segurar: boolean, navigation: { setOptions: (o: object) => void }): void {
+  const doQuadrado = useContext(SegurarDoQuadrado);
+  useEffect(() => {
+    if (!segurar) return;
+    if (doQuadrado && temVoltaADeslizar) {
+      doQuadrado(true);
+      return () => doQuadrado(false);
+    }
+    navigation.setOptions({ gestureEnabled: false });
+    return () => navigation.setOptions({ gestureEnabled: true });
+  }, [segurar, doQuadrado, navigation]);
 }
 
 /**

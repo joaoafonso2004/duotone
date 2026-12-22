@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { getArtistasFavoritos } from '../lib/prefs';
 import { updateAccountPrefs } from '../lib/accountPrefs';
 import { ArtistFavoritesSync, applyFavoriteEdits, readFavorites, type FavoritesSnapshot } from '../lib/artistFavoritesSync';
+import { receberFotosDaConta } from './fotosDosArtistas';
 import { verificarMudancas } from '../lib/oQueMudou';
 
 const REMOTE_KEY = 'artist_favorites_v1';
@@ -65,6 +66,8 @@ export function iniciarArtistasFavoritos(userId: string): () => void {
         const old = current[REMOTE_KEY] === undefined ? Object.fromEntries(legacy.map(k => [k, true])) : readFavorites(current[REMOTE_KEY]);
         return { ...current, [REMOTE_KEY]: applyFavoriteEdits(old, edits) };
       }, () => alive);
+      // As fotos dos artistas escolhidas à mão vêm na mesma linha: sem pedido nenhum a mais.
+      receberFotosDaConta(userId, prefs);
       return readFavorites(prefs[REMOTE_KEY]);
     },
     apply: values => { if (alive) useArtistasFavoritos.setState({ chaves: new Set(Object.keys(values).filter(k => values[k])), carregados: true }); },
@@ -112,6 +115,7 @@ export function iniciarArtistasFavoritos(userId: string): () => void {
     // (um aviso de DELETE, ou sem os dados), relê-se como antes.
     .on('postgres_changes', { event: '*', schema: 'public', table: 'user_prefs', filter: `user_id=eq.${userId}` }, (aviso: any) => {
       const novas = aviso?.new?.prefs;
+      if (novas && typeof novas === 'object') receberFotosDaConta(userId, novas);
       if (novas && typeof novas === 'object' && REMOTE_KEY in novas) {
         const remotos = readFavorites(novas[REMOTE_KEY]);
         const aqui = useArtistasFavoritos.getState();

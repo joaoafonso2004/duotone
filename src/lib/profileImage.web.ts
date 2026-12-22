@@ -18,10 +18,18 @@ export async function pickProfileImage():Promise<SelectedProfileImage|null> {
 function loadImage(uri:string):Promise<HTMLImageElement> {
   return new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Unsupported format on this computer. Convert the image to JPEG or PNG.'));image.src=uri;});
 }
+/** A fotografia inteira, só mais pequena (22/12, a foto de um artista): o recorte é de quem a mostra, que não tem a mesma forma no PC e no iPhone. */
+export async function prepararImagemInteira(image:SelectedProfileImage):Promise<ArrayBuffer> {
+  const escala=Math.min(1,LARGURA_DA_CAPA/Math.max(image.width,image.height));
+  return desenhar(await loadImage(image.uri),{originX:0,originY:0,width:image.width,height:image.height},Math.round(image.width*escala),Math.round(image.height*escala));
+}
 export async function prepareProfileImage(image:SelectedProfileImage,kind:ProfileMediaKind,y=0.5,x=0.5,zoom=1):Promise<ArrayBuffer> {
   const img=await loadImage(image.uri);
   const crop=imageCrop(image.width,image.height,kind==='avatar'?RACIO_DO_AVATAR:RACIO_DA_CAPA,x,y,zoom);
-  const canvas=document.createElement('canvas');canvas.width=kind==='avatar'?LARGURA_DO_AVATAR:LARGURA_DA_CAPA;canvas.height=kind==='avatar'?LARGURA_DO_AVATAR:Math.round(LARGURA_DA_CAPA/RACIO_DA_CAPA);
+  return desenhar(img,crop,kind==='avatar'?LARGURA_DO_AVATAR:LARGURA_DA_CAPA,kind==='avatar'?LARGURA_DO_AVATAR:Math.round(LARGURA_DA_CAPA/RACIO_DA_CAPA));
+}
+async function desenhar(img:HTMLImageElement,crop:{originX:number;originY:number;width:number;height:number},largura:number,altura:number):Promise<ArrayBuffer> {
+  const canvas=document.createElement('canvas');canvas.width=largura;canvas.height=altura;
   const ctx=canvas.getContext('2d');if(!ctx)throw new Error("Couldn't prepare the image.");
   ctx.fillStyle='#191920';ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.drawImage(img,crop.originX,crop.originY,crop.width,crop.height,0,0,canvas.width,canvas.height);

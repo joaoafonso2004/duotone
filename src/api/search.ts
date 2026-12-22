@@ -14,12 +14,12 @@ export interface ResultadoDePesquisa {
   detalhes?: Record<string, DetalheDaPesquisa>;
 }
 
-export interface DetalheDaPesquisa { visualizacoes: string | null; publicado: string | null }
+export interface DetalheDaPesquisa { visualizacoes: string | null; publicado: string | null; imagemGrande?: boolean }
 
 function detalhesDe(resultados: FreeSearchResult[]): Record<string, DetalheDaPesquisa> {
   const detalhes: Record<string, DetalheDaPesquisa> = {};
   for (const r of resultados) {
-    detalhes[r.track.sourceId] = { visualizacoes: r.visualizacoes ?? null, publicado: r.publicado ?? null };
+    detalhes[r.track.sourceId] = { visualizacoes: r.visualizacoes ?? null, publicado: r.publicado ?? null, imagemGrande: r.imagemGrande };
   }
   return detalhes;
 }

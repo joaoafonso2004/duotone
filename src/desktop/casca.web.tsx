@@ -939,6 +939,12 @@ export function injectDesktopDocumentStyles() {
     [data-dt~="foto-do-heroi"][data-carregada="true"]{ animation: dt-foto-do-heroi 320ms var(--dt-curva) both; }
     @keyframes dt-foto-do-heroi{ from{ opacity: 0; } to{ opacity: 1; } }
     @media (prefers-reduced-motion: reduce){ [data-dt~="foto-do-heroi"][data-carregada="true"]{ animation: none; } }
+    /* Escolher a foto de um artista (22/12, FotoDoArtista.web.tsx): os botões e as imagens trocam num fundido. */
+    [data-dt~="foto-escolha"], [data-dt~="foto-pista"], [data-dt~="foto-botao"], [data-dt~="foto-accoes"]{ animation: dt-aparecer 260ms var(--dt-curva) both; }
+    [data-dt~="foto-pista"]{ transition: opacity 260ms var(--dt-curva); }
+    [data-dt~="foto-miniatura"]{ box-shadow: inset 0 0 0 1px rgba(233,234,238,.12); transition: box-shadow 180ms var(--dt-curva), opacity 180ms var(--dt-curva); }
+    [data-dt~="foto-miniatura"]:not([data-dt~="foto-escolhida"]):hover{ box-shadow: 0 0 0 1px rgba(233,234,238,.45); }
+    [data-dt~="foto-escolhida"]{ box-shadow: 0 0 0 2px rgba(233,234,238,.95); }
     ::view-transition-old(root), ::view-transition-new(root){ animation-duration: 220ms; }
     /* A Passagem de luz (C6, 1/11, desktop/Luz.web.ts): só a página troca. A de agora sai depressa,
        e a nova sobe 8 px com a mola ENTRADA. O nome só existe durante a viagem, porque um

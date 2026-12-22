@@ -148,8 +148,8 @@ caso('o véu e a camada da capa na janela são os de sempre: nenhuma afinação 
 });
 caso('com a Seda na janela, a mancha local do cabeçalho não se repete', () => {
   assert.match(paginaDoArtista, /corNaJanela = false, musica, \.\.\.props \}: \{ name: string; back: \(\) => void; corNaJanela\?: boolean; musica\?: Track \}/);
-  assert.match(paginaDoArtista, /const fotoDaCor = fotoDoHeroi\?\.doCatalogo \? fotoDoHeroi\.url : null;/,
-    'a mancha usa o retrato escolhido quando é do catálogo');
+  assert.match(paginaDoArtista, /const fotoDaCor = escolhida\?\.url \?\? \(fotoDoHeroi && \(fotoDoHeroi\.doCatalogo \|\| fotoDoHeroi\.deVideo\) \? fotoDoHeroi\.url : null\);/,
+    'a mancha usa a foto do topo, menos a do canal (não se deixa ler)');
   assert.match(paginaDoArtista, /const cor = useCorDoAmbiente\(corNaJanela \? null : fotoDaCor\);/);
   assert.match(NAVEGADOR, /<ArtistPage\b[^>]*corNaJanela=\{salaMontada && !salaApaga\}/);
 });

@@ -199,7 +199,9 @@ caso('ligado: o gesto na página, o pop nativo e o resto', () => {
   for (const t of v.matchAll(/Animated\.timing\([^{]*\{([^}]*)\}/g)) assert.match(t[1], /useNativeDriver: true/);
   assert.match(v, /pedirFluidez\(/);
   const pagina = ler('src/components/PaginaDoQuadrado.tsx');
-  assert.match(pagina, /<VoltaADeslizar cartao=\{cartao\} capaDoCartao=\{capaDoCartao\} ativa=\{comVolta && fase === 'aberta'\}/);
+  assert.match(pagina, /<VoltaADeslizar cartao=\{cartao\} capaDoCartao=\{capaDoCartao\} ativa=\{comVolta && fase === 'aberta' && !segura\}/);
+  // Ao arrastar a foto de um artista (22/12), a página não vai atrás do dedo.
+  assert.match(ler('src/screens/LibraryGroupScreen.tsx'), /useSegurarAPagina\(editor\.aEditar, navigation\);/);
   assert.match(pagina, /comVolta \? \{ animation: 'default', gestureEnabled: false \}/, 'o da borda sai só com o novo');
   const swift = ler('modules/duotone-volta/ios/DuotoneVoltaModule.swift');
   assert.match(swift, /NSSelectorFromString\("startScreenTransition"\)/);

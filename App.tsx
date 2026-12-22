@@ -89,6 +89,7 @@ import { iniciarSocial, useSocial } from './src/state/social';
 import { garantirPrivacidade } from './src/state/privacidade';
 import { limparPerfisPublicos } from './src/state/perfisPublicos';
 import { iniciarArtistasFavoritos, useArtistasFavoritos } from './src/state/artistasFavoritos';
+import { iniciarFotosDosArtistas } from './src/state/fotosDosArtistas';
 import { iniciarNovosLancamentos } from './src/state/novosLancamentos';
 import { useAparencia } from './src/state/aparencia';
 import { lerPermitirExplicitas } from './src/state/explicitas';
@@ -186,7 +187,12 @@ export default function App() {
   useAquecerResolvedor(userId);
   const adjustmentUserId=useAuth(s=>s.session?.user.id??s.offlineUserId);
   useEffect(() => {
-    if (adjustmentUserId) return iniciarArtistasFavoritos(adjustmentUserId);
+    if (adjustmentUserId) {
+      // As fotos escolhidas primeiro: quem as lê da conta são os favoritos, na mesma linha.
+      const largarFotos = iniciarFotosDosArtistas(adjustmentUserId);
+      const largarFavoritos = iniciarArtistasFavoritos(adjustmentUserId);
+      return () => { largarFavoritos(); largarFotos(); };
+    }
     useArtistasFavoritos.getState().esquecer();
   }, [adjustmentUserId]);
   // Os novos lançamentos dos teus artistas (10/10): uma vez por dia, no aparelho.

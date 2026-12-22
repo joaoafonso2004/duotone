@@ -11,7 +11,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FILTROS_DE_VERSAO, filtrosComResultados, versaoPassa, type FiltroDeVersao } from '../../lib/filtroDeVersao';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { fotoDoArtista, fotoJaConhecida } from '../../api/catalogo';
+import { fotoOficialDoArtista, fotoOficialJaConhecida } from '../../api/catalogo';
+import { useEditorDaFoto, useImagensDosVideos } from '../../hooks/useFotoDoArtistaNaPagina';
+import { ENQUADRAMENTO_DE_VIDEO, imagemDoVideo, videoDaImagem } from '../../lib/fotoDoArtista';
+import { useFotoDeOrigem, useFotoEscolhida, useLembrarDeOrigem } from '../../state/fotosDosArtistas';
+import { AreaDeArrastar, BotaoDaFoto, EscolherAFoto, ImagensDoTopo } from '../FotoDoArtista.web';
 import { fotoNoTamanho } from '../../lib/catalogo';
 import { getLikedSongs } from '../../api/library';
 import { fetchYouTubePlaylistById, type YtRecommendedPlaylist } from '../../api/youtube';
@@ -1058,15 +1062,15 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
   const pelaMusica = identidade.pelaMusica;
   // A que já se sabe (no aparelho) desenha-se logo: é a mesma da grelha.
   // `undefined`: ainda a caminho; `null`: o catálogo não a tem.
-  const [fotoPeloNome, setFoto] = useState<string | null | undefined>(() => (musica ? undefined : fotoJaConhecida(name)));
+  const [fotoPeloNome, setFoto] = useState<string | null | undefined>(() => (musica ? undefined : fotoOficialJaConhecida(name)));
   const semFotoPeloNome = !!musica && (!identidade.pronta || pelaMusica);
   useEffect(() => {
     if (semFotoPeloNome) return;
     let vivo = true;
-    const ja = fotoJaConhecida(name);
+    const ja = fotoOficialJaConhecida(name);
     setFoto(ja);
     if (ja !== undefined) return;
-    void fotoDoArtista(name).then((url) => { if (vivo) setFoto(url); });
+    void fotoOficialDoArtista(name).then((url) => { if (vivo) setFoto(url); });
     return () => { vivo = false; };
   }, [name, semFotoPeloNome]);
   // A de um homónimo vem pelo ID do catálogo; enquanto se decide, nenhuma (a do nome
@@ -1197,18 +1201,34 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
   const avatar = useAvatarDoCanal(foto === null && pagina?.provada ? pagina.canal : null, { nome: name, titulos: pagina?.musicas.map((t) => t.title) ?? [] });
   const chaveDaFoto = chaveDaIdentidade(name, musica);
   const contaDaFoto = useAuth((s) => s.session?.user.id ?? s.offlineUserId);
-  const { fotoDoHeroi, imediata: fotoImediata } = useFotoDoHeroiDoArtista(`${contaDaFoto ?? ''}|${chaveDaFoto}`, {
+  // Sem foto nenhuma, a imagem de um vídeo dele (22/12, `lib/fotoDoArtista.ts`), das
+  // pesquisas que a página já fez. Num homónimo não fica lembrada: o nome é do outro.
+  const deOrigem = useFotoDeOrigem(name);
+  const imagens = useImagensDosVideos({ ativo: foto === null && !avatar, nome: name, canal: pagina?.provada && avatar === null ? pagina.canal ?? null : null,
+    pesquisa: outras, detalhes: detalhesDaPesquisa, minhas: tracks, dele: pagina?.musicas });
+  const { fotoDoHeroi, imediata: fotoImediata, decidida: fotoDecidida } = useFotoDoHeroiDoArtista(`${contaDaFoto ?? ''}|${chaveDaFoto}`, {
     catalogo: foto,
     aProcurarCanal: aProcurarAlbuns,
     canalProvado: !!pagina?.provada,
     avatar,
+    deVideo: imagens.origem ? imagemDoVideo(imagens.origem) : null,
+    aProcurarVideos: aDescobrir,
+    deOrigem: pelaMusica || !identidade.pronta ? null : deOrigem,
   });
-  const [fotoCarregada, setFotoCarregada] = useState(false);
-  // A cor da foto por trás do cabeçalho (como no iPhone). Só a do catálogo: a
-  // do canal vem sem Referer, e não se lê num canvas.
+  useLembrarDeOrigem(name, !pelaMusica && fotoDoHeroi?.deVideo ? videoDaImagem(fotoDoHeroi.url) : null);
+  // A que se escolheu à mão ganha a todas (a A de docs/foto-do-artista-maquete.html).
+  const escolhida = useFotoEscolhida(pelaMusica ? '' : name);
+  const editor = useEditorDaFoto({
+    nome: name, minha: escolhida, original: fotoDoHeroi && !fotoDoHeroi.deVideo ? fotoDoHeroi.url : null,
+    atual: escolhida ? { url: escolhida.url, e: escolhida } : fotoDoHeroi ? { url: fotoDoHeroi.url, e: fotoDoHeroi.deVideo ? ENQUADRAMENTO_DE_VIDEO : null } : null,
+  });
+  // Quem tem uma foto a sério não precisa do botão. Espera-se pela decisão: não aparece e some.
+  const podeEscolherFoto = pronta && !pelaMusica && (!!escolhida || (fotoDecidida && (!fotoDoHeroi || !!fotoDoHeroi.deVideo)));
+  // A cor da foto por trás do cabeçalho (como no iPhone). Nunca a do canal: essa
+  // vem sem Referer, e não se lê num canvas.
   // Com a cor na janela inteira (`RootNavigator.web.tsx`, a mesma camada do Now
   // Playing), a mancha local seria a mesma cor outra vez: fica só uma.
-  const fotoDaCor = fotoDoHeroi?.doCatalogo ? fotoDoHeroi.url : null;
+  const fotoDaCor = escolhida?.url ?? (fotoDoHeroi && (fotoDoHeroi.doCatalogo || fotoDoHeroi.deVideo) ? fotoDoHeroi.url : null);
   useEffect(() => { useFotoDaIdentidade.setState({ chave: chaveDaFoto, foto: fotoDaCor }); }, [chaveDaFoto, fotoDaCor]);
   const cor = useCorDoAmbiente(corNaJanela ? null : fotoDaCor);
   // O filtro procura nas que já estão em memória: nenhum pedido.
@@ -1248,17 +1268,18 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
         {cor ? <div style={{ position: 'absolute', inset: 0, backgroundImage: tomDoArtista(cor) }} /> : null}
         {/* Um `<img>` a sério, sem Referer (as do canal davam 429 com ele, ver
             `CapaSemReferer`), desfeito para a esquerda e para baixo. */}
-        {fotoDoHeroi ? <div style={{ ...FOTO_DO_HEROI, height: ALTURA_DO_HEROI + ALTURA_DA_BARRA_DA_JANELA }}>
-          <img src={fotoDoHeroi.url} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false}
-            data-dt="foto-do-heroi" data-carregada={fotoImediata ? 'imediata' : fotoCarregada || undefined}
-            onLoad={fotoImediata ? undefined : () => setFotoCarregada(true)}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 20%', display: 'block' }} />
-        </div> : null}
+        <div style={{ ...FOTO_DO_HEROI, height: ALTURA_DO_HEROI + ALTURA_DA_BARRA_DA_JANELA, viewTransitionName: editor.foto ? NOME_DO_RETRATO : 'none' } as any}>
+          <ImagensDoTopo foto={editor.foto} imediata={fotoImediata || !!escolhida} aoMedir={editor.medir} />
+        </div>
       </div>
       <ContentScroll scrollKey={`artist:${chaveDeArtista(name)}`}>
         <View style={artistStyles.heroi}>
+          {editor.aEditar ? <AreaDeArrastar editor={editor} /> : null}
           <View style={artistStyles.voltar}><BotaoVoltar onPress={back} /></View>
-          <View style={artistStyles.heroiBaixo}>
+          {podeEscolherFoto && !editor.aEditar ? <View {...marcar('foto-botao')} style={artistStyles.botaoDaFoto}>
+            <BotaoDaFoto temFoto={!!editor.foto} aoAbrir={editor.abrir} />
+          </View> : null}
+          <View style={artistStyles.heroiBaixo} pointerEvents="box-none">
             <Text style={styles.detailHeroEyebrow}>ARTIST</Text>
             {/* A sombra no invólucro e não no texto (22/11): com o `numberOfLines` o RNW põe
                 `overflow: hidden` no texto, que cortava a sombra num retângulo escuro. */}
@@ -1268,7 +1289,8 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
             <View style={artistStyles.linhaDeMeta}>
               <Revelar aberto={mostrarMeta}>{() => <Text style={artistStyles.heroiMeta}>{meta}</Text>}</Revelar>
             </View>
-            <View style={artistStyles.accoes}>
+            {editor.aEditar ? <View style={artistStyles.accoesDaFoto}><EscolherAFoto editor={editor} original={escolhida && fotoDoHeroi && !fotoDoHeroi.deVideo ? fotoDoHeroi.url : null}
+              sugestoes={imagens.sugestoes.length ? imagens.sugestoes : editor.escolhido && !editor.fotoDaConta ? [editor.escolhido] : []} /></View> : <View {...marcar('foto-accoes')} style={artistStyles.accoes}>
               <PlayDeMetal lado={LADO_DO_PLAY} label={`Play ${name}`} onPress={playAll} desligado={!podeTocarAba} />
               <BotaoDoShuffle disabled={!podeTocarAba} />
               <Revelar aberto={!!pagina?.mix}>{() => <Button secondary icon="radio-outline" onPress={() => void tocarMix()} ocupado={aAbrirMix}>{aAbrirMix ? 'Loading…' : 'Mix'}</Button>}</Revelar>
@@ -1277,7 +1299,7 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
                 label={favorito ? `Unfavourite ${name}` : `Favourite ${name}`}
                 onPress={() => alternarFavorito(chaveDoArtista)} />
               <BotaoDeFixar atalho={{ tipo: 'artista', nome: name, capa: tracks[0]?.artworkUrl ?? null }} />
-            </View>
+            </View>}
           </View>
         </View>
 
@@ -1494,6 +1516,7 @@ const artistStyles = StyleSheet.create({
   // (com -48 a página ficava 48 px mais larga e fugia para o lado ao focar o filtro).
   heroi: { height: ALTURA_DO_HEROI + ALTURA_DA_BARRA_DA_JANELA, marginHorizontal: -ESP.xxxl, marginBottom: ESP.lg, overflow: 'hidden' },
   voltar: { position: 'absolute', top: ESP.xl + ALTURA_DA_BARRA_DA_JANELA, left: ESP.xxxl },
+  botaoDaFoto: { position: 'absolute', top: ESP.xl + ALTURA_DA_BARRA_DA_JANELA, right: ESP.xxxl },
   heroiBaixo: { position: 'absolute', left: ESP.xxxl, right: ESP.xxxl, bottom: ESP.xl },
   heroiNome: {
     fontFamily: FONT.display, color: COR.texto, fontSize: 72, lineHeight: 74, fontWeight: '800' as any, letterSpacing: -2,
@@ -1505,6 +1528,8 @@ const artistStyles = StyleSheet.create({
   linhaDeMeta: { minHeight: 20 + ESP.sm },
   heroiMeta: { ...TIPO.corpo, color: COR.textoMedio, lineHeight: 20, marginTop: ESP.sm },
   accoes: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: ESP.sm, marginTop: ESP.xl },
+  // A mesma altura da fila dos botões: ao escolher a foto, o nome não se mexe.
+  accoesDaFoto: { height: LADO_DO_PLAY, marginTop: ESP.xl },
   // As músicas à esquerda; a coluna parada à direita (por baixo delas numa janela estreita).
   duas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 40, rowGap: ESP.xl },
   colunaDasMusicas: { flexGrow: 1, flexShrink: 1, flexBasis: 480, minWidth: 0 },

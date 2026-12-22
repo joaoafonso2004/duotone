@@ -211,6 +211,7 @@ const TESTES = [
   `${TS} scripts/test-albuns-do-artista.ts`,
   `${TS} scripts/test-avatar-do-canal.ts`,
   `${DUPLOS} scripts/test-canal-proprio.ts`,
+  `${RESOLVER} scripts/test-foto-do-artista.ts`,
   `${TS} scripts/test-musicas-do-artista.ts`,
   `${RESOLVER} scripts/test-filtro-de-versao.ts`,
   'scripts/test-presenca-com-posicao-sql.mjs',

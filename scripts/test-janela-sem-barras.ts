@@ -119,7 +119,7 @@ caso('a foto e a cor do artista vão até à direita, por baixo da calha da barr
   const rolo = artista.indexOf('<ContentScroll scrollKey={`artist:');
   assert.ok(fundo > 0 && rolo > fundo, 'a camada de trás está fora do rolo e antes dele');
   assert.match(artista, /<div data-dt="fundo-do-artista fundo-da-pagina" aria-hidden style=\{\{ position: 'absolute', top: 0, left: 0, right: 0, height: ALTURA_DO_FUNDO,/);
-  assert.match(artista, /\{fotoDoHeroi \? <div style=\{\{ \.\.\.FOTO_DO_HEROI, height: ALTURA_DO_HEROI \+ ALTURA_DA_BARRA_DA_JANELA \}\}>/);
+  assert.match(artista, /<div style=\{\{ \.\.\.FOTO_DO_HEROI, height: ALTURA_DO_HEROI \+ ALTURA_DA_BARRA_DA_JANELA, viewTransitionName: [^}]*\} as any\}>\s*<ImagensDoTopo foto=\{editor\.foto\}/);
   assert.ok(!/artistStyles\.tom\b/.test(artista), 'a cor voltou para dentro do rolo');
   // Sobe com o rolo pela linha do tempo dele, 1 px por 1 px.
   assert.match(casca, /\[data-dt~="pagina-do-artista"\]\{ timeline-scope: --rolo-do-artista; \}/);

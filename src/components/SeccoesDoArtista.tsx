@@ -1,4 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { ApagaSe, BotaoDaFoto, ImagensDoTopo, SobeComOPainel } from './FotoDoArtista';
+import type { EditorDaFoto, FotoNoTopo } from '../hooks/useFotoDoArtistaNaPagina';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
@@ -50,9 +52,16 @@ export function FundoDaCorDoArtista({ foto, altura }: { foto: string | null; alt
  * os números e as ações por cima. A barra de cima flutua sobre ela (`Screen`
  * em modo herói).
  */
-export function CapaDoArtista({ nome, foto, aEsperar = false, fas, tuas, accoes, aoMedirNome }: {
+export function CapaDoArtista({ nome, foto, aEsperar = false, fas, tuas, accoes, aoMedirNome, editor, aoEscolherFoto, subirNome = 0 }: {
   nome: string;
-  foto: string | null;
+  /** A imagem e onde assenta (`e` nulo: uma foto do catálogo, encostada ao topo). */
+  foto: FotoNoTopo | null;
+  /** A escolher a foto (22/12, `FotoDoArtista.tsx`): arrasta-se aqui, e o resto do topo apaga-se. */
+  editor?: EditorDaFoto;
+  /** Quanto o nome sobe enquanto se escolhe, para o painel não lhe tocar. */
+  subirNome?: number;
+  /** O botão da câmara, só para quem não tem uma foto do catálogo. */
+  aoEscolherFoto?: () => void;
   /** A imagem ainda se está a escolher (21/12): o fundo vazio, sem a silhueta. */
   aEsperar?: boolean;
   /** "839K fans", ou nada. */
@@ -70,6 +79,7 @@ export function CapaDoArtista({ nome, foto, aEsperar = false, fas, tuas, accoes,
   // bloco ainda a 0, e a barra mostrava o nome pequeno a uns 110 pt em vez de
   // ~420 (23/10, João: "o nome de cima só devia aparecer quando o scroll
   // passasse o nome que está na página"). Avisa-se quando há as duas.
+  const [baixo, setBaixo] = React.useState(0);
   const baixoY = React.useRef<number | null>(null);
   const fimNoBloco = React.useRef<number | null>(null);
   const avisar = () => {
@@ -79,29 +89,21 @@ export function CapaDoArtista({ nome, foto, aEsperar = false, fas, tuas, accoes,
     // O círculo que voa da grelha dos artistas pousa aqui (24/11, `AlvoDoVoo`).
     <AlvoDoVoo style={{ height: altura }}>
       <DissolverEmBaixo desde={0.5}>
-        {foto ? (
-          // Uma troca de imagem é um fundido lento (23/10): a página abre com a
-          // capa que se tocou e passa para a foto quando ela se souber. A foto
-          // pequena da grelha (já em cache) segura o lugar enquanto a grande chega.
-          //
-          // E segura-o a COBRIR, como a grande (26/10, João: "há umas frações de
-          // segundo em que a imagem fica um quadrado e depois amplia"). O
-          // `placeholderContentFit` do expo-image é 'scale-down' de origem: os
-          // 250 px da grelha ficavam um quadrado ao centro até a grande chegar.
-          <Image source={{ uri: foto }} placeholder={{ uri: fotoNoTamanho(foto, 250) }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top"
-            placeholderContentFit="cover"
-            transition={{ duration: 450, effect: 'cross-dissolve', timing: 'ease-in-out' }} />
-        ) : (
-          <View style={[StyleSheet.absoluteFill, styles.semFoto]}>
-            {/* A silhueta só quando se sabe que não há imagem nenhuma: à espera era a
-                primeira de quatro imagens a passar (21/12). */}
-            {aEsperar ? null : <Ionicons name="person" size={96} color={colors.textTertiary} />}
-          </View>
-        )}
+        <View style={[StyleSheet.absoluteFill, styles.semFoto]}>
+          {/* A silhueta só quando se sabe que não há imagem nenhuma: à espera era a
+              primeira de quatro imagens a passar (21/12). */}
+          {aEsperar || foto ? null : <Ionicons name="person" size={96} color={colors.textTertiary} />}
+        </View>
+        <ImagensDoTopo foto={foto} aoMedir={editor?.medir} />
       </DissolverEmBaixo>
       {/* A barra de estado e os botões de cima leem-se em qualquer foto. */}
       <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.38)', 'rgba(0,0,0,0)']} style={styles.sombraDeCima} />
-      <View style={styles.baixo} onLayout={(e) => { baixoY.current = e.nativeEvent.layout.y; avisar(); }}>
+      {editor?.aEditar ? <View {...(editor.podeAjustar ? editor.panHandlers : {})} accessibilityLabel="Photo position" style={StyleSheet.absoluteFill}
+        onLayout={(e) => editor.setCaixa({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} /> : null}
+      {aoEscolherFoto ? <BotaoDaFoto temFoto={!!foto} aEditar={!!editor?.aEditar} fundo={baixo} aoAbrir={aoEscolherFoto} /> : null}
+      <View pointerEvents={editor?.aEditar ? 'none' : 'box-none'} style={styles.baixo} onLayout={(e) => { baixoY.current = e.nativeEvent.layout.y; setBaixo(e.nativeEvent.layout.height); avisar(); }}>
+        <View onLayout={(e) => { fimNoBloco.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height; avisar(); }}>
+        <SobeComOPainel quanto={subirNome}>
         <Text
           accessibilityRole="header"
           numberOfLines={2}
@@ -109,10 +111,12 @@ export function CapaDoArtista({ nome, foto, aEsperar = false, fas, tuas, accoes,
           minimumFontScale={0.6}
           maxFontSizeMultiplier={ESCALA_MAXIMA.fixa}
           style={styles.nome}
-          onLayout={(e) => { fimNoBloco.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height; avisar(); }}
         >
           {nome}
         </Text>
+        </SobeComOPainel>
+        </View>
+        <ApagaSe apagado={!!editor?.aEditar}>
         {fas || tuas ? (
           <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.meta}>
             {fas ? <Text style={styles.metaForte}>{fas}</Text> : null}
@@ -121,6 +125,7 @@ export function CapaDoArtista({ nome, foto, aEsperar = false, fas, tuas, accoes,
           </Text>
         ) : null}
         {accoes ? <View style={styles.accoes}>{accoes}</View> : null}
+        </ApagaSe>
       </View>
     </AlvoDoVoo>
   );

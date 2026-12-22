@@ -77,7 +77,7 @@ assert.match(api, /const VALIDADE_SEM_FOTO = 7 \* DIA_MS;/, 'e "não tem" 7');
 assert.match(api, /AsyncStorage\.getItem\(CHAVE\)/, 'no aparelho, e não no yt_cache do Supabase');
 assert.doesNotMatch(api, /from '[^']*(supabase|\/cache)'/, 'nem importa o Supabase ou a cache que vai lá');
 assert.match(api, /if \(emRecuo\(\)\) return null;/, 'com o YouTube a recusar, não se pede');
-assert.match(api, /const url = eCanalAutomatico\(resposta\) \? await procurarCanalProprio\(dono\) : avatarNaResposta\(resposta\);/, 'a capa de um canal automático não conta');
+assert.match(api, /const url = eCanalAutomatico\(resposta\) \? await procurarCanalProprio\(dono, videos\) : avatarNaResposta\(resposta\);/, 'a capa de um canal automático não conta');
 assert.match(api, /const MUSICAS_A_PROCURAR = 2;/, 'no máximo duas pesquisas por artista');
 assert.match(api, /avatares-dos-canais:v2'/, 'e as capas que a v1 guardou não voltam');
 assert.match(ler('src/api/catalogo.ts'), /v\.url && !v\.doCanal && eFotoDeCanal\(v\.url\) \? \{ \.\.\.v, url: null \} : v/, 'nem as que ficaram como foto do artista');
@@ -107,7 +107,8 @@ assert.match(pc, /const avatar = useAvatarDoCanal\(foto === null && pagina\?\.pr
   'usa o canal oficial provado quando o catálogo não tem foto');
 assert.match(pc, /const chaveDaFoto = chaveDaIdentidade\(name, musica\);/);
 assert.match(pc, /useFotoDoHeroiDoArtista\(`\$\{contaDaFoto \?\? ''\}\|\$\{chaveDaFoto\}`,/, 'o retrato pertence à conta e à identidade abertas');
-const imagemDoHeroi = pc.match(/<img\b[^>]*src=\{fotoDoHeroi\.url\}[^>]*>/)?.[0] ?? '';
+const imagemDoHeroi = ler('src/desktop/FotoDoArtista.web.tsx').match(/<img src=\{pequena[^\n]*/)?.[0] ?? '';
+assert.match(pc, /<ImagensDoTopo foto=\{editor\.foto\}/, 'e quem a desenha é o topo que também a deixa escolher (22/12)');
 assert.match(imagemDoHeroi, /referrerPolicy="no-referrer"/, 'o herói pede-a sem Referer (as do yt3 dão 429 com ele)');
 assert.doesNotMatch(pc, /lembrarFotoDoCanal/, 'a foto do canal fica separada da foto do artista usada nas outras superfícies do PC');
 
@@ -115,11 +116,11 @@ assert.doesNotMatch(pc, /lembrarFotoDoCanal/, 'a foto do canal fica separada da 
 {
   const ios = ler('src/screens/LibraryGroupScreen.tsx');
   assert.match(ios, /useFotoDoHeroiDoArtista\(`\$\{conta \?\? ''\}\|\$\{chaveDaIdentidade\(name, musica\)\}`,/, 'a mesma chave do PC: a conta e a identidade');
-  assert.match(ios, /const capaDoArtista = fotoDoHeroi\?\.url \?\? \(decidida \? null : capaTocada\);/, 'à espera, só a que se tocou (ou nada); decidida, uma vez');
-  assert.match(ios, /aEsperar=\{!decidida\}/);
+  assert.match(ios, /const semEscolha = fotoDoHeroi\?\.url \?\? \(decidida \? null : capaTocada\);\s[\s\S]*const capaDoArtista = escolhida\?\.url \?\? semEscolha;/, 'à espera, só a que se tocou (ou nada); decidida, uma vez');
+  assert.match(ios, /aEsperar=\{!decidida && !escolhida\}/);
   assert.doesNotMatch(ios, /capaDeEntrada/, 'sem a cadeia antiga, que trocava a cada fonte');
   const heroi = ler('src/components/SeccoesDoArtista.tsx');
-  assert.match(heroi, /\{aEsperar \? null : <Ionicons name="person"/, 'a silhueta só sem imagem nenhuma');
+  assert.match(heroi, /\{aEsperar \|\| foto \? null : <Ionicons name="person"/, 'a silhueta só sem imagem nenhuma');
 }
 const fontes = { catalogo: undefined, aProcurarCanal: true, canalProvado: false, avatar: undefined };
 assert.equal(resolverFotoDoHeroi(fontes), undefined, 'a identidade pendente espera');
@@ -130,6 +131,13 @@ assert.equal(resolverFotoDoHeroi(canalProvado), undefined, 'e pela foto do canal
 assert.deepEqual(resolverFotoDoHeroi({ ...canalProvado, avatar: 'avatar' }), { url: 'avatar', doCatalogo: false });
 assert.equal(resolverFotoDoHeroi({ ...canalProvado, avatar: null }), null, 'sem foto nenhuma, nenhuma imagem');
 assert.equal(resolverFotoDoHeroi({ ...canalProvado, canalProvado: false, avatar: 'avatar' }), null, 'um canal só pelo nome não serve');
+// Sem foto nenhuma, a imagem de um vídeo dele (22/12): só depois de todas, e com todos os vídeos à vista.
+const semFoto = { ...canalProvado, avatar: null, deVideo: 'video' };
+assert.deepEqual(resolverFotoDoHeroi(semFoto), { url: 'video', doCatalogo: false, deVideo: true });
+assert.equal(resolverFotoDoHeroi({ ...semFoto, aProcurarVideos: true }), undefined, 'o primeiro vídeo a chegar podia não ser o melhor');
+assert.deepEqual(resolverFotoDoHeroi({ ...semFoto, avatar: 'avatar' }), { url: 'avatar', doCatalogo: false }, 'a do canal dele vem antes');
+assert.deepEqual(resolverFotoDoHeroi({ ...fontes, catalogo: null, deOrigem: 'lembrada' }), { url: 'lembrada', doCatalogo: false, deVideo: true }, 'a de outra visita não espera');
+assert.deepEqual(resolverFotoDoHeroi({ ...fontes, catalogo: 'catálogo', deOrigem: 'lembrada' }), { url: 'catálogo', doCatalogo: true }, 'e nunca ganha à do catálogo');
 for (const [onde, codigo] of [['iPhone', iphone], ['PC', pc]] as const) {
   const escolha = codigo.slice(codigo.indexOf('useFotoDoHeroiDoArtista(`'));
   assert.doesNotMatch(escolha.slice(0, escolha.indexOf('});')), /artworkUrl|pagina\?\.foto/, `${onde}: a capa de uma música nunca é a imagem do artista`);

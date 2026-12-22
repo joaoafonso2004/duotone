@@ -29,6 +29,7 @@ import { useNovosLancamentos } from '../state/novosLancamentos';
 import type { Track } from '../types';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { useFotoDoArtista } from '../hooks/useVizinhancaDoArtista';
+import { focoDe, useFotoEscolhida } from '../state/fotosDosArtistas';
 import { fotoNoTamanho } from '../lib/catalogo';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
@@ -45,6 +46,7 @@ interface ArtistGroup { name: string; chave: string; artworkUrl: string | null; 
 function ImagemDoArtista({ nome, capa, lado, aoSaber }: { nome: string; capa: string | null; lado: number; aoSaber: (imagem: string | null) => void }) {
   const foto = useFotoDoArtista(nome);
   const imagem = foto ?? capa;
+  const escolhida = useFotoEscolhida(nome);
   useEffect(() => { aoSaber(imagem); }, [imagem, aoSaber]);
   const uri = foto ? fotoNoTamanho(foto, 250) : capa ? capaParaLista(capa) : null;
   // O contorno (29/11, o João: "o Drake aparece cortado em cima"): a foto dele tem o
@@ -52,7 +54,7 @@ function ImagemDoArtista({ nome, capa, lado, aoSaber }: { nome: string; capa: st
   // desaparecia ali -- parecia cortado a direito. Um fio claro por cima faz o círculo
   // ler-se sempre inteiro, seja qual for a foto.
   return uri ? <View style={{ width: lado, height: lado }}>
-      <Image source={{ uri }} contentFit="cover" transition={200}
+      <Image source={{ uri }} contentFit="cover" transition={200} contentPosition={escolhida ? { left: focoDe(escolhida), top: '50%' } : undefined}
         style={{ width: lado, height: lado, borderRadius: lado / 2, backgroundColor: colors.surfaceHigh }} />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.contorno, { borderRadius: lado / 2 }]} />
     </View>

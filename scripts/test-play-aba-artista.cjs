@@ -64,7 +64,7 @@ const mocks = {
   '../components/MusicasDoArtistaSheet': { MusicasDoArtistaSheet: 'SongsSheet' },
   '../components/SeletorDeTexto': { SeletorDeTexto: 'TextTabs' },
   // Voltar até ao quadrado de onde abriu (24/11): aqui, o goBack de sempre.
-  '../components/PaginaDoQuadrado': { useVoltarDaPagina: () => () => {}, LinhaEmCascata: ({ children }) => children },
+  '../components/PaginaDoQuadrado': { useSegurarAPagina() {}, useVoltarDaPagina: () => () => {}, LinhaEmCascata: ({ children }) => children },
   // Um disco abre a página do álbum (26/11, item 15 do plano de melhorias).
   '../navigation/abrirAlbum': { abrirAlbum: (_navigation, album) => albunsAbertos.push(album) },
   '../hooks/useVizinhancaDoArtista': { useVizinhancaDoArtista: () => ({ fas: 5_100_000, parecidos: ['Bon Iver'] }) },
@@ -94,7 +94,12 @@ const mocks = {
   '../components/TrackActionsSheet': { TrackActionsSheet: 'Actions' }, '../components/TrackRow': { TrackRow: 'TrackRow' },
   '../components/YtPlaylistRecommendationSheet': { YtPlaylistRecommendationSheet: 'AlbumSheet' }, '../components/ShareFriendSheet': { ShareFriendSheet: 'Share' },
   '../state/catalogoDeFaixas': { comCatalogo: x => x, anoDoCatalogoDe: () => null, useCatalogoDeFaixas: (sel) => sel({ versao: 0 }) }, '../api/library': { getLibrary: async () => library },
-  '../lib/cacheDaBiblioteca': { lerFaixas: async read => read() }, '../api/catalogo': { fotoDoArtista: async () => 'catalogo.jpg', fotoJaConhecida: () => undefined },
+  '../lib/cacheDaBiblioteca': { lerFaixas: async read => read() }, '../api/catalogo': { fotoOficialDoArtista: async () => 'catalogo.jpg', fotoOficialJaConhecida: () => undefined },
+  // Escolher a foto (22/12) tem o seu teste (test-foto-do-artista.ts): aqui ninguém escolheu nenhuma.
+  '../components/FotoDoArtista': { ApagaSe: ({ children }) => children, PainelDaFoto: 'PhotoPanel' },
+  '../hooks/useFotoDoArtistaNaPagina': { useImagensDosVideos: () => ({ sugestoes: [], origem: null }), useEditorDaFoto: ({ atual }) => ({ aEditar: false, foto: atual }) },
+  '../lib/fotoDoArtista': { ENQUADRAMENTO_DE_VIDEO: { x: 0.5, y: 0, z: 1.2 }, imagemDoVideo: (id) => id, videoDaImagem: () => null },
+  '../state/fotosDosArtistas': { useFotoDeOrigem: () => null, useFotoEscolhida: () => null, useLembrarDeOrigem() {} },
   '../api/albunsDoArtista': { paginaDoArtista: () => paginaPromise }, '../api/search': { pesquisarMusica: async () => ({ faixas: more, continuacao: null, detalhes: {} }) },
   '../state/artistasFavoritos': { useArtistasFavoritos: Object.assign(selector => selector({ chaves: new Set(), alternar() {} }), { getState: () => ({ carregar: async () => {} }) }) },
   '../state/novosLancamentos': { marcarArtistaAberto() {} },
@@ -149,7 +154,7 @@ let tree;
 // A imagem do topo a cada desenho (23/10): a capa do cartão que se tocou não entra (22/12), e a foto entra uma vez.
 const herois = [];
 function render() { cursor = 0; tree = Screen({ route: { params: { type: 'artist', name: 'Isak', capa: 'capa-tocada.jpg' } }, navigation: { goBack() {}, push: (...args) => pushes.push(args) } });
-  const heroi = find(n => n.type === 'ArtistHero'); if (heroi) herois.push(heroi.props.foto);
+  const heroi = find(n => n.type === 'ArtistHero'); if (heroi) herois.push(heroi.props.foto?.url ?? null);
   effects.splice(0).forEach(fn => fn()); return tree; }
 const nodes = node => !node || typeof node !== 'object' ? [] : [node,
   ...(node.props?.children ?? []).flat(Infinity).flatMap(nodes),
