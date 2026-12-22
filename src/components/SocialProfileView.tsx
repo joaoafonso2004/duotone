@@ -432,7 +432,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
         {!own&&<VersoesDaApp userId={userId}/>}
         {!web&&aOuvirAgora&&profile.canView&&<View style={{gap:9}}>
           <Text style={estilos.rotuloDaSeda}>Listening now</Text>
-          <MusicaDoPerfil titulo={tituloDaFaixa(aOuvirAgora)} artista={displayArtist(aOuvirAgora)} capa={aOuvirAgora.artworkUrl??null} cores={seda}
+          <MusicaDoPerfil faixa={aOuvirAgora} titulo={tituloDaFaixa(aOuvirAgora)} artista={displayArtist(aOuvirAgora)} capa={aOuvirAgora.artworkUrl??null} cores={seda}
             onTocar={()=>void usePlayer.getState().playTrack({...aOuvirAgora,id:aOuvirAgora.id??undefined,album:null},undefined,undefined,undefined,undefined,origemDe('a-ouvir'))}/>
         </View>}
         {web&&friend?.currentlyPlaying&&profile.canView&&<Pressable accessibilityRole="button" accessibilityLabel={`Play ${friend.currentlyPlaying.title}`} {...detente}
@@ -456,7 +456,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
               da faixa conserva as ações, incluindo tirá-la do perfil. */}
           {!web&&highlights.moment&&<View style={{gap:9}}>
             <Text style={estilos.rotuloDaSeda}>Song of the moment</Text>
-            <MusicaDoPerfil titulo={tituloDaFaixa(highlights.moment)} artista={displayArtist(highlights.moment)} capa={highlights.moment.artworkUrl??null} cores={seda} ocupado={aTirarMoment}
+            <MusicaDoPerfil faixa={highlights.moment} titulo={tituloDaFaixa(highlights.moment)} artista={displayArtist(highlights.moment)} capa={highlights.moment.artworkUrl??null} cores={seda} ocupado={aTirarMoment}
               onTocar={()=>void usePlayer.getState().tocarMusica(highlights.moment!,[highlights.moment!],undefined,undefined,origemDe('momento'))}
               onSegurar={()=>{hapticSelection();if(highlights.moment)abrirMenu(highlights.moment,'momento');}}/>
           </View>}

@@ -5,5 +5,5 @@ export type CoresDaSedaDoPerfil = PaletaDaSala | null;
 export function useSedaDoPerfil(_: string | null): CoresDaSedaDoPerfil { return null; }
 export function BotaoDoPerfil(_: { rotulo: string; cores: CoresDaSedaDoPerfil; onPress: () => void; desligado?: boolean }): React.ReactElement | null { return null; }
 export function MusicaDoPerfil(_: {
-  titulo: string; artista: string; capa: string | null; cores: CoresDaSedaDoPerfil; ocupado?: boolean; onTocar: () => void; onSegurar?: () => void;
+  faixa: { source: string; sourceId: string }; titulo: string; artista: string; capa: string | null; cores: CoresDaSedaDoPerfil; ocupado?: boolean; onTocar: () => void; onSegurar?: () => void;
 }): React.ReactElement | null { return null; }

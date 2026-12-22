@@ -5,6 +5,8 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import type { PaletaDaSala } from '../lib/salaDoPalco';
 import { coresDoPerfil } from '../lib/seda';
 import { usePaletaDaCapa } from '../hooks/usePaletaDaCapa';
+import { trackKey } from '../lib/shuffle';
+import { usePlayer } from '../state/player';
 import { colors, ESCALA_MAXIMA } from '../theme';
 import { PlayDeMetal } from './PlayDeMetal';
 import { BotaoDeSeda, CorteDeSeda } from './Seda';
@@ -29,14 +31,24 @@ export function BotaoDoPerfil({ rotulo, cores, onPress, desligado }: { rotulo: s
 
 const LADO = 64;
 
-/** Uma música num corte de seda: a do momento, ou a que o amigo está a ouvir. Segurar abre o menu. */
-export function MusicaDoPerfil({ titulo, artista, capa, cores, ocupado = false, onTocar, onSegurar }: {
+/**
+ * Uma música num corte de seda: a do momento, ou a que o amigo está a ouvir. Segurar abre o menu.
+ * Quando é ela que está no leitor, o play passa a pausa e continua de onde ficou (22/12, o João:
+ * "devia ir para estado de pausa ou não achas?"): antes, tocar outra vez recomeçava-a.
+ */
+export function MusicaDoPerfil({ faixa, titulo, artista, capa, cores, ocupado = false, onTocar, onSegurar }: {
+  faixa: { source: string; sourceId: string };
   titulo: string; artista: string; capa: string | null; cores: CoresDaSedaDoPerfil; ocupado?: boolean;
   onTocar: () => void; onSegurar?: () => void;
 }) {
   const uri = capaParaLista(capa);
+  const chave = trackKey(faixa);
+  const noLeitor = usePlayer((s) => !!s.current && trackKey(s.current) === chave);
+  const aTocar = usePlayer((s) => s.isPlaying) && noLeitor;
+  const carregar = noLeitor ? () => void usePlayer.getState().togglePlay() : onTocar;
+  const rotulo = `${aTocar ? 'Pause' : 'Play'} ${titulo}`;
   return (
-    <CorteDeSeda nome={titulo} altura={LADO} paleta={cores} onPress={onTocar} onLongPress={onSegurar} label={`Play ${titulo}`}
+    <CorteDeSeda nome={titulo} altura={LADO} paleta={cores} onPress={carregar} onLongPress={onSegurar} label={rotulo}
       dica={onSegurar ? 'Hold for more options' : undefined} style={estilos.corte}>
       {uri ? <Image source={{ uri }} style={estilos.capa} />
         : <View style={[estilos.capa, estilos.semCapa]}><Ionicons name="musical-notes" size={24} color={colors.textTertiary} /></View>}
@@ -44,7 +56,7 @@ export function MusicaDoPerfil({ titulo, artista, capa, cores, ocupado = false, 
         <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={estilos.titulo}>{titulo}</Text>
         <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={estilos.artista}>{artista}</Text>
       </View>
-      <PlayDeMetal lado={44} label={`Play ${titulo}`} onPress={onTocar} ocupado={ocupado} hitSlop={8} />
+      <PlayDeMetal lado={44} label={rotulo} aTocar={aTocar} onPress={carregar} ocupado={ocupado} hitSlop={8} />
     </CorteDeSeda>
   );
 }

@@ -51,6 +51,9 @@ assert.equal(previaDaConversa({ ...musica, senderId: 'eu' }, 'eu', { comCapa: tr
 const vista = ler('src/components/SocialProfileView.tsx');
 assert.match(vista, /const seda=useSedaDoPerfil\(cover\);/);
 assert.match(ler('src/components/SedaDoPerfil.tsx'), /coresDoPerfil\(paleta\)/);
+// O play da música do perfil também pausa (22/12): com ela no leitor, carregar não a recomeça.
+assert.match(ler('src/components/SedaDoPerfil.tsx'), /const carregar = noLeitor \? \(\) => void usePlayer\.getState\(\)\.togglePlay\(\) : onTocar;/);
+assert.match(ler('src/components/SedaDoPerfil.tsx'), /<PlayDeMetal lado=\{44\} label=\{rotulo\} aTocar=\{aTocar\} onPress=\{carregar\}/);
 assert.match(vista, /onMenu=\{amigoDele\?setMenuDele:undefined\}/, 'o ••• só no perfil de um amigo');
 assert.match(vista, /title="Remove friend\?"/, 'remover pede sempre confirmação');
 

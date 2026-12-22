@@ -15,7 +15,8 @@ import { SimboloCentrado } from './SimboloCentrado';
  *
  * Segue a opção "Play button" da Personalização, como o leitor: com outra que não
  * o metal fica o disco claro de sempre (o "Filled"). O metal é o do Customise
- * (`lib/metal.ts`). Estes não têm pausa: a luz dá um quarto de volta a cada toque (22/12).
+ * (`lib/metal.ts`). Quase todos não têm pausa: a luz dá um quarto de volta a cada toque (22/12).
+ * Com `aTocar` (a música do perfil) o símbolo muda, e a luz viaja quando muda o estado.
  *
  * O PC tem o seu par (`PlayDeMetal.web.tsx`), com o metal em CSS da barra.
  *
@@ -26,8 +27,10 @@ import { SimboloCentrado } from './SimboloCentrado';
  */
 
 /** Só o desenho: para um play que vive dentro de um toque maior (a linha toda). */
-export function DiscoDePlay({ lado, ocupado = false, icone: outro, toques }: {
+export function DiscoDePlay({ lado, ocupado = false, icone: outro, toques, aTocar }: {
   lado: number; ocupado?: boolean;
+  /** Só num play que também pausa. */
+  aTocar?: boolean;
   /** Quantas vezes se carregou: a luz do metal roda a cada uma. */
   toques?: number;
   /** Outro símbolo no lugar do triângulo (10/12, o mesmo do par do PC). */
@@ -38,13 +41,13 @@ export function DiscoDePlay({ lado, ocupado = false, icone: outro, toques }: {
   const cor = metal ? tinta.cor : colors.bg;
   const icone = ocupado
     ? <ActivityIndicator size="small" color={cor} />
-    : <SimboloCentrado name={outro ?? 'play'} size={Math.round(lado * (outro && outro !== 'play' ? 0.46 : 0.42))} color={cor} style={metal && tinta.gravado} />;
-  if (metal) return <DiscoDeMetal lado={lado} toques={toques}>{icone}</DiscoDeMetal>;
+    : <SimboloCentrado name={outro ?? (aTocar ? 'pause' : 'play')} size={Math.round(lado * (outro && outro !== 'play' ? 0.46 : 0.42))} color={cor} style={metal && tinta.gravado} />;
+  if (metal) return <DiscoDeMetal lado={lado} aTocar={aTocar} toques={aTocar === undefined ? toques : undefined}>{icone}</DiscoDeMetal>;
   return <View style={[styles.cheio, { width: lado, height: lado, borderRadius: lado / 2 }]}>{icone}</View>;
 }
 
 /** O play com o seu próprio toque (e o detente). */
-export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado = false, hitSlop, style, icone }: {
+export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado = false, hitSlop, style, icone, aTocar }: {
   lado: number;
   label: string;
   onPress: () => void;
@@ -52,6 +55,8 @@ export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado =
   ocupado?: boolean;
   hitSlop?: number | Insets;
   style?: StyleProp<ViewStyle>;
+  /** Só num play que também pausa: a tocar mostra a pausa. */
+  aTocar?: boolean;
   /** Outro símbolo de som (o shuffle de uma vez) no lugar do triângulo. */
   icone?: React.ComponentProps<typeof Ionicons>['name'];
 }) {
@@ -61,7 +66,7 @@ export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado =
       disabled={desligado} onPress={() => { setToques((n) => n + 1); onPress(); }} hitSlop={hitSlop} {...detente}
       style={({ pressed }) => [{ width: lado, height: lado, borderRadius: lado / 2 },
         pressed && { transform: [{ scale: 0.96 }] }, desligado && { opacity: 0.5 }, style]}>
-      <DiscoDePlay lado={lado} ocupado={ocupado} icone={icone} toques={toques} />
+      <DiscoDePlay lado={lado} ocupado={ocupado} icone={icone} toques={toques} aTocar={aTocar} />
     </Pressable>
   );
 }
