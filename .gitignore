@@ -79,6 +79,7 @@ test-*.mjs
 !scripts/test-registar-escutas-sql.mjs
 !scripts/test-limpar-filas-e-cache-sql.mjs
 !scripts/test-relatar-problema-sql.mjs
+!scripts/test-estrelas-do-projeto-sql.mjs
 !scripts/test-albuns-guardados-sql.mjs
 !scripts/test-partilhar-albuns-sql.mjs
 !scripts/test-partilhar-presets-sql.mjs
