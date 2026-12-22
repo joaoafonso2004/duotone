@@ -25,7 +25,10 @@ export const useSalaDoPalco = create<{
    * arrancar e as Definições mudam-na ao vivo.
    */
   parada: boolean;
-}>(() => ({ foco: null, veu: 0, parada: false }));
+  /** A capa que pinta a Seda neste momento (ou a foto do artista), para os botões a seguirem. */
+  capaDaSala: string | null;
+  donoDaCapa: object | null;
+}>(() => ({ foco: null, veu: 0, parada: false, capaDaSala: null, donoDaCapa: null }));
 
 export function definirSalaParada(parada: boolean): void {
   if (useSalaDoPalco.getState().parada !== parada) useSalaDoPalco.setState({ parada });

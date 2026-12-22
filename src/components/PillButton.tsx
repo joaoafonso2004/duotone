@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -8,8 +7,8 @@ import {
   ViewStyle,
 } from 'react-native';
 import { hapticImpact, ImpactFeedbackStyle } from '../lib/haptics';
-import { colors, gradients, radii, spacing } from '../theme';
-import { useTheme } from '../state/theme';
+import { colors, radii, spacing } from '../theme';
+import { TecidoDeSeda } from './Seda';
 
 interface Props {
   label: string;
@@ -21,6 +20,7 @@ interface Props {
   style?: ViewStyle;
 }
 
+/** O botão com texto das folhas e dos avisos: um corte de seda (22/12, `Seda.tsx`). */
 export function PillButton({
   label,
   onPress,
@@ -30,40 +30,9 @@ export function PillButton({
   small,
   style,
 }: Props) {
-  const theme = useTheme((s) => s.theme);
-
-  const inner = (
-    <Text
-      style={[
-        styles.label,
-        small && { fontSize: 13 },
-        variant === 'primary' && { color: theme.textColorOnGradient },
-        variant === 'ghost' && { color: colors.text },
-        variant === 'danger' && { color: colors.danger },
-      ]}
-    >
-      {label}
-    </Text>
-  );
-
-  const body =
-    variant === 'primary' ? (
-      <LinearGradient
-        colors={theme.gradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.base, small && styles.small]}
-      >
-        {loading ? <><ActivityIndicator color={theme.textColorOnGradient} />{inner}</> : inner}
-      </LinearGradient>
-    ) : (
-      <React.Fragment>
-        {loading ? <><ActivityIndicator color={variant === 'danger' ? colors.danger : colors.text} />{inner}</> : inner}
-      </React.Fragment>
-    );
-
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={() => {
         hapticImpact(ImpactFeedbackStyle.Medium);
         onPress();
@@ -71,8 +40,8 @@ export function PillButton({
       disabled={disabled || loading}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       style={({ pressed }) => [
-        variant === 'ghost' && [styles.base, styles.ghost, small && styles.small],
-        variant === 'danger' && [styles.base, styles.danger, small && styles.small],
+        styles.base,
+        small && styles.small,
         pressed && { opacity: 0.75 },
         // A carregar NÃO apaga (20/10, B3): a roda ao lado do texto, a 100 %. A
         // 45 % parecia o botão indisponível ao lado -- um toque recusado.
@@ -80,7 +49,9 @@ export function PillButton({
         style,
       ]}
     >
-      {body}
+      <TecidoDeSeda nome={label} altura={small ? 38 : 48} tipo={variant === 'danger' ? 'perigo' : variant === 'primary' ? 'primeira' : 'normal'} />
+      {loading ? <ActivityIndicator color={colors.text} /> : null}
+      <Text style={[styles.label, small && { fontSize: 13 }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -89,7 +60,9 @@ const styles = StyleSheet.create({
   base: {
     flexDirection: 'row',
     gap: spacing.sm,
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
+    overflow: 'hidden',
+    backgroundColor: '#1b1c21',
     paddingVertical: 14,
     paddingHorizontal: 24,
     alignItems: 'center',
@@ -98,16 +71,6 @@ const styles = StyleSheet.create({
   small: {
     paddingVertical: 9,
     paddingHorizontal: 16,
-  },
-  ghost: {
-    backgroundColor: colors.surfaceHigh,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
-  },
-  danger: {
-    backgroundColor: 'rgba(255,69,58,0.12)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,69,58,0.35)',
   },
   label: {
     color: '#fff',

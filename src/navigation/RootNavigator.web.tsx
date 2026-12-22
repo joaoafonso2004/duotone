@@ -50,6 +50,7 @@ import { getCapaMetal3D, getCorNaJanela, getDiscordRichPresence, getDisposicaoDo
 import { definirSalaParada } from '../state/salaDoPalco';
 import { definirDoisTons } from '../desktop/doisTons.web';
 import { aplicarMetal, metalGuardado } from '../desktop/metalDoPc.web';
+import { aplicarSedaLigada, sedaLigadaGuardada } from '../desktop/sedaDosBotoes.web';
 import { definirCapaMetal } from '../desktop/CapaMetal3D.web';
 import { definirDisposicaoDoLeitor, definirFundoDoLeitor, useDisposicaoDoLeitor, useFotoDoFundo, useFundoDoLeitor } from '../desktop/aparenciaDoLeitor.web';
 import { sedaNaJanela, veuDaPagina } from '../lib/salaDoPalco';
@@ -542,6 +543,7 @@ function DesktopShell() {
       void getDoisTons().then(definirDoisTons);
       void getSalaParada().then(definirSalaParada);
       aplicarMetal(metalGuardado());
+      aplicarSedaLigada(sedaLigadaGuardada());
       void getCapaMetal3D().then(definirCapaMetal);
       void getDisposicaoDoLeitor().then(definirDisposicaoDoLeitor); void getFundoDoLeitor().then(definirFundoDoLeitor);
       void getCorNaJanela().then(setCorDoLeitor);

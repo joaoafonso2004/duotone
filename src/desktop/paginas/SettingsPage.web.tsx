@@ -58,13 +58,15 @@ import { EscolhaDoModelo, LinhaDoRecomendado } from '../RecomendadoDoEq.web';
 import { usePresets } from '../../state/presets';
 import { chaveDaFaixa, PLANO } from '../../lib/equalizer';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { getCapaMetal3D, getCorNaJanela, getEcraAmbiente, setEcraAmbiente, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, setCapaMetal3D, setCorNaJanela, setAutomix, setCrossfadeSegundos, setDiscordRichPresence, setDisposicaoDoLeitor, setDoisTons, setFundoDoLeitor, setIntensidadeDoSmartShuffle, setPreAmpAutomatico as guardarPreAmpAutomatico, setMetalDosBotoes, setSalaParada, type CorDoLeitor } from '../../lib/prefs';
+import { getCapaMetal3D, getCorNaJanela, getEcraAmbiente, setEcraAmbiente, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, setCapaMetal3D, setCorNaJanela, setAutomix, setCrossfadeSegundos, setDiscordRichPresence, setDisposicaoDoLeitor, setDoisTons, setFundoDoLeitor, setIntensidadeDoSmartShuffle, setPreAmpAutomatico as guardarPreAmpAutomatico, setSedaLigada, setMetalDosBotoes, setSalaParada, type CorDoLeitor } from '../../lib/prefs';
 import { definirSalaParada, useSalaDoPalco } from '../../state/salaDoPalco';
 import { lerDisposicaoEscolhida, lerFundoDoLeitor, type DisposicaoEscolhida, type FundoDoLeitor } from '../../lib/leitorDoPc';
 import { definirDisposicaoDoLeitor, definirFundoDoLeitor } from '../aparenciaDoLeitor.web';
 import { definirDoisTons } from '../doisTons.web';
 import { aplicarMetal, metalGuardado } from '../metalDoPc.web';
+import { aplicarSedaLigada, sedaLigadaGuardada } from '../sedaDosBotoes.web';
 import { lerMetal, METAIS, NOMES_DOS_METAIS } from '../../lib/metal';
+import { lerSedaLigada, NOMES_DA_SEDA_LIGADA, SEDAS_LIGADAS } from '../../lib/seda';
 import { definirCapaMetal } from '../CapaMetal3D.web';
 import { DURACOES_DO_CROSSFADE, type DuracaoDoCrossfade } from '../../lib/crossfade';
 import { haMotorSoDeAudio } from '../motorDeAudio.web';
@@ -186,6 +188,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   const [estreita, setEstreita] = useState(false);
   const [doisTons, setDoisTonsState] = useState(false);
   const [metal, setMetalState] = useState(metalGuardado);
+  const [sedaLigada, setSedaLigadaState] = useState(sedaLigadaGuardada);
   // A sala do Palco parada (8/12): a casca já a leu ao arrancar, por isso vem da store.
   const salaParada = useSalaDoPalco((s) => s.parada);
   useEffect(() => { void getDoisTons().then(setDoisTonsState); }, []);
@@ -610,6 +613,10 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                 <ChoiceLine label="Play button metal" description="The metal of every button that plays music." value={metal}
                   choices={METAIS.map((m) => [m, NOMES_DOS_METAIS[m]] as [string, string])}
                   onChange={(v) => { const m = lerMetal(v); setMetalState(m); aplicarMetal(m); void setMetalDosBotoes(m); }} />
+                {/* Os botões de seda ligados (22/12, `lib/seda.ts`): a luz por trás de origem. */}
+                <ChoiceLine label="Buttons that are on" description="How a button shows it's on, like Shuffle or a saved album. Backlit glows from behind. Light satin turns it pale." value={sedaLigada}
+                  choices={SEDAS_LIGADAS.map((s) => [s, NOMES_DA_SEDA_LIGADA[s]] as [string, string])}
+                  onChange={(v) => { const s = lerSedaLigada(v); setSedaLigadaState(s); aplicarSedaLigada(s); void setSedaLigada(s); }} />
                 {/* As capas a dois tons (30/10): desligadas de origem. */}
                 <ToggleLine label="Two-tone covers" description="Show covers on shelves and grids in two tones until you hover them or keep the song." value={doisTons} onChange={(v) => { setDoisTonsState(v); definirDoisTons(v); void setDoisTons(v); }} />
                 <ChoiceLine label={ROTULOS.acento} value={modo} choices={[['steel', 'Steel'], ['cover', 'Follow the cover']]} onChange={(v) => void setMode(v as any)} />

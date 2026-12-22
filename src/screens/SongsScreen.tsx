@@ -36,6 +36,7 @@ import { Input } from '../components/Input';
 import { useSaved } from '../state/saved';
 import { hapticSelection } from '../lib/haptics';
 import { usePlayer } from '../state/player';
+import { BotaoDeSeda } from '../components/Seda';
 import { BrilhoDoEcra } from '../components/BrilhoDoEcra';
 import { PlayDeMetal } from '../components/PlayDeMetal';
 import { SeletorDeTexto } from '../components/SeletorDeTexto';
@@ -259,35 +260,11 @@ export function SongsScreen() {
               <PlayDeMetal lado={60} label="Play Liked Songs"
                 onPress={() => void tocarLista(sortedTracks, ligado, inteligente, ORIGEM_GUARDADAS)} />
 
-              <Pressable
-                style={[
-                  styles.shuffleButton,
-                  // **O shuffle normal tambem tem de se ver ligado.** So o
-                  // modo inteligente e que se notava, pelo brilho; ligado e
-                  // desligado eram o mesmo botao, e nao havia como saber.
-                  ligado && !inteligente && {
-                    borderColor: theme.color,
-                    backgroundColor: theme.soft,
-                  },
-                ]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: ligado }}
-                accessibilityLabel={
-                  inteligente ? 'Smart shuffle on'
-                    : ligado ? 'Shuffle on' : 'Shuffle off'
-                }
+              <BotaoDeSeda icone="shuffle" tamanho={21} ligado={ligado}
+                label={inteligente ? 'Smart shuffle on' : ligado ? 'Shuffle on' : 'Shuffle off'}
                 onPress={() => { hapticSelection(); alternarShuffle(); }}
-              >
-                {/* O MODO vem do leitor: um so sitio decide se o shuffle e
-                    inteligente, e este botao mostra-o e respeita-o. O brilho
-                    nao leva tamanho -- estica-se por este botao. */}
-                {inteligente && <BrilhoDoEcra />}
-                <Ionicons
-                  name="shuffle"
-                  size={20}
-                  color={ligado && !inteligente ? theme.color : colors.text}
-                />
-              </Pressable>
+                /* O MODO vem do leitor: um só sítio decide se o shuffle é inteligente. */
+                atras={inteligente ? <BrilhoDoEcra /> : null} />
             </View>
           )}
           {/* Sorting & Edit Mode Filters */}
@@ -536,18 +513,5 @@ const styles = StyleSheet.create({
     gap: spacing.xl,
     paddingHorizontal: spacing.xl,
     marginBottom: spacing.lg,
-  },
-  shuffleButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    // O brilho do modo inteligente estica-se por este botao; e o raio daqui
-    // que lhe da a forma.
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

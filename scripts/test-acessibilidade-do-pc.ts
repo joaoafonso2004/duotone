@@ -132,7 +132,9 @@ caso('o Dialog anuncia-se, prende o Tab, fecha só por cima e devolve o foco', (
 caso('os botões do PC são botões, e os de ícone têm legenda', () => {
   assert.match(ui, /<P \{\.\.\.comDica\(label, atalho, 'premir'\)\} tabIndex=\{foraDoTab \? -1 : undefined\} accessibilityRole="button" accessibilityLabel=\{label\}/);
   // Desde o B3 (20/10) o Button também diz quando está ocupado (`aria-busy`).
-  assert.match(ui, /<P \{\.\.\.marcar\('premir'\)\} accessibilityRole="button" accessibilityState=\{\{ disabled: disabled \|\| ocupado, busy: ocupado \}\}\s+disabled=\{disabled \|\| ocupado\}/);
+  // e, desde os botões de seda (22/12), se um interruptor está ligado.
+  assert.match(ui, /accessibilityRole="button"\s+accessibilityState=\{\{ disabled: disabled \|\| ocupado, busy: ocupado, \.\.\.\(marcado === undefined \? \{\} : \{ selected: marcado \}\) \}\}\s+disabled=\{disabled \|\| ocupado\}/);
+  assert.match(ui, /comDica\(label, undefined, 'premir', 'seda',/, 'o corte só com o símbolo diz o nome');
   assert.match(ler('src/navigation/RootNavigator.web.tsx'), /useDicas\(\);/);
   assert.match(casca, /#duotone-dica\{ position: fixed;/);
   assert.match(casca, /#duotone-dica\{ transition: none !important; transform: none !important; \}/, 'menos movimento');

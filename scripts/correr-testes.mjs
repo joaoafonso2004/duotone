@@ -319,6 +319,7 @@ const TESTES = [
   `${TS} scripts/test-escalas.ts`,
   `${TS} scripts/test-metal-so-no-som.ts`,
   `${TS} scripts/test-metal.ts`,
+  `${TS} --import ./scripts/registar-resolver.mjs scripts/test-seda.ts`,
   `${TS} scripts/test-centro-dos-botoes.ts`,
   `${TS} scripts/test-estados-dos-controlos.ts`,
   `${TS} scripts/test-rotulo-da-atualizacao.ts`,

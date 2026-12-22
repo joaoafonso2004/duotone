@@ -105,7 +105,7 @@ for (const f of FICHEIROS) {
 /** As marcas que o CSS global espera. */
 const noCss = new Set<string>();
 // O metal dos plays (22/12): as regras dele e o ouvinte do clique vivem à parte.
-const METAL = ['DiscoDeMetal', 'metalDoPc'].map((f) => readFileSync(`src/desktop/${f}.web.ts`, 'utf8')).join('\n');
+const METAL = ['DiscoDeMetal', 'metalDoPc', 'sedaDosBotoes'].map((f) => readFileSync(`src/desktop/${f}.web.ts`, 'utf8')).join('\n');
 for (const m of (CASCA + METAL).matchAll(/\[data-dt~="([^"]+)"\]/g)) noCss.add(m[1]);
 
 caso('há marcas dos dois lados (senão este teste não prova nada)', () => {

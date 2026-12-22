@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { GostoDoSpotify } from './gostoDoSpotify';
 import type { Metal } from './metal';
+import type { SedaLigada } from './seda';
 import { DURACOES_DO_CROSSFADE, type DuracaoDoCrossfade } from './crossfade';
 import { lerDisposicaoEscolhida, lerFundoDoLeitor, type DisposicaoEscolhida, type FundoDoLeitor } from './leitorDoPc';
 import { arredondar as arredondarRate, daPreferenciaAntiga } from './playbackRate';
@@ -73,6 +74,8 @@ const KEY_DOIS_TONS = 'pref:doisTons';
 const KEY_SALA_PARADA = 'pref:salaParada';
 /** O metal dos plays do PC (`lib/metal.ts`); o do iPhone vive na aparência dele. */
 const KEY_METAL_DOS_BOTOES = 'pref:metalDosBotoes';
+/** Como se mostra um botão de seda ligado, no PC (`lib/seda.ts`). */
+const KEY_SEDA_LIGADA = 'pref:sedaLigada';
 /** A capa de metal em 3D do Now Playing do PC (`desktop/CapaMetal3D.web.tsx`). */
 const KEY_CAPA_METAL_3D = 'pref:capaMetal3D';
 const KEY_ECRA_AMBIENTE = 'pref:ecraAmbiente';
@@ -960,6 +963,10 @@ export async function setSalaParada(v: boolean): Promise<void> {
 /** O metal dos plays do PC (22/12): lê-o o `desktop/metalDoPc.web.ts`, antes do primeiro desenho. */
 export async function setMetalDosBotoes(metal: Metal): Promise<void> {
   await AsyncStorage.setItem(KEY_METAL_DOS_BOTOES, metal);
+}
+
+export async function setSedaLigada(v: SedaLigada): Promise<void> {
+  await AsyncStorage.setItem(KEY_SEDA_LIGADA, v);
 }
 
 /**

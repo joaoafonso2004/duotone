@@ -166,7 +166,7 @@ export function BotaoVoltar({ onPress }: { onPress: () => void }) {
   return <Button secondary icon="arrow-back" onPress={onPress}>{rotulo}</Button>;
 }
 
-export function Button({ children, onPress, icon, iconNode, secondary = false, danger = false, disabled = false, ocupado = false, brilho = false, marcado = false }: {
+export function Button({ children, onPress, icon, iconNode, secondary = false, danger = false, disabled = false, ocupado = false, brilho = false, marcado }: {
   children: ReactNode; onPress?: () => void; icon?: keyof typeof Ionicons.glyphMap;
   /** Ícone à medida, para marcas que o Ionicons não tem — como o Spotify. */
   iconNode?: ReactNode;
@@ -180,21 +180,35 @@ export function Button({ children, onPress, icon, iconNode, secondary = false, d
   /** O gradiente com pontos a cintilar por trás do texto. Só o shuffle
    * inteligente o usa: é o que o distingue do shuffle normal ao lado. */
   brilho?: boolean;
-  /** Ligado, mas sem ser a acção principal da página. É o que separa um
-   * interruptor aceso de um botão primário — sem isto, um toggle activo tinha
-   * de se pintar de primário e passava a competir com o `Play`. */
+  /** Um interruptor: ligado, a luz acende-se por trás do tecido (ou o cetim vira para o
+   * lado claro, à escolha em Appearance), sem contorno nenhum (22/12). */
   marcado?: boolean;
 }) {
-  const corDoTexto = danger ? COR.erro : secondary ? COR.texto : COR.fundo;
   const noDialogo = useContext(NoDialogo);
-  return <P {...marcar('premir')} accessibilityRole="button" accessibilityState={{ disabled: disabled || ocupado, busy: ocupado }}
-    disabled={disabled || ocupado} onPress={onPress} style={({ hovered, pressed, focused }: any) => [
-    ui.button, secondary && ui.buttonSecondary, marcado && ui.buttonMarcado, danger && ui.buttonDanger,
-    noDialogo && ui.buttonNoDialogo, noDialogo && secondary && !marcado && !danger && ui.buttonSecNoDialogo, noDialogo && danger && ui.buttonDangerNoDialogo,
-    (hovered || focused) && !ocupado && ui.buttonHover,
+  return <P {...marcar('premir', 'seda', danger ? 'seda-perigo' : !secondary ? 'seda-primeira' : '', marcado ? 'seda-ligada' : '')} accessibilityRole="button"
+    accessibilityState={{ disabled: disabled || ocupado, busy: ocupado, ...(marcado === undefined ? {} : { selected: marcado }) }}
+    disabled={disabled || ocupado} onPress={onPress} style={({ pressed }: any) => [
+    ui.button, noDialogo && ui.buttonNoDialogo,
     pressed && ui.pressed, disabled && !ocupado && ui.disabled, ocupado && ui.ocupado,
-    brilho && { overflow: 'hidden' as const },
-  ]}>{brilho ? <BrilhoInteligente /> : null}{ocupado ? <ActivityIndicator size={16} color={corDoTexto} /> : iconNode ?? (icon && <Ionicons name={icon} size={16} color={corDoTexto} />)}<Text style={[ui.buttonText, secondary && ui.buttonTextSec, danger && ui.buttonTextDanger]}>{children}</Text></P>;
+  ]}>{marcado === undefined ? null : LUZ_POR_TRAS}{brilho ? <BrilhoInteligente /> : null}{ocupado ? <ActivityIndicator size={16} color={COR.texto} /> : iconNode ?? (icon && <Ionicons name={icon} size={17} color={COR.texto} />)}<Text style={ui.buttonText}>{children}</Text></P>;
+}
+
+/** A lâmpada por trás do tecido de um botão ligado (`cssDaSeda`, `sedaDosBotoes.web.ts`). */
+const LUZ_POR_TRAS = <div data-dt="seda-luz" aria-hidden="true" />;
+
+/** O corte de seda só com um símbolo: o coração, o pin e o "…" ao lado do play de uma página. */
+export function BotaoDeSeda({ name, label, onPress, onPressIn, onPressOut, desenho, marcado, disabled = false }: {
+  name: keyof typeof Ionicons.glyphMap; label: string; onPress?: () => void; onPressIn?: () => void; onPressOut?: () => void;
+  /** Um desenho em vez do ícone (o coração animado). */
+  desenho?: (cor: string) => ReactNode;
+  marcado?: boolean; disabled?: boolean;
+}) {
+  return <P {...comDica(label, undefined, 'premir', 'seda', marcado ? 'seda-ligada' : '')} accessibilityRole="button" accessibilityLabel={label}
+    accessibilityState={{ disabled, ...(marcado === undefined ? {} : { selected: marcado }) }} disabled={disabled}
+    onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}
+    style={({ pressed }: any) => [ui.button, ui.buttonSoSimbolo, pressed && ui.pressed, disabled && ui.disabled]}>
+    {marcado === undefined ? null : LUZ_POR_TRAS}{desenho ? desenho(COR.texto) : <StateIcon name={name} size={19} color={COR.texto} />}
+  </P>;
 }
 
 export const Field = React.forwardRef<any, React.ComponentProps<typeof TextInput> & {
@@ -1728,18 +1742,11 @@ export const ui = StyleSheet.create({
   disabled: { opacity: ESTADO.apagado },
   ocupado: { cursor: 'progress' } as any,
 
-  // O botao primario e LUZ, nao cor: e a tese da identidade aplicada ao
-  // controlo mais visivel da interface.
-  // `overflow: hidden` para o brilho do modo inteligente ser recortado por
-  // este botao: ele estica-se pelo pai e nao tem forma propria.
-  button: { minHeight: 38, overflow: 'hidden', paddingHorizontal: ESP.lg, borderRadius: RAIO.cartao, backgroundColor: COR.metalClaro, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ESP.sm, borderWidth: 1, borderColor: 'transparent' },
-  buttonSecondary: { backgroundColor: 'transparent', borderColor: COR.linha },
-  buttonMarcado: { backgroundColor: COR.metalSuave, borderColor: ESTADO.aresta },
-  buttonDanger: { backgroundColor: 'rgba(190,95,98,.14)', borderColor: 'rgba(190,95,98,.45)' },
-  buttonHover: { opacity: .88 },
-  buttonText: { ...TIPO.corpo, fontWeight: '600' as any, color: COR.fundo },
-  buttonTextSec: { color: COR.texto },
-  buttonTextDanger: { color: COR.erro },
+  // Um corte da Seda (22/12, `sedaDosBotoes.web.ts`): o tecido, a sombra e o véu são do CSS.
+  // `overflow: hidden` para o tecido e o brilho do modo inteligente se recortarem por este botão.
+  button: { minHeight: 40, overflow: 'hidden', paddingHorizontal: ESP.lg, borderRadius: RAIO.cartao, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ESP.sm },
+  buttonSoSimbolo: { width: 40, paddingHorizontal: 0 },
+  buttonText: { ...TIPO.corpo, fontWeight: '600' as any, color: COR.texto },
 
   fieldWrap: { height: 42, borderRadius: RAIO.cartao, borderWidth: 1, borderColor: COR.linha, backgroundColor: COR.elevado, flexDirection: 'row', alignItems: 'center', paddingHorizontal: ESP.md, gap: ESP.sm },
   field: { flex: 1, minWidth: 0, ...TIPO.corpo, color: COR.texto, outlineStyle: 'none' } as any,
@@ -1818,9 +1825,7 @@ export const ui = StyleSheet.create({
   // A cor da capa a lavar o topo da caixa, como lava a janela (o equalizador).
   dialogLavagem: { position: 'absolute', left: 0, right: 0, top: 0, height: 240, pointerEvents: 'none' } as any,
   // Dentro de um diálogo os botões são pílulas: o "Cancel" sem contorno, o destrutivo com fundo.
-  buttonNoDialogo: { borderRadius: RAIO.pilula, minHeight: 36 },
-  buttonSecNoDialogo: { backgroundColor: ESTADO.hover, borderColor: 'transparent' },
-  buttonDangerNoDialogo: { backgroundColor: 'rgba(190,95,98,.16)', borderColor: 'rgba(190,95,98,.38)' },
+  buttonNoDialogo: { minHeight: 38 },
   fieldNoDialogo: { height: 46, borderRadius: 12, borderColor: 'transparent', backgroundColor: 'rgba(233,234,238,0.06)' },
 
   shelfTitle: { ...TIPO.titulo, color: COR.texto },

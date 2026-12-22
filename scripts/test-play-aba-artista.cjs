@@ -56,8 +56,10 @@ const mocks = {
     alturaDaCapaDoArtista: () => 540, BolaDeVidro: 'GlassBall', BotaoDeTocar: 'PlayButton', CabecalhoDaSeccao: 'SectionHeader',
     CapaDoArtista: 'ArtistHero', DiscosDoArtista: 'Discs', FundoDaCorDoArtista: 'Tint', GrelhaDeMusicas: 'SongsGrid',
     LancamentoEmDestaque: 'Latest', ParecidosDoArtista: 'Similar', SobreOArtista: 'About',
-    // O Mix ao lado do Play e do Shuffle, de vidro (21/12, a C de docs/mix-artista-maquete.html).
-    PilulaDeVidro: 'GlassPill',
+
+  }, '../components/Seda': {
+    // O Shuffle e o Mix ao lado do Play (21/12, a C de docs/mix-artista-maquete.html), de seda desde 22/12.
+    BotaoDeSeda: 'Silk',
   },
   '../components/MusicasDoArtistaSheet': { MusicasDoArtistaSheet: 'SongsSheet' },
   '../components/SeletorDeTexto': { SeletorDeTexto: 'TextTabs' },
@@ -164,10 +166,10 @@ const ids = tracks => Array.from(tracks, t => t.sourceId);
 
 async function main() {
   render();
-  assert.ok(find(n => n.type === 'GlassPill' && n.props.label === 'Isak Mix'), 'Mix está presente antes de qualquer resposta remota');
+  assert.ok(find(n => n.type === 'Silk' && n.props.label === 'Isak Mix'), 'Mix está presente antes de qualquer resposta remota');
   // 21/12 (a C de docs/mix-artista-maquete.html): Play, Shuffle e Mix, por esta ordem, à esquerda.
-  const ordem = nodes(find(n => n.type === 'ArtistHero').props.accoes).map(n => n.type).filter(t => ['PlayButton', 'GlassBall', 'GlassPill', 'View'].includes(t));
-  assert.deepEqual(ordem, ['PlayButton', 'GlassBall', 'GlassPill', 'View'], 'o Play primeiro, o Shuffle, o Mix, e o espaço a seguir');
+  const ordem = nodes(find(n => n.type === 'ArtistHero').props.accoes).map(n => n.type).filter(t => ['PlayButton', 'Silk', 'View'].includes(t));
+  assert.deepEqual(ordem, ['PlayButton', 'Silk', 'Silk', 'View'], 'o Play primeiro, o Shuffle, o Mix, e o espaço a seguir');
   assert.ok(find(n => n.type === 'Skeleton' && n.props.linhas === 4), 'a primeira imagem já contém o carregamento das Top Songs');
   await flush();
   // Uma página só (23/10): nada de separadores, e as Top Songs com o "›".
@@ -227,7 +229,7 @@ async function main() {
   const sobre = find(n => n.type === 'About');
   assert.equal(sobre.props.fas, '5.1M fans');
   assert.equal(sobre.props.numeros.map(x => `${x.valor} ${x.rotulo}`).join(' | '), '2 in your library | 7 songs | 1 album');
-  find(n => n.type === 'GlassPill' && n.props.label === 'Isak Mix').props.onPress(); await flush();
+  find(n => n.type === 'Silk' && n.props.label === 'Isak Mix').props.onPress(); await flush();
   const mix = calls.find(c => c[0] === 'mix'); assert.equal(mix[1], 'Isak'); assert.equal(mix[2].mix.playlistId, 'radio');
   // A imagem do topo: a capa que se tocou, e depois a do catálogo, uma vez e sem passar pela do canal.
   const trocas = herois.filter((f, i) => i === 0 || f !== herois[i - 1]);

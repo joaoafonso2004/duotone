@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BotaoDeSeda } from '../components/Seda';
 import { BrilhoDoEcra } from '../components/BrilhoDoEcra';
 import { EmptyState } from '../components/EmptyState';
 import { PlayDeMetal } from '../components/PlayDeMetal';
@@ -139,14 +140,11 @@ export function PrateleiraScreen({ route }: Props) {
             <View style={styles.accoes}>
               <PlayDeMetal lado={LADO_DO_PLAY} label={`Play ${titulo}`}
                 onPress={() => void tocarLista(faixas, ligado, inteligente, origemDaPrateleira(fonte, titulo))} />
-              <Pressable
-                style={[styles.shuffle, ligado && !inteligente && { borderColor: theme.color, backgroundColor: theme.soft }]}
-                accessibilityRole="button" accessibilityState={{ selected: ligado }}
-                accessibilityLabel={inteligente ? 'Smart shuffle on' : ligado ? 'Shuffle on' : 'Shuffle off'}
-                onPress={() => { hapticSelection(); alternarShuffle(); }}>
-                {inteligente && <BrilhoDoEcra />}
-                <Ionicons name="shuffle" size={20} color={ligado && !inteligente ? theme.color : colors.text} />
-              </Pressable>
+              <BotaoDeSeda icone="shuffle" tamanho={21} ligado={ligado}
+                label={inteligente ? 'Smart shuffle on' : ligado ? 'Shuffle on' : 'Shuffle off'}
+                onPress={() => { hapticSelection(); alternarShuffle(); }}
+                /* O MODO vem do leitor: um só sítio decide se o shuffle é inteligente. */
+                atras={inteligente ? <BrilhoDoEcra /> : null} />
             </View>
           }
           contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: insets.bottom + MINI_PLAYER_HEIGHT + 32 }}
@@ -181,10 +179,5 @@ const styles = StyleSheet.create({
   accoes: {
     height: ALTURA_DAS_ACOES, paddingBottom: spacing.lg,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xl,
-  },
-  shuffle: {
-    width: 48, height: 48, borderRadius: 24, overflow: 'hidden',
-    backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong,
-    alignItems: 'center', justifyContent: 'center',
   },
 });

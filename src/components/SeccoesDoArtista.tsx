@@ -127,7 +127,7 @@ export function CapaDoArtista({ nome, foto, aEsperar = false, fas, tuas, accoes,
 }
 
 /** O vidro saiu daqui a 22/12, para as outras páginas (`BotoesDeVidro.tsx`). */
-export { BolaDeVidro, PilulaDeVidro } from './BotoesDeVidro';
+export { BolaDeVidro } from './BotoesDeVidro';
 
 /** O Play: o disco de metal, como todos os da app (24/11, `PlayDeMetal`). */
 export function BotaoDeTocar({ label, onPress, lado = 64, desligado = false }: {

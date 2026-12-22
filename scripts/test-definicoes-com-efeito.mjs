@@ -109,6 +109,9 @@ const TABELA = [
   // 22/12: o metal dos plays; pinta-se ao abrir (as duas janelas) e ao mudar.
   { opcao: 'Play button metal', escreve: ['setMetalDosBotoes'],
     leitores: [['src/desktop/casca.web.tsx', /arrancarMetal\(\)/], ['src/janelaMini.web.tsx', /arrancarMetal\(\)/]] },
+  // 22/12: como se vê um botão ligado; a regra lê-se do `data-seda` da página.
+  { opcao: 'Buttons that are on', escreve: ['setSedaLigada'],
+    leitores: [['src/desktop/casca.web.tsx', /arrancarSeda\(\)/], ['src/desktop/sedaDosBotoes.web.ts', /aplicarSedaLigada\(sedaLigadaGuardada\(\)\)/]] },
   // 8/12: a sala do Palco parada; a casca lê-a ao arrancar e a sala a cada fotograma.
   { opcao: 'Background', escreve: ['setSalaParada'],
     leitores: [['src/navigation/RootNavigator.web.tsx', /getSalaParada\(\)\.then\(definirSalaParada\)/], ['src/desktop/SalaDoPalco.web.tsx', /useSalaDoPalco\.getState\(\)\.parada/]] },

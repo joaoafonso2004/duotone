@@ -10,7 +10,8 @@ import { Ficha } from '../components/FichasDaHome';
 import { Input } from '../components/Input';
 import { LinhaDoEpisodio } from '../components/LinhaDoEpisodio';
 import { useVoltarDaPagina } from '../components/PaginaDoQuadrado';
-import { BolaDeVidro, LADO_DE_CIMA, PilulaDeVidro } from '../components/BotoesDeVidro';
+import { BolaDeVidro, LADO_DE_CIMA } from '../components/BotoesDeVidro';
+import { BotaoDeSeda } from '../components/Seda';
 import { PlayDeMetal } from '../components/PlayDeMetal';
 import { useSemSalto } from '../components/Revelar';
 import { SkeletonDeFaixas } from '../components/Skeleton';
@@ -127,12 +128,12 @@ export function PodcastScreen({ route }: Props) {
             lados (22/12, o "Depois" de docs/botoes-premium-maquete.html). As duas metades
             têm a mesma largura: o Play não se mexe quando "Follow" passa a "Following". */}
         <View style={[s.lado, { alignItems: 'flex-end' }]}>
-          <PilulaDeVidro claro altura={40} ativo={seguido} rotulo={seguido ? 'Following' : 'Follow'} onPress={seguir} />
+          <BotaoDeSeda altura={40} ligado={seguido} rotulo={seguido ? 'Following' : 'Follow'} onPress={seguir} />
         </View>
         <PlayDeMetal lado={60} label={`Play the latest episode of ${nome}`} onPress={tocarUltimo}
           desligado={!episodios?.length} ocupado={aCarregar} />
         <View style={s.lado}>
-          {ligacao ? <BolaDeVidro claro seleciona={false} lado={40} tamanho={19} icone="share-outline" label="Share podcast" onPress={partilhar} /> : null}
+          {ligacao ? <BotaoDeSeda altura={40} tamanho={19} icone="share-outline" label="Share podcast" onPress={partilhar} /> : null}
         </View>
       </View>
       {episodios?.length ? <>

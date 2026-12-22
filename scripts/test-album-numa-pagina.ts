@@ -58,7 +58,7 @@ caso('o ••• no lugar do "+" que parecia guardar o álbum (22/12)', () => {
 });
 
 caso('um canal não deixa um círculo vazio no lugar do coração (22/12)', () => {
-  assert.match(ler('src/screens/AlbumScreen.tsx'), /\{!eCanal \? <BolaDeVidro [\s\S]{0,420}\/> : null\}/);
+  assert.match(ler('src/screens/AlbumScreen.tsx'), /\{!eCanal \? <BotaoDeSeda [\s\S]{0,420}\/> : null\}/);
 });
 
 caso('o nome sem o tipo à frente ("Album - Whole Lotta Red")', () => {

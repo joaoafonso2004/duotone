@@ -86,6 +86,7 @@ import { useTheme } from '../state/theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayer } from '../state/player';
 import { useAuth } from '../state/auth';
+import { BotaoDeSeda } from '../components/Seda';
 import { BrilhoDoEcra } from '../components/BrilhoDoEcra';
 import { colors, MINI_PLAYER_HEIGHT, spacing, type, radii } from '../theme';
 import { getOrdemDaPlaylist, setOrdemDaPlaylist, type OrdemDaPlaylist } from '../lib/prefs';
@@ -729,31 +730,11 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             <PlayDeMetal lado={60} label={`Play ${name}`} desligado={!previa && filaTocavel.length === 0}
               onPress={() => { if (!previa) void tocarLista(filaTocavel, ligado, inteligente, origem); }} />
 
-            <Pressable
-              style={[
-                styles.shuffleButton,
-                // Ligado tem de se ver: so o modo inteligente e que se notava.
-                ligado && !inteligente && {
-                  borderColor: theme.color,
-                  backgroundColor: theme.soft,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: ligado }}
-              accessibilityLabel={
-                inteligente ? 'Smart shuffle on'
-                  : ligado ? 'Shuffle on' : 'Shuffle off'
-              }
+            <BotaoDeSeda icone="shuffle" tamanho={21} ligado={ligado}
+              label={inteligente ? 'Smart shuffle on' : ligado ? 'Shuffle on' : 'Shuffle off'}
               onPress={() => { hapticSelection(); alternarShuffle(); }}
-            >
-              {/* O MODO vem do leitor — ver o comentario gemeo no PC. */}
-              {inteligente && <BrilhoDoEcra />}
-              <SimboloCentrado
-                name="shuffle"
-                size={21}
-                color={ligado && !inteligente ? theme.color : colors.text}
-              />
-            </Pressable>
+              /* O MODO vem do leitor: um só sítio decide se o shuffle é inteligente. */
+              atras={inteligente ? <BrilhoDoEcra /> : null} />
           </View>
 
           {/* A barra de ações (20/12, auditoria de design): os ícones todos a 20 e os
@@ -1466,21 +1447,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  shuffleButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    // O brilho estica-se por este botao; e o raio daqui que lhe da a forma.
-    overflow: 'hidden',
-    // O vidro dos outros botões da página (`BotoesDeVidro.tsx`).
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.2)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
   },
   buttonTextPlay: {
     fontSize: 15,

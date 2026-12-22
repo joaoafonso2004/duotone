@@ -42,11 +42,11 @@ caso('nenhuma delas voltou a ter a sua cor de fundo e o seu fio', () => {
   }
   assert.doesNotMatch(ui, /dialog: \{[^\n]*borderColor: COR\.linha/);
 });
-caso('dentro de um diálogo: os botões em pílula, o secundário sem contorno, o destrutivo com fundo, o campo sem fio', () => {
+caso('dentro de um diálogo: os botões de seda como nas páginas, o destrutivo em vermelho, o campo sem fio', () => {
   assert.match(ui, /const NoDialogo = createContext\(false\);/);
   assert.match(ui, /<NoDialogo\.Provider value>\{v\.children\}<\/NoDialogo\.Provider>/);
-  assert.match(ui, /noDialogo && ui\.buttonNoDialogo, noDialogo && secondary && !marcado && !danger && ui\.buttonSecNoDialogo, noDialogo && danger && ui\.buttonDangerNoDialogo,/);
-  assert.match(ui, /buttonSecNoDialogo: \{ backgroundColor: ESTADO\.hover, borderColor: 'transparent' \},/);
+  assert.match(ui, /danger \? 'seda-perigo' : !secondary \? 'seda-primeira' : ''/);
+  assert.match(ui, /ui\.button, noDialogo && ui\.buttonNoDialogo,/);
   assert.match(ui, /noDialogo && !pilula && ui\.fieldNoDialogo/);
   assert.match(ui, /<View style=\{ui\.dialogFechar\}><IconButton name="close" label="Close dialog" atalho="Esc" onPress=\{onClose\} \/><\/View>/, 'o fechar num disco, com o mesmo nome e o mesmo atalho');
 });

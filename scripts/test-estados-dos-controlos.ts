@@ -54,7 +54,8 @@ caso('o botão de ícone não tem quadrado: o hover e o ligado acendem o ícone 
 caso('os separadores usam-na', () => {
   assert.match(ui, /separadorHover: \{ backgroundColor: ESTADO\.hover \},/);
   assert.match(ui, /separadorPilula: \{[^}]*\.\.\.ESTADO\.escolhido \}/);
-  assert.match(ui, /buttonMarcado: \{ backgroundColor: COR\.metalSuave, borderColor: ESTADO\.aresta \},/);
+  // 22/12: um botão ligado acende por trás do tecido, sem contorno (`test-seda.ts`).
+  assert.match(ui, /marcado \? 'seda-ligada' : ''/);
 });
 caso('o hover nunca pinta por cima do escolhido', () => {
   const painel = ler('src/desktop/PainelDoLeitor.web.tsx');
@@ -80,9 +81,9 @@ caso('por fora, com folga, e por dentro só nas linhas das listas', () => {
 console.log('\nem progresso não é indisponível');
 caso('PC: o Button ocupado fica a 100 %, com a roda, e anuncia-se ocupado', () => {
   assert.match(ui, /ocupado\?: boolean;/);
-  assert.match(ui, /accessibilityState=\{\{ disabled: disabled \|\| ocupado, busy: ocupado \}\}/);
+  assert.match(ui, /accessibilityState=\{\{ disabled: disabled \|\| ocupado, busy: ocupado,/);
   assert.match(ui, /disabled && !ocupado && ui\.disabled/);
-  assert.match(ui, /\{ocupado \? <ActivityIndicator size=\{16\} color=\{corDoTexto\} \/>/);
+  assert.match(ui, /\{ocupado \? <ActivityIndicator size=\{16\} color=\{COR\.texto\} \/>/);
 });
 caso('PC: nenhum botão "a fazer…" usa o disabled para isso', () => {
   // `disabled={x}` com `{x ? 'Saving…' : ...}` é o padrão que o B3 tirou.
@@ -98,7 +99,7 @@ caso('PC: nenhum botão "a fazer…" usa o disabled para isso', () => {
 });
 caso('iPhone: o PillButton a carregar mostra a roda E o texto, e não apaga', () => {
   const pill = ler('src/components/PillButton.tsx');
-  assert.match(pill, /\{loading \? <><ActivityIndicator color=\{theme\.textColorOnGradient\} \/>\{inner\}<\/> : inner\}/);
+  assert.match(pill, /\{loading \? <ActivityIndicator color=\{colors\.text\} \/> : null\}\s+<Text style=/);
   assert.match(pill, /disabled && !loading && \{ opacity: 0\.45 \}/);
   assert.doesNotMatch(pill, /\(disabled \|\| loading\) && \{ opacity/);
   assert.match(pill, /busy: !!loading/);

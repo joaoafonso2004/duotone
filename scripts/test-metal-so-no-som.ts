@@ -42,6 +42,7 @@ const METAL: Record<string, string> = {
   'src/components/ChatAmigo.tsx': 'tocar uma música da conversa',
   'src/components/FolhaDoReconhecimento.tsx': 'tocar a música reconhecida',
   'src/components/LeitorDoOutroAparelho.tsx': 'o play/pausa do outro aparelho e o "Play here"',
+  'src/components/MusicasDoArtistaSheet.tsx': 'tocar e baralhar todas as músicas do artista',
   'src/components/OutroAparelho.tsx': 'o play/pausa do outro aparelho',
   'src/components/SeccoesDoArtista.tsx': 'tocar o artista',
   'src/components/SocialProfileView.tsx': 'tocar o que o amigo ouve e a música do momento',

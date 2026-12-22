@@ -1,7 +1,7 @@
 import { abrirAlbum } from '../navigation/abrirAlbum';
 import {
   alturaDaCapaDoArtista, BolaDeVidro, BotaoDeTocar, CabecalhoDaSeccao, CapaDoArtista, DiscosDoArtista, FundoDaCorDoArtista,
-  GrelhaDeMusicas, LancamentoEmDestaque, ParecidosDoArtista, PilulaDeVidro, SobreOArtista, type Disco,
+  GrelhaDeMusicas, LancamentoEmDestaque, ParecidosDoArtista, SobreOArtista, type Disco,
 } from '../components/SeccoesDoArtista';
 import { discoSemAbrir, guardarDiscoComoPlaylist } from '../state/acoesDoDisco';
 import { alternarAlbumGuardado, useAlbunsGuardados } from '../state/albunsGuardados';
@@ -17,6 +17,7 @@ import { gruposDaBiblioteca } from '../state/gruposDaBiblioteca';
 import { anoDoCatalogoDe, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { BotaoDeSeda } from '../components/Seda';
 import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View, Animated, useWindowDimensions } from 'react-native';
 import { tocarMixDoArtista } from '../state/mixDoArtista';
@@ -399,17 +400,17 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
 
   // Play, Shuffle e Mix juntos à esquerda (21/12, a C de docs/mix-artista-maquete.html,
   // o João: "o botão de mix parece que não pertence aqui"). O Mix sozinho à esquerda,
-  // de metal, lia-se como um terceiro botão principal; agora é de vidro, como o
+  // de metal, lia-se como um terceiro botão principal; é um corte de seda (22/12), como o
   // Shuffle, e o metal fica só no Play.
   const accoes = <>
     {faixasDaAba.length || waiting ? <>
       {/* Não se apagam à espera da lista: acendiam quando ela chegava. */}
       <BotaoDeTocar label={`Play ${name}`} desligado={loading} onPress={tocarTudo} />
-      <BolaDeVidro icone="shuffle" lado={46} ativo={shuffleLigado} desligado={loading}
+      <BotaoDeSeda icone="shuffle" ligado={shuffleLigado} desligado={loading}
         label={shuffleInteligente ? 'Smart shuffle on' : shuffleLigado ? 'Shuffle on' : 'Shuffle off'}
         onPress={() => { hapticSelection(); alternarShuffle(); }} />
     </> : null}
-    <PilulaDeVidro icone="radio-outline" rotulo="Mix" label={`${name} Mix`} ocupado={aAbrirMix} onPress={() => void tocarMix()} />
+    <BotaoDeSeda icone="radio-outline" rotulo="Mix" label={`${name} Mix`} ocupado={aAbrirMix} onPress={() => void tocarMix()} />
     <View style={{ flex: 1 }} />
   </>;
   const barraDoArtista = <View style={styles.barra} pointerEvents="box-none">

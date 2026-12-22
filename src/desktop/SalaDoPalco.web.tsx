@@ -65,13 +65,13 @@ import { capaDaFaixa, marcar } from './ui.web';
  * vem `null` (a Home, o Discover) manda o da loja, que o rolar escreve. `capa` pinta-a com
  * outra imagem que não a da música (a foto de um artista, na página dele).
  */
-const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+export const VS_DA_SEDA = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 // O Cetim da maquete aprovada (s1), em WebGL 1, desde 19/12 mais liso e sem o rato
 // (`docs/seda-bordas-maquete.html`). Tudo no referencial da fita: a posição e a inclinação,
 // que são rígidas, saem do raio uma vez só. A pancada chega já feita (uPancada); a rotação do
 // estúdio com a luz (uEstudio) e a caixa que envolve a fita (uCaixa) também: contas de
 // `lib/salaDoPalco.ts`.
-const FS = `precision highp float;
+export const FS_DA_SEDA = `precision highp float;
 uniform vec2 uRes;uniform float uT;uniform vec3 uC1,uC2,uC3,uTint,uCaixa;uniform mat3 uEstudio;
 uniform float uPancada;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
@@ -190,8 +190,8 @@ function comecar(gl: WebGLRenderingContext): WebGLProgram | null {
     gl.compileShader(s);
     return s;
   };
-  const v = compilar(gl.VERTEX_SHADER, VS);
-  const f = compilar(gl.FRAGMENT_SHADER, FS);
+  const v = compilar(gl.VERTEX_SHADER, VS_DA_SEDA);
+  const f = compilar(gl.FRAGMENT_SHADER, FS_DA_SEDA);
   const prog = gl.createProgram();
   if (!v || !f || !prog) return null;
   gl.attachShader(prog, v);
@@ -217,7 +217,7 @@ function montar(gl: WebGLRenderingContext, prog: WebGLProgram): Uniformes | null
 
 /** As paletas já lidas, por capa: ir de capa em capa e voltar não lê outra vez. */
 const PALETAS = new Map<string, PaletaDaSala>();
-async function paletaDe(uri: string): Promise<PaletaDaSala | null> {
+export async function paletaDe(uri: string): Promise<PaletaDaSala | null> {
   const ja = PALETAS.get(uri);
   if (ja) return ja;
   const p = paletaDaSala(await lerCelulasDaCapa(uri));
@@ -415,6 +415,15 @@ export function SalaDoPalco({ onde, aApagar = false, veu = null, capa = null }: 
   const uri = foco ?? capa ?? (atual ? capaDaFaixa(atual) : null);
   const [paletaCss, setPaletaCss] = useState<PaletaDaSala>(() => (uri && PALETAS.get(uri)) || PALETA_NEUTRA);
   const alvo = useRef<number[]>(paraOShader((uri && PALETAS.get(uri)) || PALETA_NEUTRA));
+
+  // Os botões de seda vestem a mesma cor (`sedaDosBotoes.web.ts`). Ao trocar a sala da
+  // janela pela da página, a que sai não apaga a capa da que já entrou.
+  useEffect(() => {
+    if (aApagar) return;
+    const eu = {};
+    useSalaDoPalco.setState({ capaDaSala: uri, donoDaCapa: eu });
+    return () => { if (useSalaDoPalco.getState().donoDaCapa === eu) useSalaDoPalco.setState({ capaDaSala: null, donoDaCapa: null }); };
+  }, [uri, aApagar]);
 
   const veuJaPosto = useRef(false);
   useLayoutEffect(() => {

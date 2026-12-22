@@ -114,7 +114,7 @@ caso('o shader é o Cetim da maquete aprovada: a fita larga, o brilho espalhado 
   assert.doesNotMatch(SALA, /pow\(\(/);
 });
 caso('a batida só dobra a seda: a pancada entra na forma, nunca no brilho', () => {
-  const fs = SALA.slice(SALA.indexOf('const FS = `'), SALA.indexOf('`;', SALA.indexOf('const FS = `')));
+  const fs = SALA.slice(SALA.indexOf('const FS_DA_SEDA = `'), SALA.indexOf('`;', SALA.indexOf('const FS_DA_SEDA = `')));
   // A pancada só se lê dentro de dobrar(), a forma da seda; fora dela nenhuma cor a vê.
   const local = fs.slice(fs.indexOf('vec3 dobrar(vec3 p){'), fs.indexOf('float mapa('));
   assert.match(local, /float t=uT\*\.2,b=uPancada;/);
@@ -198,7 +198,7 @@ caso('só o bombo mexe na seda: sem pratos, volume, andamento nem voz (21/12)', 
   // O João: "eu so queria que reagisse ao bass, tem musicas que ele só treme e parece que
   // nem ta on beat". O que entrara nessa manhã (docs/seda-reacoes-maquete.html) saiu.
   assert.doesNotMatch(SALA, /uReacoes|uFluxo|passoDasReacoes|arrepioDaPancada|agudos\(\)|medios\(\)|andamento\(\)|volume\(\)/);
-  const fs = SALA.slice(SALA.indexOf('const FS = `'), SALA.indexOf('`;', SALA.indexOf('const FS = `')));
+  const fs = SALA.slice(SALA.indexOf('const FS_DA_SEDA = `'), SALA.indexOf('`;', SALA.indexOf('const FS_DA_SEDA = `')));
   const local = fs.slice(fs.indexOf('vec3 dobrar(vec3 p){'), fs.indexOf('float mapa('));
   // A forma de sempre (as pregas, a torção e a ondulação fina), mais a pancada.
   assert.match(local, /p\.y-=\.22\*sin\(p\.x\*\.7\+t\);/);
@@ -329,7 +329,7 @@ caso('"Background: Still" para a sala ao vivo, sem refazer o WebGL; Moving de or
   // Parada, a luz fica onde está: o tempo não anda.
   assert.match(SALA, /\/\/ Parada, a luz fica onde está \(o tempo não anda\)\.\n\s+if \(!parado\) tela\.tempo \+= dt;/);
   const loja = ler('src/state/salaDoPalco.ts');
-  assert.match(loja, /\(\) => \(\{ foco: null, veu: 0, parada: false \}\)/);
+  assert.match(loja, /\(\) => \(\{ foco: null, veu: 0, parada: false,/);
   assert.match(ler('src/lib/prefs.ts'), /return \(await AsyncStorage\.getItem\(KEY_SALA_PARADA\)\) === '1';/);
   // A casca lê-a ao arrancar e quando as preferências da conta chegam depois.
   assert.equal(NAVEGADOR.match(/getSalaParada\(\)\.then\(definirSalaParada\)/g)?.length, 2);

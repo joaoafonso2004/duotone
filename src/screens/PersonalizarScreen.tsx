@@ -39,6 +39,7 @@ import { lyricsCacheKey, useLyrics } from '../state/lyrics';
 import { displayArtist, tituloNoLeitor } from '../lib/artistName';
 import { rotuloDaOrigem } from '../lib/origemDaFila';
 import { METAIS, NOMES_DOS_METAIS } from '../lib/metal';
+import { NOMES_DA_SEDA_LIGADA, SEDAS_LIGADAS } from '../lib/seda';
 import { raioDosCantosDoEcra } from '../lib/gaveta';
 import { MUSICA_NO_VIDRO, VIDRO_DA_BASE } from '../lib/vidroDaBase';
 import { FundoEmGradiente } from '../components/FundoEmGradiente';
@@ -71,6 +72,8 @@ const ESCOLHAS = {
   play: { rotulo: 'Play button', icone: 'play-circle-outline', nomes: ['Metal', 'Filled', 'Ring', 'Icon'], valores: ['metal', 'cheio', 'anel', 'icone'] },
   // O metal do play (22/12, `lib/metal.ts`): só com o "Play button" em Metal.
   metal: { rotulo: 'Metal', icone: 'disc-outline', nomes: METAIS.map((m) => NOMES_DOS_METAIS[m]), valores: METAIS },
+  // Os botões de seda ligados (22/12, `lib/seda.ts`), como no PC.
+  sedaLigada: { rotulo: 'Buttons that are on', icone: 'bulb-outline', nomes: SEDAS_LIGADAS.map((s) => NOMES_DA_SEDA_LIGADA[s]), valores: SEDAS_LIGADAS },
   controlos: { rotulo: 'Controls', icone: 'color-palette-outline', nomes: ['Accent colour', 'White'], valores: ['destaque', 'branco'] },
   posterImagem: { rotulo: 'Poster image', icone: 'person-outline', nomes: ['Artist photos', 'Artwork'], valores: ['artista', 'capa'] },
   fundoLeitor: {
@@ -105,7 +108,7 @@ export function PersonalizarScreen({ navigation }: Props) {
   const cab = useCabecalhoQueEncolhe();
   const ap = useAparencia(useShallow((s) => ({
     fundoApp: s.fundoApp, listas: s.listas, rotulos: s.rotulos, topo: s.topo, titulo: s.titulo, barra: s.barra,
-    play: s.play, metalNoPlay: s.metalNoPlay, metal: s.metal, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
+    play: s.play, metalNoPlay: s.metalNoPlay, metal: s.metal, sedaLigada: s.sedaLigada, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
     titulos: s.titulos, tamanhoDasLetras: s.tamanhoDasLetras, abrirNasLetras: s.abrirNasLetras, molaNaLetra: s.molaNaLetra, respirar: s.respirar, letraSobACapa: s.letraSobACapa, letraDesligadaDeOrigem: s.letraDesligadaDeOrigem,
     vidro: s.vidro, vidroDeOrigem: s.vidroDeOrigem, opacidadeDoVidro: s.opacidadeDoVidro, desfocadoDoVidro: s.desfocadoDoVidro, fundoDaMusica: s.fundoDaMusica, capaQueVoa: s.capaQueVoa,
     secoesDaHome: s.secoesDaHome, escondidasDaHome: s.escondidasDaHome,
@@ -354,6 +357,7 @@ export function PersonalizarScreen({ navigation }: Props) {
           ) : null}
           <LinhaInterruptor icone="color-fill-outline" rotulo="Background follows the song" valor={ap.fundoDaMusica} aoMudar={(v) => mudar('fundoDaMusica', v)} />
           {linha('fundoApp')}
+          {linha('sedaLigada')}
           {linha('listas')}
           {linha('titulos')}
           <LinhaInterruptor icone="pricetag-outline" rotulo="Tab bar labels" valor={ap.rotulos} aoMudar={(v) => mudar('rotulos', v)} />

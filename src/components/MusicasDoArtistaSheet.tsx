@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { BottomSheet, BottomSheetFlatList } from './BottomSheet';
 import { Input } from './Input';
+import { PilulaDeMetal } from './PlayDeMetal';
 import { TrackActionsSheet } from './TrackActionsSheet';
 import { SeletorDeTexto } from './SeletorDeTexto';
 import { TrackRow } from './TrackRow';
@@ -10,7 +10,7 @@ import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { correspondeAPesquisa } from '../lib/searchText';
 import { OPCOES_DA_ORDEM } from '../lib/ordemDoArtista';
 import type { OrdemDoArtista } from '../lib/prefs';
-import { colors, ESCALA_MAXIMA, radii, spacing } from '../theme';
+import { colors, ESCALA_MAXIMA, spacing } from '../theme';
 import type { Track } from '../types';
 import type { OrigemDaFila } from '../lib/origemDaFila';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
@@ -66,12 +66,8 @@ export function MusicasDoArtistaSheet({
         ) : null}
         <View style={styles.tocarTudo}>
           {([['play', 'Play', false], ['shuffle', 'Shuffle', true]] as const).map(([icone, rotulo, baralhar]) => (
-            <Pressable key={rotulo} accessibilityRole="button" accessibilityLabel={`${rotulo} all ${musicas.length} songs`}
-              disabled={!musicas.length} onPress={() => aoTocarTudo(baralhar)}
-              style={({ pressed }) => [styles.botao, pressed && { backgroundColor: colors.surfacePressed }]}>
-              <Ionicons name={icone} size={17} color={colors.text} />
-              <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.botaoTexto}>{rotulo}</Text>
-            </Pressable>
+            <PilulaDeMetal key={rotulo} icone={icone} rotulo={rotulo} label={baralhar ? `Shuffle all ${musicas.length} songs` : `Play all ${musicas.length} songs`}
+              desligado={!musicas.length} onPress={() => aoTocarTudo(baralhar)} altura={44} style={{ flex: 1 }} />
           ))}
         </View>
       </View>
@@ -98,11 +94,6 @@ export function MusicasDoArtistaSheet({
 const styles = StyleSheet.create({
   cima: { paddingHorizontal: spacing.xl, gap: spacing.md, paddingBottom: spacing.sm },
   tocarTudo: { flexDirection: 'row', gap: spacing.md },
-  botao: {
-    flex: 1, height: 42, borderRadius: radii.md, borderCurve: 'continuous', backgroundColor: colors.surface,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-  },
-  botaoTexto: { fontSize: 15, fontWeight: '600', color: colors.text },
   grupo: { fontSize: 13, fontWeight: '600', letterSpacing: 0.2, color: colors.textTertiary, paddingHorizontal: spacing.xl, paddingTop: 16, paddingBottom: 6 },
   vazio: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', paddingVertical: 28, paddingHorizontal: spacing.xl },
 });

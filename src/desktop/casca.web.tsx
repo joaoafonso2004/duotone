@@ -52,6 +52,7 @@ import { ligarBrilhoDoCursor } from './duotone.web';
 import { IconeDoSalto, IconeJam, IconePlayPause, IconeRepeat, IconeShuffle, IconeVolume } from './IconesDeEstado.web';
 import { cssDoMetal, estiloDoDisco, estiloDoReflexo, GRELHA_DA_BARRA, PAUSA_DA_BARRA, PLAY_DA_BARRA, rodarReflexo } from './DiscoDeMetal.web';
 import { arrancarMetal } from './metalDoPc.web';
+import { arrancarSeda, cssDaSeda } from './sedaDosBotoes.web';
 import { useCapaQueSai } from './Ocultacao.web';
 import { sentidoDaOcultacao } from '../lib/ocultacao';
 import type { Track } from '../types';
@@ -81,6 +82,7 @@ export function injectDesktopDocumentStyles() {
   if (document.getElementById('duotone-desktop-css')) return;
   // O metal dos plays (22/12), antes do primeiro desenho.
   arrancarMetal();
+  arrancarSeda();
 
   // O vidro antes do primeiro desenho (1/12): a janela mostra-se quando a página
   // carrega, e a casca lê o efeito mais tarde (o RootNavigator). Só com a ponte do
@@ -531,6 +533,7 @@ export function injectDesktopDocumentStyles() {
        onde ele vive quando se mexe (DiscoDeMetal.web.ts), e o ícone por cima. */
     [data-dt~="disco-metal"]{ ${estiloDoDisco()} }
     ${cssDoMetal()}
+    ${cssDaSeda()}
     [data-dt~="reflexo"]{ ${estiloDoReflexo()} }
 
     /* As linhas de uma lista entram umas atras das outras -- so as primeiras:

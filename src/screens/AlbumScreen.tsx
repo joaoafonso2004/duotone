@@ -9,7 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addTracksToPlaylist, createPlaylist } from '../api/playlists';
 import { fetchYouTubePlaylistById } from '../api/youtube';
 import { AlvoDoVoo, LinhaEmCascata, useVoltarDaPagina } from '../components/PaginaDoQuadrado';
-import { BolaDeVidro, LADO_DA_ACAO, LADO_DE_CIMA } from '../components/BotoesDeVidro';
+import { BolaDeVidro, LADO_DE_CIMA } from '../components/BotoesDeVidro';
+import { BotaoDeSeda } from '../components/Seda';
 import { PlayDeMetal } from '../components/PlayDeMetal';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
 import { SkeletonDeFaixas } from '../components/Skeleton';
@@ -186,9 +187,8 @@ export function AlbumScreen({ route }: Props) {
       <View style={styles.accoes}>
         {/* Um canal não se guarda: sem coração, o Play e o Shuffle ficam os dois ao centro
             (22/12; no lugar dele ficava um círculo vazio, que parecia um botão estragado). */}
-        {!eCanal ? <BolaDeVidro claro lado={LADO_DA_ACAO} tamanho={22} icone={guardado ? 'heart' : 'heart-outline'} ativo={guardado}
-          cor={guardado ? theme.color : colors.text} onPress={() => void alternarGuardado()}
-          label={guardado ? FRASES_DOS_ALBUNS.guardado : FRASES_DOS_ALBUNS.guardar} /> : null}
+        {!eCanal ? <BotaoDeSeda tamanho={22} icone={guardado ? 'heart' : 'heart-outline'} ligado={guardado}
+          onPress={() => void alternarGuardado()} label={guardado ? FRASES_DOS_ALBUNS.guardado : FRASES_DOS_ALBUNS.guardar} /> : null}
         <PlayDeMetal lado={LADO_DO_PLAY} label={`Play ${titulo}`} onPress={() => tocar(false)} desligado={!faixas?.length} ocupado={!faixas} />
         {/* Baralhar e tocar faz som: o disco de metal, com o detente (fase 7, 20/12). */}
         <PlayDeMetal lado={48} icone="shuffle" label="Shuffle" onPress={() => tocar(true)} desligado={!faixas?.length} hitSlop={10} />
