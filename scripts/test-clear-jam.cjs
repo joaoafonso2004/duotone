@@ -90,7 +90,7 @@ async function main() {
     repor({convidadosControlam:controlo,eqPartilhado:false,eqDispositivo:null,eqEmissao:null},host?'host':'guest');
     loja.setState({partilharEq:async v=>{pedidosEq.push(v);}});
     for(const render of renderizadores){
-      const toggle=nos(render()).find(n=>n.props.accessibilityLabel==='Share my equalizer with the Jam');
+      const toggle=nos(render()).find(n=>n.props.accessibilityLabel==='Share my equaliser with the Jam');
       assert.equal(!!toggle,host,'só o dono vê a opção do EQ, mesmo com controlo de convidados');
       if(toggle){toggle.props.onValueChange(true);assert.equal(pedidosEq.at(-1),true);}
     }
@@ -113,7 +113,7 @@ async function main() {
   await Promise.resolve();await Promise.resolve();
   await loja.getState().partilharEq(true);
   assert.equal(rpcEq.length,1,'duplo clique não repete RPC');
-  for(const render of renderizadores)assert.equal(nos(render()).find(n=>n.props.accessibilityLabel==='Share my equalizer with the Jam').props.disabled,true);
+  for(const render of renderizadores)assert.equal(nos(render()).find(n=>n.props.accessibilityLabel==='Share my equaliser with the Jam').props.disabled,true);
   const novaFaixa=faixa('nova-durante-rpc');
   loja.setState({sessao:{...loja.getState().sessao,track:novaFaixa}});
   terminarEq({...servidor,eqPartilhado:true,eqDispositivo:'pc',eqEmissao:'confirmada'});await eqPendente;

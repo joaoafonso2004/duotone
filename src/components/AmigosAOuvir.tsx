@@ -15,6 +15,7 @@ import { jamsDosAmigos } from '../state/jamsDosAmigos';
 import { useSocial } from '../state/social';
 import { colors, spacing, type } from '../theme';
 import { useSemSalto } from './Revelar';
+import { SimboloCentrado } from './SimboloCentrado';
 
 /** O anel à volta de quem está a ouvir. */
 const TAMANHO = 58;
@@ -153,7 +154,7 @@ export function AmigosAOuvir({ margem = spacing.xl }: {
                 : `Listen along with ${amigo.name || amigo.username}`}
               style={styles.entrar}
             >
-              <Ionicons name={sessao ? ICONES.jam : 'play'} size={12} color={colors.bg} />
+              <SimboloCentrado name={sessao ? ICONES.jam : 'play'} size={12} color={colors.bg} />
             </Toque> : null}
           </View>
           {/* O nome corta-se a uma linha: nomes compridos alinhavam a fila

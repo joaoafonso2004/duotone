@@ -167,7 +167,7 @@ export function AlbumPage({ album, back, navigate, ...props }: {
     { id: 'fila', rotulo: 'Add to queue', icone: 'list-outline' as const },
     { id: 'playlist', rotulo: 'Save as playlist', icone: 'download-outline' as const },
     { id: 'fixar', rotulo: fixado ? 'Unpin from sidebar' : 'Pin to sidebar', icone: (fixado ? 'pin' : 'pin-outline') as 'pin', inicioDeGrupo: true },
-    ...(props.share && eDisco ? [{ id: 'partilhar', rotulo: 'Share', icone: 'share-social-outline' as const }] : []),
+    ...(props.share && eDisco ? [{ id: 'partilhar', rotulo: 'Send to friends', icone: 'paper-plane-outline' as const }] : []),
   ];
   const escolher = (id: string) => {
     if (id === 'gostar') void gostarTodas();

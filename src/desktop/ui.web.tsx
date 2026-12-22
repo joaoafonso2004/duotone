@@ -4,6 +4,7 @@ import {StateIcon} from '../components/StateIcon';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { ReactNode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { SimboloCentrado } from '../components/SimboloCentrado';
 import { colors } from '../theme';
 import type { Track } from '../types';
 import { artistasDaFaixa, artistasDoNome, canalParaMostrar, displayArtist, listaDeUploads, tituloDaFaixa, type CanalDoVideo } from '../lib/artistName';
@@ -622,7 +623,7 @@ export function PlayDoCartao({ aoTocar, rotulo, lado = 'direita', tamanho = 36 }
 }) {
   const estilo = { position: 'absolute', bottom: 8, [lado === 'direita' ? 'right' : 'left']: 8, width: tamanho, height: tamanho, borderRadius: tamanho / 2,
     backgroundColor: COR.texto, alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 20px rgba(0,0,0,.45)', zIndex: 6 } as any;
-  const icone = <Ionicons name="play" size={Math.round(tamanho * 0.44)} color={COR.fundo} style={{ marginLeft: 2 }} />;
+  const icone = <SimboloCentrado name="play" size={Math.round(tamanho * 0.44)} color={COR.fundo} />;
   if (!aoTocar) return <View {...marcar('play-cartao')} pointerEvents="none" aria-hidden style={estilo}>{icone}</View>;
   return <P {...marcar('play-cartao')} accessibilityRole="button" accessibilityLabel={rotulo ?? 'Play'} style={estilo}
     onPointerDown={((e: any) => e.stopPropagation()) as any}

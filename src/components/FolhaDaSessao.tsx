@@ -117,13 +117,13 @@ export function FolhaDaSessao({ visivel, aoFechar }: { visivel: boolean; aoFecha
         {sessao?.eqPartilhado != null ? <>
           <View style={styles.permissao}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.nome}>{anfitriao ? 'Share my equalizer' : 'Equalizer'}</Text>
+              <Text style={styles.nome}>{anfitriao ? 'Share my equaliser' : 'Equaliser'}</Text>
               <Text style={styles.estado}>{sessao.eqPartilhado
                 ? anfitriao && eqRemoto ? 'Your other device is sharing its EQ.' : 'Everyone hears the host’s live EQ.'
                 : 'Everyone keeps their own EQ.'}</Text>
             </View>
             {anfitriao ? <Switch value={sessao.eqPartilhado} disabled={eqAAlterar}
-              accessibilityLabel="Share my equalizer with the Jam"
+              accessibilityLabel="Share my equaliser with the Jam"
               onValueChange={v => { hapticSelection(); void partilharEq(v).catch(() => useOuvirJuntos.setState({ aviso: "Couldn't change the Jam EQ. Try again." })); }}
               trackColor={{ true: tema.color, false: colors.surfaceHigh }} /> : null}
           </View>
@@ -291,12 +291,12 @@ export function FolhaDaSessao({ visivel, aoFechar }: { visivel: boolean; aoFecha
       <Toque
         escala={ESCALA.botao}
         onPress={() => { void abandonar().then(aoFechar).catch(() => useOuvirJuntos.setState({ aviso: "Couldn't leave Jam. Please try again." })); }}
-        accessibilityLabel={acabaComigo ? 'End session' : 'Leave session'}
+        accessibilityLabel={acabaComigo ? 'End Jam' : 'Leave Jam'}
         style={styles.sair}
       >
         <Ionicons name="exit-outline" size={17} color={colors.danger} />
         <Text style={[type.body, { color: colors.danger, fontWeight: '600' }]}>
-          {acabaComigo ? 'End session' : 'Leave'}
+          {acabaComigo ? 'End Jam' : 'Leave Jam'}
         </Text>
       </Toque>
 

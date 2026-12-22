@@ -84,7 +84,7 @@ caso('as capas de destino e as portas', () => {
   }
 });
 caso('voltar pelo botão encolhe até ao quadrado', () => {
-  assert.match(ler('src/screens/PlaylistDetailScreen.tsx'), /onPress=\{voltar\} style=\{\{ marginLeft: -8 \}\} accessibilityLabel="Back"/);
+  assert.match(ler('src/screens/PlaylistDetailScreen.tsx'), /<BolaDeVidro claro [^>]*icone="chevron-back" label="Back" onPress=\{voltar\} \/>/);
   const artista = ler('src/screens/LibraryGroupScreen.tsx');
   assert.match(artista, /<BolaDeVidro icone="chevron-back" label="Back" onPress=\{voltar\} \/>/);
   assert.equal(artista.match(/onBack=\{voltar\}/g)?.length, 2);
@@ -323,7 +323,7 @@ caso('a capa da página mede-se no sítio final (o vídeo de 27/11, depois da 7.
   assert.match(ecraTs, /<View pointerEvents="box-none" style=\{\{ paddingTop: insets\.top \+ spacing\.sm \}\}>/, 'a barra do herói é a que a estimativa conta');
   assert.match(ecraTs, /topLeftRow: \{\n    paddingHorizontal: spacing\.xl,\n    paddingBottom: spacing\.xs,/);
   assert.match(ler('src/screens/PlaylistDetailScreen.tsx'), /const cab = useCabecalhoQueEncolhe\(true\);/);
-  assert.match(ler('src/screens/PlaylistDetailScreen.tsx'), /botaoDeCima: \{\n    width: 40,\n    height: 40,/);
+  assert.match(ler('src/screens/PlaylistDetailScreen.tsx'), /molduraDeCima: \{[^}]*minHeight: 40,/, 'a linha dos botões tem os 40 que a estimativa conta');
   // E se a página se mexer depois, a capa mede-se outra vez.
   const pagina = ler('src/components/PaginaDoQuadrado.tsx');
   assert.match(pagina, /requestAnimationFrame\(\(\) => requestAnimationFrame\(marcar\)\)/);

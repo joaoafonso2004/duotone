@@ -53,6 +53,7 @@ import { useCapaIOS } from '../state/capaIOS';
 import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
 import { colors, radii, spacing } from '../theme';
+import { SimboloCentrado } from '../components/SimboloCentrado';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Personalizar'>;
 
@@ -87,7 +88,7 @@ type ChaveDeEscolha = keyof typeof ESCOLHAS;
 
 const ICONES_DOS_BOTOES: Record<BotaoDoLeitor, keyof typeof Ionicons.glyphMap> = {
   fila: 'list-outline', visibilidade: 'eye-outline', eq: 'options-outline',
-  partilhar: 'share-outline', letras: 'chatbox-ellipses-outline',
+  partilhar: 'paper-plane-outline', letras: 'chatbox-ellipses-outline',
   temporizador: 'moon-outline', radio: 'radio-outline', playlist: 'albums-outline',
   descarregar: 'arrow-down-circle-outline', carro: 'car-sport-outline',
 };
@@ -887,7 +888,7 @@ function PreviaDaApp({ ap, ecra, faixa, faixas }: { ap: Aparencia; ecra: 'home' 
           <View style={{ position: 'absolute', top: topo + 96, left: 0, right: 0, gap: 4 }}>
             {/* O play de metal e o shuffle num círculo, como a app (E7). */}
             <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 24, marginBottom: 14 }}>
-              <NoMetal ligado lado={60} aTocar={false}><Ionicons name="play" size={26} color={tintaDoMetal.cor} style={tintaDoMetal.gravado} /></NoMetal>
+              <NoMetal ligado lado={60} aTocar={false}><SimboloCentrado name="play" size={25} color={tintaDoMetal.cor} style={tintaDoMetal.gravado} /></NoMetal>
               <View style={styles.shuffleDaApp}><Ionicons name="shuffle" size={20} color={colors.text} /></View>
             </View>
             {Array.from({ length: 12 }, (_, i) => {

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { DissolverEmBaixo } from './DissolverEmBaixo';
 import { PlayDeMetal } from './PlayDeMetal';
 import { AlvoDoVoo } from './PaginaDoQuadrado';
@@ -126,48 +126,8 @@ export function CapaDoArtista({ nome, foto, aEsperar = false, fas, tuas, accoes,
   );
 }
 
-/** Um botão redondo de vidro (voltar, coração, shuffle), como os do perfil. */
-export function BolaDeVidro({ icone, label, onPress, ativo = false, lado = 44, desligado = false }: {
-  icone: keyof typeof Ionicons.glyphMap;
-  label: string;
-  onPress: () => void;
-  ativo?: boolean;
-  lado?: number;
-  desligado?: boolean;
-}) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: ativo, disabled: desligado }}
-      disabled={desligado} onPress={onPress} hitSlop={6}
-      style={({ pressed }) => [styles.vidro, { width: lado, height: lado, borderRadius: lado / 2 },
-        ativo && styles.vidroAtivo, pressed && styles.vidroCarregado, desligado && { opacity: 0.5 }]}>
-      <Ionicons name={icone} size={Math.round(lado * 0.44)} color={colors.text} />
-    </Pressable>
-  );
-}
-
-/**
- * Uma pílula de vidro com o nome escrito: o Mix do artista (21/12, a C de
- * `docs/mix-artista-maquete.html`). Ao lado do Play e do Shuffle, do mesmo vidro
- * que o Shuffle: o metal fica só no Play, e é a palavra que diz que é um Mix.
- */
-export function PilulaDeVidro({ icone, rotulo, label, onPress, ocupado = false, altura = 46 }: {
-  icone: keyof typeof Ionicons.glyphMap;
-  rotulo: string;
-  /** O nome para o VoiceOver, se o rótulo não chegar. */
-  label?: string;
-  onPress: () => void;
-  ocupado?: boolean;
-  altura?: number;
-}) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label ?? rotulo} accessibilityState={{ busy: ocupado, disabled: ocupado }}
-      disabled={ocupado} onPress={onPress} hitSlop={6}
-      style={({ pressed }) => [styles.vidro, styles.pilula, { height: altura, borderRadius: altura / 2 }, pressed && styles.vidroCarregado]}>
-      {ocupado ? <ActivityIndicator size="small" color={colors.text} /> : <Ionicons name={icone} size={17} color={colors.text} />}
-      <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.rotuloDaPilula}>{rotulo}</Text>
-    </Pressable>
-  );
-}
+/** O vidro saiu daqui a 22/12, para as outras páginas (`BotoesDeVidro.tsx`). */
+export { BolaDeVidro, PilulaDeVidro } from './BotoesDeVidro';
 
 /** O Play: o disco de metal, como todos os da app (24/11, `PlayDeMetal`). */
 export function BotaoDeTocar({ label, onPress, lado = 64, desligado = false }: {
@@ -266,7 +226,7 @@ const segurar = (aoSegurar: ((d: Disco) => void) | undefined, d: Disco) => (aoSe
 export function LancamentoEmDestaque({ album, aoAbrir, aoSegurar }: { album: Disco; aoAbrir: (d: Disco) => void; aoSegurar?: (d: Disco) => void }) {
   return (
     <View>
-      <CabecalhoDaSeccao titulo="Latest Release" />
+      <CabecalhoDaSeccao titulo="Latest release" />
       <Pressable accessibilityRole="button" accessibilityLabel={`Latest release, ${album.title}, ${legendaDoDisco(album)}`}
         onPress={() => aoAbrir(album)} {...segurar(aoSegurar, album)} style={({ pressed }) => [styles.lancamento, pressed && { opacity: 0.8 }]}>
         {album.artworkUrl ? (
@@ -313,14 +273,14 @@ export function DiscosDoArtista({ titulo, discos, aoAbrir, aoSegurar, lado = 168
 }
 
 /**
- * "Fans Also Like": os parecidos do catálogo, redondos, e cada um abre a página
+ * "Fans also like": os parecidos do catálogo, redondos, e cada um abre a página
  * dele, com a foto que se tocou (a página abre com ela, sem trocar de imagem).
  */
 export function ParecidosDoArtista({ nomes, aoAbrir }: { nomes: readonly string[]; aoAbrir: (nome: string, foto: string | null) => void }) {
   if (!nomes.length) return null;
   return (
     <View>
-      <CabecalhoDaSeccao titulo="Fans Also Like" />
+      <CabecalhoDaSeccao titulo="Fans also like" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fila}>
         {nomes.map((n) => <Parecido key={n} nome={n} aoAbrir={aoAbrir} />)}
       </ScrollView>
@@ -381,14 +341,6 @@ const styles = StyleSheet.create({
   meta: { fontSize: 15, color: 'rgba(233,234,238,0.78)', marginTop: 10 },
   metaForte: { color: colors.text, fontWeight: '600' },
   accoes: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18 },
-  vidro: {
-    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(6,6,8,0.42)',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)',
-  },
-  vidroAtivo: { backgroundColor: 'rgba(233,234,238,0.22)', borderColor: 'rgba(255,255,255,0.45)' },
-  vidroCarregado: { backgroundColor: colors.surfacePressed },
-  pilula: { flexDirection: 'row', gap: 7, paddingLeft: 15, paddingRight: 18 },
-  rotuloDaPilula: { fontSize: 15, lineHeight: 19, fontWeight: '600', color: colors.text },
   tocar: {
     alignItems: 'center', justifyContent: 'center', backgroundColor: '#E9EAEE',
     shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 10 },

@@ -156,7 +156,7 @@ export function PresetsSheet({
       <View>
         <Text accessibilityRole="header" style={[type.title, { marginBottom: 6 }]}>Delete “{p?.nome}”?</Text>
         <Text style={[type.caption, { lineHeight: 19 }]}>
-          It disappears from the equalizer on all your devices. Songs that used it keep their sound.
+          It disappears from the equaliser on all your devices. Songs that used it keep their sound.
         </Text>
         <View style={styles.botoes}>
           <PillButton
@@ -275,7 +275,7 @@ export function PresetsSheet({
           <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSecondary} />
         </Toque>
         <Switch
-          accessibilityLabel={`Show ${p.nome} in the equalizer`}
+          accessibilityLabel={`Show ${p.nome} in the equaliser`}
           value={!p.escondido}
           onValueChange={(v) => { hapticSelection(); mudarPresets((m, agora) => mostrarPreset(m, p.id, v, agora)); }}
           trackColor={{ false: colors.surfacePressed, true: colors.text }}
@@ -286,7 +286,7 @@ export function PresetsSheet({
     conteudo = (
       <BottomSheetScrollView style={{ maxHeight: height * 0.8 }} contentContainerStyle={{ paddingBottom: spacing.sm }}>
         <Text accessibilityRole="header" style={type.title}>Presets</Text>
-        <Text style={[type.caption, styles.legenda]}>Choose which ones show in the equalizer</Text>
+        <Text style={[type.caption, styles.legenda]}>Choose which ones show in the equaliser</Text>
 
         <Text style={styles.seccao}>AUTOMATIC</Text>
         <Toque acende accessibilityRole="button" onPress={() => { hapticSelection(); setPainel({ tipo: 'carro' }); }} style={styles.linha}>
@@ -303,7 +303,7 @@ export function PresetsSheet({
 
         <Text style={styles.seccao}>YOURS</Text>
         {teus.length === 0 ? (
-          <Text style={[type.caption, styles.dica]}>Save a curve from the equalizer, or start one here.</Text>
+          <Text style={[type.caption, styles.dica]}>Save a curve from the equaliser, or start one here.</Text>
         ) : teus.map(linhaDoPreset)}
         <View style={[styles.botoes, { marginTop: spacing.sm }]}>
           <PillButton label="New preset" variant="ghost" small onPress={() => abrirCurva(null)} />

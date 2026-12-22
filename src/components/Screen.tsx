@@ -1,12 +1,12 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
+import { Animated, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FUNDO_APARECE_EM, geometriaDoTitulo } from '../lib/tituloQueEncolhe';
 import { colors, ESCALA_MAXIMA, spacing, type } from '../theme';
 import { fonteDosTitulos } from '../lib/aparencia';
 import { useAparencia } from '../state/aparencia';
+import { BolaDeVidro, LADO_DE_CIMA } from './BotoesDeVidro';
 import { FundoDasPaginas } from './FundoDasPaginas';
 
 /**
@@ -197,11 +197,9 @@ function ScreenFixo({ title, subtitle, right, topLeft, onBack, children, style, 
       <View style={{ flex: 1, paddingTop: insets.top + spacing.sm }}>
         {topLeft ? <View style={styles.topLeftRow}>{topLeft}</View> : null}
         {title ? (
-          <View style={styles.header}>
+          <View style={[styles.header, onBack ? styles.comVoltar : null]}>
             {onBack ? (
-              <Pressable hitSlop={10} onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
-                <Ionicons name="chevron-back" size={26} color={colors.text} />
-              </Pressable>
+              <View style={styles.back}><VoltarDeVidro onPress={onBack} /></View>
             ) : null}
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={[onBack ? type.title : type.largeTitle, fonte]}>
@@ -218,6 +216,11 @@ function ScreenFixo({ title, subtitle, right, topLeft, onBack, children, style, 
     </View>
   );
 }
+
+/** O voltar das páginas com título: o vidro das outras (22/12; havia três tamanhos de voltar). */
+const VoltarDeVidro = ({ onPress }: { onPress: () => void }) => (
+  <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={20} icone="chevron-back" label="Back" onPress={onPress} />
+);
 
 type Caixa = { x: number; y: number; width: number; height: number };
 
@@ -317,12 +320,10 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, antes, chil
           {topLeft ? (
             <Animated.View style={[styles.topLeftRow, { opacity: anim.subtitulo }]}>{topLeft}</Animated.View>
           ) : null}
-          <View pointerEvents="box-none" style={styles.header} onLayout={caixa(setLinha)}>
+          <View pointerEvents="box-none" style={[styles.header, onBack ? styles.comVoltar : null]} onLayout={caixa(setLinha)}>
             {onBack ? (
               <Animated.View onLayout={caixa(setVoltar)} style={{ transform: [{ translateY: anim.voltar }] }}>
-                <Pressable hitSlop={10} onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
-                  <Ionicons name="chevron-back" size={26} color={colors.text} />
-                </Pressable>
+                <View style={styles.back}><VoltarDeVidro onPress={onBack} /></View>
               </Animated.View>
             ) : antes ? (
               <Animated.View onLayout={caixa(setVoltar)} style={{ marginRight: 12, transform: [{ translateY: anim.voltar }] }}>
@@ -399,10 +400,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingBottom: spacing.lg,
   },
+  // O voltar (36) e o título (26) ao mesmo meio: encostados em baixo, o botão ficava 5 pt acima (22/12).
+  comVoltar: { alignItems: 'center' },
   back: {
-    marginRight: spacing.sm,
-    marginBottom: 2,
-    marginLeft: -8,
+    marginRight: spacing.md,
   },
   subtitle: {
     ...type.caption,

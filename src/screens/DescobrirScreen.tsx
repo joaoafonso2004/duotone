@@ -62,6 +62,7 @@ import { useSocial } from '../state/social';
 import { useTheme } from '../state/theme';
 import { colors, ESCALA_MAXIMA, MINI_PLAYER_HEIGHT, spacing } from '../theme';
 import type { Track } from '../types';
+import { SimboloCentrado } from '../components/SimboloCentrado';
 
 const NOMES = { titulo: (t: Track) => tituloDaFaixa(t), artista: (t: Track) => displayArtist(t) };
 
@@ -1066,10 +1067,10 @@ function Cartao({
           </Pressable>
           {icone('add-circle-outline', 'Add to playlist', faixa ? () => aoPlaylist(faixa) : undefined)}
           {icone('list', 'Add to queue', faixa ? () => aoFila(faixa) : undefined)}
-          {icone('paper-plane-outline', 'Share', faixa ? () => aoPartilhar(faixa) : undefined)}
+          {icone('paper-plane-outline', 'Send to friends', faixa ? () => aoPartilhar(faixa) : undefined)}
           <Pressable onPress={faixa ? () => { setToquesNoPlay((n) => n + 1); aoTocarInteira(); } : undefined} disabled={!faixa} accessibilityRole="button" accessibilityLabel="Play the whole song" {...detente}
             onLayout={(e: LayoutChangeEvent) => larguraDoPlay.setValue(e.nativeEvent.layout.width - 2 * LARGURA_DO_BISEL)}
-            style={({ pressed }) => [styles.inteira, metal && styles.inteiraDeMetal, (!faixa || pressed) && { opacity: !faixa ? 0.4 : 0.85 }]}>
+            style={({ pressed }) => [styles.inteira, !comContagem && { justifyContent: 'center' }, metal && styles.inteiraDeMetal, (!faixa || pressed) && { opacity: !faixa ? 0.4 : 0.85 }]}>
             {metal ? (
               // O metal do play (22/12, `lib/metal.ts`) com o que já tocou polido (a M1 de 9/12):
               // uma camada de luz por cima dos riscos, que se continuam a ver, e à frente vai um
@@ -1088,7 +1089,7 @@ function Cartao({
             ) : (
               <Animated.View pointerEvents="none" style={[styles.encheDoPlay, { transform: [{ scaleX: enche }] }]} />
             )}
-            <Ionicons name="play" size={16} color={metal ? tintaDoMetal.cor : NO_BRANCO} style={metal && tintaDoMetal.gravado} />
+            <SimboloCentrado encostado name="play" size={16} color={metal ? tintaDoMetal.cor : NO_BRANCO} style={metal && tintaDoMetal.gravado} />
             <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.textoDaInteira, metal && [{ color: tintaDoMetal.cor }, tintaDoMetal.gravado]]}>Play song</Text>
             {comContagem ? <Contagem ate={ate} aPreparar={aFrente && minha && ate == null} metal={metal} /> : null}
           </Pressable>
@@ -1143,7 +1144,7 @@ const styles = StyleSheet.create({
   botoes: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
   icone: { width: LARGURA_DO_ICONE, height: 52, alignItems: 'center', justifyContent: 'center' },
   inteira: {
-    flex: 1, minWidth: 0, marginLeft: 8, flexDirection: 'row', alignItems: 'center', gap: 8, height: ALTURA_DO_PLAY, paddingHorizontal: 14,
+    flex: 1, minWidth: 0, marginLeft: 8, flexDirection: 'row', alignItems: 'center', gap: 9, height: ALTURA_DO_PLAY, paddingHorizontal: 17,
     borderRadius: ALTURA_DO_PLAY / 2, borderCurve: 'continuous', backgroundColor: '#fff', overflow: 'hidden',
   },
   encheDoPlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6,6,8,0.11)', transformOrigin: 'left' },

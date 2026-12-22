@@ -119,13 +119,13 @@ export function JanelaDoJam({ open, onClose, notify }: {
         <Text style={styles.section}>SOUND</Text>
         <View style={styles.setting}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>{anfitriao ? 'Share my equalizer' : 'Equalizer'}</Text>
+            <Text style={styles.title}>{anfitriao ? 'Share my equaliser' : 'Equaliser'}</Text>
             <Text style={styles.meta}>{sessao.eqPartilhado
               ? anfitriao && eqRemoto ? 'Your other device is sharing its EQ.' : 'Everyone hears the host’s live EQ.'
               : 'Everyone keeps their own EQ.'}</Text>
           </View>
           {anfitriao ? <Interruptor value={sessao.eqPartilhado} disabled={eqAAlterar}
-            accessibilityLabel="Share my equalizer with the Jam"
+            accessibilityLabel="Share my equaliser with the Jam"
             onValueChange={v => void partilharEq(v).catch(() => avisarErro("Couldn't change the Jam EQ."))} /> : null}
         </View>
         {anfitriao && sessao.eqPartilhado && eqRemoto ? <Button disabled={eqAAlterar}

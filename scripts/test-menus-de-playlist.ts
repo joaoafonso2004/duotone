@@ -22,7 +22,7 @@ caso('o toque longo tem tocar, partilhar, editar e apagar', () => {
   // Desde 5/10 as linhas vêm do menu partilhado com o PC (lib/menuDaPlaylist.ts).
   assert.match(grelha, /menuDaPlaylist\(\{ plataforma: 'ios', onde: 'cartao'/);
   const rotulos = menuDaPlaylist({ plataforma: 'ios', onde: 'cartao', temFaixas: true, minha: true }).map((a) => a.rotulo);
-  for (const rotulo of ['Play', 'Shuffle', 'Add to queue', 'Share with friends or groups…', 'Edit playlist', 'Delete playlist']) {
+  for (const rotulo of ['Play', 'Shuffle', 'Add to queue', 'Send to friends', 'Edit playlist', 'Delete playlist']) {
     assert.ok(rotulos.includes(rotulo), `falta "${rotulo}"`);
   }
   assert.match(grelha, /navigate\('PlaylistDetail', \{ id: p\.id, name: p\.name, editar: true \}\)/, 'o Edit abre a página já a editar');
@@ -34,10 +34,10 @@ caso('não há um Rename à parte, em lado nenhum', () => {
 });
 
 caso('a barra da página tem o Share, e o More passou para o ••• de cima', () => {
-  assert.match(pagina, /<Text style=\{styles\.toolbarLabel\}>Share<\/Text>/);
+  assert.match(pagina, /<Text style=\{styles\.toolbarLabel\}>Send<\/Text>/);
   assert.ok(!/<Text style=\{styles\.toolbarLabel\}>More<\/Text>/.test(pagina), 'o More voltou à barra');
-  assert.match(pagina, /accessibilityLabel="More options"/);
-  assert.match(pagina, /accessibilityLabel=\{procurarAberto \? 'Close search' : 'Search this playlist'\}/, 'a pesquisa é uma lupa');
+  assert.match(pagina, /label="More options"/);
+  assert.match(pagina, /label=\{procurarAberto \? 'Close search' : 'Search this playlist'\}/, 'a pesquisa é uma lupa');
 });
 
 caso('a edição tem o nome em cima e o gesto da fila, sem setas', () => {

@@ -13,7 +13,7 @@ import type { OrigemDaFila } from '../lib/origemDaFila';
 import { registar } from '../lib/eventos';
 import { menuCompacto, menuDaFaixa, type AcaoDoMenu, type IdDaAcao } from '../lib/menuDaFaixa';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
-import { alternarDownload, downloadNoMenuDe, podeDescarregar, tocaSemRede, useRevisaoDosDownloads } from '../lib/descarregarFaixa';
+import { alternarDownload, downloadNoMenuDe, podeDescarregar, situacaoDoDownloadDe, tocaSemRede, useRevisaoDosDownloads } from '../lib/descarregarFaixa';
 import { alternarGuardada, garantirGuardadas } from '../lib/guardarFaixa';
 import { savedKey, useSaved } from '../state/saved';
 import { usePlayer } from '../state/player';
@@ -35,6 +35,9 @@ export interface SheetAction {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   destructive?: boolean;
+  /** Indisponível agora, e porquê (fica à vista, apagada). */
+  motivo?: string | null;
+  inicioDeGrupo?: boolean;
   onPress: () => void;
 }
 
@@ -56,6 +59,8 @@ interface Props {
   discoveryContext?: DiscoveryContext | null;
   /** Aberto dentro de uma playlist: acrescenta "Remove from this playlist". */
   playlist?: { podeEditar: boolean; aoTirar: (track: Track) => void } | null;
+  /** Nos Downloads (22/12): o "Remove download" sai da lista já, com "Undo", em vez de apagar logo. */
+  aoTirarDownload?: (track: Track) => void;
   /** Depois de guardar ou tirar da biblioteca, para a lista que o abriu reler. */
   aoMudarBiblioteca?: () => void;
   /** A música do momento do teu perfil: acrescenta "Remove from profile" (24/11). */
@@ -81,7 +86,7 @@ interface Props {
  * todos pedem este e passam só o que é deles: a playlist onde está, e o que
  * reler depois de guardar.
  */
-export function TrackActionsSheet({ visible, track, onClose, actions = [], cabecalho, discoveryContext, playlist, aoMudarBiblioteca, momentoDoPerfil, origem }: Props) {
+export function TrackActionsSheet({ visible, track, onClose, actions = [], cabecalho, discoveryContext, playlist, aoMudarBiblioteca, momentoDoPerfil, origem, aoTirarDownload }: Props) {
   const offline = useOfflineMode();
   const { width, height } = useWindowDimensions();
   const [recommendationTrack, setRecommendationTrack] = React.useState<Track | null>(null);
@@ -152,7 +157,10 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
       case 'partilhar': setParaPartilhar(t); return;
       case 'sobre': setParaSobre(t); return;
       case 'inicio-e-fim': setParaCorte(t); return;
-      case 'descarregar': void alternarDownload(t); return;
+      case 'descarregar':
+        if (aoTirarDownload && situacaoDoDownloadDe(t) === 'descarregada') aoTirarDownload(t);
+        else void alternarDownload(t);
+        return;
       case 'recomendacoes': setRecommendationTrack(t); return;
       case 'nao-interessa':
         void naoInteressa(t).then(() => avisarFeito(AVISO_DO_NAO_INTERESSA))
@@ -181,7 +189,8 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
   });
   const accoes: PlayerAction[] = compacto
     ? compacto.linhas.map(paraAccao)
-    : actions.map((a) => ({ label: a.label, icon: a.icon, destructive: a.destructive, onPress: () => escolher(a.onPress) }));
+    : actions.map((a) => ({ label: a.label, icon: a.icon, destructive: a.destructive, disabled: !!a.motivo, motivo: a.motivo, inicioDeGrupo: a.inicioDeGrupo,
+      onPress: () => escolher(a.onPress) }));
   const titulo = track
     ? null
     : cabecalho ? `${cabecalho.titulo}${cabecalho.subtitulo ? ` · ${cabecalho.subtitulo}` : ''}` : null;

@@ -330,8 +330,8 @@ export function NowPlayingPage({
           </svg>
         )}
       </AcaoDoLeitor>
-      <AcaoDoLeitor rotulo="Share this track" onPress={() => share({ itemType: 'track', item: track, name: track.title })}>
-        {(cor) => <Ionicons name="share-social-outline" size={19} color={cor} />}
+      <AcaoDoLeitor rotulo="Send to friends" onPress={() => share({ itemType: 'track', item: track, name: track.title })}>
+        {(cor) => <Ionicons name="paper-plane-outline" size={19} color={cor} />}
       </AcaoDoLeitor>
       <View style={styles.npIconesFio} />
       {/* O mini leitor (electron/miniLeitor.cjs): sem ícone na barra

@@ -452,7 +452,7 @@ export function veuDoLeitor(brilho: number): { opacidadeDoVeu: number; escurecer
 }
 
 export const NOMES_DOS_BOTOES: Record<BotaoDoLeitor, string> = {
-  fila: 'Queue', eq: 'EQ', visibilidade: 'Who sees it', partilhar: 'Share', letras: 'Lyrics',
+  fila: 'Queue', eq: 'EQ', visibilidade: 'Who sees it', partilhar: 'Send', letras: 'Lyrics',
   temporizador: 'Sleep timer', radio: 'Start Radio', playlist: 'Add to playlist', descarregar: 'Download', carro: 'Car mode',
 };
 

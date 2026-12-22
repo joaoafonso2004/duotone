@@ -12,6 +12,7 @@ import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
 import { colors, radii, spacing, type } from '../theme';
 import { DentroDeUmModal, useModalDoRNAberto } from './dentroDeUmModal';
+import { SimboloCentrado } from './SimboloCentrado';
 
 /**
  * Modo carro: o leitor para se ver de relance e acertar sem olhar.
@@ -188,12 +189,7 @@ function Botao({ icone, tamanho, aoCarregar, etiqueta, principal = false, cor }:
         { width: tamanho, height: tamanho, borderRadius: tamanho / 2 },
         principal && { backgroundColor: cor },
       ]}>
-        <Ionicons
-          name={icone}
-          size={tamanho * (principal ? 0.46 : 0.72)}
-          color={principal ? colors.bg : colors.text}
-          style={icone === 'play' ? { marginLeft: tamanho * 0.05 } : undefined}
-        />
+        <SimboloCentrado name={icone} size={tamanho * (principal ? 0.46 : 0.72)} color={principal ? colors.bg : colors.text} />
       </View>
     </Pressable>
   );

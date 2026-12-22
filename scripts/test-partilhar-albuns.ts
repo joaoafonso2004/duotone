@@ -1,6 +1,6 @@
 /**
  * Partilhar álbuns com amigos (16/11): o que vai na `shared_items`
- * (lib/albumPartilhado.ts), a linha "Share with a friend…" no menu de um disco
+ * (lib/albumPartilhado.ts), a linha "Send to friends" no menu de um disco
  * (lib/menuDoLancamento.ts) e a ligação nas duas plataformas, lida como texto.
  * O servidor está em test-partilhar-albuns-sql.mjs.
  *
@@ -53,14 +53,14 @@ caso('a legenda e o tipo', () => {
   assert.equal(tipoDoAlbumPartilhado({ tipo: null }), 'Album');
 });
 
-caso('o menu de um disco: "Share with a friend…" só onde quem abre sabe partilhar', () => {
+caso('o menu de um disco: "Send to friends" só onde quem abre sabe partilhar', () => {
   const ids = (partilhar?: boolean) => menuDoLancamento({ tipo: 'Album' }, { semRede: false, guardado: false, partilhar }).map((l) => l.id);
   assert.ok(!ids().includes('partilhar'));
   assert.ok(!ids(false).includes('partilhar'));
   const linhas = menuDoLancamento({ tipo: 'Album' }, { semRede: false, guardado: false, partilhar: true });
   const linha = linhas.find((l) => l.id === 'partilhar');
-  assert.equal(linha?.rotulo, 'Share with friends or groups…', 'as palavras do menu de uma playlist');
-  assert.equal(linha?.icone, 'people-outline');
+  assert.equal(linha?.rotulo, 'Send to friends', 'as palavras do menu de uma playlist');
+  assert.equal(linha?.icone, 'paper-plane-outline');
   assert.ok(linhas.findIndex((l) => l.id === 'partilhar') > linhas.findIndex((l) => l.id === 'guardar'), 'depois de guardar');
   assert.ok(menuDoLancamento({ tipo: 'Album' }, { semRede: true, partilhar: true }).find((l) => l.id === 'partilhar')?.motivo, 'sem rede diz porquê');
 });

@@ -15,6 +15,7 @@ import { capasDaFaixaPartilhada } from '../lib/capaDoEcraBloqueado';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { colors, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
+import { SimboloCentrado } from './SimboloCentrado';
 
 /**
  * O cabeçalho de uma conversa a dois.
@@ -156,7 +157,7 @@ export function FaixaPartilhada({
         </Toque>
       ) : (
         <View style={styles.tocar}>
-          <Ionicons name="play" size={11} color={colors.text} style={{ marginLeft: 1 }} />
+          <SimboloCentrado name="play" size={11} color={colors.text} />
         </View>
       )}
     </Toque>

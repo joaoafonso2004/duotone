@@ -1,8 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
+import type Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type Insets, type StyleProp, type ViewStyle } from 'react-native';
 import { SIMBOLO_DO_PLAY, TINTA_NO_METAL } from '../desktop/DiscoDeMetal.web';
+import { FONT } from '../desktop/tokens.web';
 import { marcar } from '../desktop/ui.web';
+import { SimboloCentrado } from './SimboloCentrado';
 
 /**
  * O par do PC de `PlayDeMetal.tsx` (24/11): o mesmo disco de metal da barra do
@@ -38,7 +40,7 @@ export function DiscoDePlay({ lado, ocupado = false, icone }: {
         {ocupado
           ? <ActivityIndicator size="small" color={TINTA_NO_METAL} />
           : icone
-            ? <Ionicons name={icone} size={tamanho} color={TINTA_NO_METAL} />
+            ? <SimboloCentrado name={icone} size={tamanho} color={TINTA_NO_METAL} />
             : <TrianguloDoPlay tamanho={tamanho} />}
       </View>
     </View>
@@ -90,7 +92,7 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
       style={({ pressed }) => [estilos.pilula, { height: altura, borderRadius: altura / 2 },
         pressed && { transform: [{ scale: 0.97 }] }, desligado && { opacity: 0.5 }, style]}>
       <View style={estilos.dentro}>
-        {ocupado ? <ActivityIndicator size="small" color={TINTA_NO_METAL} /> : <Ionicons name={icone} size={16} color={TINTA_NO_METAL} />}
+        {ocupado ? <ActivityIndicator size="small" color={TINTA_NO_METAL} /> : <SimboloCentrado encostado name={icone} size={16} color={TINTA_NO_METAL} />}
         <Text numberOfLines={1} style={estilos.rotulo}>{rotulo}</Text>
       </View>
     </Pressable>
@@ -98,7 +100,7 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
 }
 
 const estilos = StyleSheet.create({
-  pilula: { justifyContent: 'center', paddingHorizontal: 16 },
-  dentro: { zIndex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  rotulo: { flexShrink: 1, fontSize: 15, lineHeight: 19, fontWeight: '600', color: TINTA_NO_METAL },
+  pilula: { justifyContent: 'center', paddingHorizontal: 18 },
+  dentro: { zIndex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  rotulo: { flexShrink: 1, fontFamily: FONT.body, fontSize: 15, lineHeight: 20, fontWeight: '600', color: TINTA_NO_METAL },
 });

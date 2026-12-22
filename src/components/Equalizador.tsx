@@ -573,7 +573,7 @@ export function ReporEqualizador({ aoRepor, desativado = false }: { aoRepor: () 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Reset equalizer"
+      accessibilityLabel="Reset equaliser"
       accessibilityState={{ disabled: desativado }}
       disabled={desativado}
       hitSlop={6}

@@ -2,6 +2,7 @@ import { Saida, useASair } from '../desktop/Saida.web';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SimboloCentrado } from './SimboloCentrado';
 import { shareComGrupo, shareItem } from '../api/social';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
@@ -119,7 +120,7 @@ function Aviso({ item, onOpen }: { item: InAppNotification; onOpen: (target: Not
               <Text numberOfLines={1} style={s.artistaM}>{displayArtist(item.track)}</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={`Play ${tituloDaFaixa(item.track)}`} onPress={tocar} style={s.tocar}>
-              <Ionicons name="play" size={13} color={COR.fundo} style={{ marginLeft: 2 }} />
+              <SimboloCentrado name="play" size={13} color={COR.fundo} />
             </Pressable>
           </View>
         ) : null}

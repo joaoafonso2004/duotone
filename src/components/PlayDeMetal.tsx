@@ -1,10 +1,11 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
+import type Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type Insets, type StyleProp, type ViewStyle } from 'react-native';
 import { detente } from '../lib/haptics';
 import { useAparencia } from '../state/aparencia';
 import { colors, ESCALA_MAXIMA } from '../theme';
 import { DiscoDeMetal, FundoDaPilulaDeMetal, useTintaDoMetal } from './DiscoDeMetal';
+import { SimboloCentrado } from './SimboloCentrado';
 
 /**
  * Os plays redondos da app (24/11, o João: "o botão de play do song of the moment
@@ -29,7 +30,7 @@ export function DiscoDePlay({ lado, ocupado = false, icone: outro, toques }: {
   lado: number; ocupado?: boolean;
   /** Quantas vezes se carregou: a luz do metal roda a cada uma. */
   toques?: number;
-  /** Outro símbolo no lugar do triângulo (10/12, o mesmo do par do PC); simétrico, sem margem. */
+  /** Outro símbolo no lugar do triângulo (10/12, o mesmo do par do PC). */
   icone?: React.ComponentProps<typeof Ionicons>['name'];
 }) {
   const metal = useAparencia((s) => s.play) === 'metal';
@@ -37,10 +38,7 @@ export function DiscoDePlay({ lado, ocupado = false, icone: outro, toques }: {
   const cor = metal ? tinta.cor : colors.bg;
   const icone = ocupado
     ? <ActivityIndicator size="small" color={cor} />
-    : outro && outro !== 'play'
-      ? <Ionicons name={outro} size={Math.round(lado * 0.46)} color={cor} style={metal && tinta.gravado} />
-      // O `marginLeft` acerta o centro ótico do triângulo.
-      : <Ionicons name="play" size={Math.round(lado * 0.42)} color={cor} style={[metal && tinta.gravado, { marginLeft: Math.round(lado * 0.06) }]} />;
+    : <SimboloCentrado name={outro ?? 'play'} size={Math.round(lado * (outro && outro !== 'play' ? 0.46 : 0.42))} color={cor} style={metal && tinta.gravado} />;
   if (metal) return <DiscoDeMetal lado={lado} aTocar={false} toques={toques}>{icone}</DiscoDeMetal>;
   return <View style={[styles.cheio, { width: lado, height: lado, borderRadius: lado / 2 }]}>{icone}</View>;
 }
@@ -95,7 +93,7 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
       style={({ pressed }) => [styles.pilula, { height: altura, borderRadius: altura / 2 }, metal ? styles.sombra : styles.cheio,
         pressed && { transform: [{ scale: 0.97 }] }, desligado && { opacity: 0.5 }, style]}>
       {metal ? <FundoDaPilulaDeMetal altura={altura} toques={toques} /> : null}
-      {ocupado ? <ActivityIndicator size="small" color={cor} /> : <Ionicons name={icone} size={16} color={cor} style={metal && tinta.gravado} />}
+      {ocupado ? <ActivityIndicator size="small" color={cor} /> : <SimboloCentrado encostado name={icone} size={16} color={cor} style={metal && tinta.gravado} />}
       <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.rotulo, { color: cor }, metal && tinta.gravado]}>{rotulo}</Text>
     </Pressable>
   );
@@ -104,9 +102,9 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
 const styles = StyleSheet.create({
   cheio: { backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
   pilula: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 16, borderCurve: 'continuous',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 18, borderCurve: 'continuous',
   },
   // Com fundo, a sombra faz-se pela forma (como no disco); o metal corta-se sozinho.
   sombra: { backgroundColor: '#0c0d10', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 4, shadowOffset: { width: 0, height: 3 } },
-  rotulo: { flexShrink: 1, fontSize: 15, lineHeight: 19, fontWeight: '600' },
+  rotulo: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: '600' },
 });

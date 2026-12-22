@@ -110,7 +110,7 @@ export function EqualizadorSheet({ visible, onClose }: { visible: boolean; onClo
   // O preset de um aparelho (11/10): o mesmo painel do carro, dentro desta folha.
   if (seguindo || eqDaJam) return (
     <BottomSheet visible={visible} onClose={fechar}>
-      <Text accessibilityRole="header" style={type.title}>Equalizer</Text>
+      <Text accessibilityRole="header" style={type.title}>Equaliser</Text>
       <Text style={[type.caption, { marginTop: spacing.sm, marginBottom: spacing.lg }]}>
         {eqDaJam ? temEqDaJam ? 'Following the Jam host’s live EQ' : 'Waiting for the Jam host’s EQ'
           : `Following ${seguindo!.nome}'s ${temEqDaEscuta ? 'live EQ and speed' : 'speed · waiting for live EQ'}`}
@@ -195,7 +195,7 @@ export function EqualizadorSheet({ visible, onClose }: { visible: boolean; onClo
     <BottomSheet visible={visible} onClose={fechar}>
       <View style={styles.conteudo}>
         <View>
-          <Text accessibilityRole="header" style={type.title}>Equalizer</Text>
+          <Text accessibilityRole="header" style={type.title}>Equaliser</Text>
           <View style={styles.estado}>
             <Ionicons name={estado.icone} size={14} color={colors.textSecondary} />
             <Text style={[type.caption, { color: colors.textSecondary }]}>

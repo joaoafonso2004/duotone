@@ -144,6 +144,7 @@ import { useAlturaDosSeparadores } from '../state/doca';
 import { avisarErro, avisarFeito, avisarInfo } from '../lib/avisoDeRemocao';
 import { AVISO_DO_NAO_INTERESSA, eSugestao, naoInteressa } from '../state/naoInteressa';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
+import { centroDoSimbolo } from '../lib/centroDoSimbolo';
 
 const HEADER_H = 44;
 /** O X fecha a música só depois de o leitor descer (a mola de fechar, 0,42 s). */
@@ -1919,9 +1920,9 @@ export function PlayerRoot() {
       onPress={previaSemAStore ? undefined : () => { hapticSelection(); setPartilhaAberta(true); }}
       style={styles.ladoDoTitulo}
       accessibilityRole="button"
-      accessibilityLabel="Share"
+      accessibilityLabel="Send to friends"
     >
-      <Ionicons name="share-outline" size={22} color={colors.text} />
+      <Ionicons name="paper-plane-outline" size={22} color={colors.text} />
     </Toque>
   ) : (
     <Toque
@@ -1987,9 +1988,9 @@ export function PlayerRoot() {
         </Toque>
       );
       case 'partilhar': return (
-        <Toque key={b} escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel="Share"
+        <Toque key={b} escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel="Send to friends"
           onPress={() => { hapticSelection(); setPartilhaAberta(true); }} style={styles.utilityIconBtn}>
-          <Ionicons name="share-outline" size={22} color={colors.text} />
+          <Ionicons name="paper-plane-outline" size={22} color={colors.text} />
           <Text style={styles.utilityIconLabel} numberOfLines={1}>{NOMES_DOS_BOTOES.partilhar}</Text>
         </Toque>
       );
@@ -2486,13 +2487,10 @@ export function PlayerRoot() {
                    * encostado a esquerda.
                    *
                    * Um `translateX` nao mexe no layout: sai do centro e vai
-                   * inteiro. O valor nao e escolhido a olho -- no desenho do
-                   * Ionicons o triangulo vai de 96 a 416 num quadrado de 512, e
-                   * o centro de MASSA de um triangulo esta a um terco da base:
-                   * 202, contra os 256 do centro da caixa. Sao 10,4% do tamanho
-                   * a menos, e e isso que se devolve.
+                   * inteiro. O valor mede-se na letra dos icones
+                   * (`lib/centroDoSimbolo.ts`, o centro de MASSA do triangulo).
                    */
-                  style={[ap.play === 'metal' && tintaDoMetal.gravado, !aTocarNoBotao && { transform: [{ translateX: (ap.play === 'icone' ? 44 : 27) * 0.104 }] }]}
+                  style={[ap.play === 'metal' && tintaDoMetal.gravado, !aTocarNoBotao && { transform: [{ translateX: (ap.play === 'icone' ? 44 : 27) * centroDoSimbolo('play') }] }]}
                 />
                 </NoMetal>
               </Toque>
@@ -2666,7 +2664,7 @@ export function PlayerRoot() {
                   name={isPlaying ? 'pause' : 'play'}
                   size={ap.play === 'metal' ? 16 : 22}
                   color={ap.play === 'metal' ? tintaDoMetal.cor : colors.text}
-                  style={ap.play === 'metal' && [tintaDoMetal.gravado, !isPlaying && { transform: [{ translateX: 16 * 0.104 }] }]}
+                  style={ap.play === 'metal' && [tintaDoMetal.gravado, !isPlaying && { transform: [{ translateX: 16 * centroDoSimbolo('play') }] }]}
                 />
               </NoMetal>
             </Toque>

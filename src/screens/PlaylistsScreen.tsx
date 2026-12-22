@@ -1,3 +1,4 @@
+import { BolaDeVidro, LADO_DE_CIMA } from '../components/BotoesDeVidro';
 import { levantar } from '../components/levantarAoSegurar';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { menuDaPlaylist, type IdDaAcaoDaPlaylist } from '../lib/menuDaPlaylist';
@@ -5,7 +6,6 @@ import { useFocusEffect, useNavigation, useRoute, useScrollToTop } from '@react-
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   FlatList,
   Pressable,
@@ -392,20 +392,13 @@ export function PlaylistsScreen() {
         </View>
       ) : undefined}
       right={naRaiz && ficha === 'artistas' ? (nArtistas ?
-        <Pressable accessibilityRole="button" accessibilityLabel={procurarArtistas ? 'Close search' : 'Search artists'} hitSlop={10}
-          style={{ marginBottom: 4 }}
-          onPress={() => { setProcurarArtistas(!procurarArtistas); if (procurarArtistas) setProcura(''); }}>
-          <Ionicons name={procurarArtistas ? 'close' : 'search-outline'} size={26} color={colors.text} />
-        </Pressable> : undefined)
+        <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={18} icone={procurarArtistas ? 'close' : 'search'}
+          label={procurarArtistas ? 'Close search' : 'Search artists'}
+          onPress={() => { setProcurarArtistas(!procurarArtistas); if (procurarArtistas) setProcura(''); }} /> : undefined)
         : naRaiz && (ficha === 'albuns' || ficha === 'podcasts') ? undefined
         : offline || pastaAberta ? undefined :
-        <Pressable
-          hitSlop={10}
-          onPress={() => setAddMenuOpen(true)}
-          style={{ marginBottom: 4 }}
-        >
-          <Ionicons name="add-circle" size={30} color={theme.color} />
-        </Pressable>
+        // Era um disco cheio da cor do tema, o ponto mais forte do ecrã (22/12).
+        <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={22} icone="add" label="Add a playlist" onPress={() => setAddMenuOpen(true)} />
       }
     >
 

@@ -52,6 +52,7 @@ import { Button, capaDaFaixa, comDica, Empty, IconButton, marcar } from '../ui.w
 import { tomarTeclasDaJanela } from '../useAtalhosDaJanela.web';
 import { preCarregarCapaGrande, useCapaGrande } from '../useCapaGrande.web';
 import { useSaida } from '../useSaida.web';
+import { SimboloCentrado } from '../../components/SimboloCentrado';
 
 /**
  * O Discover do PC (9/12, a A · Palco de `docs/discover-pc-maquete.html`, escolhida
@@ -731,7 +732,7 @@ function Cena({
               <View ref={trilho} {...marcar('dc-trilho')} pointerEvents="none"><View {...marcar('dc-fio')} /></View>
             </View>
             <View style={estilos.dentroDoPlay}>
-              <Ionicons name="play" size={15} color={TINTA_NO_METAL} />
+              <SimboloCentrado encostado name="play" size={15} color={TINTA_NO_METAL} />
               <Text style={estilos.playTexto}>Play song</Text>
               <View style={estilos.contagemDoPlay}>
                 {minha && ate == null
@@ -745,7 +746,7 @@ function Cena({
             desenho={(cor) => <CoracaoAnimado guardada={coracao.mostrada} pulso={coracao.pulso} tamanho={20} cor={cor} corCheio={cor} />} />
           <IconButton name="add-circle-outline" label="Add to playlist" onPress={faixa ? () => aoPlaylist(faixa) : undefined} />
           <IconButton name="list-outline" label="Add to queue" atalho="Q" onPress={faixa ? () => aoFila(faixa) : undefined} />
-          <IconButton name="paper-plane-outline" label="Share" onPress={faixa ? () => aoPartilhar(faixa) : undefined} />
+          <IconButton name="paper-plane-outline" label="Send to friends" onPress={faixa ? () => aoPartilhar(faixa) : undefined} />
         </View>
         <View pointerEvents="none" style={estilos.letraPorBaixo}>
           {semLetra ? null : <LetraDoDiscover linhas={letra.linhas} inicioS={inicioS} ate={ate} />}

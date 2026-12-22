@@ -3,10 +3,12 @@
  * folha. A página entra pelo quadrado quando há um cartão, a capa pousa no
  * `AlvoDoVoo`, as músicas entram em cascata e o voltar encolhe até ao cartão.
  *
- * Correr: node --experimental-strip-types scripts/test-album-numa-pagina.ts
+ * Correr: node --experimental-strip-types scripts/test-album-numa-pagina.ts (com o registar-resolver)
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { tituloDoDisco } from '../src/lib/albunsGuardados.ts';
+import { menuDaPaginaDoAlbum } from '../src/lib/menuDoLancamento.ts';
 
 let falhas = 0;
 function caso(nome: string, fn: () => void): void {
@@ -44,13 +46,26 @@ caso('os quatro sítios que abriam a folha abrem a página', () => {
   assert.match(ler('src/screens/ConversaScreen.tsx'), /aoAbrirAlbum=\{\(a\)=>abrirAlbum\(navigation,/);
 });
 
-caso('"Save as playlist" é um ícone no canto, em espelho com o voltar, e não um texto (26/11)', () => {
+caso('o ••• no lugar do "+" que parecia guardar o álbum (22/12)', () => {
   const p = ler('src/screens/AlbumScreen.tsx');
-  assert.doesNotMatch(p, /<Text[^>]*>Save as playlist<\/Text>/);
-  assert.match(p, /accessibilityRole="button" accessibilityLabel="Save as playlist"/);
-  assert.match(p, /<Ionicons name="add" size=\{24\}/);
-  assert.match(p, /guardarComo: \{ position: 'absolute', right: spacing\.lg, width: 36, height: 36, borderRadius: 18/);
+  assert.doesNotMatch(p, /name="add"/);
+  assert.match(p, /icone="ellipsis-horizontal" label="More options"/);
   assert.match(p, /if \(!faixas\?\.length \|\| aGuardarLista\) return;/, 'um segundo toque não cria outra');
+  const album = menuDaPaginaDoAlbum({ canal: false, semRede: false });
+  assert.deepEqual(album.map((l) => l.rotulo), ['Add to queue', 'Save as playlist', 'Send to friends']);
+  assert.deepEqual(menuDaPaginaDoAlbum({ canal: true, semRede: false }).map((l) => l.id), ['fila', 'guardar'], 'um canal não é um álbum que se mande');
+  assert.deepEqual(menuDaPaginaDoAlbum({ canal: false, semRede: true }).map((l) => !!l.motivo), [false, true, true], 'pôr na fila não precisa da rede');
+});
+
+caso('um canal não deixa um círculo vazio no lugar do coração (22/12)', () => {
+  assert.match(ler('src/screens/AlbumScreen.tsx'), /\{!eCanal \? <BolaDeVidro [\s\S]{0,420}\/> : null\}/);
+});
+
+caso('o nome sem o tipo à frente ("Album - Whole Lotta Red")', () => {
+  assert.equal(tituloDoDisco('Album - Whole Lotta Red'), 'Whole Lotta Red');
+  assert.equal(tituloDoDisco('EP – Noite'), 'Noite');
+  assert.equal(tituloDoDisco('Album'), 'Album');
+  assert.equal(tituloDoDisco('Singles - 1994'), 'Singles - 1994');
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

@@ -25,6 +25,7 @@ import { DentroDeUmModal } from './dentroDeUmModal';
 import { fmtRelogio, PontoAoVivo, useTocarPausaNoOutro } from './OutroAparelho';
 import { StateIcon } from './StateIcon';
 import { Toque } from './Toque';
+import { centroDoSimbolo } from '../lib/centroDoSimbolo';
 
 /**
  * O leitor do outro aparelho (iPhone, 20/12, `docs/leitor-no-pc-maquete.html`,
@@ -170,7 +171,7 @@ function Conteudo({ sessao, ligado }: { sessao: RemoteSession; ligado: boolean }
           style={[estilos.play, metal && estilos.playMetal, !ouve && estilos.apagado]}>
           <NoMetal ligado={metal} lado={LADO_DO_PLAY} aTocar={aTocar}>
             <StateIcon trocar name={aTocar ? 'pause' : 'play'} size={27} color={metal ? tintaDoMetal.cor : colors.bg}
-              style={[metal && tintaDoMetal.gravado, !aTocar && { transform: [{ translateX: 27 * 0.104 }] }]} />
+              style={[metal && tintaDoMetal.gravado, !aTocar && { transform: [{ translateX: 27 * centroDoSimbolo('play') }] }]} />
           </NoMetal>
         </Toque>
         {botao('Next', 'play-skip-forward', 'seguinte')}

@@ -87,7 +87,7 @@ caso('o PC: "via" na linha e a página; o iPhone: no menu', () => {
   // A página do canal não tem "o artista" nem se guarda como álbum.
   assert.match(ler('src/desktop/paginas/AlbumPage.web.tsx'), /const artista = eCanal \? null :/);
   assert.match(ler('src/screens/AlbumScreen.tsx'), /const artista = eCanal \? null :/);
-  assert.match(ler('src/screens/AlbumScreen.tsx'), /\{!eCanal \? <Pressable/);
+  assert.match(ler('src/screens/AlbumScreen.tsx'), /\{!eCanal \? <BolaDeVidro/);
 });
 
 if (falhas) {

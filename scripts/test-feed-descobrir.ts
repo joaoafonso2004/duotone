@@ -265,7 +265,7 @@ caso('o cartão (A1 · Menos peças, 8/12): a capa emoldurada, o nome, o artista
   // Os quatro ícones soltos e o Play branco, o único cheio.
   assert.match(ecra, /\{icone\('add-circle-outline', 'Add to playlist'/);
   assert.match(ecra, /\{icone\('list', 'Add to queue'/);
-  assert.match(ecra, /\{icone\('paper-plane-outline', 'Share'/);
+  assert.match(ecra, /\{icone\('paper-plane-outline', 'Send to friends'/);
   assert.match(ecra, /accessibilityLabel="Play the whole song"/);
   assert.doesNotMatch(ecra, /rotuloDoBotao|CHORUS/, 'sem rótulos nem a linha do CHORUS');
   assert.doesNotMatch(ecra, /Swipe up for the next one/, 'o cartão de trás já diz que há mais');

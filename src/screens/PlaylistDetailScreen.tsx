@@ -76,7 +76,6 @@ import { EmptyState } from '../components/EmptyState';
 import { SkeletonDeFaixas } from '../components/Skeleton';
 import { PillButton } from '../components/PillButton';
 import { Input } from '../components/Input';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
 import { TrackRow } from '../components/TrackRow';
@@ -95,7 +94,9 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { ArtworkCollage } from '../components/ArtworkCollage';
 import { LinhaArrastavel } from '../components/LinhaArrastavel';
 import { DeslizarParaTirar } from '../components/DeslizarParaTirar';
+import { BolaDeVidro, LADO_DE_CIMA } from '../components/BotoesDeVidro';
 import { PlayDeMetal } from '../components/PlayDeMetal';
+import { SimboloCentrado } from '../components/SimboloCentrado';
 import { LinhaEmCascata, useVoltarDaPagina } from '../components/PaginaDoQuadrado';
 import { dadosDoVoo } from '../state/vooDoQuadrado';
 import { useArrastarLista } from '../hooks/useArrastarLista';
@@ -747,9 +748,9 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             >
               {/* O MODO vem do leitor — ver o comentario gemeo no PC. */}
               {inteligente && <BrilhoDoEcra />}
-              <Ionicons
+              <SimboloCentrado
                 name="shuffle"
-                size={20}
+                size={21}
                 color={ligado && !inteligente ? theme.color : colors.text}
               />
             </Pressable>
@@ -795,13 +796,14 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             {!offline&&<Pressable
               style={styles.toolbarItem}
               accessibilityRole="button"
+              accessibilityLabel="Send to friends"
               onPress={() => {
                 hapticSelection();
                 setShareFriendOpen(true);
               }}
             >
-              <Ionicons name="share-social-outline" size={TAMANHO_DA_BARRA} color={colors.text} />
-              <Text style={styles.toolbarLabel}>Share</Text>
+              <Ionicons name="paper-plane-outline" size={TAMANHO_DA_BARRA} color={colors.text} />
+              <Text style={styles.toolbarLabel}>Send</Text>
             </Pressable>}
 
             <Pressable
@@ -906,31 +908,15 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
           </View>
         ) : (
           <View style={styles.molduraDeCima}>
-            <Pressable hitSlop={10} onPress={voltar} style={{ marginLeft: -8 }} accessibilityLabel="Back">
-              <Ionicons name="chevron-back" size={26} color={colors.text} />
-            </Pressable>
+            <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={20} icone="chevron-back" label="Back" onPress={voltar} />
             <View style={styles.acoesDeCima}>
               {tracks.length > 0 || previa ? (
-                <Pressable
-                  hitSlop={8}
-                  onPress={alternarPesquisa}
-                  accessibilityRole="button"
-                  accessibilityLabel={procurarAberto ? 'Close search' : 'Search this playlist'}
-                  style={styles.botaoDeCima}
-                >
-                  <Ionicons name={procurarAberto ? 'close' : 'search'} size={21} color={colors.text} />
-                </Pressable>
+                <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={18} icone={procurarAberto ? 'close' : 'search'}
+                  label={procurarAberto ? 'Close search' : 'Search this playlist'} onPress={alternarPesquisa} />
               ) : null}
               {/* Sem rede, tudo o que está no ••• precisa do servidor. */}
-              {!offline&&<Pressable
-                hitSlop={8}
-                onPress={() => { hapticSelection(); setOptionsOpen(true); }}
-                accessibilityRole="button"
-                accessibilityLabel="More options"
-                style={styles.botaoDeCima}
-              >
-                <Ionicons name="ellipsis-horizontal" size={22} color={colors.text} />
-              </Pressable>}
+              {!offline && <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={20} icone="ellipsis-horizontal"
+                label="More options" onPress={() => { hapticSelection(); setOptionsOpen(true); }} />}
             </View>
           </View>
         )
@@ -1363,7 +1349,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 30,
+    // Os botões têm 36, mas a linha é a de 40 que o `ESPACO_DO_HEROI` prevê (Screen.tsx).
+    minHeight: 40,
   },
   /**
    * Um botao manda, os outros acompanham.
@@ -1486,9 +1473,10 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     // O brilho estica-se por este botao; e o raio daqui que lhe da a forma.
     overflow: 'hidden',
-    backgroundColor: colors.surface,
+    // O vidro dos outros botões da página (`BotoesDeVidro.tsx`).
+    backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
+    borderColor: 'rgba(255,255,255,0.2)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1504,18 +1492,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.text,
   },
-  /** A barra de cima fora da edição: a lupa e o •••, com alvos de dedo a sério. */
+  /** A barra de cima fora da edição: a lupa e o •••, de vidro (22/12). */
   acoesDeCima: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    marginRight: -8,
-  },
-  botaoDeCima: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 10,
   },
   // A edição (28/9): o nome em cima, num cartão como o da maqueta.
   cartaoDoNome: {

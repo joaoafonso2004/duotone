@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SimboloCentrado } from '../../components/SimboloCentrado';
 import { Revelar } from '../../components/Revelar';
 import { useCorDoAmbiente } from '../../hooks/useCorDoAmbiente';
 import {
@@ -173,7 +174,7 @@ const LinhaDoEpisodio = React.memo(function LinhaDoEpisodio({ episodio: ep, podc
       <View>
         <Capa uri={capaNaLista(ep.capa, podcast.capa, 120)} lado={52} />
         <View {...marcar('episodio-toca')} style={e.porCimaDaCapa}>
-          <Ionicons name={aTocar ? 'pause' : 'play'} size={20} color={COR.texto} style={aTocar ? undefined : { marginLeft: 2 }} />
+          <SimboloCentrado name={aTocar ? 'pause' : 'play'} size={20} color={COR.texto} />
         </View>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>

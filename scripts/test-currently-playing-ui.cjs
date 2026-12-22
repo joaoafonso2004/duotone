@@ -125,7 +125,7 @@ assert.equal(find(tree,'Playlist').props.track,b,'A playlist recebe a faixa da l
 assert.equal(find(tree,'Playlist').props.visible,true);
 find(tree,'Playlist').props.onClose();tree=render();
 assert.equal(find(tree,'Playlist').props.visible,false);
-tree=openEntry();tree=choose('Share with friends or groups…');
+tree=openEntry();tree=choose('Send to friends');
 assert.equal(find(tree,'Share').props.item,b);
 assert.equal(find(tree,'Share').props.visible,true);
 // Fechar o menu sem escolher (um toque fora) larga a música escolhida.

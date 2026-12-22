@@ -70,7 +70,19 @@ export function menuDoLancamento(
   }
   linhas.push({ id: 'guardar', rotulo: 'Save as playlist', icone: 'add-circle-outline', inicioDeGrupo: s.guardado === undefined, motivo: rede });
   // As mesmas palavras e o mesmo ícone do menu de uma playlist (lib/menuDaPlaylist.ts).
-  if (s.partilhar) linhas.push({ id: 'partilhar', rotulo: 'Share with friends or groups…', icone: 'people-outline', inicioDeGrupo: true, motivo: rede });
+  if (s.partilhar) linhas.push({ id: 'partilhar', rotulo: 'Send to friends', icone: 'paper-plane-outline', inicioDeGrupo: true, motivo: rede });
   if (s.temArtista !== false) linhas.push({ id: 'artista', rotulo: 'View artist', icone: 'mic-outline' });
   return linhas;
+}
+
+/**
+ * O ••• da página de um álbum no iPhone (22/12): o que os botões grandes não fazem. Um
+ * canal não é um álbum que se mande a alguém.
+ */
+export function menuDaPaginaDoAlbum(s: { canal: boolean; semRede: boolean }): LinhaDoLancamento[] {
+  const ids: AcaoDoLancamento[] = s.canal ? ['fila', 'guardar'] : ['fila', 'guardar', 'partilhar'];
+  return menuDoLancamento({ tipo: 'Album' }, { semRede: s.semRede, temArtista: false, partilhar: !s.canal })
+    .filter((l) => ids.includes(l.id))
+    // As músicas já cá estão: pô-las na fila não precisa da rede.
+    .map((l) => ({ ...l, inicioDeGrupo: false, motivo: l.id === 'fila' ? null : l.motivo }));
 }

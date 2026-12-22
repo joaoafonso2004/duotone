@@ -10,6 +10,7 @@ import { Ficha } from '../components/FichasDaHome';
 import { Input } from '../components/Input';
 import { LinhaDoEpisodio } from '../components/LinhaDoEpisodio';
 import { useVoltarDaPagina } from '../components/PaginaDoQuadrado';
+import { BolaDeVidro, LADO_DE_CIMA, PilulaDeVidro } from '../components/BotoesDeVidro';
 import { PlayDeMetal } from '../components/PlayDeMetal';
 import { useSemSalto } from '../components/Revelar';
 import { SkeletonDeFaixas } from '../components/Skeleton';
@@ -122,17 +123,17 @@ export function PodcastScreen({ route }: Props) {
         {[p.autor, episodios ? `${episodios.length} ${episodios.length === 1 ? 'episode' : 'episodes'}` : null].filter(Boolean).join(' · ') || ' '}
       </Text>
       <View style={s.accoes}>
-        <Pressable onPress={seguir} hitSlop={8} accessibilityRole="button" accessibilityState={{ selected: seguido }}
-          style={({ pressed }) => [s.seguir, seguido && { borderColor: theme.color }, pressed && { opacity: 0.7 }]}>
-          <Text style={[s.seguirTexto, seguido && { color: theme.color }]}>{seguido ? 'Following' : 'Follow'}</Text>
-        </Pressable>
-        {ligacao ? <Pressable onPress={partilhar} hitSlop={8} accessibilityRole="button" accessibilityLabel="Share podcast"
-          style={({ pressed }) => [s.partilhar, pressed && { opacity: 0.6 }]}>
-          <Ionicons name="share-outline" size={22} color={colors.textSecondary} />
-        </Pressable> : null}
-        <View style={{ flex: 1 }} />
-        <PlayDeMetal lado={56} label={`Play the latest episode of ${nome}`} onPress={tocarUltimo}
+        {/* O Play ao centro, como numa playlist e num álbum, com o Follow e o partilhar dos
+            lados (22/12, o "Depois" de docs/botoes-premium-maquete.html). As duas metades
+            têm a mesma largura: o Play não se mexe quando "Follow" passa a "Following". */}
+        <View style={[s.lado, { alignItems: 'flex-end' }]}>
+          <PilulaDeVidro claro altura={40} ativo={seguido} rotulo={seguido ? 'Following' : 'Follow'} onPress={seguir} />
+        </View>
+        <PlayDeMetal lado={60} label={`Play the latest episode of ${nome}`} onPress={tocarUltimo}
           desligado={!episodios?.length} ocupado={aCarregar} />
+        <View style={s.lado}>
+          {ligacao ? <BolaDeVidro claro seleciona={false} lado={40} tamanho={19} icone="share-outline" label="Share podcast" onPress={partilhar} /> : null}
+        </View>
       </View>
       {episodios?.length ? <>
         <View style={s.ultimo}>
@@ -190,15 +191,13 @@ export function PodcastScreen({ route }: Props) {
           <Text numberOfLines={1} style={[s.tituloDaBarra, { top: insets.top + 8 }]}>{nome}</Text>
           <View style={s.fioDaBarra} />
         </Animated.View>
-        <Pressable onPress={voltar} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"
-          style={[s.botaoDeCima, s.voltar, { top: insets.top + 8 }]}>
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </Pressable>
+        <View style={[s.canto, { left: spacing.lg, top: insets.top + 8 }]}>
+          <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={20} icone="chevron-back" label="Back" onPress={voltar} />
+        </View>
         {episodios?.length ? (
-          <Pressable onPress={abrirPesquisa} hitSlop={12} accessibilityRole="button" accessibilityLabel="Search episodes"
-            style={[s.botaoDeCima, s.procurar, { top: insets.top + 8 }]}>
-            <Ionicons name="search" size={19} color={colors.text} />
-          </Pressable>
+          <View style={[s.canto, { right: spacing.lg, top: insets.top + 8 }]}>
+            <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={18} icone="search" label="Search episodes" onPress={abrirPesquisa} />
+          </View>
         ) : null}
       </>}
       <TrackActionsSheet visible={!!comMenu} track={faixaDoMenu} origem={{ tipo: 'podcast', nome, id: p.id }} onClose={() => setComMenu(null)} />
@@ -217,21 +216,17 @@ const s = StyleSheet.create({
   semCapa: { alignItems: 'center', justifyContent: 'center' },
   titulo: { ...type.title, textAlign: 'center', marginTop: spacing.md },
   meta: { textAlign: 'center' },
-  accoes: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', marginTop: spacing.sm },
-  partilhar: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', marginLeft: spacing.sm },
+  accoes: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: spacing.lg, marginTop: spacing.sm },
+  lado: { flex: 1, flexBasis: 0, alignItems: 'flex-start' },
   // O cartão e os filtros chegam mais perto da borda do que o cabeçalho.
   ultimo: { alignSelf: 'stretch', marginHorizontal: -spacing.sm, marginTop: spacing.sm },
   fichas: { alignSelf: 'stretch', flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   nenhum: { ...type.body, color: colors.textSecondary, paddingHorizontal: spacing.xl, paddingVertical: spacing.xl },
-  seguir: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 5 },
-  seguirTexto: { fontSize: 15, fontWeight: '600', color: colors.text },
   barra: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   fundoDaBarra: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.bg },
   tituloDaBarra: { ...type.body, position: 'absolute', left: 64, right: 64, height: 36, lineHeight: 36, textAlign: 'center', fontWeight: '600' },
   fioDaBarra: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.08)' },
-  botaoDeCima: { position: 'absolute', width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
-  voltar: { left: spacing.lg },
-  procurar: { right: spacing.lg },
+  canto: { position: 'absolute' },
   topoDaPesquisa: { paddingHorizontal: spacing.xl, paddingBottom: spacing.md },
   linhaDaPesquisa: { position: 'absolute', left: spacing.lg, right: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   caixaDaPesquisa: { flex: 1 },

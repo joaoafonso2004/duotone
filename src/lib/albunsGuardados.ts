@@ -38,6 +38,14 @@ export function eAlbumDoYouTubeMusic(id: string | null | undefined): boolean {
   return !!id && /^OLAK5uy_/.test(id);
 }
 
+/**
+ * O nome do disco sem o tipo à frente ("Album - Whole Lotta Red"), como o YouTube Music dá
+ * o das playlists dele. Limpa também os que se guardaram assim (22/12).
+ */
+export function tituloDoDisco(titulo: string): string {
+  return titulo.replace(/^\s*(Album|Single|EP)\s+[-–]\s+(?=\S)/, '');
+}
+
 export function paraGuardar(d: DiscoParaGuardar, artista: string | null, agora = Date.now()): AlbumGuardado {
   const limpo = (s: string | null | undefined, max: number) => {
     const t = (s ?? '').trim();
@@ -45,7 +53,7 @@ export function paraGuardar(d: DiscoParaGuardar, artista: string | null, agora =
   };
   return {
     id: d.id,
-    titulo: limpo(d.title, 300) ?? 'Album',
+    titulo: limpo(tituloDoDisco(d.title), 300) ?? 'Album',
     artista: limpo(artista, 300),
     ano: limpo(d.ano, 12),
     tipo: limpo(d.tipo, 40),
@@ -64,7 +72,7 @@ export function paraALinha(a: AlbumGuardado): Record<string, unknown> {
 
 export function daLinha(r: Record<string, unknown>): AlbumGuardado | null {
   const id = typeof r.album_id === 'string' ? r.album_id : '';
-  const titulo = typeof r.title === 'string' ? r.title : '';
+  const titulo = typeof r.title === 'string' ? tituloDoDisco(r.title) : '';
   if (!id || !titulo) return null;
   const texto = (v: unknown) => (typeof v === 'string' && v ? v : null);
   const em = Date.parse(String(r.saved_at ?? ''));

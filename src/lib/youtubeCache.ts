@@ -365,6 +365,15 @@ export function clearDownloadedAudioCache(): void {
   cachedIdsIndex = new Set();changed();
 }
 
+/**
+ * O "Clear" da cache nos Downloads (22/12): sai o que só ficou por se ter ouvido. Os
+ * downloads pedidos ficam, e a música aberta num motor ou a descarregar também.
+ * Devolve quantas saíram.
+ */
+export function limparSoACache(pedidos: readonly string[]): number {
+  return pruneAudioCacheLRU([...pedidos], 0).length;
+}
+
 /** O teto de origem do áudio guardado neste aparelho, incluindo os downloads pedidos. */
 export const MAX_CACHE_BYTES = 300 * 1024 * 1024;
 /**

@@ -85,7 +85,7 @@ export type IconeDoMenu =
   | 'tv-outline'
   | 'information-circle-outline'
   | 'cut-outline'
-  | 'share-social-outline'
+  | 'paper-plane-outline'
   | 'arrow-down-circle-outline'
   | 'checkmark-circle'
   | 'close-circle-outline'
@@ -244,7 +244,7 @@ function descrever(id: IdDaAcao, c: ContextoDoMenu): AcaoDoMenu {
     case 'sobre': return acao(c.episodio ? 'About this episode' : 'About this song', 'information-circle-outline', null);
     // Sem rede também: fica neste aparelho e segue para a conta quando a rede voltar.
     case 'inicio-e-fim': return acao('Start and end…', 'cut-outline', null);
-    case 'partilhar': return acao('Share with friends or groups…', 'share-social-outline', semRede);
+    case 'partilhar': return acao('Send to friends', 'paper-plane-outline', semRede);
     // Tirar um download não precisa de rede; fazê-lo sim -- a não ser que o
     // ficheiro já esteja em disco (tocou antes): aí "Download" só o guarda.
     case 'descarregar':

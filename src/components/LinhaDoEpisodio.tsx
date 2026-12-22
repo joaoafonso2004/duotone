@@ -10,6 +10,7 @@ import { mostrarPrevia } from '../state/previaDoMenu';
 import { medirJa } from '../state/vooDoQuadrado';
 import { colors, ESCALA_MAXIMA, radii, spacing } from '../theme';
 import { AnelDeProgresso } from './AnelDeProgresso';
+import { SimboloCentrado } from './SimboloCentrado';
 
 export type PodcastDaLinha = { id: string; titulo: string; capa: string | null };
 
@@ -52,7 +53,7 @@ export const LinhaDoEpisodio = React.memo(function LinhaDoEpisodio({ episodio: e
         </View>
       </View>
       <AnelDeProgresso lado={40} fracao={estado.tipo === 'a-meio' ? estado.fracao : 0}>
-        <Ionicons name={aTocar ? 'pause' : 'play'} size={16} color={colors.text} style={aTocar ? undefined : { marginLeft: 2 }} />
+        <SimboloCentrado name={aTocar ? 'pause' : 'play'} size={16} color={colors.text} />
       </AnelDeProgresso>
     </Pressable>
   );

@@ -29,6 +29,7 @@ import { alternarCena, useCenas } from '../state/cenas';
 import { avisarFeito } from '../lib/avisoDeRemocao';
 import type { Destino } from '../lib/destinos';
 import { colors, radii } from '../theme';
+import { SimboloCentrado } from './SimboloCentrado';
 
 /** O que a gaveta dá a cada peça. */
 export type ContextoDaPeca = {
@@ -209,7 +210,7 @@ function PecaAgora(p: Props) {
   const botao = (
     <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? 'Pause' : 'Play'} hitSlop={10}
       onPress={() => { hapticSelection(); void togglePlay(); }} style={styles.play}>
-      <Ionicons name={isPlaying ? 'pause' : 'play'} size={18} color={TINTA_LIGADA} style={isPlaying ? undefined : { marginLeft: 2 }} />
+      <SimboloCentrado name={isPlaying ? 'pause' : 'play'} size={18} color={TINTA_LIGADA} />
     </Pressable>
   );
   return (
