@@ -375,8 +375,8 @@ caso('o ecrã bloqueado de um episódio salta, e o leitor do PC diz quanto (13/1
 caso('no leitor do iPhone, um episódio tem Share e Notes em vez do coração e do Lyrics (14/12)', () => {
   const leitor = ler('src/components/PlayerRoot.tsx');
   assert.match(leitor, /const noEpisodio = faixaVista\?\.source === 'podcast';/);
-  const titulo = leitor.slice(leitor.indexOf('const coracaoDoTitulo = noEpisodio ? ('), leitor.indexOf('const veu = veuDoLeitor'));
-  const [doEpisodio, daMusica] = titulo.split(') : (');
+  const titulo = leitor.slice(leitor.indexOf('const enviarDoTitulo = ('), leitor.indexOf('const veu = veuDoLeitor'));
+  const [doEpisodio, daMusica] = titulo.split('const coracaoDoTitulo = noEpisodio ? null : (');
   assert.match(doEpisodio, /setPartilhaAberta\(true\)/);
   assert.doesNotMatch(doEpisodio, /heart|saveCurrentToLibrary/);
   assert.match(daMusica, /saveCurrentToLibrary[\s\S]*'heart'/);

@@ -59,7 +59,7 @@ const mocks = {
 
   }, '../components/Seda': {
     // O Shuffle e o Mix ao lado do Play (21/12, a C de docs/mix-artista-maquete.html), de seda desde 22/12.
-    BotaoDeSeda: 'Silk',
+    BotaoDeSeda: 'Silk', BotaoDeShuffle: 'SilkShuffle',
   },
   '../components/MusicasDoArtistaSheet': { MusicasDoArtistaSheet: 'SongsSheet' },
   '../components/SeletorDeTexto': { SeletorDeTexto: 'TextTabs' },
@@ -80,7 +80,7 @@ const mocks = {
   // A foto do canal oficial (19/12): aqui o catálogo tem a dele, e não se pede.
   '../hooks/useAvatarDoCanal': { useAvatarDoCanal: () => null },
   '../lib/avatarDoCanal': { eFotoDeCanal: (url) => /googleusercontent|ggpht/.test(url ?? '') },
-  '../components/BrilhoDoEcra': { BrilhoDoEcra: 'Glow' }, '../components/EmptyState': { EmptyState: 'Empty' },
+  '../components/EmptyState': { EmptyState: 'Empty' },
   '../components/Skeleton': { SkeletonDeFaixas: 'Skeleton', SkeletonDePrateleira: 'ShelfSkeleton' },
   '../state/gruposDaBiblioteca': { gruposDaBiblioteca: tracks => [{chave:'isak',faixas:tracks}] },
   '../state/doca': { useAlturaDosSeparadores: () => 54 },
@@ -168,8 +168,8 @@ async function main() {
   render();
   assert.ok(find(n => n.type === 'Silk' && n.props.label === 'Isak Mix'), 'Mix está presente antes de qualquer resposta remota');
   // 21/12 (a C de docs/mix-artista-maquete.html): Play, Shuffle e Mix, por esta ordem, à esquerda.
-  const ordem = nodes(find(n => n.type === 'ArtistHero').props.accoes).map(n => n.type).filter(t => ['PlayButton', 'Silk', 'View'].includes(t));
-  assert.deepEqual(ordem, ['PlayButton', 'Silk', 'Silk', 'View'], 'o Play primeiro, o Shuffle, o Mix, e o espaço a seguir');
+  const ordem = nodes(find(n => n.type === 'ArtistHero').props.accoes).map(n => n.type).filter(t => ['PlayButton', 'SilkShuffle', 'Silk', 'View'].includes(t));
+  assert.deepEqual(ordem, ['PlayButton', 'SilkShuffle', 'Silk', 'View'], 'o Play primeiro, o Shuffle, o Mix, e o espaço a seguir');
   assert.ok(find(n => n.type === 'Skeleton' && n.props.linhas === 4), 'a primeira imagem já contém o carregamento das Top Songs');
   await flush();
   // Uma página só (23/10): nada de separadores, e as Top Songs com o "›".

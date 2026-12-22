@@ -63,8 +63,8 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   rotulo: {
-    fontSize: 11,
-    fontWeight: '400',
-    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#D3D5DC',
   },
 });

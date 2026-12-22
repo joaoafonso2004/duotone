@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { coresDoTecido, corteDoNome, FITA_DO_IPHONE, lerSedaLigada, LIGADA_DE_ORIGEM, NOMES_DA_SEDA_LIGADA, pedacoDaFita, SEDAS_LIGADAS, TECIDO_NEUTRO, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
+import { comFio, corDaSetaNova, coresDoPerfil, coresDoTecido, corteDoNome, FITA_DO_IPHONE, lerSedaLigada, LIGADA_DE_ORIGEM, NOMES_DA_SEDA_LIGADA, pedacoDaFita, SEDAS_LIGADAS, TECIDO_NEUTRO, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
 import { lerAparencia } from '../src/lib/aparencia.ts';
 
 const ler = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -55,9 +55,9 @@ caso('o PC: uma fita para todos os botões, só com um à vista, e parada com "S
   assert.match(pc, /if \(document\.hidden\) return;/);
   assert.doesNotMatch(pc, /setInterval|MutationObserver/);
 });
-caso('o iPhone: as cinco imagens, leves, e a fita cobre qualquer botão', () => {
+caso('o iPhone: as sete imagens, leves, e a fita cobre qualquer botão', () => {
   let total = 0;
-  for (const n of ['fita', 'viva', 'acento', 'clara', 'luz']) {
+  for (const n of ['fita', 'viva', 'acento', 'clara', 'luz', 'fio', 'trama']) {
     assert.ok(ios.includes(`assets/seda/${n}.png`), n);
     const b = readFileSync(`assets/seda/${n}.png`);
     if (n !== 'luz') assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [FITA_DO_IPHONE.largura, FITA_DO_IPHONE.altura], n);
@@ -71,9 +71,41 @@ caso('o iPhone: as cinco imagens, leves, e a fita cobre qualquer botão', () => 
   }
   assert.match(ios, /right: 0, [^}]*minWidth: p\.largura/, 'um botão comprido estica a fita');
 });
-caso('o iPhone: só a opacidade anda, no driver nativo, a 120 Hz, e respeita o Reduce Motion', () => {
+caso('o iPhone: só andam a opacidade e a translação, no driver nativo, a 120 Hz, e respeita o Reduce Motion', () => {
+  assert.doesNotMatch(ios, /useNativeDriver: false|Animated\.loop|setInterval/, 'parada em repouso');
   assert.match(ios, /pedirFluidez\(480\);\s+Animated\.timing\(aceso, \{[^}]*useNativeDriver: true \}\)/);
   assert.match(ios, /if \(reduzido\) \{ aceso\.setValue/);
+});
+caso('o iPhone: ao toque o tecido cede e assenta de onde saiu, sem saltos (22/12)', () => {
+  assert.doesNotMatch(ios, /pressed/, 'nada muda de um fotograma para o outro');
+  assert.match(ios, /Animated\.sequence\(\[ir\(1, 90,[^\n]*ir\(0,/, 'um toque curto também faz o caminho todo');
+  assert.match(ios, /mexe\(TOQUE_NA_SEDA\.tecido\)/);
+  assert.match(ios, /mexe\(TOQUE_NA_SEDA\.luz\)/);
+  assert.match(ler('src/components/PillButton.tsx'), /useToqueDaSeda\(\)/, 'os das folhas também');
+});
+caso('o Smart shuffle: o mesmo tecido, e o fio entra na trama dele (22/12)', () => {
+  const sala = ler('src/desktop/SalaDoPalco.web.tsx');
+  let fs = sala.slice(sala.indexOf('FS_DA_SEDA = `') + 14, sala.indexOf('`;', sala.indexOf('FS_DA_SEDA = `')));
+  for (const [de, para] of TROCAS_DO_TECIDO) fs = fs.replace(de, para);
+  assert.ok(comFio(fs).length > fs.length && comFio(fs, true) !== comFio(fs));
+  assert.match(ios, /<TecidoDeSeda nome="Shuffle" altura=\{altura\} ligado=\{ligado\} fio=\{inteligente\}/, 'o corte não muda');
+  assert.match(pc, /fita\.desenhar\([^\n]*, tempo, noCetim \? 'fioClaro' : 'fio'\)/, 'no mesmo instante da fita lisa');
+  assert.match(ui, /fio \? 'seda-fiada' : ''/);
+  for (const f of ['SongsScreen', 'PlaylistDetailScreen', 'PrateleiraScreen', 'LibraryGroupScreen']) assert.match(ler(`src/screens/${f}.tsx`), /<BotaoDeShuffle /, f);
+  for (const f of ['src/components/PlayerRoot.tsx', 'src/components/QueueSheet.tsx', 'src/desktop/FilaArrastavel.web.tsx']) assert.match(ler(f), /<SimboloDoShuffle /, `${f}: onde não cabe tecido`);
+});
+caso('a seta nova distingue-se da outra, com cor ou sem ela, no escuro e no cetim', () => {
+  const rgbDe = (t: string) => t.match(/\d+/g)!.map(Number) as [number, number, number];
+  const p = [{ r: 196, g: 40, b: 52 }, { r: 92, g: 20, b: 28 }, { r: 40, g: 120, b: 200 }] as const;
+  const [r, , b] = rgbDe(corDaSetaNova(p));
+  assert.ok(b! > r!, 'a outra cor da capa');
+  assert.equal(corDaSetaNova(TECIDO_NEUTRO), 'rgb(158,160,168)');
+  assert.ok(Math.max(...rgbDe(corDaSetaNova(p, true))) < 170, 'escura em cima do claro');
+});
+caso('a seda de um perfil é a cor da fotografia, menos viva', () => {
+  const viva = [{ r: 220, g: 40, b: 40 }, { r: 90, g: 20, b: 20 }, { r: 240, g: 200, b: 60 }] as const;
+  const abre = (c: { r: number; g: number; b: number }) => Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+  coresDoPerfil(viva).forEach((c, i) => assert.ok(abre(c) < abre(viva[i]!) && c.r >= c.b));
 });
 caso('dois vizinhos não saem cortados do mesmo sítio', () => {
   const nomes = ['Shuffle', 'Save', 'In your library', 'Mix', 'More', 'Cancel', 'Follow'];

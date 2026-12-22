@@ -36,9 +36,10 @@ import { Input } from '../components/Input';
 import { useSaved } from '../state/saved';
 import { hapticSelection } from '../lib/haptics';
 import { usePlayer } from '../state/player';
-import { BotaoDeSeda } from '../components/Seda';
-import { BrilhoDoEcra } from '../components/BrilhoDoEcra';
-import { PlayDeMetal } from '../components/PlayDeMetal';
+import { BolaDeVidro } from '../components/BotoesDeVidro';
+import { BotaoDeShuffle } from '../components/Seda';
+import { raioDaBarra } from '../components/DiscoDeMetal';
+import { PilulaDeMetal } from '../components/PlayDeMetal';
 import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
@@ -253,18 +254,14 @@ export function SongsScreen() {
     <View>
       {avisosDoTopo}
           {!selectMode && sortedTracks.length > 0 && (
-            // O Play e o Shuffle como os da playlist e do álbum (28/11, E7 da
-            // análise do iPhone): o play de metal ao centro e o shuffle num círculo.
-            // Eram duas pílulas largas, a única lista com outra forma.
+            // O Play e o Shuffle a meias, à largura da lista (22/12, o João: "Liked Songs
+            // faz o depois"): aqui não há capa nem outros botões a que se encostarem.
             <View style={styles.actionRow}>
-              <PlayDeMetal lado={60} label="Play Liked Songs"
+              <PilulaDeMetal icone="play" rotulo="Play" label="Play Liked Songs" altura={50} barra style={styles.metade}
                 onPress={() => void tocarLista(sortedTracks, ligado, inteligente, ORIGEM_GUARDADAS)} />
 
-              <BotaoDeSeda icone="shuffle" tamanho={21} ligado={ligado}
-                label={inteligente ? 'Smart shuffle on' : ligado ? 'Shuffle on' : 'Shuffle off'}
-                onPress={() => { hapticSelection(); alternarShuffle(); }}
-                /* O MODO vem do leitor: um só sítio decide se o shuffle é inteligente. */
-                atras={inteligente ? <BrilhoDoEcra /> : null} />
+              <BotaoDeShuffle comNome altura={50} ligado={ligado} inteligente={inteligente} style={[styles.metade, { borderRadius: raioDaBarra(50) }]}
+                onPress={() => { hapticSelection(); alternarShuffle(); }} />
             </View>
           )}
           {/* Sorting & Edit Mode Filters */}
@@ -316,16 +313,11 @@ export function SongsScreen() {
       subtitle={semLista ? undefined : `${tracks.length} ${offline?'downloaded':'saved'} ${tracks.length === 1 ? 'song' : 'songs'}`}
       right={
         tracks.length > 0 ? (
-          <Pressable
-            hitSlop={10}
+          <BolaDeVidro claro seleciona={false} icone={searchOpen ? 'close' : 'search-outline'} label={searchOpen ? 'Close search' : 'Search your Liked Songs'}
             onPress={() => {
               setSearchOpen(!searchOpen);
               if (searchOpen) setSearchQuery('');
-            }}
-            style={{ padding: 4 }}
-          >
-            <Ionicons name={searchOpen ? "close" : "search-outline"} size={24} color={colors.text} />
-          </Pressable>
+            }} />
         ) : undefined
       }
     >
@@ -470,10 +462,10 @@ const styles = StyleSheet.create({
   },
   selectButton: {
     paddingVertical: 6,
-    paddingHorizontal: 12,
+    paddingLeft: 12,
   },
   selectButtonText: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
     color: colors.textSecondary,
   },
@@ -509,9 +501,9 @@ const styles = StyleSheet.create({
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xl,
+    gap: 12,
     paddingHorizontal: spacing.xl,
     marginBottom: spacing.lg,
   },
+  metade: { flex: 1 },
 });

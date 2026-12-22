@@ -81,3 +81,75 @@ export const TROCAS_DO_TECIDO: readonly (readonly [string, string])[] = [
   ['p.yz*=rot(p.x*.5+t*1.1+.6+', 'p.yz*=rot(.05+.16*sin(p.x*.45+t*.9)+0.*'],
   ['p.z-=.045*sin(p.y*5.+p.x*1.1-uT*.9);', 'p.z-=.15*sin(p.y*2.8+p.x*2.3-uT*.4)+.02*sin(p.y*5.5+p.x*1.9+uT*.3);'],
 ];
+
+// --- O fio do Smart shuffle (22/12, `docs/smart-shuffle-maquete.html`, a opção B) -------
+/**
+ * O João: "nao quero que mude completamente ... quero uma animaçao a entrar em fio tecido!".
+ * O tecido é o mesmo do Shuffle, com as mesmas pregas: por cima dele, um fio claro em cada
+ * quatro (como as músicas novas na lista) entra na trama da esquerda para a direita. Quem o
+ * mostra desenha as duas fitas no mesmo instante, e só descobre a segunda.
+ */
+const FIM_DO_TECIDO = 'return aresta(c,n,rd,q,px);';
+/** O shader do tecido já com a trama. `claro` é o do "Light satin", em que o fio tem de escurecer. */
+export function comFio(fs: string, claro = false): string {
+  if (!fs.includes(FIM_DO_TECIDO)) throw new Error('o shader da Seda mudou: o fio não tem onde entrar');
+  return fs.replace(FIM_DO_TECIDO, `{float fu=(q.y+q.x*.46)*4.6,fk=floor(fu+.5),fd=abs(fu-fk),fw=max(.055,4.6*px*.75),fi=1.-smoothstep(fw*.45,fw,fd);
+   float corre=pow(.5+.5*sin((q.x-uT*.42+fk*1.9)*1.25),9.);vec3 lu=mix(uC3/max(max(uC3.r,uC3.g),max(uC3.b,.05)),vec3(1.),.5);
+   if(mod(fk,4.)<.5)c=mix(c,${claro ? 'uC3*(.10+.5*corre)' : 'lu*(.26+1.5*corre)'},fi);else c*=1.-fi*${claro ? '.10' : '.30'};}
+  ${FIM_DO_TECIDO}`);
+}
+/** A cor do fio claro: a terceira da capa, a meio caminho do branco (a mesma conta do shader). */
+export function corDoFio(p: PaletaDaSala): string {
+  const c = p[2], m = Math.max(c.r, c.g, c.b, 1);
+  const v = (x: number) => Math.round((x / m * 0.5 + 0.5) * 255);
+  return `rgb(${v(c.r)},${v(c.g)},${v(c.b)})`;
+}
+/** Quanto leva o fio a entrar e a sair (ms), e a curva dele nas duas plataformas. */
+export const FIO_A_ENTRAR_MS = 1150, FIO_A_SAIR_MS = 650;
+export const CURVA_DO_FIO = [0.35, 0.05, 0.2, 1] as const;
+export const CURVA_DO_FIO_EM_CSS = `cubic-bezier(${CURVA_DO_FIO.join(',')})`;
+
+/** Quanto o tecido do iPhone anda quando se carrega nele (pontos), e quanto leva a assentar. */
+export const TOQUE_NA_SEDA = { tecido: 7, luz: -11, folga: 14, carregarMs: 220, assentarMs: 950 } as const;
+
+/**
+ * A cor da seta nova do símbolo do Smart shuffle (o leitor e a fila, onde não cabe tecido):
+ * a cor da capa que mais se afasta da principal, clareada para se ler; numa capa de um tom só, a
+ * principal clareada; sem cor nenhuma, um cinzento do meio. No cetim claro escurece-se.
+ */
+export function corDaSetaNova(p: PaletaDaSala, noCetim = false): string {
+  const tom = (c: Cor): number | null => {
+    const M = Math.max(c.r, c.g, c.b), d = M - Math.min(c.r, c.g, c.b);
+    if (d < 14) return null;
+    return ((M === c.r ? (c.g - c.b) / d : M === c.g ? 2 + (c.b - c.r) / d : 4 + (c.r - c.g) / d) * 60 + 360) % 360;
+  };
+  const t0 = tom(p[0]);
+  const longe = (c: Cor): number => {
+    const t = tom(c);
+    if (t === null || t0 === null) return 0;
+    const x = Math.abs(t - t0);
+    return Math.min(x, 360 - x);
+  };
+  const outra = longe(p[1]) > longe(p[2]) ? p[1] : p[2];
+  const escolhida = longe(outra) > 24 ? outra : t0 === null ? null : p[0];
+  if (!escolhida) return noCetim ? 'rgb(98,99,106)' : 'rgb(158,160,168)';
+  const k = 205 / Math.max(escolhida.r, escolhida.g, escolhida.b, 1);
+  const v = (x: number) => Math.round(x * k + ((noCetim ? 0 : 255) - x * k) * (noCetim ? 0.52 : 0.4));
+  return `rgb(${v(escolhida.r)},${v(escolhida.g)},${v(escolhida.b)})`;
+}
+
+/** O símbolo do shuffle do Ionicons (512 × 512) em duas metades: a que fica e a seta nova. */
+export const SETA_DO_SHUFFLE = 'M400 304l48 48-48 48M64 160h85.19a80 80 0 0166.56 35.62l80.5 120.76A80 80 0 00362.81 352H416';
+export const SETA_NOVA_DO_SHUFFLE = 'M400 112l48 48-48 48M64 352h85.19a80 80 0 0066.56-35.62L230 295M416 160h-53.19a80 80 0 00-66.56 35.62L282 217';
+
+/**
+ * As cores da seda de um perfil (22/12, o João: "que o cortado de seda tenha as cores do
+ * background de cada perfil"): as da fotografia, menos vivas, porque o tecido fica encostado a
+ * ela e a paleta da Seda puxa pela cor mais viva que lá houver.
+ */
+export function coresDoPerfil(p: PaletaDaSala): PaletaDaSala {
+  return p.map((c) => {
+    const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11, v = (x: number) => x + (l - x) * 0.38;
+    return { r: v(c.r), g: v(c.g), b: v(c.b) };
+  }) as unknown as PaletaDaSala;
+}

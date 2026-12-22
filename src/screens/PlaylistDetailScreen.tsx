@@ -86,8 +86,7 @@ import { useTheme } from '../state/theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayer } from '../state/player';
 import { useAuth } from '../state/auth';
-import { BotaoDeSeda } from '../components/Seda';
-import { BrilhoDoEcra } from '../components/BrilhoDoEcra';
+import { BotaoDeShuffle } from '../components/Seda';
 import { colors, MINI_PLAYER_HEIGHT, spacing, type, radii } from '../theme';
 import { getOrdemDaPlaylist, setOrdemDaPlaylist, type OrdemDaPlaylist } from '../lib/prefs';
 import type { Playlist, PlaylistTrack, Track } from '../types';
@@ -730,11 +729,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             <PlayDeMetal lado={60} label={`Play ${name}`} desligado={!previa && filaTocavel.length === 0}
               onPress={() => { if (!previa) void tocarLista(filaTocavel, ligado, inteligente, origem); }} />
 
-            <BotaoDeSeda icone="shuffle" tamanho={21} ligado={ligado}
-              label={inteligente ? 'Smart shuffle on' : ligado ? 'Shuffle on' : 'Shuffle off'}
-              onPress={() => { hapticSelection(); alternarShuffle(); }}
-              /* O MODO vem do leitor: um só sítio decide se o shuffle é inteligente. */
-              atras={inteligente ? <BrilhoDoEcra /> : null} />
+            <BotaoDeShuffle ligado={ligado} inteligente={inteligente} onPress={() => { hapticSelection(); alternarShuffle(); }} />
           </View>
 
           {/* A barra de ações (20/12, auditoria de design): os ícones todos a 20 e os

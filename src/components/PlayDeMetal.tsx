@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type Insets, type
 import { detente } from '../lib/haptics';
 import { useAparencia } from '../state/aparencia';
 import { colors, ESCALA_MAXIMA } from '../theme';
-import { DiscoDeMetal, FundoDaPilulaDeMetal, useTintaDoMetal } from './DiscoDeMetal';
+import { DiscoDeMetal, FundoDaPilulaDeMetal, raioDaBarra, useTintaDoMetal } from './DiscoDeMetal';
 import { SimboloCentrado } from './SimboloCentrado';
 
 /**
@@ -71,7 +71,7 @@ export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado =
  * "Play song" do Discover, com o detente. Com outro "Play button" no Customise fica
  * a pílula clara, como o disco.
  */
-export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false, ocupado = false, altura = 40, hitSlop, style }: {
+export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false, ocupado = false, altura = 40, barra = false, hitSlop, style }: {
   icone: React.ComponentProps<typeof Ionicons>['name'];
   rotulo: string;
   /** O nome para o VoiceOver, se o rótulo não chegar. */
@@ -80,6 +80,8 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
   desligado?: boolean;
   ocupado?: boolean;
   altura?: number;
+  /** À largura da página, com cantos em vez das pontas redondas (22/12). */
+  barra?: boolean;
   hitSlop?: number | Insets;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -90,9 +92,9 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label ?? rotulo} accessibilityState={{ disabled: desligado, busy: ocupado }}
       disabled={desligado || ocupado} onPress={() => { setToques((n) => n + 1); onPress(); }} hitSlop={hitSlop} {...detente}
-      style={({ pressed }) => [styles.pilula, { height: altura, borderRadius: altura / 2 }, metal ? styles.sombra : styles.cheio,
+      style={({ pressed }) => [styles.pilula, { height: altura, borderRadius: barra ? raioDaBarra(altura) : altura / 2 }, metal ? styles.sombra : styles.cheio,
         pressed && { transform: [{ scale: 0.97 }] }, desligado && { opacity: 0.5 }, style]}>
-      {metal ? <FundoDaPilulaDeMetal altura={altura} toques={toques} /> : null}
+      {metal ? <FundoDaPilulaDeMetal altura={altura} toques={toques} barra={barra} /> : null}
       {ocupado ? <ActivityIndicator size="small" color={cor} /> : <SimboloCentrado encostado name={icone} size={16} color={cor} style={metal && tinta.gravado} />}
       <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.rotulo, { color: cor }, metal && tinta.gravado]}>{rotulo}</Text>
     </Pressable>

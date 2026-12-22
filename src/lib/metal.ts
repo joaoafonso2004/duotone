@@ -215,12 +215,14 @@ export function pintarMetal(metal: Metal, largura: number, altura: number, escal
 export const PASSOS = 9;
 /**
  * Os tamanhos em que o iPhone tem o disco, em pontos: os plays vão dos 32 (o mini) aos
- * 62 (o leitor). Cada um usa o desenho logo acima do seu, para quase não se escalar.
+ * 72 (o leitor). Cada um usa o desenho logo acima do seu, para quase não se escalar.
  */
-export const LADOS_DO_DISCO = [34, 48, 62] as const;
+export const LADOS_DO_DISCO = [34, 48, 72] as const;
 export type LadoDoDisco = typeof LADOS_DO_DISCO[number];
 export function ladoDoDesenho(lado: number): LadoDoDisco {
-  return LADOS_DO_DISCO.find((l) => lado <= l) ?? 62;
+  return LADOS_DO_DISCO.find((l) => lado <= l) ?? 72;
 }
 /** A pílula do iPhone, em pontos: as pontas ficam como estão e só o meio estica à largura do botão. */
 export const PILULA_DO_IPHONE = { largura: 112, altura: 48, ponta: 26 } as const;
+/** O raio da `barra`: a mesma peça com os cantos de um botão largo (o Play das Liked Songs, o do Discover). */
+export const RAIO_DA_BARRA = 12;

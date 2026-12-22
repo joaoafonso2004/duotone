@@ -234,20 +234,6 @@ export function injectDesktopDocumentStyles() {
        da imagem subiu de 8 para 16 px para o que se ve atraves do painel
        ficar onde estava. E a mesma decisao que o iPhone ja tinha tomado --
        ver "Aquecimento e bateria" no CLAUDE.md. */
-    /* O cintilar do modo inteligente.
-       Em CSS e nao com o Animated do React Native: sob react-native-web o
-       Animated nao mexeu nos pontos -- medido no browser, a opacidade ficava
-       presa no valor inicial e forcar o valor a mao FICAVA, ou seja nao havia
-       nada a animar por cima. No telemovel o Animated corre bem e e o que la
-       fica; aqui manda o CSS. */
-    /* As particulas do modo inteligente atravessam da direita para a
-       esquerda. A camada tem o dobro da largura e leva o campo duas vezes,
-       por isso deslizar -50% cai num sitio onde a imagem e igual e o ciclo
-       nao se ve. */
-    @keyframes duotone-atravessar {
-      from { transform: translateX(0); }
-      to   { transform: translateX(-50%); }
-    }
     @keyframes duotone-respirar {
       0%, 100% { opacity: .35; }
       50%      { opacity: 1; }
@@ -256,7 +242,7 @@ export function injectDesktopDocumentStyles() {
       /* Quem pediu menos movimento nao leva pontos a piscar. O seletor apanha
          qualquer elemento com este keyframe, porque o react-native-web nao
          deixa passar classes nossas. */
-      *[style*="duotone-atravessar"], *[style*="duotone-respirar"] { animation: none !important; opacity: .5 !important; }
+      *[style*="duotone-respirar"] { animation: none !important; opacity: .5 !important; }
     }
     /* A bolinha das mensagens por ler (BolinhaDeAviso). Cresce e acende devagar,
        em vez de piscar: chama o olho sem ser um alarme. Com menos movimento a
@@ -1671,7 +1657,7 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
             velocidade no lugar do shuffle, −15 s e +15 s (eram +30 até 20/12) no lugar de anterior e seguinte. */}
         {eEpisodio ? <IconButton name="speedometer-outline" label={`Playback speed ${rotuloDaVelocidade(p.playbackRate)}`} onPress={proximaVelocidadeDoEpisodio}
           desenho={(cor) => <Text style={{ color: cor, fontFamily: FONT.body, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] } as any}>{rotuloDaVelocidade(p.playbackRate)}</Text>} />
-        : <IconButton name="shuffle" label={rotuloDoModo(modoDeShuffle(p.shuffle, p.shuffleInteligente))} active={p.shuffle} estrela={p.shuffleInteligente} onPress={p.toggleShuffle}
+        : <IconButton name="shuffle" label={rotuloDoModo(modoDeShuffle(p.shuffle, p.shuffleInteligente))} active={p.shuffle} onPress={p.toggleShuffle}
           desenho={(cor) => <IconeShuffle estado={estadoDoShuffle(p.shuffle, p.shuffleInteligente)} cor={cor} />} />}
         {eEpisodio ? <IconButton name="play-back" label={`Back ${SALTO_ATRAS_S} seconds`} onPress={() => saltarNoEpisodio(-SALTO_ATRAS_S)}
           desenho={(cor) => <IconeDoSalto segundos={SALTO_ATRAS_S} atras cor={cor} />} />

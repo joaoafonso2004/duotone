@@ -332,7 +332,7 @@ caso('o Play song de metal: o que já tocou fica polido, com um fio de luz à fr
   assert.doesNotMatch(fio, /shadow/, 'sem sombra a andar');
   // Sem recortes (9/12): a aura do fio de ponta a ponta e o que já tocou, cortados pela curva
   // de dentro do bisel (22/12: o metal e as arestas são do FundoDaPilulaDeMetal).
-  assert.match(ler('src/components/DiscoDeMetal.tsx'), /styles\.dentro, \{ borderRadius: altura \/ 2 - LARGURA_DO_BISEL \}\]\}>\{children\}</);
+  assert.match(ler('src/components/DiscoDeMetal.tsx'), /styles\.dentro, \{ borderRadius: raio - LARGURA_DO_BISEL \}\]\}>\{children\}</);
   assert.match(ecra, /fio: \{ position: 'absolute', left: 0, top: 0, bottom: 0, width: LARGURA_DO_FIO \}/);
   assert.doesNotMatch(ecra, /borderTopColor: 'rgba\(255,255,255,0\.35\)'/, 'sem uma cor por lado');
   assert.match(ecra, /color=\{metal \? tintaDoMetal\.cor : NO_BRANCO\}/, 'o ícone com a tinta do metal');

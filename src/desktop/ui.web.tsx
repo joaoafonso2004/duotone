@@ -9,7 +9,6 @@ import { colors } from '../theme';
 import type { Track } from '../types';
 import { artistasDaFaixa, artistasDoNome, canalParaMostrar, displayArtist, listaDeUploads, tituloDaFaixa, type CanalDoVideo } from '../lib/artistName';
 import { LIMIAR_ARRASTO_PX } from '../lib/reorder';
-import { BrilhoInteligente, EstrelaInteligente } from '../components/BrilhoInteligente';
 import { usePlayer } from '../state/player';
 import { useDescarregadaDeProposito } from '../lib/descarregarFaixa';
 import { useSaved } from '../state/saved';
@@ -97,7 +96,7 @@ export const faixaDoRato = (t: Track): Record<string, string> => (t.source === '
 export const comDica = (rotulo: string, atalho: string | undefined, ...nomes: string[]) =>
   ({ dataSet: { dt: nomes.join(' '), dica: rotulo, ...(atalho ? { atalho } : {}) } } as any);
 
-export function IconButton({ name, label, onPress, onPressIn, onPressOut, desenho, active = false, danger = false, estrela = false, marca, atalho, foraDoTab = false }: {
+export function IconButton({ name, label, onPress, onPressIn, onPressOut, desenho, active = false, danger = false, marca, atalho, foraDoTab = false }: {
   name: keyof typeof Ionicons.glyphMap; label: string; onPress?: () => void; active?: boolean; danger?: boolean;
   /** O atalho do teclado que faz o mesmo, para a legenda ("Space", "Ctrl+→"). */
   atalho?: string;
@@ -105,9 +104,6 @@ export function IconButton({ name, label, onPress, onPressIn, onPressOut, desenh
   onPressIn?: () => void; onPressOut?: () => void;
   /** Um desenho em vez do ícone (o coração animado), com a cor do estado. */
   desenho?: (cor: string) => ReactNode;
-  /** Estrelinha ao canto. Só o shuffle a usa, para se distinguir o modo
-   * inteligente do normal — sem ela os dois estados ligados eram iguais. */
-  estrela?: boolean;
   /**
    * Um caracter no canto, para distinguir dois modos do MESMO botao.
    *
@@ -136,9 +132,6 @@ export function IconButton({ name, label, onPress, onPressIn, onPressOut, desenh
       return <>
         {desenho ? desenho(cor) : <StateIcon name={name} size={19} color={cor} />}
         {marca ? <View style={ui.marcaDeModo}><Text style={ui.marcaDeModoTexto}>{marca}</Text></View> : null}
-        {estrela ? <View style={{ position: 'absolute', top: 5, right: 5 }}>
-          <EstrelaInteligente tamanho={6} />
-        </View> : null}
       </>;
     }}
   </P>;
@@ -182,7 +175,7 @@ export function BotaoVoltar({ onPress }: { onPress: () => void }) {
   </Pressable>;
 }
 
-export function Button({ children, onPress, icon, iconNode, secondary = false, danger = false, disabled = false, ocupado = false, brilho = false, marcado }: {
+export function Button({ children, onPress, icon, iconNode, secondary = false, danger = false, disabled = false, ocupado = false, fio, marcado }: {
   children: ReactNode; onPress?: () => void; icon?: keyof typeof Ionicons.glyphMap;
   /** Ícone à medida, para marcas que o Ionicons não tem — como o Spotify. */
   iconNode?: ReactNode;
@@ -193,20 +186,20 @@ export function Button({ children, onPress, icon, iconNode, secondary = false, d
    * "agora não" -- a 42 % um "Saving…" parecia um clique recusado (20/10, B3).
    */
   ocupado?: boolean;
-  /** O gradiente com pontos a cintilar por trás do texto. Só o shuffle
-   * inteligente o usa: é o que o distingue do shuffle normal ao lado. */
-  brilho?: boolean;
+  /** O fio na trama do tecido (22/12): é o Smart shuffle, e só ele. Presente, o botão pode
+   * tê-lo; a `true`, entra da esquerda para a direita (`seda-fio`, sedaDosBotoes.web.ts). */
+  fio?: boolean;
   /** Um interruptor: ligado, a luz acende-se por trás do tecido (ou o cetim vira para o
    * lado claro, à escolha em Appearance), sem contorno nenhum (22/12). */
   marcado?: boolean;
 }) {
   const noDialogo = useContext(NoDialogo);
-  return <P {...marcar('premir', 'seda', danger ? 'seda-perigo' : !secondary ? 'seda-primeira' : '', marcado ? 'seda-ligada' : '')} accessibilityRole="button"
+  return <P {...marcar('premir', 'seda', danger ? 'seda-perigo' : !secondary ? 'seda-primeira' : '', marcado ? 'seda-ligada' : '', fio === undefined ? '' : 'seda-fio', fio ? 'seda-fiada' : '')} accessibilityRole="button"
     accessibilityState={{ disabled: disabled || ocupado, busy: ocupado, ...(marcado === undefined ? {} : { selected: marcado }) }}
     disabled={disabled || ocupado} onPress={onPress} style={({ pressed }: any) => [
     ui.button, noDialogo && ui.buttonNoDialogo,
     pressed && ui.pressed, disabled && !ocupado && ui.disabled, ocupado && ui.ocupado,
-  ]}>{marcado === undefined ? null : LUZ_POR_TRAS}{brilho ? <BrilhoInteligente /> : null}{ocupado ? <ActivityIndicator size={16} color={COR.texto} /> : iconNode ?? (icon && <Ionicons name={icon} size={17} color={COR.texto} />)}<Text style={ui.buttonText}>{children}</Text></P>;
+  ]}>{marcado === undefined ? null : LUZ_POR_TRAS}{ocupado ? <ActivityIndicator size={16} color={COR.texto} /> : iconNode ?? (icon && <Ionicons name={icon} size={17} color={COR.texto} />)}<Text style={ui.buttonText}>{children}</Text></P>;
 }
 
 /** A lâmpada por trás do tecido de um botão ligado (`cssDaSeda`, `sedaDosBotoes.web.ts`). */

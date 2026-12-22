@@ -257,7 +257,10 @@ assert.match(leitor, /const corDosControlos = ap\.controlos === 'branco' \? colo
 assert.match(leitor, /\[styles\.playAnel, \{ borderColor: corDosControlos \}\]/, 'o anel do play');
 // O coração da prévia do toque é o da música tocada (1/12, `coracaoAceso`).
 assert.match(leitor, /color=\{coracaoAceso \? corDosControlos : colors\.text\}/, 'o coração');
-assert.match(leitor, /color=\{shuffle \? corDosControlos : colors\.textTertiary\}/, 'o shuffle');
+assert.match(leitor, /cor=\{shuffle \? corDosControlos : colors\.textTertiary\}/, 'o shuffle');
+assert.equal(PADRAO.titulo, 'esquerda', 'o título à esquerda de origem (22/12)');
+assert.equal(lerAparencia({ titulo: 'centro' }).titulo, 'esquerda', 'o centro de antes, que era o de origem, passa uma vez');
+assert.equal(lerAparencia({ titulo: 'centro', tituloNoSitio: true }).titulo, 'centro', 'escolhido depois, fica');
 assert.match(leitor, /color=\{repeatMode === 'off' \? colors\.textTertiary : corDosControlos\}/, 'o repeat');
 assert.doesNotMatch(leitor, /paraAsLetras|styles\.ponto\b/, 'os dois pontos por baixo da capa saíram (8/12, pedido do João)');
 // E no refrão da barra em onda (7/12, item 11: "o refrão na cor do tema").

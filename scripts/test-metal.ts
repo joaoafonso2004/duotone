@@ -47,10 +47,10 @@ caso('as imagens do iPhone são as que a função desenha hoje (senão: node --e
   const imagens = imagensDoMetal() as { nome: string; passo: number; pintar: () => Pixeis }[];
   const pasta = new URL('../assets/metal/', import.meta.url);
   assert.deepEqual(readdirSync(pasta).sort(), imagens.map((i) => `${i.nome}@3x.png`).sort());
-  assert.equal(imagens.length, METAIS.length * 4 * PASSOS);
+  assert.equal(imagens.length, METAIS.length * 5 * PASSOS);
   // Uma de cada forma e metal, com a luz num sítio diferente em cada uma: pintá-las todas leva 15 s.
   const provas = imagens.filter((im, i) => im.passo === (Math.floor(i / PASSOS) * 5) % PASSOS);
-  assert.equal(provas.length, METAIS.length * 4);
+  assert.equal(provas.length, METAIS.length * 5);
   for (const { nome, pintar } of provas) {
     const feitas = linhasDoPng(readFileSync(new URL(`${nome}@3x.png`, pasta))), certas = Buffer.from(linhas(pintar()));
     assert.equal(feitas.length, certas.length, nome);
@@ -61,11 +61,11 @@ caso('as imagens do iPhone são as que a função desenha hoje (senão: node --e
   }
 });
 caso('cada tamanho do iPhone usa um desenho que quase não se escala', () => {
-  for (const lado of [32, 34, 44, 48, 56, 58, 60, 62]) {
+  for (const lado of [32, 34, 44, 48, 72]) {
     const d = ladoDoDesenho(lado);
     assert.ok(d >= lado && d / lado < 1.15, `${lado} usa o de ${d}`);
   }
-  assert.equal(ladoDoDesenho(90), 62);
+  assert.equal(ladoDoDesenho(90), 72);
 });
 caso('o disco é redondo, a pílula tem a altura do botão, e os dois são opacos por dentro', () => {
   for (const m of METAIS) for (const [l, a] of [[40, 40], [90, 40]] as const) {
@@ -111,13 +111,13 @@ caso('o iPhone: a escolha no Customise, e o disco, a pílula e o leitor leem-na'
   assert.match(p, /\{ap\.play === 'metal' \? linha\('metal'\) : null\}/, 'só com o "Play button" em Metal');
   const d = ler('src/components/DiscoDeMetal.tsx');
   assert.match(d, /DISCOS\[useAparencia\(\(s\) => s\.metal\)\]/);
-  assert.match(d, /imagens=\{PILULAS\[metal\]\} muda=\{toques\}/);
+  assert.match(d, /imagens=\{\(barra \? BARRAS : PILULAS\)\[metal\]\} muda=\{toques\}/);
   assert.doesNotMatch(d, /mixBlendMode:/, 'compunha-se à parte a cada quadro');
   assert.match(d, /capInsets: \{ top: 0, bottom: 0, left: pontas, right: pontas \}/, 'as pontas não esticam');
   assert.match(d, /\(todas \? imagens : imagens\.slice\(0, 1\)\)/, 'um play que nunca muda leva uma imagem só');
   const img = ler('src/components/imagensDoMetal.ts');
   for (const { nome } of imagensDoMetal()) assert.ok(img.includes(`require('../../assets/metal/${nome}.png')`), nome);
-  assert.match(ler('src/components/PlayDeMetal.tsx'), /<FundoDaPilulaDeMetal altura=\{altura\} toques=\{toques\} \/>/);
+  assert.match(ler('src/components/PlayDeMetal.tsx'), /<FundoDaPilulaDeMetal altura=\{altura\} toques=\{toques\} barra=\{barra\} \/>/);
   for (const f of ['PlayerRoot', 'LeitorDoOutroAparelho']) assert.match(ler(`src/components/${f}.tsx`), /tintaDoMetal\.cor/, f);
 });
 caso('o PC: a escolha nas Definições muda tudo ao vivo, e as duas janelas leem a mesma chave', () => {

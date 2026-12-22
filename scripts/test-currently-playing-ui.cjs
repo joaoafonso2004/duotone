@@ -69,7 +69,7 @@ const mocks = {
   // "Not interested" (7/10): só nas sugestões; aqui nenhuma linha o é.
   '../state/naoInteressa':{eSugestao:()=>false,naoInteressa:async()=>{},AVISO_DO_NAO_INTERESSA:''},
   '../theme':{colors:{},spacing:{},type:{},radii:{}}, './BottomSheet':{BottomSheet:'BottomSheet',BottomSheetFlatList:'FlatList'},
-  './BrilhoInteligente':{EstrelaInteligente:'Star'}, '../lib/shuffle':{trackKey:t=>t.sourceId},
+  './SimboloDoShuffle':{SimboloDoShuffle:'Shuffle'}, '../lib/shuffle':{trackKey:t=>t.sourceId},
   '../lib/haptics':{hapticSelection(){},hapticNotification(){}}, '../lib/artistName':{tituloDaFaixa:t=>t.title,displayArtist:t=>t.artist},
   '../hooks/useOfflineMode':{useOfflineMode:()=>offline},
   // O menu da fila é o `MenuFlutuante` compacto das listas (25/10).

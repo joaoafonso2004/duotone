@@ -201,7 +201,7 @@ verificar('a barra e o separador crescem, sem exagero', () => {
 
 verificar('o botão da barra vive encolhido e cresce até ao tamanho desenhado', () => {
   assert.ok(
-    BOTAO_DA_BARRA.repouso > 0 && BOTAO_DA_BARRA.repouso < 1,
+    BOTAO_DA_BARRA.repouso >= 0 && BOTAO_DA_BARRA.repouso < 1,
     'o repouso tem de ser uma FRACÇÃO do desenhado -- é isso que evita mexer em width/height'
   );
   assert.ok(

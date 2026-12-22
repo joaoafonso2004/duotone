@@ -111,10 +111,10 @@ export const BARRA_A_ARRASTAR = 1.6;
  *
  * Ao contrário: crescer de 10 para 16 mudando `width`/`height` obrigava a
  * mexer também na margem para o centro não fugir, e nada disso corre no driver
- * nativo. Desenhado a 16 e escalado para 0.625 em repouso, o centro é o mesmo
- * nos dois estados e o que anima é só a escala.
+ * nativo. Desenhado a 16 e escalado, o centro é o mesmo nos dois estados e o que
+ * anima é só a escala. Em repouso não se vê (22/12): só aparece ao tocar na barra.
  */
-export const BOTAO_DA_BARRA = { grande: 16, repouso: 10 / 16 } as const;
+export const BOTAO_DA_BARRA = { grande: 16, repouso: 0 } as const;
 
 /** O separador activo levanta-se um bocadinho acima dos outros. */
 export const SEPARADOR_ACTIVO = 1.12;

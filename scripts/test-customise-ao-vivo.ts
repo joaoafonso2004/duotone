@@ -24,15 +24,15 @@ caso('de origem: o vidro ligado (1/12) e sem o fundo da música', () => {
 });
 
 caso('o vidro de origem para quem já tinha a app: liga-o uma vez, e não mexe em quem já o usa (1/12)', () => {
-  assert.deepEqual(VIDRO_DE_ORIGEM, { vidro: true, opacidadeDoVidro: 15, desfocadoDoVidro: 5 }, '15 % de opacidade, 5 % de desfocado');
+  assert.deepEqual(VIDRO_DE_ORIGEM, { vidro: true, opacidadeDoVidro: 15, desfocadoDoVidro: 40, desfocadoQueSeLe: true }, '15 % de opacidade, 40 % de desfocado (22/12)');
   assert.equal(PADRAO.opacidadeDoVidro, 15);
-  assert.equal(PADRAO.desfocadoDoVidro, 5);
-  // Com o vidro desligado (o de origem de antes): passa a ligado, a 15 e 5.
+  assert.equal(PADRAO.desfocadoDoVidro, 40);
+  // Com o vidro desligado (o de origem de antes): passa a ligado, a 15 e 40.
   const desligado = { vidro: false, opacidadeDoVidro: 0, desfocadoDoVidro: 0, play: 'anel' };
   const ligado = comVidroDeOrigem(desligado, lerAparencia(desligado));
   assert.equal(ligado.vidro, true);
   assert.equal(ligado.opacidadeDoVidro, 15);
-  assert.equal(ligado.desfocadoDoVidro, 5);
+  assert.equal(ligado.desfocadoDoVidro, 40);
   assert.equal(ligado.play, 'anel', 'o resto fica como estava');
   assert.equal(ligado.vidroDeOrigem, true, 'e guarda-se que já passou');
   // Quem já usava o vidro: nada muda, nem a opacidade nem o desfocado que afinou.
@@ -41,7 +41,11 @@ caso('o vidro de origem para quem já tinha a app: liga-o uma vez, e não mexe e
   assert.equal(comVidroDeOrigem(meu, lidoMeu), lidoMeu, 'a mesma aparência: não se guarda nada');
   assert.equal(lidoMeu.opacidadeDoVidro, 40);
   assert.equal(lidoMeu.desfocadoDoVidro, 0);
-  // O vidro de 27/11, antes das barras: fica como o via (0 e 0), não a 15 e 5.
+  // Os 5 % de origem de antes passam aos 40 % uma vez; escolhidos depois, ficam.
+  assert.equal(lerAparencia({ vidro: true, desfocadoDoVidro: 5 }).desfocadoDoVidro, 40);
+  assert.equal(lerAparencia({ vidro: true, desfocadoDoVidro: 5, desfocadoQueSeLe: true }).desfocadoDoVidro, 5);
+  assert.equal(lerAparencia({ vidro: true, desfocadoDoVidro: 12 }).desfocadoDoVidro, 12);
+  // O vidro de 27/11, antes das barras: fica como o via (0 e 0), não a 15 e 40.
   const antigo = lerAparencia({ vidro: true });
   assert.equal(antigo.opacidadeDoVidro, 0);
   assert.equal(antigo.desfocadoDoVidro, 0);
@@ -58,12 +62,12 @@ caso('o vidro de origem para quem já tinha a app: liga-o uma vez, e não mexe e
 });
 
 caso('o Glass blur: uma barra de 0 a 100, a 5 de origem (28/11, "faz uma draggable bar"; 5 desde 1/12)', () => {
-  assert.equal(PADRAO.desfocadoDoVidro, 5, 'de origem, quase limpo');
-  assert.equal(lerAparencia({}).desfocadoDoVidro, 5, 'sem o vidro guardado, o de origem');
+  assert.equal(PADRAO.desfocadoDoVidro, 40, 'de origem, o que se lê por cima da lista');
+  assert.equal(lerAparencia({}).desfocadoDoVidro, 40, 'sem o vidro guardado, o de origem');
   assert.equal(lerAparencia({ vidro: false }).desfocadoDoVidro, 0, 'guardada com o vidro e sem a barra: o 0 de então');
   assert.equal(lerAparencia({ desfocadoDoVidro: 62.6 }).desfocadoDoVidro, 63);
   assert.equal(lerAparencia({ desfocadoDoVidro: 500 }).desfocadoDoVidro, 100);
-  assert.equal(lerAparencia({ desfocadoDoVidro: 'sim' }).desfocadoDoVidro, 5, 'um valor estragado fica o de origem');
+  assert.equal(lerAparencia({ desfocadoDoVidro: 'sim' }).desfocadoDoVidro, 40, 'um valor estragado fica o de origem');
   const p = ler('src/screens/PersonalizarScreen.tsx');
   assert.match(p, /\{temLiquidGlass && ap\.vidro \? \(\n\s+<LinhaAlta icone="aperture-outline" rotulo="Glass blur">\n\s+<Deslizador valor=\{ap\.desfocadoDoVidro\}/,
     'só com o Liquid Glass ligado, a seguir à opacidade');

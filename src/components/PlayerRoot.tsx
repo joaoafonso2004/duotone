@@ -17,6 +17,7 @@ import { partilharRelatorioDoArranque } from '../lib/partilharRelatorioDoArranqu
 import { ModoCarro } from './ModoCarro';
 import { loadCapaIOS, useCapaIOS } from '../state/capaIOS';
 import {StateIcon} from './StateIcon';
+import { BolaDeVidro } from './BotoesDeVidro';
 import { Toque } from './Toque';
 import { TextoQueCabe } from './TextoQueCabe';
 import { IndicadorDeVisibilidade } from './IndicadorDeVisibilidade';
@@ -107,7 +108,7 @@ import { alternarDownload, downloadNoMenuDe, podeDescarregar, tocaSemRede } from
 import { MenuFlutuante, type Ancora } from './MenuFlutuante';
 import { EqualizerIcon } from './EqualizerIcon';
 import { modoDeShuffle, rotuloDoModo } from '../lib/smartShuffle';
-import { EstrelaInteligente } from './BrilhoInteligente';
+import { SimboloDoShuffle } from './SimboloDoShuffle';
 import { EqualizadorSheet } from './EqualizadorSheet';
 import { ShareFriendSheet } from './ShareFriendSheet';
 import { irParaNoIphone, navigationRef } from '../navigation/RootNavigator';
@@ -147,6 +148,8 @@ import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { centroDoSimbolo } from '../lib/centroDoSimbolo';
 
 const HEADER_H = 44;
+/** O cinzento claro do que se lê por cima da capa desfocada (o `textSecondary` perdia-se numa capa clara). */
+const COR_SOBRE_A_CAPA = '#D3D5DC';
 /** O X fecha a música só depois de o leitor descer (a mola de fechar, 0,42 s). */
 const FECHAR_DEPOIS_DE_DESCER_MS = 380;
 const APP_NAME = 'Duotone';
@@ -172,7 +175,7 @@ const VINHETA_DA_CAPA_3D = require('../../assets/capa3d-vinheta.png');
  * corpo -- se as folgas lá em baixo crescerem e este número não, em texto
  * grande volta a faltar espaço.
  */
-const RESERVA_DOS_CONTROLOS = 360;
+const RESERVA_DOS_CONTROLOS = 368;
 /**
  * A mesma conta com a capa "Full" (10/10). Os 360 têm folga: o corpo reparte o
  * que sobra por três espaçadores (~45 pt cada, medido a 13/9). A capa inteira
@@ -1907,6 +1910,17 @@ export function PlayerRoot() {
     { label: 'Car mode', icon: 'car-sport-outline', inicioDeGrupo: true, onPress: () => {
       fecharEEntao(() => setModoCarro(true));
     } },
+    /* Fechar de vez (22/12): era um X ao lado da seta de minimizar, e dois botões de
+       sair lado a lado confundiam-se. Primeiro o leitor desce para o mini (o fecho de
+       sempre), e só depois a música sai, com o mini a desvanecer com ela: fechar logo
+       tirava a página de um fotograma para o outro (2/10). Quem voltar a abrir a meio
+       fica com a música. */
+    { label: 'Close player', icon: 'close', onPress: () => {
+      fecharEEntao(() => {
+        setExpanded(false);
+        setTimeout(() => { if (!usePlayer.getState().expanded) void close(); }, FECHAR_DEPOIS_DE_DESCER_MS);
+      });
+    } },
   ];
 
   // A personalização do título e do fundo (10/10, lib/aparencia.ts).
@@ -1914,7 +1928,7 @@ export function PlayerRoot() {
   // Num episódio (14/12, o João: "os dois"), Share no lugar do coração e Notes no
   // do Lyrics: um episódio não entra nas Liked Songs nem tem letra.
   const noEpisodio = faixaVista?.source === 'podcast';
-  const coracaoDoTitulo = noEpisodio ? (
+  const enviarDoTitulo = (
     <Toque
       escala={ESCALA.icone}
       onPress={previaSemAStore ? undefined : () => { hapticSelection(); setPartilhaAberta(true); }}
@@ -1922,9 +1936,10 @@ export function PlayerRoot() {
       accessibilityRole="button"
       accessibilityLabel="Send to friends"
     >
-      <Ionicons name="paper-plane-outline" size={22} color={colors.text} />
+      <Ionicons name="paper-plane-outline" size={25} color={colors.text} />
     </Toque>
-  ) : (
+  );
+  const coracaoDoTitulo = noEpisodio ? null : (
     <Toque
       escala={ESCALA.icone}
       onPress={previaSemAStore ? undefined : saveCurrentToLibrary}
@@ -1936,7 +1951,7 @@ export function PlayerRoot() {
       <StateIcon
         pulsar={coracaoAceso}
         name={coracaoAceso ? 'heart' : 'heart-outline'}
-        size={22}
+        size={26}
         color={coracaoAceso ? corDosControlos : colors.text}
       />
       )}</NaCorDosControlos>
@@ -1959,7 +1974,7 @@ export function PlayerRoot() {
           }}
           style={styles.utilityIconBtn}
         >
-          <Ionicons name="list-outline" size={23} color={colors.text} />
+          <Ionicons name="list-outline" size={24} color={colors.text} />
           <Text style={styles.utilityIconLabel} numberOfLines={1}>Queue</Text>
         </Toque>
       );
@@ -2167,17 +2182,19 @@ export function PlayerRoot() {
         <Animated.View
           style={[styles.fullHeader, { marginTop: insets.top + 6 }, { opacity: ESCADA[0].opacidade, transform: [{ translateY: ESCADA[0].subir }] }]}
         >
-          <Toque escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel="Minimize player" onPress={() => setExpanded(false)} style={styles.headerBtn}>
-            <Ionicons name="chevron-down" size={24} color={colors.text} />
-          </Toque>
+          {/* A sombra por trás do topo (22/12): numa capa clara o "Playing from" era
+              cinzento sobre cinzento. */}
+          <LinearGradient pointerEvents="none" colors={['rgba(6,6,8,0.62)', 'rgba(6,6,8,0.34)', 'rgba(6,6,8,0)']} locations={[0, 0.55, 1]}
+            style={[styles.sombraDoTopo, { top: -insets.top - 6, height: insets.top + HEADER_H + 52 }]} />
+          <BolaDeVidro icone="chevron-down" label="Minimize player" seleciona={false} onPress={() => setExpanded(false)} />
           {/* Marca empilhada: símbolo em cima, nome por baixo, ambos ao
               centro. O ficheiro é quadrado com a marca ao centro (ocupa 84%
               da largura), por isso a caixa também é quadrada -- numa caixa
               larga o `contain` encolhia-a até não se ver. */}
           <View style={styles.headerCenter}>
             {seguindoAlguem ? <BarraDeSeguir compacta /> : ap.topo === 'origem' && origemNoTopo ? (
-              // "Playing from" (o G1, 10/10): o TEXTO ao centro, com o símbolo
-              // encostado à esquerda dele e o mesmo espaço vazio do outro lado.
+              // "Playing from" (o G1, 10/10), só em texto e maior (22/12): o símbolo
+              // que lhe andava ao lado perdia-se numa capa clara.
               <Toque
                 escala={ESCALA.cartao}
                 disabled={!destinoDoTopo && !temSessao}
@@ -2189,11 +2206,7 @@ export function PlayerRoot() {
                 accessibilityLabel={`${olhoDaOrigem(origemNoTopo.antes)} ${origemNoTopo.nome}`}
                 style={styles.origemDoTopo}
               >
-                <View style={styles.olhoDoTopo}>
-                  <Image source={require('../../assets/auth-logo.png')} style={styles.simboloDoOlho} contentFit="contain" />
-                  <Text numberOfLines={1} style={styles.textoDoOlho}>{olhoDaOrigem(origemNoTopo.antes)}</Text>
-                  <View style={styles.contrapesoDoOlho} />
-                </View>
+                <Text numberOfLines={1} style={styles.textoDoOlho}>{olhoDaOrigem(origemNoTopo.antes)}</Text>
                 <Text numberOfLines={1} style={styles.nomeDaOrigem}>{origemNoTopo.nome}</Text>
               </Toque>
             ) : (
@@ -2210,28 +2223,10 @@ export function PlayerRoot() {
               </>
             )}
           </View>
-          {/* Fechar volta ao canto, e as opções ficam em baixo.
-              São gestos diferentes: fechar é sair do ecrã e vive na moldura,
-              ao lado do minimizar; as opções agem sobre a FAIXA e vivem ao pé
-              dela. Estavam trocados -- o fechar escondido num menu e o menu
-              no canto mais longe do polegar. */}
-          <Toque
-            escala={ESCALA.icone}
-            accessibilityRole="button"
-            accessibilityLabel="Close player"
-            // Primeiro o leitor desce para o mini-player (o fecho de sempre), e
-            // só depois a música sai, com o mini a desvanecer com ela. Fechar
-            // logo tirava a página de um fotograma para o outro (2/10). Quem
-            // voltar a abrir a meio fica com a música.
-            onPress={() => {
-              hapticSelection();
-              setExpanded(false);
-              setTimeout(() => { if (!usePlayer.getState().expanded) void close(); }, FECHAR_DEPOIS_DE_DESCER_MS);
-            }}
-            style={styles.headerBtn}
-          >
-            <Ionicons name="close" size={24} color={colors.text} />
-          </Toque>
+          {/* As opções no canto (22/12), e o fechar de vez dentro delas. */}
+          <View ref={ancoraDasOpcoes} collapsable={false}>
+            <BolaDeVidro icone="ellipsis-horizontal" label="Track options" seleciona={false} onPress={abrirOpcoes} />
+          </View>
         </Animated.View>
 
 
@@ -2298,13 +2293,11 @@ export function PlayerRoot() {
               espaços que se VEEM serem iguais. Medido na preview: 45/44/45 pt. */}
           <View style={[styles.folga, styles.folgaDeCima]} />
 
-          {/* O título ao centro, entre o coração e as reticências, os dois sem
-              círculo e com o mesmo alvo -- é essa simetria que o deixa mesmo ao
-              centro do ecrã. Uma linha só: o que não cabe desvanece, e tocar
+          {/* O título à esquerda e grande, com o avião e o coração à direita (22/12); ao
+              centro (Customise › Title), entre os dois, sem círculo e com o mesmo alvo --
+              é essa simetria que o deixa mesmo ao centro do ecrã. Uma linha só: o que não cabe desvanece, e tocar
               dá-lhe uma volta (TextoQueCabe). O toque longo continua a copiar. */}
           <Animated.View style={[styles.titleRow, { opacity: ESCADA[2].opacidade, transform: [{ translateY: ESCADA[2].subir }] }]}>
-            {/* Ao centro (o de sempre), o coração à esquerda; à esquerda (10/10,
-                personalização), o título primeiro e o coração ao pé das reticências. */}
             {tituloAoCentro ? coracaoDoTitulo : null}
             <View
               style={[styles.textosDoTitulo, !tituloAoCentro && styles.textosAEsquerda]}
@@ -2318,7 +2311,7 @@ export function PlayerRoot() {
               <TextoQueCabe
                 rola
                 texto={tituloNoLeitor(faixaVista)}
-                style={[styles.trackTitle, fonteDosTitulos(ap.titulos)]}
+                style={[styles.trackTitle, tituloAoCentro && styles.trackTitleAoCentro, fonteDosTitulos(ap.titulos)]}
                 larguraDisponivel={larguraDoTitulo}
                 aEsquerda={!tituloAoCentro}
                 onLongPress={handleTitleLongPress}
@@ -2362,21 +2355,9 @@ export function PlayerRoot() {
               </Toque>
               )}
             </View>
-            {/* As reticências vivem aqui e não no cabeçalho: no canto de cima
-                estavam no ponto mais longe do polegar, e longe daquilo sobre que
-                agem. */}
+            {/* À esquerda, o avião e o coração; ao centro o coração está do outro lado. */}
+            {enviarDoTitulo}
             {tituloAoCentro ? null : coracaoDoTitulo}
-            <View ref={ancoraDasOpcoes} collapsable={false}>
-              <Toque
-                escala={ESCALA.icone}
-                onPress={abrirOpcoes}
-                style={styles.ladoDoTitulo}
-                accessibilityRole="button"
-                accessibilityLabel="Track options"
-              >
-                <Ionicons name="ellipsis-horizontal" size={22} color={colors.text} />
-              </Toque>
-            </View>
           </Animated.View>
 
           <View style={[styles.folga, styles.folgaAntesDaBarra]} />
@@ -2397,10 +2378,9 @@ export function PlayerRoot() {
                 <Text style={styles.velocidadeDoEpisodio}>{rotuloDaVelocidade(velocidadeAgora)}</Text>
               </Toque>
               ) : (
-              /* Três estados: apagado, ligado, e inteligente — este último
-                  com uma estrelinha ao canto, que é como o Spotify o mostra e
-                  como o João o conhece. Sem a estrela, ligar o inteligente não
-                  se distinguia do normal e ninguém saberia em que modo está. */
+              /* Três estados: apagado, ligado, e inteligente. Neste, a seta que entra ganha a
+                  outra cor da capa (22/12, era um ponto ao canto): sem nada, ligar o inteligente
+                  não se distinguia do normal e ninguém saberia em que modo está. */
               <Toque
                 escala={ESCALA.icone}
                 style={styles.transportButton}
@@ -2408,33 +2388,12 @@ export function PlayerRoot() {
                 accessibilityRole="button"
                 accessibilityLabel={rotuloDoModo(modoDeShuffle(shuffle, shuffleInteligente))}
               >
-                {/* Salta ao LIGAR e nao ao desligar. Ligar o shuffle e uma
-                    escolha; desliga-lo e voltar ao normal, e o normal nao se
-                    anuncia. A mesma assimetria do coracao. */}
+                {/* Ligado leva a cor dos controlos, desligado fica cinzento: ao lado de um
+                    anterior e um seguinte brancos, um shuffle branco não dizia em que estado
+                    estava. */}
                 <NaCorDosControlos>{(corDosControlos) => (
-                <StateIcon
-                  pulsar={shuffle}
-                  name="shuffle"
-                  size={22}
-                  /**
-                   * Ligado leva a cor do tema, desligado fica cinzento.
-                   *
-                   * Esteve branco, com o argumento de que "um interruptor
-                   * desligado nao esta desactivado, esta disponivel". O
-                   * argumento e bom e a pratica desmentiu-o: ao lado de um
-                   * anterior e um seguinte que TAMBEM sao brancos, o branco
-                   * nao distingue nada, e ligar o shuffle nao se via. Um
-                   * interruptor tem de dizer em que estado esta antes de dizer
-                   * que se pode carregar nele.
-                   */
-                  color={shuffle ? corDosControlos : colors.textTertiary}
-                />
+                  <SimboloDoShuffle tamanho={22} cor={shuffle ? corDosControlos : colors.textTertiary} inteligente={shuffleInteligente} />
                 )}</NaCorDosControlos>
-                {shuffleInteligente && (
-                  <View style={{ position: 'absolute', top: 5, right: 4 }}>
-                    <NaCorDosControlos>{(corDosControlos) => <EstrelaInteligente tamanho={7} cor={corDosControlos} animar={expanded} />}</NaCorDosControlos>
-                  </View>
-                )}
               </Toque>
               )}
 
@@ -3125,6 +3084,7 @@ const styles = StyleSheet.create({
    * entre o play e o Queue/EQ. Crescem por igual; o mínimo é o que impede um
    * ecrã pequeno (ou o texto aumentado) de os colar.
    */
+  sombraDoTopo: { position: 'absolute', left: 0, right: 0 },
   folga: {
     flexGrow: 1,
     minHeight: spacing.lg,
@@ -3156,9 +3116,9 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   utilityIconLabel: {
-    fontSize: 11,
-    fontWeight: '400',
-    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
+    color: COR_SOBRE_A_CAPA,
   },
   full: {
     ...StyleSheet.absoluteFill,
@@ -3177,12 +3137,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-  },
-  headerBtn: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   headerCenter: {
     // Empilhada: símbolo em cima, nome por baixo. Era um override inline no
@@ -3318,24 +3272,25 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   // Os vários artistas (1/12): ao centro como o título, ou à esquerda com ele.
-  variosArtistas: { textAlign: 'center', lineHeight: 19 },
+  variosArtistas: { textAlign: 'center', lineHeight: 22 },
   variosAEsquerda: { alignSelf: 'flex-start', textAlign: 'left' },
   actionsBtnActive: {
     backgroundColor: 'rgba(255,255,255,0.05)',
     borderColor: colors.border,
   },
-  // Mais pequeno do que os 27 de antes: ao centro e numa linha só, um título
-  // grande enchia a caixa e desvanecia quase sempre.
   trackTitle: {
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 28,
+    fontWeight: '800',
     color: colors.text,
-    letterSpacing: -0.4,
+    letterSpacing: -0.6,
   },
+  // Ao centro, entre dois botões e numa linha só, um título grande enchia a caixa e
+  // desvanecia quase sempre.
+  trackTitleAoCentro: { fontSize: 22, letterSpacing: -0.4 },
   trackArtist: {
-    fontSize: 14,
+    fontSize: 17,
     fontWeight: '500',
-    color: colors.textSecondary,
+    color: COR_SOBRE_A_CAPA,
   },
   controls: {
     width: '100%',
@@ -3375,15 +3330,10 @@ const styles = StyleSheet.create({
   playIcone: { backgroundColor: 'transparent' },
   // O metal (23/11): quem pinta é o disco (components/DiscoDeMetal.tsx).
   playMetal: { backgroundColor: 'transparent' },
-  // "Playing from" no topo (o G1): o texto ao centro, o símbolo à esquerda dele.
+  // "Playing from" no topo (o G1).
   origemDoTopo: { alignItems: 'center', maxWidth: 240 },
-  olhoDoTopo: { flexDirection: 'row', alignItems: 'center' },
-  // Na própria linha (13/12): pendurado com `right: '100%'`, o iPhone punha-o ao pé
-  // da seta de fechar, a 70 pt do texto.
-  simboloDoOlho: { width: 14, height: 14, marginRight: 6 },
-  contrapesoDoOlho: { width: 20 },
-  textoDoOlho: { fontSize: 11, fontWeight: '600', letterSpacing: 1.2, paddingLeft: 1.2, textTransform: 'uppercase', color: colors.textSecondary },
-  nomeDaOrigem: { fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 1, maxWidth: 240 },
+  textoDoOlho: { fontSize: 13, lineHeight: 17, fontWeight: '600', color: COR_SOBRE_A_CAPA },
+  nomeDaOrigem: { fontSize: 17, lineHeight: 22, fontWeight: '600', color: colors.text, maxWidth: 240 },
   textosAEsquerda: { alignItems: 'flex-start' },
   dimmed: {
     opacity: 0.3,

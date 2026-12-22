@@ -22,14 +22,14 @@ const previa = ler('src/screens/PersonalizarScreen.tsx');
 console.log('A prévia da Customise a mexer:');
 
 caso('as medidas são as mesmas no leitor e na prévia', () => {
-  assert.deepEqual([MARGEM_DA_CAPA, TETO_DA_CAPA, RAIO_DA_CAPA, LADO_DO_PLAY], [48, 0.42, 20, 62]);
+  assert.deepEqual([MARGEM_DA_CAPA, TETO_DA_CAPA, RAIO_DA_CAPA, LADO_DO_PLAY], [48, 0.42, 20, 72]);
   assert.match(leitor, /Math\.min\(W - MARGEM_DA_CAPA, H \* TETO_DA_CAPA,/);
   assert.match(leitor, /lado=\{LADO_DO_PLAY\}/);
   assert.doesNotMatch(leitor, /const MARGEM_DA_CAPA = /, 'a margem já não vive no leitor');
   assert.match(previa, /Math\.min\(W - MARGEM_DA_CAPA, H \* TETO_DA_CAPA\)/);
   assert.match(previa, /lado=\{LADO_DO_PLAY\}/);
   // Os números à mão voltavam a divergir: nenhum na prévia.
-  assert.doesNotMatch(previa, /W - 48|H \* 0\.42|lado=\{62\}|width: 62/);
+  assert.doesNotMatch(previa, /W - 48|H \* 0\.42|lado=\{72\}|width: 72/);
 });
 
 caso('o Float mexe com os valores do leitor, a 60 Hz e só à frente', () => {

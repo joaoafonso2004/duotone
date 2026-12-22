@@ -7,7 +7,7 @@ import { styles } from './estilos.web';
 import { COR, ESP } from './tokens.web';
 import { Artwork, formatTime, ui } from './ui.web';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
-import { EstrelaInteligente } from '../components/BrilhoInteligente';
+import { SimboloDoShuffle } from '../components/SimboloDoShuffle';
 import { trackKey } from '../lib/shuffle';
 import { chavesEstaveis } from '../lib/arrastarFila';
 import { atrasoDaLinha, PASSO_DA_ENTRADA_MS, PASSO_DA_SAIDA_MS } from '../lib/leitorDoPc';
@@ -288,21 +288,19 @@ export function FilaArrastavel({
             </div>
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                {/* As que vieram do shuffle inteligente ficam marcadas: sem isto
-                    a fila enche-se de musicas que nao te lembras de ter posto. */}
-                {sugeridas.includes(trackKey(entrada.track)) ? <EstrelaInteligente tamanho={6} /> : null}
                 {/* O titulo limpo e o artista, como em todas as listas: aqui
                     aparecia o titulo cru do upload e o canal nao aparecia. */}
                 <Text numberOfLines={1} style={[styles.npFilaTitulo, { flex: 1 }, compacta && { fontSize: 13 }]}>{tituloDaFaixa(entrada.track)}</Text>
               </View>
-              {/* A estrela sozinha (6 px) não se via: numa fila de 50 as
-                  sugestões pareciam não existir (João, 26/9). Dizem-no por
-                  extenso, na cor da estrela. */}
-              <Text numberOfLines={1} style={ui.trackSource}>
-                {sugeridas.includes(trackKey(entrada.track))
-                  ? <><Text style={{ color: '#E8B84B' }}>Smart shuffle</Text>{` · ${displayArtist(entrada.track)}`}</>
-                  : displayArtist(entrada.track)}
-              </Text>
+              {/* As que o Smart shuffle pôs levam o símbolo dele, com a seta nova na outra
+                  cor da capa (22/12), e dizem-no por extenso: sem isso a fila enche-se de
+                  músicas que não te lembras de ter posto (João, 26/9). */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {sugeridas.includes(trackKey(entrada.track)) ? <SimboloDoShuffle tamanho={13} cor={COR.texto} inteligente /> : null}
+                <Text numberOfLines={1} style={[ui.trackSource, { flexShrink: 1 }]}>
+                  {sugeridas.includes(trackKey(entrada.track)) ? `Smart shuffle · ${displayArtist(entrada.track)}` : displayArtist(entrada.track)}
+                </Text>
+              </View>
             </View>
             {/* A duração, e no lugar dela o "…" com o rato em cima (25/11). */}
             <span className="np-fila-fim">

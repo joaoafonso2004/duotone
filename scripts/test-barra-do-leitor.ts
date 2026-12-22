@@ -80,9 +80,9 @@ caso('a música muda sem toque: o coração mostra a dela, e não o fim do últi
 });
 
 console.log('\nos ícones animados na barra');
-caso('o shuffle desenha as setas, e leva a estrela dourada do inteligente que já tinha', () => {
+caso('o shuffle desenha as setas, e no inteligente a seta nova ganha a outra cor da capa (22/12)', () => {
   assert.match(barra, /desenho=\{\(cor\) => <IconeShuffle estado=\{estadoDoShuffle\(p\.shuffle, p\.shuffleInteligente\)\} cor=\{cor\} \/>\}/);
-  assert.match(barra, /estrela=\{p\.shuffleInteligente\}/);
+  assert.match(ICONES, /estado === 'smart' \? 'var\(--seda-nova\)' : 'currentColor'/);
 });
 caso('o repeat gira, e o "1" vai dentro do laço (já não é um selo no canto)', () => {
   assert.match(barra, /desenho=\{\(cor\) => <IconeRepeat modo=\{p\.repeatMode\} cor=\{cor\} \/>\}/);
@@ -110,10 +110,10 @@ caso('o volume desenha os arcos, o Jam abre ondas', () => {
 caso('o olho não mudou: já tinha a pálpebra a descer', () => {
   assert.match(barra, /<IndicadorDeVisibilidade discordLigado=\{discordLigado\} onJam=\{onJam\} onAviso=\{onAviso\} \/>/);
 });
-caso('o primeiro desenho não anima, só as mudanças; o shuffle recomeça o traço a cada estado', () => {
+caso('o primeiro desenho não anima, só as mudanças; o shuffle recomeça o traço ao ligar e desligar', () => {
   assert.match(ICONES, /if \(!Object\.is\(inicial\.current, valor\)\) mudou\.current = true;/);
   assert.match(ICONES, /\{\.\.\.\(anima \? \{ 'data-anima': '' \} : \{\}\)\}/);
-  assert.match(ICONES, /<svg key=\{estado\} viewBox="0 0 24 24"/);
+  assert.match(ICONES, /<svg key=\{estado === 'off' \? 'off' : 'on'\} viewBox="0 0 24 24"/, 'ao passar a inteligente só muda a cor da seta');
 });
 
 console.log('\no CSS');

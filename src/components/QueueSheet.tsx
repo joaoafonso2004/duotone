@@ -14,7 +14,7 @@ import { useSeguirAmigo } from '../state/seguirAmigo';
 import { colors, spacing, type, radii } from '../theme';
 import { BottomSheet, BottomSheetFlatList } from './BottomSheet';
 import { TrackRow } from './TrackRow';
-import { EstrelaInteligente } from './BrilhoInteligente';
+import { SimboloDoShuffle } from './SimboloDoShuffle';
 import { trackKey } from '../lib/shuffle';
 import { hapticNotification, hapticSelection } from '../lib/haptics';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
@@ -568,15 +568,15 @@ export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, nati
                     color={escolhidas.has(realIndex) ? colors.text : colors.textTertiary} style={{ marginRight: 10 }} />
                 ) : null}
                 {sugeridas.includes(trackKey(item)) && (
-                  <View style={{ marginRight: 6, marginLeft: -2 }}>
-                    <EstrelaInteligente tamanho={7} />
+                  <View style={{ marginRight: 8, marginLeft: -2 }}>
+                    <SimboloDoShuffle tamanho={15} cor={colors.text} inteligente />
                   </View>
                 )}
                 <View style={{ flex: 1, opacity: foraDoTelemovel ? 0.4 : 1 }}
                   accessibilityHint={foraDoTelemovel ? 'Not on this phone' : undefined}>
                   <TrackRow
                     track={item}
-                    // Por extenso, e não só a estrela de 7 pt (26/9).
+                    // Por extenso, e não só o símbolo (26/9).
                     contextLabel={sugeridas.includes(trackKey(item)) ? 'Smart shuffle pick' : undefined}
                     onPress={() => {
                       if (aEscolher) { alternarEscolhida(realIndex); return; }

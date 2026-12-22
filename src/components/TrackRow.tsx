@@ -20,6 +20,7 @@ import { aquecerAoTocar, aquecerCapaAoPousar, ESPERA_AO_POUSAR_MS } from '../lib
 import { colors, radii, spacing, type, ESCALA_MAXIMA } from '../theme';
 import { useSaved } from '../state/saved';
 import { usePlayer } from '../state/player';
+import { ligarDuracoes, useDuracaoDaLinha } from '../state/duracoes';
 import { useTheme } from '../state/theme';
 import { contarLinhaMontada } from '../state/folego';
 import type { Track } from '../types';
@@ -121,6 +122,7 @@ function TrackRowComponent({
     acompanharATocar && !!s.current && s.current.source === track.source && s.current.sourceId === track.sourceId,
   );
   const ativo = !!active || aTocar;
+  const duracao = useDuracaoDaLinha(track);
   // Quantas linhas estão montadas, para o relatório (state/folego.ts): se o
   // botão de pausa fica lento com o tempo, é uma das coisas que pode crescer.
   useEffect(() => contarLinhaMontada(), []);
@@ -269,7 +271,7 @@ function TrackRowComponent({
       </View>
 
       {mostrarDuracao && isShowTrackDurationSync() ? (
-        <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.duration}>{formatDuration(track.durationSeconds)}</Text>
+        <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.duration}>{formatDuration(duracao)}</Text>
       ) : null}
 
       {refrao && !selectMode ? <BotaoDoRefrao track={track} forma="linha" /> : null}
@@ -308,6 +310,8 @@ function TrackRowComponent({
  */
 export const LARGURA_DA_FAIXA_DO_INDICADOR = 14;
 const ficaComOToque = () => true;
+
+ligarDuracoes();
 
 export const TrackRow = React.memo(TrackRowComponent);
 

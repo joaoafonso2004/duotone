@@ -6,8 +6,11 @@
  * cada botão copia de lá o seu corte, por isso dez botões custam o mesmo desenho que um. A
  * 30 fotogramas por segundo, e só com algum botão à vista e a janela visível. Com
  * "Background: Still" ou as animações do Windows desligadas, só se redesenha quando a cor muda.
+ *
+ * O Smart shuffle (`seda-fio`) leva uma segunda tela por cima, com a mesma fita no mesmo
+ * instante e a trama tecida (`comFio`): as pregas são as mesmas, e o que se descobre é só o fio.
  */
-import { coresDoTecido, lerSedaLigada, luzDoLigado, TECIDO_NEUTRO, TROCAS_DO_TECIDO, type SedaLigada } from '../lib/seda';
+import { comFio, corDaSetaNova, coresDoTecido, CURVA_DO_FIO_EM_CSS, FIO_A_ENTRAR_MS, FIO_A_SAIR_MS, lerSedaLigada, luzDoLigado, TECIDO_NEUTRO, TROCAS_DO_TECIDO, type SedaLigada } from '../lib/seda';
 import { estudioDaLuz, luzDaSala, paraOShader, PASSO_DA_COR, passoNoTempo, type PaletaDaSala } from '../lib/salaDoPalco';
 import { usePlayer } from '../state/player';
 import { useSalaDoPalco } from '../state/salaDoPalco';
@@ -29,14 +32,26 @@ const LARGURA = 720, ALTURA = 120;
 const COMPASSO_MS = 30, COMPASSO_SEM_FOCO_MS = 60;
 const UNIFORMES = ['uRes', 'uT', 'uC1', 'uC2', 'uC3', 'uTint', 'uEstudio', 'uPancada'] as const;
 
+/** O que a fita desenha: o tecido liso, ou já com o fio (no escuro e no cetim claro). */
+type Trama = 'lisa' | 'fio' | 'fioClaro';
+type Programa = { p: WebGLProgram; u: Record<(typeof UNIFORMES)[number], WebGLUniformLocation | null> };
+
 class Fita {
   readonly tela = document.createElement('canvas');
   private readonly gl: WebGLRenderingContext | null;
-  private u = {} as Record<(typeof UNIFORMES)[number], WebGLUniformLocation | null>;
+  private readonly programas: Partial<Record<Trama, Programa>> = {};
   constructor() {
     this.tela.width = LARGURA; this.tela.height = ALTURA;
     const gl = this.gl = this.tela.getContext('webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' });
     if (!gl) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  }
+  /** Compila-se à primeira vez que faz falta: o fio só existe com o Smart shuffle à vista. */
+  private programa(gl: WebGLRenderingContext, trama: Trama): Programa {
+    const feito = this.programas[trama];
+    if (feito) return feito;
     const compilar = (tipo: number, fonte: string) => {
       const s = gl.createShader(tipo)!;
       gl.shaderSource(s, fonte); gl.compileShader(s);
@@ -44,18 +59,19 @@ class Fita {
     };
     const p = gl.createProgram()!;
     gl.attachShader(p, compilar(gl.VERTEX_SHADER, VS_DA_SEDA));
-    gl.attachShader(p, compilar(gl.FRAGMENT_SHADER, FS_DO_TECIDO));
-    gl.linkProgram(p); gl.useProgram(p);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const l = gl.getAttribLocation(p, 'p');
-    gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
-    for (const k of UNIFORMES) this.u[k] = gl.getUniformLocation(p, k);
+    gl.attachShader(p, compilar(gl.FRAGMENT_SHADER, trama === 'lisa' ? FS_DO_TECIDO : comFio(FS_DO_TECIDO, trama === 'fioClaro')));
+    gl.bindAttribLocation(p, 0, 'p');
+    gl.linkProgram(p);
+    const u = {} as Programa['u'];
+    for (const k of UNIFORMES) u[k] = gl.getUniformLocation(p, k);
+    return this.programas[trama] = { p, u };
   }
   /** Sem placa gráfica (ou com ela perdida) os botões ficam no degradê das regras. */
-  desenhar(cores: readonly number[], t: number): boolean {
-    const { gl, u } = this;
+  desenhar(cores: readonly number[], t: number, trama: Trama = 'lisa'): boolean {
+    const { gl } = this;
     if (!gl || gl.isContextLost()) return false;
+    const { p, u } = this.programa(gl, trama);
+    gl.useProgram(p);
     gl.uniform2f(u.uRes, LARGURA, ALTURA);
     gl.uniform1f(u.uT, t);
     gl.uniform3f(u.uC1, cores[0]!, cores[1]!, cores[2]!);
@@ -73,12 +89,22 @@ class Fita {
 class Corte {
   readonly escuro: HTMLCanvasElement;
   claro: HTMLCanvasElement | null = null;
+  readonly trama: HTMLCanvasElement | null = null;
+  /** Até quando a trama ainda se vê, depois de o Smart shuffle se desligar. */
+  private fiadoAte = 0;
   aVista = false;
   suja = true;
   private x = 0; private w = 0; private h = 0;
   constructor(readonly el: HTMLElement) {
     this.escuro = this.tela();
     this.escuro.dataset.dt = 'seda-tecido';
+    // A tela da trama nasce com o botão, tapada: criada só ao ligar, o primeiro fio já lá aparecia.
+    if (el.matches('[data-dt~="seda-fio"]')) {
+      const t = this.trama = document.createElement('canvas');
+      t.setAttribute('aria-hidden', 'true');
+      t.dataset.dt = 'seda-trama';
+      this.escuro.after(t);
+    }
     this.medir();
   }
   private tela(): HTMLCanvasElement {
@@ -95,11 +121,16 @@ class Corte {
     this.suja = true;
   }
   ligado() { return this.el.matches('[data-dt~="seda-ligada"]'); }
-  copiar(fita: HTMLCanvasElement, claro: boolean) {
+  /** Tem o fio à vista, a entrar ou ainda a sair? */
+  fiado(agora: number) {
+    if (this.el.matches('[data-dt~="seda-fiada"]')) this.fiadoAte = agora + FIO_A_SAIR_MS + 150;
+    return agora < this.fiadoAte;
+  }
+  copiar(fita: HTMLCanvasElement, claro: boolean, trama = false) {
     const { w, h } = this;
-    if (!w || !h) return;
-    if (claro && !this.claro) { this.claro = this.tela(); this.claro.dataset.dt = 'seda-clara'; }
-    const c = claro ? this.claro! : this.escuro, k = Math.min(2, (devicePixelRatio || 1) * 1.25);
+    if (!w || !h || (trama && !this.trama)) return;
+    if (!trama && claro && !this.claro) { this.claro = this.tela(); this.claro.dataset.dt = 'seda-clara'; }
+    const c = trama ? this.trama! : claro ? this.claro! : this.escuro, k = Math.min(2, (devicePixelRatio || 1) * 1.25);
     const lw = Math.round(w * k), lh = Math.round(h * k);
     if (c.width !== lw || c.height !== lh) { c.width = lw; c.height = lh; }
     const g = c.getContext('2d');
@@ -152,6 +183,10 @@ function laco(agora: number): void {
     if (claros.length && fita.desenhar(paraOShader(coresDoTecido(paletaAlvo, true)), tempo)) {
       for (const c of claros) c.copiar(fita.tela, true);
     }
+    const noCetim = ligadaDeAgora === 'cetim', fiados = aVista.filter((c) => c.fiado(agora));
+    if (fiados.length && fita.desenhar(noCetim ? paraOShader(coresDoTecido(paletaAlvo, true)) : cores, tempo, noCetim ? 'fioClaro' : 'fio')) {
+      for (const c of fiados) c.copiar(fita.tela, noCetim, true);
+    }
   }
   if (mudaCor || (!quieta && aVista.length)) pedido = requestAnimationFrame(laco);
   else ultimo = 0;
@@ -194,9 +229,17 @@ async function acertarCor(): Promise<void> {
   // Entretanto mudou outra vez, ou a capa não respondeu: fica a cor que estava.
   if (capa !== ultimaCapa || !p) return;
   paletaAlvo = p;
-  document.documentElement.style.setProperty('--seda-luz', luzDoLigado(p));
+  pintarVariaveis(p);
   corNova = true;
   acordar();
+}
+
+/** O que as regras e o símbolo do shuffle leem: a luz de um botão ligado e a cor da seta nova. */
+function pintarVariaveis(p: PaletaDaSala): void {
+  const s = document.documentElement.style;
+  s.setProperty('--seda-luz', luzDoLigado(p));
+  s.setProperty('--seda-nova-clara', corDaSetaNova(p));
+  s.setProperty('--seda-nova-escura', corDaSetaNova(p, true));
 }
 
 /** Muda ao vivo como se mostra um botão ligado (Settings › Appearance). */
@@ -210,7 +253,7 @@ export function aplicarSedaLigada(v: SedaLigada): void {
 /** Ao arrancar, uma vez por documento. */
 export function arrancarSeda(): void {
   aplicarSedaLigada(sedaLigadaGuardada());
-  document.documentElement.style.setProperty('--seda-luz', luzDoLigado(TECIDO_NEUTRO));
+  pintarVariaveis(TECIDO_NEUTRO);
   // Como as pílulas de metal: a regra `seda-nasce` avisa que um botão apareceu na página.
   document.addEventListener('animationstart', (e) => {
     if (e.animationName === 'seda-nasce' && e.target instanceof HTMLElement) vestir(e.target);
@@ -228,7 +271,11 @@ export function arrancarSeda(): void {
     if (ligadaDeAgora === 'cetim') { for (const c of cortes.values()) c.suja = true; acordar(); }
   });
   document.addEventListener('visibilitychange', () => { ultimo = 0; acordar(); });
-  usePlayer.subscribe((s, a) => { if (s.current !== a.current) void acertarCor(); });
+  usePlayer.subscribe((s, a) => {
+    if (s.current !== a.current) void acertarCor();
+    // Com o fundo parado ninguém desenhava a trama: o fio tem de lá estar quando a regra o descobre.
+    if (s.shuffleInteligente !== a.shuffleInteligente) { for (const c of cortes.values()) c.suja = true; acordar(); }
+  });
   useTheme.subscribe((s, a) => { if (s.mode !== a.mode) void acertarCor(); });
   useSalaDoPalco.subscribe((s, a) => {
     if (s.capaDaSala !== a.capaDaSala) void acertarCor();
@@ -260,6 +307,17 @@ export function cssDaSeda(): string {
     [data-dt~="seda-clara"]{ z-index: -2; clip-path: circle(0 at var(--seda-x,50%) var(--seda-y,50%)); transition: clip-path .55s var(--dt-curva); }
     :root:not([data-seda="cetim"]) [data-dt~="seda-clara"]{ display: none; }
     [data-dt~="seda-ligada"] > [data-dt~="seda-clara"]{ clip-path: circle(150% at var(--seda-x,50%) var(--seda-y,50%)); }
+    /* O fio do Smart shuffle: a trama está toda desenhada, e a máscara descobre-a da esquerda para a direita. */
+    :root{ --seda-nova: var(--seda-nova-clara); }
+    [data-dt~="seda-trama"]{ position: absolute; inset: 0; width: 100%; height: 100%; z-index: -4; pointer-events: none;
+      mask: linear-gradient(98deg, #000 42%, transparent 58%) 100% 0 / 240% 100% no-repeat; transition: mask-position ${FIO_A_SAIR_MS}ms ${CURVA_DO_FIO_EM_CSS}; }
+    [data-dt~="seda-fiada"] > [data-dt~="seda-trama"]{ mask-position: 0 0; transition-duration: ${FIO_A_ENTRAR_MS}ms; }
+    :root[data-seda="cetim"] [data-dt~="seda-trama"]{ z-index: -2; }
+    :root[data-seda="cetim"] [data-dt~="seda-ligada"]{ --seda-nova: var(--seda-nova-escura); }
+    [data-dt~="nome-do-shuffle"]{ display: inline-grid; justify-items: start; white-space: nowrap; transition: width .55s ${CURVA_DO_FIO_EM_CSS}; }
+    [data-dt~="nome-do-shuffle"] > span{ grid-area: 1 / 1; width: max-content; transition: opacity .3s .1s; }
+    [data-dt~="nome-do-shuffle"] > [aria-hidden="true"]{ transition: opacity .14s; }
+    @media (prefers-reduced-motion: reduce){ [data-dt~="seda-trama"],[data-dt~="nome-do-shuffle"],[data-dt~="nome-do-shuffle"] > span{ transition: none; } }
     :root[data-seda="cetim"] [data-dt~="seda-ligada"]{ text-shadow: none; }
     :root[data-seda="cetim"] [data-dt~="seda-ligada"] > :not(canvas){ color: #0b0b0f !important; }
     :root[data-seda="cetim"] [data-dt~="seda-ligada"]::before{ background: transparent; }

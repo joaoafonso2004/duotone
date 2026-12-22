@@ -77,8 +77,14 @@ export type Aparencia = {
   rotulos: boolean;
   /** O topo do leitor: a marca, ou de onde vem a música ("Playing from"). */
   topo: 'marca' | 'origem';
-  /** O título do leitor ao centro ou à esquerda (como no Apple Music). */
+  /** O título do leitor à esquerda e grande (o de origem desde 22/12), ou ao centro. */
   titulo: 'centro' | 'esquerda';
+  /**
+   * Já leu a aparência com o título à esquerda de origem (22/12). Antes o de origem era o
+   * centro, e a aparência guarda-se inteira: um `centro` guardado antes disto passa uma vez
+   * para a esquerda. Escolher o centro depois fica.
+   */
+  tituloNoSitio: boolean;
   /** A barra de progresso: a linha fina, a grossa, ou a onda da música (7/12, item 11). */
   barra: 'fina' | 'grossa' | 'onda';
   /**
@@ -181,6 +187,8 @@ export type Aparencia = {
    * intensidade. 5 de origem desde 1/12 (era 0, o vidro limpo).
    */
   desfocadoDoVidro: number;
+  /** Já passou pelos 40 % de origem (22/12). */
+  desfocadoQueSeLe: boolean;
   /**
    * O fundo da app a seguir a música (27/11): a cor da capa que toca a lavar o
    * topo das páginas, e a mudar devagar com a música. Desligado de origem.
@@ -199,12 +207,15 @@ export type Aparencia = {
   escondidasDaHome: SecaoDaHome[];
 };
 
-/** O vidro de origem (1/12, pedido do João): ligado, a 15 % de opacidade e 5 % de desfocado. */
-export const VIDRO_DE_ORIGEM = { vidro: true, opacidadeDoVidro: 15, desfocadoDoVidro: 5 } as const;
+/**
+ * O vidro de origem: ligado, a 15 % de opacidade (1/12, pedido do João) e 40 % de desfocado
+ * (22/12; eram 5 %, e as letras da lista liam-se por trás do nome da música no mini).
+ */
+export const VIDRO_DE_ORIGEM = { vidro: true, opacidadeDoVidro: 15, desfocadoDoVidro: 40, desfocadoQueSeLe: true } as const;
 
 export const PADRAO: Aparencia = {
   fundoApp: 'dark', listas: 'comfortable', rotulos: true,
-  topo: 'marca', titulo: 'centro', barra: 'fina', play: 'metal', metalNoPlay: true, metal: 'aluminio', sedaLigada: 'luz', controlos: 'destaque', posterImagem: 'artista', posterMono: false,
+  topo: 'marca', titulo: 'esquerda', tituloNoSitio: true, barra: 'fina', play: 'metal', metalNoPlay: true, metal: 'aluminio', sedaLigada: 'luz', controlos: 'destaque', posterImagem: 'artista', posterMono: false,
   botoes: ['fila', 'visibilidade', 'eq'], flutuar: true, fundoLeitor: 'capa', brilho: 50,
   titulos: 'padrao', tamanhoDasLetras: 'm', abrirNasLetras: false, molaNaLetra: false, respirar: 'nao', letraSobACapa: 'nao', letraDesligadaDeOrigem: true,
   ...VIDRO_DE_ORIGEM, vidroDeOrigem: true, fundoDaMusica: false, capaQueVoa: false,
@@ -218,7 +229,7 @@ export const PADRAO: Aparencia = {
  *
  * - Já passou por aqui (`vidroDeOrigem` guardado): fica o que está, ligado ou não.
  * - Já usa o vidro: fica tudo como está, opacidade e desfocado incluídos.
- * - Com o vidro desligado: liga-o, a 15 % e 5 %.
+ * - Com o vidro desligado: liga-o, a 15 % e 40 %.
  *
  * Devolve a mesma aparência quando não há nada a mudar.
  */
@@ -288,7 +299,7 @@ export function alternarBotao(botoes: readonly BotaoDoLeitor[], b: BotaoDoLeitor
   return botoes.length >= MAXIMO_DE_BOTOES ? [...botoes] : [...botoes, b];
 }
 
-type ChaveComValores = Exclude<keyof Aparencia, 'botoes' | 'brilho' | 'rotulos' | 'flutuar' | 'posterMono' | 'abrirNasLetras' | 'molaNaLetra' | 'vidro' | 'vidroDeOrigem' | 'opacidadeDoVidro' | 'desfocadoDoVidro' | 'fundoDaMusica' | 'capaQueVoa' | 'secoesDaHome' | 'escondidasDaHome' | 'metalNoPlay' | 'letraDesligadaDeOrigem'>;
+type ChaveComValores = Exclude<keyof Aparencia, 'botoes' | 'brilho' | 'rotulos' | 'flutuar' | 'posterMono' | 'abrirNasLetras' | 'molaNaLetra' | 'vidro' | 'vidroDeOrigem' | 'opacidadeDoVidro' | 'desfocadoDoVidro' | 'fundoDaMusica' | 'capaQueVoa' | 'secoesDaHome' | 'escondidasDaHome' | 'metalNoPlay' | 'tituloNoSitio' | 'desfocadoQueSeLe' | 'letraDesligadaDeOrigem'>;
 const VALORES: { [K in ChaveComValores]: readonly Aparencia[K][] } = {
   fundoApp: ['dark', 'oled'],
   listas: ['comfortable', 'compact'],
@@ -331,10 +342,13 @@ export function lerAparencia(guardado: unknown): Aparencia {
     fora.desfocadoDoVidro = 0;
   }
   if (typeof g.desfocadoDoVidro === 'number' && Number.isFinite(g.desfocadoDoVidro)) fora.desfocadoDoVidro = Math.min(100, Math.max(0, Math.round(g.desfocadoDoVidro)));
+  // Quem tinha os 5 % de origem passa aos 40 %, uma vez; quem escolheu outro valor fica com ele.
+  if (g.desfocadoDoVidro === 5 && g.desfocadoQueSeLe !== true) fora.desfocadoDoVidro = VIDRO_DE_ORIGEM.desfocadoDoVidro;
   if (typeof g.fundoDaMusica === 'boolean') fora.fundoDaMusica = g.fundoDaMusica;
   if (typeof g.capaQueVoa === 'boolean') fora.capaQueVoa = g.capaQueVoa;
   // O play de metal passou a ser o de origem (23/11): o `cheio` de antes dele vira metal, uma vez.
   if (fora.play === 'cheio' && g.metalNoPlay !== true) fora.play = 'metal';
+  if (fora.titulo === 'centro' && g.tituloNoSitio !== true) fora.titulo = 'esquerda';
   // A linha da letra por baixo da capa passou a vir desligada (8/12): o `uma` da 8.0.0 desliga-se, uma vez.
   if (fora.letraSobACapa === 'uma' && g.letraDesligadaDeOrigem !== true) fora.letraSobACapa = 'nao';
   if (typeof g.brilho === 'number' && Number.isFinite(g.brilho)) fora.brilho = Math.min(100, Math.max(0, Math.round(g.brilho)));

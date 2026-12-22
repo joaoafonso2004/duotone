@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View, type ImageSourcePropType, type ImageStyle, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { DEGRAU_DO_REFLEXO_MS } from '../lib/luz';
-import { ladoDoDesenho, LARGURA_DO_BISEL, METAIS, MOLA_DA_LUZ, PASSOS, PILULA_DO_IPHONE, TINTA_DO_METAL, type Metal } from '../lib/metal';
+import { ladoDoDesenho, LARGURA_DO_BISEL, METAIS, MOLA_DA_LUZ, PASSOS, PILULA_DO_IPHONE, RAIO_DA_BARRA, TINTA_DO_METAL, type Metal } from '../lib/metal';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAparencia } from '../state/aparencia';
 import { depoisDoMovimento, pedirFluidez } from '../state/fluidez';
-import { DISCOS, PILULAS } from './imagensDoMetal';
+import { BARRAS, DISCOS, PILULAS } from './imagensDoMetal';
 
 /**
  * O metal dos plays do iPhone (22/12, `lib/metal.ts`): o alumínio torneado, o aço polido
@@ -123,23 +123,31 @@ export function NoMetal({ ligado, lado, aTocar, children }: { ligado: boolean; l
  * Enche o pai, que dá a altura; `children` fica por cima da face e por dentro do bisel (o
  * que já tocou, no "Play song").
  */
-export function FundoDaPilulaDeMetal({ altura, toques, children }: { altura: number; toques?: number; children?: React.ReactNode }) {
+export function FundoDaPilulaDeMetal({ altura, toques, barra = false, children }: {
+  altura: number; toques?: number;
+  /** Com os cantos de um botão largo (`raioDaBarra`), em vez das pontas redondas. */
+  barra?: boolean; children?: React.ReactNode;
+}) {
   const metal = useAparencia((s) => s.metal);
   const [largura, setLargura] = useState(0);
   const escala = altura / PILULA_DO_IPHONE.altura;
+  const raio = barra ? raioDaBarra(altura) : altura / 2;
   const inteira = { width: largura / escala, height: PILULA_DO_IPHONE.altura };
   return (
     <View pointerEvents="none" onLayout={(e) => setLargura(e.nativeEvent.layout.width)}
-      style={[StyleSheet.absoluteFill, styles.pilula, { borderRadius: altura / 2, backgroundColor: TINTA_DO_METAL[metal].fundo }]}>
+      style={[StyleSheet.absoluteFill, styles.pilula, { borderRadius: raio, backgroundColor: TINTA_DO_METAL[metal].fundo }]}>
       {largura > 0 ? (
         <View style={[styles.camada, inteira, { transformOrigin: 'top left', transform: [{ scale: escala }] }]}>
-          <LuzNoMetal imagens={PILULAS[metal]} muda={toques} estilo={inteira} pontas={PILULA_DO_IPHONE.ponta} />
+          <LuzNoMetal imagens={(barra ? BARRAS : PILULAS)[metal]} muda={toques} estilo={inteira} pontas={PILULA_DO_IPHONE.ponta} />
         </View>
       ) : null}
-      {children ? <View style={[styles.dentro, { borderRadius: altura / 2 - LARGURA_DO_BISEL }]}>{children}</View> : null}
+      {children ? <View style={[styles.dentro, { borderRadius: raio - LARGURA_DO_BISEL }]}>{children}</View> : null}
     </View>
   );
 }
+
+/** O raio de uma barra de metal com esta altura (12 a 48, à escala dela). */
+export const raioDaBarra = (altura: number): number => (RAIO_DA_BARRA * altura) / PILULA_DO_IPHONE.altura;
 
 const styles = StyleSheet.create({
   // Com fundo, o iPhone faz a sombra pela forma; sem ele, lia o desenho todo para a calcular.

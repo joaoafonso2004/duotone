@@ -108,9 +108,9 @@ export function PersonalizarScreen({ navigation }: Props) {
   const cab = useCabecalhoQueEncolhe();
   const ap = useAparencia(useShallow((s) => ({
     fundoApp: s.fundoApp, listas: s.listas, rotulos: s.rotulos, topo: s.topo, titulo: s.titulo, barra: s.barra,
-    play: s.play, metalNoPlay: s.metalNoPlay, metal: s.metal, sedaLigada: s.sedaLigada, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
+    play: s.play, metalNoPlay: s.metalNoPlay, tituloNoSitio: s.tituloNoSitio, metal: s.metal, sedaLigada: s.sedaLigada, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
     titulos: s.titulos, tamanhoDasLetras: s.tamanhoDasLetras, abrirNasLetras: s.abrirNasLetras, molaNaLetra: s.molaNaLetra, respirar: s.respirar, letraSobACapa: s.letraSobACapa, letraDesligadaDeOrigem: s.letraDesligadaDeOrigem,
-    vidro: s.vidro, vidroDeOrigem: s.vidroDeOrigem, opacidadeDoVidro: s.opacidadeDoVidro, desfocadoDoVidro: s.desfocadoDoVidro, fundoDaMusica: s.fundoDaMusica, capaQueVoa: s.capaQueVoa,
+    vidro: s.vidro, vidroDeOrigem: s.vidroDeOrigem, opacidadeDoVidro: s.opacidadeDoVidro, desfocadoDoVidro: s.desfocadoDoVidro, desfocadoQueSeLe: s.desfocadoQueSeLe, fundoDaMusica: s.fundoDaMusica, capaQueVoa: s.capaQueVoa,
     secoesDaHome: s.secoesDaHome, escondidasDaHome: s.escondidasDaHome,
   })));
   const capa = useCapaIOS((s) => s.style);
@@ -523,16 +523,13 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
           {capa === 'floating' ? <ImagemRN source={VINHETA_DA_CAPA_3D} resizeMode="stretch" style={StyleSheet.absoluteFill} /> : null}
         </>}
 
-        {/* O topo: o minimizar, a marca ou de onde vem, e o fechar. */}
+        {/* O topo: o minimizar, a marca ou de onde vem, e as opções. */}
         <View style={[styles.topoDoLeitor, { top: topo }]}>
-          <Ionicons name="chevron-down" size={26} color={colors.text} />
+          <View style={styles.vidroDoTopo}><Ionicons name="chevron-down" size={19} color={colors.text} /></View>
           <View style={{ flex: 1, alignItems: 'center' }}>
             {ap.topo === 'origem' ? (
               <View style={{ alignItems: 'center' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <ImagemRN source={require('../../assets/auth-logo.png')} style={{ width: 13, height: 13 }} resizeMode="contain" />
-                  <Text style={styles.olhoDoLeitor}>{olhoDaOrigem(origem?.antes ?? 'Playing from')}</Text>
-                </View>
+                <Text style={styles.olhoDoLeitor}>{olhoDaOrigem(origem?.antes ?? 'Playing from')}</Text>
                 <Text numberOfLines={1} style={styles.origemDoLeitor}>{origem?.nome ?? 'Liked Songs'}</Text>
               </View>
             ) : (
@@ -542,7 +539,7 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
               </View>
             )}
           </View>
-          <Ionicons name="close" size={24} color={colors.text} />
+          <View style={styles.vidroDoTopo}><Ionicons name="ellipsis-horizontal" size={19} color={colors.text} /></View>
         </View>
 
         {/* A capa, ou o verso dela com a letra (as opções das Lyrics). */}
@@ -567,15 +564,15 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
 
         {nLinhas ? <LinhaSobACapaNaPrevia faixa={faixa} duas={nLinhas === 2} top={topoDaLinha} /> : null}
 
-        {/* O título e o artista, com o coração e as reticências (à esquerda, os dois à direita). */}
+        {/* O título e o artista, com o avião e o coração (à esquerda, os dois à direita). */}
         <View style={[styles.linhaDoTitulo, { top: yTitulo - 26 }]}>
           {aoCentro ? <Ionicons name="heart" size={26} color={corDosControlos} /> : null}
           <View style={{ flex: 1, minWidth: 0, alignItems: aoCentro ? 'center' : 'flex-start' }}>
-            <Text numberOfLines={1} style={[styles.tituloDoLeitor, fonteDosTitulos(ap.titulos)]}>{titulo ?? 'Song title'}</Text>
+            <Text numberOfLines={1} style={[styles.tituloDoLeitor, aoCentro && { fontSize: 22, lineHeight: 28 }, fonteDosTitulos(ap.titulos)]}>{titulo ?? 'Song title'}</Text>
             <Text numberOfLines={1} style={styles.artistaDoLeitor}>{artista ?? 'Artist'}</Text>
           </View>
+          <Ionicons name="paper-plane-outline" size={25} color={colors.text} />
           {aoCentro ? null : <Ionicons name="heart" size={26} color={corDosControlos} />}
-          <Ionicons name="ellipsis-horizontal" size={24} color={corDosControlos} />
         </View>
 
         {/* A barra, branca como a do leitor, com os tempos por baixo. Em onda (item 11),
@@ -589,7 +586,7 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
             <View style={styles.cursorDaPrevia} />
           </View>
         ) : (
-        <View style={[styles.barraDoLeitor, { top: yBarra, height: grossa ? 8 : 4, borderRadius: grossa ? 4 : 2 }]}>
+        <View style={[styles.barraDoLeitor, { top: yBarra, height: grossa ? 8 : 5, borderRadius: grossa ? 4 : 2.5 }]}>
           <View style={[styles.feitoDoLeitor, { borderRadius: grossa ? 4 : 2 }]} />
         </View>
         )}
@@ -1017,15 +1014,16 @@ const styles = StyleSheet.create({
   // O leitor à escala (D, 28/11): as medidas do PlayerRoot.
   topoDoLeitor: { position: 'absolute', left: 16, right: 16, height: 44, flexDirection: 'row', alignItems: 'center' },
   marcaDoLeitor: { fontSize: 11, fontWeight: '600', letterSpacing: 2.6, color: colors.text },
-  olhoDoLeitor: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, color: colors.textSecondary, textTransform: 'uppercase' },
-  origemDoLeitor: { fontSize: 15, fontWeight: '600', color: colors.text, maxWidth: 220 },
+  vidroDoTopo: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(6,6,8,0.42)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)' },
+  olhoDoLeitor: { fontSize: 13, lineHeight: 17, fontWeight: '600', color: '#D3D5DC' },
+  origemDoLeitor: { fontSize: 17, lineHeight: 22, fontWeight: '600', color: colors.text, maxWidth: 220 },
   caixaDaCapa: { shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 24, shadowOffset: { width: 0, height: 16 }, transform: [{ skewY: '-4deg' }, { scaleX: 0.95 }] },
   arestaDaCapa: { borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.6)', transform: [{ translateX: -9 }, { translateY: 9 }] },
   linhaDoTitulo: { position: 'absolute', left: 24, right: 24, height: 52, flexDirection: 'row', alignItems: 'center', gap: 14 },
-  tituloDoLeitor: { fontSize: 22, fontWeight: '800', color: colors.text },
+  tituloDoLeitor: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: colors.text },
   linhaSobACapa: { position: 'absolute', left: 32, right: 32 },
   textoSobACapa: { color: 'rgba(255,255,255,0.94)', fontSize: 17, lineHeight: ALTURA_DA_LINHA_SOB_A_CAPA, fontWeight: '600', textAlign: 'center' },
-  artistaDoLeitor: { fontSize: 15, color: colors.textSecondary, marginTop: 2 },
+  artistaDoLeitor: { fontSize: 17, lineHeight: 21, color: '#D3D5DC' },
   barraDoLeitor: { position: 'absolute', left: 24, right: 24, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
   // Branca, como a do leitor (ProgressBar): a cor do destaque não lhe chega.
   feitoDoLeitor: { width: '40%', height: '100%', backgroundColor: colors.text },
@@ -1035,13 +1033,13 @@ const styles = StyleSheet.create({
   // A risca de onde se está, como no leitor (`ProgressBar`, 2C).
   cursorDaPrevia: { position: 'absolute', left: '40%', top: -3, width: 2, height: 34, marginLeft: -1, borderRadius: 1, backgroundColor: '#FFFFFF' },
   temposDoLeitor: { position: 'absolute', left: 24, right: 24, flexDirection: 'row', justifyContent: 'space-between' },
-  tempoDoLeitor: { fontSize: 12, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
+  tempoDoLeitor: { fontSize: 13, color: '#D3D5DC', fontVariant: ['tabular-nums'] },
   playDoLeitor: { width: LADO_DO_PLAY, height: LADO_DO_PLAY, borderRadius: LADO_DO_PLAY / 2, alignItems: 'center', justifyContent: 'center' },
   // O verso da capa (ArtworkLyricsCube e LyricsView): o fundo, o véu e as linhas.
   versoDaLetra: { backgroundColor: '#16161d', overflow: 'hidden' },
   linhaDaLetra: { color: '#fff', fontWeight: '600', paddingVertical: 9 },
   botoesDoLeitor: { position: 'absolute', flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center' },
-  nomeDoBotao: { fontSize: 11, fontWeight: '600', color: colors.textTertiary },
+  nomeDoBotao: { fontSize: 13, fontWeight: '600', color: '#D3D5DC' },
   // A app à escala (D, 28/11).
   cabecaDaApp: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center', gap: 12 },
   tituloDaApp: { fontSize: 32, fontWeight: '800', color: colors.text },

@@ -18,5 +18,5 @@ export const TETO_DA_CAPA = 0.42;
 /** Os cantos da capa plana (Simple) e da sua sombra. */
 export const RAIO_DA_CAPA = 20;
 
-/** O lado do play, o alvo principal do ecrã (eram 54). */
-export const LADO_DO_PLAY = 62;
+/** O lado do play, o alvo principal do ecrã (eram 62 até 22/12). */
+export const LADO_DO_PLAY = 72;

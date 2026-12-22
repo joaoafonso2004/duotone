@@ -369,7 +369,7 @@ export function ProgressBar({ positionMs, durationMs, aTocar = false, ritmo = 1,
     espessura: reduzido ? 1
       : agarrado.interpolate({ inputRange: [0, 1], outputRange: [1, BARRA_A_ARRASTAR] }),
     tamanhoDoBotao: agarrado.interpolate({
-      inputRange: [0, 1], outputRange: [BOTAO_DA_BARRA.repouso, 1],
+      inputRange: [0, 1], outputRange: [BOTAO_DA_BARRA.repouso, 1], // 0 em repouso (22/12)
     }),
   }), [agarrado, reduzido]);
 
@@ -536,8 +536,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   track: {
-    height: 4,
-    borderRadius: 2,
+    height: 5,
+    borderRadius: 2.5,
     // O preenchimento anda por `translateX` a partir de fora da pista.
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.14)',
@@ -551,11 +551,11 @@ const styles = StyleSheet.create({
   marcaDoRefraoGrossa: { height: 12 },
   // A onda por cima e por baixo da linha, na área de toque (`ALTURA_DA_ONDA`).
   onda: {
-    position: 'absolute', left: 0, right: 0, top: (4 - ALTURA_DA_ONDA) / 2, height: ALTURA_DA_ONDA,
+    position: 'absolute', left: 0, right: 0, top: (5 - ALTURA_DA_ONDA) / 2, height: ALTURA_DA_ONDA,
     flexDirection: 'row', alignItems: 'center', gap: 2,
   },
   janelaDaOnda: {
-    position: 'absolute', left: 0, right: 0, top: (4 - ALTURA_DA_ONDA) / 2, height: ALTURA_DA_ONDA, overflow: 'hidden',
+    position: 'absolute', left: 0, right: 0, top: (5 - ALTURA_DA_ONDA) / 2, height: ALTURA_DA_ONDA, overflow: 'hidden',
   },
   janelaQueAnda: { height: ALTURA_DA_ONDA, overflow: 'hidden' },
   ondaAcesa: { height: ALTURA_DA_ONDA, flexDirection: 'row', alignItems: 'center', gap: 2 },
@@ -563,7 +563,7 @@ const styles = StyleSheet.create({
   barraAcesa: { backgroundColor: colors.text },
   // A risca de onde se está: 3 pt acima e abaixo da onda, com o brilho da linha de luz.
   cursorDaOnda: {
-    position: 'absolute', left: 0, top: (4 - ALTURA_DA_ONDA) / 2 - 3, width: 2, height: ALTURA_DA_ONDA + 6, marginLeft: -1,
+    position: 'absolute', left: 0, top: (5 - ALTURA_DA_ONDA) / 2 - 3, width: 2, height: ALTURA_DA_ONDA + 6, marginLeft: -1,
     borderRadius: 1, backgroundColor: '#FFFFFF',
     shadowColor: '#FFFFFF', shadowOpacity: 0.6, shadowRadius: 3, shadowOffset: { width: 0, height: 0 },
   },
@@ -593,13 +593,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   time: {
-    fontSize: 11,
+    fontSize: 13,
+    lineHeight: 17,
     fontWeight: '500',
-    color: colors.textTertiary,
+    color: '#D3D5DC',
     fontVariant: ['tabular-nums'],
   },
   decorrido: {
-    color: colors.textSecondary,
+    color: '#D3D5DC',
     fontWeight: '600',
   },
   // A arrastar, o número que muda passa a ser o mais legível do ecrã: é a

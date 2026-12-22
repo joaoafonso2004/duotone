@@ -17,7 +17,7 @@ import { gruposDaBiblioteca } from '../state/gruposDaBiblioteca';
 import { anoDoCatalogoDe, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { BotaoDeSeda } from '../components/Seda';
+import { BotaoDeSeda, BotaoDeShuffle } from '../components/Seda';
 import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View, Animated, useWindowDimensions } from 'react-native';
 import { tocarMixDoArtista } from '../state/mixDoArtista';
@@ -406,8 +406,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     {faixasDaAba.length || waiting ? <>
       {/* Não se apagam à espera da lista: acendiam quando ela chegava. */}
       <BotaoDeTocar label={`Play ${name}`} desligado={loading} onPress={tocarTudo} />
-      <BotaoDeSeda icone="shuffle" ligado={shuffleLigado} desligado={loading}
-        label={shuffleInteligente ? 'Smart shuffle on' : shuffleLigado ? 'Shuffle on' : 'Shuffle off'}
+      <BotaoDeShuffle ligado={shuffleLigado} inteligente={shuffleInteligente} desligado={loading}
         onPress={() => { hapticSelection(); alternarShuffle(); }} />
     </> : null}
     <BotaoDeSeda icone="radio-outline" rotulo="Mix" label={`${name} Mix`} ocupado={aAbrirMix} onPress={() => void tocarMix()} />

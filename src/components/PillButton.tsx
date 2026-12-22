@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   StyleSheet,
   Text,
@@ -8,7 +9,7 @@ import {
 } from 'react-native';
 import { hapticImpact, ImpactFeedbackStyle } from '../lib/haptics';
 import { colors, radii, spacing } from '../theme';
-import { TecidoDeSeda } from './Seda';
+import { TecidoDeSeda, useToqueDaSeda } from './Seda';
 
 interface Props {
   label: string;
@@ -20,6 +21,8 @@ interface Props {
   style?: ViewStyle;
 }
 
+const PressableAnimado = Animated.createAnimatedComponent(Pressable);
+
 /** O botão com texto das folhas e dos avisos: um corte de seda (22/12, `Seda.tsx`). */
 export function PillButton({
   label,
@@ -30,8 +33,11 @@ export function PillButton({
   small,
   style,
 }: Props) {
+  const toque = useToqueDaSeda();
   return (
-    <Pressable
+    <PressableAnimado
+      onPressIn={toque.onPressIn}
+      onPressOut={toque.onPressOut}
       accessibilityRole="button"
       onPress={() => {
         hapticImpact(ImpactFeedbackStyle.Medium);
@@ -39,20 +45,20 @@ export function PillButton({
       }}
       disabled={disabled || loading}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         small && styles.small,
-        pressed && { opacity: 0.75 },
+        toque.estilo,
         // A carregar NÃO apaga (20/10, B3): a roda ao lado do texto, a 100 %. A
         // 45 % parecia o botão indisponível ao lado -- um toque recusado.
         disabled && !loading && { opacity: 0.45 },
         style,
       ]}
     >
-      <TecidoDeSeda nome={label} altura={small ? 38 : 48} tipo={variant === 'danger' ? 'perigo' : variant === 'primary' ? 'primeira' : 'normal'} />
+      <TecidoDeSeda nome={label} altura={small ? 38 : 48} tipo={variant === 'danger' ? 'perigo' : variant === 'primary' ? 'primeira' : 'normal'} toque={toque} />
       {loading ? <ActivityIndicator color={colors.text} /> : null}
       <Text style={[styles.label, small && { fontSize: 13 }]}>{label}</Text>
-    </Pressable>
+    </PressableAnimado>
   );
 }
 
