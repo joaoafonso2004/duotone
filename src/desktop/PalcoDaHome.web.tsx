@@ -76,7 +76,7 @@ export function HeroiDoPalco({ misturaDoDia }: { misturaDoDia: readonly Track[] 
   useEffect(() => {
     if (antes.current === aTocar) return;
     antes.current = aTocar;
-    rodarReflexo(reflexo.current, aTocar);
+    rodarReflexo(reflexo.current);
   }, [aTocar]);
 
   const faixa = emFoco ?? atual;

@@ -39,7 +39,7 @@ export function DiscoDePlay({ lado, ocupado = false, icone: outro, toques }: {
   const icone = ocupado
     ? <ActivityIndicator size="small" color={cor} />
     : <SimboloCentrado name={outro ?? 'play'} size={Math.round(lado * (outro && outro !== 'play' ? 0.46 : 0.42))} color={cor} style={metal && tinta.gravado} />;
-  if (metal) return <DiscoDeMetal lado={lado} aTocar={false} toques={toques}>{icone}</DiscoDeMetal>;
+  if (metal) return <DiscoDeMetal lado={lado} toques={toques}>{icone}</DiscoDeMetal>;
   return <View style={[styles.cheio, { width: lado, height: lado, borderRadius: lado / 2 }]}>{icone}</View>;
 }
 

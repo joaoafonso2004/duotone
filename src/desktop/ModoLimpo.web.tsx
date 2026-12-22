@@ -496,7 +496,7 @@ function EcraLimpo() {
   useEffect(() => {
     if (tocavaAntes.current === p.isPlaying) return;
     tocavaAntes.current = p.isPlaying;
-    rodarReflexo(reflexo.current, p.isPlaying);
+    rodarReflexo(reflexo.current);
   }, [p.isPlaying]);
 
   const d = disposicaoDoModoLimpo(width, height);

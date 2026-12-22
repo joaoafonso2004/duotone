@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   CICLO_MAXIMO_MS, criarLuz, DEGRAU_MS, direcaoDoAviso, duracaoDoCiclo, LARGURA_DA_BANDA,
-  LUZ_A_PASSAR_MS, LUZ_MS, OPACIDADE_DA_BANDA, OPACIDADE_DO_DEGRAU, trajetoDaBanda, TRAVAO, voltaDoDisco,
+  LUZ_A_PASSAR_MS, LUZ_MS, OPACIDADE_DA_BANDA, OPACIDADE_DO_DEGRAU, trajetoDaBanda, TRAVAO,
 } from '../src/lib/luz.ts';
 import { curvasDoPc } from '../src/lib/molasEmCss.ts';
 
@@ -135,11 +135,6 @@ caso('os avisos que JUNTAM com "Undo" dizem que é → (senão liam-se como remo
 });
 
 console.log('\nC3: a luz do disco (o play do PC)');
-caso('a pausa trava meia volta (o travão); o play arranca um quarto com ressalto (SOLTAR)', () => {
-  assert.deepEqual(voltaDoDisco(false), { graus: 180, curva: 'travar' });
-  assert.deepEqual(voltaDoDisco(true), { graus: 90, curva: 'soltar' });
-  assert.ok(curvasDoPc().soltar.pico > 1.1, 'o SOLTAR passa do sítio');
-});
 caso('o dedo manda: o play ocupa a luz sem perguntar, e nunca encurta uma que já lá está', () => {
   let t = 0;
   const luz = criarLuz(() => t);
@@ -151,19 +146,20 @@ caso('o dedo manda: o play ocupa a luz sem perguntar, e nunca encurta uma que j�
   t = 401;
   assert.equal(luz.pedir(), true);
 });
-caso('o DiscoDeMetal parte do ângulo em que está, usa as curvas do PC, ocupa a luz e respeita menos movimento', () => {
+caso('a luz do metal parte de onde está, ocupa a luz e respeita menos movimento', () => {
   const d = ler('src/desktop/DiscoDeMetal.web.ts');
-  assert.match(d, /const de = anguloAgora\(el\);/);
-  assert.match(d, /const c = curvasDoPc\(\)\[curva\];/);
-  assert.match(d, /ocuparLuz\(/);
-  assert.match(d, /prefers-reduced-motion: reduce/);
+  assert.match(d, /ocuparLuz\(400\);\n\s+moverLuz\(el\);/);
+  const pc = ler('src/desktop/metalDoPc.web.ts');
+  assert.match(pc, /this\.luz\.a = this\.luz\.a > 0\.5 \? 0 : 1;/, 'muda o destino da mola, nunca o sítio onde ela vai');
+  assert.match(pc, /if \(menosMovimento\(\)\) \{ this\.luz\.saltar/);
+  assert.match(pc, /if \(mexe\) pedido = requestAnimationFrame\(laco\);/, 'parado não há laço');
   assert.ok(!/cubic-bezier|\bease\b/.test(d));
 });
 caso('a barra do PC: o disco, o laço por baixo do ícone, e só roda quando o play MUDA', () => {
   const casca = ler('src/desktop/casca.web.tsx');
   assert.match(casca, /\[data-dt~="disco-metal"\]\{ \$\{estiloDoDisco\(\)\} \}/);
   assert.match(casca, /\[data-dt~="reflexo"\]\{ \$\{estiloDoReflexo\(\)\} \}/);
-  assert.match(casca, /if \(tocavaAntes\.current === p\.isPlaying\) return;[\s\S]{0,80}rodarReflexo\(reflexo\.current, p\.isPlaying\)/);
+  assert.match(casca, /if \(tocavaAntes\.current === p\.isPlaying\) return;[\s\S]{0,80}rodarReflexo\(reflexo\.current\)/);
   assert.match(casca, /\{\.\.\.marcar\('disco-metal'\)\}[^\n]*<View ref=\{reflexo\} \{\.\.\.marcar\('reflexo'\)\} \/><View style=\{\{ zIndex: 1 \}\}>/);
   assert.ok(!/playButton: \{[^}]*backgroundColor/.test(ler('src/desktop/estilos.web.ts')), 'um fundo no estilo tapava o metal');
 });
@@ -186,8 +182,7 @@ caso('o símbolo fica ao centro do disco, e o hover não o mexe', () => {
   const raios = [Math.hypot(x - 12, y - 12), Math.hypot(x - 12, y + h - 12), Math.hypot(x + w - 12, y + h / 2 - 12)];
   assert.ok(Math.max(...raios) - Math.min(...raios) < 0.05, raios.join(', '));
   assert.ok(!/translateX\(1px\)/.test(casca), 'sem o empurrão de antes');
-  // O realce fica atrás do ícone, sem um filtro no botão inteiro.
-  assert.match(casca, /\$\{cssDoHoverDoDisco\(\)\}/);
+  // O hover não leva um filtro no botão inteiro.
   assert.ok(!/:hover[^{}]*\{[^}]*filter:/.test(discoPc));
   assert.match(casca, /style=\{\(\{ pressed \}\) => \[styles\.playButton, pressed && \{ transform: \[\{ scale: \.97 \}\] \}\]\}/);
   assert.match(discoPc, /will-change:transform;/);
@@ -215,7 +210,7 @@ caso('o mini leitor (outro documento): o mesmo disco nos dois play, e o hover n�
   assert.equal((mini.match(/<BotaoDePlay /g) ?? []).length, 2);
   assert.match(mini, /\[data-dt~="disco-metal"\]:hover \{ \$\{estiloDoDisco\(\)\}/);
   assert.match(mini, /\[data-dt~="reflexo"\] \{ \$\{estiloDoReflexo\(\)\} \}/);
-  assert.match(mini, /if \(antes\.current === aTocar\) return;[\s\S]{0,60}rodarReflexo\(reflexo\.current, aTocar\)/);
+  assert.match(mini, /if \(antes\.current === aTocar\) return;[\s\S]{0,60}rodarReflexo\(reflexo\.current\)/);
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

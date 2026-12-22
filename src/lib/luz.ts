@@ -186,19 +186,8 @@ export const pedirLuz = luz.pedir;
  * `lib/metal.ts` (22/12); aqui fica como roda.
  */
 
-/** Com menos movimento o laço não roda: muda de ângulo num degrau (150 ms). */
+/** Com menos movimento a luz não viaja: muda de sítio num degrau (150 ms). */
 export const DEGRAU_DO_REFLEXO_MS = 150;
-
-/**
- * Quanto o laço roda, e com quê:
- * - pausa: trava como um prato de gira-discos, meia volta a perder velocidade
- *   (o travão);
- * - play: arranca, um quarto de volta com um pequeno ressalto (a mola SOLTAR).
- * Sempre no mesmo sentido: o prato não anda para trás.
- */
-export function voltaDoDisco(aTocar: boolean): { graus: number; curva: 'soltar' | 'travar' } {
-  return aTocar ? { graus: 90, curva: 'soltar' } : { graus: 180, curva: 'travar' };
-}
 
 /**
  * O dedo manda (princípio 4): o play roda SEMPRE, mesmo com outra luz a

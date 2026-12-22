@@ -197,7 +197,7 @@ caso('o Play song de metal (a M1 do iPhone, 9/12): só transform e opacity a and
   assert.match(pagina, /el\.style\.transform = 'scaleX\(1\)';/);
   assert.match(pagina, /color: TINTA_NO_METAL/, 'a tinta do metal');
   const regra = (m: string) => { const i = casca.indexOf(`[data-dt~="${m}"]`); assert.ok(i > 0, m); return casca.slice(i, casca.indexOf('}', i)); };
-  assert.match(regra('dc-dentro'), /inset: 2px; border-radius: 999px; overflow: hidden;/, 'cortado pela curva do bisel');
+  assert.match(regra('dc-dentro'), /inset: 3px; border-radius: 999px; overflow: hidden;/, 'cortado pela curva do bisel');
   assert.match(regra('dc-enche'), /will-change: transform/);
   for (const m of ['dc-enche', 'dc-trilho', 'dc-fio']) assert.doesNotMatch(regra(m), /box-shadow|filter|backdrop/, `${m} anda: sem sombra nem filtro`);
 });

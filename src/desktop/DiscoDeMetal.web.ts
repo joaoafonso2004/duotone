@@ -1,21 +1,17 @@
 /**
- * O play do PC como um disco de metal (C3, 1/11; o metal a sério desde 22/12, `lib/metal.ts`).
+ * As regras do metal dos plays no PC (C3, 1/11; o metal com a luz calculada desde 22/12,
+ * `lib/metal.ts`).
  *
- * Três camadas: o corpo do metal (os riscos do torno e o bisel polido), a luz por cima, que
- * roda, e o ícone. Na pausa a luz trava como um prato de gira-discos, meia volta a perder
- * velocidade (o travão); no play arranca, um quarto de volta com ressalto (a mola SOLTAR).
- * Parada, nunca roda.
- *
- * As imagens vêm em variáveis do `:root` (`metalDoPc.web.ts` pinta o metal escolhido); os
- * degradês são o que fica se não as houver. As regras vivem em dois documentos, a casca e o
- * mini leitor; os valores saem daqui para os dois as escreverem iguais.
+ * Parado, o disco é uma imagem que o `metalDoPc.web.ts` pinta ao abrir (variáveis do `:root`;
+ * o degradê é o que fica se não a houver). Com o rato em cima, ou a carregar, a camada
+ * `reflexo` recebe um canvas com a peça ao vivo; o símbolo está sempre por cima. As regras
+ * vivem em dois documentos, a casca e o mini leitor, e saem daqui para serem iguais.
  */
-import { curvasDoPc } from '../lib/molasEmCss';
-import { DEGRAU_DO_REFLEXO_MS, ocuparLuz, voltaDoDisco } from '../lib/luz';
-import { LARGURA_DO_BISEL } from '../lib/metal';
+import { ocuparLuz } from '../lib/luz';
+import { moverLuz } from './metalDoPc.web';
 
 /** Com que se escreve em cima do metal: escuro nos claros, claro no titânio. */
-export const TINTA_NO_METAL = 'var(--metal-tinta, #15161b)';
+export const TINTA_NO_METAL = 'var(--metal-tinta, #0b0c10)';
 export const CONTAGEM_NO_METAL = 'var(--metal-contagem, rgba(20,20,24,.66))';
 const SEM_IMAGEM = 'radial-gradient(circle at 50% 36%, #c4c7ce 0%, #8f929b 48%, #5c5f68 100%)';
 const DISCO = `var(--metal-disco, ${SEM_IMAGEM}) center / 100% 100% no-repeat`;
@@ -54,71 +50,35 @@ export function estiloDoDisco(): string {
   return `background:${DISCO}; box-shadow:${SOMBRA}; overflow:hidden; isolation:isolate; will-change:transform; ${GRAVADO}`;
 }
 
-/** O hover ilumina o metal por baixo do símbolo, sem filtrar nem escalar o ícone. */
-export function cssDoHoverDoDisco(): string {
-  return `[data-dt~="disco-metal"]:hover{ background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),${DISCO}; }`;
-}
-
-/** As declarações da luz (a camada por cima do metal e por baixo do ícone). */
+/** As declarações da camada onde a peça vive (por cima do metal parado e por baixo do símbolo). */
 export function estiloDoReflexo(): string {
-  return 'position:absolute; inset:0; border-radius:50%; pointer-events:none; z-index:0;'
-    + ' background:var(--metal-luz, none) center / 100% 100% no-repeat;';
+  return 'position:absolute; inset:0; border-radius:50%; pointer-events:none; z-index:0;';
 }
 
 /**
- * O resto do metal: os discos grandes (`metal-g`, com o desenho maior), o símbolo gravado
- * (os SVG não levam `text-shadow`) e as pílulas.
+ * O resto do metal: os discos com outro desenho parado (`metal-g`, `metal-p`), o símbolo
+ * gravado (os SVG não levam `text-shadow`) e as pílulas.
  *
- * Uma pílula é um bisel à volta (o fundo) e a face 2 px para dentro, com a mesma curva: segue
- * qualquer largura sem uma aresta cortada a direito. A luz tem o dobro da largura e corre para
- * o lado a cada clique (`--corrida`, `metalDoPc.web.ts`), com o travão do disco.
+ * Uma pílula tem a largura do seu texto, por isso leva sempre o seu canvas. A animação
+ * `metal-nasce` não mostra nada: é como o `metalDoPc.web.ts` sabe que ela apareceu na página.
  */
 export function cssDoMetal(): string {
-  const dentro = `content:""; position:absolute; inset:${LARGURA_DO_BISEL}px; border-radius:999px; pointer-events:none; z-index:-1;`;
   return `
-    [data-dt~="metal-g"]{ --metal-disco: var(--metal-disco-g); --metal-luz: var(--metal-luz-g); }
+    [data-dt~="metal-g"]{ --metal-disco: var(--metal-disco-g); }
+    [data-dt~="metal-p"]{ --metal-disco: var(--metal-disco-p); }
+    [data-dt~="metal-vivo"]{ position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     [data-dt~="disco-metal"] svg{ filter: drop-shadow(0 .7px 0 var(--metal-gravado, rgba(255,255,255,.45))); }
     [data-dt~="pilula-metal"]{ position: relative; overflow: hidden; isolation: isolate; ${GRAVADO}
-      background: var(--metal-bisel, linear-gradient(180deg, #fafbfd, #4c4e55)); box-shadow: ${SOMBRA}; }
-    [data-dt~="pilula-metal"]::before{ ${dentro} box-shadow: inset 0 0 0 1px rgba(0,0,0,.34);
-      background: var(--metal-luz-da-face, none) var(--corrida, 0%) 0 / 200% 100% no-repeat, var(--metal-face, none) 0 0 / 100% 100% no-repeat, var(--metal-fundo, #9b9da3);
-      transition: background-position var(--dt-travar-ms) var(--dt-travar); }
-    [data-dt~="pilula-metal"]::after{ ${dentro} background: #fff; opacity: 0; transition: opacity 110ms linear; }
-    [data-dt~="pilula-metal"]:hover::after{ opacity: .12; }
-    @media (prefers-reduced-motion: reduce){ [data-dt~="pilula-metal"]::before{ transition: none; } }`;
+      background: var(--metal-fundo, #9b9da3); box-shadow: ${SOMBRA}; }
+    [data-dt~="pilula-metal"] > [data-dt~="metal-vivo"]{ z-index: -1; }
+    [data-dt~="pilula-metal"]::before{ content: ""; position: absolute; width: 0; height: 0; animation: metal-nasce 1ms; }
+    @keyframes metal-nasce{ from{ opacity: .99; } to{ opacity: 1; } }`;
 }
 
-const menosMovimento = () => {
-  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
-};
-
-/** O ângulo a que o laço está AGORA, mesmo a meio de uma volta. */
-function anguloAgora(el: HTMLElement): number {
-  const t = getComputedStyle(el).transform;
-  const m = t && t !== 'none' ? /matrix\(([^)]+)\)/.exec(t) : null;
-  if (!m) return 0;
-  const [a, b] = m[1].split(',').map(Number);
-  return (Math.atan2(b, a) * 180) / Math.PI;
-}
-
-/**
- * Roda o laço porque se carregou no play (`aTocar` é o estado NOVO). Parte de
- * onde está: carregar outra vez a meio continua daí, sem saltar.
- */
-export function rodarReflexo(el: HTMLElement | null | undefined, aTocar: boolean): void {
-  if (!el?.animate) return;
-  const de = anguloAgora(el);
-  const { graus, curva } = voltaDoDisco(aTocar);
-  const para = de + graus;
-  el.getAnimations().forEach((a) => a.cancel());
-  el.style.transform = `rotate(${para}deg)`;
-  if (menosMovimento()) {
-    // O laço muda de ângulo sem rodar: um degrau de opacidade.
-    el.animate([{ opacity: 1 }, { opacity: 1 / 3 }, { opacity: 1 }], { duration: DEGRAU_DO_REFLEXO_MS, easing: 'linear' });
-    return;
-  }
-  const c = curvasDoPc()[curva];
-  // A luz anda sobretudo nos primeiros 40 % (o resto é o prato a assentar).
-  ocuparLuz(Math.round(c.ms * 0.4));
-  el.animate([{ transform: `rotate(${de}deg)` }, { transform: `rotate(${para}deg)` }], { duration: c.ms, easing: c.curva });
+/** O play mudou de estado: a luz viaja para o outro lado (`metalDoPc.web.ts`), a partir de onde está. */
+export function rodarReflexo(el: HTMLElement | null | undefined): void {
+  if (!el) return;
+  // A luz anda sobretudo no princípio (o resto é o metal a assentar): um aviso que chegue já não passa outra.
+  ocuparLuz(400);
+  moverLuz(el);
 }

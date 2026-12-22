@@ -311,11 +311,9 @@ assert.equal(lerAparencia({ play: 'metal' }).play, 'metal');
 assert.equal(lerAparencia({}).metalNoPlay, true, 'guarda-se que já leu, ao guardar a seguir');
 {
   const disco = ler('src/components/DiscoDeMetal.tsx').replace(/\r\n/g, '\n');
-  // Roda só quando o play muda (nunca ao montar), como no PC, pelo driver nativo e a 120 Hz.
-  assert.match(disco, /if \(antes\.current === aTocar\) return;/);
-  assert.match(disco, /const \{ graus, curva \} = voltaDoDisco\(aTocar\);/, 'as voltas do PC (lib/luz)');
-  assert.match(disco, /Animated\.timing\(angulo, \{ toValue: onde\.current, duration: DURACAO_DO_TRAVAO, easing: travao, useNativeDriver: true \}\)/);
-  assert.match(disco, /Animated\.spring\(angulo, \{ toValue: onde\.current, \.\.\.SOLTAR, useNativeDriver: true \}\)/);
+  // A luz viaja só quando o play muda (nunca ao montar), como no PC, pelo driver nativo e a 120 Hz.
+  assert.match(disco, /if \(antes\.current === muda\) return;/);
+  assert.match(disco, /Animated\.spring\(onde, \{ toValue: lado\.current, \.\.\.MOLA_DA_LUZ, useNativeDriver: true \}\)/, 'a mola do PC (lib/metal)');
   assert.match(disco, /pedirFluidez\(/, 'a 120 Hz');
   // O desenho dos três metais e a escolha: `test-metal.ts`.
 }

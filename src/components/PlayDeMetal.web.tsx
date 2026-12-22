@@ -34,7 +34,7 @@ export function DiscoDePlay({ lado, ocupado = false, icone }: {
 }) {
   const tamanho = Math.round(lado * 0.46);
   return (
-    <View {...marcar('disco-metal', 'metal-toque', lado > 40 ? 'metal-g' : '')} style={{ width: lado, height: lado, borderRadius: lado / 2, alignItems: 'center', justifyContent: 'center' }}>
+    <View {...marcar('disco-metal', 'metal-toque', lado > 40 ? 'metal-g' : lado < 32 ? 'metal-p' : '')} style={{ width: lado, height: lado, borderRadius: lado / 2, alignItems: 'center', justifyContent: 'center' }}>
       <View {...marcar('reflexo')} />
       <View style={{ zIndex: 1 }}>
         {ocupado
@@ -71,7 +71,7 @@ export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado =
 
 /**
  * O par do PC da pílula de metal do iPhone (20/12, a fase 7): a regra `pilula-metal`
- * (o bisel, os riscos ao comprido e a luz que corre para o lado ao carregar). No PC
+ * (os riscos ao comprido, e a luz que viaja para o outro lado ao carregar). No PC
  * não há háptica: o detente é só do iPhone.
  */
 export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false, ocupado = false, altura = 40, hitSlop, style }: {

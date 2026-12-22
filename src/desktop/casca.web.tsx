@@ -50,7 +50,7 @@ import { PRE_ESCUTA_S } from '../lib/refrao';
 import { TOM_CLARO, TOM_ESCURO } from '../lib/doisTons';
 import { ligarBrilhoDoCursor } from './duotone.web';
 import { IconeDoSalto, IconeJam, IconePlayPause, IconeRepeat, IconeShuffle, IconeVolume } from './IconesDeEstado.web';
-import { cssDoHoverDoDisco, cssDoMetal, estiloDoDisco, estiloDoReflexo, GRELHA_DA_BARRA, PAUSA_DA_BARRA, PLAY_DA_BARRA, rodarReflexo } from './DiscoDeMetal.web';
+import { cssDoMetal, estiloDoDisco, estiloDoReflexo, GRELHA_DA_BARRA, PAUSA_DA_BARRA, PLAY_DA_BARRA, rodarReflexo } from './DiscoDeMetal.web';
 import { arrancarMetal } from './metalDoPc.web';
 import { useCapaQueSai } from './Ocultacao.web';
 import { sentidoDaOcultacao } from '../lib/ocultacao';
@@ -477,7 +477,7 @@ export function injectDesktopDocumentStyles() {
        por dentro do bisel (dc-dentro) o que já tocou, polido, com um fio de luz à frente.
        O polido é uma luz por cima dos riscos, que se continuam a ver (22/12). O enche e o
        trilho do fio andam só por transform, numa transição que o JavaScript arma uma vez. */
-    [data-dt~="dc-dentro"]{ position: absolute; inset: 2px; border-radius: 999px; overflow: hidden; }
+    [data-dt~="dc-dentro"]{ position: absolute; inset: 3px; border-radius: 999px; overflow: hidden; }
     [data-dt~="dc-enche"]{ transform-origin: 0 50%; transform: scaleX(0); will-change: transform; background: var(--metal-polido, linear-gradient(180deg, rgba(255,255,255,.62), rgba(255,255,255,.28))); }
     [data-dt~="dc-trilho"]{ position: absolute; inset: 0; opacity: 0; will-change: transform; }
     [data-dt~="dc-fio"]{ position: absolute; left: -14px; top: 0; bottom: 0; width: 28px;
@@ -527,11 +527,9 @@ export function injectDesktopDocumentStyles() {
     [data-dt~="premir"]:active{ transform: scale(.97); transition: transform var(--dt-premir-ms) var(--dt-premir),
       background-color var(--dt-rapido) var(--dt-curva), border-color var(--dt-rapido) var(--dt-curva),
       box-shadow var(--dt-normal) var(--dt-curva); }
-    /* O play é um disco de metal (C3, 1/11; os três metais, 22/12): o metal, a luz que
-       roda na pausa e no play (DiscoDeMetal.web.ts), e o ícone por cima. */
+    /* O play é um disco de metal (C3, 1/11; com a luz calculada, 22/12): o metal, a camada
+       onde ele vive quando se mexe (DiscoDeMetal.web.ts), e o ícone por cima. */
     [data-dt~="disco-metal"]{ ${estiloDoDisco()} }
-    /* No hover só acende: crescer redesenhava o símbolo noutro sítio (1/11). */
-    ${cssDoHoverDoDisco()}
     ${cssDoMetal()}
     [data-dt~="reflexo"]{ ${estiloDoReflexo()} }
 
@@ -1609,7 +1607,7 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
   useEffect(() => {
     if (tocavaAntes.current === p.isPlaying) return;
     tocavaAntes.current = p.isPlaying;
-    rodarReflexo(reflexo.current, p.isPlaying);
+    rodarReflexo(reflexo.current);
   }, [p.isPlaying]);
   const [dragX,setDragX]=useState(0);
   const swipeWidth=useRef(360),swiping=useRef(false);

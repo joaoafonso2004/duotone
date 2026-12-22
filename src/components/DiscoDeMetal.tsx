@@ -1,41 +1,25 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { DEGRAU_DO_REFLEXO_MS, voltaDoDisco } from '../lib/luz';
-import {
-  BISEL_DA_PILULA, CORRIDA_DA_PILULA, ladoDoDesenho, LARGURA_DO_BISEL, METAIS, PARAGENS_DO_BISEL, TINTA_DO_METAL, type Metal,
-} from '../lib/metal';
-import { SOLTAR } from '../lib/movimento';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, StyleSheet, View, type ImageSourcePropType, type ImageStyle, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { DEGRAU_DO_REFLEXO_MS } from '../lib/luz';
+import { ladoDoDesenho, LARGURA_DO_BISEL, METAIS, MOLA_DA_LUZ, PASSOS, PILULA_DO_IPHONE, TINTA_DO_METAL, type Metal } from '../lib/metal';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAparencia } from '../state/aparencia';
-import { pedirFluidez } from '../state/fluidez';
+import { depoisDoMovimento, pedirFluidez } from '../state/fluidez';
 import { DISCOS, PILULAS } from './imagensDoMetal';
 
 /**
  * O metal dos plays do iPhone (22/12, `lib/metal.ts`): o alumínio torneado, o aço polido
- * ou o titânio escuro, à escolha no Customise ("Metal"). Até aqui eram três cinzentos num
- * degradê com um brilho por cima, e o João: "não parece metal de todo".
+ * ou o titânio escuro, à escolha no Customise ("Metal").
  *
- * Duas imagens, desenhadas pela mesma função que pinta o PC (`scripts/gerar-metal.mjs`), a
- * 3 píxeis por ponto e perto do tamanho em que se veem:
- *  - o corpo (os riscos do torno, o sulco e o bisel polido), que está parado;
- *  - a luz, que roda por cima. É um `transform` no driver nativo: nada se redesenha, e não
- *    há máscaras nem `mixBlendMode` (o de antes obrigava o iPhone a compor à parte).
+ * A luz é calculada em cada ponto, e isso o iPhone não o faz ao vivo sem um módulo novo.
+ * Leva-a feita: `PASSOS` imagens da mesma peça, com a luz em cada sítio do caminho
+ * (`scripts/gerar-metal.mjs`, a conta que pinta o PC). A viagem é acender cada uma por cima
+ * da anterior: são só opacidades, no driver nativo, e nada se redesenha.
  *
- * A luz roda como sempre rodou, e só quando o play MUDA (nunca ao montar, nem entre
- * músicas): na pausa trava como um prato de gira-discos, meia volta a perder velocidade (o
- * travão); no play arranca, um quarto de volta com ressalto (a mola SOLTAR). Sempre no mesmo
- * sentido, a partir de onde está. Um play sem pausa (o de uma playlist) dá o quarto de volta
- * a cada toque (`toques`). Com menos movimento muda de ângulo sem rodar, num degrau de opacidade.
+ * A luz só anda quando o play MUDA (nunca ao montar, nem entre músicas), ou a cada toque num
+ * play que não tem pausa (`toques`): vai para o outro lado, a partir de onde está. Com menos
+ * movimento muda de lado sem viajar, num degrau de opacidade.
  */
-
-/**
- * O travão do PC (a curva `travar`, 1033 ms): 90 % do caminho aos ~400 ms, a perder
- * velocidade como um prato a parar. 1 - e^(-kt), com k tal que aos 0,387 vá a 0,9.
- */
-export const DURACAO_DO_TRAVAO = 1033;
-const K_DO_TRAVAO = Math.log(10) / (400 / DURACAO_DO_TRAVAO);
-export const travao = (t: number) => (1 - Math.exp(-K_DO_TRAVAO * t)) / (1 - Math.exp(-K_DO_TRAVAO));
 
 export type TintaDoMetal = {
   /** O símbolo e o texto por cima do metal. */
@@ -56,61 +40,71 @@ export function useTintaDoMetal(): TintaDoMetal {
   return TINTAS[useAparencia((s) => s.metal)];
 }
 
-export function DiscoDeMetal({ lado, aTocar, toques = 0, children, style }: {
-  lado: number;
-  /** O estado de agora: a luz roda quando muda. */
-  aTocar: boolean;
-  /** Quantas vezes se carregou, num play que não tem pausa: a luz roda a cada uma. */
-  toques?: number;
-  children: React.ReactNode;
-  style?: StyleProp<ViewStyle>;
+/**
+ * As imagens da peça, umas por cima das outras. `muda` é o que faz a luz andar: cada valor
+ * novo leva-a para o outro lado. Sem ele (um play que nunca muda) fica só a primeira.
+ */
+function LuzNoMetal({ imagens, muda, estilo, pontas }: {
+  imagens: readonly ImageSourcePropType[]; muda?: boolean | number; estilo: StyleProp<ImageStyle>;
+  /** O que não estica nas pontas de uma pílula, em pontos. */
+  pontas?: number;
 }) {
   const reduzido = useReducedMotion();
-  const { corpo, luz } = DISCOS[useAparencia((s) => s.metal)][ladoDoDesenho(lado)];
-  // O ângulo em graus, acumulado: o prato só anda para a frente.
-  const angulo = useRef(new Animated.Value(0)).current;
+  const onde = useRef(new Animated.Value(0)).current;
   const opacidade = useRef(new Animated.Value(1)).current;
-  const onde = useRef(0);
-  const antes = useRef(aTocar);
-  const toquesAntes = useRef(toques);
-  const rodarLuz = useCallback((aTocar: boolean) => {
-    const { graus, curva } = voltaDoDisco(aTocar);
-    onde.current += graus;
-    angulo.stopAnimation();
+  const lado = useRef(0);
+  const antes = useRef(muda);
+  // As outras imagens só entram depois de o ecrã assentar: a abrir uma página basta a primeira.
+  const podeMudar = muda !== undefined;
+  const [todas, setTodas] = useState(false);
+  useEffect(() => {
+    if (!podeMudar || todas) return;
+    const espera = depoisDoMovimento(() => setTodas(true));
+    return () => espera.cancel();
+  }, [podeMudar, todas]);
+  useEffect(() => {
+    if (antes.current === muda) return;
+    antes.current = muda;
+    lado.current = 1 - lado.current;
+    setTodas(true);
+    pedirFluidez(1100);
     if (reduzido) {
-      // Muda de ângulo sem rodar: um degrau de opacidade (150 ms), como no PC.
-      angulo.setValue(onde.current);
+      onde.setValue(lado.current);
       Animated.sequence([
-        Animated.timing(opacidade, { toValue: 1 / 3, duration: DEGRAU_DO_REFLEXO_MS / 2, easing: Easing.linear, useNativeDriver: true }),
+        Animated.timing(opacidade, { toValue: 0.6, duration: DEGRAU_DO_REFLEXO_MS / 2, easing: Easing.linear, useNativeDriver: true }),
         Animated.timing(opacidade, { toValue: 1, duration: DEGRAU_DO_REFLEXO_MS / 2, easing: Easing.linear, useNativeDriver: true }),
       ]).start();
       return;
     }
-    pedirFluidez(curva === 'travar' ? DURACAO_DO_TRAVAO + 100 : 900);
-    if (curva === 'travar') {
-      Animated.timing(angulo, { toValue: onde.current, duration: DURACAO_DO_TRAVAO, easing: travao, useNativeDriver: true }).start();
-    } else {
-      Animated.spring(angulo, { toValue: onde.current, ...SOLTAR, useNativeDriver: true }).start();
-    }
-  }, [angulo, opacidade, reduzido]);
-  useEffect(() => {
-    if (antes.current === aTocar) return;
-    antes.current = aTocar;
-    rodarLuz(aTocar);
-  }, [aTocar, rodarLuz]);
-  useEffect(() => {
-    if (toquesAntes.current === toques) return;
-    toquesAntes.current = toques;
-    rodarLuz(true);
-  }, [toques, rodarLuz]);
-  const rodar = angulo.interpolate({ inputRange: [0, 360], outputRange: ['0deg', '360deg'], extrapolate: 'extend' });
+    Animated.spring(onde, { toValue: lado.current, ...MOLA_DA_LUZ, useNativeDriver: true }).start();
+  }, [muda, reduzido, onde, opacidade]);
+  const cantos = pontas ? { capInsets: { top: 0, bottom: 0, left: pontas, right: pontas } } : null;
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: opacidade }]}>
+      {(todas ? imagens : imagens.slice(0, 1)).map((imagem, i) => (
+        <Animated.Image key={i} source={imagem} resizeMode="stretch" fadeDuration={0} {...cantos}
+          style={[styles.camada, estilo, i > 0 && {
+            opacity: onde.interpolate({ inputRange: [(i - 1) / (PASSOS - 1), i / (PASSOS - 1)], outputRange: [0, 1], extrapolate: 'clamp' }),
+          }]} />
+      ))}
+    </Animated.View>
+  );
+}
+
+export function DiscoDeMetal({ lado, aTocar, toques, children, style }: {
+  lado: number;
+  /** O estado de agora: a luz viaja quando muda. */
+  aTocar?: boolean;
+  /** Quantas vezes se carregou, num play que não tem pausa: a luz viaja a cada uma. */
+  toques?: number;
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const imagens = DISCOS[useAparencia((s) => s.metal)][ladoDoDesenho(lado)];
   const tamanho = { width: lado, height: lado };
   return (
     <View style={[tamanho, { borderRadius: lado / 2 }, styles.sombra, style]}>
-      <Image source={corpo} fadeDuration={0} style={[styles.camada, tamanho]} />
-      <Animated.View pointerEvents="none" style={[styles.camada, tamanho, { opacity: opacidade, transform: [{ rotate: rodar }] }]}>
-        <Image source={luz} fadeDuration={0} style={tamanho} />
-      </Animated.View>
+      <LuzNoMetal imagens={imagens} muda={toques ?? aTocar} estilo={tamanho} />
       <View style={styles.icone}>{children}</View>
     </View>
   );
@@ -122,45 +116,27 @@ export function NoMetal({ ligado, lado, aTocar, children }: { ligado: boolean; l
 }
 
 /**
- * O metal de uma pílula (22/12): o mesmo do disco, com os riscos ao comprido. O bisel é um
- * degradê à volta e a face entra 2 pt para dentro, com a curva dela: segue a pílula em
- * qualquer largura, sem uma aresta cortada a direito (9/12, o João: "olha os recortes mal
- * feitos"). A cada toque (`toques`) a luz corre para o outro lado.
+ * O metal de uma pílula (22/12): os riscos ao comprido, e a luz a viajar a cada toque
+ * (`toques`). A imagem tem as pontas e um meio que estica (`capInsets`); desenha-se à altura
+ * dela e escala-se à do botão, para o chanfro e as pontas não se deformarem.
  *
  * Enche o pai, que dá a altura; `children` fica por cima da face e por dentro do bisel (o
  * que já tocou, no "Play song").
  */
-export function FundoDaPilulaDeMetal({ altura, toques = 0, children }: { altura: number; toques?: number; children?: React.ReactNode }) {
-  const reduzido = useReducedMotion();
+export function FundoDaPilulaDeMetal({ altura, toques, children }: { altura: number; toques?: number; children?: React.ReactNode }) {
   const metal = useAparencia((s) => s.metal);
-  const { face, luz } = PILULAS[metal];
   const [largura, setLargura] = useState(0);
-  const corrida = useRef(new Animated.Value(0)).current;
-  const toquesAntes = useRef(toques);
-  useEffect(() => {
-    if (toquesAntes.current === toques) return;
-    toquesAntes.current = toques;
-    const para = toques % 2;
-    if (reduzido) { corrida.setValue(para); return; }
-    pedirFluidez(DURACAO_DO_TRAVAO + 100);
-    Animated.timing(corrida, { toValue: para, duration: DURACAO_DO_TRAVAO, easing: travao, useNativeDriver: true }).start();
-  }, [toques, corrida, reduzido]);
-  const correr = corrida.interpolate({ inputRange: [0, 1], outputRange: [0, -largura * CORRIDA_DA_PILULA] });
-  const raio = altura / 2;
+  const escala = altura / PILULA_DO_IPHONE.altura;
+  const inteira = { width: largura / escala, height: PILULA_DO_IPHONE.altura };
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pilula, { borderRadius: raio }]}>
-      <LinearGradient colors={BISEL_DA_PILULA[metal]} locations={PARAGENS_DO_BISEL} style={StyleSheet.absoluteFill} />
-      <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={[styles.face, { borderRadius: raio - LARGURA_DO_BISEL }]}>
-        <Image source={face} resizeMode="stretch" fadeDuration={0} style={styles.cheia} />
-        {largura > 0 ? (
-          <Animated.View style={[styles.luzDaPilula, { width: largura * 2, transform: [{ translateX: correr }] }]}>
-            <Image source={luz} resizeMode="stretch" fadeDuration={0} style={styles.cheia} />
-          </Animated.View>
-        ) : null}
-        {children}
-        {/* O sulco entre a face e o bisel. */}
-        <View style={[StyleSheet.absoluteFill, styles.sulco, { borderRadius: raio - LARGURA_DO_BISEL }]} />
-      </View>
+    <View pointerEvents="none" onLayout={(e) => setLargura(e.nativeEvent.layout.width)}
+      style={[StyleSheet.absoluteFill, styles.pilula, { borderRadius: altura / 2, backgroundColor: TINTA_DO_METAL[metal].fundo }]}>
+      {largura > 0 ? (
+        <View style={[styles.camada, inteira, { transformOrigin: 'top left', transform: [{ scale: escala }] }]}>
+          <LuzNoMetal imagens={PILULAS[metal]} muda={toques} estilo={inteira} pontas={PILULA_DO_IPHONE.ponta} />
+        </View>
+      ) : null}
+      {children ? <View style={[styles.dentro, { borderRadius: altura / 2 - LARGURA_DO_BISEL }]}>{children}</View> : null}
     </View>
   );
 }
@@ -172,11 +148,8 @@ const styles = StyleSheet.create({
   camada: { position: 'absolute', left: 0, top: 0 },
   icone: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   pilula: { overflow: 'hidden', borderCurve: 'continuous' },
-  face: {
+  dentro: {
     position: 'absolute', left: LARGURA_DO_BISEL, right: LARGURA_DO_BISEL, top: LARGURA_DO_BISEL, bottom: LARGURA_DO_BISEL,
     overflow: 'hidden', borderCurve: 'continuous',
   },
-  cheia: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
-  luzDaPilula: { position: 'absolute', left: 0, top: 0, bottom: 0 },
-  sulco: { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(0,0,0,0.42)', borderCurve: 'continuous' },
 });

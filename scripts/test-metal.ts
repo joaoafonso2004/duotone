@@ -1,7 +1,7 @@
 /**
- * O metal dos plays (22/12, `lib/metal.ts`): três metais, a mesma função nas duas
- * plataformas. O PC pinta-o ao abrir; o iPhone leva as imagens feitas por ela
- * (`scripts/gerar-metal.mjs`), e este teste confere que são as de hoje.
+ * O metal dos plays (22/12, `lib/metal.ts`): três metais, com a luz calculada em cada
+ * ponto. O iPhone leva as imagens feitas pelo `scripts/gerar-metal.mjs`, e este teste
+ * confere que são as de hoje; o PC faz a mesma conta em WebGL, com os mesmos números.
  *
  * Correr: node --experimental-strip-types scripts/test-metal.ts
  */
@@ -9,8 +9,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import {
-  CORRIDA_DA_PILULA, ladoDoDesenho, lerMetal, METAIS, METAL_DE_ORIGEM, NOMES_DOS_METAIS, pintarDisco, pintarFaceDaPilula, pintarLuzDaPilula,
-  TINTA_DO_METAL, type Pixeis,
+  ladoDoDesenho, lerMetal, luzEm, METAIS, METAL_DE_ORIGEM, NOMES_DOS_METAIS, PASSOS, pintarMetal, RECEITAS, TINTA_DO_METAL, type Pixeis,
 } from '../src/lib/metal.ts';
 import { lerAparencia, PADRAO } from '../src/lib/aparencia.ts';
 import { imagensDoMetal, linhas } from './gerar-metal.mjs';
@@ -45,11 +44,15 @@ caso('no iPhone: a aparência tem a mesma lista e o mesmo de origem', () => {
   assert.equal(lerAparencia({ metal: 'ouro' }).metal, 'aluminio');
 });
 caso('as imagens do iPhone são as que a função desenha hoje (senão: node --experimental-strip-types scripts/gerar-metal.mjs)', () => {
-  const imagens = imagensDoMetal() as { nome: string; p: Pixeis; tipo: number }[];
+  const imagens = imagensDoMetal() as { nome: string; passo: number; pintar: () => Pixeis }[];
   const pasta = new URL('../assets/metal/', import.meta.url);
   assert.deepEqual(readdirSync(pasta).sort(), imagens.map((i) => `${i.nome}@3x.png`).sort());
-  for (const { nome, p, tipo } of imagens) {
-    const feitas = linhasDoPng(readFileSync(new URL(`${nome}@3x.png`, pasta))), certas = Buffer.from(linhas(p, tipo));
+  assert.equal(imagens.length, METAIS.length * 4 * PASSOS);
+  // Uma de cada forma e metal, com a luz num sítio diferente em cada uma: pintá-las todas leva 15 s.
+  const provas = imagens.filter((im, i) => im.passo === (Math.floor(i / PASSOS) * 5) % PASSOS);
+  assert.equal(provas.length, METAIS.length * 4);
+  for (const { nome, pintar } of provas) {
+    const feitas = linhasDoPng(readFileSync(new URL(`${nome}@3x.png`, pasta))), certas = Buffer.from(linhas(pintar()));
     assert.equal(feitas.length, certas.length, nome);
     // Um nível de folga: o `Math.exp`/`sin` pode arredondar de outra maneira noutra máquina.
     let pior = 0;
@@ -64,32 +67,42 @@ caso('cada tamanho do iPhone usa um desenho que quase não se escala', () => {
   }
   assert.equal(ladoDoDesenho(90), 62);
 });
-caso('o desenho é redondo e opaco dentro, vazio fora; a luz da pílula tem o dobro da largura', () => {
-  for (const m of METAIS) {
-    const { corpo } = pintarDisco(m, 40, 2);
-    const alfa = (x: number, y: number) => corpo.dados[(y * corpo.largura + x) * 4 + 3];
-    assert.equal(corpo.largura, 80);
+caso('o disco é redondo, a pílula tem a altura do botão, e os dois são opacos por dentro', () => {
+  for (const m of METAIS) for (const [l, a] of [[40, 40], [90, 40]] as const) {
+    const p = pintarMetal(m, l, a, 2);
+    const alfa = (x: number, y: number) => p.dados[(y * p.largura + x) * 4 + 3];
+    assert.deepEqual([p.largura, p.altura], [l * 2, a * 2]);
     assert.equal(alfa(0, 0), 0);
-    assert.equal(alfa(40, 40), 255);
-    assert.equal(pintarLuzDaPilula(m, 60, 40, 2).largura, 240);
+    assert.equal(alfa(l, a), 255);
   }
 });
-caso('o texto lê-se em cima do metal, com a luz em qualquer dos lados e na parte já tocada', () => {
+caso('a luz muda mesmo o metal, sem um branco por cima: os dois sítios são diferentes e nenhum estoura', () => {
+  for (const m of METAIS) {
+    const [a, b] = [pintarMetal(m, 60, 60, 1, 0), pintarMetal(m, 60, 60, 1, 1)];
+    let dif = 0, brancos = 0, n = 0;
+    for (let i = 0; i < a.dados.length; i += 4) if (a.dados[i + 3] === 255) { n++; dif += Math.abs(a.dados[i]! - b.dados[i]!); if (a.dados[i]! > 250) brancos++; }
+    assert.ok(dif / n > 9, `${m}: ${(dif / n).toFixed(1)}`);
+    assert.ok(brancos / n < 0.02, `${m}: ${brancos}`);
+    assert.notEqual(luzEm(m, 0, false).az, luzEm(m, 1, false).az);
+  }
+});
+caso('o texto lê-se em cima do metal, com a luz em qualquer dos sítios e na parte já tocada', () => {
   const lin = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
   const L = (c: number[]) => 0.2126 * lin(c[0]!) + 0.7152 * lin(c[1]!) + 0.0722 * lin(c[2]!);
   const contraste = (a: number[], b: number[]) => (Math.max(L(a), L(b)) + 0.05) / (Math.min(L(a), L(b)) + 0.05);
   const cor = (s: string) => s.startsWith('#') ? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) : s.match(/[\d.]+/g)!.map(Number);
   const por = (b: number[], c: number[], a: number) => [0, 1, 2].map((i) => b[i]! * (1 - a) + c[i]! * a);
-  for (const m of METAIS) {
-    const face = pintarFaceDaPilula(m, 200, 52, 1), luz = pintarLuzDaPilula(m, 200, 52, 1), t = TINTA_DO_METAL[m];
-    const ponto = (p: Pixeis, x: number, y: number) => Array.from(p.dados.slice((y * p.largura + x) * 4, (y * p.largura + x) * 4 + 4));
-    const tinta = cor(t.cor), polido = cor(t.polido[0]);
+  for (const m of METAIS) for (const t of [0, 1]) for (const [largura, altura] of [[140, 40], [330, 52]] as const) {
+    const p = pintarMetal(m, largura, altura, 1, t), tinta = cor(TINTA_DO_METAL[m].cor), polido = cor(TINTA_DO_METAL[m].polido[0]);
+    // A média à volta de cada ponto do meio (uma letra apanha vários riscos).
     let pior = 99;
-    for (let y = 16; y < 36; y += 2) for (let x = 20; x < 180; x += 3) for (const d of [0, Math.round(200 * CORRIDA_DA_PILULA)]) {
-      const q = ponto(luz, x + d, y), fundo = por(ponto(face, x, y), q, q[3]! / 255);
-      pior = Math.min(pior, contraste(fundo, tinta), contraste(por(fundo, polido, polido[3]!), tinta));
+    for (let y = altura / 2 - 6; y <= altura / 2 + 6; y += 3) for (let x = Math.round(largura / 2) - 45; x < largura / 2 + 45; x += 5) {
+      const s = [0, 0, 0];
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (let c = 0; c < 3; c++) s[c] += p.dados[((y + j) * p.largura + x + i) * 4 + c]! / 9;
+      // O que já tocou só se pinta no "Play song", que é a larga.
+      pior = Math.min(pior, contraste(s, tinta), largura > 200 ? contraste(por(s, polido, polido[3]!), tinta) : 99);
     }
-    assert.ok(pior >= 4, `${m}: ${pior.toFixed(1)}`);
+    assert.ok(pior >= 4, `${m}, luz ${t}, ${largura}: ${pior.toFixed(1)}`);
   }
 });
 caso('o iPhone: a escolha no Customise, e o disco, a pílula e o leitor leem-na', () => {
@@ -98,8 +111,12 @@ caso('o iPhone: a escolha no Customise, e o disco, a pílula e o leitor leem-na'
   assert.match(p, /\{ap\.play === 'metal' \? linha\('metal'\) : null\}/, 'só com o "Play button" em Metal');
   const d = ler('src/components/DiscoDeMetal.tsx');
   assert.match(d, /DISCOS\[useAparencia\(\(s\) => s\.metal\)\]/);
-  assert.match(d, /const metal = useAparencia\(\(s\) => s\.metal\);\n\s+const \{ face, luz \} = PILULAS\[metal\];/);
+  assert.match(d, /imagens=\{PILULAS\[metal\]\} muda=\{toques\}/);
   assert.doesNotMatch(d, /mixBlendMode:/, 'compunha-se à parte a cada quadro');
+  assert.match(d, /capInsets: \{ top: 0, bottom: 0, left: pontas, right: pontas \}/, 'as pontas não esticam');
+  assert.match(d, /\(todas \? imagens : imagens\.slice\(0, 1\)\)/, 'um play que nunca muda leva uma imagem só');
+  const img = ler('src/components/imagensDoMetal.ts');
+  for (const { nome } of imagensDoMetal()) assert.ok(img.includes(`require('../../assets/metal/${nome}.png')`), nome);
   assert.match(ler('src/components/PlayDeMetal.tsx'), /<FundoDaPilulaDeMetal altura=\{altura\} toques=\{toques\} \/>/);
   for (const f of ['PlayerRoot', 'LeitorDoOutroAparelho']) assert.match(ler(`src/components/${f}.tsx`), /tintaDoMetal\.cor/, f);
 });
@@ -113,11 +130,20 @@ caso('o PC: a escolha nas Definições muda tudo ao vivo, e as duas janelas leem
   assert.match(pc, /addEventListener\('storage'/, 'o mini leitor aberto muda também');
   assert.match(ler('src/navigation/RootNavigator.web.tsx'), /aplicarMetal\(metalGuardado\(\)\);/, 'as preferências que chegam da conta');
 });
-caso('o PC: a luz corre numa pílula e roda num disco sem pausa; o da barra segue o estado', () => {
-  const css = ler('src/desktop/DiscoDeMetal.web.ts');
-  assert.match(css, /var\(--metal-luz-da-face, none\) var\(--corrida, 0%\) 0 \/ 200% 100%/);
-  assert.match(css, /prefers-reduced-motion: reduce\)\{ \[data-dt~="pilula-metal"\]::before\{ transition: none; \}/);
-  assert.doesNotMatch(ler('src/desktop/casca.web.tsx'), /'metal-toque'/, 'o play da barra não roda duas vezes');
+caso('o PC: a mesma conta em WebGL, com os números de cada metal vindos daqui', () => {
+  const gl = ler('src/desktop/metalGl.web.ts'), aqui = ler('src/lib/metal.ts');
+  assert.match(gl, /m = RECEITAS\[p\.metal\]/);
+  for (const campo of Object.keys(RECEITAS.aluminio).filter((c) => c !== 'altura')) assert.match(gl, new RegExp(`m\\.${campo}\\b`), campo);
+  // Os números do perfil e do estúdio, que estão escritos nas duas contas.
+  for (const n of ['.085,1.7,5', '.32', '1.98', '.016', '.013', '3.3', '26.', '1.05', '.62', '2.51', '4545']) assert.ok(gl.includes(n), `WebGL: ${n}`);
+  for (const n of ['0.085, 1.7, 5', '0.32', '1.98', '0.016', '0.013', '3.3', 'DIRECOES = 26', '1.05', '0.62', '2.51', '0.4545']) assert.ok(aqui.includes(n), `TS: ${n}`);
+});
+caso('o PC: parado não há laço; as pílulas avisam que nasceram; o play da barra não muda a luz duas vezes', () => {
+  const pc = ler('src/desktop/metalDoPc.web.ts'), css = ler('src/desktop/DiscoDeMetal.web.ts');
+  assert.match(css, /animation: metal-nasce 1ms/);
+  assert.match(pc, /e\.animationName === 'metal-nasce'/);
+  assert.doesNotMatch(pc, /MutationObserver|setInterval/);
+  assert.doesNotMatch(ler('src/desktop/casca.web.tsx'), /'metal-toque'/, 'o clique e o estado');
 });
 caso('os nomes dos metais têm francês ("Aluminium" é igual nas duas línguas)', () => {
   const fr = ler('src/i18n/fr.ts');

@@ -99,6 +99,8 @@ for (const f of FICHEIROS) {
   for (const m of s.matchAll(/data-dt="([^"]+)"/g)) {
     for (const nome of m[1].split(/\s+/)) if (/^[a-z][a-z0-9-]*$/.test(nome)) usadas.add(nome);
   }
+  // Um elemento criado à mão (o canvas do metal) leva-o no `dataset` do DOM.
+  for (const m of s.matchAll(/\.dataset\.dt = '([a-z][a-z0-9-]*)'/g)) usadas.add(m[1]);
 }
 /** As marcas que o CSS global espera. */
 const noCss = new Set<string>();

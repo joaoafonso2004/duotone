@@ -1,20 +1,19 @@
 /**
- * O metal dos plays (22/12, `docs/metal-dos-botoes-maquete.html`). O João: "nao parece
- * metal de todo, gosto do efeito da luz a mudar de sitio quando se clica mas o cinzento
- * em si nao parece metalico". Três metais à escolha; o alumínio é o de origem.
+ * O metal dos plays (22/12, `docs/metal-e-seda-maquete.html`). O primeiro, da manhã do
+ * mesmo dia, era um desenho parado com um brilho branco a rodar por cima, e o João: "o
+ * brilho branco do botao metalico parece bue artificial, principalmente quando clico e o
+ * branco se mexe... nota-se que é só uma camada branca a mexer-se por cima do cinzento".
  *
- * O desenho é um só, píxel a píxel, para as duas plataformas:
- *  - o PC pinta-o num canvas, à resolução do ecrã (`desktop/metalDoPc.web.ts`);
- *  - o iPhone leva-o em PNG, feitos por esta função (`scripts/gerar-metal.mjs`; o
- *    `test-metal.ts` falha se os PNG não forem os que ela desenha hoje).
+ * Agora não há camada nenhuma: a luz calcula-se em cada ponto. Um metal riscado não reflete
+ * num ponto, cada risco abre a luz num leque atravessado a ele (o reflexo anisotrópico, como
+ * no Filament e no glTF Sample Renderer). Aqui soma-se esse leque em `DIRECOES` direções
+ * sobre um estúdio com três painéis de luz (`sala`), e o que se mexe são os painéis.
  *
- * Cada botão tem duas camadas: o CORPO (o metal, os riscos do torno e o bisel polido),
- * que nunca se mexe, e a LUZ (branco onde acende, preto onde apaga), que roda no disco e
- * corre na pílula quando se carrega. Os riscos são círculos, por isso a luz roda por cima
- * deles sem os arrastar.
- *
- * O que faz ler metal e não plástico: o contraste, a luz desfiada pelos riscos (cada um
- * reflete num ângulo um pouco diferente) e a aresta, que apanha a luz ao contrário da face.
+ * A conta é uma, em dois sítios:
+ *  - aqui, em TypeScript: faz as imagens do iPhone (`scripts/gerar-metal.mjs`), a luz a
+ *    viajar em `PASSOS` passos; o `test-metal.ts` falha se não forem as que ela desenha hoje;
+ *  - no PC, em WebGL (`desktop/metalGl.web.ts`), ao vivo e só quando alguma coisa se mexe.
+ *    Lê os números de cada metal daqui (`RECEITAS`). Quem mexe na conta mexe nas duas.
  *
  * Puro, sem imports.
  */
@@ -39,189 +38,181 @@ export const TINTA_DO_METAL: Record<Metal, {
   cor: string; gravado: string; contagem: string; polido: readonly [string, string, string]; fundo: string;
 }> = {
   aluminio: {
-    cor: '#15161b', gravado: 'rgba(255,255,255,0.45)', contagem: 'rgba(20,20,24,0.66)',
+    cor: '#0b0c10', gravado: 'rgba(255,255,255,0.45)', contagem: 'rgba(20,20,24,0.66)',
     polido: ['rgba(255,255,255,0.62)', 'rgba(255,255,255,0.42)', 'rgba(255,255,255,0.28)'], fundo: '#9b9da3',
   },
   aco: {
-    cor: '#15161b', gravado: 'rgba(255,255,255,0.45)', contagem: 'rgba(20,20,24,0.66)',
+    cor: '#0b0c10', gravado: 'rgba(255,255,255,0.45)', contagem: 'rgba(20,20,24,0.66)',
     polido: ['rgba(255,255,255,0.62)', 'rgba(255,255,255,0.46)', 'rgba(255,255,255,0.34)'], fundo: '#a5a7ac',
   },
   titanio: {
     cor: '#f1f2f6', gravado: 'rgba(0,0,0,0.7)', contagem: 'rgba(241,242,246,0.86)',
-    polido: ['rgba(255,255,255,0.2)', 'rgba(255,255,255,0.14)', 'rgba(255,255,255,0.09)'], fundo: '#3a3b42',
+    polido: ['rgba(255,255,255,0.13)', 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.07)'], fundo: '#3a3b42',
   },
 };
 
-/** O bisel da pílula, de cima para baixo (na pílula é um degradê à volta, no disco vai no corpo). */
-export const BISEL_DA_PILULA: Record<Metal, readonly [string, string, string, string]> = {
-  aluminio: ['#fafbfd', '#8e9097', '#4c4e55', '#8b8d94'],
-  aco: ['#ffffff', '#85878e', '#3f4148', '#92949b'],
-  titanio: ['#c9ccd6', '#4b4d55', '#1d1e23', '#565861'],
-};
-export const PARAGENS_DO_BISEL = [0, 0.34, 0.74, 1] as const;
-/** A largura do bisel da pílula, em pontos. */
-export const LARGURA_DO_BISEL = 2;
+/** Quanto o chanfro e o sulco ocupam na borda de uma pílula, em pontos: o que se pinta por cima da face fica para dentro. */
+export const LARGURA_DO_BISEL = 3;
 
-/** Um leque de luz: o ângulo (0° à direita, no sentido dos ponteiros), a largura e a força. */
-type Leque = readonly [number, number, number];
-type Receita = {
-  /** O tom da face e quanto a luz a muda. */
-  base: number; ganho: number;
-  /** O contraste dos riscos, e quantos graus cada um desvia a luz. */
-  risco: number; desfia: number;
-  claro: readonly [number, number, number]; escuro: readonly [number, number, number];
-  leques: readonly Leque[]; media: number;
-  /** O bisel: a parte do raio, e o mínimo em pontos (nos discos pequenos). */
-  bisel: number; biselMinimo: number; luzDoBisel: number;
-  /** Os tons da pílula. */
-  pilula: number; quedaDaPilula: number; ganhoDaPilula: number;
-  espelho?: boolean;
+/** O que distingue os metais: a cor do reflexo, quanto cada risco desvia a luz, quanto a abre, e o contraste dos riscos. */
+export type Receita = {
+  reflexo: readonly [number, number, number]; desvio: number; abre: number; riscos: number;
+  /** A força do chanfro polido. */
+  chanfro: number;
+  /** Quanto a face espelha a sala (o aço polido); 0 nos riscados. */
+  espelho: number;
+  /** A altura da luz: mais baixa no aço, para o horizonte ficar nítido. */
+  altura: number;
 };
-const RECEITAS: Record<Metal, Receita> = {
-  aluminio: {
-    base: 0.66, ganho: 0.6, risco: 0.1, desfia: 3.2, claro: [250, 251, 253], escuro: [26, 27, 32],
-    leques: [[-52, 25, 1], [128, 29, 0.84], [-4, 11, 0.26], [178, 13, 0.24]], media: 0.33,
-    bisel: 0.085, biselMinimo: 2.1, luzDoBisel: 1, pilula: 0.66, quedaDaPilula: 0.15, ganhoDaPilula: 0.4,
-  },
-  // Um espelho côncavo: um horizonte curvo e nítido, e a luz só a acender.
-  aco: {
-    base: 0.34, ganho: 0.55, risco: 0.02, desfia: 0.8, claro: [252, 253, 255], escuro: [12, 13, 17],
-    leques: [[-50, 26, 0.95], [130, 24, 0.7]], media: 0.04,
-    bisel: 0.075, biselMinimo: 1.9, luzDoBisel: 1, pilula: 0.6, quedaDaPilula: 0, ganhoDaPilula: 0.4, espelho: true,
-  },
-  titanio: {
-    base: 0.19, ganho: 0.5, risco: 0.1, desfia: 3.4, claro: [214, 218, 228], escuro: [10, 11, 14],
-    leques: [[-52, 24, 1], [128, 28, 0.76], [-4, 11, 0.24], [178, 13, 0.2]], media: 0.27,
-    bisel: 0.07, biselMinimo: 1.8, luzDoBisel: 0.86, pilula: 0.15, quedaDaPilula: 0.06, ganhoDaPilula: 0.24,
-  },
+export const RECEITAS: Record<Metal, Receita> = {
+  aluminio: { reflexo: [0.9, 0.905, 0.915], desvio: 0.085, abre: 0.54, riscos: 0.12, chanfro: 1.12, espelho: 0, altura: 1 },
+  aco: { reflexo: [0.82, 0.825, 0.84], desvio: 0.018, abre: 0.25, riscos: 0.02, chanfro: 1.12, espelho: 0.52, altura: 0.74 },
+  titanio: { reflexo: [0.185, 0.19, 0.205], desvio: 0.09, abre: 0.5, riscos: 0.15, chanfro: 1.9, espelho: 0, altura: 1 },
 };
 
+/** Onde está a luz: `az` à volta do botão e `el` a partir de cima dele, em radianos (a principal e a segunda). */
+export type Luz = { az: number; el: number; az2: number; el2: number };
+const RAD = Math.PI / 180;
+/** Os dois sítios da luz, em graus: cada toque leva-a de um ao outro. */
+const SITIOS = { disco: [128, 38], pilula: [146, 34] } as const;
+/** A luz a `t` do caminho (0 e 1 são os dois sítios). A meio passa quase por cima e o metal abre-se todo por um instante. */
+export function luzEm(metal: Metal, t: number, pilula: boolean): Luz {
+  const [de, para] = SITIOS[pilula ? 'pilula' : 'disco'];
+  const az = (de + (para - de) * t) * RAD, arco = Math.sin(Math.PI * lim(t));
+  return { az, el: (0.86 - 0.26 * arco) * RECEITAS[metal].altura, az2: az * 0.55 - 2.05, el2: 0.8 + 0.12 * arco };
+}
+/** A mola que leva a luz (massa 1): arranca com o toque e assenta sem ressalto à vista. */
+export const MOLA_DA_LUZ = { stiffness: 42, damping: 9.5, mass: 1 } as const;
+
+type V = [number, number, number];
 const lim = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
-/** Um degrau macio de `a` a `b`. */
 const degrau = (a: number, b: number, x: number) => { const t = lim((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const sino = (d: number, largura: number) => Math.exp(-((d / largura) ** 2));
-/** A diferença entre dois ângulos, entre -180 e 180. */
-const entre = (a: number, b: number) => { const d = (a - b) % 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d; };
+const norma = (x: number, y: number, z: number): V => { const n = Math.hypot(x, y, z) || 1; return [x / n, y / n, z / n]; };
 /** Um ruído que se repete igual em todo o lado (contas inteiras, sem o `Math.sin`, que varia com o motor). */
 function acaso(n: number, semente: number): number {
   let h = Math.imul(n | 0, 374761393) ^ Math.imul(semente | 0, 668265263);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
-function ruido(x: number, semente: number): number {
-  const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
-  return acaso(i, semente) * (1 - u) + acaso(i + 1, semente) * u;
+/** Ruído macio em duas dimensões, que fecha a volta em `y` a cada `volta` (o disco não tem costura). */
+function ruido(x: number, y: number, volta: number): number {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  let fx = x - ix, fy = y - iy;
+  fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const y0 = ((iy % volta) + volta) % volta, y1 = (y0 + 1) % volta;
+  const a = acaso(ix, y0), b = acaso(ix + 1, y0), c = acaso(ix, y1), d = acaso(ix + 1, y1);
+  return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
 }
-/** Os riscos a uma distância `p` (em pontos), de -1 a 1: finos, médios e largos. */
-const riscos = (p: number) => (ruido(p * 1.55, 1) - 0.5) * 0.9 + (ruido(p * 0.8, 2) - 0.5) * 0.8 + (ruido(p * 0.22, 3) - 0.5) * 0.5;
+
+const dir = (az: number, el: number): V => [Math.cos(az) * Math.sin(el), Math.sin(az) * Math.sin(el), Math.cos(el)];
+const painel = (x: number, y: number, z: number, a: V, w: number, s: number) => {
+  const ang = Math.acos(lim(x * a[0] + y * a[1] + z * a[2], -1, 1)), q = w * w + s * s;
+  return Math.exp((-ang * ang) / q) * w / Math.sqrt(q) * 1.25;
+};
+/** O estúdio à volta do botão, visto na direção (x, y, z) com o reflexo aberto em `s`. */
+function sala(x: number, y: number, z: number, s: number, l: readonly [V, V, V], fora: V): void {
+  const h = degrau(-0.75 - s, 0.95 + s, y), chao = 0.0175 * degrau(0.25, -0.9, y), alto = 0.5 + 0.5 * degrau(1, 0.8, z);
+  const p = 3.5 * painel(x, y, z, l[0], 0.3, s), q = 1.7 * painel(x, y, z, l[1], 0.22, s), r = 1.1 * painel(x, y, z, l[2], 0.13, s);
+  fora[0] = (0.03 + 0.27 * h + chao) * alto + p + 0.866 * q + 0.95 * r;
+  fora[1] = (0.03 + 0.275 * h + chao) * alto + 0.985 * p + 0.93 * q + 0.97 * r;
+  fora[2] = (0.03 + 0.285 * h + chao) * alto + 0.96 * p + q + r;
+}
+/** A curva de exposição (ACES) e o gama. */
+const tom = (v: number) => { const c = v * 0.92; return lim((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14)) ** 0.4545; };
+/** A distância à borda de um retângulo de cantos redondos (negativa por dentro). */
+const borda = (x: number, y: number, bx: number, by: number, r: number) => {
+  const qx = Math.abs(x) - bx + r, qy = Math.abs(y) - by + r;
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+};
+const DIRECOES = 26;
+export const ENCHIMENTO = 0.05;
 
 export type Pixeis = { largura: number; altura: number; dados: Uint8ClampedArray };
-const folha = (largura: number, altura: number): Pixeis => ({ largura, altura, dados: new Uint8ClampedArray(largura * altura * 4) });
 
-function porCorpo(p: Pixeis, i: number, r: Receita, tom: number, alfa: number): void {
-  const t = lim(tom);
-  for (let c = 0; c < 3; c++) p.dados[i + c] = r.escuro[c]! + (r.claro[c]! - r.escuro[c]!) * t;
-  p.dados[i + 3] = 255 * alfa;
-}
-/** A luz como tinta: quanto falta de `tom` para o branco (acender) ou para o preto (apagar). */
-function porLuz(p: Pixeis, i: number, muda: number, tom: number, alfa: number): void {
-  const acende = muda > 0;
-  const forca = acende ? muda / Math.max(0.05, 1 - tom) : -muda / Math.max(0.05, tom);
-  p.dados[i] = p.dados[i + 1] = p.dados[i + 2] = acende ? 255 : 0;
-  p.dados[i + 3] = 255 * lim(forca) * alfa;
-}
-
-/** O disco de `lado` pontos, a `escala` píxeis por ponto. */
-export function pintarDisco(metal: Metal, lado: number, escala: number): { corpo: Pixeis; luz: Pixeis } {
-  const m = RECEITAS[metal];
-  const n = Math.round(lado * escala), R = n / 2, raio = lado / 2;
-  const corpo = folha(n, n), luz = folha(n, n);
-  const bisel = Math.max(m.biselMinimo / raio, m.bisel), sulco = Math.max(0.9 / raio, 0.018) * 1.6;
-  // Nos botões pequenos o metal acalma e clareia, para o símbolo se ler (o B perdia-o no horizonte).
-  const calma = lim(0.45 + lado / 170, 0.6, 1), pequeno = 1 - degrau(34, 76, lado);
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      const dx = (x + 0.5 - R) / R, dy = (y + 0.5 - R) / R, r = Math.hypot(dx, dy);
-      const alfa = lim((1 - r) * R + 0.5);
+/**
+ * Um botão de `largura` × `altura` pontos, a `escala` píxeis por ponto, com a luz a `t` do
+ * caminho. Quadrado é um disco torneado (riscos à volta); o resto é uma placa escovada
+ * (riscos ao comprido), com os cantos de `raio` (sem ele, uma pílula).
+ */
+export function pintarMetal(metal: Metal, largura: number, altura: number, escala: number, t = 0, raio = altura / 2): Pixeis {
+  const m = RECEITAS[metal], disco = largura === altura && raio >= altura / 2;
+  const n = Math.round(largura * escala), nh = Math.round(altura * escala), dados = new Uint8ClampedArray(n * nh * 4);
+  const pt = 1 / escala, H = altura / 2, rr = Math.min(H, raio) - 0.4, bx = largura / 2 - 0.4, by = H - 0.4;
+  const luz = luzEm(metal, t, !disco);
+  const luzes: [V, V, V] = [dir(luz.az, luz.el), dir(luz.az2, luz.el2), dir(luz.az + 2.05, 1)];
+  const larg = lim(H * 0.085, 1.7, 5), fr = Math.min(1.25, 0.62 * escala);
+  const c: V = [0, 0, 0], u: V = [0, 0, 0];
+  // A sala no reflexo de quem olha (v) numa superfície virada para (x, y, z).
+  const ver = (v: V, x: number, y: number, z: number, s: number, fora: V) => {
+    const k = 2 * (v[0] * x + v[1] * y + v[2] * z);
+    sala(k * x - v[0], k * y - v[1], k * z - v[2], s, luzes, fora);
+  };
+  for (let iy = 0; iy < nh; iy++) {
+    for (let ix = 0; ix < n; ix++) {
+      const X = (ix + 0.5 - n / 2) * pt, Y = (nh / 2 - iy - 0.5) * pt, px = X / H, py = Y / H;
+      const sd = borda(X, Y, bx, by, rr), alfa = lim(0.5 - sd / pt);
       if (alfa <= 0) continue;
-      const ang = (Math.atan2(dy, dx) * 180) / Math.PI, i = (y * n + x) * 4;
-      let tom: number, muda: number;
-      if (r > 1 - bisel) {
-        // O bisel: polido e virado para fora, com a luz de cima e um eco em baixo.
-        const t = (r - (1 - bisel)) / bisel;
-        tom = 0.1 + 0.98 * sino(entre(ang, -92), 50) + 0.34 * sino(entre(ang, 90), 30)
-          + 0.16 * sino(entre(ang, 178), 16) + 0.16 * sino(entre(ang, 2), 16);
-        tom *= (0.62 + 0.38 * Math.sin(Math.PI * lim(t * 1.05))) * m.luzDoBisel;
-        muda = 0.75 * sino(entre(ang, -52), 13) + 0.6 * sino(entre(ang, 128), 15);
+      const dentro = -sd, r = Math.hypot(px, py), R = Math.hypot(X, Y);
+      let rx: number, ry: number;
+      if (disco) [rx, ry] = norma(X + 1e-4, Y + 1e-4, 0);
+      else [rx, ry] = norma(borda(X + 0.05, Y, bx, by, rr) - borda(X - 0.05, Y, bx, by, rr) + 1e-5, borda(X, Y + 0.05, bx, by, rr) - borda(X, Y - 0.05, bx, by, rr) + 1e-5, 0);
+      // O perfil torneado: o chanfro polido, o sulco que o separa, e a face um nada côncava.
+      const k = lim(1 - dentro / larg), noChanfro = dentro <= larg;
+      const sx = (dentro - larg - Math.max(0.55, H * 0.016)) / Math.max(0.45, H * 0.013), sulco = Math.exp(-sx * sx);
+      const decl = (noChanfro ? -0.32 - 1.98 * k * k : 0) + sulco * Math.sign(sx) * 0.9;
+      const nn = norma(-rx * decl - (disco ? px * 0.085 : 0), -ry * decl - (disco ? py * 0.085 : py * 0.1), 1);
+      const f = disco ? 1 : 0.62, v = norma(-px * f, -py * f, 3.3);
+      if (noChanfro) {
+        // Polido: um espelho.
+        const kk = 2 * (v[0] * nn[0] + v[1] * nn[1] + v[2] * nn[2]);
+        const dx = kk * nn[0] - v[0], dy = kk * nn[1] - v[1], dz = kk * nn[2] - v[2];
+        sala(dx, dy, dz, 0.05, luzes, c);
+        const e = norma(dx + rx * 0.16, dy + ry * 0.16, dz);
+        sala(e[0], e[1], e[2], 0.1, luzes, u);
+        const fres = (1 - Math.max(kk / 2, 0)) ** 5;
+        for (let i = 0; i < 3; i++) c[i] = (c[i]! * 0.65 + u[i]! * 0.35) * (m.reflexo[i]! + (1 - m.reflexo[i]!) * fres) * m.chanfro;
       } else {
-        const p = r * raio, g = riscos(p) * calma;
-        const desvio = ((ruido(p * 1.5, 4) - 0.5) + (ruido(p * 0.45, 5) - 0.5) * 0.8) * m.desfia;
-        let f = 0;
-        for (const [a, l, k] of m.leques) f += k * sino(entre(ang + desvio, a), l);
-        // Ao centro os riscos são quase um ponto e a luz junta-se toda; à borda a face curva.
-        const queda = (0.25 + 0.75 * degrau(0.06, 0.5, r)) * (1 - 0.3 * degrau(0.7, 1 - bisel, r));
-        if (m.espelho) {
-          const h = dy + 0.3 * dx * dx - 0.1 + 0.05 * Math.sin(dx * 3);
-          const ceu = 0.93 - (0.5 - 0.16 * pequeno) * degrau(-1, -0.02, h);
-          const chao = 0.1 + 0.32 * pequeno + (0.62 - 0.2 * pequeno) * degrau(-0.02, 0.95, h) ** 1.25;
-          tom = (ceu + (chao - ceu) * degrau(-0.022, 0.022, h)) * 0.92 + 0.02;
-        } else {
-          tom = m.base - 0.1 * dy * (metal === 'titanio' ? 0.6 : 1);
+        // Os riscos: arcos finos, cada um com a sua direção.
+        const q = (disco ? R : Y) * fr, lon = disco ? Math.atan2(Y, X) / (2 * Math.PI) : X / 260 + 3;
+        const gr = (ruido(q, lon * 5, disco ? 5 : 997) - 0.5) * 0.9 + (ruido(q * 0.53 + 31, lon * 11, disco ? 11 : 997) - 0.5) * 0.8
+          + (ruido(q * 2.1 + 77, lon * 23, disco ? 23 : 997) - 0.5) * 0.55;
+        const g4 = ruido(R * 0.16 + (disco ? 0 : Y * 0.2) + 11, 0, 9);
+        const dv = gr * m.desvio + (g4 - 0.5) * m.desvio * 0.35, ax = disco ? rx : 0, ay = disco ? ry : 1;
+        const cx = Math.cos(dv) * ax + Math.sin(dv) * ay, cy = -Math.sin(dv) * ax + Math.cos(dv) * ay;
+        const pn = cx * nn[0] + cy * nn[1], b = norma(cx - nn[0] * pn, cy - nn[1] * pn, -nn[2] * pn);
+        const s = m.abre * (1 + gr * 0.35), jit = (acaso(ix, iy + 9001) - 0.5) * 0.6;
+        // Ao centro os riscos são um ponto e a luz abre para todos os lados.
+        const mac = disco ? degrau(0.16, 0, r) * 0.35 : 0, liso = (m.espelho ? 0.04 : 0.12) + mac;
+        let soma = 0; c[0] = c[1] = c[2] = 0;
+        for (let i = 0; i < DIRECOES; i++) {
+          const fi = (((i + 0.5 + jit) / DIRECOES) * 2 - 1) * 1.05, co = Math.cos(fi), se = Math.sin(fi);
+          const w = Math.exp((-fi * fi) / (s * s)) * co;
+          ver(v, nn[0] * co + b[0] * se, nn[1] * co + b[1] * se, nn[2] * co + b[2] * se, liso, u);
+          c[0] += u[0] * w; c[1] += u[1] * w; c[2] += u[2] * w; soma += w;
         }
-        muda = (f - m.media) * m.ganho * queda;
-        tom *= 1 + g * m.risco;
-        muda *= 1 + g * m.risco * 3;
-        // O sulco escuro entre a face e o bisel: é ele que os separa em duas peças.
-        const s = degrau(1 - bisel - sulco, 1 - bisel, r);
-        tom *= 1 - 0.72 * s;
-        muda *= 1 - s;
+        // Uma placa leva texto: uma luz de enchimento, para ele se ler na parte que está à sombra.
+        for (let i = 0; i < 3; i++) c[i] = c[i]! / soma + (disco ? 0 : ENCHIMENTO);
+        if (m.espelho) {
+          const e = norma(nn[0] - px * 0.42, nn[1], nn[2]), kk = 2 * (v[0] * e[0] + v[1] * e[1] + v[2] * e[2]);
+          const dx = kk * e[0] - v[0], dy = kk * e[1] - v[1], dz = kk * e[2] - v[2];
+          const h = dy + (disco ? 0.35 * dx * dx : 0), sobe = degrau(-0.05, 0.07, h), forca = 0.75 + 0.6 * Math.abs(h);
+          const p = disco ? 2.2 * painel(dx, dy, dz, luzes[0], 0.2, 0.06) : 0;
+          c[0] = c[0] * 1.1 * (1 - m.espelho) + ((0.045 + 0.575 * sobe) * forca + p) * m.espelho;
+          c[1] = c[1] * 1.1 * (1 - m.espelho) + ((0.047 + 0.583 * sobe) * forca + p) * m.espelho;
+          c[2] = c[2] * 1.1 * (1 - m.espelho) + ((0.053 + 0.597 * sobe) * forca + p) * m.espelho;
+        }
+        const g = (1 + gr * m.riscos) * (1 - 0.62 * sulco) * (1 - 0.3 * Math.exp(-(dentro - larg) / Math.max(1, H * 0.035)));
+        for (let i = 0; i < 3; i++) c[i] = c[i]! * m.reflexo[i]! * g;
       }
-      porCorpo(corpo, i, m, tom, alfa);
-      porLuz(luz, i, muda, lim(tom), alfa);
+      const o = (iy * n + ix) * 4;
+      dados[o] = 255 * tom(c[0]); dados[o + 1] = 255 * tom(c[1]); dados[o + 2] = 255 * tom(c[2]); dados[o + 3] = 255 * alfa;
     }
   }
-  return { corpo, luz };
+  return { largura: n, altura: nh, dados };
 }
 
-/** O meio da pílula (sem o bisel): os riscos ao comprido. Estica-se à largura que for precisa. */
-export function pintarFaceDaPilula(metal: Metal, largura: number, altura: number, escala: number): Pixeis {
-  const m = RECEITAS[metal], n = Math.round(largura * escala), h = Math.round(altura * escala), p = folha(n, h);
-  for (let y = 0; y < h; y++) {
-    const Y = (y + 0.5) / escala, fy = (Y / altura) * 2 - 1, g = riscos(Y);
-    let tom: number;
-    if (m.espelho) {
-      const k = fy - 0.34, ceu = 0.98 - 0.26 * degrau(-1.3, -0.05, k), chao = 0.42 + 0.34 * degrau(-0.02, 0.66, k);
-      tom = ceu + (chao - ceu) * degrau(-0.1, 0.1, k);
-    } else tom = m.pilula - m.quedaDaPilula * fy;
-    // A sombra do bisel, logo por dentro dele.
-    tom *= 1 - 0.5 * (1 - degrau(0, 1.3, Math.min(Y, altura - Y)));
-    for (let x = 0; x < n; x++) {
-      const X = (x + 0.5) / escala;
-      porCorpo(p, (y * n + x) * 4, m, tom * (1 + g * m.risco * 0.8 + (ruido(X * 0.05 + Y * 3, 7) - 0.5) * m.risco * 0.4), 1);
-    }
-  }
-  return p;
-}
-
-/** As bandas de luz da pílula, com o dobro da largura dela: ao carregar, correm para o lado. */
-export const BANDAS_DA_PILULA: readonly Leque[] = [[0.12, 34, 0.9], [0.42, 30, 0.55], [0.6, 38, 0.85], [0.9, 30, 0.6]];
-/** Quanto correm, na largura da pílula. */
-export const CORRIDA_DA_PILULA = 0.9;
-export function pintarLuzDaPilula(metal: Metal, largura: number, altura: number, escala: number): Pixeis {
-  const m = RECEITAS[metal], L = largura * 2, n = Math.round(L * escala), h = Math.round(altura * escala), p = folha(n, h);
-  for (let y = 0; y < h; y++) {
-    const Y = (y + 0.5) / escala, g = riscos(Y), desvio = (ruido(Y * 1.5, 4) - 0.5) * m.desfia * 1.2;
-    const queda = 1 - 0.6 * (1 - degrau(0, 1.6, Math.min(Y, altura - Y)));
-    for (let x = 0; x < n; x++) {
-      const X = (x + 0.5) / escala + Y * 0.55 + desvio;
-      let f = 0;
-      for (const [c, l, k] of BANDAS_DA_PILULA) f += k * sino(X - c * L, l * (largura / 135));
-      porLuz(p, (y * n + x) * 4, (f - 0.36) * m.ganhoDaPilula * (1 + g * m.risco * 2) * queda, m.pilula, 1);
-    }
-  }
-  return p;
-}
-
+/** Em quantas imagens o iPhone leva a viagem da luz: passa de uma para a outra a acender a seguinte por cima. */
+export const PASSOS = 9;
 /**
  * Os tamanhos em que o iPhone tem o disco, em pontos: os plays vão dos 32 (o mini) aos
  * 62 (o leitor). Cada um usa o desenho logo acima do seu, para quase não se escalar.
@@ -231,5 +222,5 @@ export type LadoDoDisco = typeof LADOS_DO_DISCO[number];
 export function ladoDoDesenho(lado: number): LadoDoDisco {
   return LADOS_DO_DISCO.find((l) => lado <= l) ?? 62;
 }
-/** A face e as bandas da pílula do iPhone, em pontos (a altura do meio, sem o bisel). */
-export const PILULA_DO_IPHONE = { largura: 72, altura: 42 } as const;
+/** A pílula do iPhone, em pontos: as pontas ficam como estão e só o meio estica à largura do botão. */
+export const PILULA_DO_IPHONE = { largura: 112, altura: 48, ponta: 26 } as const;
