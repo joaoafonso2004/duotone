@@ -248,7 +248,7 @@ export function LinhaInterruptor({ icone, rotulo, valor, aoMudar, desativada }: 
         value={valor}
         disabled={desativada}
         onValueChange={aoMudar}
-        trackColor={{ false: colors.surfacePressed, true: colors.text }}
+        trackColor={{ false: colors.surfacePressed, true: colors.interruptor }}
         thumbColor="#fff"
       />
     </View>

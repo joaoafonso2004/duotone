@@ -236,7 +236,7 @@ export function PresetsSheet({
                 accessibilityLabel={`${n} is my car`}
                 value={marcado}
                 onValueChange={(v) => { hapticSelection(); mudarPresets((m, agora) => marcarBluetoothDoCarro(m, n, v, agora)); }}
-                trackColor={{ false: colors.surfacePressed, true: colors.text }}
+                trackColor={{ false: colors.surfacePressed, true: colors.interruptor }}
                 thumbColor="#fff"
               />
             </View>
@@ -278,7 +278,7 @@ export function PresetsSheet({
           accessibilityLabel={`Show ${p.nome} in the equaliser`}
           value={!p.escondido}
           onValueChange={(v) => { hapticSelection(); mudarPresets((m, agora) => mostrarPreset(m, p.id, v, agora)); }}
-          trackColor={{ false: colors.surfacePressed, true: colors.text }}
+          trackColor={{ false: colors.surfacePressed, true: colors.interruptor }}
           thumbColor="#fff"
         />
       </View>

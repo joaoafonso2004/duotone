@@ -332,14 +332,14 @@ export function ProfileEditor({profile,highlights,playlists,onClose,onSaved}:{pr
 
       {playlists.length>0&&<Grupo cabecalho="Shown on your profile" rodape="Your friends see these. Only playlists shown here can be featured.">
         {playlists.map(p=>linhaDePlaylist(p,<Switch value={!!visiveis[p.id]} disabled={!!stage} onValueChange={v=>alternarVisivel(p.id,v)}
-          trackColor={{false:colors.surfacePressed,true:colors.text}} thumbColor="#fff"/>))}
+          trackColor={{false:colors.surfacePressed,true:colors.interruptor}} thumbColor="#fff"/>))}
       </Grupo>}
 
       {numerosPublicos!==null&&<Grupo cabecalho="Privacy" rodape="People who aren't your friends see how many songs you've played, when you joined and when you last listened. Never what you listen to.">
         <View style={e.linha}>
           <Text style={[e.nome,{flex:1}]}>Show my stats to everyone</Text>
           <Switch value={numerosPublicos} disabled={!!stage} onValueChange={alternarNumeros}
-            trackColor={{false:colors.surfacePressed,true:colors.text}} thumbColor="#fff" accessibilityLabel="Show my stats to everyone"/>
+            trackColor={{false:colors.surfacePressed,true:colors.interruptor}} thumbColor="#fff" accessibilityLabel="Show my stats to everyone"/>
         </View>
       </Grupo>}
 

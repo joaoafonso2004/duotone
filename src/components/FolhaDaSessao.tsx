@@ -110,7 +110,7 @@ export function FolhaDaSessao({ visivel, aoFechar }: { visivel: boolean; aoFecha
           <Switch
             value={autoFila}
             onValueChange={(v) => { hapticSelection(); definirAutoFila(v); }}
-            trackColor={{ true: tema.color, false: colors.surfaceHigh }}
+            trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff"
           />
         </View>
 
@@ -125,7 +125,7 @@ export function FolhaDaSessao({ visivel, aoFechar }: { visivel: boolean; aoFecha
             {anfitriao ? <Switch value={sessao.eqPartilhado} disabled={eqAAlterar}
               accessibilityLabel="Share my equaliser with the Jam"
               onValueChange={v => { hapticSelection(); void partilharEq(v).catch(() => useOuvirJuntos.setState({ aviso: "Couldn't change the Jam EQ. Try again." })); }}
-              trackColor={{ true: tema.color, false: colors.surfaceHigh }} /> : null}
+              trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff" /> : null}
           </View>
           {anfitriao && sessao.eqPartilhado && eqRemoto ? <Toque disabled={eqAAlterar}
             onPress={() => void partilharEq(true).catch(() => useOuvirJuntos.setState({ aviso: "Couldn't share this device's EQ." }))}>
@@ -145,7 +145,7 @@ export function FolhaDaSessao({ visivel, aoFechar }: { visivel: boolean; aoFecha
             <Switch
               value={!!sessao?.convidadosControlam}
               onValueChange={(v) => { hapticSelection(); void darControlo(v).catch(() => useOuvirJuntos.setState({ aviso: "Couldn't change control. Please try again." })); }}
-              trackColor={{ true: tema.color, false: colors.surfaceHigh }}
+              trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff"
             />
           </View>
         ) : null}
@@ -171,7 +171,7 @@ export function FolhaDaSessao({ visivel, aoFechar }: { visivel: boolean; aoFecha
               value={!!sessao?.auxDe}
               disabled={!podeAlternarAux}
               onValueChange={(v) => { hapticSelection(); void rodarAux(v).catch(() => useOuvirJuntos.setState({ aviso: "Couldn't change the aux. Please try again." })); }}
-              trackColor={{ true: tema.color, false: colors.surfaceHigh }}
+              trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff"
             />
           </View>
         ) : null}

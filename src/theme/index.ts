@@ -5,6 +5,9 @@ export const colors = {
   surface: '#14141C',
   surfaceHigh: '#1D1D28',
   surfacePressed: '#242433',
+  // Um interruptor ligado no iPhone (22/12): era o branco do texto, com a bola branca por
+  // cima, e não se via a bola. Neste cinzento ela destaca-se (3,3) e o trilho lê-se ligado.
+  interruptor: '#8A8D97',
   border: 'rgba(255,255,255,0.08)',
   borderStrong: 'rgba(255,255,255,0.14)',
 

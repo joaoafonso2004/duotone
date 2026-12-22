@@ -9,7 +9,6 @@ import {
   FRASES_DO_RELATO, MAXIMO_DO_COMENTARIO, podeEnviarRelato, relatorioParaEnviar,
 } from '../lib/relatoDoProblema';
 import { useOfflineMode } from '../hooks/useOfflineMode';
-import { useTheme } from '../state/theme';
 import { colors, radii, spacing, type } from '../theme';
 import { BottomSheet } from './BottomSheet';
 import { PillButton } from './PillButton';
@@ -28,7 +27,6 @@ interface Props {
  * se apaga depois de enviado.
  */
 export function RelatarProblema({ visible, onClose }: Props) {
-  const tema = useTheme((s) => s.theme);
   const offline = useOfflineMode();
   const [comentario, setComentario] = useState('');
   const [comRelatorio, setComRelatorio] = useState(true);
@@ -84,7 +82,7 @@ export function RelatarProblema({ visible, onClose }: Props) {
         <Switch
           value={comRelatorio}
           onValueChange={setComRelatorio}
-          trackColor={{ true: tema.color, false: colors.surfaceHigh }}
+          trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff"
           accessibilityLabel={FRASES_DO_RELATO.incluir}
         />
       </View>
