@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useId,useRef,useState} from 'react';
 import { ActivityIndicator,Animated,Image,Platform,Pressable,ScrollView,StyleSheet,Text,View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -26,6 +26,7 @@ import { ProfileHero } from './ProfileHero';
 import { ProfileHeroPc } from './ProfileHeroPc';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CimaDoPerfil } from './CimaDoPerfil';
+import { ConteudoDoPano, PanoDoPerfil, TEM_PANO, useLugaresDoPano } from './PanoDoPerfil';
 import { usePuxarParaAtualizar } from './PuxarParaAtualizar';
 import { guardarPerfil, ouvirPerfis, perfilEmCache } from '../lib/cachePerfil';
 import { SkeletonDoPerfil } from './Skeleton';
@@ -129,6 +130,13 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
   const cover=useProfileMedia(profile?.appearance?.cover_path?`storage:${profile.appearance.cover_path}`:null,'cover');
   // A seda deste perfil é da cor da fotografia dele (22/12), e não da música que toca.
   const seda=useSedaDoPerfil(cover);
+  // O perfil em tecido (22/12, só no iPhone): com fotografia de fundo, e se o binário e o iPhone o
+  // conseguirem desenhar. Pergunta-se pelo caminho dela e não pelo link, que chega depois: a página
+  // nasce já com o lugar do pano.
+  const grupoDoPano=useId();
+  const [panoFalhou,setPanoFalhou]=useState(false);
+  const comPano=TEM_PANO&&!panoFalhou&&!!profile?.appearance?.cover_path;
+  const lugares=useLugaresDoPano({voltar:!!onBack});
   // O "Your 2026" (22/12): na época, o primeiro círculo do "Your listening", só no iPhone e só no próprio.
   const anoDaStory=useAnoNaHome(x=>x.ano);
   const discoDoAno=!web&&own?anoDaStory:null;
@@ -404,10 +412,13 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
 
   const nome=profile?.profile.name||'';
   const capaPorPagina=web&&!!profile?.appearance?.cover_path;
+  const Conteudo:React.ElementType=comPano?ConteudoDoPano:React.Fragment;
+  const doConteudo=comPano?{grupo:grupoDoPano}:{};
   return <View style={s.body} onLayout={e=>{setWidth(e.nativeEvent.layout.width);setAltura(e.nativeEvent.layout.height);}}>
     {menuDoAmigo}
-    <Animated.ScrollView ref={scrollRef} refreshControl={puxar} onScroll={web?undefined:aoRolar} scrollEventThrottle={16}
+    <Animated.ScrollView ref={scrollRef} refreshControl={puxar} onScroll={web||comPano?undefined:aoRolar} scrollEventThrottle={16}
       contentContainerStyle={{paddingBottom:bottomPadding}} keyboardShouldPersistTaps="handled">
+      <Conteudo {...doConteudo}>
       {capaPorPagina?<ProfileHeroPc profile={profile} own={own} cover={cover} unread={unread} altura={altura} largura={width}
         menu={menuNoTopo} status={!own&&profile?.canView?(friend?.online?'● Online now':ultimaAtividade(friend?.lastSeenAt,now)):undefined}
         onVocesOsDois={onVocesOsDois&&profile?.canView&&friend?.status==='accepted'?()=>onVocesOsDois(profile.profile.name||profile.profile.username||undefined):undefined}
@@ -415,7 +426,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
         onMessage={()=>onMessage(userId)} onRefresh={()=>void load()} pending={friend?.status==='pending'}
         onAddFriend={()=>{void sendFriendRequest(userId).then(()=>useSocial.getState().refresh()).catch(()=>setError("Couldn't send the friend request. Please try again."));}}/>
       :<View {...(menuNoTopo as any)}>
-      <ProfileHero profile={profile} own={own} cover={cover} unread={unread} botoesFora={!web} rolagem={web?undefined:rolagem} seda={seda} onOuvirJunto={ouvirJunto}
+      <ProfileHero profile={profile} own={own} cover={cover} unread={unread} botoesFora={!web} rolagem={web||comPano?undefined:rolagem} lugares={comPano?lugares:null} seda={seda} onOuvirJunto={ouvirJunto}
         status={!own&&profile?.canView?(aOuvirAgora?'Listening now':friend?.online?(web?'● Online now':'Online now'):ultimaAtividade(friend?.lastSeenAt,now)):undefined}
         onVocesOsDois={onVocesOsDois&&profile?.canView&&friend?.status==='accepted'?()=>onVocesOsDois(profile.profile.name||profile.profile.username||undefined):undefined}
         aoMedirNome={setFimDoNome}
@@ -512,9 +523,12 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
         </>}
       </>}
       </View>
+      </Conteudo>
     </Animated.ScrollView>
+    {comPano&&profile&&lugares&&<PanoDoPerfil key={userId} grupo={grupoDoPano} lugares={lugares} perfil={profile} capa={cover} cores={seda} ativo={active}
+      aDireita={[own&&onSocial,own&&onSettings,own&&abrirEstatisticas,amigoDele,amigoDele].filter(Boolean).length} aAtualizar={!!puxar?.props.refreshing} aoFalhar={()=>setPanoFalhou(true)}/>}
     {/* iPhone: a barra com o nome e os botões, por cima de tudo. No PC não há (CimaDoPerfil.web.tsx). */}
-    <CimaDoPerfil nome={nome} rolagem={rolagem} fimDoNome={fimDoNome} own={own} unread={unread}
+    <CimaDoPerfil nome={nome} rolagem={rolagem} fimDoNome={fimDoNome} own={own} unread={unread} semBarra={comPano}
       onBack={onBack} onSocial={onSocial} onSettings={onSettings}
       // Num amigo, um só Stats (20/12, docs/social-perfil-maquete.html): o do lado do "Listening", onde se percebe de quê.
       onStats={own?abrirEstatisticas:undefined}

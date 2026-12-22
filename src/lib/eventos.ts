@@ -107,7 +107,10 @@ export type NomeDeEvento =
   | 'primeiro_plano'
   // Uma abertura do leitor do iPhone que se viu lenta (30/11,
   // state/medicaoDaAbertura.ts): só tempos em ms e o caminho, até 5 por sessão.
-  | 'abertura_lenta';
+  | 'abertura_lenta'
+  // O perfil em tecido do iPhone (22/12): os fotogramas e os ms da placa gráfica, até 3
+  // por sessão. Só sai do aparelho do administrador (não está na lista do servidor).
+  | 'perfil_em_tecido';
 
 type Evento = { nome: NomeDeEvento; dados: Record<string, string | number | boolean>; em: string };
 

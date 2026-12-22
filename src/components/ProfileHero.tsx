@@ -27,6 +27,8 @@ const SOBREPOSICAO_DA_CAPA=0.4;
 const AVATAR=Platform.OS==='web'?76:84;
 /** O anel branco da cara. */
 const ANEL=3;
+/** A cara com o anel: o lugar dela na página e no perfil em tecido (`PanoDoPerfil`). */
+export const LADO_DA_CARA=AVATAR+ANEL*2;
 
 /** Uma imagem ainda por recortar, para o editor ver o cabeçalho a sério. */
 export type RecorteDaCapa={largura:number;altura:number;x:number;y:number;zoom?:number};
@@ -121,6 +123,18 @@ function BotaoDasEstatisticas({onPress}:{onPress:()=>void}) {
   return <BotaoDeVidro label="Listening stats" icon="stats-chart-outline" onPress={onPress}/>;
 }
 
+/** A cara, com o anel e o selo. No perfil em tecido o selo leva uma vista à volta, que o apaga a caminho da barra. */
+export function CaraDoPerfil({perfil,aVoltaDoSelo}:{perfil:SocialProfile;aVoltaDoSelo?:(selo:React.ReactElement)=>React.ReactElement}) {
+  const selo=seloDoPerfil(perfil);
+  // O selo (30/11): uma moeda no canto da foto, por cima do anel.
+  const moeda=selo?<View style={{position:'absolute',right:-4,bottom:-4}}><SeloDoPerfil selo={selo} forma="moeda" tamanho={11}/></View>:null;
+  return <View style={{borderRadius:LADO_DA_CARA/2,borderWidth:ANEL,borderColor:'rgba(255,255,255,0.92)',
+    shadowColor:'#000',shadowOpacity:0.35,shadowRadius:12,shadowOffset:{width:0,height:6}}}>
+    <FriendAvatar avatarUrl={perfil.profile.avatar_url} name={perfil.profile.name} size={AVATAR}/>
+    {moeda&&aVoltaDoSelo?aVoltaDoSelo(moeda):moeda}
+  </View>;
+}
+
 type Props={profile:SocialProfile|null;own:boolean;cover:string|null;unread:number;status?:string;
   /** Uma imagem por recortar (o editor do PC mostra o cabeçalho a sério). */
   recorte?:RecorteDaCapa;
@@ -141,6 +155,8 @@ type Props={profile:SocialProfile|null;own:boolean;cover:string|null;unread:numb
   aoMedirNome?:(fimY:number)=>void;
   /** O scroll da página (iPhone), para a fotografia da capa subir mais devagar. */
   rolagem?:Animated.Value;
+  /** O perfil em tecido (iPhone, 22/12): a capa e a cara são do `PanoDoPerfil`, por cima do scroll; aqui fica o lugar delas. */
+  lugares?:{nomeY:number}|null;
 };
 
 /**
@@ -149,7 +165,7 @@ type Props={profile:SocialProfile|null;own:boolean;cover:string|null;unread:numb
  * a identidade assenta por cima, à esquerda: a cara, o nome grande, o @, a bio
  * e os botões. Era o Editorial de 4/10, centrado e com o preto debaixo da capa.
  */
-export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,onEdit,onMessage,onBack,onSocial,onStats,onRefresh,onAddFriend,pending,onVocesOsDois,onOuvirJunto,seda=null,aoMedirNome,rolagem}:Props) {
+export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,onEdit,onMessage,onBack,onSocial,onStats,onRefresh,onAddFriend,pending,onVocesOsDois,onOuvirJunto,seda=null,aoMedirNome,rolagem,lugares}:Props) {
   const web=Platform.OS==='web',safe=useSafeAreaInsets();
   const acento=useTheme(t=>t.theme.color);
   const {width:larguraDaJanela,height:alturaDaJanela}=useWindowDimensions();
@@ -186,28 +202,21 @@ export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,
   const aoLadoDoArroba=status||(bioNaLinha?bio:undefined);
 
   // Sem capa não há onde assentar: a identidade fica logo por baixo dos botões.
-  const sobreposicao=cover?Math.round(alturaDaCapa*SOBREPOSICAO_DA_CAPA):0;
+  const sobreposicao=cover&&!lugares?Math.round(alturaDaCapa*SOBREPOSICAO_DA_CAPA):0;
   // E a caixa da capa encolhe aos botões (28/11, E11 da análise do iPhone): sem capa
   // ficava um retângulo preto de ~300 pt por cima do avatar.
-  const alturaDaCaixa=cover?alturaDaCapa:(web?16:safe.top+8)+BOTAO_DE_VIDRO+16;
+  const alturaDaCaixa=lugares?lugares.nomeY:cover?alturaDaCapa:(web?16:safe.top+8)+BOTAO_DE_VIDRO+16;
   return <View onLayout={web?(e=>setLargura(e.nativeEvent.layout.width)):undefined} style={{backgroundColor:colors.bg}}>
     {/* Primeiro, para ficar por baixo da capa e do nome; transborda para a secção seguinte e apaga-se lá. */}
-    <CorDaCapaDoPerfil cover={cover} alturaDaCapa={alturaDaCapa}/>
+    {!lugares&&<CorDaCapaDoPerfil cover={cover} alturaDaCapa={alturaDaCapa}/>}
     <View style={{height:alturaDaCaixa,overflow:'hidden'}}>
-      <CapaDoPerfil cover={cover} recorte={recorte} rolagem={rolagem}/>
+      {!lugares&&<CapaDoPerfil cover={cover} recorte={recorte} rolagem={rolagem}/>}
       {!botoesFora&&botoes}
     </View>
     {profile&&<View style={{alignItems:'flex-start',paddingHorizontal:SOCIAL_GUTTER,marginTop:-sobreposicao}}>
-      <View style={{borderRadius:(AVATAR+ANEL*2)/2,borderWidth:ANEL,borderColor:'rgba(255,255,255,0.92)',
-        shadowColor:'#000',shadowOpacity:0.35,shadowRadius:12,shadowOffset:{width:0,height:6}}}>
-        <FriendAvatar avatarUrl={profile.profile.avatar_url} name={profile.profile.name} size={AVATAR}/>
-        {/* O selo (30/11): uma moeda no canto da foto, por cima do anel. */}
-        {seloDoPerfil(profile)?<View style={{position:'absolute',right:-4,bottom:-4}}>
-          <SeloDoPerfil selo={seloDoPerfil(profile)!} forma="moeda" tamanho={11}/>
-        </View>:null}
-      </View>
+      {!lugares&&<CaraDoPerfil perfil={profile}/>}
       {!web?<>
-        <View style={[s.row,{gap:12,marginTop:12,width:'100%'}]}>
+        <View style={[s.row,{gap:12,marginTop:lugares?0:12,width:'100%'}]}>
           <View style={{flex:1,minWidth:0}}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header" style={estilos.nome}
               onLayout={aoMedirNome?(e=>aoMedirNome(alturaDaCaixa-sobreposicao+AVATAR+ANEL*2+12+e.nativeEvent.layout.height)):undefined}>{profile.profile.name}</Text>

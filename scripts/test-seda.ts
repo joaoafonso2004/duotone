@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { comFio, corDaSetaNova, corDoCorpo, CORPO_CHEIO, coresDoPerfil, coresDoTecido, corteDoNome, FITA_DO_IPHONE, TECIDO_DA_JANELA, lerSedaLigada, LIGADA_DE_ORIGEM, NOMES_DA_SEDA_LIGADA, pedacoDaFita, SEDAS_LIGADAS, TECIDO_NEUTRO, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
+import { comACorQueHa, comFio, corDaSetaNova, corDoCorpo, CORPO_CHEIO, coresDoPerfil, coresDoTecido, corteDoNome, FITA_DO_IPHONE, TECIDO_DA_JANELA, lerSedaLigada, LIGADA_DE_ORIGEM, NOMES_DA_SEDA_LIGADA, pedacoDaFita, SEDAS_LIGADAS, TECIDO_NEUTRO, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
 import { lerAparencia } from '../src/lib/aparencia.ts';
 
 const ler = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -127,6 +127,10 @@ caso('a seta nova distingue-se da outra, com cor ou sem ela, no escuro e no ceti
 caso('a seda de um perfil é a cor da fotografia, menos viva', () => {
   const viva = [{ r: 220, g: 40, b: 40 }, { r: 90, g: 20, b: 20 }, { r: 240, g: 200, b: 60 }] as const;
   const abre = (c: { r: number; g: number; b: number }) => Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+  // Uma fotografia quase sem cor dá seda prateada; uma com cor fica como estava.
+  const cinzas = comACorQueHa(viva, [{ r: 20, g: 24, b: 14 }, { r: 200, g: 201, b: 199 }]);
+  assert.ok(cinzas.every((c) => abre(c) < 12), 'a preto e branco não há tom');
+  assert.deepEqual(comACorQueHa(viva, [{ r: 90, g: 40, b: 40 }]), viva);
   coresDoPerfil(viva).forEach((c, i) => assert.ok(abre(c) < abre(viva[i]!) && c.r >= c.b));
 });
 caso('dois vizinhos não saem cortados do mesmo sítio', () => {

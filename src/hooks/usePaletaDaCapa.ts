@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
 import { paletaDaSala, type PaletaDaSala } from '../lib/salaDoPalco';
-import { TECIDO_NEUTRO } from '../lib/seda';
+import { comACorQueHa, TECIDO_NEUTRO } from '../lib/seda';
 
 const lidas = new Map<string, PaletaDaSala>();
 
@@ -17,7 +17,8 @@ export function usePaletaDaCapa(uri: string | null | undefined): PaletaDaSala | 
     if (!uri || lidas.has(uri)) return;
     let vivo = true;
     void lerCelulasDaCapa(uri).then((celulas) => {
-      const paleta = paletaDaSala(celulas) ?? TECIDO_NEUTRO;
+      const crua = paletaDaSala(celulas);
+      const paleta = crua ? comACorQueHa(crua, celulas) : TECIDO_NEUTRO;
       // Uma capa que não respondeu volta a tentar noutra altura.
       if (celulas) lidas.set(uri, paleta);
       if (vivo) setLida({ uri, paleta });

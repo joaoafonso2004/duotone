@@ -149,7 +149,7 @@ caso('o estado mede, o relatório tem a secção e o evento tem nome', () => {
   assert.match(estado, /if \(aberturaLenta\(m\) && enviados < MAXIMO_DE_EVENTOS\)/, 'só as lentas, e poucas, vão para o app_events');
   assert.match(estado, /catch \{ \/\* medir nunca pode partir a abertura \*\/ \}/);
   assert.match(ler('src/lib/playbackDiagnostics.ts'), /if \(abertura\.length\) secao\('player opening/);
-  assert.match(ler('src/lib/eventos.ts'), /\| 'abertura_lenta';/);
+  assert.match(ler('src/lib/eventos.ts'), /\| 'abertura_lenta'/);
   const swift = ler('modules/duotone-diagnostico/ios/DuotoneDiagnosticoModule.swift');
   assert.match(swift, /Function\("medirFotogramas"\)/);
   assert.match(swift, /Function\("lerFotogramas"\)/);

@@ -165,6 +165,22 @@ export const SETA_DO_SHUFFLE = 'M400 304l48 48-48 48M64 160h85.19a80 80 0 0166.5
 export const SETA_NOVA_DO_SHUFFLE = 'M400 112l48 48-48 48M64 352h85.19a80 80 0 0066.56-35.62L230 295M416 160h-53.19a80 80 0 00-66.56 35.62L282 217';
 
 /**
+ * Uma fotografia quase sem cor dá seda prateada (22/12). A `paletaDaSala` puxa pela saturação, e
+ * num preto a menor diferença entre os três canais conta como muita: uma fotografia a preto e
+ * branco dava um tecido verde. Aqui mede-se a cor que lá está mesmo (a célula com mais).
+ */
+export function comACorQueHa(p: PaletaDaSala, celulas: readonly { r: number; g: number; b: number }[] | null | undefined): PaletaDaSala {
+  if (!celulas?.length) return p;
+  const maior = Math.max(...celulas.map((c) => Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b)));
+  const t = Math.min(1, Math.max(0, (maior - 8) / 20)), q = t * t * (3 - 2 * t);
+  if (q === 1) return p;
+  return p.map((c) => {
+    const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11, v = (x: number) => l + (x - l) * q;
+    return { r: v(c.r), g: v(c.g), b: v(c.b) };
+  }) as unknown as PaletaDaSala;
+}
+
+/**
  * As cores da seda de um perfil (22/12, o João: "que o cortado de seda tenha as cores do
  * background de cada perfil"): as da fotografia, menos vivas, porque o tecido fica encostado a
  * ela e a paleta da Seda puxa pela cor mais viva que lá houver.

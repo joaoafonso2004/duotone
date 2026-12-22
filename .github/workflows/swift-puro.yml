@@ -80,3 +80,23 @@ jobs:
 
       - name: Comparar com o JavaScript
         run: '"$RUNNER_TEMP/teste-stream" "$RUNNER_TEMP/casos"'
+
+  # O perfil em tecido do iPhone (22/12): onde está a dobra, quanto ondula e onde ficam a
+  # cara e o nome, fotograma a fotograma, contra as contas da maquete aprovada.
+  pano:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Casos tirados do JavaScript
+        run: node --experimental-strip-types scripts/swift/gerar-casos-pano.ts "$RUNNER_TEMP/casos"
+
+      - name: Compilar
+        run: swiftc -O -parse-as-library modules/duotone-pano/ios/Puro/*.swift scripts/swift/teste-pano.swift -o "$RUNNER_TEMP/teste-pano"
+
+      - name: Comparar com o JavaScript
+        run: '"$RUNNER_TEMP/teste-pano" "$RUNNER_TEMP/casos"'

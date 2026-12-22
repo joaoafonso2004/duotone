@@ -13,8 +13,10 @@ import { colors, SOCIAL_GUTTER } from './socialTokens';
  * botões vivem dentro do cabeçalho. Saiu de dentro do `SocialProfileView`
  * (5/10, auditoria T5), onde eram dois `!web&&`.
  */
-export function CimaDoPerfil({ nome, rolagem, fimDoNome, own, unread, onBack, onSocial, onSettings, onStats, onMessage, onMenu }: {
+export function CimaDoPerfil({ nome, rolagem, fimDoNome, own, unread, semBarra = false, onBack, onSocial, onSettings, onStats, onMessage, onMenu }: {
   nome: string; rolagem: Animated.Value; fimDoNome: number; own: boolean; unread: number;
+  /** No perfil em tecido (22/12) a barra é o próprio pano enrolado, com o nome dele. */
+  semBarra?: boolean;
   onBack?: () => void; onSocial?: () => void; onSettings?: () => void; onStats?: () => void;
   /** No perfil de um amigo (22/12): a conversa e o ••• dele. */
   onMessage?: () => void; onMenu?: (ancora: AncoraDoBotao) => void;
@@ -31,7 +33,7 @@ export function CimaDoPerfil({ nome, rolagem, fimDoNome, own, unread, onBack, on
   });
   return <>
     {/* Antes o conteúdo passava por baixo da ilha sem fundo nenhum. */}
-    <Animated.View pointerEvents="none" style={[estilos.barra, {
+    {!semBarra && <Animated.View pointerEvents="none" style={[estilos.barra, {
       height: altura,
       opacity: rolagem.interpolate({ inputRange: faixaDaBarraDoNome(fimDoNome, altura), outputRange: [0, 1], extrapolate: 'clamp' }),
     }]}>
@@ -40,7 +42,7 @@ export function CimaDoPerfil({ nome, rolagem, fimDoNome, own, unread, onBack, on
       <Text numberOfLines={1} style={[estilos.nomeNaBarra, {
         marginLeft: lados.esquerda, marginRight: lados.direita, textAlign: lados.centrado ? 'center' : 'left',
       }]}>{nome}</Text>
-    </Animated.View>
+    </Animated.View>}
     <BotoesDoPerfil own={own} unread={unread} onBack={onBack} onSocial={onSocial} onSettings={onSettings} onStats={onStats} onMessage={onMessage} onMenu={onMenu} />
   </>;
 }

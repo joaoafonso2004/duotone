@@ -93,6 +93,7 @@ const EXCECOES: Record<string, string> = {
   PaginasDoResumo: 'anima-se sozinho',
   ResumoDoMes: 'a story entra sozinha',
   Equalizador: 'espera pela largura, sem lugar a abrir',
+  PanoDoPerfil: 'sem o módulo não existe; com ele, o pano desenrola-se sozinho e o conteúdo entra a subir',
   ProgressBar: 'espera pela onda, sem lugar a abrir',
   SeccoesDoArtista: 'espera pela medida, sem lugar a abrir',
   FolhaDoAmigo: 'dentro de uma folha que abre a deslizar',
