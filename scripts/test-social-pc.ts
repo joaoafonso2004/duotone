@@ -152,7 +152,7 @@ caso('o cabeçalho da conversa (B4): a cara de 44, o nome em Archivo 26 e as aç
 caso('o campo de escrever (B4): flutuante de 52, o + dentro, e o enviar num disco de metal que roda ao trocar ♪ e ↑', () => {
   assert.match(HUB, /web\?<CampoDeEscreverPc campoRef=\{campo\} valor=\{draft\} aoMudar=\{setDraft\} ocupado=\{busy\} aoEnviar=\{\(\)=>void send\(\)\}/);
   assert.match(PAINEL, /<View style=\{\[flutuante\(RAIO\.superficie\), \{ flexDirection: 'row', alignItems: 'flex-end', gap: ESP\.sm, minHeight: 52,/);
-  assert.match(PAINEL, /<Pressable \{\.\.\.marcar\('disco-metal', comTexto \? 'com-texto' : ''\)\}/);
+  assert.match(PAINEL, /<Pressable \{\.\.\.marcar\('disco-metal', 'metal-toque', comTexto \? 'com-texto' : ''\)\}/);
   assert.match(PAINEL, /<Ionicons name=\{manda \? 'musical-note' : 'arrow-up'\}/);
   assert.match(CASCA, /\[data-dt~="a-seguir"\] > \[data-dt~="vira"\], \[data-dt~="com-texto"\] > \[data-dt~="vira"\]\{ transform: rotate\(360deg\); \}/);
 });

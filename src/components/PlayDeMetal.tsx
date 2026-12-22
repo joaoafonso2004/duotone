@@ -1,11 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
-import { LinearGradient } from 'expo-linear-gradient';
+import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type Insets, type StyleProp, type ViewStyle } from 'react-native';
 import { detente } from '../lib/haptics';
 import { useAparencia } from '../state/aparencia';
 import { colors, ESCALA_MAXIMA } from '../theme';
-import { COR_DO_ICONE_NO_METAL, CORES_DO_METAL, DiscoDeMetal } from './DiscoDeMetal';
+import { DiscoDeMetal, FundoDaPilulaDeMetal, useTintaDoMetal } from './DiscoDeMetal';
 
 /**
  * Os plays redondos da app (24/11, o João: "o botão de play do song of the moment
@@ -14,8 +13,8 @@ import { COR_DO_ICONE_NO_METAL, CORES_DO_METAL, DiscoDeMetal } from './DiscoDeMe
  * playlist e numa música de uma conversa.
  *
  * Segue a opção "Play button" da Personalização, como o leitor: com outra que não
- * o metal fica o disco claro de sempre (o "Filled"). O laço não roda: estes não
- * têm pausa, e rodar só quando o play muda é a regra do disco.
+ * o metal fica o disco claro de sempre (o "Filled"). O metal é o do Customise
+ * (`lib/metal.ts`). Estes não têm pausa: a luz dá um quarto de volta a cada toque (22/12).
  *
  * O PC tem o seu par (`PlayDeMetal.web.tsx`), com o metal em CSS da barra.
  *
@@ -26,20 +25,23 @@ import { COR_DO_ICONE_NO_METAL, CORES_DO_METAL, DiscoDeMetal } from './DiscoDeMe
  */
 
 /** Só o desenho: para um play que vive dentro de um toque maior (a linha toda). */
-export function DiscoDePlay({ lado, ocupado = false, icone: outro }: {
+export function DiscoDePlay({ lado, ocupado = false, icone: outro, toques }: {
   lado: number; ocupado?: boolean;
+  /** Quantas vezes se carregou: a luz do metal roda a cada uma. */
+  toques?: number;
   /** Outro símbolo no lugar do triângulo (10/12, o mesmo do par do PC); simétrico, sem margem. */
   icone?: React.ComponentProps<typeof Ionicons>['name'];
 }) {
   const metal = useAparencia((s) => s.play) === 'metal';
-  const cor = metal ? COR_DO_ICONE_NO_METAL : colors.bg;
+  const tinta = useTintaDoMetal();
+  const cor = metal ? tinta.cor : colors.bg;
   const icone = ocupado
     ? <ActivityIndicator size="small" color={cor} />
     : outro && outro !== 'play'
-      ? <Ionicons name={outro} size={Math.round(lado * 0.46)} color={cor} />
+      ? <Ionicons name={outro} size={Math.round(lado * 0.46)} color={cor} style={metal && tinta.gravado} />
       // O `marginLeft` acerta o centro ótico do triângulo.
-      : <Ionicons name="play" size={Math.round(lado * 0.42)} color={cor} style={{ marginLeft: Math.round(lado * 0.06) }} />;
-  if (metal) return <DiscoDeMetal lado={lado} aTocar={false}>{icone}</DiscoDeMetal>;
+      : <Ionicons name="play" size={Math.round(lado * 0.42)} color={cor} style={[metal && tinta.gravado, { marginLeft: Math.round(lado * 0.06) }]} />;
+  if (metal) return <DiscoDeMetal lado={lado} aTocar={false} toques={toques}>{icone}</DiscoDeMetal>;
   return <View style={[styles.cheio, { width: lado, height: lado, borderRadius: lado / 2 }]}>{icone}</View>;
 }
 
@@ -55,12 +57,13 @@ export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado =
   /** Outro símbolo de som (o shuffle de uma vez) no lugar do triângulo. */
   icone?: React.ComponentProps<typeof Ionicons>['name'];
 }) {
+  const [toques, setToques] = useState(0);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: desligado, busy: ocupado }}
-      disabled={desligado} onPress={onPress} hitSlop={hitSlop} {...detente}
+      disabled={desligado} onPress={() => { setToques((n) => n + 1); onPress(); }} hitSlop={hitSlop} {...detente}
       style={({ pressed }) => [{ width: lado, height: lado, borderRadius: lado / 2 },
         pressed && { transform: [{ scale: 0.96 }] }, desligado && { opacity: 0.5 }, style]}>
-      <DiscoDePlay lado={lado} ocupado={ocupado} icone={icone} />
+      <DiscoDePlay lado={lado} ocupado={ocupado} icone={icone} toques={toques} />
     </Pressable>
   );
 }
@@ -83,40 +86,27 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
   style?: StyleProp<ViewStyle>;
 }) {
   const metal = useAparencia((s) => s.play) === 'metal';
-  const cor = metal ? COR_DO_ICONE_NO_METAL : colors.bg;
+  const tinta = useTintaDoMetal();
+  const cor = metal ? tinta.cor : colors.bg;
+  const [toques, setToques] = useState(0);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label ?? rotulo} accessibilityState={{ disabled: desligado, busy: ocupado }}
-      disabled={desligado || ocupado} onPress={onPress} hitSlop={hitSlop} {...detente}
-      style={({ pressed }) => [styles.pilula, { height: altura, borderRadius: altura / 2 }, !metal && styles.cheio,
+      disabled={desligado || ocupado} onPress={() => { setToques((n) => n + 1); onPress(); }} hitSlop={hitSlop} {...detente}
+      style={({ pressed }) => [styles.pilula, { height: altura, borderRadius: altura / 2 }, metal ? styles.sombra : styles.cheio,
         pressed && { transform: [{ scale: 0.97 }] }, desligado && { opacity: 0.5 }, style]}>
-      {metal ? (
-        <>
-          <LinearGradient pointerEvents="none" colors={CORES_DO_METAL} locations={PARAGENS} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
-          <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.34)', 'rgba(255,255,255,0)']} style={styles.brilho} />
-          <LinearGradient pointerEvents="none" colors={ARESTA_DE_CIMA} locations={PARAGENS_DA_ARESTA} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.arestaDeCima} />
-          <LinearGradient pointerEvents="none" colors={ARESTA_DE_BAIXO} locations={PARAGENS_DA_ARESTA} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.arestaDeBaixo} />
-        </>
-      ) : null}
-      {ocupado ? <ActivityIndicator size="small" color={cor} /> : <Ionicons name={icone} size={16} color={cor} />}
-      <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.rotulo, { color: cor }]}>{rotulo}</Text>
+      {metal ? <FundoDaPilulaDeMetal altura={altura} toques={toques} /> : null}
+      {ocupado ? <ActivityIndicator size="small" color={cor} /> : <Ionicons name={icone} size={16} color={cor} style={metal && tinta.gravado} />}
+      <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.rotulo, { color: cor }, metal && tinta.gravado]}>{rotulo}</Text>
     </Pressable>
   );
 }
 
-const PARAGENS = [0, 0.48, 1] as const;
-/** As arestas do metal do Discover: luz em cima e sombra em baixo, apagadas onde a pílula curva. */
-const ARESTA_DE_CIMA = ['rgba(255,255,255,0)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0)'] as const;
-const ARESTA_DE_BAIXO = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0)'] as const;
-const PARAGENS_DA_ARESTA = [0, 0.16, 0.84, 1] as const;
-
 const styles = StyleSheet.create({
   cheio: { backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
   pilula: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 16,
-    overflow: 'hidden', borderCurve: 'continuous', backgroundColor: CORES_DO_METAL[1],
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 16, borderCurve: 'continuous',
   },
-  brilho: { position: 'absolute', left: 0, right: 0, top: 0, height: '50%' },
-  arestaDeCima: { position: 'absolute', left: 0, right: 0, top: 0, height: StyleSheet.hairlineWidth * 3 },
-  arestaDeBaixo: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth * 3 },
+  // Com fundo, a sombra faz-se pela forma (como no disco); o metal corta-se sozinho.
+  sombra: { backgroundColor: '#0c0d10', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 4, shadowOffset: { width: 0, height: 3 } },
   rotulo: { flexShrink: 1, fontSize: 15, lineHeight: 19, fontWeight: '600' },
 });

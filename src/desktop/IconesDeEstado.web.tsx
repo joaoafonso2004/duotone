@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { SIMBOLO_DA_PAUSA, SIMBOLO_DO_PLAY } from './DiscoDeMetal.web';
+import { SIMBOLO_DA_PAUSA, SIMBOLO_DO_PLAY, TINTA_NO_METAL } from './DiscoDeMetal.web';
 import { nivelDoVolume, type EstadoDoShuffle } from '../lib/estadoDosIcones';
 
 /**
@@ -74,9 +74,9 @@ export function IconeRepeat({ modo, cor, tamanho = 20 }: Base & { modo: 'off' | 
 /**
  * Play / Pause: o ícone que sai roda um quarto de volta e encolhe, o que entra
  * vem do outro lado, com mola. O círculo à volta fica quieto. Cor por omissão a
- * do botão primário (escuro sobre o metal claro).
+ * do metal (escura nos claros, clara no titânio).
  */
-export function IconePlayPause({ tocando, tamanho = 24, cor = '#111117', grelha = 24, play = SIMBOLO_DO_PLAY, pausa = SIMBOLO_DA_PAUSA }: {
+export function IconePlayPause({ tocando, tamanho = 24, cor = TINTA_NO_METAL, grelha = 24, play = SIMBOLO_DO_PLAY, pausa = SIMBOLO_DA_PAUSA }: {
   tocando: boolean; tamanho?: number; cor?: string;
   /** Outros símbolos, desenhados num quadrado de `grelha` (os da barra: `PLAY_DA_BARRA`). */
   grelha?: number; play?: string; pausa?: string;

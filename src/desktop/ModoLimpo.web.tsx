@@ -621,7 +621,7 @@ function EcraLimpo() {
               accessibilityRole="button"
               accessibilityLabel={p.isPlaying ? 'Pause' : 'Play'}
               onPress={p.togglePlay}
-              {...marcar('disco-metal')}
+              {...marcar('disco-metal', 'metal-g')}
               style={({ pressed }: any) => [estilos.botaoTocar, { width: disco, height: disco, borderRadius: disco / 2 }, pressed && { transform: [{ scale: 0.97 }] }]}
             >
               <View ref={reflexo} {...marcar('reflexo')} />

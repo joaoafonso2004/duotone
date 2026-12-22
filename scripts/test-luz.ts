@@ -7,8 +7,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  CICLO_MAXIMO_MS, criarLuz, DEGRAU_MS, direcaoDoAviso, duracaoDoCiclo, ESTREITEZA_DO_LACO, lacoConico, LARGURA_DA_BANDA,
-  LUZ_A_PASSAR_MS, LUZ_MS, OPACIDADE_DA_BANDA, OPACIDADE_DO_DEGRAU, quedaDoReflexo, trajetoDaBanda, TRAVAO, voltaDoDisco,
+  CICLO_MAXIMO_MS, criarLuz, DEGRAU_MS, direcaoDoAviso, duracaoDoCiclo, LARGURA_DA_BANDA,
+  LUZ_A_PASSAR_MS, LUZ_MS, OPACIDADE_DA_BANDA, OPACIDADE_DO_DEGRAU, trajetoDaBanda, TRAVAO, voltaDoDisco,
 } from '../src/lib/luz.ts';
 import { curvasDoPc } from '../src/lib/molasEmCss.ts';
 
@@ -134,23 +134,7 @@ caso('os avisos que JUNTAM com "Undo" dizem que é → (senão liam-se como remo
   assert.match(ler('src/desktop/paginas/PlaylistPages.web.tsx'), /texto: 'Moved\.', luz: 'avancar'/);
 });
 
-console.log('\nC3: o laço em disco (o play do PC)');
-caso('o laço tem as duas cunhas a 45° e a 225°, e nada a 0°, 90°, 180° e 270° (como o sprite)', () => {
-  const laco = lacoConico();
-  const alfa = (g: number) => Number(new RegExp(`rgba\\(255,255,255,([\\d.]+)\\) ${g}deg`).exec(laco)?.[1]);
-  assert.equal(alfa(45), 1);
-  assert.equal(alfa(225), 1);
-  for (const g of [0, 90, 180, 270]) assert.equal(alfa(g), 0, `${g}°`);
-  assert.ok(alfa(52.5) > alfa(60) && alfa(60) > alfa(67.5), 'a cunha estreita a afastar-se do meio');
-  assert.equal(ESTREITEZA_DO_LACO, 6);
-});
-caso('a luz é mais forte a meio do raio: nada no centro, quase toda a meio, menos na borda', () => {
-  const queda = quedaDoReflexo();
-  const em = (p: number) => Number(new RegExp(`rgba\\(255,255,255,([\\d.]+)\\) ${p}%`).exec(queda)?.[1]);
-  assert.equal(em(0), 0);
-  assert.ok(em(50) > 0.99 && em(60) > 0.99);
-  assert.ok(em(100) < em(50) && em(100) > 0);
-});
+console.log('\nC3: a luz do disco (o play do PC)');
 caso('a pausa trava meia volta (o travão); o play arranca um quarto com ressalto (SOLTAR)', () => {
   assert.deepEqual(voltaDoDisco(false), { graus: 180, curva: 'travar' });
   assert.deepEqual(voltaDoDisco(true), { graus: 90, curva: 'soltar' });
@@ -173,7 +157,6 @@ caso('o DiscoDeMetal parte do ângulo em que está, usa as curvas do PC, ocupa a
   assert.match(d, /const c = curvasDoPc\(\)\[curva\];/);
   assert.match(d, /ocuparLuz\(/);
   assert.match(d, /prefers-reduced-motion: reduce/);
-  assert.match(d, /mask-composite:intersect/);
   assert.ok(!/cubic-bezier|\bease\b/.test(d));
 });
 caso('a barra do PC: o disco, o laço por baixo do ícone, e só roda quando o play MUDA', () => {

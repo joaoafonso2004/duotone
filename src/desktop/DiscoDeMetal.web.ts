@@ -1,22 +1,27 @@
 /**
- * O play do PC como um disco de metal escovado (C3, 1/11, `docs/elevacao-maquete.html`).
+ * O play do PC como um disco de metal (C3, 1/11; o metal a sério desde 22/12, `lib/metal.ts`).
  *
- * Três camadas: o metal (o gradiente da maquete), o laço de luz (a forma em
- * disco do Reflexo, `lib/luz.ts`) e o ícone. Na pausa o laço trava como um
- * prato de gira-discos, meia volta a perder velocidade (o travão); no play
- * arranca, um quarto de volta com ressalto (a mola SOLTAR). Parado, nunca roda.
+ * Três camadas: o corpo do metal (os riscos do torno e o bisel polido), a luz por cima, que
+ * roda, e o ícone. Na pausa a luz trava como um prato de gira-discos, meia volta a perder
+ * velocidade (o travão); no play arranca, um quarto de volta com ressalto (a mola SOLTAR).
+ * Parada, nunca roda.
  *
- * As regras vivem em dois documentos, a casca e o mini leitor; os valores saem
- * daqui para os dois as escreverem iguais.
+ * As imagens vêm em variáveis do `:root` (`metalDoPc.web.ts` pinta o metal escolhido); os
+ * degradês são o que fica se não as houver. As regras vivem em dois documentos, a casca e o
+ * mini leitor; os valores saem daqui para os dois as escreverem iguais.
  */
 import { curvasDoPc } from '../lib/molasEmCss';
-import {
-  DEGRAU_DO_REFLEXO_MS, lacoConico, ocuparLuz, OPACIDADE_DO_REFLEXO, quedaDoReflexo, RISCOS_DO_REFLEXO, voltaDoDisco,
-} from '../lib/luz';
+import { DEGRAU_DO_REFLEXO_MS, ocuparLuz, voltaDoDisco } from '../lib/luz';
+import { LARGURA_DO_BISEL } from '../lib/metal';
 
-/** O metal: claro em cima, escuro em baixo, como um botão de alumínio sob uma luz de tecto. */
-const METAL = 'radial-gradient(circle at 50% 36%, #c4c7ce 0%, #8f929b 48%, #5c5f68 100%)';
-const ARESTAS = 'inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.25), 0 4px 10px rgba(0,0,0,.4)';
+/** Com que se escreve em cima do metal: escuro nos claros, claro no titânio. */
+export const TINTA_NO_METAL = 'var(--metal-tinta, #15161b)';
+export const CONTAGEM_NO_METAL = 'var(--metal-contagem, rgba(20,20,24,.66))';
+const SEM_IMAGEM = 'radial-gradient(circle at 50% 36%, #c4c7ce 0%, #8f929b 48%, #5c5f68 100%)';
+const DISCO = `var(--metal-disco, ${SEM_IMAGEM}) center / 100% 100% no-repeat`;
+/** O fio escuro separa o metal do que está atrás; a sombra pousa-o. */
+const SOMBRA = '0 0 0 1px rgba(0,0,0,.55), 0 3px 9px rgba(0,0,0,.45)';
+const GRAVADO = 'text-shadow:0 .7px 0 var(--metal-gravado, rgba(255,255,255,.45));';
 
 /**
  * Os dois símbolos partilham o centro (12, 12) no quadrado de 24. Na barra,
@@ -46,21 +51,41 @@ export const PAUSA_DA_BARRA = 'M13 12h3v12h-3zM20 12h3v12h-3z';
  * redesenhado. Assim o disco anda inteiro.
  */
 export function estiloDoDisco(): string {
-  return `background:${METAL}; box-shadow:${ARESTAS}; overflow:hidden; isolation:isolate; will-change:transform;`;
+  return `background:${DISCO}; box-shadow:${SOMBRA}; overflow:hidden; isolation:isolate; will-change:transform; ${GRAVADO}`;
 }
 
 /** O hover ilumina o metal por baixo do símbolo, sem filtrar nem escalar o ícone. */
 export function cssDoHoverDoDisco(): string {
-  return `[data-dt~="disco-metal"]:hover{ background:linear-gradient(rgba(255,255,255,.08),rgba(255,255,255,.08)),${METAL}; }`;
+  return `[data-dt~="disco-metal"]:hover{ background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),${DISCO}; }`;
 }
 
-/** As declarações do laço (a camada por cima do metal e por baixo do ícone). */
+/** As declarações da luz (a camada por cima do metal e por baixo do ícone). */
 export function estiloDoReflexo(): string {
-  const mascara = `${lacoConico()}, ${quedaDoReflexo()}`;
-  return `position:absolute; inset:0; border-radius:50%; pointer-events:none; z-index:0;`
-    + ` opacity:${OPACIDADE_DO_REFLEXO}; mix-blend-mode:screen; background:${RISCOS_DO_REFLEXO};`
-    + ` -webkit-mask-image:${mascara}; mask-image:${mascara};`
-    + ' -webkit-mask-composite:source-in; mask-composite:intersect;';
+  return 'position:absolute; inset:0; border-radius:50%; pointer-events:none; z-index:0;'
+    + ' background:var(--metal-luz, none) center / 100% 100% no-repeat;';
+}
+
+/**
+ * O resto do metal: os discos grandes (`metal-g`, com o desenho maior), o símbolo gravado
+ * (os SVG não levam `text-shadow`) e as pílulas.
+ *
+ * Uma pílula é um bisel à volta (o fundo) e a face 2 px para dentro, com a mesma curva: segue
+ * qualquer largura sem uma aresta cortada a direito. A luz tem o dobro da largura e corre para
+ * o lado a cada clique (`--corrida`, `metalDoPc.web.ts`), com o travão do disco.
+ */
+export function cssDoMetal(): string {
+  const dentro = `content:""; position:absolute; inset:${LARGURA_DO_BISEL}px; border-radius:999px; pointer-events:none; z-index:-1;`;
+  return `
+    [data-dt~="metal-g"]{ --metal-disco: var(--metal-disco-g); --metal-luz: var(--metal-luz-g); }
+    [data-dt~="disco-metal"] svg{ filter: drop-shadow(0 .7px 0 var(--metal-gravado, rgba(255,255,255,.45))); }
+    [data-dt~="pilula-metal"]{ position: relative; overflow: hidden; isolation: isolate; ${GRAVADO}
+      background: var(--metal-bisel, linear-gradient(180deg, #fafbfd, #4c4e55)); box-shadow: ${SOMBRA}; }
+    [data-dt~="pilula-metal"]::before{ ${dentro} box-shadow: inset 0 0 0 1px rgba(0,0,0,.34);
+      background: var(--metal-luz-da-face, none) var(--corrida, 0%) 0 / 200% 100% no-repeat, var(--metal-face, none) 0 0 / 100% 100% no-repeat, var(--metal-fundo, #9b9da3);
+      transition: background-position var(--dt-travar-ms) var(--dt-travar); }
+    [data-dt~="pilula-metal"]::after{ ${dentro} background: #fff; opacity: 0; transition: opacity 110ms linear; }
+    [data-dt~="pilula-metal"]:hover::after{ opacity: .12; }
+    @media (prefers-reduced-motion: reduce){ [data-dt~="pilula-metal"]::before{ transition: none; } }`;
 }
 
 const menosMovimento = () => {
@@ -89,8 +114,7 @@ export function rodarReflexo(el: HTMLElement | null | undefined, aTocar: boolean
   el.style.transform = `rotate(${para}deg)`;
   if (menosMovimento()) {
     // O laço muda de ângulo sem rodar: um degrau de opacidade.
-    const o = OPACIDADE_DO_REFLEXO;
-    el.animate([{ opacity: o }, { opacity: o / 3 }, { opacity: o }], { duration: DEGRAU_DO_REFLEXO_MS, easing: 'linear' });
+    el.animate([{ opacity: 1 }, { opacity: 1 / 3 }, { opacity: 1 }], { duration: DEGRAU_DO_REFLEXO_MS, easing: 'linear' });
     return;
   }
   const c = curvasDoPc()[curva];

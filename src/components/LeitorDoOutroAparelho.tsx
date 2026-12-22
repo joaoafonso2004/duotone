@@ -20,7 +20,7 @@ import { fecharLeitorDoOutroAparelho, useMusicaDoOutroAparelho, useOutroAparelho
 import { useTheme } from '../state/theme';
 import { colors } from '../theme';
 import { BotaoGuardar } from './BotaoGuardar';
-import { COR_DO_ICONE_NO_METAL, NoMetal } from './DiscoDeMetal';
+import { NoMetal, useTintaDoMetal } from './DiscoDeMetal';
 import { DentroDeUmModal } from './dentroDeUmModal';
 import { fmtRelogio, PontoAoVivo, useTocarPausaNoOutro } from './OutroAparelho';
 import { StateIcon } from './StateIcon';
@@ -88,6 +88,7 @@ function Conteudo({ sessao, ligado }: { sessao: RemoteSession; ligado: boolean }
   const { width: W, height: H } = useWindowDimensions();
   const tema = useTheme((s) => s.theme);
   const metal = useAparencia((s) => s.play === 'metal');
+  const tintaDoMetal = useTintaDoMetal();
   const posicao = usePosicaoDoOutro(ligado ? sessao : null);
   const { comandar, aMandar, aviso } = useComandarOutro(sessao);
   const { aTocar, alternar } = useTocarPausaNoOutro(sessao, comandar, aviso);
@@ -168,8 +169,8 @@ function Conteudo({ sessao, ligado }: { sessao: RemoteSession; ligado: boolean }
           disabled={desligados} onPress={alternar} {...detente}
           style={[estilos.play, metal && estilos.playMetal, !ouve && estilos.apagado]}>
           <NoMetal ligado={metal} lado={LADO_DO_PLAY} aTocar={aTocar}>
-            <StateIcon trocar name={aTocar ? 'pause' : 'play'} size={27} color={metal ? COR_DO_ICONE_NO_METAL : colors.bg}
-              style={!aTocar ? { transform: [{ translateX: 27 * 0.104 }] } : undefined} />
+            <StateIcon trocar name={aTocar ? 'pause' : 'play'} size={27} color={metal ? tintaDoMetal.cor : colors.bg}
+              style={[metal && tintaDoMetal.gravado, !aTocar && { transform: [{ translateX: 27 * 0.104 }] }]} />
           </NoMetal>
         </Toque>
         {botao('Next', 'play-skip-forward', 'seguinte')}

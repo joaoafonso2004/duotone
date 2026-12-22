@@ -92,6 +92,8 @@ export type Aparencia = {
    * passa uma vez a `metal`. Escolher o `cheio` depois fica.
    */
   metalNoPlay: boolean;
+  /** O metal do play e das pílulas que tocam (22/12, `lib/metal.ts`); os temas não o mudam. */
+  metal: 'aluminio' | 'aco' | 'titanio';
   /**
    * Os símbolos do leitor (o coração, o anel do play, os pontos, o shuffle e o
    * repeat ligados): na cor do destaque, ou brancos. 16/11, pedido do João: com
@@ -200,7 +202,7 @@ export const VIDRO_DE_ORIGEM = { vidro: true, opacidadeDoVidro: 15, desfocadoDoV
 
 export const PADRAO: Aparencia = {
   fundoApp: 'dark', listas: 'comfortable', rotulos: true,
-  topo: 'marca', titulo: 'centro', barra: 'fina', play: 'metal', metalNoPlay: true, controlos: 'destaque', posterImagem: 'artista', posterMono: false,
+  topo: 'marca', titulo: 'centro', barra: 'fina', play: 'metal', metalNoPlay: true, metal: 'aluminio', controlos: 'destaque', posterImagem: 'artista', posterMono: false,
   botoes: ['fila', 'visibilidade', 'eq'], flutuar: true, fundoLeitor: 'capa', brilho: 50,
   titulos: 'padrao', tamanhoDasLetras: 'm', abrirNasLetras: false, molaNaLetra: false, respirar: 'nao', letraSobACapa: 'nao', letraDesligadaDeOrigem: true,
   ...VIDRO_DE_ORIGEM, vidroDeOrigem: true, fundoDaMusica: false, capaQueVoa: false,
@@ -292,6 +294,7 @@ const VALORES: { [K in ChaveComValores]: readonly Aparencia[K][] } = {
   titulo: ['centro', 'esquerda'],
   barra: ['fina', 'grossa', 'onda'],
   play: ['metal', 'cheio', 'anel', 'icone'],
+  metal: ['aluminio', 'aco', 'titanio'],
   controlos: ['destaque', 'branco'],
   posterImagem: ['artista', 'capa'],
   fundoLeitor: ['capa', 'cor', 'gradiente', 'preto'],

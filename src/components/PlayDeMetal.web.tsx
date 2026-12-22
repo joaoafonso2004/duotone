@@ -1,14 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type Insets, type StyleProp, type ViewStyle } from 'react-native';
-import { SIMBOLO_DO_PLAY } from '../desktop/DiscoDeMetal.web';
+import { SIMBOLO_DO_PLAY, TINTA_NO_METAL } from '../desktop/DiscoDeMetal.web';
 import { marcar } from '../desktop/ui.web';
-import { COR_DO_ICONE_NO_METAL } from './DiscoDeMetal';
 
 /**
  * O par do PC de `PlayDeMetal.tsx` (24/11): o mesmo disco de metal da barra do
  * leitor, pelas regras `[data-dt~="disco-metal"]` e `reflexo` que a casca escreve
- * (desktop/DiscoDeMetal.web.ts). No PC o metal é sempre o play: não há a opção.
+ * (desktop/DiscoDeMetal.web.ts). No PC o play é sempre de metal; qual deles escolhe-se
+ * nas Definições (22/12, `lib/metal.ts`).
  */
 
 /**
@@ -17,7 +17,7 @@ import { COR_DO_ICONE_NO_METAL } from './DiscoDeMetal';
  * esquerda à vista, e com uma margem (a de 8/12) ficava 1,5 px à direita e meio acima
  * (medido nos prints do João). Por isso não leva margem nenhuma.
  */
-export function TrianguloDoPlay({ tamanho, cor = COR_DO_ICONE_NO_METAL }: { tamanho: number; cor?: string }) {
+export function TrianguloDoPlay({ tamanho, cor = TINTA_NO_METAL }: { tamanho: number; cor?: string }) {
   return <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" aria-hidden="true" style={{ display: 'block' }}>
     <path d={SIMBOLO_DO_PLAY} fill={cor} />
   </svg>;
@@ -32,13 +32,13 @@ export function DiscoDePlay({ lado, ocupado = false, icone }: {
 }) {
   const tamanho = Math.round(lado * 0.46);
   return (
-    <View {...marcar('disco-metal')} style={{ width: lado, height: lado, borderRadius: lado / 2, alignItems: 'center', justifyContent: 'center' }}>
+    <View {...marcar('disco-metal', 'metal-toque', lado > 40 ? 'metal-g' : '')} style={{ width: lado, height: lado, borderRadius: lado / 2, alignItems: 'center', justifyContent: 'center' }}>
       <View {...marcar('reflexo')} />
       <View style={{ zIndex: 1 }}>
         {ocupado
-          ? <ActivityIndicator size="small" color={COR_DO_ICONE_NO_METAL} />
+          ? <ActivityIndicator size="small" color={TINTA_NO_METAL} />
           : icone
-            ? <Ionicons name={icone} size={tamanho} color={COR_DO_ICONE_NO_METAL} />
+            ? <Ionicons name={icone} size={tamanho} color={TINTA_NO_METAL} />
             : <TrianguloDoPlay tamanho={tamanho} />}
       </View>
     </View>
@@ -68,8 +68,8 @@ export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado =
 }
 
 /**
- * O par do PC da pílula de metal do iPhone (20/12, a fase 7): o mesmo metal do disco
- * (`disco-metal`, o fundo e as arestas), numa pílula e sem o laço, que é redondo. No PC
+ * O par do PC da pílula de metal do iPhone (20/12, a fase 7): a regra `pilula-metal`
+ * (o bisel, os riscos ao comprido e a luz que corre para o lado ao carregar). No PC
  * não há háptica: o detente é só do iPhone.
  */
 export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false, ocupado = false, altura = 40, hitSlop, style }: {
@@ -86,11 +86,11 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label ?? rotulo} accessibilityState={{ disabled: desligado, busy: ocupado }}
       disabled={desligado || ocupado} onPress={onPress} hitSlop={hitSlop}
+      {...marcar('pilula-metal')}
       style={({ pressed }) => [estilos.pilula, { height: altura, borderRadius: altura / 2 },
         pressed && { transform: [{ scale: 0.97 }] }, desligado && { opacity: 0.5 }, style]}>
-      <View {...marcar('disco-metal')} style={[StyleSheet.absoluteFill, { borderRadius: altura / 2 }]} />
       <View style={estilos.dentro}>
-        {ocupado ? <ActivityIndicator size="small" color={COR_DO_ICONE_NO_METAL} /> : <Ionicons name={icone} size={16} color={COR_DO_ICONE_NO_METAL} />}
+        {ocupado ? <ActivityIndicator size="small" color={TINTA_NO_METAL} /> : <Ionicons name={icone} size={16} color={TINTA_NO_METAL} />}
         <Text numberOfLines={1} style={estilos.rotulo}>{rotulo}</Text>
       </View>
     </Pressable>
@@ -98,7 +98,7 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
 }
 
 const estilos = StyleSheet.create({
-  pilula: { justifyContent: 'center', paddingHorizontal: 16, overflow: 'hidden' },
+  pilula: { justifyContent: 'center', paddingHorizontal: 16 },
   dentro: { zIndex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  rotulo: { flexShrink: 1, fontSize: 15, lineHeight: 19, fontWeight: '600', color: COR_DO_ICONE_NO_METAL },
+  rotulo: { flexShrink: 1, fontSize: 15, lineHeight: 19, fontWeight: '600', color: TINTA_NO_METAL },
 });

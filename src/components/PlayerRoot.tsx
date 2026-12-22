@@ -40,7 +40,7 @@ import { artistasDaFaixa, displayArtist, tituloDaFaixa, tituloNoLeitor } from '.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { COR_DO_ICONE_NO_METAL, NoMetal } from './DiscoDeMetal';
+import { NoMetal, useTintaDoMetal } from './DiscoDeMetal';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Animated,
@@ -356,6 +356,7 @@ export function PlayerRoot() {
   const seguindoAlguem = useSeguirAmigo((s) => !!s.seguindo);
   // A personalização (10/10, state/aparencia.ts): o topo, o título, a barra, o
   // botão play, os botões de baixo, o flutuar e o fundo.
+  const tintaDoMetal = useTintaDoMetal();
   const ap = useAparencia(useShallow((s) => ({
     topo: s.topo, titulo: s.titulo, barra: s.barra, play: s.play, controlos: s.controlos, botoes: s.botoes,
     posterImagem: s.posterImagem, posterMono: s.posterMono,
@@ -2471,7 +2472,7 @@ export function PlayerRoot() {
                   trocar
                   name={aTocarNoBotao ? 'pause' : 'play'}
                   size={ap.play === 'icone' ? 44 : 27}
-                  color={ap.play === 'cheio' ? colors.bg : ap.play === 'metal' ? COR_DO_ICONE_NO_METAL : colors.text}
+                  color={ap.play === 'cheio' ? colors.bg : ap.play === 'metal' ? tintaDoMetal.cor : colors.text}
                   /**
                    * O acerto optico do triangulo, e porque era uma MARGEM que
                    * nao chegava a acontecer.
@@ -2491,7 +2492,7 @@ export function PlayerRoot() {
                    * 202, contra os 256 do centro da caixa. Sao 10,4% do tamanho
                    * a menos, e e isso que se devolve.
                    */
-                  style={!aTocarNoBotao ? { transform: [{ translateX: (ap.play === 'icone' ? 44 : 27) * 0.104 }] } : undefined}
+                  style={[ap.play === 'metal' && tintaDoMetal.gravado, !aTocarNoBotao && { transform: [{ translateX: (ap.play === 'icone' ? 44 : 27) * 0.104 }] }]}
                 />
                 </NoMetal>
               </Toque>
@@ -2664,8 +2665,8 @@ export function PlayerRoot() {
                   trocar
                   name={isPlaying ? 'pause' : 'play'}
                   size={ap.play === 'metal' ? 16 : 22}
-                  color={ap.play === 'metal' ? COR_DO_ICONE_NO_METAL : colors.text}
-                  style={ap.play === 'metal' && !isPlaying ? { transform: [{ translateX: 16 * 0.104 }] } : undefined}
+                  color={ap.play === 'metal' ? tintaDoMetal.cor : colors.text}
+                  style={ap.play === 'metal' && [tintaDoMetal.gravado, !isPlaying && { transform: [{ translateX: 16 * 0.104 }] }]}
                 />
               </NoMetal>
             </Toque>

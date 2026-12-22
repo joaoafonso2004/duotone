@@ -106,6 +106,9 @@ const TABELA = [
     leitores: [['src/navigation/RootNavigator.web.tsx', /getCorNaJanela\(/]] },
   { opcao: 'Two-tone covers', escreve: ['setDoisTons'],
     leitores: [['src/navigation/RootNavigator.web.tsx', /getDoisTons\(/], ['src/desktop/duotone.web.tsx', /useDoisTons\(/]] },
+  // 22/12: o metal dos plays; pinta-se ao abrir (as duas janelas) e ao mudar.
+  { opcao: 'Play button metal', escreve: ['setMetalDosBotoes'],
+    leitores: [['src/desktop/casca.web.tsx', /arrancarMetal\(\)/], ['src/janelaMini.web.tsx', /arrancarMetal\(\)/]] },
   // 8/12: a sala do Palco parada; a casca lê-a ao arrancar e a sala a cada fotograma.
   { opcao: 'Background', escreve: ['setSalaParada'],
     leitores: [['src/navigation/RootNavigator.web.tsx', /getSalaParada\(\)\.then\(definirSalaParada\)/], ['src/desktop/SalaDoPalco.web.tsx', /useSalaDoPalco\.getState\(\)\.parada/]] },

@@ -118,7 +118,7 @@ export function HeroiDoPalco({ misturaDoDia }: { misturaDoDia: readonly Track[] 
       {artista ? <Text numberOfLines={1} style={estilos.artista}>{artista}</Text> : null}
       <View style={estilos.acoes}>
         <Pressable accessibilityRole="button" accessibilityLabel={atual ? (aTocar ? 'Pause' : 'Play') : 'Play Daily mix'}
-          onPress={tocar} {...marcar('disco-metal')}
+          onPress={tocar} {...marcar('disco-metal', 'metal-g')}
           style={({ pressed }: any) => [estilos.disco, pressed && { transform: [{ scale: 0.97 }] }]}>
           <View ref={reflexo as any} {...marcar('reflexo')} />
           <View style={{ zIndex: 1 }}><IconePlayPause tocando={!!atual && aTocar} tamanho={22} /></View>

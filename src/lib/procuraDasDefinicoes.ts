@@ -40,7 +40,7 @@ export const DEFINICOES: readonly DefinicaoProcuravel[] = [
   { rotulo: ROTULOS.equalizador, palavras: 'eq equalizer bass treble', iphone: 'sound', pc: 'som' },
   { rotulo: ROTULOS.preAmp, palavras: 'pre-amp preamp preamplifier gain headroom clipping limiter compression eq equalizer', iphone: 'sound', pc: 'som' },
   { rotulo: 'Presets', palavras: 'eq equaliser curves', iphone: 'sound' },
-  { rotulo: 'Customise', palavras: 'customize theme look liquid glass background play button', iphone: 'appearance' },
+  { rotulo: 'Customise', palavras: 'customize theme look liquid glass background play button metal aluminium steel titanium', iphone: 'appearance' },
   { rotulo: ROTULOS.acento, palavras: 'colour color cover theme', iphone: 'appearance', pc: 'aspeto' },
   { rotulo: ROTULOS.idioma, palavras: 'language french francais', iphone: 'appearance', pc: 'aspeto' },
   { rotulo: 'Artwork style', palavras: 'cover 3d floating poster', iphone: 'appearance' },
@@ -52,6 +52,7 @@ export const DEFINICOES: readonly DefinicaoProcuravel[] = [
   { rotulo: 'Now Playing colour', palavras: 'whole window color', pc: 'aspeto' },
   { rotulo: 'Background', palavras: 'home seda silk moving still motion animation colours room stage', pc: 'aspeto' },
   { rotulo: 'Two-tone covers', palavras: 'duotone', pc: 'aspeto' },
+  { rotulo: 'Play button metal', palavras: 'aluminium aluminum steel titanium look buttons', pc: 'aspeto' },
   // O vidro do Windows (1/12): a força só aparece com ele ligado, por isso procura-se pelo efeito.
   { rotulo: 'Window effect', palavras: 'mica acrylic glass transparent translucent blur opacity strength', pc: 'aspeto' },
   { rotulo: ROTULOS.mensagens, palavras: 'notifications notify chat alert', iphone: 'general', pc: 'windows' },

@@ -147,7 +147,7 @@ caso('o ecrã: a letra só com lugar e com letra, o nome à esquerda com ela, e 
   assert.match(ml, /transform: \[\{ translateX: aoLado \? d\.colunaX : d\.centroX \}\],\n\s*transition: 'transform 700ms var\(--dt-travar\)',/);
   assert.match(ml, /<GlitchArtwork uri=\{capaGrande\} lado=\{lado\} modo=\{modo\} intensidade=\{intensidade\} raio=\{18\} \/>/);
   assert.match(ml, /<LyricsView track=\{faixa\} visible=\{aoLado\} escala=\{1\.85 \* escala\} \/>/);
-  assert.match(ml, /\{\.\.\.marcar\('disco-metal'\)\}/, 'o play é o disco de metal da barra');
+  assert.match(ml, /\{\.\.\.marcar\('disco-metal', 'metal-g'\)\}/, 'o play é o disco de metal da barra');
 });
 
 // ------------------------------------------------------- a tecla, uma vez --

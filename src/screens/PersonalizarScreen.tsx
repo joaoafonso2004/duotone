@@ -38,6 +38,7 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { lyricsCacheKey, useLyrics } from '../state/lyrics';
 import { displayArtist, tituloNoLeitor } from '../lib/artistName';
 import { rotuloDaOrigem } from '../lib/origemDaFila';
+import { METAIS, NOMES_DOS_METAIS } from '../lib/metal';
 import { raioDosCantosDoEcra } from '../lib/gaveta';
 import { MUSICA_NO_VIDRO, VIDRO_DA_BASE } from '../lib/vidroDaBase';
 import { FundoEmGradiente } from '../components/FundoEmGradiente';
@@ -46,7 +47,7 @@ import { useFotoDoPoster } from '../hooks/useFotoDoPoster';
 import { fotoPequena } from '../lib/fotosDoPoster';
 import { hapticSelection } from '../lib/haptics';
 import type { RootStackParamList } from '../navigation/RootNavigator';
-import { COR_DO_ICONE_NO_METAL, NoMetal } from '../components/DiscoDeMetal';
+import { NoMetal, useTintaDoMetal } from '../components/DiscoDeMetal';
 import { useAparencia, useTemaDaAparencia } from '../state/aparencia';
 import { useCapaIOS } from '../state/capaIOS';
 import { usePlayer } from '../state/player';
@@ -67,6 +68,8 @@ const ESCOLHAS = {
   titulo: { rotulo: 'Title', icone: 'reorder-three-outline', nomes: ['Centred', 'Left'], valores: ['centro', 'esquerda'] },
   barra: { rotulo: 'Progress bar', icone: 'remove-outline', nomes: ['Thin', 'Thick', 'Waveform'], valores: ['fina', 'grossa', 'onda'] },
   play: { rotulo: 'Play button', icone: 'play-circle-outline', nomes: ['Metal', 'Filled', 'Ring', 'Icon'], valores: ['metal', 'cheio', 'anel', 'icone'] },
+  // O metal do play (22/12, `lib/metal.ts`): só com o "Play button" em Metal.
+  metal: { rotulo: 'Metal', icone: 'disc-outline', nomes: METAIS.map((m) => NOMES_DOS_METAIS[m]), valores: METAIS },
   controlos: { rotulo: 'Controls', icone: 'color-palette-outline', nomes: ['Accent colour', 'White'], valores: ['destaque', 'branco'] },
   posterImagem: { rotulo: 'Poster image', icone: 'person-outline', nomes: ['Artist photos', 'Artwork'], valores: ['artista', 'capa'] },
   fundoLeitor: {
@@ -101,7 +104,7 @@ export function PersonalizarScreen({ navigation }: Props) {
   const cab = useCabecalhoQueEncolhe();
   const ap = useAparencia(useShallow((s) => ({
     fundoApp: s.fundoApp, listas: s.listas, rotulos: s.rotulos, topo: s.topo, titulo: s.titulo, barra: s.barra,
-    play: s.play, metalNoPlay: s.metalNoPlay, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
+    play: s.play, metalNoPlay: s.metalNoPlay, metal: s.metal, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
     titulos: s.titulos, tamanhoDasLetras: s.tamanhoDasLetras, abrirNasLetras: s.abrirNasLetras, molaNaLetra: s.molaNaLetra, respirar: s.respirar, letraSobACapa: s.letraSobACapa, letraDesligadaDeOrigem: s.letraDesligadaDeOrigem,
     vidro: s.vidro, vidroDeOrigem: s.vidroDeOrigem, opacidadeDoVidro: s.opacidadeDoVidro, desfocadoDoVidro: s.desfocadoDoVidro, fundoDaMusica: s.fundoDaMusica, capaQueVoa: s.capaQueVoa,
     secoesDaHome: s.secoesDaHome, escondidasDaHome: s.escondidasDaHome,
@@ -375,6 +378,7 @@ export function PersonalizarScreen({ navigation }: Props) {
           {linha('titulo')}
           {linha('barra')}
           {linha('play')}
+          {ap.play === 'metal' ? linha('metal') : null}
           {linha('controlos')}
           {capa === 'floating' ? (
             <LinhaInterruptor icone="cube-outline" rotulo="Float" valor={ap.flutuar} aoMudar={(v) => mudar('flutuar', v)} />
@@ -447,6 +451,7 @@ const ALTURA_DA_MOLDURA = 270;
  * música que está a tocar, ou um quadrado da cor do destaque.
  */
 function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; capa: EstiloDaCapa; faixa: Track | null; naLetra?: boolean }) {
+  const tintaDoMetal = useTintaDoMetal();
   const { W, H, topo, raio } = useContext(MedidasDaPrevia);
   const arte = faixa?.artworkUrl ?? null;
   // O título limpo, como o leitor o mostra (o cru é o do vídeo: "Artista - Música ...").
@@ -487,7 +492,7 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
 
   const play = (() => {
     if (ap.play === 'metal') {
-      return <NoMetal ligado lado={LADO_DO_PLAY} aTocar><Ionicons name="pause" size={26} color={COR_DO_ICONE_NO_METAL} /></NoMetal>;
+      return <NoMetal ligado lado={LADO_DO_PLAY} aTocar><Ionicons name="pause" size={26} color={tintaDoMetal.cor} style={tintaDoMetal.gravado} /></NoMetal>;
     }
     if (ap.play === 'icone') return <Ionicons name="pause" size={44} color={colors.text} />;
     return (
@@ -783,6 +788,7 @@ const SEPARADORES_DA_PREVIA = [
  * a do escolhido, e a da música por cima), fora do recorte.
  */
 function PreviaDaApp({ ap, ecra, faixa, faixas }: { ap: Aparencia; ecra: 'home' | 'lista'; faixa: Track | null; faixas: Track[] }) {
+  const tintaDoMetal = useTintaDoMetal();
   const { W, H, topo, fundo, raio } = useContext(MedidasDaPrevia);
   const uri = faixa?.artworkUrl ? capaParaLista(faixa.artworkUrl) : null;
   const corDaMusica = useCorDoAmbiente(ap.fundoDaMusica ? uri : null);
@@ -804,7 +810,7 @@ function PreviaDaApp({ ap, ecra, faixa, faixas }: { ap: Aparencia; ecra: 'home' 
   const titulo = faixa ? tituloNoLeitor(faixa) : 'Song title';
   const artista = faixa ? displayArtist(faixa) : 'Artist';
   const playDoMini = (lado: number) => (ap.play === 'metal'
-    ? <NoMetal ligado lado={lado} aTocar><Ionicons name="pause" size={lado * 0.45} color={COR_DO_ICONE_NO_METAL} /></NoMetal>
+    ? <NoMetal ligado lado={lado} aTocar><Ionicons name="pause" size={lado * 0.45} color={tintaDoMetal.cor} style={tintaDoMetal.gravado} /></NoMetal>
     : <Ionicons name="pause" size={24} color={colors.text} />);
 
   // As secções da Home, cada uma com a forma que tem na app.
@@ -881,7 +887,7 @@ function PreviaDaApp({ ap, ecra, faixa, faixas }: { ap: Aparencia; ecra: 'home' 
           <View style={{ position: 'absolute', top: topo + 96, left: 0, right: 0, gap: 4 }}>
             {/* O play de metal e o shuffle num círculo, como a app (E7). */}
             <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 24, marginBottom: 14 }}>
-              <NoMetal ligado lado={60} aTocar={false}><Ionicons name="play" size={26} color={COR_DO_ICONE_NO_METAL} /></NoMetal>
+              <NoMetal ligado lado={60} aTocar={false}><Ionicons name="play" size={26} color={tintaDoMetal.cor} style={tintaDoMetal.gravado} /></NoMetal>
               <View style={styles.shuffleDaApp}><Ionicons name="shuffle" size={20} color={colors.text} /></View>
             </View>
             {Array.from({ length: 12 }, (_, i) => {

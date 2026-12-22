@@ -4,7 +4,8 @@ import { useCoracaoAoCarregar } from './hooks/useCoracaoAoCarregar';
 import { COR, cssDasFontes, FONT, RAIO } from './desktop/tokens.web';
 
 import { cssDasMolas } from './lib/molasEmCss';
-import { cssDoHoverDoDisco, estiloDoDisco, estiloDoReflexo, rodarReflexo, SIMBOLO_DA_PAUSA, SIMBOLO_DO_PLAY } from './desktop/DiscoDeMetal.web';
+import { cssDoHoverDoDisco, cssDoMetal, estiloDoDisco, estiloDoReflexo, rodarReflexo, SIMBOLO_DA_PAUSA, SIMBOLO_DO_PLAY } from './desktop/DiscoDeMetal.web';
+import { arrancarMetal } from './desktop/metalDoPc.web';
 import { useAtrasadoPelaOcultacao, useCapaQueSai } from './desktop/Ocultacao.web';
 import { lerCelulasDaCapa } from './lib/celulasDaCapa';
 import { relogioDaFaixa } from './lib/relogioDaFaixa';
@@ -139,9 +140,10 @@ button:focus-visible { outline: 2px solid ${COR.metalClaro}; outline-offset: 1px
 @keyframes dt-capa-sai { from { opacity: 1; } to { opacity: 0; } }
 /* O play é o disco de metal da barra (C3, 1/11), com os mesmos valores (DiscoDeMetal.web.ts).
    O hover repete o metal: o button:hover de cima, mais fraco, tapava-o. */
-[data-dt~="disco-metal"] { ${estiloDoDisco()} color: #111117; position: relative; }
+[data-dt~="disco-metal"] { ${estiloDoDisco()} color: var(--metal-tinta, #15161b); position: relative; }
 [data-dt~="disco-metal"]:hover { ${estiloDoDisco()} }
 ${cssDoHoverDoDisco()}
+${cssDoMetal()}
 [data-dt~="reflexo"] { ${estiloDoReflexo()} }
 .icone-do-play { position: relative; z-index: 1; display: flex; }
 .capa { border-radius: ${RAIO.cartao}px; background: ${COR.metalEscuro} center / cover no-repeat; flex-shrink: 0; }
@@ -616,5 +618,6 @@ export function raizDaJanelaMini(): ComponentType | null {
   } catch {
     return null;
   }
+  arrancarMetal();
   return RaizDoMini;
 }

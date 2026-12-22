@@ -49,6 +49,7 @@ import { useSincroniaDaSessao } from '../hooks/useSincroniaDaSessao';
 import { getCapaMetal3D, getCorNaJanela, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, getSalaParada, type CorDoLeitor } from '../lib/prefs';
 import { definirSalaParada } from '../state/salaDoPalco';
 import { definirDoisTons } from '../desktop/doisTons.web';
+import { aplicarMetal, metalGuardado } from '../desktop/metalDoPc.web';
 import { definirCapaMetal } from '../desktop/CapaMetal3D.web';
 import { definirDisposicaoDoLeitor, definirFundoDoLeitor, useDisposicaoDoLeitor, useFotoDoFundo, useFundoDoLeitor } from '../desktop/aparenciaDoLeitor.web';
 import { sedaNaJanela, veuDaPagina } from '../lib/salaDoPalco';
@@ -540,6 +541,7 @@ function DesktopShell() {
     const voltarALer = () => {
       void getDoisTons().then(definirDoisTons);
       void getSalaParada().then(definirSalaParada);
+      aplicarMetal(metalGuardado());
       void getCapaMetal3D().then(definirCapaMetal);
       void getDisposicaoDoLeitor().then(definirDisposicaoDoLeitor); void getFundoDoLeitor().then(definirFundoDoLeitor);
       void getCorNaJanela().then(setCorDoLeitor);

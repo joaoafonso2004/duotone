@@ -13,7 +13,8 @@ import { saveToLibrary } from '../api/library';
 import { fetchLyrics } from '../api/lyrics';
 import { AddToPlaylistSheet } from '../components/AddToPlaylistSheet';
 import { CoracaoAnimado } from '../components/CoracaoAnimado';
-import { COR_DO_ICONE_NO_METAL, CORES_DO_METAL } from '../components/DiscoDeMetal';
+import { FundoDaPilulaDeMetal, useTintaDoMetal } from '../components/DiscoDeMetal';
+import { LARGURA_DO_BISEL } from '../lib/metal';
 import { EmptyState } from '../components/EmptyState';
 import { FriendAvatar } from '../components/FriendAvatar';
 import { aquecerPreEscuta } from '../components/PreEscutaDoRefrao';
@@ -722,11 +723,11 @@ export function DescobrirScreen() {
 /** "0:12" dentro do Play: só a carta que soa tem relógio. */
 function Contagem({ ate, aPreparar, metal }: { ate: number | null; aPreparar: boolean; metal: boolean }) {
   const agora = useRelogio(ate != null);
-  const cor = metal ? COR_DA_CONTAGEM_NO_METAL : 'rgba(6,6,8,0.5)';
+  const tinta = useTintaDoMetal();
+  const cor = metal ? tinta.contagem : 'rgba(6,6,8,0.5)';
   if (aPreparar) return <ActivityIndicator size="small" color={cor} style={styles.contagem} />;
   return <Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.contagem, metal && { color: cor }]}>{textoDaContagem(ate, agora, PRE_ESCUTA_S)}</Text>;
 }
-const COR_DA_CONTAGEM_NO_METAL = 'rgba(20,20,24,0.58)';
 
 /**
  * A letra de uma carta: a da frente e a de trás, para chegar à frente já sabida (e
@@ -857,19 +858,11 @@ function Abas({ aba, aoEscolher, topo, reduzido }: { aba: AbaDoFeed; aoEscolher:
 /** As abas que não estão escolhidas: apagadas, e de 18 pt para 16. */
 const OPACIDADE_DA_ABA = 0.4;
 const ESCALA_DA_ABA = 15 / 17;
-/** O metal polido do Play song (M1): as cores do metal, mais claras. */
-const METAL_POLIDO = ['#f1f2f5', '#c9ccd2', '#8d9099'] as const;
 const PARAGENS_DO_METAL = [0, 0.48, 1] as const;
 /** O fio de luz à frente do metal polido: o brilho à volta, com o fio de 2 pt ao meio. */
 const LARGURA_DO_FIO = 28;
-/**
- * As arestas do metal: uma linha de luz em cima e uma de sombra em baixo, que se apagam
- * onde a pílula começa a curvar. Uma borda com uma cor por lado (como estava) muda de
- * cor na diagonal nos cantos redondos, e via-se o corte.
- */
-const ARESTA_DE_CIMA = ['rgba(255,255,255,0)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0)'] as const;
-const ARESTA_DE_BAIXO = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0)'] as const;
-const PARAGENS_DA_ARESTA = [0, 0.16, 0.84, 1] as const;
+/** A altura do "Play song". */
+const ALTURA_DO_PLAY = 52;
 
 function Cartao({
   carta, faixa, lido, k, pos, medidas, aFrente, lerLetra, naFrenteDaPilha, escondido, cor, reduzido,
@@ -950,6 +943,8 @@ function Cartao({
   }, [ate, enche]);
   // O metal (M1): o fio de luz anda com o mesmo valor, à largura do botão.
   const metal = useAparencia((s) => s.play) === 'metal';
+  const tintaDoMetal = useTintaDoMetal();
+  const [toquesNoPlay, setToquesNoPlay] = useState(0);
   const larguraDoPlay = useRef(new Animated.Value(0)).current;
   const fio = useMemo(() => ({
     opacity: enche.interpolate({ inputRange: [0, 0.02, 0.97, 1], outputRange: [0, 1, 1, 0], extrapolate: 'clamp' }),
@@ -1072,36 +1067,29 @@ function Cartao({
           {icone('add-circle-outline', 'Add to playlist', faixa ? () => aoPlaylist(faixa) : undefined)}
           {icone('list', 'Add to queue', faixa ? () => aoFila(faixa) : undefined)}
           {icone('paper-plane-outline', 'Share', faixa ? () => aoPartilhar(faixa) : undefined)}
-          <Pressable onPress={faixa ? aoTocarInteira : undefined} disabled={!faixa} accessibilityRole="button" accessibilityLabel="Play the whole song" {...detente}
-            onLayout={(e: LayoutChangeEvent) => larguraDoPlay.setValue(e.nativeEvent.layout.width)}
+          <Pressable onPress={faixa ? () => { setToquesNoPlay((n) => n + 1); aoTocarInteira(); } : undefined} disabled={!faixa} accessibilityRole="button" accessibilityLabel="Play the whole song" {...detente}
+            onLayout={(e: LayoutChangeEvent) => larguraDoPlay.setValue(e.nativeEvent.layout.width - 2 * LARGURA_DO_BISEL)}
             style={({ pressed }) => [styles.inteira, metal && styles.inteiraDeMetal, (!faixa || pressed) && { opacity: !faixa ? 0.4 : 0.85 }]}>
             {metal ? (
-              // O metal polido (9/12, a M1 de docs/discover-metal-e-abas-maquete.html): o
-              // metal do play por baixo; o que já tocou fica polido, mais claro, e à frente
-              // vai um fio de luz. A luz é o estado: aos 15 s o botão está todo aceso. O
-              // gradiente é vertical, por isso escalar na horizontal não o deforma; e o fio
-              // brilha por um degradê, sem sombra (uma sombra a andar redesenha-se).
-              <>
-                <LinearGradient pointerEvents="none" colors={CORES_DO_METAL} locations={PARAGENS_DO_METAL} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
+              // O metal do play (22/12, `lib/metal.ts`) com o que já tocou polido (a M1 de 9/12):
+              // uma camada de luz por cima dos riscos, que se continuam a ver, e à frente vai um
+              // fio. A luz é o estado: aos 15 s o botão está todo aceso. O degradê é vertical, por
+              // isso escalar na horizontal não o deforma; e o fio brilha por um degradê, sem
+              // sombra (uma sombra a andar redesenha-se). Tudo dentro do bisel, que o corta pela curva.
+              <FundoDaPilulaDeMetal altura={ALTURA_DO_PLAY} toques={toquesNoPlay}>
                 <Animated.View pointerEvents="none" style={[styles.encheDoPlay, styles.encheDeMetal, { transform: [{ scaleX: enche }] }]}>
-                  <LinearGradient colors={METAL_POLIDO} locations={PARAGENS_DO_METAL} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
+                  <LinearGradient colors={tintaDoMetal.polido} locations={PARAGENS_DO_METAL} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
                 </Animated.View>
-                {/* Sem recortes (9/12, o João, de um print: "olha os recortes mal feitos"): o
-                    brilho, a aura do fio e as arestas vão de ponta a ponta e é a pílula que
-                    os corta, pela curva dela; nada acaba a direito lá dentro. */}
-                <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.34)', 'rgba(255,255,255,0)']} style={styles.brilhoDoMetal} />
                 <Animated.View pointerEvents="none" style={[styles.fio, fio]}>
                   <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.5)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
                   <LinearGradient colors={['rgba(255,255,255,0)', '#fff', '#fff', 'rgba(255,255,255,0)']} locations={[0, 0.3, 0.7, 1]} style={styles.fioDentro} />
                 </Animated.View>
-                <LinearGradient pointerEvents="none" colors={ARESTA_DE_CIMA} locations={PARAGENS_DA_ARESTA} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.arestaDeCima} />
-                <LinearGradient pointerEvents="none" colors={ARESTA_DE_BAIXO} locations={PARAGENS_DA_ARESTA} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.arestaDeBaixo} />
-              </>
+              </FundoDaPilulaDeMetal>
             ) : (
               <Animated.View pointerEvents="none" style={[styles.encheDoPlay, { transform: [{ scaleX: enche }] }]} />
             )}
-            <Ionicons name="play" size={16} color={metal ? COR_DO_ICONE_NO_METAL : NO_BRANCO} />
-            <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.textoDaInteira, metal && { color: COR_DO_ICONE_NO_METAL }]}>Play song</Text>
+            <Ionicons name="play" size={16} color={metal ? tintaDoMetal.cor : NO_BRANCO} style={metal && tintaDoMetal.gravado} />
+            <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.textoDaInteira, metal && [{ color: tintaDoMetal.cor }, tintaDoMetal.gravado]]}>Play song</Text>
             {comContagem ? <Contagem ate={ate} aPreparar={aFrente && minha && ate == null} metal={metal} /> : null}
           </Pressable>
         </View>
@@ -1155,17 +1143,14 @@ const styles = StyleSheet.create({
   botoes: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
   icone: { width: LARGURA_DO_ICONE, height: 52, alignItems: 'center', justifyContent: 'center' },
   inteira: {
-    flex: 1, minWidth: 0, marginLeft: 8, flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingHorizontal: 14,
-    borderRadius: 26, borderCurve: 'continuous', backgroundColor: '#fff', overflow: 'hidden',
+    flex: 1, minWidth: 0, marginLeft: 8, flexDirection: 'row', alignItems: 'center', gap: 8, height: ALTURA_DO_PLAY, paddingHorizontal: 14,
+    borderRadius: ALTURA_DO_PLAY / 2, borderCurve: 'continuous', backgroundColor: '#fff', overflow: 'hidden',
   },
   encheDoPlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6,6,8,0.11)', transformOrigin: 'left' },
-  inteiraDeMetal: { backgroundColor: CORES_DO_METAL[1] },
+  inteiraDeMetal: { backgroundColor: '#0c0d10' },
   encheDeMetal: { backgroundColor: 'transparent' },
-  brilhoDoMetal: { position: 'absolute', left: 0, right: 0, top: 0, height: '50%' },
   fio: { position: 'absolute', left: 0, top: 0, bottom: 0, width: LARGURA_DO_FIO },
   fioDentro: { position: 'absolute', left: LARGURA_DO_FIO / 2 - 1, top: 6, bottom: 6, width: 2, borderRadius: 1 },
-  arestaDeCima: { position: 'absolute', left: 0, right: 0, top: 0, height: StyleSheet.hairlineWidth * 3 },
-  arestaDeBaixo: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth * 3 },
   textoDaInteira: { flexShrink: 1, fontSize: 17, fontWeight: '600', color: NO_BRANCO },
   contagem: { marginLeft: 'auto', minWidth: 30, fontSize: 13, fontWeight: '600', color: 'rgba(6,6,8,0.5)', textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

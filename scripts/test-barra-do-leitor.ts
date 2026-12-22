@@ -98,7 +98,7 @@ caso('o play/pause mantém o giro e o símbolo durante o carregamento', () => {
   assert.match(barra, /aoAbrir=\{\(n\) => \{ const m = mostrada \?\? p\.current; if \(!swiping\.current\) irPara\(\{ tipo: 'artista', nome: n, \.\.\.\(m \? \{ musica: m \} : \{\}\) \}\); \}\}/);
   assert.match(barra, /: eEpisodio\n\s+\? <Text numberOfLines=\{1\} style=\{styles\.playerArtista\}>/);
   assert.doesNotMatch(barra, /hourglass/);
-  assert.match(ICONES, /cor = '#111117'/, 'o símbolo é escuro sobre o metal claro, como o botão sempre foi');
+  assert.match(ICONES, /cor = TINTA_NO_METAL/, 'o símbolo tem a tinta do metal: escura nos claros, clara no titânio (22/12)');
   assert.match(CASCA, /\[data-dt~="ie-play"\]\[data-s="playing"\] \[data-dt~="ie-i1"\]\{ opacity: 0; transform: rotate\(-90deg\) scale\(\.35\); \}/);
   assert.match(CASCA, /\[data-dt~="ie-play"\]\[data-s="paused"\] \[data-dt~="ie-i2"\]\{ opacity: 0; transform: rotate\(90deg\) scale\(\.35\); \}/);
 });

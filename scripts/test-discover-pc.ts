@@ -167,7 +167,7 @@ caso('o topo 1 · Separadores: as abas em texto com o risco de aço, o refresh d
   assert.doesNotMatch(pagina, /FichaDoPc|dc-teclas|<Tecla /, 'sem as fichas nem as teclas no topo');
   assert.match(pagina, /rotulo="Previous song" tecla="↑"/);
   assert.match(pagina, /rotulo="Next song" tecla="↓"/);
-  assert.match(pagina, /dataSet: \{ \.\.\.comDica\('Play the whole song', 'Enter'\)\.dataSet, \.\.\.marcar\('premir', 'dc-play'\)\.dataSet \}/, 'a legenda e as marcas juntas');
+  assert.match(pagina, /dataSet: \{ \.\.\.comDica\('Play the whole song', 'Enter'\)\.dataSet, \.\.\.marcar\('premir', 'pilula-metal'\)\.dataSet \}/, 'a legenda e as marcas juntas');
   const casca = ler('src/desktop/casca.web.tsx');
   assert.match(casca, /\[data-dt~="dc-aba"\]\[data-dt~="on"\]::after\{ opacity: 1; transform: none; \}/);
   assert.doesNotMatch(casca, /dc-teclas/);
@@ -188,16 +188,16 @@ caso('as letras das cartas não vão ao YouTube (o fetchLyrics sem videoId)', ()
 });
 caso('o Play song de metal (a M1 do iPhone, 9/12): só transform e opacity a andar, sem sombra no que anda', () => {
   const casca = ler('src/desktop/casca.web.tsx');
-  // As camadas por ordem: o metal, o polido que enche, o brilho, o trilho do fio, e o texto por cima.
-  const ordem = ['dc-escovado', 'dc-enche', 'dc-brilho', 'dc-trilho'].map((m) => pagina.indexOf(`marcar('${m}')`));
+  // As camadas por ordem, dentro do bisel: o polido que enche e o trilho do fio, e o texto por cima.
+  const ordem = ['dc-dentro', 'dc-enche', 'dc-trilho'].map((m) => pagina.indexOf(`marcar('${m}')`));
   assert.ok(ordem.every((i, k) => i > 0 && (k === 0 || i > ordem[k - 1]!)), 'as camadas por ordem');
   assert.match(pagina, /<View ref=\{trilho\} \{\.\.\.marcar\('dc-trilho'\)\} pointerEvents="none"><View \{\.\.\.marcar\('dc-fio'\)\} \/><\/View>/);
   assert.match(pagina, /fio\.style\.transition = `transform \$\{falta\}ms linear, opacity 200ms linear`;/);
   assert.match(pagina, /fio\.style\.transform = 'translateX\(100%\)';/, 'o trilho anda pela própria largura');
   assert.match(pagina, /el\.style\.transform = 'scaleX\(1\)';/);
-  assert.match(pagina, /color: COR_DO_ICONE_NO_METAL/, 'o texto escuro do metal');
+  assert.match(pagina, /color: TINTA_NO_METAL/, 'a tinta do metal');
   const regra = (m: string) => { const i = casca.indexOf(`[data-dt~="${m}"]`); assert.ok(i > 0, m); return casca.slice(i, casca.indexOf('}', i)); };
-  assert.match(regra('dc-play'), /linear-gradient/);
+  assert.match(regra('dc-dentro'), /inset: 2px; border-radius: 999px; overflow: hidden;/, 'cortado pela curva do bisel');
   assert.match(regra('dc-enche'), /will-change: transform/);
   for (const m of ['dc-enche', 'dc-trilho', 'dc-fio']) assert.doesNotMatch(regra(m), /box-shadow|filter|backdrop/, `${m} anda: sem sombra nem filtro`);
 });

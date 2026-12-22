@@ -317,10 +317,7 @@ assert.equal(lerAparencia({}).metalNoPlay, true, 'guarda-se que já leu, ao guar
   assert.match(disco, /Animated\.timing\(angulo, \{ toValue: onde\.current, duration: DURACAO_DO_TRAVAO, easing: travao, useNativeDriver: true \}\)/);
   assert.match(disco, /Animated\.spring\(angulo, \{ toValue: onde\.current, \.\.\.SOLTAR, useNativeDriver: true \}\)/);
   assert.match(disco, /pedirFluidez\(/, 'a 120 Hz');
-  assert.match(disco, /require\('\.\.\/\.\.\/assets\/reflexo-do-disco\.png'\)/);
-  assert.match(disco, /export const CORES_DO_METAL = \['#c4c7ce', '#8f929b', '#5c5f68'\] as const;/, 'as cores do metal do PC');
-  assert.match(ler('src/desktop/DiscoDeMetal.web.ts'), /#c4c7ce 0%, #8f929b 48%, #5c5f68 100%/, 'e o PC continua com as mesmas');
-  assert.ok(readFileSync(new URL('../assets/reflexo-do-disco@3x.png', import.meta.url)).length > 10000, 'o laço do gerador');
+  // O desenho dos três metais e a escolha: `test-metal.ts`.
 }
 assert.match(doLeitor, /<NoMetal ligado=\{ap\.play === 'metal'\} lado=\{LADO_DO_PLAY\} aTocar=\{aTocarNoBotao\}>/, 'o play do Now Playing (62, em lib/medidasDoLeitor.ts)');
 assert.match(doLeitor, /<NoMetal ligado=\{ap\.play === 'metal'\} lado=\{32\} aTocar=\{isPlaying\}>/, 'e o do mini');

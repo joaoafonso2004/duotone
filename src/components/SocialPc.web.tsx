@@ -18,6 +18,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Dialog, marcar } from '../desktop/ui.web';
 import { COR, ESP, ESTADO, FONT, RAIO, TIPO, flutuante } from '../desktop/tokens.web';
+import { TINTA_NO_METAL } from '../desktop/DiscoDeMetal.web';
 import { CapaDuotone } from '../desktop/duotone.web';
 import { SeparadorDoPainelDoAmigo } from '../desktop/SeparadorDeLargura.web';
 import { definirCorDaConversa } from '../desktop/corDaConversa.web';
@@ -114,11 +115,12 @@ export function CampoDeEscreverPc({ campoRef, valor, aoMudar, ocupado, aoEnviar,
         e.preventDefault?.(); evento.preventDefault?.();
         if (!ocupado && valor.trim()) aoEnviar();
       } } as any)}/>
-    <Pressable {...marcar('disco-metal', comTexto ? 'com-texto' : '')} accessibilityRole="button"
+    <Pressable {...marcar('disco-metal', 'metal-toque', comTexto ? 'com-texto' : '')} accessibilityRole="button"
       accessibilityLabel={manda && aTocar ? `Send what you're playing: ${tituloDaFaixa(aTocar)}` : 'Send'}
       disabled={desligado} onPress={() => (manda ? aoEnviarATocar() : aoEnviar())}
       style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', opacity: desligado ? 0.42 : 1 }}>
-      <View {...marcar('vira')}><Ionicons name={manda ? 'musical-note' : 'arrow-up'} size={18} color={COR.fundo}/></View>
+      <View {...marcar('reflexo')} />
+      <View {...marcar('vira')} style={{ zIndex: 1 }}><Ionicons name={manda ? 'musical-note' : 'arrow-up'} size={18} color={TINTA_NO_METAL}/></View>
     </Pressable>
   </View>;
 }
@@ -199,12 +201,12 @@ function PainelDoAmigo({ amigo, musica }: { amigo: SocialFriend; musica: any }) 
         <Text style={{ ...TIPO.numero, fontSize: 10, color: COR.textoFraco }}>{musica.durationSeconds ? tempo(musica.durationSeconds * 1000) : ''}</Text>
       </View>
     </View> : null}
-    <Pressable {...marcar('disco-metal', 'premir', sigo ? 'a-seguir' : '')} accessibilityRole="button"
+    <Pressable {...marcar('pilula-metal', 'premir', sigo ? 'a-seguir' : '')} accessibilityRole="button"
       accessibilityLabel={sigo ? `Stop listening along with ${nome}` : `Listen along with ${nome}`}
       onPress={() => { if (sigo) useSeguirAmigo.getState().parar(null); else void ouvirJunto(amigo); }}
       style={{ height: 40, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ESP.sm }}>
-      <View {...marcar('vira')}><Ionicons name={sigo ? 'close' : 'headset'} size={16} color={COR.fundo}/></View>
-      <Text style={{ fontFamily: FONT.body, fontSize: 13, fontWeight: '700', color: COR.fundo }}>{sigo ? 'Leave' : 'Listen along'}</Text>
+      <View {...marcar('vira')}><Ionicons name={sigo ? 'close' : 'headset'} size={16} color={TINTA_NO_METAL}/></View>
+      <Text style={{ fontFamily: FONT.body, fontSize: 13, fontWeight: '700', color: TINTA_NO_METAL }}>{sigo ? 'Leave' : 'Listen along'}</Text>
     </Pressable>
     {proximas.length ? <View style={{ gap: ESP.sm, marginTop: ESP.sm }}>
       <Text numberOfLines={1} style={{ ...TIPO.micro, color: COR.textoFraco }}>{`UP NEXT · ${nome}`}</Text>

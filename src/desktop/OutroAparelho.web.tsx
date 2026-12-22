@@ -12,7 +12,9 @@ import { abrirOutroAparelho, fecharOutroAparelho, useOutroAparelho } from '../st
 import { useTheme } from '../state/theme';
 import { styles } from './estilos.web';
 import { COR, ESP, ESTADO, flutuante, FONT, RAIO, RAIO_FLUTUANTE, TIPO } from './tokens.web';
-import { Artwork } from './ui.web';
+import { Artwork, marcar } from './ui.web';
+import { GRELHA_DA_BARRA, PAUSA_DA_BARRA, PLAY_DA_BARRA } from './DiscoDeMetal.web';
+import { IconePlayPause } from './IconesDeEstado.web';
 
 const { createPortal } = require('react-dom') as { createPortal: (filho: React.ReactNode, onde: Element) => React.ReactElement };
 const P = Pressable as any;
@@ -232,8 +234,9 @@ export function BarraDoOutroAparelho() {
         <View style={[styles.playerControls, !ouve && { opacity: ESTADO.apagado }]}>
           {controlo('Previous', 'play-skip-back', 'anterior')}
           <P accessibilityRole="button" accessibilityLabel={`${oferta.isPlaying ? 'Pause' : 'Play'} on ${deviceLabel(oferta)}`} disabled={aMandar || !ouve}
-            onPress={() => comandar('tocar-pausa')} style={({ hovered, pressed }: any) => [styles.playButton, hovered && { transform: [{ scale: 1.05 }] }, pressed && { transform: [{ scale: 0.97 }] }]}>
-            <Ionicons name={oferta.isPlaying ? 'pause' : 'play'} size={18} color="#111117" />
+            onPress={() => comandar('tocar-pausa')} {...marcar('disco-metal', 'metal-toque')} style={({ hovered, pressed }: any) => [styles.playButton, hovered && { transform: [{ scale: 1.05 }] }, pressed && { transform: [{ scale: 0.97 }] }]}>
+            <View {...marcar('reflexo')} />
+            <View style={{ zIndex: 1 }}><IconePlayPause tocando={!!oferta.isPlaying} tamanho={GRELHA_DA_BARRA} grelha={GRELHA_DA_BARRA} play={PLAY_DA_BARRA} pausa={PAUSA_DA_BARRA} /></View>
           </P>
           {controlo('Next', 'play-skip-forward', 'seguinte')}
         </View>

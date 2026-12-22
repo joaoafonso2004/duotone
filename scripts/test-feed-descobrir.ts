@@ -324,19 +324,18 @@ caso('os 15 s vivem no Play: o botão enche-se (saiu a luz que dava a volta)', (
 caso('o Play song de metal: o que já tocou fica polido, com um fio de luz à frente (a M1, 9/12)', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
   assert.match(ecra, /const metal = useAparencia\(\(s\) => s\.play\) === 'metal';/, 'segue o "Play button" do Customise');
-  assert.match(ecra, /colors=\{CORES_DO_METAL\}/, 'o metal do play');
-  assert.match(ecra, /const METAL_POLIDO = \['#f1f2f5', '#c9ccd2', '#8d9099'\] as const;/);
+  assert.match(ecra, /<FundoDaPilulaDeMetal altura=\{ALTURA_DO_PLAY\} toques=\{toquesNoPlay\}>/, 'o metal do play');
+  assert.match(ecra, /colors=\{tintaDoMetal\.polido\}/, 'o polido do metal escolhido (22/12)');
   assert.match(ecra, /styles\.encheDoPlay, styles\.encheDeMetal, \{ transform: \[\{ scaleX: enche \}\] \}/, 'o polido enche com o mesmo valor');
   assert.match(ecra, /translateX: Animated\.add\(Animated\.multiply\(enche, larguraDoPlay\), -LARGURA_DO_FIO \/ 2\)/, 'o fio anda no nativo');
-  const fio = ecra.slice(ecra.indexOf('fio: { position'), ecra.indexOf('arestaDeCima: {'));
+  const fio = ecra.slice(ecra.indexOf('fio: { position'), ecra.indexOf('},', ecra.indexOf('fioDentro: {')));
   assert.doesNotMatch(fio, /shadow/, 'sem sombra a andar');
-  // Sem recortes (9/12): o brilho e a aura do fio de ponta a ponta, cortados pela curva
-  // da pílula, e as arestas sem uma cor por lado (mudava na diagonal nos cantos).
-  assert.match(ecra, /brilhoDoMetal: \{ position: 'absolute', left: 0, right: 0, top: 0, height: '50%' \}/);
+  // Sem recortes (9/12): a aura do fio de ponta a ponta e o que já tocou, cortados pela curva
+  // de dentro do bisel (22/12: o metal e as arestas são do FundoDaPilulaDeMetal).
+  assert.match(ler('src/components/DiscoDeMetal.tsx'), /<View onLayout=[^\n]*styles\.face, \{ borderRadius: raio - LARGURA_DO_BISEL \}\]\}>/);
   assert.match(ecra, /fio: \{ position: 'absolute', left: 0, top: 0, bottom: 0, width: LARGURA_DO_FIO \}/);
   assert.doesNotMatch(ecra, /borderTopColor: 'rgba\(255,255,255,0\.35\)'/, 'sem uma cor por lado');
-  assert.match(ecra, /colors=\{ARESTA_DE_CIMA\}/);
-  assert.match(ecra, /color=\{metal \? COR_DO_ICONE_NO_METAL : NO_BRANCO\}/, 'o ícone escuro do metal');
+  assert.match(ecra, /color=\{metal \? tintaDoMetal\.cor : NO_BRANCO\}/, 'o ícone com a tinta do metal');
 });
 caso('dois toques na capa só guardam, com o coração; um toque espera a janela do duplo', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
