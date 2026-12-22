@@ -1,3 +1,4 @@
+import './src/lib/instalarQuemTrabalha';
 import { registerRootComponent } from 'expo';
 import { instalarTraducao } from './src/i18n/instalar';
 import { comIdioma } from './src/i18n/raiz';

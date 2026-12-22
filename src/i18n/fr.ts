@@ -3009,5 +3009,4 @@ export const FR: Readonly<Record<string, string>> = {
   "Add cover": "Ajouter une couverture",
   "Change song, {0}": "Changer de titre, {0}",
   "Show {0}": "Afficher {0}",
-  "Zoom": "Zoom",
 };

@@ -3,6 +3,7 @@
  *
  * Correr: node --experimental-strip-types scripts/test-folego-do-js.ts
  */
+import { contarDesenho, instalarContadorDoReact, juntarAoEcra, quemDesenhou, textoDeQuemTrabalha, trabalharEm } from '../src/lib/quemTrabalha.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
@@ -148,6 +149,38 @@ caso('sem o alocado, diz só as recolhas; e a lista tem teto', () => {
   for (let i = 0; i < MAXIMO_DE_AMOSTRAS + 5; i++) l = juntarAmostra(l, am(i, i, i));
   assert.equal(l.length, MAXIMO_DE_AMOSTRAS);
   assert.match(textoDoFolego([], ctx, T0, [am(0, 0, 0), am(1, 60, 6)]), /first minute after opening: 60 collections/);
+});
+
+// Um React a fingir: cada fibra com a anterior (`alternate`) e, se foi clonada, filhos novos.
+const fibra = (nome: string, desenhou: boolean, filhos: any[] = [], tag = 0): any => {
+  const antes: any = { child: {} };
+  const f: any = { tag, flags: desenhou ? 1 : 0, type: { name: nome }, child: filhos[0] ?? null, sibling: null, alternate: antes };
+  filhos.forEach((c, i) => { c.sibling = filhos[i + 1] ?? null; });
+  return f;
+};
+caso('quem começou o desenho: o de cima, sem os que foram por arrasto nem os ramos em que o React não entrou', () => {
+  const parado = fibra('Parado', false, [fibra('MarcaAntiga', true)]);
+  parado.alternate.child = parado.child;
+  const novo = fibra('Montado', true);
+  novo.alternate = null;
+  const raiz = fibra('raiz', false, [fibra('App', false, [fibra('Relogio', true, [fibra('Texto', true)]), parado, novo, fibra('View', false, [fibra('Barra', true)], 5)])], 3);
+  assert.deepEqual(quemDesenhou(raiz), ['Relogio', 'Barra']);
+  assert.deepEqual(quemDesenhou(null), []);
+  trabalharEm('Search, idle');
+  for (let i = 0; i < 40; i++) contarDesenho({ current: raiz }, 1000 + i * 100);
+  juntarAoEcra('Search, idle', 60_000, 500);
+  trabalharEm(null);
+  contarDesenho({ current: raiz }, 99_000);
+  const texto = textoDeQuemTrabalha().join('\n');
+  assert.match(texto, /Search, idle: 1\.0 min, 40 redraws\/min, 500 MB\/min \| Relogio \d+, Barra \d+/, 'escondida não conta');
+});
+caso('o gancho do React só entra onde não há outro, e nunca no PC', () => {
+  const g: any = {};
+  assert.equal(instalarContadorDoReact(g), true);
+  assert.equal(g.__REACT_DEVTOOLS_GLOBAL_HOOK__.inject(), 1);
+  assert.equal(instalarContadorDoReact(g), false, 'o das ferramentas do React fica');
+  assert.equal(instalarContadorDoReact({ document: {} }), false);
+  assert.match(readFileSync(new URL('../index.ts', import.meta.url), 'utf8'), /^import '\.\/src\/lib\/instalarQuemTrabalha';/, 'antes de o React carregar');
 });
 
 caso('a ligação: só no iPhone, no relatório, e cada linha conta-se', () => {

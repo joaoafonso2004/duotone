@@ -4,6 +4,8 @@ import {
   tarefasNaJanela, textoDoFolego, TRAVAO_MINIMO_MS, TRAVAO_SENTIDO_MS,
   type AmostraDaMemoria, type Contexto, type MarcaDeTarefa, type TarefaDoJs, type Travao,
 } from '../lib/folegoDoJs';
+import { juntarAoEcra, textoDeQuemTrabalha, trabalharEm } from '../lib/quemTrabalha';
+import { useEcraAtual } from './gaveta';
 import { ouvirFaixas } from '../lib/cacheDaBiblioteca';
 import { registar } from '../lib/eventos';
 import { usePlayer } from './player';
@@ -92,6 +94,26 @@ function medirAvisoDoLeitor(): number | null {
   }
 }
 
+// Quem trabalha, por ecrã (22/12, `lib/quemTrabalha.ts`). A memória lê-se ao mudar de ecrã, e não a cada passo.
+let ecraAgora: string | null = null, ecraDesde = 0, alocadoNoEcra: number | null = null;
+function mudarDeEcra(chave: string | null): void {
+  if (chave === ecraAgora) return;
+  fecharOEcra();
+  ecraAgora = chave;
+  trabalharEm(chave);
+}
+function fecharOEcra(): void {
+  const agora = Date.now();
+  const alocado = lerAmostra((globalThis as any).HermesInternal?.getInstrumentedStats?.(), agora, true)?.alocadoMB ?? null;
+  if (ecraAgora) juntarAoEcra(ecraAgora, agora - ecraDesde, alocado !== null && alocadoNoEcra !== null ? alocado - alocadoNoEcra : 0);
+  ecraDesde = agora;
+  alocadoNoEcra = alocado;
+}
+function ecraDoMomento(): string {
+  const p = usePlayer.getState();
+  return `${p.expanded ? 'Now Playing' : useEcraAtual.getState().nome ?? 'opening'}, ${p.isPlaying ? 'playing' : 'idle'}`;
+}
+
 function contexto(comAviso: boolean): Contexto {
   const hermes = lerHermes((globalThis as any).HermesInternal?.getInstrumentedStats?.());
   return {
@@ -123,6 +145,7 @@ export function iniciarMedidorDoFolego(): () => void {
     if (estado === 'active') marcarTarefa('voltar');
     // Um corte na memória: o par que atravessa o segundo plano não conta.
     if (estado === 'background' || estado === 'active') amostrar(estado === 'active');
+    if (estado === 'background') mudarDeEcra(null);
     clearTimeout(timer);
     if (vivo && estado !== 'background') agendar();
   });
@@ -136,6 +159,7 @@ export function iniciarMedidorDoFolego(): () => void {
     saltar = false;
     // O que marcou desde que este passo se agendou correu dentro do travão.
     const tarefas = conta && atraso >= TRAVAO_MINIMO_MS ? tarefasNaJanela(marcas, esperado - PASSO_MS, agora) : undefined;
+    if (visivel) mudarDeEcra(ecraDoMomento());
     if (conta) travoes = registarTravao(travoes, tarefas?.length ? { em: agora, ms: atraso, visivel, tarefas } : { em: agora, ms: atraso, visivel });
     if (agora - ultimaAmostra >= ENTRE_AMOSTRAS_MS) amostrar(visivel);
     if (conta && visivel && atraso >= TRAVAO_SENTIDO_MS && agora - ultimoEvento >= ENTRE_EVENTOS_MS) {
@@ -153,5 +177,6 @@ export function iniciarMedidorDoFolego(): () => void {
 
 /** A secção para o relatório de reprodução. */
 export function textoDoFolegoAgora(): string {
-  return textoDoFolego(travoes, contexto(true), Date.now(), memoria);
+  fecharOEcra();
+  return [textoDoFolego(travoes, contexto(true), Date.now(), memoria), ...textoDeQuemTrabalha()].join('\n');
 }
