@@ -55,6 +55,9 @@ export type NomeDeEvento =
   | 'trocou_para_ficheiro'
   /** Nunca arrancou e nada avancou: o watchdog deu a tentativa por perdida. */
   | 'desistiu_de_arrancar'
+  /** O motor parou logo ao arrancar (ou ao trocar de fonte) e as tentativas não pegaram (22/12).
+   * Só sai do aparelho do administrador (não está na lista do servidor). */
+  | 'parou_ao_arrancar'
   /** Três faixas diferentes seguidas bloqueadas pelo YouTube: apareceu o aviso
    * de que a música vai parar com o ecrã bloqueado. Ver `lib/saudeDaReproducao.ts`. */
   | 'extracao_bloqueada'

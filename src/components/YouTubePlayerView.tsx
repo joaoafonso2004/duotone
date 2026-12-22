@@ -203,7 +203,7 @@ import {
   agendarEntradaNativa, aplicarEqualizadorNativo, definirTomDaVelocidade, ligarAudioNativo, temAutomixComVelocidade, aplicarVelocidadeNativa, estadoDaVelocidadeNativa,
   temAutomixNativo,
 } from '../../modules/duotone-audio';
-import { marcarPausaDeFora, PAUSA_DE_FORA_MS, pausaDeFora, playDeFora } from '../lib/pausaDeFora';
+import { marcarPausaDeFora, paragemNoArranque, PAUSA_DE_FORA_MS, pausaDeFora, playDeFora } from '../lib/pausaDeFora';
 import { registarNaVelocidade } from '../lib/playbackDiagnostics';
 
 /** Para a secção "speed" do relatório: o que o expo-video diz e o que o AVPlayer tem mesmo. */
@@ -835,10 +835,14 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    * tocar um instante e PARAR (velocidade 0, pronta, sem esperar por dados).
    * Só o empurrão do arranque travado a punha a andar, 2 s depois (4,5 s até ao
    * som). Uma paragem destas logo no arranque, sem pausa pedida, resolve-se já:
-   * volta ao 0 e toca. Uma vez por faixa; o empurrão continua por trás.
+   * volta ao 0 e toca. Até três vezes por arranque (22/12); o empurrão continua por trás.
    */
   const arranqueRef = useRef<{
-    run: number; em: number; repetido: boolean;
+    run: number; em: number;
+    /** Quantas vezes já se tocou outra vez, e quantas se esperou por ele a carregar (22/12). */
+    tentativas: number; esperas: number;
+    /** Já há uma verificação marcada. */
+    aVer: boolean;
     /**
      * Onde a música começou, em segundos (8/12): o 0, ou o início marcado à mão, o
      * fim da intro sem música, a sala da Jam. A paragem do arranque mede-se a partir
@@ -857,7 +861,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    * (a pausa de fora e o tocar outra vez) passam a contar de onde a fonte nova começou.
    */
   const vigiarComoArranque = (inicioS: number) => {
-    arranqueRef.current = { run: runIdRef.current, em: Date.now(), repetido: false, inicioS: Math.max(0, inicioS) };
+    arranqueRef.current = { run: runIdRef.current, em: Date.now(), tentativas: 0, esperas: 0, aVer: false, inicioS: Math.max(0, inicioS) };
   };
 
   // [duration-debug] log único por faixa do player.duration (o valor que o
@@ -1913,7 +1917,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       nativeTrackIdRef.current = track.sourceId;
       wantsPlayRef.current = autoplay;
       const inicioDoArranqueS = resumeMs != null && (mesmaNaSala || resumeMs > 1500) ? resumeMs / 1000 : 0;
-      arranqueRef.current = autoplay ? { run: runId, em: Date.now(), repetido: false, inicioS: inicioDoArranqueS } : null;
+      arranqueRef.current = autoplay ? { run: runId, em: Date.now(), tentativas: 0, esperas: 0, aVer: false, inicioS: inicioDoArranqueS } : null;
       if (autoplay) {
         registarNaVelocidade(`play at track start/crossfade (motorActivo()) | ${fotoDaVelocidade(motorActivo())}`);
         tocarNaVelocidade(motorActivo(),(ritmoDeQuemSigo() ?? velocidadeNaSessao(st.playbackRate,!!useOuvirJuntos.getState().sessao)),aplicarVelocidadeNativa);
@@ -2626,28 +2630,59 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    *  chega antes dos 400 ms e põe o `wantsPlayRef` a falso. */
   const recuperarSeParouAoArrancar = () => {
     const a = arranqueRef.current;
-    if (!a || a.repetido || a.run !== runIdRef.current || Date.now() - a.em > ARRANQUE_A_VIGIAR_MS) return;
+    if (!a || a.aVer || a.run !== runIdRef.current || Date.now() - a.em > ARRANQUE_A_VIGIAR_MS) return;
+    verOArranque(a, 400);
+  };
+  /** Olha para o motor daqui a pouco, e outra vez depois de cada tentativa (22/12, `paragemNoArranque`). */
+  const verOArranque = (a: NonNullable<typeof arranqueRef.current>, daquiAMs: number) => {
+    a.aVer = true;
     setTimeout(() => {
-      const agora = arranqueRef.current;
-      if (agora !== a || a.repetido || a.run !== runIdRef.current) return;
+      a.aVer = false;
+      if (arranqueRef.current !== a || a.run !== runIdRef.current) return;
       if (!isMountedRef.current || !wantsPlayRef.current || !usePlayer.getState().isPlaying) return;
       if (nativeTrackIdRef.current !== track.sourceId) return;
       let m: ReturnType<typeof motorActivo>;
-      try { m = motorActivo(); } catch { return; }
+      let posicaoS = 0;
+      let acao: ReturnType<typeof paragemNoArranque>;
       try {
+        m = motorActivo();
+        posicaoS = m.currentTime || 0;
         // Perto de onde começou (o 0, ou o início marcado, ou o fim da intro).
-        if (m.playing || m.status !== 'readyToPlay' || (m.currentTime || 0) > a.inicioS + 1) return;
+        acao = paragemNoArranque({
+          aTocar: m.playing, pronto: m.status === 'readyToPlay', posicaoS,
+          inicioS: a.inicioS, tentativas: a.tentativas, esperas: a.esperas,
+        });
       } catch { return; }
-      a.repetido = true;
-      registarNaFila(`${track.sourceId}: stopped right after starting, played again (engine ${(m.currentTime || 0).toFixed(1)}s)`);
+      if (acao === 'nada') return;
+      if (acao === 'esperar') {
+        a.esperas++;
+        verOArranque(a, 1000);
+        return;
+      }
+      const sala = useOuvirJuntos.getState();
+      if (acao === 'desistir') {
+        registarNaFila(`${track.sourceId}: still stopped after ${a.tentativas} tries at ${posicaoS.toFixed(1)}s | ${fotoDaVelocidade(m)}`);
+        registarEvento('parou_ao_arrancar', { tentativas: a.tentativas, a_meio: a.inicioS > 1 });
+        // No princípio há ainda o empurrão do arranque travado, numa Jam manda a sala,
+        // e com o ficheiro por tentar o watchdog troca para ele. Depois disso não há
+        // mais ninguém: o botão diz a verdade, e um toque retoma.
+        if (a.inicioS > 1 && !sala.sessao && downloadTriedRef.current) usePlayer.getState().pausePlayback();
+        return;
+      }
+      a.tentativas++;
+      a.em = Date.now();
+      registarNaFila(`${track.sourceId}: stopped right after starting, played again (engine ${posicaoS.toFixed(1)}s, try ${a.tentativas})`);
       try {
-        const sala = useOuvirJuntos.getState();
-        m.currentTime = (posicaoDaSalaParaFaixa(track, sala.sessao, sala.posicaoAgora) ?? a.inicioS * 1000) / 1000;
-        tocarNaVelocidade(m, ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate, !!useOuvirJuntos.getState().sessao), aplicarVelocidadeNativa);
+        const alvoS = (posicaoDaSalaParaFaixa(track, sala.sessao, sala.posicaoAgora) ?? a.inicioS * 1000) / 1000;
+        a.inicioS = alvoS;
+        m.currentTime = alvoS;
+        tocarNaVelocidade(m, ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate, !!sala.sessao), aplicarVelocidadeNativa);
       } catch {
         // motor largado -- o empurrão do arranque travado continua por trás
+        return;
       }
-    }, 400);
+      verOArranque(a, 1000);
+    }, daquiAMs);
   };
   /**
    * O fim marcado à mão chegou (1/12): o resto do ficheiro salta-se, e é o

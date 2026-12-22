@@ -71,6 +71,34 @@ export function pausaDeFora(e: {
   return e.msDesdeOUltimoAvanco < ANDAVA_HA_MENOS_DE_MS;
 }
 
+/** Quantas vezes se toca outra vez quando o motor pára sozinho logo ao arrancar. */
+export const TENTATIVAS_NO_ARRANQUE = 3;
+/** Quantas vezes se volta a olhar para um motor que ainda está a carregar. */
+export const ESPERAS_NO_ARRANQUE = 10;
+
+/**
+ * O motor parou logo ao arrancar (ou ao trocar de fonte a meio): e agora?
+ *
+ * Até 22/12 tocava-se outra vez UMA vez, sem ver se tinha pegado. A meio de uma
+ * música já ninguém apanhava uma segunda paragem: a pausa de fora poupa o arranque,
+ * o empurrão do arranque travado só olha abaixo de 1 s, e o watchdog não faz nada
+ * depois de o ficheiro ter sido tentado. A app dizia que tocava, em silêncio.
+ */
+export function paragemNoArranque(e: {
+  aTocar: boolean;
+  /** `player.status === 'readyToPlay'`: a carregar ainda pode arrancar sozinho. */
+  pronto: boolean;
+  posicaoS: number;
+  inicioS: number;
+  tentativas: number;
+  esperas: number;
+}): 'nada' | 'tocar' | 'esperar' | 'desistir' {
+  if (e.aTocar || e.posicaoS > e.inicioS + 1) return 'nada';
+  // A carregar há muito é falta de rede, e não uma paragem: nunca acaba em pausa.
+  if (!e.pronto) return e.esperas < ESPERAS_NO_ARRANQUE ? 'esperar' : 'nada';
+  return e.tentativas < TENTATIVAS_NO_ARRANQUE ? 'tocar' : 'desistir';
+}
+
 /** Foi a pessoa que carregou em play fora da app (com a app em pausa)? */
 export function playDeFora(e: {
   queriaTocar: boolean;

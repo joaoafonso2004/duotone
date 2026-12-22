@@ -10,7 +10,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ANDAVA_HA_MENOS_DE_MS, estadoDoMotor, marcarPausaDeFora, pausaDeFora, pausouDeForaHaPouco, playDeFora,
+  ANDAVA_HA_MENOS_DE_MS, ESPERAS_NO_ARRANQUE, estadoDoMotor, marcarPausaDeFora, paragemNoArranque, pausaDeFora, pausouDeForaHaPouco, playDeFora,
+  TENTATIVAS_NO_ARRANQUE,
 } from '../src/lib/pausaDeFora.ts';
 
 let falhas = 0;
@@ -71,6 +72,21 @@ caso('a posição já estava parada (uma troca de fonte depois de encravar)', ()
   assert.equal(pausaDeFora({ ...base, msDesdeOUltimoAvanco: ANDAVA_HA_MENOS_DE_MS + 1 }), false));
 caso('com a passagem a entregar a faixa seguinte', () => assert.equal(pausaDeFora({ ...base, entregaAMeio: true }), false));
 
+console.log('\no motor que pára logo ao arrancar');
+const parado = { aTocar: false, pronto: true, posicaoS: 20.2, inicioS: 19.9, tentativas: 0, esperas: 0 };
+caso('parado e pronto: toca outra vez, até ao limite, e depois desiste', () => {
+  for (let n = 0; n < TENTATIVAS_NO_ARRANQUE; n++) assert.equal(paragemNoArranque({ ...parado, tentativas: n }), 'tocar');
+  assert.equal(paragemNoArranque({ ...parado, tentativas: TENTATIVAS_NO_ARRANQUE }), 'desistir');
+});
+caso('a tocar, ou já para lá do arranque: nada', () => {
+  assert.equal(paragemNoArranque({ ...parado, aTocar: true }), 'nada');
+  assert.equal(paragemNoArranque({ ...parado, posicaoS: 21 }), 'nada');
+});
+caso('ainda a carregar: espera, mas não para sempre', () => {
+  assert.equal(paragemNoArranque({ ...parado, pronto: false }), 'esperar');
+  assert.equal(paragemNoArranque({ ...parado, pronto: false, esperas: ESPERAS_NO_ARRANQUE }), 'nada', 'a rede fraca nunca acaba em pausa');
+});
+
 console.log('\no play de fora');
 caso('a app em pausa e o motor a tocar: foi a pessoa (no ecrã bloqueado)', () =>
   assert.equal(playDeFora({ queriaTocar: false, motorAtivoEDestaFaixa: true, aTocar: true, estadoNativo: A_TOCAR }), true));
@@ -98,13 +114,15 @@ caso('o motor do iPhone decide no playingChange, depois de esperar', () => {
   assert.match(y, /\}, aTocarAgora \? 400 : PAUSA_DE_FORA_MS\);/);
   // Onde a música começou (8/12): os dois vigias do arranque medem a partir dali.
   assert.match(y, /const inicioDoArranqueS = resumeMs != null && \(mesmaNaSala \|\| resumeMs > 1500\) \? resumeMs \/ 1000 : 0;/);
-  assert.match(y, /arranqueRef\.current = autoplay \? \{ run: runId, em: Date\.now\(\), repetido: false, inicioS: inicioDoArranqueS \} : null;/);
+  assert.match(y, /arranqueRef\.current = autoplay \? \{ run: runId, em: Date\.now\(\), tentativas: 0, esperas: 0, aVer: false, inicioS: inicioDoArranqueS \} : null;/);
   assert.match(y, /posicaoS, inicioS, duracaoS: duracaoDaFaixa \?\? duracao,/, 'a pausa de fora');
-  assert.match(y, /\(m\.currentTime \|\| 0\) > a\.inicioS \+ 1\) return;/, 'e o tocar outra vez de quem parou ao arrancar');
+  assert.match(y, /inicioS: a\.inicioS, tentativas: a\.tentativas, esperas: a\.esperas,/, 'e o tocar outra vez de quem parou ao arrancar');
+  assert.match(y, /aplicarVelocidadeNativa\);\n\s+\} catch \{\n[^\n]*\n\s+return;\n\s+\}\n\s+verOArranque\(a, 1000\);/, 'e confirma que pegou');
+  assert.match(y, /if \(a\.inicioS > 1 && !sala\.sessao && downloadTriedRef\.current\) usePlayer\.getState\(\)\.pausePlayback\(\);/, 'sem pegar, o botão diz a verdade');
   assert.match(y, /\?\? a\.inicioS \* 1000\) \/ 1000;/, 'que volta ao início dela, e não ao 0');
   // As trocas de fonte a meio (21/12): as três voltas da recuperação armam os vigias do
   // arranque no ponto onde a fonte nova começa, antes do play.
-  assert.match(y, /const vigiarComoArranque = \(inicioS: number\) => \{\n\s+arranqueRef\.current = \{ run: runIdRef\.current, em: Date\.now\(\), repetido: false, inicioS: Math\.max\(0, inicioS\) \};/);
+  assert.match(y, /const vigiarComoArranque = \(inicioS: number\) => \{\n\s+arranqueRef\.current = \{ run: runIdRef\.current, em: Date\.now\(\), tentativas: 0, esperas: 0, aVer: false, inicioS: Math\.max\(0, inicioS\) \};/);
   for (const n of [1, 2]) {
     assert.match(y, new RegExp(`vigiarComoArranque\\(resumeAt > 1 \\? resumeAt : 0\\);\\n\\s+registarNaVelocidade\\(\`play from recovery path #${n} `), `a volta #${n}`);
   }
