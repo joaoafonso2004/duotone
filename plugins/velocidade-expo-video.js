@@ -56,12 +56,34 @@ function patchSpeedSetter(source) {
   if (!text.includes(vigiaAntes)) throw new Error('expo-video rate watcher changed. Review velocidade-expo-video before building iOS.');
   return text.replace(/\n/g, newline);
 }
+
+/**
+ * A sessão de áudio no modo de sempre, e não no de filmes (22/12, uma tentativa).
+ *
+ * Tocar na ilha da música não abria a Duotone (nem a app do YouTube), e a do Spotify
+ * abre. O que as duas têm em comum é a sessão em `.moviePlayback`, que o expo-video
+ * põe sempre. Aqui não há vídeo nem Picture in Picture, que é para o que ele serve.
+ * A causa não está provada: só uma build no iPhone o diz. O `duotone-stream` pede o
+ * mesmo modo, para não andarem os dois a trocá-lo.
+ */
+function patchAudioMode(source) {
+  const newline = source.includes('\r\n') ? '\r\n' : '\n';
+  let text = source.replace(/\r\n/g, '\n');
+  text = trocar(text, 'audioSession.mode != .moviePlayback {', 'audioSession.mode != .default {', 'audio mode check');
+  text = trocar(text, 'setCategory(.playback, mode: .moviePlayback,', 'setCategory(.playback, mode: .default,', 'audio mode');
+  return text.replace(/\n/g, newline);
+}
 module.exports = config => withDangerousMod(config, ['ios', async config => {
   const pkg = require.resolve('expo-video/package.json', { paths: [config.modRequest.projectRoot] });
   const file = path.join(path.dirname(pkg), 'ios', 'VideoPlayer.swift');
   const original = fs.readFileSync(file, 'utf8');
   const patched = patchSpeedSetter(original);
   if (patched !== original) fs.writeFileSync(file, patched);
+  const gestor = path.join(path.dirname(file), 'VideoManager.swift');
+  const antes = fs.readFileSync(gestor, 'utf8');
+  const depois = patchAudioMode(antes);
+  if (depois !== antes) fs.writeFileSync(gestor, depois);
   return config;
 }]);
 module.exports.patchSpeedSetter = patchSpeedSetter;
+module.exports.patchAudioMode = patchAudioMode;

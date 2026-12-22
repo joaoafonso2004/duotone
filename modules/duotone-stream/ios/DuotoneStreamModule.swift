@@ -98,7 +98,7 @@ public class DuotoneStreamModule: Module {
  * frente. O iOS nao deixa uma app que nao esta a tocar comecar a tocar escondida.
  * Por isso, desde o toque (com a app a frente) ate o som sair, a sessao de audio
  * fica ativa e um motor toca silencio: escondida, a app ja esta a tocar, e o
- * AVPlayer entra por cima. A categoria e a do expo-video (playback, moviePlayback,
+ * AVPlayer entra por cima. A categoria e a do expo-video (playback, default,
  * sem misturar), para ele nao a voltar a mudar. Nunca se desativa a sessao aqui:
  * a seguir e a musica que a usa.
  */
@@ -129,8 +129,8 @@ final class AcordadaNoArranque {
     let sessao = AVAudioSession.sharedInstance()
     do {
       let opcoes = sessao.categoryOptions.subtracting([.mixWithOthers, .duckOthers])
-      if sessao.category != .playback || sessao.mode != .moviePlayback || sessao.categoryOptions != opcoes {
-        try sessao.setCategory(.playback, mode: .moviePlayback, options: opcoes)
+      if sessao.category != .playback || sessao.mode != .default || sessao.categoryOptions != opcoes {
+        try sessao.setCategory(.playback, mode: .default, options: opcoes)
       }
       try sessao.setActive(true)
       guard let formato = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2),

@@ -8,6 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import { criarAcordadaNoArranque, PRAZO_DO_ARRANQUE_MS } from '../src/lib/acordadaNoArranque.ts';
 
 const ler = (f: string) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -144,7 +145,14 @@ caso('desde o toque até soar, a sessão fica ativa a tocar silêncio, e nunca s
   const classe = s.slice(s.indexOf('final class AcordadaNoArranque'), s.indexOf('final class DuotoneStreamProvider'));
   assert.match(classe, /func segurar\(\) -> Bool \{\n\s+ligarSilencio\(\)/, 'o silêncio liga logo no toque, com a app à frente');
   assert.match(classe, /func largar\(\) \{\n\s+desligarSilencio\(\)/, 'e desliga quando a música soa, na pausa ou ao desistir');
-  assert.match(classe, /try sessao\.setCategory\(\.playback, mode: \.moviePlayback, options: opcoes\)/, 'a categoria do expo-video, para ele não a mudar');
+  assert.match(classe, /try sessao\.setCategory\(\.playback, mode: \.default, options: opcoes\)/, 'a categoria do expo-video, para ele não a mudar');
+  // O modo do expo-video é o do plugin (22/12, a ilha que não abria a app): os dois iguais.
+  const { patchAudioMode } = createRequire(import.meta.url)('../plugins/velocidade-expo-video.js');
+  const gestor: string = patchAudioMode(ler('node_modules/expo-video/ios/VideoManager.swift'));
+  assert.equal(gestor.split('.moviePlayback').length, 1, 'nenhum modo de filme');
+  assert.match(gestor, /audioSession\.mode != \.default \{/, 'só escreve quando muda');
+  assert.match(gestor, /setCategory\(\.playback, mode: \.default, options: audioSessionCategoryOptions\)/);
+  assert.equal(patchAudioMode(gestor), gestor, 'aplicar outra vez não muda nada');
   assert.match(classe, /subtracting\(\[\.mixWithOthers, \.duckOthers\]\)/);
   assert.match(classe, /try sessao\.setActive\(true\)/);
   assert.doesNotMatch(classe, /setActive\(false/, 'a sessão é da música a seguir: nunca se desativa aqui');
