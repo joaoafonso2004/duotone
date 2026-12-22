@@ -10,6 +10,7 @@ on:
     branches: [main, Testing]
     paths:
       - 'modules/*/ios/Puro/**'
+      - 'modules/duotone-pano/ios/ShaderDoPano.swift'
       - 'scripts/swift/**'
       - 'src/lib/webmOpus.ts'
       - 'src/lib/opusMp4.ts'
@@ -100,3 +101,13 @@ jobs:
 
       - name: Comparar com o JavaScript
         run: '"$RUNNER_TEMP/teste-pano" "$RUNNER_TEMP/casos"'
+
+  # O shader do pano compila-se no telemóvel, e um erro nele não parte a build da app.
+  pano-metal:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar o shader no Metal
+        run: |
+          swiftc -parse-as-library modules/duotone-pano/ios/ShaderDoPano.swift scripts/swift/teste-shader-do-pano.swift -o "$RUNNER_TEMP/teste-shader"
+          "$RUNNER_TEMP/teste-shader"
