@@ -1,10 +1,13 @@
 import * as Picker from 'expo-image-picker';
 import * as Manipulator from 'expo-image-manipulator';
+import type { SharedRef } from 'expo-modules-core/types';
 import { File } from 'expo-file-system';
 import type { ProfileMediaKind } from './profileMedia';
 import { imageCrop, LARGURA_DA_CAPA, LARGURA_DO_AVATAR, RACIO_DA_CAPA, RACIO_DO_AVATAR } from './profileImageCrop';
 
-export interface SelectedProfileImage { uri:string; width:number; height:number }
+export interface SelectedProfileImage { uri:string; width:number; height:number;
+  /** A que já estava no perfil (iPhone, 22/12): recorta-se a que o expo-image tem carregada, sem a descarregar outra vez. */
+  gravada?:SharedRef<'image'> }
 export async function pickProfileImage():Promise<SelectedProfileImage|null> {
   const result=await Picker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:false,quality:1});
   if(result.canceled) return null;
@@ -16,8 +19,10 @@ export async function pickProfileImage():Promise<SelectedProfileImage|null> {
 }
 export async function prepareProfileImage(image:SelectedProfileImage,kind:ProfileMediaKind,y=0.5,x=0.5,zoom=1):Promise<ArrayBuffer> {
   const crop=imageCrop(image.width,image.height,kind==='avatar'?RACIO_DO_AVATAR:RACIO_DA_CAPA,x,y,zoom);
-  const result=await Manipulator.manipulateAsync(image.uri,[{crop},{resize:{width:kind==='avatar'?LARGURA_DO_AVATAR:LARGURA_DA_CAPA}}],
-    {compress:0.82,format:Manipulator.SaveFormat.JPEG});
+  const largura=kind==='avatar'?LARGURA_DO_AVATAR:LARGURA_DA_CAPA, saida={compress:0.82,format:Manipulator.SaveFormat.JPEG};
+  const result=image.gravada
+    ? await (await Manipulator.ImageManipulator.manipulate(image.gravada).crop(crop).resize({width:largura}).renderAsync()).saveAsync(saida)
+    : await Manipulator.manipulateAsync(image.uri,[{crop},{resize:{width:largura}}],saida);
   const file=new File(result.uri);
   try {
     const bytes=await file.arrayBuffer();

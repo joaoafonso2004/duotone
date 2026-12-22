@@ -78,6 +78,13 @@ struct TestePano {
       comparar("tempo \(t)", [TemposDoPano.porDesenrolar(t) ?? -1, TemposDoPano.aEnrolar(t) ?? -1], lista(caso["saida"]))
     }
 
+    var mola = MolaDoPano()
+    for (i, bruto) in (casos["puxoes"] as? [Any] ?? []).enumerated() {
+      guard let caso = bruto as? [String: Any] else { continue }
+      let vivo = mola.passo(num(caso["dt"]), ate: num(caso["alvo"]))
+      comparar("puxão \(i)", [vivo ? 1 : 0, mola.valor, mola.velocidade], lista(caso["saida"]))
+    }
+
     if falhas > 0 || comparados < 10_000 { print("✗ \(falhas) diferenças em \(comparados)"); exit(1) }
     print("O pano do perfil: \(comparados) números iguais aos do TypeScript.")
   }

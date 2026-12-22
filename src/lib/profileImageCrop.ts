@@ -109,6 +109,18 @@ export function imageCrop(width:number,height:number,ratio:number,x=0.5,y=0.5,zo
 }
 
 /**
+ * O mesmo recorte em partes da fotografia (o centro e o tamanho, de 0 a 1), sem arredondar a píxeis: é
+ * o que se desenha enquanto o dedo mexe (`modules/duotone-pano` e a cara no Edit profile do iPhone).
+ */
+export function recorteEmPartes(width:number,height:number,ratio:number,x=0.5,y=0.5,zoom=1):[number,number,number,number] {
+  if(!(width>0)||!(height>0)) return [0.5,0.5,1,1];
+  const z=Math.max(ZOOM_MINIMO,zoom);
+  const w=Math.min(1,(height*ratio)/width)/z, h=Math.min(1,width/ratio/height)/z;
+  const foco=(f:number)=>Math.max(0,Math.min(1,f));
+  return [foco(x)*(1-w)+w/2,foco(y)*(1-h)+h/2,w,h];
+}
+
+/**
  * Para onde é que o ponto focal vai quando se arrasta o dedo (ou o rato).
  *
  * Arrastar move a IMAGEM, não a moldura: puxar para a direita traz para a

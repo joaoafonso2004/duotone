@@ -6,7 +6,7 @@
  * texto do ficheiro, desenha-o num browser e confirma que compila e que dá o que se aprovou na
  * maquete. O que se vê lá é o que o iPhone desenha.
  *
- * Os valores (`U`, 12 grupos de 4) são os do `valoresDoPano` (`DuotonePanoView.swift`).
+ * Os valores (`U`, 13 grupos de 4) são os do `valoresDoPano` (`DuotonePanoView.swift`).
  */
 let CABECA_DO_PANO = #"""
 #include <metal_stdlib>
@@ -42,6 +42,7 @@ let CORPO_DO_PANO = #"""
 #define uC2 U[9].xyz
 #define uC3 U[10].xyz
 #define uTint U[11].xyz
+#define uCrop U[12]
 #define PI 3.14159265
 
 struct Ponto { float4 pos; float3 n; float2 uv; float3 p; float w; float sombra; float borda; float len; };
@@ -138,11 +139,13 @@ Ponto vertice(COM_UV float2 aP) {
 }
 
 float ruido(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
-/* A fotografia inteira na altura, sem a esticar; o que passa dela continua em espelho. */
+/* A fotografia inteira na altura, sem a esticar; o que passa dela continua em espelho. No Edit profile
+   é só o recorte (`uCrop`: o centro e o tamanho, na fotografia), que é o que vai ficar gravado. */
 float2 naFoto(COM_UV float2 a) {
   float2 p = abs(float2(0.5 + (a.x - 220.0) / (uH * uRazao), a.y / uH));
   p = float2(1.0, 1.0) - abs(float2(1.0, 1.0) - p);
-  return clamp(p, float2(0.002, 0.002), float2(0.998, 0.998));
+  p = clamp(p, float2(0.002, 0.002), float2(0.998, 0.998));
+  return uCrop.xy + (p - float2(0.5, 0.5)) * uCrop.zw;
 }
 /* O estúdio da Seda da app: uma janela branca, uma luz da cor viva e um recorte por trás. */
 float3 estudio(COM_UV float3 r) {

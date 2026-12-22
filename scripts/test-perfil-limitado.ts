@@ -59,8 +59,10 @@ caso('o perfil de quem não é amigo mostra os números, e diz que o resto é pa
   assert.match(v, /Become friends to see what they listen to\./);
 });
 caso('o interruptor está no Edit profile, acende o Save e grava com ele, só se mudou (1/12)', () => {
-  const ed = ler('src/components/ProfileEditor.tsx');
-  assert.match(ed, /\{numerosPublicos!==null&&<Grupo cabecalho="Privacy"/, 'sem a migração não aparece');
+  const pc = ler('src/components/ProfileEditor.web.tsx'), iphone = ler('src/components/ProfileEditor.tsx'), ed = ler('src/hooks/useEditorDoPerfil.ts');
+  assert.match(iphone, /\{ed\.numerosPublicos !== null \? </, 'no iPhone também não aparece sem a migração');
+  assert.match(iphone, /onValueChange=\{ed\.alternarNumeros\}/);
+  assert.match(pc, /\{numerosPublicos!==null&&<Grupo cabecalho="Privacy"/, 'sem a migração não aparece');
   assert.match(ed, /const alternarNumeros=\(v:boolean\)=>\{setNumerosPublicos\(v\);marcar\(\);\};/, 'acende o Save');
   assert.match(ed, /if\(numerosPublicos!==null&&numerosPublicos!==\(profile\.statsPublic\?\?null\)\)\{\s*try\{await definirEstatisticasPublicas\(numerosPublicos\);\}/, 'grava no Save');
   assert.ok(!/void definirEstatisticasPublicas\(v\)/.test(ed), 'e já não grava sozinho ao mexer');

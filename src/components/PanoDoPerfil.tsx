@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PanoNativo, SeguidorDoPano } from '../../modules/duotone-pano';
+import { PANO_QUE_SE_EDITA, PanoNativo, SeguidorDoPano } from '../../modules/duotone-pano';
 import type { SocialProfile } from '../api/profiles';
 import { registar } from '../lib/eventos';
 import { coresDoPano, linhaDoPano, lugaresDoPano, type LugaresDoPano, type MedidaDoPano } from '../lib/panoDoPerfil';
@@ -34,27 +34,30 @@ export function ConteudoDoPano({ grupo, children }: { grupo: string; children: R
   return <SeguidorDoPano grupo={grupo} papel="conteudo">{children}</SeguidorDoPano>;
 }
 
+/** Uma fotografia acabada de escolher pode ter 50 megapíxeis: para a ver chega isto. A que se grava sai do original. */
+const LADO_DA_ESCOLHIDA = 2400;
+
 /**
  * A fotografia, já descodificada e da cache do expo-image: o nativo recebe-a por referência e não
  * descarrega nada. Um link renovado é a mesma fotografia (`profileImageCacheKey`).
  */
-function useFotoDoPano(uri: string | null): { foto: ImageRef | null; semFoto: boolean } {
-  const [foto, setFoto] = useState<ImageRef | null>(null);
+export function useFotoDoPano(uri: string | null): { foto: ImageRef | null; de: string | null; semFoto: boolean } {
+  const [lida, setLida] = useState<{ foto: ImageRef; de: string } | null>(null);
   const [semFoto, setSemFoto] = useState(false);
   const chave = uri ? profileImageCacheKey(uri) : null;
   useEffect(() => {
     let vivo = true;
     const prazo = setTimeout(() => { if (vivo) setSemFoto(true); }, ESPERA_DA_FOTO_MS);
     if (uri) {
-      void Image.loadAsync({ uri, cacheKey: chave ?? undefined })
-        .then((r) => { if (vivo) { setFoto(r); setSemFoto(false); } })
+      void Image.loadAsync({ uri, cacheKey: chave ?? undefined }, uri.startsWith('file:') ? { maxWidth: LADO_DA_ESCOLHIDA, maxHeight: LADO_DA_ESCOLHIDA } : undefined)
+        .then((r) => { if (vivo) { setLida({ foto: r, de: uri }); setSemFoto(false); } })
         .catch(() => { if (vivo) setSemFoto(true); })
         .finally(() => clearTimeout(prazo));
     }
     return () => { vivo = false; clearTimeout(prazo); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave]);
-  return { foto, semFoto };
+  return { foto: lida?.foto ?? null, de: lida?.de ?? null, semFoto };
 }
 
 /** Quantas medições vão por arranque: chega para saber se anda a 60. */
@@ -106,6 +109,36 @@ export function PanoDoPerfil({ grupo, lugares, perfil, capa, cores, ativo, aDire
       <AAtualizar visivel={aAtualizar} topo={lugares.centro - 10} />
     </View>
   );
+}
+
+/** Este binário deixa editar a capa no próprio tecido. Sem isso, o Edit profile mostra-a parada. */
+export const TEM_PANO_PARA_EDITAR = TEM_PANO && PANO_QUE_SE_EDITA;
+
+/** O mesmo tecido no Edit profile (`ProfileEditor`): já desenrolado, com o recorte, e puxado para se ajustar a capa. */
+export function PanoParaEditar({ grupo, lugares, foto, recorte, puxado, cores, aoFalhar }: {
+  grupo: string; lugares: LugaresDoPano; foto: ImageRef | null; recorte: readonly number[] | null; puxado: number; cores: CoresDaSedaDoPerfil; aoFalhar: () => void;
+}) {
+  const paraONativo = useMemo(() => coresDoPano(cores), [cores]);
+  const { fim, caraX, caraY, caraLado, barraX, barraY, barraLado } = lugares;
+  const medidas = useMemo(() => ({ fim, caraX, caraY, caraLado, barraX, barraY, barraLado }), [fim, caraX, caraY, caraLado, barraX, barraY, barraLado]);
+  if (!PanoNativo) return null;
+  return <>
+    <PanoNativo grupo={grupo} medidas={medidas} cores={paraONativo} foto={(foto as unknown as { __expo_shared_object_id__?: number } | null)?.__expo_shared_object_id__ ?? null}
+      aberto ativo recorte={recorte} puxado={puxado} onFalhou={aoFalhar} style={[estilos.topo, { height: lugares.altura }]} />
+    <LinearGradient colors={['rgba(4,4,6,0.42)', 'rgba(4,4,6,0.26)', 'rgba(4,4,6,0)']} locations={[0, 0.5, 1]} style={[estilos.topo, { height: lugares.fim + 8 }]} />
+  </>;
+}
+
+/** A cara do Edit profile: segue o tecido como a do perfil. Sem ele, quem a leva é o scroll (`semPano`). */
+export function CaraNoPano({ grupo, lugares, semPano, children }: {
+  grupo: string; lugares: LugaresDoPano; semPano: Animated.Value | null; children: React.ReactNode;
+}) {
+  const lado = { width: lugares.caraLado, height: lugares.caraLado };
+  const y = useMemo(() => (semPano ? Animated.multiply(semPano, -1) : 0), [semPano]);
+  if (semPano || !SeguidorDoPano) {
+    return <Animated.View pointerEvents="none" style={[estilos.cara, lado, { left: lugares.caraX, top: lugares.caraY, transform: [{ translateY: y }] }]}>{children}</Animated.View>;
+  }
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill}><SeguidorDoPano grupo={grupo} papel="cara" style={[estilos.cara, lado]}>{children}</SeguidorDoPano></View>;
 }
 
 /** A roda do puxar para atualizar: a do sistema desenha-se no topo do scroll, e o pano tapa-a. */

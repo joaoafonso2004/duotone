@@ -8,7 +8,7 @@ public class DuotonePanoModule: Module {
 
     // Para o JavaScript saber que o binário tem o pano (modules/duotone-pano/index.ts).
     Constant("versao") {
-      1
+      2
     }
 
     View(DuotonePanoView.self) {
@@ -31,6 +31,20 @@ public class DuotonePanoModule: Module {
       }
       Prop("ativo") { (view: DuotonePanoView, ativo: Bool) in
         view.definirAtivo(ativo)
+      }
+      // O Edit profile: já desenrolado ao abrir, só com o recorte, e puxado para se ajustar a capa.
+      Prop("aberto") { (view: DuotonePanoView, aberto: Bool?) in
+        view.jaAberto = aberto ?? false
+      }
+      Prop("recorte") { (view: DuotonePanoView, recorte: [Double]?) in
+        view.definirRecorte(recorte)
+      }
+      Prop("puxado") { (view: DuotonePanoView, puxado: Double?) in
+        view.definirPuxado(puxado ?? 0)
+      }
+
+      OnViewDidUpdateProps { (view: DuotonePanoView) in
+        view.acertarRecorte()
       }
     }
 

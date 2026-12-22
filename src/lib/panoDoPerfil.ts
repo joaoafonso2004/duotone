@@ -64,6 +64,23 @@ export function lugaresDoPano(o: {
   };
 }
 
+/** Quanto o tecido desenrola para se ajustar a capa (Edit profile), em pontos da maquete. */
+export const PUXAR_PARA_AJUSTAR = 128;
+/** O fim do tecido em repouso, na maquete: a dobra e o raio do rolo. */
+const FIM_DO_TECIDO = 391;
+
+/** O que desenrola neste ecrã: num iPhone baixo desenrola menos, para não tapar o painel de baixo. */
+export function puxarParaAjustar(largura: number, altura: number, painel: number): number {
+  const cabe = (altura - painel - 16) / (largura / LARGURA) - FIM_DO_TECIDO;
+  return Math.round(Math.max(0, Math.min(PUXAR_PARA_AJUSTAR, cabe)));
+}
+
+/** A largura da fotografia (3:2) no ecrã com o tecido puxado: é por ela que o dedo a arrasta (`FisicaDoPano.pose`). */
+export function larguraDaCapaPuxada(largura: number, puxado: number): number {
+  const altura = 418 + (470 + Math.max(0, puxado - 100) * 0.9 + 26 - 418) * Math.min(1, puxado / 100);
+  return (altura * 1.5 * largura) / LARGURA;
+}
+
 /** As três cores da seda do perfil, de 0 a 1, para o nativo. */
 export function coresDoPano(paleta: readonly { r: number; g: number; b: number }[] | null): number[] | null {
   if (!paleta || paleta.length < 3) return null;

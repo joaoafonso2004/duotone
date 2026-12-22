@@ -7,7 +7,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { aEnrolar, caraEm, Fisica, forcaDaGota, nomeEm, porDesenrolar, seloEm, type Sitios } from './pano-referencia.ts';
+import { aEnrolar, caraEm, Fisica, forcaDaGota, Mola, nomeEm, porDesenrolar, seloEm, type Sitios } from './pano-referencia.ts';
 
 const pasta = process.argv[2];
 if (!pasta) throw new Error('falta a pasta de saída');
@@ -32,5 +32,10 @@ const lugares = Array.from({ length: 60 }, (_, i) => {
   return { s, saida: [c.x, c.y, c.escala, n.opacidade, n.y, seloEm(sitios, s)] };
 });
 const tempos = Array.from({ length: 40 }, (_, i) => ({ t: i * 0.035, saida: [porDesenrolar(i * 0.035) ?? -1, aEnrolar(i * 0.035) ?? -1] }));
-writeFileSync(path.join(pasta, 'pano.json'), JSON.stringify({ sitios, passos, lugares, tempos }));
+const mola = new Mola();
+const puxoes = Array.from({ length: 400 }, (_, i) => {
+  const alvo = i < 170 ? 128 : i < 200 ? 0 : 79, dt = i % 3 ? 1 / 120 : 1 / 60, vivo = mola.passo(dt, alvo);
+  return { alvo, dt, saida: [vivo ? 1 : 0, mola.valor, mola.velocidade] };
+});
+writeFileSync(path.join(pasta, 'pano.json'), JSON.stringify({ sitios, passos, lugares, tempos, puxoes }));
 console.log(`${passos.length} passos, ${lugares.length} lugares, ${tempos.length} tempos`);

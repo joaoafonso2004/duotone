@@ -100,8 +100,8 @@ struct PecasDoPano {
       amostrador: estadoDaAmostra, vazia: vazia)
   }
 
-  /** O lado maior de uma fotografia na placa gráfica: a capa grava-se com 1600. */
-  private static let ladoMaximo: CGFloat = 1600
+  /** O lado maior de uma fotografia na placa gráfica: a capa grava-se com 1600, e a que se está a recortar aproxima-se. */
+  private static let ladoMaximo: CGFloat = 2400
 
   /** A fotografia na placa gráfica, com as versões pequenas (o avesso da seda lê uma). Pode correr fora da thread principal. */
   func textura(de imagem: UIImage) -> MTLTexture? {

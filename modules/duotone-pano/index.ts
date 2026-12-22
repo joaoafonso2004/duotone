@@ -15,6 +15,12 @@ export type PropsDoPano = ViewProps & {
   semFoto?: boolean;
   /** A página à vista: fora dela não desenha. */
   ativo: boolean;
+  /** Já desenrolado ao abrir (o Edit profile, por cima do perfil). */
+  aberto?: boolean;
+  /** Só esta parte da fotografia: o centro e o tamanho, de 0 a 1 (`recorteEmPartes`). */
+  recorte?: readonly number[] | null;
+  /** Quanto desenrola além do que se rolou, em pontos da maquete: vai lá numa mola. */
+  puxado?: number;
   onFalhou?: () => void;
   onMedida?: (e: NativeSyntheticEvent<MedidaDoPano>) => void;
 };
@@ -28,6 +34,9 @@ const nativo = Platform.OS === 'ios' ? requireOptionalNativeModule('DuotonePano'
  * A fotografia do perfil em tecido (22/12), desenhada em Metal (ver ios/DuotonePanoView.swift). `null`
  * fora do iPhone e num binário sem o módulo: aí o perfil fica com a capa de antes.
  */
+/** Um binário com o módulo de antes não sabe recortar nem puxar: o Edit profile fica com a capa parada. */
+export const PANO_QUE_SE_EDITA: boolean = Number(nativo?.versao ?? 0) >= 2;
+
 export const PanoNativo: ComponentType<PropsDoPano> | null =
   nativo ? requireNativeView<PropsDoPano>('DuotonePano') : null;
 

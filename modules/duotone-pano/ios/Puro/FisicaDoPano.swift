@@ -136,6 +136,32 @@ struct FisicaDoPano {
   }
 }
 
+/** O que se puxa sem dedo: no Edit profile o tecido desenrola para se ajustar a capa, e volta. */
+struct MolaDoPano {
+  private(set) var valor: Double = 0
+  private(set) var velocidade: Double = 0
+
+  /** Um passo de `dt` segundos até `alvo`. Devolve se ainda anda. */
+  mutating func passo(_ dt: Double, ate alvo: Double) -> Bool {
+    if abs(alvo - valor) < 0.05 && abs(velocidade) < 0.5 {
+      valor = alvo
+      velocidade = 0
+      return false
+    }
+    let h = dt / 4
+    for _ in 0..<4 {
+      velocidade += ((alvo - valor) * 92 - velocidade * 15.5) * h
+      valor += velocidade * h
+    }
+    return true
+  }
+
+  mutating func pousar(em novo: Double) {
+    valor = novo
+    velocidade = 0
+  }
+}
+
 /** Onde a cara e o nome ficam na barra, em pontos do ecrã. */
 struct SitiosDoPano {
   /** Onde a cara está na página, por rolar, e o lado dela. */

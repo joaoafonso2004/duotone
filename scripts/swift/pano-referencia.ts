@@ -61,6 +61,16 @@ export class Fisica {
   }
 }
 
+export class Mola {
+  valor = 0; velocidade = 0;
+  passo(dt: number, alvo: number): boolean {
+    if (Math.abs(alvo - this.valor) < 0.05 && Math.abs(this.velocidade) < 0.5) { this.valor = alvo; this.velocidade = 0; return false; }
+    const h = dt / 4;
+    for (let i = 0; i < 4; i++) { this.velocidade += ((alvo - this.valor) * 92 - this.velocidade * 15.5) * h; this.valor += this.velocidade * h; }
+    return true;
+  }
+}
+
 export type Sitios = { caraX: number; caraY: number; caraLado: number; barraX: number; barraY: number; barraLado: number; percurso: number; escala: number };
 export const caraEm = (o: Sitios, s: number): { x: number; y: number; escala: number } => {
   const e = liso(s / Math.max(1, o.percurso - 6 * o.escala)), alto = o.caraY - s - o.barraY;
@@ -74,12 +84,12 @@ export const seloEm = (o: Sitios, s: number): number => 1 - lim((s - 90 * o.esca
 export const porDesenrolar = (t: number): number | null => { const q = (t - 0.09) / 1.16; if (q >= 1) return null; const x = Math.max(0, q); return 300 * (1 - (x * x * 1.06) / (x + 0.06)) ** 4; };
 export const aEnrolar = (t: number): number | null => { const q = t / 0.42; return q >= 1 ? null : 300 * liso(q); };
 
-/** Os 48 valores do shader, pela ordem do `U` (`ShaderDoPano.swift`). */
-export function valoresDoPano(f: Fisica, fim: number, altura: number, razao: number, fios: number, cores: readonly { r: number; g: number; b: number }[]): number[] {
+/** Os 52 valores do shader, pela ordem do `U` (`ShaderDoPano.swift`). */
+export function valoresDoPano(f: Fisica, fim: number, altura: number, razao: number, fios: number, cores: readonly { r: number; g: number; b: number }[], recorte: readonly number[] = [0.5, 0.5, 1, 1]): number[] {
   const p = f.pose(fim), [a, b, c] = cores.map((k) => [k.r / 255, k.g / 255, k.b / 255]), m = Math.max(...a!, 0.001);
   return [
     p.dobra, p.raio, p.angulo, p.levantado, p.onda, f.tempo, p.comprimento, p.mole, f.fase, p.alturaDaFoto, 440, altura,
-    p.veu, p.sombra, razao, fios, 1, 0, 0, 0, ...f.gotas.flatMap((g) => [g.x, g.y, forcaDaGota(g), g.idade]),
-    ...a!, 0, ...b!, 0, ...c!, 0, a![0]! / m, a![1]! / m, a![2]! / m, 0,
+    p.veu, p.sombra, (razao * recorte[2]!) / recorte[3]!, fios, 1, 0, 0, 0, ...f.gotas.flatMap((g) => [g.x, g.y, forcaDaGota(g), g.idade]),
+    ...a!, 0, ...b!, 0, ...c!, 0, a![0]! / m, a![1]! / m, a![2]! / m, 0, ...recorte,
   ];
 }

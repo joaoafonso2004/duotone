@@ -1,387 +1,419 @@
-import React,{useEffect,useRef,useState} from 'react';
-import { ActivityIndicator,Image,Platform,Pressable,ScrollView,StyleSheet,Switch,Text,TextInput,View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Crypto from 'expo-crypto';
-import { appearanceOf,definirEstatisticasPublicas,saveProfileEdits,type SocialProfile,type ProfileHighlights } from '../api/profiles';
-import { setPlaylistVisibility } from '../api/playlists';
-import { getLibrary } from '../api/library';
-import { lerFaixas } from '../lib/cacheDaBiblioteca';
-import { pickProfileImage,prepareProfileImage,type SelectedProfileImage } from '../lib/profileImage';
-import { LARGURA_DA_CAPA,LARGURA_DO_AVATAR,RACIO_DA_CAPA,RACIO_DO_AVATAR,zoomMaximo,ZOOM_MINIMO } from '../lib/profileImageCrop';
-import { mediaBucket,removeProfileMedia,useProfileMedia,type ProfileMediaKind } from '../lib/profileMedia';
+import { Image, type ImageRef } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Keyboard, Modal, Pressable, StyleSheet, type ScrollView, Switch, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEditorDoPerfil, type PropsDoEditor } from '../hooks/useEditorDoPerfil';
+import { useGestoDoRecorte } from '../hooks/useGestoDoRecorte';
+import { useNotificationOverlay } from '../hooks/useNotificationOverlay';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { avisarErro, avisarInfo } from '../lib/avisoDeRemocao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
-import { supabase } from '../lib/supabase';
-import { FriendAvatar } from './FriendAvatar';
-import { ProfileCropPreview } from './ProfileCropPreview';
+import { hapticSelection } from '../lib/haptics';
+import { larguraDaCapaPuxada, puxarParaAjustar } from '../lib/panoDoPerfil';
+import type { SelectedProfileImage } from '../lib/profileImage';
+import { RACIO_DA_CAPA, RACIO_DO_AVATAR, recorteEmPartes, ZOOM_MINIMO } from '../lib/profileImageCrop';
+import { useProfileMedia, type ProfileMediaKind } from '../lib/profileMedia';
+import { pedirFluidez } from '../state/fluidez';
+import type { Playlist } from '../types';
 import { ArtworkCollage } from './ArtworkCollage';
-import { MenuFlutuante, type Ancora } from './MenuFlutuante';
-import type { PlayerAction } from './PlayerActionsSheet';
-import { useSocial } from '../state/social';
-import { useTheme } from '../state/theme';
-import { SocialModal,socialStyles as s } from './socialUI';
-import { BotoesDoDialogo,DialogoDoSocial } from './SocialPc';
-import type { Playlist,Track } from '../types';
-import { colors,radii } from './socialTokens';
+import { BarraDoZoom } from './BarraDoZoom';
+import { BolaDeVidro } from './BotoesDeVidro';
+import { DentroDeUmModal, useModalDoRNAberto } from './dentroDeUmModal';
+import { EscolherMusicaDoPerfil } from './EscolherMusicaDoPerfil';
+import { FriendAvatar } from './FriendAvatar';
+import { CaraNoPano, ConteudoDoPano, PanoParaEditar, TEM_PANO_PARA_EDITAR, useFotoDoPano, useLugaresDoPano } from './PanoDoPerfil';
+import { BotaoDeSeda, CorteDeSeda } from './Seda';
+import { useSedaDoPerfil } from './SedaDoPerfil';
+import { colors, SOCIAL_GUTTER } from './socialTokens';
 
-/** O zoom para quem não tem dois dedos (o PC monta este mesmo editor). */
-function Zoom({valor,teto,disabled,onChange}:{valor:number;teto:number;disabled:boolean;onChange:(v:number)=>void}) {
-  if(teto<=ZOOM_MINIMO+0.001)return null;
-  const passo=(d:number)=>onChange(Math.max(ZOOM_MINIMO,Math.min(teto,Math.round((valor+d)*20)/20)));
-  const botao=(rotulo:string,d:number,desligado:boolean)=><Pressable accessibilityRole="button" accessibilityLabel={d<0?'Zoom out':'Zoom in'}
-    disabled={disabled||desligado} onPress={()=>passo(d)} style={[e.zoom,(disabled||desligado)&&{opacity:0.4}]}><Text style={s.text}>{rotulo}</Text></Pressable>;
-  return <View style={[s.row,{alignItems:'center',gap:10,justifyContent:'center'}]}>
-    {botao('−',-0.2,valor<=ZOOM_MINIMO+0.001)}
-    <Text style={s.muted}>{`Zoom ${valor.toFixed(1)}×`}</Text>
-    {botao('+',0.2,valor>=teto-0.001)}
-  </View>;
+const MOLA = Easing.bezier(0.22, 1, 0.36, 1);
+/** O painel de ajustar, sem a área segura de baixo. */
+const PAINEL = 256;
+/** A cara desenha-se ao dobro e mostra-se a metade: ao crescer para se ajustar, não fica desfocada. */
+const DOBRO = 2;
+const DESTAQUES = 3;
+
+/** A imagem inteira posta por trás de uma caixa, de modo a ver-se só o recorte. */
+function ImagemRecortada({ foto, partes, largura, altura }: { foto: ImageRef; partes: readonly number[]; largura: number; altura: number }) {
+  const w = largura / partes[2]!, h = altura / partes[3]!;
+  return <Image source={foto} contentFit="fill" transition={180} style={{ position: 'absolute', width: w, height: h, left: -(partes[0]! - partes[2]! / 2) * w, top: -(partes[1]! - partes[3]! / 2) * h }} />;
 }
 
-/** Um grupo da lista ao estilo do iOS (como as Definições): cabeçalho, linhas, rodapé. */
-function Grupo({cabecalho,direita,rodape,children}:{cabecalho?:string;direita?:string;rodape?:string|null;children:React.ReactNode}) {
-  return <View style={{marginTop:26}}>
-    {!!cabecalho&&<View style={[s.row,{justifyContent:'space-between',paddingHorizontal:20,paddingBottom:7}]}>
-      <Text style={e.cabecalho}>{cabecalho}</Text>{!!direita&&<Text style={e.cabecalho}>{direita}</Text>}
-    </View>}
-    <View style={e.grupo}>{React.Children.toArray(children).filter(Boolean).map((filho,i)=><React.Fragment key={i}>
-      {i>0&&<View style={e.separador}/>}{filho}
-    </React.Fragment>)}</View>
-    {!!rodape&&<Text style={e.rodape}>{rodape}</Text>}
-  </View>;
+/** O recorte da imagem que se VÊ: enquanto a nova carrega, fica o da que lá está, e não o dela numa fotografia que não é a sua. */
+function usePartes(imagem: SelectedProfileImage | null, de: string | null, racio: number, x: number, y: number, zoom: number): readonly number[] | null {
+  const ultimas = useRef<readonly number[] | null>(null);
+  const novas = useMemo(() => (imagem ? recorteEmPartes(imagem.width, imagem.height, racio, x, y, zoom) : null), [imagem, racio, x, y, zoom]);
+  if (novas && imagem?.uri === de) ultimas.current = novas;
+  return ultimas.current;
+}
+
+/** Um campo sem caixa: a risca por baixo acende-se enquanto se escreve. */
+function Campo({ largura, aoFocar, ...props }: TextInputProps & { largura: number; aoFocar?: (focado: boolean) => void }) {
+  const luz = useRef(new Animated.Value(0)).current;
+  const ir = (focado: boolean) => {
+    pedirFluidez(500);
+    Animated.timing(luz, { toValue: focado ? 1 : 0, duration: 420, easing: MOLA, useNativeDriver: true }).start();
+    aoFocar?.(focado);
+  };
+  return <>
+    <TextInput {...props} placeholderTextColor={colors.textTertiary} selectionColor={colors.text} onFocus={() => ir(true)} onBlur={() => ir(false)} />
+    <View style={estilos.risca}><Animated.View style={[estilos.riscaAcesa, { transform: [{ translateX: luz.interpolate({ inputRange: [0, 1], outputRange: [-largura, 0] }) }] }]} /></View>
+  </>;
+}
+
+/** O círculo de uma playlist: vazio, ou com o lugar dela nos destaques. O número fica até se apagar. */
+function Destaque({ lugar, desligado, nome, onPress }: { lugar: number; desligado: boolean; nome: string; onPress: () => void }) {
+  const luz = useRef(new Animated.Value(lugar ? 1 : 0)).current;
+  const ultimo = useRef(lugar);
+  if (lugar) ultimo.current = lugar;
+  useEffect(() => {
+    pedirFluidez(300);
+    Animated.timing(luz, { toValue: lugar ? 1 : 0, duration: 200, useNativeDriver: true }).start();
+  }, [!!lugar, luz]);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Feature ${nome}`} accessibilityState={{ selected: !!lugar, disabled: desligado }} disabled={desligado} onPress={onPress} hitSlop={8}
+      style={[estilos.destaque, desligado && { opacity: 0.35 }]}>
+      <View style={estilos.aro} />
+      <Animated.View style={[estilos.cheio, { opacity: luz, transform: [{ scale: luz.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }]}>
+        <Text style={estilos.numero}>{ultimo.current || ''}</Text>
+      </Animated.View>
+    </Pressable>
+  );
 }
 
 /**
- * Editar o perfil (4/10, `docs/perfil-e-editar.html`): Cancel · Edit profile ·
- * Save em cima (o Save só acende com uma mudança), a capa e a foto como no
- * perfil, e a lista agrupada das Definições para o resto.
+ * Editar o perfil do iPhone, no próprio perfil (22/12, o João escolheu a A de
+ * `docs/editar-perfil-maquete.html`): a página é a mesma, com a capa em tecido e a cara no sítio, e o
+ * nome, a bio, a música e as playlists editam-se onde estão. Tocar na capa desenrola a seda e deixa
+ * arrastar a fotografia inteira; tocar na cara traz-a para o meio. O que se vê é o que se grava.
  *
- * Os destaques e o que aparece no perfil vivem aqui, juntos: eram o ⊕/⊖ do
- * perfil e os botões grandes do editor, dois sítios para a mesma coisa. A
- * visibilidade grava-se no Save, com o resto (era imediata no ⊖).
+ * As playlists são uma lista só: o círculo destaca (1, 2, 3) e o interruptor mostra.
  *
- * Fica num `Modal` do React Native e não numa folha nativa: o recorte da capa
- * e da foto arrasta-se com um PanResponder, e a folha do iOS roubava o gesto.
- *
- * O recorte escolhe-se a arrastar e aproximar, e o que se vê é o que fica.
- * Saíram daqui a cor de destaque e os avatares de emoji (os antigos continuam
- * a aparecer -- o `FriendAvatar` sabe lê-los).
+ * Os toques da capa e da cara são de peças invisíveis no conteúdo que rola: o tecido desenha-se por
+ * cima do scroll e não apanha nada. Sem o módulo nativo, a capa é uma imagem parada.
  */
-export function ProfileEditor({profile,highlights,playlists,onClose,onSaved}:{profile:SocialProfile;highlights:ProfileHighlights|null;playlists:Playlist[];onClose:()=>void;onSaved:()=>void}) {
-  const acento=useTheme(t=>t.theme.color);
-  const [featured,setFeatured]=useState(highlights);
-  const [value,setValue]=useState(()=>appearanceOf(profile));
-  const [name,setName]=useState(profile.profile.name);
-  const username=profile.profile.username || '';
-  const [avatar,setAvatar]=useState<SelectedProfileImage|null>(null);
-  const [cover,setCover]=useState<SelectedProfileImage|null>(null);
-  const [adjustingImage,setAdjustingImage]=useState(false);
-  const [avatarX,setAvatarX]=useState(0.5),[avatarY,setAvatarY]=useState(0.5);
-  const [coverX,setCoverX]=useState(0.5),[coverY,setCoverY]=useState(0.5);
-  const [avatarZoom,setAvatarZoom]=useState(ZOOM_MINIMO),[coverZoom,setCoverZoom]=useState(ZOOM_MINIMO);
-  const [visiveis,setVisiveis]=useState<Record<string,boolean>>(()=>Object.fromEntries(playlists.map(p=>[p.id,!!p.visibleOnProfile])));
-  const [mudou,setMudou]=useState(false);
-  const [stage,setStage]=useState(''),[error,setError]=useState('');
-  const [aAdicionar,setAAdicionar]=useState(false);
-  const coverUrl=useProfileMedia(value.cover_path ? `storage:${value.cover_path}` : null,'cover');
-  const avatarUrl=value.avatar_path ? `storage:${value.avatar_path}` : value.legacy_avatar_url || `emoji:${value.emoji}:${value.gradient_index}`;
-  const marcar=()=>setMudou(true);
+export function ProfileEditor(props: PropsDoEditor) {
+  const { width, height } = useWindowDimensions();
+  const safe = useSafeAreaInsets();
+  const calmo = useReducedMotion();
+  const [visivel, setVisivel] = useState(true);
+  const ed = useEditorDoPerfil({ ...props, onClose: () => setVisivel(false) });
+  const { featured, setFeatured, stage, visiveis, destacadas } = ed;
+  const lugares = useLugaresDoPano({ voltar: true });
+  const grupo = useId();
+  const [falhou, setFalhou] = useState(false);
+  const comPano = TEM_PANO_PARA_EDITAR && !falhou;
+  const k = width / 440, campo = width - SOCIAL_GUTTER * 2;
+  const painel = PAINEL + Math.max(safe.bottom, 16);
 
-  // O menu da capa e da foto. A ação corre quando ele saiu MESMO do ecrã
-  // (`aoFechado`): abrir o seletor de imagens com o menu a sair deixava o iOS
-  // a apresentar uma coisa por cima de outra.
-  const [menu,setMenu]=useState<{qual:ProfileMediaKind;ancora:Ancora}|null>(null);
-  const depois=useRef<(()=>void)|null>(null);
-  const caixaDaCapa=useRef<View>(null),caixaDaFoto=useRef<View>(null);
-  const abrirMenu=(qual:ProfileMediaKind)=>{
-    if(stage)return;
-    const ref=qual==='cover'?caixaDaCapa:caixaDaFoto;
-    ref.current?.measureInWindow((x,y,width,height)=>setMenu({qual,ancora:{x,y,width,height}}));
-  };
+  // --- Fechar: a página apaga-se, e só depois o perfil a desmonta.
+  useModalDoRNAberto(visivel);
+  const avisoSaiu = useNotificationOverlay(visivel, () => setVisivel(false));
+  const fechou = useRef(false);
+  const aoSair = useCallback(() => {
+    avisoSaiu();
+    if (fechou.current) return;
+    fechou.current = true;
+    props.onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.onClose]);
+  useEffect(() => {
+    if (visivel) return;
+    const recurso = setTimeout(aoSair, 700);
+    return () => clearTimeout(recurso);
+  }, [visivel, aoSair]);
+  const fechar = () => { if (!stage) setVisivel(false); };
+  useEffect(() => { if (ed.error) avisarErro(ed.error); }, [ed.error]);
 
-  const select=async(kind:ProfileMediaKind)=>{
-    try {
-      setError('');
-      const image=await pickProfileImage();
-      if(!image)return;
-      if(kind==='avatar'){setAvatar(image);setAvatarX(0.5);setAvatarY(0.5);setAvatarZoom(ZOOM_MINIMO);}
-      else {setCover(image);setCoverX(0.5);setCoverY(0.5);setCoverZoom(ZOOM_MINIMO);}
-      marcar();
+  // --- As fotografias: a escolhida, ou a que já lá estava.
+  const avatarGravado = useProfileMedia(ed.value.avatar_path ? `storage:${ed.value.avatar_path}` : null, 'avatar');
+  const uriDaCapa = ed.cover?.uri ?? ed.coverUrl, uriDaCara = ed.avatar?.uri ?? avatarGravado;
+  const capa = useFotoDoPano(uriDaCapa), cara = useFotoDoPano(uriDaCara);
+  const seda = useSedaDoPerfil(uriDaCapa);
+  const partesDaCapa = usePartes(ed.cover, capa.de, RACIO_DA_CAPA, ed.coverX, ed.coverY, ed.coverZoom);
+  const partesDaCara = usePartes(ed.avatar, cara.de, RACIO_DO_AVATAR, ed.avatarX, ed.avatarY, ed.avatarZoom);
+
+  // --- Ajustar uma delas
+  const [modo, setModo] = useState<ProfileMediaKind | null>(null);
+  const ultimoModo = useRef<ProfileMediaKind>('cover');
+  if (modo) ultimoModo.current = modo;
+  const naCapa = useRef(new Animated.Value(0)).current, naCara = useRef(new Animated.Value(0)).current;
+  const algum = useRef(Animated.add(naCapa, naCara)).current;
+  const rolagem = useRef(new Animated.Value(0)).current;
+  const pagina = useRef<ScrollView>(null);
+  const irPara = (novo: ProfileMediaKind | null) => {
+    if (novo) { Keyboard.dismiss(); pagina.current?.scrollTo({ y: 0, animated: true }); }
+    setModo(novo);
+    pedirFluidez(900);
+    // Cada um por si: num `parallel`, um valor sem filhos prendia o outro.
+    for (const [valor, meu] of [[naCapa, 'cover'], [naCara, 'avatar']] as const) {
+      Animated.timing(valor, { toValue: novo === meu ? 1 : 0, duration: calmo ? 1 : 560, easing: MOLA, useNativeDriver: true }).start();
     }
-    catch(err:any){setError(err.message || "Couldn't open that image.");}
   };
-  const remover=(kind:ProfileMediaKind)=>{
-    if(kind==='cover'){setCover(null);setValue(v=>({...v,cover_path:null}));}
-    else {setAvatar(null);setValue(v=>({...v,avatar_path:null,legacy_avatar_url:null}));}
-    marcar();
+  const ajustar = async (qual: ProfileMediaKind) => {
+    if (stage || modo) return;
+    hapticSelection();
+    // Sem imagem (ou só com um emoji), primeiro escolhe-se uma.
+    if (!(qual === 'cover' ? ed.temCapa : ed.temFoto) && !(await ed.select(qual))) return;
+    irPara(qual);
   };
-  const temCapa=!!cover||!!value.cover_path, temFoto=!!avatar||!!value.avatar_path;
-  const accoesDoMenu:PlayerAction[]=menu?[
-    {label:menu.qual==='cover'?(temCapa?'Choose another cover':'Choose a cover'):(temFoto?'Choose another photo':'Choose a photo'),icon:'images-outline',
-      onPress:()=>{const q=menu.qual;depois.current=()=>void select(q);setMenu(null);}},
-    ...((menu.qual==='cover'?temCapa:temFoto)?[{label:menu.qual==='cover'?'Remove cover':'Remove photo',icon:'trash-outline' as const,destructive:true,
-      onPress:()=>{const q=menu.qual;setMenu(null);remover(q);}}]:[]),
-  ]:[];
+  // A que já lá estava também se ajusta: o recorte faz-se sobre a que o expo-image tem carregada.
+  const { cover, avatar, setCover, setAvatar } = ed;
+  useEffect(() => {
+    if (modo === 'cover' && !cover && capa.foto && capa.de === uriDaCapa) {
+      setCover({ uri: capa.de!, width: capa.foto.width * capa.foto.scale, height: capa.foto.height * capa.foto.scale, gravada: capa.foto });
+    }
+    if (modo === 'avatar' && !avatar && cara.foto && cara.de === uriDaCara) {
+      setAvatar({ uri: cara.de!, width: cara.foto.width * cara.foto.scale, height: cara.foto.height * cara.foto.scale, gravada: cara.foto });
+    }
+  }, [modo, cover, avatar, capa.foto, capa.de, cara.foto, cara.de, uriDaCapa, uriDaCara, setCover, setAvatar]);
 
-  const tetoDaCapa=cover?zoomMaximo(cover.width,cover.height,RACIO_DA_CAPA,LARGURA_DA_CAPA):ZOOM_MINIMO;
-  const tetoDoAvatar=avatar?zoomMaximo(avatar.width,avatar.height,RACIO_DO_AVATAR,LARGURA_DO_AVATAR):ZOOM_MINIMO;
+  const puxado = comPano && modo === 'cover' ? puxarParaAjustar(width, height, painel) : 0;
+  const ladoGrande = 260 * k, escalaGrande = ladoGrande / (lugares.caraLado * DOBRO);
+  const gestoDaCapa = useAjuste(ed.cover, RACIO_DA_CAPA, comPano ? larguraDaCapaPuxada(width, puxado) : width, ed.coverX, ed.coverY, ed.coverZoom, ed.tetoDaCapa,
+    (x, y) => { ed.setCoverX(x); ed.setCoverY(y); ed.marcar(); }, (z) => { ed.setCoverZoom(z); ed.marcar(); });
+  const gestoDaCara = useAjuste(ed.avatar, RACIO_DO_AVATAR, ladoGrande, ed.avatarX, ed.avatarY, ed.avatarZoom, ed.tetoDoAvatar,
+    (x, y) => { ed.setAvatarX(x); ed.setAvatarY(y); ed.marcar(); }, (z) => { ed.setAvatarZoom(z); ed.marcar(); });
+  const daCapa = ultimoModo.current === 'cover';
+  const gesto = daCapa ? gestoDaCapa : gestoDaCara;
+  const teto = daCapa ? ed.tetoDaCapa : ed.tetoDoAvatar;
 
-  // --- a música do momento: escolhida entre as guardadas
-  const [aEscolher,setAEscolher]=useState(false),[query,setQuery]=useState('');
-  const [tracks,setTracks]=useState<Track[]>([]),[aCarregar,setACarregar]=useState(false),[erroDasMusicas,setErroDasMusicas]=useState('');
-  useEffect(()=>{
-    if(!aEscolher)return;
-    let ativo=true;setACarregar(true);setErroDasMusicas('');
-    lerFaixas(getLibrary).then(t=>{if(ativo)setTracks(t);}).catch(()=>{if(ativo)setErroDasMusicas("Couldn't load your songs. Close and try again.");}).finally(()=>{if(ativo)setACarregar(false);});
-    return()=>{ativo=false;};
-  },[aEscolher]);
-  const encontradas=tracks.filter(t=>t.id&&`${t.title} ${displayArtist(t)}`.toLowerCase().includes(query.trim().toLowerCase()));
+  // Sem zoom (uma capa já gravada não tem resolução para mais), o título desce para o lugar da barra.
+  const semZoom = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!modo) return;
+    pedirFluidez(500);
+    Animated.timing(semZoom, { toValue: teto > ZOOM_MINIMO + 0.01 ? 0 : 1, duration: 360, easing: MOLA, useNativeDriver: true }).start();
+  }, [modo, teto, semZoom]);
 
-  // --- os destaques e o que aparece no perfil
-  const porId=new Map(playlists.map(p=>[p.id,p]));
-  const destacadas=(featured?.playlistIds??[]).filter(id=>porId.has(id)&&visiveis[id]);
-  const candidatas=playlists.filter(p=>visiveis[p.id]&&!destacadas.includes(p.id));
-  const mudarDestaques=(ids:string[])=>{if(featured){setFeatured({...featured,playlistIds:ids});marcar();}};
-  // Os números do perfil para quem não é amigo (10/11). Gravava-se logo, como um
-  // interruptor das Definições, e por isso o Save não acendia e o Cancel não o
-  // desfazia (1/12, o feedback de um amigo: "não dá para dar save"). Agora é um
-  // campo do formulário como os outros: acende o Save e grava com ele.
-  // Sem a migração (perfil-limitado.sql) o servidor não diz nada e a linha não aparece.
-  const [numerosPublicos,setNumerosPublicos]=useState<boolean|null>(profile.statsPublic??null);
-  const alternarNumeros=(v:boolean)=>{setNumerosPublicos(v);marcar();};
-  const alternarVisivel=(id:string,v:boolean)=>{
-    setVisiveis(x=>({...x,[id]:v}));
-    // Uma que deixa de aparecer deixa também de estar em destaque.
-    if(!v&&featured?.playlistIds.includes(id))setFeatured({...featured,playlistIds:featured.playlistIds.filter(x=>x!==id)});
-    marcar();
+  // Sem capa, o tecido apaga-se e fica só o botão.
+  const luzDaCapa = useRef(new Animated.Value(ed.temCapa ? 1 : 0)).current;
+  useEffect(() => {
+    pedirFluidez(500);
+    Animated.timing(luzDaCapa, { toValue: ed.temCapa ? 1 : 0, duration: 360, useNativeDriver: true }).start();
+  }, [ed.temCapa, luzDaCapa]);
+
+  const estilosAnimados = useMemo(() => {
+    const some = algum.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' });
+    const comARolagem = (fim: number) => rolagem.interpolate({ inputRange: [0, fim], outputRange: [1, 0], extrapolate: 'clamp' });
+    const sobe = Animated.multiply(rolagem, -1);
+    const meio = Math.min(328 * k, safe.top + (height - painel - safe.top) / 2);
+    return {
+      formulario: { opacity: some, transform: [{ translateY: algum.interpolate({ inputRange: [0, 1], outputRange: [0, 46] }) }] },
+      cima: { opacity: some, transform: [{ translateY: algum.interpolate({ inputRange: [0, 1], outputRange: [0, -14] }) }] },
+      botaoDaCapa: { opacity: Animated.multiply(some, comARolagem(80)), transform: [{ translateY: sobe }] },
+      maquina: { opacity: Animated.multiply(some, comARolagem(40)) },
+      capaParada: { transform: [{ translateY: sobe }] },
+      semZoom: { transform: [{ translateY: semZoom.interpolate({ inputRange: [0, 1], outputRange: [0, 64] }) }] },
+      veu: { opacity: naCara.interpolate({ inputRange: [0, 1], outputRange: [0, 0.86] }) },
+      painel: { opacity: algum, transform: [{ translateY: algum.interpolate({ inputRange: [0, 1], outputRange: [44, 0] }) }] },
+      cara: {
+        opacity: naCapa.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+        transform: [
+          { translateX: naCara.interpolate({ inputRange: [0, 1], outputRange: [0, width / 2 - lugares.caraX - lugares.caraLado / 2] }) },
+          { translateY: Animated.add(naCara.interpolate({ inputRange: [0, 1], outputRange: [0, meio - lugares.caraY - lugares.caraLado / 2] }), naCapa.interpolate({ inputRange: [0, 1], outputRange: [0, 60] })) },
+          { scale: naCara.interpolate({ inputRange: [0, 1], outputRange: [1 / DOBRO, escalaGrande] }) },
+        ],
+      },
+      aroCheio: { opacity: naCara.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) },
+      aroFino: { opacity: naCara },
+    };
+  }, [algum, naCapa, naCara, semZoom, rolagem, k, width, height, painel, safe.top, lugares, escalaGrande]);
+
+  // --- A página. Guarda-se feita: arrastar uma fotografia desenha 60 vezes por segundo, e isto não muda.
+  const [naBio, setNaBio] = useState(false);
+  const momento = featured?.moment ?? null, bio = ed.value.bio ?? '';
+  const abrirCapa = useRef(ajustar), abrirCara = useRef(ajustar);
+  abrirCapa.current = ajustar; abrirCara.current = ajustar;
+  const destacar = (p: Playlist) => {
+    hapticSelection();
+    if (destacadas.includes(p.id)) ed.mudarDestaques(destacadas.filter((id) => id !== p.id));
+    else if (destacadas.length < DESTAQUES) ed.mudarDestaques([...destacadas, p.id]);
+    else avisarInfo('Three is the limit');
   };
-
-  const save=async()=>{
-    if(stage)return;
-    const uploaded:{kind:ProfileMediaKind;path:string}[]=[];
-    let saving=false;
-    try {
-      setError('');setStage('Preparing images…');
-      const next={...value};
-      for(const kind of ['avatar','cover'] as const){
-        const image=kind==='avatar'?avatar:cover;if(!image)continue;
-        const bytes=await prepareProfileImage(
-          image,kind,
-          kind==='avatar'?avatarY:coverY,
-          kind==='avatar'?avatarX:coverX,
-          kind==='avatar'?avatarZoom:coverZoom,
-        );
-        const path=`${profile.profile.id}/${kind}/${Crypto.randomUUID()}.jpg`;
-        setStage(kind==='avatar'?'Uploading photo…':'Uploading cover…');
-        const {error:failure}=await supabase.storage.from(mediaBucket(kind)).upload(path,bytes,{contentType:'image/jpeg',upsert:false});
-        if(failure)throw failure;
-        uploaded.push({kind,path});
-        if(kind==='avatar'){next.avatar_path=path;next.legacy_avatar_url=null;}else {next.cover_path=path;next.cover_position=0.5;}
-      }
-      setStage('Saving…');
-      // O que aparece no perfil primeiro: um destaque só pode ser de uma
-      // playlist visível, e o servidor confere.
-      for(const p of playlists){
-        const v=!!visiveis[p.id];
-        if(v!==!!p.visibleOnProfile)await setPlaylistVisibility(p.id,v);
-      }
-      saving=true;
-      // Destaques desconhecidos (não carregaram) não se substituem por uma
-      // lista vazia: a RPC antiga altera só a aparência.
-      await saveProfileEdits(next,name,username,featured?{...featured,playlistIds:destacadas}:null);
-      // Quem vê os números (o interruptor da privacidade), só se mudou.
-      if(numerosPublicos!==null&&numerosPublicos!==(profile.statsPublic??null)){
-        try{await definirEstatisticasPublicas(numerosPublicos);}
-        catch{throw new Error("Couldn't change who sees your stats. Please try again.");}
-      }
-      useSocial.setState(st=>({profileVersion:st.profileVersion+1}));
-      const previous=appearanceOf(profile);
-      // Só se apagam os ficheiros antigos depois de a referência nova estar gravada.
-      for(const kind of ['avatar','cover'] as const){
-        const old=kind==='avatar'?previous.avatar_path:previous.cover_path;
-        const current=kind==='avatar'?next.avatar_path:next.cover_path;
-        if(old && old!==current) void removeProfileMedia(kind,[old]).catch(err=>console.warn('Limpeza de imagem antiga:',err));
-      }
-      onSaved();onClose();
-    } catch(err:any){
-      // Uma resposta perdida pode esconder uma gravação concluída: aí os
-      // uploads ficam, para não se apagar a imagem que o perfil já usa.
-      if(!saving)for(const file of uploaded) await removeProfileMedia(file.kind,[file.path]).catch(()=>{});
-      setError(err.message || "Couldn't save. You can try again.");
-    } finally {setStage('');}
-  };
-
-  const podeGuardar=mudou&&!stage&&name.trim().length>=2;
-  const cabecalho=<View style={e.nav}>
-    <Pressable accessibilityRole="button" disabled={!!stage} onPress={onClose} hitSlop={10}><Text style={[e.navBotao,stage&&{opacity:0.4}]}>Cancel</Text></Pressable>
-    <Text style={e.navTitulo}>Edit profile</Text>
-    <Pressable accessibilityRole="button" accessibilityState={{disabled:!podeGuardar}} disabled={!podeGuardar} onPress={()=>void save()} hitSlop={10}>
-      {stage?<ActivityIndicator size="small" color={colors.text}/>:<Text style={[e.navBotao,{fontWeight:'600',color:podeGuardar?colors.text:colors.textTertiary}]}>Save</Text>}
-    </Pressable>
-  </View>;
-
-  const linhaDePlaylist=(p:Playlist,direita:React.ReactNode,esquerda?:React.ReactNode)=><View key={p.id} style={e.linha}>
-    {esquerda}
-    <View style={{borderRadius:radii.sm,overflow:'hidden'}}><ArtworkCollage artworks={p.artworks} size={40}/></View>
-    <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={e.nome}>{p.name}</Text><Text style={e.sub}>{p.trackCount} {p.trackCount===1?'song':'songs'}</Text></View>
-    {direita}
-  </View>;
-
-  const fecharSePuder=()=>{if(!stage)onClose();};
-  const conteudo=<>
-    <ScrollView style={{flexShrink:1}} scrollEnabled={!adjustingImage} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:Platform.OS==='web'?8:40,paddingTop:12}}>
-      {/* A capa e a foto como no perfil: a foto sobreposta à capa. Tocar numa
-          abre o menu; uma imagem acabada de escolher arrasta-se e aproxima-se
-          ali mesmo. */}
-      <View style={{paddingHorizontal:16}}>
-        <View ref={caixaDaCapa} collapsable={false} style={{borderRadius:18,overflow:'hidden',backgroundColor:colors.surfaceHigh}}>
-          {cover
-            ? <ProfileCropPreview image={cover} ratio={RACIO_DA_CAPA} x={coverX} y={coverY}
-                zoom={coverZoom} zoomMaximo={tetoDaCapa} onDraggingChange={setAdjustingImage}
-                onChange={(x,y)=>{setCoverX(x);setCoverY(y);}} onZoomChange={setCoverZoom}/>
-            : <Pressable accessibilityRole="button" accessibilityLabel="Edit cover" onPress={()=>abrirMenu('cover')} style={{width:'100%',aspectRatio:RACIO_DA_CAPA,alignItems:'center',justifyContent:'center'}}>
-                {coverUrl?<Image source={{uri:coverUrl}} style={StyleSheet.absoluteFill} resizeMode="cover"/>:<Text style={s.muted}>No cover yet</Text>}
-              </Pressable>}
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit cover" onPress={()=>abrirMenu('cover')} style={e.chipDaCapa}>
-            <Ionicons name="camera" size={15} color={colors.text}/><Text style={{fontSize:13,fontWeight:'600',color:colors.text}}>Edit cover</Text>
-          </Pressable>
-        </View>
-        <View ref={caixaDaFoto} collapsable={false} style={e.foto}>
-          <View style={{width:96,height:96,borderRadius:48,overflow:'hidden'}}>
-            {avatar
-              ? <ProfileCropPreview image={avatar} ratio={RACIO_DO_AVATAR} x={avatarX} y={avatarY}
-                  zoom={avatarZoom} zoomMaximo={tetoDoAvatar} onDraggingChange={setAdjustingImage}
-                  onChange={(x,y)=>{setAvatarX(x);setAvatarY(y);}} onZoomChange={setAvatarZoom}/>
-              : <Pressable accessibilityRole="button" accessibilityLabel="Edit photo" onPress={()=>abrirMenu('avatar')}><FriendAvatar avatarUrl={avatarUrl} name={name} size={96}/></Pressable>}
-          </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit photo" onPress={()=>abrirMenu('avatar')} style={e.cameraDaFoto}>
-            <Ionicons name="camera" size={15} color={colors.bg}/>
-          </Pressable>
-        </View>
-        {(cover||avatar)&&<Text style={[s.muted,{textAlign:'center',marginTop:2}]}>{Platform.OS==='web'?'Drag to reposition.':'Drag to reposition · pinch to zoom'}</Text>}
-        {cover&&<Zoom valor={coverZoom} teto={tetoDaCapa} disabled={!!stage} onChange={setCoverZoom}/>}
-        {avatar&&<Zoom valor={avatarZoom} teto={tetoDoAvatar} disabled={!!stage} onChange={setAvatarZoom}/>}
+  const conteudo = useMemo(() => <>
+    <View style={{ height: lugares.nomeY }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={ed.temCapa ? 'Edit cover' : 'Add cover'} onPress={() => void abrirCapa.current('cover')} style={[StyleSheet.absoluteFill, { bottom: lugares.nomeY - lugares.caraY - 40 }]} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Edit photo" onPress={() => void abrirCara.current('avatar')}
+        style={{ position: 'absolute', left: lugares.caraX - 6, top: lugares.caraY - 6, width: lugares.caraLado + 16, height: lugares.caraLado + 16 }} />
+    </View>
+    <View pointerEvents={stage ? 'none' : 'auto'} style={{ paddingHorizontal: SOCIAL_GUTTER }}>
+      <Campo largura={campo} accessibilityLabel="Display name" value={ed.name} onChangeText={(v) => { ed.setName(v); ed.marcar(); }} maxLength={40} autoCorrect={false} returnKeyType="done"
+        placeholder="Name" style={estilos.nome} />
+      <Text style={estilos.arroba}>{`@${ed.username}`}</Text>
+      <View style={{ marginTop: 16 }}>
+        <Campo largura={campo} aoFocar={setNaBio} accessibilityLabel="Bio" value={bio} onChangeText={(v) => { ed.setValue((a) => ({ ...a, bio: v })); ed.marcar(); }} maxLength={180} multiline scrollEnabled={false}
+          placeholder="A line about you or your music." style={estilos.bio} />
+        <Text accessible={false} style={[estilos.conta, { opacity: naBio ? 1 : 0 }]}>{`${bio.length}/180`}</Text>
       </View>
 
-      <Grupo rodape="Your username identifies your account and can't be changed.">
-        <View style={e.linha}><Text style={e.rotulo}>Name</Text>
-          <TextInput accessibilityLabel="Display name" editable={!stage} value={name} onChangeText={v=>{setName(v);marcar();}} maxLength={40} style={e.campo} placeholderTextColor={colors.textTertiary}/>
+      {featured ? <>
+        <Text accessibilityRole="header" style={[estilos.titulo, { marginTop: 24, marginBottom: 10 }]}>Song of the moment</Text>
+        <CorteDeSeda nome="musica-do-momento" altura={64} paleta={seda} onPress={() => { Keyboard.dismiss(); ed.setAEscolher(true); }}
+          label={momento ? `Change song, ${tituloDaFaixa(momento)}` : 'Choose a song'} style={{ paddingRight: 16 }}>
+          {momento ? <>
+            <Image source={momento.artworkUrl ? { uri: capaParaLista(momento.artworkUrl)! } : null} contentFit="cover" transition={180} style={estilos.capaDoMomento} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={[estilos.linhaForte, estilos.sombra]}>{tituloDaFaixa(momento)}</Text>
+              <Text numberOfLines={1} style={[estilos.linhaFraca, estilos.sombra, { color: 'rgba(255,255,255,0.84)' }]}>{displayArtist(momento)}</Text>
+            </View>
+            <Text style={[estilos.linhaForte, estilos.sombra]}>Change</Text>
+          </> : <>
+            <View style={[estilos.capaDoMomento, { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)' }]}><Ionicons name="add" size={24} color={colors.text} /></View>
+            <Text style={[estilos.linhaForte, estilos.sombra]}>Choose a song</Text>
+          </>}
+        </CorteDeSeda>
+      </> : <Text style={[estilos.ajuda, { marginTop: 24 }]}>Highlights could not load. You can still edit your photo, cover and details.</Text>}
+
+      {props.playlists.length > 0 ? <>
+        <Text accessibilityRole="header" style={[estilos.titulo, { marginTop: 32 }]}>Playlists</Text>
+        <Text style={[estilos.ajuda, { marginBottom: 8 }]}>{featured ? 'Tap a circle to feature up to three' : 'Your friends see the ones you turn on'}</Text>
+        {props.playlists.map((p) => <View key={p.id} style={estilos.playlist}>
+          {featured ? <Destaque lugar={destacadas.indexOf(p.id) + 1} desligado={!visiveis[p.id]} nome={p.name} onPress={() => destacar(p)} /> : null}
+          <View style={{ borderRadius: 8, overflow: 'hidden' }}><ArtworkCollage artworks={p.artworks} size={48} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={estilos.linhaForte}>{p.name}</Text>
+            <View style={{ flexDirection: 'row' }}>
+              <Text style={estilos.linhaFraca}>{`${p.trackCount} ${p.trackCount === 1 ? 'song' : 'songs'}`}</Text>
+              {visiveis[p.id] ? null : <Text style={[estilos.linhaFraca, { marginLeft: 4 }]}>· hidden</Text>}
+            </View>
+          </View>
+          <Switch accessibilityLabel={`Show ${p.name}`} value={!!visiveis[p.id]} onValueChange={(v) => ed.alternarVisivel(p.id, v)} trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff" />
+        </View>)}
+      </> : null}
+
+      {ed.numerosPublicos !== null ? <View style={estilos.numeros}>
+        <View style={{ flex: 1 }}>
+          <Text style={estilos.linhaForte}>Show my stats to everyone</Text>
+          <Text style={estilos.linhaFraca}>How much you listen, never what</Text>
         </View>
-        {/* O username identifica a conta, como o email: mostra-se, não se
-            edita -- e o servidor também o recusa. */}
-        <View style={e.linha}><Text style={e.rotulo}>Username</Text>
-          <Text numberOfLines={1} style={[e.campo,{color:colors.textTertiary}]}>@{username}</Text>
-          <Ionicons name="lock-closed" size={14} color={colors.textTertiary}/>
-        </View>
-        <View style={[e.linha,{alignItems:'flex-start',paddingVertical:12}]}><Text style={[e.rotulo,{paddingTop:2}]}>Bio</Text>
-          <TextInput accessibilityLabel="Bio" editable={!stage} value={value.bio} onChangeText={bio=>{setValue(v=>({...v,bio}));marcar();}} maxLength={180} multiline
-            placeholder="A line about you or your music." placeholderTextColor={colors.textTertiary} style={[e.campo,{minHeight:66,textAlignVertical:'top',paddingTop:0}]}/>
-          <Text style={e.contador}>{(value.bio??'').length}/180</Text>
-        </View>
-      </Grupo>
+        <Switch accessibilityLabel="Show my stats to everyone" value={ed.numerosPublicos} onValueChange={ed.alternarNumeros} trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff" />
+      </View> : null}
+    </View>
+    {/* Só o que se vê aqui: os recortes, que mudam a cada movimento do dedo, ficam de fora. */}
+    {/* eslint-disable-next-line react-hooks/exhaustive-deps */}
+  </>, [lugares, campo, stage, ed.name, ed.username, bio, naBio, featured, seda, visiveis, props.playlists, ed.numerosPublicos, ed.temCapa]);
 
-      {featured?<>
-        <Grupo cabecalho="Song of the moment" rodape="A song for your friends to discover on your profile.">
-          {featured.moment
-            ? <Pressable accessibilityRole="button" accessibilityLabel="Change song" disabled={!!stage} onPress={()=>setAEscolher(!aEscolher)} style={e.linha}>
-                {featured.moment.artworkUrl?<Image source={{uri:capaParaLista(featured.moment.artworkUrl)!}} style={{width:40,height:40,borderRadius:radii.sm}}/>:<View style={{width:40,height:40,borderRadius:radii.sm,backgroundColor:colors.surfaceHigh}}/>}
-                <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={e.nome}>{tituloDaFaixa(featured.moment)}</Text><Text numberOfLines={1} style={e.sub}>{displayArtist(featured.moment)}</Text></View>
-                <Text style={e.valor}>{aEscolher?'Close':'Change'}</Text><Ionicons name={aEscolher?'chevron-up':'chevron-forward'} size={15} color={colors.textTertiary}/>
-              </Pressable>
-            : <Pressable accessibilityRole="button" disabled={!!stage} onPress={()=>setAEscolher(!aEscolher)} style={e.linha}>
-                <View style={[e.circulo,{backgroundColor:acento}]}><Ionicons name="add" size={15} color={colors.bg}/></View>
-                <Text style={[e.nome,{flex:1}]}>{aEscolher?'Close':'Choose a song'}</Text>
-              </Pressable>}
-          {aEscolher&&<View style={e.linha}>
-            <Ionicons name="search" size={16} color={colors.textTertiary}/>
-            <TextInput accessibilityLabel="Find a song for your profile" editable={!stage} value={query} onChangeText={setQuery} autoFocus
-              placeholder="Search your songs" placeholderTextColor={colors.textTertiary} style={e.campo}/>
-          </View>}
-          {aEscolher&&(aCarregar?<View style={e.linha}><ActivityIndicator color={colors.text}/></View>
-            : erroDasMusicas?<View style={e.linha}><Text style={s.error}>{erroDasMusicas}</Text></View>
-            : encontradas.length?encontradas.slice(0,8).map(t=><Pressable key={t.id} accessibilityRole="button" disabled={!!stage}
-                onPress={()=>{setFeatured({...featured,moment:t});setAEscolher(false);setQuery('');marcar();}} style={e.linha}>
-                <Text numberOfLines={1} style={[e.nome,{flex:1}]}>{tituloDaFaixa(t)} <Text style={e.sub}>· {displayArtist(t)}</Text></Text>
-              </Pressable>)
-            : <View style={e.linha}><Text style={e.sub}>No matching songs in your library.</Text></View>)}
-          {featured.moment&&!aEscolher&&<Pressable accessibilityRole="button" disabled={!!stage} onPress={()=>{setFeatured({...featured,moment:null});marcar();}} style={e.linha}>
-            <Text style={[e.nome,{color:colors.danger,paddingLeft:52}]}>Remove song</Text>
-          </Pressable>}
-        </Grupo>
+  const Conteudo: React.ElementType = comPano ? ConteudoDoPano : React.Fragment;
+  const partes = partesDaCapa ?? [0.5, 0.5, 1, 1];
+  return (
+    <Modal visible={visivel} animationType="fade" onRequestClose={fechar} onDismiss={aoSair}><DentroDeUmModal.Provider value>
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
+        <Animated.ScrollView ref={pagina} style={estilosAnimados.formulario} pointerEvents={modo ? 'none' : 'auto'} scrollEnabled={!modo} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: safe.bottom + 48 }}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: rolagem } } }], { useNativeDriver: true })}>
+          <Conteudo {...(comPano ? { grupo } : {})}>{conteudo}</Conteudo>
+        </Animated.ScrollView>
 
-        <Grupo cabecalho="Featured playlists" direita={`${destacadas.length} of 3`} rodape="They appear first on your profile, in this order.">
-          {destacadas.map((id,i)=>linhaDePlaylist(porId.get(id)!,<>
-            {i>0&&<Pressable accessibilityRole="button" accessibilityLabel={`Move ${porId.get(id)!.name} up`} disabled={!!stage} hitSlop={8}
-              onPress={()=>{const ids=[...destacadas];[ids[i-1],ids[i]]=[ids[i],ids[i-1]];mudarDestaques(ids);}}>
-              <Ionicons name="arrow-up" size={18} color={colors.textSecondary}/>
-            </Pressable>}
-            <View style={e.numero}><Text style={{fontSize:12,fontWeight:'800',color:colors.bg}}>{i+1}</Text></View>
-          </>,<Pressable accessibilityRole="button" accessibilityLabel={`Remove ${porId.get(id)!.name} from featured`} disabled={!!stage} hitSlop={8}
-            onPress={()=>mudarDestaques(destacadas.filter(x=>x!==id))} style={[e.circulo,{backgroundColor:colors.danger}]}>
-            <View style={{width:10,height:2,borderRadius:1,backgroundColor:'#fff'}}/>
-          </Pressable>))}
-          {destacadas.length<3&&<Pressable accessibilityRole="button" disabled={!!stage||!candidatas.length} onPress={()=>setAAdicionar(!aAdicionar)} style={e.linha}>
-            <View style={[e.circulo,{backgroundColor:candidatas.length?'#30D158':colors.surfaceHigh}]}><Ionicons name="add" size={15} color="#fff"/></View>
-            <Text style={[e.nome,{flex:1,color:candidatas.length?colors.text:colors.textTertiary}]}>{candidatas.length?(aAdicionar?'Close':'Add a playlist'):'Turn on a playlist below first'}</Text>
-          </Pressable>}
-          {aAdicionar&&destacadas.length<3&&candidatas.map(p=>linhaDePlaylist(p,<Pressable accessibilityRole="button" accessibilityLabel={`Feature ${p.name}`} disabled={!!stage} hitSlop={8}
-            onPress={()=>{mudarDestaques([...destacadas,p.id]);setAAdicionar(false);}}>
-            <Ionicons name="add-circle" size={24} color={acento}/>
-          </Pressable>))}
-        </Grupo>
-      </>:<Text style={[e.rodape,{marginTop:20}]}>Highlights could not load. You can still edit your photo, cover and details.</Text>}
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: luzDaCapa }]}>
+          {comPano ? <PanoParaEditar grupo={grupo} lugares={lugares} foto={capa.foto} recorte={partesDaCapa} puxado={puxado} cores={seda} aoFalhar={() => setFalhou(true)} />
+            : <Animated.View style={[{ height: lugares.nomeY, overflow: 'hidden' }, estilosAnimados.capaParada]}>
+                {capa.foto ? <ImagemRecortada foto={capa.foto} partes={partes} largura={width} altura={width / RACIO_DA_CAPA} /> : null}
+                <LinearGradient colors={['rgba(10,10,13,0)', colors.bg]} locations={[0.35, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: width / RACIO_DA_CAPA + 1 }} />
+              </Animated.View>}
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, estilosAnimados.veu]} />
 
-      {playlists.length>0&&<Grupo cabecalho="Shown on your profile" rodape="Your friends see these. Only playlists shown here can be featured.">
-        {playlists.map(p=>linhaDePlaylist(p,<Switch value={!!visiveis[p.id]} disabled={!!stage} onValueChange={v=>alternarVisivel(p.id,v)}
-          trackColor={{false:colors.surfacePressed,true:colors.interruptor}} thumbColor="#fff"/>))}
-      </Grupo>}
+        <Animated.View pointerEvents="none" style={[estilos.botaoDaCapa, { top: Math.round(276 * k) }, estilosAnimados.botaoDaCapa]}>
+          <Ionicons name="camera-outline" size={18} color={colors.text} />
+          <Text style={estilos.linhaForte}>{ed.temCapa ? 'Cover' : 'Add cover'}</Text>
+        </Animated.View>
 
-      {numerosPublicos!==null&&<Grupo cabecalho="Privacy" rodape="People who aren't your friends see how many songs you've played, when you joined and when you last listened. Never what you listen to.">
-        <View style={e.linha}>
-          <Text style={[e.nome,{flex:1}]}>Show my stats to everyone</Text>
-          <Switch value={numerosPublicos} disabled={!!stage} onValueChange={alternarNumeros}
-            trackColor={{false:colors.surfacePressed,true:colors.interruptor}} thumbColor="#fff" accessibilityLabel="Show my stats to everyone"/>
-        </View>
-      </Grupo>}
+        <CaraNoPano grupo={grupo} lugares={lugares} semPano={comPano ? null : rolagem}>
+          <Animated.View style={[estilos.cara, { width: lugares.caraLado * DOBRO, height: lugares.caraLado * DOBRO, left: -lugares.caraLado / 2, top: -lugares.caraLado / 2, borderRadius: lugares.caraLado }, estilosAnimados.cara]}>
+            <View style={[StyleSheet.absoluteFill, { borderRadius: lugares.caraLado, overflow: 'hidden' }]}>
+              <FriendAvatar avatarUrl={ed.avatarUrl} name={ed.name} size={lugares.caraLado * DOBRO} />
+              {ed.avatar && cara.foto && partesDaCara ? <ImagemRecortada foto={cara.foto} partes={partesDaCara} largura={lugares.caraLado * DOBRO} altura={lugares.caraLado * DOBRO} /> : null}
+            </View>
+            <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: lugares.caraLado, borderWidth: 3 * DOBRO, borderColor: 'rgba(255,255,255,0.92)' }, estilosAnimados.aroCheio]} />
+            <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: lugares.caraLado, borderWidth: 1, borderColor: 'rgba(255,255,255,0.92)' }, estilosAnimados.aroFino]} />
+          </Animated.View>
+          <Animated.View style={[estilos.maquina, estilosAnimados.maquina]}><Ionicons name="camera-outline" size={17} color={colors.text} /></Animated.View>
+        </CaraNoPano>
 
-      {!!error && <Text accessibilityRole="alert" style={[s.error,{paddingHorizontal:20,marginTop:16}]}>{error}</Text>}
-    </ScrollView>
-    <MenuFlutuante visivel={!!menu} ancora={menu?.ancora??null} accoes={accoesDoMenu}
-      aoFechar={()=>setMenu(null)} aoFechado={()=>{const fn=depois.current;depois.current=null;fn?.();}}/>
-  </>;
+        {/* O dedo a arrastar a fotografia: tudo o que está acima do painel. */}
+        {modo ? <View {...gesto.panHandlers} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: painel }} /> : null}
 
-  // No PC (24/11, a lista "Refinar o PC"): o diálogo do PC, com o Cancel e o Save no fundo,
-  // como os outros. Era a folha do iPhone, com a barra Cancel | título | Save por cima.
-  if (Platform.OS==='web') return <DialogoDoSocial visible title="Edit profile" largura={680} onClose={fecharSePuder}>
-    {conteudo}
-    <BotoesDoDialogo botoes={[
-      {rotulo:'Cancel',aoCarregar:onClose,desligado:!!stage},
-      {rotulo:'Save',principal:true,aoCarregar:()=>void save(),desligado:!podeGuardar&&!stage,ocupado:!!stage},
-    ]}/>
-  </DialogoDoSocial>;
-  return <SocialModal visible wide title="Edit profile" header={cabecalho} onClose={fecharSePuder}>{conteudo}</SocialModal>;
+        <Animated.View pointerEvents={modo ? 'auto' : 'none'} accessibilityElementsHidden={!modo} style={[estilos.painel, { height: painel, paddingBottom: Math.max(safe.bottom, 16) + 4 }, estilosAnimados.painel]}>
+          <Animated.View style={estilosAnimados.semZoom}>
+            <Text accessibilityRole="header" style={estilos.tituloDoPainel}>{daCapa ? 'Cover' : 'Photo'}</Text>
+            <Text style={estilos.ajuda}>{gesto.podeAproximar ? 'Drag to move, pinch to zoom' : gesto.podeMexer ? 'Drag to move' : 'Choose another photo to move and zoom it'}</Text>
+          </Animated.View>
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <BarraDoZoom valor={daCapa ? ed.coverZoom : ed.avatarZoom} teto={teto} aoMudar={(z) => { if (daCapa) ed.setCoverZoom(z); else ed.setAvatarZoom(z); ed.marcar(); }} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <BotaoDeSeda icone="trash-outline" label={daCapa ? 'Remove cover' : 'Remove photo'} altura={50} paleta={seda} onPress={() => { ed.remover(ultimoModo.current); irPara(null); }} />
+            <BotaoDeSeda rotulo="Choose photo" altura={50} paleta={seda} onPress={() => void ed.select(ultimoModo.current)} style={estilos.escolher} />
+            <BotaoDeSeda rotulo="Done" altura={50} tipo="primeira" paleta={seda} onPress={() => irPara(null)} style={estilos.metade} />
+          </View>
+        </Animated.View>
+
+        <Animated.View pointerEvents={modo ? 'none' : 'box-none'} accessibilityElementsHidden={!!modo} style={[estilos.cima, { top: safe.top + 8 }, estilosAnimados.cima]}>
+          <BolaDeVidro seleciona={false} icone="close" label="Cancel" desligado={!!stage} onPress={fechar} />
+          <Guardar podeGuardar={ed.podeGuardar} aGuardar={!!stage} cores={seda} onPress={() => { Keyboard.dismiss(); void ed.save(); }} />
+        </Animated.View>
+
+        <EscolherMusicaDoPerfil aberto={ed.aEscolher} musicas={ed.encontradas} procura={ed.query} aCarregar={ed.aCarregar} erro={ed.erroDasMusicas} temMusica={!!momento} cores={seda}
+          aoProcurar={ed.setQuery} aoFechar={() => ed.setAEscolher(false)}
+          aoEscolher={(m) => { hapticSelection(); if (featured) setFeatured({ ...featured, moment: m }); ed.marcar(); ed.setAEscolher(false); ed.setQuery(''); }}
+          aoTirar={() => { if (featured) setFeatured({ ...featured, moment: null }); ed.marcar(); ed.setAEscolher(false); }} />
+      </GestureHandlerRootView>
+    </DentroDeUmModal.Provider></Modal>
+  );
 }
 
-const e=StyleSheet.create({
-  nav:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:20,paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:colors.border},
-  navTitulo:{fontSize:17,fontWeight:'600',color:colors.text},
-  navBotao:{fontSize:17,color:colors.text},
-  // Um pouco mais claro do que a folha (que é o `surfaceHigh` do SocialModal).
-  grupo:{marginHorizontal:16,borderRadius:18,borderCurve:'continuous',backgroundColor:'rgba(255,255,255,0.05)',overflow:'hidden'},
-  separador:{height:StyleSheet.hairlineWidth,backgroundColor:'rgba(255,255,255,0.1)',marginLeft:16},
-  cabecalho:{fontSize:13,fontWeight:'600',color:colors.textTertiary,textTransform:'uppercase',letterSpacing:0.3},
-  rodape:{fontSize:13,color:colors.textSecondary,lineHeight:18,paddingHorizontal:20,paddingTop:7},
-  linha:{flexDirection:'row',alignItems:'center',gap:12,minHeight:50,paddingHorizontal:16,paddingVertical:6},
-  rotulo:{width:84,fontSize:15,color:colors.text},
-  campo:{flex:1,fontSize:15,color:colors.text,padding:0},
-  contador:{position:'absolute',right:14,bottom:8,fontSize:12,color:colors.textTertiary},
-  nome:{fontSize:15,color:colors.text},
-  sub:{fontSize:13,color:colors.textSecondary},
-  valor:{fontSize:15,color:colors.textSecondary},
-  circulo:{width:22,height:22,borderRadius:11,alignItems:'center',justifyContent:'center'},
-  numero:{width:22,height:22,borderRadius:11,backgroundColor:colors.text,alignItems:'center',justifyContent:'center'},
-  chipDaCapa:{position:'absolute',right:10,bottom:10,flexDirection:'row',alignItems:'center',gap:6,height:32,paddingHorizontal:12,borderRadius:16,backgroundColor:'rgba(6,6,8,0.62)'},
-  // Sobreposta ao fundo da capa, com um anel da cor da folha.
-  foto:{marginTop:-56,marginLeft:18,width:104,height:104,borderRadius:52,padding:4,backgroundColor:colors.surfaceHigh},
-  cameraDaFoto:{position:'absolute',right:0,bottom:4,width:30,height:30,borderRadius:15,backgroundColor:'#fff',alignItems:'center',justifyContent:'center',borderWidth:3,borderColor:colors.surfaceHigh},
-  zoom:{minWidth:44,minHeight:36,borderRadius:18,alignItems:'center',justifyContent:'center',backgroundColor:colors.surfaceHigh},
+/** Arrastar a fotografia que se está a ajustar, à escala a que ela está no ecrã. */
+function useAjuste(imagem: SelectedProfileImage | null, racio: number, largura: number, x: number, y: number, zoom: number, zoomMaximo: number,
+  aoArrastar: (x: number, y: number) => void, aoAproximar: (zoom: number) => void) {
+  const image = imagem ?? { width: 1, height: 1 };
+  const w = Math.min(image.width, image.height * racio) / Math.max(ZOOM_MINIMO, zoom);
+  return useGestoDoRecorte({ image, crop: { width: w, height: w / racio }, scale: imagem ? largura / w : 0, x, y, zoom, zoomMaximo,
+    onChange: imagem ? aoArrastar : undefined, onZoomChange: imagem ? aoAproximar : undefined });
+}
+
+/** O Save, em seda: apagado sem mudanças. A gravar fica do mesmo tamanho, com a roda no lugar da palavra. */
+function Guardar({ podeGuardar, aGuardar, cores, onPress }: { podeGuardar: boolean; aGuardar: boolean; cores: React.ComponentProps<typeof BotaoDeSeda>['paleta']; onPress: () => void }) {
+  const [largura, setLargura] = useState(84);
+  return <View onLayout={(e) => { if (!aGuardar) setLargura(Math.max(84, e.nativeEvent.layout.width)); }}>
+    <BotaoDeSeda rotulo={aGuardar ? undefined : 'Save'} label={aGuardar ? 'Saving…' : 'Save'} altura={44} tipo={podeGuardar || aGuardar ? 'primeira' : 'normal'} paleta={cores} desligado={!podeGuardar && !aGuardar} ocupado={aGuardar}
+      onPress={onPress} style={aGuardar ? { width: largura } : { minWidth: 84 }} />
+  </View>;
+}
+
+const sombra = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 } as const;
+const estilos = StyleSheet.create({
+  cima: { position: 'absolute', left: SOCIAL_GUTTER, right: SOCIAL_GUTTER, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  botaoDaCapa: { position: 'absolute', right: SOCIAL_GUTTER, height: 38, paddingHorizontal: 14, borderRadius: 19, flexDirection: 'row', alignItems: 'center', gap: 7,
+    backgroundColor: 'rgba(6,6,8,0.5)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
+  cara: { position: 'absolute', backgroundColor: colors.surfaceHigh, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } },
+  maquina: { position: 'absolute', right: -7, bottom: -5, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(22,22,26,0.9)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
+  nome: { height: 44, padding: 0, fontSize: 32, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
+  risca: { height: 1, marginTop: 6, backgroundColor: 'rgba(255,255,255,0.09)', overflow: 'hidden' },
+  riscaAcesa: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#eceef3' },
+  arroba: { fontSize: 15, lineHeight: 20, fontWeight: '500', color: '#D3D5DC', marginTop: 8 },
+  bio: { padding: 0, paddingRight: 60, fontSize: 17, color: colors.text },
+  conta: { position: 'absolute', right: 0, top: 2, fontSize: 13, lineHeight: 18, color: colors.textTertiary },
+  titulo: { fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
+  ajuda: { fontSize: 15, lineHeight: 21, color: colors.textSecondary },
+  linhaForte: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
+  linhaFraca: { fontSize: 13, lineHeight: 18, color: colors.textSecondary },
+  sombra,
+  capaDoMomento: { width: 64, height: 64, backgroundColor: colors.surfaceHigh },
+  playlist: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 64 },
+  destaque: { width: 30, height: 44, alignItems: 'center', justifyContent: 'center' },
+  aro: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: '#565963' },
+  cheio: { position: 'absolute', width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eceef3' },
+  numero: { fontSize: 13, lineHeight: 18, fontWeight: '800', color: colors.bg },
+  numeros: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 28 },
+  painel: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: SOCIAL_GUTTER },
+  tituloDoPainel: { fontSize: 28, lineHeight: 36, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
+  metade: { flex: 1, paddingHorizontal: 10 },
+  // O nome inteiro primeiro: o Done fica com o resto da linha.
+  escolher: { flexShrink: 0, paddingHorizontal: 16 },
 });

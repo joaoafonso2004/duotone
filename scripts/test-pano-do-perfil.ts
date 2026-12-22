@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { coresDoPano, fotogramasPorSegundo, linhaDoPano, lugaresDoPano } from '../src/lib/panoDoPerfil.ts';
-import { aEnrolar, caraEm, Fisica, nomeEm, percurso, porDesenrolar, valoresDoPano, type Pose } from './swift/pano-referencia.ts';
+import { aEnrolar, caraEm, Fisica, Mola, nomeEm, percurso, porDesenrolar, valoresDoPano, type Pose } from './swift/pano-referencia.ts';
 
 const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
@@ -71,7 +71,18 @@ assert.deepEqual(g.gotas.map((o) => o.x), [1, 2, 3]);
 let vivo = true;
 for (let i = 0; i < 400; i++) { g.s = 0; vivo = g.passo(1 / 60); }
 assert.equal(vivo, false, 'parado não desenha');
-assert.equal(valoresDoPano(f, 112, 760, 1.5, 4, [1, 2, 3].map(() => ({ r: 10, g: 10, b: 10 }))).length, 48);
+assert.equal(valoresDoPano(f, 112, 760, 1.5, 4, [1, 2, 3].map(() => ({ r: 10, g: 10, b: 10 }))).length, 52);
+
+// --- O Edit profile (22/12): o tecido desenrola numa mola, sem um puxão, e volta ao sítio ---
+const mola = new Mola();
+let valorAntes = 0, saltoMaior = 0, mais = 0;
+for (let i = 0; i < 300; i++) {
+  const ainda = mola.passo(1 / 60, i < 150 ? 128 : 0);
+  saltoMaior = Math.max(saltoMaior, Math.abs(mola.valor - valorAntes)); mais = Math.max(mais, mola.valor); valorAntes = mola.valor;
+  if (i === 149) assert.equal(mola.valor, 128, 'assenta em dois segundos e meio');
+  if (i === 299) assert.deepEqual([mola.valor, ainda], [0, false], 'e volta ao zero, parada');
+}
+assert.ok(saltoMaior < 13 && mais < 131, `sem puxões nem passar do sítio (${saltoMaior.toFixed(1)}, ${mais.toFixed(1)})`);
 
 // --- O nativo ---
 const vista = ler('modules/duotone-pano/ios/DuotonePanoView.swift');
@@ -87,17 +98,19 @@ assert.match(vista, /if media > 8, nivel </, 'sem folga para os 60, baixa a reso
 assert.match(vista, /applicationState != \.background/, 'atrás das outras apps não se toca na placa gráfica');
 assert.match(vista, /state = \.failed/, 'o toque não rouba nada aos gestos da página');
 assert.match(vista, /layer\.sublayerTransform/, 'não se mexe no transform, que é do React Native');
-for (const p of ['grupo', 'medidas', 'cores', 'foto', 'semFoto', 'ativo']) {
+for (const p of ['grupo', 'medidas', 'cores', 'foto', 'semFoto', 'ativo', 'aberto', 'recorte', 'puxado']) {
   assert.match(modulo, new RegExp(`Prop\\("${p}"\\)`), `o módulo tem a prop ${p}`);
   assert.match(ponte, new RegExp(`\\b${p}\\??:`), `e a ponte também`);
 }
+assert.match(modulo, /OnViewDidUpdateProps \{ \(view: DuotonePanoView\) in\n\s+view\.acertarRecorte\(\)/, 'o recorte acerta-se depois de todas as props');
+assert.match(vista, /guard pedidoDaFoto == fotoServida, fotoSeguinte == nil, recorte != recortePedido/, 'o recorte de uma fotografia nova entra com ela, e não na de antes');
 const medidas = /struct MedidasDoPano: Record \{([\s\S]*?)\n\}/.exec(vista)![1]!;
 for (const p of ['fim', 'caraX', 'caraY', 'caraLado', 'barraX', 'barraY', 'barraLado']) assert.match(medidas, new RegExp(`@Field var ${p}: Double`));
 // O corpo do shader é o que o Metal e o GLSL têm em comum: o que é de um só fica na cabeça.
 const corpo = /let CORPO_DO_PANO = #"""\n([\s\S]*?)\n"""#/.exec(shader)![1]!;
 assert.doesNotMatch(corpo, /\bvec[234]\b|\btexture\(|\bconstant\b|\[\[|gl_|\bsample\(/, 'o corpo só usa o que os dois têm');
 assert.equal((corpo.match(/\{/g) ?? []).length, (corpo.match(/\}/g) ?? []).length);
-for (const m of corpo.matchAll(/U\[(\d+)/g)) assert.ok(Number(m[1]) < 12, 'só há 12 grupos de valores');
+for (const m of corpo.matchAll(/U\[(\d+)/g)) assert.ok(Number(m[1]) < 13, 'só há 13 grupos de valores');
 
 // --- O perfil: com o pano, ou como estava ---
 const perfil = ler('src/components/SocialProfileView.tsx');

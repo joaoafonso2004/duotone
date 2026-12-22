@@ -96,6 +96,7 @@ const EXCECOES: Record<string, string> = {
   PanoDoPerfil: 'sem o módulo não existe; com ele, o pano desenrola-se sozinho e o conteúdo entra a subir',
   ProgressBar: 'espera pela onda, sem lugar a abrir',
   SeccoesDoArtista: 'espera pela medida, sem lugar a abrir',
+  EscolherMusicaDoPerfil: 'uma página por cima do editor, com a entrada e a saída dela',
   FolhaDoAmigo: 'dentro de uma folha que abre a deslizar',
   ShareFriendSheet: 'dentro de uma folha que abre a deslizar',
   UpdateSheet: 'dentro de uma folha que abre a deslizar',

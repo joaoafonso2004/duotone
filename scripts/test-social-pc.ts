@@ -193,9 +193,10 @@ caso('os diálogos do Social são o Dialog do PC (com a saída), e o SocialModal
   assert.match(ler('src/components/SocialPc.tsx'), /return <SocialModal visible=\{visible\} title=\{title\} onClose=\{onClose\}>\{children\}<\/SocialModal>;/);
   // 24/11 (a lista "Refinar o PC"): as Recommendations e o Edit profile também, e os botões das folhas.
   assert.match(ler('src/components/RecommendationPreferences.tsx'), /return <DialogoDoSocial visible=\{visible\} title="Recommendations" onClose=\{onClose\} largura=\{520\}>/);
-  const editor = ler('src/components/ProfileEditor.tsx');
-  assert.match(editor, /if \(Platform\.OS==='web'\) return <DialogoDoSocial visible title="Edit profile" largura=\{680\} onClose=\{fecharSePuder\}>/);
-  assert.match(editor, /return <SocialModal visible wide title="Edit profile" header=\{cabecalho\} onClose=\{fecharSePuder\}>\{conteudo\}<\/SocialModal>;/, 'o iPhone fica igual');
+  const editor = ler('src/components/ProfileEditor.web.tsx');
+  assert.match(editor, /return <DialogoDoSocial visible title="Edit profile" largura=\{680\} onClose=\{fecharSePuder\}>/);
+  // O do iPhone é o próprio perfil a editar-se (22/12): test-editar-perfil.ts.
+  assert.ok(!/<SocialModal/.test(editor));
   assert.match(PAINEL, /export function BotoesDoDialogo\(\{ botoes \}: BotoesDoDialogoProps\)/);
   assert.match(ler('src/components/PillButton.web.tsx'), /<Button onPress=\{onPress\} secondary=\{variant === 'ghost'\} danger=\{variant === 'danger'\} disabled=\{disabled\} ocupado=\{loading\}>/);
 });

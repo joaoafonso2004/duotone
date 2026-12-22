@@ -35,6 +35,7 @@ function hookRuntime() {
       }
       return { type, props: { ...props, children } };
     },
+    useMemo: fn => fn(),
     useRef(value) { const [s, i] = slot(() => ({ current: value })); return s.slots[i]; },
     useState(value) {
       const [s, i] = slot(() => typeof value === 'function' ? value() : value);
@@ -196,17 +197,23 @@ const images = load('src/lib/profileImage.ts', {
   } },
   'expo-image-manipulator': {}, 'expo-file-system': {}, './profileImageCrop': crop,
 });
-const { ProfileEditor } = load('src/components/ProfileEditor.tsx', {
-  react: runtime.react, 'react-native': native, '@expo/vector-icons/Ionicons': 'Icon', 'expo-crypto': {},
+// O editor do PC; o do iPhone (22/12) é o próprio perfil, sem este menu: test-editar-perfil.ts.
+const editor = load('src/hooks/useEditorDoPerfil.ts', {
+  react: runtime.react, 'expo-crypto': {},
   '../api/profiles': { appearanceOf: () => ({ cover_path: null, avatar_path: null, bio: '' }) },
   '../api/playlists': {}, '../api/library': {}, '../lib/cacheDaBiblioteca': {},
   '../lib/profileImage': images, '../lib/profileImageCrop': crop,
   '../lib/profileMedia': { useProfileMedia: () => null },
-  '../lib/artistName': {}, '../lib/capaDoEcraBloqueado': {}, '../lib/supabase': {},
+  '../lib/artistName': {}, '../lib/supabase': {}, '../state/social': {},
+});
+const { ProfileEditor } = load('src/components/ProfileEditor.web.tsx', {
+  react: runtime.react, 'react-native': native, '@expo/vector-icons/Ionicons': 'Icon',
+  '../hooks/useEditorDoPerfil': editor, '../lib/profileImageCrop': crop,
+  '../lib/profileMedia': {}, '../lib/artistName': {}, '../lib/capaDoEcraBloqueado': {},
   './FriendAvatar': { FriendAvatar: 'FriendAvatar' },
   './ProfileCropPreview': { ProfileCropPreview: 'CropPreview' },
   './ArtworkCollage': {}, './MenuFlutuante': { MenuFlutuante },
-  '../state/social': {}, '../state/theme': { useTheme: fn => fn({ theme: { color: '#fff' } }) },
+  '../state/theme': { useTheme: fn => fn({ theme: { color: '#fff' } }) },
   './socialUI': { SocialModal: 'SocialModal', socialStyles: {} },
   './SocialPc': { DialogoDoSocial: 'DialogoDoSocial', BotoesDoDialogo: 'BotoesDoDialogo' },
   './socialTokens': { colors: {}, radii: {} },
@@ -246,8 +253,8 @@ async function main() {
       assert.equal(previews[0].props.image.uri, `file://${kind}.jpg`);
       assert.equal(previews[0].props.ratio, kind === 'avatar' ? 1 : 1.5);
     }
-    const save = nodes(editorTree).find(n => n.props.accessibilityState?.disabled !== undefined);
-    assert.equal(save.props.disabled, result !== 'selected', 'cancelar ou falhar não altera o perfil');
+    const save = nodes(editorTree).find(n => n.type === 'BotoesDoDialogo').props.botoes.find(b => b.texto === 'Save' || b.rotulo === 'Save' || b.label === 'Save');
+    assert.equal(save.desligado ?? save.disabled, result !== 'selected', 'cancelar ou falhar não altera o perfil');
     const error = nodes(editorTree).find(n => n.props.accessibilityRole === 'alert');
     assert.equal(!!error, result === 'error', 'um erro do seletor aparece no editor');
     if (error) assert.equal(error.props.children[0], 'Could not open the library.');

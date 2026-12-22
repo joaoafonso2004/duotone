@@ -131,6 +131,8 @@ final class DuotonePanoView: ExpoView {
   private var foto: MTLTexture?
   private var fotoSeguinte: MTLTexture?
   private var pedidoDaFoto = 0
+  /** O último pedido que já chegou (ou falhou): enquanto for outro, há uma fotografia a caminho. */
+  private var fotoServida = 0
   private var multipla: MTLTexture?
   private var profundidade: MTLTexture?
 
@@ -141,6 +143,14 @@ final class DuotonePanoView: ExpoView {
   /** Quanto da fotografia se adivinha no avesso: apaga-se à volta de uma troca. */
   private var adivinha: Double = 0
   private var medidas = MedidasDoPano()
+  /** O Edit profile abre por cima do perfil: o tecido já lá está, e não volta a desenrolar. */
+  var jaAberto = false
+  /** O recorte que se vê, na fotografia que se vê; o pedido espera pela dela. */
+  private var recorte = DuotonePanoView.inteira
+  private var recortePedido = DuotonePanoView.inteira
+  private static let inteira: [Double] = [0.5, 0.5, 1, 1]
+  private var puxadoPedido: Double = 0
+  private var mola = MolaDoPano()
   private var cores: [Double] = [0.62, 0.62, 0.65, 0.2, 0.2, 0.22, 0.45, 0.45, 0.48]
   private var coresPedidas: [Double]?
   private(set) var ativo = false
@@ -206,6 +216,29 @@ final class DuotonePanoView: ExpoView {
     pedirDesenho()
   }
 
+  /** O centro e o tamanho do que se vê, de 0 a 1 na fotografia. */
+  func definirRecorte(_ novo: [Double]?) {
+    guard let novo = novo, novo.count == 4, novo[2] > 0, novo[3] > 0 else {
+      recortePedido = Self.inteira
+      return
+    }
+    recortePedido = novo
+  }
+
+  /** Depois de todas as props: com outra fotografia a caminho, o recorte é dela, e entra com ela. */
+  func acertarRecorte() {
+    guard pedidoDaFoto == fotoServida, fotoSeguinte == nil, recorte != recortePedido else { return }
+    recorte = recortePedido
+    pedirDesenho()
+  }
+
+  /** Quanto o tecido desenrola além do que se rolou, em pontos da maquete: vai lá numa mola. */
+  func definirPuxado(_ novo: Double) {
+    guard novo != puxadoPedido else { return }
+    puxadoPedido = novo
+    pedirDesenho()
+  }
+
   func definirAtivo(_ novo: Bool) {
     guard novo != ativo else { return }
     ativo = novo
@@ -220,7 +253,10 @@ final class DuotonePanoView: ExpoView {
 
   func definirFoto(_ imagem: UIImage?) {
     pedidoDaFoto += 1
-    guard let imagem = imagem else { return }
+    guard let imagem = imagem else {
+      fotoServida = pedidoDaFoto
+      return
+    }
     guard let pecas = pecas else {
       imagemAEspera = imagem
       return
@@ -229,8 +265,9 @@ final class DuotonePanoView: ExpoView {
     DispatchQueue.global(qos: .userInitiated).async {
       let textura = pecas.textura(de: imagem)
       DispatchQueue.main.async { [weak self] in
-        guard let self = self, pedido == self.pedidoDaFoto, let textura = textura else { return }
-        self.receberFoto(textura)
+        guard let self = self, pedido == self.pedidoDaFoto else { return }
+        self.fotoServida = pedido
+        if let textura = textura { self.receberFoto(textura) }
       }
     }
   }
@@ -266,6 +303,7 @@ final class DuotonePanoView: ExpoView {
   private func receberFoto(_ textura: MTLTexture) {
     guard foto != nil else {
       foto = textura
+      recorte = recortePedido
       desenrolarSePuder()
       pedirDesenho()
       return
@@ -281,7 +319,7 @@ final class DuotonePanoView: ExpoView {
 
   private func desenrolarSePuder() {
     guard ativo, foto != nil, window != nil, case .enrolado = fase else { return }
-    if fisica.calmo {
+    if fisica.calmo || jaAberto {
       porDesenrolar = 0
       adivinha = 1
       fase = .aberto
@@ -340,7 +378,7 @@ final class DuotonePanoView: ExpoView {
   private func rolado() -> Double {
     let k = escala
     guard k > 0 else { return porDesenrolar }
-    return Double(scrollLigado?.contentOffset.y ?? 0) / k + porDesenrolar
+    return Double(scrollLigado?.contentOffset.y ?? 0) / k + porDesenrolar - mola.valor
   }
 
   // MARK: - O relógio
@@ -401,10 +439,17 @@ final class DuotonePanoView: ExpoView {
         porDesenrolar = TemposDoPano.enrolado
         if let nova = fotoSeguinte { foto = nova }
         fotoSeguinte = nil
+        recorte = recortePedido
         fase = .aDesenrolar(0)
       } else {
         porDesenrolar = TemposDoPano.enrolado
       }
+    }
+    if fisica.calmo {
+      if mola.valor != puxadoPedido { vivo = true }
+      mola.pousar(em: puxadoPedido)
+    } else if mola.passo(dt, ate: puxadoPedido) {
+      vivo = true
     }
     var alvo = foto == nil ? 0.0 : 1.0
     if case .aEnrolar = fase { alvo = 0 }
@@ -474,6 +519,8 @@ final class DuotonePanoView: ExpoView {
   }
 
   private func desenhar() {
+    // O Edit profile abre com o tecido no sítio: até haver fotografia não mostra o rolo.
+    if jaAberto && foto == nil { return }
     guard let pecas = pecas, let metal = tela.metal, window != nil,
           UIApplication.shared.applicationState != .background else { return }
     let degrau = Self.niveis[nivel]
@@ -532,11 +579,11 @@ final class DuotonePanoView: ExpoView {
     }
   }
 
-  /** Os 48 números do shader, pela ordem do `U` (ShaderDoPano.swift). */
+  /** Os 52 números do shader, pela ordem do `U` (ShaderDoPano.swift). */
   private func valoresDoPano(fios: Float) -> [Float] {
     let k = escala
     let p = fisica.pose(fim: medidas.fim / k)
-    let razao = foto.map { Double($0.width) / Double(max(1, $0.height)) } ?? 1.5
+    let razao = foto.map { Double($0.width) * recorte[2] / (Double(max(1, $0.height)) * recorte[3]) } ?? 1.5
     var v: [Double] = [
       p.dobra, p.raio, p.angulo, p.levantado,
       p.onda, fisica.tempo, p.comprimento, p.mole,
@@ -548,6 +595,7 @@ final class DuotonePanoView: ExpoView {
     for i in 0..<3 { v.append(contentsOf: [cores[i * 3], cores[i * 3 + 1], cores[i * 3 + 2], 0]) }
     let maior = max(0.001, max(cores[0], cores[1], cores[2]))
     v.append(contentsOf: [cores[0] / maior, cores[1] / maior, cores[2] / maior, 0])
+    v.append(contentsOf: recorte)
     return v.map { Float($0) }
   }
 

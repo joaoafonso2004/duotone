@@ -123,10 +123,17 @@ const locks=[],positions=[];
 const react={createElement:(element,props,...children)=>({element,props,children}),
   useState:()=>[400,()=>{}],useRef:value=>({current:value}),useEffect:fn=>{cleanup=fn();}};
 const cropModule=carregar('../src/lib/profileImageCrop.ts');
+const gestoModule=carregar('../src/hooks/useGestoDoRecorte.ts',{require:name=>{
+  if(name==='react')return react;
+  if(name==='react-native')return {PanResponder:{create:handlers=>{responder=handlers;return {panHandlers:handlers};}}};
+  if(name.endsWith('profileImageCrop'))return cropModule;
+  throw new Error(name);
+}});
 const {ProfileCropPreview}=carregar('../src/components/ProfileCropPreview.tsx',{require:name=>{
   if(name==='react')return {...react,default:react};
-  if(name==='react-native')return {View:'View',Image:'Image',Text:'Text',Platform:{OS:'ios'},PanResponder:{create:handlers=>{responder=handlers;return {panHandlers:handlers};}}};
+  if(name==='react-native')return {View:'View',Image:'Image',Text:'Text',Platform:{OS:'ios'}};
   if(name.endsWith('profileImageCrop'))return cropModule;
+  if(name.endsWith('useGestoDoRecorte'))return gestoModule;
   if(name.endsWith('socialTokens'))return {colors:{},type:{}};
   throw new Error(name);
 }});
