@@ -75,7 +75,8 @@ export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado =
  * não há háptica: o detente é só do iPhone.
  */
 export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false, ocupado = false, altura = 40, hitSlop, style }: {
-  icone: React.ComponentProps<typeof Ionicons>['name'];
+  /** Só o "Support Duotone" não leva símbolo: não toca nada. */
+  icone?: React.ComponentProps<typeof Ionicons>['name'];
   rotulo: string;
   label?: string;
   onPress: () => void;
@@ -92,7 +93,7 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
       style={({ pressed }) => [estilos.pilula, { height: altura, borderRadius: altura / 2 },
         pressed && { transform: [{ scale: 0.97 }] }, desligado && { opacity: 0.5 }, style]}>
       <View style={estilos.dentro}>
-        {ocupado ? <ActivityIndicator size="small" color={TINTA_NO_METAL} /> : <SimboloCentrado encostado name={icone} size={16} color={TINTA_NO_METAL} />}
+        {ocupado ? <ActivityIndicator size="small" color={TINTA_NO_METAL} /> : icone ? <SimboloCentrado encostado name={icone} size={16} color={TINTA_NO_METAL} /> : null}
         <Text numberOfLines={1} style={estilos.rotulo}>{rotulo}</Text>
       </View>
     </Pressable>

@@ -54,6 +54,8 @@ export const DA_CONTA: ReadonlySet<string> = new Set([
   'pref:resumoVistoEm',
   // O último "Your 2026" que essa conta viu (3/12/2026): aparece sozinho uma vez por conta.
   'pref:anoVistoEm',
+  // A janela "Enjoying Duotone?" já vista por essa conta (22/12, lib/apoio.ts).
+  'pref:apoioVisto',
 ]);
 
 /**

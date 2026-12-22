@@ -756,6 +756,13 @@ export async function getBoasVindasFeitas(): Promise<boolean> {
 export async function setBoasVindasFeitas(): Promise<void> {
   await AsyncStorage.setItem(KEY_BOAS_VINDAS, 'feito');
 }
+/** A janela "Enjoying Duotone?" (22/12, lib/apoio.ts): uma vez por conta. Numa leitura que falha, não aparece. */
+export async function getApoioVisto(): Promise<boolean> {
+  try { return (await AsyncStorage.getItem('pref:apoioVisto')) === 'sim'; } catch { return true; }
+}
+export async function setApoioVisto(): Promise<void> {
+  try { await AsyncStorage.setItem('pref:apoioVisto', 'sim'); } catch { /* fica para a próxima */ }
+}
 
 /**
  * Os artistas favoritos, que sobem ao topo da página dos Artists.

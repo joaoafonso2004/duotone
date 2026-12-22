@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { comFio, corDaSetaNova, corDoCorpo, CORPO_CHEIO, coresDoPerfil, coresDoTecido, corteDoNome, FITA_DO_IPHONE, lerSedaLigada, LIGADA_DE_ORIGEM, NOMES_DA_SEDA_LIGADA, pedacoDaFita, SEDAS_LIGADAS, TECIDO_NEUTRO, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
+import { comFio, corDaSetaNova, corDoCorpo, CORPO_CHEIO, coresDoPerfil, coresDoTecido, corteDoNome, FITA_DO_IPHONE, TECIDO_DA_JANELA, lerSedaLigada, LIGADA_DE_ORIGEM, NOMES_DA_SEDA_LIGADA, pedacoDaFita, SEDAS_LIGADAS, TECIDO_NEUTRO, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
 import { lerAparencia } from '../src/lib/aparencia.ts';
 
 const ler = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -81,6 +81,17 @@ caso('o iPhone: as nove imagens, leves, e a fita cobre qualquer botão', () => {
     assert.ok(p.esquerda <= 0 && p.esquerda + p.largura >= altura * 3, 'na largura');
   }
   assert.match(ios, /right: 0, [^}]*minWidth: p\.largura/, 'um botão comprido estica a fita');
+});
+caso('o iPhone: o tecido da janela do apoio são quatro imagens do tamanho certo', () => {
+  const janela = readFileSync('src/components/JanelaDoApoio.tsx', 'utf8');
+  let total = 0;
+  for (const n of ['brilho', 'cor', 'viva', 'acento']) {
+    assert.ok(janela.includes(`assets/seda/janela-${n}.png`), n);
+    const b = readFileSync(`assets/seda/janela-${n}.png`);
+    assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [TECIDO_DA_JANELA.largura, TECIDO_DA_JANELA.altura], n);
+    total += b.length;
+  }
+  assert.ok(total < 650_000, `${Math.round(total / 1024)} KB`);
 });
 caso('o iPhone: só andam a opacidade e a translação, no driver nativo, a 120 Hz, e respeita o Reduce Motion', () => {
   assert.doesNotMatch(ios, /useNativeDriver: false|Animated\.loop|setInterval/, 'parada em repouso');

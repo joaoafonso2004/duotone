@@ -9,7 +9,9 @@
  * o `acento` e a `luz` por trás de um botão ligado; e a trama do Smart shuffle em duas
  * camadas, o `fio` claro e a `trama` escura, sobre a mesma fita. O `brilho` e a `cor` são a
  * mesma fita separada em duas: a luz que fica branca e o corpo do tecido, que se pinta (um
- * corte com as cores de uma fotografia, `corDoCorpo`). Precisa do Edge
+ * corte com as cores de uma fotografia, `corDoCorpo`). As `janela-*` são essas camadas no
+ * tamanho do topo de uma janela (`TECIDO_DA_JANELA`); com `janela` no fim só se fazem elas.
+ * Precisa do Edge
  * ou do Chrome instalados: é o shader verdadeiro que corre, numa página sem janela.
  */
 import { spawn } from 'node:child_process';
@@ -18,7 +20,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { estudioDaLuz, FUNDO_DA_PANCADA, luzDaSala, MEIA_FITA, TORCAO_DA_PANCADA } from '../src/lib/salaDoPalco.ts';
-import { comFio, CORPO_CHEIO, FITA_DO_IPHONE, SETA_DO_SHUFFLE, SETA_NOVA_DO_SHUFFLE, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
+import { comFio, CORPO_CHEIO, FITA_DO_IPHONE, SETA_DO_SHUFFLE, SETA_NOVA_DO_SHUFFLE, TECIDO_DA_JANELA, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
 
 const DESTINO = 'assets/seda';
 const sala = readFileSync('src/desktop/SalaDoPalco.web.tsx', 'utf8').replace(/\r\n/g, '\n');
@@ -36,8 +38,7 @@ fs = fs.replace('return c+(h21(fc+fract(uT*7.))-.5)/255.;', 'return c;');
 // O fio do Smart shuffle, branco (a cor entra depois, com o `tintColor`).
 const fsDoFio = comFio(fs).replace(/vec3 lu=.*?;/, 'vec3 lu=vec3(1.);');
 
-const { largura, altura, tempo } = FITA_DO_IPHONE;
-const pagina = `<!DOCTYPE html><meta charset=utf-8><body><script>
+const pagina = ({ largura, altura, tempo }) => `<!DOCTYPE html><meta charset=utf-8><body><script>
 const L=${largura},A=${altura},c=document.createElement('canvas');c.width=L;c.height=A;
 const gl=c.getContext('webgl',{antialias:false,alpha:false,preserveDrawingBuffer:true});
 const s=(t,x)=>{const o=gl.createShader(t);gl.shaderSource(o,x);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
@@ -66,11 +67,14 @@ const seta=d=>{const t=document.createElement('canvas');t.width=t.height=96;cons
 document.body.textContent=JSON.stringify([imagem(o=>[base[o],base[o+1],base[o+2],255]),imagem(luz(viva)),imagem(luz(acento)),imagem(claro),lampada,imagem(luz(fio)),imagem(sombra),seta(${JSON.stringify(SETA_DO_SHUFFLE)}),seta(${JSON.stringify(SETA_NOVA_DO_SHUFFLE)}),imagem(brilho),imagem(o=>[255,255,255,Math.round(255*corpo(o))])]);
 </script>`;
 
+const NOMES = ['fita', 'viva', 'acento', 'clara', 'luz', 'fio', 'trama', 'seta', 'seta-nova', 'brilho', 'cor'];
+const DA_JANELA = ['brilho', 'cor', 'viva', 'acento'];
+async function fazer(medidas, nomeDe) {
 const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(existsSync);
 if (!exe) throw new Error('preciso do Edge ou do Chrome');
 const pasta = mkdtempSync(path.join(tmpdir(), 'seda-'));
 const porta = 9300 + Math.floor(Math.random() * 500), dormir = (ms) => new Promise((f) => setTimeout(f, ms));
-writeFileSync(path.join(pasta, 's.html'), pagina);
+writeFileSync(path.join(pasta, 's.html'), pagina(medidas));
 const browser = spawn(exe, ['--headless=new', '--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', `--user-data-dir=${path.join(pasta, 'p')}`, '--no-first-run', `--remote-debugging-port=${porta}`, pathToFileURL(path.join(pasta, 's.html')).href], { stdio: 'ignore' });
 let ws, id = 0;
 const pedir = (method, params = {}) => new Promise((f) => {
@@ -95,7 +99,9 @@ try {
   }
   if (!texto.startsWith('["data:')) throw new Error('o shader não correu');
   mkdirSync(DESTINO, { recursive: true });
-  ['fita', 'viva', 'acento', 'clara', 'luz', 'fio', 'trama', 'seta', 'seta-nova', 'brilho', 'cor'].forEach((nome, i) => {
+  NOMES.forEach((deFora, i) => {
+    const nome = nomeDe(deFora);
+    if (!nome) return;
     const b = Buffer.from(JSON.parse(texto)[i].split(',')[1], 'base64');
     writeFileSync(`${DESTINO}/${nome}.png`, b);
     console.log(`${DESTINO}/${nome}.png  ${Math.round(b.length / 1024)} KB`);
@@ -106,4 +112,7 @@ try {
   await dormir(400);
   try { rmSync(pasta, { recursive: true, force: true }); } catch { /* o browser ainda a fechar */ }
 }
+}
+if (process.argv[2] !== 'janela') await fazer(FITA_DO_IPHONE, (n) => n);
+await fazer(TECIDO_DA_JANELA, (n) => (DA_JANELA.includes(n) ? `janela-${n}` : null));
 process.exit(0);

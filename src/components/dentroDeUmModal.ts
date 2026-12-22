@@ -21,6 +21,21 @@ let modaisAbertos = 0;
 export function haModalDoRNAberto(): boolean {
   return modaisAbertos > 0;
 }
+/**
+ * O que está por cima da app sem ser uma folha: um menu, o leitor do outro aparelho, o resumo do
+ * mês. O `BottomSheet` não o quer saber; quem aparece SOZINHO (a janela do apoio) espera por ele.
+ */
+let porCima = 0;
+export function haAlgoAFrente(): boolean {
+  return modaisAbertos > 0 || porCima > 0;
+}
+export function useAlgoAFrente(visivel: boolean): void {
+  useEffect(() => {
+    if (!visivel) return;
+    porCima += 1;
+    return () => { porCima -= 1; };
+  }, [visivel]);
+}
 export function useModalDoRNAberto(visivel: boolean): void {
   useEffect(() => {
     if (!visivel) return;

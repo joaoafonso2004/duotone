@@ -63,6 +63,8 @@ export const ROTULOS = {
 
 /** A página de doações (11/11): o que entra paga o plano do Supabase. */
 export const ENDERECO_DO_APOIO = 'https://ko-fi.com/zjoaoafonso';
+/** A página do Duotone no portfólio, com a estrela no topo (22/12, `JanelaDoApoio`). */
+export const ENDERECO_DO_PROJETO = 'https://joaoafonso.vercel.app/work/duotone/';
 
 /**
  * Onde vive a página de privacidade e termos (11/11): no portfólio, de onde

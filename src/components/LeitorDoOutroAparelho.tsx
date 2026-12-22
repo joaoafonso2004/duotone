@@ -21,7 +21,7 @@ import { useTheme } from '../state/theme';
 import { colors } from '../theme';
 import { BotaoGuardar } from './BotaoGuardar';
 import { NoMetal, useTintaDoMetal } from './DiscoDeMetal';
-import { DentroDeUmModal } from './dentroDeUmModal';
+import { DentroDeUmModal, useAlgoAFrente } from './dentroDeUmModal';
 import { fmtRelogio, PontoAoVivo, useTocarPausaNoOutro } from './OutroAparelho';
 import { StateIcon } from './StateIcon';
 import { Toque } from './Toque';
@@ -57,6 +57,7 @@ export function LeitorDoOutroAparelho() {
   useEffect(() => { if (visivel) arrasto.setValue(0); }, [visivel, arrasto]);
   // Arrastar para baixo fecha, como o leitor de sempre. Só arrastos verticais:
   // os toques continuam a ser dos botões.
+  useAlgoAFrente(visivel);
   const gesto = useMemo(() => {
     const voltar = () => {
       pedirFluidez(500);

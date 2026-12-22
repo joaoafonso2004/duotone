@@ -36,18 +36,21 @@ const UNIFORMES = ['uRes', 'uT', 'uC1', 'uC2', 'uC3', 'uTint', 'uEstudio', 'uPan
 type Trama = 'lisa' | 'fio' | 'fioClaro';
 type Programa = { p: WebGLProgram; u: Record<(typeof UNIFORMES)[number], WebGLUniformLocation | null> };
 
-class Fita {
+export class Fita {
   readonly tela = document.createElement('canvas');
   private readonly gl: WebGLRenderingContext | null;
   private readonly programas: Partial<Record<Trama, Programa>> = {};
-  constructor() {
-    this.tela.width = LARGURA; this.tela.height = ALTURA;
+  /** A de um botão, ou a do topo de uma janela (`JanelaDoApoio.web.tsx`), que a mostra diretamente. */
+  constructor(private readonly largura = LARGURA, private readonly altura = ALTURA) {
+    this.tela.width = largura; this.tela.height = altura;
     const gl = this.gl = this.tela.getContext('webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' });
     if (!gl) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   }
+  /** Uma janela que fecha devolve o contexto à placa. */
+  largar(): void { this.tela.remove(); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); }
   /** Compila-se à primeira vez que faz falta: o fio só existe com o Smart shuffle à vista. */
   private programa(gl: WebGLRenderingContext, trama: Trama): Programa {
     const feito = this.programas[trama];
@@ -72,7 +75,7 @@ class Fita {
     if (!gl || gl.isContextLost()) return false;
     const { p, u } = this.programa(gl, trama);
     gl.useProgram(p);
-    gl.uniform2f(u.uRes, LARGURA, ALTURA);
+    gl.uniform2f(u.uRes, this.largura, this.altura);
     gl.uniform1f(u.uT, t);
     gl.uniform3f(u.uC1, cores[0]!, cores[1]!, cores[2]!);
     gl.uniform3f(u.uC2, cores[3]!, cores[4]!, cores[5]!);
@@ -323,5 +326,17 @@ export function cssDaSeda(): string {
     :root[data-seda="cetim"] [data-dt~="seda-ligada"]::before{ background: transparent; }
     :root[data-seda="cetim"] [data-dt~="seda-ligada"]::after{ box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.18); }
     @keyframes seda-nasce{ from{ outline-color: transparent; } to{ outline-color: transparent; } }
-    @media (prefers-reduced-motion: reduce){ [data-dt~="seda"]::before,[data-dt~="seda"]::after,[data-dt~="seda-luz"],[data-dt~="seda-clara"]{ transition: none; } }`;
+    @media (prefers-reduced-motion: reduce){ [data-dt~="seda"]::before,[data-dt~="seda"]::after,[data-dt~="seda-luz"],[data-dt~="seda-clara"]{ transition: none; } }
+    /* A janela "Enjoying Duotone?" (JanelaDoApoio.web.tsx): o tecido do topo, e o símbolo que se junta ao abrir. */
+    [data-dt~="seda-da-janela"]{ position: absolute; inset: 0; background: linear-gradient(115deg,#1b1c21,#2b2c32 45%,#1a1b20);
+      -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+    [data-dt~="seda-da-janela"] > canvas{ position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .32s; }
+    [data-dt~="seda-da-janela"][data-pronta] > canvas{ opacity: .8; }
+    [data-dt~="metades"]{ position: relative; width: 118px; height: 85.5px; filter: drop-shadow(0 10px 18px rgba(0,0,0,.45)); }
+    [data-dt~="metades"] > i{ position: absolute; inset: 0; }
+    [data-dt~="metades"] > i:first-child{ clip-path: inset(0 50% 0 0); animation: metade-da-esquerda .9s .12s var(--dt-entrada) both; }
+    [data-dt~="metades"] > i:last-child{ clip-path: inset(0 0 0 50%); animation: metade-da-direita .9s .12s var(--dt-entrada) both; }
+    @keyframes metade-da-esquerda{ from{ transform: translateX(-34%); opacity: 0; } 50%{ opacity: 1; } }
+    @keyframes metade-da-direita{ from{ transform: translateX(34%); opacity: 0; } 50%{ opacity: 1; } }
+    @media (prefers-reduced-motion: reduce){ [data-dt~="metades"] > i,[data-dt~="seda-da-janela"] > canvas{ animation: none; transition: none; } }`;
 }

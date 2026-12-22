@@ -21,7 +21,7 @@ import { pedirFluidez } from '../state/fluidez';
 import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
 import type { Track } from '../types';
-import { DentroDeUmModal } from './dentroDeUmModal';
+import { DentroDeUmModal, useAlgoAFrente } from './dentroDeUmModal';
 import { useHistoriaDoAnoAFrente } from './HistoriaDoAno';
 import { PAGINAS_DO_RESUMO } from './PaginasDoResumo';
 import { useTeclasDoResumo } from './teclasDoResumo';
@@ -176,6 +176,7 @@ function Fundo({ cores, pagina, reduzido }: { cores: Tres[]; pagina: number; red
 }
 
 function StoryDoResumo({ resumo, aoFechar }: { resumo: Resumo; aoFechar: () => void }) {
+  useAlgoAFrente(true);
   const tema = useTheme((s) => s.theme);
   const safe = useSafeAreaInsets();
   const reduzido = useReducedMotion();

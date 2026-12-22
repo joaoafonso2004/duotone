@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FundoDaFolha } from './FundoDaFolha';
 import { Toque } from './Toque';
-import { DentroDeUmModal } from './dentroDeUmModal';
+import { DentroDeUmModal, useAlgoAFrente } from './dentroDeUmModal';
 import { hapticSelection } from '../lib/haptics';
 import { ESTADO } from '../lib/movimento';
 import { MENU_DO_RADIO } from '../lib/menuDoRadio';
@@ -124,6 +124,7 @@ export function MenuDoRadio({ ancora, visivel, capa, capasDoMix, aoEscolher, aoF
     if (!montado && Platform.OS !== 'ios') avisarFechado();
   }, [montado, avisarFechado]);
 
+  useAlgoAFrente(montado);
   const aoDispensar = () => { if (!mostrarRef.current) avisarFechado(); };
   const a = ultimaAncora.current;
   if (!montado || !a) return <Modal visible={false} transparent animationType="none" onDismiss={aoDispensar} />;

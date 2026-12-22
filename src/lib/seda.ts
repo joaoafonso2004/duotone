@@ -44,6 +44,8 @@ export function luzDoLigado(p: PaletaDaSala): string {
 
 /** A fita do iPhone em píxeis, e o instante da Seda em que se fez (`scripts/gerar-seda.mjs`). */
 export const FITA_DO_IPHONE = { largura: 1080, altura: 180, tempo: 21 } as const;
+/** O mesmo tecido no topo de uma janela (o "Enjoying Duotone?", 22/12): dois píxeis por ponto. */
+export const TECIDO_DA_JANELA = { largura: 800, altura: 420, tempo: 30 } as const;
 
 /**
  * Que pedaço da fita leva um botão, em pontos: a altura dela dá quatro quintos de fita, e

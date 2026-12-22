@@ -201,6 +201,7 @@ const TESTES = [
   `${TS} scripts/test-sem-salto.ts`,
   `${TS} scripts/test-abas-da-biblioteca.ts`,
   `${TS} scripts/test-boas-vindas.ts`,
+  `${TS} scripts/test-apoio.ts`,
   `${DUPLOS} scripts/test-guardadas-por-conta.ts`,
   `${TS} scripts/test-edicao-da-playlist.ts`,
   `${TS} scripts/test-menus-de-playlist.ts`,

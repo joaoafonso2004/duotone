@@ -85,6 +85,7 @@ import { AvisoDaReproducao } from '../components/AvisoDaReproducao';
 import { ProgressoDaImportacao } from '../components/ProgressoDaImportacao';
 import { LeitorDoSpotifyPartilhado } from '../components/LeitorDoSpotifyPartilhado';
 import { BoasVindas } from '../components/BoasVindas';
+import { JanelaDoApoio } from '../components/JanelaDoApoio';
 import { usePlayer } from '../state/player';
 import { closeNotificationOverlays } from '../lib/notificationOverlays';
 import type { NotificationTarget } from '../lib/inAppNotifications';
@@ -634,6 +635,8 @@ export function RootNavigator() {
             <FaixaSemRede />
             {/* O questionário da primeira vez (26/9): uma vez por conta. */}
             <BoasVindas />
+            {/* "Enjoying Duotone?" (22/12): uma vez por conta, na Home. */}
+            <JanelaDoApoio />
             {/* REATIVADO (ago 2026). A condição que este comentário previa
                 aconteceu: o ANDROID_VR já NÃO resolve áudio sem PO Token. O
                 CDN corta em ~1MB cumulativos por vídeo/IP — medido no 4G do

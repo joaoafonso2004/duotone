@@ -77,7 +77,8 @@ export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado =
  * a pílula clara, como o disco.
  */
 export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false, ocupado = false, altura = 40, barra = false, hitSlop, style }: {
-  icone: React.ComponentProps<typeof Ionicons>['name'];
+  /** Só o "Support Duotone" não leva símbolo: não toca nada. */
+  icone?: React.ComponentProps<typeof Ionicons>['name'];
   rotulo: string;
   /** O nome para o VoiceOver, se o rótulo não chegar. */
   label?: string;
@@ -100,7 +101,7 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
       style={({ pressed }) => [styles.pilula, { height: altura, borderRadius: barra ? raioDaBarra(altura) : altura / 2 }, metal ? styles.sombra : styles.cheio,
         pressed && { transform: [{ scale: 0.97 }] }, desligado && { opacity: 0.5 }, style]}>
       {metal ? <FundoDaPilulaDeMetal altura={altura} toques={toques} barra={barra} /> : null}
-      {ocupado ? <ActivityIndicator size="small" color={cor} /> : <SimboloCentrado encostado name={icone} size={16} color={cor} style={metal && tinta.gravado} />}
+      {ocupado ? <ActivityIndicator size="small" color={cor} /> : icone ? <SimboloCentrado encostado name={icone} size={16} color={cor} style={metal && tinta.gravado} /> : null}
       <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.rotulo, { color: cor }, metal && tinta.gravado]}>{rotulo}</Text>
     </Pressable>
   );

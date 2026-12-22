@@ -16,7 +16,7 @@ import { ESTADO } from '../lib/movimento';
 import { colors, radii, spacing, type } from '../theme';
 import type { PlayerAction } from './PlayerActionsSheet';
 import { DesfocadoQueEntra } from './DesfocadoQueEntra';
-import { DentroDeUmModal } from './dentroDeUmModal';
+import { DentroDeUmModal, useAlgoAFrente } from './dentroDeUmModal';
 import { levarPrevia, type PreviaDoMenu } from '../state/previaDoMenu';
 import { pedirFluidez } from '../state/fluidez';
 
@@ -181,6 +181,7 @@ export function MenuFlutuante({ visivel, ancora, accoes, aoFechar, aoFechado, ti
     notificationDismiss();
     avisarFechado();
   };
+  useAlgoAFrente(montado);
   // Com a cópia levantada, o menu ancora-se à linha (por baixo ou por cima dela), e não ao dedo.
   const previaVisivel = previa.current;
   const ancoraVisivel = previaVisivel ? { x: previaVisivel.ret.x, y: previaVisivel.ret.y, width: previaVisivel.ret.width, height: previaVisivel.ret.height } : apresentacao.current.ancora;
