@@ -6,8 +6,8 @@
  * O iPhone não desenha shaders sem um módulo novo, por isso leva a fita já feita: `fita.png`
  * (o cetim cinzento, sem cor da capa), `clara.png` (o lado claro, do "Light satin") e as luzes
  * à parte, brancas e com transparência, que o `tintColor` pinta com as cores da capa: a `viva`,
- * o `acento` e a `luz` por trás de um botão ligado; e a trama do Smart shuffle em duas
- * camadas, o `fio` claro e a `trama` escura, sobre a mesma fita. O `brilho` e a `cor` são a
+ * o `acento` e a `luz` por trás de um botão ligado; e o `fio` do Smart shuffle, seis fios
+ * soltos que seguem as pregas da mesma fita. O `brilho` e a `cor` são a
  * mesma fita separada em duas: a luz que fica branca e o corpo do tecido, que se pinta (um
  * corte com as cores de uma fotografia, `corDoCorpo`). As `janela-*` são essas camadas no
  * tamanho do topo de uma janela (`TECIDO_DA_JANELA`); com `janela` no fim só se fazem elas.
@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { estudioDaLuz, FUNDO_DA_PANCADA, luzDaSala, MEIA_FITA, TORCAO_DA_PANCADA } from '../src/lib/salaDoPalco.ts';
-import { comFio, CORPO_CHEIO, FITA_DO_IPHONE, SETA_DO_SHUFFLE, SETA_NOVA_DO_SHUFFLE, TECIDO_DA_JANELA, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
+import { CORPO_CHEIO, FITA_DO_IPHONE, SETA_DO_SHUFFLE, SETA_NOVA_DO_SHUFFLE, TECIDO_DA_JANELA, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
 
 const DESTINO = 'assets/seda';
 const sala = readFileSync('src/desktop/SalaDoPalco.web.tsx', 'utf8').replace(/\r\n/g, '\n');
@@ -35,39 +35,42 @@ for (const [de, para] of TROCAS_DO_TECIDO) {
 }
 // Sem o grão contra as faixas: não se vê a este tamanho e quintuplicava os PNG.
 fs = fs.replace('return c+(h21(fc+fract(uT*7.))-.5)/255.;', 'return c;');
-// O fio do Smart shuffle, branco (a cor entra depois, com o `tintColor`).
-const fsDoFio = comFio(fs).replace(/vec3 lu=.*?;/, 'vec3 lu=vec3(1.);');
 
 const pagina = ({ largura, altura, tempo }) => `<!DOCTYPE html><meta charset=utf-8><body><script>
 const L=${largura},A=${altura},c=document.createElement('canvas');c.width=L;c.height=A;
 const gl=c.getContext('webgl',{antialias:false,alpha:false,preserveDrawingBuffer:true});
 const s=(t,x)=>{const o=gl.createShader(t);gl.shaderSource(o,x);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
 const programa=f=>{const p=gl.createProgram();gl.attachShader(p,s(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));gl.attachShader(p,s(gl.FRAGMENT_SHADER,f));gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);return p};
-const liso=programa(${JSON.stringify(fs)}),tecido=programa(${JSON.stringify(fsDoFio)});let p=liso;gl.useProgram(p);
+const p=programa(${JSON.stringify(fs)});gl.useProgram(p);
 gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
 const u=n=>gl.getUniformLocation(p,n);
 function fita(c1,c2,c3){gl.uniform2f(u('uRes'),L,A);gl.uniform1f(u('uT'),${tempo});gl.uniform3f(u('uC1'),c1,c1,c1);gl.uniform3f(u('uC2'),c2,c2,c2);gl.uniform3f(u('uC3'),c3,c3,c3);gl.uniform3f(u('uTint'),233/255,234/255,238/255);
  gl.uniformMatrix3fv(u('uEstudio'),false,new Float32Array(${JSON.stringify([...estudioDaLuz(luzDaSala(tempo))])}));gl.uniform1f(u('uPancada'),0);gl.drawArrays(gl.TRIANGLES,0,3);const d=new Uint8Array(L*A*4);gl.readPixels(0,0,L,A,gl.RGBA,gl.UNSIGNED_BYTE,d);return d}
 const base=fita(0,.31,0),viva=fita(.5,.31,0),acento=fita(0,.31,.55);
-p=tecido;gl.useProgram(p);const fio=fita(0,.31,0);
-p=liso;gl.useProgram(p);const so=fita(0,0,0),CHEIO=${CORPO_CHEIO};
+const so=fita(0,0,0),CHEIO=${CORPO_CHEIO};
 // O corpo é proporcional à cor do meio: com a cor.png pintada por cima do brilho.png, dá a fita à conta certa.
 const corpo=o=>Math.min(.98,Math.max(0,base[o+1]-so[o+1])/CHEIO);
 let maior=0;for(let i=0;i<base.length;i+=4)maior=Math.max(maior,base[i+1]-so[i+1]);if(maior>CHEIO)throw new Error('CORPO_CHEIO é pouco: '+maior);
 const brilho=o=>{const k=1-corpo(o);return[0,1,2].map(j=>Math.min(255,Math.round(so[o+j]/k))).concat(255)};
 function imagem(cor){const t=document.createElement('canvas');t.width=L;t.height=A;const g=t.getContext('2d'),i=g.createImageData(L,A);for(let y=0;y<A;y++)for(let x=0;x<L;x++){const o=((A-1-y)*L+x)*4,k=(y*L+x)*4,[r,v,b,a]=cor(o);i.data[k]=r;i.data[k+1]=v;i.data[k+2]=b;i.data[k+3]=a}g.putImageData(i,0,0);return t.toDataURL('image/png')}
 const luz=d=>o=>[255,255,255,Math.round(255*Math.max(0,d[o+1]-base[o+1])/Math.max(1,255-base[o+1]))];
-const sombra=o=>[0,0,0,Math.round(255*Math.max(0,base[o+1]-fio[o+1])/Math.max(1,base[o+1]))];
+// Os fios soltos do Smart shuffle (22/12, docs/smart-shuffle-fio-maquete.html, a D): seis, que se juntam e
+// se abrem com a prega, uns mais claros do que outros, e apanham a luz do tecido. Contas em pontos (3 px).
+const luzDoTecido=(()=>{const g=[-3,-2,-1,0,1,2,3].map(i=>Math.exp(-i*i/6)),s=g.reduce((a,b)=>a+b),passa=(v,dx,dy)=>{const r=new Float32Array(L*A);for(let y=0;y<A;y++)for(let x=0;x<L;x++){let t=0;for(let i=-3;i<=3;i++)t+=g[i+3]*v[Math.min(A-1,Math.max(0,y+i*dy))*L+Math.min(L-1,Math.max(0,x+i*dx))];r[y*L+x]=t/s}return r};
+ return passa(passa(Float32Array.from({length:L*A},(_,i)=>base[i*4+1]/255),1,0),0,1)})();
+const FIOS=[[-15,.34,.5],[-9.5,.5,.8],[-4.5,.42,.45],[2,.62,1],[8,.4,.6],[15,.34,.5]];
+const feixe=(x,y)=>{const cen=30+17*Math.sin((x-112)/34),ab=.62+.38*Math.cos((x-108)/24);return FIOS.reduce((m,[o,g,k],i)=>Math.max(m,Math.exp(-(((y-(cen+o*ab+1.4*Math.sin(x/19+i*1.7)))*.9/g)**2))*k*(.35+.65*(.5+.5*Math.sin(x/17+i*2.1))**2)),0)};
+const fios=o=>{const i=o/4,x=i%L,y=A-1-Math.floor(i/L);let s=0;for(const a of[.25,.75])for(const b of[.25,.75])s+=feixe((x+a)/3,(y+b)/3)/4;return[255,255,255,Math.round(255*Math.min(1,s*(.45+.9*luzDoTecido[i])))]};
 let mi=255,ma=0;for(let i=0;i<base.length;i+=4){mi=Math.min(mi,base[i+1]);ma=Math.max(ma,base[i+1])}
 const claro=o=>{const v=Math.round(166+(base[o+1]-mi)/(ma-mi)*84);return[v,v,Math.min(255,v+2),255]};
 // A mesma lâmpada do CSS do PC: por baixo do botão, a abrir para os lados.
 const lampada=(()=>{const t=document.createElement('canvas');t.width=240;t.height=80;const g=t.getContext('2d'),i=g.createImageData(240,80);for(let y=0;y<80;y++)for(let x=0;x<240;x++){const r=Math.hypot((x/240-.5)/.6,((y/80)/2.6-.4923)/.577),a=r<.36?1-(r/.36)*.7:r<.74?.3*(1-(r-.36)/.38):0,k=(y*240+x)*4;i.data[k]=i.data[k+1]=i.data[k+2]=255;i.data[k+3]=Math.round(255*a)}g.putImageData(i,0,0);return t.toDataURL('image/png')})();
 // O símbolo do shuffle em duas metades, para a seta nova levar outra cor (onde não cabe tecido).
 const seta=d=>{const t=document.createElement('canvas');t.width=t.height=96;const g=t.getContext('2d');g.scale(96/512,96/512);g.lineWidth=32;g.lineCap=g.lineJoin='round';g.strokeStyle='#fff';g.stroke(new Path2D(d));return t.toDataURL('image/png')};
-document.body.textContent=JSON.stringify([imagem(o=>[base[o],base[o+1],base[o+2],255]),imagem(luz(viva)),imagem(luz(acento)),imagem(claro),lampada,imagem(luz(fio)),imagem(sombra),seta(${JSON.stringify(SETA_DO_SHUFFLE)}),seta(${JSON.stringify(SETA_NOVA_DO_SHUFFLE)}),imagem(brilho),imagem(o=>[255,255,255,Math.round(255*corpo(o))])]);
+document.body.textContent=JSON.stringify([imagem(o=>[base[o],base[o+1],base[o+2],255]),imagem(luz(viva)),imagem(luz(acento)),imagem(claro),lampada,imagem(fios),seta(${JSON.stringify(SETA_DO_SHUFFLE)}),seta(${JSON.stringify(SETA_NOVA_DO_SHUFFLE)}),imagem(brilho),imagem(o=>[255,255,255,Math.round(255*corpo(o))])]);
 </script>`;
 
-const NOMES = ['fita', 'viva', 'acento', 'clara', 'luz', 'fio', 'trama', 'seta', 'seta-nova', 'brilho', 'cor'];
+const NOMES = ['fita', 'viva', 'acento', 'clara', 'luz', 'fio', 'seta', 'seta-nova', 'brilho', 'cor'];
 const DA_JANELA = ['brilho', 'cor', 'viva', 'acento'];
 async function fazer(medidas, nomeDe) {
 const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(existsSync);

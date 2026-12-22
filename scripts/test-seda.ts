@@ -66,9 +66,9 @@ caso('com cores próprias, o corpo do tecido também as leva, e lê-se sempre', 
   assert.ok(lum(base(250, 250, 250)) <= 96 * (CORPO_CHEIO / 79) + 1, 'uma fotografia branca não apaga a letra branca');
   assert.match(ios, /\{paleta \? \([\s\S]{0,120}\{ opacity: cor \}/, 'só num corte com cores suas, e acende');
 });
-caso('o iPhone: as nove imagens, leves, e a fita cobre qualquer botão', () => {
+caso('o iPhone: as oito imagens, leves, e a fita cobre qualquer botão', () => {
   let total = 0;
-  for (const n of ['fita', 'viva', 'acento', 'clara', 'luz', 'fio', 'trama', 'brilho', 'cor']) {
+  for (const n of ['fita', 'viva', 'acento', 'clara', 'luz', 'fio', 'brilho', 'cor']) {
     assert.ok(ios.includes(`assets/seda/${n}.png`), n);
     const b = readFileSync(`assets/seda/${n}.png`);
     if (n !== 'luz') assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [FITA_DO_IPHONE.largura, FITA_DO_IPHONE.altura], n);
@@ -111,6 +111,7 @@ caso('o Smart shuffle: o mesmo tecido, e o fio entra na trama dele (22/12)', () 
   for (const [de, para] of TROCAS_DO_TECIDO) fs = fs.replace(de, para);
   assert.ok(comFio(fs).length > fs.length && comFio(fs, true) !== comFio(fs));
   assert.match(ios, /<TecidoDeSeda nome="Shuffle" altura=\{altura\} ligado=\{ligado\} fio=\{inteligente\}/, 'o corte não muda');
+  assert.doesNotMatch(ios, /trama\.png/, 'no iPhone são fios soltos, sem riscas');
   assert.match(pc, /fita\.desenhar\([^\n]*, tempo, noCetim \? 'fioClaro' : 'fio'\)/, 'no mesmo instante da fita lisa');
   assert.match(ui, /fio \? 'seda-fiada' : ''/);
   for (const f of ['SongsScreen', 'PlaylistDetailScreen', 'PrateleiraScreen', 'LibraryGroupScreen']) assert.match(ler(`src/screens/${f}.tsx`), /<BotaoDeShuffle /, f);

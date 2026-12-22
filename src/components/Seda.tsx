@@ -35,7 +35,6 @@ const ACENTO = require('../../assets/seda/acento.png');
 const CLARA = require('../../assets/seda/clara.png');
 const LUZ = require('../../assets/seda/luz.png');
 const FIO = require('../../assets/seda/fio.png');
-const TRAMA = require('../../assets/seda/trama.png');
 const PressableAnimado = Animated.createAnimatedComponent(Pressable);
 
 /** A letra em cima do cetim claro. */
@@ -78,7 +77,7 @@ export function TecidoDeSeda({ nome, altura, ligado = false, tipo = 'normal', to
   toque?: ToqueDaSeda;
   /** As cores, se não forem as do que toca; `null` enquanto se leem (`usePaletaDaCapa`). */
   paleta?: PaletaDaSala | null;
-  /** O fio do Smart shuffle: entra na trama ao passar a `true`. Só num botão que o possa ter. */
+  /** Os fios soltos do Smart shuffle: entram no tecido ao passar a `true`. Só num botão que o possa ter. */
   fio?: boolean;
 }) {
   const doTema = useTheme((s) => s.tecido);
@@ -138,8 +137,7 @@ export function TecidoDeSeda({ nome, altura, ligado = false, tipo = 'normal', to
       {fio === undefined ? null : (
         <FioNaTrama dentro={fio} reduzido={reduzido}>
           <Animated.View style={[styles.camada, doTecido]}>
-            <Image source={TRAMA} resizeMode="stretch" fadeDuration={0} style={[fita, cetim && { opacity: 0.5 }]} />
-            <Image source={FIO} resizeMode="stretch" fadeDuration={0} tintColor={corDoFio(tecido)} style={fita} />
+            <Image source={FIO} resizeMode="stretch" fadeDuration={0} tintColor={cetim ? corDaSetaNova(tecido, true) : corDoFio(tecido)} style={fita} />
           </Animated.View>
         </FioNaTrama>
       )}
@@ -150,7 +148,8 @@ export function TecidoDeSeda({ nome, altura, ligado = false, tipo = 'normal', to
 
 /**
  * O fio a entrar no tecido, da esquerda para a direita (22/12, o João: "quero uma animaçao a
- * entrar em fio tecido"). Os filhos são a trama desenhada sobre as mesmas pregas, já no sítio;
+ * entrar em fio tecido"). Eram riscas direitas, e num corte pequeno só cabia uma: agora são
+ * seis fios que seguem a prega (a D de `docs/smart-shuffle-fio-maquete.html`). Os filhos já estão no sítio;
  * a janela desliza por cima deles e eles deslizam ao contrário, e por isso só a frente anda.
  * Uma máscara dava o mesmo com muito mais trabalho para o telemóvel. Acabado, fica parado.
  */
