@@ -1,12 +1,14 @@
 import { lerReproducoes } from './listeningStats';
 import { chaveDoCatalogo, lerCatalogoDeFaixas } from './catalogoDeFaixas';
 import { fotoDoArtista, resolverFaixa } from './catalogo';
+import { lugaresDoAno } from './lugaresDoAno';
 import {
   artistasParaFotos, calcularAnoEmMusica, escolherParaCompletar, escutasDoAno, faixasParaCompletar, faixasParaOCatalogo,
-  MINIMO_DE_ESCUTAS_DO_ANO, type AnoEmMusica, type InfoDoCatalogo,
+  MINIMO_DE_ESCUTAS_DO_ANO, nomesDoTopo, type AnoEmMusica, type InfoDoCatalogo,
 } from '../lib/anoEmMusica';
 import { chaveDeArtista, displayArtist, nomesDeConfianca, tituloDaFaixa } from '../lib/artistName';
 import { artistaDasEscutas } from '../lib/artistasDasEscutas';
+import { ARTISTAS_POR_PEDIDO, type LugarNoArtista } from '../lib/lugaresDoAno';
 import type { FaixaResolvida } from './catalogo';
 import { lembrarNoAparelho } from '../lib/catalogoNoAparelho';
 import type { PlayRow } from '../lib/listeningStats';
@@ -42,14 +44,18 @@ export async function lerAnoEmMusica(ano: number): Promise<AnoEmMusica | null | 
   // (os novos) e às vezes a do n.º 1 ficavam por chegar. As que faltarem entram na
   // story depois de ela abrir (`fotosEmFalta`, HistoriaDoAno). O catálogo pergunta
   // outra vez pelas faixas que o aparelho guardou sem género nem ano.
-  const [lidas, fotos] = await Promise.all([
+  // O lugar entre os ouvintes de cada artista (22/12) pergunta-se ao mesmo tempo, e por 12
+  // nomes: o top 5 só fica certo depois do catálogo, e um que suba já traz a resposta.
+  const semCatalogo = artistaDasEscutas(rows);
+  const [lidas, fotos, lugares] = await Promise.all([
     comTempo(lerCatalogoDeFaixas(faixasParaOCatalogo(rows, ano), { refrescarSemGeneroEAno: true }), 8000, new Map<string, FaixaResolvida>()),
-    Promise.all(artistasParaFotos(rows, ano, artistaDasEscutas(rows)).map(async (nome) =>
+    Promise.all(artistasParaFotos(rows, ano, semCatalogo).map(async (nome) =>
       [nome.toLowerCase(), await comTempo(fotoDoArtista(nome), 2500, null)] as const)),
+    comTempo(lugaresDoAno(ano, nomesDoTopo(rows, ano, ARTISTAS_POR_PEDIDO, semCatalogo)), 5000, new Map<string, LugarNoArtista>()),
   ]);
   const catalogo = new Map<string, InfoDoCatalogo>();
   for (const [k, f] of lidas) catalogo.set(k, { genero: f.genero ?? null, ano: f.ano ?? null, capa: f.capa ?? null });
-  return calcularAnoEmMusica(rows, ano, { catalogo, fotos: new Map(fotos), artistaDe: artistaDasEscutas(rows, lidas) });
+  return calcularAnoEmMusica(rows, ano, { catalogo, fotos: new Map(fotos), artistaDe: artistaDasEscutas(rows, lidas), lugares });
 }
 
 /**
@@ -122,7 +128,10 @@ export async function completarGeneroEAno(rows: readonly PlayRow[], ano: number,
 export async function prepararAnoEmMusica(ano: number, parar: () => boolean): Promise<void> {
   const { rows, unavailable } = await lerReproducoes(new Date(ano, 0, 1).getTime());
   if (unavailable || escutasDoAno(rows, ano) < MINIMO_DE_ESCUTAS_DO_ANO) return;
-  for (const nome of artistasParaFotos(rows, ano, artistaDasEscutas(rows))) {
+  const artistaDe = artistaDasEscutas(rows);
+  // Os lugares ficam no aparelho: a story abre sem esperar pela conta do servidor.
+  await lugaresDoAno(ano, nomesDoTopo(rows, ano, ARTISTAS_POR_PEDIDO, artistaDe)).catch(() => null);
+  for (const nome of artistasParaFotos(rows, ano, artistaDe)) {
     if (parar()) return;
     await fotoDoArtista(nome).catch(() => null);
   }

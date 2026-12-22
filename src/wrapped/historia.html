@@ -148,6 +148,18 @@ canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
 .fila .nome.oculto { filter: blur(7px); opacity: .7; }
 .minutos { position: absolute; transform: translateY(-50%); font: 600 11.5px/1 var(--rotulo); letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--t2); white-space: nowrap; transition: opacity .6s; }
 .minutos.oculto { opacity: 0; }
+.quem { position: absolute; left: 0; right: 0; height: calc(.1 * var(--H)); transform: translateY(-50%); }
+.quem .cara { position: absolute; left: calc(.079 * var(--H)); top: 50%; width: calc(.074 * var(--H)); height: calc(.074 * var(--H)); transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; background-size: cover; background-position: center;
+  font: 800 17px/1.2 var(--display); font-stretch: 120%; color: rgba(255,255,255,.9); }
+.quem .diz { position: absolute; left: calc(.14 * var(--H)); right: 104px; top: 50%; transform: translateY(-50%); }
+.quem .nome { font: 800 19px/1.25 var(--display); font-stretch: 114%; letter-spacing: -.01em; color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quem .nome.medio { font-size: 16.5px; font-stretch: 106%; }
+.quem .nome.longo { font-size: 14.5px; font-stretch: 100%; white-space: normal; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.quem .onde { margin-top: 2px; font: 600 12.5px/1.3 var(--rotulo); font-variant-numeric: tabular-nums; color: var(--t2); white-space: nowrap; }
+.quem .onde b { color: var(--c1t); font-weight: 700; }
+.quem .topo-de { position: absolute; right: 24px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: flex-end; }
+.quem .topo-de span { font: 800 11px/1.2 var(--display); font-stretch: 125%; letter-spacing: .12em; color: var(--t2); }
+.quem .topo-de .cr { margin-top: -2px; padding-right: 0; font: 900 32px/1.2 var(--display); font-stretch: 112%; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .foto { position: absolute; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; background-size: cover; background-position: center;
   font: 900 46px/1 var(--display); font-stretch: 125%; color: rgba(255,255,255,.9); letter-spacing: -.02em;
   box-shadow: 0 0 60px var(--brilho), 0 10px 30px rgba(0,0,0,.6); }
@@ -587,6 +599,65 @@ void finale(inout vec3 col, vec2 p) {
   ribbons(col, p, vec2(0.0, -0.465), -0.18, 0.04, 5.0, -0.35, 2.5, 6.0, 0.022, 0.2, 0.25, mix(-0.9, 0.95, e), 0.2);
 }
 
+// O lugar em cada artista (22/12): um aro de metal à volta de cada fotografia, cheio até onde se
+// chega entre os ouvintes dele, e em baixo toda a gente que usa a app, contas de cromo com uma acesa.
+void aros(inout vec3 col, vec2 p) {
+  float xc = -0.5 * R.x / R.y + 0.079;
+  for (int i = 0; i < 5; i++) {
+    float parte = D[i];
+    if (parte < 0.0) continue;
+    float fi = float(i);
+    float yc = 0.205 - fi * 0.112;
+    vec2 v = p - vec2(xc, yc);
+    float st = eo(clamp(IN * 1.7 - (4.0 - fi) * 0.12, 0.0, 1.0));
+    float r = length(v), R0 = 0.0425, hw = 0.0042;
+    float um = parte > 0.999 ? 1.0 : 0.0;
+    // Longe do aro só chega a luz dele (sem ela, cortava-se a direito entre as linhas).
+    if (r > 0.055) { col += C1 * (0.10 + um * (0.24 + PULSE * 0.3)) * exp(-(r - R0 - hw) * 62.0) * st * step(0.001, parte); continue; }
+    float fw = 1.3 / R.y;
+    // de cima, no sentido do relógio: 0 a 1
+    float th = fract(atan(v.x, v.y) / (2.0 * PI));
+    float ate = parte * st;
+    // o carril apagado
+    float ca = 1.0 - ss(hw * 0.55 - fw, hw * 0.55 + fw, abs(r - R0));
+    col = mix(col, vec3(0.085, 0.087, 0.105), ca * ss(0.0, 0.2, IN));
+    // a distância ao arco, com as pontas redondas
+    float meio = ate * 0.5;
+    float d = abs(fract(th - meio + 0.5) - 0.5) <= meio || um * step(0.995, st) > 0.5 ? abs(r - R0) : 1.0;
+    float af = ate * 2.0 * PI;
+    d = min(d, min(length(v - R0 * vec2(0.0, 1.0)), length(v - R0 * vec2(sin(af), cos(af)))));
+    float a = (1.0 - ss(hw - fw, hw + fw, d)) * step(0.001, ate);
+    col += C1 * (0.10 + um * (0.24 + PULSE * 0.3)) * exp(-max(d - hw, 0.0) * 62.0) * (1.0 - a) * st * step(0.001, ate);
+    float uu = clamp((r - R0) / hw, -1.0, 1.0);
+    vec3 m = metal(tn(v / max(r, 1e-4), uu), fi, th * 0.4, 0.0, mix(vec3(1.0), C1, um), um * 0.62);
+    // uma luz a dar a volta, uma de cada vez
+    float luz = exp(-sq(fract(th - T * 0.16 - fi * 0.2 + 0.5) - 0.5) * 260.0);
+    m += vec3(1.0) * luz * 0.55;
+    col = mix(col, m, a);
+  }
+  // toda a gente: contas em filas que ondulam, mais pequenas ao longe
+  if (p.y < -0.385) {
+    float prof = (-0.385 - p.y) / 0.115;
+    float esc = mix(0.55, 1.0, prof);
+    float ly = log(esc) * 12.5;
+    float fila = floor(ly);
+    // A largura é a do meio da fila: com a de cada ponto, as contas saíam inclinadas.
+    float w = 0.0235 * exp((fila + 0.5) / 12.5);
+    float ox = (p.x + 0.010 * sin(T * 0.5 + fila * 0.9)) / w + mod(fila, 2.0) * 0.5;
+    float ix = floor(ox);
+    vec2 q = vec2(fract(ox) - 0.5, 0.5 - fract(ly));
+    float rb = 0.37 * ss(0.0, 0.5, eo(IN) * 1.6 - hash(vec2(ix, fila)) * 0.5);
+    float d = length(q);
+    float fw = fwidth(ly) * 1.2;
+    float a = (1.0 - ss(rb - fw, rb + fw, d)) * step(0.02, rb);
+    float eu = fila == -3.0 && ix == 0.0 ? 1.0 : 0.0;
+    vec2 g = q / max(rb, 1e-3);
+    vec3 m = metal(vec3(g, sqrt(max(0.0, 1.0 - min(dot(g, g), 1.0)))), ix + fila * 3.0, 0.0, 0.0, mix(vec3(1.0), C1, eu), eu * 0.8);
+    float some = ss(0.0, 0.35, prof);
+    col = mix(col, m * mix(0.42, 1.25, eu), a * mix(some, 1.0, eu));
+  }
+}
+
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * R) / R.y;
   gP = p;
@@ -603,6 +674,7 @@ void main() {
   else if (S == 7) sheet(col, p);
   else if (S == 8) spiral(col, p);
   else if (S == 9) vbars(col, p);
+  else if (S == 11) aros(col, p);
   else finale(col, p);
   col *= 1.0 - 0.35 * ss(0.38, 0.75, length(p * vec2(1.7, 1.0)));
   col += (hash(gl_FragCoord.xy + fract(T * 7.13) * 311.0) - 0.5) * 0.05;
@@ -625,12 +697,13 @@ const EXEMPLO = {
     { titulo: 'Futsal Shuffle 2020', artista: 'Lil Uzi Vert', plays: 160, capa: null, primeira: 'Jan 9' },
   ],
   artistas: [
-    { nome: 'Playboi Carti', minutos: 3912, plays: 1104, foto: null, primeira: 'Jan 3', mesMaior: 'March' },
-    { nome: 'Isak', minutos: 2870, plays: 812, foto: null, primeira: 'Feb 11', mesMaior: 'August' },
-    { nome: 'Yeat', minutos: 2104, plays: 590, foto: null, primeira: 'Jan 1', mesMaior: 'May' },
-    { nome: 'GUNNR', minutos: 1688, plays: 470, foto: null, primeira: 'May 3', mesMaior: 'November' },
-    { nome: 'Lil Uzi Vert', minutos: 1402, plays: 402, foto: null, primeira: 'Jan 9', mesMaior: 'June' },
+    { nome: 'Playboi Carti', minutos: 3912, plays: 1104, foto: null, primeira: 'Jan 3', mesMaior: 'March', lugar: { lugar: 1, ouvintes: 36, topo: 1 } },
+    { nome: 'Isak', minutos: 2870, plays: 812, foto: null, primeira: 'Feb 11', mesMaior: 'August', lugar: { lugar: 2, ouvintes: 11, topo: 1 } },
+    { nome: 'Yeat', minutos: 2104, plays: 590, foto: null, primeira: 'Jan 1', mesMaior: 'May', lugar: { lugar: 1, ouvintes: 31, topo: 1 } },
+    { nome: 'GUNNR', minutos: 1688, plays: 470, foto: null, primeira: 'May 3', mesMaior: 'November', lugar: { lugar: 1, ouvintes: 1, topo: 1 } },
+    { nome: 'Lil Uzi Vert', minutos: 1402, plays: 402, foto: null, primeira: 'Jan 9', mesMaior: 'June', lugar: { lugar: 9, ouvintes: 28, topo: 3 } },
   ],
+  pessoas: 340,
   iscas: ['Travis Scott', 'Ken Carson'],
   descobertas: { total: 143, melhor: { nome: 'GUNNR', minutos: 1688, desde: 'May 3', foto: null }, caras: [null, null, null, null] },
   personalidade: { tipo: 'The Night Owl', linha: 'Most of your plays happened <strong>at 11 pm</strong>.<br>Your latest one: <strong>4:52 am</strong>.', frase: 'The world goes quiet. You turn it up.' },
@@ -828,6 +901,50 @@ function construirPaginas() {
         ${lin(-0.212, `<div class="t" style="font-size:21px"><span data-conta="${Math.round(a.minutos)}" data-atraso="900">0</span> minutes together</div>`, 0.8)}
         ${lin(-0.268, `<div class="b"><strong>${fmt(a.plays)} plays</strong> · the first one on ${esc(a.primeira)}.</div>`, 1.0)}
         ${lin(-0.322, `<div class="b fraco">Biggest month: ${esc(a.mesMaior)}</div>`, 1.15)}`,
+    });
+  }
+  // O top 5 e o lugar em cada um (22/12, o João: "como tem no spotify"). A percentagem é sobre
+  // toda a gente que usa a app; os ouvintes de cada artista vão ao lado. Sem os números do
+  // servidor (lib/lugaresDoAno.ts) a página não existe; acima da metade diz-se só o lugar.
+  if (A.pessoas && arts.filter((a) => a.lugar).length >= 3) {
+    const top = arts.slice(0, 5);
+    const comLugar = top.filter((a) => a.lugar);
+    const primeiros = comLugar.filter((a) => a.lugar.lugar === 1);
+    const melhor = comLugar.reduce((m, a) => (a.lugar.lugar < m.lugar.lugar ? a : m));
+    const remate = primeiros.length === top.length ? 'You\'re <strong>#1</strong> for all of them.'
+      : primeiros.length > 1 ? `You're <strong>#1</strong> for ${extenso(primeiros.length)} of them.`
+      : `Your best spot: <strong>#${fmt(melhor.lugar.lugar)}</strong> for ${esc(melhor.nome)}.`;
+    p.push({
+      id: 'lugares', S: 11, c1: '#C9F25E', c2: '#4FC7FF', irid: 0.32, dur: 9200,
+      D: [0, 1, 2, 3, 4].map((i) => { const l = top[i] && top[i].lugar; return !top[i] ? -1 : l ? (l.ouvintes - l.lugar + 1) / l.ouvintes : 0; }),
+      html: () => `
+        ${lin(0.352, '<div class="k">You and your top five</div>', 0.1)}
+        ${lin(0.302, '<div class="t claro">Where you stand</div>', 0.25)}
+        ${top.map((a, i) => {
+          const l = a.lugar;
+          return `<div class="quem ap" style="${at(0.205 - i * 0.112)};--d:${(0.3 + (4 - i) * 0.12).toFixed(2)}s">
+            <div class="cara" data-foto="${esc(String(a.nome).toLowerCase())}" style="${fundoDe(a.foto, i)}">${a.foto ? '' : iniciais(a.nome)}</div>
+            <div class="diz"><div class="nome ${a.nome.length > 17 ? 'longo' : a.nome.length > 11 ? 'medio' : ''}">${esc(a.nome)}</div>
+            <div class="onde">${!l ? `${fmt(a.plays)} ${a.plays === 1 ? 'play' : 'plays'}` : l.ouvintes === 1 ? '<b>#1</b> and only listener' : `<b>#${fmt(l.lugar)}</b> of ${fmt(l.ouvintes)} listeners`}</div></div>
+            ${l && l.topo <= 50 ? `<div class="topo-de"><span>TOP</span><div class="cr leve" style="--sd:${(1.6 + i * 0.25).toFixed(2)}s" data-topo="${l.topo}" data-i="${i}">${reduz ? l.topo : 99}%</div></div>` : ''}
+          </div>`;
+        }).join('')}
+        ${lin(-0.338, `<div class="b">${remate}<br>Out of ${fmt(A.pessoas)} people on Duotone.</div>`, 1.2)}`,
+      enter(el) {
+        if (reduz) return;
+        // Dos 99% ao lugar dela: o n.º 5 chega primeiro, o n.º 1 no fim.
+        el.querySelectorAll('[data-topo]').forEach((c) => {
+          const t0 = performance.now() + 500 + (4 - +c.dataset.i) * 190;
+          const passo = (t) => {
+            if (!c.isConnected) return;
+            const k = Math.min(1, Math.max(0, (t - t0) / 1500));
+            c.textContent = `${Math.round(99 + (+c.dataset.topo - 99) * (1 - Math.pow(1 - k, 4)))}%`;
+            if (k < 1) requestAnimationFrame(passo);
+            else if (c.dataset.i === '0') st.PULSE = 1;
+          };
+          requestAnimationFrame(passo);
+        });
+      },
     });
   }
   const desc = A.descobertas;

@@ -14,6 +14,7 @@
 import { displayArtist, tituloDaFaixa } from './artistName';
 import { capaQuadradaGrande } from './capaGrande';
 import type { PlayRow } from './listeningStats';
+import { lugarDe, MINIMO_COM_LUGAR, topoEmPercentagem, type LugarNoArtista } from './lugaresDoAno';
 import { horaEmTexto } from './resumoDoMes';
 
 /** Abaixo disto não há ano que se conte. */
@@ -57,7 +58,13 @@ export interface DadosDoAno {
      */
     quadrada?: string | null;
   }[];
-  artistas: { nome: string; minutos: number; plays: number; foto: string | null; primeira: string; mesMaior: string }[];
+  artistas: {
+    nome: string; minutos: number; plays: number; foto: string | null; primeira: string; mesMaior: string;
+    /** O lugar entre os ouvintes dele na app, e o "top N%" de toda a gente (22/12, `lib/lugaresDoAno.ts`). */
+    lugar?: { lugar: number; ouvintes: number; topo: number } | null;
+  }[];
+  /** Com quantas pessoas se compara; sem número, a página dos lugares não aparece. */
+  pessoas?: number | null;
   iscas: string[];
   descobertas: {
     total: number; melhor: { nome: string; minutos: number; desde: string; foto: string | null } | null; caras: (string | null)[];
@@ -285,6 +292,11 @@ function descobertasDoAno(rows: readonly PlayRow[], ano: number, arts: readonly 
   }).sort((a, b) => b.seg - a.seg);
 }
 
+/** Os mais ouvidos do ano, pelo nome: os que se perguntam ao `lugaresDoAno`. */
+export function nomesDoTopo(rows: readonly PlayRow[], ano: number, quantos: number, artistaDe: ArtistaDaEscuta = nomeDoArtista): string[] {
+  return artistasDoAno(rows, ano, artistaDe).slice(0, quantos).map((a) => a.nome);
+}
+
 /** Os nomes cujas fotos a story mostra: o top 5 e as cinco melhores descobertas. */
 export function artistasParaFotos(rows: readonly PlayRow[], ano: number, artistaDe: ArtistaDaEscuta = nomeDoArtista): string[] {
   const arts = artistasDoAno(rows, ano, artistaDe);
@@ -412,6 +424,8 @@ export function calcularAnoEmMusica(
     catalogo?: ReadonlyMap<string, InfoDoCatalogo>; fotos?: ReadonlyMap<string, string | null>; agora?: Date;
     /** O artista que conta em cada escuta (`criarLeitorDeArtistas`); sem ele, o mostrado. */
     artistaDe?: ArtistaDaEscuta;
+    /** O lugar em cada artista, pela chave dele (`api/lugaresDoAno.ts`). */
+    lugares?: ReadonlyMap<string, LugarNoArtista>;
   } = {},
 ): AnoEmMusica | null {
   const doAnoRows = rows.filter((r) => doAno(r, ano));
@@ -459,10 +473,17 @@ export function calcularAnoEmMusica(
     titulo: tituloDaFaixa(mostrar(f)), artista: displayArtist(mostrar(f)), plays: f.plays, capa: f.artworkUrl, primeira: dataCurta(f.primeira),
     quadrada: catalogo.get(`${f.source}:${f.sourceId}`)?.capa ?? capaQuadradaGrande(f.artworkUrl, 1000),
   }));
-  const artistas = arts.slice(0, 5).map((a) => ({
-    nome: a.nome, minutos: Math.round(a.seg / 60), plays: a.plays, foto: foto(a.nome),
-    primeira: dataCurta(a.primeira), mesMaior: MESES[a.porMes.indexOf(Math.max(...a.porMes))]!,
-  }));
+  const comLugar = arts.slice(0, 5).map((a) => lugarDe(extras.lugares, a.nome));
+  const artistas = arts.slice(0, 5).map((a, i) => {
+    const l = comLugar[i];
+    return {
+      nome: a.nome, minutos: Math.round(a.seg / 60), plays: a.plays, foto: foto(a.nome),
+      primeira: dataCurta(a.primeira), mesMaior: MESES[a.porMes.indexOf(Math.max(...a.porMes))]!,
+      lugar: l ? { lugar: l.lugar, ouvintes: l.ouvintes, topo: topoEmPercentagem(l) } : null,
+    };
+  });
+  const lidos = comLugar.filter((l) => l !== null);
+  const pessoas = lidos.length >= MINIMO_COM_LUGAR ? lidos[0]!.pessoas : null;
 
   // --- as descobertas: a primeira escuta de sempre caiu neste ano (fora do começo do
   // histórico, e com escutas que cheguem: `descobertasDoAno`)
@@ -509,6 +530,7 @@ export function calcularAnoEmMusica(
       totalDeGeneros: gens?.total ?? 0,
       musicas,
       artistas,
+      pessoas,
       iscas: arts.slice(5, 7).map((a) => a.nome),
       descobertas,
       personalidade: personalidade({
