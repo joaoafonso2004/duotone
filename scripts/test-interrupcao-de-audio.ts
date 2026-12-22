@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { deveRetomar, ehInterna, type Saida } from '../src/lib/interrupcaoDeAudio.ts';
+import { readFileSync } from 'node:fs';
+import { deveRetomar, ehAirPlay, ehInterna, saidaDesapareceu, type Saida } from '../src/lib/interrupcaoDeAudio.ts';
 
 // O caso que motivou tudo isto: estava a tocar, um vídeo do Instagram roubou o
 // áudio, acabou, e o iOS devolve-o a pedir a retoma.
@@ -73,5 +74,18 @@ assert.equal(deveRetomar({
 assert.equal(ehInterna(altifalante), true);
 assert.equal(ehInterna(airpodsChamada), false);
 assert.equal(ehInterna(null), false);
+
+// Um HomePod (22/12): o iOS diz que a saída anterior desapareceu e o som continua lá.
+const homepod: Saida = { tipo: 'AirPlay', nome: 'Living Room' };
+assert.equal(ehAirPlay(homepod), true);
+assert.equal(ehAirPlay(altifalante), false);
+assert.equal(ehAirPlay(null), false);
+assert.equal(saidaDesapareceu(homepod), false, 'ainda na coluna: não se tirou nada');
+assert.equal(saidaDesapareceu(altifalante), true, 'uns auscultadores tirados continuam a pausar');
+assert.equal(saidaDesapareceu(airpodsMusica), true);
+assert.equal(saidaDesapareceu(null), true, 'um binário que não diz a saída fica como estava');
+const raiz = readFileSync('src/components/PlayerRoot.tsx', 'utf8').replace(/\r\n/g, '\n');
+const removida = raiz.slice(raiz.indexOf('addAudioOutputRemovedListener(() => {'));
+assert.ok(removida.indexOf('saidaDesapareceu(agora)') < removida.indexOf('st.pausePlayback()'), 'pergunta-se antes de pausar');
 
 console.log('Interrupção de áudio: só se retoma o que estava a tocar, o sistema devolve, e sem mandar os AirPods perdidos para o altifalante.');

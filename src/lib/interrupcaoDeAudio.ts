@@ -26,6 +26,24 @@ export type Saida = { tipo: string; nome: string };
 /** O altifalante e o auscultador do próprio iPhone: o som que toda a gente ouve. */
 const INTERNAS = new Set(['Speaker', 'Receiver']);
 
+/**
+ * O som vai para uma coluna AirPlay (um HomePod). Aí o iOS renegoceia a saída entre duas
+ * músicas, e o que noutro aparelho é uma pausa ou uma saída perdida pode ser só a troca de
+ * faixa (22/12, um utilizador com HomePods mini: parava no fim de cada música).
+ */
+export function ehAirPlay(saida: Saida | null | undefined): boolean {
+  return saida?.tipo === 'AirPlay';
+}
+
+/**
+ * O iOS disse que a saída anterior desapareceu. Desapareceu mesmo? Se o som continua a ir
+ * para o AirPlay, ninguém tirou nada: uns auscultadores tirados caem no altifalante, nunca
+ * numa coluna que a pessoa não escolheu. Sem a saída (um binário antigo), acredita-se.
+ */
+export function saidaDesapareceu(agora: Saida | null | undefined): boolean {
+  return !ehAirPlay(agora);
+}
+
 export function ehInterna(saida: Saida | null | undefined): boolean {
   return !!saida && INTERNAS.has(saida.tipo);
 }

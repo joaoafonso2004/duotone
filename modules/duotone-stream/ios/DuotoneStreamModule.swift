@@ -127,6 +127,10 @@ final class AcordadaNoArranque {
   private func ligarSilencio() {
     if motor != nil { return }
     let sessao = AVAudioSession.sharedInstance()
+    // Numa coluna AirPlay nao (22/12, HomePods que paravam no fim de cada musica): este
+    // motor abria la um segundo som mesmo antes de o AVPlayer comecar a musica seguinte,
+    // e a coluna so recebe um de cada vez. Fica a tarefa, como na 9.0.2.
+    if sessao.currentRoute.outputs.contains(where: { $0.portType == .airPlay }) { return }
     do {
       let opcoes = sessao.categoryOptions.subtracting([.mixWithOthers, .duckOthers])
       if sessao.category != .playback || sessao.mode != .default || sessao.categoryOptions != opcoes {

@@ -203,7 +203,8 @@ import {
   agendarEntradaNativa, aplicarEqualizadorNativo, definirTomDaVelocidade, ligarAudioNativo, temAutomixComVelocidade, aplicarVelocidadeNativa, estadoDaVelocidadeNativa,
   temAutomixNativo,
 } from '../../modules/duotone-audio';
-import { marcarPausaDeFora, paragemNoArranque, PAUSA_DE_FORA_MS, pausaDeFora, playDeFora } from '../lib/pausaDeFora';
+import { ehAirPlay } from '../lib/interrupcaoDeAudio';
+import { marcarPausaDeFora, MARGEM_DO_ARRANQUE_NO_AIRPLAY_S, paragemNoArranque, PAUSA_DE_FORA_MS, pausaDeFora, playDeFora } from '../lib/pausaDeFora';
 import { registarNaVelocidade } from '../lib/playbackDiagnostics';
 
 /** Para a secção "speed" do relatório: o que o expo-video diz e o que o AVPlayer tem mesmo. */
@@ -338,6 +339,8 @@ function metadadosDoEcraBloqueado(track: Track) {
 
 /** Quanto tempo depois de arrancar uma paragem sozinha conta como arranque falhado (`arranqueRef`). */
 const ARRANQUE_A_VIGIAR_MS = 4000;
+/** O mesmo no AirPlay (22/12): a coluna demora uns 2 s a começar. */
+const ARRANQUE_NO_AIRPLAY_MS = 7000;
 /** Quanto se espera antes de tocar outra vez um motor que parou ao arrancar: uma chamada ou os auscultadores avisam antes disto. */
 const VER_O_ARRANQUE_MS = 400;
 /** Numa troca de fonte a meio a música já se ouvia, e cada instante é silêncio (22/12). */
@@ -869,6 +872,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
      * na seguinte com o ecrã bloqueado).
      */
     inicioS: number;
+    /** Até onde uma paragem é do arranque (22/12): mais no AirPlay, depois de outra acabar. */
+    margemS?: number;
   } | null>(null);
   /**
    * Uma troca de fonte a meio da música é um arranque (21/12, o relato da 9.1.1): ao
@@ -1936,6 +1941,10 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       wantsPlayRef.current = autoplay;
       const inicioDoArranqueS = resumeMs != null && (mesmaNaSala || resumeMs > 1500) ? resumeMs / 1000 : 0;
       arranqueRef.current = autoplay ? { run: runId, em: Date.now(), tentativas: 0, esperas: 0, aVer: false, inicioS: inicioDoArranqueS } : null;
+      if (arranqueRef.current && vemDeUmFim && ehAirPlay(useSaidaDeAudio.getState().saida)) {
+        arranqueRef.current.margemS = MARGEM_DO_ARRANQUE_NO_AIRPLAY_S;
+        registarNaFila(`${track.sourceId}: starting on AirPlay after the last one ended | ${fotoDaVelocidade(motorActivo())}`);
+      }
       if (autoplay) {
         registarNaVelocidade(`play at track start/crossfade (motorActivo()) | ${fotoDaVelocidade(motorActivo())}`);
         tocarNaVelocidade(motorActivo(),(ritmoDeQuemSigo() ?? velocidadeNaSessao(st.playbackRate,!!useOuvirJuntos.getState().sessao)),aplicarVelocidadeNativa);
@@ -2597,6 +2606,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // dele é um arranque que encravou, e não uma pausa de quem ouve.
     const a = arranqueRef.current;
     const inicioS = a && a.run === run ? a.inicioS : 0;
+    const margemS = a && a.run === run ? a.margemS : undefined;
     setTimeout(() => {
       if (!isMountedRef.current || run !== runIdRef.current) return;
       let aTocar = aTocarAgora;
@@ -2633,7 +2643,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       }
       if (!aTocarAgora && pausaDeFora({
         queriaTocar: wantsPlayRef.current && st.isPlaying, motorAtivoEDestaFaixa, aTocar, estadoNativo,
-        posicaoS, inicioS, duracaoS: duracaoDaFaixa ?? duracao, msDesdeOUltimoAvanco, entregaAMeio: !!entregaRef.current,
+        posicaoS, inicioS, duracaoS: duracaoDaFaixa ?? duracao, margemS, msDesdeOUltimoAvanco, entregaAMeio: !!entregaRef.current,
         semDadosAFrente,
       })) {
         registarNaVelocidade(`paused outside the app (lock screen, Control Center, headphones) -> pause | ${fotoDaVelocidade(motor)}`);
@@ -2651,7 +2661,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    *  chega antes dos 400 ms e põe o `wantsPlayRef` a falso. */
   const recuperarSeParouAoArrancar = () => {
     const a = arranqueRef.current;
-    if (!a || a.aVer || a.run !== runIdRef.current || Date.now() - a.em > ARRANQUE_A_VIGIAR_MS) return;
+    if (!a || a.aVer || a.run !== runIdRef.current || Date.now() - a.em > (a.margemS ? ARRANQUE_NO_AIRPLAY_MS : ARRANQUE_A_VIGIAR_MS)) return;
     verOArranque(a, a.troca ? VER_A_TROCA_MS : VER_O_ARRANQUE_MS);
   };
   /** Olha para o motor daqui a pouco, e outra vez depois de cada tentativa (22/12, `paragemNoArranque`). */
@@ -2671,7 +2681,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // Perto de onde começou (o 0, ou o início marcado, ou o fim da intro).
         acao = paragemNoArranque({
           aTocar: m.playing, pronto: m.status === 'readyToPlay', posicaoS,
-          inicioS: a.inicioS, tentativas: a.tentativas, esperas: a.esperas,
+          inicioS: a.inicioS, tentativas: a.tentativas, esperas: a.esperas, margemS: a.margemS,
         });
       } catch { return; }
       if (acao === 'nada') return;
@@ -2692,6 +2702,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       }
       a.tentativas++;
       a.em = Date.now();
+      // No AirPlay só a primeira paragem é do arranque: retoma onde ia, e a seguinte é de quem ouve.
+      if (a.margemS && posicaoS > a.inicioS + 1) a.inicioS = posicaoS;
+      a.margemS = undefined;
       registarNaFila(`${track.sourceId}: stopped right after starting, played again (engine ${posicaoS.toFixed(1)}s, try ${a.tentativas})`);
       try {
         const alvoS = (posicaoDaSalaParaFaixa(track, sala.sessao, sala.posicaoAgora) ?? a.inicioS * 1000) / 1000;

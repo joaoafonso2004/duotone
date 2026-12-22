@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   ANDAVA_HA_MENOS_DE_MS, ESPERAS_NO_ARRANQUE, estadoDoMotor, marcarPausaDeFora, paragemNoArranque, pausaDeFora, pausouDeForaHaPouco, playDeFora,
-  TENTATIVAS_NO_ARRANQUE,
+  MARGEM_DO_ARRANQUE_NO_AIRPLAY_S, TENTATIVAS_NO_ARRANQUE,
 } from '../src/lib/pausaDeFora.ts';
 
 let falhas = 0;
@@ -72,6 +72,14 @@ caso('a posição já estava parada (uma troca de fonte depois de encravar)', ()
   assert.equal(pausaDeFora({ ...base, msDesdeOUltimoAvanco: ANDAVA_HA_MENOS_DE_MS + 1 }), false));
 caso('com a passagem a entregar a faixa seguinte', () => assert.equal(pausaDeFora({ ...base, entregaAMeio: true }), false));
 
+// 22/12, um utilizador com HomePods mini: parava no fim de cada música.
+caso('no AirPlay, uma paragem nos primeiros 3 s da música seguinte é do arranque', () => {
+  assert.equal(pausaDeFora({ ...base, posicaoS: 2.1, margemS: MARGEM_DO_ARRANQUE_NO_AIRPLAY_S }), false);
+  assert.equal(pausaDeFora({ ...base, posicaoS: 2.1 }), true, 'fora do AirPlay continua a ser uma pausa');
+  assert.equal(pausaDeFora({ ...base, posicaoS: 40, margemS: MARGEM_DO_ARRANQUE_NO_AIRPLAY_S }), true, 'e no resto da música também');
+  assert.equal(paragemNoArranque({ aTocar: false, pronto: true, posicaoS: 2.1, inicioS: 0, tentativas: 0, esperas: 0, margemS: MARGEM_DO_ARRANQUE_NO_AIRPLAY_S }), 'tocar');
+});
+
 console.log('\no motor que pára logo ao arrancar');
 const parado = { aTocar: false, pronto: true, posicaoS: 20.2, inicioS: 19.9, tentativas: 0, esperas: 0 };
 caso('parado e pronto: toca outra vez, até ao limite, e depois desiste', () => {
@@ -115,8 +123,10 @@ caso('o motor do iPhone decide no playingChange, depois de esperar', () => {
   // Onde a música começou (8/12): os dois vigias do arranque medem a partir dali.
   assert.match(y, /const inicioDoArranqueS = resumeMs != null && \(mesmaNaSala \|\| resumeMs > 1500\) \? resumeMs \/ 1000 : 0;/);
   assert.match(y, /arranqueRef\.current = autoplay \? \{ run: runId, em: Date\.now\(\), tentativas: 0, esperas: 0, aVer: false, inicioS: inicioDoArranqueS \} : null;/);
-  assert.match(y, /posicaoS, inicioS, duracaoS: duracaoDaFaixa \?\? duracao,/, 'a pausa de fora');
-  assert.match(y, /inicioS: a\.inicioS, tentativas: a\.tentativas, esperas: a\.esperas,/, 'e o tocar outra vez de quem parou ao arrancar');
+  assert.match(y, /posicaoS, inicioS, duracaoS: duracaoDaFaixa \?\? duracao, margemS,/, 'a pausa de fora');
+  assert.match(y, /if \(arranqueRef\.current && vemDeUmFim && ehAirPlay\(useSaidaDeAudio\.getState\(\)\.saida\)\)/, 'a folga do AirPlay só depois de um fim natural');
+  assert.match(y, /a\.margemS = undefined;/, 'e só para a primeira paragem: a segunda é de quem ouve');
+  assert.match(y, /inicioS: a\.inicioS, tentativas: a\.tentativas, esperas: a\.esperas, margemS: a\.margemS,/, 'e o tocar outra vez de quem parou ao arrancar');
   assert.match(y, /aplicarVelocidadeNativa\);\n\s+\} catch \{\n[^\n]*\n\s+return;\n\s+\}\n\s+verOArranque\(a, 1000\);/, 'e confirma que pegou');
   assert.match(y, /if \(a\.inicioS > 1 && !sala\.sessao && downloadTriedRef\.current\) usePlayer\.getState\(\)\.pausePlayback\(\);/, 'sem pegar, o botão diz a verdade');
   assert.match(y, /\?\? a\.inicioS \* 1000\) \/ 1000;/, 'que volta ao início dela, e não ao 0');

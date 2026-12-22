@@ -25,6 +25,15 @@ const JANELA_DA_PAUSA_DE_FORA_MS = PAUSA_DE_FORA_MS + 600;
 /** A música tinha mesmo de estar a andar: o último avanço da posição há menos disto. */
 export const ANDAVA_HA_MENOS_DE_MS = 3500;
 
+/** Até onde, a partir do início, uma paragem é do arranque e não de uma pessoa. */
+export const MARGEM_DO_ARRANQUE_S = 1;
+/**
+ * O mesmo para uma coluna AirPlay, na música que entra depois de outra acabar (22/12): o som
+ * chega lá uns 2 s mais tarde, e o AVPlayer que encrava ao trocar de item pode parar já com a
+ * posição a andar. Só vale para a primeira paragem: a segunda é de quem ouve.
+ */
+export const MARGEM_DO_ARRANQUE_NO_AIRPLAY_S = 3;
+
 /** O `timeControlStatus` do AVPlayer, lido do estado nativo, ou `null` sem ele. */
 export function estadoDoMotor(estadoNativo: string): 0 | 1 | 2 | null {
   const m = /\bstatus=(\d)\b/.exec(estadoNativo);
@@ -53,6 +62,8 @@ export function pausaDeFora(e: {
   posicaoS: number;
   /** Onde a música começou, em segundos (0 sem corte nem posição pedida). */
   inicioS?: number;
+  /** `MARGEM_DO_ARRANQUE_S`, ou a do AirPlay. */
+  margemS?: number;
   duracaoS: number | null;
   msDesdeOUltimoAvanco: number;
   entregaAMeio: boolean;
@@ -66,7 +77,7 @@ export function pausaDeFora(e: {
   if (!e.queriaTocar || !e.motorAtivoEDestaFaixa || e.aTocar || e.entregaAMeio) return false;
   if (e.semDadosAFrente) return false;
   if (estadoDoMotor(e.estadoNativo) !== 0) return false;
-  if (e.posicaoS <= (e.inicioS ?? 0) + 1) return false;
+  if (e.posicaoS <= (e.inicioS ?? 0) + (e.margemS ?? MARGEM_DO_ARRANQUE_S)) return false;
   if (e.duracaoS && e.posicaoS > e.duracaoS - 2) return false;
   return e.msDesdeOUltimoAvanco < ANDAVA_HA_MENOS_DE_MS;
 }
@@ -90,10 +101,11 @@ export function paragemNoArranque(e: {
   pronto: boolean;
   posicaoS: number;
   inicioS: number;
+  margemS?: number;
   tentativas: number;
   esperas: number;
 }): 'nada' | 'tocar' | 'esperar' | 'desistir' {
-  if (e.aTocar || e.posicaoS > e.inicioS + 1) return 'nada';
+  if (e.aTocar || e.posicaoS > e.inicioS + (e.margemS ?? MARGEM_DO_ARRANQUE_S)) return 'nada';
   // A carregar há muito é falta de rede, e não uma paragem: nunca acaba em pausa.
   if (!e.pronto) return e.esperas < ESPERAS_NO_ARRANQUE ? 'esperar' : 'nada';
   return e.tentativas < TENTATIVAS_NO_ARRANQUE ? 'tocar' : 'desistir';

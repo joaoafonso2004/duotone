@@ -3,6 +3,8 @@ import { create } from 'zustand';
 import {
   addAudioOutputChangedListener, lerSaidaDeAudio, type SaidaDeAudio,
 } from '../../modules/duotone-remote-commands';
+import { descreverSaida } from '../lib/interrupcaoDeAudio';
+import { registarNaSessaoDeAudio } from '../lib/playbackDiagnostics';
 import { presetDaSaida } from '../lib/presetsDoEqualizador';
 import { usePlayer } from './player';
 import { usePresets } from './presets';
@@ -36,7 +38,11 @@ export function iniciarModoCarro(): () => void {
 
   ler();
   aplicar();
-  const largarSaida = addAudioOutputChangedListener((saida) => useSaidaDeAudio.setState({ saida }));
+  const largarSaida = addAudioOutputChangedListener((saida) => {
+    // Para o relatório (22/12): por onde ia o som quando a música parou. Só o tipo, nunca o nome.
+    if (saida?.tipo !== useSaidaDeAudio.getState().saida?.tipo) registarNaSessaoDeAudio(`output is now ${descreverSaida(saida)}`);
+    useSaidaDeAudio.setState({ saida });
+  });
   // Com a app suspensa não chegam eventos: ao voltar, pergunta-se outra vez.
   const aoAbrir = AppState.addEventListener('change', (estado) => { if (estado === 'active') ler(); });
   // Mudar a saída, o preset do carro ou a curva dele: tudo passa por aqui.

@@ -117,13 +117,13 @@ import { useSemSalto } from './Revelar';
 import { endSession, publishSession, publishSessionNow } from '../lib/sessionSync';
 import { useAutoplayRadio } from '../lib/radioSync';
 import {
-  addAudioInterruptionListeners, addAudioOutputRemovedListener, addRemoteCommandListeners, addSkipListener,
+  addAudioInterruptionListeners, addAudioOutputRemovedListener, lerSaidaDeAudio, addRemoteCommandListeners, addSkipListener,
 } from '../../modules/duotone-remote-commands';
 import { addIntentListener } from '../../modules/duotone-intents';
 import { accaoParaComando } from '../lib/comandosDaSiri';
 import { executarAtalhoDoIcone } from '../state/atalhosDoIcone';
 import { saltarASeguinte } from '../state/saltarASeguinte';
-import { descreverSaida, deveRetomar, type Saida } from '../lib/interrupcaoDeAudio';
+import { descreverSaida, deveRetomar, saidaDesapareceu, type Saida } from '../lib/interrupcaoDeAudio';
 import { registarNaSessaoDeAudio } from '../lib/playbackDiagnostics';
 import { apresentarErro } from '../lib/erroDeReproducao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
@@ -777,6 +777,14 @@ export function PlayerRoot() {
     () =>
       addAudioOutputRemovedListener(() => {
         const st = usePlayer.getState();
+        // Ainda no AirPlay: não se tirou nada (22/12, `saidaDesapareceu`). O iOS pode ter
+        // parado o motor na mesma, por isso toca-se outra vez se ainda se quer tocar.
+        const agora = lerSaidaDeAudio();
+        if (!saidaDesapareceu(agora)) {
+          registarNaSessaoDeAudio(`output removed, but still on ${descreverSaida(agora)}: keeps playing`);
+          setTimeout(() => { const s = usePlayer.getState(); if (s.isPlaying && !interrupcao.current) s._yt?.play(); }, 300);
+          return;
+        }
         // A meio de uma chamada isto NÃO apaga a intenção: com AirPods o iOS
         // troca de perfil e diz que a saída desapareceu, e a música nunca mais
         // voltava (16/9). Quem decide no fim é a comparação das saídas; o

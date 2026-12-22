@@ -144,6 +144,7 @@ caso('desde o toque até soar, a sessão fica ativa a tocar silêncio, e nunca s
   assert.match(s, /^import AVFoundation$/m);
   const classe = s.slice(s.indexOf('final class AcordadaNoArranque'), s.indexOf('final class DuotoneStreamProvider'));
   assert.match(classe, /func segurar\(\) -> Bool \{\n\s+ligarSilencio\(\)/, 'o silêncio liga logo no toque, com a app à frente');
+  assert.match(classe, /contains\(where: \{ \$0\.portType == \.airPlay \}\) \{ return \}[\s\S]*setCategory/, 'numa coluna AirPlay não há silêncio nenhum (22/12)');
   assert.match(classe, /func largar\(\) \{\n\s+desligarSilencio\(\)/, 'e desliga quando a música soa, na pausa ou ao desistir');
   assert.match(classe, /try sessao\.setCategory\(\.playback, mode: \.default, options: opcoes\)/, 'a categoria do expo-video, para ele não a mudar');
   // O modo do expo-video é o do plugin (22/12, a ilha que não abria a app): os dois iguais.
