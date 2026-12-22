@@ -164,7 +164,7 @@ caso('uma lista só, pela ordem escolhida, e as dele só quando a fonte certa re
 });
 caso('nenhum cabeçalho diz "0 songs" ou "0 saved tracks"', () => {
   assert.match(iphone, /const tuas = !loading && tracks\.length > 0 \? `\$\{tracks\.length\} in your library` : null;/);
-  assert.match(iphone, /<CapaDoArtista nome=\{name\} foto=\{capaDoArtista\} aEsperar=\{!decidida\} fas=\{fas\} tuas=\{tuas\}/);
+  assert.match(iphone, /<CapaDoArtista nome=\{name\} foto=\{editor\.foto\}[^>]* aEsperar=\{!decidida && !escolhida\} fas=\{fas\} tuas=\{tuas\}/);
   assert.match(iphone, /subtitle=\{metaDoAlbum\(tracks\.length, loading\)\}/);
   assert.match(pc, /metaDoArtista\(tracks\.length, !pronta, vizinhanca\.fas\)/);
   assert.doesNotMatch(pc, /saved \{tracks\.length === 1 \? 'track' : 'tracks'\}/);
@@ -176,9 +176,9 @@ caso('a foto do cabeçalho abre a cobrir, e não num quadrado ao centro (26/10)'
   // A foto pequena da grelha segura o lugar enquanto a grande chega; o
   // `placeholderContentFit` do expo-image é 'scale-down' de origem, e ela
   // ficava um quadrado ao centro até a grande "ampliar".
-  const capa = ler('src/components/SeccoesDoArtista.tsx');
-  const imagem = capa.slice(capa.indexOf('placeholder={{ uri: fotoNoTamanho(foto, 250) }}'));
-  assert.match(imagem.slice(0, 300), /contentFit="cover"[\s\S]*placeholderContentFit="cover"/);
+  const capa = ler('src/components/FotoDoArtista.tsx');
+  const imagem = capa.slice(capa.indexOf('contentFit="cover" placeholderContentFit') - 300);
+  assert.match(imagem.slice(0, 500), /placeholder=[\s\S]*contentFit="cover" placeholderContentFit="cover"/);
 });
 
 console.log('\nsem músicas repetidas (30/11, a captura do João: o Playboi Carti no PC)');

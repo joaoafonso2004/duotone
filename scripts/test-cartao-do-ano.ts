@@ -107,7 +107,7 @@ caso('a estreia gasta-se ao montar e só começa com a abertura fora da frente',
   }
 });
 caso('PC: pára com a janela escondida ou o cartão fora de vista, e só a flutuar desenha a 30', () => {
-  assert.match(pc, /if \(!visivel \|\| document\.hidden\) return;/);
+  assert.match(pc, /if \(!visivel \|\| semNinguemAVer\(\)\) return;/);
   assert.match(pc, /new IntersectionObserver/);
   assert.match(pc, /agora - ultimo < 32\) return;/);
 });
