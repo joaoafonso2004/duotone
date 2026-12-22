@@ -344,7 +344,14 @@ caso('o Play song de metal: o que já tocou fica polido, com um fio de luz à fr
   assert.match(ler('src/components/DiscoDeMetal.tsx'), /styles\.dentro, \{ borderRadius: raio - LARGURA_DO_BISEL \}\]\}>\{children\}</);
   assert.match(ecra, /fio: \{ position: 'absolute', left: 0, top: 0, bottom: 0, width: LARGURA_DO_FIO \}/);
   assert.doesNotMatch(ecra, /borderTopColor: 'rgba\(255,255,255,0\.35\)'/, 'sem uma cor por lado');
-  assert.match(ecra, /color=\{metal \? tintaDoMetal\.cor : NO_BRANCO\}/, 'o ícone com a tinta do metal');
+  assert.match(ecra, /<PlayOuRoda aCarregar=\{aCarregar\} cor=\{metal \? tintaDoMetal\.cor : NO_BRANCO\}/, 'o ícone com a tinta do metal');
+});
+caso('o Play song diz que está a carregar: a roda no lugar do símbolo, sem piscar (22/12)', () => {
+  const ecra = ler('src/screens/DescobrirScreen.tsx');
+  assert.match(ecra, /const aCarregar = naFrenteDaPilha && \(!lido \|\| \(minha && ate == null\) \|\| inteiraACarregar\);/, 'o disco, a pré-escuta e a música inteira');
+  assert.match(ecra, /s\.buffering && s\.current\?\.sourceId === faixa\.sourceId/);
+  assert.match(ecra, /delay: aCarregar \? ANTES_DA_RODA_MS : 0, useNativeDriver: true/, 'a preparada entra logo, sem roda');
+  assert.match(ecra, /busy: aCarregar/, 'o VoiceOver também sabe');
 });
 caso('dois toques na capa só guardam, com o coração; um toque espera a janela do duplo', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');

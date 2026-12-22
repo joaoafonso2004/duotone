@@ -823,6 +823,31 @@ const PARAGENS_DO_METAL = [0, 0.48, 1] as const;
 const LARGURA_DO_FIO = 28;
 /** A altura do "Play song". */
 const ALTURA_DO_PLAY = 54;
+/** Só ao fim disto se mostra que está a carregar: a preparada entra logo, e a roda piscava. */
+const ANTES_DA_RODA_MS = 220;
+
+/**
+ * O símbolo do Play song, que dá lugar à roda enquanto a música carrega (22/12, o João: "no
+ * discover não tem indicação de quando a música está a carregar"; no PC a roda já lá estava).
+ * Um apaga-se e a outra acende-se no mesmo sítio: o botão não muda de tamanho.
+ */
+function PlayOuRoda({ aCarregar, cor, gravado }: { aCarregar: boolean; cor: string; gravado?: React.ComponentProps<typeof SimboloCentrado>['style'] }) {
+  const v = useRef(new Animated.Value(0)).current;
+  const [montada, setMontada] = useState(false);
+  useEffect(() => {
+    if (aCarregar) setMontada(true);
+    Animated.timing(v, { toValue: aCarregar ? 1 : 0, duration: 200, delay: aCarregar ? ANTES_DA_RODA_MS : 0, useNativeDriver: true })
+      .start(({ finished }) => { if (finished && !aCarregar) setMontada(false); });
+  }, [aCarregar, v]);
+  return (
+    <View pointerEvents="none">
+      <Animated.View style={{ opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }}>
+        <SimboloCentrado encostado name="play" size={17} color={cor} style={gravado} />
+      </Animated.View>
+      {montada ? <Animated.View style={[StyleSheet.absoluteFill, styles.rodaDoPlay, { opacity: v }]}><ActivityIndicator size="small" color={cor} /></Animated.View> : null}
+    </View>
+  );
+}
 
 function Cartao({
   carta, faixa, lido, k, pos, medidas, lerLetra, naFrenteDaPilha, escondido, reduzido,
@@ -865,6 +890,9 @@ function Cartao({
   const minha = useRefrao((s) => !!faixa && s.faixa?.sourceId === faixa.sourceId);
   const ate = useRefrao((s) => (faixa && s.faixa?.sourceId === faixa.sourceId ? s.ate : null));
   const inicioS = useRefrao((s) => (faixa && s.faixa?.sourceId === faixa.sourceId ? s.inicioS : null));
+  // A carregar: o disco a ler-se, a pré-escuta pedida e ainda sem som, ou a música inteira.
+  const inteiraACarregar = usePlayer((s) => !!faixa && s.buffering && s.current?.sourceId === faixa.sourceId);
+  const aCarregar = naFrenteDaPilha && (!lido || (minha && ate == null) || inteiraACarregar);
   const letra = useLetraDaCarta(faixa, lerLetra);
   // A letra tem duas linhas por cima do Play song; sem ela o nome desce, e num ecrã baixo a
   // capa fica com o espaço (22/12).
@@ -1006,7 +1034,7 @@ function Cartao({
           </View>
           {semLetra ? null : <Verso linhas={letra.linhas} inicioS={inicioS} ate={ate} />}
 
-          <Pressable onPress={faixa ? () => { setToquesNoPlay((n) => n + 1); aoTocarInteira(); } : undefined} disabled={!faixa} accessibilityRole="button" accessibilityLabel="Play the whole song" {...detente}
+          <Pressable onPress={faixa ? () => { setToquesNoPlay((n) => n + 1); aoTocarInteira(); } : undefined} disabled={!faixa} accessibilityRole="button" accessibilityLabel="Play the whole song" accessibilityState={{ disabled: !faixa, busy: aCarregar }} {...detente}
             onLayout={(e: LayoutChangeEvent) => larguraDoPlay.setValue(e.nativeEvent.layout.width - 2 * LARGURA_DO_BISEL)}
             style={({ pressed }) => [styles.inteira, metal && styles.inteiraDeMetal, (!faixa || pressed) && { opacity: !faixa ? 0.4 : 0.85 }]}>
             {metal ? (
@@ -1027,7 +1055,7 @@ function Cartao({
             ) : (
               <Animated.View pointerEvents="none" style={[styles.encheDoPlay, { transform: [{ scaleX: enche }] }]} />
             )}
-            <SimboloCentrado encostado name="play" size={17} color={metal ? tintaDoMetal.cor : NO_BRANCO} style={metal && tintaDoMetal.gravado} />
+            <PlayOuRoda aCarregar={aCarregar} cor={metal ? tintaDoMetal.cor : NO_BRANCO} gravado={metal && tintaDoMetal.gravado} />
             <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.textoDaInteira, metal && [{ color: tintaDoMetal.cor }, tintaDoMetal.gravado]]}>Play song</Text>
           </Pressable>
           <View style={styles.botoes}>
@@ -1092,6 +1120,7 @@ const styles = StyleSheet.create({
     marginTop: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, height: ALTURA_DO_PLAY, paddingHorizontal: 17,
     borderRadius: raioDaBarra(ALTURA_DO_PLAY), borderCurve: 'continuous', backgroundColor: '#fff', overflow: 'hidden',
   },
+  rodaDoPlay: { alignItems: 'center', justifyContent: 'center' },
   encheDoPlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6,6,8,0.11)', transformOrigin: 'left' },
   inteiraDeMetal: { backgroundColor: '#0c0d10' },
   encheDeMetal: { backgroundColor: 'transparent' },
