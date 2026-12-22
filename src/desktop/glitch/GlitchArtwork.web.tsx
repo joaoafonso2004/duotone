@@ -5,6 +5,7 @@ import { COR, RAIO } from '../tokens.web';
 import type { EffectIntensity, GlitchMode } from '../../lib/prefs';
 import { criarRenderer, recorteDaCapa, type Recorte } from './renderer.web';
 import { largarCaptura, pedirCaptura, type Captura } from './beat.web';
+import { semNinguemAVer } from '../aVista.web';
 import { medirCompasso } from '../../state/compasso.web';
 import { usePlayer } from '../../state/player';
 
@@ -218,7 +219,7 @@ export function GlitchArtwork({ uri, lado, modo, intensidade, raio = RAIO.superf
       const laco = (agora: number) => {
         if (!vivo) return;
         raf = requestAnimationFrame(laco);
-        if(document.hidden)return;
+        if(semNinguemAVer())return;
         // Em repouso a capa esta quieta por desenho, e 30 fps chegam: e o que
         // poupa a maquina (fd99a32). So o ATAQUE precisa de mais -- e so ai se
         // desenha a taxa do ecra, ate 60, para ele nao ficar preso a uma

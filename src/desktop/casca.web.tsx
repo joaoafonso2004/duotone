@@ -762,6 +762,11 @@ export function injectDesktopDocumentStyles() {
                                  -webkit-background-clip: text; background-clip: text; color: transparent !important; }
     @media (prefers-reduced-motion: reduce){ [data-dt~="palavra-do-ano"]{ animation: none; } }
 
+    /* Ninguém vê a janela (22/12, aVista.web.ts): as animações sem fim esperam. As que têm fim
+       não entram, porque há quem espere por elas para tirar o que saiu. */
+    html[data-sem-vista] :is([data-dt~="barra"], [data-dt~="eq"] > *, [data-dt~="rola"], [data-dt~="radio-onda"], [data-dt~="dc-roda"], [data-dt~="refrao-meu"]),
+    html[data-sem-vista] [data-dt~="ie-jam"]::before, html[data-sem-vista] [data-dt~="ie-jam"]::after{ animation-play-state: paused !important; }
+
     /* Guardar: o coracao anima-se a si proprio (components/CoracaoAnimado.web.tsx). */
 
     /* A capa a dois tons (30/10, desktop/duotone.web.tsx): em repouso a imagem

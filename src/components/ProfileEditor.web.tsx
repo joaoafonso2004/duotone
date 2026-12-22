@@ -1,5 +1,5 @@
 import React,{useRef,useState} from 'react';
-import { ActivityIndicator,Image,Pressable,ScrollView,StyleSheet,Switch,Text,TextInput,View } from 'react-native';
+import { ActivityIndicator,Image,Pressable,ScrollView,StyleSheet,Text,TextInput,View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEditorDoPerfil,type PropsDoEditor } from '../hooks/useEditorDoPerfil';
 import { RACIO_DA_CAPA,RACIO_DO_AVATAR,ZOOM_MINIMO } from '../lib/profileImageCrop';
@@ -14,6 +14,7 @@ import type { PlayerAction } from './PlayerActionsSheet';
 import { useTheme } from '../state/theme';
 import { socialStyles as s } from './socialUI';
 import { BotoesDoDialogo,DialogoDoSocial } from './SocialPc';
+import { Interruptor } from '../desktop/ui.web';
 import type { Playlist } from '../types';
 import { colors,radii } from './socialTokens';
 
@@ -192,15 +193,13 @@ export function ProfileEditor(props:PropsDoEditor) {
       </>:<Text style={[e.rodape,{marginTop:20}]}>Highlights could not load. You can still edit your photo, cover and details.</Text>}
 
       {playlists.length>0&&<Grupo cabecalho="Shown on your profile" rodape="Your friends see these. Only playlists shown here can be featured.">
-        {playlists.map(p=>linhaDePlaylist(p,<Switch value={!!visiveis[p.id]} disabled={!!stage} onValueChange={v=>alternarVisivel(p.id,v)}
-          trackColor={{false:colors.surfacePressed,true:colors.interruptor}} thumbColor="#fff"/>))}
+        {playlists.map(p=>linhaDePlaylist(p,<Interruptor value={!!visiveis[p.id]} disabled={!!stage} onValueChange={v=>alternarVisivel(p.id,v)} accessibilityLabel={`Show ${p.name}`}/>))}
       </Grupo>}
 
       {numerosPublicos!==null&&<Grupo cabecalho="Privacy" rodape="People who aren't your friends see how many songs you've played, when you joined and when you last listened. Never what you listen to.">
         <View style={e.linha}>
           <Text style={[e.nome,{flex:1}]}>Show my stats to everyone</Text>
-          <Switch value={numerosPublicos} disabled={!!stage} onValueChange={alternarNumeros}
-            trackColor={{false:colors.surfacePressed,true:colors.interruptor}} thumbColor="#fff" accessibilityLabel="Show my stats to everyone"/>
+          <Interruptor value={numerosPublicos} disabled={!!stage} onValueChange={alternarNumeros} accessibilityLabel="Show my stats to everyone"/>
         </View>
       </Grupo>}
 

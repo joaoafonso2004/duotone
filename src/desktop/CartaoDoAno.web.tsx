@@ -4,6 +4,7 @@ import { abrirHistoriaDoAno, useAnoNaHome, useOrigemDoAno, useSinalDoCartao } fr
 import type { Origem } from '../components/PassagemDaHistoria';
 import { useAbertura } from '../state/abertura';
 import { criarPintorDoCartao, faixaDeLuz, flutuacao, FORMA_PC } from '../wrapped/cartaoDoAno';
+import { ouvirAVista, semNinguemAVer } from './aVista.web';
 import { COR, ESP, FONT, RAIO, TIPO } from './tokens.web';
 import { Button, marcar } from './ui.web';
 
@@ -50,7 +51,7 @@ export function CartaoDoAno({ ano }: { ano: number }) {
 
     const ciclo = (agora: number) => {
       pedido = 0;
-      if (!visivel || document.hidden) return;
+      if (!visivel || semNinguemAVer()) return;
       pedido = requestAnimationFrame(ciclo);
       const comRato = !!rato && agora - rato.em < 2000;
       // Só a flutuar, 30 fotogramas chegam; com o rato, os 60.
@@ -73,7 +74,7 @@ export function CartaoDoAno({ ano }: { ano: number }) {
       if (noTextos) noTextos.style.opacity = String(Math.min(1, Math.max(0, (IN - 0.35) / 0.45)));
       pintor.pintar({ t, P, IN, FL, SW: faixaDeLuz(agora - sw0, noCartao.clientWidth / Math.max(1, noCartao.clientHeight)) });
     };
-    const andar = () => { if (!pedido && visivel && !document.hidden) { antes = performance.now(); pedido = requestAnimationFrame(ciclo); } };
+    const andar = () => { if (!pedido && visivel && !semNinguemAVer()) { antes = performance.now(); pedido = requestAnimationFrame(ciclo); } };
 
     // O rato: a inclinação segue-o perto do cartão (o lugar não mexe; é por ele que se mede).
     const aoMover = (e: PointerEvent) => {
@@ -87,7 +88,7 @@ export function CartaoDoAno({ ano }: { ano: number }) {
     };
     window.addEventListener('pointermove', aoMover, { passive: true });
     const aoMudarVisibilidade = () => andar();
-    document.addEventListener('visibilitychange', aoMudarVisibilidade);
+    const deixarDeOuvir = ouvirAVista(aoMudarVisibilidade);
     const io = typeof IntersectionObserver !== 'undefined'
       ? new IntersectionObserver(([e]) => { visivel = !!e?.isIntersecting; andar(); })
       : null;
@@ -102,7 +103,7 @@ export function CartaoDoAno({ ano }: { ano: number }) {
     return () => {
       cancelAnimationFrame(pedido);
       window.removeEventListener('pointermove', aoMover);
-      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
+      deixarDeOuvir();
       io?.disconnect();
       controlo.current = null;
       pintor.destruir();

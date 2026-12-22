@@ -215,6 +215,7 @@ const { ProfileEditor } = load('src/components/ProfileEditor.web.tsx', {
   './ArtworkCollage': {}, './MenuFlutuante': { MenuFlutuante },
   '../state/theme': { useTheme: fn => fn({ theme: { color: '#fff' } }) },
   './socialUI': { SocialModal: 'SocialModal', socialStyles: {} },
+  '../desktop/ui.web': { Interruptor: 'Interruptor' },
   './SocialPc': { DialogoDoSocial: 'DialogoDoSocial', BotoesDoDialogo: 'BotoesDoDialogo' },
   './socialTokens': { colors: {}, radii: {} },
 });

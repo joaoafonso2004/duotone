@@ -135,6 +135,7 @@ function montarMundo(som) {
 }
 
 function carregar(ficheiro, duplos, caixa) {
+  if (ficheiro.endsWith('beat.web.ts')) duplos = { '../aVista.web': carregar('src/desktop/aVista.web.ts', {}, caixa), ...duplos };
   const codigo = ts.transpileModule(fs.readFileSync(path.join(root, ficheiro), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
@@ -322,9 +323,11 @@ async function run() {
     const { som } = faixa(120, 3);
     const mundo = montarMundo(som);
     let aoMudar = null;
+    let tapar, semVista;
     mundo.caixa.document = {
       hidden: false,
-      addEventListener(nome, fn) { if (nome === 'visibilitychange') aoMudar = fn; },
+      documentElement: { toggleAttribute(nome, sim) { if (nome === 'data-sem-vista') semVista = sim; } },
+      addEventListener(nome, fn) { if (nome === 'visibilitychange') aoMudar = fn; if (nome === 'duotone:tapada') tapar = (sim) => fn({ detail: sim }); },
     };
     const { pedirCaptura, largarCaptura } = carregar('src/desktop/glitch/beat.web.ts', {
       '../../lib/compasso': { andamentoDosAtaques: () => null },
@@ -338,6 +341,13 @@ async function run() {
     assert.equal(mundo.quantosRelogios(), 0, 'e quem a pede escondida não a acorda');
     mundo.caixa.document.hidden = false; aoMudar();
     assert.equal(mundo.quantosRelogios(), 1, 'à vista outra vez, acorda');
+    // Tapada por completo por outra janela (22/12: um jogo em ecrã inteiro) é o mesmo que escondida.
+    tapar(true);
+    assert.equal(mundo.quantosRelogios(), 0, 'tapada, o detetor pára');
+    assert.equal(semVista, true, 'e as animações sem fim do CSS também');
+    tapar(false);
+    assert.equal(mundo.quantosRelogios(), 1, 'destapada, acorda');
+    assert.equal(semVista, false);
     largarCaptura(a); largarCaptura(b);
   }
 

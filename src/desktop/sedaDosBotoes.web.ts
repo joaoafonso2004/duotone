@@ -15,6 +15,7 @@ import { estudioDaLuz, luzDaSala, paraOShader, PASSO_DA_COR, passoNoTempo, type 
 import { usePlayer } from '../state/player';
 import { useSalaDoPalco } from '../state/salaDoPalco';
 import { useTheme } from '../state/theme';
+import { ouvirAVista, semNinguemAVer } from './aVista.web';
 import { FS_DA_SEDA, paletaDe, VS_DA_SEDA } from './SalaDoPalco.web';
 import { capaDaFaixa } from './ui.web';
 
@@ -157,7 +158,7 @@ const parada = () => useSalaDoPalco.getState().parada || reduzido();
 
 function laco(agora: number): void {
   pedido = 0;
-  if (document.hidden) return;
+  if (semNinguemAVer()) return;
   const compasso = document.hasFocus() ? COMPASSO_MS : COMPASSO_SEM_FOCO_MS;
   if (ultimo && agora - ultimo < compasso - 2) { pedido = requestAnimationFrame(laco); return; }
   const dt = ultimo ? Math.min(0.1, (agora - ultimo) / 1000) : 0;
@@ -194,7 +195,7 @@ function laco(agora: number): void {
   if (mudaCor || (!quieta && aVista.length)) pedido = requestAnimationFrame(laco);
   else ultimo = 0;
 }
-function acordar(): void { if (!pedido && !document.hidden) pedido = requestAnimationFrame(laco); }
+function acordar(): void { if (!pedido && !semNinguemAVer()) pedido = requestAnimationFrame(laco); }
 
 const vista = typeof IntersectionObserver === 'function' ? new IntersectionObserver((lista) => {
   for (const e of lista) {
@@ -273,7 +274,7 @@ export function arrancarSeda(): void {
     // O estado muda no toque, e o tecido claro tem de lá estar quando a regra o abre.
     if (ligadaDeAgora === 'cetim') { for (const c of cortes.values()) c.suja = true; acordar(); }
   });
-  document.addEventListener('visibilitychange', () => { ultimo = 0; acordar(); });
+  ouvirAVista(() => { ultimo = 0; acordar(); });
   usePlayer.subscribe((s, a) => {
     if (s.current !== a.current) void acertarCor();
     // Com o fundo parado ninguém desenhava a trama: o fio tem de lá estar quando a regra o descobre.

@@ -19,18 +19,19 @@ use std::{
 };
 
 use serde_json::{json, Value};
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 use windows::Win32::{
     Foundation::{HWND, RECT},
     Graphics::{
         Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
-        Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST},
+        Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST},
     },
     System::Threading::GetCurrentProcessId,
     UI::WindowsAndMessaging::{
         GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsIconic,
         IsWindowVisible, SetForegroundWindow, SetWindowPos, GWL_EXSTYLE, GW_HWNDPREV, HWND_NOTOPMOST, HWND_TOPMOST,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, WS_EX_TRANSPARENT,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, WS_EX_LAYERED,
+        WS_EX_NOREDIRECTIONBITMAP, WS_EX_TRANSPARENT,
     },
 };
 
@@ -113,6 +114,87 @@ fn tapada(nossa: HWND, pid: u32) -> bool {
     false
 }
 
+/// O que se vê de `r` no monitor dela: maximizada, a janela sai 8 px para fora do ecrã.
+fn dentro(r: &RECT, monitor: &RECT) -> RECT {
+    RECT { left: r.left.max(monitor.left), top: r.top.max(monitor.top), right: r.right.min(monitor.right), bottom: r.bottom.min(monitor.bottom) }
+}
+
+fn cobre(de_cima: &RECT, de_baixo: &RECT) -> bool {
+    let toda = area(de_baixo);
+    toda > 0 && em_comum(de_cima, de_baixo) >= toda
+}
+
+/// Uma só janela de outro programa cobre esta toda (um jogo em ecrã inteiro, um browser
+/// maximizado)? Na dúvida, não: as que podem deixar ver por baixo (camadas com
+/// transparência, janelas sem a superfície do Windows) não contam.
+fn tapada_por_completo(nossa: HWND, pid: u32) -> bool {
+    let mut r = RECT::default();
+    let mut m = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+    unsafe {
+        if GetWindowRect(nossa, &mut r).is_err() || !GetMonitorInfoW(MonitorFromWindow(nossa, MONITOR_DEFAULTTONEAREST), &mut m).as_bool() {
+            return false;
+        }
+    }
+    // Uma janela entre dois monitores: conta inteira, para não se dar por tapada a metade que se vê.
+    let no_ecra = dentro(&r, &m.rcMonitor);
+    let alvo = if area(&r) - area(&no_ecra) > area(&r) / 20 { r } else { no_ecra };
+    let mut h = nossa;
+    for _ in 0..1024 {
+        h = match unsafe { GetWindow(h, GW_HWNDPREV) } {
+            Ok(x) if !x.is_invalid() => x,
+            _ => break,
+        };
+        if processo_de(h) == pid || !a_vista(h) {
+            continue;
+        }
+        let estilo = unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) } as u32;
+        if estilo & (WS_EX_LAYERED.0 | WS_EX_NOREDIRECTIONBITMAP.0) != 0 {
+            continue;
+        }
+        let mut o = RECT::default();
+        if unsafe { GetWindowRect(h, &mut o) }.is_ok() && cobre(&o, &alvo) {
+            return true;
+        }
+    }
+    false
+}
+
+/// O último "tapada" dito à página.
+static TAPADA: AtomicBool = AtomicBool::new(false);
+
+fn dizer_se_esta_tapada(janela: &WebviewWindow, sim: bool) {
+    if TAPADA.swap(sim, Ordering::SeqCst) != sim {
+        crate::ponte::entregar(janela, "janela:tapada", json!(sim));
+    }
+}
+
+/// A janela voltou à frente (ou a página recomeçou): desenha já, sem esperar pela próxima volta.
+pub fn destapada(janela: &WebviewWindow) {
+    dizer_se_esta_tapada(janela, false);
+}
+
+/// Com a janela coberta por outra, a página deixa de desenhar (22/12: atrás de um jogo, a
+/// Seda gastava 77 % de um núcleo). O Windows não avisa disto, por isso olha-se duas vezes
+/// por segundo, e só sem o foco e com a janela aberta. Tapar conta à segunda vez seguida
+/// (um Alt+Tab não a para); destapar conta logo.
+pub fn vigiar_se_esta_tapada(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let pid = unsafe { GetCurrentProcessId() };
+        let mut vezes = 0u32;
+        loop {
+            std::thread::sleep(Duration::from_millis(500));
+            let Some(janela) = app.get_webview_window("main") else { continue };
+            let Ok(nossa) = hwnd(&janela) else { continue };
+            let aberta = unsafe { IsWindowVisible(nossa).as_bool() && !IsIconic(nossa).as_bool() };
+            let com_foco = processo_de(unsafe { GetForegroundWindow() }) == pid;
+            vezes = if aberta && !com_foco && tapada_por_completo(nossa, pid) { vezes + 1 } else { 0 };
+            if vezes != 1 {
+                dizer_se_esta_tapada(&janela, vezes >= 2);
+            }
+        }
+    });
+}
+
 /// Como está a janela, para a página decidir se entra no ecrã ambiente.
 #[tauri::command]
 pub fn ambiente_ler(janela: WebviewWindow) -> Result<Value, String> {
@@ -179,4 +261,42 @@ pub fn ambiente_ecra(janela: WebviewWindow, ligado: bool) -> Result<(), String> 
     devolver_a_frente(nossa, antes);
     crate::registo::linha(if ligado { "ecrã ambiente: entra" } else { "ecrã ambiente: sai" });
     Ok(())
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    const ECRA: RECT = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+
+    #[test]
+    fn um_jogo_em_ecra_inteiro_cobre_a_janela_maximizada() {
+        // As medidas do João a 22/12: maximizada, com 8 px para fora de cada lado.
+        let nossa = RECT { left: -8, top: -8, right: 1928, bottom: 1040 };
+        assert!(cobre(&ECRA, &dentro(&nossa, &ECRA)));
+    }
+
+    #[test]
+    fn um_bocado_a_vista_chega_para_continuar_a_desenhar() {
+        let nossa = RECT { left: 100, top: 100, right: 1500, bottom: 900 };
+        assert!(!cobre(&RECT { left: 0, top: 0, right: 1490, bottom: 1080 }, &nossa));
+        assert!(!cobre(&RECT::default(), &nossa));
+        assert!(!cobre(&ECRA, &RECT::default()), "uma janela sem tamanho não está tapada");
+    }
+
+    /// À mão: `DUOTONE_PID=… cargo test --release ao_vivo -- --ignored --nocapture`. Só lê.
+    #[test]
+    #[ignore]
+    fn ao_vivo() {
+        use windows::Win32::{Foundation::LPARAM, UI::WindowsAndMessaging::EnumWindows};
+        unsafe extern "system" fn ver(h: HWND, p: LPARAM) -> windows::core::BOOL {
+            let mut r = RECT::default();
+            if processo_de(h) == p.0 as u32 && a_vista(h) && unsafe { GetWindowRect(h, &mut r) }.is_ok() && area(&r) > 200_000 {
+                println!("janela {}x{}: tapada_por_completo = {}", r.right - r.left, r.bottom - r.top, tapada_por_completo(h, p.0 as u32));
+            }
+            true.into()
+        }
+        let pid: isize = std::env::var("DUOTONE_PID").unwrap().parse().unwrap();
+        unsafe { let _ = EnumWindows(Some(ver), LPARAM(pid)); }
+    }
 }

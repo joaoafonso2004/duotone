@@ -215,6 +215,7 @@ fn main() {
             // Com o foco, o botão da barra deixa de piscar (as mensagens por ler, F5).
             if let WindowEvent::Focused(true) = evento {
                 if let Some(j) = janela.app_handle().get_webview_window("main") {
+                    ambiente::destapada(&j);
                     barra::parar_de_piscar(&j);
                     // Pode ter-se mudado a transparência do Windows entretanto.
                     vidro::conferir(&j);
@@ -303,6 +304,7 @@ fn main() {
                         }
                         // Uma página recarregada começa sem saber: volta a dizer-se tudo.
                         *ESTADO_DA_JANELA.lock().unwrap() = (None, None);
+                        ambiente::destapada(&janela);
                         avisar_estado_da_janela(janela.app_handle());
                     }
                 });
@@ -326,6 +328,8 @@ fn main() {
             notificacoes::preparar(app.handle());
             // O relógio das atualizações: 5 s depois de abrir, depois de 15 em 15 min (F9).
             atualizacao::iniciar(app.handle());
+            // Tapada por outra janela, a página não desenha (22/12, ambiente.rs).
+            ambiente::vigiar_se_esta_tapada(app.handle().clone());
             // A conta do Spotify (F7): só a pasta; nada abre até a pessoa carregar no botão.
             spotify::preparar(app.handle());
             #[cfg(debug_assertions)]

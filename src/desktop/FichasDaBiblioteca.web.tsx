@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { create } from 'zustand';
 import { FICHAS_DA_BIBLIOTECA, type FichaDaBiblioteca } from '../lib/fichasDaBiblioteca';
 import { getFichaDaBiblioteca, setFichaDaBiblioteca } from '../lib/prefs';
+import { semNinguemAVer } from './aVista.web';
 import type { Route } from './rotas';
 import { COR, FONT } from './tokens.web';
 import { marcar } from './ui.web';
@@ -120,11 +121,33 @@ export function AbasComRisca<T extends string>({ abas, valor, aoEscolher, aoToca
         ref={(no: any) => { if (no) nos.current.set(a.id, no as HTMLElement); else nos.current.delete(a.id); }}
         onLayout={medirTodas}
         onPress={() => { if (a.acao) a.acao(); else if (aberta) aoTocarNaEscolhida?.(a.id); else aoEscolher(a.id); }} style={estilosDasAbas.aba}>
-        {({ hovered, focused }: any) => <Text {...(a.emCor ? marcar('palavra-do-ano') : {})}
+        {({ hovered, focused }: any) => <Text ref={a.emCor ? andarDevagar as any : undefined} {...(a.emCor ? marcar('palavra-do-ano') : {})}
           style={[estilosDasAbas.abaTexto, (aberta || hovered || focused) && { color: COR.texto }]}>{a.rotulo}</Text>}
       </Pressable>;
     })}
   </View>;
+}
+
+/**
+ * A cor do "Your 2026" avança 15 vezes por segundo (22/12). A animação do CSS repintava a
+ * palavra, e com ela a janela, a cada refresco do ecrã (165 por segundo no do João), sempre
+ * que a Home estava aberta. Anda 12 px por segundo: de 15 em 15 avos não se vê a diferença.
+ * A animação continua a ser a da casca (com o Reduce Motion não há nenhuma); só o relógio muda.
+ */
+const PASSO_DA_COR_MS = 1000 / 15;
+let relogioDaCor: ReturnType<typeof setInterval> | null = null;
+function andarDevagar(no: HTMLElement | null): void {
+  if (relogioDaCor) { clearInterval(relogioDaCor); relogioDaCor = null; }
+  if (!no || typeof no.getAnimations !== 'function') return;
+  let anima: Animation | undefined;
+  const passo = () => {
+    if (semNinguemAVer()) return;
+    // Com a Home guardada (fora da vista) a animação acaba, e ao voltar é outra.
+    if (!anima || anima.playState === 'idle') { anima = no.getAnimations()[0]; anima?.pause(); }
+    if (anima) anima.currentTime = Number(anima.currentTime ?? 0) + PASSO_DA_COR_MS;
+  };
+  passo();
+  relogioDaCor = setInterval(passo, PASSO_DA_COR_MS);
 }
 
 /** As secções da Library por baixo do título das páginas (Playlists · Artists · Albums · Podcasts). */

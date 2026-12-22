@@ -12,6 +12,7 @@ import { Saida, useASair } from './Saida.web';
 import { paletaDe } from './SalaDoPalco.web';
 import { Fita } from './sedaDosBotoes.web';
 import { COR, FONT, RAIO } from './tokens.web';
+import { semNinguemAVer } from './aVista.web';
 import { Button, capaDaFaixa, marcar } from './ui.web';
 
 /**
@@ -98,7 +99,7 @@ function SedaDaJanela() {
     const quieta = () => useSalaDoPalco.getState().parada || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const quadro = (agora: number) => {
       pedido = requestAnimationFrame(quadro);
-      if (!cores || document.hidden || agora - ultimo < COMPASSO_MS - 2) return;
+      if (!cores || semNinguemAVer() || agora - ultimo < COMPASSO_MS - 2) return;
       tempo += Math.min(0.1, (agora - ultimo) / 1000) * 0.9;
       ultimo = agora;
       fita.desenhar(cores, tempo);

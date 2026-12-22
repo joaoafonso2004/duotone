@@ -30,6 +30,7 @@
  * so a lembranca de quando foram os ultimos.
  */
 import { andamentoDosAtaques } from '../../lib/compasso';
+import { ouvirAVista, semNinguemAVer } from '../aVista.web';
 
 export type EstadoCaptura =
   /** Ainda nao se pediu nada. */
@@ -657,7 +658,7 @@ type Partilhada = {
 };
 let partilhada: Partilhada | null = null;
 
-const escondida = (): boolean => typeof document !== 'undefined' && document.hidden === true;
+const escondida = semNinguemAVer;
 const temMotor = (): boolean => typeof window !== 'undefined'
   && (typeof (window as any).__duotoneMotor?.tomadaDoSom === 'function' || typeof (window as any).__duotoneMotor?.fluxoDoSom === 'function');
 
@@ -707,13 +708,11 @@ function criarFachada(p: Partilhada): Captura {
   };
 }
 
-if (typeof document !== 'undefined') {
-  // A janela escondida suspende a captura de todos; à vista, acorda-a se alguém a tem.
-  document.addEventListener('visibilitychange', () => {
-    const p = partilhada;
-    if (p && p.donos > 0) p.interna.definirAtiva(!document.hidden);
-  });
-}
+// A janela escondida ou tapada suspende a captura de todos; à vista, acorda-a se alguém a tem.
+ouvirAVista(() => {
+  const p = partilhada;
+  if (p && p.donos > 0) p.interna.definirAtiva(!escondida());
+});
 
 export function pedirCaptura(chave?: string): Captura {
   const p = partilhada;

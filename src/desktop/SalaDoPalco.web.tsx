@@ -10,6 +10,7 @@ import { usePlayer } from '../state/player';
 import { useSalaDoPalco } from '../state/salaDoPalco';
 import { useTheme } from '../state/theme';
 import { styles } from './estilos.web';
+import { ouvirAVista, semNinguemAVer } from './aVista.web';
 import { largarCaptura, pedirCaptura, type Captura } from './glitch/beat.web';
 import { capaDaFaixa, marcar } from './ui.web';
 
@@ -391,15 +392,15 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
     if (retoma && !visivel) mostrar();
   };
   const visibilidade = () => {
-    if (document.hidden) pararCiclo();
+    if (semNinguemAVer()) pararCiclo();
     else if (!raf && canvas.isConnected) raf = requestAnimationFrame(laco);
   };
-  document.addEventListener('visibilitychange', visibilidade);
+  const deixarDeOuvir = ouvirAVista(visibilidade);
   visibilidade();
   return () => {
     pararCiclo();
     vigia.disconnect();
-    document.removeEventListener('visibilitychange', visibilidade);
+    deixarDeOuvir();
     canvas.removeEventListener('webglcontextlost', perdido);
   };
 }

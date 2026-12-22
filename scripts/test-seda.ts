@@ -52,7 +52,7 @@ caso('a preferência do PC lê-se com a chave com que se guarda', () => {
 caso('o PC: uma fita para todos os botões, só com um à vista, e parada com "Still"', () => {
   assert.match(pc, /IntersectionObserver/);
   assert.match(pc, /if \(mudaCor \|\| \(!quieta && aVista\.length\)\) pedido = requestAnimationFrame\(laco\);/);
-  assert.match(pc, /if \(document\.hidden\) return;/);
+  assert.match(pc, /if \(semNinguemAVer\(\)\) return;/);
   assert.doesNotMatch(pc, /setInterval|MutationObserver/);
 });
 caso('com cores próprias, o corpo do tecido também as leva, e lê-se sempre', () => {

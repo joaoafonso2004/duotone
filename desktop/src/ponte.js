@@ -35,6 +35,8 @@
     visibilidade = nova;
     document.dispatchEvent(new Event('visibilitychange'));
   });
+  // Outra janela cobre esta toda (22/12): só o desenho para (src/desktop/aVista.web.ts).
+  ouvir('janela:tapada', (sim) => document.dispatchEvent(new CustomEvent('duotone:tapada', { detail: sim === true })));
 
   // F5, os controlos de média do Windows (desktop/src/sessao.rs): as ações chegam ao
   // Rust e voltam aqui. A página liga-as no navigator.mediaSession (o RootNavigator);

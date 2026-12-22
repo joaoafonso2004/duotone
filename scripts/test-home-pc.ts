@@ -228,7 +228,7 @@ caso('a batida é a da música que toca: só a tocar, a andar e com o som do mot
   assert.match(SALA, /gl\.uniform1f\(u\.uPancada, b\);/);
   // Ao desmontar, e com a janela escondida, o detetor sai.
   assert.match(SALA, /const pararCiclo = \(\) => \{\s+cancelAnimationFrame\(raf\);[\s\S]*?largar\(\);/);
-  assert.match(SALA, /if \(document\.hidden\) pararCiclo\(\);/);
+  assert.match(SALA, /if \(semNinguemAVer\(\)\) pararCiclo\(\);/);
   // Parada, a pancada sai.
   assert.match(SALA, /if \(parado\) \{ pancada\.x = 0; pancada\.v = 0; \}/);
 });
