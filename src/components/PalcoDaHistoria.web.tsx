@@ -1,12 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { metalGuardado } from '../desktop/metalDoPc.web';
 import { DentroDeUmModal } from './dentroDeUmModal';
 import type { ControloDoPalco, PropsDoPalco } from './PalcoDaHistoria';
 import { FUNDO_DA_PASSAGEM } from './PassagemDaHistoria';
 import { useTeclasDoResumo } from './teclasDoResumo';
 
 export type { ControloDoPalco, PropsDoPalco };
+/** O metal das Definições, para a story levar o mesmo dos plays da app (22/12). */
+export const metalDaHistoria = (): string => metalGuardado();
 
 /**
  * A story do ano no PC: o cartão 9:16 ao centro, as setas ao lado e o teclado,

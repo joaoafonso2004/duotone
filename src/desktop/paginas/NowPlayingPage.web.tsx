@@ -64,9 +64,8 @@ const cn = {
   direita: { width: 400, flexShrink: 0, minHeight: 0, gap: ESP.lg, paddingBottom: ESP.lg },
   cartao: { flex: 1, minHeight: 0, borderRadius: RAIO.superficie, backgroundColor: 'rgba(9,9,13,.66)', borderWidth: 1, borderColor: 'rgba(233,234,238,.07)', overflow: 'hidden', paddingHorizontal: ESP.sm, paddingTop: ESP.sm },
   pilulas: { flexDirection: 'row', gap: ESP.sm, justifyContent: 'flex-end', flexWrap: 'wrap' },
-  pilula: { height: 38, paddingHorizontal: ESP.lg, borderRadius: RAIO.pilula, flexDirection: 'row', alignItems: 'center', gap: ESP.sm, borderWidth: 1, borderColor: 'rgba(233,234,238,.16)', backgroundColor: 'rgba(20,20,26,.78)' },
-  pilulaHover: { backgroundColor: 'rgba(28,28,36,.95)' },
-  pilulaPrincipal: { borderWidth: 0, backgroundImage: 'linear-gradient(180deg,#f4f5f8,#c9ccd3 55%,#a3a6ae)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,.35), 0 6px 18px rgba(0,0,0,.35)' },
+  // Cortes de seda, como os outros botões que não tocam (22/12): a regra `seda` pinta-os.
+  pilula: { height: 38, paddingHorizontal: ESP.lg, borderRadius: RAIO.cartao, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: ESP.sm },
   pilulaTexto: { ...TIPO.corpo, fontWeight: '700', color: COR.texto },
 } as any;
 
@@ -465,12 +464,14 @@ export function NowPlayingPage({
     <View style={cn.pilulas}>
       <Pressable accessibilityRole="button" accessibilityLabel={coracao.mostrada ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
         onPressIn={coracao.onPressIn} onPress={coracao.onPress} onPressOut={coracao.onPressOut}
-        style={({ pressed }: any) => [cn.pilula, cn.pilulaPrincipal, pressed && ui.pressed]}>
-        <CoracaoAnimado guardada={coracao.mostrada} pulso={coracao.pulso} tamanho={16} cor={COR.fundo} corCheio={COR.fundo} />
-        <Text style={[cn.pilulaTexto, { color: COR.fundo }]}>{coracao.mostrada ? 'Liked' : 'Like'}</Text>
+        {...marcar('premir', 'seda', coracao.mostrada ? 'seda-ligada' : '')}
+        style={({ pressed }: any) => [cn.pilula, pressed && ui.pressed]}>
+        <div data-dt="seda-luz" aria-hidden="true" />
+        <CoracaoAnimado guardada={coracao.mostrada} pulso={coracao.pulso} tamanho={16} cor={COR.texto} corCheio={COR.texto} />
+        <Text style={cn.pilulaTexto}>{coracao.mostrada ? 'Liked' : 'Like'}</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Add to playlist" onPress={() => aoAdicionarAPlaylist(track)}
-        style={({ hovered, pressed }: any) => [cn.pilula, hovered && cn.pilulaHover, pressed && ui.pressed]}>
+        {...marcar('premir', 'seda')} style={({ pressed }: any) => [cn.pilula, pressed && ui.pressed]}>
         <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={COR.texto} strokeWidth={2} strokeLinecap="round" aria-hidden="true">
           <path d="M3 6h13M3 11h13M3 16h8M18 13.5v7M14.5 17h7" />
         </svg>
@@ -478,7 +479,7 @@ export function NowPlayingPage({
       </Pressable>
       {temArtista ? (
         <Pressable accessibilityRole="link" accessibilityLabel={`Go to ${artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista}`} onPress={() => navigate({ name: 'artist', value: artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista, musica: musicaDoLink(track) })}
-          style={({ hovered, pressed }: any) => [cn.pilula, hovered && cn.pilulaHover, pressed && ui.pressed]}>
+          {...marcar('premir', 'seda')} style={({ pressed }: any) => [cn.pilula, pressed && ui.pressed]}>
           <Ionicons name="mic-outline" size={16} color={COR.texto} />
           <Text style={cn.pilulaTexto}>Go to artist</Text>
         </Pressable>

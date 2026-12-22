@@ -1,7 +1,11 @@
 import React, { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
 import { Modal, StatusBar, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { useAparencia } from '../state/aparencia';
 import { DentroDeUmModal, useModalDoRNAberto } from './dentroDeUmModal';
+
+/** O metal do Customise, para a story levar o mesmo dos plays da app (22/12). */
+export const metalDaHistoria = (): string => useAparencia.getState().metal;
 
 export type ControloDoPalco = {
   listaGuardada(ok: boolean): void;

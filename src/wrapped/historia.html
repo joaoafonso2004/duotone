@@ -32,9 +32,14 @@
   /* As letras pequenas são as do "PLAYING FROM" do leitor: a do sistema no iPhone (SF Pro) e,
      no PC, a Public Sans do texto da app (o -apple-system não existe no Windows). */
   --rotulo: -apple-system, BlinkMacSystemFont, 'Public Sans', sans-serif;
-  --metal: radial-gradient(circle at 50% 36%, #c4c7ce 0%, #8f929b 48%, #5c5f68 100%);
-  --arestas: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.25), 0 4px 10px rgba(0,0,0,.4);
+  /* O metal dos plays da app e a seda dos botões (22/12): as mesmas imagens, em pequeno. Quem mexe
+     no metal ou na seda (scripts/gerar-metal.mjs, gerar-seda.mjs) refaz também src/wrapped/pecas. */
+  --disco: url('pecas/aluminio-disco.webp'); --barra: url('pecas/aluminio-barra.webp');
+  --tinta: #0b0c10; --gravado: rgba(255,255,255,.45);
+  --fita: url('pecas/seda-fita.webp'); --viva: url('pecas/seda-viva.webp'); --acento: url('pecas/seda-acento.webp');
 }
+[data-metal="aco"] { --disco: url('pecas/aco-disco.webp'); --barra: url('pecas/aco-barra.webp'); }
+[data-metal="titanio"] { --disco: url('pecas/titanio-disco.webp'); --barra: url('pecas/titanio-barra.webp'); --tinta: #f1f2f6; --gravado: rgba(0,0,0,.7); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #060608; color: var(--texto); font-family: var(--corpo); -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -58,13 +63,10 @@ canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
 .linha .titulo { flex: 1; font: 800 11.5px/1 var(--display); font-stretch: 125%; letter-spacing: .16em; text-transform: uppercase; color: var(--t2); text-shadow: 0 1px 6px rgba(0,0,0,.9); }
 .simbolo { display: block; }
 /* o disco de metal do play da app (DiscoDeMetal), aqui como pausa */
-.disco { pointer-events: auto; position: relative; width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0;
-  background: var(--metal); box-shadow: var(--arestas); overflow: hidden; isolation: isolate; display: grid; place-items: center; color: #15161a; }
-.disco::before { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: -1; opacity: .6; mix-blend-mode: screen;
-  background: repeating-radial-gradient(circle, #fff 0 .6px, rgba(255,255,255,.78) .6px 1.3px);
-  -webkit-mask-image: conic-gradient(from 0deg, transparent 0deg, #fff 45deg, transparent 90deg, transparent 180deg, #fff 225deg, transparent 270deg);
-          mask-image: conic-gradient(from 0deg, transparent 0deg, #fff 45deg, transparent 90deg, transparent 180deg, #fff 225deg, transparent 270deg);
-  transform: rotate(calc(var(--px) * 60deg)); }
+.disco { pointer-events: auto; width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; background: var(--disco) center / 100% 100%;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.5)); display: grid; place-items: center; color: var(--tinta); transition: transform .16s cubic-bezier(.2,.8,.2,1); }
+.disco:active { transform: scale(.94); }
+.disco svg { filter: drop-shadow(0 .75px 0 var(--gravado)); }
 .fechar { pointer-events: auto; width: 34px; height: 34px; border: 0; padding: 0; background: none; display: grid; place-items: center; color: #fff; filter: drop-shadow(0 1px 4px rgba(0,0,0,.8)); }
 .dica { position: absolute; left: 0; right: 0; bottom: calc(var(--sb) + 22px); z-index: 3; text-align: center; font: 600 11px/1 var(--rotulo); letter-spacing: .11em; text-transform: uppercase; color: var(--t2); text-shadow: 0 1px 8px rgba(0,0,0,.9); transition: opacity .4s; pointer-events: none; }
 .dica.some { opacity: 0; }
@@ -103,23 +105,27 @@ canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
 .ano .n { position: relative; font-size: 112px; }
 .ano .n.sombra { position: absolute; inset: 0; padding: .06em .04em; color: #0b0912; -webkit-text-stroke: 14px color-mix(in srgb, var(--c1) 28%, #07060c); filter: drop-shadow(0 0 26px var(--brilho)); }
 
-/* as placas de metal das perguntas (retângulos de metal escovado, não pílulas) */
+/* as respostas das perguntas: cortes de seda, com as cores da página (o metal é só para o som) */
 .opcoes { position: absolute; left: 22px; right: 22px; display: grid; gap: 10px; transform: translateY(-50%); }
 .opcoes.tres { grid-template-columns: repeat(3, 1fr); }
-.placa { pointer-events: auto; position: relative; width: 100%; min-height: 50px; padding: 8px 10px; border-radius: 14px; border: 0; overflow: hidden;
-  background:
-    repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.02)),
-    rgba(10,10,14,.78);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.24), 0 10px 26px rgba(0,0,0,.45);
-  font: 800 14.5px/1.15 var(--display); font-stretch: 112%; letter-spacing: .01em; color: var(--texto);
-  transition: transform .25s cubic-bezier(.2,.9,.1,1), opacity .4s, background .3s, color .3s; }
-.placa:active { transform: scale(.97); }
-.placa.metal, .placa.escolhida { color: #121318;
-  background:
-    repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 1px, rgba(0,0,0,.04) 1px 2px, transparent 2px 4px),
-    linear-gradient(180deg, #dfe1e6 0%, #b3b6be 46%, #8f929b 54%, #c8cad1 100%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(0,0,0,.3), 0 0 26px var(--brilho), 0 8px 20px rgba(0,0,0,.4); }
+.placa { pointer-events: auto; position: relative; width: 100%; min-height: 50px; padding: 8px 10px; border-radius: 12px; border: 0; overflow: hidden; isolation: isolate;
+  background: linear-gradient(rgba(7,7,10,.46), rgba(7,7,10,.46)), var(--fita) var(--corte, 20%) 50% / 375px 62.5px, #1b1c21;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.13), 0 8px 20px rgba(0,0,0,.4);
+  font: 700 15px/1.25 var(--rotulo); color: #f1f2f5; text-shadow: 0 1px 5px rgba(0,0,0,.6);
+  transition: transform .2s cubic-bezier(.2,.8,.2,1), opacity .4s; }
+/* as luzes da seda, pintadas com as duas cores da página; ligada, a luz vem de trás */
+.placa::before, .placa::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .62; transition: opacity .4s; background: var(--c1);
+  -webkit-mask: var(--viva) var(--corte, 20%) 50% / 375px 62.5px; mask: var(--viva) var(--corte, 20%) 50% / 375px 62.5px; }
+.placa::after { background: var(--c2); -webkit-mask-image: var(--acento); mask-image: var(--acento); }
+.ap:nth-child(2) > .placa, .acoes .placa:nth-child(2) { --corte: 55%; }
+.ap:nth-child(3) > .placa, .acoes .placa:nth-child(3) { --corte: 85%; }
+.placa:active { transform: scale(.972); }
+.placa.escolhida::before { opacity: 1; }
+.placa.escolhida::after { opacity: 1; background: radial-gradient(70% 150% at 50% 118%, color-mix(in srgb, var(--c1) 72%, #fff), color-mix(in srgb, var(--c1) 60%, transparent) 48%, transparent 78%); -webkit-mask: none; mask: none; }
+/* o metal: só o que dá a ver (e ouvir) o ano */
+.placa.metal { color: var(--tinta); text-shadow: 0 .75px 0 var(--gravado); background: none; box-shadow: 0 5px 12px rgba(0,0,0,.5); }
+.placa.metal::after { display: none; }
+.placa.metal::before { opacity: 1; background: none; -webkit-mask: none; mask: none; border: solid transparent; border-width: 0 21px; border-image: var(--barra) 0 60 fill / 0 21px stretch; }
 .placa.fora { opacity: .22; transform: scale(.97); }
 .placa[disabled] { cursor: default; }
 .respondido .opcoes .placa { pointer-events: none; }
@@ -154,11 +160,18 @@ canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
 .etiqueta-mes { position: absolute; transform: translate(-50%, -50%); font: 600 12px/1 var(--rotulo); letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--c1t); white-space: nowrap; text-shadow: 0 0 14px var(--brilho); }
 
 .acoes { position: absolute; left: 22px; right: 22px; transform: translateY(-50%); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-/* o fim (15/12): a imagem que se partilha, em dois canvas (o cromo em WebGL e, por cima, a foto e as letras) */
+/* o fim (22/12): o resumo num canvas, os botões, e o pano por cima de tudo */
 .p-fim canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity .26s; }
 .sai canvas { opacity: 0; }
-.fim-acoes { top: auto; bottom: calc(var(--sb) + 14px); transform: none; }
-.fim-acoes .largo { grid-column: 1 / -1; min-height: 42px; }
+.por-baixo * { pointer-events: none !important; }
+.fim-acoes { left: 18px; right: 18px; top: auto; bottom: max(14px, calc(var(--sb) + 2px)); transform: none; will-change: transform, opacity; gap: 8px; max-width: 460px; margin: 0 auto; }
+.fim-acoes.tres { grid-template-columns: 1.42fr 1fr 1.12fr; }
+.fim-acoes .placa { height: 50px; padding: 0 6px; display: flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; font: 600 15px/20px var(--rotulo); }
+.fim-acoes .placa.metal { font-weight: 700; }
+.fim-acoes svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fim-acoes .ocupado svg { display: none; }
+@media (max-width: 370px) { .fim-acoes .placa { font-size: 13px; gap: 5px; } .fim-acoes svg { width: 15px; height: 15px; } }
+.sai .fim-acoes { opacity: 0 !important; transition: opacity .26s; }
 
 /* a pré-visualização da imagem (só quando não há app por fora: a maquete) */
 .previa { position: absolute; inset: 0; z-index: 9; background: rgba(6,6,8,.92); display: grid; place-items: center; padding: 70px 24px 40px; pointer-events: auto; cursor: default; }
@@ -628,6 +641,7 @@ const EXEMPLO = {
 const A = Object.assign({}, EXEMPLO, window.__ANO__ || {});
 // Aberta à mão (a maquete): ?modo=pc mostra a versão do PC.
 if (!window.__ANO__ && /[?&]modo=pc(&|$)/.test(location.search)) A.modo = 'pc';
+document.documentElement.dataset.metal = String(A.metal || 'aluminio');
 const ANFITRIAO = !!(window.ReactNativeWebView || (window.parent && window.parent !== window));
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -854,21 +868,24 @@ function construirPaginas() {
     });
   }
   const pc = A.modo === 'pc';
-  // O fim (15/12): a imagem que se partilha, a mexer. É a mesma do "Share": a foto do
-  // n.º 1 (a capa da música do ano, ou o ano em cromo, quando falta), as duas listas e
-  // os dois números, numa grelha de 1080 × 1920 (o "cartão do fim", lá em baixo).
-  // "Share video" só onde o aparelho grava vídeo.
+  // O fim (22/12): o ano debaixo de seda (o "o ano debaixo de seda", lá em baixo). O mesmo
+  // desenho faz a imagem e o vídeo que se partilham. "Share video" só onde o aparelho grava.
+  // Só ele leva metal: é o que dá a ver o ano com som; os outros são cortes de seda.
+  const DESENHOS = {
+    video: '<path d="M12 15V4M8 7.5L12 3.5l4 4M5 12v7.5h14V12"/>',
+    imagem: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M4 16.5l4.6-4.2 3.6 3.2 3-2.6 5 4.2"/>',
+    lista: '<path d="M4 7h11M4 12h7M4 17h7M17 11.5v8M13 15.5h8"/>',
+    feito: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  };
+  const botaoDoFim = (id, metal, desenho, texto, nome) => `<button class="placa ${metal ? 'metal' : ''}" id="${id}" aria-label="${nome || texto}"><svg viewBox="0 0 24 24" aria-hidden="true">${DESENHOS[desenho]}</svg><span>${texto}</span></button>`;
+  const aLista = A.lista ? botaoDoFim('guardarLista', false, 'lista', 'Playlist', 'Save playlist') : botaoDoFim('guardarLista', false, 'feito', 'Done');
   p.push({
-    id: 'fim', S: 10, c1: '#8B5CF6', c2: '#57E3B5', irid: 0.45, dur: 99999,
+    id: 'fim', S: 10, c1: '#8B5CF6', c2: '#E88CE2', irid: 0.45, dur: 99999,
     html: () => `
-      <canvas class="fim-fundo" aria-hidden="true"></canvas>
       <canvas class="fim-texto" role="img" aria-label="Your ${A.ano}"></canvas>
-      <div class="acoes fim-acoes ap" style="--d:.9s">${TIPO_DE_VIDEO
-        ? `<button class="placa metal" id="partilharVideo">${pc ? 'Save video' : 'Share video'}</button>
-        <button class="placa" id="partilhar">${pc ? 'Save image' : 'Share image'}</button>
-        <button class="placa largo" id="guardarLista">${A.lista ? 'Save playlist' : 'Done'}</button>`
-        : `<button class="placa metal" id="partilhar">${pc ? 'Save image' : 'Share'}</button>
-        <button class="placa" id="guardarLista">${A.lista ? 'Save playlist' : 'Done'}</button>`}
+      <div class="acoes fim-acoes ${TIPO_DE_VIDEO ? 'tres' : ''}" style="opacity:.004;pointer-events:none">${TIPO_DE_VIDEO
+        ? botaoDoFim('partilharVideo', true, 'video', pc ? 'Save video' : 'Share video') + botaoDoFim('partilhar', false, 'imagem', 'Image', pc ? 'Save image' : 'Share image')
+        : botaoDoFim('partilhar', true, 'video', pc ? 'Save image' : 'Share')}${aLista}
       </div>`,
     enter(el) {
       montarOFim(el);
@@ -881,7 +898,7 @@ function construirPaginas() {
         e.stopPropagation();
         if (!A.lista) { enviar({ tipo: 'fechar' }); return; }
         if (b2.disabled) return;
-        b2.disabled = true; b2.textContent = 'Saving…';
+        b2.disabled = true; b2.classList.add('ocupado'); b2.querySelector('span').textContent = 'Saving…';
         enviar({ tipo: 'guardarLista' });
         if (!ANFITRIAO) setTimeout(() => window.historia.listaGuardada(true), 700);
       });
@@ -1010,25 +1027,35 @@ function ajustar(raiz) {
 }
 
 let etiquetas = null;
-function montar(n) {
-  idx = n;
-  const pg = PAGINAS[n];
+function vestir(pg) {
   st.S = pg.S; st.C1 = hex(pg.c1); st.C2 = hex(pg.c2); st.IRID = pg.irid; st.K = pg.K ?? -1;
   st.Q = pg.Q ?? 0; st.Qt = pg.Q ?? 0; st.PULSE = 0;
   st.D.fill(0); (pg.D || []).forEach((v, i) => { st.D[i] = v; });
   ecra.style.setProperty('--c1', pg.c1); ecra.style.setProperty('--c2', pg.c2);
+}
+/** A página à vista: por instantes, no fim, a de antes ainda está por baixo do pano. */
+const aVista = () => camada.lastElementChild;
+/** `porCima`: só o fim, que cai por cima da página de antes; ela sai quando ele a tapa. */
+function montar(n, porCima) {
+  idx = n;
+  const pg = PAGINAS[n], velha = porCima ? aVista() : null;
+  const html = `<div class="pagina p-${pg.id}">${pg.html()}</div>`;
   largarOFim();
-  camada.innerHTML = `<div class="pagina p-${pg.id}">${pg.html()}</div>`;
-  const el = camada.firstElementChild;
+  if (velha) { velha.classList.add('por-baixo'); camada.insertAdjacentHTML('beforeend', html); }
+  else { vestir(pg); camada.innerHTML = html; }
+  const el = aVista();
   ajustar(el);
-  document.fonts.ready.then(() => { if (camada.firstElementChild === el) ajustar(el); });
+  document.fonts.ready.then(() => { if (aVista() === el) ajustar(el); });
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
   el.querySelectorAll('[data-conta]').forEach((c) => setTimeout(() => contar(c, +c.dataset.conta), +(c.dataset.atraso || 650)));
   decorrido = 0; dur = pg.dur; aEsperar = !!pg.quiz;
   dica.textContent = pg.dica || '';
   dica.classList.toggle('some', !pg.dica);
-  etiquetas = pg.etiquetas ? { els: [...el.querySelectorAll('.etq')], larg: pg.D } : null;
+  if (!velha) etiquetas = pg.etiquetas ? { els: [...el.querySelectorAll('.etq')], larg: pg.D } : null;
   if (pg.enter) pg.enter(el);
+  if (velha && quadroVivo) quadroVivo.aoTapar = () => { velha.remove(); etiquetas = null; vestir(pg); };
+  // O fim prepara-se duas páginas antes, com tempo: abrir não engasga.
+  if (pg.id !== 'fim' && n >= PAGINAS.length - 3) setTimeout(() => { if (idx === n) void prepararOFim(); }, 1200);
   enviar({ tipo: 'pagina', i: n, total: PAGINAS.length });
 }
 
@@ -1037,8 +1064,9 @@ function ir(n) {
   if (n >= PAGINAS.length) return;
   ocupado = true;
   // O fim deixa de tapar o fundo da story, que volta a pintar-se enquanto ele se apaga.
-  if (quadroVivo) quadroVivo.cobre = false;
-  const el = camada.firstElementChild;
+  if (quadroVivo) { quadroVivo.cobre = false; quadroVivo.sai = true; }
+  else if (PAGINAS[n].id === 'fim' && !reduz && guardado && guardado.pano && !guardado.falhou) { montar(n, true); ocupado = false; return; }
+  const el = aVista();
   if (el) el.classList.add('sai');
   animarIN(0, st.IN > 0.05 ? 300 : 1, easeIn, () => {
     montar(n);
@@ -1130,8 +1158,9 @@ window.historia = {
   listaGuardada(ok) {
     const b = document.getElementById('guardarLista');
     if (!b) return;
-    if (ok) { b.textContent = 'Saved'; b.classList.add('metal'); avisar(`Saved as "Your ${A.ano} · Top songs"`); }
-    else { b.disabled = false; b.textContent = 'Save playlist'; avisar("Couldn't save the playlist"); }
+    const letra = b.querySelector('span');
+    if (ok) { letra.textContent = 'Saved'; b.classList.add('escolhida'); avisar(`Saved as "Your ${A.ano} · Top songs"`); }
+    else { b.disabled = false; b.classList.remove('ocupado'); letra.textContent = 'Playlist'; avisar("Couldn't save the playlist"); }
   },
 };
 window.addEventListener('message', (e) => {
@@ -1142,10 +1171,10 @@ window.addEventListener('message', (e) => {
 });
 
 // ---- toques: direita avança, esquerda volta, segurar pára
-let tToque = 0, xToque = 0, temporizador = 0;
+let tToque = 0, xToque = 0, temporizador = 0, naSeda = null;
 ecra.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button') || e.target.closest('.previa')) return;
-  tToque = performance.now(); xToque = e.clientX;
+  tToque = performance.now(); xToque = e.clientX; naSeda = agarrarOFim(e);
   temporizador = setTimeout(() => { segurar = true; ecra.classList.add('parado'); }, 230);
 });
 const soltar = (e) => {
@@ -1154,13 +1183,22 @@ const soltar = (e) => {
   const foi = segurar;
   segurar = false; ecra.classList.toggle('parado', parado);
   tToque = 0;
+  const seda = naSeda; naSeda = null;
+  if (quadroVivo) quadroVivo.agarrado = false;
+  if (seda && seda.anda) return;
   if (foi || e.type === 'pointercancel') return;
   const r = ecra.getBoundingClientRect();
-  if ((xToque - r.left) / r.width < 0.3) ir(idx - 1); else ir(idx + 1);
+  if ((xToque - r.left) / r.width < 0.3) ir(idx - 1);
+  else if (seda && quadroVivo && quadroVivo.pano) { quadroVivo.pano.gota(seda.x, seda.y); quadroVivo.sujo = true; }
+  else ir(idx + 1);
 };
 ecra.addEventListener('pointerup', soltar);
 ecra.addEventListener('pointercancel', soltar);
 ecra.addEventListener('pointermove', (e) => {
+  if (tToque && naSeda) {
+    puxarOFim(naSeda, e);
+    if (naSeda.anda) { clearTimeout(temporizador); if (segurar) { segurar = false; ecra.classList.toggle('parado', parado); } ecra.setPointerCapture(e.pointerId); return; }
+  }
   const r = ecra.getBoundingClientRect();
   alvoP[0] = ((e.clientX - r.left) / r.width) * 2 - 1;
   alvoP[1] = -(((e.clientY - r.top) / r.height) * 2 - 1);
@@ -1175,250 +1213,317 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') enviar({ tipo: 'fechar' });
 });
 
-// ============================================================ o cartão do fim (15/12): a imagem que se partilha
-// A maquete é a docs/your-2026-share-maquete.html (o João escolheu a "Foto do n.º 1").
-// Uma grelha de 1080 × 1920: a peça de cima (a foto do n.º 1 a preto e branco; sem ela,
-// a capa da música do ano; sem nenhuma, o ano em cromo), as duas listas e os dois números.
-// Os primeiros 176 ficam livres (a barra das stories do Instagram, aqui o topo da story).
-// A mesma função desenha a página (à medida do ecrã), a imagem e cada quadro do vídeo.
-const G = {
-  M: 96, COL: 420, X2: 564, DIR: 984,
-  heroi: { x: 180, y: 176, lado: 720 },
-  rot1: 1076, lista0: 1146, passo: 64,
-  rot2: 1504, valor: 1597,
-  pe: 1800, fundo: 1812,
-};
-const DUR_FIM = 8;
-const C1T_FIM = '#B9A6FB';
+// ============================================================ o fim: o ano debaixo de seda (22/12)
+// A maquete é a docs/your-2026-fim-seda-maquete.html (o João: "com o filme todo, ficou TOP, faz").
+// Um pano cai por cima da página de antes, o ano levanta-se por baixo dele, a foto do n.º 1
+// entra na seda, e o pano sobe e deixa ver o resumo. Um pano só, em WebGL2: a mesma física do
+// cabeçalho do perfil (a prega que enrola, as pregas à volta do corte, a luz de estúdio).
+// Mede-se em "pontos": o ecrã tem sempre 402 de largura e a altura que der (874 num iPhone,
+// 715 numa imagem de 9:16). A mesma função faz a página, a imagem e cada quadro do vídeo.
+const DUR_FIM = 7.6;
+const C1T_FIM = '#b9a6fb';
 const ROTULO = '-apple-system, BlinkMacSystemFont, "Public Sans", sans-serif';
+const limitar = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const troco = (t, a, b) => a + (b - a) * t;
+const liso = (t) => { t = limitar(t); return t * t * (3 - 2 * t); };
+const entre = (t, a, b) => limitar((t - a) / (b - a));
+const aSair = (t, n = 3) => 1 - (1 - limitar(t)) ** n;
+const molaDoPano = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - (1 + 7.5 * t) * Math.exp(-7.5 * t) * (1 - t * t * t));
 
-// ---- o fundo: cromo líquido em WebGL, que acaba numa borda a ondular e se perde no escuro.
-// Q: onde está o quadro de 1080 × 1920 no canvas (em píxeis do WebGL, de baixo): a página
-// estica o mesmo fundo para fora dele, e a imagem é o quadro e nada mais.
-const FRAG_FIM = `#version 300 es
-precision highp float;
-out vec4 fragColor;
-uniform vec4 Q;
-uniform float T;
-uniform float IN;
-uniform float SW;
-uniform float ESC;
-uniform float FIM;
-uniform vec2 P;
-uniform sampler2D U0;
-uniform vec4 TX;
-uniform float ANO;
-uniform float REV;
-const vec3 C1 = vec3(0.545, 0.361, 0.965);
-const vec3 C2 = vec3(0.341, 0.890, 0.710);
-const vec3 HI = vec3(0.769, 0.780, 0.808);
-const vec3 LO = vec3(0.361, 0.373, 0.408);
-float sq(float x) { return x * x; }
-float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
-float eo(float x) { x = clamp(x, 0.0, 1.0); return 1.0 - (1.0 - x) * (1.0 - x) * (1.0 - x); }
-float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
-vec3 env(vec3 r) {
-  vec3 q = r;
-  q.xz = rot(q.xz, P.x * 0.45 + 0.18 * sin(T * 0.21));
-  q.yz = rot(q.yz, -0.38 - P.y * 0.3);
-  float y = q.y, x = q.x;
-  vec3 c = mix(vec3(0.03, 0.031, 0.04), LO * 0.6, ss(-0.15, 0.25, y));
-  c = mix(c, HI, ss(0.2, 0.85, y));
-  c = mix(c, vec3(1.04), ss(0.84, 1.0, y));
-  c *= 1.0 - 0.8 * exp(-sq((y - 0.06) * 10.0));
-  c += C1 * 1.0 * ss(0.0, -0.7, y);
-  c += C2 * 0.4 * ss(0.3, 0.95, -x) * ss(-0.5, 0.3, y);
-  c += vec3(0.95) * ss(0.09, 0.0, abs(x - 0.6)) * ss(-0.25, 0.15, y);
-  c += vec3(0.5) * ss(0.05, 0.0, abs(x + 0.4)) * ss(-0.1, 0.35, y);
-  return c;
-}
-vec3 metal(vec3 n, float irid) {
-  n = normalize(n);
-  vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
-  vec3 c = env(r);
-  vec3 L = normalize(vec3(P.x * 0.9 - 0.2, P.y * 0.9 + 0.4, 0.8));
-  float sp = max(dot(r, L), 0.0);
-  c += vec3(1.0, 0.985, 0.97) * (pow(sp, 90.0) * 1.6 + pow(sp, 7.0) * 0.15);
-  float g = clamp(1.0 - n.z, 0.0, 1.0);
-  vec3 film = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + g * 1.4 + T * 0.025));
-  return mix(c, c * (0.38 + film * 1.35), irid * ss(0.0, 0.7, g));
-}
-float onda(vec2 p) {
-  vec2 u = p * 3.3 + vec2(0.0, 0.6);
-  float t = T * 0.24;
-  for (int i = 1; i < 6; i++) {
-    float f = float(i);
-    u.x += 0.46 / f * sin(f * u.y * 1.1 + t * (0.9 + 0.13 * f) + f * 1.7);
-    u.y += 0.40 / f * cos(f * u.x * 0.9 - t * (0.8 + 0.11 * f) + f * 0.6);
-  }
-  return sin(u.x * 1.25 + u.y * 0.85);
-}
-float alt(vec2 uv) { return pow(texture(U0, uv).g, 0.7); }
-void main() {
-  vec2 fc = gl_FragCoord.xy;
-  vec2 rel = (fc - Q.xy) / Q.w;
-  vec2 p = rel - vec2(0.5 * Q.z / Q.w, 0.5);
-  float topo = 1.0 - rel.y;
-  float e0 = eo(IN);
-  vec2 q = p * mix(1.22, 1.0, e0);
-  float e = 1.5 / Q.w;
-  float h = onda(q);
-  float hx = (onda(q + vec2(e, 0.0)) - onda(q - vec2(e, 0.0))) / (2.0 * e);
-  float hy = (onda(q + vec2(0.0, e)) - onda(q - vec2(0.0, e))) / (2.0 * e);
-  vec3 n = vec3(-hx * 0.11, -hy * 0.11, 1.0);
-  vec3 c = metal(n, 0.5);
-  c += exp(-sq((p.x * 0.55 + p.y - SW) * 6.0)) * 0.3;
-  c *= ESC;
-  float borda = FIM + h * 0.014;
-  float m = ss(borda + 0.055, borda - 0.05, topo) * e0;
-  vec3 escuro = vec3(0.027, 0.026, 0.034);
-  vec3 col = mix(escuro, c, m);
-  col += C1 * 0.09 * exp(-sq((topo - borda - 0.05) * 16.0)) * e0;
-  if (ANO > 0.5) {
-    vec2 uv = (p - TX.xy) / TX.zw + 0.5;
-    uv.y += (1.0 - eo(REV)) * 0.07;
-    vec2 tuv = clamp(uv, 0.0, 1.0);
-    float dentro = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-    float a = ss(0.0, 1.0, REV * 1.4);
-    float mk = texture(U0, tuv).r * dentro * a;
-    float sh = texture(U0, clamp(uv + vec2(-0.01, 0.04), 0.0, 1.0)).g * a;
-    col *= 1.0 - 0.55 * sh * (1.0 - mk);
-    col += C1 * 0.22 * texture(U0, tuv).g * a * (1.0 - mk);
-    if (mk > 0.002) {
-      vec2 ee = 1.5 / vec2(textureSize(U0, 0));
-      float tx = alt(tuv + vec2(ee.x, 0.0)) - alt(tuv - vec2(ee.x, 0.0));
-      float ty = alt(tuv + vec2(0.0, ee.y)) - alt(tuv - vec2(0.0, ee.y));
-      float th = alt(tuv);
-      vec3 tn = vec3(-tx * 9.0, -ty * 9.0, 1.0);
-      tn.xy += 0.06 * ss(0.3, 0.95, th) * vec2(sin(tuv.y * 30.0 + T * 1.2 + tuv.x * 8.0), cos(tuv.x * 26.0 - T * 0.95 + tuv.y * 6.0));
-      vec3 cc = metal(tn, 0.3) + exp(-sq((p.x * 0.55 + p.y - SW) * 9.0)) * 0.5;
-      cc *= 0.74 + 0.26 * ss(0.0, 0.45, th);
-      col = mix(col, cc, mk);
+const PANO_COMUM = `#version 300 es
+precision highp float;precision highp sampler2D;
+uniform vec2 uDim;uniform float uC,uR,uTh,uS,uT,uL,uFase,uDobra,uRelev,uOnda,uLift,uSolta;uniform vec4 uGota[3];uniform sampler2D uRel;
+const float PI=3.14159265;
+float bainha(float u){return uL+uSolta*(9.*sin(u/402.*3.4+.7)+3.5*sin(u/57.));}
+float dobraEm(float t){return uC*cos(uTh)+uSolta*(7.*sin(t/88.+.6+uFase*.3)+2.6*sin(t/37.+uFase*.5));}
+float prega(float t,float d){float g=t+34.*sin(d/83.+uFase*.4)+20.*sin(t/88.-d/120.+uFase*.3);
+  float a=g/39.+d/33.+uFase*.7,b=g/21.+d/24.+1.7*sin(t/140.+1.)-uFase*.5;
+  float m=.62+.38*sin(t/122.-d/150.+uFase*.4+.4),s=sin(a+.42*sin(a));return m*s+.24*(1.15-m)*sin(b);}
+/* as pregas grandes do pano inteiro: diagonais, cada uma com o seu peso */
+float seda(vec2 a){vec2 p=a/100.;
+  float w=.85*sin(p.y*.62+uFase*.35)+.42*sin(p.x*1.1-p.y*.45+uFase*.27)+.2*sin(p.y*1.7+1.-uFase*.2);
+  float s=p.x*1.22+p.y*.66+w,A=sin(s*2.1+.55*sin(s*2.1)),B=sin(s*4.3+1.4*sin(p.y*.9+.5)+uFase*.6);
+  float m=.62+.38*sin(p.y*1.05-p.x*.7+uFase*.3+1.2);return A*m*.78+B*.17*(1.3-m);}
+`;
+const PANO_VS = `${PANO_COMUM}in vec2 aP;out vec3 vN;out vec2 vUV;out float vW;out float vSombra;out vec3 vP;out float vBorda;out float vLen;float gRel=1.;
+vec3 pano(vec2 a){
+  vec2 q=vec2(a.x-uDim.x*.5,a.y+uS),n=vec2(sin(uTh),cos(uTh)),e=vec2(cos(uTh),-sin(uTh));
+  float d=dot(q,n),t=dot(q,e),c=dobraEm(t),R=uR*(1.+uSolta*.26*prega(t,uC)),w=d-c,z=0.,d2=d;
+  float len=max(1.,(bainha(a.x)+uS)*cos(uTh)+q.x*sin(uTh)-c-PI*R);
+  if(w>0.){float an=w/R;if(an<PI){d2=c+R*sin(an);z=R*(1.-cos(an));}else{float ww=w-PI*R,k=clamp(ww/len,0.,1.);d2=c-ww*(1.-.04*k);z=2.*R+uLift*sin(k*2.2)*min(len,190.)*.5;}}
+  float solto=smoothstep(PI*R*.35,PI*R+46.,w),pr=prega(t,d);
+  z+=solto*uSolta*(11.+pr*(8.+5.*min(1.,len/160.)));
+  z+=exp(-max(0.,-w)/60.)*(1.-solto)*uSolta*2.1*pr;
+  vec2 rel=textureLod(uRel,clamp(a/uDim,0.,1.),0.).rg;
+  float teso=1.-.9*smoothstep(.05,.62,rel.g)*uRelev;
+  z+=(1.-solto)*uDobra*27.*seda(a)*teso;
+  z+=(1.-solto)*uRelev*34.*rel.r*gRel;
+  z+=uOnda*(sin(a.y/74.-uT*8.+a.x/170.)*20.+sin(a.y/41.+a.x/88.-uT*10.5)*6.)*smoothstep(-40.,300.,a.y);
+  for(int i=0;i<3;i++){float r=length(a-uGota[i].xy);z+=uGota[i].z*sin(r/15.-uGota[i].w*21.)*exp(-r/140.)*smoothstep(uGota[i].w*520.+40.,uGota[i].w*520.-60.,r)*smoothstep(0.,26.,r+6.);}
+  vec2 p=q+n*(d2-d);return vec3(p.x+uDim.x*.5,p.y,z);}
+void main(){
+  float u=mix(-60.,uDim.x+60.,aP.x),v=mix(-60.,bainha(u),aP.y);vec2 a=vec2(u,v);
+  vec3 P=pano(a);gRel=0.;vec3 A=pano(a+vec2(1.2,0.))-pano(a-vec2(1.2,0.)),B=pano(a+vec2(0.,1.2))-pano(a-vec2(0.,1.2));
+  vN=normalize(cross(A,B));vUV=a;vP=P;vBorda=bainha(u)-v;
+  vec2 q=vec2(a.x-uDim.x*.5,a.y+uS),n=vec2(sin(uTh),cos(uTh)),e=vec2(cos(uTh),-sin(uTh));float d=dot(q,n),t=dot(q,e),c=dobraEm(t);
+  vW=(d-c)/uR;float len=(bainha(a.x)+uS)*cos(uTh)+q.x*sin(uTh)-c-PI*uR;vSombra=(c-len)-d;vLen=len;
+  float D=1300.,k=(D-P.z)/D;vec2 o=uDim*vec2(.5,.4577),s=(P.xy-o)/uDim*2.,c0=o/uDim*2.-1.;
+  gl_Position=vec4(s.x+c0.x*k,-(s.y+c0.y*k),-P.z/600.*k,k);}`;
+const PANO_FS = `${PANO_COMUM}in vec3 vN;in vec2 vUV;in float vW;in float vSombra;in vec3 vP;in float vBorda;in float vLen;out vec4 sai;
+uniform sampler2D uFoto;uniform vec3 uC1,uC2,uC3,uTint;uniform vec2 uLuz;uniform float uRev;uniform vec4 uCaixa;
+float q2(float x){return x*x;}
+float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float rui(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+vec3 estudio(vec3 r){float az=atan(r.x,r.z)-uLuz.x,el=asin(clamp(-r.y,-1.,1.))-uLuz.y;
+  vec3 c=vec3(.006)+uC2*.24*smoothstep(.1,-.9,el);
+  c+=mix(vec3(.95),uTint,.18)*2.1*exp(-q2((az-.52)/.17)-q2((el-.12)/.8));
+  c+=uC1*1.15*exp(-q2((az+.55)/.3)-q2((el-.02)/.85));
+  c+=uC3*.10*exp(-q2((az-.1)/.42));
+  c+=vec3(.30)*smoothstep(.5,1.15,el);
+  c+=uC3*.34*exp(-q2((abs(az)-1.5)/.4));return c;}
+vec3 acabar(vec3 c){c=max(c,0.);c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);return pow(c,vec3(.4545));}
+vec3 lerSeda(vec3 r,vec3 n,vec3 V,vec3 fio,vec2 a){vec3 s=vec3(0.);float Q=0.;
+  for(int i=-4;i<=4;i++){float f=float(i)/4.,w=exp(-f*f*2.);s+=estudio(normalize(r+fio*f*.26))*w;Q+=w;}s/=Q;
+  float ndv=clamp(dot(n,V),0.,1.);vec3 F0=mix(vec3(.95),uTint,.34),c=s*(F0+(1.-F0)*pow(1.-ndv,5.))+uC2*.018;
+  c*=1.+(h21(vec2(floor(a.x*2.2),floor(a.y*.12)))-.5)*.05+(h21(floor(a*2.))-.5)*.03;return c;}
+void main(){
+  bool frente=gl_FrontFacing;vec3 n=normalize(vN);if(!frente)n=-n;if(n.z<0.)n=normalize(vec3(n.xy,abs(n.z)));
+  vec2 g=vec2(0.);float oc=0.;
+  if(frente&&uRelev>.002){vec2 px=vec2(1.2)/uDim,t=vUV/uDim;
+    /* o relevo fino, por píxel: a malha não chega para a aresta de um algarismo */
+    vec2 a=texture(uRel,t+vec2(px.x,0.)).rb-texture(uRel,t-vec2(px.x,0.)).rb,b=texture(uRel,t+vec2(0.,px.y)).rb-texture(uRel,t-vec2(0.,px.y)).rb;
+    g=vec2(a.x*34.+a.y*24.,b.x*34.+b.y*24.)/2.4*uRelev;n=normalize(n+vec3(-g,0.));
+    vec2 R=texture(uRel,t).rg;oc=uRelev*clamp(R.g*1.5-R.r*1.25,0.,1.);}
+  vec3 V=normalize(vec3(uDim*vec2(.5,.4577)-vP.xy,1300.-vP.z)),r=reflect(-V,n);
+  vec3 fio=normalize(vec3(.25,1.,0.)-n*dot(n,vec3(.25,1.,0.)));vec3 c=lerSeda(r,n,V,fio,vUV);
+  if(frente){
+    c*=1.-.62*oc;c=acabar(c);
+    float di=length((vUV-uCaixa.xy-uCaixa.zw*.5-vec2(0.,42.))*vec2(1.,.8))+90.*(rui(vUV/70.)-.5)+34.*(rui(vUV/19.)-.5),on=uRev*820.-di,m=smoothstep(0.,120.,on);
+    if(uRev>0.&&on>-120.){
+      vec2 p=(vUV-uCaixa.xy)/uCaixa.zw;float baixo=max(smoothstep(.76,1.0,p.y),smoothstep(.0,-.09,p.y));p=abs(p);p=1.-abs(1.-p);
+      vec3 f=texture(uFoto,clamp(p,.002,.998)).rgb;f*=1.-.985*baixo;
+      float dif=dot(n,normalize(vec3(-.35+uLuz.x*.7,-.5-uLuz.y,.95)))/.82,s=0.;
+      for(int i=-2;i<=2;i++){vec3 h=normalize(r+fio*float(i)*.22);s+=exp(-q2((h.x-.3-uLuz.x)/.2)-q2((h.y+.2)/.55));}
+      vec3 k=f*clamp(dif,.25,1.5);float mex=clamp((1.-n.z)*7.,0.,1.);
+      k+=mix(vec3(.85),uTint,.4)*s*.17*mex;k*=1.-.5*oc;
+      k=mix(k,k*.3,smoothstep(0.,1.5,vW)*.8);
+      c=mix(c,k,m);
+      /* a frente da tinta, enquanto a fotografia entra na seda */
+      c+=mix(uC1,vec3(1.),.35)*exp(-q2((on-30.)/40.))*.24*(1.-smoothstep(.75,1.,uRev));
     }
+    /* a sombra que a ponta enrolada faz no pano */
+    float so=vSombra>0.?exp(-vSombra/24.)*.62+exp(-vSombra/70.)*.22:.75;c*=1.-uSolta*so*(1.-smoothstep(-.6,0.,vW)*.4)*smoothstep(-24.,34.,vLen);
+  }else{
+    c*=1.-.5*exp(-max(0.,vW-3.14)*.55)*step(3.14,vW);c=acabar(c);
+    float b=smoothstep(2.6,.5,vBorda);c=mix(c,mix(uC1*(.7+.5*n.z),vec3(1.),.4),b*.6);
   }
-  col += (hash(fc + fract(T * 7.13) * 311.0) - 0.5) * 0.028;
-  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-}`;
+  c+=(h21(gl_FragCoord.xy+fract(uT))-.5)/255.;sai=vec4(c,1.);}`;
+// A sombra e a luz roxa que o pano deixa no que está por baixo.
+const SOMBRA_VS = `${PANO_COMUM}in vec2 aP;out vec2 vA;void main(){vA=aP*uDim;gl_Position=vec4(aP.x*2.-1.,1.-aP.y*2.,.99,1.);}`;
+const SOMBRA_FS = `${PANO_COMUM}in vec2 vA;out vec4 sai;uniform vec3 uC1;void main(){vec2 q=vec2(vA.x-uDim.x*.5,vA.y),n=vec2(sin(uTh),cos(uTh)),e=vec2(cos(uTh),-sin(uTh));float d=dot(q,n),t=dot(q,e);
+ float x=d-dobraEm(t)-uR*.5;float a=x<0.?1.:exp(-x/10.)*.62+exp(-x/44.)*.38,l=exp(-max(x,0.)/150.)*(.55+.45*sin(t/90.+uFase*.3+1.))*.16;sai=vec4(uC1*l*uSolta,(a*.92)*uSolta*step(-14.,x));}`;
 
-/** Um fundo do fim num canvas (o da página, ou um fora do ecrã para a imagem e o vídeo). */
-function criarFundoDoFim(canvas, guardar) {
-  const g = canvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: !!guardar });
-  if (!g) return null;
-  const sh = (tipo, src) => { const s = g.createShader(tipo); g.shaderSource(s, src); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(s)); return s; };
-  const prog = g.createProgram();
-  g.attachShader(prog, sh(g.VERTEX_SHADER, '#version 300 es\nin vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }'));
-  g.attachShader(prog, sh(g.FRAGMENT_SHADER, FRAG_FIM));
-  g.linkProgram(prog);
-  if (!g.getProgramParameter(prog, g.LINK_STATUS)) { console.error(g.getProgramInfoLog(prog)); return null; }
-  g.useProgram(prog);
-  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
-  g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
-  const la = g.getAttribLocation(prog, 'a');
-  g.enableVertexAttribArray(la);
-  g.vertexAttribPointer(la, 2, g.FLOAT, false, 0, 0);
-  const u = {};
-  for (const n of ['Q', 'T', 'IN', 'SW', 'ESC', 'FIM', 'P', 'U0', 'TX', 'ANO', 'REV']) u[n] = g.getUniformLocation(prog, n);
-  // Uma textura vazia até ser precisa a do ano.
-  const tex = g.createTexture();
-  g.bindTexture(g.TEXTURE_2D, tex);
-  g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
-  g.uniform1i(u.U0, 0);
-  let comAno = false;
+/**
+ * As medidas de um quadro, em pontos. `acoes` é onde começam os botões (na imagem, onde
+ * começariam): tudo o que fica por baixo do pano conta-se dali para cima.
+ */
+function medidasDoFim(W, H, acoes) {
+  const aperto = limitar((874 - H) / 160);
+  const passo = 27 - 2 * aperto;
+  const nome = acoes - 291 + 12 * aperto;
+  const hem = nome - 61 + 6 * aperto;
+  const lado = Math.max(W, 560 * limitar(hem / 436, 0.8, 1.1));
   return {
-    canvas,
-    pintar(W, H, v) {
-      if (v.ANO && !comAno) {
-        comAno = true;
-        const d = texturaDoAno();
-        g.bindTexture(g.TEXTURE_2D, tex);
-        g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
-        g.texImage2D(g.TEXTURE_2D, 0, g.RG16F, d.w, d.h, 0, g.RG, g.FLOAT, d.dados);
-        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
-        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
-        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
-        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
-      }
-      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-      g.viewport(0, 0, W, H);
-      g.uniform4fv(u.Q, v.Q);
-      g.uniform1f(u.T, v.T); g.uniform1f(u.IN, v.IN); g.uniform1f(u.SW, v.SW); g.uniform1f(u.ESC, v.ESC);
-      g.uniform1f(u.FIM, v.FIM); g.uniform2f(u.P, v.P[0], v.P[1]);
-      g.uniform4fv(u.TX, v.TX); g.uniform1f(u.ANO, v.ANO); g.uniform1f(u.REV, v.REV);
-      g.drawArrays(g.TRIANGLES, 0, 3);
-    },
-    // Ao sair do fim, o contexto vai-se já: a página não fica com dois WebGL a ocupar memória.
-    largar() { const e = g.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); },
+    W, H, hem, X: (W - 402) / 2,
+    caixa: [(W - lado) / 2, 0.65 * hem - 0.4 * lado, lado, lado],
+    nome, musica: nome + 56 - 2 * aperto, lista: nome + 90 - 3 * aperto, passo, num: acoes - 77, acoes,
+    /** Até onde se puxa a seda: a ponta dela fica à vista, por cima dos botões. */
+    puxar: Math.min(372, H - hem - 66),
   };
 }
 
-// O ano em cromo: as letras (R) e as letras desfocadas (G, a altura de onde saem as
-// normais), em meia-precisão. Só se faz quando falta a foto e a capa, e uma vez.
-function desfocar(a, w, h, r, voltas) {
-  const b = new Float32Array(w * h), n = 2 * r + 1;
-  for (let k = 0; k < voltas; k++) {
-    for (let y = 0; y < h; y++) {
-      const o = y * w; let s = 0;
-      for (let x = -r; x <= r; x++) s += a[o + Math.min(w - 1, Math.max(0, x))];
-      for (let x = 0; x < w; x++) { b[o + x] = s / n; s += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; }
+// ---- o ano por baixo do pano: as alturas, em vírgula flutuante para a luz não fazer degraus.
+// Desfoca-se um bocado de cada vez (`passo`): de seguida prendia a página de antes.
+function* fazerRelevo(ano, W, H, numaLinha, D) {
+  const k = 1.5, w = Math.round(W * k), h = Math.round(H * k);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.scale(k, k); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  const por = (t, largura, y, ey) => {
+    fonte(x, 900, 262, 'Archivo', 'expanded');
+    const e = Math.min(1.25, largura / x.measureText(t).width);
+    x.save(); x.translate(W / 2, y); x.scale(e, ey); x.fillText(t, 0, 0); x.restore();
+  };
+  if (numaLinha) por(ano, 356, 108 + (D.hem - 108) * 0.5 + 74, 0.8);
+  else {
+    const s = Math.max(0.88, Math.min(1, H / 874)), m = H * 0.4886;
+    por(ano.slice(0, 2), 336 * s, m - 13 * s, 1.18 * s);
+    por(ano.slice(2), 336 * s, m + 229 * s, 1.18 * s);
+  }
+  yield;
+  const d = x.getImageData(0, 0, w, h).data, f = new Float32Array(w * h);
+  for (let i = 0; i < f.length; i++) f[i] = d[i * 4] / 255;
+  yield;
+  function* borrar(a, r) {
+    const n = 2 * r + 1;
+    for (let volta = 0; volta < 3; volta++) {
+      const o = new Float32Array(a.length), p = new Float32Array(a.length);
+      for (let y = 0; y < h; y++) {
+        let s = 0; const l = y * w;
+        for (let i = -r; i <= r; i++) s += a[l + limitar(i, 0, w - 1)];
+        for (let q = 0; q < w; q++) { o[l + q] = s / n; s += a[l + Math.min(w - 1, q + r + 1)] - a[l + Math.max(0, q - r)]; }
+      }
+      yield;
+      for (let q = 0; q < w; q++) {
+        let s = 0;
+        for (let i = -r; i <= r; i++) s += o[limitar(i, 0, h - 1) * w + q];
+        for (let y = 0; y < h; y++) { p[y * w + q] = s / n; s += o[Math.min(h - 1, y + r + 1) * w + q] - o[Math.max(0, y - r) * w + q]; }
+      }
+      yield;
+      a = p;
     }
-    for (let x = 0; x < w; x++) {
-      let s = 0;
-      for (let y = -r; y <= r; y++) s += b[Math.min(h - 1, Math.max(0, y)) * w + x];
-      for (let y = 0; y < h; y++) { a[y * w + x] = s / n; s += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x]; }
+    return a;
+  }
+  const fino = yield* borrar(f, 3), meio = yield* borrar(f, 8), largo = yield* borrar(f, 24);
+  const o = new Float32Array(w * h * 4);
+  // O pano estica-se de algarismo a algarismo: nunca desce até ao fundo entre eles.
+  for (let i = 0; i < f.length; i++) {
+    o[i * 4] = 0.5 * meio[i] + 0.5 * Math.min(1, largo[i] * 1.25);
+    o[i * 4 + 1] = Math.min(1, largo[i] * 1.3);
+    o[i * 4 + 2] = 0.42 * fino[i] + 0.33 * meio[i] + 0.12 * largo[i];
+    o[i * 4 + 3] = 1;
+  }
+  return { w, h, o };
+}
+
+const COR_DO_FIM = [[128, 78, 246], [54, 30, 112], [232, 140, 226]].map((c) => c.map((v) => v / 255));
+const TINTA_DO_FIM = COR_DO_FIM[0].map((v) => v / Math.max(...COR_DO_FIM[0]));
+class Pano {
+  /** `guardar`: para a imagem e o vídeo, que leem o canvas depois de desenhado. */
+  constructor(tela, guardar) {
+    this.tela = tela;
+    const g = this.gl = tela.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: !!guardar });
+    if (!g) throw new Error('sem WebGL2');
+    this.paralelo = g.getExtension('KHR_parallel_shader_compile');
+    const programa = (v, f) => {
+      const p = g.createProgram();
+      for (const [tipo, src] of [[g.VERTEX_SHADER, v], [g.FRAGMENT_SHADER, f]]) { const s = g.createShader(tipo); g.shaderSource(s, src); g.compileShader(s); g.attachShader(p, s); }
+      g.bindAttribLocation(p, 0, 'aP'); g.linkProgram(p);
+      return { p, u: null };
+    };
+    this.pano = programa(PANO_VS, PANO_FS); this.sombra = programa(SOMBRA_VS, SOMBRA_FS);
+    const X = 110, Y = 330, v = new Float32Array((X + 1) * (Y + 1) * 2), ix = new Uint16Array(X * Y * 6);
+    let k = 0;
+    for (let y = 0; y <= Y; y++) for (let x = 0; x <= X; x++) { v[k++] = x / X; v[k++] = y / Y; }
+    k = 0;
+    for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { const a = y * (X + 1) + x, b = a + X + 1; ix.set([a, b, a + 1, a + 1, b, b + 1], k); k += 6; }
+    this.n = ix.length;
+    const malha = (d, i) => {
+      const o = g.createVertexArray(); g.bindVertexArray(o);
+      g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, d, g.STATIC_DRAW);
+      g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+      if (i) { g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, i, g.STATIC_DRAW); }
+      return o;
+    };
+    this.malha = malha(v, ix); this.chao = malha(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]));
+    const textura = () => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); this.borda(g.LINEAR); return t; };
+    this.foto = textura(); this.rel = textura(); this.comFoto = null; this.comRelevo = null;
+    this.fase = 0.6; this.t = 0; this.luz = [0, 0]; this.caixa = [0, 0, 402, 402]; this.dim = [402, 874];
+    this.gotas = [[0, 0, 0, 9], [0, 0, 0, 9], [0, 0, 0, 9]];
+    Object.assign(this, { S: 0, C: 2000, L: 960, R: 13, th: 0, dobra: 1, relev: 0, onda: 0, lift: 0.1, solta: 0, rev: 0 });
+  }
+  /** O sombreador já compilou? Perguntar pelo resultado antes disso prendia a página. */
+  compilado() {
+    const g = this.gl;
+    if (this.pano.u) return true;
+    return !this.paralelo || [this.pano, this.sombra].every(({ p }) => g.getProgramParameter(p, this.paralelo.COMPLETION_STATUS_KHR));
+  }
+  ligar() {
+    const g = this.gl;
+    for (const q of [this.pano, this.sombra]) {
+      if (q.u) continue;
+      if (!g.getProgramParameter(q.p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(q.p) || 'o pano não compilou');
+      q.u = {};
+      for (let i = 0; i < g.getProgramParameter(q.p, g.ACTIVE_UNIFORMS); i++) { const n = g.getActiveUniform(q.p, i).name.replace('[0]', ''); q.u[n] = g.getUniformLocation(q.p, n); }
     }
   }
-  return a;
-}
-let texturaFeita = null;
-function texturaDoAno() {
-  if (texturaFeita) return texturaFeita;
-  const W = 1024, H = 1024;
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d');
-  x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#fff'; x.textAlign = 'center';
-  const por = (t) => { fonte(x, 900, t, 'Archivo', 'expanded'); try { x.letterSpacing = `${-0.03 * t}px`; } catch { /* sem letterSpacing */ } };
-  const ano = String(A.ano);
-  const cima = ano.slice(0, 2), baixo = ano.slice(2);
-  let tam = 600; por(tam);
-  tam = Math.floor(tam * 880 / Math.max(x.measureText(cima).width, x.measureText(baixo).width)); por(tam);
-  let alto = x.measureText(cima).actualBoundingBoxAscent;
-  // As letras não tocam nas bordas da textura: o clamp do sombreador puxava-as em riscas.
-  if (2.12 * alto > H * 0.84) { tam = Math.floor(tam * (H * 0.84) / (2.12 * alto)); por(tam); alto = x.measureText(cima).actualBoundingBoxAscent; }
-  const vao = alto * 0.12, topo = (H - (2 * alto + vao)) / 2;
-  x.fillText(cima, W / 2, topo + alto);
-  x.fillText(baixo, W / 2, topo + 2 * alto + vao);
-  const img = x.getImageData(0, 0, W, H).data;
-  const mascara = new Float32Array(W * H);
-  for (let i = 0; i < W * H; i++) mascara[i] = img[i * 4] / 255;
-  const al = desfocar(Float32Array.from(mascara), W, H, 15, 3);
-  const dados = new Float32Array(W * H * 2);
-  for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) {
-    const de = y * W + xx, para = ((H - 1 - y) * W + xx) * 2;
-    dados[para] = mascara[de]; dados[para + 1] = al[de];
+  borda(m) { const g = this.gl; g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, m); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); }
+  porRelevo(r) { if (this.comRelevo === r) return; const g = this.gl; g.bindTexture(g.TEXTURE_2D, this.rel); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, r.w, r.h, 0, g.RGBA, g.FLOAT, r.o); this.borda(g.LINEAR); this.comRelevo = r; }
+  porFoto(c) { if (!c || this.comFoto === c) return; const g = this.gl; g.bindTexture(g.TEXTURE_2D, this.foto); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c); g.generateMipmap(g.TEXTURE_2D); this.borda(g.LINEAR_MIPMAP_LINEAR); this.comFoto = c; }
+  gota(x, y) { this.gotas.shift(); this.gotas.push([x, y, 13, 0]); }
+  passo(dt) { this.t += dt; for (const g of this.gotas) { if (g[2] > 0.02) { g[3] += dt; g[2] *= Math.exp(-dt * 2.7); } else g[2] = 0; } }
+  mexe() { return this.gotas.some((g) => g[2] > 0); }
+  desenhar(W, H) {
+    this.ligar();
+    const g = this.gl, tela = this.tela;
+    if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
+    g.viewport(0, 0, W, H); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+    g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.rel); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.foto);
+    const comuns = (u) => {
+      const um = { uC: this.C, uR: this.R, uTh: this.th, uS: this.S, uL: this.L, uT: this.t, uFase: this.fase, uDobra: this.dobra, uRelev: this.relev, uOnda: this.onda, uLift: this.lift, uSolta: this.solta, uRev: this.rev };
+      for (const n in um) if (u[n]) g.uniform1f(u[n], um[n]);
+      if (u.uDim) g.uniform2f(u.uDim, this.dim[0], this.dim[1]);
+      if (u.uRel) g.uniform1i(u.uRel, 1);
+      if (u.uGota) g.uniform4fv(u.uGota, this.gotas.flat());
+      if (u.uC1) g.uniform3fv(u.uC1, COR_DO_FIM[0]);
+    };
+    if (this.solta > 0) {
+      g.disable(g.DEPTH_TEST); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+      g.useProgram(this.sombra.p); comuns(this.sombra.u); g.bindVertexArray(this.chao); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    }
+    const u = this.pano.u;
+    g.disable(g.BLEND); g.enable(g.DEPTH_TEST); g.useProgram(this.pano.p); comuns(u);
+    g.uniform1i(u.uFoto, 0); g.uniform2f(u.uLuz, this.luz[0], this.luz[1]);
+    g.uniform3fv(u.uC2, COR_DO_FIM[1]); g.uniform3fv(u.uC3, COR_DO_FIM[2]); g.uniform3fv(u.uTint, TINTA_DO_FIM); g.uniform4fv(u.uCaixa, this.caixa);
+    g.bindVertexArray(this.malha); g.drawElements(g.TRIANGLES, this.n, g.UNSIGNED_SHORT, 0);
   }
-  texturaFeita = { dados, w: W, h: H };
-  return texturaFeita;
+  // Ao sair do fim, o contexto vai-se já: a página não fica com dois WebGL a ocupar memória.
+  largar() { const e = this.gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); }
 }
+
+/** O filme, uma só linha de tempo: põe o pano como ele está no instante `t` (depois de `DUR_FIM`, só respira). */
+function cenaDoPano(p, t, D, soAno, puxa = 0, vPuxa = 0, luz = [0, 0]) {
+  const cai = aSair(entre(t, 0.05, 1.35), 3.2), ergue = liso(entre(t, 1.0, 2.15)), desce = soAno ? 0 : liso(entre(t, 3.35, 4.7));
+  const sobe = molaDoPano(entre(t, 4.35, 6.7)), imp = soAno ? 0 : liso(entre(t, 3.0, 4.65));
+  const px = Math.max(0, puxa), longe = liso(entre(px, 120, 330)), fora = D.H + 86, solto = t >= 4.3;
+  p.dim = [D.W, D.H]; p.caixa = D.caixa;
+  p.S = -(1 - cai) * (D.H + 206);
+  p.onda = (1 - liso(entre(t, 0.35, 2.0))) * 0.95 + limitar(Math.abs(vPuxa) / 2600) * 0.35;
+  p.dobra = troco(liso(entre(t, 3.0, 4.7)), 1, 0.13) + 0.10 * limitar(px / 200);
+  p.relev = Math.max(ergue * (1 - desce), soAno ? 0 : longe * 0.5); p.rev = imp;
+  const C = troco(sobe, fora, D.hem) + px, mov = Math.sin(Math.PI * limitar(sobe));
+  p.solta = solto ? liso(entre(t, 4.35, 4.9)) : 0; p.C = solto ? C : 2600;
+  p.R = 13 + mov * 5 + limitar(px / 300) * 4;
+  p.th = troco(sobe, -0.05, 0.085) * (1 - limitar(px / 380) * 0.6);
+  p.L = solto ? C + Math.PI * p.R + 60 + mov * 120 + limitar(Math.abs(vPuxa) / 1500) * 50 : fora;
+  p.lift = 0.12 + mov * 0.16 + limitar(Math.abs(vPuxa) / 2200) * 0.3;
+  p.fase = 0.6 + t * 0.16 + px * 0.0035;
+  // A luz atravessa o pano enquanto o ano está de pé.
+  const varre = troco(liso(entre(t, 1.1, 3.7)), -0.85, 0.12), vive = liso(entre(t, 5.5, 7.5));
+  p.luz = [varre + luz[0] + vive * 0.10 * Math.sin(t * 0.42), luz[1] + vive * 0.05 * Math.sin(t * 0.31)];
+}
+/** Quanto se vê de uma linha: acende quando a ponta do pano passa por ela, de baixo para cima. */
+const acesa = (t, C, R, y) => (t < 4.3 ? 0 : aSair((y + 26 - C - R * 0.5) / 92, 2.4));
 
 // ---- a peça de cima. Carregada com CORS (o catálogo deixa): sem isso o canvas ficava
 // "sujo" e não dava a imagem. Uma que não carregue passa à seguinte.
 const HEROIS = { foto: { url: null, estado: 'nada', img: null }, capa: { url: null, estado: 'nada', img: null } };
-function tratarHeroi(img, pretoEBranco) {
-  const L = Math.min(img.naturalWidth, img.naturalHeight, 1000);
-  const lado = Math.min(img.naturalWidth, img.naturalHeight);
-  const c = document.createElement('canvas'); c.width = L; c.height = L;
-  const x = c.getContext('2d');
-  x.drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, L, L);
-  if (!pretoEBranco) return c;
-  // A foto a preto e branco, com o contraste de uma impressão (os pretos fundos, os brancos sem estourar).
-  const d = x.getImageData(0, 0, L, L), s = d.data;
-  for (let i = 0; i < s.length; i += 4) {
-    let l = (s[i] * 0.299 + s[i + 1] * 0.587 + s[i + 2] * 0.114) / 255;
-    l = Math.min(1, Math.max(0, (l - 0.04) / 0.92));
-    const v = (l * l * (3 - 2 * l) * 0.35 + l * 0.65) * 238 + 8;
-    s[i] = v; s[i + 1] = v; s[i + 2] = v + 2;
+/** A preto e branco, como impressa em seda: o contraste acerta-se pela própria foto, e as sombras levam um nada da cor. */
+function tratarHeroi(img) {
+  const T = 1000, c = document.createElement('canvas'); c.width = c.height = T;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  const e = Math.max(T / img.naturalWidth, T / img.naturalHeight), l = img.naturalWidth * e, a = img.naturalHeight * e;
+  x.drawImage(img, (T - l) / 2, (T - a) / 2, l, a);
+  const d = x.getImageData(0, 0, T, T), q = d.data, h = new Uint32Array(256);
+  for (let i = 0; i < q.length; i += 4) { const v = q[i] * 0.36 + q[i + 1] * 0.5 + q[i + 2] * 0.14; q[i + 3] = v; h[v | 0]++; }
+  let de = 0, ate = 255, s = 0;
+  while ((s += h[de]) < 9000) de++;
+  s = 0; while ((s += h[ate]) < 9000) ate--;
+  const g = 1 / Math.max(90, ate - de);
+  for (let i = 0; i < q.length; i += 4) {
+    let v = limitar((q[i + 3] - de) * g); v = v * v * (3 - 2 * v) * 0.45 + v * 0.55;
+    const t = (1 - v) * (1 - v) * v * 4;
+    q[i] = 255 * limitar(v * 0.94 + 0.030 + t * 0.05); q[i + 1] = 255 * limitar(v * 0.94 + 0.022 + t * 0.015); q[i + 2] = 255 * limitar(v * 0.95 + 0.046 + t * 0.09); q[i + 3] = 255;
   }
   x.putImageData(d, 0, 0);
   return c;
@@ -1431,7 +1536,7 @@ function carregarHeroi(qual, u) {
   i.crossOrigin = 'anonymous';
   i.onload = () => {
     if (h.url !== u) return;
-    try { h.img = tratarHeroi(i, qual === 'foto'); h.estado = 'pronto'; } catch { h.estado = 'falhou'; }
+    try { h.img = tratarHeroi(i); h.estado = 'pronto'; } catch { h.estado = 'falhou'; }
     if (quadroVivo) quadroVivo.sujo = true;
   };
   i.onerror = () => { if (h.url === u) h.estado = 'falhou'; };
@@ -1488,11 +1593,6 @@ function cortar(x, texto, max) {
   while (t.length > 1 && x.measureText(`${t}…`).width > max) t = t.slice(0, -1);
   return `${t.trimEnd()}…`;
 }
-function retangulo(x, X, Y, L, A2, r) {
-  x.beginPath();
-  x.moveTo(X + r, Y); x.arcTo(X + L, Y, X + L, Y + A2, r); x.arcTo(X + L, Y + A2, X, Y + A2, r); x.arcTo(X, Y + A2, X, Y, r); x.arcTo(X, Y, X + L, Y, r);
-  x.closePath();
-}
 function desenharSimbolo(x, cx, cy, r) {
   const luas = [[-1, ['#5f626b', '#a7aab1']], [1, ['#bfc1c7', '#dcdee2']]];
   for (const [lado, cores] of luas) {
@@ -1510,235 +1610,271 @@ function desenharSimbolo(x, cx, cy, r) {
     x.restore();
   }
 }
-const limitar = (v) => Math.min(1, Math.max(0, v));
-const eExpo = (v) => { v = limitar(v); return v >= 1 ? 1 : 1 - Math.pow(2, -10 * v); };
-const eQuart = (v) => 1 - Math.pow(1 - limitar(v), 4);
-function cromo(x, yTopo, alto) {
-  const g = x.createLinearGradient(0, yTopo, 0, yTopo + alto);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#e4e6eb'); g.addColorStop(0.56, '#9fa3ad');
-  g.addColorStop(0.7, '#d6d8de'); g.addColorStop(1, C1T_FIM);
-  return g;
-}
-// Uma linha que sobe de trás de uma máscara.
-function subir(x, t, t0, caixa, desenho) {
-  const e = eExpo((t - t0) / 0.9);
-  if (e <= 0) return;
-  x.save();
-  x.beginPath(); x.rect(caixa[0], caixa[1], caixa[2], caixa[3]); x.clip();
-  x.translate(0, (1 - e) * caixa[3]);
-  x.globalAlpha = limitar(e * 1.5);
-  desenho();
-  x.restore();
-}
-// Os minutos como um conta-quilómetros: cada algarismo roda até ao seu, os da direita mais vezes.
-function odometro(x, s, X, Y, tam, t, t0, preencher) {
-  const larguras = '0123456789'.split('').map((d) => x.measureText(d).width);
-  const slot = Math.max(...larguras);
-  const lh = tam * 1.05;
-  x.save();
-  x.beginPath(); x.rect(X - 4, Y - tam * 0.86, 900, tam); x.clip();
-  x.fillStyle = preencher;
-  let xx = X, i = 0;
-  for (const c of s) {
-    if (/\d/.test(c)) {
-      const e = eQuart((t - t0 - i * 0.07) / 1.5);
-      const v = (+c + 10 * (1 + i)) * e;
-      const a = Math.floor(v) % 10, b = (a + 1) % 10, f = v - Math.floor(v);
-      x.fillText(String(a), xx + (slot - larguras[a]) / 2, Y - f * lh);
-      if (f > 0.001) x.fillText(String(b), xx + (slot - larguras[b]) / 2, Y - f * lh + lh);
-      xx += slot; i++;
-    } else { x.fillText(c, xx, Y); xx += x.measureText(c).width; }
-  }
-  x.restore();
-}
 // O segundo número: o género; sem ele, os artistas novos; sem eles, os dias com música.
 function numerosDoFim() {
   const g = A.generos && A.generos[0] && A.generos[0][0];
   const d = A.descobertas;
-  const segundo = g ? ['Top genre', String(g)] : d && d.total > 0 ? ['New artists', fmt(d.total)] : ['Days', fmt(A.diasComMusica)];
-  return [['Minutes listened', fmt(A.minutos)], segundo];
+  return g ? ['most played genre', String(g)] : d && d.total > 0 ? ['new artists', fmt(d.total)] : ['days with music', fmt(A.diasComMusica)];
 }
-/** Os uniformes do fundo num quadro `L` (a escala e o canto do quadro de 1080 × 1920 no canvas). */
-function fundoNoQuadro(t, L, H, heroi) {
-  const ano = heroi.tipo === 'ano';
-  return {
-    T: 6 + t, IN: limitar(t / 1.4), SW: -3, ESC: ano ? 0.34 : 1, FIM: 0.525,
-    P: [0.3 * Math.sin(t * 0.33 + 0.8), 0.2 * Math.cos(t * 0.27)],
-    Q: [L.ox, H - L.oy - 1920 * L.k, 1080 * L.k, 1920 * L.k],
-    TX: [0, 0.5 - 536 / 1920, 660 / 1920, 660 / 1920], ANO: ano ? 1 : 0, REV: limitar((t - 0.3) / 1.3),
-  };
+/** Letras em cromo, com o brilho que as atravessa uma vez (`luz`, 0 a 1). */
+function cromo(x, escrita, X, topo, largura, alto, luz) {
+  const g = x.createLinearGradient(0, topo, 0, topo + alto);
+  for (const [k, c] of [[0.12, '#fff'], [0.34, '#e7e8ed'], [0.47, '#9da1ac'], [0.52, '#4a4d58'], [0.58, '#8a8d99'], [0.74, '#d9dbe2'], [0.92, '#fff']]) g.addColorStop(k, c);
+  x.fillStyle = g; escrita();
+  if (luz <= 0 || luz >= 1) return;
+  const cx = X - 0.25 * largura + 1.5 * largura * luz, m = Math.max(24, largura * 0.16);
+  const b = x.createLinearGradient(cx - m, topo, cx + m, topo + alto * 0.4);
+  b.addColorStop(0, 'rgba(255,255,255,0)'); b.addColorStop(0.5, 'rgba(255,255,255,.95)'); b.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = b; escrita();
+}
+// Um número a contar não dança: todos os algarismos ocupam o mesmo.
+function escreverNumero(x, s, X, Y) {
+  const casa = Math.max(...'0123456789'.split('').map((d) => x.measureText(d).width));
+  for (const c of s) {
+    const l = x.measureText(c).width;
+    if (/\d/.test(c)) { x.fillText(c, X + (casa - l) / 2, Y); X += casa; } else { x.fillText(c, X, Y); X += l; }
+  }
+  return X;
 }
 /**
- * A peça de cima, as letras e a marca de um quadro, no tempo `t` (0 a 8 s; 8 é a imagem
- * parada), por cima do fundo que já lá está. Tudo em unidades de 1080, pela escala `L`.
+ * O resumo por baixo do pano, no instante `t`, com a ponta dele em `C`. `k` são os píxeis
+ * por ponto; `marca`: a assinatura da imagem e do vídeo (na página, ali ficam os botões).
  */
-function desenharCartao(x, t, L, heroi) {
-  x.setTransform(L.k, 0, 0, L.k, L.ox, L.oy);
-  // 1. a peça de cima: abre do centro, e assenta devagar
-  if (heroi.img) {
-    const { x: hx, y: hy, lado } = G.heroi;
-    const e = eExpo((t - 0.3) / 1.3);
-    const meio = (1 - e) * lado * 0.5;
-    if (e > 0) {
-      x.save();
-      x.globalAlpha = e;
-      // A sombra não segue a escala do canvas: vai à mão.
-      x.shadowColor = 'rgba(0,0,0,0.55)'; x.shadowBlur = 90 * L.k; x.shadowOffsetY = 36 * L.k;
-      x.fillStyle = '#000'; retangulo(x, hx, hy + meio, lado, lado - 2 * meio, 6); x.fill();
-      x.restore();
-      x.save();
-      retangulo(x, hx, hy + meio, lado, lado - 2 * meio, 6); x.clip();
-      const esc = 1 + 0.14 * (1 - e) + 0.035 * (1 - limitar(t / DUR_FIM));
-      const lad = lado * esc;
-      x.drawImage(heroi.img, hx + (lado - lad) / 2, hy + (lado - lad) / 2, lad, lad);
-      // um brilho de papel em cima, e a luz que passa
-      const brilho = x.createLinearGradient(0, hy, 0, hy + lado);
-      brilho.addColorStop(0, 'rgba(255,255,255,0.06)'); brilho.addColorStop(0.45, 'rgba(255,255,255,0)');
-      x.fillStyle = brilho; x.fillRect(hx, hy, lado, lado);
-      const le = (t - 3.4) / 1.3;
-      if (le > 0 && le < 1) {
-        const cx = hx - 300 + le * (lado + 600);
-        const g = x.createLinearGradient(cx - 220, hy, cx + 220, hy + lado);
-        g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.16)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-        x.fillStyle = g; x.fillRect(hx, hy, lado, lado);
-      }
-      x.restore();
-      x.save(); x.globalAlpha = e;
-      retangulo(x, hx + 0.5, hy + meio + 0.5, lado - 1, lado - 2 * meio - 1, 6);
-      x.strokeStyle = 'rgba(255,255,255,0.14)'; x.lineWidth = 1.5; x.stroke();
-      x.restore();
-    }
-  }
-
-  // 2. o texto, na grelha
-  x.textBaseline = 'alphabetic';
-  const rotulo = (s, X, Y, t0) => subir(x, t, t0, [X, Y - 24, 500, 32], () => {
-    fonte(x, 600, 26, ROTULO); x.fillStyle = 'rgba(233,234,238,0.52)';
-    escrever(x, s.toUpperCase(), X, Y, 26, 0.13);
+function desenharResumo(x, t, D, k, C, R, marca) {
+  x.setTransform(k, 0, 0, k, 0, 0);
+  x.fillStyle = '#050507'; x.fillRect(0, 0, D.W, D.H);
+  x.save(); x.translate(D.X + 169, D.hem + 34); x.scale(1, 0.565);
+  const fundo = x.createRadialGradient(0, 0, 0, 0, 0, 360);
+  fundo.addColorStop(0, 'rgba(139,92,246,.2)'); fundo.addColorStop(1, 'rgba(139,92,246,0)');
+  x.fillStyle = fundo; x.fillRect(-460, -460, 920, 920); x.restore();
+  x.translate(D.X, 0); x.textBaseline = 'alphabetic'; x.textAlign = 'left';
+  const luz = liso(entre(t, 6.1, 7.4));
+  const linha = (y, desenho) => {
+    const s = acesa(t, C, R, y);
+    if (s <= 0) return;
+    x.save(); x.globalAlpha = s; x.translate(0, y + (1 - s) * 22); desenho(); x.restore();
+  };
+  const [primeiro, ...artistas] = (A.artistas || []).slice(0, 5).map((a) => String(a.nome || ''));
+  const [musica, ...musicas] = (A.musicas || []).slice(0, 5).map((m) => String(m.titulo || ''));
+  linha(D.nome, () => {
+    const s = primeiro || `${A.ano}`;
+    fonte(x, 900, 44, 'Archivo', 'expanded');
+    const tam = limitar(44 * 354 / (x.measureText(s).width * 0.97), 22, 52);
+    fonte(x, 900, tam, 'Archivo', 'expanded');
+    try { x.letterSpacing = `${-0.03 * tam}px`; } catch { /* sem letterSpacing */ }
+    const curto = cortar(x, s, 358);
+    cromo(x, () => x.fillText(curto, 22, 28 + tam * 0.35), 22, 0, x.measureText(curto).width, 56, luz);
+    try { x.letterSpacing = '0px'; } catch { /* idem */ }
   });
-  rotulo('Top artists', G.M, G.rot1, 1.05);
-  rotulo('Top songs', G.X2, G.rot1, 1.1);
-  const lista = (itens, X, t0) => itens.slice(0, 5).forEach((s, i) => {
-    const Y = G.lista0 + i * G.passo;
-    subir(x, t, t0 + i * 0.07, [X, Y - 44, G.COL, 58], () => {
-      fonte(x, 800, 28, 'Archivo', 'expanded'); x.fillStyle = C1T_FIM;
-      x.fillText(String(i + 1), X, Y);
-      fonte(x, 600, 40, 'Archivo'); x.fillStyle = '#ECEDF1';
-      x.fillText(cortar(x, s, G.COL - 46), X + 46, Y);
+  if (musica) {
+    linha(D.musica, () => {
+      fonte(x, 500, 17, ROTULO); x.fillStyle = '#a9abb6'; x.fillText('Most played song', 24, 18);
+      const l = x.measureText('Most played song').width + 9;
+      fonte(x, 600, 17, ROTULO); x.fillStyle = '#f1f2f5'; x.fillText(cortar(x, musica, 354 - l), 24 + l, 18);
     });
-  });
-  lista((A.artistas || []).map((a) => String(a.nome || '')), G.M, 1.18);
-  lista((A.musicas || []).map((m) => String(m.titulo || '')), G.X2, 1.25);
-  const [[rotMin, minutos], [rot2, valor2]] = numerosDoFim();
-  rotulo(rotMin, G.M, G.rot2, 1.75);
-  rotulo(rot2, G.X2, G.rot2, 1.8);
-  // os dois números, do mesmo tamanho: o maior que couber nos dois
-  let tam = 72;
-  fonte(x, 800, tam, 'Archivo', 'semi-expanded');
-  const largo = () => Math.max(x.measureText(minutos).width, x.measureText(valor2).width);
-  while (tam > 40 && largo() > G.COL) { tam -= 1; fonte(x, 800, tam, 'Archivo', 'semi-expanded'); }
-  const v2 = cortar(x, valor2, G.COL);
-  const yv = G.valor, topoV = yv - tam * 0.74;
-  if (t >= 1.85) odometro(x, minutos, G.M, yv, tam, t, 1.85, cromo(x, topoV, tam * 0.74));
-  subir(x, t, 2.0, [G.X2, yv - tam, G.COL + 20, tam * 1.25], () => {
-    fonte(x, 800, tam, 'Archivo', 'semi-expanded'); x.fillStyle = cromo(x, topoV, tam * 0.74);
-    x.fillText(v2, G.X2, yv);
-  });
-  // a luz que passa no cromo
-  const el = (t - 3.9) / 1.1;
-  if (el > 0 && el < 1) {
-    const cx = -200 + el * 1500;
-    const g = x.createLinearGradient(cx - 160, 0, cx + 160, 0);
-    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.save(); x.fillStyle = g;
-    fonte(x, 800, tam, 'Archivo', 'semi-expanded');
-    x.globalCompositeOperation = 'source-atop';
-    x.fillText(minutos, G.M, yv);
-    x.fillText(v2, G.X2, yv);
-    x.restore();
   }
-
-  // 3. a marca
-  const ep = eExpo((t - 2.5) / 1.0);
-  if (ep > 0) {
-    x.save(); x.globalAlpha = ep;
-    desenharSimbolo(x, G.M + 22, G.pe - 9, 15);
-    fonte(x, 800, 23, 'Archivo', 'expanded'); x.fillStyle = 'rgba(233,234,238,0.9)';
-    escrever(x, 'DUOTONE', G.M + 58, G.pe, 23, 0.22);
-    fonte(x, 600, 23, ROTULO); x.fillStyle = 'rgba(233,234,238,0.5)';
-    escrever(x, `YOUR ${A.ano}`, G.DIR, G.pe, 23, 0.16, 'right');
-    x.restore();
+  const coluna = (itens, X, larg) => itens.forEach((s, i) => linha(D.lista + i * D.passo, () => {
+    fonte(x, 800, 12, 'Archivo'); x.fillStyle = C1T_FIM; x.fillText(String(i + 2), X, 17);
+    fonte(x, 600, 15, ROTULO); x.fillStyle = '#e9eaee'; x.fillText(cortar(x, s, larg - 25), X + 25, 17.5);
+  }));
+  coluna(artistas, 24, 146); coluna(musicas, 180, 204);
+  const [rotulo, valor] = numerosDoFim();
+  linha(D.num, () => {
+    const total = fmt(A.minutos), m = aSair(entre(t, 4.75, 6.5), 4);
+    const cabe = (s, larg) => { fonte(x, 900, 32, 'Archivo', 'semi-expanded'); const tam = Math.min(32, 32 * larg / x.measureText(s).width); fonte(x, 900, Math.max(18, tam), 'Archivo', 'semi-expanded'); };
+    cabe(`${total}0`, 160);
+    cromo(x, () => escreverNumero(x, fmt(A.minutos * m), 22, 31), 22, 0, 140, 40, luz);
+    cabe(valor, 200);
+    const v = cortar(x, valor, 204);
+    cromo(x, () => x.fillText(v, 178, 31), 178, 0, x.measureText(v).width, 40, luz);
+    fonte(x, 500, 13, ROTULO); x.fillStyle = '#a9abb6'; x.fillText('minutes listened', 23, 53.5); x.fillText(rotulo, 179, 53.5);
+  });
+  if (marca) {
+    linha(D.H - 42, () => {
+      desenharSimbolo(x, 33, 12.6, 5.8);
+      fonte(x, 800, 11, 'Archivo', 'expanded'); x.fillStyle = 'rgba(233,234,238,.9)'; escrever(x, 'DUOTONE', 47, 16, 11, 0.2);
+      fonte(x, 600, 11, ROTULO); x.fillStyle = 'rgba(233,234,238,.62)'; escrever(x, `YOUR ${A.ano}`, 378, 16, 11, 0.14, 'right');
+    });
   }
   x.setTransform(1, 0, 0, 1, 0, 0);
 }
+/** Sem WebGL2, a mesma foto direita, a perder-se no escuro onde a seda acabava. */
+function desenharSemPano(x, t, D, k, heroi) {
+  if (!heroi.img) return;
+  const [cx, cy, l] = D.caixa, y0 = Math.max(0, cy);
+  x.setTransform(k, 0, 0, k, 0, 0); x.globalAlpha = liso(entre(t, 4.3, 5.2));
+  x.save(); x.beginPath(); x.rect(0, 0, D.W, D.hem); x.clip();
+  x.drawImage(heroi.img, cx, y0, l, l);
+  const g = x.createLinearGradient(0, D.hem * 0.5, 0, D.hem);
+  g.addColorStop(0, 'rgba(5,5,7,0)'); g.addColorStop(1, '#050507'); x.fillStyle = g; x.fillRect(0, 0, D.W, D.hem);
+  x.restore(); x.globalAlpha = 1; x.setTransform(1, 0, 0, 1, 0, 0);
+}
 
-// ---- a página do fim: o mesmo quadro à medida do ecrã, entre o topo da story e os botões
+// ---- a página do fim
 let quadroVivo = null;
+/** Só há o ano em cima se não houver mesmo mais nada: o relevo faz-se antes de as fotos chegarem. */
+const soComAno = () => !HEROIS.foto.url && !HEROIS.capa.url;
+const RELEVOS = new Map();
+function relevoDe(D, soAno) {
+  const chave = `${D.W.toFixed(0)}x${D.H.toFixed(0)}${soAno ? 'a' : ''}`;
+  let r = RELEVOS.get(chave);
+  if (!r) { r = { obra: fazerRelevo(String(A.ano), D.W, D.H, soAno, D), feito: null }; RELEVOS.set(chave, r); }
+  return r;
+}
+function avancarRelevo(r) { if (!r.feito) { const n = r.obra.next(); if (n.done) r.feito = n.value; } return !!r.feito; }
+const acabarRelevo = (r) => { while (!avancarRelevo(r)); return r.feito; };
+/** As medidas da página: `acoesPx` é o topo dos botões. Num ecrã largo, o resumo fica ao centro. */
+function medirPagina(acoesPx) {
+  const w = ecra.clientWidth, h = ecra.clientHeight, u = Math.min(w / 402, h / 640);
+  return { u, D: medidasDoFim(w / u, h / u, (acoesPx ?? h) / u) };
+}
+/** Uma ou duas páginas antes, aos bocados: o contexto, o sombreador, o relevo e a primeira pintura. */
+let guardado = null;
+async function prepararOFim() {
+  if (guardado || quadroVivo) return;
+  const meu = guardado = { tela: document.createElement('canvas'), pano: null, falhou: false };
+  meu.tela.className = 'fim-pano'; meu.tela.setAttribute('aria-hidden', 'true');
+  const respirar = () => new Promise((r) => setTimeout(r, 30));
+  try {
+    prepararHerois();
+    meu.pano = new Pano(meu.tela, false);
+    try { await document.fonts.load("900 60px Archivo", String(A.ano)); } catch { /* segue com o que houver */ }
+    const { D } = medirPagina(ecra.clientHeight - margemDasAcoes() - 50);
+    const r = relevoDe(D, soComAno());
+    while (guardado === meu && !avancarRelevo(r)) await respirar();
+    while (guardado === meu && !meu.pano.compilado()) await respirar();
+    if (guardado !== meu) return;
+    meu.pano.porRelevo(r.feito); meu.pano.ligar();
+    await respirar();
+    if (guardado !== meu) return;
+    // Uma pintura pequena, que ninguém vê: a primeira é a que prepara a placa gráfica.
+    cenaDoPano(meu.pano, 5, D, false); meu.pano.desenhar(40, 87);
+    await respirar();
+    if (guardado !== meu) return;
+    // E as letras uma vez, no canvas que vai à frente: a primeira escrita custava uns 100 ms a meio do filme.
+    const texto = document.createElement('canvas'), k = pontosDoTexto();
+    texto.width = Math.round(ecra.clientWidth * k); texto.height = Math.round(ecra.clientHeight * k);
+    // A acender, com o brilho a passar, e no fim: cada um prepara as suas tintas.
+    for (const t of [4.8, 5.2, 6.7, DUR_FIM]) {
+      desenharResumo(texto.getContext('2d'), t, D, texto.width / D.W, t < 6 ? D.hem + (5.3 - t) * 560 : D.hem, 13, false);
+      await respirar();
+      if (guardado !== meu) return;
+    }
+    meu.texto = texto;
+  } catch (e) { console.error(e); meu.falhou = true; }
+}
+const pontosDoTexto = () => Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+const margemDasAcoes = () => Math.max(14, (parseFloat(getComputedStyle(ecra).getPropertyValue('--sb')) || 0) + 2);
 function montarOFim(el) {
-  const cvF = el.querySelector('.fim-fundo'), cvT = el.querySelector('.fim-texto');
-  const fundo = criarFundoDoFim(cvF, false);
-  if (!fundo) cvF.style.display = 'none';
-  // Com o movimento reduzido, a imagem parada logo.
-  quadroVivo = { el, cvF, cvT, x: cvT.getContext('2d'), fundo, t: reduz ? DUR_FIM : 0, heroi: heroiDoFim(), sujo: true, cobre: true, L: { k: 1, ox: 0, oy: 0 } };
+  if (!guardado) { void prepararOFim(); }
+  const g = guardado || { tela: document.createElement('canvas'), pano: null };
+  guardado = null;
+  let cvT = el.querySelector('.fim-texto');
+  if (g.texto) { for (const { name, value } of cvT.attributes) g.texto.setAttribute(name, value); cvT.replaceWith(g.texto); cvT = g.texto; }
+  if (!g.pano || g.falhou) g.pano = null; else el.appendChild(g.tela);
+  quadroVivo = {
+    el, cvT, x: cvT.getContext('2d'), pano: g.pano, acoes: el.querySelector('.fim-acoes'), t: reduz ? DUR_FIM : 0, heroi: heroiDoFim(),
+    soAno: soComAno(), sujo: true, cobre: false, sai: false, escrito: null, u: 1, D: null, n: 0,
+    puxa: 0, vPuxa: 0, agarrado: false, luz: [0, 0],
+  };
   medirOFim();
 }
 function largarOFim() {
   if (!quadroVivo) return;
-  if (quadroVivo.fundo) quadroVivo.fundo.largar();
+  if (quadroVivo.pano) quadroVivo.pano.largar();
   quadroVivo = null;
 }
 function medirOFim() {
   const q = quadroVivo;
   if (!q) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = ecra.clientWidth, h = ecra.clientHeight;
-  const W = Math.round(w * dpr), H = Math.round(h * dpr);
-  for (const c of [q.cvF, q.cvT]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-  const cs = getComputedStyle(ecra);
-  const st = parseFloat(cs.getPropertyValue('--st')) || 0, sb = parseFloat(cs.getPropertyValue('--sb')) || 0;
-  const acoes = q.el.querySelector('.fim-acoes');
-  const cima = st + 64;
-  const baixo = h - sb - 14 - (acoes ? acoes.offsetHeight : 50) - 12;
-  const alto = G.fundo - G.heroi.y;
-  const k = Math.min(w / 1080, Math.max(0.12, (baixo - cima) / alto));
-  const oy = cima + Math.max(0, (baixo - cima) - alto * k) / 2 - G.heroi.y * k;
-  q.L = { k: k * dpr, ox: ((w - 1080 * k) / 2) * dpr, oy: oy * dpr };
-  q.sujo = true;
+  const { u, D } = medirPagina(q.acoes.offsetTop);
+  q.u = u; q.D = D; q.sujo = true; q.escrito = null;
+  const k = pontosDoTexto(), W = Math.round(ecra.clientWidth * k), H = Math.round(ecra.clientHeight * k);
+  if (q.cvT.width !== W || q.cvT.height !== H) { q.cvT.width = W; q.cvT.height = H; }
+  if (!q.pano) return;
+  try { q.pano.porRelevo(acabarRelevo(relevoDe(D, q.soAno))); } catch (e) { console.error(e); q.pano = null; }
 }
 function avancarOFim(dt) {
   const q = quadroVivo;
-  if (!q.cobre) return;
-  if (!parado && !segurar && q.t < DUR_FIM) { q.t = Math.min(DUR_FIM, q.t + dt); q.sujo = true; }
-  // A foto que chega antes de a peça de cima abrir ainda entra; depois, fica a que está.
-  if (q.t < 0.3) {
-    const h = heroiDoFim();
-    if (h.img !== q.heroi.img) { q.heroi = h; q.sujo = true; }
+  if (q.sai) return;
+  const anda = !parado && !segurar && !aGravar;
+  if (anda) { q.t += (reduz ? 0 : dt); if (q.pano) q.pano.passo(dt); }
+  // A foto que chega antes de a tinta entrar ainda entra; depois, fica a que está.
+  if (q.t < 2.9 || reduz) { const h = heroiDoFim(); if (h.img !== q.heroi.img) { q.heroi = h; q.sujo = true; } }
+  // Com o pano a tapar tudo, a página de antes já não faz falta.
+  if (!q.cobre && (q.t > 1.5 || !q.pano)) { q.cobre = true; q.sujo = true; if (q.aoTapar) { q.aoTapar(); q.aoTapar = null; } }
+  // A seda puxada volta com uma mola.
+  if (!q.agarrado && (q.puxa || q.vPuxa)) {
+    for (let i = 0; i < 4; i++) { q.vPuxa += (-q.puxa * 150 - q.vPuxa * 17) * dt / 4; q.puxa += q.vPuxa * dt / 4; }
+    if (Math.abs(q.puxa) < 0.05 && Math.abs(q.vPuxa) < 0.5) { q.puxa = 0; q.vPuxa = 0; }
+    q.sujo = true;
   }
-  if (!q.sujo) return;
+  const luz = reduz ? [0, 0] : [st.P[0] * 0.34, -st.P[1] * 0.12];
+  if (Math.abs(luz[0] - q.luz[0]) + Math.abs(luz[1] - q.luz[1]) > 0.002) { q.luz = luz; q.sujo = true; }
+  // Acabado o filme, a seda só respira: metade dos quadros chega, e gasta metade.
+  const vive = anda && !reduz, calma = q.t > DUR_FIM + 0.4 && !q.sujo && !(q.pano && q.pano.mexe());
+  if (!q.sujo && !vive) return;
+  if (calma && ++q.n % 2) return;
   q.sujo = false;
-  const W = q.cvT.width, H = q.cvT.height;
-  if (q.fundo) q.fundo.pintar(q.cvF.width, q.cvF.height, fundoNoQuadro(q.t, q.L, q.cvF.height, q.heroi));
-  q.x.setTransform(1, 0, 0, 1, 0, 0);
-  if (q.fundo) q.x.clearRect(0, 0, W, H);
-  else { q.x.fillStyle = '#060608'; q.x.fillRect(0, 0, W, H); }
-  desenharCartao(q.x, q.t, q.L, q.heroi);
+  const p = q.pano || { C: 0, R: 0 }, { D } = q;
+  if (q.pano) cenaDoPano(p, q.t, D, q.soAno || !q.heroi.img, q.puxa, q.vPuxa, q.luz);
+  else { p.R = 13; p.C = troco(molaDoPano(entre(q.t, 4.35, 6.7)), D.H + 86, D.hem); }
+  // As letras só se escrevem quando mudam.
+  const escrito = q.t < 2 ? '' : `${Math.min(q.t, DUR_FIM).toFixed(3)} ${p.C.toFixed(1)}`;
+  if (escrito !== q.escrito || !q.pano) {
+    q.escrito = escrito;
+    if (!escrito) q.x.clearRect(0, 0, q.cvT.width, q.cvT.height);
+    else { const k = q.cvT.width / D.W; desenharResumo(q.x, q.t, D, k, p.C, p.R, false); if (!q.pano) desenharSemPano(q.x, q.t, D, k, q.heroi); }
+    const s = acesa(q.t, p.C, p.R, D.acoes);
+    q.acoes.style.opacity = Math.max(0.004, s).toFixed(3); // nunca 0: assim pintam-se logo, e não a meio do filme
+    q.acoes.style.transform = `translateY(${((1 - s) * 22 * q.u).toFixed(2)}px)`;
+    q.acoes.style.pointerEvents = s > 0.6 && p.C + 40 < D.acoes ? '' : 'none';
+  }
+  if (q.pano) {
+    q.pano.porFoto(q.heroi.img);
+    // Dois píxeis por ponto: a seda é macia, e as pontas já vêm alisadas.
+    const k = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1));
+    try { q.pano.desenhar(Math.round(ecra.clientWidth * k), Math.round(ecra.clientHeight * k)); }
+    catch (e) { console.error(e); q.pano.tela.remove(); q.pano = null; q.sujo = true; q.escrito = null; }
+  }
+}
+/** Agarrar a seda: puxá-la para baixo mostra a foto toda, e um toque nela faz o pano ceder. */
+function agarrarOFim(e) {
+  const q = quadroVivo;
+  if (!q || !q.pano || q.t < 6.2) return null;
+  const r = ecra.getBoundingClientRect(), x = (e.clientX - r.left) / q.u, y = (e.clientY - r.top) / q.u;
+  return y < q.pano.C + 60 ? { x, y, de: q.puxa, anda: false, t: performance.now() } : null;
+}
+function puxarOFim(a, e) {
+  const q = quadroVivo;
+  if (!q || !q.pano) return;
+  const d = (e.clientY - ecra.getBoundingClientRect().top) / q.u - a.y;
+  if (!a.anda && Math.abs(d) < 6) return;
+  const agora = performance.now(), antes = q.puxa, m = q.D.puxar;
+  a.anda = true; q.agarrado = true;
+  q.puxa = limitar(a.de + (d > 0 ? (m + 8) * (1 - Math.exp(-d / (m * 0.88))) : d * 0.25), -26, m);
+  q.vPuxa = q.vPuxa * 0.7 + (q.puxa - antes) / Math.max(0.004, (agora - a.t) / 1000) * 0.3; a.t = agora;
+  q.sujo = true;
 }
 
 // ---- a imagem (1080 × 1920) e o vídeo: o mesmo quadro, fora do ecrã
-const QUADRO = { k: 1, ox: 0, oy: 0 };
 function quadroParaPartilhar() {
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
-  const f = document.createElement('canvas'); f.width = 1080; f.height = 1920;
-  return { c, x: c.getContext('2d'), fundo: criarFundoDoFim(f, true) };
+  const H = 402 * 1920 / 1080, D = medidasDoFim(402, H, H - 40);
+  let pano = null;
+  try {
+    pano = new Pano(document.createElement('canvas'), true);
+    pano.porRelevo(acabarRelevo(relevoDe(D, soComAno())));
+    pano.ligar();
+  } catch (e) { console.error(e); pano = null; }
+  return { c, x: c.getContext('2d'), pano, D };
 }
 function desenharQuadro(q, t, heroi) {
-  q.x.setTransform(1, 0, 0, 1, 0, 0);
-  q.x.fillStyle = '#060608'; q.x.fillRect(0, 0, 1080, 1920);
-  if (q.fundo) {
-    q.fundo.pintar(1080, 1920, fundoNoQuadro(t, QUADRO, 1920, heroi));
-    q.x.drawImage(q.fundo.canvas, 0, 0);
-  }
-  desenharCartao(q.x, t, QUADRO, heroi);
+  const p = q.pano || { C: troco(molaDoPano(entre(t, 4.35, 6.7)), q.D.H + 86, q.D.hem), R: 13 }, k = 1080 / 402;
+  if (q.pano) { p.t = t; cenaDoPano(p, t, q.D, soComAno() || !heroi.img); }
+  desenharResumo(q.x, t, q.D, k, p.C, p.R, true);
+  if (q.pano) { p.porFoto(heroi.img); p.desenhar(1080, 1920); q.x.drawImage(p.tela, 0, 0); }
+  else desenharSemPano(q.x, t, q.D, k, heroi);
 }
 async function imagemParaPartilhar(tipo) {
   try { await document.fonts.ready; } catch { /* segue com o que houver */ }
@@ -1748,9 +1884,9 @@ async function imagemParaPartilhar(tipo) {
     try {
       desenharQuadro(q, DUR_FIM, h);
       return tipo === 'png' ? q.c.toDataURL('image/png') : q.c.toDataURL('image/jpeg', 0.92);
-    } finally { if (q.fundo) q.fundo.largar(); }
+    } finally { if (q.pano) q.pano.largar(); }
   };
-  // Uma imagem que, mesmo assim, deixasse o canvas sujo: a mesma, com o ano em cima.
+  // Uma imagem que, mesmo assim, deixasse o canvas sujo: a mesma, só com o ano na seda.
   try { return exportar(heroi); } catch { return exportar({ tipo: 'ano', img: null }); }
 }
 // Só onde o aparelho grava vídeo do canvas; o iPhone só partilha mp4 (o Instagram não lê webm).
@@ -1762,7 +1898,8 @@ const TIPO_DE_VIDEO = (() => {
     return tipos.find((t) => MediaRecorder.isTypeSupported(t)) || null;
   } catch { return null; }
 })();
-/** Os 8 s gravados em tempo real (o MediaRecorder não grava mais depressa), e meio segundo do fim parado. */
+/** O filme gravado em tempo real (o MediaRecorder não grava mais depressa), com um bocado do fim a respirar. */
+const DUR_VIDEO = DUR_FIM + 1.4;
 async function gravarVideo(aCada) {
   try { await document.fonts.ready; } catch { /* idem */ }
   const heroi = quadroVivo ? quadroVivo.heroi : heroiDoFim();
@@ -1777,11 +1914,12 @@ async function gravarVideo(aCada) {
     rec.start(1000);
     const t0 = performance.now();
     await new Promise((ok) => {
+      let feito = 0;
       const passo = () => {
         const tt = (performance.now() - t0) / 1000;
-        desenharQuadro(q, Math.min(tt, DUR_FIM), heroi);
-        aCada(Math.max(1, Math.ceil(DUR_FIM + 0.5 - tt)));
-        if (tt < DUR_FIM + 0.5) requestAnimationFrame(passo); else ok();
+        // Só os quadros que entram no vídeo (30 por segundo).
+        if (tt - feito > 0.028) { feito = tt; desenharQuadro(q, tt, heroi); aCada(Math.max(1, Math.ceil(DUR_VIDEO - tt))); }
+        if (tt < DUR_VIDEO) requestAnimationFrame(passo); else ok();
       };
       passo();
     });
@@ -1789,7 +1927,7 @@ async function gravarVideo(aCada) {
     await parou;
     if (!partes.length) throw new Error('vídeo vazio');
     return new Blob(partes, { type: TIPO_DE_VIDEO.split(';')[0] });
-  } finally { if (q.fundo) q.fundo.largar(); }
+  } finally { if (q.pano) q.pano.largar(); }
 }
 // Na WebView do iPhone o vídeo passa em bocados de base64 (a ponte só leva texto): cada
 // um com um tamanho múltiplo de 4, para se descodificar sozinho do outro lado.
@@ -1814,12 +1952,13 @@ let aGravar = false;
 async function partilharVideo(botao) {
   if (aGravar || botao.disabled || !TIPO_DE_VIDEO) return;
   aGravar = true;
-  const texto = botao.textContent;
+  const letra = botao.querySelector('span'), texto = letra.textContent;
   const outro = document.getElementById('partilhar');
+  botao.classList.add('ocupado');
   botao.disabled = true; if (outro) outro.disabled = true;
   try {
-    const blob = await gravarVideo((s) => { botao.textContent = `Making video… ${s}`; });
-    botao.textContent = 'Preparing…';
+    const blob = await gravarVideo((s) => { letra.textContent = `Making video… ${s}`; });
+    letra.textContent = 'Preparing…';
     const nome = `your-${A.ano}-on-duotone.${TIPO_DE_VIDEO.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
     if (!ANFITRIAO) descarregar(blob, nome);
     else if (window.ReactNativeWebView) await enviarVideoAosBocados(blob, nome);
@@ -1828,14 +1967,14 @@ async function partilharVideo(botao) {
     avisar("Couldn't make the video");
   } finally {
     aGravar = false;
-    botao.disabled = false; botao.textContent = texto;
+    botao.classList.remove('ocupado'); botao.disabled = false; letra.textContent = texto;
     if (outro) outro.disabled = false;
   }
 }
 async function partilhar(botao) {
   if (botao.disabled) return;
-  const texto = botao.textContent;
-  botao.disabled = true; botao.textContent = 'Preparing…';
+  const letra = botao.querySelector('span'), texto = letra.textContent;
+  botao.classList.add('ocupado'); botao.disabled = true; letra.textContent = 'Preparing…';
   try {
     const pc = A.modo === 'pc';
     const imagem = await imagemParaPartilhar(pc ? 'png' : 'jpeg');
@@ -1844,7 +1983,7 @@ async function partilhar(botao) {
   } catch (e) {
     avisar("Couldn't make the image");
   } finally {
-    botao.disabled = false; botao.textContent = texto;
+    botao.classList.remove('ocupado'); botao.disabled = false; letra.textContent = texto;
   }
 }
 function mostrarPrevia(imagem) {
@@ -1858,7 +1997,7 @@ function mostrarPrevia(imagem) {
 window.historia.imagem = imagemParaPartilhar;
 
 // ---- o ciclo
-window.addEventListener('resize', () => { medir(); ajustar(camada.firstElementChild); medirOFim(); });
+window.addEventListener('resize', () => { medir(); ajustar(aVista()); medirOFim(); });
 let antes = performance.now();
 function ciclo(agora) {
   const dt = Math.min(0.05, (agora - antes) / 1000); antes = agora;
@@ -1882,7 +2021,7 @@ function ciclo(agora) {
     decorrido += dt * 1000;
     if (decorrido >= dur) ir(idx + 1);
   }
-  enchimentos.forEach((b, i) => { b.style.width = i < idx ? '100%' : i > idx ? '0%' : `${Math.min(100, (decorrido / dur) * 100)}%`; });
+  enchimentos.forEach((b, i) => { b.style.width = i < idx ? '100%' : i > idx ? '0%' : `${Math.min(100, (quadroVivo ? quadroVivo.t / DUR_FIM : decorrido / dur) * 100)}%`; });
   posicionarEtiquetas();
   // No fim, o cartão tapa o ecrã todo: o fundo da story não se pinta por baixo.
   if (quadroVivo) avancarOFim(dt);
@@ -1906,11 +2045,8 @@ function comecar() {
 if (!aComecar) { swT0 = performance.now(); animarIN(1, 1600, easeOut, null); }
 requestAnimationFrame(ciclo);
 enviar({ tipo: 'pronta' });
-// A peça de cima do fim carrega-se com tempo, depois da abertura.
-setTimeout(() => {
-  prepararHerois();
-  if (!HEROIS.foto.url && !HEROIS.capa.url) setTimeout(texturaDoAno, 1500);
-}, 2500);
+// A foto do fim carrega-se com tempo, depois da abertura; o pano, umas páginas antes dele.
+setTimeout(prepararHerois, 2500);
 </script>
 </body>
 </html>

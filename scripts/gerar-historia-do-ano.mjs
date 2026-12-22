@@ -18,12 +18,12 @@ const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FONTE = join(raiz, 'src/wrapped/historia.html');
 const DESTINO = join(raiz, 'src/wrapped/historiaDoAno.gerado.ts');
 
-/** A página pronta para a app: as fontes embutidas, sem um único pedido à rede. */
+/** A página pronta para a app: as fontes e as peças de metal e de seda (src/wrapped/pecas) embutidas, sem um único pedido à rede. */
 export function paginaEmbutida(html) {
   return html.replace(/url\('\.\.\/\.\.\/assets\/fonts\/([a-z0-9-]+\.woff2)'\)/g, (_, nome) => {
     const b64 = readFileSync(join(raiz, 'assets/fonts', nome)).toString('base64');
     return `url(data:font/woff2;base64,${b64})`;
-  });
+  }).replace(/url\('pecas\/([a-z-]+\.webp)'\)/g, (_, nome) => `url(data:image/webp;base64,${readFileSync(join(raiz, 'src/wrapped/pecas', nome)).toString('base64')})`);
 }
 
 export function modulo(html) {

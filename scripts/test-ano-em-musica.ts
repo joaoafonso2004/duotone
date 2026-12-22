@@ -217,16 +217,27 @@ assert.equal(dentro.musicas[0].titulo, perigoso.musicas[0]!.titulo, 'e o título
 {
   const pagina = html.replace(/\r\n/g, '\n');
   // O fim é a imagem que se partilha: o mesmo desenho na página, na imagem e no vídeo.
-  assert.match(pagina, /id: 'fim'[\s\S]*?<canvas class="fim-fundo"[\s\S]*?<canvas class="fim-texto"/);
+  assert.match(pagina, /id: 'fim'[\s\S]*?<canvas class="fim-texto"/);
+  // 22/12: o ano debaixo de seda. O pano, o resumo e as medidas são os mesmos nos três.
+  const corpo = (nome: string) => pagina.slice(pagina.indexOf(`function ${nome}(`), pagina.indexOf('\n}\n', pagina.indexOf(`function ${nome}(`)));
+  for (const f of ['avancarOFim', 'desenharQuadro']) for (const g of ['cenaDoPano(', 'desenharResumo(', 'porFoto(']) assert.ok(corpo(f).includes(g), `${f}: ${g}`);
+  assert.match(pagina, /class Pano \{/);
+  assert.match(corpo('avancarOFim'), /desenharSemPano\(/, 'sem WebGL2 fica a foto direita');
+  assert.match(corpo('ir'), /&& !reduz && guardado && guardado\.pano && !guardado\.falhou\) \{ montar\(n, true\)/, 'o pano cai por cima da página de antes');
+  assert.match(corpo('avancarOFim'), /if \(calma && \+\+q\.n % 2\) return;/, 'acabado o filme, metade dos quadros');
+  // O metal é o da app e só no vídeo (e na pausa); as respostas são seda. Nada do metal de antes.
+  assert.doesNotMatch(pagina, /#dfe1e6 0%|#b3b6be|repeating-radial-gradient/, 'o metal de antes');
+  assert.match(pagina, /\.disco \{[^}]*var\(--disco\)/);
+  for (const m of ['aluminio', 'aco', 'titanio']) for (const k of ['disco', 'barra']) assert.ok(pagina.includes(`url('pecas/${m}-${k}.webp')`), `${m} ${k}`);
   assert.ok(pagina.includes('enter(el) {\n      montarOFim(el);'), 'a página do fim monta o quadro vivo');
   assert.ok(pagina.includes("i.crossOrigin = 'anonymous';"), 'a peça de cima carrega-se com CORS (senão o canvas não dá a imagem)');
   assert.ok(pagina.includes("carregarHeroi('foto', A.artistas && A.artistas[0] && A.artistas[0].foto);"), 'a foto do n.º 1 primeiro');
   assert.ok(pagina.includes("carregarHeroi('capa', A.musicas && A.musicas[0] && A.musicas[0].quadrada);"), 'depois a capa da música do ano');
-  assert.ok(pagina.includes("return { tipo: 'ano', img: null };"), 'e o ano em cromo, sem nenhuma');
+  assert.ok(pagina.includes("return { tipo: 'ano', img: null };"), 'e só o ano na seda, sem nenhuma');
   assert.ok(pagina.includes('const BOCADO = 512 * 1024;') && (512 * 1024) % 4 === 0, 'os bocados do vídeo descodificam-se sozinhos');
   assert.ok(pagina.includes("if (A.modo === 'pc') tipos.push('video/webm;codecs=vp9', 'video/webm');"), 'o iPhone só grava mp4');
   assert.ok(pagina.includes('if (U && !(quadroVivo && quadroVivo.cobre)) pintar(gl, U, cv.width, cv.height, st);'), 'o fundo da story não se pinta por baixo do fim');
-  assert.ok(pagina.includes('  largarOFim();\n  camada.innerHTML'), 'ao sair do fim, o WebGL dele vai-se');
+  assert.ok(/largarOFim\(\);\n  if \(velha\)[^\n]*\n  else \{ vestir\(pg\); camada\.innerHTML = html; \}/.test(pagina), 'ao sair do fim, o WebGL dele vai-se');
   // Os Top artists pela ordem deles, as reproduções (15/12): com os minutos, o n.º 2 tinha a barra maior.
   assert.ok(pagina.includes('const barra = (a) => (a.plays / Math.max(1, arts[0].plays)) * MAX_BARRA;'));
   assert.ok(pagina.includes("${fmt(a.plays)} ${a.plays === 1 ? 'play' : 'plays'}</div>`;"));
@@ -239,6 +250,7 @@ assert.equal(dentro.musicas[0].titulo, perigoso.musicas[0]!.titulo, 'e o título
 // --- O gerado está em dia com a página, e não vai à rede
 const gerado = readFileSync('src/wrapped/historiaDoAno.gerado.ts', 'utf8');
 assert.equal(gerado.replace(/\r\n/g, '\n'), modulo(html), 'historiaDoAno.gerado.ts atrasado: corre node scripts/gerar-historia-do-ano.mjs');
+assert.ok(!/url\('pecas/.test(gerado), 'as peças de metal e de seda também vão dentro');
 assert.ok(!/https?:\/\//.test(gerado), 'a página embutida não pede nada à rede (as fontes vão dentro)');
 
 console.log('ano em música: ok');

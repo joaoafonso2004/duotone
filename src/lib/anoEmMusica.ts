@@ -70,6 +70,8 @@ export interface DadosDoAno {
   fraseDosMeses: string | null;
   lista: boolean;
   modo: 'telefone' | 'pc';
+  /** O metal dos plays que a pessoa escolheu (22/12): o disco da pausa e o "Share video". */
+  metal?: string;
   margens: { topo: number; baixo: number } | null;
   /** A página espera às escuras pelo "comecar" da passagem (3/12, PassagemDaHistoria). */
   aguardar?: boolean;

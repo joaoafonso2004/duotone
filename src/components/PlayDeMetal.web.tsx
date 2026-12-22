@@ -83,6 +83,8 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
   desligado?: boolean;
   ocupado?: boolean;
   altura?: number;
+  /** Só no iPhone: a barra à largura da página. */
+  barra?: boolean;
   hitSlop?: number | Insets;
   style?: StyleProp<ViewStyle>;
 }) {
