@@ -115,7 +115,7 @@ const { MenuFlutuante } = load('src/components/MenuFlutuante.tsx', {
   '../hooks/useNotificationOverlay': { useNotificationOverlay: () => () => {} },
   '../lib/movimento': { ESTADO: {} },
   '../theme': { colors: {}, radii: {}, spacing: { xs: 4, sm: 8 }, type: {} },
-  './dentroDeUmModal': { DentroDeUmModal: { Provider: 'Provider' } },
+  './dentroDeUmModal': { DentroDeUmModal: { Provider: 'Provider' }, useAlgoAFrente: () => {} },
   // O menu compacto e a zona segura (16/10).
   'expo-image': { Image: 'Image' },
   'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 59, bottom: 34, left: 0, right: 0 }) },
