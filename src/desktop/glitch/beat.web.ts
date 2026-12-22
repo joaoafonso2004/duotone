@@ -49,6 +49,9 @@ export type Captura = {
   batida(agoraMs?: number): number;
   /** Presenca 0..1 de pratos, hats e transientes altos. Nao dispara sozinho. */
   agudos(): number;
+  /** O peso 0..1 do ultimo ataque: quao forte foi ao pe do mais forte dos ultimos ~20 s.
+   * So a Seda o usa; a capa quer todas as batidas bem a vista. */
+  peso(): number;
   /** O andamento dos ultimos ataques, se ja se puder acreditar nele. */
   andamento(): { bpm: number; confianca: number } | null;
   /** O ultimo ataque: quando (relogio do `performance.now()`) e com que forca (0,82 a 1).
@@ -131,6 +134,10 @@ const JANELA = Math.round(JANELA_MS / PASSO_DETECAO_MS);
 /** Sem esta historia nao ha media nem desvio com significado: os mesmos ~0,4 s
  * que os 12 quadros de antes valiam. */
 const AQUECIMENTO = Math.round(400 / PASSO_DETECAO_MS);
+/** Quanto o som do bombo ainda cresce depois de o ataque se dar (22/12). */
+const ATAQUE_A_CRESCER_MS = 60;
+/** O mais alto recente esquece-se com uma constante de 20 s: uma parte mais calma volta a ter pancada. */
+const ESQUECER_O_MAIS_ALTO = Math.exp(-PASSO_DETECAO_MS / 20_000);
 /** Os ultimos ataques, uns 30 s de musica, para o andamento. */
 const ATAQUES_GUARDADOS = 64;
 /** Um silencio maior do que isto (uma pausa, uma ponte) desencontra a grelha: recomeca-se. */
@@ -251,6 +258,9 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
   // ritmo dos quadros; assim vale o mesmo para quem o leia e quando o leia.
   let picoAmplitude = 0;
   let picoMs = 0;
+  /** O peso do último bombo (22/12): quão alto foi abaixo dos 100 Hz, e o mais alto dos últimos ~20 s. */
+  let rmsDoAtaque = 0;
+  let rmsMaisAlto = 0;
   let energia = 0;
   let energiaAguda = 0;
   let ultimaBatidaMs = 0;
@@ -315,6 +325,13 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       mudoRegistado = false;
     }
 
+    // Quão forte foi este bombo ao pé dos da mesma música. O ataque dá-se logo na primeira
+    // subida; o som ainda cresce umas dezenas de ms, e é esse máximo que conta.
+    if (agoraMs >= volumeAssentaAte) {
+      rmsMaisAlto = Math.max(rms, rmsMaisAlto * ESQUECER_O_MAIS_ALTO);
+      if (ultimaBatidaMs && agoraMs - ultimaBatidaMs <= ATAQUE_A_CRESCER_MS) rmsDoAtaque = Math.max(rmsDoAtaque, rms);
+    }
+
     // O som inteiro, para o portão: quanto da subida é graves de verdade.
     let rmsTotal = 0;
     if (visual && tempoTotal) {
@@ -361,6 +378,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       ataques.push(agoraMs);
       if (ataques.length > ATAQUES_GUARDADOS) ataques.shift();
       ultimaBatidaMs = agoraMs;
+      rmsDoAtaque = rms;
       const excesso = Math.min(1, (fluxo - limiar) / (limiar + 1e-6));
       // O detetor ja foi medido contra batidas reais; aqui nao se muda o
       // limiar, apenas a amplitude VISUAL. Mesmo um ataque pouco acima do
@@ -539,6 +557,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
     },
     batida: (agoraMs = performance.now()) => envelope(agoraMs),
     agudos: () => energiaAguda,
+    peso: () => (rmsMaisAlto > 0 ? Math.min(1, rmsDoAtaque / rmsMaisAlto) : 1),
     andamento: () => andamentoDosAtaques(ataques),
     ultimoAtaque: () => (ultimaBatidaMs ? { ms: ultimaBatidaMs, forca: ultimaForca } : null),
     espetro: () => espetro,
@@ -560,6 +579,8 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
       ataques.length = 0;
       picoAmplitude = 0;
       picoMs = 0;
+      rmsDoAtaque = 0;
+      rmsMaisAlto = 0;
       energia = 0;
       energiaAguda = 0;
       ultimaBatidaMs = 0;
@@ -666,6 +687,7 @@ function criarFachada(p: Partilhada): Captura {
     nivel: () => viva(p).nivel(),
     batida: (agoraMs) => viva(p).batida(agoraMs),
     agudos: () => viva(p).agudos(),
+    peso: () => viva(p).peso(),
     andamento: () => viva(p).andamento(),
     ultimoAtaque: () => viva(p).ultimoAtaque(),
     espetro: () => viva(p).espetro(),

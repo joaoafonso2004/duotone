@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
 import {
   alvoDaPancada, caixaDaSeda, FUNDO_DA_PANCADA, MEIA_FITA, TORCAO_DA_PANCADA, estudioDaLuz, FPS_DA_SALA, fpsDaSala, luzDaSala, medirFotograma,
-  novaPancada, novoRitmo, PALETA_NEUTRA, PASSO_DA_COR, paletaDaSala, paraOShader, passoDaPancada, passoNoTempo,
+  novaPancada, novoRitmo, PALETA_NEUTRA, PASSO_DA_COR, paletaDaSala, paraOShader, passoDaPancada, passoNoTempo, refrescosPorDesenho,
   tamanhoDaSala, type PaletaDaSala,
 } from '../lib/salaDoPalco';
 import { usePlayer } from '../state/player';
@@ -340,7 +340,7 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
       gl.viewport(0, 0, canvas.width, canvas.height);
     }
     const fps = fpsDaSala(document.hasFocus());
-    if (ultimo && agora - ultimo < 1000 / fps - 2) return;
+    if (ultimo && agora - ultimo < (refrescosPorDesenho(periodo, fps) - 0.5) * periodo) return;
     const dt = ultimo ? Math.min(0.1, (agora - ultimo) / 1000) : retoma ? 1 / fps : 0;
     // A placa a falhar o compasso (só a andar: parada não desenha a cada fotograma).
     if (ultimo && !parado && medirFotograma(ritmo, agora - ultimo, periodo, fps)) medir();
@@ -366,10 +366,10 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
     if (querBatida && !captura) captura = pedirCaptura();
     else if (!querBatida) largar();
     // Só o bombo (21/12): a batida do detetor (que só ouve abaixo dos 100 Hz) com a força
-    // dos graves, como a capa do Now Playing.
-    let batida = 0, graves = 0;
-    if (captura) { batida = captura.batida(agora); graves = captura.nivel(); }
-    const b = parado ? 0 : passoDaPancada(pancada, alvoDaPancada(batida, graves), dt);
+    // dos graves, como a capa do Now Playing, e com o peso dele ao pé dos outros (22/12).
+    let batida = 0, graves = 0, peso = 1;
+    if (captura) { batida = captura.batida(agora); graves = captura.nivel(); peso = captura.peso(); }
+    const b = parado ? 0 : passoDaPancada(pancada, alvoDaPancada(batida, graves, peso), dt);
 
     // Parada: só se redesenha quando muda a cor ou o tamanho.
     if (parado && !mudou && !precisa) return;

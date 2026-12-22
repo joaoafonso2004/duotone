@@ -17,7 +17,7 @@ import { intercalar, porqueDoAmigo } from '../src/lib/seccoesDaHome.ts';
 import { corDoNomeNoPc, PALETA_DO_PC } from '../src/lib/capasDaHome.ts';
 import {
   alvoDaPancada, caixaDaSeda, FORCA_DA_PANCADA, FUNDO_DA_PANCADA, MEIA_FITA, TORCAO_DA_PANCADA, ESCALA_MINIMA_DA_SALA, estudioDaLuz, FPS_DA_SALA, FPS_SEM_OLHAR,
-  fpsDaSala, luzDaSala, MAXIMO_DE_PIXEIS_DA_SALA, medirFotograma, novaPancada, novoRitmo, PALETA_NEUTRA, PANCADA_MAXIMA,
+  fpsDaSala, refrescosPorDesenho, luzDaSala, MAXIMO_DE_PIXEIS_DA_SALA, medirFotograma, novaPancada, novoRitmo, PALETA_NEUTRA, PANCADA_MAXIMA,
   PASSO_DA_COR, passoDaPancada, passoNoTempo, ESPERA_DO_REFRAO_MS, letraDoTitulo, paletaDaSala, paraOShader,
   rolarDoPalco, sedaNaJanela, tamanhoDaSala, VEU_DAS_LISTAS, VEU_DO_LEITOR, veuDaPagina,
 } from '../src/lib/salaDoPalco.ts';
@@ -189,6 +189,8 @@ caso('a força: os graves pesam, um bombo nunca some, e sem batida não há panc
   assert.ok(Math.abs(alvoDaPancada(1, 1) - 1) < 1e-9);
   assert.ok(Math.abs(alvoDaPancada(1, 0) - 0.6) < 1e-9);
   assert.ok(alvoDaPancada(0.82, 0) > 0.45);
+  // O peso (22/12): um bombo cinco vezes mais fraco do que os outros mexe menos de metade.
+  assert.ok(alvoDaPancada(1, 1, 0.2) < 0.4 && alvoDaPancada(1, 1, 0) >= 0.2 - 1e-9);
   const p = novaPancada();
   for (let i = 0; i < 200; i++) assert.equal(passoDaPancada(p, 0, 1 / 60), 0);
 });
@@ -221,8 +223,8 @@ caso('a batida é a da música que toca: só a tocar, a andar e com o som do mot
   assert.match(SALA, /if \(querBatida && !captura\) captura = pedirCaptura\(\);/);
   assert.match(SALA, /else if \(!querBatida\) largar\(\);/);
   // O bombo e os graves, como a capa do Now Playing, a cada fotograma.
-  assert.match(SALA, /if \(captura\) \{ batida = captura\.batida\(agora\); graves = captura\.nivel\(\); \}/);
-  assert.match(SALA, /const b = parado \? 0 : passoDaPancada\(pancada, alvoDaPancada\(batida, graves\), dt\);/);
+  assert.match(SALA, /if \(captura\) \{ batida = captura\.batida\(agora\); graves = captura\.nivel\(\); peso = captura\.peso\(\); \}/);
+  assert.match(SALA, /const b = parado \? 0 : passoDaPancada\(pancada, alvoDaPancada\(batida, graves, peso\), dt\);/);
   assert.match(SALA, /gl\.uniform1f\(u\.uPancada, b\);/);
   // Ao desmontar, e com a janela escondida, o detetor sai.
   assert.match(SALA, /const pararCiclo = \(\) => \{\s+cancelAnimationFrame\(raf\);[\s\S]*?largar\(\);/);
@@ -238,6 +240,11 @@ caso('60 fps a olhar, também com a Home rolada (21/12), e 30 sem foco', () => {
   assert.equal(FPS_DA_SALA, 60);
   assert.equal(fpsDaSala(true), 60);
   assert.equal(fpsDaSala(false), 30);
+  // Nunca abaixo dos 60, seja qual for o ecrã (22/12: a 165 Hz, o do João, ficava a 55).
+  for (const [hz, dá] of [[59.94, 59.94], [60, 60], [75, 75], [100, 100], [120, 60], [144, 72], [165, 82.5], [240, 60], [360, 60]] as const) {
+    assert.ok(Math.abs(hz / refrescosPorDesenho(1000 / hz, 60) - dá) < 0.01, `${hz} Hz`);
+  }
+  assert.match(SALA, /if \(ultimo && agora - ultimo < \(refrescosPorDesenho\(periodo, fps\) - 0\.5\) \* periodo\) return;/);
   assert.match(SALA, /const fps = fpsDaSala\(document\.hasFocus\(\)\);/);
 });
 caso('a tela nos píxeis do ecrã (o navegador já não a estica), até ~1920×1080', () => {
@@ -256,10 +263,12 @@ caso('a escala desce com a placa a falhar o compasso, sobe com folga, e não vol
   const segundo = (intervalo: number) => { let mudou = false; for (let i = 0; i < 60; i++) mudou = medirFotograma(r, intervalo, 1000 / 60, 60) || mudou; return mudou; };
   assert.equal(segundo(16.7), false);
   assert.equal(r.escala, 1);
-  // Um ecrã de 144 Hz a desenhar a cada três fotogramas não é uma falha.
+  // Um ecrã de 144 Hz desenha a cada dois refrescos (72 fps); a cada três (48) é uma falha (22/12).
   const r144 = novoRitmo();
-  for (let i = 0; i < 600; i++) medirFotograma(r144, 3 * 1000 / 144, 1000 / 144, 60);
+  for (let i = 0; i < 600; i++) medirFotograma(r144, 2 * 1000 / 144, 1000 / 144, 60);
   assert.equal(r144.escala, 1);
+  for (let i = 0; i < 60; i++) medirFotograma(r144, 3 * 1000 / 144, 1000 / 144, 60);
+  assert.equal(r144.escala, 0.9);
   assert.equal(segundo(33.4), true);
   assert.equal(r.escala, 0.9);
   for (let i = 0; i < 10; i++) segundo(33.4);

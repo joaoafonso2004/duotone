@@ -46,6 +46,15 @@ export const FPS_SEM_OLHAR = 30;
 export function fpsDaSala(comFoco: boolean): number {
   return comFoco ? FPS_DA_SALA : FPS_SEM_OLHAR;
 }
+/**
+ * De quantos em quantos refrescos do ecrã se desenha, para NUNCA ficar abaixo de `fps` (22/12).
+ * Esperava-se 1000/60 ms e desenhava-se no refresco a seguir: certo a 60, 120 e 240 Hz, mas
+ * a 165 Hz (o ecrã do João) dava 55 por segundo, a 144 dava 48 e a 75 dava 37. Agora arredonda
+ * para cima: 82 a 165 Hz, 72 a 144, 75 a 75. Um refresco um nada mais lento (59,94) conta como 60.
+ */
+export function refrescosPorDesenho(periodo: number, fps: number): number {
+  return Math.max(1, Math.floor((1000 / fps + 0.3) / Math.max(2, periodo)));
+}
 /** O ritmo a que os passos da cor foram afinados (o da sala até 19/12). */
 const FPS_DO_PASSO = 30;
 /** Quanto a cor anda para a nova a cada fotograma de 30 fps (~1,2 s até lá); a outros fps conta pelo tempo. */
@@ -95,7 +104,7 @@ export function medirFotograma(r: RitmoDaSala, intervalo: number, periodo: numbe
   // Uma paragem longa (outra janela, o lixo do navegador) não é a placa.
   if (!(intervalo > 0) || intervalo > 250) return false;
   const p = Math.max(2, periodo);
-  const esperado = Math.max(1, Math.ceil((1000 / fps - 2) / p)) * p;
+  const esperado = refrescosPorDesenho(p, fps) * p;
   r.vistos++;
   if (intervalo > esperado + p * 0.5) r.falhas++;
   if (r.vistos < FOTOGRAMAS_POR_MEDICAO) return false;
@@ -205,6 +214,8 @@ export const PANCADA_MAXIMA = 1.3;
  * muda; só o que ela faz à fita.
  */
 export const FORCA_DA_PANCADA = 0.4;
+/** O que um bombo quase inaudível ainda faz, ao pé de um forte. */
+export const PANCADA_MINIMA = 0.2;
 /** O fundo das pregas por unidade de pancada (eram 0,22). */
 export const FUNDO_DA_PANCADA = 0.22 * FORCA_DA_PANCADA;
 /** A torção a mais por unidade de pancada (eram 0,28). */
@@ -217,10 +228,15 @@ export const novaPancada = (): Pancada => ({ x: 0, v: 0 });
 /**
  * Para onde a mola puxa: a batida da capa com a força dos graves (na capa é o mesmo,
  * `nivel × batida`). Sem batida, zero: entre bombos a seda volta à forma dela.
+ *
+ * `peso` (22/12, o João ainda a achava "demasiado sensível"): quão forte foi este bombo ao pé
+ * do mais forte dos últimos segundos. A capa quer cada batida bem à vista e dá-lhes quase a
+ * mesma força (0,82 a 1); na Seda, um bombo cinco vezes mais fraco mexia-a quase tanto como
+ * um forte. Agora mexe-a menos de metade.
  */
-export function alvoDaPancada(batida: number, graves: number): number {
+export function alvoDaPancada(batida: number, graves: number, peso = 1): number {
   if (!(batida > 0)) return 0;
-  return batida * (0.6 + 0.4 * limitar(graves || 0, 0, 1));
+  return batida * (0.6 + 0.4 * limitar(graves || 0, 0, 1)) * (PANCADA_MINIMA + (1 - PANCADA_MINIMA) * limitar(peso, 0, 1));
 }
 
 /** A mola a andar `tempo` segundos para `a`, em sub-passos de 2 ms. */
