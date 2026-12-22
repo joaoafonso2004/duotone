@@ -31,6 +31,10 @@ public class DuotoneRemoteCommandsModule: Module {
   private var capaTask: URLSessionDataTask?
   private var capaUrlAtual: String?
   private var capaCache: [String: MPMediaItemArtwork] = [:]
+  /** A capa recortada da faixa que toca; `nil` enquanto não chega. Só na thread principal. */
+  private var capaNossa: MPMediaItemArtwork?
+  /** Cada volta do `vigiarCapa` substitui a anterior, em vez de se empilharem. */
+  private var voltaDaCapa = 0
 
   /**
    * O aspeto da capa no ecrã bloqueado (10/11, pedido do João: "personalizar
@@ -410,6 +414,7 @@ public class DuotoneRemoteCommandsModule: Module {
    */
   private func reafirmarAudio() {
     marcarComoAudio()
+    vigiarCapa()
     for atraso in [0.5, 1.5, 4.0] {
       DispatchQueue.main.asyncAfter(deadline: .now() + atraso) { [weak self] in
         self?.marcarComoAudio()
@@ -434,22 +439,32 @@ public class DuotoneRemoteCommandsModule: Module {
       capaTask?.cancel()
       capaTask = nil
       capaUrlAtual = nil
+      capaNossa = nil
       escreverCapa(nil)
       return
     }
 
-    // Mesma faixa E a capa ainda lá está: não há nada a fazer. A segunda
-    // condição importa — quando o último player se desregista, o expo-video
-    // limpa o nowPlayingInfo todo, e sem ela a capa nunca voltaria ao remontar
-    // na mesma música.
-    let jaTemCapa = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyArtwork] != nil
-    if chave == capaUrlAtual, jaTemCapa { return }
+    // Mesma faixa: a capa volta a escrever-se se não for a NOSSA que lá está.
+    // Quando o último player se desregista, o expo-video limpa o nowPlayingInfo
+    // todo; e haver uma capa não chega, pode ser a dele, com as barras (22/12).
+    if chave == capaUrlAtual {
+      if let nossa = capaNossa {
+        if !eANossa(nossa) { escreverCapa(nossa) }
+        vigiarCapa()
+        return
+      }
+      // Ainda a caminho.
+      if capaTask != nil { return }
+    }
     capaUrlAtual = chave
     capaTask?.cancel()
     capaTask = nil
+    capaNossa = nil
 
     if let guardada = capaCache[chave] {
+      capaNossa = guardada
       escreverCapa(guardada)
+      vigiarCapa()
       return
     }
 
@@ -459,7 +474,11 @@ public class DuotoneRemoteCommandsModule: Module {
   }
 
   private func descarregar(_ urls: [String], indice: Int, chave: String, estilo: String) {
-    guard indice < urls.count, let url = URL(string: urls[indice]) else { return }
+    guard indice < urls.count, let url = URL(string: urls[indice]) else {
+      // Nenhuma respondeu: o próximo `definirCapa` da mesma faixa volta a tentar.
+      capaTask = nil
+      return
+    }
 
     let task = URLSession.shared.dataTask(with: url) { [weak self] dados, resposta, _ in
       guard let self = self else { return }
@@ -494,23 +513,46 @@ public class DuotoneRemoteCommandsModule: Module {
         guard self.capaUrlAtual == chave else { return }
         if self.capaCache.count > 40 { self.capaCache.removeAll() }
         self.capaCache[chave] = arte
+        self.capaTask = nil
+        self.capaNossa = arte
         self.escreverCapa(arte)
-
-        // O expo-video também vai buscar a capa (o JS voltou a passar-lha, para
-        // nunca ficar ecrã sem imagem se isto falhar) e escreve-a quando o
-        // download DELE acabar. Reafirmar duas vezes garante que fica a nossa,
-        // que é a recortada, sem depender de quem chega primeiro.
-        for atraso in [0.4, 1.2] {
-          DispatchQueue.main.asyncAfter(deadline: .now() + atraso) { [weak self] in
-            guard let self = self, self.capaUrlAtual == chave,
-                  let guardada = self.capaCache[chave] else { return }
-            self.escreverCapa(guardada)
-          }
-        }
+        self.vigiarCapa()
       }
     }
     capaTask = task
     task.resume()
+  }
+
+  /** É a nossa capa que o Now Playing tem agora? */
+  private func eANossa(_ nossa: MPMediaItemArtwork) -> Bool {
+    let atual = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyArtwork]
+    return (atual as? MPMediaItemArtwork) === nossa
+  }
+
+  /**
+   * O expo-video também vai buscar a capa (o JS passa-lha, para nunca ficar o
+   * ecrã sem imagem se isto falhar) e escreve-a quando o download DELE acabar,
+   * que começa quando a faixa carrega e não quando ela muda. Eram duas escritas
+   * nossas, aos 0,4 e 1,2 s da capa pronta, e nenhuma quando ela vinha da cache:
+   * uma faixa que demorasse a carregar, ou já ouvida, ficava com as barras do
+   * YouTube (22/12, um amigo do João: "Sometimes the album artwork appears
+   * correctly, but other times they show up again").
+   *
+   * Agora vigia-se a partir da capa pronta E de cada evento do player em que o
+   * expo-video a pode ir buscar (`reafirmarAudio`), e só se escreve quando a que
+   * lá está não é a nossa.
+   */
+  private func vigiarCapa() {
+    voltaDaCapa += 1
+    let volta = voltaDaCapa
+    for atraso in [0.15, 0.4, 0.8, 1.5, 3.0, 6.0, 12.0, 25.0] {
+      DispatchQueue.main.asyncAfter(deadline: .now() + atraso) { [weak self] in
+        guard let self = self, self.voltaDaCapa == volta, let nossa = self.capaNossa,
+              let info = MPNowPlayingInfoCenter.default().nowPlayingInfo, !info.isEmpty,
+              !self.eANossa(nossa) else { return }
+        self.escreverCapa(nossa)
+      }
+    }
   }
 
   // MARK: - A miniatura da Live Activity

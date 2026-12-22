@@ -92,5 +92,25 @@ caso('o Now Playing declara-se áudio, e não vídeo como o expo-video o escreve
   assert.match(ler('src/lib/comandosDeFaixa.ts'), /setRemoteCommandsEnabled\(\.\.\.calcular\(\)\);/, 'quem chama o apply nos eventos do player');
 });
 
+console.log('\n4 · a capa sem barras é a que fica (22/12)');
+caso('o expo-video não fica com a última palavra: vigia-se a cada evento do player e com a capa da cache', () => {
+  const sw = ler('modules/duotone-remote-commands/ios/DuotoneRemoteCommandsModule.swift');
+  const reafirmar = sw.slice(sw.indexOf('private func reafirmarAudio()'), sw.indexOf('// MARK: - Capa'));
+  assert.match(reafirmar, /vigiarCapa\(\)/, 'os eventos do player em que ele vai buscar a capa');
+  const definir = sw.slice(sw.indexOf('private func definirCapa('), sw.indexOf('private func descarregar('));
+  assert.match(definir, /if let guardada = capaCache\[chave\] \{\n\s+capaNossa = guardada\n\s+escreverCapa\(guardada\)\n\s+vigiarCapa\(\)/, 'uma faixa já ouvida também');
+  assert.match(definir, /capaTask = nil\n\s+capaNossa = nil\n\n\s+if let guardada/, 'a da faixa anterior não volta por cima da nova');
+  assert.match(definir, /if !eANossa\(nossa\) \{ escreverCapa\(nossa\) \}/, 'haver uma capa não chega: tem de ser a nossa');
+  assert.match(sw, /as\? MPMediaItemArtwork\) === nossa/);
+  const vigiar = sw.slice(sw.indexOf('private func vigiarCapa()'), sw.indexOf('// MARK: - A miniatura'));
+  assert.match(vigiar, /self\.voltaDaCapa == volta/, 'as voltas não se empilham');
+  assert.match(vigiar, /!info\.isEmpty,\n\s+!self\.eANossa\(nossa\) else \{ return \}/, 'só escreve quando está outra, e nunca num Now Playing vazio');
+  const atrasos = /for atraso in \[([^\]]+)\]/.exec(vigiar)![1].split(',').map(Number);
+  assert.ok(Math.max(...atrasos) >= 20, 'uma ligação lenta também');
+});
+caso('a capa que o expo-video vai buscar já não traz as faixas pretas', () => {
+  assert.match(ler('src/components/YouTubePlayerView.tsx'), /artwork: capaParaLista\(track\.artworkUrl\) \?\? undefined,/);
+});
+
 if (falhas) { console.error(`\n${falhas} caso(s) falharam.`); process.exit(1); }
 console.log('\nTodos os casos passaram.');

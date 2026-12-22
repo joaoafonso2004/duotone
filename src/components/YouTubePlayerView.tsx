@@ -14,7 +14,7 @@ import { BUILD_ID } from '../lib/buildInfo';
 import { reafirmarComandosDeFaixa } from '../lib/comandosDeFaixa';
 import { registar as registarEvento } from '../lib/eventos';
 import { baterSessao } from '../lib/sessionSync';
-import { urlsDaCapa } from '../lib/capaDoEcraBloqueado';
+import { capaParaLista, urlsDaCapa } from '../lib/capaDoEcraBloqueado';
 import {
   decorridoDaPassagem, deveComecarCrossfade, podeCrossfade, seguemNoMesmoDisco, volumesDoCrossfade,
   intervaloDaPosicao,
@@ -328,8 +328,10 @@ function metadadosDoEcraBloqueado(track: Track) {
     // ecrã de bloqueio sem imagem nenhuma quando o nosso caminho falhou --
     // um ecrã sem capa é muito pior do que uma capa com as barras do YouTube.
     // O módulo escreve a versão recortada por cima, e reafirma-a, por isso o
-    // pior caso passa a ser cosmético em vez de não haver imagem.
-    artwork: track.artworkUrl ?? undefined,
+    // pior caso passa a ser cosmético em vez de não haver imagem. E vai a 16:9,
+    // sem as faixas pretas de cima e de baixo do `hqdefault` (22/12): é a que se
+    // vê até a recortada chegar.
+    artwork: capaParaLista(track.artworkUrl) ?? undefined,
   };
 }
 
