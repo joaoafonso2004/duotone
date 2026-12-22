@@ -87,7 +87,7 @@ import { trackKey as chaveDaFaixaNaFila } from '../lib/shuffle';
 import { dedoDoMini as dedoDoMiniPartilhado, deslizeDoMini, deslizeDoMiniVisto, desvioDaMusica, useDoca } from '../state/doca';
 import { useVidro } from './Vidro';
 import { pedirFluidez, segurarFluidez } from '../state/fluidez';
-import { posicoesDaDoca } from '../lib/doca';
+import { escondeACapa, posicoesDaDoca } from '../lib/doca';
 import { MUSICA_NO_VIDRO } from '../lib/vidroDaBase';
 import { contextoParaAnalytics } from '../lib/contextoDaDescoberta';
 import { registar } from '../lib/eventos';
@@ -646,7 +646,9 @@ export function PlayerRoot() {
   // A base de baixo (3/10, state/doca.ts): nas Definições, no Library check e
   // no Importar a música sai com ela.
   const modoDaDoca = useDoca((s) => s.modo);
-  const shouldHide = (keyboardVisible && !expanded) || modoDaDoca === 'escondida';
+  // A música do toque, antes de entrar na store (ver `abrirNoToque`): já é o leitor aberto.
+  const [previa, setPrevia] = useState<Track | null>(null);
+  const shouldHide = escondeACapa({ modo: modoDaDoca, teclado: keyboardVisible, aberto: expanded || !!previa });
 
   useEffect(() => {
     // Tem de ser nativa. Este valor entra na opacidade de vistas cuja
@@ -869,7 +871,6 @@ export function PlayerRoot() {
    * quando a mola assenta (`largarPrevia`). Se o `playTrack` não chegar a abrir
    * (falhou, outro toque ganhou), a rede de segurança fecha-o.
    */
-  const [previa, setPrevia] = useState<Track | null>(null);
   const abertaNoToque = useRef(false);
   /**
    * O leitor fica montado sem música (1/12, o vídeo do João). Fechado pelo X, o

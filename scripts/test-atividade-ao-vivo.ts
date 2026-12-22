@@ -235,6 +235,8 @@ caso('a app e a extensão têm o MESMO tipo, com os campos do JavaScript', () =>
   // A seguinte com a capa (4/12), não o eclipse das cores, que no CarPlay saía preto.
   assert.equal((vista.match(/CapaDaSeguinte\(capa: estado\.seguinteCapa, lado: /g) ?? []).length, 3, 'o cartão, o pequeno e a ilha');
   assert.doesNotMatch(vista, /seguinteCores/);
+  // O símbolo da ilha é o do ícone (22/12): dois discos com o meio vazio.
+  assert.match(vista, /DoisDiscos\(\)\n\s+\.fill\([\s\S]*?FillStyle\(eoFill: true\)/);
   assert.match(vista, /Data\(base64Encoded: capa\), let imagem = UIImage\(data: dados\)/);
   assert.match(vista, /Image\(systemName: "music\.note"\)/, 'sem capa, a nota');
   const comandos = ler('modules/duotone-remote-commands/ios/DuotoneRemoteCommandsModule.swift');

@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ALTURA_DOS_SEPARADORES, ZONA_DA_MUSICA, comAlfa, medidaNova, modoDaDoca, posicoesDaDoca, rotasEmFoco,
+  ALTURA_DOS_SEPARADORES, ZONA_DA_MUSICA, comAlfa, escondeACapa, medidaNova, modoDaDoca, posicoesDaDoca, rotasEmFoco,
 } from '../src/lib/doca.ts';
 import {
   ALTURA_MAXIMA, ALTURA_MINIMA, BARRAS, LARGURA, alturaNaFase, amostrasDaOnda, pecasDaCapsula,
@@ -35,6 +35,15 @@ caso('nas Definições, no Library check e no Importar, sai toda (João, 3/10)',
   assert.equal(modoDaDoca(['Settings']), 'escondida');
   assert.equal(modoDaDoca(['LibraryCheck']), 'escondida');
   assert.equal(modoDaDoca(['Tabs', 'Playlists', 'ImportYouTube']), 'escondida');
+});
+caso('com o leitor aberto a capa vê-se, mesmo num ecrã sem base (João, 22/12: a ilha abria-o sem a capa)', () => {
+  for (const modo of ['separadores', 'semSeparadores', 'escondida'] as const) {
+    for (const teclado of [false, true]) assert.equal(escondeACapa({ modo, teclado, aberto: true }), false, modo);
+  }
+  assert.equal(escondeACapa({ modo: 'escondida', teclado: false, aberto: false }), true, 'fechado, sai com a base');
+  assert.equal(escondeACapa({ modo: 'separadores', teclado: true, aberto: false }), true, 'e com o teclado');
+  assert.equal(escondeACapa({ modo: 'separadores', teclado: false, aberto: false }), false);
+  assert.match(ler('src/components/PlayerRoot.tsx'), /const shouldHide = escondeACapa\(\{ modo: modoDaDoca, teclado: keyboardVisible, aberto: expanded \|\| !!previa \}\);/);
 });
 caso('as rotas em foco seguem os navegadores por dentro', () => {
   const estado = { index: 0, routes: [{ name: 'Tabs', state: { index: 3, routes: [

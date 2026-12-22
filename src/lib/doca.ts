@@ -55,6 +55,16 @@ export function rotasEmFoco(estado: EstadoDeNavegacao | undefined): string[] {
   return nomes;
 }
 
+/**
+ * A capa (a moldura do leitor, que é a mesma no mini e em grande) esconde-se com a base e
+ * com o teclado, mas só com o leitor FECHADO. Aberto por cima de um ecrã sem base (voltar à
+ * app pela ilha com as Definições ou uma conversa à frente, ou tocar uma música de uma
+ * conversa), a capa grande tem de se ver: ficava tudo menos ela (22/12, o relato do João).
+ */
+export function escondeACapa(e: { modo: ModoDaDoca; teclado: boolean; aberto: boolean }): boolean {
+  return !e.aberto && (e.teclado || e.modo === 'escondida');
+}
+
 export function modoDaDoca(rotas: readonly string[]): ModoDaDoca {
   if (rotas.some((r) => ECRAS_SEM_BASE.has(r))) return 'escondida';
   // Sem navegação lida ainda, as secções (é onde a app abre).

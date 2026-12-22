@@ -55,11 +55,11 @@ struct AtividadeDoDuotone: Widget {
           TextosDoMomento(estado: estado)
         }
       } compactLeading: {
-        SimboloDoDuotone(lado: 16)
+        SimboloDoDuotone(lado: 22)
       } compactTrailing: {
         DireitaDoMomento(estado: estado, grande: false)
       } minimal: {
-        SimboloDoDuotone(lado: 16)
+        SimboloDoDuotone(lado: 22)
       }
       .widgetURL(URL(string: "duotone://controlo/leitor"))
     }
@@ -334,7 +334,7 @@ private struct DireitaDoMomento: View {
       } else if estado.seguinteTitulo != nil {
         CapaDaSeguinte(capa: estado.seguinteCapa, lado: 18)
       } else {
-        SimboloDoDuotone(lado: 16)
+        SimboloDoDuotone(lado: 22)
       }
     case .jam:
       if grande, let ouvintes = estado.jamOuvintes {
@@ -496,17 +496,42 @@ private struct CarasDaJam: View {
   }
 }
 
-/** O símbolo do Duotone: os dois discos, um claro e um escuro por cima. */
+/**
+ * O símbolo do Duotone, o do ícone (`assets/simbolo.png`): os dois discos, com o que têm em
+ * comum vazio, do escuro para o claro. Era um disco claro com um escuro por cima, e na ilha
+ * não se reconhecia (22/12, o João: "não é o símbolo do DUOTONE sequer"). Desenhado, e não uma
+ * imagem: uma que falhasse no prebuild deixava a ilha vazia. `lado` é a largura.
+ */
+private struct DoisDiscos: Shape {
+  /** Cada disco, em larguras do símbolo, medido no do ícone. */
+  static let largura: CGFloat = 0.655
+  static let altura: CGFloat = 0.72
+
+  func path(in caixa: CGRect) -> Path {
+    let l = caixa.width * Self.largura
+    let a = caixa.width * Self.altura
+    let y = caixa.midY - a / 2
+    var p = Path()
+    p.addEllipse(in: CGRect(x: caixa.minX, y: y, width: l, height: a))
+    p.addEllipse(in: CGRect(x: caixa.maxX - l, y: y, width: l, height: a))
+    return p
+  }
+}
+
 private struct SimboloDoDuotone: View {
   let lado: CGFloat
 
   var body: some View {
-    ZStack {
-      Circle().fill(Color(white: 0.82)).frame(width: lado * 0.8, height: lado * 0.8).offset(x: -lado * 0.1)
-      Circle().fill(Color(white: 0.16)).frame(width: lado * 0.8, height: lado * 0.8).offset(x: lado * 0.1)
-        .overlay(Circle().stroke(Color(white: 0.6), lineWidth: 0.8).frame(width: lado * 0.8, height: lado * 0.8).offset(x: lado * 0.1))
-    }
-    .frame(width: lado, height: lado)
+    DoisDiscos()
+      .fill(
+        LinearGradient(
+          colors: [Color(white: 0.4), Color(white: 0.64), Color(white: 0.7), Color(white: 0.88)],
+          startPoint: .leading, endPoint: .trailing
+        ),
+        // Par-ímpar: o que os dois têm em comum fica vazio.
+        style: FillStyle(eoFill: true)
+      )
+      .frame(width: lado, height: lado * DoisDiscos.altura)
   }
 }
 
