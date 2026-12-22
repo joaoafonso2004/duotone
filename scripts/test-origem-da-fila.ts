@@ -127,7 +127,8 @@ console.log('\no perfil, o Jam e os ecrãs que tocavam sem dizer de onde (24/11)
     /const origem:OrigemDaFila=\{tipo:'prateleira',nome:title,id:nome\};/.test(home)
       && (home.match(/tocarMusica\(track, data, true, contextoDe\(track\), origem\)/g) ?? []).length === 3);
   check('a pesquisa toca com o "From search"',
-    (home.match(/tocarMusica\((?:t, naBiblioteca|item, undefined), true, undefined, origemDaPesquisa\)/g) ?? []).length === 2);
+    // Desde 22/12 as três maneiras de tocar da pesquisa passam pelo `tocarDaPesquisa`.
+    /const tocarDaPesquisa = [\s\S]{0,260}tocarMusica\(t, lista, true, undefined, origemDaPesquisa\);/.test(home));
 }
 
 console.log('\no "Play now" dos menus, o Radio e o PC (25/11)');

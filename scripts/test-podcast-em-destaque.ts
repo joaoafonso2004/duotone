@@ -193,7 +193,6 @@ caso('o cartão está na pesquisa das duas apps, só nas Songs e por baixo do ar
   const ios = ler('src/screens/SearchScreen.tsx');
   assert.match(ios, /usePodcastEmDestaque\(query, tipoAtivo === 'musicas'\);\n\s+useSemSalto\(podcast\?\.id \?\? ''\);/);
   assert.match(ios, /\{cartaoDoDestaque\}\n\s+\{podcast \? <PodcastEmDestaque podcast=\{podcast\} \/> : null\}/);
-  assert.match(ios, /ListHeaderComponent=\{cartaoDoDestaque \|\| podcast \|\|/);
   const pc = ler('src/desktop/paginas/BibliotecaPages.web.tsx');
   assert.match(pc, /usePodcastEmDestaque\(query, tipoAtivo === 'musicas'\)/);
   assert.match(pc, /<Revelar aberto=\{!!podcast\}>\{\(\) => <PodcastEmDestaque podcast=\{podcast!\} navigate=\{navigate\} \/>\}<\/Revelar>/);

@@ -3,7 +3,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { faixaDaBarraDoNome, ladosDoNomeNaBarra } from '../lib/tituloQueEncolhe';
-import { BOTAO_DE_VIDRO, BotoesDoPerfil, ESPACO_ENTRE_BOTOES } from './ProfileHero';
+import { BOTAO_DE_VIDRO, BotoesDoPerfil, ESPACO_ENTRE_BOTOES, type AncoraDoBotao } from './ProfileHero';
 import { colors, SOCIAL_GUTTER } from './socialTokens';
 
 /**
@@ -13,16 +13,18 @@ import { colors, SOCIAL_GUTTER } from './socialTokens';
  * botões vivem dentro do cabeçalho. Saiu de dentro do `SocialProfileView`
  * (5/10, auditoria T5), onde eram dois `!web&&`.
  */
-export function CimaDoPerfil({ nome, rolagem, fimDoNome, own, unread, onBack, onSocial, onSettings, onStats }: {
+export function CimaDoPerfil({ nome, rolagem, fimDoNome, own, unread, onBack, onSocial, onSettings, onStats, onMessage, onMenu }: {
   nome: string; rolagem: Animated.Value; fimDoNome: number; own: boolean; unread: number;
   onBack?: () => void; onSocial?: () => void; onSettings?: () => void; onStats?: () => void;
+  /** No perfil de um amigo (22/12): a conversa e o ••• dele. */
+  onMessage?: () => void; onMenu?: (ancora: AncoraDoBotao) => void;
 }) {
   const safe = useSafeAreaInsets();
   const altura = safe.top + 56;
   // Os mesmos botões que o `BotoesDoPerfil` mostra, para o nome não lhes passar por cima (11/11).
   const lados = ladosDoNomeNaBarra({
     voltar: !!onBack,
-    aDireita: [own && onSocial, own && onSettings, onStats].filter(Boolean).length,
+    aDireita: [own && onSocial, own && onSettings, onStats, onMessage, onMenu].filter(Boolean).length,
     margem: SOCIAL_GUTTER,
     botao: BOTAO_DE_VIDRO,
     espaco: ESPACO_ENTRE_BOTOES,
@@ -39,7 +41,7 @@ export function CimaDoPerfil({ nome, rolagem, fimDoNome, own, unread, onBack, on
         marginLeft: lados.esquerda, marginRight: lados.direita, textAlign: lados.centrado ? 'center' : 'left',
       }]}>{nome}</Text>
     </Animated.View>
-    <BotoesDoPerfil own={own} unread={unread} onBack={onBack} onSocial={onSocial} onSettings={onSettings} onStats={onStats} />
+    <BotoesDoPerfil own={own} unread={unread} onBack={onBack} onSocial={onSocial} onSettings={onSettings} onStats={onStats} onMessage={onMessage} onMenu={onMenu} />
   </>;
 }
 

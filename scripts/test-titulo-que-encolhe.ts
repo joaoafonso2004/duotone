@@ -146,12 +146,14 @@ caso('no perfil de um amigo fica ao centro, com a margem do lado mais cheio', ()
 });
 caso('a barra conta os mesmos botões que se mostram', () => {
   const cima = readFileSync('src/components/CimaDoPerfil.tsx', 'utf8');
-  assert.match(cima, /aDireita: \[own && onSocial, own && onSettings, onStats\]\.filter\(Boolean\)\.length,/);
+  assert.match(cima, /aDireita: \[own && onSocial, own && onSettings, onStats, onMessage, onMenu\]\.filter\(Boolean\)\.length,/);
   assert.doesNotMatch(cima, /maxWidth: '60%'/, 'o nome voltou a ser só centrado');
   const heroi = readFileSync('src/components/ProfileHero.tsx', 'utf8');
   assert.match(heroi, /\{own&&onSocial&&<BotaoDeVidro/);
   assert.match(heroi, /\{own&&onSettings&&<BotaoDeVidro/);
   assert.match(heroi, /\{onStats&&<BotaoDasEstatisticas/);
+  assert.match(heroi, /\{onMessage&&<BotaoDeVidro/);
+  assert.match(heroi, /\{onMenu&&<View ref=\{reticencias\}/);
   assert.match(heroi, /width:BOTAO_DE_VIDRO,height:BOTAO_DE_VIDRO/);
   assert.match(heroi, /gap:ESPACO_ENTRE_BOTOES,position:'absolute',top:safe\.top\+8,left:SOCIAL_GUTTER/);
 });

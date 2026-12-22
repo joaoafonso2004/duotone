@@ -5,7 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { appearanceOf,getSocialProfile,getSocialProfileTracks,saveProfileCustomization,type ProfileHighlights,type SocialProfile,type ProfileTrack } from '../api/profiles';
 import { loadProfileSections } from '../api/profileSections';
 import { missingProfilePlaylistColumns,PROFILE_SHARING_UNAVAILABLE } from '../lib/profileSchema';
-import { sendFriendRequest } from '../api/social';
+import { declineOrRemoveFriendship, sendFriendRequest } from '../api/social';
 import { useAuth } from '../state/auth';
 import { usePlayer } from '../state/player';
 import { useSocial } from '../state/social';
@@ -34,7 +34,13 @@ import { DiscoDePlay } from './PlayDeMetal';
 import { detente, hapticSelection } from '../lib/haptics';
 import { entrarPeloQuadrado } from '../state/vooDoQuadrado';
 import { origemDoPerfil, type OrigemDaFila, type SeccaoDoPerfil } from '../lib/origemDaFila';
-import { SocialIconButton,socialStyles as s } from './socialUI';
+import { SocialButton,SocialIconButton,socialStyles as s } from './socialUI';
+import { DialogoDoSocial } from './SocialPc';
+import { OpcoesDoAmigo } from './OpcoesDoAmigo';
+import type { AncoraDoBotao } from './ProfileHero';
+import { MusicaDoPerfil, useSedaDoPerfil } from './SedaDoPerfil';
+import { jamsDosAmigos } from '../state/jamsDosAmigos';
+import { ouvirComAmigo } from '../state/ouvirComAmigo';
 import type { Track } from '../types';
 import type { Playlist } from '../types';
 import { savePlaylistCopy, unsavePlaylistCopy } from '../api/playlists';
@@ -110,8 +116,16 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
   const friend=friends.find(f=>f.friendId===userId);
   // O botão direito no topo do perfil de um amigo abre o menu dele (PC, 24/10).
   const {abrirMenuDoAmigo,menuDoAmigo}=useMenuDoAmigoNoPc();
+  // O ••• do perfil de um amigo no iPhone (22/12), com a confirmação de o remover.
+  const [menuDele,setMenuDele]=useState<AncoraDoBotao|null>(null);
+  const [aRemover,setARemover]=useState(false);
+  const amigoDele=!web&&!own&&friend?.status==='accepted'?friend:null;
+  const aOuvirAgora=amigoDele?.currentlyPlaying??null;
+  const ouvirJunto=amigoDele&&aOuvirAgora?()=>{hapticSelection();void jamsDosAmigos().catch(()=>new Map<string,string>()).then(j=>ouvirComAmigo(amigoDele,j.get(userId)));}:undefined;
   const menuNoTopo=web&&!own&&friend?.status==='accepted'?{onContextMenu:(e:any)=>abrirMenuDoAmigo(userId,e)}:{};
   const cover=useProfileMedia(profile?.appearance?.cover_path?`storage:${profile.appearance.cover_path}`:null,'cover');
+  // A seda deste perfil é da cor da fotografia dele (22/12), e não da música que toca.
+  const seda=useSedaDoPerfil(cover);
   /**
    * `silencioso` atualiza por baixo, sem apagar o que já está no ecrã.
    *
@@ -310,29 +324,30 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
 
   // Editorial: capas pequenas e títulos em lista. As destacadas vêm primeiro;
   // o resto abre a pedido. Visibilidade e destaques continuam no editor.
-  const playlistsSection=<View style={estilos.seccaoPlaylists}>
+  const quantasPlaylists=web?3:6;
+  const playlistsSection=<View style={[estilos.seccaoPlaylists,!web&&{borderTopWidth:0,paddingTop:0,gap:4}]}>
     <View style={[s.row,{justifyContent:'space-between',minHeight:44}]}>
       <Text accessibilityRole="header" style={estilos.tituloPlaylists}>{own?'Your playlists':'Playlists'}</Text>
-      {playlistsOrdenadas.length>3&&<Pressable accessibilityRole="button" accessibilityLabel={todasPlaylists?'Show fewer playlists':'See all playlists'}
+      {playlistsOrdenadas.length>quantasPlaylists&&<Pressable accessibilityRole="button" accessibilityLabel={todasPlaylists?'Show fewer playlists':'See all playlists'}
         onPress={()=>setTodasPlaylists(v=>!v)} style={[s.row,{gap:4,minHeight:44}]}>
-        <Text style={{fontSize:12,color:colors.textSecondary}}>{todasPlaylists?'Show less':'See all'}</Text>
-        <Ionicons name={todasPlaylists?'chevron-up':'arrow-forward'} size={14} color={colors.textSecondary}/>
+        <Text style={web?{fontSize:12,color:colors.textSecondary}:{fontSize:15,lineHeight:20,color:colors.textSecondary}}>{todasPlaylists?'Show less':'See all'}</Text>
+        {web&&<Ionicons name={todasPlaylists?'chevron-up':'arrow-forward'} size={14} color={colors.textSecondary}/>}
       </Pressable>}
     </View>
     {!!sectionErrors.playlists&&sectionFailure(sectionErrors.playlists)}
     {!!sectionErrors.copies&&sectionFailure(sectionErrors.copies)}
     {!!playlistMutationError&&<Text accessibilityRole="alert" style={s.error}>{playlistMutationError}</Text>}
-    {visiblePlaylists.length>0&&<View style={{gap:12}}>{(todasPlaylists?playlistsOrdenadas:playlistsOrdenadas.slice(0,3)).map(pl=>{
+    {visiblePlaylists.length>0&&<View style={{gap:12}}>{(todasPlaylists?playlistsOrdenadas:playlistsOrdenadas.slice(0,quantasPlaylists)).map(pl=>{
       const marked=guardadas.has(pl.id),busy=ocupada===pl.id;
       return <View key={pl.id} style={[s.row,{gap:8,minWidth:0}]}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Open ${pl.name}`} disabled={!onPlaylist} onPress={()=>{if(onPlaylist)abrirPlaylist(pl.id,pl.name,pl.artworks);}}
-          style={({pressed,hovered}:any)=>[estilos.linhaPlaylist,(pressed||hovered)&&{opacity:0.8}]}>
-          <View ref={(v)=>{quadrados.set(`pl:${pl.id}`,v);}} collapsable={false}><ArtworkCollage artworks={pl.artworks} size={64}/></View>
+          style={({pressed,hovered}:any)=>[estilos.linhaPlaylist,!web&&{minHeight:54},(pressed||hovered)&&{opacity:0.8}]}>
+          <View ref={(v)=>{quadrados.set(`pl:${pl.id}`,v);}} collapsable={false}><ArtworkCollage artworks={pl.artworks} size={web?64:56}/></View>
           <View style={{flex:1,minWidth:0}}>
-            <Text numberOfLines={1} style={{fontWeight:'600',fontSize:15,lineHeight:21,color:colors.text}}>{pl.name}</Text>
-            <Text style={{fontSize:11,lineHeight:17,color:colors.textSecondary,marginTop:2}}>{pl.trackCount} {pl.trackCount===1?'song':'songs'}</Text>
+            <Text numberOfLines={1} style={{fontWeight:'600',fontSize:web?15:17,lineHeight:web?21:23,color:colors.text}}>{pl.name}</Text>
+            <Text style={{fontSize:web?11:15,lineHeight:web?17:20,color:colors.textSecondary,marginTop:web?2:1}}>{pl.trackCount} {pl.trackCount===1?'song':'songs'}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={17} color={colors.textSecondary}/>
+          {web&&<Ionicons name="chevron-forward" size={17} color={colors.textSecondary}/>}
         </Pressable>
         {/* A cópia de uma playlist de um amigo fica ao lado da linha. */}
         {!own&&<Pressable accessibilityRole="button" accessibilityLabel={marked?`Remove your copy of ${pl.name}`:`Save a copy of ${pl.name}`}
@@ -393,8 +408,8 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
         onMessage={()=>onMessage(userId)} onRefresh={()=>void load()} pending={friend?.status==='pending'}
         onAddFriend={()=>{void sendFriendRequest(userId).then(()=>useSocial.getState().refresh()).catch(()=>setError("Couldn't send the friend request. Please try again."));}}/>
       :<View {...(menuNoTopo as any)}>
-      <ProfileHero profile={profile} own={own} cover={cover} unread={unread} botoesFora={!web} rolagem={web?undefined:rolagem}
-        status={!own&&profile?.canView?(friend?.online?'● Online now':ultimaAtividade(friend?.lastSeenAt,now)):undefined}
+      <ProfileHero profile={profile} own={own} cover={cover} unread={unread} botoesFora={!web} rolagem={web?undefined:rolagem} seda={seda} onOuvirJunto={ouvirJunto}
+        status={!own&&profile?.canView?(aOuvirAgora?'Listening now':friend?.online?(web?'● Online now':'Online now'):ultimaAtividade(friend?.lastSeenAt,now)):undefined}
         onVocesOsDois={onVocesOsDois&&profile?.canView&&friend?.status==='accepted'?()=>onVocesOsDois(profile.profile.name||profile.profile.username||undefined):undefined}
         aoMedirNome={setFimDoNome}
         onEdit={()=>setEditing(true)} onSocial={onSocial} onStats={abrirEstatisticas} onBack={onBack}
@@ -408,7 +423,12 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
       {profile&&<>
         {/* A versão da app desta pessoa no iPhone e no Windows (27/11): só na conta do João. */}
         {!own&&<VersoesDaApp userId={userId}/>}
-        {friend?.currentlyPlaying&&profile.canView&&<Pressable accessibilityRole="button" accessibilityLabel={`Play ${friend.currentlyPlaying.title}`} {...detente}
+        {!web&&aOuvirAgora&&profile.canView&&<View style={{gap:9}}>
+          <Text style={estilos.rotuloDaSeda}>Listening now</Text>
+          <MusicaDoPerfil titulo={tituloDaFaixa(aOuvirAgora)} artista={displayArtist(aOuvirAgora)} capa={aOuvirAgora.artworkUrl??null} cores={seda}
+            onTocar={()=>void usePlayer.getState().playTrack({...aOuvirAgora,id:aOuvirAgora.id??undefined,album:null},undefined,undefined,undefined,undefined,origemDe('a-ouvir'))}/>
+        </View>}
+        {web&&friend?.currentlyPlaying&&profile.canView&&<Pressable accessibilityRole="button" accessibilityLabel={`Play ${friend.currentlyPlaying.title}`} {...detente}
           onPress={()=>{const t=friend.currentlyPlaying;if(t)void usePlayer.getState().playTrack({...t,id:t.id??undefined,album:null},undefined,undefined,undefined,undefined,origemDe('a-ouvir'));}}
           style={({pressed}:any)=>[estilos.cartao,pressed&&{opacity:0.75}]}>
           <Ionicons name="radio-outline" size={26} color={accent}/>
@@ -427,7 +447,13 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
           :<Text style={s.muted}>Stats become available once you are friends.</Text>):<>
           {/* A música do momento abre a página: uma linha, sem cartão. O menu
               da faixa conserva as ações, incluindo tirá-la do perfil. */}
-          {highlights.moment&&<View style={{gap:11}}>
+          {!web&&highlights.moment&&<View style={{gap:9}}>
+            <Text style={estilos.rotuloDaSeda}>Song of the moment</Text>
+            <MusicaDoPerfil titulo={tituloDaFaixa(highlights.moment)} artista={displayArtist(highlights.moment)} capa={highlights.moment.artworkUrl??null} cores={seda} ocupado={aTirarMoment}
+              onTocar={()=>void usePlayer.getState().tocarMusica(highlights.moment!,[highlights.moment!],undefined,undefined,origemDe('momento'))}
+              onSegurar={()=>{hapticSelection();if(highlights.moment)abrirMenu(highlights.moment,'momento');}}/>
+          </View>}
+          {web&&highlights.moment&&<View style={{gap:11}}>
             <Text style={estilos.rotuloEditorial}>Song of the moment</Text>
             <View style={[s.row,{gap:8}]}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Play ${highlights.moment.title}`} {...detente} onPress={()=>void usePlayer.getState().tocarMusica(highlights.moment!,[highlights.moment!],undefined,undefined,origemDe('momento'))}
@@ -484,7 +510,16 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
     <CimaDoPerfil nome={nome} rolagem={rolagem} fimDoNome={fimDoNome} own={own} unread={unread}
       onBack={onBack} onSocial={onSocial} onSettings={onSettings}
       // Num amigo, um só Stats (20/12, docs/social-perfil-maquete.html): o do lado do "Listening", onde se percebe de quê.
-      onStats={own?abrirEstatisticas:undefined}/>
+      onStats={own?abrirEstatisticas:undefined}
+      onMessage={amigoDele?()=>onMessage(userId):undefined} onMenu={amigoDele?setMenuDele:undefined}/>
+    {!web&&<OpcoesDoAmigo amigo={menuDele?amigoDele:null} ancora={menuDele} aoFechar={()=>setMenuDele(null)}
+      aoMensagem={onMessage} aoPerfil={()=>{}} aoPedirRemover={()=>setARemover(true)}
+      aoVoces={()=>onVocesOsDois?.(profile?.profile.name||profile?.profile.username||undefined)}/>}
+    {!web&&<DialogoDoSocial visible={aRemover} title="Remove friend?" onClose={()=>setARemover(false)}><View style={{padding:20,gap:12}}>
+      <Text style={s.muted}>Earlier messages stay saved.</Text>
+      <SocialButton danger onPress={()=>{setARemover(false);void declineOrRemoveFriendship(userId).then(()=>useSocial.getState().refresh()).catch(e=>setError(mensagemDeErro(e,"Couldn't remove your friend. Please try again.")));}}>Remove friend</SocialButton>
+      <SocialButton quiet onPress={()=>setARemover(false)}>Cancel</SocialButton>
+    </View></DialogoDoSocial>}
     {editing&&profile&&<ProfileEditor profile={profile} highlights={highlightsLoaded&&!sectionErrors.playlists?highlights:null} playlists={playlists} onClose={()=>setEditing(false)} onSaved={()=>{void load(true);void useSocial.getState().refresh();}}/>}
     <TrackActionsSheet visible={!!track} track={track} onClose={()=>{setTrack(null);setTrackDoMomento(false);}}
       momentoDoPerfil={own&&trackDoMomento?{aoTirar:()=>void tirarMoment()}:null} origem={origemDoMenu}/>
@@ -495,6 +530,7 @@ const estilos=StyleSheet.create({
   seccaoPlaylists:{gap:8,borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:colors.border,paddingTop:18},
   tituloPlaylists:{fontSize:22,lineHeight:28,fontWeight:'800',letterSpacing:-0.5,color:colors.text},
   linhaPlaylist:{flex:1,minWidth:0,minHeight:64,flexDirection:'row',alignItems:'center',gap:14},
+  rotuloDaSeda:{fontSize:15,lineHeight:20,fontWeight:'600',color:colors.textSecondary},
   rotuloEditorial:{fontSize:12,lineHeight:18,fontWeight:'500',color:colors.textSecondary},
   cartao:{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:18,borderCurve:'continuous',backgroundColor:colors.surface},
   rotulo:{fontSize:11,fontWeight:'600',letterSpacing:0.6,textTransform:'uppercase',color:colors.textTertiary,marginBottom:2},

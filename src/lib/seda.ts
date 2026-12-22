@@ -57,6 +57,26 @@ export function pedacoDaFita(altura: number, corte: number): { largura: number; 
   return { largura: larga, altura: alta, esquerda: -(larga - alta) * 0.45 * Math.min(1, Math.max(0, corte)), cima: -alta * 0.1 };
 }
 
+/** O corpo do tecido na `cor.png` cheia, de 0 a 255, com a cor do meio neutra (`scripts/gerar-seda.mjs`). */
+export const CORPO_CHEIO = 170;
+/** A cor do meio com que a fita cinzenta se fez. */
+const MEIO_DA_FITA = 0.31 * 255;
+
+/**
+ * A cor com que se pinta o corpo do tecido (22/12). A fita do iPhone é cinzenta e só levava as
+ * duas luzes da capa; num corte com as cores de uma fotografia (um perfil, um disco), quase tudo
+ * ficava cinzento. No PC é a segunda cor da paleta que o pinta, e isto faz a mesma conta. Nem
+ * escura de mais (o tecido sumia-se) nem clara de mais (a letra é branca).
+ */
+export function corDoCorpo(p: PaletaDaSala): Cor {
+  const c = p[1], l = Math.max(1, c.r * 0.3 + c.g * 0.59 + c.b * 0.11);
+  // Um tom quase preto não se puxa mais de três vezes e meia (saía uma cor que a foto não tem):
+  // o que falta até se ver o tecido é cinzento.
+  const k = Math.min(3.5, Math.min(96, Math.max(58, l)) / l), falta = Math.max(0, 58 - l * k);
+  const v = (x: number) => Math.min(255, (x * k + falta) * (CORPO_CHEIO / MEIO_DA_FITA));
+  return { r: v(c.r), g: v(c.g), b: v(c.b) };
+}
+
 /** O corte de um botão, tirado do nome dele: sempre o mesmo, e diferente do vizinho. */
 export function corteDoNome(nome: string): number {
   let h = 7;

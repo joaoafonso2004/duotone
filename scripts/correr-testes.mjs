@@ -307,6 +307,7 @@ const TESTES = [
   `${TS} scripts/test-menu-da-faixa.ts`,
   `${TS} scripts/test-canal-do-video.ts`,
   `${TS} scripts/test-menu-do-amigo.ts`,
+  `${TS} scripts/test-peles-do-iphone.ts`,
   'scripts/test-add-to-playlist-pc.mjs',
   'scripts/test-botao-direito-pc.mjs',
   'scripts/test-menu-do-texto.cjs',

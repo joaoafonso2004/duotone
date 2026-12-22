@@ -16,7 +16,6 @@ import { haQuantoTempo } from '../lib/social';
 import { ordenarConversas, CONVERSAS_PARA_PESQUISAR } from '../lib/ordemDasConversas';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
-import { textoSobre } from '../lib/corDaCapa';
 import { useTheme } from '../state/theme';
 import { colors } from './socialTokens';
 import { ESCALA_MAXIMA } from '../theme';
@@ -57,7 +56,8 @@ interface Props {
   aberta?: string;
 }
 
-const CARA = 54;
+const CARA = 52;
+const CAPA_DA_LINHA = 42;
 
 export function SocialOverview(props: Props) {
   const tema = useTheme((s) => s.theme);
@@ -99,7 +99,7 @@ export function SocialOverview(props: Props) {
     const previa = preview
       ? previaDaConversa(preview, props.myId, {
         outro: grupo ? null : c.nome, nomeDe: grupo ? nomeDe : undefined,
-        titulo: tituloDaFaixa, artista: displayArtist,
+        titulo: tituloDaFaixa, artista: displayArtist, comCapa: true,
       })
       : null;
     const texto = previa?.texto
@@ -123,8 +123,8 @@ export function SocialOverview(props: Props) {
             // sobe para o menu, como a de uma música (com a placa por trás).
             levantar(e.currentTarget, (
               <View style={[styles.linha, { paddingHorizontal: gutter }]}>
-                <View style={[styles.anel, aOuvir && { borderColor: tema.color }]}>
-                  <FriendAvatar avatarUrl={c.amigo.avatarUrl} name={c.nome} size={CARA - 6} />
+                <View>
+                  <FriendAvatar avatarUrl={c.amigo.avatarUrl} name={c.nome} size={CARA} />
                   {c.amigo.online ? <View style={styles.online} /> : null}
                 </View>
                 <View style={styles.meio}>
@@ -139,28 +139,23 @@ export function SocialOverview(props: Props) {
         style={({ pressed }) => [styles.linha, { marginHorizontal: -gutter, paddingHorizontal: gutter }, pressed && styles.premida]}
       >
         {grupo ? <GroupAvatar group={c.grupo} size={CARA} /> : (
-          <View style={[styles.anel, aOuvir && { borderColor: tema.color }]}>
-            <FriendAvatar avatarUrl={c.amigo.avatarUrl} name={c.nome} size={CARA - 6} />
+          <View>
+            <FriendAvatar avatarUrl={c.amigo.avatarUrl} name={c.nome} size={CARA} />
             {c.amigo.online ? <View style={styles.online} /> : null}
           </View>
         )}
         <View style={styles.meio}>
-          <View style={styles.cima}>
-            <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.nome, count > 0 && styles.nomeNaoLido]}>{c.nome}</Text>
-            {preview ? <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.hora, count > 0 && { color: tema.color }]}>{haQuantoTempo(preview.createdAt, props.now)}</Text> : null}
-          </View>
-          <View style={styles.baixo}>
-            {previa?.musica ? (capa
-              ? <Image source={{ uri: capa }} style={styles.miniCapa} contentFit="cover" cachePolicy="memory-disk" />
-              : <Ionicons name="musical-note" size={14} color={count > 0 ? colors.text : colors.textTertiary} />) : null}
-            <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.previa, count > 0 && styles.previaNaoLida]}>{texto}</Text>
-            {count > 0 ? (
-              <View style={[styles.contagem, { backgroundColor: tema.color }]}>
-                <Text style={[styles.contagemTexto, { color: textoSobre(tema.color) }]}>{count > 99 ? '99+' : count}</Text>
-              </View>
-            ) : null}
-          </View>
+          <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.nome, count > 0 && styles.nomeNaoLido]}>{c.nome}</Text>
+          <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.previa, count > 0 && styles.previaNaoLida]}>{texto}</Text>
         </View>
+        {/* A capa do que mandaram, à direita (22/12): era um quadradinho no meio da frase. */}
+        {capa ? <Image source={{ uri: capa }} style={styles.capa} contentFit="cover" cachePolicy="memory-disk" /> : null}
+        {preview ? (
+          <View style={styles.fim}>
+            <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.hora}>{haQuantoTempo(preview.createdAt, props.now)}</Text>
+            {count > 0 ? <View style={[styles.porLer, { backgroundColor: tema.color }]} /> : null}
+          </View>
+        ) : null}
       </Pressable>
     );
   };
@@ -215,7 +210,8 @@ export function SocialOverview(props: Props) {
 }
 
 const styles = StyleSheet.create({
-  raiz: { gap: 26 },
+  // Um palmo entre o cabeçalho e o primeiro título (22/12): ficavam colados.
+  raiz: { gap: 26, paddingTop: 10 },
   titulo: { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.3, marginBottom: 4 },
   pedidos: {
     alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, height: 32,
@@ -226,27 +222,22 @@ const styles = StyleSheet.create({
     minHeight: 40, borderRadius: 12, borderCurve: 'continuous', backgroundColor: colors.surface,
     color: colors.text, paddingHorizontal: 14, fontSize: 15,
   },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 8, minHeight: 72 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 8, minHeight: 70 },
   premida: { backgroundColor: 'rgba(255,255,255,0.04)' },
-  anel: {
-    width: CARA, height: CARA, borderRadius: CARA / 2, borderWidth: 2, borderColor: 'transparent',
-    alignItems: 'center', justifyContent: 'center',
-  },
   online: {
     position: 'absolute', right: -1, bottom: -1, width: 15, height: 15, borderRadius: 8,
     backgroundColor: colors.online, borderWidth: 3, borderColor: colors.bg,
   },
-  meio: { flex: 1, minWidth: 0, gap: 3 },
-  cima: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  nome: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: '600', color: colors.text },
+  meio: { flex: 1, minWidth: 0, gap: 2 },
+  nome: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: colors.text },
   nomeNaoLido: { fontWeight: '800' },
-  hora: { fontSize: 13, color: colors.textTertiary },
-  baixo: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  miniCapa: { width: 16, height: 16, borderRadius: 3 },
-  previa: { flex: 1, minWidth: 0, fontSize: 13, color: colors.textSecondary },
+  hora: { fontSize: 13, lineHeight: 17, color: colors.textTertiary },
+  capa: { width: CAPA_DA_LINHA, height: CAPA_DA_LINHA, borderRadius: 6, backgroundColor: colors.surfaceHigh },
+  // A hora em cima e, por ler, o ponto por baixo dela.
+  fim: { minWidth: 26, alignItems: 'flex-end', gap: 8 },
+  porLer: { width: 10, height: 10, borderRadius: 5 },
+  previa: { fontSize: 15, lineHeight: 20, color: colors.textSecondary },
   previaNaoLida: { color: colors.text, fontWeight: '500' },
-  contagem: { minWidth: 21, height: 21, paddingHorizontal: 6, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  contagemTexto: { fontSize: 12, fontWeight: '800' },
   vazio: { alignItems: 'center', gap: 10, paddingVertical: 36 },
   vazioTexto: { fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
 });

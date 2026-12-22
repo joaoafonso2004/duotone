@@ -154,7 +154,8 @@ caso('o coração nos dois lados; "Songs" no separador do iPhone, "Liked Songs" 
 });
 caso('o Jam usa os auscultadores, não o ícone do Social', () => {
   assert.match(ler('src/desktop/casca.web.tsx'), /name=\{jam \? ICONES\.jam : `\$\{ICONES\.jam\}-outline`\}/);
-  assert.match(ler('src/components/AmigosAOuvir.tsx'), /sessao \? ICONES\.jam/);
+  // No iPhone a Jam de um amigo tem o seu cartão por baixo da fila (22/12: a fila é de capas, sem botões).
+  assert.match(ler('src/components/OuvirAgora.tsx'), /name=\"headset\"/);
   assert.match(ler('src/desktop/AmigosNaLateral.web.tsx'), /sessoes\.has\(alvo\.friendId\) \? ICONES\.jam/);
 });
 caso('o ícone da página aberta fica cheio na lateral do PC, como na barra do iPhone (20/12)', () => {

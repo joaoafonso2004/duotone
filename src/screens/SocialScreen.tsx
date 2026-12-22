@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { SocialHub } from '../components/SocialHub';
-import { SocialIconButton } from '../components/socialUI';
+import { BolaDeVidro, LADO_DE_CIMA } from '../components/BotoesDeVidro';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
 import type { Track } from '../types';
 import type { OrigemDaFila } from '../lib/origemDaFila';
@@ -25,11 +25,12 @@ export function SocialScreen() {
   // (o `irPara` do SocialHub, lib/destinos.ts).
   // A lupa e o lápis (9/10, docs/PLANO-SOCIAL-IOS.md): pesquisar as conversas,
   // e começar uma conversa nova -- é lá dentro que se adiciona um amigo.
-  return <Screen title="Social" right={<View style={{flexDirection:'row',gap:4}}>
-      <SocialIconButton label={procurar?'Close search':'Search friends and groups'} icon={procurar?'close':'search'} onPress={()=>setProcurar(p=>!p)}/>
-      <SocialIconButton label="New chat" icon="add" onPress={()=>setNovaConversa(true)}/>
+  return <Screen title="Social" right={<View style={{flexDirection:'row',gap:10}}>
+      {/* À altura do voltar e na margem da página (22/12): eram três alturas, com o + de fora. */}
+      <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={18} label={procurar?'Close search':'Search friends and groups'} icone={procurar?'close':'search'} onPress={()=>setProcurar(p=>!p)}/>
+      <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={22} label="New chat" icone="add" onPress={()=>setNovaConversa(true)}/>
     </View>}
-    onBack={()=>irPara({tipo:'perfil'})} encolhe={cab}>
+    onBack={()=>irPara({tipo:'perfil'})} tituloGrande encolhe={cab}>
     <SocialHub cabecalho={cab} novaConversa={{aberta:novaConversa,definir:setNovaConversa}} procurar={procurar} visible={focused} aoMenuDaFaixa={(track,o)=>setMenu({track,de:o?.de})}/>
     <TrackActionsSheet visible={!!menu} track={menu?.track??null} origem={menu?.de??null} onClose={()=>setMenu(null)}/>
   </Screen>;

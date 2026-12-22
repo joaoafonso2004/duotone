@@ -173,16 +173,16 @@ export function notaDaPrateleira(nome: RecommendationShelf): string {
   switch (nome) {
     // Curtas: no iPhone a nota cabe numa linha por baixo do título, e no PC vai
     // ao lado dele.
-    case 'descobrir': return 'new to you, from what you listen to · a new set every day';
-    case 'nuncaLancado': return 'unreleased songs from your artists · new every day';
-    case 'amigos': return 'popular with your Duotone friends';
-    case 'ouvirDeNovo': return 'played recently';
-    case 'flow': return 'based on your listening';
-    case 'maisTocadas': return 'your most played';
-    case 'esquecidas': return 'not played in a while';
-    case 'escolhidas': return 'songs, each for a reason';
-    case 'maisComo': return 'close to who you play lately';
-    case 'comecar': return 'a session from what you play most';
+    case 'descobrir': return 'New to you, from what you listen to · a new set every day';
+    case 'nuncaLancado': return 'Unreleased songs from your artists';
+    case 'amigos': return 'Popular with your Duotone friends';
+    case 'ouvirDeNovo': return 'Played recently';
+    case 'flow': return 'Based on your listening';
+    case 'maisTocadas': return 'Your most played';
+    case 'esquecidas': return 'Not played in a while';
+    case 'escolhidas': return 'Songs, each for a reason';
+    case 'maisComo': return 'Close to who you play lately';
+    case 'comecar': return 'A session from what you play most';
   }
 }
 

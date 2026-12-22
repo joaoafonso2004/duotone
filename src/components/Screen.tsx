@@ -68,6 +68,8 @@ export function useCabecalhoQueEncolhe(heroi = false): CabecalhoQueEncolhe {
   }), [rolagem, onScroll, espaco, distancia]);
 }
 
+const TITULO_GRANDE = { fontSize: 28, lineHeight: 35, letterSpacing: -0.5 };
+
 interface Props {
   title?: string;
   subtitle?: string;
@@ -75,6 +77,8 @@ interface Props {
   /** Fila pequena acima do título (ex.: botão de Definições) — canto superior esquerdo. */
   topLeft?: React.ReactNode;
   onBack?: () => void;
+  /** Com voltar, o título de 28 em vez de 22 (o Social, 22/12): é um separador, e não uma página de outra. */
+  tituloGrande?: boolean;
   /** Um botão à esquerda do título (o da gaveta da Home, 6.0.4), no sítio do voltar e com a mesma animação. */
   antes?: React.ReactNode;
   children: React.ReactNode;
@@ -102,7 +106,7 @@ interface Props {
    * Outra coisa na linha do título (só com `encolhe`; a pesquisa da Home, 20/12,
    * `docs/pesquisa-maquete.html`): o campo entra a deslizar da direita, ao lado
    * do `antes`, e o título e o `right` apagam-se, com `trocaDoTitulo` de 0 (o
-   * título) a 1 (isto). Acompanha o `antes` quando o cabeçalho compacta. Sem
+   * título) a 1 (isto). O `antes` sai com eles (22/12) e o campo começa na margem; acompanha-o quando o cabeçalho compacta. Sem
    * isto, o título "Home" passava de 32 pt à esquerda a 17 pt ao centro por
    * cima do campo.
    */
@@ -230,7 +234,7 @@ type Caixa = { x: number; y: number; width: number; height: number };
  * para o centro, o subtítulo desvanece, os botões e o `fixo` sobem, e o fundo
  * desfocado aparece mal haja conteúdo por baixo.
  */
-function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, antes, children, style, fixo, cab, noLugarDoTitulo, trocaDoTitulo, tituloTrocado = false }: Props & { cab: CabecalhoQueEncolhe }) {
+function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, tituloGrande, antes, children, style, fixo, cab, noLugarDoTitulo, trocaDoTitulo, tituloTrocado = false }: Props & { cab: CabecalhoQueEncolhe }) {
   const insets = useSafeAreaInsets();
   const fonte = fonteDosTitulos(useAparencia((s) => s.titulos));
   const { width, height: alturaDoEcra } = useWindowDimensions();
@@ -239,7 +243,7 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, antes, chil
   const [titulo, setTitulo] = useState<Caixa | null>(null);
   const [direita, setDireita] = useState<Caixa | null>(null);
   const [voltar, setVoltar] = useState<Caixa | null>(null);
-  const tamanho = onBack ? (type.title.fontSize as number) : (type.largeTitle.fontSize as number);
+  const tamanho = tituloGrande ? TITULO_GRANDE.fontSize : onBack ? (type.title.fontSize as number) : (type.largeTitle.fontSize as number);
   const caixa = (definir: (c: Caixa) => void) => (e: { nativeEvent: { layout: Caixa } }) => {
     const { x, y, width: w, height: h } = e.nativeEvent.layout;
     definir({ x, y, width: w, height: h });
@@ -326,7 +330,10 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, antes, chil
                 <View style={styles.back}><VoltarDeVidro onPress={onBack} /></View>
               </Animated.View>
             ) : antes ? (
-              <Animated.View onLayout={caixa(setVoltar)} style={{ marginRight: 12, transform: [{ translateY: anim.voltar }] }}>
+              // Com outra coisa no lugar do título, sai com ele (22/12): o campo começa na margem.
+              <Animated.View onLayout={caixa(setVoltar)} pointerEvents={tituloTrocado ? 'none' : 'auto'}
+                accessibilityElementsHidden={tituloTrocado} importantForAccessibility={tituloTrocado ? 'no-hide-descendants' : 'auto'}
+                style={[{ marginRight: 12, transform: [{ translateY: anim.voltar }] }, troca ? { opacity: troca.sai } : null]}>
                 {antes}
               </Animated.View>
             ) : null}
@@ -340,6 +347,7 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, antes, chil
                 onLayout={caixa(setTitulo)}
                 style={[
                   onBack ? type.title : type.largeTitle,
+                  tituloGrande ? TITULO_GRANDE : null,
                   fonte,
                   styles.tituloQueEncolhe,
                   { transform: [{ translateX: anim.dx }, { translateY: anim.dy }, { scale: anim.escala }] },
@@ -366,7 +374,7 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, antes, chil
                 accessibilityElementsHidden={!tituloTrocado}
                 importantForAccessibility={tituloTrocado ? 'auto' : 'no-hide-descendants'}
                 style={[styles.noLugarDoTitulo, {
-                  left: voltar ? voltar.x + voltar.width + 12 : spacing.xl,
+                  left: spacing.xl,
                   height: voltar?.height ?? 44,
                   opacity: troca.entra,
                   transform: [{ translateY: anim.voltar }, { translateX: troca.desliza }],
@@ -425,7 +433,7 @@ const styles = StyleSheet.create({
     position: 'absolute', left: 104, right: 104, height: 22, lineHeight: 22,
     textAlign: 'center', fontSize: 17, fontWeight: '600', color: colors.text,
   },
-  // O campo da pesquisa na linha do título: da direita do `antes` até à margem,
+  // O campo da pesquisa na linha do título: de margem a margem (22/12),
   // à altura dele, a entrar da direita (onde estava a lupa).
   noLugarDoTitulo: {
     position: 'absolute', right: spacing.xl, bottom: spacing.lg,

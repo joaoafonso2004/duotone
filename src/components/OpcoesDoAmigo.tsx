@@ -26,13 +26,15 @@ import type { PlayerAction } from './PlayerActionsSheet';
  * (`lib/menuDoAmigo.ts`, sem o "Pin", que é da lateral do PC); "Remove friend"
  * fica no fim e passa pela confirmação de sempre (`aoPedirRemover`).
  */
-export function OpcoesDoAmigo({ amigo, ancora, aoFechar, aoMensagem, aoPerfil, aoPedirRemover }: {
+export function OpcoesDoAmigo({ amigo, ancora, aoFechar, aoMensagem, aoPerfil, aoPedirRemover, aoVoces }: {
   amigo: SocialFriend | null;
   ancora: Ancora | null;
   aoFechar: () => void;
   aoMensagem: (friendId: string) => void;
   aoPerfil: (friendId: string) => void;
   aoPedirRemover: (friendId: string) => void;
+  /** Aberto no perfil dele (o •••, 22/12): "You two" no lugar do "View profile". */
+  aoVoces?: (friendId: string) => void;
 }) {
   const nome = amigo?.name || amigo?.username || 'your friend';
   const faixa = useMemo(() => faixaDoAmigo(amigo?.currentlyPlaying as any), [amigo?.currentlyPlaying]);
@@ -55,7 +57,7 @@ export function OpcoesDoAmigo({ amigo, ancora, aoFechar, aoMensagem, aoPerfil, a
 
   const linhas = amigo ? opcoesDoMenuDoAmigo({
     nome, faixa: faixa ? { titulo: faixa.title } : null, temJam: !!sessaoDele, faixaGuardada,
-    estouNumJam, tenhoFaixa, fixado: false, plataforma: 'ios',
+    estouNumJam, tenhoFaixa, fixado: false, plataforma: 'ios', noPerfil: !!aoVoces,
   }) : [];
 
   const executar = async (id: AcaoDoAmigo, a: SocialFriend, sessaoDele: string | null) => {
@@ -70,6 +72,7 @@ export function OpcoesDoAmigo({ amigo, ancora, aoFechar, aoMensagem, aoPerfil, a
         case 'gostar': if (faixa) await alternarGuardada(faixa); break;
         case 'mensagem': aoMensagem(a.friendId); break;
         case 'perfil': aoPerfil(a.friendId); break;
+        case 'voces': aoVoces?.(a.friendId); break;
         case 'mistura': {
           const eu = useAuth.getState().session?.user?.id;
           if (!eu) break;

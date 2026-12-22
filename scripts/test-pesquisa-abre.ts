@@ -70,13 +70,16 @@ caso('o campo entra no lugar do título, e o título apaga-se em vez de saltar (
   assert.match(ecra, /onPress=\{fecharPesquisa\}/);
   const screen = ler('src/components/Screen.tsx');
   assert.match(screen, /troca \? \{ opacity: troca\.sai \} : null/);
+  // O botão da gaveta sai com o título, e o campo começa na margem (22/12).
+  assert.match(screen, /marginRight: 12, transform: \[\{ translateY: anim\.voltar \}\] \}, troca \? \{ opacity: troca\.sai \} : null\]/);
+  assert.match(screen, /left: spacing\.xl,\n\s+height: voltar\?\.height \?\? 44/);
   assert.match(screen, /transform: \[\{ translateY: anim\.voltar \}, \{ translateX: troca\.desliza \}\]/);
   assert.doesNotMatch(screen, /scaleX: troca/, 'sem espremer o campo');
 });
 
 caso('antes de escrever vem primeiro, e as recentes entram em cascata', () => {
   assert.match(conteudo, /\{!modoPesquisa \? null : query\.trim\(\)\.length < 2 \? \(\n\s+\/\/ Antes de escrever/);
-  assert.doesNotMatch(conteudo, /Recent searches/, 'a lista antiga das recentes saiu');
+  assert.doesNotMatch(conteudo, />Recent searches</, 'as recentes vivem no AntesDeEscrever');
   assert.match(ler('src/components/AntesDeEscrever.tsx'), /<EntradaEmCascata indice=\{indice\+\+\}>/);
 });
 

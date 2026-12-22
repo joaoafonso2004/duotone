@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BolaDeVidro } from './BotoesDeVidro';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PanGestureHandler, State, type PanGestureHandlerStateChangeEvent } from 'react-native-gesture-handler';
 import { usePlayer } from '../state/player';
@@ -148,22 +149,15 @@ export function VeuDaGaveta({ largura, deslize, visto, raio }: {
 
 /**
  * O botão da gaveta, ao lado do título da Home: para quem não conhece o gesto.
- * O desenho é o da maquete (uma moldura com a lateral marcada), feito com vistas.
+ * De vidro, como a lupa e as conversas do outro lado (22/12); era uma moldura desenhada com vistas.
  */
 export function BotaoDaGaveta() {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Open your drawer"
-      hitSlop={8}
-      onPress={() => { hapticSelection(); abrirGaveta(dadosDaPrimeiraGaveta); }}
-      style={({ pressed }) => [styles.botao, pressed && { opacity: 0.7 }]}
-    >
-      <View style={styles.moldura}>
-        <View style={styles.lateral} />
-      </View>
+    <View>
+      <BolaDeVidro claro seleciona={false} icone="albums-outline" label="Open your drawer"
+        onPress={() => { hapticSelection(); abrirGaveta(dadosDaPrimeiraGaveta); }} />
       <PontoDaGaveta />
-    </Pressable>
+    </View>
   );
 }
 
@@ -230,12 +224,6 @@ export function CosturaDaGaveta() {
 
 const styles = StyleSheet.create({
   borda: { position: 'absolute', left: 0, top: 0, bottom: 0, width: BORDA },
-  botao: {
-    width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#16161B', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(233,234,238,0.18)',
-  },
-  moldura: { width: 18, height: 15, borderRadius: 3.5, borderWidth: 1.7, borderColor: colors.text },
-  lateral: { position: 'absolute', left: 4.3, top: 0, bottom: 0, width: 1.7, backgroundColor: colors.text },
   ponto: {
     position: 'absolute', top: 2, right: 2, width: 8, height: 8, borderRadius: 4, backgroundColor: '#E9EAEE',
     shadowColor: '#E9EAEE', shadowOpacity: 0.8, shadowRadius: 5, shadowOffset: { width: 0, height: 0 },

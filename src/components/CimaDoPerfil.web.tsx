@@ -4,6 +4,7 @@ import type { Animated } from 'react-native';
 export function CimaDoPerfil(_: {
   nome: string; rolagem: Animated.Value; fimDoNome: number; own: boolean; unread: number;
   onBack?: () => void; onSocial?: () => void; onSettings?: () => void; onStats?: () => void;
+  onMessage?: () => void; onMenu?: (ancora: { x: number; y: number; width: number; height: number }) => void;
 }) {
   return null;
 }

@@ -35,7 +35,7 @@ caso('PC: o par web é o Revelar da casca, e o hook não faz nada', () => {
 console.log('\no iPhone');
 const IPHONE: Record<string, RegExp> = {
   AmigosNaHome: /useSemSalto\(!!faixa\);\n\s+if \(!amigo \|\| !faixa\) return null;/,
-  AmigosAOuvir: /useSemSalto\(online\.length > 0\);\n\s+if \(online\.length === 0\) return null;/,
+  AmigosAOuvir: /useSemSalto\(!online\.length \? '' : comCapas \? 'capas' : 'caras'\);\n\s+if \(online\.length === 0\) return null;/,
   FaixaSemRede: /useSemSalto\(offline && comSessao\);\n\s+if \(!offline \|\| !comSessao\) return null;/,
   FeitoParaHoje: /useSemSalto\(!!\(temDia \|\| temDescobrir \|\| osLancamentos\.length > 0\)\);\n\s+if \(!temDia/,
   NovosLancamentos: /useSemSalto\(itens\.length > 0\);\n\s+if \(!itens\.length\) return null;/,

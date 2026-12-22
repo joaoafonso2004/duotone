@@ -60,13 +60,16 @@ assert.equal(n.filter(x => x.type === 'ChatButton').length, 0, 'sem botão de co
 const rows = linhas(n);
 assert.deepEqual(rows.map(r => r.props.accessibilityLabel.split('.')[0]), ['nuno', 'zyn', 'miguel']);
 assert.ok(rows[0].props.accessibilityLabel.includes('You invited nuno to a Jam'), 'a frase de quem convidou, não "You: Invited you"');
-assert.ok(rows[1].props.accessibilityLabel.includes('Elon Musk · DDG'), 'a música com o título limpo');
+assert.ok(rows[1].props.accessibilityLabel.includes('Sent Elon Musk'), 'a música com o título limpo; a capa está ao lado (22/12)');
+assert.ok(nodes(rows[1]).some(x => x.type === 'Image' && x.props.source.uri === 'cover' && x.props.style.width === 42), 'a capa do que mandaram, à direita');
 assert.ok(rows[1].props.accessibilityLabel.endsWith('2 unread'));
 assert.ok(rows[2].props.accessibilityLabel.includes('2d ago'), 'um amigo sem conversa diz o estado');
 rows[1].props.onPress(); assert.deepEqual(opened.at(-1), ['friend', 'zyn'], 'a linha inteira abre a conversa');
 rows[1].props.onLongPress({ nativeEvent: { pageX: 1, pageY: 2 } }); assert.equal(menus.at(-1), 'zyn', 'o toque longo abre o menu do amigo');
-const anel = nodes(rows[0]).find(x => Array.isArray(x.props.style) && x.props.style.some(s => s && s.borderColor === '#C9A86A'));
-assert.ok(anel, 'quem está a ouvir tem o anel na cor do tema');
+// 22/12: quem está a ouvir vê-se na fila de cima; na linha fica a bolinha de online.
+const pontos = (r) => nodes(r).filter(x => Array.isArray(x.props.style) && x.props.style.some(s => s && s.backgroundColor === '#C9A86A'));
+assert.equal(pontos(rows[1]).length, 1, 'por ler é um ponto na cor do tema, por baixo da hora');
+assert.equal(pontos(rows[0]).length, 0);
 
 const pilula = n.find(x => x.type === 'Pressable' && nodes(x).some(t => t.type === 'Text' && text(t) === '2 friend requests'));
 assert.ok(pilula, 'os pedidos numa pastilha por baixo do título');
@@ -87,12 +90,14 @@ assert.doesNotMatch(fonte, /PanGestureHandler|PanResponder|Swipeable/, 'sem gest
 assert.doesNotMatch(fonte, /previewText\(/, 'a pré-visualização é a previaDaConversa');
 assert.doesNotMatch(ler('src/components/SocialOverview.web.tsx'), /previewText\(/, 'também no PC');
 const fila = ler('src/components/OuvirAgora.tsx');
-// 11/10: o "Listening now" do Social é a mesma fila da Home (era a das notas, com balões).
-assert.match(fila, /<AmigosAOuvir margem=\{gutter\} \/>/, 'a mesma fila da Home');
+assert.match(fila, /<AmigosAOuvir margem=\{gutter\} \/>/, 'quem está a ouvir, no topo');
+const ouvem = ler('src/components/AmigosAOuvir.tsx');
+assert.match(ouvem, /\{comCapas \? 'Listening now' : 'Online now'\}/, 'o título diz o que lá está');
+assert.match(ouvem, /\(comCapas \? aOuvir : online\)\.map/, 'sem ninguém a ouvir, as caras de quem está online');
 assert.doesNotMatch(fila, /function Nota\(/, 'a fila das notas saiu');
 assert.match(fila, /<JamsDosAmigos amigos=\{comMusica\} \/>/, 'as Jams dos amigos continuam por baixo');
 assert.match(ler('src/components/AmigosAOuvir.tsx'), /amigo\.musicActivity\s*\?\s*abrirFolhaDoAmigo\(amigo\.friendId\)/,
-  'na Home, um amigo a ouvir abre a mesma folha');
+  'um amigo a ouvir abre a folha dele');
 assert.match(ler('src/navigation/RootNavigator.tsx'), /<FolhaDoAmigo \/>/, 'a folha está montada uma vez no iPhone');
 // 11/10: fechava de um fotograma para o outro (o conteúdo saía antes da folha).
 const folhaDoAmigo = ler('src/components/FolhaDoAmigo.tsx');
@@ -101,7 +106,7 @@ assert.match(folhaDoAmigo, /const visivel = !!aberto && /, 'fechar é o id a nul
 // 11/10: o Message sobe para o topo, ao lado de quem; no fundo da folha ninguém o via.
 assert.ok(folhaDoAmigo.indexOf('accessibilityLabel={`Message ${nome}`}') > 0
   && folhaDoAmigo.indexOf('accessibilityLabel={`Message ${nome}`}') < folhaDoAmigo.indexOf('<Image source={{ uri: capa }}'), 'o Message está por cima da capa');
-assert.match(ler('src/screens/SocialScreen.tsx'), /label="New chat" icon="add"/, 'conversa nova é um +, não a caneta');
+assert.match(ler('src/screens/SocialScreen.tsx'), /label="New chat" icone="add"/, 'conversa nova é um +, não a caneta');
 // A conversa (fase 2).
 const hub = ler('src/components/SocialHub.tsx');
 assert.doesNotMatch(hub, /aOuvir=\{friend\.currentlyPlaying\?\.title/, 'o cabeçalho já não recebe o título cru');

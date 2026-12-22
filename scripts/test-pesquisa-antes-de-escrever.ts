@@ -1,6 +1,6 @@
 /**
  * A pesquisa antes de escrever (20/12, `docs/pesquisa-maquete.html`, a P1): o
- * "Searched" em etiquetas com × em cima, o "Sent to you" (a inbox que o Social já
+ * "Recent searches" em etiquetas em cima (tiram-se a segurar, 22/12), o "Sent to you" (a inbox que o Social já
  * tem, sem as guardadas) e o "You opened" (só do aparelho, por conta). Sem o cartão
  * "What's playing?" (o João: "remove o quadrado"). As regras são puras; a
  * ligação lê-se como TEXTO.
@@ -86,26 +86,31 @@ caso('sem o cartão "What\'s playing?": o ouvido vive no campo', () => {
   // Sem os comentários (que contam porque é que o cartão saiu).
   const codigo = antes.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(codigo, /What's playing|ear-outline|setAReconhecer/);
-  assert.match(antes, /enviadasParaTi\(recebidas, \(f\) => guardadas\.has\(savedKey\(f\)\)\)/, 'a inbox do Social, sem pedidos');
+  assert.match(antes, /enviadasParaTi\(recebidas, \(f\) => guardadas\.has\(savedKey\(f\)\) && !guardadasAqui/, 'a inbox do Social, sem pedidos');
   assert.match(antes, /useSemSalto\(`\$\{enviadas\.length\}:\$\{abertos\.length\}:\$\{historico\.length\}`\);/);
   assert.ok(!/supabase|getInboxItems|fetch\(/.test(antes), 'não vai à rede ao abrir');
-  // O Searched em cima, no lugar do cartão (o João, 20/12); depois o Sent to you e o You opened.
-  const ordem = ['>Searched<', '>Sent to you<', '>You opened<'].map((t) => codigo.indexOf(t));
+  // As pesquisas em cima, no lugar do cartão (o João, 20/12); depois o Sent to you e o You opened.
+  const ordem = ['>Recent searches<', '>Sent to you<', '>You opened<'].map((t) => codigo.indexOf(t));
   assert.ok(ordem.every((i) => i > 0) && ordem[0]! < ordem[1]! && ordem[1]! < ordem[2]!, `ordem ${ordem}`);
 });
 caso('o que se abre da pesquisa fica lembrado (artista, álbum ou playlist, música)', () => {
   const ecra = ler('src/screens/SearchScreen.tsx');
   assert.match(ecra, /lembrarAberto\(\{ tipo: 'artista', chave: a\.canal, nome: a\.nome, capa: a\.foto, canal: a\.canal \}\);/);
   assert.match(ecra, /lembrarAberto\(\{ tipo: tipoAtivo === 'playlists' \? 'playlist' : 'album', chave: item\.id/);
-  assert.equal((ecra.match(/lembrarAberto\(abertoDaMusica\((t|item)\)\);/g) ?? []).length, 3, 'as três maneiras de tocar uma música da pesquisa');
+  assert.match(ecra, /const tocarDaPesquisa = [\s\S]{0,120}gravarPesquisa\(\);\n\s+lembrarAberto\(abertoDaMusica\(t\)\);/);
+  assert.ok((ecra.match(/tocarDaPesquisa\(t/g) ?? []).length >= 4, 'o melhor, as tuas, pela letra e os outros resultados');
   const loja = ler('src/state/abertosDaPesquisa.ts');
   assert.match(loja, /const chave = \(conta: string\) => `abertos-da-pesquisa:v1:\$\{conta\}`;/, 'por conta');
   assert.match(loja, /idDaConta\(\)/, 'sem ir ao Auth');
 });
-caso('o × de uma etiqueta tira só essa, da conta e do aparelho', () => {
+caso('segurar numa etiqueta tira-a com as parecidas, da conta e do aparelho, com "Undo"', () => {
   const api = ler('src/api/searchHistory.ts');
-  assert.match(api, /\.from\('search_history'\)\.delete\(\)\.eq\('user_id', uid\)\.eq\('query', q\)/);
-  assert.match(api, /removeLocal\(q\)/);
+  assert.match(api, /\.from\('search_history'\)\.delete\(\)\.eq\('user_id', uid\)\.in\('query', todas\)/);
+  assert.match(api, /for \(const x of todas\) await removeLocal\(x\);/);
+  const etiqueta = ler('src/components/AntesDeEscrever.tsx');
+  assert.match(etiqueta, /onLongPress=\{\(\) => aoTirarPesquisa\(q\)\}/);
+  assert.match(etiqueta, /accessibilityActions=\{\[\{ name: 'delete', label: 'Remove' \}\]\}/, 'e o VoiceOver também a tira');
+  assert.match(ler('src/screens/SearchScreen.tsx'), /desfazer: \(\) => addSearchHistoryEntry\(q\)\.then\(setHistory\)/);
   assert.match(ler('src/lib/prefs.ts'), /export async function removeSearchHistoryEntry\(query: string\)/);
   assert.match(ler('src/screens/SearchScreen.tsx'), /setHistory\(\(h\) => h\.filter\(\(x\) => x !== q\)\);\n\s+void removeSearchHistoryEntry\(q\);/);
 });

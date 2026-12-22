@@ -80,7 +80,7 @@ assert.match(heroi, /<DissolverEmBaixo desde=\{DISSOLVE_DESDE\}>/, 'a capa níti
 assert.match(heroi, /<CorDaCapaDoPerfil cover=\{cover\} alturaDaCapa=\{alturaDaCapa\}\/>/, 'e a cor dela está por trás do cabeçalho');
 assert.doesNotMatch(heroi, /AmbienteDaCapa|blurRadius/, 'a fotografia desfocada por trás saiu (11/10)');
 assert.match(heroi, /alignItems:'flex-start',paddingHorizontal:SOCIAL_GUTTER,marginTop:-sobreposicao/, 'a identidade à esquerda, por cima da capa');
-assert.match(heroi, /const AVATAR=76;/, 'a cara grande');
+assert.match(heroi, /const AVATAR=Platform\.OS==='web'\?76:84;/, 'a cara grande');
 assert.doesNotMatch(heroi, /BlurView/, 'nada de desfoque ao vivo no perfil');
 for (const f of ['src/components/DissolverEmBaixo.tsx', 'src/components/DissolverEmBaixo.web.tsx']) {
   assert.ok((await import('node:fs')).existsSync(new URL(`../${f}`, import.meta.url)), `${f} existe (par de plataforma)`);

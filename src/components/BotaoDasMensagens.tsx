@@ -1,9 +1,9 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { StyleSheet, Text, View } from 'react-native';
 import { naoLidasPorAmigo } from '../lib/social';
 import { useSocial } from '../state/social';
 import { colors } from '../theme';
+import { BolaDeVidro } from './BotoesDeVidro';
 
 /**
  * As mensagens por ler e os pedidos de amizade por responder: o mesmo número
@@ -25,32 +25,23 @@ export function useAvisosDoSocial(): number {
 export function BotaoDasMensagens({ onPress }: { onPress: () => void }) {
   const avisos = useAvisosDoSocial();
   return (
-    // A mesma caixa de 44 pt, o mesmo tamanho e a mesma cor do ouvido e da lupa ao
-    // lado (8/12, o João: "botões mal posicionados e opacidades diferentes"): sem
-    // caixa ficava mais perto da lupa, e a cinzento parecia apagado.
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={avisos ? `Friends and chats, ${avisos} new` : 'Friends and chats'}
-      hitSlop={6}
-      onPress={onPress}
-      style={({ pressed }) => [styles.caixa, pressed && { opacity: 0.5 }]}
-    >
-      <View>
-        <Ionicons name="chatbubbles-outline" size={22} color={colors.text} />
-        {avisos > 0 ? (
-          <View style={styles.emblema}>
-            <Text style={styles.numero}>{avisos > 99 ? '99+' : avisos}</Text>
-          </View>
-        ) : null}
-      </View>
-    </Pressable>
+    // O mesmo vidro da lupa e da gaveta (22/12). Antes, caixas de 44 pt sem fundo ao lado de
+    // uma com ele (8/12, o João: "botões mal posicionados e opacidades diferentes").
+    <View>
+      <BolaDeVidro claro seleciona={false} icone="chatbubbles-outline" onPress={onPress}
+        label={avisos ? `Friends and chats, ${avisos} new` : 'Friends and chats'} />
+      {avisos > 0 ? (
+        <View style={styles.emblema} pointerEvents="none">
+          <Text style={styles.numero}>{avisos > 99 ? '99+' : avisos}</Text>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  caixa: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   emblema: {
-    position: 'absolute', right: -8, top: -6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
+    position: 'absolute', right: -4, top: -4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
     backgroundColor: colors.danger, justifyContent: 'center', borderWidth: 2, borderColor: colors.bg,
   },
   numero: { fontSize: 10, fontWeight: '800', color: '#fff', textAlign: 'center' },

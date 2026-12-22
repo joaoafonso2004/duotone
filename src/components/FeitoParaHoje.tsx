@@ -9,6 +9,7 @@ import { displayArtist } from '../lib/artistName';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import type { Lancamento } from '../lib/novosLancamentos';
 import type { ModoDaMistura } from '../api/descoberta';
+import { useCapasComImagem } from '../hooks/useCapasComImagem';
 import { useFotoDoArtista } from '../hooks/useVizinhancaDoArtista';
 import { abrirAlbum } from '../navigation/abrirAlbum';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -61,7 +62,9 @@ export function FeitoParaHoje({ mostrar }: { mostrar: OQueHoje }) {
   const lancamentos = useNovosLancamentos((s) => s.itens);
   const quadrados = useRef(new Map<string, View | null>()).current;
 
-  const capasDoDia = useMemo(() => faixasDoDia.map(capaDe).filter((c): c is string => !!c).slice(0, 4), [faixasDoDia]);
+  // Sem quadrados brancos no mosaico (22/12): uma capa vazia dá lugar à seguinte.
+  const doDia = useMemo(() => faixasDoDia.map(capaDe).filter((c): c is string => !!c).slice(0, 8), [faixasDoDia]);
+  const capasDoDia = useCapasComImagem(doDia);
   const capasDescobrir = useMemo(() => descobrir.map(capaDe).filter((c): c is string => !!c).slice(0, 4), [descobrir]);
   const temDia = mostrar.misturaDoDia && !(estadoDoDia === 'vazio' || (estadoDoDia === 'pronto' && faixasDoDia.length === 0));
   const aFazerODia = temDia && faixasDoDia.length === 0;
@@ -135,7 +138,8 @@ function CartaoDoModo({ modo, numero, noRef, aoTocar }: {
   modo: ModoDaMistura; numero: number; noRef: (v: View | null) => void; aoTocar: (capa: string | null) => void;
 }) {
   const foto = useFotoDoArtista(modo.artistas[0] ?? '');
-  const capas = useMemo(() => modo.faixas.map(capaDe).filter((c): c is string => !!c).slice(0, 4), [modo.faixas]);
+  const todas = useMemo(() => modo.faixas.map(capaDe).filter((c): c is string => !!c).slice(0, 8), [modo.faixas]);
+  const capas = useCapasComImagem(todas);
   const outros = modo.artistas.slice(2, 3);
   return (
     <Cartao
@@ -208,7 +212,8 @@ function Cartao({ rotulo, nome, legenda, capas, aFazer = false, icone = 'musical
 }
 
 const styles = StyleSheet.create({
-  seccao: { marginTop: spacing.md },
+  // O espaço de todas as secções (22/12): com 12 vinha colado ao Jump back in.
+  seccao: { marginTop: HOME.entreSeccoes },
   titulo: { fontSize: 22, fontWeight: '800', letterSpacing: -0.2, color: colors.text, paddingHorizontal: spacing.xl },
   fila: { paddingHorizontal: spacing.xl, gap: spacing.md, paddingTop: HOME.tituloAoConteudo },
   cartao: { width: LADO_DE_HOJE },

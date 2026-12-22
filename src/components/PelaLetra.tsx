@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { aproximarDoVerso, type VersoQueBate } from '../lib/pesquisaPelaLetra';
@@ -24,14 +23,13 @@ export function PelaLetra({ itens, aoTocar, aoMenu }: {
   return (
     <View style={estilos.bloco}>
       <View style={estilos.cabeca}>
-        <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.text} />
         <Text style={estilos.titulo}>From the lyrics</Text>
       </View>
       {itens.map(({ track, verso }) => {
         const v = aproximarDoVerso(verso);
         return (
           <View key={track.sourceId}>
-            <TrackRow track={track} showSavedBadge acompanharATocar actionIcon="add-circle-outline"
+            <TrackRow track={track} guardar acompanharATocar
               onPress={() => aoTocar(track)} onAction={() => aoMenu(track)} />
             <Text numberOfLines={1} style={estilos.verso} accessibilityLabel={`Lyrics: ${verso.texto}`}>
               <Text style={estilos.nota}>♪  </Text>
@@ -53,7 +51,7 @@ const RECUO = spacing.xl + 52 + spacing.md;
 const estilos = StyleSheet.create({
   bloco: { marginBottom: spacing.sm },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, marginBottom: spacing.sm },
-  titulo: { fontSize: 22, fontWeight: '800', letterSpacing: -0.2, color: colors.text },
+  titulo: { fontSize: 17, lineHeight: 23, fontWeight: '800', letterSpacing: -0.2, color: colors.text },
   verso: { marginTop: -6, paddingLeft: RECUO, paddingRight: spacing.xl, paddingBottom: spacing.sm, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
   nota: { color: colors.textTertiary },
   acesa: { color: colors.text, fontWeight: '600' },

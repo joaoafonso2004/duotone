@@ -38,7 +38,7 @@ export function faixaDoAmigo(f: FaixaDaPresenca | null | undefined): Track | nul
 export type AcaoDoAmigo =
   | 'ouvir' | 'tocar' | 'fila' | 'gostar'
   | 'mensagem' | 'perfil' | 'mistura' | 'jam' | 'partilhar'
-  | 'fixar' | 'remover';
+  | 'fixar' | 'remover' | 'voces';
 
 export type LinhaDoMenuDoAmigo = {
   id: AcaoDoAmigo;
@@ -74,6 +74,8 @@ export type SituacaoDoAmigo = {
    * ouvir com ele e convidá-lo para a Jam já não dizem nada.
    */
   naTuaJam?: boolean;
+  /** O menu abriu no perfil dele (22/12, iPhone): em vez de lá voltar, leva a "You two". */
+  noPerfil?: boolean;
 };
 
 export function opcoesDoMenuDoAmigo(s: SituacaoDoAmigo): LinhaDoMenuDoAmigo[] {
@@ -89,7 +91,7 @@ export function opcoesDoMenuDoAmigo(s: SituacaoDoAmigo): LinhaDoMenuDoAmigo[] {
   }
   linhas.push(
     { id: 'mensagem', rotulo: 'Send message', icone: 'chatbubble-outline', inicioDeGrupo: true },
-    { id: 'perfil', rotulo: 'View profile', icone: 'person-outline' },
+    s.noPerfil ? { id: 'voces', rotulo: 'You two', icone: 'sparkles-outline' } : { id: 'perfil', rotulo: 'View profile', icone: 'person-outline' },
     { id: 'mistura', rotulo: 'Play a mix of you two', icone: 'git-merge-outline' },
   );
   if (!s.naTuaJam) linhas.push({ id: 'jam', rotulo: s.estouNumJam ? 'Invite to your Jam' : `Start a Jam with ${s.nome}`, icone: 'people-circle-outline' });

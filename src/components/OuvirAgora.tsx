@@ -17,12 +17,10 @@ import { Toque } from './Toque';
 import { useSemSalto } from './Revelar';
 
 /**
- * O topo do Social: a MESMA fila da Home (`AmigosAOuvir`, 11/10, a pedido do
- * João: "mete como tá na home page, igual"), sem título -- mostra também quem
- * está online sem música, e "Listening now" deixava de ser verdade. Era a fila
- * das "notas": um balão com a música por cima de cada cara e o "You" à cabeça
- * para esconder o que se ouve (isso continua no "Who sees it" do leitor). Por
- * baixo, as Jams abertas dos amigos.
+ * O topo do Social: quem está a ouvir, em capas com a cara no canto, ou as caras de
+ * quem está online sem ninguém a ouvir (22/12, `AmigosAOuvir`; o título diz qual das
+ * duas é). Era a fila de caras da Home antiga (11/10) e, antes dela, a das "notas".
+ * Por baixo, as Jams abertas dos amigos.
  */
 export function OuvirAgora({ amigos, gutter }: { amigos: readonly SocialFriend[]; gutter: number }) {
   const comMusica = useMemo(() => amigos

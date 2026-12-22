@@ -190,7 +190,7 @@ caso('W5: a falha diz-se no lugar do artista, e não numa linha de 10 px ao lado
 caso('I5: a pesquisa da Home do iPhone tem "Cancel"', () => {
   const s = ler('src/screens/SearchScreen.tsx');
   assert.match(s, /const fecharPesquisa = \(\) => \{\n\s+hapticSelection\(\); Keyboard\.dismiss\(\); campo\.current\?\.blur\(\);\n\s+setQuery\(''\); setIsFocused\(false\); setPesquisaAberta\(false\);/);
-  assert.match(s, /onPress=\{fecharPesquisa\}>\n\s+<Text style=\{\[type\.body, \{ color: corDoTema \}\]\}>Cancel</);
+  assert.match(s, /onPress=\{fecharPesquisa\}>\n\s+<Text [^>]*style=\{styles\.cancelar\}>Cancel</);
   // Desde 20/12 o Cancel vem com o campo, que entra no lugar do título a crescer da
   // direita (`noLugarDoTitulo` do Screen); antes entrava sozinho pela direita (25/11).
   assert.match(s, /noLugarDoTitulo=\{/);

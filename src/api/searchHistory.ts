@@ -6,7 +6,7 @@ import {
   getSearchHistory as getLocal,
   removeSearchHistoryEntry as removeLocal,
 } from '../lib/prefs';
-import { semPedacos } from '../lib/pesquisasRecentes';
+import { agruparPesquisas } from '../lib/pesquisasRecentes';
 
 /**
  * Pesquisas recentes ligadas à CONTA (Supabase), com fallback LOCAL.
@@ -20,8 +20,10 @@ import { semPedacos } from '../lib/pesquisasRecentes';
  */
 
 const MAX = 10;
-/** Lêem-se mais do que as que se mostram: os pedaços de antes de 20/12 saem (`semPedacos`). */
+/** Lêem-se mais do que as que se mostram: os pedaços de antes de 20/12 saem (`agruparPesquisas`). */
 const LIDAS = 20;
+/** O que cada pesquisa mostrada esconde, da última leitura: tirar uma tira as parecidas. */
+let escondidas = new Map<string, string[]>();
 
 export async function getSearchHistory(): Promise<string[]> {
   try {
@@ -31,7 +33,9 @@ export async function getSearchHistory(): Promise<string[]> {
       .order('searched_at', { ascending: false })
       .limit(LIDAS);
     if (error) throw error;
-    return semPedacos((data ?? []).map((r: any) => r.query as string)).slice(0, MAX);
+    const grupos = agruparPesquisas((data ?? []).map((r: any) => r.query as string));
+    escondidas = new Map(grupos.map((g) => [g.mostrada, g.escondidas]));
+    return grupos.map((g) => g.mostrada).slice(0, MAX);
   } catch {
     return getLocal();
   }
@@ -62,16 +66,17 @@ export async function addSearchHistoryEntry(query: string): Promise<string[]> {
 }
 
 /**
- * Tira UMA pesquisa (o × de cada etiqueta do "Searched", 20/12): da conta e da
- * cópia local. Um pedido por toque, e só quando se carrega.
+ * Tira UMA pesquisa (a segurar na etiqueta, 22/12), com as parecidas que ela esconde: da conta
+ * e da cópia local. Um pedido por toque, e só quando se carrega.
  */
 export async function removeSearchHistoryEntry(query: string): Promise<void> {
   const q = query.trim();
   if (!q) return;
-  removeLocal(q).catch(() => {});
+  const todas = [q, ...(escondidas.get(q) ?? [])];
+  void (async () => { for (const x of todas) await removeLocal(x); })().catch(() => {});
   try {
     const uid = await idDaConta();
-    if (uid) await supabase.from('search_history').delete().eq('user_id', uid).eq('query', q);
+    if (uid) await supabase.from('search_history').delete().eq('user_id', uid).in('query', todas);
   } catch {
     // sem conta/rede/tabela -- já saiu da lista e da cópia local
   }

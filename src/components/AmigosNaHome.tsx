@@ -164,7 +164,7 @@ export function AmigosNaHome({ aVista = true }: {
 const styles = StyleSheet.create({
   linha: {
     marginHorizontal: spacing.xl,
-    marginTop: spacing.xs,
+    marginTop: spacing.lg,
     // Da linha à secção de baixo, 20 pt (10/12, o João: "entre o new to you e os amigos
     // tem muito espaço livre"): eram os 8 dela mais os 32 que a secção já traz
     // (`HOME.entreSeccoes`). A linha é parte do topo, e não uma secção.

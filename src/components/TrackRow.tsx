@@ -8,6 +8,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Toque } from './Toque';
 import { BotaoDoRefrao } from './BotaoDoRefrao';
 import { BarrasDaFaixa } from './BarrasDaFaixa';
+import { GuardarNaLinha } from './GuardarNaLinha';
 import { FriendAvatar } from './FriendAvatar';
 import { ESCALA } from '../lib/movimento';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
@@ -79,6 +80,8 @@ interface Props {
   quemPos?: { avatarUrl: string | null; nome: string } | null;
   /** O auscultador do refrão primeiro (25/10): só nas listas de descoberta. */
   refrao?: boolean;
+  /** Nos resultados da pesquisa (22/12): o coração ou o "+" no lugar do "…"; o menu abre-se a segurar. */
+  guardar?: boolean;
 }
 
 /** 52 px de capa + 8 px de padding em cima e em baixo (compacta: 40 + 8 + 8, `alturaDaLinha`). */
@@ -117,6 +120,7 @@ function TrackRowComponent({
   contextLabel,
   quemPos,
   refrao = false,
+  guardar = false,
 }: Props) {
   const aTocar = usePlayer((s) =>
     acompanharATocar && !!s.current && s.current.source === track.source && s.current.sourceId === track.sourceId,
@@ -276,7 +280,7 @@ function TrackRowComponent({
 
       {refrao && !selectMode ? <BotaoDoRefrao track={track} forma="linha" /> : null}
 
-      {!selectMode && onAction ? (
+      {guardar && !selectMode ? <GuardarNaLinha track={track} /> : !selectMode && onAction ? (
         <Toque
           escala={ESCALA.icone}
           onPress={() => onAction(track)}

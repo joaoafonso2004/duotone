@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { PaletaDaSala } from '../lib/salaDoPalco';
-import { corDaSetaNova, corDoFio, corteDoNome, CURVA_DO_FIO, FIO_A_ENTRAR_MS, FIO_A_SAIR_MS, luzDoLigado, pedacoDaFita, TOQUE_NA_SEDA } from '../lib/seda';
+import { corDoCorpo, corDaSetaNova, corDoFio, corteDoNome, CURVA_DO_FIO, FIO_A_ENTRAR_MS, FIO_A_SAIR_MS, luzDoLigado, pedacoDaFita, TOQUE_NA_SEDA } from '../lib/seda';
 import { useAparencia } from '../state/aparencia';
 import { pedirFluidez } from '../state/fluidez';
 import { useTheme } from '../state/theme';
@@ -28,6 +28,8 @@ import { SimboloDoShuffle } from './SimboloDoShuffle';
  * de onde saíram. Tudo translações e opacidades no driver nativo, e nada a correr em repouso.
  */
 const FITA = require('../../assets/seda/fita.png');
+const BRILHO = require('../../assets/seda/brilho.png');
+const COR = require('../../assets/seda/cor.png');
 const VIVA = require('../../assets/seda/viva.png');
 const ACENTO = require('../../assets/seda/acento.png');
 const CLARA = require('../../assets/seda/clara.png');
@@ -112,6 +114,13 @@ export function TecidoDeSeda({ nome, altura, ligado = false, tipo = 'normal', to
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Animated.View style={[styles.camada, doTecido]}><Image source={FITA} resizeMode="stretch" fadeDuration={0} style={fita} /></Animated.View>
+      {/* Com cores próprias (um perfil, um disco), o corpo do tecido também as leva, e não só as luzes. */}
+      {paleta ? (
+        <Animated.View style={[styles.camada, doTecido, { opacity: cor }]}>
+          <Image source={BRILHO} resizeMode="stretch" fadeDuration={0} style={fita} />
+          <Image source={COR} resizeMode="stretch" fadeDuration={0} tintColor={rgb(corDoCorpo(paleta))} style={fita} />
+        </Animated.View>
+      ) : null}
       <Animated.View style={[styles.camada, mexe(TOQUE_NA_SEDA.luz), paleta === undefined ? null : { opacity: cor }]}>
         <Image source={VIVA} resizeMode="stretch" fadeDuration={0} tintColor={rgb(tecido[0])} style={fita} />
         <Image source={ACENTO} resizeMode="stretch" fadeDuration={0} tintColor={rgb(tecido[2])} style={fita} />
@@ -187,12 +196,16 @@ export function useTintaDaSeda(ligado: boolean): string {
 }
 
 /** Um corte de seda: quadrado só com o símbolo, ou com o nome escrito. */
-export function BotaoDeSeda({ icone, rotulo, label, onPress, ligado, altura = 48, tamanho, ocupado = false, desligado = false, tipo = 'normal', paleta, style }: {
+export function BotaoDeSeda({ icone, desenho, rotulo, label, onPress, aoCarregar, aoLargar, ligado, altura = 48, tamanho, ocupado = false, desligado = false, tipo = 'normal', paleta, style }: {
   icone?: keyof typeof Ionicons.glyphMap;
+  /** O próprio símbolo, se for dos que se mexem (o coração de guardar). */
+  desenho?: React.ReactNode;
   rotulo?: string;
   /** O nome para o VoiceOver (obrigatório sem rótulo). */
   label?: string;
   onPress: () => void;
+  /** Ao pousar e ao levantar o dedo, além do que o tecido faz (`useCoracaoAoCarregar`). */
+  aoCarregar?: () => void; aoLargar?: () => void;
   /** Só num botão que se liga e desliga: o VoiceOver diz "selecionado". */
   ligado?: boolean;
   altura?: number;
@@ -209,10 +222,11 @@ export function BotaoDeSeda({ icone, rotulo, label, onPress, ligado, altura = 48
   return (
     <PressableAnimado accessibilityRole="button" accessibilityLabel={label ?? rotulo}
       accessibilityState={{ disabled: desligado || ocupado, busy: ocupado, ...(ligado === undefined ? {} : { selected: ligado }) }}
-      disabled={desligado || ocupado} onPress={onPress} onPressIn={toque.onPressIn} onPressOut={toque.onPressOut} hitSlop={altura < 44 ? 8 : 4}
+      disabled={desligado || ocupado} onPress={onPress} hitSlop={altura < 44 ? 8 : 4}
+      onPressIn={() => { toque.onPressIn(); aoCarregar?.(); }} onPressOut={() => { toque.onPressOut(); aoLargar?.(); }}
       style={[styles.botao, { height: altura }, rotulo ? styles.comNome : { width: altura }, toque.estilo, desligado && !ocupado && styles.desligado, style]}>
       <TecidoDeSeda nome={rotulo ?? label ?? icone ?? ''} altura={altura} ligado={ligado} tipo={tipo} toque={toque} paleta={paleta} />
-      {ocupado ? <ActivityIndicator size="small" color={cor} /> : icone ? <SimboloCentrado encostado={!!rotulo} name={icone} size={simbolo} color={cor} /> : null}
+      {ocupado ? <ActivityIndicator size="small" color={cor} /> : desenho ? desenho : icone ? <SimboloCentrado encostado={!!rotulo} name={icone} size={simbolo} color={cor} /> : null}
       {rotulo ? <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.rotulo, { color: cor }, cor === colors.text && styles.sombra]}>{rotulo}</Text> : null}
     </PressableAnimado>
   );

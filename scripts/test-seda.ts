@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { comFio, corDaSetaNova, coresDoPerfil, coresDoTecido, corteDoNome, FITA_DO_IPHONE, lerSedaLigada, LIGADA_DE_ORIGEM, NOMES_DA_SEDA_LIGADA, pedacoDaFita, SEDAS_LIGADAS, TECIDO_NEUTRO, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
+import { comFio, corDaSetaNova, corDoCorpo, CORPO_CHEIO, coresDoPerfil, coresDoTecido, corteDoNome, FITA_DO_IPHONE, lerSedaLigada, LIGADA_DE_ORIGEM, NOMES_DA_SEDA_LIGADA, pedacoDaFita, SEDAS_LIGADAS, TECIDO_NEUTRO, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
 import { lerAparencia } from '../src/lib/aparencia.ts';
 
 const ler = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -55,15 +55,26 @@ caso('o PC: uma fita para todos os botões, só com um à vista, e parada com "S
   assert.match(pc, /if \(document\.hidden\) return;/);
   assert.doesNotMatch(pc, /setInterval|MutationObserver/);
 });
-caso('o iPhone: as sete imagens, leves, e a fita cobre qualquer botão', () => {
+caso('com cores próprias, o corpo do tecido também as leva, e lê-se sempre', () => {
+  const lum = (c: { r: number; g: number; b: number }) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+  const base = (r: number, g: number, b: number) => corDoCorpo([{ r: 1, g: 1, b: 1 }, { r, g, b }, { r: 1, g: 1, b: 1 }]);
+  const vermelha = base(66, 20, 16);
+  assert.ok(vermelha.r > vermelha.g * 2 && vermelha.r > vermelha.b * 2, 'a cor da fotografia');
+  // Quase preta: vê-se o tecido, mas não se inventa uma cor que lá não está.
+  const preta = base(6, 2, 2);
+  assert.ok(lum(preta) > 100 && Math.max(preta.r, preta.g, preta.b) - Math.min(preta.r, preta.g, preta.b) < 40);
+  assert.ok(lum(base(250, 250, 250)) <= 96 * (CORPO_CHEIO / 79) + 1, 'uma fotografia branca não apaga a letra branca');
+  assert.match(ios, /\{paleta \? \([\s\S]{0,120}\{ opacity: cor \}/, 'só num corte com cores suas, e acende');
+});
+caso('o iPhone: as nove imagens, leves, e a fita cobre qualquer botão', () => {
   let total = 0;
-  for (const n of ['fita', 'viva', 'acento', 'clara', 'luz', 'fio', 'trama']) {
+  for (const n of ['fita', 'viva', 'acento', 'clara', 'luz', 'fio', 'trama', 'brilho', 'cor']) {
     assert.ok(ios.includes(`assets/seda/${n}.png`), n);
     const b = readFileSync(`assets/seda/${n}.png`);
     if (n !== 'luz') assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [FITA_DO_IPHONE.largura, FITA_DO_IPHONE.altura], n);
     total += statSync(`assets/seda/${n}.png`).size;
   }
-  assert.ok(total < 600_000, `${Math.round(total / 1024)} KB`);
+  assert.ok(total < 800_000, `${Math.round(total / 1024)} KB`);
   for (const altura of [38, 40, 44, 48]) for (const corte of [0, 0.5, 1]) {
     const p = pedacoDaFita(altura, corte);
     assert.ok(p.cima <= 0 && p.cima + p.altura >= altura, 'na altura');

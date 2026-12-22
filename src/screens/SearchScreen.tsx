@@ -7,7 +7,9 @@ import { useRecommendationFeedback } from '../state/recommendationFeedback';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SeletorDeTexto } from '../components/SeletorDeTexto';
+import { AbasDeTexto } from '../components/AbasDeTexto';
+import { MelhorResultado } from '../components/MelhorResultado';
+import { BolaDeVidro } from '../components/BotoesDeVidro';
 import { FILTROS_DE_VERSAO, filtrosComResultados, versaoPassa, type FiltroDeVersao } from '../lib/filtroDeVersao';
 import {
   FlatList,
@@ -36,7 +38,9 @@ import { useRecentes } from '../state/recentes';
 import { entrarPeloQuadrado } from '../state/vooDoQuadrado';
 import { capasDaFila, chaveDoRecente, comCapasDaPlaylist, recentesParaMostrar, type Recente } from '../lib/recentes';
 import { usePlaylists } from '../state/playlists';
-import { Toque } from '../components/Toque';
+import { CorteDeSeda } from '../components/Seda';
+import { semGritar } from '../lib/semGritar';
+import type { PaletaDaSala } from '../lib/salaDoPalco';
 import { ArrastoDaGaveta, BotaoDaGaveta } from '../components/BordaDaGaveta';
 import { Animated, useWindowDimensions } from 'react-native';
 import { useNavigation, useScrollToTop } from '@react-navigation/native';
@@ -80,7 +84,6 @@ import { carregarAbertosDaPesquisa, lembrarAberto } from '../state/abertosDaPesq
 import { hapticImpact, hapticNotification, hapticSelection } from '../lib/haptics';
 import { usePlayer } from '../state/player';
 import { colors, ESCALA_MAXIMA, HOME, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
-import { useTheme } from '../state/theme';
 import type { Track } from '../types';
 import type { OrigemDaFila } from '../lib/origemDaFila';
 import {
@@ -91,7 +94,7 @@ import { SEMENTE_DA_SESSAO } from '../lib/sessao';
 import { trackKey } from '../lib/shuffle';
 import { registar } from '../lib/eventos';
 import { useAlturaDosSeparadores } from '../state/doca';
-import { avisarErro } from '../lib/avisoDeRemocao';
+import { avisarErro, avisarRemocao } from '../lib/avisoDeRemocao';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { estadoDaPesquisa, FRASES_DA_PESQUISA } from '../lib/estadoDaPesquisa';
 import { usePuxarParaAtualizar } from '../components/PuxarParaAtualizar';
@@ -112,6 +115,12 @@ const CIRCULO_DO_ARTISTA = 120;
 /** Largura dos cartões largos das secções de baixo. */
 const CARTAO_LARGO = 260;
 
+/** O que se procura, em abas por baixo do campo. */
+const SEPARADORES_DA_PESQUISA: readonly { id: SeparadorDaPesquisa; rotulo: string }[] = [
+  { id: 'musicas', rotulo: 'Songs' }, { id: 'artistas', rotulo: 'Artists' }, { id: 'albuns', rotulo: 'Albums' },
+  { id: 'playlists', rotulo: 'Playlists' }, { id: 'podcasts', rotulo: 'Podcasts' },
+];
+
 /** Os artistas de uma mistura, pela ordem em que aparecem, sem o `fora` (o do rádio). */
 function artistasDaMistura(faixas: readonly Track[], fora: string): string[] {
   const vistos = new Set([chaveDeArtista(fora)]);
@@ -126,6 +135,9 @@ function artistasDaMistura(faixas: readonly Track[], fora: string): string[] {
   }
   return nomes;
 }
+
+/** O nome da versão no menu e na linha: "All" sozinho não dizia de quê. */
+const nomeDaVersao = (v: FiltroDeVersao): string => (v === 'todas' ? 'All versions' : FILTROS_DE_VERSAO.find((f) => f.id === v)!.nome);
 
 /** Parte uma lista em páginas de `n`. A última pode vir mais curta. */
 function paginasDe<T>(lista: readonly T[], n: number): T[][] {
@@ -152,12 +164,11 @@ const loteDoNovoParaTi = (faixas: readonly Track[]): string => (faixas[0] ? `lot
 const PUXAR_ATE_MS = 1200;
 /** Os atalhos do Jump back in na Home A: quatro, duas linhas. */
 const ATALHOS_NA_HOME = 4;
+const ALTURA_DO_ATALHO = 56;
+/** O tecido do atalho das Liked Songs, que não tem capa: o rosa da maquete (22/12). */
+const SEDA_DAS_GUARDADAS: PaletaDaSala = [{ r: 196, g: 84, b: 148 }, { r: 96, g: 52, b: 112 }, { r: 170, g: 120, b: 190 }];
 
 export function SearchScreen() {
-  // A1 (28/11, análise do iPhone): com o leitor aberto por cima, esta página não
-  // se vê, por isso fica no destino da cor (um redesenho por música) em vez de
-  // redesenhar nos 10 passos da passagem, a meio do Eclipse.
-  const corDoTema = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme).color);
   // Tocar no separador onde ja se esta volta ao topo (3/10, como no iOS).
   const topoDaPagina = useRef<any>(null);
   const topoDosResultados = useRef<any>(null);
@@ -345,7 +356,6 @@ export function SearchScreen() {
     const naPilha = r.tipo === 'playlist' || r.tipo === 'artista' || r.tipo === 'mistura' || r.tipo === 'prateleira' || r.tipo === 'album';
     if (!naPilha) { irPara(destino); return; }
     entrarPeloQuadrado(quadradosDaHome.get(r.chave) ?? null, {
-      forma: r.tipo === 'artista' ? 'circulo' : 'quadrado',
       capas: r.tipo === 'artista' ? r.capas.slice(0, 1) : r.capas.length >= 4 ? r.capas.slice(0, 4) : r.capas.slice(0, 1),
       destino: r.tipo === 'playlist' ? 'centro' : r.tipo === 'artista' ? 'larga' : 'titulo',
       navegar: (voo) => irPara(destino, voo ? { voo } : undefined),
@@ -437,6 +447,14 @@ export function SearchScreen() {
   // O filtro por versão (26/9), o mesmo do PC (lib/filtroDeVersao.ts).
   const [versao, setVersao] = useState<FiltroDeVersao>('todas');
   useEffect(() => { setVersao('todas'); }, [query]);
+  /** O menu "All versions" (22/12): era uma segunda fila de abas, que parecia navegação. */
+  const linhaDaVersao = useRef<View>(null);
+  const [ancoraDaVersao, setAncoraDaVersao] = useState<Ancora | null>(null);
+  const abrirVersoes = () => {
+    hapticSelection();
+    Keyboard.dismiss();
+    linhaDaVersao.current?.measureInWindow((x: number, y: number, width: number, height: number) => setAncoraDaVersao({ x, y, width, height }));
+  };
   // As recentes guardam o que se CONFIRMOU (20/12, auditoria): o Enter ou um
   // resultado tocado. Antes guardava-se cada pausa ao escrever ("sacrifi",
   // "sacrificio n"...), e cada uma era um upsert na search_history.
@@ -451,6 +469,13 @@ export function SearchScreen() {
   const estado = estadoDaPesquisa({
     pergunta: query, aCarregar: loading, erro: errorMsg, online: results.length, naBiblioteca: naBiblioteca.length,
   });
+  // O melhor resultado (22/12), em cima e maior: o primeiro da biblioteca, que não espera pela
+  // rede e por isso não troca quando ela chega; sem nenhum, o primeiro dos encontrados.
+  const encontradas = useMemo(() => results.filter((r) => versaoPassa(r.title, versao)), [results, versao]);
+  const melhor = naBiblioteca[0] ?? encontradas[0] ?? null;
+  const outrasTuas = naBiblioteca.slice(1);
+  const maisResultados = useMemo(() => (melhor ? encontradas.filter((t) => trackKey(t) !== trackKey(melhor)) : encontradas), [encontradas, melhor]);
+  const versoes = useMemo(() => filtrosComResultados(results.map((r) => r.title)), [results]);
   useEffect(() => { void recs.carregar(); }, [recs.carregar]);
   // A pesquisa por tipo (29/9, `lib/pesquisaPorTipo.ts`), a mesma do PC: só
   // com texto, e só pede o separador que está à vista.
@@ -514,10 +539,15 @@ export function SearchScreen() {
     hapticImpact();
     clearSearchHistory();
   };
-  /** O × de uma etiqueta do "Searched" (20/12): sai já, e a conta acompanha. */
+  /** Segurar numa das "Recent searches" (22/12): sai já, e a conta acompanha. */
   const tirarPesquisa = (q: string) => {
+    hapticImpact();
     setHistory((h) => h.filter((x) => x !== q));
     void removeSearchHistoryEntry(q);
+    avisarRemocao({
+      texto: 'Removed from your searches', detalhe: q,
+      desfazer: () => addSearchHistoryEntry(q).then(setHistory),
+    });
   };
   /** Uma capa do "You opened": abre o mesmo sítio, e sobe para a frente. */
   const abrirOAberto = (a: AbertoDaPesquisa) => {
@@ -527,6 +557,15 @@ export function SearchScreen() {
     if (a.tipo === 'musica') { tocarMusica(a.faixa, undefined, true); return; }
     abrirAlbum(navigation, { id: a.id, titulo: a.nome, capa: a.capa });
   };
+
+  /** Tocar uma música da pesquisa. `lista` só no que é da biblioteca: aí a fila são as outras dela. */
+  const tocarDaPesquisa = (t: Track, lista?: Track[]) => {
+    Keyboard.dismiss();
+    gravarPesquisa();
+    lembrarAberto(abertoDaMusica(t));
+    tocarMusica(t, lista, true, undefined, origemDaPesquisa);
+  };
+  const abrirMenuDaPesquisa = (t: Track) => { setActionTrack(t); setActionOrigem(origemDaPesquisa); };
 
   const bottomPad = alturaDosSeparadores + insets.bottom + MINI_PLAYER_HEIGHT + 32;
 
@@ -629,7 +668,7 @@ export function SearchScreen() {
         <View style={[styles.sectionHeader, { alignItems: 'flex-start' }]}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.sectionTitle}>Artists you might like</Text>
-            <Text numberOfLines={1} style={styles.sectionNota}>close to who you play</Text>
+            <Text numberOfLines={1} style={styles.sectionNota}>Close to who you play</Text>
           </View>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
@@ -901,29 +940,30 @@ export function SearchScreen() {
           <View style={[styles.atalhos, { marginTop: HOME.tituloAoConteudo }]}>
             {/* Quatro na Home A (8/12): desce para depois da primeira linha e encolhe. */}
             {paraVoltar.slice(0, ATALHOS_NA_HOME).map((r) => (
-              <Toque
+              // Cada um é um corte de seda da cor da capa dele (22/12).
+              <CorteDeSeda
                 key={r.chave}
-                acende
-                accessibilityRole="button"
-                accessibilityLabel={r.nome}
+                nome={r.chave}
+                altura={ALTURA_DO_ATALHO}
+                capa={r.tipo === 'guardadas' ? null : capaParaLista(r.capas[0] ?? null)}
+                paleta={r.tipo === 'guardadas' ? SEDA_DAS_GUARDADAS : undefined}
+                label={r.nome}
                 onPress={() => voltarA(r)}
                 style={styles.atalho}
               >
                 {r.tipo === 'guardadas' ? (
+                  // Sem capa: o coração por cima do tecido.
                   <View style={[styles.atalhoCapa, styles.atalhoCoracao]}>
-                    <Ionicons name="heart" size={20} color={colors.text} />
+                    <Ionicons name="heart" size={22} color={colors.text} />
                   </View>
-                ) : r.tipo === 'artista' ? (
+                ) : r.tipo === 'artista' && !r.capas[0] ? (
                   <View style={[styles.atalhoCapa, styles.atalhoCoracao]}>
-                    {r.capas[0] ? (
-                      <View ref={(v) => { quadradosDaHome.set(r.chave, v); }} collapsable={false}>
-                        <Image source={{ uri: capaParaLista(r.capas[0])! }} style={styles.atalhoRedonda} contentFit="cover" transition={200} />
-                      </View>
-                    ) : <Ionicons name="person" size={20} color={colors.textSecondary} />}
+                    <Ionicons name="person" size={22} color={colors.text} />
                   </View>
                 ) : (
+                  // A fotografia de um artista enche o quadrado como as capas (era um círculo).
                   <View ref={(v) => { quadradosDaHome.set(r.chave, v); }} collapsable={false} style={styles.atalhoCapa}>
-                    {(r.capas.length >= 4 ? r.capas.slice(0, 4) : r.capas.slice(0, 1)).map((c, i, todas) => (
+                    {(r.tipo !== 'artista' && r.capas.length >= 4 ? r.capas.slice(0, 4) : r.capas.slice(0, 1)).map((c, i, todas) => (
                       <Image
                         key={i}
                         source={{ uri: capaParaLista(c)! }}
@@ -934,8 +974,8 @@ export function SearchScreen() {
                     ))}
                   </View>
                 )}
-                <Text numberOfLines={2} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.atalhoNome}>{r.nome}</Text>
-              </Toque>
+                <Text numberOfLines={2} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.atalhoNome}>{r.tipo === 'playlist' ? semGritar(r.nome) : r.nome}</Text>
+              </CorteDeSeda>
             ))}
           </View>
         </View>
@@ -1035,6 +1075,8 @@ export function SearchScreen() {
   }, [modoPesquisa]);
   /** O topo do que se pesquisa: logo por baixo do cabeçalho compacto. */
   const topoDaPesquisa = Math.max(0, cab.espaco - cab.distancia);
+  /** Onde o conteúdo começa: com ar por baixo da linha das abas (22/12), em vez de colado a ela. */
+  const topoDoConteudo = topoDaPesquisa + spacing.lg;
   const estiloDaCasa = useMemo(() => ({
     opacity: recuo.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
     transform: [
@@ -1079,6 +1121,7 @@ export function SearchScreen() {
             <Input
               ref={campo}
               icon="search"
+              containerStyle={styles.campo}
               placeholder="Songs, artists, playlists…"
               value={query}
               onChangeText={setQuery}
@@ -1107,7 +1150,7 @@ export function SearchScreen() {
           {/* "Cancel", como em qualquer pesquisa do iOS (16/10): fecha o teclado,
               limpa e volta à Home. O ✕ da caixa continua a só apagar o texto. */}
           <Pressable accessibilityRole="button" accessibilityLabel="Cancel search" hitSlop={10} onPress={fecharPesquisa}>
-            <Text style={[type.body, { color: corDoTema }]}>Cancel</Text>
+            <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cancelar}>Cancel</Text>
           </Pressable>
         </View>
       }
@@ -1119,29 +1162,17 @@ export function SearchScreen() {
           <FichasDaHome valor={ficha} aoEscolher={(f) => { setFicha(f); topoDaPagina.current?.scrollTo?.({ y: 0, animated: false }); }} />
         </View>
       ) : query.trim().length >= 2 ? (
-        <View style={styles.controls}>
-          {/* O que se procura: texto com a linha de luz (28/11, E6 da análise do
-              iPhone), o seletor da gaveta; era uma pílula. */}
-          <SeletorDeTexto tamanho="pequeno" fio rotulo="Search in"
-            opcoes={[{ id: 'musicas', label: 'Songs' }, { id: 'artistas', label: 'Artists' }, { id: 'albuns', label: 'Albums' }, { id: 'playlists', label: 'Playlists' }, { id: 'podcasts', label: 'Podcasts' }] as const}
-            valor={tipo} aoEscolher={setTipo} />
-        </View>
-      ) : null}
+        // O que se procura: as abas da Home e da Library (22/12), a única fila delas aqui. Sem margem
+        // por baixo: a linha delas é a da barra, e com margem viam-se duas.
+        <AbasDeTexto abas={SEPARADORES_DA_PESQUISA} valor={tipo} aoEscolher={setTipo} />
+      ) : <View style={{ height: 10 }} />}
       // Só as mensagens (29/11, E17 da análise do iPhone, o João): o ↻ que estava ao
       // lado fazia o mesmo que puxar a Home para baixo (`puxar`, as recomendações e o Social).
       // A Home A (8/12): a lupa abre o campo. O ouvido (7/12) passou para dentro dele (20/12).
       right={
         <View style={styles.direitaDaHome}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Search"
-            hitSlop={6}
-            onPress={() => { hapticSelection(); setPesquisaAberta(true); campo.current?.focus(); }}
-            style={({ pressed }) => [styles.botaoDeOuvir, pressed && { opacity: 0.5 }]}
-          >
-            {/* A versão de contorno, com o traço das conversas (8/12). */}
-            <Ionicons name="search-outline" size={22} color={colors.text} />
-          </Pressable>
+          <BolaDeVidro claro seleciona={false} icone="search-outline" label="Search"
+            onPress={() => { hapticSelection(); setPesquisaAberta(true); campo.current?.focus(); }} />
           <BotaoDasMensagens onPress={() => irPara({ tipo: 'social' })} />
         </View>
       }>
@@ -1228,23 +1259,23 @@ export function SearchScreen() {
             </Animated.ScrollView>
         </Animated.View>
         {!modoPesquisa ? null : query.trim().length < 2 ? (
-          // Antes de escrever (20/12): Sent to you, You opened e Searched.
+          // Antes de escrever (20/12): Recent searches, Sent to you e You opened.
           <AntesDeEscrever topo={topoDaPesquisa} fundo={bottomPad} historico={history}
             aoEscolherPesquisa={(q) => { setQuery(q); Keyboard.dismiss(); }}
             aoTirarPesquisa={tirarPesquisa} aoLimpar={doClearHistory} aoAbrir={abrirOAberto}
             aoTocarEnviada={(t, de) => { Keyboard.dismiss(); tocarMusica(t, undefined, true, undefined, { tipo: 'conversa', nome: de }); }} />
         ) : tipoAtivo === 'podcasts' ? (
           // A ficha Podcasts (9/12, components/ResultadosDePodcasts.tsx): só ela pergunta à lista de podcasts.
-          <ResultadosDePodcasts termo={query} topo={topoDaPesquisa} fundo={bottomPad} />
+          <ResultadosDePodcasts termo={query} topo={topoDoConteudo} fundo={bottomPad} />
         ) : tipoAtivo !== 'musicas' ? (
-          porTipo.loading ? <View style={{ paddingTop: topoDaPesquisa }}><SkeletonDeFaixas /></View> : (
+          porTipo.loading ? <View style={{ paddingTop: topoDoConteudo }}><SkeletonDeFaixas /></View> : (
             <Animated.FlatList
                   scrollIndicatorInsets={{ top: topoDaPesquisa }}
               data={(tipoAtivo === 'artistas' ? porTipo.artistas
                 : tipoAtivo === 'albuns' ? porTipo.albuns.map((a) => ({ id: a.id, titulo: a.titulo, legenda: legendaDoAlbumEncontrado(a), capa: a.capa }))
                 : porTipo.playlists) as (ArtistaEncontrado | ItemEmCapa)[]}
               keyExtractor={(x) => ('canal' in x ? x.canal : x.id)}
-              contentContainerStyle={{ paddingTop: topoDaPesquisa, paddingBottom: bottomPad, flexGrow: 1 }}
+              contentContainerStyle={{ paddingTop: topoDoConteudo, paddingBottom: bottomPad, flexGrow: 1 }}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               ListHeaderComponent={tipoAtivo === 'playlists' ? cartaoDoDestaque : null}
@@ -1271,9 +1302,9 @@ export function SearchScreen() {
             />
           )
         ) : estado.tipo === 'a-carregar' ? (
-          <View style={{ paddingTop: topoDaPesquisa }}><SkeletonDeFaixas /></View>
+          <View style={{ paddingTop: topoDoConteudo }}><SkeletonDeFaixas /></View>
         ) : estado.tipo === 'falhou' ? (
-          <Pressable accessible={false} style={{ flex: 1, paddingTop: topoDaPesquisa }} onPress={Keyboard.dismiss}>
+          <Pressable accessible={false} style={{ flex: 1, paddingTop: topoDoConteudo }} onPress={Keyboard.dismiss}>
             <EmptyState
               icon="cloud-offline-outline"
               title={FRASES_DA_PESQUISA.falhou}
@@ -1283,7 +1314,7 @@ export function SearchScreen() {
             </EmptyState>
           </Pressable>
         ) : estado.tipo !== 'resultados' ? (
-          <Pressable accessible={false} style={{ flex: 1, paddingTop: topoDaPesquisa }} onPress={Keyboard.dismiss}>
+          <Pressable accessible={false} style={{ flex: 1, paddingTop: topoDoConteudo }} onPress={Keyboard.dismiss}>
             <EmptyState
               icon="search-outline"
               title={estado.tipo === 'sem-resultados' ? FRASES_DA_PESQUISA.semResultados : 'Start typing to search'}
@@ -1294,79 +1325,59 @@ export function SearchScreen() {
           <Animated.FlatList
             ref={topoDosResultados}
             scrollIndicatorInsets={{ top: topoDaPesquisa }}
-            data={results.filter((r) => versaoPassa(r.title, versao))}
+            data={maisResultados}
             keyExtractor={(t) => `${t.source}:${t.sourceId}`}
-            contentContainerStyle={{ paddingTop: topoDaPesquisa, paddingBottom: bottomPad }}
+            contentContainerStyle={{ paddingTop: topoDoConteudo, paddingBottom: bottomPad }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             /* O que já é teu vem PRIMEIRO, e sem esperar pela rede. A procura
                ao YouTube continua por baixo, e é a mesma de sempre. */
-            ListHeaderComponent={cartaoDoDestaque || podcast || naBiblioteca.length > 0 || pelaLetra.length > 0 || filtrosComResultados(results.map((r) => r.title)).length > 2 ? (
+            ListHeaderComponent={
               <View>
                 {cartaoDoDestaque}
                 {podcast ? <PodcastEmDestaque podcast={podcast} /> : null}
-                {naBiblioteca.length > 0 ? <>
-                <View style={[styles.sectionHeader, { marginBottom: spacing.sm }]}>
-                  <Ionicons name="heart" size={18} color={colors.text} />
-                  <Text style={styles.sectionTitle}>In your library</Text>
-                </View>
-                {naBiblioteca.map((t) => (
-                  <TrackRow
-                    key={`local:${t.source}:${t.sourceId}`}
-                    track={t}
-                    acompanharATocar
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      gravarPesquisa();
-                      lembrarAberto(abertoDaMusica(t));
-                      tocarMusica(t, naBiblioteca, true, undefined, origemDaPesquisa);
-                    }}
-                    onAction={() => { setActionTrack(t); setActionOrigem(origemDaPesquisa); }}
-                  />
-                ))}
-                </> : null}
-                {/* "From the lyrics" (9/12): as canções cuja letra tem o que se escreveu. */}
-                <View style={naBiblioteca.length > 0 && pelaLetra.length > 0 ? { marginTop: spacing.lg } : null}>
-                  <PelaLetra itens={pelaLetra}
-                    aoTocar={(t) => { Keyboard.dismiss(); gravarPesquisa(); lembrarAberto(abertoDaMusica(t)); tocarMusica(t, undefined, true, undefined, origemDaPesquisa); }}
-                    aoMenu={(t) => { setActionTrack(t); setActionOrigem(origemDaPesquisa); }} />
-                </View>
-                {(naBiblioteca.length > 0 || pelaLetra.length > 0) && results.length > 0 && (
-                  <View style={[styles.sectionHeader, { marginTop: spacing.lg, marginBottom: spacing.sm }]}>
-                    <Ionicons name="musical-notes-outline" size={18} color={colors.text} />
-                    <Text style={styles.sectionTitle}>More results</Text>
+                {melhor ? <MelhorResultado key={trackKey(melhor)} track={melhor} aoTocar={(t) => tocarDaPesquisa(t, naBiblioteca.length ? naBiblioteca : undefined)} aoMenu={abrirMenuDaPesquisa} /> : null}
+                {outrasTuas.length > 0 ? (
+                  <View style={{ marginBottom: spacing.lg }}>
+                    <Text accessibilityRole="header" style={styles.tituloDosResultados}>In your library</Text>
+                    {outrasTuas.map((t) => (
+                      <TrackRow
+                        key={`local:${t.source}:${t.sourceId}`}
+                        track={t}
+                        acompanharATocar
+                        onPress={() => tocarDaPesquisa(t, naBiblioteca)}
+                        onAction={abrirMenuDaPesquisa}
+                      />
+                    ))}
                   </View>
-                )}
-                {(() => {
-                  const filtros = filtrosComResultados(results.map((r) => r.title));
-                  if (filtros.length <= 2) return null;
-                  return (
-                    // A versão (All, Original, Remix…): o seletor em texto (E6, 28/11).
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-                      contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.md }}>
-                      <SeletorDeTexto tamanho="pequeno" rotulo="Version"
-                        opcoes={FILTROS_DE_VERSAO.filter((f) => filtros.includes(f.id)).map((f) => ({ id: f.id, label: f.nome }))}
-                        valor={versao} aoEscolher={setVersao} />
-                    </ScrollView>
-                  );
-                })()}
+                ) : null}
+                {/* "From the lyrics" (9/12): as canções cuja letra tem o que se escreveu. */}
+                <PelaLetra itens={pelaLetra} aoTocar={(t) => tocarDaPesquisa(t)} aoMenu={abrirMenuDaPesquisa} />
+                {maisResultados.length > 0 || versao !== 'todas' ? (
+                  <View style={styles.cabecaDosResultados}>
+                    <Text accessibilityRole="header" style={[styles.tituloDosResultados, { flex: 1, paddingHorizontal: 0 }]}>More results</Text>
+                    {/* A versão (All, Original, Remix…) num menu (22/12), só com mais do que uma. */}
+                    {versoes.length > 2 ? (
+                      <Pressable ref={linhaDaVersao} onPress={abrirVersoes} hitSlop={10} accessibilityRole="button"
+                        accessibilityLabel={`Version: ${nomeDaVersao(versao)}`} style={({ pressed }) => [styles.versao, pressed && { opacity: 0.6 }]}>
+                        <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.versaoTexto}>{nomeDaVersao(versao)}</Text>
+                        <Ionicons name="chevron-down" size={15} color={colors.textSecondary} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
-            ) : null}
+            }
             renderItem={({ item }) => (
+              // O coração no que já é teu e o "+" no resto (22/12); o menu abre-se a segurar.
               <TrackRow
                 track={item}
-                showSavedBadge
+                guardar
                 acompanharATocar
-                onPress={() => {
-                  Keyboard.dismiss();
-                  gravarPesquisa();
-                  lembrarAberto(abertoDaMusica(item));
-                  // Só a faixa escolhida, nunca os resultados: ver o mesmo
-                  // sítio no BibliotecaPages.web.tsx. O rádio continua daqui.
-                  tocarMusica(item, undefined, true, undefined, origemDaPesquisa);
-                }}
-                onAction={() => { setActionTrack(item); setActionOrigem(origemDaPesquisa); }}
-                actionIcon="add-circle-outline"
+                // Só a faixa escolhida, nunca os resultados: ver o mesmo sítio no
+                // BibliotecaPages.web.tsx. O rádio continua daqui.
+                onPress={(t) => tocarDaPesquisa(t)}
+                onAction={abrirMenuDaPesquisa}
               />
             )}
             /* A parte online, por baixo do que é teu: ainda a chegar, ou a
@@ -1430,6 +1441,15 @@ export function SearchScreen() {
               setMisturaAberta(null);
             } },
         ]}
+      />
+      <MenuFlutuante
+        visivel={!!ancoraDaVersao}
+        ancora={ancoraDaVersao}
+        aoFechar={() => setAncoraDaVersao(null)}
+        accoes={FILTROS_DE_VERSAO.filter((f) => versoes.includes(f.id)).map((f) => ({
+          label: nomeDaVersao(f.id), icon: 'checkmark', escolhida: f.id === versao,
+          onPress: () => { setVersao(f.id); setAncoraDaVersao(null); },
+        }))}
       />
       <ShareFriendSheet
         visible={!!playlistAPartilhar}
@@ -1518,19 +1538,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, minHeight: 68,
   },
   capaPorTipo: { width: 52, height: 52, borderRadius: radii.sm, backgroundColor: colors.surface },
-  linhaDaPesquisa: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  // O ouvido (7/12): o alvo de toque mínimo do iOS, à altura da caixa.
-  botaoDeOuvir: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  linhaDaPesquisa: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  // Um vidro claro em vez da caixa azulada (22/12): deixa passar a cor do fundo.
+  campo: { backgroundColor: 'rgba(255,255,255,0.09)', borderColor: 'rgba(255,255,255,0.1)' },
+  cancelar: { fontSize: 17, lineHeight: 23, fontWeight: '500', color: colors.text },
+  tituloDosResultados: { fontSize: 17, lineHeight: 23, fontWeight: '800', letterSpacing: -0.2, color: colors.text, paddingHorizontal: spacing.xl, marginBottom: 2 },
+  cabecaDosResultados: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl },
+  versao: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  versaoTexto: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.textSecondary },
   // O ouvido dentro do campo (20/12), no lugar do ✕ enquanto não se escreve.
   ouvidoNoCampo: { width: 32, height: 32, marginRight: -6, alignItems: 'center', justifyContent: 'center' },
-  // Três caixas de 44 pt com o ícone de 22 ao centro: o mesmo espaço entre os três, e
-  // o último encosta à margem da direita como o botão da gaveta encosta à da esquerda.
-  direitaDaHome: { flexDirection: 'row', alignItems: 'center', marginRight: -11 },
-  controls: {
-    paddingHorizontal: spacing.xl,
-    gap: spacing.md,
-    marginBottom: spacing.md,
-  },
+  // Os três botões de cima em vidro (22/12): a gaveta à esquerda, estes dois à direita.
+  direitaDaHome: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  // Sem margem por baixo: a primeira secção já traz o espaço de todas (22/12; eram 44 aqui e 12 no "Made for you").
+  controls: { paddingHorizontal: spacing.xl },
   /**
    * A grelha de atalhos: duas colunas de rectangulos baixos.
    *
@@ -1544,25 +1565,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.xl,
   },
-  atalho: {
-    flexGrow: 1,
-    flexBasis: '46%',
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    borderRadius: radii.sm,
-    borderCurve: 'continuous',
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
-  },
-  atalhoCapa: {
-    width: 52,
-    height: 52,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    backgroundColor: colors.surfaceHigh,
-  },
+  atalho: { flexGrow: 1, flexBasis: '46%', minWidth: 0, gap: 11 },
+  atalhoCapa: { width: ALTURA_DO_ATALHO, height: ALTURA_DO_ATALHO, flexDirection: 'row', flexWrap: 'wrap' },
   // Sem `wrap`: a capa partilha o `flexWrap` da colagem de quatro, e com ele
   // o coração (e a foto do artista) encostava ao topo -- visto nas
   // screenshots de 4/10.
@@ -1571,13 +1575,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  atalhoRedonda: { width: 40, height: 40, borderRadius: 20 },
   atalhoNome: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text,
-    paddingRight: spacing.sm,
+    flex: 1, fontSize: 15, lineHeight: 19, fontWeight: '600', color: colors.text, paddingRight: spacing.sm,
+    textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5,
   },
   recsSection: {
     marginTop: HOME.entreSeccoes,
@@ -1616,22 +1616,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text,
-    marginTop: 4,
-  },
-  cardArtist: {
-    fontSize: 11,
-    color: colors.textSecondary,
-  },
-  cardPorque: { fontSize: 11, color: colors.textTertiary, marginTop: 4, marginBottom: -4 },
+  // Os tamanhos do "Made for you" (22/12): as prateleiras tinham o nome a 13 e o artista a 11.
+  cardTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.text, marginTop: 4 },
+  cardArtist: { fontSize: 13, lineHeight: 17, color: colors.textSecondary, marginTop: -3 },
+  cardPorque: { fontSize: 12, lineHeight: 16, color: colors.textTertiary, marginTop: 4, marginBottom: -6 },
   capaDoAlbum: {
     borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface,
     alignItems: 'center', justifyContent: 'center',
   },
-  sectionNota: { fontSize: 12, color: colors.textTertiary, marginTop: 2 },
+  sectionNota: { fontSize: 13, lineHeight: 18, color: colors.textSecondary, marginTop: 1 },
   selo: {
     position: 'absolute',
     top: 6,
@@ -1666,6 +1659,7 @@ const styles = StyleSheet.create({
   },
   verTudo: {
     ...type.caption,
+    fontSize: 15, lineHeight: 20,
     color: colors.textSecondary,
   },
   /** A parte online falhou, por baixo das músicas da biblioteca (20/10). */

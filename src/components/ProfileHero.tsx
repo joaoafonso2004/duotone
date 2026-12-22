@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import { SeloDoPerfil } from './SeloDoPerfil';
 import { seloDoPerfil } from '../lib/seloDoPerfil';
 import {Animated,Platform,Pressable,StyleSheet,Text,useWindowDimensions,View} from 'react-native';
@@ -16,6 +16,7 @@ import {corDoAmbiente} from '../lib/corDaCapa';
 import {DissolverEmBaixo} from './DissolverEmBaixo';
 import {colors,SOCIAL_GUTTER} from './socialTokens';
 import {useTheme} from '../state/theme';
+import {BotaoDoPerfil,type CoresDaSedaDoPerfil} from './SedaDoPerfil';
 
 /**
  * A identidade (a cara, o nome) sobe por cima da capa esta fração dela (11/10,
@@ -23,7 +24,7 @@ import {useTheme} from '../state/theme';
  * dissolver, e a capa e o perfil ficam uma peça só.
  */
 const SOBREPOSICAO_DA_CAPA=0.4;
-const AVATAR=76;
+const AVATAR=Platform.OS==='web'?76:84;
 /** O anel branco da cara. */
 const ANEL=3;
 
@@ -103,8 +104,9 @@ export const ESPACO_ENTRE_BOTOES=10;
 export function BotaoDeVidro({label,icon,onPress,badge=0}:{label:string;icon:keyof typeof Ionicons.glyphMap;onPress:()=>void;badge?:number}) {
   return <Pressable accessibilityRole="button" accessibilityLabel={badge?`${label}, ${badge} unread`:label} onPress={onPress} hitSlop={6}
     style={({pressed,hovered,focused}:any)=>({width:BOTAO_DE_VIDRO,height:BOTAO_DE_VIDRO,borderRadius:BOTAO_DE_VIDRO/2,alignItems:'center',justifyContent:'center',
-      backgroundColor:pressed||hovered||focused?colors.surfacePressed:'rgba(6,6,8,0.5)',borderWidth:StyleSheet.hairlineWidth,borderColor:'rgba(255,255,255,0.16)'})}>
-    <Ionicons name={icon} size={19} color={colors.text}/>
+      // No iPhone, o vidro dos botões do topo das outras páginas (22/12, `BolaDeVidro`).
+      backgroundColor:pressed||hovered||focused?colors.surfacePressed:Platform.OS==='web'?'rgba(6,6,8,0.5)':'rgba(6,6,8,0.42)',borderWidth:StyleSheet.hairlineWidth,borderColor:Platform.OS==='web'?'rgba(255,255,255,0.16)':'rgba(255,255,255,0.2)'})}>
+    <Ionicons name={icon} size={Platform.OS==='web'?19:20} color={colors.text}/>
     {badge>0&&<View style={{position:'absolute',right:-3,top:-3,minWidth:18,height:18,borderRadius:9,paddingHorizontal:4,backgroundColor:colors.danger,justifyContent:'center',borderWidth:2,borderColor:colors.bg}}>
       <Text style={{fontSize:10,fontWeight:'800',color:'#fff',textAlign:'center'}}>{badge>99?'99+':badge}</Text>
     </View>}
@@ -131,6 +133,10 @@ type Props={profile:SocialProfile|null;own:boolean;cover:string|null;unread:numb
   onSocial?:()=>void;onStats?:()=>void;onRefresh:()=>void;onAddFriend:()=>void;pending:boolean;
   /** "You two", ao lado do Message, só com amizade aceite. */
   onVocesOsDois?:()=>void;
+  /** Ouvir com o amigo, quando ele está a ouvir (iPhone, 22/12): é o botão ao lado do nome. */
+  onOuvirJunto?:()=>void;
+  /** As cores da seda, tiradas do fundo deste perfil (iPhone). */
+  seda?:CoresDaSedaDoPerfil;
   /** Onde acaba o nome, para a barra de cima aparecer quando ele passa por baixo dela. */
   aoMedirNome?:(fimY:number)=>void;
   /** O scroll da página (iPhone), para a fotografia da capa subir mais devagar. */
@@ -143,7 +149,7 @@ type Props={profile:SocialProfile|null;own:boolean;cover:string|null;unread:numb
  * a identidade assenta por cima, à esquerda: a cara, o nome grande, o @, a bio
  * e os botões. Era o Editorial de 4/10, centrado e com o preto debaixo da capa.
  */
-export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,onEdit,onMessage,onBack,onSocial,onStats,onRefresh,onAddFriend,pending,onVocesOsDois,aoMedirNome,rolagem}:Props) {
+export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,onEdit,onMessage,onBack,onSocial,onStats,onRefresh,onAddFriend,pending,onVocesOsDois,onOuvirJunto,seda=null,aoMedirNome,rolagem}:Props) {
   const web=Platform.OS==='web',safe=useSafeAreaInsets();
   const acento=useTheme(t=>t.theme.color);
   const {width:larguraDaJanela,height:alturaDaJanela}=useWindowDimensions();
@@ -169,6 +175,16 @@ export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,
       <Text numberOfLines={1} style={[estilos.pilulaTexto,{color:colors.text}]}>{rotulo}</Text>
     </Pressable>;
 
+  // O iPhone (22/12, docs/iphone-depois-maquete.html): um botão só, em seda, ao lado do nome. O
+  // Message e o resto estão em cima, no vidro (`BotoesDoPerfil`).
+  const aoLado=!profile?null:own?{rotulo:'Edit profile',onPress:onEdit}
+    :!profile.canView?{rotulo:pending?'Request pending':'Add friend',onPress:pending?()=>{}:onAddFriend}
+    :onOuvirJunto?{rotulo:'Listen along',onPress:onOuvirJunto}
+    :onVocesOsDois?{rotulo:'You two',onPress:onVocesOsDois}:{rotulo:'Message',onPress:onMessage};
+  // Por baixo do nome, numa linha: o @ e o estado do amigo, ou a bio se couber ali.
+  const bioNaLinha=!status&&!!bio&&bio.length<=28&&!bio.includes('\n');
+  const aoLadoDoArroba=status||(bioNaLinha?bio:undefined);
+
   // Sem capa não há onde assentar: a identidade fica logo por baixo dos botões.
   const sobreposicao=cover?Math.round(alturaDaCapa*SOBREPOSICAO_DA_CAPA):0;
   // E a caixa da capa encolhe aos botões (28/11, E11 da análise do iPhone): sem capa
@@ -190,14 +206,24 @@ export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,
           <SeloDoPerfil selo={seloDoPerfil(profile)!} forma="moeda" tamanho={11}/>
         </View>:null}
       </View>
-      <View style={[s.row,{gap:8,marginTop:12,maxWidth:'100%'}]}
-        onLayout={aoMedirNome?(e=>aoMedirNome(alturaDaCaixa-sobreposicao+AVATAR+ANEL*2+12+e.nativeEvent.layout.height)):undefined}>
+      {!web?<>
+        <View style={[s.row,{gap:12,marginTop:12,width:'100%'}]}>
+          <View style={{flex:1,minWidth:0}}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header" style={estilos.nome}
+              onLayout={aoMedirNome?(e=>aoMedirNome(alturaDaCaixa-sobreposicao+AVATAR+ANEL*2+12+e.nativeEvent.layout.height)):undefined}>{profile.profile.name}</Text>
+            <Text numberOfLines={1} style={estilos.arroba}>{`@${profile.profile.username}`}{aoLadoDoArroba?' · ':null}{aoLadoDoArroba??null}</Text>
+          </View>
+          {aoLado&&<BotaoDoPerfil rotulo={aoLado.rotulo} cores={seda} onPress={aoLado.onPress} desligado={!own&&!profile.canView&&pending}/>}
+        </View>
+        {!!bio&&!bioNaLinha&&<Text style={{fontSize:15,lineHeight:21,color:colors.text,marginTop:10}}>{bio}</Text>}
+      </>:<>
+      <View style={[s.row,{gap:8,marginTop:12,maxWidth:'100%'}]}>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header"
           style={{fontSize:42,lineHeight:51,fontWeight:'800',letterSpacing:-1.2,color:colors.text,flexShrink:1}}>{profile.profile.name}</Text>
       </View>
       <Text style={[s.muted,{fontSize:13,lineHeight:18,marginTop:2}]}>@{profile.profile.username}</Text>
       {!!status&&<Text style={[s.muted,{color:status.startsWith('●')?colors.online:colors.textSecondary,fontWeight:'600',marginTop:4}]}>{status}</Text>}
-      {!!bio&&<Text style={{fontSize:15,lineHeight:21,color:colors.text,marginTop:10,maxWidth:web?520:undefined}}>{bio}</Text>}
+      {!!bio&&<Text style={{fontSize:15,lineHeight:21,color:colors.text,marginTop:10,maxWidth:520}}>{bio}</Text>}
       <View style={[s.row,{gap:10,marginTop:16,justifyContent:'flex-start',flexWrap:'wrap',maxWidth:'100%'}]}>
         {own
           ? pilula('Edit profile',onEdit)
@@ -206,24 +232,36 @@ export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,
                 {onVocesOsDois&&pilula('You two',onVocesOsDois,{icone:'sparkles-outline',cor:acento})}</>
             : pilula(pending?'Request pending':'Add friend',pending?()=>{}:onAddFriend,{icone:pending?'time-outline':'person-add-outline'})}
       </View>
+      </>}
     </View>}
   </View>;
 }
 
+/** O retângulo de um botão no ecrã, para o menu nascer dele. */
+export type AncoraDoBotao={x:number;y:number;width:number;height:number};
+
 /** Os botões de cima, para quem os põe fora do scroll (o iPhone). */
-export function BotoesDoPerfil({own,unread,onBack,onSocial,onSettings,onStats}:{own:boolean;unread:number;onBack?:()=>void;onSocial?:()=>void;onSettings?:()=>void;onStats?:()=>void}) {
+export function BotoesDoPerfil({own,unread,onBack,onSocial,onSettings,onStats,onMessage,onMenu}:{own:boolean;unread:number;onBack?:()=>void;onSocial?:()=>void;onSettings?:()=>void;onStats?:()=>void;
+  /** No perfil de um amigo (22/12): a conversa e o ••• dele. */
+  onMessage?:()=>void;onMenu?:(ancora:AncoraDoBotao)=>void}) {
   const safe=useSafeAreaInsets();
+  const reticencias=useRef<View>(null);
   return <View pointerEvents="box-none" style={[s.row,{gap:ESPACO_ENTRE_BOTOES,position:'absolute',top:safe.top+8,left:SOCIAL_GUTTER,right:SOCIAL_GUTTER,zIndex:5}]}>
     {onBack&&<BotaoDeVidro label="Back" icon="chevron-back" onPress={onBack}/>}
     <View style={{flex:1}} pointerEvents="none"/>
     {own&&onSocial&&<BotaoDeVidro label="Friends and chats" icon="chatbubbles-outline" onPress={onSocial} badge={unread}/>}
+    {onStats&&<BotaoDasEstatisticas onPress={onStats}/>}
     {/* À vista, como pede a HIG (5/10, auditoria N5): estava dentro do "⋯". */}
     {own&&onSettings&&<BotaoDeVidro label="Settings" icon="settings-outline" onPress={onSettings}/>}
-    {onStats&&<BotaoDasEstatisticas onPress={onStats}/>}
+    {onMessage&&<BotaoDeVidro label="Message" icon="chatbubble-outline" onPress={onMessage}/>}
+    {onMenu&&<View ref={reticencias} collapsable={false}><BotaoDeVidro label="More options" icon="ellipsis-horizontal"
+      onPress={()=>reticencias.current?.measureInWindow((x,y,width,height)=>onMenu({x,y,width,height}))}/></View>}
   </View>;
 }
 
 const estilos=StyleSheet.create({
+  nome:{fontSize:32,lineHeight:39,fontWeight:'800',letterSpacing:-0.6,color:colors.text},
+  arroba:{fontSize:15,lineHeight:20,fontWeight:'500',color:'#D3D5DC'},
   pilula:{minHeight:44,borderRadius:22,borderWidth:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,paddingHorizontal:18,maxWidth:'100%'},
   pilulaTexto:{fontSize:13,fontWeight:'600',flexShrink:1},
 });

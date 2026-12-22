@@ -127,7 +127,7 @@ caso('a Home do iPhone: o New to you no topo, o Jump back in, e o Made for you o
   // O puxar não espera pelas descobertas.
   assert.match(home, /Promise\.race\(\[\n\s+Promise\.all\(\[recs\.carregar\(true\), useSocial\.getState\(\)\.refresh\(\)\]\),\n\s+new Promise<void>\(\(r\) => setTimeout\(r, PUXAR_ATE_MS\)\),/);
   const fr = ler('src/i18n/fr.ts');
-  for (const k of ['Made for you', 'New to you', 'New every day', 'unreleased songs from your artists · new every day']) {
+  for (const k of ['Made for you', 'New to you', 'New every day', 'Unreleased songs from your artists']) {
     assert.ok(fr.includes(`  "${k}":`), `o francês de "${k}"`);
   }
 });

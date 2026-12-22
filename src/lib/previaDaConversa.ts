@@ -41,6 +41,8 @@ export function previaDaConversa(
     nomeDe?: (id: string) => string | null;
     titulo?: (t: { title: string; artist: string | null }) => string;
     artista?: (t: { title: string; artist: string | null }) => string;
+    /** A linha mostra a capa ao lado (o iPhone, 22/12): a frase diz "Sent …", sem o artista. */
+    comCapa?: boolean;
   } = {},
 ): Previa {
   const minha = !!eu && p.senderId === eu;
@@ -83,6 +85,7 @@ export function previaDaConversa(
     // Com texto (uma reação "🔥", uma frase), o texto à frente e a música a seguir.
     if (mensagem) return { texto: `${prefixo}${mensagem} · ${titulo}`, musica: true, capa };
     if (minha) return { texto: `You sent ${titulo}`, musica: true, capa };
+    if (opcoes.comCapa) return { texto: `${prefixo}Sent ${titulo}`, musica: true, capa };
     return { texto: `${prefixo}${titulo}${artista ? ` · ${artista}` : ''}`, musica: true, capa };
   }
 

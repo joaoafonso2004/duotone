@@ -109,7 +109,7 @@ export function ComecarAOuvir({ faixas, aoTocar, aoMenu, contexto }: {
   for (let i = 0; i < faixas.length; i += LINHAS_POR_COLUNA) colunas.push(faixas.slice(i, i + LINHAS_POR_COLUNA));
   const origem: OrigemDaFila = { tipo: 'prateleira', nome: 'Start listening', id: 'comecar' };
   return <Revelar aberto={faixas.length > 0}>{() => <View onLayout={(e) => { const w = e.nativeEvent.layout.width; setLargura((a) => (Math.abs(a - w) > 1 ? w : a)); }}>
-    <Carrossel titulo="Start listening" nota="a session from what you play most">{(arrastou) => colunas.map((col, n) => (
+    <Carrossel titulo="Start listening" nota="A session from what you play most">{(arrastou) => colunas.map((col, n) => (
       <View key={n} style={{ width: coluna, gap: ESP.xs }}>
         {col.map((t) => <Pressable key={`${t.source}:${t.sourceId}`}
           {...({ dataSet: { ...marcar('cartao').dataSet, ...faixaDoRato(t) } } as any)}
@@ -157,7 +157,7 @@ export function AlbunsDaHome({ albuns, aoTocar }: {
 export function ArtistasDaHome({ artistas, aoAbrir, aoMenu }: {
   artistas: readonly ArtistaParaTi[]; aoAbrir: (a: ArtistaParaTi) => void; aoMenu?: (a: ArtistaParaTi, e: any) => void;
 }) {
-  return <Revelar aberto={artistas.length >= 4}>{() => <Carrossel titulo="Artists you might like" nota="close to who you play">{(arrastou) => artistas.map((a) => (
+  return <Revelar aberto={artistas.length >= 4}>{() => <Carrossel titulo="Artists you might like" nota="Close to who you play">{(arrastou) => artistas.map((a) => (
     <Pressable key={a.chave} {...marcar('premir')} accessibilityRole="button" accessibilityLabel={a.nome}
       onPress={() => { if (!arrastou.current) aoAbrir(a); }}
       onContextMenu={((e: any) => { if (!aoMenu) return; e.preventDefault(); aoMenu(a, e); }) as any}

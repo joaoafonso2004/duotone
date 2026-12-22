@@ -7,7 +7,9 @@
  * (o cetim cinzento, sem cor da capa), `clara.png` (o lado claro, do "Light satin") e as luzes
  * à parte, brancas e com transparência, que o `tintColor` pinta com as cores da capa: a `viva`,
  * o `acento` e a `luz` por trás de um botão ligado; e a trama do Smart shuffle em duas
- * camadas, o `fio` claro e a `trama` escura, sobre a mesma fita. Precisa do Edge
+ * camadas, o `fio` claro e a `trama` escura, sobre a mesma fita. O `brilho` e a `cor` são a
+ * mesma fita separada em duas: a luz que fica branca e o corpo do tecido, que se pinta (um
+ * corte com as cores de uma fotografia, `corDoCorpo`). Precisa do Edge
  * ou do Chrome instalados: é o shader verdadeiro que corre, numa página sem janela.
  */
 import { spawn } from 'node:child_process';
@@ -16,7 +18,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { estudioDaLuz, FUNDO_DA_PANCADA, luzDaSala, MEIA_FITA, TORCAO_DA_PANCADA } from '../src/lib/salaDoPalco.ts';
-import { comFio, FITA_DO_IPHONE, SETA_DO_SHUFFLE, SETA_NOVA_DO_SHUFFLE, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
+import { comFio, CORPO_CHEIO, FITA_DO_IPHONE, SETA_DO_SHUFFLE, SETA_NOVA_DO_SHUFFLE, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
 
 const DESTINO = 'assets/seda';
 const sala = readFileSync('src/desktop/SalaDoPalco.web.tsx', 'utf8').replace(/\r\n/g, '\n');
@@ -47,6 +49,11 @@ function fita(c1,c2,c3){gl.uniform2f(u('uRes'),L,A);gl.uniform1f(u('uT'),${tempo
  gl.uniformMatrix3fv(u('uEstudio'),false,new Float32Array(${JSON.stringify([...estudioDaLuz(luzDaSala(tempo))])}));gl.uniform1f(u('uPancada'),0);gl.drawArrays(gl.TRIANGLES,0,3);const d=new Uint8Array(L*A*4);gl.readPixels(0,0,L,A,gl.RGBA,gl.UNSIGNED_BYTE,d);return d}
 const base=fita(0,.31,0),viva=fita(.5,.31,0),acento=fita(0,.31,.55);
 p=tecido;gl.useProgram(p);const fio=fita(0,.31,0);
+p=liso;gl.useProgram(p);const so=fita(0,0,0),CHEIO=${CORPO_CHEIO};
+// O corpo é proporcional à cor do meio: com a cor.png pintada por cima do brilho.png, dá a fita à conta certa.
+const corpo=o=>Math.min(.98,Math.max(0,base[o+1]-so[o+1])/CHEIO);
+let maior=0;for(let i=0;i<base.length;i+=4)maior=Math.max(maior,base[i+1]-so[i+1]);if(maior>CHEIO)throw new Error('CORPO_CHEIO é pouco: '+maior);
+const brilho=o=>{const k=1-corpo(o);return[0,1,2].map(j=>Math.min(255,Math.round(so[o+j]/k))).concat(255)};
 function imagem(cor){const t=document.createElement('canvas');t.width=L;t.height=A;const g=t.getContext('2d'),i=g.createImageData(L,A);for(let y=0;y<A;y++)for(let x=0;x<L;x++){const o=((A-1-y)*L+x)*4,k=(y*L+x)*4,[r,v,b,a]=cor(o);i.data[k]=r;i.data[k+1]=v;i.data[k+2]=b;i.data[k+3]=a}g.putImageData(i,0,0);return t.toDataURL('image/png')}
 const luz=d=>o=>[255,255,255,Math.round(255*Math.max(0,d[o+1]-base[o+1])/Math.max(1,255-base[o+1]))];
 const sombra=o=>[0,0,0,Math.round(255*Math.max(0,base[o+1]-fio[o+1])/Math.max(1,base[o+1]))];
@@ -56,7 +63,7 @@ const claro=o=>{const v=Math.round(166+(base[o+1]-mi)/(ma-mi)*84);return[v,v,Mat
 const lampada=(()=>{const t=document.createElement('canvas');t.width=240;t.height=80;const g=t.getContext('2d'),i=g.createImageData(240,80);for(let y=0;y<80;y++)for(let x=0;x<240;x++){const r=Math.hypot((x/240-.5)/.6,((y/80)/2.6-.4923)/.577),a=r<.36?1-(r/.36)*.7:r<.74?.3*(1-(r-.36)/.38):0,k=(y*240+x)*4;i.data[k]=i.data[k+1]=i.data[k+2]=255;i.data[k+3]=Math.round(255*a)}g.putImageData(i,0,0);return t.toDataURL('image/png')})();
 // O símbolo do shuffle em duas metades, para a seta nova levar outra cor (onde não cabe tecido).
 const seta=d=>{const t=document.createElement('canvas');t.width=t.height=96;const g=t.getContext('2d');g.scale(96/512,96/512);g.lineWidth=32;g.lineCap=g.lineJoin='round';g.strokeStyle='#fff';g.stroke(new Path2D(d));return t.toDataURL('image/png')};
-document.body.textContent=JSON.stringify([imagem(o=>[base[o],base[o+1],base[o+2],255]),imagem(luz(viva)),imagem(luz(acento)),imagem(claro),lampada,imagem(luz(fio)),imagem(sombra),seta(${JSON.stringify(SETA_DO_SHUFFLE)}),seta(${JSON.stringify(SETA_NOVA_DO_SHUFFLE)})]);
+document.body.textContent=JSON.stringify([imagem(o=>[base[o],base[o+1],base[o+2],255]),imagem(luz(viva)),imagem(luz(acento)),imagem(claro),lampada,imagem(luz(fio)),imagem(sombra),seta(${JSON.stringify(SETA_DO_SHUFFLE)}),seta(${JSON.stringify(SETA_NOVA_DO_SHUFFLE)}),imagem(brilho),imagem(o=>[255,255,255,Math.round(255*corpo(o))])]);
 </script>`;
 
 const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(existsSync);
@@ -88,7 +95,7 @@ try {
   }
   if (!texto.startsWith('["data:')) throw new Error('o shader não correu');
   mkdirSync(DESTINO, { recursive: true });
-  ['fita', 'viva', 'acento', 'clara', 'luz', 'fio', 'trama', 'seta', 'seta-nova'].forEach((nome, i) => {
+  ['fita', 'viva', 'acento', 'clara', 'luz', 'fio', 'trama', 'seta', 'seta-nova', 'brilho', 'cor'].forEach((nome, i) => {
     const b = Buffer.from(JSON.parse(texto)[i].split(',')[1], 'base64');
     writeFileSync(`${DESTINO}/${nome}.png`, b);
     console.log(`${DESTINO}/${nome}.png  ${Math.round(b.length / 1024)} KB`);

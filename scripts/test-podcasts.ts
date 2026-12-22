@@ -338,7 +338,7 @@ caso('o SQL tem marca, RLS nas duas tabelas, e a app instala os podcasts no arra
 });
 caso('as fichas Podcasts na pesquisa e na Library das duas plataformas', () => {
   assert.match(ler('src/lib/fichasDaBiblioteca.ts'), /\{ id: 'podcasts', rotulo: 'Podcasts' \}/);
-  assert.match(ler('src/screens/SearchScreen.tsx'), /\{ id: 'podcasts', label: 'Podcasts' \}/);
+  assert.match(ler('src/screens/SearchScreen.tsx'), /\{ id: 'podcasts', rotulo: 'Podcasts' \}/);
   assert.match(ler('src/desktop/paginas/BibliotecaPages.web.tsx'), /\['podcasts', 'Podcasts'\]/);
   assert.match(ler('src/screens/PlaylistsScreen.tsx'), /<PodcastsDaBiblioteca /);
   assert.match(ler('src/navigation/RootNavigator.web.tsx'), /case 'podcast': page = <PodcastPage /);
