@@ -102,6 +102,8 @@ for (const m of corpo.matchAll(/U\[(\d+)/g)) assert.ok(Number(m[1]) < 12, 'só h
 // --- O perfil: com o pano, ou como estava ---
 const perfil = ler('src/components/SocialProfileView.tsx');
 const heroi = ler('src/components/ProfileHero.tsx');
+// Um preto opaco no cabeçalho acabava numa aresta por baixo do nome, sobre o fundo da app (22/12).
+assert.match(heroi, /style=\{web&&\{backgroundColor:colors\.bg\}\}/, 'no iPhone o cabeçalho não pinta fundo');
 const pano = ler('src/components/PanoDoPerfil.tsx');
 assert.match(perfil, /const comPano=TEM_PANO&&!panoFalhou&&!!profile\?\.appearance\?\.cover_path;/, 'sem o módulo, se falhar ou sem fundo, fica a capa de antes');
 assert.match(perfil, /aoFalhar=\{\(\)=>setPanoFalhou\(true\)\}/);

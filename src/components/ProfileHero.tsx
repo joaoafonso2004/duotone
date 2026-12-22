@@ -206,7 +206,10 @@ export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,
   // E a caixa da capa encolhe aos botões (28/11, E11 da análise do iPhone): sem capa
   // ficava um retângulo preto de ~300 pt por cima do avatar.
   const alturaDaCaixa=lugares?lugares.nomeY:cover?alturaDaCapa:(web?16:safe.top+8)+BOTAO_DE_VIDRO+16;
-  return <View onLayout={web?(e=>setLargura(e.nativeEvent.layout.width)):undefined} style={{backgroundColor:colors.bg}}>
+  // No iPhone o cabeçalho não pinta fundo (22/12, o João: "uma mudança de cor repentina de preto para um
+  // azulado"): por trás da página está a luz da música que toca, e um preto opaco aqui acabava numa
+  // aresta por baixo do nome. No PC a página é da mesma cor, e fica como estava.
+  return <View onLayout={web?(e=>setLargura(e.nativeEvent.layout.width)):undefined} style={web&&{backgroundColor:colors.bg}}>
     {/* Primeiro, para ficar por baixo da capa e do nome; transborda para a secção seguinte e apaga-se lá. */}
     {!lugares&&<CorDaCapaDoPerfil cover={cover} alturaDaCapa={alturaDaCapa}/>}
     <View style={{height:alturaDaCaixa,overflow:'hidden'}}>
