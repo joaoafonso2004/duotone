@@ -17,7 +17,7 @@ const P = Pressable as any;
 /** As imagens do topo, dentro do quadro com a máscara. Um `<img>` a sério, sem Referer (as do canal davam 429 com ele). */
 export function ImagensDoTopo({ foto, imediata, aoMedir }: { foto: FotoNoTopo | null; imediata: boolean; aoMedir: (url: string, w: number, h: number) => void }) {
   const { camadas, aApagar, chegou } = useCamadasDaFoto(foto);
-  return <div style={{ position: 'absolute', inset: 0, opacity: aApagar ? 0 : 1, transition: 'opacity 320ms ease' }}>
+  return <div style={{ position: 'absolute', inset: 0, opacity: aApagar ? 0 : 1, transition: 'opacity 320ms var(--dt-curva)' }}>
     {camadas.map((c) => <Camada key={c.id} foto={c.foto} imediata={imediata && c.id === 0} aoChegar={(w, h) => { aoMedir(c.foto.url, w, h); chegou(c.id); }} />)}
   </div>;
 }

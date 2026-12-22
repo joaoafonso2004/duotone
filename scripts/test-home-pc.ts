@@ -449,7 +449,10 @@ caso('o título do palco encolhe num nome comprido', () => {
   assert.ok(letraDoTitulo('A Very Long Song Title (feat. Someone Else)') < letraDoTitulo('Ondas'));
 });
 caso('ao rolar: o palco apaga-se e a sala escurece', () => {
-  assert.deepEqual(rolarDoPalco(0), { veu: 0, heroi: 1, subida: 0 });
+  assert.deepEqual(rolarDoPalco(0), { veu: 0, heroi: 1 });
+  // Sem atraso (22/12, o João: "fica bugada"): atrasado, ficava por baixo do "Made for you today".
+  assert.doesNotMatch(CASCA + PALCO, /palco-subida/);
+  assert.doesNotMatch(CASCA, /"palco-heroi"\]\{[^}]*translate/);
   const longe = rolarDoPalco(2000);
   assert.equal(longe.veu, 1);
   assert.equal(longe.heroi, 0);

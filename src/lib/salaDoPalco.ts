@@ -380,13 +380,14 @@ export function veuDaPagina(rota: string, leitorAberto: boolean): number | null 
 /**
  * Ao rolar (y em píxeis): o véu da sala (0 a 1, escurece para as prateleiras se lerem)
  * e o palco a apagar-se. O topo não ganha fundo (8/12): o rolo apaga-se antes dele.
+ * O palco sobe com a página, sem se atrasar (22/12): com 35 % de atraso, a capa e os botões
+ * meio apagados ficavam por baixo do "Made for you today".
  */
-export function rolarDoPalco(y: number): { veu: number; heroi: number; subida: number } {
+export function rolarDoPalco(y: number): { veu: number; heroi: number } {
   const k = Math.min(1, Math.max(0, y) / 300);
   return {
     veu: limitar(y / 420, 0, 1),
     heroi: limitar(1 - k * 1.1, 0, 1),
-    subida: Math.max(0, y) * 0.35,
   };
 }
 

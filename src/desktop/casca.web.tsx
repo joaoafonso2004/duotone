@@ -369,7 +369,7 @@ export function injectDesktopDocumentStyles() {
     /* O Palco da Home (8/12, desktop/PalcoDaHome.web.tsx e SalaDoPalco.web.tsx). A sala
        acende como a cor na janela; o desenho
        enche a camada. Ao rolar, o código escreve as variáveis na raiz (--palco-*): o
-       palco sobe devagar e apaga-se. O topo não tem fundo: o rolo apaga-se em cima, dos
+       palco sobe com a página e apaga-se. O topo não tem fundo: o rolo apaga-se em cima, dos
        52 aos 76 px (o topo tem 60 e o palco começa abaixo), e em baixo como as outras. */
     /* A transição inverte a partir da opacidade atual numa volta rápida. */
     [data-dt~="sala-do-palco"]{ opacity: 1; transition: opacity 450ms var(--dt-curva); }
@@ -387,7 +387,7 @@ export function injectDesktopDocumentStyles() {
       -webkit-mask-image: linear-gradient(180deg, transparent 52px, #000 76px, #000 calc(100% - 40px), transparent);
       mask-image: linear-gradient(180deg, transparent 52px, #000 76px, #000 calc(100% - 40px), transparent); }
     [data-dt~="palco-heroi"]{ opacity: var(--palco-heroi, 1); transform-origin: 0 50%; will-change: opacity, transform;
-      transform: translateY(var(--palco-subida, 0px)) scale(calc(.95 + .05 * var(--palco-heroi, 1))); }
+      transform: scale(calc(.95 + .05 * var(--palco-heroi, 1))); }
     /* A troca de música no Now Playing (26/9): a capa nova entra por cima da
        que sai, e o título vem logo atrás. */
     /* A Ocultação (C2, 1/11): a capa velha fica inteira até o disco a tapar

@@ -22,9 +22,15 @@ const comum = ler('src/desktop/paginas/comum.web.tsx');
 const atalhos = ler('src/desktop/AtalhosNaLateral.web.tsx');
 
 caso('a capa das playlists e dos álbuns (PlaylistArtwork) é um <img> sem Referer', () => {
-  assert.match(comum, /function ImagemSemReferer[\s\S]*?<img src=\{uri\} alt="" referrerPolicy="no-referrer"/);
+  assert.match(ler('src/desktop/ImagemSemReferer.web.tsx'), /export function ImagemSemReferer[\s\S]*?<img src=\{uri\} alt="" referrerPolicy="no-referrer"/);
   assert.ok(!/<Image\b/.test(comum), 'nenhum Image do react-native-web nas capas');
   assert.equal((comum.match(/<ImagemSemReferer /g) ?? []).length, 3, 'a capa única (com e sem barras) e cada quadro do mosaico');
+});
+caso('os lançamentos da Home e o último de um artista também (22/12: dois quadrados vazios)', () => {
+  const palco = ler('src/desktop/PalcoDaHome.web.tsx');
+  assert.ok(palco.includes('<ImagemSemReferer key={`${i}:${c}`} uri={c}') && !/<Image\b/.test(palco));
+  assert.ok(ler('src/desktop/ui.web.tsx').includes('<ImagemSemReferer uri={it.capa}'), 'a prateleira dos lançamentos');
+  assert.ok(ler('src/desktop/paginas/BibliotecaPages.web.tsx').includes('<ImagemSemReferer uri={album.artworkUrl}'));
 });
 caso('a página do álbum passa à capa da primeira música quando a do disco falha', () => {
   const album = ler('src/desktop/paginas/AlbumPage.web.tsx');

@@ -35,6 +35,7 @@ import { direcaoDoAviso, poseDoVazio } from '../lib/luz';
 import { recuarASala } from '../state/salaDoPalco';
 import { SimboloDoVazio } from '../components/SimboloDoVazio';
 import { varrerLuz } from './Luz.web';
+import { ImagemSemReferer } from './ImagemSemReferer.web';
 import { Revelar } from './Revelar.web';
 // Sem tipos instalados para o react-dom (como no Arrastar.web.tsx).
 const { flushSync } = require('react-dom') as { flushSync: <R>(fn: () => R) => R };
@@ -841,7 +842,7 @@ function ShelfDeLancamentosDentro({ titulo, nota, itens, onOpen, onMenu }: {
           style={({ hovered, pressed }: any) => [ui.shelfCard, hovered && ui.shelfCardHover, pressed && ui.pressed]}>
           <View>
             {it.capa
-              ? <Image source={{ uri: it.capa }} style={{ width: 148, height: 148, borderRadius: RAIO.cartao, backgroundColor: COR.metalSuave }} />
+              ? <ImagemSemReferer uri={it.capa} estilo={{ width: 148, height: 148, borderRadius: RAIO.cartao, backgroundColor: COR.metalSuave }} />
               : <View style={{ width: 148, height: 148, borderRadius: RAIO.cartao, backgroundColor: COR.metalSuave, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="disc-outline" size={34} color={COR.textoFraco} /></View>}
             {it.novo ? <View style={ui.shelfSelo} pointerEvents="none"><Text style={ui.shelfSeloTexto}>New</Text></View> : null}
           </View>

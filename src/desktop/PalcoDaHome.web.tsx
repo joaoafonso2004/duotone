@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { FichaDaHome } from '../components/FichasDaHome';
 import { abrirHistoriaDoAno, useAnoNaHome } from '../components/HistoriaDoAno';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
@@ -24,6 +24,7 @@ import { rodarReflexo } from './DiscoDeMetal.web';
 import { AbasComRisca, type AbaDoPc } from './FichasDaBiblioteca.web';
 import { usePainelDoLeitor } from './estadoDoPainel.web';
 import { IconePlayPause } from './IconesDeEstado.web';
+import { ImagemSemReferer } from './ImagemSemReferer.web';
 import { COR, ESP, FONT, RAIO, TIPO } from './tokens.web';
 import { Artwork, capaDaFaixa, marcar, PlayDoCartao, posicaoGuardadaDoScroll } from './ui.web';
 import { Revelar } from './Revelar.web';
@@ -224,12 +225,13 @@ function CartaoDeHoje({ lado, rotulo, nome, legenda, capas, aoTocar, aoAbrir, ao
     onContextMenu={((e: any) => { if (!aoMenu) return; e.preventDefault(); aoMenu(e); }) as any}
     style={{ width: lado }}>
     <View style={[estilos.capaDeHoje, { width: lado, height: lado }]}>
-      {capaPropria ? capaPropria : capas.length === 0
-        ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Ionicons name="disc-outline" size={36} color={COR.textoFraco} /></View>
-        : (mosaico ? capas.slice(0, 4) : capas.slice(0, 1)).map((c, i) => (
-          <Image key={`${i}:${c}`} source={{ uri: c }} resizeMode="cover"
-            style={mosaico ? { width: lado / 2, height: lado / 2 } : StyleSheet.absoluteFill} />
-        ))}
+      {/* O disco fica por baixo da capa: se ela não chegar, vê-se ele, e não um quadrado vazio. */}
+      {capaPropria || mosaico ? null
+        : <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Ionicons name="disc-outline" size={36} color={COR.textoFraco} /></View>}
+      {capaPropria ?? (mosaico ? capas.slice(0, 4) : capas.slice(0, 1)).map((c, i) => (
+        <ImagemSemReferer key={`${i}:${c}`} uri={c}
+          estilo={mosaico ? { width: lado / 2, height: lado / 2, flexShrink: 0 } : { position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+      ))}
       {etiqueta ? <View pointerEvents="none" style={estilos.seloDeHoje}><Text style={estilos.seloDeHojeTexto}>{etiqueta}</Text></View> : null}
       {aoTocar ? <PlayDoCartao lado="esquerda" /> : null}
     </View>
@@ -310,7 +312,7 @@ export function useRatoNasCapas(raiz: React.RefObject<HTMLElement | null>, faixa
 }
 
 /**
- * O rolar da Home: o palco sobe e apaga-se, e a sala escurece (`veu`). Escreve variáveis de CSS na raiz (o CSS faz o resto), um
+ * O rolar da Home: o palco sobe com a página e apaga-se, e a sala escurece (`veu`). Escreve variáveis de CSS na raiz (o CSS faz o resto), um
  * fotograma por evento, sem passar pelo React. `cheio`: a pesquisar, a sala fica escura,
  * haja o rolar que houver.
  */
@@ -325,7 +327,6 @@ export function useRolarDoPalco(raiz: React.RefObject<HTMLElement | null>, cheio
       ultimaPosicao.current = y;
       const r = rolarDoPalco(y);
       el.style.setProperty('--palco-heroi', String(r.heroi));
-      el.style.setProperty('--palco-subida', `${r.subida}px`);
       const veu = cheio ? 1 : r.veu;
       if (Math.abs(useSalaDoPalco.getState().veu - veu) > 0.01 || (veu === 0 && useSalaDoPalco.getState().veu !== 0)) useSalaDoPalco.setState({ veu });
     };

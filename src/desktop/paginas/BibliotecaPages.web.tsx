@@ -53,6 +53,7 @@ import { contar, ordenarParaEstaAbertura, useContadorDasSeccoes } from '../../st
 import { useShallow } from 'zustand/react/shallow';
 import type { FichaDaHome } from '../../components/FichasDaHome';
 import { FeitoParaHojeDoPc, FichasDoPalco, HeroiDoPalco, useFaixasPorId, useRatoNasCapas, useRolarDoPalco } from '../PalcoDaHome.web';
+import { ImagemSemReferer } from '../ImagemSemReferer.web';
 import { SalaDoPalco } from '../SalaDoPalco.web';
 import { TituloMaisComoDoPc } from '../CapasDaHome.web';
 import { AlbunsDaHome, ArtistasDaHome, ComecarAOuvir, MisturasDaHome, useVistaDasSeccoes } from '../SeccoesDaHome.web';
@@ -1498,7 +1499,7 @@ function UltimoLancamento({ album, onPress, aoMenu, escolhido }: { album: AlbumD
   return <Pressable accessibilityRole="button" accessibilityLabel={`Latest release: ${album.title}`} onPress={onPress}
     {...({ onContextMenu: aoMenu } as any)}
     style={({ hovered, focused }: any) => [artistStyles.ultimo, (hovered || focused || escolhido) && artistStyles.ultimoHover]}>
-    {album.artworkUrl ? <Image source={{ uri: album.artworkUrl }} style={artistStyles.ultimoCapa} />
+    {album.artworkUrl ? <View style={[artistStyles.ultimoCapa, { overflow: 'hidden' }]}><ImagemSemReferer uri={album.artworkUrl} estilo={{ width: '100%', height: '100%' }} /></View>
       : <View style={[artistStyles.ultimoCapa, artistStyles.albumFallback]}><Ionicons name="albums-outline" size={24} color={COR.textoFraco} /></View>}
     <View style={{ flex: 1, minWidth: 0 }}>
       <Text style={artistStyles.ultimoRotulo}>LATEST RELEASE</Text>
