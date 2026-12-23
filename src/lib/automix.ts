@@ -79,7 +79,7 @@ export type PlanoDoAutomix = {
   /**
    * Quantos semitons a que sai se dobra ao sair, como um vinil (26/10, a
    * quarta mudança): só na cauda e no suave, só com as tonalidades a chocar,
-   * e só até 2. 0 é não mexer.
+   * e só até 2. 0 é não mexer. Só no PC (`podeDobrar`).
    */
   semitons: number;
   /**
@@ -176,6 +176,12 @@ export function planoDoAutomix(c: {
   taxaEntra?: number;
   /** O binário põe a que entra a uma velocidade dada (`agendarEntradaComTaxa`): pode acertar o andamento. */
   podeAcertar?: boolean;
+  /**
+   * O motor muda a velocidade de uma faixa a tocar sem cortar o som: só o do PC.
+   * No iPhone cada escrita num AVPlayer corta, e a dobra são três (23/12, o João:
+   * "Breaks na transição entre músicas do automix").
+   */
+  podeDobrar?: boolean;
 }): PlanoDoAutomix | null {
   const { sai, entra } = c;
   if (!sai || !entra || !(c.duracaoSaiS > 0)) return null;
@@ -195,7 +201,7 @@ export function planoDoAutomix(c: {
   const choque = !!tomSai && !!tomEntra && distanciaHarmonica(tomSai, tomEntra) >= 2;
   // A quarta mudança: a que sai dobra-se até 2 semitons para casar (só na
   // cauda e no suave, onde a que sai já não leva batida que se desencontre).
-  const dobrar = choque ? semitonsParaCasar(tomSai!, tomEntra!, 2) ?? 0 : 0;
+  const dobrar = choque && c.podeDobrar ? semitonsParaCasar(tomSai!, tomEntra!, 2) ?? 0 : 0;
   const base = {
     bpmSai: sai.bpm * taxaSai, bpmEntra: entra.bpm * taxaEntra, confianca,
     confiancaSai: sai.confianca, confiancaEntra: entra.confianca,

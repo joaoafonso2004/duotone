@@ -281,13 +281,20 @@ t('a tonalidade no plano: as que chocam passam depressa, e a que sai dobra-se at
   const porCima = planoDoAutomix({ sai: com(saiCom(128, 196), tom(0)), entra: com(ritmo(100, 14.2, 50, 0.2, 10, 14.2), tom(2)), ...base })!;
   assert.equal(porCima.tipo, 'por-cima');
   assert.ok(porCima.duracaoS <= 4 + 4 + 1e-9);
-  // Na cauda: até 2,5 s, e a que sai dobra-se +2 (dó para ré).
-  const cauda = planoDoAutomix({ sai: com(saiCom(128, 185), tom(0)), entra: com(ritmo(100, 0.4, 40, 0.3, 10, 0.4), tom(2)), ...base })!;
+  // Na cauda: até 2,5 s, e no PC a que sai dobra-se +2 (dó para ré).
+  const daCauda = { sai: com(saiCom(128, 185), tom(0)), entra: com(ritmo(100, 0.4, 40, 0.3, 10, 0.4), tom(2)), ...base };
+  const cauda = planoDoAutomix({ ...daCauda, podeDobrar: true })!;
   assert.deepEqual([cauda.tipo, cauda.duracaoS, cauda.semitons], ['cauda', 2.5, 2]);
   assert.match(descreverPlano(cauda), /outgoing bent \+2 st/);
   // Suave: 2 s, e dobra-se também.
-  const suave = planoDoAutomix({ sai: com(sai140, tom(0)), entra: com(ritmo(140, 0.35, 40, 0.3, 2), tom(2)), ...base })!;
+  const doSuave = { sai: com(sai140, tom(0)), entra: com(ritmo(140, 0.35, 40, 0.3, 2), tom(2)), ...base };
+  const suave = planoDoAutomix({ ...doSuave, podeDobrar: true })!;
   assert.deepEqual([suave.tipo, suave.duracaoS, suave.semitons], ['suave', 2, 2]);
+  // No iPhone (sem `podeDobrar`) passam igualmente depressa, sem mexer na velocidade.
+  for (const [c, d] of [[daCauda, 2.5], [doSuave, 2]] as const) {
+    const p = planoDoAutomix(c)!;
+    assert.deepEqual([p.duracaoS, p.semitons], [d, 0]);
+  }
   // Uma tonalidade pouco clara não conta, e sem ela nada muda.
   const turva = planoDoAutomix({ sai: com(sai140, { ...tom(0), confianca: 0.3 }), entra: com(entra140, tom(2)), ...base })!;
   assert.deepEqual([turva.tomSai, turva.semitons], [null, 0]);
@@ -316,16 +323,17 @@ t('a zona cinzenta: confiança 2,6 com o andamento estável já não cai no suav
   assert.match(p.motivo, /without a steady tempo/);
 });
 
-t('o leitor: a dobra em três passos, só com ela no plano, e a que sai volta à velocidade dela', () => {
+t('o iPhone não muda a velocidade da que sai a meio da passagem: cada escrita corta o som (23/12)', () => {
   const v = readFileSync(new URL('../src/components/YouTubePlayerView.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  // A base da dobra é a velocidade que se ouve: pode ser a acertada da passagem anterior (31/10).
-  assert.match(v, /\.\.\.\(plano\.semitons \? \{ dobra: \{ semitons: plano\.semitons, taxa: velocidadeQueToca\(\), passos: 0 \} \} : \{\}\)/);
-  assert.match(v, /if \(d && d\.passos < 3 && decorrido >= \(p\.duracaoDoFade \* \(d\.passos \+ 1\)\) \/ 4\) \{/);
-  assert.match(v, /const taxa = d\.taxa \* Math\.pow\(2, \(d\.semitons \* d\.passos\) \/ 3 \/ 12\);/);
-  // Um binário que não muda a velocidade sem cortes: não insiste.
-  assert.match(v, /if \(!aplicarVelocidadeNativa\(player, taxa\)\) d\.passos = 3;/);
-  // No fim e ao desfazer, volta.
-  assert.match(v, /if \(p\.dobra && p\.dobra\.passos > 0\) aplicarVelocidadeNativa\(player, p\.dobra\.taxa\);/);
+  assert.ok(!/dobra\b\??:|\bp\.dobra\b|podeDobrar:/.test(v), 'a dobra voltou ao iPhone');
+  // Os passos da curva: só volumes e EQ, nas duas faixas.
+  const i = v.indexOf('const aplicarCurvaNaQueEntra = ');
+  const passos = v.slice(i, v.indexOf('  useEffect(() => {', i));
+  assert.ok(i > 0 && passos.includes('const avancarPassagem = '));
+  assert.ok(!/aplicarVelocidadeNativa|playbackRate|tocarNaVelocidade|atualizarVelocidadeDoMotor/.test(passos), 'uma escrita de velocidade a meio da passagem');
+  // No PC fica: o motor de lá muda a velocidade sem cortes.
+  const pc = readFileSync(new URL('../src/desktop/motorDeAudio.web.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(pc, /podeDobrar: true,/);
 });
 
 t('a entrada agendada no Swift: sem esperar pelo buffer ANTES do setRate, e com as guardas', () => {

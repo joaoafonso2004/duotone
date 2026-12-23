@@ -780,6 +780,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
           taxaEntra,
           // O `<audio>` da que entra toca a qualquer velocidade: pode acertar o andamento.
           podeAcertar: true,
+          podeDobrar: true,
         });
         const faltas: string[] = [];
         if (!sai.ritmo?.fim) faltas.push(`current: ${sai.motivo ?? 'end has no usable rhythm (silence, steady sound or less than 8s)'}`);

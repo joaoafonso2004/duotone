@@ -98,7 +98,6 @@ caso('uma passagem nova não escreve na que sai: acaba à velocidade em que est�
 caso('a passagem seguinte compara os andamentos à velocidade que se ouve', () => {
   assert.match(LEITOR, /const taxaSai = velocidadeQueToca\(\);/);
   assert.match(LEITOR, /rateSai: taxaSai, rateEntra: taxaEntra,/);
-  assert.match(LEITOR, /dobra: \{ semitons: plano\.semitons, taxa: velocidadeQueToca\(\), passos: 0 \}/);
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }
