@@ -32,14 +32,17 @@ export const PALETA_NEUTRA: PaletaDaSala = [
 
 /**
  * Os fotogramas por segundo (19/12, o João: "queria q estivesse a 60 fps"). Antes eram 30,
- * e 60 só com uma onda a passar; a Seda nova custa menos por píxel e vai sempre a 60.
- * Até 21/12 descia a 30 com a Home rolada (o véu quase cheio), e via-se (o João: "na home
- * quando faço scroll fica a 30 fps a seda"): com o véu todo a seda ainda está a 34 % do
- * brilho, por baixo das prateleiras. Até 23/12 descia também a 30 com a janela sem foco, e
- * via-se no topo da Home, onde não há véu (o João: "só laga quando estou no topo da home"):
- * sem foco não quer dizer que ninguém olha, com dois monitores. Quem poupa é a janela tapada ou escondida (`aVista.web.ts`).
+ * e 60 só com uma onda a passar; a Seda nova custa menos por píxel e vai a 60 sempre que a
+ * janela tem foco (`fpsDaSala`). Até 21/12 descia a 30 com a Home rolada (o véu quase
+ * cheio), e via-se (o João: "na home quando faço scroll fica a 30 fps a seda"): com o véu
+ * todo a seda ainda está a 34 % do brilho, por baixo das prateleiras.
  */
 export const FPS_DA_SALA = 60;
+/** Com a janela sem foco: quem não olha não dá pela diferença. */
+export const FPS_SEM_OLHAR = 30;
+export function fpsDaSala(comFoco: boolean): number {
+  return comFoco ? FPS_DA_SALA : FPS_SEM_OLHAR;
+}
 /**
  * De quantos em quantos refrescos do ecrã se desenha, para NUNCA ficar abaixo de `fps` (22/12).
  * Esperava-se 1000/60 ms e desenhava-se no refresco a seguir: certo a 60, 120 e 240 Hz, mas

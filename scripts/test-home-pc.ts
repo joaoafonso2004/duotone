@@ -16,8 +16,8 @@ import { readFileSync } from 'node:fs';
 import { intercalar, porqueDoAmigo } from '../src/lib/seccoesDaHome.ts';
 import { corDoNomeNoPc, PALETA_DO_PC } from '../src/lib/capasDaHome.ts';
 import {
-  CAIXA_DA_SEDA, MEIA_FITA, ESCALA_MINIMA_DA_SALA, estudioDaLuz, FPS_DA_SALA,
-  refrescosPorDesenho, luzDaSala, MAXIMO_DE_PIXEIS_DA_SALA, medirFotograma, novoRitmo, PALETA_NEUTRA,
+  CAIXA_DA_SEDA, MEIA_FITA, ESCALA_MINIMA_DA_SALA, estudioDaLuz, FPS_DA_SALA, FPS_SEM_OLHAR,
+  fpsDaSala, refrescosPorDesenho, luzDaSala, MAXIMO_DE_PIXEIS_DA_SALA, medirFotograma, novoRitmo, PALETA_NEUTRA,
   PASSO_DA_COR, passoNoTempo, ESPERA_DO_REFRAO_MS, letraDoTitulo, paletaDaSala, paraOShader,
   rolarDoPalco, sedaNaJanela, tamanhoDaSala, VEU_DAS_LISTAS, VEU_DO_LEITOR, veuDaPagina,
 } from '../src/lib/salaDoPalco.ts';
@@ -99,7 +99,7 @@ caso('uma cor nova demora mais de um segundo a chegar', () => {
 });
 caso('a 30 e a 60 fps a cor demora o mesmo (o passo conta pelo tempo)', () => {
   const demora = (fps: number) => { let falta = 1, n = 0; while (falta > 0.002) { falta *= 1 - passoNoTempo(PASSO_DA_COR, 1 / fps); n++; } return n / fps; };
-  assert.ok(Math.abs(demora(30) - demora(FPS_DA_SALA)) < 0.05, `${demora(30)} ${demora(FPS_DA_SALA)}`);
+  assert.ok(Math.abs(demora(FPS_SEM_OLHAR) - demora(FPS_DA_SALA)) < 0.05, `${demora(FPS_SEM_OLHAR)} ${demora(FPS_DA_SALA)}`);
 });
 
 console.log('\na sala: a Seda (19/12)');
@@ -134,20 +134,17 @@ caso('com a janela escondida não desenha', () => {
 
 console.log('\na sala: o custo');
 // 19/12, o João: "queria q estivesse a 60 fps", "meio serrilhado" e "que nao esteja a trabalhar quando fora do Home page".
-caso('60 fps a olhar, também com a Home rolada (21/12) e com a janela sem foco (23/12)', () => {
+caso('60 fps a olhar, também com a Home rolada (21/12), e 30 sem foco', () => {
   // O João: "na home quando faço scroll fica a 30 fps a seda". O véu já não conta.
   assert.equal(FPS_DA_SALA, 60);
-  // Sem foco descia a 30, e com dois monitores via-se no topo da Home. Só a janela tapada poupa.
-  for (const [nome, fonte] of [['SalaDoPalco', SALA], ['sedaDosBotoes', ler('src/desktop/sedaDosBotoes.web.ts')]] as const) {
-    assert.doesNotMatch(fonte, /hasFocus/, nome);
-    assert.match(fonte, /semNinguemAVer\(\)/, nome);
-  }
+  assert.equal(fpsDaSala(true), 60);
+  assert.equal(fpsDaSala(false), 30);
   // Nunca abaixo dos 60, seja qual for o ecrã (22/12: a 165 Hz, o do João, ficava a 55).
   for (const [hz, dá] of [[59.94, 59.94], [60, 60], [75, 75], [100, 100], [120, 60], [144, 72], [165, 82.5], [240, 60], [360, 60]] as const) {
     assert.ok(Math.abs(hz / refrescosPorDesenho(1000 / hz, 60) - dá) < 0.01, `${hz} Hz`);
   }
   assert.match(SALA, /if \(ultimo && agora - ultimo < \(refrescosPorDesenho\(periodo, fps\) - 0\.5\) \* periodo\) return;/);
-  assert.match(SALA, /const fps = FPS_DA_SALA;/);
+  assert.match(SALA, /const fps = fpsDaSala\(document\.hasFocus\(\)\);/);
 });
 caso('a tela nos píxeis do ecrã (o navegador já não a estica), até ~1920×1080', () => {
   assert.deepEqual(tamanhoDaSala(1914, 1032, 1, 1), { w: 1914, h: 1032 });

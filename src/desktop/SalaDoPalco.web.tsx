@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
 import {
-  CAIXA_DA_SEDA, MEIA_FITA, estudioDaLuz, FPS_DA_SALA, luzDaSala, medirFotograma,
+  CAIXA_DA_SEDA, MEIA_FITA, estudioDaLuz, FPS_DA_SALA, fpsDaSala, luzDaSala, medirFotograma,
   novoRitmo, PALETA_NEUTRA, PASSO_DA_COR, paletaDaSala, paraOShader, passoNoTempo, refrescosPorDesenho,
   tamanhoDaSala, type PaletaDaSala,
 } from '../lib/salaDoPalco';
@@ -32,8 +32,8 @@ import { capaDaFaixa, marcar } from './ui.web';
  * a trabalhar quando fora do Home page") o shader desenha nos píxeis do ecrã, até ~1920×1080
  * (`tamanhoDaSala`), a 60 fps, e custa o mesmo que o de antes com música (3/4 da janela
  * esticada, 60 fps): os píxeis do fundo não procuram a fita e cada passo é maior. Numa placa
- * que não aguente, a tela desce aos degraus (`medirFotograma`). Com a Home rolada (21/12)
- * ou a janela sem foco (23/12), 60 na mesma. Com a janela escondida ou tapada não
+ * que não aguente, a tela desce aos degraus (`medirFotograma`). Sem foco na janela, 30 fps;
+ * com a Home rolada, 60 na mesma (21/12). Com a janela escondida não
  * desenha; ao sair fica parada no último fotograma enquanto se apaga, e
  * depois a tela descansa sem fotogramas. Ao voltar reutiliza o programa
  * WebGL e retoma a luz no mesmo ponto. Com "Background: Still" (`parada` da store) ou o Reduce Motion
@@ -319,8 +319,7 @@ function animarTela(tela: TelaDaSala, alvo: React.RefObject<number[]>): () => vo
       // A resolução inicial pode coincidir com a do canvas criado pelo navegador.
       gl.viewport(0, 0, canvas.width, canvas.height);
     }
-    // Com a janela sem foco também (23/12): no outro monitor continua a ver-se.
-    const fps = FPS_DA_SALA;
+    const fps = fpsDaSala(document.hasFocus());
     if (ultimo && agora - ultimo < (refrescosPorDesenho(periodo, fps) - 0.5) * periodo) return;
     const dt = ultimo ? Math.min(0.1, (agora - ultimo) / 1000) : retoma ? 1 / fps : 0;
     // A placa a falhar o compasso (só a andar: parada não desenha a cada fotograma).
