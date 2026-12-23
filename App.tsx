@@ -63,7 +63,7 @@ import { iniciarPresets } from './src/state/presets';
 import { iniciarModoCarro } from './src/state/carro';
 import { iniciarRecomendado } from './src/state/recomendado';
 import { definirEmSegundoPlano, definirGuardarEscutaPorEnviar, definirPodeTocarSemRede, definirScrobbler, gravarSessaoJa, usePlayer } from './src/state/player';
-import { carregarScrobbling, scrobblerDoListenBrainz } from './src/state/scrobbling';
+import { carregarScrobbling, conferirContaDoListenBrainz, desligarListenBrainz, scrobblerDoListenBrainz } from './src/state/scrobbling';
 import { guardarEscutaPorEnviar, instalarEnvioDeEscutas } from './src/state/escutasPorEnviar';
 import { ouveSemRedeNesteAparelho, tocaSemRede } from './src/lib/descarregarFaixa';
 import { descarregadorNativo } from './modules/duotone-download';
@@ -160,7 +160,12 @@ instalarRecentes();
 definirEmSegundoPlano(() => AppState.currentState === 'background');
 // Sair da conta leva a música e a fila de quem sai (state/auth.ts), por todas as
 // portas: "Sign out" e "apagar conta", nas duas plataformas.
-registarAntesDeSair(() => usePlayer.getState().close());
+// E a ligação ao ListenBrainz, que é de quem sai (23/12).
+registarAntesDeSair(async () => {
+  // Por esta ordem: fechar o leitor ainda pode contar uma escuta.
+  await usePlayer.getState().close().catch(() => {});
+  await desligarListenBrainz();
+});
 
 export default function App() {
   // O acento segue a capa a tocar quando esse modo esta escolhido. Aqui em
@@ -327,6 +332,7 @@ export default function App() {
    */
   // Os recentes da Home são da conta (no aparelho): trocar de conta troca-os.
   useEffect(() => { void carregarRecentes(userId ?? null); }, [userId]);
+  useEffect(() => { if (userId) void conferirContaDoListenBrainz(userId); }, [userId]);
 
   useEffect(() => {
     if (!userId) { usePlaylists.getState().limpar(); return; }

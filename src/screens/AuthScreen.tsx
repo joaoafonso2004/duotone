@@ -24,6 +24,7 @@ import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { RecuperarPassword } from '../components/RecuperarPassword';
 import { useAuth } from '../state/auth';
 import { hapticImpact, hapticNotification, hapticSelection } from '../lib/haptics';
+import { naoEDoCampo } from '../lib/mensagemDoLogin';
 import { colors, radii, spacing, type } from '../theme';
 
 export function AuthScreen() {
@@ -254,7 +255,7 @@ export function AuthScreen() {
                 onSubmitEditing={() => { if (!loading) void submit(); }}
                 secureTextEntry={!showPassword}
                 textContentType={mode === 1 ? 'newPassword' : 'password'}
-                containerStyle={[styles.inputCustom, error ? styles.inputError : null]}
+                containerStyle={[styles.inputCustom, error && !naoEDoCampo(error) ? styles.inputError : null]}
                 right={
                   <Pressable
                     onPress={() => {

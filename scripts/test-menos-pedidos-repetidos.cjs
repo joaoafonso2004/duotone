@@ -65,7 +65,7 @@ async function main() {
   // E quem os esquece: o Realtime dos perfis e sair da conta.
   const ler = (f) => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
   assert.match(ler('src/state/social.ts'), /table: 'profiles' \}, \(\)=>\{esquecerPerfisPublicos\(\);/);
-  assert.match(ler('src/state/auth.ts'), /esquecerPerfisPublicos\(\);\n\s+await supabase\.auth\.signOut/);
+  assert.match(ler('src/state/auth.ts'), /esquecerPerfisPublicos\(\);\n(?:\s+\/\/[^\n]*\n)*\s+const saiu=await supabase\.auth\.signOut/);
 
   // --- as músicas de um perfil (14/12): 10 min em memória, partilhadas ---
   const pedidosDeMusicas = [];

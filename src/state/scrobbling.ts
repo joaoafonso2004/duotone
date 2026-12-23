@@ -18,11 +18,14 @@ import type { Track } from '../types';
 const CHAVE_DO_TOKEN = 'duotone.listenbrainz.token';
 const CHAVE_DO_UTILIZADOR = 'duotone:listenbrainz-utilizador:v1';
 const CHAVE_DA_FILA = 'duotone:scrobbles-por-enviar:v1';
+/** De que conta do Duotone é a ligação (23/12). */
+const CHAVE_DA_CONTA = 'duotone:listenbrainz-conta:v1';
 
 type Estado = { carregado: boolean; utilizador: string | null };
 export const useScrobbling = create<Estado>(() => ({ carregado: false, utilizador: null }));
 
 let token: string | null = null;
+let conta: string | null = null;
 
 export async function carregarScrobbling(): Promise<void> {
   if (useScrobbling.getState().carregado) return;
@@ -42,6 +45,7 @@ export async function ligarListenBrainz(novo: string): Promise<{ utilizador: str
     token = t;
     await guardarSegredo(CHAVE_DO_TOKEN, t);
     await AsyncStorage.setItem(CHAVE_DO_UTILIZADOR, corpo.user_name).catch(() => {});
+    if (conta) await AsyncStorage.setItem(CHAVE_DA_CONTA, conta).catch(() => {});
     useScrobbling.setState({ carregado: true, utilizador: corpo.user_name });
     return { utilizador: corpo.user_name };
   } catch {
@@ -53,7 +57,24 @@ export async function desligarListenBrainz(): Promise<void> {
   token = null;
   useScrobbling.setState({ utilizador: null });
   await guardarSegredo(CHAVE_DO_TOKEN, null);
-  await AsyncStorage.multiRemove([CHAVE_DO_UTILIZADOR, CHAVE_DA_FILA]).catch(() => {});
+  await AsyncStorage.multiRemove([CHAVE_DO_UTILIZADOR, CHAVE_DA_FILA, CHAVE_DA_CONTA]).catch(() => {});
+}
+
+/**
+ * A ligação é da conta que a fez (23/12, auditoria do iPhone, A8): o token ficava no
+ * aparelho, e quem entrasse a seguir mandava as escutas para o perfil de outra
+ * pessoa. O "Sign out" desliga-a (App.tsx); isto apanha as saídas que não passam por
+ * ele, como uma sessão que expirou. Sem dono guardado (ligada antes desta versão),
+ * fica da conta que está.
+ */
+export async function conferirContaDoListenBrainz(userId: string): Promise<void> {
+  conta = userId;
+  await carregarScrobbling();
+  if (!token) return;
+  const dona = await AsyncStorage.getItem(CHAVE_DA_CONTA).catch(() => null);
+  if (conta !== userId) return;
+  if (dona && dona !== userId) await desligarListenBrainz();
+  else if (!dona) await AsyncStorage.setItem(CHAVE_DA_CONTA, userId).catch(() => {});
 }
 
 function paraScrobble(t: Track): MusicaParaScrobble {

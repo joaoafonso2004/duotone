@@ -58,6 +58,16 @@ export const supabase = createClient(
   }
 );
 
+/**
+ * Tira do aparelho a sessão guardada, sem pedir nada ao servidor (23/12): o que o
+ * `signOut` do supabase-js não faz quando o pedido falha. A chave é a do cliente,
+ * que a calcula do URL do projeto.
+ */
+export async function esquecerSessaoGuardada(): Promise<void> {
+  const { storageKey } = supabase.auth as unknown as { storageKey?: string };
+  if (storageKey) await authStorage.removeItem(storageKey);
+}
+
 definirEstadoDoRealtime(() => {
   const canais = supabase.getChannels();
   const ligados = canais.filter((c) => c.state === 'joined').length;

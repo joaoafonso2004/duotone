@@ -3,11 +3,12 @@ import { useConnectivity } from './connectivity';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import type { Session } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import { esquecerSessaoGuardada, supabase } from '../lib/supabase';
 import { endSession } from '../lib/sessionSync';
 import { terminarPresenca } from '../lib/presenceSync';
 import { esquecerPerfisPublicos } from '../api/profiles';
 import { mensagemDoRegisto } from '../lib/mensagemDoRegisto';
+import { falhaDoLogin } from '../lib/mensagemDoLogin';
 import { erroDoCodigo, erroDoEmail, limparCodigo, mensagemDaRecuperacao, normalizarEmail } from '../lib/recuperacaoDaPassword';
 
 let authGeneration=0;
@@ -21,6 +22,8 @@ export function registarAntesDeSair(fn: () => Promise<void>): void { antesDeSair
 let unsubscribeAuth:(()=>void)|undefined;
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_TIME_MS = 60 * 1000; // 60 segundos de bloqueio
+/** Ao sair, quanto se espera pelas limpezas no servidor (a sessão de escuta e a presença). */
+const LIMITE_DA_LIMPEZA_MS = 2500;
 
 async function handleFailedLoginAttempt(): Promise<void> {
   try {
@@ -172,10 +175,11 @@ export const useAuth = create<AuthState>((set) => ({
     // "password errada" -- as duas devolvem nada. É essa indistinção que
     // impede usar o login para recolher os emails de quem tem perfil.
     if (!email.includes('@')) {
-      const { data, error } = await supabase.rpc('email_para_login', { uname: email, pass: password });
+      const { data, error, status } = await supabase.rpc('email_para_login', { uname: email, pass: password });
       if (error || !data) {
-        await handleFailedLoginAttempt();
-        return 'Invalid credentials. Please check your details.';
+        const falha = falhaDoLogin(error ? { message: error.message, status } : null);
+        if (falha.dasCredenciais) await handleFailedLoginAttempt();
+        return falha.frase;
       }
       email = data as string;
     }
@@ -183,9 +187,11 @@ export const useAuth = create<AuthState>((set) => ({
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     
     if (error) {
-      await handleFailedLoginAttempt();
-      // Oculta a mensagem de erro específica do Supabase por questões de segurança
-      return 'Invalid credentials. Please check your details.';
+      // A frase não diz qual dos dois está errado; uma falha do servidor não é
+      // das credenciais, e não conta como tentativa (23/12, lib/mensagemDoLogin.ts).
+      const falha = falhaDoLogin(error);
+      if (falha.dasCredenciais) await handleFailedLoginAttempt();
+      return falha.frase;
     }
 
     // Sucesso - Limpar tentativas falhadas
@@ -227,12 +233,22 @@ export const useAuth = create<AuthState>((set) => ({
     await antesDeSair().catch(() => {});
     // Antes do signOut, enquanto ainda há JWT para a RLS deixar apagar: uma
     // sessão órfã ficava a oferecer handoff no outro dispositivo até expirar.
-    if(!useConnectivity.getState().offline){await endSession();await terminarPresenca();}
+    // Ao mesmo tempo e com um limite (23/12): eram um a seguir ao outro, e o ecrã
+    // ficava parado segundos depois de se confirmar o "Sign out".
+    if(!useConnectivity.getState().offline)await Promise.race([
+      Promise.allSettled([endSession(),terminarPresenca()]),
+      new Promise((f)=>setTimeout(f,LIMITE_DA_LIMPEZA_MS)),
+    ]);
     if(Platform.OS==='ios')await AsyncStorage.removeItem('offline:last-user');
     set({session:null,offlineUserId:null});
     // Os perfis lidos (30 min) eram os amigos de quem saiu.
     esquecerPerfisPublicos();
-    await supabase.auth.signOut({scope:useConnectivity.getState().offline?'local':'global'});
+    // Só este aparelho (23/12): era 'global', o valor de origem do supabase-js, e
+    // sair no iPhone desligava também o PC sem o dizer.
+    // O supabase-js só apaga a sessão guardada se o servidor responder: sem rede, ou
+    // com ele em baixo, a conta voltava ao reabrir a app.
+    const saiu=await supabase.auth.signOut({scope:'local'}).catch((error:unknown)=>({error}));
+    if(saiu.error)await esquecerSessaoGuardada();
   },
 
   updateName: async (name) => {

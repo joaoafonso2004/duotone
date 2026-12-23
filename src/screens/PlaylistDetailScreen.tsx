@@ -40,6 +40,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLibrary } from '../api/library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
+import { estaMarcada, mexer, mudancasDaEscolha, type Mexidas } from '../lib/escolhaDeFaixas';
 import {
   addTracksToPlaylist,
   deletePlaylist,
@@ -187,7 +188,9 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
   const notificationDismiss = useNotificationOverlay(addTracksOpen,() => setAddTracksOpen(false));
   const [libraryTracks, setLibraryTracks] = useState<Track[]>([]);
   const [loadingLibrary, setLoadingLibrary] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [libraryFailed, setLibraryFailed] = useState(false);
+  /** Só o que se tocou na folha, nunca "as marcadas" (lib/escolhaDeFaixas.ts). */
+  const [mexidas, setMexidas] = useState<Mexidas>(new Map());
   const [addSearchQuery, setAddSearchQuery] = useState('');
   const [playlistSearchQuery, setPlaylistSearchQuery] = useState('');
 
@@ -223,40 +226,33 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
   }, []);
 
   // Load library tracks when add modal opens
+  const lerBibliotecaParaJuntar = useCallback(() => {
+    setLoadingLibrary(true);
+    setLibraryFailed(false);
+    lerFaixas(getLibrary)
+      .then(setLibraryTracks)
+      .catch(() => setLibraryFailed(true))
+      .finally(() => setLoadingLibrary(false));
+  }, []);
+  // Só ao abrir (23/12): dependia também das faixas, e uma mudança feita por outra
+  // pessoa na playlist apagava o que se estava a escolher.
   useEffect(() => {
-    if (addTracksOpen) {
-      setLoadingLibrary(true);
-      lerFaixas(getLibrary)
-        .then((res) => {
-          setLibraryTracks(res);
-          const currentIds = new Set(tracks.map((t) => t.sourceId));
-          setSelectedIds(currentIds);
-        })
-        .catch(() => {})
-        .finally(() => setLoadingLibrary(false));
-    }
-  }, [addTracksOpen, tracks]);
+    if (!addTracksOpen) return;
+    setMexidas(new Map());
+    setAddSearchQuery('');
+    lerBibliotecaParaJuntar();
+  }, [addTracksOpen, lerBibliotecaParaJuntar]);
 
+  const naPlaylist = useMemo(() => new Set(tracks.map((t) => t.sourceId)), [tracks]);
   const toggleSelectTrack = (sourceId: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(sourceId)) {
-        next.delete(sourceId);
-      } else {
-        next.add(sourceId);
-      }
-      return next;
-    });
+    setMexidas((antes) => mexer(antes, naPlaylist, sourceId));
     hapticSelection();
   };
 
   const saveSelectedTracks = async () => {
     setBusy(true);
     try {
-      const toAdd = libraryTracks.filter(
-        (t) => selectedIds.has(t.sourceId) && !tracks.some((pt) => pt.sourceId === t.sourceId)
-      );
-      const toRemove = tracks.filter((pt) => !selectedIds.has(pt.sourceId));
+      const { juntar: toAdd, tirar: toRemove } = mudancasDaEscolha(mexidas, libraryTracks, tracks);
 
       if (toAdd.length > 0) {
         await addTracksToPlaylist(id, toAdd);
@@ -1253,6 +1249,9 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
 
             {loadingLibrary ? (
               <View style={{ marginTop: 8 }}><SkeletonDeFaixas linhas={6} /></View>
+            ) : libraryFailed ? (
+              <EmptyState icon="cloud-offline-outline" title="Couldn't load your songs" subtitle="This playlist stays as it is."
+                acoes={[{ rotulo: 'Try again', aoTocar: lerBibliotecaParaJuntar }]} />
             ) : filteredLibrary.length === 0 ? (
               <EmptyState
                 icon="musical-notes-outline"
@@ -1268,11 +1267,14 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
                 updateCellsBatchingPeriod={50}
                 windowSize={7}
                 removeClippedSubviews
+                keyboardShouldPersistTaps="handled"
                 contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
                 renderItem={({ item }) => {
-                  const isSelected = selectedIds.has(item.sourceId);
+                  const isSelected = estaMarcada(mexidas, naPlaylist, item.sourceId);
                   return (
                     <Pressable
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: isSelected }}
                       onPress={() => toggleSelectTrack(item.sourceId)}
                       style={({ pressed }) => [
                         styles.modalItemRow,

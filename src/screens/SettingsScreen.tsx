@@ -42,7 +42,7 @@ import { useSaved } from '../state/saved';
 import { clearPoTokenMemo } from '../api/potProvider';
 import { clearStreamMemo, clearVisitorData, streamEmMemoria } from '../api/ytstream';
 import {
-  efeitoDaNormalizacao, efeitoDaQualidade, efeitoDeLimparACache, efeitoDeManterOEcra,
+  efeitoDaNormalizacao, efeitoDaQualidade, efeitoDeLimparACache, efeitoDeManterOEcra, fraseDeSair, perguntaDeLimparACache,
   efeitoDoCrossfade, efeitoDoSmartShuffle, efeitoDoGostoDoSpotify, efeitoDoPadrao, efeitoDoRadio,
   efeitoDoAutomix, efeitoDoRecomendado, efeitoDoTemporizador, efeitoDaMarcaDoRefrao, efeitoDoOutroAparelho,
   efeitoDasGostadas, efeitoDoIdioma, efeitoDasExplicitas, efeitoDasPartesSemMusica, efeitoDoPreAmp, efeitoDoTom,
@@ -282,6 +282,8 @@ export function SettingsScreen({ navigation }: Props) {
   const pararIdentificacao = useRef(false);
 
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const [aSair, setASair] = useState(false);
+  const [limparCacheAberto, setLimparCacheAberto] = useState(false);
   const [clearLibraryOpen, setClearLibraryOpen] = useState(false);
   const [clearingLibrary, setClearingLibrary] = useState(false);
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
@@ -469,10 +471,21 @@ export function SettingsScreen({ navigation }: Props) {
     }
   };
 
+  // Pergunta antes (23/12): leva os downloads, e não tem volta. Sem nada guardado
+  // não há o que perder, e não se pergunta.
+  const pedirParaLimparACache = () => {
+    if (cacheBytes > 0) setLimparCacheAberto(true);
+    else void doClearCache();
+  };
   const doClearCache = async () => {
-    // Todo o áudio, os downloads pedidos incluídos, e os que estão a meio
-    // (ver o efeito por baixo do botão, que o diz antes de carregar).
-    await limparTodosOsDownloads();
+    // Todo o áudio, os downloads pedidos incluídos, e os que estão a meio.
+    try {
+      await limparTodosOsDownloads();
+    } catch (e) {
+      setCacheBytes(getAudioCacheBytes());
+      avisarErro(mensagemDeErro(e, "Couldn't clear the cache."));
+      return;
+    }
     clearStreamMemo();
     clearPoTokenMemo();
     // O visitorData sobrevivia ao "Clear cache" (24h no AsyncStorage). Se a
@@ -800,7 +813,7 @@ export function SettingsScreen({ navigation }: Props) {
         </GrupoQueAbre>
 
         {/* O "Clear cache" apaga TODO o áudio guardado, os downloads feitos de
-            propósito incluídos -- e o rodapé di-lo antes de se carregar. */}
+            propósito incluídos -- e a folha di-lo antes (23/12). */}
         <GrupoQueAbre titulo="Storage" aberto={abertas.has('storage')} aoAlternar={() => alternar('storage')} aoMedir={medir('storage')}
           rodape={['Songs are kept on the phone so they play with the screen locked.',
             Number.isFinite(limiteDoAudio)
@@ -812,7 +825,7 @@ export function SettingsScreen({ navigation }: Props) {
               <LinhaInterruptor icone="heart-circle" rotulo={ROTULOS.descarregarGostadas} valor={gostadasLigada}
                 aoMudar={(v: boolean) => { void mudarGostadas(v); }} />
             )}
-            <Linha icone="trash" rotulo="Clear cache" acao aoTocar={() => void doClearCache()} />
+            <Linha icone="trash" rotulo="Clear cache" acao aoTocar={pedirParaLimparACache} />
           </>}>
           <Linha icone="arrow-down-circle" rotulo="Downloads" valor={formatCacheSize(cacheBytes)} chevron aoTocar={() => navigation.navigate('Downloads')} />
           {/* O teto (11/11): era 300 MB fixos. */}
@@ -880,15 +893,27 @@ export function SettingsScreen({ navigation }: Props) {
       <ConfirmSheet
         visible={signOutOpen}
         title="Sign out"
-        message={session?.user?.email ?? undefined}
+        message={fraseDeSair(!!utilizadorDoListenBrainz)}
         confirmLabel="Sign out"
         destructive
-        onClose={() => setSignOutOpen(false)}
+        loading={aSair}
+        onClose={() => { if (!aSair) setSignOutOpen(false); }}
         onConfirm={() => {
-          setSignOutOpen(false);
-          // O signOut fecha o leitor (state/auth.ts).
-          signOut();
+          // A folha fica, com o botão a carregar, até a sessão ir (23/12): fechava-se
+          // logo, e o ecrã ficava igual uns segundos. O signOut fecha o leitor.
+          setASair(true);
+          void signOut().finally(() => { setASair(false); setSignOutOpen(false); });
         }}
+      />
+
+      <ConfirmSheet
+        visible={limparCacheAberto}
+        title="Clear the cache?"
+        message={perguntaDeLimparACache({ bytes: cacheBytes, downloads: idsPedidos().filter(isAudioCached).length })}
+        confirmLabel="Clear cache"
+        destructive
+        onClose={() => setLimparCacheAberto(false)}
+        onConfirm={() => { setLimparCacheAberto(false); void doClearCache(); }}
       />
 
       <ConfirmSheet

@@ -70,7 +70,7 @@ import { lerSedaLigada, NOMES_DA_SEDA_LIGADA, SEDAS_LIGADAS } from '../../lib/se
 import { definirCapaMetal } from '../CapaMetal3D.web';
 import { DURACOES_DO_CROSSFADE, type DuracaoDoCrossfade } from '../../lib/crossfade';
 import { haMotorSoDeAudio } from '../motorDeAudio.web';
-import { efeitoDaMarcaDoRefrao, efeitoDasExplicitas, efeitoDasPartesSemMusica, efeitoDoAutomix, efeitoDoPreAmp, efeitoDoCrossfade, efeitoDoDiscord, efeitoDoEcraAmbiente, efeitoDoOutroAparelho, efeitoDoPadrao, efeitoDoRadio, efeitoDoRecomendado, efeitoDoSmartShuffle, efeitoDoTemporizador, efeitoDoTom } from '../../lib/efeitoDasDefinicoes';
+import { fraseDeSair, efeitoDaMarcaDoRefrao, efeitoDasExplicitas, efeitoDasPartesSemMusica, efeitoDoAutomix, efeitoDoPreAmp, efeitoDoCrossfade, efeitoDoDiscord, efeitoDoEcraAmbiente, efeitoDoOutroAparelho, efeitoDoPadrao, efeitoDoRadio, efeitoDoRecomendado, efeitoDoSmartShuffle, efeitoDoTemporizador, efeitoDoTom } from '../../lib/efeitoDasDefinicoes';
 import { lerPermitirExplicitas, permitirExplicitas, usePermitirExplicitas } from '../../state/explicitas';
 import { saltarPartesSemMusica, useCorteSemMusica, usePartesSemMusica } from '../../state/partesSemMusica';
 import { manterTomNaVelocidade, useTomDaVelocidade } from '../../state/tomDaVelocidade';
@@ -765,6 +765,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
       </Dialog>
       <Dialog open={signOutConfirm} title="Sign out?" onClose={() => setSignOutConfirm(false)}>
         {email ? <Text style={styles.dialogBody}>{email}</Text> : null}
+        <Text style={styles.dialogBody}>{fraseDeSair(!!utilizadorDoListenBrainz)}</Text>
         <View style={styles.dialogActions}>
           <Button secondary onPress={() => setSignOutConfirm(false)}>Cancel</Button>
           <Button danger onPress={() => { setSignOutConfirm(false); void useAuth.getState().signOut(); }}>Sign out</Button>

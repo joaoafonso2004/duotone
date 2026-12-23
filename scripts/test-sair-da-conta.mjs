@@ -34,7 +34,14 @@ verificar('o signOut fecha o leitor ANTES de a sessão ir', () => {
   // Sem o leitor importado: a test-personalization-offline carrega esta loja sozinha.
   assert.doesNotMatch(auth, /from '\.\/player'/);
   // E quem o liga é o App.tsx, fora de qualquer ecrã.
-  assert.match(ler('App.tsx'), /^registarAntesDeSair\(\(\) => usePlayer\.getState\(\)\.close\(\)\);/m);
+  const app = ler('App.tsx');
+  const registo = app.slice(app.search(/^registarAntesDeSair\(/m));
+  const fechaOLeitor = registo.indexOf('usePlayer.getState().close()');
+  const desliga = registo.indexOf('desligarListenBrainz()');
+  assert.ok(fechaOLeitor > 0 && fechaOLeitor < 300, 'o App.tsx já não fecha o leitor ao sair');
+  // O token do ListenBrainz é de quem sai (23/12): quem entrava a seguir mandava as
+  // escutas para o perfil de outra pessoa. Depois do leitor, que ainda pode contar uma.
+  assert.ok(desliga > fechaOLeitor && desliga < 300, 'sair não desliga o ListenBrainz');
 });
 
 for (const [plataforma, ficheiro] of Object.entries(ECRAS)) {
@@ -53,6 +60,21 @@ for (const [plataforma, ficheiro] of Object.entries(ECRAS)) {
     assert.doesNotMatch(ecra, /usePlayer\.getState\(\)\.close\(\)/);
   });
 }
+
+verificar('sair é só deste aparelho, e sai mesmo sem o servidor (23/12)', () => {
+  const auth = ler('src/state/auth.ts');
+  const corpo = auth.slice(auth.indexOf('signOut: async'), auth.indexOf('updateName: async'));
+  assert.match(corpo, /signOut\(\{scope:'local'\}\)/);
+  assert.doesNotMatch(corpo, /'global'\}/);
+  // O supabase-js deixa a sessão guardada se o pedido falhar: a conta voltava ao reabrir.
+  assert.match(corpo, /if\(saiu\.error\)await esquecerSessaoGuardada\(\)/);
+  assert.match(ler('src/lib/supabase.ts'), /authStorage\.removeItem\(storageKey\)/);
+  assert.match(corpo, /setTimeout\(f,LIMITE_DA_LIMPEZA_MS\)/, 'as limpezas no servidor não podem prender o ecrã');
+});
+
+verificar('iPhone: a folha de sair fica a carregar até a sessão ir', () => {
+  assert.match(ler(ECRAS.iPhone), /loading=\{aSair\}/);
+});
 
 verificar('PC: sair pede confirmação, como no iPhone', () => {
   const pc = ler(ECRAS.PC);

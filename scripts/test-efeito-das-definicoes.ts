@@ -4,11 +4,12 @@
  * Correr: node --experimental-strip-types scripts/test-efeito-das-definicoes.ts
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   efeitoDaNormalizacao, efeitoDaQualidade, efeitoDeLimparACache, efeitoDeManterOEcra,
   efeitoDoCrossfade, efeitoDoSmartShuffle, efeitoDoDiscord, efeitoDoGostoDoSpotify, efeitoDoPadrao, efeitoDoPoToken,
   efeitoDoAutomix, efeitoDoRadio, efeitoDoRecomendado, efeitoDoTemporizador, tamanho,
-  efeitoDoOutroAparelho, efeitoDasGostadas, efeitoDoIdioma, efeitoDoTom,
+  efeitoDoOutroAparelho, efeitoDasGostadas, efeitoDoIdioma, efeitoDoTom, fraseDeSair, perguntaDeLimparACache,
 } from '../src/lib/efeitoDasDefinicoes.ts';
 
 let falhas = 0;
@@ -125,6 +126,17 @@ caso('limpar a cache avisa que também leva os downloads', () => {
   assert.equal(efeitoDeLimparACache({ bytes: 5 * 1024 * 1024, downloads: 1 }), 'Frees 5.0 MB · also removes your 1 download');
   assert.match(efeitoDeLimparACache({ bytes: 5 * 1024 * 1024, downloads: 0 }), /download again/);
   assert.match(efeitoDeLimparACache({ bytes: 0, downloads: 0 }), /Nothing stored/);
+});
+caso('a folha do "Clear cache" conta os downloads que vão, e diz onde se limpa só o resto (23/12)', () => {
+  assert.equal(perguntaDeLimparACache({ bytes: 412 * 1024 * 1024, downloads: 12 }), 'This removes 412 MB from this phone, including your 12 downloads. To keep them, clear only the cache in Downloads.');
+  assert.match(perguntaDeLimparACache({ bytes: 5 * 1024 * 1024, downloads: 1 }), /your 1 download\./);
+  assert.doesNotMatch(perguntaDeLimparACache({ bytes: 5 * 1024 * 1024, downloads: 0 }), /your|keep them/);
+  const ecra = readFileSync(new URL('../src/screens/SettingsScreen.tsx', import.meta.url), 'utf8');
+  assert.match(ecra, /acao aoTocar=\{pedirParaLimparACache\}/, 'o "Clear cache" voltou a apagar num toque');
+});
+caso('sair diz que é só deste aparelho, e o ListenBrainz só a quem o tem (23/12)', () => {
+  assert.match(fraseDeSair(false), /other devices\.$/);
+  assert.match(fraseDeSair(true), /ListenBrainz/);
 });
 caso('tamanhos legíveis', () => {
   assert.equal(tamanho(1.5 * 1024 * 1024 * 1024), '1.5 GB');

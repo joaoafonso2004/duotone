@@ -266,6 +266,27 @@ export function efeitoDeLimparACache(e: { bytes: number; downloads: number }): s
 }
 
 /**
+ * O que o "Sign out" faz (23/12): só este aparelho, e desliga o ListenBrainz, que é
+ * de quem sai (o token não volta sozinho).
+ */
+export function fraseDeSair(comListenBrainz: boolean): string {
+  return comListenBrainz
+    ? 'You stay signed in on your other devices. ListenBrainz is disconnected here.'
+    : 'You stay signed in on your other devices.';
+}
+
+/**
+ * O que se confirma antes do "Clear cache" do iPhone (23/12, auditoria, A2): leva
+ * também os downloads, e era num toque só. Diz-se quantos, e onde se limpa só o
+ * resto (o "Clear" dos Downloads deixa-os ficar).
+ */
+export function perguntaDeLimparACache(e: { bytes: number; downloads: number }): string {
+  if (!(e.downloads > 0)) return `This removes ${tamanho(e.bytes)} from this phone. Songs download again when you play them.`;
+  const quantos = e.downloads === 1 ? '1 download' : `${e.downloads} downloads`;
+  return `This removes ${tamanho(e.bytes)} from this phone, including your ${quantos}. To keep them, clear only the cache in Downloads.`;
+}
+
+/**
  * O gosto lido do Spotify: quantos artistas, e há quanto tempo. Sem leitura,
  * diz de onde é que as recomendações partem -- que é a pergunta de quem abre
  * isto por não gostar do que lhe aparece.
