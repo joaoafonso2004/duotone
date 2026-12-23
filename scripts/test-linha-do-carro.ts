@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { artistasDaFaixa, registarArtistasDoVideo } from '../src/lib/artistName.ts';
 import { linhaDoNowPlaying, rotuloDaOrigem, ROTULO_DO_JAM } from '../src/lib/origemDaFila.ts';
 
 let falhas = 0;
@@ -39,7 +40,23 @@ caso('quem a manda, e o título limpo', () => {
   const linha = ler('src/state/linhaDoCarro.ts');
   assert.match(linha, /Platform\.OS !== 'ios'/);
   assert.match(linha, /definirLinhaDoAlbum\(linha\)/);
-  assert.match(ler('src/components/YouTubePlayerView.tsx'), /title: tituloDaFaixa\(track\),\n\s+artist: displayArtist\(track\),/);
+  assert.match(ler('src/components/YouTubePlayerView.tsx'), /title: tituloDaFaixa\(track\),/);
+  assert.match(ler('src/components/YouTubePlayerView.tsx'), /artist: artistasDaFaixa\(comCatalogo\(track\)\)\.join\(', '\) \|\| displayArtist\(track\),/, 'todos os artistas (23/12)');
+});
+
+caso('o álbum ganha à origem, e chega também a meio da música (23/12)', () => {
+  const linha = ler('src/state/linhaDoCarro.ts');
+  assert.match(linha, /faixa\.album\?\.trim\(\) \|\| albumDaFaixa\(faixa\) \|\| ''/, 'o que veio com a música antes do catálogo');
+  assert.match(linha, /const album = albumAgora\(\);\n\s+if \(album\) return album;\n\s+if \(useOuvirJuntos/, 'a origem só sem álbum');
+  assert.match(linha, /faixa\.source === 'podcast'\) return ''/);
+  assert.match(linha, /useCatalogoDeFaixas\.subscribe\(\(s, p\) => \{ if \(s\.versao !== p\.versao\) aplicar\(\); \}\)/);
+});
+
+caso('o co-artista vai na linha do artista (23/12)', () => {
+  registarArtistasDoVideo('uVJoUt0s4n4', ['Santan Dave', 'WizKid']);
+  const t = { source: 'youtube', sourceId: 'uVJoUt0s4n4', title: 'System', artist: 'Santan Dave' };
+  assert.equal(artistasDaFaixa(t).join(', '), 'Santan Dave, WizKid');
+  assert.equal(artistasDaFaixa({ source: 'youtube', sourceId: 'x', title: '???', artist: null }).join(', ') || 'Unknown artist', 'Unknown artist');
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

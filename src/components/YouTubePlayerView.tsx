@@ -197,7 +197,8 @@ async function adiantarFaixa(
     await adiantarFaixa(copia, prioridade, abandonada, true);
   }
 }
-import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { artistasDaFaixa, displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { comCatalogo } from '../state/catalogoDeFaixas';
 import { anotarPrimeiroSom } from '../state/tempoAteAoSom';
 import {
   agendarEntradaNativa, aplicarEqualizadorNativo, definirTomDaVelocidade, ligarAudioNativo, temAutomixComVelocidade, aplicarVelocidadeNativa, estadoDaVelocidadeNativa,
@@ -321,10 +322,11 @@ type Backend = 'resolving' | 'native' | 'webview';
  */
 function metadadosDoEcraBloqueado(track: Track) {
   return {
-    // O título limpo e o artista que conta (3/12, o Now Playing do carro): como em toda
-    // a app, `tituloDaFaixa` + `displayArtist`. Era o título cru do vídeo.
+    // O título limpo (3/12, o Now Playing do carro): `tituloDaFaixa`, e não o cru do vídeo.
     title: tituloDaFaixa(track),
-    artist: displayArtist(track),
+    // Todos os artistas, como o leitor os mostra (23/12, um utilizador no carro: "the co
+    // artist is missing"). Só ia o principal.
+    artist: artistasDaFaixa(comCatalogo(track)).join(', ') || displayArtist(track),
     // A capa vai SEMPRE, mesmo havendo módulo nativo. Tirá-la daqui deixou o
     // ecrã de bloqueio sem imagem nenhuma quando o nosso caminho falhou --
     // um ecrã sem capa é muito pior do que uma capa com as barras do YouTube.
