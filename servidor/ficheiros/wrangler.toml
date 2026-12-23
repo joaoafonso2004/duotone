@@ -1,0 +1,9 @@
+# O servidor dos ficheiros (worker.js). Os segredos NÃO entram aqui: `wrangler secret put`.
+name = "duotone-ficheiros"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Uma vez por dia apaga o que ficou por apagar (contas apagadas, falhas de rede).
+[triggers]
+crons = ["17 5 * * *"]

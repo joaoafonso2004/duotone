@@ -47,6 +47,8 @@ const TESTES = [
   'scripts/test-partilhar-albuns-sql.mjs',
   'scripts/test-partilhar-presets-sql.mjs',
   'scripts/test-partilhar-episodios-sql.mjs',
+  'scripts/test-ficheiros-locais-sql.mjs',
+  'scripts/test-servidor-dos-ficheiros.mjs',
   'scripts/test-pastas-de-playlists-sql.mjs',
   'scripts/test-capas-das-playlists-sql.mjs',
   'scripts/test-eq-do-jam.cjs',
