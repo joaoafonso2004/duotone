@@ -95,20 +95,19 @@ function VISTO_TOTAL(fonte: string): number {
   return m ? Number(m[1]) : Infinity;
 }
 // 8/12, a opção A de docs/enviar-iphone-maquete.html: no iPhone o Send vira um visto, e
-// a folha fecha com o mesmo aviso de baixo do PC (era a janela "Sent to …" de 1,4 s).
-caso('a partilha do iPhone vira um visto, fecha e o aviso de baixo diz a quem foi', () => {
+// a folha fecha (era a janela "Sent to …" de 1,4 s). 23/12, o João: sem o aviso de baixo, que o visto já o diz.
+caso('a partilha do iPhone vira um visto e fecha, sem aviso', () => {
   const ios = ler('src/components/ShareFriendSheet.tsx');
   assert.doesNotMatch(ios, /It’s in their chats|setTimeout\(onClose, 1400\)|setFeito/, 'a janela de 1,4 s voltou');
-  assert.match(ios, /avisarFeito\(`Sent to \$\{nomes\(escolhidosDestinos\)\}`, oQue \|\| undefined\)/);
+  assert.doesNotMatch(ios, /avisarFeito/, 'o aviso "Sent to …" voltou');
   assert.match(ios, /from 'react-native-reanimated'/, 'a largura e a cor do Send correm na thread da interface');
   assert.match(ios, /<VistoDoEnviar /);
   assert.match(ios, /<MarcaEscolhida verde=\{estado === 'enviado'\}/, 'as marcas de quem se escolheu ficam verdes');
   // O háptico é o do visto, não o do toque; com menos movimento, o visto de imediato.
   assert.match(ios, /depois\(VISTO\.vistoDepois, hapticNotification\)/);
   assert.match(ios, /if \(reduzido\) \{\n\s+hapticNotification\(\);\n\s+depois\(VISTO\.fecharSemMovimento, onClose\);/);
-  // Fechada a meio (a arrastar), o envio foi feito: o aviso sai na mesma, uma vez.
-  assert.match(ios, /if \(visible \|\| !avisoPorDar\.current\) return;\n\s+limparTemporizadores\(\);\n\s+depois\(VISTO\.aviso, darOAviso\);/);
-  assert.match(ios, /useEffect\(\(\) => \(\) => \{ limparTemporizadores\(\); darOAviso\(\); \}, \[\]\);/);
+  // Fechada a meio (a arrastar): o fecho por dar não apanha a folha aberta outra vez.
+  assert.match(ios, /if \(!visible\) limparTemporizadores\(\);/);
   assert.ok(VISTO_TOTAL(ios) < 1000, 'o visto e o fecho ficam abaixo de 1 s');
 });
 // 11/10: o iPhone ficou com a folha antiga (mandava a quem se tocava). Agora é o mesmo fluxo.

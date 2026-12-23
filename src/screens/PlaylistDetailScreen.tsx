@@ -631,9 +631,11 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
   const emFoco = useIsFocused();
   const comPano = TEM_PANO_NA_PAGINA && !panoFalhou && !loadError && (tracks.length > 0 || previa);
   useSemSalto(topoEncolhido);
+  // A capa por trás da seda só serve à que voa do quadrado, para pousar. Sem voo não se mostra: via-se
+  // antes de a seda descer (23/12, o João: "não quero que apareça"). Chega impressa na seda.
   const noPano = comPano ? {
     // O campo da pesquisa tem 48 e uma margem de cada lado.
-    espaco: topoEncolhido ? lugares.medidas.fim + 76 : lugares.nomeY, capa: lugares.capa, tapada: panoAberto || procurarAberto,
+    espaco: topoEncolhido ? lugares.medidas.fim + 76 : lugares.nomeY, capa: lugares.capa, tapada: panoAberto || procurarAberto || !capasDoVoo,
   } : null;
   const espacoDaLista = comPano ? 0 : cab.espaco;
   const topoDaBarra = comPano ? lugares.medidas.fim : cab.espaco;

@@ -11,7 +11,6 @@ import {
   type ChatGroup, type Friendship,
 } from '../api/social';
 import { tipoDoAlbumPartilhado } from '../lib/albumPartilhado';
-import { avisarFeito } from '../lib/avisoDeRemocao';
 import { legendaDoPreset, presetParaPartilhar, presetPartilhado } from '../lib/presetPartilhado';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
@@ -55,8 +54,8 @@ const chaveDe = (d: Destino) => (d.kind === 'group' ? `g:${d.id}` : d.id);
 /**
  * Enviado (8/12, a opção A de `docs/enviar-iphone-maquete.html`): o Send vira um
  * círculo verde com o visto, as marcas de quem se escolheu ficam verdes uma a uma,
- * a folha fecha e o aviso de baixo diz a quem foi, como no PC. Era uma janela
- * "Sent to … / It's in their chats." no lugar da folha durante 1,4 s. Os tempos
+ * e a folha fecha. Sem aviso em baixo (23/12, o João: "a animação de enviar já mostra
+ * o checkmark verde"); no PC a folha fecha logo, sem visto, e lá o aviso fica. Os tempos
  * contam do fim do envio (o visto é a verdade: não aparece no toque).
  */
 const VISTO = {
@@ -68,8 +67,8 @@ const VISTO = {
   vistoDepois: 300, visto: 260,
   /** As marcas ficam verdes com um pulo, uma a uma. */
   marcasDepois: 320, marcaPasso: 80, marca: 420,
-  /** A folha fecha, e o aviso vem depois. */
-  fechar: 900, aviso: 180,
+  /** A folha fecha. */
+  fechar: 900,
   /** Com menos movimento: o visto de imediato, sem encolher nem pulos. */
   fecharSemMovimento: 400,
 } as const;
@@ -94,7 +93,7 @@ const SAIDA = Easing.out(Easing.quad);
  * os grupos vêm da store do Social; só se pedem à rede se ela estiver vazia.
  * "Listen together" usa as pessoas marcadas (só amigos: um grupo não entra numa
  * Jam); já numa Jam, junta a música à fila dela. Enviado, o Send vira um visto e a
- * folha fecha com o aviso de baixo (8/12, `VISTO`).
+ * folha fecha (8/12, `VISTO`).
  */
 export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFriendSheetProps) {
   const social = useSocial(useShallow((s) => ({ friends: s.friends, groups: s.groups, activity: s.activity })));
@@ -115,10 +114,8 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
   const [erro, setErro] = useState('');
   const [sugerida, setSugerida] = useState(false);
   const [aAbrir, setAAbrir] = useState(false);
-  /** O háptico do visto e o fecho da folha (e o aviso, depois de ela fechar). */
+  /** O háptico do visto e o fecho da folha. */
   const temporizadores = useRef<ReturnType<typeof setTimeout>[]>([]);
-  /** O aviso "Sent to …" de um envio feito, por dar: sai uma vez, feche-se a folha como se fechar. */
-  const avisoPorDar = useRef<(() => void) | null>(null);
   /** A largura do Send antes de virar o círculo (é dela que ele encolhe). */
   const larguraDoEnviar = useRef(0);
   // O QR (24/11, a opção A de docs/entrar-e-qr-maquete.html): um botão no cartão do
@@ -160,17 +157,9 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
   }, [visible, tentativa]);
   const depois = (ms: number, fn: () => void) => { temporizadores.current.push(setTimeout(fn, ms)); };
   const limparTemporizadores = () => { temporizadores.current.forEach(clearTimeout); temporizadores.current = []; };
-  const darOAviso = () => { const a = avisoPorDar.current; avisoPorDar.current = null; a?.(); };
-  // A folha fechou com um envio feito: no fim do visto, ou arrastada a meio dele. O
-  // envio foi feito, por isso o aviso sai na mesma, um pouco depois de ela sair.
-  useEffect(() => {
-    if (visible || !avisoPorDar.current) return;
-    limparTemporizadores();
-    depois(VISTO.aviso, darOAviso);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => () => { limparTemporizadores(); darOAviso(); }, []);
+  // A folha arrastada para baixo a meio do visto: o fecho que ainda vinha já não é preciso.
+  useEffect(() => { if (!visible) limparTemporizadores(); }, [visible]);
+  useEffect(() => limparTemporizadores, []);
 
   const amigos = (vazia && deFora ? deFora.friends : social.friends).filter((f) => f.status === 'accepted');
   const grupos = vazia && deFora ? deFora.groups : social.groups;
@@ -223,8 +212,6 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
     if (resultados[0].status === 'rejected') falharam.push(...escolhidosDestinos.filter((d) => d.kind === 'friend'));
     paraGrupos.forEach((g, i) => { if (resultados[i + 1].status === 'rejected') falharam.push(g); });
     if (falharam.length === 0) {
-      const oQue = itemType === 'track' ? (item ? tituloDaFaixa(item) : '') : item?.name ?? item?.titulo ?? '';
-      avisoPorDar.current = () => avisarFeito(`Sent to ${nomes(escolhidosDestinos)}`, oQue || undefined);
       setEstado('enviado');
       if (reduzido) {
         hapticNotification();

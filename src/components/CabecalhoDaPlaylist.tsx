@@ -79,8 +79,7 @@ export function CabecalhoDaPlaylist({
   previa?: boolean;
   /**
    * O topo em tecido (23/12, `PanoDaPagina`): a capa vai impressa nele, neste sítio. A daqui fica por
-   * trás, para a que voa do quadrado pousar e para o topo não estar vazio até o tecido desenrolar;
-   * `tapada`, já não faz falta. `espaco`: onde o nome começa.
+   * trás, só para a que voa do quadrado pousar; `tapada`, não se vê. `espaco`: onde o nome começa.
    */
   noPano?: { espaco: number; capa: { x: number; y: number; lado: number }; tapada: boolean } | null;
   /** A fila de botões -- play, shuffle, o resto. Vem de fora porque o que se

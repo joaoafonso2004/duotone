@@ -48,6 +48,8 @@ const playlist = ler('src/screens/PlaylistDetailScreen.tsx');
 assert.match(playlist, /puxado=\{editMode \|\| procurarAberto \? ENROLADO : 0\}/, 'a pesquisar e a editar enrola-se');
 assert.match(playlist, /capas=\{capasDaPlaylist\}/, 'a capa vai impressa no tecido');
 
+assert.match(playlist, /tapada: panoAberto \|\| procurarAberto \|\| !capasDoVoo,/, 'a capa não aparece antes de a seda descer');
+
 // --- A Home e o mini ---
 const seda = ler('src/components/SedaDaApp.tsx');
 assert.match(seda, /useTheme\(\(s\) => s\.tecido\)/, 'a cor é a do tema: a da capa com "follow cover"');
