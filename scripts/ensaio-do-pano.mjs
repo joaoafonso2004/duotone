@@ -33,7 +33,7 @@ uniform vec4 U[13];
 uniform sampler2D uFoto;
 `;
 
-export function paginaDoPano(fotoEmBase64, { cores, altura = 760, fim = 112 } = {}) {
+export function paginaDoPano(fotoEmBase64, { cores, altura = 760, fim = 112, pele = [0, 0, 0] } = {}) {
   const contas = stripTypeScriptTypes(ler('scripts/swift/pano-referencia.ts')).replace(/^export /gm, '');
   return `<!doctype html><meta charset="utf-8"><title>Ensaio do pano</title><style>body{margin:0;background:#0a0a0d}canvas{display:block}</style><canvas id="t"></canvas><script>
 ${contas}
@@ -49,11 +49,11 @@ const pr=(v,f)=>{const g=gl.createProgram();gl.attachShader(g,sh(gl.VERTEX_SHADE
 const P=pr(VERT,FRAG),C=pr(VCHAO,FCHAO),X=96,Y=230,v=[],ix=[];for(let y=0;y<=Y;y++)for(let x=0;x<=X;x++)v.push(x/X,y/Y);for(let y=0;y<Y;y++)for(let x=0;x<X;x++){const a=y*(X+1)+x,b=a+X+1;ix.push(a,b,a+1,a+1,b,b+1)}
 const faz=(d,i)=>{const o=gl.createVertexArray();gl.bindVertexArray(o);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);if(i){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(i),gl.STATIC_DRAW)}return o};
 const malha=faz(v,ix),quad=faz([0,0,1,0,0,1,1,1]),cores=${JSON.stringify(cores ?? [{ r: 200, g: 170, b: 140 }, { r: 60, g: 48, b: 40 }, { r: 140, g: 120, b: 105 }])};
-const f=new Fisica();let razao=1.5,fios=4,recorte=[.5,.5,1,1];
-const desenhar=()=>{const u=valoresDoPano(f,FIM,ALT,razao,fios,cores,recorte);gl.viewport(0,0,tela.width,tela.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+const f=new Fisica();let razao=1.5,fios=4,recorte=[.5,.5,1,1],pele=${JSON.stringify(pele)};
+const desenhar=()=>{const u=valoresDoPano(f,FIM,ALT,razao,fios,cores,recorte,pele);gl.viewport(0,0,tela.width,tela.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(C.g);gl.uniform4fv(C.U,u);gl.bindVertexArray(quad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
 gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.useProgram(P.g);gl.uniform4fv(P.U,u);gl.bindVertexArray(malha);gl.drawElements(gl.TRIANGLES,ix.length,gl.UNSIGNED_SHORT,0)};
-window.ensaio={f,gl,cores,desenhar,fios:n=>{fios=n},recortar:r=>{recorte=r;desenhar()},por:s=>{f.pousar(s);desenhar()},andar:(n,dt)=>{for(let i=0;i<n;i++)f.passo(dt);desenhar()}};
+window.ensaio={f,gl,cores,desenhar,fios:n=>{fios=n},recortar:r=>{recorte=r;desenhar()},vestir:p=>{pele=p;desenhar()},por:s=>{f.pousar(s);desenhar()},andar:(n,dt)=>{for(let i=0;i<n;i++)f.passo(dt);desenhar()}};
 const i=new Image();i.onload=()=>{razao=i.width/i.height;gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);desenhar();window.pronto=true};i.src='data:image/jpeg;base64,${fotoEmBase64}';
 </script>`;
 }

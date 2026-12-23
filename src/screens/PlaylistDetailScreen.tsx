@@ -18,10 +18,10 @@ import {
 import { useAudioCache } from '../lib/youtubeCache';
 import { tocaveisSemRede } from '../lib/playlistsSemRede';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
-import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useId, useState, useEffect, useMemo, useRef } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -70,6 +70,9 @@ import { mudarCapaDaPlaylist, situacaoDaCapa, tirarCapaDaPlaylist } from '../sta
 import { capaEscolhida } from '../lib/capasDasPlaylists';
 import { estadoDoGuardar, mensagemDeFalhaAoGuardar } from '../lib/guardarPlaylist';
 import { BottomSheet } from '../components/BottomSheet';
+import { MarcaDoPano, PanoDaPlaylist, TEM_PANO_NA_PAGINA, useLugaresDaPagina } from '../components/PanoDaPagina';
+import { ENROLADO } from '../lib/panoDoPerfil';
+import { useSemSalto } from '../components/Revelar';
 import { CabecalhoDaPlaylist } from '../components/CabecalhoDaPlaylist';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { EmptyState } from '../components/EmptyState';
@@ -616,6 +619,24 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
     if (previa) return [...(daLista?.artworks ?? capasDoVoo ?? [])];
     return tracks.map((t) => t.artworkUrl).filter((u): u is string => !!u).slice(0, 4);
   }, [tracks, capaPropria, previa, daLista?.artworks, capasDoVoo]);
+  // O topo em seda, com a capa impressa (23/12, o João: "que a capa seja coberta pela seda"; `PanoDaPagina`).
+  // A pesquisar e a editar enrola-se até à barra.
+  const grupoDoPano = useId();
+  const [panoFalhou, setPanoFalhou] = useState(false);
+  const [panoAberto, setPanoAberto] = useState(false);
+  const [topoEncolhido, setTopoEncolhido] = useState(false);
+  const rolado = useRef(0);
+  const guardarRolado = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => { rolado.current = e.nativeEvent.contentOffset.y; }, []);
+  const lugares = useLugaresDaPagina();
+  const emFoco = useIsFocused();
+  const comPano = TEM_PANO_NA_PAGINA && !panoFalhou && !loadError && (tracks.length > 0 || previa);
+  useSemSalto(topoEncolhido);
+  const noPano = comPano ? {
+    // O campo da pesquisa tem 48 e uma margem de cada lado.
+    espaco: topoEncolhido ? lugares.medidas.fim + 76 : lugares.nomeY, capa: lugares.capa, tapada: panoAberto || procurarAberto,
+  } : null;
+  const espacoDaLista = comPano ? 0 : cab.espaco;
+  const topoDaBarra = comPano ? lugares.medidas.fim : cab.espaco;
   // Os botões de quem a pode mexer já na prévia: a lista diz se é minha ou se
   // colaboro, e a barra não muda quando a playlist chega.
   const podeMexerAVista = previa ? !!daLista && !offline : canEdit;
@@ -680,7 +701,9 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
    */
   const cabecalhoDaLista = (tracks.length > 0 || previa) && !editMode ? (
         <>
+          {comPano ? <MarcaDoPano grupo={grupoDoPano} /> : null}
           <CabecalhoDaPlaylist
+            noPano={noPano}
             aoMedirNome={setFimDoNome}
             nome={name}
             artworks={capasDaPlaylist}
@@ -811,8 +834,9 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
 
   const alternarPesquisa = () => {
     hapticSelection();
-    if (procurarAberto) { setProcurarAberto(false); setPlaylistSearchQuery(''); }
-    else setProcurarAberto(true);
+    if (procurarAberto) { setProcurarAberto(false); setPlaylistSearchQuery(''); setTopoEncolhido(false); }
+    // O lugar do tecido fecha-se com ele; a meio da lista não, que a empurrava.
+    else { setProcurarAberto(true); setTopoEncolhido(rolado.current < lugares.nomeY - lugares.medidas.fim); }
   };
 
   /** O nome, editável, em cima da lista da edição. Elemento e não função: ver `cabecalhoDaLista`. */
@@ -842,7 +866,8 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
   return (
     <Screen
       encolhe={cab}
-      tituloCompacto={!editMode && (tracks.length > 0 || previa) ? { texto: name, aparecerEm: fimDoNome } : undefined}
+      tituloCompacto={!editMode && (tracks.length > 0 || previa) ? { texto: name, aparecerEm: comPano ? fimDoNome - lugares.medidas.fim : fimDoNome } : undefined}
+      fimDoPano={comPano ? lugares.medidas.fim : null}
       fundoSempre={editMode}
       fixo={procurarAberto && !editMode && tracks.length > 0 ? (
         <View style={styles.playlistSearchBox}>
@@ -863,7 +888,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         editMode ? (
           <View style={styles.molduraDeCima}>
             <Pressable hitSlop={10} onPress={cancelarEdicao} disabled={busy} accessibilityRole="button">
-              <Text style={[type.body, { color: colors.textSecondary }]}>Cancel</Text>
+              <Text style={[type.body, { color: comPano ? colors.text : colors.textSecondary }]}>Cancel</Text>
             </Pressable>
             <Text style={[type.body, { fontWeight: '600' }]}>Edit playlist</Text>
             <Pressable
@@ -874,7 +899,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
               accessibilityState={{ disabled: !podeGravar }}
             >
               {busy ? <ActivityIndicator size="small" color={theme.color} /> : (
-                <Text style={[type.body, { fontWeight: '600', color: podeGravar ? theme.color : colors.textTertiary }]}>Save</Text>
+                <Text style={[type.body, { fontWeight: '600', color: podeGravar ? (comPano ? colors.text : theme.color) : colors.textTertiary }]}>Save</Text>
               )}
             </Pressable>
           </View>
@@ -907,8 +932,8 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         <Animated.ScrollView
           onScroll={cab.onScroll}
           scrollEventThrottle={cab.scrollEventThrottle}
-          scrollIndicatorInsets={{ top: cab.espaco }}
-          contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: bottomPad }}
+          scrollIndicatorInsets={{ top: topoDaBarra }}
+          contentContainerStyle={{ paddingTop: espacoDaLista, paddingBottom: bottomPad }}
         >
           {cabecalhoDaLista}
           <SkeletonDeFaixas />
@@ -928,7 +953,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             onScroll={arrasto.aoRolar}
             onContentSizeChange={arrasto.aoMudarTamanho}
             ListHeaderComponent={cabecalhoDaEdicao}
-            contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: bottomPad }}
+            contentContainerStyle={{ paddingTop: comPano ? topoDaBarra + 12 : cab.espaco, paddingBottom: bottomPad }}
             renderItem={({ item, index }) => (
               <LinhaArrastavel {...arrasto.propsDaLinha(index)} podeArrastar
                 // O VoiceOver (A5, 31/10): mover e tirar no rotor, como a pega e o deslize.
@@ -1004,8 +1029,10 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         // viu -- o que o `getItemLayout` não sabia fazer sem mentir.
         <ListaAnimada
           onScroll={cab.onScroll}
+          onScrollEndDrag={guardarRolado}
+          onMomentumScrollEnd={guardarRolado}
           scrollEventThrottle={cab.scrollEventThrottle}
-          scrollIndicatorInsets={{ top: cab.espaco }}
+          scrollIndicatorInsets={{ top: topoDaBarra }}
           data={visibleTracks}
           // As linhas apagadas dependem da rede e do que está no disco.
           extraData={offline ? revisaoDoAudio : -1}
@@ -1013,7 +1040,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
           estimatedItemSize={64}
           ListHeaderComponent={cabecalhoDaLista}
           refreshControl={puxar}
-          contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: bottomPad }}
+          contentContainerStyle={{ paddingTop: espacoDaLista, paddingBottom: bottomPad }}
           renderItem={({ item, index }) => {
             // Sem rede, a que não está no iPhone fica no lugar dela, apagada
             // como no Up next, e tocar-lhe diz porquê (16/10, variante A de
@@ -1033,6 +1060,9 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
           }}
         />
       )}
+
+      {comPano ? <PanoDaPlaylist grupo={grupoDoPano} lugares={lugares} capas={capasDaPlaylist} ativo={emFoco} puxado={editMode || procurarAberto ? ENROLADO : 0}
+        aAtualizar={!!puxar?.props.refreshing} aoAbrir={() => setPanoAberto(true)} aoFalhar={() => setPanoFalhou(true)} /> : null}
 
       {/* O aviso de que há músicas para sair, e o Undo (28/9). Nada sai antes do Save. */}
       {rascunho && rascunho.tiradas.length > 0 ? (

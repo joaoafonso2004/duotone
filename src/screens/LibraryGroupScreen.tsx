@@ -1,8 +1,9 @@
 import { abrirAlbum } from '../navigation/abrirAlbum';
 import {
-  alturaDaCapaDoArtista, BolaDeVidro, BotaoDeTocar, CabecalhoDaSeccao, CapaDoArtista, DiscosDoArtista, FundoDaCorDoArtista,
+  alturaDaCapaDoArtista, BolaDeVidro, BotaoDeTocar, CabecalhoDaSeccao, CapaDoArtista, CapaDoArtistaEmPano, DiscosDoArtista, FundoDaCorDoArtista,
   GrelhaDeMusicas, LancamentoEmDestaque, ParecidosDoArtista, SobreOArtista, type Disco,
 } from '../components/SeccoesDoArtista';
+import { MarcaDoPano, PanoDoArtista, TEM_PANO_NA_PAGINA, useLugaresDaPagina } from '../components/PanoDaPagina';
 import { discoSemAbrir, guardarDiscoComoPlaylist } from '../state/acoesDoDisco';
 import { alternarAlbumGuardado, useAlbunsGuardados } from '../state/albunsGuardados';
 import { FRASES_DOS_ALBUNS } from '../lib/albunsGuardados';
@@ -15,10 +16,10 @@ import { chaveDaIdentidade, useIdentidadeDoArtista } from '../hooks/useIdentidad
 import { useFotoDoHeroiDoArtista } from '../hooks/useFotoDoHeroiDoArtista';
 import { gruposDaBiblioteca } from '../state/gruposDaBiblioteca';
 import { anoDoCatalogoDe, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BotaoDeSeda, BotaoDeShuffle } from '../components/Seda';
-import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useId, useState, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View, Animated, useWindowDimensions } from 'react-native';
 import { tocarMixDoArtista } from '../state/mixDoArtista';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -265,6 +266,14 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   const cab = useCabecalhoQueEncolhe();
   const [fimDoNome, setFimDoNome] = useState(260);
   const [topoDoPainel, setTopoDoPainel] = useState(0);
+  // O topo em tecido (23/12, `PanoDaPagina`), se o binário e este iPhone o conseguirem desenhar.
+  const grupoDoPano = useId();
+  const [panoFalhou, setPanoFalhou] = useState(false);
+  const comPano = type === 'artist' && TEM_PANO_NA_PAGINA && !panoFalhou;
+  const lugares = useLugaresDaPagina();
+  const emFoco = useIsFocused();
+  // O nome pequeno entra quando o grande acaba de passar por baixo da barra; a de pano é opaca.
+  const passaONome = comPano ? fimDoNome - lugares.medidas.fim : fimDoNome;
   // De onde vem a lista: o "Jump back in" da Home volta aqui (lib/recentes.ts).
   const origemDaPagina = useMemo(() => ({ tipo: type === 'artist' ? 'artista' : 'album', nome: name } as const), [type, name]);
   // Cada aba é uma lista nova, que começa no topo: o cabeçalho volta a abrir.
@@ -396,10 +405,10 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // Ao rolar, a barra de cima ganha o nome (o `Screen`) e um Play pequeno, que
   // só se pode tocar depois de o nome grande passar por baixo dela.
   const [passouONome, setPassouONome] = useState(false);
-  const verSeOPassou = (e: { nativeEvent: { contentOffset: { y: number } } }) => setPassouONome(e.nativeEvent.contentOffset.y > fimDoNome);
+  const verSeOPassou = (e: { nativeEvent: { contentOffset: { y: number } } }) => setPassouONome(e.nativeEvent.contentOffset.y > passaONome);
   const playPequeno = useMemo(() => rolagem.interpolate({
-    inputRange: [fimDoNome - 6, fimDoNome + 10], outputRange: [0, 1], extrapolate: 'clamp',
-  }), [rolagem, fimDoNome]);
+    inputRange: [passaONome - 6, passaONome + 10], outputRange: [0, 1], extrapolate: 'clamp',
+  }), [rolagem, passaONome]);
 
   // Play, Shuffle e Mix juntos à esquerda (21/12, a C de docs/mix-artista-maquete.html,
   // o João: "o botão de mix parece que não pertence aqui"). O Mix sozinho à esquerda,
@@ -486,16 +495,19 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   </>;
 
   if (type === 'artist') {
+    const topo = { nome: name, foto: editor.foto, editor, aoEscolherFoto: podeEscolherFoto ? escolherFoto : undefined, fas, tuas, accoes, aoMedirNome: setFimDoNome };
     return (
       // O nome grande da capa dá lugar ao pequeno na barra de cima (3/10).
-      <Screen encolhe={cab} tituloCompacto={{ texto: name, aparecerEm: fimDoNome }} corDaBarra={corDoArtista} onBack={voltar} topLeft={barraDoArtista}>
+      <Screen encolhe={cab} tituloCompacto={{ texto: name, aparecerEm: passaONome }} corDaBarra={corDoArtista} fimDoPano={comPano ? lugares.medidas.fim : null} onBack={voltar} topLeft={barraDoArtista}>
         <Animated.ScrollView ref={rolo} scrollEnabled={!editor.aEditar} onScroll={cab.onScroll} scrollEventThrottle={cab.scrollEventThrottle} showsVerticalScrollIndicator={false}
           onScrollEndDrag={verSeOPassou} onMomentumScrollEnd={verSeOPassou}
           // A página começa na foto, por baixo da barra (que flutua sobre ela).
           contentContainerStyle={{ paddingBottom: bottomPad }}>
-          <FundoDaCorDoArtista foto={capaDoArtista} altura={alturaDaCapaDoArtista(width)} />
-          <CapaDoArtista nome={name} foto={editor.foto} editor={editor} aoEscolherFoto={podeEscolherFoto ? escolherFoto : undefined} aEsperar={!decidida && !escolhida} fas={fas} tuas={tuas} accoes={accoes} aoMedirNome={setFimDoNome}
-            subirNome={editor.aEditar && topoDoPainel ? Math.max(0, fimDoNome - topoDoPainel) : 0} />
+          {comPano ? <><MarcaDoPano grupo={grupoDoPano} /><CapaDoArtistaEmPano {...topo} lugares={lugares} /></> : <>
+            <FundoDaCorDoArtista foto={capaDoArtista} altura={alturaDaCapaDoArtista(width)} />
+            <CapaDoArtista {...topo} aEsperar={!decidida && !escolhida}
+              subirNome={editor.aEditar && topoDoPainel ? Math.max(0, fimDoNome - topoDoPainel) : 0} />
+          </>}
 
           {/* As secções entram em cascata quando a foto pousa (3/12, o resto do item 3 do plano de 25/11). */}
           <LinhaEmCascata indice={0}>
@@ -522,6 +534,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
           <LinhaEmCascata indice={5}><ParecidosDoArtista nomes={vizinhanca.parecidos} aoAbrir={(n, f) => navigation.push('LibraryGroup', { type: 'artist', name: n, capa: f })} /></LinhaEmCascata>
           {fas ? <LinhaEmCascata indice={6}><SobreOArtista foto={capaDoArtista} fas={fas} numeros={numerosDoArtista} /></LinhaEmCascata> : null}
         </Animated.ScrollView>
+        {comPano ? <PanoDoArtista grupo={grupoDoPano} lugares={lugares} foto={editor.foto} decidida={decidida || !!escolhida || editor.aEditar} ativo={emFoco} aoFalhar={() => setPanoFalhou(true)} /> : null}
 
         {podeEscolherFoto || editor.aEditar ? <PainelDaFoto editor={editor} aoMedirTopo={setTopoDoPainel} acima={bottomPad - 12} original={escolhida && fotoDoHeroi && !fotoDoHeroi.deVideo ? fotoDoHeroi.url : null}
           sugestoes={imagens.sugestoes.length ? imagens.sugestoes : editor.escolhido && !editor.fotoDaConta ? [editor.escolhido] : []} /> : null}

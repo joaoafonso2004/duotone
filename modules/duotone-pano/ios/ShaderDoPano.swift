@@ -38,6 +38,12 @@ let CORPO_DO_PANO = #"""
 #define uRazao U[3].z
 #define uFios U[3].w
 #define uAdivinha U[4].x
+/* 0: a frente do pano é uma fotografia; 1: é a mesma seda, com uma capa impressa (as playlists). */
+#define uFrente U[4].y
+/* Quanto da capa impressa se vê. */
+#define uCapa U[4].z
+/* 1: a seda leva mais da cor (o artista e as playlists); 0: a do perfil. */
+#define uViva U[4].w
 #define uC1 U[8].xyz
 #define uC2 U[9].xyz
 #define uC3 U[10].xyz
@@ -152,9 +158,9 @@ float3 estudio(COM_UV float3 r) {
   float az = atan2(r.x, r.z);
   float el = asin(clamp(-r.y, -1.0, 1.0));
   float3 c = float3(0.006, 0.006, 0.006) + uC2 * 0.22 * smoothstep(-0.1, 0.9, -el);
-  c += mix(float3(0.95, 0.95, 0.95), uTint, 0.22) * 1.9 * exp(-q2((az - 0.60) / 0.20) - q2((el - 0.18) / 0.75));
+  c += mix(float3(0.95, 0.95, 0.95), uTint, 0.22 + 0.40 * uViva) * (1.9 - 0.65 * uViva) * exp(-q2((az - 0.60) / 0.20) - q2((el - 0.18) / 0.75));
   float media = dot(uC1, float3(0.333, 0.333, 0.333));
-  c += mix(uC1, float3(media, media, media), 0.25) * 0.85 * exp(-q2((az + 0.70) / 0.27) - q2((el - 0.02) / 0.8));
+  c += mix(uC1, float3(media, media, media), 0.25 - 0.10 * uViva) * (0.85 + 0.10 * uViva) * exp(-q2((az + 0.70) / 0.27) - q2((el - 0.02) / 0.8));
   c += mix(float3(0.5, 0.5, 0.5), uC3, 0.6) * 0.085 * exp(-q2((az - 0.1) / 0.42));
   c += float3(0.42, 0.42, 0.42) * smoothstep(0.5, 1.15, el);
   c += uC3 * 0.3 * exp(-q2((abs(az) - 1.6) / 0.4));
@@ -166,6 +172,52 @@ float3 acabar(float3 x) {
   return pow(c, float3(0.4545, 0.4545, 0.4545));
 }
 
+/* Um corte liso da mesma seda, pendurado: as pregas, o estúdio e a trama são os do pano. `c` é o corte
+   (a fase, o ângulo, o tamanho das pregas e a altura delas) e `giro` o que a luz anda à volta. */
+float alturaDoCorte(float2 a, float4 c) {
+  float t = (cos(c.y) * a.x + sin(c.y) * a.y) * c.z;
+  float d = (cos(c.y) * a.y - sin(c.y) * a.x) * c.z;
+  float g = t + 34.0 * sin(d / 83.0 + c.x * 0.4) + 20.0 * sin(t / 88.0 - d / 120.0 + c.x * 0.3);
+  float x = g / 39.0 + d / 33.0 + c.x * 0.7;
+  float y = g / 21.0 + d / 24.0 + 1.7 * sin(t / 140.0 + 1.0) - c.x * 0.5;
+  float m = 0.62 + 0.38 * sin(t / 122.0 - d / 150.0 + c.x * 0.4 + 0.4);
+  return (m * sin(x + 0.42 * sin(x)) + 0.24 * (1.15 - m) * sin(y)) * c.w / c.z;
+}
+float3 sedaLisa(COM_UV float2 a, float2 meio, float4 c, float giro, float luz, float3 malha) {
+  float dx = alturaDoCorte(a - float2(1.0, 0.0), c) - alturaDoCorte(a + float2(1.0, 0.0), c);
+  float dy = alturaDoCorte(a - float2(0.0, 1.0), c) - alturaDoCorte(a + float2(0.0, 1.0), c);
+  float3 n = normalize(float3(dx, dy, 2.0));
+  n = normalize(float3(n.xy + malha.xy, n.z));
+  float3 V = normalize(float3((meio - a) * 0.9, 900.0));
+  float3 r = reflect(-V, n);
+  float3 lado = float3(cos(c.y + 1.32), sin(c.y + 1.32), 0.0);
+  float3 fio = normalize(lado - n * dot(n, lado));
+  float3 s = float3(0.0, 0.0, 0.0);
+  float peso = 0.0;
+  int fios = int(uFios);
+  for (int j = -fios; j <= fios; j++) {
+    float f = float(j) / uFios;
+    float w = exp(-f * f * 2.0);
+    float3 q = normalize(r + fio * f * 0.24);
+    s += estudio(DAR_UV float3(q.x * cos(giro) - q.z * sin(giro), q.y, q.z * cos(giro) + q.x * sin(giro))) * w;
+    peso += w;
+  }
+  s /= peso;
+  float3 F0 = mix(float3(0.95, 0.95, 0.95), uTint, 0.72);
+  float3 k = s * (F0 + (float3(1.0, 1.0, 1.0) - F0) * pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 5.0)) + uC2 * 0.10;
+  k *= 1.0 + (ruido(float2(floor(a.x * 2.2), floor(a.y * 0.12))) - 0.5) * 0.05 + (ruido(floor(a * 2.0)) - 0.5) * 0.03;
+  /* O fundo das pregas fica escuro. */
+  k *= 0.72 + 0.28 * smoothstep(-1.0, 0.4, clamp(alturaDoCorte(a, c) * c.z / c.w, -1.0, 1.0));
+  return acabar(k * luz);
+}
+/* A capa impressa no pano: um quadrado de 188 com os cantos redondos, a 120 do topo (`CAPA_NO_PANO` em
+   src/lib/panoDoPerfil.ts). Negativo é dentro. */
+float2 naCapa(float2 a) { return clamp((a - float2(126.0, 120.0)) / 188.0, float2(0.002, 0.002), float2(0.998, 0.998)); }
+float foraDaCapa(float2 a) {
+  float2 q = abs(a - float2(220.0, 214.0)) - float2(82.0, 82.0);
+  return length(max(q, float2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - 12.0;
+}
+
 float4 pintar(COM_UV Ponto i, bool frente, float2 px COM_FOTO) {
   float3 n = normalize(i.n);
   if (!frente) { n = -n; }
@@ -174,10 +226,16 @@ float4 pintar(COM_UV Ponto i, bool frente, float2 px COM_FOTO) {
   float3 r = reflect(-V, n);
   float3 lado = float3(0.25, 1.0, 0.0);
   float3 fio = normalize(lado - n * dot(n, lado));
-  float2 uv = naFoto(DAR_UV i.uv);
+  float2 uv = uFrente > 0.5 ? naCapa(i.uv) : naFoto(DAR_UV i.uv);
+  float3 f = FOTO(uv);
+  float fora = foraDaCapa(i.uv);
   float3 c;
   if (frente) {
-    float3 f = FOTO(uv);
+    if (uFrente > 0.5) {
+      float3 seda = sedaLisa(DAR_UV i.uv, float2(220.0, 238.0), float4(2.3, -0.42, 0.62, 13.0), 0.0, 0.42, n * 0.6);
+      seda *= 1.0 - 0.5 * uCapa * exp(-max(0.0, foraDaCapa(i.uv - float2(0.0, 12.0))) / 20.0);
+      f = mix(seda, f, uCapa * (1.0 - smoothstep(-0.6, 0.6, fora)));
+    }
     float dif = dot(n, normalize(float3(-0.35, -0.5, 0.95))) / 0.82;
     float curva = smoothstep(0.0, 1.5, i.w);
     c = f * mix(1.0, clamp(dif, 0.35, 1.35), 0.9);
@@ -206,14 +264,15 @@ float4 pintar(COM_UV Ponto i, bool frente, float2 px COM_FOTO) {
     }
     s /= peso;
     float ndv = clamp(dot(n, V), 0.0, 1.0);
-    float3 F0 = mix(float3(0.95, 0.95, 0.95), uTint, 0.42);
-    c = s * (F0 + (float3(1.0, 1.0, 1.0) - F0) * pow(1.0 - ndv, 5.0)) + uC2 * 0.02;
+    float3 F0 = mix(float3(0.95, 0.95, 0.95), uTint, 0.42 + 0.30 * uViva);
+    c = s * (F0 + (float3(1.0, 1.0, 1.0) - F0) * pow(1.0 - ndv, 5.0)) + uC2 * (0.02 + 0.08 * uViva);
     c *= 1.0 + (ruido(float2(floor(i.uv.x * 2.2), floor(i.uv.y * 0.12))) - 0.5) * 0.05 + (ruido(floor(i.uv * 2.0)) - 0.5) * 0.03;
     /* O fundo das pregas fica escuro. */
     c *= 1.0 - 0.5 * exp(-max(0.0, i.w - 3.14) * 0.55) * step(3.14, i.w);
     c = acabar(c);
     /* Seda impressa: do avesso, a fotografia ainda se adivinha. */
     float3 g = FOTO_LOD(uv, 5.5);
+    if (uFrente > 0.5) { g = mix(float3(0.31, 0.31, 0.31), g, uCapa * (1.0 - smoothstep(-26.0, 14.0, fora))); }
     c = mix(c, c * (0.6 + 1.3 * g) + g * 0.03, 0.3 * uAdivinha);
     float b = 1.0 - smoothstep(0.6, 3.2, i.borda);
     c = mix(c, mix(uC1 * (0.7 + 0.5 * n.z), float3(1.0, 1.0, 1.0), 0.35), b * 0.62);
@@ -231,6 +290,27 @@ float4 chao(COM_UV float2 a) {
   float x = d - dobraEm(DAR_UV t) - raioEm(DAR_UV t) * 0.6;
   float s = x < 0.0 ? 1.0 : exp(-x / 9.0) * 0.55 + exp(-x / 38.0) * 0.45;
   return float4(0.0, 0.0, 0.0, s * uForca * step(-14.0, x));
+}
+
+/* A seda por trás do topo da Home e no mini leitor (`DuotoneSedaView`). Os valores são outros:
+   U[0] o corte; U[1] o tamanho do tecido, o giro da luz e a luz; U[2].x para onde se apaga. */
+float4 sedaSolta(COM_UV float2 a) {
+  float2 q = a / U[1].xy;
+  float3 c = sedaLisa(DAR_UV a, U[1].xy * 0.5, U[0], U[1].z, U[1].w, float3(0.0, 0.0, 0.0));
+  float v;
+  if (U[2].x < 0.5) {
+    /* Para baixo: cheia em cima, e some-se antes do fim. Com um véu, para o que está por cima se ler. */
+    v = q.y < 0.45 ? mix(1.0, 0.72, clamp((q.y - 0.2) / 0.25, 0.0, 1.0))
+      : q.y < 0.72 ? mix(0.72, 0.3, (q.y - 0.45) / 0.27) : mix(0.3, 0.0, clamp((q.y - 0.72) / 0.28, 0.0, 1.0));
+    float veu = a.y < 300.0 ? mix(0.38, 0.5, a.y / 300.0) : mix(0.5, 0.0, clamp((a.y - 300.0) / 260.0, 0.0, 1.0));
+    c = mix(c, float3(0.039, 0.039, 0.051), veu);
+  } else {
+    /* Para a direita: o nome e o artista ficam sobre o vidro de sempre. */
+    v = clamp((q.x - 0.3) / 0.7, 0.0, 1.0);
+    c *= 0.8;
+  }
+  c += (ruido(a * 3.0) - 0.5) / 255.0;
+  return float4(max(c, float3(0.0, 0.0, 0.0)) * v, v);
 }
 """#
 
@@ -262,5 +342,15 @@ vertex NoChao chaoVertice(uint id [[vertex_id]], constant float4 *U [[buffer(1)]
 }
 fragment float4 chaoFragmento(NoChao e [[stage_in]], constant float4 *U [[buffer(1)]]) {
   return chao(U, e.a);
+}
+vertex NoChao sedaVertice(uint id [[vertex_id]], constant float4 *U [[buffer(1)]]) {
+  float2 q = float2(float(id & 1), float(id >> 1));
+  NoChao s;
+  s.pos = float4(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.0, 1.0);
+  s.a = q * U[1].xy;
+  return s;
+}
+fragment float4 sedaFragmento(NoChao e [[stage_in]], constant float4 *U [[buffer(1)]]) {
+  return sedaSolta(U, e.a);
 }
 """#

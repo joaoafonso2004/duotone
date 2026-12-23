@@ -11,6 +11,10 @@ export type PropsDoPano = ViewProps & {
   cores?: number[] | null;
   /** O id da imagem partilhada do expo-image (`Image.loadAsync`), e não um endereço: o nativo não descarrega nada. */
   foto?: number | null;
+  /** As playlists: a frente é seda, com esta capa impressa (uma, ou as quatro do mosaico). Os ids, como em `foto`. */
+  capas?: number[] | null;
+  /** A seda leva mais da cor (o artista e as playlists). */
+  viva?: boolean;
   /** Não há fotografia para mostrar: desenrola na mesma, em pano liso. */
   semFoto?: boolean;
   /** A página à vista: fora dela não desenha. */
@@ -25,20 +29,38 @@ export type PropsDoPano = ViewProps & {
   onMedida?: (e: NativeSyntheticEvent<MedidaDoPano>) => void;
 };
 
+/** Um corte liso da mesma seda (`DuotoneSedaView.swift`). */
+export type PropsDaSedaNativa = ViewProps & {
+  /** O nome que a junta ao scroll da página (`SeguidorDoPano`, papel `conteudo`). Sem ele, fica quieta. */
+  grupo?: string;
+  /** Apaga-se para a esquerda (o mini), e não para baixo (a Home). */
+  lado?: boolean;
+  cores?: number[] | null;
+  /** Quantas músicas passaram: cada uma leva o tecido mais um bocado. */
+  passo?: number;
+  ativo: boolean;
+};
+
 /** `cara` pára na barra, `selo` apaga-se a caminho, `nome` acende-se nela, `conteudo` é o que rola. */
 export type PropsDoSeguidor = ViewProps & { grupo: string; papel: 'cara' | 'selo' | 'nome' | 'conteudo' };
 
 const nativo = Platform.OS === 'ios' ? requireOptionalNativeModule('DuotonePano') : null;
 
+/** Um binário com o módulo de antes não sabe recortar nem puxar: o Edit profile fica com a capa parada. */
+export const PANO_QUE_SE_EDITA: boolean = Number(nativo?.versao ?? 0) >= 2;
+
+/** O artista e as playlists em tecido, a seda da Home e a do mini (23/12). Sem isto, ficam como estavam. */
+export const PANO_NA_APP: boolean = Number(nativo?.versao ?? 0) >= 3;
+
 /**
  * A fotografia do perfil em tecido (22/12), desenhada em Metal (ver ios/DuotonePanoView.swift). `null`
  * fora do iPhone e num binário sem o módulo: aí o perfil fica com a capa de antes.
  */
-/** Um binário com o módulo de antes não sabe recortar nem puxar: o Edit profile fica com a capa parada. */
-export const PANO_QUE_SE_EDITA: boolean = Number(nativo?.versao ?? 0) >= 2;
-
 export const PanoNativo: ComponentType<PropsDoPano> | null =
   nativo ? requireNativeView<PropsDoPano>('DuotonePano') : null;
 
 export const SeguidorDoPano: ComponentType<PropsDoSeguidor> | null =
   nativo ? requireNativeView<PropsDoSeguidor>('DuotonePano', 'DuotonePanoSeguidorView') : null;
+
+export const SedaNativa: ComponentType<PropsDaSedaNativa> | null =
+  PANO_NA_APP ? requireNativeView<PropsDaSedaNativa>('DuotonePano', 'DuotoneSedaView') : null;

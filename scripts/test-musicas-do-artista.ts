@@ -164,7 +164,7 @@ caso('uma lista só, pela ordem escolhida, e as dele só quando a fonte certa re
 });
 caso('nenhum cabeçalho diz "0 songs" ou "0 saved tracks"', () => {
   assert.match(iphone, /const tuas = !loading && tracks\.length > 0 \? `\$\{tracks\.length\} in your library` : null;/);
-  assert.match(iphone, /<CapaDoArtista nome=\{name\} foto=\{editor\.foto\}[^>]* aEsperar=\{!decidida && !escolhida\} fas=\{fas\} tuas=\{tuas\}/);
+  assert.match(iphone, /const topo = \{ nome: name, foto: editor\.foto,[^}]* fas, tuas, accoes,[\s\S]*<CapaDoArtista \{\.\.\.topo\} aEsperar=\{!decidida && !escolhida\}/);
   assert.match(iphone, /subtitle=\{metaDoAlbum\(tracks\.length, loading\)\}/);
   assert.match(pc, /metaDoArtista\(tracks\.length, !pronta, vizinhanca\.fas\)/);
   assert.doesNotMatch(pc, /saved \{tracks\.length === 1 \? 'track' : 'tracks'\}/);

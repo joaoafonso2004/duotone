@@ -24,6 +24,11 @@ struct TesteDoShader {
       d.colorAttachments[0].pixelFormat = .bgra8Unorm
       do { _ = try gpu.makeRenderPipelineState(descriptor: d) } catch { print("✗ \(vertice): \(error)"); exit(1) }
     }
+    let seda = MTLRenderPipelineDescriptor()
+    seda.vertexFunction = biblioteca.makeFunction(name: "sedaVertice")
+    seda.fragmentFunction = biblioteca.makeFunction(name: "sedaFragmento")
+    seda.colorAttachments[0].pixelFormat = .bgra8Unorm
+    do { _ = try gpu.makeRenderPipelineState(descriptor: seda) } catch { print("✗ a seda: \(error)"); exit(1) }
     print("O shader do pano compila no Metal (\(gpu.name)).")
   }
 }

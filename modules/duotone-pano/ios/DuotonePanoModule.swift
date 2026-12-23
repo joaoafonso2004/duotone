@@ -8,7 +8,7 @@ public class DuotonePanoModule: Module {
 
     // Para o JavaScript saber que o binário tem o pano (modules/duotone-pano/index.ts).
     Constant("versao") {
-      2
+      3
     }
 
     View(DuotonePanoView.self) {
@@ -25,6 +25,13 @@ public class DuotonePanoModule: Module {
       }
       Prop("foto") { (view: DuotonePanoView, foto: SharedRef<UIImage>?) in
         view.definirFoto(foto?.ref)
+      }
+      // As playlists (versão 3): a frente é seda, com a capa impressa (uma, ou as quatro do mosaico).
+      Prop("capas") { (view: DuotonePanoView, capas: [SharedRef<UIImage>]?) in
+        view.definirCapas(capas?.map { $0.ref })
+      }
+      Prop("viva") { (view: DuotonePanoView, viva: Bool?) in
+        view.viva = viva ?? false
       }
       Prop("semFoto") { (view: DuotonePanoView, sem: Bool?) in
         view.definirSemFoto(sem ?? false)
@@ -45,6 +52,25 @@ public class DuotonePanoModule: Module {
 
       OnViewDidUpdateProps { (view: DuotonePanoView) in
         view.acertarRecorte()
+      }
+    }
+
+    // Um corte liso da mesma seda: por trás do topo da Home, e no mini leitor (versão 3).
+    View(DuotoneSedaView.self) {
+      Prop("grupo") { (view: DuotoneSedaView, nome: String?) in
+        view.definirGrupo(nome)
+      }
+      Prop("lado") { (view: DuotoneSedaView, lado: Bool?) in
+        view.definirLado(lado ?? false)
+      }
+      Prop("cores") { (view: DuotoneSedaView, cores: [Double]?) in
+        view.definirCores(cores)
+      }
+      Prop("passo") { (view: DuotoneSedaView, passo: Double?) in
+        view.definirPasso(passo ?? 0)
+      }
+      Prop("ativo") { (view: DuotoneSedaView, ativo: Bool) in
+        view.definirAtivo(ativo)
       }
     }
 

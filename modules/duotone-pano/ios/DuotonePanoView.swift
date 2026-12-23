@@ -29,9 +29,14 @@ final class GrupoDoPano {
   }
 
   weak var pano: DuotonePanoView?
+  weak var seda: DuotoneSedaView?
   let seguidores = NSHashTable<DuotonePanoSeguidorView>.weakObjects()
   weak var scroll: UIScrollView? {
-    didSet { if scroll !== oldValue { pano?.ligarAoScroll() } }
+    didSet {
+      guard scroll !== oldValue else { return }
+      pano?.ligarAoScroll()
+      seda?.ligarAoScroll()
+    }
   }
 }
 
@@ -46,16 +51,21 @@ final class ToqueNoPano: UIGestureRecognizer {
   }
 }
 
+@MainActor
+protocol DonoDoRelogio: AnyObject {
+  func fotograma(passou: Double, seguido: Bool)
+}
+
 /** O relógio do ecrã, sem prender a vista. */
 @MainActor
 final class RelogioDoPano: NSObject {
-  private weak var dono: DuotonePanoView?
+  private weak var dono: DonoDoRelogio?
   private var link: CADisplayLink?
   private var ultimo: CFTimeInterval = 0
   /** O tempo entre dois fotogramas do ecrã, em ms (8,3 num ProMotion). */
   private(set) var periodoMs: Double = 1000.0 / 60.0
 
-  init(dono: DuotonePanoView) { self.dono = dono }
+  init(dono: DonoDoRelogio) { self.dono = dono }
 
   func andar() {
     if let link = link {
@@ -106,7 +116,7 @@ final class TelaDoPano: UIView {
  * Parado, não desenha: o relógio pára. Se a placa gráfica não chegar para os 60 (um iPhone velho,
  * quente), baixa a resolução do tecido um degrau, sempre a meio de um movimento, onde não se nota.
  */
-final class DuotonePanoView: ExpoView {
+final class DuotonePanoView: ExpoView, DonoDoRelogio {
   /** Este iPhone não consegue desenhar o pano: o JavaScript volta à capa de antes. */
   let onFalhou = EventDispatcher()
   /** Ao sair do perfil: quantos fotogramas, quantos falharam, e o que custou cada um. */
@@ -147,6 +157,11 @@ final class DuotonePanoView: ExpoView {
   var jaAberto = false
   /** O recorte que se vê, na fotografia que se vê; o pedido espera pela dela. */
   private var recorte = DuotonePanoView.inteira
+  /** A frente do pano é seda, com a capa impressa (as playlists), em vez de uma fotografia a toda a largura. */
+  private var deSeda = false
+  private var deSedaPedida = false
+  /** A seda leva mais da cor: o artista e as playlists. */
+  var viva = false { didSet { if viva != oldValue { pedirDesenho() } } }
   private var recortePedido = DuotonePanoView.inteira
   private static let inteira: [Double] = [0.5, 0.5, 1, 1]
   private var puxadoPedido: Double = 0
@@ -239,6 +254,23 @@ final class DuotonePanoView: ExpoView {
     pedirDesenho()
   }
 
+  /** As capas da playlist: uma, ou as quatro do mosaico. Juntam-se num quadrado, que vai impresso no tecido. */
+  func definirCapas(_ imagens: [UIImage]?) {
+    guard let imagens = imagens else { return }
+    deSedaPedida = true
+    guard !imagens.isEmpty else {
+      pedidoDaFoto += 1
+      fotoServida = pedidoDaFoto
+      return
+    }
+    guard let pecas = pecas else {
+      capasAEspera = imagens
+      return
+    }
+    receberImagem { pecas.textura(de: imagens) }
+  }
+  private var capasAEspera: [UIImage]?
+
   func definirAtivo(_ novo: Bool) {
     guard novo != ativo else { return }
     ativo = novo
@@ -252,18 +284,28 @@ final class DuotonePanoView: ExpoView {
   }
 
   func definirFoto(_ imagem: UIImage?) {
-    pedidoDaFoto += 1
     guard let imagem = imagem else {
+      // Numa playlist a imagem são as capas: a fotografia vazia não as cancela.
+      if deSedaPedida { return }
+      pedidoDaFoto += 1
       fotoServida = pedidoDaFoto
       return
     }
     guard let pecas = pecas else {
+      pedidoDaFoto += 1
       imagemAEspera = imagem
       return
     }
+    deSedaPedida = false
+    receberImagem { pecas.textura(de: imagem) }
+  }
+
+  /** `fazer` corre fora da thread principal; só entra se entretanto não se pediu outra. */
+  private func receberImagem(_ fazer: @escaping () -> MTLTexture?) {
+    pedidoDaFoto += 1
     let pedido = pedidoDaFoto
     DispatchQueue.global(qos: .userInitiated).async {
-      let textura = pecas.textura(de: imagem)
+      let textura = fazer()
       DispatchQueue.main.async { [weak self] in
         guard let self = self, pedido == self.pedidoDaFoto else { return }
         self.fotoServida = pedido
@@ -294,6 +336,9 @@ final class DuotonePanoView: ExpoView {
     if let imagem = imagemAEspera {
       imagemAEspera = nil
       definirFoto(imagem)
+    } else if let imagens = capasAEspera {
+      capasAEspera = nil
+      definirCapas(imagens)
     } else if semFoto {
       definirSemFoto(true)
     }
@@ -303,6 +348,7 @@ final class DuotonePanoView: ExpoView {
   private func receberFoto(_ textura: MTLTexture) {
     guard foto != nil else {
       foto = textura
+      deSeda = deSedaPedida
       recorte = recortePedido
       desenrolarSePuder()
       pedirDesenho()
@@ -375,10 +421,14 @@ final class DuotonePanoView: ExpoView {
   /** O ecrã a dividir pelo da maquete (440 pontos de largura). */
   private var escala: Double { Double(bounds.width) / FisicaDoPano.largura }
 
+  private var ultimoOffset: Double = 0
+
   private func rolado() -> Double {
     let k = escala
     guard k > 0 else { return porDesenrolar }
-    return Double(scrollLigado?.contentOffset.y ?? 0) / k + porDesenrolar - mola.valor
+    // A lista que se troca por outra (a edição de uma playlist) sai do ecrã: até chegar a nova, vale onde estava.
+    if let scroll = scrollLigado { ultimoOffset = Double(scroll.contentOffset.y) }
+    return ultimoOffset / k + porDesenrolar - mola.valor
   }
 
   // MARK: - O relógio
@@ -390,7 +440,7 @@ final class DuotonePanoView: ExpoView {
     setNeedsLayout()
   }
 
-  fileprivate func fotograma(passou: Double, seguido: Bool) {
+  func fotograma(passou: Double, seguido: Bool) {
     guard ativo, window != nil else {
       relogio.descansar()
       return
@@ -438,6 +488,7 @@ final class DuotonePanoView: ExpoView {
       } else if adivinha < 0.02 {
         porDesenrolar = TemposDoPano.enrolado
         if let nova = fotoSeguinte { foto = nova }
+        deSeda = deSedaPedida
         fotoSeguinte = nil
         recorte = recortePedido
         fase = .aDesenrolar(0)
@@ -579,6 +630,12 @@ final class DuotonePanoView: ExpoView {
     }
   }
 
+  /** Há uma imagem, e não o ponto cinzento de quem ficou sem ela. */
+  private var temFotografia: Bool {
+    guard let foto = foto else { return false }
+    return foto !== pecas?.vazia
+  }
+
   /** Os 52 números do shader, pela ordem do `U` (ShaderDoPano.swift). */
   private func valoresDoPano(fios: Float) -> [Float] {
     let k = escala
@@ -589,7 +646,7 @@ final class DuotonePanoView: ExpoView {
       p.onda, fisica.tempo, p.comprimento, p.mole,
       fisica.fase, p.alturaDaFoto, FisicaDoPano.largura, Double(bounds.height) / k,
       p.veu, p.sombra, razao, Double(fios),
-      adivinha, 0, 0, 0,
+      adivinha, deSeda ? 1 : 0, temFotografia ? 1 : 0, viva ? 1 : 0,
     ]
     for g in fisica.gotas { v.append(contentsOf: [g.x, g.y, FisicaDoPano.forca(g), g.idade]) }
     for i in 0..<3 { v.append(contentsOf: [cores[i * 3], cores[i * 3 + 1], cores[i * 3 + 2], 0]) }

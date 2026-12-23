@@ -84,12 +84,12 @@ export const seloEm = (o: Sitios, s: number): number => 1 - lim((s - 90 * o.esca
 export const porDesenrolar = (t: number): number | null => { const q = (t - 0.09) / 1.16; if (q >= 1) return null; const x = Math.max(0, q); return 300 * (1 - (x * x * 1.06) / (x + 0.06)) ** 4; };
 export const aEnrolar = (t: number): number | null => { const q = t / 0.42; return q >= 1 ? null : 300 * liso(q); };
 
-/** Os 52 valores do shader, pela ordem do `U` (`ShaderDoPano.swift`). */
-export function valoresDoPano(f: Fisica, fim: number, altura: number, razao: number, fios: number, cores: readonly { r: number; g: number; b: number }[], recorte: readonly number[] = [0.5, 0.5, 1, 1]): number[] {
+/** Os 52 valores do shader, pela ordem do `U` (`ShaderDoPano.swift`). `pele`: a frente (0 fotografia, 1 seda com capa), a capa impressa e a cor viva. */
+export function valoresDoPano(f: Fisica, fim: number, altura: number, razao: number, fios: number, cores: readonly { r: number; g: number; b: number }[], recorte: readonly number[] = [0.5, 0.5, 1, 1], pele: readonly number[] = [0, 0, 0]): number[] {
   const p = f.pose(fim), [a, b, c] = cores.map((k) => [k.r / 255, k.g / 255, k.b / 255]), m = Math.max(...a!, 0.001);
   return [
     p.dobra, p.raio, p.angulo, p.levantado, p.onda, f.tempo, p.comprimento, p.mole, f.fase, p.alturaDaFoto, 440, altura,
-    p.veu, p.sombra, (razao * recorte[2]!) / recorte[3]!, fios, 1, 0, 0, 0, ...f.gotas.flatMap((g) => [g.x, g.y, forcaDaGota(g), g.idade]),
+    p.veu, p.sombra, (razao * recorte[2]!) / recorte[3]!, fios, 1, ...pele, ...f.gotas.flatMap((g) => [g.x, g.y, forcaDaGota(g), g.idade]),
     ...a!, 0, ...b!, 0, ...c!, 0, a![0]! / m, a![1]! / m, a![2]! / m, 0, ...recorte,
   ];
 }

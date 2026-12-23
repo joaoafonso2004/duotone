@@ -191,3 +191,55 @@ export function coresDoPerfil(p: PaletaDaSala): PaletaDaSala {
     return { r: v(c.r), g: v(c.g), b: v(c.b) };
   }) as unknown as PaletaDaSala;
 }
+
+/** O tecido em luz: o que o Metal ilumina, e não a cor do ecrã. */
+const EM_LUZ = 1.85;
+const emLuz = (c: Cor, brilho: number): PaletaDaSala => {
+  const M = Math.max(c.r, c.g, c.b, 1), luz = [c.r, c.g, c.b].map((x) => (x / M) ** EM_LUZ);
+  const de = (k: number): Cor => ({ r: luz[0]! * k * brilho * 255, g: luz[1]! * k * brilho * 255, b: luz[2]! * k * brilho * 255 });
+  return [de(0.88), de(0.42), de(0.62)];
+};
+/** O tecido do tema (o da Home e do mini, `useTheme().tecido`) para a seda nativa: a mesma cor viva, como luz. */
+export const tecidoEmLuz = (paleta: PaletaDaSala): PaletaDaSala => emLuz(paleta[0], 1);
+
+/**
+ * As cores do tecido de uma página que é o próprio pano (o artista e as playlists, 23/12). O João, na
+ * maquete: "o exemplo que deste a cor da seda não combina bem". Era um castanho rosado ao lado de um
+ * casaco vermelho, por duas razões: a paleta da Seda leva um segundo tom qualquer que haja na
+ * fotografia, e os valores dela são os do ecrã, que tratados como luz saem lavados.
+ *
+ * Aqui o tecido é de uma cor só, a que a fotografia tem mais: cada célula vota no tom dela com a cor
+ * que tem, e ganha o tom com mais votos à volta. Entra já como luz (`EM_LUZ`), que é o que lhe dá o
+ * fundo, e uma fotografia escura dá um tecido mais escuro. Quase sem cor, dá seda prateada.
+ */
+export function coresDaFoto(celulas: readonly Cor[] | null | undefined): PaletaDaSala {
+  const lista = celulas?.length ? celulas : null;
+  if (!lista) return TECIDO_NEUTRO;
+  const tons = lista.map((c) => {
+    const M = Math.max(c.r, c.g, c.b), d = M - Math.min(c.r, c.g, c.b);
+    const tom = d < 1 ? 0 : (((M === c.r ? (c.g - c.b) / d : M === c.g ? 2 + (c.b - c.r) / d : 4 + (c.r - c.g) / d) + 6) % 6) / 6;
+    return { c, tom, peso: (d / 255) ** 1.5 };
+  });
+  const perto = (a: number, b: number) => { const x = Math.abs(a - b); return Math.max(0, 1 - Math.min(x, 1 - x) / 0.09); };
+  let melhor = tons[0]!, votos = -1;
+  for (const t of tons) {
+    const v = tons.reduce((s, o) => s + o.peso * perto(t.tom, o.tom), 0) * (0.6 + t.peso ** 0.5);
+    if (v > votos) { votos = v; melhor = t; }
+  }
+  // A cor média do tom que ganhou, com mais voz para quem tem mais cor.
+  let r = 0, g = 0, b = 0, soma = 0, claro = 0;
+  for (const t of tons) {
+    const p = t.peso * perto(melhor.tom, t.tom);
+    r += t.c.r * p; g += t.c.g * p; b += t.c.b * p; soma += p;
+    claro += (t.c.r * 0.3 + t.c.g * 0.59 + t.c.b * 0.11) / 255 / tons.length;
+  }
+  const cor = soma > 0 ? { r: r / soma, g: g / soma, b: b / soma } : melhor.c;
+  // As células são médias, e uma média perde cor: devolve-se-lhe a que o branco do fundo tirou, menos numa fotografia quase cinzenta.
+  const M = Math.max(cor.r, cor.g, cor.b, 1), d = M - Math.min(cor.r, cor.g, cor.b);
+  // Dois pontos vermelhos numa fotografia a preto e branco não a tornam vermelha: conta quanto dela tem a cor.
+  const parte = Math.min(1, Math.max(0, (soma / tons.length - 0.007) / 0.012));
+  const q = Math.min(1, Math.max(0, (d - 8) / 26)) * parte, puxa = q * q * (3 - 2 * q) * Math.min(1.6, 1 + 0.85 * (1 - d / M));
+  const forte = { r: Math.max(0, M - (M - cor.r) * puxa), g: Math.max(0, M - (M - cor.g) * puxa), b: Math.max(0, M - (M - cor.b) * puxa) };
+  // Uma fotografia escura dá um tecido mais escuro.
+  return emLuz(forte, Math.min(1, Math.max(0.62, 0.55 + claro * 1.1)));
+}

@@ -230,3 +230,10 @@ export function AlvoDoVoo({ children, style }: { children: React.ReactNode; styl
   };
   return <View ref={ref} collapsable={false} style={[style, noAr && { opacity: 0 }]} onLayout={voo ? aoMedir : undefined}>{children}</View>;
 }
+
+/** A capa desta página ainda vai no ar (a abrir ou a voltar): o tecido espera por ela (23/12). */
+export function useCapaNoAr(): boolean {
+  const route = useRoute();
+  const voo = (route.params as { voo?: string } | undefined)?.voo;
+  return useVoos((s) => (voo ? s.noAr[voo] === true || s.fases[voo] === 'a-entrar' : false));
+}

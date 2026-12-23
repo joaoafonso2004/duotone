@@ -30,7 +30,8 @@ export type DiscoverySurface =
   // As secções novas da Home A (10/12, `lib/homeViva.ts`).
   | 'picked_for_today'
   | 'more_like'
-  | 'start_listening';
+  | 'start_listening'
+  | 'not_heard_yet';
 
 export type DiscoveryReason =
   | 'taste_neighbour'
@@ -131,7 +132,9 @@ export type RecommendationShelf =
   | 'descobrir' | 'nuncaLancado' | 'amigos' | 'ouvirDeNovo'
   | 'flow' | 'maisTocadas' | 'esquecidas'
   // As da Home A (10/12) que são músicas soltas: não têm "See all" (não são da store).
-  | 'escolhidas' | 'maisComo' | 'comecar';
+  | 'escolhidas' | 'maisComo' | 'comecar'
+  // O separador New (23/12): o que nunca se ouviu dos artistas do agora.
+  | 'ineditas';
 
 export function contextoDaPrateleira(
   nome: RecommendationShelf,
@@ -156,6 +159,8 @@ export function contextoDaPrateleira(
       return { surface: 'picked_for_today', reasonCode: 'taste_neighbour', reason: 'Picked for you today' };
     case 'maisComo':
       return { surface: 'more_like', reasonCode: 'artist_neighbour', reason: 'Close to an artist you play a lot lately' };
+    case 'ineditas':
+      return { surface: 'not_heard_yet', reasonCode: 'new_from_your_artists', reason: 'You have never played it, from an artist you play a lot' };
     case 'comecar':
       return { surface: 'start_listening', reasonCode: 'familiar_anchor', reason: 'From what you play most lately' };
   }
@@ -183,6 +188,7 @@ export function notaDaPrateleira(nome: RecommendationShelf): string {
     case 'escolhidas': return 'Songs, each for a reason';
     case 'maisComo': return 'Close to who you play lately';
     case 'comecar': return 'A session from what you play most';
+    case 'ineditas': return 'From the artists you play most lately';
   }
 }
 

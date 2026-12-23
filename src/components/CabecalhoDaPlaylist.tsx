@@ -53,6 +53,7 @@ export function CabecalhoDaPlaylist({
   aoMedirNome,
   meta,
   previa = false,
+  noPano = null,
 }: {
   /** Onde acaba o nome (pt desde o topo do cabeçalho): a barra de cima mostra
    *  o nome pequeno quando ele passa por baixo dela (3/10, `tituloCompacto`). */
@@ -76,6 +77,12 @@ export function CabecalhoDaPlaylist({
    * sem rolar (só rola quando a contagem muda).
    */
   previa?: boolean;
+  /**
+   * O topo em tecido (23/12, `PanoDaPagina`): a capa vai impressa nele, neste sítio. A daqui fica por
+   * trás, para a que voa do quadrado pousar e para o topo não estar vazio até o tecido desenrolar;
+   * `tapada`, já não faz falta. `espaco`: onde o nome começa.
+   */
+  noPano?: { espaco: number; capa: { x: number; y: number; lado: number }; tapada: boolean } | null;
   /** A fila de botões -- play, shuffle, o resto. Vem de fora porque o que se
    *  pode fazer a uma playlist não é assunto de um cabeçalho. */
   accoes?: React.ReactNode;
@@ -86,12 +93,17 @@ export function CabecalhoDaPlaylist({
   const lado = Math.min(240, Math.round(W * 0.52));
 
   return (
-    <View style={styles.caixa}>
+    <View style={[styles.caixa, noPano && styles.semCimo]}>
+      {noPano ? <View style={{ height: noPano.espaco, alignSelf: 'stretch' }}>
+        <AlvoDoVoo style={[styles.capaNoPano, { left: noPano.capa.x - spacing.xl, top: noPano.capa.y, borderRadius: radii.md }]}>
+          <View style={{ opacity: noPano.tapada ? 0 : 1 }}><ArtworkCollage artworks={artworks} size={noPano.capa.lado} /></View>
+        </AlvoDoVoo>
+      </View> : null}
       {/* A capa que voa do quadrado pousa aqui (24/11, `AlvoDoVoo`). */}
-      <AlvoDoVoo style={[styles.capa, artista && { borderRadius: lado / 2 }]}>
+      {noPano ? null : <AlvoDoVoo style={[styles.capa, artista && { borderRadius: lado / 2 }]}>
         {artista && artworks[0] ? <Image source={{ uri: artworks[0] }} style={{ width: lado, height: lado }} contentFit="cover" />
           : <ArtworkCollage artworks={artworks} size={lado} />}
-      </AlvoDoVoo>
+      </AlvoDoVoo>}
 
       {/* Duas linhas, e o nome é a maior coisa da página. */}
       <Text numberOfLines={2} style={styles.nome}
@@ -142,6 +154,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 12 },
     elevation: 8,
   },
+  semCimo: { paddingTop: 0 },
+  capaNoPano: { position: 'absolute', overflow: 'hidden' },
   nome: {
     ...type.largeTitle,
     textAlign: 'center',

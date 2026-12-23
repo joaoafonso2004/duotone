@@ -3029,4 +3029,10 @@ export const FR: Readonly<Record<string, string>> = {
   "Photo position": "Position de la photo",
   "Couldn't open that photo.": "Impossible d'ouvrir cette photo.",
   "Couldn't save the photo.": "Impossible d'enregistrer la photo.",
+  "Fresh finds": "Nouvelles trouvailles",
+  "Not heard yet": "Jamais écoutés",
+  "From the artists you play most lately": "Des artistes que vous écoutez le plus en ce moment",
+  "Find more music": "Trouver plus de musique",
+  "Nothing newer right now.": "Rien de plus récent pour l'instant.",
+  "New songs arrive every day.": "De nouveaux titres arrivent chaque jour.",
 };

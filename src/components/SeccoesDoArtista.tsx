@@ -5,6 +5,8 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import type { LugaresDaPagina } from '../lib/panoDoPerfil';
+import { BotaoDeSeda } from './Seda';
 import { DissolverEmBaixo } from './DissolverEmBaixo';
 import { PlayDeMetal } from './PlayDeMetal';
 import { AlvoDoVoo } from './PaginaDoQuadrado';
@@ -128,6 +130,45 @@ export function CapaDoArtista({ nome, foto, aEsperar = false, fas, tuas, accoes,
         </ApagaSe>
       </View>
     </AlvoDoVoo>
+  );
+}
+
+/**
+ * O topo do artista com a fotografia em tecido (23/12, a A de `docs/seda-na-app-maquete.html`): a foto
+ * é do `PanoDoArtista`, por cima do scroll. Aqui fica a mesma foto, no mesmo recorte, por trás: é onde
+ * pousa o círculo que voa, e o que se vê até o tecido desenrolar. O nome, os números e as ações vêm
+ * por baixo da fita.
+ */
+export function CapaDoArtistaEmPano({ nome, foto, lugares, fas, tuas, accoes, aoMedirNome, editor, aoEscolherFoto }: {
+  nome: string; foto: FotoNoTopo | null; lugares: LugaresDaPagina; fas: string | null; tuas: string | null; accoes?: React.ReactNode;
+  aoMedirNome?: (fundo: number) => void; editor: EditorDaFoto; aoEscolherFoto?: () => void;
+}) {
+  return (
+    <View style={{ paddingTop: lugares.nomeY }}>
+      <AlvoDoVoo style={[styles.fotoPorTras, { height: lugares.fundoDaFoto }]}>
+        <View style={{ height: lugares.alturaDaFoto }}><ImagensDoTopo foto={foto} aoMedir={editor.medir} /></View>
+        <LinearGradient pointerEvents="none" colors={['rgba(6,6,8,0)', 'rgba(6,6,8,1)']} locations={[0.62, 1]} style={StyleSheet.absoluteFill} />
+      </AlvoDoVoo>
+      {editor.aEditar ? <View {...(editor.podeAjustar ? editor.panHandlers : {})} accessibilityLabel="Photo position"
+        style={[styles.fotoPorTras, { height: lugares.alturaDaFoto }]}
+        onLayout={(e) => editor.setCaixa({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} /> : null}
+      <ApagaSe apagado={editor.aEditar} style={styles.porBaixoDaFita}>
+        <View style={styles.linhaDoNome} onLayout={(e) => aoMedirNome?.(lugares.nomeY + e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+          <Text accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa}
+            style={styles.nomeEmPano}>{nome}</Text>
+          {aoEscolherFoto ? <BotaoDeSeda icone="camera-outline" rotulo={foto ? undefined : 'Add photo'} label={foto ? 'Change photo' : 'Add photo'} altura={40}
+            onPress={() => { hapticSelection(); aoEscolherFoto(); }} /> : null}
+        </View>
+        {fas || tuas ? (
+          <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.meta, { marginTop: 6 }]}>
+            {fas ? <Text style={styles.metaForte}>{fas}</Text> : null}
+            {fas && tuas ? '  ·  ' : null}
+            {tuas}
+          </Text>
+        ) : null}
+        {accoes ? <View style={styles.accoes}>{accoes}</View> : null}
+      </ApagaSe>
+    </View>
   );
 }
 
@@ -339,6 +380,10 @@ export function SobreOArtista({ foto, fas, numeros }: { foto: string | null; fas
 const LADO_DO_PARECIDO = 116;
 
 const styles = StyleSheet.create({
+  fotoPorTras: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
+  porBaixoDaFita: { paddingHorizontal: spacing.xl },
+  linhaDoNome: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  nomeEmPano: { flex: 1, fontSize: 32, lineHeight: 39, fontWeight: '800', letterSpacing: -0.8, color: colors.text },
   semFoto: { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   sombraDeCima: { position: 'absolute', left: 0, right: 0, top: 0, height: 140 },
   baixo: { position: 'absolute', left: spacing.xl, right: spacing.xl, bottom: 0 },

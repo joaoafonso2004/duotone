@@ -47,3 +47,20 @@ async function amostrar(uri: string): Promise<RGB[] | null> {
     return null;
   }
 }
+
+const finas = new Map<string, RGB[]>();
+/**
+ * A mesma leitura em 8x8, para o tecido do artista e das playlists (`coresDaFoto`): em 4x4, um casaco
+ * vermelho sobre uma parede branca é um castanho. Só fica na memória. Sem o módulo, a de 4x4.
+ */
+export async function lerCelulasFinas(uri: string): Promise<RGB[] | null> {
+  const ja = finas.get(uri);
+  if (ja) return ja;
+  const valores = await amostrarCapaNativa(uri, 8, 8).catch(() => null);
+  if (!valores) return lerCelulasDaCapa(uri);
+  const celulas: RGB[] = [];
+  for (let i = 0; i + 2 < valores.length; i += 3) celulas.push({ r: valores[i]!, g: valores[i + 1]!, b: valores[i + 2]! });
+  if (finas.size >= 60) finas.delete(finas.keys().next().value!);
+  finas.set(uri, celulas);
+  return celulas;
+}

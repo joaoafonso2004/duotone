@@ -46,7 +46,7 @@ caso('"Your mixes" junta os estilos, os géneros e as playlists de artista', () 
 });
 caso('os favoritos dos amigos em capas grandes, com quem os ouve', () => {
   assert.match(HOME, /case 'amigos': return renderRecommendationSection\('amigos', "Your friends' favourites", amigosAMostrar, jaChegou\('amigos'\), \{\n\s+largura: LADO_DE_HOJE, porque:/);
-  assert.match(HOME, /`Loved by \$\{nomes\[0\]\}`/);
+  assert.match(ler('src/lib/seccoesDaHome.ts'), /`Loved by \$\{nomes\[0\]\}`/);
 });
 caso('os textos novos têm francês', () => {
   const fr = ler('src/i18n/fr.ts');

@@ -113,6 +113,49 @@ export function artistaParaMaisComo<T>(
   return doAgora.find((a) => novasDe(a.chave).length >= minimo) ?? null;
 }
 
+/**
+ * Os outros "More like" (23/12, o separador New da Home; o João: "só tem 2 linhas... pouco conteúdo
+ * isto e hoje queria descobrir músicas"): as descobertas já vêm por seis artistas e só se mostravam as
+ * de um. Aqui saem as dos seguintes, sem o que já se mostrou noutro, e só com músicas que cheguem.
+ */
+export const OUTROS_MAIS_COMO = 3;
+export function outrosMaisComo<T>(
+  artistas: readonly { chave: string; nome: string }[],
+  novasDe: (chave: string) => readonly T[],
+  chaveDe: (t: T) => string,
+  fora: { artista: string | null; faixas: readonly T[] },
+  quantos = OUTROS_MAIS_COMO,
+  minimo = MINIMO_POR_SECCAO,
+): { artista: string; faixas: T[] }[] {
+  const vistas = new Set(fora.faixas.map(chaveDe));
+  const saida: { artista: string; faixas: T[] }[] = [];
+  const jaFoi = new Set(fora.artista ? [fora.artista] : []);
+  for (const a of artistas) {
+    if (saida.length >= quantos) break;
+    if (jaFoi.has(a.chave)) continue;
+    jaFoi.add(a.chave);
+    const faixas = novasDe(a.chave).filter((t) => !vistas.has(chaveDe(t))).slice(0, 10);
+    if (faixas.length < minimo) continue;
+    for (const t of faixas) vistas.add(chaveDe(t));
+    saida.push({ artista: a.nome, faixas });
+  }
+  return saida;
+}
+
+/** As prateleiras do New, por ordem: uma música só aparece na primeira, e uma que fique curta sai. */
+export function semRepetirNoNovo<K extends string, T>(
+  ordem: readonly K[], listas: Readonly<Record<K, readonly T[]>>, chaveDe: (t: T) => string, minimo = MINIMO_POR_SECCAO,
+): Record<K, T[]> {
+  const vistas = new Set<string>();
+  const saida = {} as Record<K, T[]>;
+  for (const k of ordem) {
+    const limpas = listas[k].filter((t) => !vistas.has(chaveDe(t)));
+    saida[k] = limpas.length >= minimo ? limpas : [];
+    for (const t of saida[k]) vistas.add(chaveDe(t));
+  }
+  return saida;
+}
+
 // ---------------------------------------------------------------------------
 // Artists you might like.
 

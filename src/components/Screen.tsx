@@ -103,6 +103,11 @@ interface Props {
    */
   corDaBarra?: string | null;
   /**
+   * Modo herói: a barra é o tecido da página (`PanoDaPagina`, 23/12), que acaba aqui. O fundo
+   * opaco deixa de existir em cima, e só acende por baixo dele quando há um `fixo` (a pesquisa).
+   */
+  fimDoPano?: number | null;
+  /**
    * Outra coisa na linha do título (só com `encolhe`; a pesquisa da Home, 20/12,
    * `docs/pesquisa-maquete.html`): o campo entra a deslizar da direita, ao lado
    * do `antes`, e o título e o `right` apagam-se, com `trocaDoTitulo` de 0 (o
@@ -111,6 +116,8 @@ interface Props {
    * cima do campo.
    */
   noLugarDoTitulo?: React.ReactNode;
+  /** Com `encolhe` e título: o que mais há por trás da página, repetido no fundo opaco da barra (a seda da Home, 23/12). */
+  fundoDaBarra?: React.ReactNode;
   trocaDoTitulo?: Animated.Value;
   /** Quem recebe os toques: o título e o `right` (false) ou o `noLugarDoTitulo` (true). */
   tituloTrocado?: boolean;
@@ -134,7 +141,7 @@ export function Screen(props: Props) {
  * 72 % de tinta a desvanecer por opacidade, e um desfocado debaixo de uma
  * opacidade a mexer pisca ou some (A4 da análise do iPhone de 28/11).
  */
-function ScreenHeroi({ topLeft, children, style, fixo, cab, tituloCompacto, fundoSempre, corDaBarra }: Props & { cab: CabecalhoQueEncolhe }) {
+function ScreenHeroi({ topLeft, children, style, fixo, cab, tituloCompacto, fundoSempre, corDaBarra, fimDoPano }: Props & { cab: CabecalhoQueEncolhe }) {
   const insets = useSafeAreaInsets();
   const { height: alturaDoEcra } = useWindowDimensions();
   const [linha, setLinha] = useState<Caixa | null>(null);
@@ -151,7 +158,8 @@ function ScreenHeroi({ topLeft, children, style, fixo, cab, tituloCompacto, fund
     <View style={styles.root}>
       <View style={[{ flex: 1 }, style]}>{children}</View>
       <View pointerEvents="box-none" style={styles.sobre} onLayout={(e) => cab.definirEspaco(e.nativeEvent.layout.height)}>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fundoOpaco, { opacity: anim.fundo }]}>
+        {fimDoPano ? <FundoDoFixo ligado={!!fixo} desde={fimDoPano - 6} alturaDoEcra={alturaDoEcra} />
+        : <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fundoOpaco, { opacity: anim.fundo }]}>
           <View style={[styles.fundoDoEcra, { height: alturaDoEcra }]}>
             <FundoDasPaginas imediato />
             {corDaBarra ? (
@@ -159,7 +167,7 @@ function ScreenHeroi({ topLeft, children, style, fixo, cab, tituloCompacto, fund
             ) : null}
           </View>
           <View style={styles.fio} />
-        </Animated.View>
+        </Animated.View>}
         <View pointerEvents="box-none" style={{ paddingTop: insets.top + spacing.sm }}>
           {topLeft ? (
             <View pointerEvents="box-none" style={styles.topLeftRow} onLayout={caixaDe(setLinha)}>{topLeft}</View>
@@ -169,7 +177,7 @@ function ScreenHeroi({ topLeft, children, style, fixo, cab, tituloCompacto, fund
               numberOfLines={1}
               pointerEvents="none"
               accessibilityRole="header"
-              style={[styles.tituloCompacto, {
+              style={[styles.tituloCompacto, fimDoPano ? styles.tituloNaSeda : null, {
                 top: linha.y + linha.height / 2 - 11,
                 opacity: anim.titulo,
                 transform: [{ translateY: anim.subir }],
@@ -178,10 +186,23 @@ function ScreenHeroi({ topLeft, children, style, fixo, cab, tituloCompacto, fund
               {tituloCompacto.texto}
             </Animated.Text>
           ) : null}
-          {fixo}
+          {/* Por baixo do tecido enrolado, e não em cima da orla dele. */}
+          {fixo && fimDoPano ? <View style={{ paddingTop: Math.max(0, fimDoPano + 6 - insets.top - ESPACO_DO_HEROI) }}>{fixo}</View> : fixo}
         </View>
       </View>
     </View>
+  );
+}
+
+/** O fundo da pesquisa de uma página em tecido: acende por baixo da barra de pano, e a lista passa por trás. */
+function FundoDoFixo({ ligado, desde, alturaDoEcra }: { ligado: boolean; desde: number; alturaDoEcra: number }) {
+  const luz = useRef(new Animated.Value(ligado ? 1 : 0)).current;
+  useEffect(() => { Animated.timing(luz, { toValue: ligado ? 1 : 0, duration: 220, useNativeDriver: true }).start(); }, [ligado, luz]);
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fundoOpaco, { top: desde, opacity: luz }]}>
+      <View style={[styles.fundoDoEcra, { top: -desde, height: alturaDoEcra }]}><FundoDasPaginas imediato /></View>
+      <View style={styles.fio} />
+    </Animated.View>
   );
 }
 
@@ -234,7 +255,7 @@ type Caixa = { x: number; y: number; width: number; height: number };
  * para o centro, o subtítulo desvanece, os botões e o `fixo` sobem, e o fundo
  * desfocado aparece mal haja conteúdo por baixo.
  */
-function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, tituloGrande, antes, children, style, fixo, cab, noLugarDoTitulo, trocaDoTitulo, tituloTrocado = false }: Props & { cab: CabecalhoQueEncolhe }) {
+function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, tituloGrande, antes, children, style, fixo, cab, noLugarDoTitulo, trocaDoTitulo, tituloTrocado = false, fundoDaBarra }: Props & { cab: CabecalhoQueEncolhe }) {
   const insets = useSafeAreaInsets();
   const fonte = fonteDosTitulos(useAparencia((s) => s.titulos));
   const { width, height: alturaDoEcra } = useWindowDimensions();
@@ -316,6 +337,7 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, tituloGrand
           style={[StyleSheet.absoluteFill, styles.fundoOpaco, { opacity: anim.fundo, transform: [{ translateY: anim.sobe }] }]}>
           <Animated.View style={[styles.fundoDoEcra, { height: alturaDoEcra, transform: [{ translateY: anim.preso }] }]}>
             <FundoDasPaginas imediato />
+            {fundoDaBarra}
           </Animated.View>
           <Animated.View style={[styles.fio, { opacity: anim.fio }]} />
         </Animated.View>
@@ -433,6 +455,7 @@ const styles = StyleSheet.create({
     position: 'absolute', left: 104, right: 104, height: 22, lineHeight: 22,
     textAlign: 'center', fontSize: 17, fontWeight: '600', color: colors.text,
   },
+  tituloNaSeda: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 },
   // O campo da pesquisa na linha do título: de margem a margem (22/12),
   // à altura dele, a entrar da direita (onde estava a lupa).
   noLugarDoTitulo: {

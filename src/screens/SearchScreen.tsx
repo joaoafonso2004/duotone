@@ -6,7 +6,7 @@ import { pedirFluidez } from '../state/fluidez';
 import { useRecommendationFeedback } from '../state/recommendationFeedback';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AbasDeTexto } from '../components/AbasDeTexto';
 import { MelhorResultado } from '../components/MelhorResultado';
 import { BolaDeVidro } from '../components/BotoesDeVidro';
@@ -33,12 +33,12 @@ import { legendaDoAlbumEncontrado, separadorPedidoPelaPergunta, type ArtistaEnco
 type ItemEmCapa = { id: string; titulo: string; legenda: string; capa: string | null };
 import { lembrarCanalDoArtista } from '../api/albunsDoArtista';
 import { YtPlaylistRecommendationSheet } from '../components/YtPlaylistRecommendationSheet';
-import { ORDEM_DAS_PRATELEIRAS, temRecomendacoes, useRecomendacoes, type NomeDaPrateleira } from '../state/recomendacoes';
+import { maisNovidades, ORDEM_DAS_PRATELEIRAS, temRecomendacoes, useRecomendacoes, type NomeDaPrateleira } from '../state/recomendacoes';
 import { useRecentes } from '../state/recentes';
 import { entrarPeloQuadrado } from '../state/vooDoQuadrado';
 import { capasDaFila, chaveDoRecente, comCapasDaPlaylist, recentesParaMostrar, type Recente } from '../lib/recentes';
 import { usePlaylists } from '../state/playlists';
-import { CorteDeSeda } from '../components/Seda';
+import { BotaoDeSeda, CorteDeSeda } from '../components/Seda';
 import { semGritar } from '../lib/semGritar';
 import type { PaletaDaSala } from '../lib/salaDoPalco';
 import { ArrastoDaGaveta, BotaoDaGaveta } from '../components/BordaDaGaveta';
@@ -70,6 +70,7 @@ import { addTracksToPlaylist, createPlaylist } from '../api/playlists';
 import type { Playlist } from '../types';
 import type { Mistura } from '../lib/misturas';
 import { Input } from '../components/Input';
+import { MarcaDaSeda, SedaDaHome } from '../components/SedaDaApp';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { BotaoDasMensagens } from '../components/BotaoDasMensagens';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
@@ -89,12 +90,15 @@ import type { OrigemDaFila } from '../lib/origemDaFila';
 import {
   contextoDaPrateleira, contextoParaAnalytics, notaDaPrateleira, type DiscoveryContext, type RecommendationShelf,
 } from '../lib/contextoDaDescoberta';
-import { escolherParaHoje, MINIMO_POR_SECCAO, type Candidata } from '../lib/homeViva';
+import { escolherParaHoje, MINIMO_POR_SECCAO, semRepetirNoNovo, type Candidata } from '../lib/homeViva';
+import { porqueDoAmigo } from '../lib/seccoesDaHome';
+import { chaveDaCartaDaFaixa, naoVistasPrimeiro } from '../lib/feedDescobrir';
+import { vistasDoDescobrir } from '../state/vistasDoDescobrir';
 import { SEMENTE_DA_SESSAO } from '../lib/sessao';
 import { trackKey } from '../lib/shuffle';
 import { registar } from '../lib/eventos';
 import { useAlturaDosSeparadores } from '../state/doca';
-import { avisarErro, avisarRemocao } from '../lib/avisoDeRemocao';
+import { avisarErro, avisarInfo, avisarRemocao } from '../lib/avisoDeRemocao';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { estadoDaPesquisa, FRASES_DA_PESQUISA } from '../lib/estadoDaPesquisa';
 import { usePuxarParaAtualizar } from '../components/PuxarParaAtualizar';
@@ -156,8 +160,12 @@ function paginasDe<T>(lista: readonly T[], n: number): T[][] {
 const NA_PRIMEIRA_LINHA = new Set<SecaoDaHome>(['raros', 'voltar', 'misturaDoDia', 'descobrir', 'lancamentos']);
 /** A ficha Mixes: as misturas (a Daily mix e o Discover daily vão na primeira linha). */
 const DAS_MISTURAS = new Set<SecaoDaHome>(['estilos', 'radios', 'decadas']);
-/** A ficha New: o New to you (em cima, como no All) e os lançamentos dos teus artistas (a prateleira inteira). */
-const DO_NOVO = new Set<SecaoDaHome>(['lancamentos']);
+/**
+ * O que a ficha New mostra por baixo do New to you (23/12; tinha só os lançamentos). Tudo do que a
+ * app já descobriu hoje, sem pedidos novos, e sem repetir músicas entre prateleiras.
+ */
+const DO_NOVO = ['descobrir', 'maisComo', 'como1', 'ineditas', 'como2', 'como3', 'amigos'] as const;
+const LINHAS_NO_NOVO = 5;
 /** Quem é o lote do New to you que está à vista: a primeira faixa dele chega. */
 const loteDoNovoParaTi = (faixas: readonly Track[]): string => (faixas[0] ? `lote:${faixas[0].source}:${faixas[0].sourceId}` : 'lote:');
 /** O mais que o puxar para atualizar fica à vista: o resto das prateleiras chega depois. */
@@ -283,7 +291,7 @@ export function SearchScreen() {
   const recs = useRecomendacoes();
   const { descobrir, nuncaLancado, amigos: dosAmigos, ouvirDeNovo: listenAgain, misturas, misturasProntas,
     maisTocadas: heavyRotation, esquecidas: forgottenFavorites, prontas,
-    dosTeus, maisComo, comecar, artistasParaTi: paraTi, albuns, pertoDe, pesos } = recs;
+    dosTeus, maisComo, outrosComo, comecar, artistasParaTi: paraTi, albuns, pertoDe, pesos } = recs;
   /** Ja aterrou? Vazia por ter chegado vazia e vazia por vir a caminho sao
    *  coisas diferentes: uma esconde-se, a outra mostra esqueleto. */
   /**
@@ -331,7 +339,7 @@ export function SearchScreen() {
   const contadoresLidos = useContadorDasSeccoes((s) => s.carregado);
   const secoesAbaixo = useMemo(() => {
     const base = secoesDaHome.filter((s) => (
-      ficha === 'tudo' ? !NA_PRIMEIRA_LINHA.has(s) : ficha === 'misturas' ? DAS_MISTURAS.has(s) : DO_NOVO.has(s)
+      ficha === 'tudo' ? !NA_PRIMEIRA_LINHA.has(s) : ficha === 'misturas' && DAS_MISTURAS.has(s)
     ));
     return ficha === 'tudo' && eOrdemDeOrigem(ordemGuardada) ? ordenarParaEstaAbertura(base) : base;
     // `contadoresLidos`: a ordem aprendida entra quando os contadores se leem.
@@ -418,6 +426,23 @@ export function SearchScreen() {
   const faixasEscolhidas = useMemo(() => escolhidas.map((c) => c.faixa), [escolhidas]);
   const porqueDaEscolha = useMemo(() => new Map(escolhidas.map((c) => [c.chave, c.porque])), [escolhidas]);
   const amigosAMostrar = useMemo(() => dosAmigos.filter((t) => !porqueDaEscolha.has(trackKey(t))), [dosAmigos, porqueDaEscolha]);
+  // A ficha New (23/12): o que ainda não se viu no Discover primeiro, e nada em duas prateleiras.
+  const novidades = useMemo(() => semRepetirNoNovo(DO_NOVO, {
+    descobrir: naoVistasPrimeiro(descobrir, vistasDoDescobrir(), chaveDaCartaDaFaixa),
+    maisComo: maisComo?.faixas ?? [], como1: outrosComo[0]?.faixas ?? [], ineditas: dosTeus,
+    como2: outrosComo[1]?.faixas ?? [], como3: outrosComo[2]?.faixas ?? [], amigos: dosAmigos,
+  }, trackKey), [descobrir, maisComo, outrosComo, dosTeus, dosAmigos]);
+  const [aProcurarMais, setAProcurarMais] = useState(false);
+  const procurarMais = () => {
+    if (aProcurarMais) return;
+    hapticSelection();
+    setAProcurarMais(true);
+    void maisNovidades(vistasDoDescobrir()).then((trouxe) => {
+      setAProcurarMais(false);
+      if (trouxe) topoDaPagina.current?.scrollTo?.({ y: 0, animated: true });
+      else avisarInfo('Nothing newer right now.', 'New songs arrive every day.');
+    });
+  };
   // O rádio do artista do "More like" sai: seria a mesma vizinhança duas vezes.
   const radiosAMostrar = useMemo(() => (maisComo
     ? radios.filter((m) => m.id !== `radio:${chaveDeArtista(maisComo.artista)}`) : radios), [radios, maisComo]);
@@ -442,6 +467,8 @@ export function SearchScreen() {
     // O lote do New to you (9/12): troca a cada dia e a cada refrescar, e o que sai
     // apaga enquanto o que entra acende, no mesmo sítio (a fila tem a chave do lote).
     loteDoNovoParaTi(nuncaLancado),
+    // A ficha New (23/12).
+    ficha === 'novo' ? DO_NOVO.map((k) => (novidades[k][0] ? trackKey(novidades[k][0]!) : '')).join() : '',
   ].join('|');
   useSemSalto(desenhoDasPrateleiras);
   // O filtro por versão (26/9), o mesmo do PC (lib/filtroDeVersao.ts).
@@ -695,8 +722,8 @@ export function SearchScreen() {
   // Render horizontal recommendation lists
   const renderRecommendationSection = (
     nome: RecommendationShelf, title: string, data: Track[], chegou: boolean,
-    { largura = 120, lista = false, largas = false, selo, porque, cabecalho }:
-      { largura?: number; lista?: boolean; largas?: boolean; selo?: string;
+    { largura = 120, lista = false, linhas = LINHAS_NA_LISTA, largas = false, selo, porque, cabecalho }:
+      { largura?: number; lista?: boolean; linhas?: number; largas?: boolean; selo?: string;
         /** S1 (10/12): uma linha por cima do título a dizer porque está ali ("Loved by Rita"). */
         porque?: (t: Track) => string | null;
         /** Um título desenhado (o "More like" com a cara do artista) em vez do texto. */
@@ -729,7 +756,7 @@ export function SearchScreen() {
               </>
             )}
           </View>
-          {daStore && chegou && data.length > (emLista ? LINHAS_NA_LISTA : 0) && (
+          {daStore && chegou && data.length > (emLista ? linhas : 0) && (
             <Pressable
               hitSlop={10}
               onPress={() => navigation.navigate('Prateleira', {
@@ -754,7 +781,7 @@ export function SearchScreen() {
             snapToAlignment="start"
             disableIntervalMomentum
           >
-            {paginasDe(data, LINHAS_NA_LISTA).map((pagina, n) => (
+            {paginasDe(data, linhas).map((pagina, n) => (
               <View key={n} style={{ width: larguraDaPagina }}>
                 {pagina.map((track) => (
                   <TrackRow
@@ -773,7 +800,7 @@ export function SearchScreen() {
           // Com a FORMA do que vem. Um esqueleto de carrossel a dar lugar a
           // uma lista é um salto, e um esqueleto existe justamente para não
           // haver salto nenhum.
-          lista ? <SkeletonDeFaixas linhas={LINHAS_NA_LISTA} />
+          lista ? <SkeletonDeFaixas linhas={linhas} />
                 : <SkeletonDePrateleira largura={largas ? CARTAO_LARGO : largura} cartoes={largas ? 2 : 4} />
         ) : largas ? (
           // Capa à esquerda, texto à direita. Depois das playlists a página já
@@ -1030,15 +1057,43 @@ export function SearchScreen() {
       // Os amigos: a única prateleira daqui que não sai do teu próprio histórico.
       // Em capas grandes com quem a ouve (S1, 10/12), e não em linhas pequenas.
       case 'amigos': return renderRecommendationSection('amigos', "Your friends' favourites", amigosAMostrar, jaChegou('amigos'), {
-        largura: LADO_DE_HOJE, porque: (t) => {
-          const nomes = (t as { nomes?: string[] }).nomes ?? [];
-          return nomes.length === 0 ? null : nomes.length === 1 ? `Loved by ${nomes[0]}` : `Loved by ${nomes[0]} +${nomes.length - 1}`;
-        },
+        largura: LADO_DE_HOJE, porque: porqueDoAmigo,
       });
       case 'ouvirDeNovo': return renderRecommendationSection('ouvirDeNovo', 'Listen again', listenAgain, jaChegou('ouvirDeNovo'), { largas: true });
       case 'maisTocadas': return renderRecommendationSection('maisTocadas', 'Heavy rotation', heavyRotation, jaChegou('maisTocadas'), { largas: true });
       case 'esquecidas': return renderRecommendationSection('esquecidas', 'Forgotten favourites', forgottenFavorites, jaChegou('esquecidas'), { largas: true });
     }
+  };
+
+  /** A ficha New por baixo do New to you (23/12). O que se escondeu no Customise também não aparece aqui. */
+  const oNovo = (): React.ReactNode => {
+    const ha = (s: SecaoDaHome) => secoesDaHome.includes(s);
+    const como = (artista: string | undefined, faixas: Track[]) => (artista && faixas.length ? renderRecommendationSection('maisComo', `More like ${artista}`, faixas, true, {
+      largura: LADO_DE_HOJE, cabecalho: <TituloMaisComo artista={artista} />,
+    }) : null);
+    const comos = ha('maisComo');
+    return (
+      <>
+        {ha('descobrir') ? renderRecommendationSection('descobrir', 'Fresh finds', novidades.descobrir, jaChegou('descobrir'), { lista: true, linhas: LINHAS_NO_NOVO }) : null}
+        {comos ? como(maisComo?.artista, novidades.maisComo) : null}
+        {ha('lancamentos') ? blocoDaHome('lancamentos') : null}
+        {comos ? como(outrosComo[0]?.artista, novidades.como1) : null}
+        {ha('escolhidas') && novidades.ineditas.length > 0
+          ? renderRecommendationSection('ineditas', 'Not heard yet', novidades.ineditas, true, { largura: LADO_DE_HOJE }) : null}
+        {ha('artistas') ? blocoDaHome('artistas') : null}
+        {comos ? como(outrosComo[1]?.artista, novidades.como2) : null}
+        {ha('amigos') && novidades.amigos.length > 0 ? renderRecommendationSection('amigos', "Your friends' favourites", novidades.amigos, true, {
+          largura: LADO_DE_HOJE, porque: porqueDoAmigo,
+        }) : null}
+        {comos ? como(outrosComo[2]?.artista, novidades.como3) : null}
+        {ha('radios') ? blocoDaHome('radios') : null}
+        {temRecomendacoes(recs) ? (
+          <View style={styles.maisNovidades}>
+            <BotaoDeSeda icone="sparkles-outline" rotulo="Find more music" ocupado={aProcurarMais} onPress={procurarMais} />
+          </View>
+        ) : null}
+      </>
+    );
   };
 
   // A pesquisa abre a crescer do campo (26/11, item 16 do plano, `#m16` da maquete):
@@ -1049,6 +1104,7 @@ export function SearchScreen() {
   const modoPesquisa = isFocused || query.trim().length >= 2;
   const reduzido = useReducedMotion();
   const recuo = useRef(new Animated.Value(0)).current;
+  const grupoDaSeda = useId();
   /** Onde a Home estava rolada: é para lá que o cabeçalho volta no Cancel. */
   const rolagemDaCasa = useRef(0);
   const guardarRolagemDaCasa = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
@@ -1155,6 +1211,7 @@ export function SearchScreen() {
         </View>
       }
       trocaDoTitulo={troca}
+      fundoDaBarra={<SedaDaHome grupo={`${grupoDaSeda}barra`} rolagem={cab.rolagem} recuo={recuo} />}
       tituloTrocado={emPesquisa}
       // Por baixo do título: as fichas da Home; a pesquisar, o que se procura.
       fixo={!emPesquisa ? (
@@ -1176,6 +1233,8 @@ export function SearchScreen() {
           <BotaoDasMensagens onPress={() => irPara({ tipo: 'social' })} />
         </View>
       }>
+      {/* A seda por trás do topo (23/12, `SedaDaApp.tsx`): sai com a Home quando se pesquisa. */}
+      <SedaDaHome grupo={grupoDaSeda} rolagem={cab.rolagem} recuo={recuo} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
@@ -1202,6 +1261,8 @@ export function SearchScreen() {
               contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: bottomPad }}
               showsVerticalScrollIndicator={false}
             >
+              <MarcaDaSeda grupo={grupoDaSeda} />
+              <MarcaDaSeda grupo={`${grupoDaSeda}barra`} />
               {/* A cabeca de tudo, e so quando ha alguem: quem esta online
                   agora, e o que esta a ouvir. Sem ninguem, o componente nao devolve nada e a pagina
                   comeca onde sempre comecou -- e por isso que isto pode viver
@@ -1213,6 +1274,7 @@ export function SearchScreen() {
               {(ficha === 'tudo' || ficha === 'novo') && secoesDaHome.includes('raros') ? blocoDaHome('raros') : null}
               {ficha === 'tudo' && secoesDaHome.includes('voltar') ? blocoDaHome('voltar') : null}
               {ficha === 'tudo' || ficha === 'misturas' ? <FeitoParaHoje mostrar={oQueHoje} /> : null}
+              {ficha === 'novo' ? oNovo() : null}
               {/* A grelha de atalhos, a cabeca da pagina.
                   ------------------------------------------------------------
                   Sao os mesmos mixes que estao nas prateleiras la em baixo, e a
@@ -1597,6 +1659,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
     color: colors.text,
   },
+  maisNovidades: { alignItems: 'center', marginTop: HOME.entreSeccoes, paddingHorizontal: spacing.xl },
   horizontalScroll: {
     paddingHorizontal: spacing.xl,
     gap: spacing.md,

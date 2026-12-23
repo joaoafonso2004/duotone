@@ -24,6 +24,7 @@ const React = {
 };
 // Hooks importados são funções soltas, sem `this`.
 React.useCallback = (fn, deps) => React.useMemo(() => fn, deps);
+React.useId = () => "id";
 const track = (id, duration) => ({ source: 'youtube', sourceId: id, title: id, artist: 'Isak', durationSeconds: duration });
 const library = [track('saved-a', 100), track('saved-b', 120)];
 // Mais do que as cinco à vista (20/10): o "See all songs" tem de aparecer.
@@ -48,11 +49,14 @@ const mocks = {
   'react-native': { ActivityIndicator: 'Spinner', Alert: { alert: (...args) => calls.push(['alert', ...args]) },
     FlatList: 'FlatList', Animated: { FlatList: 'FlatList', ScrollView: 'ScrollView', View: 'AnimatedView' }, Pressable: 'Pressable', Text: 'Text', View: 'View',
     StyleSheet: { create: x => x, hairlineWidth: 1 }, useWindowDimensions: () => ({ width: 390, height: 844 }) },
-  '@react-navigation/native': { useFocusEffect: fn => React.useEffect(fn, [fn]) },
+  '@react-navigation/native': { useFocusEffect: fn => React.useEffect(fn, [fn]), useIsFocused: () => true },
   'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 34 }) },
   'expo-image': { Image: 'Image' }, 'expo-linear-gradient': { LinearGradient: 'Gradient' }, '@expo/vector-icons/Ionicons': 'Icon',
   // As peças da página (23/10, docs/artista-ios-maquete.html) e a vizinhança do catálogo, sem rede.
+  // O topo em tecido (23/12) precisa do nativo: aqui a página é a de sempre.
+  '../components/PanoDaPagina': { TEM_PANO_NA_PAGINA: false, MarcaDoPano: 'SilkMark', PanoDoArtista: 'Silk', useLugaresDaPagina: () => ({ medidas: { fim: 126 } }) },
   '../components/SeccoesDoArtista': {
+    CapaDoArtistaEmPano: 'SilkHero',
     alturaDaCapaDoArtista: () => 540, BolaDeVidro: 'GlassBall', BotaoDeTocar: 'PlayButton', CabecalhoDaSeccao: 'SectionHeader',
     CapaDoArtista: 'ArtistHero', DiscosDoArtista: 'Discs', FundoDaCorDoArtista: 'Tint', GrelhaDeMusicas: 'SongsGrid',
     LancamentoEmDestaque: 'Latest', ParecidosDoArtista: 'Similar', SobreOArtista: 'About',

@@ -59,7 +59,7 @@ caso('o que se pesquisa encosta ao campo e não mexe no cabeçalho', () => {
 
 caso('o campo entra no lugar do título, e o título apaga-se em vez de saltar (20/12)', () => {
   assert.match(ecra, /noLugarDoTitulo=\{\n\s+<View style=\{styles\.linhaDaPesquisa\}>/);
-  assert.match(ecra, /trocaDoTitulo=\{troca\}\n\s+tituloTrocado=\{emPesquisa\}/);
+  assert.match(ecra, /trocaDoTitulo=\{troca\}\n(?:\s+fundoDaBarra=.*\n)?\s+tituloTrocado=\{emPesquisa\}/);
   assert.match(ecra, /const emPesquisa = pesquisaAberta \|\| isFocused \|\| query\.length > 0;/);
   assert.match(ecra, /Animated\.spring\(troca, \{ toValue: emPesquisa \? 1 : 0, \.\.\.ENTRADA, useNativeDriver: true \}\)/);
   assert.match(ecra, /setPesquisaAberta\(true\); campo\.current\?\.focus\(\);/, 'a lupa dá o foco ao campo');

@@ -110,6 +110,7 @@ import { EqualizerIcon } from './EqualizerIcon';
 import { modoDeShuffle, rotuloDoModo } from '../lib/smartShuffle';
 import { SimboloDoShuffle } from './SimboloDoShuffle';
 import { EqualizadorSheet } from './EqualizadorSheet';
+import { SedaDoMini } from './SedaDaApp';
 import { ShareFriendSheet } from './ShareFriendSheet';
 import { irParaNoIphone, navigationRef } from '../navigation/RootNavigator';
 import { BotaoOuvemComigo, FolhaOuvemComigo, useHaQuemOuveComigo } from './OuvemComigo';
@@ -2577,6 +2578,8 @@ export function PlayerRoot() {
           },
         ]}
       >
+          {/* A seda a vir da direita (23/12, `SedaDaApp.tsx`). */}
+          <SedaDoMini ativo={!shouldHide && !aberto} />
           <Pressable style={[styles.miniInner, vidro && styles.miniInnerNoVidro]} onPress={() => {if(!swiping.current)setExpanded(true);}}>
             {tocaNoMotor ? (
               // slot — o WebView flutua exatamente por cima desta área

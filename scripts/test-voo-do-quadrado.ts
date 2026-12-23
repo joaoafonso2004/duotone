@@ -308,7 +308,7 @@ caso('a capa voa para a página já inteira: só as músicas esperam, no sítio 
   assert.match(p, /const cabecalhoDaLista = \(tracks\.length > 0 \|\| previa\) && !editMode \? \(/, 'o cabeçalho já na prévia');
   assert.match(p, /faixas=\{previa \? daLista\?\.trackCount \?\? 0 : tracks\.length\}/, 'a contagem da lista');
   // Numa vista simples, e não na Legend List: sem dados, ela punha o cabeçalho mais abaixo.
-  assert.match(p, /\) : previa \? \([\s\S]{0,700}<Animated\.ScrollView[\s\S]{0,300}contentContainerStyle=\{\{ paddingTop: cab\.espaco, paddingBottom: bottomPad \}\}\n\s+>\n\s+\{cabecalhoDaLista\}\n\s+<SkeletonDeFaixas \/>/, 'o esqueleto por baixo do cabeçalho, no sítio da lista');
+  assert.match(p, /\) : previa \? \([\s\S]{0,700}<Animated\.ScrollView[\s\S]{0,300}contentContainerStyle=\{\{ paddingTop: espacoDaLista, paddingBottom: bottomPad \}\}\n\s+>\n\s+\{cabecalhoDaLista\}\n\s+<SkeletonDeFaixas \/>/, 'o esqueleto por baixo do cabeçalho, no sítio da lista');
   assert.doesNotMatch(p, /ListFooterComponent=\{previa/, 'a lista monta-se já com as músicas');
   const rola = ler('src/components/TextoQueRola.tsx');
   assert.match(rola, /casas\.push\(new Animated\.Value\(noSitio \? -\(algarismos\[algarismos\.length - 1 - k\]\?\.algarismo \?\? 0\) \* linha : 0\)\);/, 'a contagem nasce no número, sem um fotograma a zeros');

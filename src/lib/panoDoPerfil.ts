@@ -99,3 +99,40 @@ export function fotogramasPorSegundo(m: MedidaDoPano): number {
 export function linhaDoPano(m: MedidaDoPano): string {
   return `perfil em tecido: ${fotogramasPorSegundo(m)} fps de ${m.hz}, ${m.falhados} de ${m.fotogramas} atrasados, ${m.gpuMs} ms de GPU, a ${m.escala}x`;
 }
+
+/** Onde a capa de uma playlist vai impressa no tecido, na maquete (`naCapa` em ShaderDoPano.swift). */
+export const CAPA_NO_PANO = { x: 126, y: 120, lado: 188 };
+/** A altura da fotografia no tecido em repouso, na maquete (`FisicaDoPano.pose`): o recorte faz-se nesta forma. */
+export const ALTURA_DA_FOTO_NO_PANO = 418;
+/** Onde o nome começa, abaixo da fita, na maquete. */
+const NOME_Y = 414;
+/** O que se vê por trás do tecido enquanto ele não desenrola: acaba antes da fita, que o tapa sempre. */
+const FUNDO_DA_FOTO = 330;
+
+export type LugaresDaPagina = {
+  medidas: MedidasDoPano; altura: number;
+  nomeY: number;
+  capa: { x: number; y: number; lado: number };
+  alturaDaFoto: number;
+  fundoDaFoto: number;
+};
+
+/**
+ * O mesmo tecido como topo do artista e das playlists (23/12, as versões A de
+ * `docs/seda-na-app-maquete.html`). Não há cara: só o que o pano mede e onde o resto começa.
+ */
+export function lugaresDaPagina(largura: number, topo: number): LugaresDaPagina {
+  const k = largura / LARGURA, p = (x: number) => Math.round(x * k);
+  // Os botões destas páginas têm 40 e estão a 8 da área segura (`ESPACO_DO_HEROI`).
+  const fim = topo + 8 + 20 + ABAIXO_DO_CENTRO;
+  return {
+    medidas: { fim, caraX: 0, caraY: 0, caraLado: 1, barraX: 0, barraY: 0, barraLado: 1 },
+    altura: p(ALTURA_DA_TELA), nomeY: Math.max(p(NOME_Y), fim + 60),
+    capa: { x: CAPA_NO_PANO.x * k, y: CAPA_NO_PANO.y * k, lado: CAPA_NO_PANO.lado * k },
+    alturaDaFoto: ALTURA_DA_FOTO_NO_PANO * k, fundoDaFoto: p(FUNDO_DA_FOTO),
+  };
+}
+/** A forma do que se vê da fotografia, para o recorte (`recorteEmPartes`). */
+export const RACIO_NO_PANO = LARGURA / ALTURA_DA_FOTO_NO_PANO;
+/** Enrola o tecido até à barra (a pesquisa e a edição de uma playlist), em pontos da maquete. */
+export const ENROLADO = -300;

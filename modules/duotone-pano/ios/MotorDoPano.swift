@@ -10,6 +10,8 @@ struct PecasDoPano {
   let fila: MTLCommandQueue
   let pano: MTLRenderPipelineState
   let chao: MTLRenderPipelineState
+  /** A seda por trás da Home e no mini (`DuotoneSedaView`): um quadrado, sem malha nem profundidade. */
+  let seda: MTLRenderPipelineState
   let comProfundidade: MTLDepthStencilState
   let semProfundidade: MTLDepthStencilState
   let malha: MTLBuffer
@@ -45,6 +47,10 @@ struct PecasDoPano {
     pano.rasterSampleCount = amostras
     pano.depthAttachmentPixelFormat = .depth32Float
     pano.colorAttachments[0]?.pixelFormat = .bgra8Unorm
+    let seda = MTLRenderPipelineDescriptor()
+    seda.vertexFunction = biblioteca.makeFunction(name: "sedaVertice")
+    seda.fragmentFunction = biblioteca.makeFunction(name: "sedaFragmento")
+    seda.colorAttachments[0]?.pixelFormat = .bgra8Unorm
 
     let com = MTLDepthStencilDescriptor()
     com.depthCompareFunction = .less
@@ -95,9 +101,35 @@ struct PecasDoPano {
       aparelho: aparelho, fila: fila,
       pano: try aparelho.makeRenderPipelineState(descriptor: pano),
       chao: try aparelho.makeRenderPipelineState(descriptor: chao),
+      seda: try aparelho.makeRenderPipelineState(descriptor: seda),
       comProfundidade: estadoCom, semProfundidade: estadoSem,
       malha: malha, indices: listaDeIndices, quantosIndices: indices.count,
       amostrador: estadoDaAmostra, vazia: vazia)
+  }
+
+  /** As capas de uma playlist num quadrado: uma a encher, ou quatro (2x2), cada uma cortada ao centro. */
+  func textura(de capas: [UIImage]) -> MTLTexture? {
+    guard let primeira = capas.first else { return nil }
+    let quatro = capas.count >= 4
+    let lado: CGFloat = quatro ? 800 : min(1000, max(240, max(primeira.size.width, primeira.size.height) * primeira.scale))
+    let formato = UIGraphicsImageRendererFormat()
+    formato.scale = 1
+    formato.opaque = true
+    let junta = UIGraphicsImageRenderer(size: CGSize(width: lado, height: lado), format: formato).image { ctx in
+      let q = quatro ? lado / 2 : lado
+      for (i, capa) in capas.prefix(quatro ? 4 : 1).enumerated() {
+        guard capa.size.width > 0, capa.size.height > 0 else { continue }
+        let sitio = CGRect(x: CGFloat(i % 2) * q, y: CGFloat(i / 2) * q, width: q, height: q)
+        let k = max(q / capa.size.width, q / capa.size.height)
+        let w = capa.size.width * k
+        let h = capa.size.height * k
+        ctx.cgContext.saveGState()
+        ctx.cgContext.clip(to: sitio)
+        capa.draw(in: CGRect(x: sitio.midX - w / 2, y: sitio.midY - h / 2, width: w, height: h))
+        ctx.cgContext.restoreGState()
+      }
+    }
+    return textura(de: junta)
   }
 
   /** O lado maior de uma fotografia na placa gráfica: a capa grava-se com 1600, e a que se está a recortar aproxima-se. */

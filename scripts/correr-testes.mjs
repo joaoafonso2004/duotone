@@ -517,6 +517,7 @@ const TESTES = [
   `${RESOLVER} scripts/test-sobre-a-musica.ts`,
   `${TS} scripts/test-fotos-do-poster.ts`,
   `${TS} scripts/test-pano-do-perfil.ts`,
+  `${RESOLVER} scripts/test-seda-na-app.ts`,
   `${TS} scripts/test-editar-perfil.ts`,
 ];
 

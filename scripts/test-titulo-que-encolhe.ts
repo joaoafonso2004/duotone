@@ -101,7 +101,7 @@ caso('as páginas com capa grande mostram o nome pequeno quando o grande sai', (
   const screen = readFileSync('src/components/Screen.tsx', 'utf8');
   assert.match(screen, /function ScreenHeroi/);
   assert.match(readFileSync('src/screens/PlaylistDetailScreen.tsx', 'utf8'), /tituloCompacto=\{!editMode/);
-  assert.match(readFileSync('src/screens/LibraryGroupScreen.tsx', 'utf8'), /aoMedirNome=\{setFimDoNome\}/);
+  assert.match(readFileSync('src/screens/LibraryGroupScreen.tsx', 'utf8'), /aoMedirNome: setFimDoNome/);
   assert.match(readFileSync('src/components/CabecalhoDaPlaylist.tsx', 'utf8'), /aoMedirNome\(/);
 });
 
