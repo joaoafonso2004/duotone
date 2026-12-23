@@ -29,8 +29,8 @@ export function sedaLigadaGuardada(): SedaLigada {
 export const FS_DO_TECIDO = TROCAS_DO_TECIDO.reduce((s, [de, para]) => s.replace(de, para), FS_DA_SEDA);
 
 const LARGURA = 720, ALTURA = 120;
-/** Um fotograma a cada 30 ms (e 60 sem o foco na janela). */
-const COMPASSO_MS = 30, COMPASSO_SEM_FOCO_MS = 60;
+/** Um fotograma a cada 30 ms, com ou sem o foco na janela (23/12: a 60 ms via-se aos saltos). */
+const COMPASSO_MS = 30;
 const UNIFORMES = ['uRes', 'uT', 'uC1', 'uC2', 'uC3', 'uTint', 'uEstudio'] as const;
 
 /** O que a fita desenha: o tecido liso, ou já com o fio (no escuro e no cetim claro). */
@@ -158,8 +158,7 @@ const parada = () => useSalaDoPalco.getState().parada || reduzido();
 function laco(agora: number): void {
   pedido = 0;
   if (semNinguemAVer()) return;
-  const compasso = document.hasFocus() ? COMPASSO_MS : COMPASSO_SEM_FOCO_MS;
-  if (ultimo && agora - ultimo < compasso - 2) { pedido = requestAnimationFrame(laco); return; }
+  if (ultimo && agora - ultimo < COMPASSO_MS - 2) { pedido = requestAnimationFrame(laco); return; }
   const dt = ultimo ? Math.min(0.1, (agora - ultimo) / 1000) : 0;
   ultimo = agora;
   const alvo = paraOShader(coresDoTecido(paletaAlvo)), passo = passoNoTempo(PASSO_DA_COR, dt || 0.03);
