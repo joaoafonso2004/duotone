@@ -11,6 +11,7 @@ import { registarArtistasDoVideo } from '../lib/artistName';
 import { lerReproducoes } from '../lib/ordemDoArtista';
 import { anotarReproducoes } from '../lib/reproducoesDasFaixas';
 import { contarPedido, registarPedidoAoYouTube, type TipoDePedido } from '../lib/pedidosAoYouTube';
+import { FICHAS_POR_PEDIDO, lerFichas, type Ficha } from '../lib/cleanNaBiblioteca';
 import { explicitasDaResposta, explicitasPermitidas, marcarExplicitas } from '../lib/explicitas';
 
 /**
@@ -59,6 +60,29 @@ export async function cancoesParaImportar(pergunta: string, sinal?: AbortSignal)
   const resposta = await pesquisarCancoesCru(pergunta, sinal);
   // Num empate, a explícita; com a opção desligada, a clean (1/12).
   return resposta ? resultadosDasCancoes(lerCancoes(resposta), explicitasPermitidas()) : null;
+}
+
+/**
+ * As fichas de até 50 vídeos num pedido só (23/12, `lib/cleanNaBiblioteca.ts`):
+ * o que o YouTube Music mostra de cada um na fila, com a marca de explícita. No
+ * PC pela casca (`ytmusic_fichas`). `null` se falhou, ou numa casca que ainda não a tem.
+ */
+export async function fichasDosVideos(videoIds: string[]): Promise<Ficha[] | null> {
+  const ids = videoIds.filter((id) => /^[\w-]{11}$/.test(id)).slice(0, FICHAS_POR_PEDIDO);
+  if (!ids.length) return [];
+  try {
+    const casca = typeof window !== 'undefined' ? window.duotoneDesktop : undefined;
+    if (casca && !casca.lerFichasDoYtMusic) return null;
+    const resposta = casca?.lerFichasDoYtMusic
+      ? await contarPedido('ytm-pagina', () => casca.lerFichasDoYtMusic!({ videoIds: ids, clientVersion: VERSAO_DO_CLIENTE }))
+      : await pedirAoYtMusic('music/get_queue', {
+        context: { client: { clientName: 'WEB_REMIX', clientVersion: VERSAO_DO_CLIENTE, hl: 'en', gl: 'US' } },
+        videoIds: ids,
+      });
+    return resposta ? lerFichas(resposta) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A resposta inteira da pesquisa de canções, ou `null` se falhou. */
@@ -309,9 +333,10 @@ export async function letraDoYtMusic(videoId: string): Promise<LetraDoYtMusic | 
 }
 
 /** De que tipo é um pedido direto (o iPhone; no PC conta o `contarPedido` à volta da ponte). */
-const TIPO_DO_CAMINHO: Record<'search' | 'browse' | 'next', TipoDePedido> = { search: 'ytm-pesquisa', browse: 'ytm-pagina', next: 'ytm-radio' };
+type Caminho = 'search' | 'browse' | 'next' | 'music/get_queue';
+const TIPO_DO_CAMINHO: Record<Caminho, TipoDePedido> = { search: 'ytm-pesquisa', browse: 'ytm-pagina', next: 'ytm-radio', 'music/get_queue': 'ytm-pagina' };
 
-async function pedirAoYtMusic(caminho: 'search' | 'browse' | 'next', corpo: unknown, sinal?: AbortSignal): Promise<unknown | null> {
+async function pedirAoYtMusic(caminho: Caminho, corpo: unknown, sinal?: AbortSignal): Promise<unknown | null> {
   const controlo = new AbortController();
   const prazo = setTimeout(() => controlo.abort(), PRAZO_MS);
   const desistir = () => controlo.abort();

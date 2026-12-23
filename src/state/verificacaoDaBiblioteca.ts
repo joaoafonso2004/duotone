@@ -11,6 +11,7 @@ import {
 } from '../lib/higieneDaBiblioteca';
 import { comCatalogo, encherDoPartilhado } from './catalogoDeFaixas';
 import { usePlaylists } from './playlists';
+import { manterClean } from './versoesClean';
 import { useSaved } from './saved';
 import { esquecerBiblioteca } from '../lib/cacheDaBiblioteca';
 import type { Track } from '../types';
@@ -38,7 +39,8 @@ export type CapaPartida = { faixa: Track; nova: string };
  * duas, e o "Remove all" guarda várias numa só.
  */
 export type Desfeita =
-  | { tipo: 'juncao'; juncao: Juncao }
+  /** `clean`: o vídeo da versão clean que saiu; desfazer deixa-a ficar (23/12). */
+  | { tipo: 'juncao'; juncao: Juncao; clean?: string }
   | { tipo: 'remocao'; remocao: Remocao };
 
 /** O id da faixa que SAIU das listas, seja qual for a ação. */
@@ -97,7 +99,7 @@ const set = useVerificacaoDaBiblioteca.setState;
 const get = useVerificacaoDaBiblioteca.getState;
 
 /** A biblioteca mudou: quem a mostra relê. */
-function avisarQueMudou(): void {
+export function avisarQueMudou(): void {
   // Juntar e remover mudam faixas e playlists de uma vez: a lista guardada
   // deixa de valer, e quem ouvir o aviso relê-a do servidor.
   esquecerBiblioteca();
@@ -364,6 +366,8 @@ export function desfazerUltima(): Promise<void> {
       if (d.tipo === 'juncao') await desfazerJuncao(d.juncao);
       else await desfazerRemocao(d.remocao);
     }
+    const limpas = ultima.feitas.flatMap((d) => (d.tipo === 'juncao' && d.clean ? [d.clean] : []));
+    if (limpas.length) await manterClean(limpas);
     set((s) => {
       const resolvidos = { ...s.resolvidos };
       for (const k of ultima.marcadas) delete resolvidos[k];
@@ -373,6 +377,14 @@ export function desfazerUltima(): Promise<void> {
     });
     avisarQueMudou();
   });
+}
+
+/**
+ * As versões clean trocadas em segundo plano (23/12, `state/cleanNaBiblioteca.ts`)
+ * ficam aqui para o "Undo" do aviso ser o mesmo do Library check.
+ */
+export function anotarTrocasDeClean(rotulo: string, feitas: Desfeita[]): void {
+  set({ ultima: { chave: 'clean', rotulo, feitas, marcadas: [] } });
 }
 
 /** Ao sair da conta: o relatório de uma conta não aparece à seguinte. */

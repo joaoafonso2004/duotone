@@ -1,0 +1,220 @@
+{
+ "queueDatas": [
+  {
+   "content": {
+    "playlistPanelVideoRenderer": {
+     "videoId": "zbWpjizpJfI",
+     "title": {
+      "runs": [
+       {
+        "text": "Laugh Now Cry Later (feat. Lil Durk)"
+       }
+      ]
+     },
+     "longBylineText": {
+      "runs": [
+       {
+        "text": "Drake",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UCU6cE7pdJPc6DU2jSrKEsdQ",
+          "browseEndpointContextSupportedConfigs": {
+           "browseEndpointContextMusicConfig": {
+            "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+           }
+          }
+         }
+        }
+       },
+       {
+        "text": " • "
+       },
+       {
+        "text": "Laugh Now Cry Later",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "MPREb_0GOlKXYKodc",
+          "browseEndpointContextSupportedConfigs": {
+           "browseEndpointContextMusicConfig": {
+            "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+           }
+          }
+         }
+        }
+       },
+       {
+        "text": " • "
+       },
+       {
+        "text": "2020"
+       }
+      ]
+     },
+     "lengthText": {
+      "runs": [
+       {
+        "text": "4:22"
+       }
+      ]
+     },
+     "navigationEndpoint": {
+      "watchEndpoint": {
+       "videoId": "zbWpjizpJfI",
+       "params": "OAHyAQIIAQ%3D%3D",
+       "playerParams": "0gcJCVcBEIKdP_Kw",
+       "watchEndpointMusicSupportedConfigs": {
+        "watchEndpointMusicConfig": {
+         "hasPersistentPlaylistPanel": true,
+         "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "content": {
+    "playlistPanelVideoRenderer": {
+     "videoId": "YZLJ_GWJ5Ag",
+     "title": {
+      "runs": [
+       {
+        "text": "Laugh Now Cry Later (feat. Lil Durk)"
+       }
+      ]
+     },
+     "longBylineText": {
+      "runs": [
+       {
+        "text": "Drake",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UCU6cE7pdJPc6DU2jSrKEsdQ",
+          "browseEndpointContextSupportedConfigs": {
+           "browseEndpointContextMusicConfig": {
+            "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+           }
+          }
+         }
+        }
+       },
+       {
+        "text": " • "
+       },
+       {
+        "text": "Laugh Now Cry Later",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "MPREb_8hLjL9wgRtZ",
+          "browseEndpointContextSupportedConfigs": {
+           "browseEndpointContextMusicConfig": {
+            "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+           }
+          }
+         }
+        }
+       },
+       {
+        "text": " • "
+       },
+       {
+        "text": "2020"
+       }
+      ]
+     },
+     "lengthText": {
+      "runs": [
+       {
+        "text": "4:22"
+       }
+      ]
+     },
+     "badges": [
+      {
+       "musicInlineBadgeRenderer": {
+        "icon": {
+         "iconType": "MUSIC_EXPLICIT_BADGE"
+        }
+       }
+      }
+     ],
+     "navigationEndpoint": {
+      "watchEndpoint": {
+       "videoId": "YZLJ_GWJ5Ag",
+       "params": "OAHyAQIIAQ%3D%3D",
+       "watchEndpointMusicSupportedConfigs": {
+        "watchEndpointMusicConfig": {
+         "hasPersistentPlaylistPanel": true,
+         "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "content": {
+    "playlistPanelVideoRenderer": {
+     "videoId": "dQw4w9WgXcQ",
+     "title": {
+      "runs": [
+       {
+        "text": "Never Gonna Give You Up"
+       }
+      ]
+     },
+     "longBylineText": {
+      "runs": [
+       {
+        "text": "Rick Astley",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UCwZEU0wAwIyZb4x5G_KJp2w",
+          "browseEndpointContextSupportedConfigs": {
+           "browseEndpointContextMusicConfig": {
+            "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+           }
+          }
+         }
+        }
+       },
+       {
+        "text": " • "
+       },
+       {
+        "text": "1.8B views"
+       },
+       {
+        "text": " • "
+       },
+       {
+        "text": "19M likes"
+       }
+      ]
+     },
+     "lengthText": {
+      "runs": [
+       {
+        "text": "3:34"
+       }
+      ]
+     },
+     "navigationEndpoint": {
+      "watchEndpoint": {
+       "videoId": "dQw4w9WgXcQ",
+       "params": "OAHyAQIIAQ%3D%3D",
+       "watchEndpointMusicSupportedConfigs": {
+        "watchEndpointMusicConfig": {
+         "hasPersistentPlaylistPanel": true,
+         "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ ]
+}

@@ -47,7 +47,7 @@ fn main() {
         "ambiente_ler", "ambiente_ecra",
         "vidro_ler", "vidro_definir", "vidro_reiniciar", "vidro_papel",
         "mini_pronto", "mini_pega", "mini_lista", "mini_ignorar_rato", "mini_comando",
-        "yt_pesquisa", "ytmusic_pesquisa", "yt_mix", "yt_refrao", "yt_canal", "ytmusic_artista", "ytmusic_radio", "ytmusic_letra",
+        "yt_pesquisa", "ytmusic_pesquisa", "yt_mix", "yt_refrao", "yt_canal", "ytmusic_artista", "ytmusic_radio", "ytmusic_fichas", "ytmusic_letra",
         "catalogo_pedir", "supabase_pedir", "spotify_embed", "apple_playlist", "deezer_link", "lyra_partilha",
         "innertube_pedir", "innertube_aquecer", "googlevideo_sondar", "audio_registar", "audio_adiantar", "audio_na_cache",
         "audio_descarregar", "audio_cancelar_download", "audio_tirar_download", "audio_no_disco",

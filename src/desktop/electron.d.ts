@@ -79,6 +79,8 @@ declare global {
       lerCanalDoYouTube?: (pedido: { browseId: string; clientVersion: string }) => Promise<any>;
       /** O Mix de um artista (`RDEM...`), pelo `next` do YouTube Music (29/9). */
       lerRadioDoYtMusic?: (pedido: { playlistId: string; videoId: string; params: string | null; clientVersion: string }) => Promise<any>;
+      /** As fichas de até 50 vídeos, com a marca de explícita (23/12, `lib/cleanNaBiblioteca.ts`). Só no Tauri. */
+      lerFichasDoYtMusic?: (pedido: { videoIds: string[]; clientVersion: string }) => Promise<any>;
       /** A letra de um vídeo no YouTube Music (10/10, lib/letrasDoYtMusic.ts). */
       lerLetraDoYtMusic?: (pedido: { tipo: 'next' | 'letra'; id: string; cliente: 'web' | 'android'; clientVersion: string; versaoDoAndroid: string }) => Promise<any>;
       /** Um GET ao catálogo pelo processo principal, que não tem CORS. Leva só

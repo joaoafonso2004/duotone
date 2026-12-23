@@ -98,6 +98,7 @@ import { lerManterTom } from './src/state/tomDaVelocidade';
 import { carregarArtistasDosVideos } from './src/state/artistasDosVideos';
 import { ligarPreenchimentoDosArtistas } from './src/state/preencherArtistas';
 import { ligarLinhaDoCarro } from './src/state/linhaDoCarro';
+import { ligarTrocaDasClean } from './src/state/cleanNaBiblioteca';
 import { limparVerificacao } from './src/state/verificacaoDaBiblioteca';
 import { useSaved } from './src/state/saved';
 import { lerDescarregarGostadas } from './src/state/gostadasNoAparelho';
@@ -413,6 +414,8 @@ export default function App() {
     void useAparencia.getState().carregar();
     // "Allow explicit content" (1/12, state/explicitas.ts): antes do primeiro lote do Radio.
     lerPermitirExplicitas();
+    // As versões clean que já estavam na biblioteca trocam-se sozinhas (23/12, state/cleanNaBiblioteca.ts).
+    ligarTrocaDasClean();
     // "Skip non-music parts" (7/12, state/partesSemMusica.ts): a opção, as marcas
     // guardadas, e as da música que toca e da seguinte a cada troca.
     ligarPartesSemMusica();

@@ -184,6 +184,23 @@ pub async fn ytmusic_radio(janela: WebviewWindow, pedido: Value) -> Result<Value
     json_ou_erro(r, "YouTube Music").await
 }
 
+/// Os ids de um pedido de fichas: entre 1 e 50, todos com a forma de um vídeo.
+fn videos_das_fichas(pedido: &Value) -> Option<Vec<String>> {
+    let ids: Vec<String> = pedido.get("videoIds")?.as_array()?.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect();
+    ((1..=50).contains(&ids.len()) && ids.iter().all(|id| VIDEO.is_match(id))).then_some(ids)
+}
+
+/// `ytmusic:fichas` (23/12): o que o YouTube Music mostra de até 50 vídeos, com a marca de explícita.
+#[tauri::command]
+pub async fn ytmusic_fichas(janela: WebviewWindow, pedido: Value) -> Result<Value, String> {
+    da_janela_principal(&janela)?;
+    let ids = videos_das_fichas(&pedido).ok_or("Fichas invalidas.")?;
+    let v = versao(&pedido, "clientVersion", VERSAO_REMIX);
+    let corpo = json!({ "context": { "client": { "clientName": "WEB_REMIX", "clientVersion": v, "hl": "en", "gl": "US" } }, "videoIds": ids });
+    let r = post_json("https://music.youtube.com/youtubei/v1/music/get_queue?prettyPrint=false", &[], corpo, Some(15)).await?;
+    json_ou_erro(r, "YouTube Music").await
+}
+
 /// `ytmusic:letra`: o `next` de um vídeo ou o `browse` de um `MPLY...`; só os dois clientes da app.
 #[tauri::command]
 pub async fn ytmusic_letra(janela: WebviewWindow, pedido: Value) -> Result<Value, String> {
@@ -532,6 +549,15 @@ mod testes {
         assert!(VIDEO.is_match("dQw4w9WgXcQ") && !VIDEO.is_match("dQw4w9WgXc"));
         assert!(LETRA.is_match("MPLYt_abc123") && !LETRA.is_match("MPLY"));
         assert!(VERSAO.is_match("2.20260114.08.00") && !VERSAO.is_match("2; DROP"));
+    }
+
+    #[test]
+    fn as_fichas_so_aceitam_ate_50_videos() {
+        assert_eq!(super::videos_das_fichas(&json!({ "videoIds": ["dQw4w9WgXcQ"] })), Some(vec!["dQw4w9WgXcQ".to_string()]));
+        assert!(super::videos_das_fichas(&json!({ "videoIds": vec!["dQw4w9WgXcQ"; 50] })).is_some());
+        for mau in [json!({}), json!({ "videoIds": [] }), json!({ "videoIds": vec!["dQw4w9WgXcQ"; 51] }), json!({ "videoIds": ["curto"] }), json!({ "videoIds": [7] })] {
+            assert!(super::videos_das_fichas(&mau).is_none(), "{mau}");
+        }
     }
 
     #[test]

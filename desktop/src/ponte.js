@@ -113,6 +113,7 @@
     lerArtistaDoYtMusic: (pedido) => pedir('ytmusic_artista', { pedido }),
     lerCanalDoYouTube: (pedido) => pedir('yt_canal', { pedido }),
     lerRadioDoYtMusic: (pedido) => pedir('ytmusic_radio', { pedido }),
+    lerFichasDoYtMusic: (pedido) => pedir('ytmusic_fichas', { pedido }),
     lerLetraDoYtMusic: (pedido) => pedir('ytmusic_letra', { pedido }),
     pedirAoCatalogo: (caminho) => pedir('catalogo_pedir', { caminho }),
     pedirAoSupabase: (pedido) => pedir('supabase_pedir', { pedido }),

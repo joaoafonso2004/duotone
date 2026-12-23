@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cacheGet, cacheSet, DIA_MS } from './cache';
 import { artistasDaFaixa, chaveDeArtista, tituloNoLeitor, type FaixaParaAprender } from '../lib/artistName';
+import type { DoCatalogo } from '../lib/cleanNaBiblioteca';
 import { cederParaInterface, medirTrabalho } from '../lib/trabalhoLocal';
 import { eFotoDeCanal } from '../lib/avatarDoCanal';
 import { escolher, type Candidato, type FaixaLocal } from '../lib/catalogoDaFaixa';
@@ -132,6 +133,21 @@ async function pedir<T>(caminho: string): Promise<T | null> {
     }
     return null;
   });
+}
+
+/**
+ * As versões de uma música que o catálogo tem, com a marca de cada uma (1
+ * explícita, 3 editada), para `lib/cleanNaBiblioteca.ts` (23/12). `null` se o
+ * catálogo não respondeu. Sem cache: cada música só se pergunta uma vez.
+ */
+export async function versoesNoCatalogo(pergunta: string): Promise<DoCatalogo[] | null> {
+  const r = await pedir<{ data?: any[] }>(`/search?q=${encodeURIComponent(pergunta.slice(0, 120))}&limit=25`);
+  if (!r || !Array.isArray(r.data)) return null;
+  return r.data.map((f) => ({
+    titulo: String(f?.title ?? ''), artista: String(f?.artist?.name ?? ''),
+    duracaoSec: typeof f?.duration === 'number' ? f.duration : null,
+    conteudo: f?.explicit_lyrics === true ? 1 : Number(f?.explicit_content_lyrics) || 0,
+  }));
 }
 
 export type Vizinhanca = {

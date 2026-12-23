@@ -26,7 +26,11 @@ const TETO_DE_PERGUNTADOS = 1000;
 /** Escrever depressa numa caixa não pode virar uma rajada de perguntas. */
 export const ESPERA_ENTRE_PERGUNTAS_MS = 4000;
 
-type Memoria = { trocas: Record<string, string>; perguntados: string[] };
+type Memoria = {
+  trocas: Record<string, string>; perguntados: string[];
+  /** As clean que a pessoa quis de volta ("Undo", 23/12): na biblioteca não se voltam a trocar. */
+  manter?: string[];
+};
 
 let memoria: Memoria | null = null;
 let aLer: Promise<Memoria> | null = null;
@@ -41,6 +45,7 @@ function ler(): Promise<Memoria> {
       memoria = {
         trocas: m && typeof m.trocas === 'object' && m.trocas ? m.trocas : {},
         perguntados: Array.isArray(m?.perguntados) ? m.perguntados : [],
+        manter: Array.isArray(m?.manter) ? m.manter : [],
       };
       return memoria;
     })
@@ -128,6 +133,7 @@ export async function verGemeas(faixas: Track[], sinal?: AbortSignal): Promise<R
     const novas = paresDoYtMusic(lerCancoes(resposta));
     const agora = memoria ?? m;
     guardar({
+      ...agora,
       trocas: juntarTrocas(agora.trocas, novas, TETO_DE_TROCAS),
       perguntados: [...agora.perguntados.filter((p) => p !== chave), chave].slice(-TETO_DE_PERGUNTADOS),
     });
@@ -137,6 +143,24 @@ export async function verGemeas(faixas: Track[], sinal?: AbortSignal): Promise<R
   } finally {
     emCurso.delete(chave);
   }
+}
+
+/** Os pares `clean -> explícita` conhecidos, e as clean que são para ficar (23/12, `state/cleanNaBiblioteca.ts`). */
+export async function paresConhecidos(): Promise<{ trocas: Readonly<Record<string, string>>; manter: ReadonlySet<string> }> {
+  const m = await ler();
+  return { trocas: m.trocas, manter: new Set(m.manter ?? []) };
+}
+
+/** Pares provados na biblioteca: a pesquisa, o Radio e a importação passam a usá-los. */
+export async function aprenderPares(novas: Readonly<Record<string, string>>): Promise<void> {
+  const m = await ler();
+  guardar({ ...m, trocas: juntarTrocas(m.trocas, novas, TETO_DE_TROCAS) });
+}
+
+/** O "Undo" de uma troca: estas clean ficam, neste aparelho. */
+export async function manterClean(ids: readonly string[]): Promise<void> {
+  const m = await ler();
+  guardar({ ...m, manter: [...new Set([...(m.manter ?? []), ...ids])].slice(-TETO_DE_PERGUNTADOS) });
 }
 
 /** Só para os testes: esquece o que está em memória (o armazenamento fica). */
