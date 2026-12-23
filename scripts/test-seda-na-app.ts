@@ -57,6 +57,16 @@ assert.match(home, /<SedaDaHome grupo=\{grupoDaSeda\} rolagem=\{cab\.rolagem\} r
 assert.match(home, /fundoDaBarra=\{<SedaDaHome /, 'a barra opaca não corta a seda');
 assert.match(ler('src/components/PlayerRoot.tsx'), /<SedaDoMini ativo=\{!shouldHide && !aberto\} \/>/);
 
+// O scroll da Home nunca espera pelo tecido (23/12, o João: "só laga quando estou no topo da home").
+const vistaDaSeda = ler('modules/duotone-pano/ios/DuotoneSedaView.swift');
+const [aVista, oDesenho] = vistaDaSeda.split('private struct DesenhoDaSeda') as [string, string];
+assert.doesNotMatch(aVista, /\.nextDrawable\(\)/, 'pedir a imagem ao ecrã pode esperar: nunca na thread principal');
+assert.match(oDesenho, /\.nextDrawable\(\)/);
+assert.match(aVista, /fila\.async/);
+assert.match(aVista, /maximumDrawableCount = 3/);
+assert.match(home, /fundoDaBarra=\{<SedaDaHome barra /, 'a da barra não desenha no topo, onde não se vê');
+assert.match(ler('modules/duotone-pano/ios/DuotonePanoModule.swift'), /Prop\("barra"\)/);
+
 // --- O New ---
 const novas: Record<string, string[]> = { a: ['1', '2', '3', '4', '5'], b: ['1', '2', '3', '6', '7', '8', '9'], c: ['10', '11'], d: ['20', '21', '22', '23'] };
 const outros = outrosMaisComo(['a', 'b', 'c', 'd'].map((chave) => ({ chave, nome: chave.toUpperCase() })), (k) => novas[k]!, (t) => t, { artista: 'a', faixas: novas.a! });

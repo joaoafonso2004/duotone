@@ -9,6 +9,11 @@ import UIKit
  * passo quando a música muda, e a cor passa à da capa nova.
  *
  * Só desenha quando muda: parado não custa nada. É tecido desfocado, por isso vai a meia resolução.
+ *
+ * **Nunca prende o scroll** (23/12, o João: a Home "só laga quando estou no topo"). Pedir uma imagem ao
+ * ecrã (`nextDrawable`) pode ficar à espera que a anterior saia, e isso era na thread principal, uma vez
+ * por cada uma das duas sedas da Home. Agora a principal só faz as contas, e o desenho vai numa fila à
+ * parte. O tecido pode chegar um fotograma depois; a página não espera por ele.
  */
 final class DuotoneSedaView: ExpoView, DonoDoRelogio {
   private let tela = TelaDoPano()
@@ -26,6 +31,13 @@ final class DuotoneSedaView: ExpoView, DonoDoRelogio {
   private var fase: Double?
   private var fasePedida: Double = 0
   private var jaSeViu = false
+  /** A cópia por trás da barra de cima da Home: no topo a barra não se vê, e ela não desenha. */
+  private var barra = false
+  private let fila = DispatchQueue(label: "duotone.seda", qos: .userInteractive)
+  private var pedido: DesenhoDaSeda?
+  private var aDesenhar = false
+  private var pesados = 0
+  private var leve = false
   private var parados = 0
 
   required init(appContext: AppContext? = nil) {
@@ -40,7 +52,7 @@ final class DuotoneSedaView: ExpoView, DonoDoRelogio {
       metal.pixelFormat = .bgra8Unorm
       metal.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
       metal.framebufferOnly = true
-      metal.maximumDrawableCount = 2
+      metal.maximumDrawableCount = 3
     }
     addSubview(tela)
     NotificationCenter.default.addObserver(self, selector: #selector(voltou), name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -63,6 +75,11 @@ final class DuotoneSedaView: ExpoView, DonoDoRelogio {
 
   func definirLado(_ novo: Bool) {
     lado = novo
+    setNeedsLayout()
+  }
+
+  func definirBarra(_ nova: Bool) {
+    barra = nova
     setNeedsLayout()
   }
 
@@ -143,32 +160,58 @@ final class DuotoneSedaView: ExpoView, DonoDoRelogio {
     let rolado = Double(scrollLigado?.contentOffset.y ?? 0) / k
     // Depois disto o topo da Home já saiu do ecrã, e quem o apaga é o JavaScript.
     if !lado && jaSeViu && rolado > 640 { return }
-    let pontos: CGFloat = lado ? 2 : 1.5
+    // A barra ainda não se vê: a primeira vez desenha-se na mesma, para estar pronta.
+    if barra && jaSeViu && rolado <= 0 { return }
+    let pontos: CGFloat = lado ? 2 : leve ? 1 : 1.5
     let tamanho = CGSize(width: (bounds.width * pontos).rounded(), height: (bounds.height * pontos).rounded())
     if metal.drawableSize != tamanho {
       metal.contentsScale = pontos
       metal.drawableSize = tamanho
     }
-    guard let quadro = metal.nextDrawable(), let ordem = pecas.fila.makeCommandBuffer() else { return }
-    let passe = MTLRenderPassDescriptor()
-    passe.colorAttachments[0].texture = quadro.texture
-    passe.colorAttachments[0].loadAction = .clear
-    passe.colorAttachments[0].storeAction = .store
-    passe.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-    guard let lapis = ordem.makeRenderCommandEncoder(descriptor: passe) else { return }
-    let valores = valoresDaSeda(k: k, rolado: rolado)
-    let bytes = valores.count * MemoryLayout<Float>.stride
-    lapis.setRenderPipelineState(pecas.seda)
-    lapis.setVertexBytes(valores, length: bytes, index: 1)
-    lapis.setFragmentBytes(valores, length: bytes, index: 1)
-    lapis.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
-    lapis.endEncoding()
-    ordem.present(quadro)
-    ordem.commit()
-    if !jaSeViu {
-      jaSeViu = true
-      UIView.animate(withDuration: 0.45) { self.tela.alpha = 1 }
+    pedido = DesenhoDaSeda(
+      pecas: pecas, metal: metal, valores: valoresDaSeda(k: k, rolado: rolado),
+      corte: barra ? corteDaBarra(k: k, rolado: rolado, pontos: pontos, tamanho: tamanho) : nil)
+    despachar()
+  }
+
+  /** Um de cada vez, e sempre o mais novo: se o dedo andar mais depressa do que a placa gráfica, os do meio saltam-se. */
+  private func despachar() {
+    guard !aDesenhar, let desenho = pedido else { return }
+    pedido = nil
+    aDesenhar = true
+    fila.async { [weak self] in
+      desenho.fazer { [weak self] ms in
+        DispatchQueue.main.async { self?.desenhou(ms) }
+      }
     }
+  }
+
+  /** `nil`: não houve imagem livre, e o próximo movimento tenta outra vez. */
+  private func desenhou(_ ms: Double?) {
+    aDesenhar = false
+    if let ms = ms {
+      // Um iPhone velho ou quente: a placa gráfica também junta o resto da página, e não pode ir toda para o tecido.
+      pesados = ms > 4 ? pesados + 1 : max(0, pesados - 1)
+      if pesados >= 8 { leve = true }
+      if !jaSeViu {
+        jaSeViu = true
+        UIView.animate(withDuration: 0.45) { self.tela.alpha = 1 }
+      }
+    }
+    despachar()
+  }
+
+  /** A da barra de cima só se vê pela altura dela: o resto não se pinta. */
+  private func corteDaBarra(k: Double, rolado: Double, pontos: CGFloat, tamanho: CGSize) -> MTLScissorRect? {
+    var dona = superview
+    while let vista = dona, !vista.clipsToBounds { dona = vista.superview }
+    guard let altura = dona?.bounds.height, altura > 0 else { return nil }
+    // O tecido sobe 0,35 do que se rolou (`SedaDaHome`). A folga é para o fotograma que ele leva de atraso.
+    let topo = CGFloat(max(0, rolado * k * 0.35))
+    let de = Int(max(0, (topo - 48) * pontos))
+    let ate = Int(min(tamanho.height, (topo + altura + 48) * pontos))
+    guard ate > de else { return nil }
+    return MTLScissorRect(x: 0, y: de, width: Int(tamanho.width), height: ate - de)
   }
 
   /** Os números do `sedaSolta` (ShaderDoPano.swift), pela ordem do `U`. `valoresDaSeda` em pano-referencia.ts. */
@@ -209,4 +252,46 @@ final class DuotoneSedaView: ExpoView, DonoDoRelogio {
   }
 
   @objc private func voltou() { acordar() }
+}
+
+/** Um desenho já com as contas feitas: corre fora da thread principal, e não toca na vista. */
+private struct DesenhoDaSeda: @unchecked Sendable {
+  let pecas: PecasDoPano
+  let metal: CAMetalLayer
+  let valores: [Float]
+  let corte: MTLScissorRect?
+
+  /** `feito` leva o que custou à placa gráfica, em ms, ou `nil` se não se desenhou. */
+  func fazer(_ feito: @escaping @Sendable (Double?) -> Void) {
+    autoreleasepool {
+      guard let quadro = metal.nextDrawable(), let ordem = pecas.fila.makeCommandBuffer() else {
+        feito(nil)
+        return
+      }
+      let passe = MTLRenderPassDescriptor()
+      passe.colorAttachments[0].texture = quadro.texture
+      passe.colorAttachments[0].loadAction = .clear
+      passe.colorAttachments[0].storeAction = .store
+      passe.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+      guard let lapis = ordem.makeRenderCommandEncoder(descriptor: passe) else {
+        feito(nil)
+        return
+      }
+      // A imagem pode ainda ter o tamanho de antes, e um corte maior do que ela é um erro do Metal.
+      if let corte = corte, corte.width <= quadro.texture.width, corte.y + corte.height <= quadro.texture.height {
+        lapis.setScissorRect(corte)
+      }
+      let bytes = valores.count * MemoryLayout<Float>.stride
+      lapis.setRenderPipelineState(pecas.seda)
+      lapis.setVertexBytes(valores, length: bytes, index: 1)
+      lapis.setFragmentBytes(valores, length: bytes, index: 1)
+      lapis.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+      lapis.endEncoding()
+      ordem.addCompletedHandler { feita in
+        feito((feita.gpuEndTime - feita.gpuStartTime) * 1000)
+      }
+      ordem.present(quadro)
+      ordem.commit()
+    }
+  }
 }

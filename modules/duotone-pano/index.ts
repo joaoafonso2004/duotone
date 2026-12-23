@@ -35,6 +35,8 @@ export type PropsDaSedaNativa = ViewProps & {
   grupo?: string;
   /** Apaga-se para a esquerda (o mini), e não para baixo (a Home). */
   lado?: boolean;
+  /** A cópia por trás da barra de cima: só se pinta o que a barra mostra, e nada no topo da página. */
+  barra?: boolean;
   cores?: number[] | null;
   /** Quantas músicas passaram: cada uma leva o tecido mais um bocado. */
   passo?: number;

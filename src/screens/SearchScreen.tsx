@@ -1211,7 +1211,7 @@ export function SearchScreen() {
         </View>
       }
       trocaDoTitulo={troca}
-      fundoDaBarra={<SedaDaHome grupo={`${grupoDaSeda}barra`} rolagem={cab.rolagem} recuo={recuo} />}
+      fundoDaBarra={<SedaDaHome barra grupo={`${grupoDaSeda}barra`} rolagem={cab.rolagem} recuo={recuo} />}
       tituloTrocado={emPesquisa}
       // Por baixo do título: as fichas da Home; a pesquisar, o que se procura.
       fixo={!emPesquisa ? (

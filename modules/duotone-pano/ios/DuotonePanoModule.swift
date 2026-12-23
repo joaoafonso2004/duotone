@@ -63,6 +63,9 @@ public class DuotonePanoModule: Module {
       Prop("lado") { (view: DuotoneSedaView, lado: Bool?) in
         view.definirLado(lado ?? false)
       }
+      Prop("barra") { (view: DuotoneSedaView, barra: Bool?) in
+        view.definirBarra(barra ?? false)
+      }
       Prop("cores") { (view: DuotoneSedaView, cores: [Double]?) in
         view.definirCores(cores)
       }

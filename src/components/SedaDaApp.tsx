@@ -26,7 +26,7 @@ const LARGURA = 440, ALTURA = 560;
  * `grupo` é o da `MarcaDaSeda` no princípio do scroll. A barra de cima leva uma cópia dela
  * (`fundoDaBarra` do `Screen`), com o seu grupo: opaca, cortava-a a direito.
  */
-export function SedaDaHome({ grupo, rolagem, recuo }: { grupo: string; rolagem: Animated.Value; recuo: Animated.Value }) {
+export function SedaDaHome({ grupo, rolagem, recuo, barra }: { barra?: boolean; grupo: string; rolagem: Animated.Value; recuo: Animated.Value }) {
   const { width } = useWindowDimensions();
   const emFoco = useIsFocused();
   const cores = useCoresDaSeda();
@@ -44,7 +44,7 @@ export function SedaDaHome({ grupo, rolagem, recuo }: { grupo: string; rolagem: 
   if (!SedaNativa) return null;
   return (
     <Animated.View pointerEvents="none" style={[estilos.topo, estilo]}>
-      <SedaNativa grupo={grupo} cores={cores} ativo={emFoco} style={StyleSheet.absoluteFill} />
+      <SedaNativa grupo={grupo} barra={barra} cores={cores} ativo={emFoco} style={StyleSheet.absoluteFill} />
     </Animated.View>
   );
 }
