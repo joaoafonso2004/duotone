@@ -57,8 +57,8 @@ caso('as ações da maquete, e o temporizador com as escolhas das Definições',
     'Shuffle Liked Songs', 'Open the mini player', 'Start a Jam', 'Open Sound settings', 'Sleep timer…', 'Go to Now Playing',
   ]);
   const definicoes = ler('src/desktop/paginas/SettingsPage.web.tsx');
-  assert.match(definicoes, /\['15', '15 min'\], \['30', '30 min'\], \['45', '45 min'\], \['60', '60 min'\], \['fim', 'End of track'\]/);
-  assert.deepEqual(ESCOLHAS_DO_TEMPORIZADOR.map((e) => e.titulo), ['15 min', '30 min', '45 min', '60 min', 'End of track', 'Off']);
+  assert.match(definicoes, /\['15', '15 min'\], \['30', '30 min'\], \['45', '45 min'\], \['60', '60 min'\], \['fim', 'End of song'\]/);
+  assert.deepEqual(ESCOLHAS_DO_TEMPORIZADOR.map((e) => e.titulo), ['15 min', '30 min', '45 min', '60 min', 'End of song', 'Off']);
 });
 
 caso('no Ctrl+F (sem Ctrl+K), por cima de tudo, e a do servidor só no "See all"', () => {

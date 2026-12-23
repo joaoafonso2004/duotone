@@ -92,7 +92,7 @@ canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
 .cr { display: inline-block; color: transparent; -webkit-background-clip: text; background-clip: text; padding: .06em .04em;
   background-image:
     linear-gradient(102deg, transparent 42%, rgba(255,255,255,.95) 50%, transparent 58%),
-    linear-gradient(180deg, #ffffff 0%, #eceef2 22%, #a6aab3 44%, #1f2128 50%, #3d4049 56%, var(--c1t) 80%, #fafbfd 100%);
+    linear-gradient(180deg, #ffffff 0%, #eceef2 22%, #b4b8c0 43%, #6d717c 50%, #8b8f9a 57%, var(--c1t) 80%, #fafbfd 100%);
   background-size: 300% 100%, 100% 150%; background-repeat: no-repeat;
   background-position: var(--shx) 0, 0 calc(50% - var(--py) * 45%);
   animation: luz 4.2s cubic-bezier(.45,0,.2,1) infinite; animation-delay: var(--sd, .9s); }
@@ -140,8 +140,9 @@ canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
 .lista5 { position: absolute; left: 34px; right: 34px; margin: 0; padding: 0; list-style: none; counter-reset: n 1; }
 .lista5 li { display: flex; align-items: baseline; gap: 12px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.07); font: 600 13.5px/1.2 var(--corpo); color: var(--texto); }
 .lista5 li::before { counter-increment: n; content: counter(n); font: 800 12px/1 var(--display); font-stretch: 125%; color: var(--c1t); width: 14px; flex: none; }
-.lista5 li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.lista5 li em { font-style: normal; color: var(--t3); font-weight: 500; margin-left: auto; white-space: nowrap; padding-left: 8px; }
+/* o título ganha: é o artista que encolhe primeiro (23/12, auditoria B9) */
+.lista5 li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+.lista5 li em { font-style: normal; color: var(--t3); font-weight: 500; margin-left: auto; white-space: nowrap; padding-left: 8px; min-width: 56px; flex: 0 1000 auto; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 .fila { position: absolute; left: 24px; right: 24px; transform: translateY(-50%); display: flex; align-items: baseline; gap: 12px; }
 .fila .pos { font: 900 15px/1 var(--display); font-stretch: 125%; color: var(--c1t); width: 16px; flex: none; }
 .fila .nome { font: 800 22px/1 var(--display); font-stretch: 120%; letter-spacing: -.01em; color: var(--texto); transition: filter .6s, opacity .6s; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -718,7 +719,7 @@ document.documentElement.dataset.metal = String(A.metal || 'aluminio');
 const ANFITRIAO = !!(window.ReactNativeWebView || (window.parent && window.parent !== window));
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const fmt = (n) => { const s = Math.round(n).toLocaleString('en-US'); return A.textos ? s.replace(/,/g, '\u00a0') : s; };
 // Com plicas, nunca aspas (8/12): o url() vai para dentro de style="…", e uma aspa
 // fechava o atributo no "url(" e a foto nunca entrava. Só as que chegavam com a
 // página já à vista (pelo el.style) apareciam.
@@ -737,9 +738,50 @@ const SIMBOLO = (l = 34, a = 21) => `<svg class="simbolo" viewBox="-1.45 -1.04 2
 
 // ============================================================ as páginas
 const at = (y) => `top:calc((0.5 - ${y}) * var(--H))`;
-const lin = (y, dentro, d = 0) => `<div class="lin" style="${at(y)}"><div class="ap" style="--d:${d}s">${dentro}</div></div>`;
+/** Uma linha: o que vai dentro do único elemento dela passa pela tradução. */
+const lin = (y, dentro, d = 0) => `<div class="lin" style="${at(y)}"><div class="ap" style="--d:${d}s">${dentro.replace(/^(<div[^>]*>)([\s\S]+)(<\/div>)$/, (_, a, meio, b) => a + tr(meio) + b)}</div></div>`;
 const MAX_BARRA = 0.33;
 const NOMES_DOS_MESES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// ---- o francês (23/12, wrapped/anoEmFrances.ts): a app manda as frases em `textos`; sem elas, inglês
+const MOLDES = Object.entries(A.textos || {}).filter(([k]) => /\{\d/.test(k)).map(([k, v]) => {
+  const tipos = [];
+  const fonteRe = k.split(/(\{\d(?::[nd])?\})/).map((p) => {
+    const m = /^\{(\d)(?::([nd]))?\}$/.exec(p);
+    if (!m) return p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    tipos.push([+m[1], m[2]]);
+    return m[2] === 'n' ? '(\\d[\\d,\u00a0]*)' : '(.+?)';
+  }).join('');
+  return { re: new RegExp(`^${fonteRe}$`, 's'), v, tipos, fixo: k.replace(/\{\d(?::[nd])?\}/g, '').length };
+}).sort((a, b) => b.fixo - a.fixo);
+const MESES_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const ANOS_FR = { one: 'un an', two: 'deux ans', three: 'trois ans', four: 'quatre ans', five: 'cinq ans', six: 'six ans', seven: 'sept ans', eight: 'huit ans', nine: 'neuf ans', ten: 'dix ans' };
+const NUMEROS_FR = { two: 'deux', three: 'trois', four: 'quatre' };
+/** "Feb 11", "March", "11 pm", "4:52 am", e o "por extenso" das idades e dos lugares. */
+function dataFr(s, idade) {
+  let m = /^(\d{1,2})(?::(\d\d))? ([ap])m$/.exec(s);
+  if (m) return `${(+m[1] % 12) + (m[3] === 'p' ? 12 : 0)}\u00a0h${m[2] ? `\u00a0${m[2]}` : ''}`;
+  m = /^([A-Z][a-z]{2})[a-z]*(?: (\d{1,2}))?$/.exec(s);
+  const k = m ? NOMES_DOS_MESES.findIndex((n) => n.startsWith(m[1])) : -1;
+  if (k >= 0) return m[2] ? `${m[2] === '1' ? '1er' : m[2]} ${MESES_FR[k]}` : MESES_FR[k];
+  return (idade ? ANOS_FR[s] || `${s} ans` : NUMEROS_FR[s]) || s;
+}
+/** O texto (com as marcas dele) na língua da app. Sem tradução fica como estava. */
+function tr(s) {
+  if (!A.textos) return s;
+  if (Object.prototype.hasOwnProperty.call(A.textos, s)) return A.textos[s];
+  for (const m of MOLDES) {
+    const r = m.re.exec(s);
+    if (!r) continue;
+    const val = {};
+    m.tipos.forEach(([i, t], j) => {
+      val[i] = t === 'n' ? r[j + 1].replace(/,/g, '\u00a0') : t === 'd' ? dataFr(r[j + 1], /^(Younger|Older) by /.test(s)) : r[j + 1];
+    });
+    const f = m.v.replace(/\{(\d)\}/g, (_, i) => val[i]);
+    return f[0] === f[0].toLowerCase() && /^\{\d\}/.test(m.v) ? f[0].toUpperCase() + f.slice(1) : f;
+  }
+  return s;
+}
 
 function adjetivo(min) {
   if (min >= 40000) return 'Relentless';
@@ -780,9 +822,9 @@ function construirPaginas() {
         ${lin(0.065, `<div class="n grande cr brilha" id="idN">${esc(id.anterior)}</div>`, 0.4)}
         ${lin(-0.05, '<div class="b" id="idQ">But what about this year?</div>', 0.65)}
         <div class="opcoes" style="${at(-0.19)}">
-          <div class="ap" style="--d:.8s"><button class="placa" data-op="younger">Younger</button></div>
-          <div class="ap" style="--d:.9s"><button class="placa" data-op="same">The same</button></div>
-          <div class="ap" style="--d:1s"><button class="placa" data-op="older">Older</button></div>
+          <div class="ap" style="--d:.8s"><button class="placa" data-op="younger">${tr('Younger')}</button></div>
+          <div class="ap" style="--d:.9s"><button class="placa" data-op="same">${tr('The same')}</button></div>
+          <div class="ap" style="--d:1s"><button class="placa" data-op="older">${tr('Older')}</button></div>
         </div>
         ${lin(-0.16, '<div class="b fraco" id="idF"></div>', 0)}` : `
         ${lin(0.2, '<div class="t">Your listening age<br>this year is</div>', 0.15)}
@@ -798,11 +840,11 @@ function construirPaginas() {
           const acertou = b.dataset.op === certa;
           setTimeout(() => {
             st.PULSE = 1;
-            trocar(el.querySelector('#idT'), 'This year, your<br>listening age is');
+            trocar(el.querySelector('#idT'), tr('This year, your<br>listening age is'));
             contar(el.querySelector('#idN'), id.atual, 1100, id.anterior);
-            trocar(el.querySelector('#idQ'), `${veredicto} ${fraseDoPico}`);
+            trocar(el.querySelector('#idQ'), `${tr(veredicto)} ${tr(fraseDoPico)}`);
             const op = el.querySelector('.opcoes'); op.style.transition = 'opacity .5s'; op.style.opacity = '0';
-            el.querySelector('#idF').innerHTML = acertou ? 'You called it.' : `Not quite. ${certa === 'same' ? 'It held steady.' : `You went ${certa}.`}`;
+            el.querySelector('#idF').innerHTML = tr(acertou ? 'You called it.' : `Not quite. ${certa === 'same' ? 'It held steady.' : `You went ${certa}.`}`);
             responder();
           }, 380);
         }));
@@ -817,7 +859,7 @@ function construirPaginas() {
       id: 'generos', S: 3, c1: '#FF7A66', c2: '#8B5CF6', irid: 0.22, dur: 7600, D: larg, etiquetas: gens,
       html: () => `
         ${lin(0.35, '<div class="k">You moved through</div>', 0.1)}
-        ${lin(0.298, `<div class="t claro"><span class="cr brilha" style="font-size:40px;font-weight:900">${fmt(A.totalDeGeneros || gens.length)}</span> ${(A.totalDeGeneros || gens.length) === 1 ? 'genre' : 'genres'}</div>`, 0.3)}
+        ${lin(0.298, `<div class="t claro"><span class="cr brilha" style="font-size:40px;font-weight:900">${fmt(A.totalDeGeneros || gens.length)}</span> ${(A.totalDeGeneros || gens.length) === 1 ? tr('genre') : tr('genres')}</div>`, 0.3)}
         <div class="etqs">${gens.map(([g, v], i) => `<span class="etq" data-i="${i}">${esc(g)} · ${Math.round(v)}%</span>`).join('')}</div>
         ${lin(-0.4, `<div class="b">But <strong>${esc(topo)}</strong> ${parte >= 40 ? 'never left the building' : 'led the way'}:<br><strong>${Math.round(parte)}%</strong> of your year.</div>`, 1.1)}`,
     });
@@ -855,7 +897,7 @@ function construirPaginas() {
           const fim = barra(a) - 0.03 + 0.0165;
           const escondido = i === 0 && quiz;
           return `<div class="fila ap" style="${at(yc + 0.036)};--d:${atraso}s"><span class="pos">${i + 1}</span><span class="nome ${escondido ? 'oculto' : ''}" ${i === 0 ? 'id="um"' : ''}>${esc(a.nome)}</span></div>
-            <div class="minutos ${escondido ? 'oculto' : ''}" ${i === 0 ? 'id="umMin"' : ''} style="${at(yc)};left:calc(${fim.toFixed(4)} * var(--H) + 10px)">${fmt(a.plays)} ${a.plays === 1 ? 'play' : 'plays'}</div>`;
+            <div class="minutos ${escondido ? 'oculto' : ''}" ${i === 0 ? 'id="umMin"' : ''} style="${at(yc)};left:calc(${fim.toFixed(4)} * var(--H) + 10px)">${tr(`${fmt(a.plays)} ${a.plays === 1 ? 'play' : 'plays'}`)}</div>`;
         }).join('')}
         ${quiz ? `${lin(-0.255, '<div class="k">Who was your #1?</div>', 1.0)}
         <div class="opcoes tres" style="${at(-0.325)}">
@@ -875,7 +917,7 @@ function construirPaginas() {
             el.querySelector('#um').classList.remove('oculto');
             el.querySelector('#umMin').classList.remove('oculto');
             // "By a mile" só quando é: com metade mais do que o n.º 2.
-            el.querySelector('#umF').innerHTML = acertou ? 'You knew it.' : `It was ${esc(arts[0].nome)}${folga >= 1.5 ? ', by a mile' : ''}.`;
+            el.querySelector('#umF').innerHTML = tr(acertou ? 'You knew it.' : `It was ${esc(arts[0].nome)}${folga >= 1.5 ? ', by a mile' : ''}.`);
             responder();
           }, 380);
         }));
@@ -898,7 +940,7 @@ function construirPaginas() {
         ${duasLinhas
           ? `${lin(-0.066, `<div class="nome1 cr brilha" style="font-size:${tam}px">${esc(l1)}</div>`, 0.45)}${lin(-0.129, `<div class="nome1 cr brilha" style="font-size:${tam}px;--sd:1.05s">${esc(l2)}</div>`, 0.55)}`
           : lin(-0.09, `<div class="nome1 cr brilha" style="font-size:${tam}px">${esc(l1)}</div>`, 0.45)}
-        ${lin(-0.212, `<div class="t" style="font-size:21px"><span data-conta="${Math.round(a.minutos)}" data-atraso="900">0</span> minutes together</div>`, 0.8)}
+        ${lin(-0.212, `<div class="t" style="font-size:21px"><span data-conta="${Math.round(a.minutos)}" data-atraso="900">0</span> ${tr('minutes together')}</div>`, 0.8)}
         ${lin(-0.268, `<div class="b"><strong>${fmt(a.plays)} plays</strong> · the first one on ${esc(a.primeira)}.</div>`, 1.0)}
         ${lin(-0.322, `<div class="b fraco">Biggest month: ${esc(a.mesMaior)}</div>`, 1.15)}`,
     });
@@ -925,7 +967,7 @@ function construirPaginas() {
           return `<div class="quem ap" style="${at(0.205 - i * 0.112)};--d:${(0.3 + (4 - i) * 0.12).toFixed(2)}s">
             <div class="cara" data-foto="${esc(String(a.nome).toLowerCase())}" style="${fundoDe(a.foto, i)}">${a.foto ? '' : iniciais(a.nome)}</div>
             <div class="diz"><div class="nome ${a.nome.length > 17 ? 'longo' : a.nome.length > 11 ? 'medio' : ''}">${esc(a.nome)}</div>
-            <div class="onde">${!l ? `${fmt(a.plays)} ${a.plays === 1 ? 'play' : 'plays'}` : l.ouvintes === 1 ? '<b>#1</b> and only listener' : `<b>#${fmt(l.lugar)}</b> of ${fmt(l.ouvintes)} listeners`}</div></div>
+            <div class="onde">${tr(!l ? `${fmt(a.plays)} ${a.plays === 1 ? 'play' : 'plays'}` : l.ouvintes === 1 ? '<b>#1</b> and only listener' : `<b>#${fmt(l.lugar)}</b> of ${fmt(l.ouvintes)} listeners`)}</div></div>
             ${l && l.topo <= 50 ? `<div class="topo-de"><span>TOP</span><div class="cr leve" style="--sd:${(1.6 + i * 0.25).toFixed(2)}s" data-topo="${l.topo}" data-i="${i}">${reduz ? l.topo : 99}%</div></div>` : ''}
           </div>`;
         }).join('')}
@@ -994,12 +1036,12 @@ function construirPaginas() {
     lista: '<path d="M4 7h11M4 12h7M4 17h7M17 11.5v8M13 15.5h8"/>',
     feito: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   };
-  const botaoDoFim = (id, metal, desenho, texto, nome) => `<button class="placa ${metal ? 'metal' : ''}" id="${id}" aria-label="${nome || texto}"><svg viewBox="0 0 24 24" aria-hidden="true">${DESENHOS[desenho]}</svg><span>${texto}</span></button>`;
+  const botaoDoFim = (id, metal, desenho, texto, nome) => `<button class="placa ${metal ? 'metal' : ''}" id="${id}" aria-label="${tr(nome || texto)}"><svg viewBox="0 0 24 24" aria-hidden="true">${DESENHOS[desenho]}</svg><span>${tr(texto)}</span></button>`;
   const aLista = A.lista ? botaoDoFim('guardarLista', false, 'lista', 'Playlist', 'Save playlist') : botaoDoFim('guardarLista', false, 'feito', 'Done');
   p.push({
     id: 'fim', S: 10, c1: '#8B5CF6', c2: '#E88CE2', irid: 0.45, dur: 99999,
     html: () => `
-      <canvas class="fim-texto" role="img" aria-label="Your ${A.ano}"></canvas>
+      <canvas class="fim-texto" role="img" aria-label="${tr(`Your ${A.ano}`)}"></canvas>
       <div class="acoes fim-acoes ${TIPO_DE_VIDEO ? 'tres' : ''}" style="opacity:.004;pointer-events:none">${TIPO_DE_VIDEO
         ? botaoDoFim('partilharVideo', true, 'video', pc ? 'Save video' : 'Share video') + botaoDoFim('partilhar', false, 'imagem', 'Image', pc ? 'Save image' : 'Share image')
         : botaoDoFim('partilhar', true, 'video', pc ? 'Save image' : 'Share')}${aLista}
@@ -1015,7 +1057,7 @@ function construirPaginas() {
         e.stopPropagation();
         if (!A.lista) { enviar({ tipo: 'fechar' }); return; }
         if (b2.disabled) return;
-        b2.disabled = true; b2.classList.add('ocupado'); b2.querySelector('span').textContent = 'Saving…';
+        b2.disabled = true; b2.classList.add('ocupado'); b2.querySelector('span').textContent = tr('Saving…');
         enviar({ tipo: 'guardarLista' });
         if (!ANFITRIAO) setTimeout(() => window.historia.listaGuardada(true), 700);
       });
@@ -1086,7 +1128,8 @@ barras.innerHTML = PAGINAS.map(() => '<i><b></b></i>').join('');
 const enchimentos = [...barras.querySelectorAll('b')];
 const dica = document.getElementById('dica');
 document.getElementById('marca').innerHTML = SIMBOLO(30, 21);
-document.getElementById('titulo').textContent = `Your ${A.ano}`;
+document.getElementById('titulo').textContent = tr(`Your ${A.ano}`);
+document.documentElement.lang = A.textos ? 'fr' : 'en';
 if (A.margens) {
   ecra.style.setProperty('--st', `${Math.max(0, A.margens.topo)}px`);
   ecra.style.setProperty('--sb', `${Math.max(0, A.margens.baixo)}px`);
@@ -1166,7 +1209,7 @@ function montar(n, porCima) {
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
   el.querySelectorAll('[data-conta]').forEach((c) => setTimeout(() => contar(c, +c.dataset.conta), +(c.dataset.atraso || 650)));
   decorrido = 0; dur = pg.dur; aEsperar = !!pg.quiz;
-  dica.textContent = pg.dica || '';
+  dica.textContent = tr(pg.dica || '');
   dica.classList.toggle('some', !pg.dica);
   if (!velha) etiquetas = pg.etiquetas ? { els: [...el.querySelectorAll('.etq')], larg: pg.D } : null;
   if (pg.enter) pg.enter(el);
@@ -1231,7 +1274,7 @@ function enviar(m) {
 }
 function avisar(texto) {
   const a = document.getElementById('aviso');
-  a.textContent = texto; a.classList.add('ve');
+  a.textContent = tr(texto); a.classList.add('ve');
   clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove('ve'), 2200);
 }
 function alternarPausa() {
@@ -1276,8 +1319,8 @@ window.historia = {
     const b = document.getElementById('guardarLista');
     if (!b) return;
     const letra = b.querySelector('span');
-    if (ok) { letra.textContent = 'Saved'; b.classList.add('escolhida'); avisar(`Saved as "Your ${A.ano} · Top songs"`); }
-    else { b.disabled = false; b.classList.remove('ocupado'); letra.textContent = 'Playlist'; avisar("Couldn't save the playlist"); }
+    if (ok) { letra.textContent = tr('Saved'); b.classList.add('escolhida'); avisar(`Saved as "Your ${A.ano} · Top songs"`); }
+    else { b.disabled = false; b.classList.remove('ocupado'); letra.textContent = tr('Playlist'); avisar("Couldn't save the playlist"); }
   },
 };
 window.addEventListener('message', (e) => {
@@ -1731,12 +1774,12 @@ function desenharSimbolo(x, cx, cy, r) {
 function numerosDoFim() {
   const g = A.generos && A.generos[0] && A.generos[0][0];
   const d = A.descobertas;
-  return g ? ['most played genre', String(g)] : d && d.total > 0 ? ['new artists', fmt(d.total)] : ['days with music', fmt(A.diasComMusica)];
+  return g ? [tr('most played genre'), String(g)] : d && d.total > 0 ? [tr('new artists'), fmt(d.total)] : [tr('days with music'), fmt(A.diasComMusica)];
 }
 /** Letras em cromo, com o brilho que as atravessa uma vez (`luz`, 0 a 1). */
 function cromo(x, escrita, X, topo, largura, alto, luz) {
   const g = x.createLinearGradient(0, topo, 0, topo + alto);
-  for (const [k, c] of [[0.12, '#fff'], [0.34, '#e7e8ed'], [0.47, '#9da1ac'], [0.52, '#4a4d58'], [0.58, '#8a8d99'], [0.74, '#d9dbe2'], [0.92, '#fff']]) g.addColorStop(k, c);
+  for (const [k, c] of [[0.12, '#fff'], [0.34, '#e7e8ed'], [0.47, '#adb1ba'], [0.52, '#777b86'], [0.58, '#9c9faa'], [0.74, '#d9dbe2'], [0.92, '#fff']]) g.addColorStop(k, c);
   x.fillStyle = g; escrita();
   if (luz <= 0 || luz >= 1) return;
   const cx = X - 0.25 * largura + 1.5 * largura * luz, m = Math.max(24, largura * 0.16);
@@ -1785,8 +1828,8 @@ function desenharResumo(x, t, D, k, C, R, marca) {
   });
   if (musica) {
     linha(D.musica, () => {
-      fonte(x, 500, 17, ROTULO); x.fillStyle = '#a9abb6'; x.fillText('Most played song', 24, 18);
-      const l = x.measureText('Most played song').width + 9;
+      fonte(x, 500, 17, ROTULO); x.fillStyle = '#a9abb6'; const mais = tr('Most played song'); x.fillText(mais, 24, 18);
+      const l = x.measureText(mais).width + 9;
       fonte(x, 600, 17, ROTULO); x.fillStyle = '#f1f2f5'; x.fillText(cortar(x, musica, 354 - l), 24 + l, 18);
     });
   }
@@ -1804,13 +1847,13 @@ function desenharResumo(x, t, D, k, C, R, marca) {
     cabe(valor, 200);
     const v = cortar(x, valor, 204);
     cromo(x, () => x.fillText(v, 178, 31), 178, 0, x.measureText(v).width, 40, luz);
-    fonte(x, 500, 13, ROTULO); x.fillStyle = '#a9abb6'; x.fillText('minutes listened', 23, 53.5); x.fillText(rotulo, 179, 53.5);
+    fonte(x, 500, 13, ROTULO); x.fillStyle = '#a9abb6'; x.fillText(tr('minutes listened'), 23, 53.5); x.fillText(rotulo, 179, 53.5);
   });
   if (marca) {
     linha(D.H - 42, () => {
       desenharSimbolo(x, 33, 12.6, 5.8);
       fonte(x, 800, 11, 'Archivo', 'expanded'); x.fillStyle = 'rgba(233,234,238,.9)'; escrever(x, 'DUOTONE', 47, 16, 11, 0.2);
-      fonte(x, 600, 11, ROTULO); x.fillStyle = 'rgba(233,234,238,.62)'; escrever(x, `YOUR ${A.ano}`, 378, 16, 11, 0.14, 'right');
+      fonte(x, 600, 11, ROTULO); x.fillStyle = 'rgba(233,234,238,.62)'; escrever(x, tr(`YOUR ${A.ano}`), 378, 16, 11, 0.14, 'right');
     });
   }
   x.setTransform(1, 0, 0, 1, 0, 0);
@@ -2074,8 +2117,8 @@ async function partilharVideo(botao) {
   botao.classList.add('ocupado');
   botao.disabled = true; if (outro) outro.disabled = true;
   try {
-    const blob = await gravarVideo((s) => { letra.textContent = `Making video… ${s}`; });
-    letra.textContent = 'Preparing…';
+    const blob = await gravarVideo((s) => { letra.textContent = tr(`Making video… ${s}`); });
+    letra.textContent = tr('Preparing…');
     const nome = `your-${A.ano}-on-duotone.${TIPO_DE_VIDEO.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
     if (!ANFITRIAO) descarregar(blob, nome);
     else if (window.ReactNativeWebView) await enviarVideoAosBocados(blob, nome);
@@ -2091,7 +2134,7 @@ async function partilharVideo(botao) {
 async function partilhar(botao) {
   if (botao.disabled) return;
   const letra = botao.querySelector('span'), texto = letra.textContent;
-  botao.classList.add('ocupado'); botao.disabled = true; letra.textContent = 'Preparing…';
+  botao.classList.add('ocupado'); botao.disabled = true; letra.textContent = tr('Preparing…');
   try {
     const pc = A.modo === 'pc';
     const imagem = await imagemParaPartilhar(pc ? 'png' : 'jpeg');
@@ -2106,7 +2149,7 @@ async function partilhar(botao) {
 function mostrarPrevia(imagem) {
   const d = document.createElement('div');
   d.className = 'previa';
-  d.innerHTML = `<div style="display:grid;place-items:center;max-height:100%"><img alt="" src="${imagem}"><p>The image that gets shared · tap to close</p></div>`;
+  d.innerHTML = `<div style="display:grid;place-items:center;max-height:100%"><img alt="" src="${imagem}"><p>${tr('The image that gets shared · tap to close')}</p></div>`;
   d.addEventListener('click', (e) => { e.stopPropagation(); d.remove(); });
   d.addEventListener('pointerdown', (e) => e.stopPropagation());
   ecra.appendChild(d);

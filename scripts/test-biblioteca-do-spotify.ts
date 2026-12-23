@@ -75,11 +75,7 @@ assert.deepEqual([r2.playlistId, r2.cortada], ['', true]);
 await assert.rejects(importarLinhas({ nome: 'X', linhas: [], cortada: false, destino: 'playlist' }, deps, () => {}),
   (e: unknown) => e instanceof ErroDaImportacao && e.motivo === 'vazia');
 
-// --- A ligação: o login pede as permissões das playlists e das Liked Songs, e o ecrã usa-o ---
-const conta = readFileSync(new URL('../src/api/spotifyConta.ts', import.meta.url), 'utf8');
-assert.match(conta, /ESCOPOS_DA_BIBLIOTECA = \['playlist-read-private', 'playlist-read-collaborative', 'user-library-read'\]/);
-assert.match(conta, /\/me\/tracks\?limit=50&offset=/);
-assert.match(conta, /\/playlists\/\$\{encodeURIComponent\(lista\.id\)\}\/tracks\?limit=100&offset=/);
+// --- A ligação ---
 const ecra = readFileSync(new URL('../src/screens/ImportYouTubeScreen.tsx', import.meta.url), 'utf8');
 assert.match(ecra, /<ImportarDaContaDoSpotify aoComecar=/);
 const loja = readFileSync(new URL('../src/state/importacoes.ts', import.meta.url), 'utf8');

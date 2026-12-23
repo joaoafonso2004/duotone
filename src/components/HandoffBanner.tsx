@@ -117,7 +117,7 @@ export function HandoffBanner() {
           <Text numberOfLines={1} style={styles.segunda}>{segunda}</Text>
         </View>
         <Pressable onPress={() => recolher(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss" style={styles.fechar}>
-          <Ionicons name="close" size={16} color={colors.textTertiary} />
+          <Ionicons name="close" size={20} color={colors.textTertiary} />
         </Pressable>
       </View>
       <View style={styles.baixo}>
@@ -125,7 +125,7 @@ export function HandoffBanner() {
         <View style={{ flex: 1 }} />
         {/* O texto do botão vem do TEMA, não é branco fixo: sobre o acento
             `steel` (#E9EAEE) o branco deixava o botão sem letras. */}
-        <Pressable accessibilityRole="button" accessibilityLabel="Continue here"
+        <Pressable hitSlop={{ top: 3, bottom: 3, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel="Continue here"
           onPress={() => { hapticSelection(); void adopt(); }}
           style={({ pressed }) => [styles.cta, { backgroundColor: theme.color }, pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] }]}>
           <Ionicons name="play" size={15} color={theme.textColorOnGradient} />

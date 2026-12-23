@@ -88,7 +88,7 @@ export function ImportYouTubeScreen({ navigation }: Props) {
         {nota ? <Text style={styles.nota}>{nota}</Text> : null}
         <View accessibilityRole="radiogroup" accessibilityLabel="Where the songs go" style={styles.pilulas}>
           {([['playlist', 'New playlist'], ['gostadas', 'Liked Songs']] as const).map(([id, nome]) => (
-            <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: destino === id }} onPress={() => setDestino(id)}
+            <Pressable hitSlop={{ top: 3, bottom: 3, left: 4, right: 4 }} key={id} accessibilityRole="radio" accessibilityState={{ checked: destino === id }} onPress={() => setDestino(id)}
               style={[styles.pilula, destino === id && styles.pilulaAcesa]}>
               <Text style={[styles.pilulaTexto, destino === id && { color: colors.text }]}>{nome}</Text>
             </Pressable>

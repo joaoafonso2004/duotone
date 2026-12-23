@@ -483,7 +483,7 @@ export function PainelEqualizador({
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: ESP.xs }}>
             <EstadoDoAjuste guardado={naBaseRecomendada || lembrado}
-              dica={naBaseRecomendada ? 'For every song without its own EQ' : lembrado ? 'Saved for this track' : 'Double-click a band to zero it'} />
+              dica={naBaseRecomendada ? 'For every song without its own EQ' : lembrado ? 'Saved for this song' : 'Double-click a band to zero it'} />
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               {!recomendadoNaFaixa && podeGuardarComoPreset(memoria, ganhos) && (
                 <AccaoPequena rotulo="Save as preset" aoPremir={() => { setNome(''); setAGuardar(true); }} />

@@ -161,7 +161,7 @@ export function AcoesDaFila({ fila }: { fila: Fila }) {
     {fila.podeEditar && n > 1 ? <IconButton name="shuffle" label="Shuffle again" onPress={fila.baralhar} /> : null}
     {fila.current || n ? <IconButton name="list" label="Save queue as playlist" onPress={fila.pedirNome} desenho={desenhoDeGuardar} /> : null}
     {fila.podeLimpar && n > 0 ? (fila.aConfirmarLimpar
-      ? <Pressable accessibilityRole="button" accessibilityLabel={`Confirm: clear ${n} tracks from the queue`} onPress={fila.limpar}
+      ? <Pressable accessibilityRole="button" accessibilityLabel={`Confirm: clear ${n} songs from the queue`} onPress={fila.limpar}
         style={({ hovered }: any) => [styles.npFilaLimpar, hovered && { backgroundColor: ESTADO.hover }]}>
         <Text style={[styles.npFilaLimparTexto, { color: COR.aviso }]}>{`Clear ${n} ${n === 1 ? 'song' : 'songs'}?`}</Text>
       </Pressable>

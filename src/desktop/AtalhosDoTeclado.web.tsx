@@ -20,9 +20,9 @@ import { pausarAtalhosDaJanela } from './useAtalhosDaJanela.web';
 
 const ACOES: { id: AcaoGlobal; nome: string }[] = [
   { id: 'tocar-pausa', nome: 'Play / pause' },
-  { id: 'seguinte', nome: 'Next track' },
-  { id: 'anterior', nome: 'Previous track' },
-  { id: 'guardar', nome: 'Save current track' },
+  { id: 'seguinte', nome: 'Next song' },
+  { id: 'anterior', nome: 'Previous song' },
+  { id: 'guardar', nome: 'Save current song' },
   { id: 'volume-mais', nome: 'Volume up' },
   { id: 'volume-menos', nome: 'Volume down' },
   { id: 'avancar-10', nome: 'Forward 10 seconds' },

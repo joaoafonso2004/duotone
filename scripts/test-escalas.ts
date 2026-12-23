@@ -72,7 +72,6 @@ const FORA_DO_IPHONE: Record<string, string> = {
 const VALORES_DE_FORA: Record<string, { letra?: number[]; raio?: number[]; motivo: string }> = {
   // A letra abaixo de 11: as mesmas exceções do `test-letra-minima.ts`.
   'src/components/BotaoDasMensagens.tsx': { letra: [10], motivo: 'o número no emblema das mensagens' },
-  'src/components/SourceBadge.tsx': { letra: [10], motivo: 'o emblema da origem' },
   'src/screens/ListeningStatsScreen.tsx': { letra: [8], motivo: 'a escala do gráfico' },
   'src/screens/SearchScreen.tsx': { letra: [9], raio: [26], motivo: 'o selo em cima das capas; a capa redonda de um artista (52)' },
   // A letra de cartaz, acima da escala.

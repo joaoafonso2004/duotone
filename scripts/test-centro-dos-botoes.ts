@@ -77,8 +77,9 @@ caso('ninguém acerta o play à mão', () => {
 });
 caso('o voltar e o título de uma página ao mesmo meio', () => {
   const c = ler('src/components/Screen.tsx');
-  assert.match(c, /comVoltar: \{ alignItems: 'center' \}/);
-  assert.equal(c.match(/\[styles\.header, onBack \? styles\.comVoltar : null\]/g)?.length, 2, 'nos dois cabeçalhos');
+  // Uma linha de 44 para todos (23/12, B5): também quem tem subtítulo ou não tem voltar.
+  assert.match(c, /linhaDeCima: \{ minHeight: 44, justifyContent: 'center' \}/);
+  assert.equal(c.match(/styles\.linhaDeCima/g)?.length, 7, 'o voltar, o título e a direita, nos dois cabeçalhos, e o antes');
 });
 caso('o texto das pílulas é o da app, com a linha numa altura par', () => {
   assert.match(ler('src/components/PlayDeMetal.web.tsx'), /rotulo: \{[^}]*fontFamily: FONT\.body[^}]*lineHeight: 20/);

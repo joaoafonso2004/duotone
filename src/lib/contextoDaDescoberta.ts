@@ -152,7 +152,7 @@ export function contextoDaPrateleira(
     case 'flow':
       return { surface: 'daily_flow', reasonCode: 'session_discovery', reason: 'Fits today’s listening flow' };
     case 'maisTocadas':
-      return { surface: 'heavy_rotation', reasonCode: 'most_played', reason: 'One of your most played tracks' };
+      return { surface: 'heavy_rotation', reasonCode: 'most_played', reason: 'One of your most played songs' };
     case 'esquecidas':
       return { surface: 'forgotten_favourites', reasonCode: 'forgotten_favourite', reason: 'A favourite you have not played lately' };
     case 'escolhidas':

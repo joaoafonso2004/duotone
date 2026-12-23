@@ -1812,7 +1812,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     if (!ainda()) return true;
     if (!copia) {
       // O "Looking for another copy…" já não é verdade: vai saltar.
-      if (tipo === 'restrito-idade') setError('No safe equivalent was found. Skipping this track.');
+      if (tipo === 'restrito-idade') setError('No safe equivalent was found. Skipping this song.');
       return false;
     }
     if (!usePlayer.getState().replaceUnavailableTrack(track.sourceId, copia)) return false;
@@ -3192,7 +3192,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // Agora diz o que faz e faz o que diz. O `skipUnavailableTrack` já
         // sabe o resto: numa sessão avança a fila partilhada, sozinho procura
         // uma cópia segura desta música antes de desistir dela.
-        setError('This track did not start. Skipping…');
+        setError('This song did not start. Skipping…');
         void skipUnavailableTrack(track.sourceId, { limitar: true });
       }
     }, 2000);

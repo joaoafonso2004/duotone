@@ -223,7 +223,7 @@ function FolhaDoModal({ visible, onClose, children, gestureBlocked = false, bloq
       {/* Raiz do Gesture Handler: as barras do equalizador e as linhas que se
           deslizam são dele, e um `Modal` é outra raiz. */}
       <GestureHandlerRootView style={StyleSheet.absoluteFill}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
+        <Pressable accessibilityLabel="Close" style={styles.backdrop} onPress={onClose} />
         <KeyboardAvoidingView
           pointerEvents="box-none"
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}

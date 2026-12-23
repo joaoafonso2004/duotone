@@ -37,7 +37,7 @@ export function BarraDeSeguir({ compacta = false }: { compacta?: boolean }) {
   if (!seguindo) {
     if (!aviso || compacta) return null;
     return (
-      <Toque escala={ESCALA.cartao} onPress={limparAviso} accessibilityLabel={aviso} style={[styles.barra, styles.acabou]}>
+      <Toque hitSlop={{ top: 7, bottom: 7, left: 4, right: 4 }} escala={ESCALA.cartao} onPress={limparAviso} accessibilityLabel={aviso} style={[styles.barra, styles.acabou]}>
         <Ionicons name="headset-outline" size={15} color={colors.textSecondary} />
         <Text numberOfLines={1} style={[styles.titulo, { color: colors.textSecondary, flex: 1 }]}>{aviso}</Text>
       </Toque>
@@ -48,7 +48,7 @@ export function BarraDeSeguir({ compacta = false }: { compacta?: boolean }) {
 
   if (compacta) {
     return (
-      <Toque
+      <Toque hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
         escala={ESCALA.icone}
         onPress={sair}
         accessibilityRole="button"
@@ -66,7 +66,7 @@ export function BarraDeSeguir({ compacta = false }: { compacta?: boolean }) {
     <View style={[styles.barra, { backgroundColor: tema.soft, borderColor: tema.color }]}>
       <Ionicons name="headset" size={15} color={tema.color} />
       <Text numberOfLines={1} style={[styles.titulo, { flex: 1 }]}>Listening along with {seguindo.nome}</Text>
-      <Toque escala={ESCALA.icone} onPress={sair} accessibilityRole="button" accessibilityLabel="Leave" hitSlop={10} style={styles.sair}>
+      <Toque escala={ESCALA.icone} onPress={sair} accessibilityRole="button" accessibilityLabel="Leave" hitSlop={13} style={styles.sair}>
         <Text style={[styles.titulo, { color: tema.color }]}>Leave</Text>
       </Toque>
     </View>

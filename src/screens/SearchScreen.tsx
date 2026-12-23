@@ -758,7 +758,7 @@ export function SearchScreen() {
           </View>
           {daStore && chegou && data.length > (emLista ? linhas : 0) && (
             <Pressable
-              hitSlop={10}
+              hitSlop={13}
               onPress={() => navigation.navigate('Prateleira', {
                 titulo: title, fonte: { tipo: 'prateleira', nome: nome as NomeDaPrateleira },
               })}
@@ -1205,7 +1205,7 @@ export function SearchScreen() {
           </View>
           {/* "Cancel", como em qualquer pesquisa do iOS (16/10): fecha o teclado,
               limpa e volta à Home. O ✕ da caixa continua a só apagar o texto. */}
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel search" hitSlop={10} onPress={fecharPesquisa}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Cancel search" hitSlop={13} onPress={fecharPesquisa}>
             <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cancelar}>Cancel</Text>
           </Pressable>
         </View>
@@ -1388,6 +1388,8 @@ export function SearchScreen() {
             ref={topoDosResultados}
             scrollIndicatorInsets={{ top: topoDaPesquisa }}
             data={maisResultados}
+            // A janela das outras listas (23/12, auditoria M17): a de origem, de 21 ecrãs, montava as 45 linhas todas.
+            initialNumToRender={10} windowSize={7}
             keyExtractor={(t) => `${t.source}:${t.sourceId}`}
             contentContainerStyle={{ paddingTop: topoDoConteudo, paddingBottom: bottomPad }}
             keyboardShouldPersistTaps="handled"
@@ -1420,7 +1422,7 @@ export function SearchScreen() {
                     <Text accessibilityRole="header" style={[styles.tituloDosResultados, { flex: 1, paddingHorizontal: 0 }]}>More results</Text>
                     {/* A versão (All, Original, Remix…) num menu (22/12), só com mais do que uma. */}
                     {versoes.length > 2 ? (
-                      <Pressable ref={linhaDaVersao} onPress={abrirVersoes} hitSlop={10} accessibilityRole="button"
+                      <Pressable ref={linhaDaVersao} onPress={abrirVersoes} hitSlop={13} accessibilityRole="button"
                         accessibilityLabel={`Version: ${nomeDaVersao(versao)}`} style={({ pressed }) => [styles.versao, pressed && { opacity: 0.6 }]}>
                         <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.versaoTexto}>{nomeDaVersao(versao)}</Text>
                         <Ionicons name="chevron-down" size={15} color={colors.textSecondary} />

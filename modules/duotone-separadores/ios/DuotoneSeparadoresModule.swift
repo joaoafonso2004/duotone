@@ -197,8 +197,14 @@ final class DuotoneSeparadoresView: ExpoView, UITabBarDelegate, UIGestureRecogni
     for (i, botao) in (barra.items ?? []).enumerated() where i < itens.count {
       let ponto = itens[i].ponto
       if ponto && botao.badgeValue == nil {
-        botao.badgeValue = ""
-        botao.badgeColor = UIColor(red: 1, green: 69 / 255, blue: 58 / 255, alpha: 1)
+        // Um ponto pequeno, e nao a bola vermelha vazia do UIKit (23/12, auditoria B1):
+        // o fundo do emblema fica transparente e o que se ve e o proprio caracter.
+        let vermelho = UIColor(red: 1, green: 69 / 255, blue: 58 / 255, alpha: 1)
+        let letra: [NSAttributedString.Key: Any] = [.foregroundColor: vermelho, .font: UIFont.systemFont(ofSize: 9)]
+        botao.badgeColor = .clear
+        botao.setBadgeTextAttributes(letra, for: .normal)
+        botao.setBadgeTextAttributes(letra, for: .selected)
+        botao.badgeValue = "\u{25CF}"
       } else if !ponto && botao.badgeValue != nil {
         botao.badgeValue = nil
       }

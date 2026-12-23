@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLibrary } from '../api/library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
@@ -31,6 +31,7 @@ import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
+import { ConfirmSheet } from '../components/ConfirmSheet';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Downloads'>;
 
@@ -183,35 +184,21 @@ export function DownloadsScreen({ navigation }: Props) {
 
   // Cada parte limpa-se no seu título (22/12, o João: "o botão para limpar está no fundo
   // da página"). O "Remove all" do fundo levava os downloads E a cache de uma vez.
+  // A folha de confirmar da app, e não o aviso do iOS (23/12, auditoria B7).
+  const [aConfirmar, setAConfirmar] = useState<'downloads' | 'cache' | null>(null);
   const tirarOsDownloads = () => {
     const quantos = linhas.length;
-    Alert.alert('Remove all downloads?', 'They leave this phone. The songs stay in your library and playlists.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove all', style: 'destructive',
-        onPress: () => {
-          void (async () => { for (const l of linhas) await tirarDownload(l.id); })()
-            .then(() => avisarRemocao({ texto: 'All downloads removed', detalhe: `${quantos} ${quantos === 1 ? 'song' : 'songs'}` }))
-            .catch((e) => avisarErro(mensagemDeErro(e, "Couldn't remove the downloads.")));
-        },
-      },
-    ]);
+    void (async () => { for (const l of linhas) await tirarDownload(l.id); })()
+      .then(() => avisarRemocao({ texto: 'All downloads removed', detalhe: `${quantos} ${quantos === 1 ? 'song' : 'songs'}` }))
+      .catch((e) => avisarErro(mensagemDeErro(e, "Couldn't remove the downloads.")));
   };
   const limparACache = () => {
-    Alert.alert('Clear the cache?', 'Songs you only played leave this phone. Your downloads stay.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Clear', style: 'destructive',
-        onPress: () => {
-          try {
-            limparSoACache(Object.keys(useDownloadsFixados.getState().registo.pedidos));
-            avisarRemocao({ texto: 'Cache cleared', detalhe: `${formatCacheSize(cache.bytes)} freed` });
-          } catch (e) {
-            avisarErro(mensagemDeErro(e, "Couldn't clear the cache."));
-          }
-        },
-      },
-    ]);
+    try {
+      limparSoACache(Object.keys(useDownloadsFixados.getState().registo.pedidos));
+      avisarRemocao({ texto: 'Cache cleared', detalhe: `${formatCacheSize(cache.bytes)} freed` });
+    } catch (e) {
+      avisarErro(mensagemDeErro(e, "Couldn't clear the cache."));
+    }
   };
 
   // Um de cada vez: cada um resolve o stream antes de pedir vaga na fila, e
@@ -252,7 +239,7 @@ export function DownloadsScreen({ navigation }: Props) {
           <EmptyState
             icon="arrow-down-circle-outline"
             title="Nothing saved yet"
-            subtitle="Tap Download in a track's menu. It stays on this phone and plays without internet."
+            subtitle="Tap Download in a song's menu. It stays on this phone and plays without internet."
             acoes={[
               { rotulo: 'Open Liked Songs', aoTocar: () => irPara({ tipo: 'gostadas' }) },
               { rotulo: 'Browse playlists', aoTocar: () => irPara({ tipo: 'playlists' }) },
@@ -267,7 +254,7 @@ export function DownloadsScreen({ navigation }: Props) {
                 {bytesDosDownloads > 0 ? ` · ${formatCacheSize(bytesDosDownloads)}` : ''}
                 {emFalta.length > 0 ? ` · ${emFalta.length} not downloaded` : ''}
               </Text>
-              {visiveis.length > 1 ? <AcaoDaSeccao rotulo="Remove all" label="Remove all downloads" aoTocar={tirarOsDownloads} /> : null}
+              {visiveis.length > 1 ? <AcaoDaSeccao rotulo="Remove all" label="Remove all downloads" aoTocar={() => setAConfirmar('downloads')} /> : null}
             </View>
 
             {tocaveis.length > 0 ? (
@@ -282,7 +269,7 @@ export function DownloadsScreen({ navigation }: Props) {
             ) : null}
 
             {emFalta.length > 0 && !offline ? (
-              <Pressable onPress={() => void descarregarEmFalta()} style={({ pressed }) => [styles.acao, pressed && { opacity: 0.7 }]}>
+              <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} onPress={() => void descarregarEmFalta()} style={({ pressed }) => [styles.acao, pressed && { opacity: 0.7 }]}>
                 <Ionicons name="refresh" size={16} color={tema.color} />
                 <Text style={[type.body, { color: tema.color, fontWeight: '600' }]}>
                   {emFalta.length === 1 ? 'Download the missing one' : `Download the ${emFalta.length} missing`}
@@ -292,7 +279,7 @@ export function DownloadsScreen({ navigation }: Props) {
 
             {visiveis.length === 0 ? (
               <Text style={[type.caption, styles.semDownloads]}>
-                No downloads yet. Tap Download in a track's menu.
+                No downloads yet. Tap Download in a song's menu.
               </Text>
             ) : null}
 
@@ -315,7 +302,7 @@ export function DownloadsScreen({ navigation }: Props) {
                       {`${cache.faixas} played ${cache.faixas === 1 ? 'song' : 'songs'} · ${formatCacheSize(cache.bytes)}`}
                     </Text>
                   </View>
-                  <AcaoDaSeccao rotulo="Clear" label="Clear the cache" aoTocar={limparACache} />
+                  <AcaoDaSeccao rotulo="Clear" label="Clear the cache" aoTocar={() => setAConfirmar('cache')} />
                 </View>
                 {/* Dizer o limite é o que torna a limpeza automática previsível em vez de
                     misteriosa. O teto é o das Definições (11/11). */}
@@ -326,7 +313,7 @@ export function DownloadsScreen({ navigation }: Props) {
                 </Text>
                 {(verTodaACache ? tambemAqui : tambemAqui.slice(0, CACHE_A_VISTA)).map((t) => linha(t.sourceId, t, '', mais(t)))}
                 {!verTodaACache && tambemAqui.length > CACHE_A_VISTA ? (
-                  <Pressable onPress={() => { hapticSelection(); setVerTodaACache(true); }} accessibilityRole="button"
+                  <Pressable hitSlop={{ top: 1, bottom: 1, left: 4, right: 4 }} onPress={() => { hapticSelection(); setVerTodaACache(true); }} accessibilityRole="button"
                     style={({ pressed }) => [styles.verMais, pressed && { opacity: 0.6 }]}>
                     <Text style={styles.verMaisTexto}>{`Show all ${tambemAqui.length} songs`}</Text>
                   </Pressable>
@@ -343,6 +330,12 @@ export function DownloadsScreen({ navigation }: Props) {
       </Animated.ScrollView>
       <TrackActionsSheet visible={!!comMenu} track={comMenu} origem={origem} onClose={() => setComMenu(null)}
         aoTirarDownload={(t) => { const l = linhas.find((x) => x.id === t.sourceId); if (l) remover(l); }} />
+      <ConfirmSheet visible={aConfirmar === 'downloads'} title="Remove all downloads?" destructive confirmLabel="Remove all"
+        message="They leave this phone. The songs stay in your library and playlists."
+        onClose={() => setAConfirmar(null)} onConfirm={() => { setAConfirmar(null); tirarOsDownloads(); }} />
+      <ConfirmSheet visible={aConfirmar === 'cache'} title="Clear the cache?" destructive confirmLabel="Clear"
+        message="Songs you only played leave this phone. Your downloads stay."
+        onClose={() => setAConfirmar(null)} onConfirm={() => { setAConfirmar(null); limparACache(); }} />
     </Screen>
   );
 }
@@ -353,7 +346,7 @@ const CACHE_A_VISTA = 6;
 /** A ação de uma secção, à direita do título dela: texto, como o "Edit" do iOS. */
 function AcaoDaSeccao({ rotulo, label, aoTocar }: { rotulo: string; label: string; aoTocar: () => void }) {
   return (
-    <Pressable onPress={() => { hapticSelection(); aoTocar(); }} hitSlop={12} accessibilityRole="button" accessibilityLabel={label}
+    <Pressable onPress={() => { hapticSelection(); aoTocar(); }} hitSlop={13} accessibilityRole="button" accessibilityLabel={label}
       style={({ pressed }) => pressed && { opacity: 0.6 }}>
       <Text style={styles.acaoDaSeccao}>{rotulo}</Text>
     </Pressable>

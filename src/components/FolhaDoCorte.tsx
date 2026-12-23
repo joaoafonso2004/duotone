@@ -101,7 +101,7 @@ function Conteudo({ track }: { track: Track }) {
           <View style={styles.resumoLinha}>
             <Text numberOfLines={1} style={styles.resumo}>{resumoDoCorte(corte)}</Text>
             {corte ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Reset start and end" hitSlop={6} onPress={repor}
+              <Pressable accessibilityRole="button" accessibilityLabel="Reset start and end" hitSlop={8} onPress={repor}
                 style={({ pressed }) => [styles.repor, pressed && { opacity: 0.7 }]}>
                 <Text style={styles.reporTexto}>Reset</Text>
               </Pressable>
@@ -115,7 +115,7 @@ function Conteudo({ track }: { track: Track }) {
               <Text style={styles.micro}>Start</Text>
               <Text style={styles.tempo}>{relogioDoCorte(inicioS)}</Text>
               {aTocarEsta ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={`Start at ${relogioDoCorte(posicaoS ?? 0)}`} hitSlop={8}
+                <Pressable accessibilityRole="button" accessibilityLabel={`Start at ${relogioDoCorte(posicaoS ?? 0)}`} hitSlop={9}
                   onPress={inicioAgora} style={({ pressed }) => [styles.agora, pressed && { opacity: 0.5 }]}>
                   <Text style={[styles.agoraTexto, { color: cor }]}>Set to now</Text>
                 </Pressable>
@@ -125,7 +125,7 @@ function Conteudo({ track }: { track: Track }) {
               <Text style={styles.micro}>End</Text>
               <Text style={styles.tempo}>{relogioDoCorte(fimS)}</Text>
               {aTocarEsta ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={`End at ${relogioDoCorte(posicaoS ?? 0)}`} hitSlop={8}
+                <Pressable accessibilityRole="button" accessibilityLabel={`End at ${relogioDoCorte(posicaoS ?? 0)}`} hitSlop={9}
                   onPress={fimAgora} style={({ pressed }) => [styles.agora, pressed && { opacity: 0.5 }]}>
                   <Text style={[styles.agoraTexto, { color: cor }]}>Set to now</Text>
                 </Pressable>

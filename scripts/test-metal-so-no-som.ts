@@ -38,7 +38,9 @@ const semComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, (c) => c.re
 const METAL: Record<string, string> = {
   'src/components/PlayDeMetal.tsx': 'o disco e a pílula de metal',
   'src/components/PlayerRoot.tsx': 'o play do leitor (não se mexe sem o João pedir)',
-  'src/components/CartaoDaMisturaDoDia.tsx': 'tocar a Daily mix',
+  'src/components/PecaDaGaveta.tsx': 'o play/pausa da peça da música',
+  'src/components/YtPlaylistRecommendationSheet.tsx': 'tocar a playlist ou o álbum',
+  'src/screens/LibraryGroupScreen.tsx': 'tocar o álbum da biblioteca',
   'src/components/ChatAmigo.tsx': 'tocar uma música da conversa',
   'src/components/FolhaDoReconhecimento.tsx': 'tocar a música reconhecida',
   'src/components/LeitorDoOutroAparelho.tsx': 'o play/pausa do outro aparelho e o "Play here"',
@@ -63,7 +65,6 @@ const METAL: Record<string, string> = {
   'src/components/BotaoDaHistoria.tsx': 'abrir a story do ano: era o último metal de antes (22/12, o João)',
   // 22/12: o João pediu o "Support Duotone" com "botao metalico" (`docs/apoiar-janela-maquete.html`).
   'src/components/JanelaDoApoio.tsx': 'abrir a página das doações (exceção pedida pelo João)',
-  'src/components/CartaoDoAno.tsx': 'abrir a story do ano (exceção: a story tem o seu desenho)',
 };
 /** Rótulos que tocam: um play, um shuffle, um Mix, uma pausa, um "Play here" (e o
  * `acaoDoEpisodio`, que só dá Play, Resume ou Pause). */

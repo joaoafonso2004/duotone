@@ -606,7 +606,7 @@ export function SettingsScreen({ navigation }: Props) {
       escolher: changeCrossfade,
     },
     temporizador: {
-      opcoes: ['Off', '15 minutes', '30 minutes', '45 minutes', '1 hour', 'End of track'],
+      opcoes: ['Off', '15 minutes', '30 minutes', '45 minutes', '1 hour', 'End of song'],
       atual: indiceDoTemporizador,
       escolher: (i) => (i === 5 ? usePlayer.getState().setSleepTimerNoFimDaFaixa() : setSleepTimer([0, 15, 30, 45, 60][i] ?? 0)),
     },

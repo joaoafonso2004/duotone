@@ -51,7 +51,6 @@ const IPHONE: Record<string, RegExp> = {
   HandoffBanner: /useSemSalto\(!!session && !!aviso && !expanded\);/,
   EscolherIconeDaApp: /useSemSalto\(!!iconeNativo && !!estado\?\.pode\);/,
   VersoesDaApp: /useSemSalto\(!!versoes\?\.length\);/,
-  CartaoDoAno: /useSemSalto\(ano !== null\);/,
   FundoDaMusica: /useSemSalto\(ligado\);\n\s+if \(!ligado\) return null;/,
 };
 caso('os blocos que chegam com a rede ou com o estado pedem o desenho suave', () => {

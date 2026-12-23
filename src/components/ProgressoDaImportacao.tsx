@@ -61,7 +61,7 @@ export function ProgressoDaImportacao() {
             <Text style={styles.titulo} numberOfLines={1}>{titulo}</Text>
             <Text style={styles.corpo} numberOfLines={1}>{linha}</Text>
             {acabou && faltaram.length ? (
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setVerFaltas(true)}>
+              <Pressable accessibilityRole="button" hitSlop={13} onPress={() => setVerFaltas(true)}>
                 <Text style={[styles.corpo, { color: colors.text, fontWeight: '600', textDecorationLine: 'underline' }]}>See the songs not found</Text>
               </Pressable>
             ) : null}
@@ -69,7 +69,7 @@ export function ProgressoDaImportacao() {
           {acabou ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10}
               onPress={() => useImportacoes.getState().dispensar(imp.id)} style={styles.fechar}>
-              <Ionicons name="close" size={18} color={colors.textSecondary} />
+              <Ionicons name="close" size={20} color={colors.textSecondary} />
             </Pressable>
           ) : null}
         </View>

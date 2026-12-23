@@ -30,12 +30,13 @@ public class DuotoneVoltaModule: Module {
     View(DuotoneVoltaView.self) {
       /** Começa o pop interativo da pilha desta página. `false` se não deu. */
       AsyncFunction("comecar") { (view: DuotoneVoltaView) -> Bool in
-        return view.comecar()
+        // Já na fila principal: diz-se ao Swift 6, que não o sabe pelo `runOnQueue`.
+        return MainActor.assumeIsolated { view.comecar() }
       }.runOnQueue(.main)
 
       /** Acaba-o: `cancelada` deixa a página onde está, senão ela sai. */
       AsyncFunction("acabar") { (view: DuotoneVoltaView, cancelada: Bool) -> Bool in
-        return view.acabar(cancelada: cancelada)
+        return MainActor.assumeIsolated { view.acabar(cancelada: cancelada) }
       }.runOnQueue(.main)
     }
   }

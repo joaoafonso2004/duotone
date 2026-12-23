@@ -101,7 +101,7 @@ async function recoverUnavailableVideo(track: Track, tipo: TipoFalha) {
   // remix ou numa gravação errada; nesse caso avança-se imediatamente.
   if (run.replacements >= 1) {
     if (state.current?.sourceId === track.sourceId) {
-      playbackNotice('That replacement is also unavailable. Skipping this track.');
+      playbackNotice('That replacement is also unavailable. Skipping this song.');
       await state.skipUnavailableTrack(track.sourceId);
     }
     return;
@@ -136,7 +136,7 @@ async function recoverUnavailableVideo(track: Track, tipo: TipoFalha) {
 
   // Sem cópia segura: avançar é melhor do que deixar a reprodução bloqueada.
   if (usePlayer.getState().current?.sourceId === track.sourceId) {
-    playbackNotice('No safe equivalent was found. Skipping this track.');
+    playbackNotice('No safe equivalent was found. Skipping this song.');
     await usePlayer.getState().skipUnavailableTrack(track.sourceId);
   }
 }

@@ -11,6 +11,7 @@ import {BotaoGuardar} from './BotaoGuardar';
 import {FriendAvatar} from './FriendAvatar';
 import {colors,radii} from './socialTokens';
 import {SocialButton,SocialIconButton,socialStyles as s} from './socialUI';
+import {BolaDeVidro,LADO_DE_CIMA} from './BotoesDeVidro';
 import {SharedAlbumCard,SharedPlaylistCard,SharedPresetCard} from './SharedPlaylistCard';
 import {tocarNoPresetDaMensagem} from '../state/presetPartilhadoAberto';
 import {MessageBubble,ReactionRow} from './ReactionRow';
@@ -35,7 +36,8 @@ export function GroupAvatar({group,size=44}:{group:ChatGroup;size?:number}) {
 
 export function GroupChatHeader({group,onBack,onDetails,split=false}:{group:ChatGroup;onBack:()=>void;onDetails:()=>void;split?:boolean}) {
   return <View style={[s.row,{paddingHorizontal:12,paddingVertical:10,gap:8,borderBottomWidth:1,borderColor:colors.border}]}>
-    {!split&&<SocialIconButton label="Back to chats" icon="chevron-back" onPress={onBack}/>}
+    {!split&&(Platform.OS==='web'?<SocialIconButton label="Back to chats" icon="chevron-back" onPress={onBack}/>
+      :<BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={20} icone="chevron-back" label="Back to chats" onPress={onBack}/>)}
     <Pressable accessibilityRole="button" accessibilityLabel={`${group.name}, ${group.membros.length} members. View group details`}
       onPress={onDetails} style={({pressed})=>[s.row,{flex:1,minWidth:0,gap:12,opacity:pressed?0.7:1}]}>
       <GroupAvatar group={group}/>

@@ -96,7 +96,7 @@ export function ImportarDaContaDoSpotify({ aoComecar }: { aoComecar: () => void 
 
       <BottomSheet visible={fase === 'pronta' && !!biblioteca} onClose={() => { if (!aLer) parar(); }} titulo="Choose what to import">
         <Pressable accessibilityRole="button" onPress={() => setEscolhidas(todas ? new Set() : new Set(listas.map((l) => l.id)))}
-          hitSlop={8} style={{ alignSelf: 'flex-end', marginBottom: spacing.sm }}>
+          hitSlop={13} style={{ alignSelf: 'flex-end', marginBottom: spacing.sm }}>
           <Text style={[type.caption, { color: theme.color, fontWeight: '600' }]}>{todas ? 'Deselect all' : 'Select all'}</Text>
         </Pressable>
         <BottomSheetScrollView style={{ maxHeight: 420 }}>

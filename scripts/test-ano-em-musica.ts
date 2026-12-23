@@ -240,7 +240,7 @@ assert.equal(dentro.musicas[0].titulo, perigoso.musicas[0]!.titulo, 'e o título
   assert.ok(/largarOFim\(\);\n  if \(velha\)[^\n]*\n  else \{ vestir\(pg\); camada\.innerHTML = html; \}/.test(pagina), 'ao sair do fim, o WebGL dele vai-se');
   // Os Top artists pela ordem deles, as reproduções (15/12): com os minutos, o n.º 2 tinha a barra maior.
   assert.ok(pagina.includes('const barra = (a) => (a.plays / Math.max(1, arts[0].plays)) * MAX_BARRA;'));
-  assert.ok(pagina.includes("${fmt(a.plays)} ${a.plays === 1 ? 'play' : 'plays'}</div>`;"));
+  assert.ok(pagina.includes("${tr(`${fmt(a.plays)} ${a.plays === 1 ? 'play' : 'plays'}`)}</div>`;"));
   assert.ok(!/a\.minutos \/ Math\.max\(1, arts\[0\]\.minutos\)/.test(pagina), 'nada de barras pelos minutos');
   assert.ok(d.artistas.every((a, i) => i === 0 || d.artistas[i - 1]!.plays >= a.plays), 'os artistas vêm pelas reproduções');
   // Sem um único "YouTube" à vista na página.

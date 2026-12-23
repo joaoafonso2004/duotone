@@ -790,7 +790,7 @@ export async function setArtistasFavoritos(chaves: readonly string[]): Promise<v
 }
 
 /**
- * O gosto lido do Spotify (`api/spotifyConta.ts`), já com os pesos calculados.
+ * O gosto lido do Spotify já com os pesos calculados.
  *
  * Num `pref:` como as sementes, e pela mesma razão: viaja para a conta pelo
  * `lib/prefsSync`, e importar no iPhone chega para o PC recomendar igual.

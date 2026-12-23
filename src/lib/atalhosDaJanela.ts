@@ -76,9 +76,9 @@ export type AtalhoDaLista = { acao: AcaoDaJanela; nome: string; teclas: readonly
 export const ATALHOS_DA_JANELA: readonly AtalhoDaLista[] = [
   { acao: 'tocar-pausa', nome: 'Play / pause', teclas: [{ rotulo: 'Space', key: ' ' }] },
   { acao: 'pesquisar', nome: 'Search', teclas: [{ rotulo: 'Ctrl+F', key: 'f', ctrl: true }, { rotulo: 'Ctrl+K', key: 'k', ctrl: true }] },
-  { acao: 'gostar', nome: 'Save current track', teclas: [{ rotulo: 'Ctrl+L', key: 'l', ctrl: true }] },
+  { acao: 'gostar', nome: 'Save current song', teclas: [{ rotulo: 'Ctrl+L', key: 'l', ctrl: true }] },
   { acao: 'recuar-10', nome: 'Back 10 seconds', teclas: [{ rotulo: '←', key: 'ArrowLeft' }] },
   { acao: 'avancar-10', nome: 'Forward 10 seconds', teclas: [{ rotulo: '→', key: 'ArrowRight' }] },
-  { acao: 'anterior', nome: 'Previous track', teclas: [{ rotulo: 'Ctrl+←', key: 'ArrowLeft', ctrl: true }] },
-  { acao: 'seguinte', nome: 'Next track', teclas: [{ rotulo: 'Ctrl+→', key: 'ArrowRight', ctrl: true }] },
+  { acao: 'anterior', nome: 'Previous song', teclas: [{ rotulo: 'Ctrl+←', key: 'ArrowLeft', ctrl: true }] },
+  { acao: 'seguinte', nome: 'Next song', teclas: [{ rotulo: 'Ctrl+→', key: 'ArrowRight', ctrl: true }] },
 ];

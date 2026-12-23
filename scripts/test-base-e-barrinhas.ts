@@ -161,7 +161,7 @@ caso('a base é uma peça: vidro e separadores na Doca, a linha transparente no 
   const doca = ler('src/components/Doca.tsx');
   const barra = ler('src/navigation/BarraDeSeparadores.tsx');
   const leitor = ler('src/components/PlayerRoot.tsx');
-  assert.match(ler('src/navigation/RootNavigator.tsx'), /<Doca \/>/);
+  assert.match(ler('src/navigation/RootNavigator.tsx'), /<Doca key=\{`letra-\$\{escalaDaLetra\}`\} \/>/);
   assert.match(doca, /IconesDosSeparadores/);
   assert.doesNotMatch(barra, /BlurView/, 'o vidro saiu da barra');
   assert.match(barra, /publicarSeparadores/);

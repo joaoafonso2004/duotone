@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, type ImageRef } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Keyboard, Modal, Pressable, StyleSheet, type ScrollView, Switch, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import { Animated, Easing, Keyboard, Modal, Pressable, StyleSheet, type ScrollView, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEditorDoPerfil, type PropsDoEditor } from '../hooks/useEditorDoPerfil';
@@ -19,6 +19,7 @@ import { RACIO_DA_CAPA, RACIO_DO_AVATAR, recorteEmPartes, ZOOM_MINIMO } from '..
 import { useProfileMedia, type ProfileMediaKind } from '../lib/profileMedia';
 import { pedirFluidez } from '../state/fluidez';
 import type { Playlist } from '../types';
+import { Interruptor } from './Interruptor';
 import { ArtworkCollage } from './ArtworkCollage';
 import { BarraDoZoom } from './BarraDoZoom';
 import { BolaDeVidro } from './BotoesDeVidro';
@@ -282,7 +283,7 @@ export function ProfileEditor(props: PropsDoEditor) {
               {visiveis[p.id] ? null : <Text style={[estilos.linhaFraca, { marginLeft: 4 }]}>· hidden</Text>}
             </View>
           </View>
-          <Switch accessibilityLabel={`Show ${p.name}`} value={!!visiveis[p.id]} onValueChange={(v) => ed.alternarVisivel(p.id, v)} trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff" />
+          <Interruptor accessibilityLabel={`Show ${p.name}`} value={!!visiveis[p.id]} onValueChange={(v) => ed.alternarVisivel(p.id, v)} />
         </View>)}
       </> : null}
 
@@ -291,7 +292,7 @@ export function ProfileEditor(props: PropsDoEditor) {
           <Text style={estilos.linhaForte}>Show my stats to everyone</Text>
           <Text style={estilos.linhaFraca}>How much you listen, never what</Text>
         </View>
-        <Switch accessibilityLabel="Show my stats to everyone" value={ed.numerosPublicos} onValueChange={ed.alternarNumeros} trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff" />
+        <Interruptor accessibilityLabel="Show my stats to everyone" value={ed.numerosPublicos} onValueChange={ed.alternarNumeros} />
       </View> : null}
     </View>
     {/* Só o que se vê aqui: os recortes, que mudam a cada movimento do dedo, ficam de fora. */}

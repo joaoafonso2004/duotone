@@ -576,7 +576,7 @@ export function ReporEqualizador({ aoRepor, desativado = false }: { aoRepor: () 
       accessibilityLabel="Reset equaliser"
       accessibilityState={{ disabled: desativado }}
       disabled={desativado}
-      hitSlop={6}
+      hitSlop={8}
       onPress={() => { hapticSelection(); aoRepor(); }}
       style={({ pressed }) => ({
         minHeight: 28,
@@ -603,7 +603,7 @@ export function BotaoGuardarPreset({ aoGuardar }: { aoGuardar: () => void }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Save as preset"
-      hitSlop={6}
+      hitSlop={8}
       onPress={() => { hapticSelection(); aoGuardar(); }}
       style={({ pressed }) => ({
         minHeight: 28,

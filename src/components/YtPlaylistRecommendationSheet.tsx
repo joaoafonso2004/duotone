@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
+import { PilulaDeMetal } from './PlayDeMetal';
+import { BotaoDeSeda } from './Seda';
 import { fetchYouTubePlaylistById } from '../api/youtube';
 import {
   createPlaylist,
@@ -206,49 +207,24 @@ export function YtPlaylistRecommendationSheet({
       {loading ? (
         <View style={styles.loader}>
           <ActivityIndicator size="large" color={colors.text} />
-          <Text style={[type.caption, { marginTop: spacing.sm }]}>Loading tracks...</Text>
+          <Text style={[type.caption, { marginTop: spacing.sm }]}>Loading songs...</Text>
         </View>
       ) : (
         <>
           <View style={styles.actions}>
-            <Pressable style={styles.btnPlay} onPress={handlePlay}>
-              <LinearGradient
-                colors={theme.gradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.btnGradient}
-              >
-                <Ionicons name="play" size={18} color={theme.textColorOnGradient} />
-                <Text style={[styles.btnTextPlay, { color: theme.textColorOnGradient }]}>Play</Text>
-              </LinearGradient>
-            </Pressable>
+            {/* O metal dos outros plays e a seda do que não toca (23/12, auditoria B7). */}
+            <PilulaDeMetal icone="play" rotulo="Play" onPress={handlePlay} altura={44} style={{ flex: 1 }} />
 
             {eAlbum ? (
-              <Pressable
-                style={[styles.btnCoracao, guardado && { backgroundColor: theme.soft, borderColor: theme.color }]}
-                onPress={() => void alternarGuardado()}
-                disabled={aGuardarAlbum}
-                accessibilityRole="button"
-                accessibilityLabel={guardado ? FRASES_DOS_ALBUNS.guardado : FRASES_DOS_ALBUNS.guardar}
-              >
-                <Ionicons name={guardado ? 'heart' : 'heart-outline'} size={20} color={guardado ? theme.color : colors.text} />
-              </Pressable>
+              <BotaoDeSeda icone={guardado ? 'heart' : 'heart-outline'} altura={44} ligado={guardado} ocupado={aGuardarAlbum}
+                label={guardado ? FRASES_DOS_ALBUNS.guardado : FRASES_DOS_ALBUNS.guardar} onPress={() => void alternarGuardado()} />
             ) : null}
-
-            <Pressable style={styles.btnSave} onPress={handleSave} disabled={saving}>
-              {saving ? (
-                <ActivityIndicator size="small" color={colors.text} />
-              ) : (
-                <>
-                  <Ionicons name="download-outline" size={18} color={colors.text} />
-                  <Text style={styles.btnTextSave}>{eAlbum ? 'Save as playlist' : 'Save Playlist'}</Text>
-                </>
-              )}
-            </Pressable>
+            <BotaoDeSeda icone="download-outline" rotulo={eAlbum ? 'Save as playlist' : 'Save playlist'} altura={44} ocupado={saving}
+              onPress={() => void handleSave()} />
           </View>
 
           <Text style={[type.micro, styles.previewTitle]}>
-            TRACKS PREVIEW ({tracks.length})
+            SONGS PREVIEW ({tracks.length})
           </Text>
 
           <BottomSheetFlatList
@@ -306,54 +282,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.md,
     marginBottom: spacing.lg,
-  },
-  btnPlay: {
-    flex: 1,
-    height: 44,
-    borderRadius: radii.md,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
-  btnGradient: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  btnSave: {
-    flex: 1,
-    height: 44,
-    borderRadius: radii.md,
-    borderCurve: 'continuous',
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  btnCoracao: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    borderCurve: 'continuous',
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnTextPlay: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.bg,
-  },
-  btnTextSave: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
   },
   previewTitle: {
     color: colors.textSecondary,

@@ -334,7 +334,7 @@ export function ArtworkLyricsCube({track,size,artwork,front,showLyrics,onChange,
     accessible={!showLyrics} accessibilityLabel={showLyrics?'Lyrics':'Album artwork'}
     role={Platform.OS==='web'?'group':undefined} accessibilityRole={Platform.OS==='web'?undefined:'adjustable'}
     accessibilityValue={{text:showLyrics?'Lyrics':'Artwork'}}
-    accessibilityActions={[{name:'activate',label:showLyrics?'Show artwork':'Show lyrics'},{name:'increment',label:'Turn artwork'},{name:'decrement',label:'Turn artwork'}]}
+    accessibilityActions={[{name:'activate',label:showLyrics?'Show artwork':'Show lyrics'},{name:'increment'},{name:'decrement'}]}
     onAccessibilityAction={()=>onChange(!showLyrics)} onAccessibilityEscape={()=>onChange(false)}
     {...(Platform.OS==='web'?{tabIndex:0,onKeyDown:(event:any)=>{
       if(event.target!==event.currentTarget)return;

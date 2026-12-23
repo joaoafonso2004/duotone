@@ -37,7 +37,9 @@ import { EmptyState } from '../components/EmptyState';
 import { FalhaAoCarregar } from '../components/FalhaAoCarregar';
 import { readLikedSongsCache } from '../lib/likedSongsCache';
 import { SkeletonDeFaixas, SkeletonDePrateleira } from '../components/Skeleton';
-import { PillButton } from '../components/PillButton';
+import { CabecalhoDaPlaylist } from '../components/CabecalhoDaPlaylist';
+import { LADO_DE_CIMA } from '../components/BotoesDeVidro';
+import { PlayDeMetal } from '../components/PlayDeMetal';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
 import { useAvatarDoCanal } from '../hooks/useAvatarDoCanal';
@@ -75,7 +77,6 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   // A barra dos separadores MEDIDA (auditoria 1.3), não um 49 à mão.
   const separadores = useAlturaDosSeparadores();
-  const playTrack = usePlayer((s) => s.playTrack);
   // Tocar numa música: com "Start Radio from a song" é o Radio (ver `tocarMusica`).
   const tocarMusica = usePlayer((s) => s.tocarMusica);
 
@@ -280,7 +281,8 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   useEffect(() => { if (type === 'artist') marcarArtistaAberto(chaveDeArtista(name)); }, [type, name]);
 
   const bottomPad = separadores + insets.bottom + MINI_PLAYER_HEIGHT + 32;
-  const cab = useCabecalhoQueEncolhe();
+  // O álbum da biblioteca tem a capa e o nome grande no corpo, como uma playlist (23/12, auditoria M4).
+  const cab = useCabecalhoQueEncolhe(type === 'album');
   const [fimDoNome, setFimDoNome] = useState(260);
   const [topoDoPainel, setTopoDoPainel] = useState(0);
   // O topo em tecido (23/12, `PanoDaPagina`), se o binário e este iPhone o conseguirem desenhar.
@@ -443,14 +445,14 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     <View style={{ flex: 1 }} />
   </>;
   const barraDoArtista = <ApagaSe apagado={editor.aEditar} style={styles.barra}>
-    <BolaDeVidro icone="chevron-back" label="Back" onPress={voltar} />
+    <BolaDeVidro lado={LADO_DE_CIMA} tamanho={20} icone="chevron-back" label="Back" onPress={voltar} />
     <View style={{ flex: 1 }} pointerEvents="none" />
     {faixasDaAba.length ? <Animated.View style={{ opacity: playPequeno }} pointerEvents={passouONome ? 'auto' : 'none'}
       accessibilityElementsHidden={!passouONome} importantForAccessibility={passouONome ? 'auto' : 'no-hide-descendants'}>
       <BotaoDeTocar label={`Play ${name}`} lado={36} desligado={loading} onPress={tocarTudo} />
     </Animated.View> : null}
     {/* Favoritar dentro da página (29/9): só se podia na lista dos artistas. */}
-    <BolaDeVidro icone={favorito ? 'heart' : 'heart-outline'} ativo={favorito}
+    <BolaDeVidro lado={LADO_DE_CIMA} tamanho={18} icone={favorito ? 'heart' : 'heart-outline'} ativo={favorito}
       label={favorito ? `Unfavourite ${name}` : `Favourite ${name}`}
       onPress={() => { hapticSelection(); alternarFavorito(chaveDeArtista(name)); }} />
   </ApagaSe>;
@@ -575,14 +577,19 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     );
   }
 
-  // O álbum da biblioteca: o título encolhe ao rolar (3/10), e a lista das tuas.
+  // O álbum da biblioteca: a cabeça das playlists (23/12, auditoria M4; era um "Play all" sem capa), e a lista das tuas.
+  const capaDoAlbum = tracks.find((t) => t.artworkUrl)?.artworkUrl ?? route.params.capa ?? null;
   return (
-    <Screen encolhe={cab} title={name} subtitle={metaDoAlbum(tracks.length, loading)} onBack={voltar}>
+    <Screen encolhe={cab} tituloCompacto={{ texto: name, aparecerEm: fimDoNome }} onBack={voltar}>
       <Animated.FlatList data={waiting ? [] : tracksDaAba}
         onScroll={cab.onScroll} scrollEventThrottle={cab.scrollEventThrottle} scrollIndicatorInsets={{ top: cab.espaco }} keyExtractor={(item) => `${item.source}:${item.sourceId}`}
-        ListHeaderComponent={tracks.length > 0 ? <View style={{ paddingHorizontal: spacing.xl, marginBottom: spacing.md }}>
-          <PillButton label="Play all" small onPress={() => playTrack(tracks[0], tracks, true, false, undefined, origemDaPagina)} />
-        </View> : null}
+        ListHeaderComponent={<CabecalhoDaPlaylist nome={name} artworks={capaDoAlbum ? [capaDoAlbum] : []} faixas={tracks.length} duracaoSegundos={null}
+          meta={metaDoAlbum(tracks.length, loading)} aoMedirNome={setFimDoNome}
+          accoes={<>
+            <PlayDeMetal lado={60} label={`Play ${name}`} desligado={!tracksDaAba.length}
+              onPress={() => void tocarLista(tracksDaAba, shuffleLigado, shuffleInteligente, origemDaPagina)} />
+            <BotaoDeShuffle ligado={shuffleLigado} inteligente={shuffleInteligente} onPress={() => { hapticSelection(); alternarShuffle(); }} />
+          </>} />}
         initialNumToRender={12} windowSize={7}
         contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: bottomPad }}
         ListEmptyComponent={waiting ? <SkeletonDeFaixas linhas={6} />

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Switch, Text, TextInput, View, StyleSheet } from 'react-native';
+import { Text, TextInput, View, StyleSheet } from 'react-native';
 import { relatarProblema } from '../api/relatos';
 import { APP_VERSION } from '../lib/buildInfo';
 import { avisarErro, avisarFeito } from '../lib/avisoDeRemocao';
@@ -10,6 +10,7 @@ import {
 } from '../lib/relatoDoProblema';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { colors, radii, spacing, type } from '../theme';
+import { Interruptor } from './Interruptor';
 import { BottomSheet } from './BottomSheet';
 import { PillButton } from './PillButton';
 
@@ -79,10 +80,9 @@ export function RelatarProblema({ visible, onClose }: Props) {
           <Text style={type.body}>{FRASES_DO_RELATO.incluir}</Text>
           <Text style={type.caption}>{FRASES_DO_RELATO.incluirDetalhe}</Text>
         </View>
-        <Switch
+        <Interruptor
           value={comRelatorio}
           onValueChange={setComRelatorio}
-          trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff"
           accessibilityLabel={FRASES_DO_RELATO.incluir}
         />
       </View>

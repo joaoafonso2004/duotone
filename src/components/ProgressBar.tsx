@@ -484,7 +484,7 @@ export function ProgressBar({ positionMs, durationMs, aTocar = false, ritmo = 1,
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={restante ? 'Show total time' : 'Show remaining time'}
-          hitSlop={{ top: 10, bottom: 10, left: 16, right: 10 }}
+           hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}
           onPress={alternarRestante}
         >
           <Text style={styles.time}>{restante ? fmtRestante(shownMs, durationMs) : fmt(durationMs)}</Text>

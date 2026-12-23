@@ -1084,7 +1084,7 @@ console.log('\no último toque ganha (2/10, o Mix que chegava depois)');
 
 // "End of track" no temporizador (16/10): o fim natural para a música em vez
 // de avançar, e o motor não prepara a seguinte (sem crossfade por cima do fim).
-console.log('\nEnd of track');
+console.log('\nEnd of song');
 {
   preparar({ isPlaying: true });
   usePlayer.getState().setSleepTimerNoFimDaFaixa();

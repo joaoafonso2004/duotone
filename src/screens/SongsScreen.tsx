@@ -178,7 +178,7 @@ export function SongsScreen() {
         },
       });
     } catch (e: any) {
-      avisarErro(mensagemDeErro(e, "Couldn't remove tracks."));
+      avisarErro(mensagemDeErro(e, "Couldn't remove songs."));
     }
   };
 
@@ -273,7 +273,7 @@ export function SongsScreen() {
               opcoes={[{ id: 'recent', label: 'Recent' }, { id: 'az', label: 'A–Z', acessivel: 'A to Z' }]}
               valor={sortBy} aoEscolher={setSortBy} />
 
-            <Pressable
+            <Pressable hitSlop={{ top: 7, bottom: 7, left: 4, right: 4 }}
               style={[styles.selectButton,offline&&{opacity:0.4}]}
               disabled={offline}
               onPress={() => {

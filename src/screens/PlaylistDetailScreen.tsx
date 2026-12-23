@@ -268,7 +268,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
       load();
       setAddTracksOpen(false);
     } catch (e: any) {
-      avisarErro(mensagemDeErro(e, "Couldn't update playlist tracks."));
+      avisarErro(mensagemDeErro(e, "Couldn't update playlist songs."));
     } finally {
       setBusy(false);
     }
@@ -359,7 +359,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
       // Não saiu: volta à lista.
       setTracks((atual) => atual.some((t) => t.id === linha.id)
         ? atual : [...atual.slice(0, indice), linha, ...atual.slice(indice)]);
-      avisarErro(mensagemDeErro(e, "Couldn't remove the track."));
+      avisarErro(mensagemDeErro(e, "Couldn't remove the song."));
     });
   }, [tracks, id]);
 
@@ -729,7 +729,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
               />
               <Text style={type.caption}>{linhaDoDownload}</Text>
               {loteDaLista.aCorrer && loteDaLista.espera === 'wifi' ? (
-                <Pressable hitSlop={10} onPress={() => usarDadosMoveisNaLista(chaveDoDownload)}>
+                <Pressable hitSlop={13} onPress={() => usarDadosMoveisNaLista(chaveDoDownload)}>
                   <Text style={[type.caption, { color: theme.color, fontWeight: '600' }]}>Use mobile data</Text>
                 </Pressable>
               ) : null}
@@ -752,11 +752,11 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
           </View>
 
           {/* A barra de ações (20/12, auditoria de design): os ícones todos a 20 e os
-              rótulos numa só cor. Eram 22, 20, 19, 18 e 16, com o Add tracks e o
+              rótulos numa só cor. Eram 22, 20, 19, 18 e 16, com o Add songs e o
               Save na cor da playlist e o resto a cinzento: o Edit subia 3 pt e a
               barra tinha uma hierarquia que ninguém escolheu. */}
           <View style={styles.playlistToolbar}>
-            {podeMexerAVista&&<Pressable
+            {podeMexerAVista&&<Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}
               style={styles.toolbarItem}
               disabled={previa}
               onPress={() => {
@@ -765,10 +765,10 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
               }}
             >
               <Ionicons name="add" size={TAMANHO_DA_BARRA} color={colors.text} />
-              <Text style={styles.toolbarLabel}>Add tracks</Text>
+              <Text style={styles.toolbarLabel}>Add songs</Text>
             </Pressable>}
 
-            {estadoGuardar!=='escondido'&&!offline&&<Pressable
+            {estadoGuardar!=='escondido'&&!offline&&<Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}
               style={styles.toolbarItem}
               disabled={aGuardar}
               accessibilityRole="button"
@@ -788,7 +788,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
                 More (28/9). O More passou para o ••• da barra de cima. Abre logo o
                 "Send to friends" (24/11): o QR e o link vivem lá dentro, e o menu
                 com as duas maneiras de partilhar ficou com uma só. */}
-            {!offline&&<Pressable
+            {!offline&&<Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}
               style={styles.toolbarItem}
               accessibilityRole="button"
               accessibilityLabel="Send to friends"
@@ -801,7 +801,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
               <Text style={styles.toolbarLabel}>Send</Text>
             </Pressable>}
 
-            <Pressable
+            <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}
               style={styles.toolbarItem}
               onPress={() => {
                 hapticSelection();
@@ -812,7 +812,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
               <Text style={styles.toolbarLabel}>Sort</Text>
             </Pressable>
 
-            {podeMexerAVista&&<Pressable
+            {podeMexerAVista&&<Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}
               style={styles.toolbarItem}
               accessibilityRole="button"
               disabled={previa}
@@ -887,12 +887,12 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
       topLeft={
         editMode ? (
           <View style={styles.molduraDeCima}>
-            <Pressable hitSlop={10} onPress={cancelarEdicao} disabled={busy} accessibilityRole="button">
+            <Pressable hitSlop={13} onPress={cancelarEdicao} disabled={busy} accessibilityRole="button">
               <Text style={[type.body, { color: comPano ? colors.text : colors.textSecondary }]}>Cancel</Text>
             </Pressable>
             <Text style={[type.body, { fontWeight: '600' }]}>Edit playlist</Text>
             <Pressable
-              hitSlop={10}
+              hitSlop={13}
               onPress={() => void gravarEdicao()}
               disabled={!podeGravar}
               accessibilityRole="button"
@@ -944,6 +944,9 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         // antes do Save. A moldura mede-se no ecrã para o deslize nas bordas.
         <View ref={arrasto.molduraRef} collapsable={false} style={{ flex: 1 }}>
           <FlatList
+            // O mesmo fundo das linhas (que têm de o ter, por tapar o vermelho do deslize):
+            // o cabeçalho deixava ver o da app e havia um corte por baixo da dica (23/12, B2).
+            style={{ backgroundColor: colors.bg }}
             ref={arrasto.listaRef}
             data={rascunho.faixas}
             keyExtractor={(t) => t.id}
@@ -1071,7 +1074,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             {rascunho.tiradas.length === 1 ? '1 song will be removed' : `${rascunho.tiradas.length} songs will be removed`}
           </Text>
           <Pressable
-            hitSlop={10}
+            hitSlop={13}
             accessibilityRole="button"
             onPress={() => { hapticSelection(); setRascunho((r) => (r ? desfazerTirada(r) : r)); }}
           >
@@ -1148,14 +1151,13 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         onConfirm={sair}
       />
 
-      <BottomSheet visible={mergeOpen} onClose={() => !busy && setMergeOpen(false)}>
-        <Text style={[type.title, { marginBottom: spacing.sm }]}>Merge into {name}</Text>
-        <Text style={[type.caption, { marginBottom: spacing.md }]}>Only missing tracks are copied. The other playlist stays unchanged.</Text>
+      <BottomSheet visible={mergeOpen} onClose={() => !busy && setMergeOpen(false)} titulo={`Merge into ${name}`}>
+        <Text style={[type.caption, { marginBottom: spacing.md }]}>Only missing songs are copied. The other playlist stays unchanged.</Text>
         {!mergeItems.length ? <Text style={type.caption}>You need another playlist to merge.</Text> : mergeItems.map((playlist) => (
           <Pressable key={playlist.id} disabled={busy} onPress={() => void fazerMerge(playlist)}
             style={({ pressed }) => [styles.menuOption, pressed && { backgroundColor: colors.surfacePressed }]}>
             <Ionicons name="albums-outline" size={20} color={theme.color} />
-            <View style={{ flex: 1, marginLeft: 8 }}><Text numberOfLines={1} style={[type.body, { fontWeight: '600' }]}>{playlist.name}</Text><Text style={type.caption}>{playlist.trackCount} tracks</Text></View>
+            <View style={{ flex: 1, marginLeft: 8 }}><Text numberOfLines={1} style={[type.body, { fontWeight: '600' }]}>{playlist.name}</Text><Text style={type.caption}>{`${playlist.trackCount} ${playlist.trackCount === 1 ? 'song' : 'songs'}`}</Text></View>
             {busy ? <ActivityIndicator size="small" color={theme.color} /> : <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />}
           </Pressable>
         ))}
@@ -1182,10 +1184,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
       />
 
       {/* Sort options bottom sheet */}
-      <BottomSheet visible={sortOpen} onClose={() => setSortOpen(false)}>
-        <Text style={[type.title, { marginBottom: spacing.md }]}>
-          Sort tracks
-        </Text>
+      <BottomSheet visible={sortOpen} onClose={() => setSortOpen(false)} titulo="Sort songs">
         {(
           [
             { label: 'Default order', value: 'default', icon: 'list-outline' },
@@ -1245,20 +1244,22 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
       />
 
       {/* Add Tracks modal */}
-      <Modal onDismiss={notificationDismiss} visible={addTracksOpen} animationType="slide"><DentroDeUmModal.Provider value>
+      <Modal onDismiss={notificationDismiss} visible={addTracksOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAddTracksOpen(false)}><DentroDeUmModal.Provider value>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          // Uma folha (23/12, auditoria B7), e não o ecrã inteiro: começa abaixo do topo.
+          keyboardVerticalOffset={insets.top}
           style={{ flex: 1, backgroundColor: colors.bg }}
         >
-          <View style={[styles.modalContainer, { paddingTop: insets.top }]}>
+          <View style={[styles.modalContainer, { paddingTop: spacing.sm }]}>
             <View style={styles.modalHeader}>
-              <Pressable onPress={() => setAddTracksOpen(false)} hitSlop={12}>
+              <Pressable onPress={() => setAddTracksOpen(false)} hitSlop={13}>
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </Pressable>
               <Text style={styles.modalTitle} numberOfLines={1}>
                 Add to {name}
               </Text>
-              <Pressable onPress={saveSelectedTracks} disabled={busy} hitSlop={12}>
+              <Pressable onPress={saveSelectedTracks} disabled={busy} hitSlop={13}>
                 {busy ? (
                   <ActivityIndicator size="small" color={theme.color} />
                 ) : (

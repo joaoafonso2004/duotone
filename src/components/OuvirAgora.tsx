@@ -66,7 +66,7 @@ function JamsDosAmigos({ amigos }: { amigos: readonly SocialFriend[] }) {
               <Text numberOfLines={1} style={styles.jamQuem}>{nome}’s Jam</Text>
               {faixa ? <Text numberOfLines={1} style={styles.jamFaixa}>{tituloDaFaixa(faixa)} · {displayArtist(faixa)}</Text> : null}
             </View>
-            <Toque escala={ESCALA.botao} accessibilityRole="button" accessibilityLabel={`Join ${nome}'s Jam`}
+            <Toque hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }} escala={ESCALA.botao} accessibilityRole="button" accessibilityLabel={`Join ${nome}'s Jam`}
               onPress={() => { hapticSelection(); void ouvirComAmigo(a, jams.get(a.friendId)); }}
               style={[styles.entrar, { backgroundColor: tema.color }]}>
               <Text style={[styles.entrarTexto, { color: corDoTexto }]}>Join</Text>

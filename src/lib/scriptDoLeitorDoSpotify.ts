@@ -2,7 +2,7 @@
  * A conta do Spotify no iPhone pelo leitor web (11/11). O mesmo método do PC
  * (`electron/contaDoSpotify.cjs`, o do ytspot), com o que o iPhone deixa fazer.
  *
- * Porquê: o login oficial (`api/spotifyConta.ts`) só aceita as cinco contas
+ * Porquê: o login oficial só aceita as cinco contas
  * acrescentadas à mão no painel do Spotify. Um utilizador: "your account may
  * need to be added to the app" -- o `sem-acesso`.
  *

@@ -52,10 +52,10 @@ export function fimDaFila(c: {
   vazia: boolean;
 }): string | null {
   if (c.emJam) return null;
-  if (c.repeatMode === 'one') return 'This track is on repeat';
+  if (c.repeatMode === 'one') return 'This song is on repeat';
   if (c.repeatMode === 'all') return 'Then the queue starts again';
   if (c.autoplayRadio) return "Then: radio based on what you're playing";
-  return c.vazia ? 'Queue ends after this track' : 'Queue ends here';
+  return c.vazia ? 'Queue ends after this song' : 'Queue ends here';
 }
 
 /**

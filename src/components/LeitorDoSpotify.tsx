@@ -100,7 +100,7 @@ export function LoginDoSpotify({ visivel, aoEntrar, aoCancelar }: { visivel: boo
     <Modal visible={visivel} animationType="slide" presentationStyle="pageSheet" onRequestClose={aoCancelar}><DentroDeUmModal.Provider value>
       <View style={estilos.folha}>
         <View style={estilos.cabecalho}>
-          <Pressable accessibilityRole="button" onPress={aoCancelar} hitSlop={12}>
+          <Pressable accessibilityRole="button" onPress={aoCancelar} hitSlop={13}>
             <Text style={[type.body, { color: colors.text }]}>Cancel</Text>
           </Pressable>
           <Text style={[type.headline, estilos.titulo]}>Log in to Spotify</Text>

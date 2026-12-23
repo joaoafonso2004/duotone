@@ -179,7 +179,7 @@ export function BarraVelocidade({
             {!normal && (
               <Pressable
                 accessibilityLabel="Reset playback speed to normal"
-                hitSlop={6}
+                hitSlop={13}
                 onPress={() => { hapticSelection(); aoMudar(1); }}
                 style={({ pressed }) => ({ ...estiloDoRepor, opacity: pressed ? 0.7 : 1 })}
               >
@@ -216,7 +216,7 @@ export function BarraVelocidade({
           saltava debaixo do dedo a meio de um arrasto. */}
       <View style={{ height: 30, justifyContent: 'center' }}>
         {!normal && (
-          <Pressable
+          <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}
             accessibilityLabel="Reset playback speed to normal"
             onPress={() => { hapticSelection(); aoMudar(1); }}
             style={({ pressed }) => ({ ...estiloDoRepor, alignSelf: 'flex-start', opacity: pressed ? 0.7 : 1 })}

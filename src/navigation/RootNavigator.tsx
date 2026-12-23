@@ -491,7 +491,10 @@ export function RootNavigator() {
 
   // A gaveta da Home (6.0.4, components/Gaveta.tsx): a app inteira e o leitor
   // deslizam para a direita com a abertura, e ela aparece por baixo.
-  const { width: larguraDoEcra } = useWindowDimensions();
+  // A letra do sistema mudada com a app aberta (23/12, auditoria M14): os textos ficavam com
+  // as medidas antigas e cortados até reiniciar. A chave das páginas leva a escala, e elas
+  // montam-se outra vez; o leitor fica (está fora delas), e a música não para.
+  const { width: larguraDoEcra, fontScale: escalaDaLetra } = useWindowDimensions();
   const largura = larguraDaGaveta(larguraDoEcra);
   // Os cantos da Home com a gaveta aberta (16/11, João: "ficam retos"): o raio
   // animado no motor nativo não chegava ao recorte, e a Home abria com os cantos
@@ -555,7 +558,7 @@ export function RootNavigator() {
             {/* O fundo das páginas (a imagem desfocada, a camada escura e a cor da
                 música): o mesmo que a barra de cima delas tapa ao rolar. */}
             <FundoDasPaginas />
-            <Stack.Navigator screenOptions={stackScreenOptions} screenLayout={envolverEcra}>
+            <Stack.Navigator key={`letra-${escalaDaLetra}`} screenOptions={stackScreenOptions} screenLayout={envolverEcra}>
               <Stack.Screen name="Tabs" component={Tabs} />
               {/* A fila numa folha NATIVA (3/10): abre a meio e sobe toda; a
                   app de trás recua com os cantos redondos quando sobe. */}
@@ -588,7 +591,7 @@ export function RootNavigator() {
             <CamadaDoQuadrado />
             {/* A base de baixo: o vidro do mini-player e dos separadores (3/10).
                 Por cima dos ecrãs e dentro da app de trás: recua com ela. */}
-            <Doca />
+            <Doca key={`letra-${escalaDaLetra}`} />
             {/* A linha de luz na borda da Home, até a gaveta se abrir (6.0.4). */}
             <CosturaDaGaveta />
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: veuDoFundo }]} />

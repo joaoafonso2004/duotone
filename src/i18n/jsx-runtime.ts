@@ -23,7 +23,7 @@ function componentes(): PecasDoRn {
   // À primeira vez: o react-native também usa o runtime JSX ao carregar.
   if (!rn) {
     const m = require('react-native');
-    rn = { Text: m.Text, TextoAnimado: m.Animated?.Text ?? null, TextInput: m.TextInput, Pressable: m.Pressable };
+    rn = { Text: m.Text, TextoAnimado: m.Animated?.Text ?? null, TextInput: m.TextInput, Pressable: m.Pressable, cheio: m.StyleSheet?.absoluteFill };
   }
   return rn;
 }

@@ -112,7 +112,7 @@ function Conteudo({ track, ativo, onClose }: { track: Track; ativo: boolean; onC
   if (d.refraoS != null) linhas.push({
     rotulo: 'Chorus', valor: relogio(d.refraoS),
     depois: aTocarEsta ? (
-      <Pressable accessibilityRole="button" accessibilityLabel={`Play from the chorus, at ${relogio(d.refraoS)}`} hitSlop={8}
+      <Pressable accessibilityRole="button" accessibilityLabel={`Play from the chorus, at ${relogio(d.refraoS)}`} hitSlop={13}
         onPress={() => { hapticSelection(); void usePlayer.getState().seekTo(d.refraoS! * 1000); }}
         style={({ pressed }) => [styles.daqui, pressed && { opacity: 0.5 }]}>
         <Ionicons name="play" size={12} color={cor} />
@@ -230,7 +230,7 @@ function Conteudo({ track, ativo, onClose }: { track: Track; ativo: boolean; onC
             {d.parecidos.slice(0, 6).map((nome, i) => (
               <React.Fragment key={nome}>
                 {i > 0 ? <Text style={styles.pontoDosNomes}>·</Text> : null}
-                <Pressable accessibilityRole="link" accessibilityLabel={`Open ${nome}`} hitSlop={6} onPress={() => irAoArtista(nome)}>
+                <Pressable accessibilityRole="link" accessibilityLabel={`Open ${nome}`} hitSlop={13} onPress={() => irAoArtista(nome)}>
                   {({ pressed }) => <Text numberOfLines={1} style={[styles.parecido, pressed && { color: colors.text }]}>{nome}</Text>}
                 </Pressable>
               </React.Fragment>

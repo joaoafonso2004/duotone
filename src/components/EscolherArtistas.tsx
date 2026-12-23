@@ -152,7 +152,7 @@ export function EscolherArtistas({
         {escolhidos.length > 0 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
             {escolhidos.map((nome) => (
-              <Pressable
+              <Pressable hitSlop={{ top: 7, bottom: 7, left: 4, right: 4 }}
                 key={nome}
                 onPress={() => alternar(nome)}
                 accessibilityRole="button"

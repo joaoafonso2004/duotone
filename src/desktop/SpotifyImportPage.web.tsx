@@ -91,7 +91,7 @@ export function SpotifyImportPage({ back, notify }: { back: () => void; notify: 
       return;
     }
     if (!parsed.rows.length) {
-      setError('The file contains no tracks.');
+      setError('The file contains no songs.');
       return;
     }
 
@@ -220,7 +220,7 @@ export function SpotifyImportPage({ back, notify }: { back: () => void; notify: 
 
   async function save(tracks: Track[]) {
     if (!tracks.length) {
-      avisarInfo('There are no tracks to save.');
+      avisarInfo('There are no songs to save.');
       return;
     }
 
@@ -240,7 +240,7 @@ export function SpotifyImportPage({ back, notify }: { back: () => void; notify: 
         inseridas = done;
         setSaveProgress({ done, total });
       });
-      notify(`${tracks.length} ${tracks.length === 1 ? 'track added' : 'tracks added'}.`);
+      notify(`${tracks.length} ${tracks.length === 1 ? 'song added' : 'songs added'}.`);
       back();
     } catch (e: any) {
       if (criadaAgora && inseridas === 0) {
@@ -248,9 +248,9 @@ export function SpotifyImportPage({ back, notify }: { back: () => void; notify: 
         await deletePlaylist(criadaAgora).catch(() => {});
         avisarErro(mensagemDeErro(e, "Couldn't save. The playlist was not created."));
       } else if (criadaAgora) {
-        avisarErro(`Saved ${inseridas} of ${tracks.length} tracks before the error.`);
+        avisarErro(`Saved ${inseridas} of ${tracks.length} songs before the error.`);
       } else {
-        avisarErro(mensagemDeErro(e, "Couldn't save the tracks."));
+        avisarErro(mensagemDeErro(e, "Couldn't save the songs."));
       }
     } finally {
       setSaving(false);
@@ -308,7 +308,7 @@ export function SpotifyImportPage({ back, notify }: { back: () => void; notify: 
               </Button>
               {phase !== 'idle' && !!rows.length && (
                 <Text style={s.meta}>
-                  {rows.length} {rows.length === 1 ? 'track' : 'tracks'}
+                  {rows.length} {rows.length === 1 ? 'song' : 'songs'}
                 </Text>
               )}
             </View>
@@ -318,7 +318,7 @@ export function SpotifyImportPage({ back, notify }: { back: () => void; notify: 
 
           {phase === 'parsed' && (
             <View style={s.actions}>
-              <Button onPress={run}>Find {rows.length} tracks</Button>
+              <Button onPress={run}>Find {rows.length} songs</Button>
             </View>
           )}
 
@@ -342,7 +342,7 @@ export function SpotifyImportPage({ back, notify }: { back: () => void; notify: 
                 />
               </View>
               <Text style={s.meta}>
-                Saving {saveProgress.done} of {saveProgress.total} tracks…
+                Saving {saveProgress.done} of {saveProgress.total} songs…
               </Text>
             </View>
           )}

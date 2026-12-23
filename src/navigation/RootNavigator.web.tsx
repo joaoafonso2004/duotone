@@ -740,7 +740,7 @@ function DesktopShell() {
       notify('Removed from playlist.');
       window.dispatchEvent(new CustomEvent('duotone:refresh-playlist'));
     } catch (e: any) {
-      avisarErro(mensagemDeErro(e, "Couldn't remove track."));
+      avisarErro(mensagemDeErro(e, "Couldn't remove song."));
     }
   };
 

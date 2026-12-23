@@ -116,7 +116,7 @@ export const LetraSobACapa = memo(function LetraSobACapa({ track, modo, escondid
       accessibilityLabel="Show lyrics"
       accessibilityElementsHidden={!visivel}
       importantForAccessibility={visivel ? 'auto' : 'no-hide-descendants'}
-      style={[styles.lugar, { height: altura + AR * 2 }]}
+      style={() => [styles.lugar, { height: altura + AR * 2 }]}
     >
       <Animated.View pointerEvents="none" style={[styles.caixa, { height: altura, opacity: mostrar }]}>
         {antes ? <Animated.View style={[styles.bloco, estilos.sai]}>{linhas(antes)}</Animated.View> : null}

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { normalizar } from '../lib/equalizer';
 import { hapticNotification, hapticSelection } from '../lib/haptics';
 import { ESCALA } from '../lib/movimento';
@@ -12,6 +12,7 @@ import {
 import { useSaidaDeAudio } from '../state/carro';
 import { mudarPresets, usePresets } from '../state/presets';
 import { colors, radii, spacing, type } from '../theme';
+import { Interruptor } from './Interruptor';
 import { BottomSheet, BottomSheetGestureGuard, BottomSheetScrollView } from './BottomSheet';
 import { Equalizador, MiniaturaDaCurva } from './Equalizador';
 import { Input } from './Input';
@@ -232,12 +233,10 @@ export function PresetsSheet({
                 <Text numberOfLines={1} style={styles.nome}>{n}</Text>
                 <Text style={styles.estado}>{n === bluetoothAgora ? 'Bluetooth · connected now' : 'Bluetooth'}</Text>
               </View>
-              <Switch
+              <Interruptor
                 accessibilityLabel={`${n} is my car`}
                 value={marcado}
                 onValueChange={(v) => { hapticSelection(); mudarPresets((m, agora) => marcarBluetoothDoCarro(m, n, v, agora)); }}
-                trackColor={{ false: colors.surfacePressed, true: colors.interruptor }}
-                thumbColor="#fff"
               />
             </View>
           );
@@ -274,12 +273,10 @@ export function PresetsSheet({
         >
           <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSecondary} />
         </Toque>
-        <Switch
+        <Interruptor
           accessibilityLabel={`Show ${p.nome} in the equaliser`}
           value={!p.escondido}
           onValueChange={(v) => { hapticSelection(); mudarPresets((m, agora) => mostrarPreset(m, p.id, v, agora)); }}
-          trackColor={{ false: colors.surfacePressed, true: colors.interruptor }}
-          thumbColor="#fff"
         />
       </View>
     );

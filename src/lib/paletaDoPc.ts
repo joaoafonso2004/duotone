@@ -40,7 +40,7 @@ export const ACOES_DA_PALETA: readonly { id: AcaoDaPaleta; titulo: string; icone
 /** O "Sleep timer…" abre estas, as mesmas das Definições (Playback). */
 export const ESCOLHAS_DO_TEMPORIZADOR: readonly { valor: number | 'fim' | 0; titulo: string }[] = [
   { valor: 15, titulo: '15 min' }, { valor: 30, titulo: '30 min' }, { valor: 45, titulo: '45 min' },
-  { valor: 60, titulo: '60 min' }, { valor: 'fim', titulo: 'End of track' }, { valor: 0, titulo: 'Off' },
+  { valor: 60, titulo: '60 min' }, { valor: 'fim', titulo: 'End of song' }, { valor: 0, titulo: 'Off' },
 ];
 
 /** Quantos por grupo: com texto, quatro de cada; sem texto, quatro recentes e as ações. */

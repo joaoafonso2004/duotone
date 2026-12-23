@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useContext, useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, Easing, LayoutAnimation, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, LayoutAnimation, StyleSheet, Text, View } from 'react-native';
 import { pedirFluidez } from '../state/fluidez';
 import { colors, radii, spacing, type } from '../theme';
+import { Interruptor } from './Interruptor';
 import type { Ancora } from './MenuFlutuante';
 import { Toque } from './Toque';
 import { RealceDaLinha } from './RealceDaLinha';
@@ -243,13 +244,11 @@ export function LinhaInterruptor({ icone, rotulo, valor, aoMudar, desativada }: 
     <View style={[styles.linha, acesa && styles.acesa]}>
       <QuadradoDoIcone icone={icone} desativada={desativada} />
       <Text numberOfLines={1} style={[styles.rotulo, desativada && styles.apagada]}>{rotulo}</Text>
-      <Switch
+      <Interruptor
         accessibilityLabel={rotulo}
         value={valor}
         disabled={desativada}
         onValueChange={aoMudar}
-        trackColor={{ false: colors.surfacePressed, true: colors.interruptor }}
-        thumbColor="#fff"
       />
     </View>
   );

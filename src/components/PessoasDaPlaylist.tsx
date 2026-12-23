@@ -147,7 +147,7 @@ export function PessoasDaPlaylist({ visible, onClose, playlistId, papel, pessoas
                     >
                       {confirmar
                         ? <Text style={[type.caption, { color: '#fff', fontWeight: '600' }]}>Remove</Text>
-                        : <Ionicons name="close" size={18} color={colors.textSecondary} />}
+                        : <Ionicons name="close" size={20} color={colors.textSecondary} />}
                     </Pressable>
                   ) : null}
                 </View>
@@ -173,7 +173,7 @@ export function PessoasDaPlaylist({ visible, onClose, playlistId, papel, pessoas
                 </Text>
               </Toque>
             ) : papel === 'colaborador' ? (
-              <Toque
+              <Toque hitSlop={{ top: 1, bottom: 1, left: 4, right: 4 }}
                 escala={ESCALA.botao}
                 onPress={() => void sair()}
                 disabled={ocupado}
@@ -249,7 +249,7 @@ export function PessoasDaPlaylist({ visible, onClose, playlistId, papel, pessoas
                 </Text>
               )}
             </Toque>
-            <Toque escala={ESCALA.botao} onPress={() => { setModo('lista'); setEscolhidos([]); setErro(''); }} style={styles.botaoQuieto}>
+            <Toque hitSlop={{ top: 1, bottom: 1, left: 4, right: 4 }} escala={ESCALA.botao} onPress={() => { setModo('lista'); setEscolhidos([]); setErro(''); }} style={styles.botaoQuieto}>
               <Text style={type.caption}>Back</Text>
             </Toque>
           </View>

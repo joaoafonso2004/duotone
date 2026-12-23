@@ -72,7 +72,7 @@ export function StatsPage({ back, play, userId }: { userId?:string; back: () => 
           </V>
 
           <View style={styles.statsGrid}>
-            <StatCell label="Tracks" value={String(stats.uniqueTracks)} />
+            <StatCell label="Songs" value={String(stats.uniqueTracks)} />
             <StatCell label="Artists" value={String(stats.uniqueArtists)} />
             <StatCell label="Day streak" value={stats.streakDays > 0 ? String(stats.streakDays) : '-'} />
             <StatCell label="Best day" value={stats.busiestDay ? `${stats.busiestDay.plays} plays` : '-'} hint={stats.busiestDay?.key} />

@@ -13,6 +13,8 @@ import { useAbertura } from '../state/abertura';
 import { useAuth } from '../state/auth';
 import type { Track } from '../types';
 import { HISTORIA_DO_ANO_HTML } from '../wrapped/historiaDoAno.gerado';
+import { ANO_EM_FRANCES } from '../wrapped/anoEmFrances';
+import { idiomaAtual } from '../i18n/idioma';
 import { metalDaHistoria, PalcoDaHistoria, type ControloDoPalco } from './PalcoDaHistoria';
 import { origemAVista, PassagemDaHistoria, type FaseDaPassagem, type Origem } from './PassagemDaHistoria';
 
@@ -188,7 +190,7 @@ function StoryDoAno({ sessao, ano, falhou, aoTerminar }: {
   // As margens só contam ao abrir: a página não se refaz a meio por uma rotação.
   const margens = useRef(pc ? null : { topo: safe.top, baixo: safe.bottom }).current;
   const html = useMemo(
-    () => (ano && comPagina ? paginaComDados(HISTORIA_DO_ANO_HTML, { ...ano.dados, modo: pc ? 'pc' : 'telefone', metal: metalDaHistoria(), margens, aguardar: true }) : null),
+    () => (ano && comPagina ? paginaComDados(HISTORIA_DO_ANO_HTML, { ...ano.dados, modo: pc ? 'pc' : 'telefone', metal: metalDaHistoria(), margens, aguardar: true, ...(idiomaAtual() === 'fr' ? { textos: ANO_EM_FRANCES } : null) }) : null),
     [ano, comPagina, pc, margens],
   );
 

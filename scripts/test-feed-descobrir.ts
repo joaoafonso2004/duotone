@@ -318,7 +318,7 @@ caso('a pilha: o de trás espreita, o da frente sai por cima, e o dedo na horizo
   assert.match(ecra, /if \(g !== geracao\.current\) return;/, 'o fim de uma passagem interrompida não mexe na pilha');
   assert.match(ecra, /seguinte\.current = \(\) => mudarPara\(indice \+ 1\);/, 'no fim dos 15 s passa como num gesto');
   assert.match(ecra, /accessibilityElementsHidden=\{!naFrenteDaPilha\}/, 'o VoiceOver só lê o da frente');
-  assert.match(ecra, /\{ name: 'seguinte', label: 'Next track' \}, \{ name: 'anterior', label: 'Previous track' \}/, 'e passa pelas ações');
+  assert.match(ecra, /\{ name: 'seguinte', label: 'Next song' \}, \{ name: 'anterior', label: 'Previous song' \}/, 'e passa pelas ações');
 });
 caso('os 15 s vivem no Play: o botão enche-se (saiu a luz que dava a volta)', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');

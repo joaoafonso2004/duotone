@@ -32,7 +32,7 @@ export function AcaoDaConversa({ rotulo, icone, texto, aCarregar = false, deslig
 }) {
   const tom = cor ?? colors.textSecondary;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={rotulo} accessibilityState={{ disabled: desligada, busy: aCarregar }}
+    <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={rotulo} accessibilityState={{ disabled: desligada, busy: aCarregar }}
       disabled={desligada} onPress={() => { if (!web) hapticSelection(); onPress(); }}
       style={({ pressed, hovered, focused }: any) => [{
         flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 8, borderRadius: 8,

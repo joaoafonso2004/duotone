@@ -178,7 +178,7 @@ export function PodcastScreen({ route }: Props) {
             <Input icon="search" placeholder="Search episodes" accessibilityLabel="Search episodes" value={termo}
               onChangeText={setTermo} onClear={() => setTermo('')} autoFocus autoCorrect={false} returnKeyType="search"
               onSubmitEditing={() => Keyboard.dismiss()} containerStyle={s.caixaDaPesquisa} />
-            <Pressable onPress={fecharPesquisa} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel search">
+            <Pressable onPress={fecharPesquisa} hitSlop={13} accessibilityRole="button" accessibilityLabel="Cancel search">
               <Text style={[type.body, { color: theme.color }]}>Cancel</Text>
             </Pressable>
           </View>

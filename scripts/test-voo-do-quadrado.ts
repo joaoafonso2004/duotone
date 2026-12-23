@@ -86,7 +86,7 @@ caso('as capas de destino e as portas', () => {
 caso('voltar pelo botão encolhe até ao quadrado', () => {
   assert.match(ler('src/screens/PlaylistDetailScreen.tsx'), /<BolaDeVidro claro [^>]*icone="chevron-back" label="Back" onPress=\{voltar\} \/>/);
   const artista = ler('src/screens/LibraryGroupScreen.tsx');
-  assert.match(artista, /<BolaDeVidro icone="chevron-back" label="Back" onPress=\{voltar\} \/>/);
+  assert.match(artista, /<BolaDeVidro lado=\{LADO_DE_CIMA\} tamanho=\{20\} icone="chevron-back" label="Back" onPress=\{voltar\} \/>/);
   assert.equal(artista.match(/onBack=\{voltar\}/g)?.length, 2);
   assert.match(ler('src/screens/PlaylistsScreen.tsx'), /onBack=\{pastaAberta \? voltar : undefined\}/);
 });
@@ -131,7 +131,7 @@ caso('a cascata quando a capa pousa: cada linha a sua janela, a mesma animação
 
 caso('a página do artista também: as secções entram uma a uma depois da foto (3/12)', () => {
   const g = ler('src/screens/LibraryGroupScreen.tsx');
-  const artista = g.slice(g.indexOf("if (type === 'artist') {"), g.indexOf('// O álbum da biblioteca'));
+  const artista = g.slice(g.indexOf("if (type === 'artist') {"), g.indexOf('// O álbum da biblioteca: a cabeça'));
   const indices = [...artista.matchAll(/<LinhaEmCascata indice=\{(\d)\}>/g)].map((m) => Number(m[1]));
   for (let i = 0; i <= 6; i++) assert.ok(indices.includes(i), `falta a secção ${i}`);
   assert.ok(Math.max(...indices) < CASCATA.linhas, 'todas dentro da cascata');
@@ -313,7 +313,7 @@ caso('a capa voa para a página já inteira: só as músicas esperam, no sítio 
   const rola = ler('src/components/TextoQueRola.tsx');
   assert.match(rola, /casas\.push\(new Animated\.Value\(noSitio \? -\(algarismos\[algarismos\.length - 1 - k\]\?\.algarismo \?\? 0\) \* linha : 0\)\);/, 'a contagem nasce no número, sem um fotograma a zeros');
   assert.match(p, /desligado=\{!previa && filaTocavel\.length === 0\}/, 'o play não se apaga e acende');
-  assert.equal((p.match(/\{podeMexerAVista&&<Pressable/g) ?? []).length, 2, 'Add tracks e Edit já lá');
+  assert.equal((p.match(/\{podeMexerAVista&&<Pressable/g) ?? []).length, 2, 'Add songs e Edit já lá');
   const cab = ler('src/components/CabecalhoDaPlaylist.tsx');
   assert.match(cab, /<TextoQueRola key=\{previa \? 'previa' : 'meta'\}/, 'a contagem não rola ao chegar');
 });

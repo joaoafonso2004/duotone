@@ -77,13 +77,13 @@ export function AntesDeEscrever({ topo, fundo, historico, aoEscolherPesquisa, ao
         <EntradaEmCascata indice={indice++}>
           <View style={estilos.cabecalho}>
             <Text style={[estilos.titulo, { paddingHorizontal: 0, marginBottom: 0 }]} accessibilityRole="header">Recent searches</Text>
-            <Pressable hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear recent searches" onPress={aoLimpar}>
+            <Pressable hitSlop={13} accessibilityRole="button" accessibilityLabel="Clear recent searches" onPress={aoLimpar}>
               <Text style={estilos.limpar}>Clear</Text>
             </Pressable>
           </View>
           <View style={estilos.etiquetas}>
             {historico.map((q) => (
-              <Pressable key={q} accessibilityRole="button" accessibilityLabel={`Search again for ${q}`} accessibilityHint="Hold to remove"
+              <Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} key={q} accessibilityRole="button" accessibilityLabel={`Search again for ${q}`} accessibilityHint="Hold to remove"
                 accessibilityActions={[{ name: 'delete', label: 'Remove' }]}
                 onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'delete') aoTirarPesquisa(q); }}
                 onPress={() => aoEscolherPesquisa(q)} onLongPress={() => aoTirarPesquisa(q)} delayLongPress={350}

@@ -42,7 +42,7 @@ private let ESPERA_PELA_APP_S: Double = 8
 private enum FalhaAoTocar: Error, CustomLocalizedStringResourceConvertible {
   case semApp
 
-  var localizedStringResource: LocalizedStringResource { "Abre o Duotone para tocar." }
+  var localizedStringResource: LocalizedStringResource { "Open Duotone to play." }
 }
 
 @available(iOS 16.4, *)
@@ -56,8 +56,8 @@ private func tocarSemAbrir(_ comando: ComandoDeIntent) async throws {
 
 @available(iOS 16.4, *)
 struct TocarNoDuotone: AudioStartingIntent {
-  static var title: LocalizedStringResource = "Tocar"
-  static var description = IntentDescription("Retoma a música onde ficou.")
+  static var title: LocalizedStringResource = "Play"
+  static var description = IntentDescription("Picks up the music where you left off.")
   static var openAppWhenRun: Bool = false
 
   func perform() async throws -> some IntentResult {
@@ -69,7 +69,7 @@ struct TocarNoDuotone: AudioStartingIntent {
 @available(iOS 16.4, *)
 struct TocarMisturaDoDiaNoDuotone: AudioStartingIntent {
   static var title: LocalizedStringResource = "Daily mix"
-  static var description = IntentDescription("Toca a Daily mix de hoje.")
+  static var description = IntentDescription("Plays today's Daily mix.")
   static var openAppWhenRun: Bool = false
 
   func perform() async throws -> some IntentResult {
@@ -81,7 +81,7 @@ struct TocarMisturaDoDiaNoDuotone: AudioStartingIntent {
 @available(iOS 16.4, *)
 struct BaralharGostadasNoDuotone: AudioStartingIntent {
   static var title: LocalizedStringResource = "Shuffle Liked Songs"
-  static var description = IntentDescription("Baralha as Liked Songs.")
+  static var description = IntentDescription("Shuffles your Liked Songs.")
   static var openAppWhenRun: Bool = false
 
   func perform() async throws -> some IntentResult {
@@ -109,43 +109,43 @@ public struct SaltarASeguinteNoDuotone: LiveActivityIntent {
 
 @available(iOS 16.4, *)
 struct PausarNoDuotone: AppIntent {
-  static var title: LocalizedStringResource = "Pausar"
-  static var description = IntentDescription("Pausa o que está a tocar.")
+  static var title: LocalizedStringResource = "Pause"
+  static var description = IntentDescription("Pauses what's playing.")
   static var openAppWhenRun: Bool = false
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
     if PonteDeIntents.partilhada.enviar(.pausar) {
-      return .result(dialog: "Pausado.")
+      return .result(dialog: "Paused.")
     }
-    return .result(dialog: "O Duotone não está a tocar.")
+    return .result(dialog: "Duotone isn't playing.")
   }
 }
 
 @available(iOS 16.4, *)
 struct FaixaSeguinteNoDuotone: AppIntent {
-  static var title: LocalizedStringResource = "Faixa seguinte"
-  static var description = IntentDescription("Salta para a faixa a seguir na fila.")
+  static var title: LocalizedStringResource = "Next song"
+  static var description = IntentDescription("Skips to the next song in the queue.")
   static var openAppWhenRun: Bool = false
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
     if PonteDeIntents.partilhada.enviar(.seguinte) {
-      return .result(dialog: "Feito.")
+      return .result(dialog: "Done.")
     }
-    return .result(dialog: "O Duotone não está a tocar.")
+    return .result(dialog: "Duotone isn't playing.")
   }
 }
 
 @available(iOS 16.4, *)
 struct FaixaAnteriorNoDuotone: AppIntent {
-  static var title: LocalizedStringResource = "Faixa anterior"
-  static var description = IntentDescription("Volta à faixa anterior.")
+  static var title: LocalizedStringResource = "Previous song"
+  static var description = IntentDescription("Goes back to the previous song.")
   static var openAppWhenRun: Bool = false
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
     if PonteDeIntents.partilhada.enviar(.anterior) {
-      return .result(dialog: "Feito.")
+      return .result(dialog: "Done.")
     }
-    return .result(dialog: "O Duotone não está a tocar.")
+    return .result(dialog: "Duotone isn't playing.")
   }
 }
 
@@ -154,41 +154,50 @@ struct AtalhosDoDuotone: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     // As frases TÊM de conter o nome da aplicação -- é assim que a Siri sabe
     // a quem se dirige quando há mais do que um leitor no telemóvel.
+    // O que se LÊ (títulos, respostas) está em inglês, como a app (23/12, auditoria
+    // M11). As frases que se DIZEM ficam nas duas línguas: quem as dizia em
+    // português continua a poder.
     AppShortcut(
       intent: TocarNoDuotone(),
       phrases: [
+        "Play on \(.applicationName)",
+        "Resume \(.applicationName)",
         "Tocar no \(.applicationName)",
         "Retomar no \(.applicationName)",
         "Play no \(.applicationName)",
       ],
-      shortTitle: "Tocar",
+      shortTitle: "Play",
       systemImageName: "play.fill"
     )
     AppShortcut(
       intent: PausarNoDuotone(),
       phrases: [
+        "Pause \(.applicationName)",
         "Pausar no \(.applicationName)",
         "Parar o \(.applicationName)",
       ],
-      shortTitle: "Pausar",
+      shortTitle: "Pause",
       systemImageName: "pause.fill"
     )
     AppShortcut(
       intent: FaixaSeguinteNoDuotone(),
       phrases: [
+        "Next song on \(.applicationName)",
+        "Skip on \(.applicationName)",
         "Faixa seguinte no \(.applicationName)",
         "Próxima música no \(.applicationName)",
       ],
-      shortTitle: "Seguinte",
+      shortTitle: "Next",
       systemImageName: "forward.fill"
     )
     AppShortcut(
       intent: FaixaAnteriorNoDuotone(),
       phrases: [
+        "Previous song on \(.applicationName)",
         "Faixa anterior no \(.applicationName)",
         "Música anterior no \(.applicationName)",
       ],
-      shortTitle: "Anterior",
+      shortTitle: "Previous",
       systemImageName: "backward.fill"
     )
     AppShortcut(

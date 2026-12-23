@@ -81,7 +81,7 @@ export function RecuperarPassword({ emailInicial = '', emailFixo = false, aoVolt
         keyboardType="email-address" textContentType="emailAddress" autoComplete="email" containerStyle={s.campo} onSubmitEditing={() => void pedir()} />}
       {erro ? <Text accessibilityRole="alert" style={s.erro}>{erro}</Text> : null}
       {botao('Send code', () => void pedir())}
-      <Pressable onPress={voltar} hitSlop={8} accessibilityRole="button" style={s.ligacao}><Text style={s.ligacaoTexto}>{rotuloDoVoltar}</Text></Pressable>
+      <Pressable onPress={voltar} hitSlop={13} accessibilityRole="button" style={s.ligacao}><Text style={s.ligacaoTexto}>{rotuloDoVoltar}</Text></Pressable>
     </View>;
   }
   return <View style={s.caixa}>
@@ -95,10 +95,10 @@ export function RecuperarPassword({ emailInicial = '', emailFixo = false, aoVolt
     {erro ? <Text accessibilityRole="alert" style={s.erro}>{erro}</Text> : null}
     {botao('Change password', () => void mudar())}
     <View style={s.linha}>
-      <Pressable onPress={espera > 0 || ocupado ? undefined : () => void pedir()} disabled={espera > 0 || ocupado} hitSlop={8} accessibilityRole="button">
+      <Pressable onPress={espera > 0 || ocupado ? undefined : () => void pedir()} disabled={espera > 0 || ocupado} hitSlop={13} accessibilityRole="button">
         <Text style={[s.ligacaoTexto, (espera > 0 || ocupado) && s.apagado]}>{espera > 0 ? `Send a new code in ${espera} s` : 'Send a new code'}</Text>
       </Pressable>
-      <Pressable onPress={voltar} hitSlop={8} accessibilityRole="button"><Text style={s.ligacaoTexto}>{rotuloDoVoltar}</Text></Pressable>
+      <Pressable onPress={voltar} hitSlop={13} accessibilityRole="button"><Text style={s.ligacaoTexto}>{rotuloDoVoltar}</Text></Pressable>
     </View>
   </View>;
 }

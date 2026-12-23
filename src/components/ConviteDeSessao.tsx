@@ -131,7 +131,7 @@ export function ConviteDeSessao({ id, mensagem, minha = false, quem }: {
         <Text style={[type.caption, { color: colors.textTertiary }]}>This session has ended.</Text>
       ) : (
         <>
-          <Toque
+          <Toque hitSlop={{ top: 3, bottom: 3, left: 4, right: 4 }}
             escala={ESCALA.botao}
             onPress={entrar}
             disabled={aEntrar}

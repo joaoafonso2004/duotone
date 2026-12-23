@@ -77,31 +77,20 @@ caso('o holográfico é só das fitas: as luas usam o cromo sem película', () =
   assert.ok(!/purpurina|glitter/i.test(FRAG_DO_CARTAO), 'sem partículas');
 });
 
+// Só o do PC: o iPhone deixou de o ter a 22/12 (o "26" do perfil).
 console.log('\no cartão na Home');
-const ios = ler('src/components/CartaoDoAno.tsx');
 const pc = ler('src/desktop/CartaoDoAno.web.tsx');
-caso('iPhone: a WebView não apanha toques (o toque é nativo), e pára fora da Home, com o leitor aberto ou a app escondida', () => {
-  assert.match(ios, /<Animated\.View pointerEvents="none" style=\{\[estilos\.pagina/);
-  assert.match(ios, /const ativo = focado && !leitorAberto && appAtiva;/);
-  assert.match(ios, /mandar\(`ativo\(\$\{ativo \? 'true' : 'false'\}\)`\)/);
-});
-caso('iPhone: a inclinação vem da gravidade do Reanimated, e só chega ao JavaScript quando muda', () => {
-  assert.match(ios, /useAnimatedSensor\(SensorType\.GRAVITY, \{ interval: 50 \}\)/);
-  assert.match(ios, /< 0\.03\) return;/);
-  assert.match(ios, /\{ativo && pronto && !semGL \? <Giro aoInclinar=\{inclinar\} \/> : null\}/);
-});
-caso('sem WebGL fica o cartão de antes, nas duas', () => {
-  assert.match(ios, /else if \(m\?\.tipo === 'semGL'\) setSemGL\(true\);/);
+caso('sem WebGL fica o cartão de antes', () => {
   assert.match(pc, /if \(!pintor \|\| !noLugar \|\| !noCartao\) \{ setComGL\(false\); return; \}/);
 });
-caso('os dois registam onde estão (o eclipse nasce no cartão) e largam ao sair', () => {
-  for (const f of [ios, pc]) {
+caso('o cartão regista onde está (o eclipse nasce no cartão) e larga ao sair', () => {
+  for (const f of [pc]) {
     assert.match(f, /useOrigemDoAno\.setState\(\{ medir \}\);/);
     assert.match(f, /if \(useOrigemDoAno\.getState\(\)\.medir === medir\) useOrigemDoAno\.setState\(\{ medir: null \}\);/);
   }
 });
 caso('a estreia gasta-se ao montar e só começa com a abertura fora da frente', () => {
-  for (const f of [ios, pc]) {
+  for (const f of [pc]) {
     assert.match(f, /useEffect\(\(\) => \{ if \(estreia\) useAnoNaHome\.setState\(\{ estreia: false \}\); \}, \[estreia\]\);/);
     assert.match(f, /if \(!estreia \|\| entrou\.current \|\|/);
   }

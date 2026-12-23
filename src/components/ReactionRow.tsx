@@ -95,10 +95,10 @@ export function MessageBubble({own,aberto,onAbrir,onResponder,onDuploToque,onMen
       style={style}>
       {web&&(sobre||aberto)&&<View style={{position:'absolute',top:-10,zIndex:2,flexDirection:'row',gap:4,
         right:own?undefined:-10,left:own?-10:undefined}}>
-        {onResponder&&<Pressable accessibilityRole="button" accessibilityLabel="Reply to this message" onPress={onResponder} style={botao}>
+        {onResponder&&<Pressable hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }} accessibilityRole="button" accessibilityLabel="Reply to this message" onPress={onResponder} style={botao}>
           <Ionicons name="arrow-undo-outline" size={14} color={colors.textSecondary}/>
         </Pressable>}
-        <Pressable accessibilityRole="button" accessibilityLabel="React to this message" onPress={onAbrir} style={botao}>
+        <Pressable hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }} accessibilityRole="button" accessibilityLabel="React to this message" onPress={onAbrir} style={botao}>
           <Ionicons name="happy-outline" size={14} color={colors.textSecondary}/>
         </Pressable>
       </View>}
@@ -146,14 +146,14 @@ export function ReactionRow({reactions,myId,own,aberto,onEscolher,onFechar,onRes
   return <View style={{alignSelf:own?'flex-end':'flex-start',gap:6,maxWidth:'100%'}}>
     {aberto&&<View style={[s.row,{gap:2,padding:4,borderRadius:radii.pill,backgroundColor:colors.surfaceHigh,
       borderWidth:1,borderColor:colors.borderStrong,flexWrap:'wrap'}]}>
-      {onResponder&&<Pressable accessibilityRole="button" accessibilityLabel="Reply to this message"
+      {onResponder&&<Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel="Reply to this message"
         onPress={()=>{onFechar();onResponder();}}
         style={({pressed,hovered}:any)=>[s.row,{height:36,gap:5,paddingHorizontal:10,borderRadius:18,alignItems:'center'},
           (pressed||hovered)&&{backgroundColor:colors.surfacePressed}]}>
         <Ionicons name="arrow-undo-outline" size={17} color={colors.text}/>
         <Text style={[s.text,{fontSize:13}]}>Reply</Text>
       </Pressable>}
-      {RAPIDAS.map(e=><Pressable key={e} accessibilityRole="button" accessibilityLabel={`React with ${e}`}
+      {RAPIDAS.map(e=><Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} key={e} accessibilityRole="button" accessibilityLabel={`React with ${e}`}
         onPress={()=>onEscolher(minha===e?null:e)}
         style={({pressed,hovered}:any)=>[{width:36,height:36,borderRadius:18,alignItems:'center',justifyContent:'center'},
           (pressed||hovered)&&{backgroundColor:colors.surfacePressed},minha===e&&{backgroundColor:colors.surfacePressed}]}>
@@ -162,7 +162,7 @@ export function ReactionRow({reactions,myId,own,aberto,onEscolher,onFechar,onRes
       {/* O teclado de emoji do sistema. O React Native não expõe um selector,
           por isso abre-se um campo invisível e fica-se com o primeiro emoji
           escrito — é o que as outras apps fazem por baixo. */}
-      <Pressable accessibilityRole="button" accessibilityLabel="More emoji" onPress={()=>campo.current?.focus()}
+      <Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel="More emoji" onPress={()=>campo.current?.focus()}
         style={({pressed,hovered}:any)=>[{width:36,height:36,borderRadius:18,alignItems:'center',justifyContent:'center'},
           (pressed||hovered)&&{backgroundColor:colors.surfacePressed}]}>
         <Ionicons name="add" size={19} color={colors.textSecondary}/>

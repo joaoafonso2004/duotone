@@ -41,7 +41,7 @@ export function PainelDeSaude({ visivel, aoFechar }: { visivel: boolean; aoFecha
     <BottomSheet visible={visivel} onClose={aoFechar} titulo="App health">
       <View style={estilos.periodos}>
         {PERIODOS.map((d) => (
-          <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: d === dias }} onPress={() => setDias(d)}
+          <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} key={d} accessibilityRole="button" accessibilityState={{ selected: d === dias }} onPress={() => setDias(d)}
             style={[estilos.periodo, d === dias && { backgroundColor: tema.color, borderColor: tema.color }]}>
             <Text style={[estilos.periodoTexto, d === dias && { color: '#fff' }]}>{d === 1 ? '24 h' : `${d} days`}</Text>
           </Pressable>

@@ -74,7 +74,7 @@ export function RetrospetivaPage({ back, play, userId, ano: anoInicial }: {
 
           <View style={styles.statsGrid}>
             <StatCell label="Plays" value={String(r.base.totalPlays)} />
-            <StatCell label="Tracks" value={String(r.base.uniqueTracks)} />
+            <StatCell label="Songs" value={String(r.base.uniqueTracks)} />
             <StatCell label="Artists" value={String(r.base.uniqueArtists)} />
             <StatCell label="Discovered" value={String(r.artistasDescobertos)} hint={r.artistasDescobertos === 1 ? 'new artist' : 'new artists'} />
           </View>

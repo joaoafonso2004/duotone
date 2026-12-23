@@ -179,7 +179,7 @@ export function FolhaDoAmigo() {
 
           <View style={{ alignItems: 'center', gap: 3 }}>
             <Text numberOfLines={2} style={styles.titulo}>{tituloDaFaixa(faixa)}</Text>
-            <Toque escala={ESCALA.cartao} onPress={() => fecharE(() => irPara({ tipo: 'artista', nome: displayArtist(faixa), musica: faixa }))}
+            <Toque hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} escala={ESCALA.cartao} onPress={() => fecharE(() => irPara({ tipo: 'artista', nome: displayArtist(faixa), musica: faixa }))}
               accessibilityRole="link" accessibilityLabel={`View ${displayArtist(faixa)}`}>
               <Text numberOfLines={1} style={styles.artista}>{displayArtist(faixa)}</Text>
             </Toque>
@@ -205,7 +205,7 @@ export function FolhaDoAmigo() {
           ) : null}
 
           <View style={styles.accoes}>
-            <Toque escala={ESCALA.botao} accessibilityRole="button" accessibilityLabel="Play this song"
+            <Toque hitSlop={{ top: 1, bottom: 1, left: 4, right: 4 }} escala={ESCALA.botao} accessibilityRole="button" accessibilityLabel="Play this song"
               onPress={() => { fechar(); void usePlayer.getState().tocarMusica(faixa, undefined, true, undefined, origemDe('a-ouvir')); }} style={styles.accao}>
               <Ionicons name="play" size={15} color={colors.text} /><Text style={styles.accaoTexto}>Play</Text>
             </Toque>
@@ -214,7 +214,7 @@ export function FolhaDoAmigo() {
               <CoracaoAnimado guardada={coracao.mostrada} pulso={coracao.pulso} tamanho={16} cor={colors.text} corCheio={tema.color} />
               <Text style={styles.accaoTexto}>{coracao.mostrada ? 'Saved' : 'Save'}</Text>
             </Toque>
-            <Toque escala={ESCALA.botao} accessibilityRole="button" accessibilityLabel="Add to queue"
+            <Toque hitSlop={{ top: 1, bottom: 1, left: 4, right: 4 }} escala={ESCALA.botao} accessibilityRole="button" accessibilityLabel="Add to queue"
               onPress={() => { hapticSelection(); usePlayer.getState().addToQueue(faixa); avisarFeito('Added to queue', tituloDaFaixa(faixa)); }} style={styles.accao}>
               <Ionicons name="add" size={18} color={colors.text} /><Text style={styles.accaoTexto}>Queue</Text>
             </Toque>

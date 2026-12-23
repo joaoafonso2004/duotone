@@ -314,7 +314,7 @@ export function PersonalizarScreen({ navigation }: Props) {
               </View>
             ) : null}
             {!emUso && !cheioDePresets ? (
-              <Pressable
+              <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                 accessibilityRole="button"
                 accessibilityLabel="Save as preset"
                 onPress={() => { hapticSelection(); setNomear({ id: null, inicial: nomeSugerido(presets) }); }}

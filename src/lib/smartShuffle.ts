@@ -222,6 +222,6 @@ export function escolherSugestao<T>(
 /** O rótulo do botão, para o leitor de ecrã e para o tooltip. */
 export function rotuloDoModo(modo: ModoDeShuffle): string {
   if (modo === 'normal') return 'Shuffle';
-  if (modo === 'inteligente') return 'Smart shuffle — mixes in new tracks';
+  if (modo === 'inteligente') return 'Smart shuffle — mixes in new songs';
   return 'Shuffle off';
 }

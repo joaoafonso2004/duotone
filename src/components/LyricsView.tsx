@@ -28,7 +28,7 @@ function SemLetra({tipo,mensagem,visible,aoRepetir}:{tipo:'semLetra'|'instrument
     <View style={styles.selo}><Ionicons name={falhou?'cloud-offline-outline':tipo==='instrumental'?'musical-notes':'musical-notes-outline'} size={26} color="rgba(255,255,255,0.92)" /></View>
     <Text style={styles.message}>{frase.titulo}</Text>
     <Text style={styles.corpo}>{falhou&&mensagem?mensagem:frase.corpo}</Text>
-    {falhou&&<Pressable disabled={!visible} accessibilityRole="button" onPress={aoRepetir} style={({pressed}:any)=>[styles.retry,pressed&&{opacity:0.7}]}>
+    {falhou&&<Pressable hitSlop={{ top: 2, bottom: 2, left: 4, right: 4 }} disabled={!visible} accessibilityRole="button" onPress={aoRepetir} style={({pressed}:any)=>[styles.retry,pressed&&{opacity:0.7}]}>
       <Ionicons name="refresh" size={15} color="#fff" /><Text style={styles.retryTexto}>Try again</Text>
     </Pressable>}
   </View>;
@@ -101,7 +101,7 @@ export function LyricsView({track,visible,escala=1}:{track:Track;visible:boolean
             o "LRCLIB" em baixo emolduravam a letra sem acrescentar nada, e os
             dois degradês sobre o scroll liam-se como barras em vez de desvanecer. */}
         {manual&&synced&&<View style={styles.footer}>
-          <Pressable disabled={!visible} accessibilityRole="button" onPress={()=>setManual(false)} hitSlop={8}><Text style={styles.follow}>Follow lyrics</Text></Pressable>
+          <Pressable disabled={!visible} accessibilityRole="button" onPress={()=>setManual(false)} hitSlop={13}><Text style={styles.follow}>Follow lyrics</Text></Pressable>
         </View>}
       </>}
   </View>;

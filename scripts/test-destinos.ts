@@ -113,7 +113,7 @@ caso('todos os separadores são pilhas (pilhaDoSeparador)', () => {
   for (const c of componentes) assert.match(navegador, new RegExp(`const ${c} = pilhaDoSeparador\\(`), c);
 });
 caso('na raiz ficam só os separadores e as folhas: nenhum detalhe duplicado', () => {
-  const raiz = /<Stack\.Navigator screenOptions=\{stackScreenOptions\} screenLayout=\{envolverEcra\}>\s*<Stack\.Screen name="Tabs"([\s\S]*?)<\/Stack\.Navigator>/.exec(navegador)?.[0] ?? '';
+  const raiz = /<Stack\.Navigator key=\{`letra-\$\{escalaDaLetra\}`\} screenOptions=\{stackScreenOptions\} screenLayout=\{envolverEcra\}>\s*<Stack\.Screen name="Tabs"([\s\S]*?)<\/Stack\.Navigator>/.exec(navegador)?.[0] ?? '';
   const nomes = [...raiz.matchAll(/name="(\w+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(nomes, ['Fila', 'Folha', 'Tabs']);
 });

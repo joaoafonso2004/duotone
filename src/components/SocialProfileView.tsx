@@ -19,7 +19,7 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { colors, radii, SOCIAL_GUTTER } from './socialTokens';
 import { useTheme } from '../state/theme';
 import { useSocialBottomPadding } from './useSocialBottomPadding';
-import { naoLidasPorAmigo } from '../lib/social';
+import { useAvisosDoSocial } from './BotaoDasMensagens';
 import { ArtworkCollage } from './ArtworkCollage';
 import { ProfileEditor } from './ProfileEditor';
 import { ProfileHero } from './ProfileHero';
@@ -70,8 +70,8 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
   // baixo (5/10, auditoria N8); o de um amigo também.
   const bottomPadding=useSocialBottomPadding(true);
   const accent=useTheme(x=>x.theme.color);
-  const received=useSocial(x=>x.received),seen=useSocial(x=>x.seen);
-  const unread=[...naoLidasPorAmigo(received,seen).values()].reduce((n,v)=>n+v,0);
+  // As mensagens e os pedidos de amizade: o mesmo número do botão da Home (23/12, auditoria B1).
+  const unread=useAvisosDoSocial();
   const myId=useAuth(x=>x.session?.user.id),own=userId===myId;
   // Para onde o perfil leva é o `irPara` da app (5/10, lib/destinos.ts). Cada
   // ecrã ligava as funções de que se lembrava, e uma esquecida desaparecia sem
@@ -330,7 +330,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
   /** O título de uma secção, com o link à direita ("See all", "Edit", "Stats"). */
   const titulo=(texto:string,link?:{rotulo:string;onPress:()=>void},pequeno=false)=><View style={[s.row,{justifyContent:'space-between',alignItems:'baseline'}]}>
     <Text accessibilityRole="header" style={pequeno?{fontSize:17,fontWeight:'600',color:colors.text}:[s.title,{fontSize:22}]}>{texto}</Text>
-    {link&&<Pressable accessibilityRole="button" onPress={link.onPress} hitSlop={10}><Text style={{fontSize:15,fontWeight:'600',color:accent}}>{link.rotulo}</Text></Pressable>}
+    {link&&<Pressable accessibilityRole="button" onPress={link.onPress} hitSlop={13}><Text style={{fontSize:15,fontWeight:'600',color:accent}}>{link.rotulo}</Text></Pressable>}
   </View>;
   /** Cartões que deslizam no iPhone; no PC, uma grelha que dobra. */
   const fila=(filhos:React.ReactNode,gap=12)=>web
@@ -510,14 +510,14 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
             {titulo('On repeat',most.length>5&&!tudoMais?{rotulo:'See all',onPress:()=>setTudoMais(true)}:undefined,true)}
             {!!sectionErrors.most&&sectionFailure(sectionErrors.most)}
             {most.length?(tudoMais?most:most.slice(0,5)).map((e,i)=>row(e,i)):loading?<ActivityIndicator color={accent}/>:!sectionErrors.most&&<Text style={s.muted}>Nothing played yet.</Text>}
-            {tudoMais&&most.length>0&&most.length%20===0&&<Pressable accessibilityRole="button" onPress={()=>{void getSocialProfileTracks(userId,false,most.length).then(m=>setMost([...most,...m])).catch(e=>setError(mensagemDeErro(e,"Couldn't load more songs.")));}} style={{paddingVertical:12,alignItems:'center'}}>
+            {tudoMais&&most.length>0&&most.length%20===0&&<Pressable hitSlop={{ top: 1, bottom: 1, left: 4, right: 4 }} accessibilityRole="button" onPress={()=>{void getSocialProfileTracks(userId,false,most.length).then(m=>setMost([...most,...m])).catch(e=>setError(mensagemDeErro(e,"Couldn't load more songs.")));}} style={{paddingVertical:12,alignItems:'center'}}>
               <Text style={{fontSize:15,fontWeight:'600',color:accent}}>Show more</Text></Pressable>}
           </View>
           <View style={{gap:tudoRecente?4:12}}>
             {titulo('Recently played',recent.length>0?{rotulo:tudoRecente?'Show less':'See all',onPress:()=>setTudoRecente(!tudoRecente)}:undefined,true)}
             {!!sectionErrors.recent&&sectionFailure(sectionErrors.recent)}
             {recent.length?vistaRecente:loading?<ActivityIndicator color={accent}/>:!sectionErrors.recent&&<Text style={s.muted}>{own?'Your listening history appears here.':'Nothing played yet.'}</Text>}
-            {tudoRecente&&recent.length>0&&recent.length%20===0&&<Pressable accessibilityRole="button" onPress={()=>{void getSocialProfileTracks(userId,true,recent.length).then(r=>setRecent([...recent,...r])).catch(e=>setError(mensagemDeErro(e,"Couldn't load more songs.")));}} style={{paddingVertical:12,alignItems:'center'}}>
+            {tudoRecente&&recent.length>0&&recent.length%20===0&&<Pressable hitSlop={{ top: 1, bottom: 1, left: 4, right: 4 }} accessibilityRole="button" onPress={()=>{void getSocialProfileTracks(userId,true,recent.length).then(r=>setRecent([...recent,...r])).catch(e=>setError(mensagemDeErro(e,"Couldn't load more songs.")));}} style={{paddingVertical:12,alignItems:'center'}}>
               <Text style={{fontSize:15,fontWeight:'600',color:accent}}>Show more</Text></Pressable>}
           </View>
         </>}

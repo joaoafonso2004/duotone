@@ -24,7 +24,7 @@ await usePlayer.getState().skipUnavailableTrack('a', { limitar: true });
 assert.equal(usePlayer.getState().current?.sourceId, 'b', 'a primeira salta para a seguinte');
 
 // 2. A segunda seguida pára nela, com o aviso, e não fecha o leitor.
-usePlayer.setState({ error: "This track did not start. Skipping…" });
+usePlayer.setState({ error: "This song did not start. Skipping…" });
 await usePlayer.getState().skipUnavailableTrack('b', { limitar: true });
 let s = usePlayer.getState();
 assert.equal(s.current?.sourceId, 'b', 'fica na que falhou');
@@ -44,7 +44,7 @@ assert.equal(usePlayer.getState().current?.sourceId, 'c', 'depois do Try again, 
 // 4. Sem nada a seguir, pára na que falhou em vez de fechar o leitor.
 comecar(c, 2);
 usePlayer.getState()._onYtStateChange('playing'); // tocou: as falhas deixam de ser seguidas
-usePlayer.setState({ error: "This track did not start. Skipping…" });
+usePlayer.setState({ error: "This song did not start. Skipping…" });
 await usePlayer.getState().skipUnavailableTrack('c', { limitar: true });
 s = usePlayer.getState();
 assert.equal(s.current?.sourceId, 'c', 'a última não fecha o leitor');

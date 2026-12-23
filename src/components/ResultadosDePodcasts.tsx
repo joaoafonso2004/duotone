@@ -95,7 +95,7 @@ function Seguir({ podcast }: { podcast: Podcast }) {
   const seguido = usePodcasts((s) => s.seguidos.some((x) => x.id === podcast.id));
   const cor = useTheme((s) => s.theme.color);
   return (
-    <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={seguido ? `Unfollow ${podcast.titulo}` : `Follow ${podcast.titulo}`}
+    <Pressable hitSlop={9} accessibilityRole="button" accessibilityLabel={seguido ? `Unfollow ${podcast.titulo}` : `Follow ${podcast.titulo}`}
       onPress={() => {
         hapticSelection();
         void alternarSeguir(podcast).catch((e) => avisarErro(mensagemDeErro(e, "Couldn't update your podcasts.")));

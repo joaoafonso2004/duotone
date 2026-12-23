@@ -1687,7 +1687,7 @@ export function PlayerBar({ currentIsSaved, toggleSaveCurrent, onJam, discordLig
             ficava com dois estados a mostrar um. Quem os separa e o "1". */}
         {eEpisodio ? null : <IconButton
           name="repeat"
-          label={p.repeatMode === 'one' ? 'Repeat this track' : p.repeatMode === 'all' ? 'Repeat queue' : 'Repeat off'}
+          label={p.repeatMode === 'one' ? 'Repeat this song' : p.repeatMode === 'all' ? 'Repeat queue' : 'Repeat off'}
           active={p.repeatMode !== 'off'}
           onPress={p.cycleRepeat}
           desenho={(cor) => <IconeRepeat modo={p.repeatMode} cor={cor} />}

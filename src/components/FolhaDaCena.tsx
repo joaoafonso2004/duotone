@@ -83,7 +83,7 @@ export function FolhaDaCena() {
 
           <View accessibilityRole="radiogroup" style={styles.icones}>
             {ICONES_DA_CENA.map((i) => (
-              <Pressable key={i} accessibilityRole="radio" accessibilityState={{ selected: i === cena.icone }}
+              <Pressable hitSlop={{ top: 2, bottom: 2, left: 4, right: 4 }} key={i} accessibilityRole="radio" accessibilityState={{ selected: i === cena.icone }}
                 accessibilityLabel={`Icon ${ICONES_DA_CENA.indexOf(i) + 1}`}
                 onPress={() => { hapticSelection(); setCena({ ...cena, icone: i }); }}
                 style={[styles.icone, i === cena.icone && styles.iconeEscolhido]}>

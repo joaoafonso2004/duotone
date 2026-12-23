@@ -806,7 +806,7 @@ function Abas({ aba, aoEscolher, topo, reduzido }: { aba: AbaDoFeed; aoEscolher:
     <View pointerEvents="box-none" style={[styles.abas, { paddingTop: topo }]}>
       <View style={styles.filaDasAbas}>
         {ABAS_DO_FEED.map((a, i) => (
-          <Pressable key={a.id} hitSlop={8} accessibilityRole="tab" accessibilityState={{ selected: a.id === aba }}
+          <Pressable key={a.id} hitSlop={13} accessibilityRole="tab" accessibilityState={{ selected: a.id === aba }}
             onPress={() => aoEscolher(a.id)}>
             <Animated.Text maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.aba, estilos[i]]}>{a.rotulo}</Animated.Text>
           </Pressable>
@@ -1004,7 +1004,7 @@ function Cartao({
             : <View style={[StyleSheet.absoluteFill, styles.semCapa]}><Ionicons name="musical-notes" size={48} color={colors.textTertiary} /></View>}
           <Pressable onPress={tocarNaCapa} accessibilityRole="button"
             accessibilityLabel={minha ? 'Stop chorus preview' : 'Play chorus preview'}
-            accessibilityActions={[{ name: 'activate' }, { name: 'seguinte', label: 'Next track' }, { name: 'anterior', label: 'Previous track' }]}
+            accessibilityActions={[{ name: 'activate' }, { name: 'seguinte', label: 'Next song' }, { name: 'anterior', label: 'Previous song' }]}
             onAccessibilityAction={aoAcessibilidade}
             style={StyleSheet.absoluteFill}>
             {ondeCoracao ? (

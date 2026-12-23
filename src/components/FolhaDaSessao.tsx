@@ -1,7 +1,8 @@
 import React from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
+import { Interruptor } from './Interruptor';
 import { BottomSheet, BottomSheetScrollView } from './BottomSheet';
 import { FriendAvatar } from './FriendAvatar';
 import { Toque } from './Toque';
@@ -107,10 +108,9 @@ export function FolhaDaSessao({ visivel, aoFechar }: { visivel: boolean; aoFecha
             <Text style={styles.nome}>Queue the whole list</Text>
             <Text style={styles.estado}>{efeitoDaAutoFila(autoFila, anfitriao)}</Text>
           </View>
-          <Switch
+          <Interruptor
             value={autoFila}
             onValueChange={(v) => { hapticSelection(); definirAutoFila(v); }}
-            trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff"
           />
         </View>
 
@@ -122,12 +122,11 @@ export function FolhaDaSessao({ visivel, aoFechar }: { visivel: boolean; aoFecha
                 ? anfitriao && eqRemoto ? 'Your other device is sharing its EQ.' : 'Everyone hears the host’s live EQ.'
                 : 'Everyone keeps their own EQ.'}</Text>
             </View>
-            {anfitriao ? <Switch value={sessao.eqPartilhado} disabled={eqAAlterar}
+            {anfitriao ? <Interruptor value={sessao.eqPartilhado} disabled={eqAAlterar}
               accessibilityLabel="Share my equaliser with the Jam"
-              onValueChange={v => { hapticSelection(); void partilharEq(v).catch(() => useOuvirJuntos.setState({ aviso: "Couldn't change the Jam EQ. Try again." })); }}
-              trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff" /> : null}
+              onValueChange={v => { hapticSelection(); void partilharEq(v).catch(() => useOuvirJuntos.setState({ aviso: "Couldn't change the Jam EQ. Try again." })); }} /> : null}
           </View>
-          {anfitriao && sessao.eqPartilhado && eqRemoto ? <Toque disabled={eqAAlterar}
+          {anfitriao && sessao.eqPartilhado && eqRemoto ? <Toque hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} disabled={eqAAlterar}
             onPress={() => void partilharEq(true).catch(() => useOuvirJuntos.setState({ aviso: "Couldn't share this device's EQ." }))}>
             <Text style={[styles.nome, { color: tema.color }]}>Share this device’s EQ</Text>
           </Toque> : null}
@@ -142,10 +141,9 @@ export function FolhaDaSessao({ visivel, aoFechar }: { visivel: boolean; aoFecha
                   quase toda a gente quer fazer, nunca precisou disto. */}
               <Text style={styles.estado}>Play songs, skip and pause. Anyone can add to queue.</Text>
             </View>
-            <Switch
+            <Interruptor
               value={!!sessao?.convidadosControlam}
               onValueChange={(v) => { hapticSelection(); void darControlo(v).catch(() => useOuvirJuntos.setState({ aviso: "Couldn't change control. Please try again." })); }}
-              trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff"
             />
           </View>
         ) : null}
@@ -167,11 +165,10 @@ export function FolhaDaSessao({ visivel, aoFechar }: { visivel: boolean; aoFecha
                   : 'Invite someone to the Jam to start passing the aux.'}
               </Text>
             </View>
-            <Switch
+            <Interruptor
               value={!!sessao?.auxDe}
               disabled={!podeAlternarAux}
               onValueChange={(v) => { hapticSelection(); void rodarAux(v).catch(() => useOuvirJuntos.setState({ aviso: "Couldn't change the aux. Please try again." })); }}
-              trackColor={{ false: colors.surfacePressed, true: colors.interruptor }} thumbColor="#fff"
             />
           </View>
         ) : null}
@@ -279,7 +276,7 @@ export function FolhaDaSessao({ visivel, aoFechar }: { visivel: boolean; aoFecha
                     accessibilityLabel={`Remove ${tituloDaFaixa(item.track)}`}
                     style={{ padding: 4 }}
                   >
-                    <Ionicons name="close" size={17} color={colors.textSecondary} />
+                    <Ionicons name="close" size={20} color={colors.textSecondary} />
                   </Toque>
                 ) : null}
               </View>
@@ -288,7 +285,7 @@ export function FolhaDaSessao({ visivel, aoFechar }: { visivel: boolean; aoFecha
         )}
       </BottomSheetScrollView>
 
-      <Toque
+      <Toque hitSlop={{ top: 1, bottom: 1, left: 4, right: 4 }}
         escala={ESCALA.botao}
         onPress={() => { void abandonar().then(aoFechar).catch(() => useOuvirJuntos.setState({ aviso: "Couldn't leave Jam. Please try again." })); }}
         accessibilityLabel={acabaComigo ? 'End Jam' : 'Leave Jam'}

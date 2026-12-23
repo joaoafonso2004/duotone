@@ -277,7 +277,7 @@ export function Abertura() {
         { pointerEvents: saindo ? 'none' : 'auto' },
       ]}
     >
-      <Pressable onPress={sair} style={styles.centro} pointerEvents={saindo ? 'none' : 'auto'}>
+      <Pressable onPress={sair} style={() => styles.centro} pointerEvents={saindo ? 'none' : 'auto'}>
         <Camada style={giroDoLogo}>
           <Camada style={respira}>
           <Camada style={[{ width: lado, height: lado }, logo]}>

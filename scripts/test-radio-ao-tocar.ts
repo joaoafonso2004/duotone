@@ -133,7 +133,7 @@ await repor(false);
     ['src/navigation/RootNavigator.web.tsx', /const common = \{ play, tocarMusica, notify, more, share: openShareDialog \}/],
   ];
   for (const [f, re] of usam) assert.match(ler(f), re, `${f}: tocar numa música passa pelo tocarMusica`);
-  assert.match(ler('src/screens/LibraryGroupScreen.tsx'), /label="Play all" small onPress=\{\(\) => playTrack\(tracks\[0\], tracks/,
+  assert.match(ler('src/screens/LibraryGroupScreen.tsx'), /<PlayDeMetal lado=\{60\}[\s\S]{0,160}tocarLista\(tracksDaAba, /,
     'o Play all continua a tocar a lista');
   // Não há opção nas Definições: o interruptor é a pastilha.
   for (const f of ['src/screens/SettingsScreen.tsx', 'src/desktop/paginas/SettingsPage.web.tsx', 'src/lib/prefs.ts']) {

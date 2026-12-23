@@ -188,7 +188,7 @@ export function CabecalhoDaSeccao({ titulo, direita, aoCarregar }: { titulo: str
   return (
     <View style={styles.seccao}>
       {aoCarregar ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`${titulo}, see all`} onPress={aoCarregar} hitSlop={8}
+        <Pressable accessibilityRole="button" accessibilityLabel={`${titulo}, see all`} onPress={aoCarregar} hitSlop={12}
           style={({ pressed }) => [styles.seccaoToque, pressed && { opacity: 0.6 }]}>
           {texto}
           <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} style={{ marginTop: 2 }} />

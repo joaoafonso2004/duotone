@@ -29,7 +29,7 @@ import { alternarCena, useCenas } from '../state/cenas';
 import { avisarFeito } from '../lib/avisoDeRemocao';
 import type { Destino } from '../lib/destinos';
 import { colors, radii } from '../theme';
-import { SimboloCentrado } from './SimboloCentrado';
+import { PlayDeMetal } from './PlayDeMetal';
 
 /** O que a gaveta dá a cada peça. */
 export type ContextoDaPeca = {
@@ -131,7 +131,7 @@ function Moldura({ peca, rotulo, ligada = false, aoTocar, aoEditar, children, ..
             <Ionicons name="remove" size={16} color={colors.text} />
           </Pressable>
           {aoEditar ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${rotulo}`} hitSlop={8}
+            <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${rotulo}`} hitSlop={9}
               onPress={() => { hapticSelection(); aoEditar(); }} style={[styles.botaoDaEdicao, styles.editarCena]}>
               <Ionicons name="pencil" size={13} color={colors.text} />
             </Pressable>
@@ -208,10 +208,8 @@ function PecaAgora(p: Props) {
   const lado = p.altura - 20;
   const capaLimpa = capa;
   const botao = (
-    <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? 'Pause' : 'Play'} hitSlop={10}
-      onPress={() => { hapticSelection(); void togglePlay(); }} style={styles.play}>
-      <SimboloCentrado name={isPlaying ? 'pause' : 'play'} size={18} color={TINTA_LIGADA} />
-    </Pressable>
+    // De metal, como tudo o que põe música a tocar (23/12, auditoria M4: era um disco branco).
+    <PlayDeMetal lado={36} label={isPlaying ? 'Pause' : 'Play'} aTocar={isPlaying} hitSlop={10} onPress={() => void togglePlay()} />
   );
   return (
     <Moldura {...p} rotulo={`Now playing: ${titulo}`} aoTocar={p.abrirLeitor}>
@@ -524,7 +522,6 @@ const styles = StyleSheet.create({
   agora: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   capaDoAgora: { borderRadius: radii.sm, backgroundColor: '#2B2D33' },
   rodape: { position: 'absolute', left: 10, right: 10, bottom: 9, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  play: { width: 36, height: 36, borderRadius: 18, backgroundColor: LIGADA, alignItems: 'center', justifyContent: 'center' },
   semCapa: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#22232A' },
   artista: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 6 },
   cara: { overflow: 'hidden', backgroundColor: '#34303A', alignItems: 'center', justifyContent: 'center' },

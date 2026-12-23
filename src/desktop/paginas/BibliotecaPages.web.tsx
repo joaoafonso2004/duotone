@@ -335,7 +335,7 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
     switch (secao) {
       case 'escolhidas': return prateleira('escolhidas', 'Picked for today', faixasEscolhidas, { porque: (t) => porqueDaEscolha.get(trackKey(t)) ?? null });
       case 'maisComo': return maisComo ? prateleira('maisComo', `More like ${maisComo.artista}`, maisComo.faixas, { cabecalho: <TituloMaisComoDoPc artista={maisComo.artista} /> }) : null;
-      case 'radios': return <MisturasDaHome titulo="Radio" nota="three new tracks for every one of yours" forma="radio" misturas={radiosAMostrar}
+      case 'radios': return <MisturasDaHome titulo="Radio" nota="three new songs for every one of yours" forma="radio" misturas={radiosAMostrar}
         aoAbrir={abrirMistura} aoTocar={tocarMistura} aoMenu={comMenuDaMistura} escolhido={menuDaMist?.id ?? null} />;
       case 'comecar': return <ComecarAOuvir faixas={comecar} aoTocar={tocarMusica} aoMenu={more} contexto={contextoPrateleira('comecar')} />;
       case 'albuns': return <AlbunsDaHome albuns={albuns} aoTocar={tocarAlbum} />;
@@ -439,7 +439,7 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
           <Revelar aberto={!temRecomendacoes(recs) && !misturaDoDiaFaixas.length}>{() => <Empty icon={recsCarregadas ? 'search-outline' : 'sparkles-outline'}
             title={recsCarregadas ? 'Nothing to recommend yet' : 'Preparing recommendations…'}
             body={recsCarregadas
-              ? hasFeedback?'No suggestions match your current preferences. Review them in Settings → Recommendations, or search for music above.':'Listen to a few tracks and this page will learn what you enjoy. Until then, search for any song above.'
+              ? hasFeedback?'No suggestions match your current preferences. Review them in Settings → Recommendations, or search for music above.':'Listen to a few songs and this page will learn what you enjoy. Until then, search for any song above.'
               : 'One moment.'} />}</Revelar>
         </>}
     </ContentScroll>
@@ -910,11 +910,11 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
           </Pressable>
         </RetratoDoArtista>
         <Text numberOfLines={1} style={[styles.playlistTitle, { textAlign: 'center' }]}>{nome}</Text>
-        <Text style={[styles.playlistMeta, { textAlign: 'center' }]}>{faixas.length} {faixas.length === 1 ? 'track' : 'tracks'}</Text>
+        <Text style={[styles.playlistMeta, { textAlign: 'center' }]}>{faixas.length} {faixas.length === 1 ? 'song' : 'songs'}</Text>
       </Pressable>
     ); })}</View></> : query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'artists')} />
       : vista === 'favoritos' && artists.length ? <Empty icon="heart-outline" title="No favourite artists yet" body="Tap the heart on an artist to keep them here." />
-      : <Empty icon="mic-outline" title="No artists yet" body="Artists are collected automatically from the tracks in your library." />}</ContentScroll>
+      : <Empty icon="mic-outline" title="No artists yet" body="Artists are collected automatically from the songs in your library." />}</ContentScroll>
     {menuDoArtista}
   </Page>;
 }

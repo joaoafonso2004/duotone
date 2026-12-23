@@ -56,7 +56,7 @@ caso('cada separador escondido espera que nada se mexa (8/12), e deixa a marca p
 caso('o botão de um separador leva sempre à página principal dele (25/10)', () => {
   const barra = readFileSync('src/navigation/BarraDeSeparadores.tsx', 'utf8').replace(/\r\n/g, '\n');
   // Com páginas abertas por cima (um artista, um álbum), a pilha volta à raiz -- aqui ou noutro separador.
-  assert.match(barra, /if \(funda && pilha\?\.key\) navigation\.dispatch\(\{ \.\.\.StackActions\.popToTop\(\), target: pilha\.key \}\);/);
+  assert.match(barra, /if \(funda && pilha\?\.key && !pilha\.stale\) navigation\.dispatch\(\{ \.\.\.StackActions\.popToTop\(\), target: pilha\.key \}\);/);
   // Já na raiz do separador onde se está, a lista sobe ao topo.
   assert.match(barra, /if \(!funda\) navigation\.emit\(\{ type: 'tabPress'/);
 });

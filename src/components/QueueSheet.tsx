@@ -403,7 +403,7 @@ export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, nati
           <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10}
             onPress={() => { hapticSelection(); usePlayer.getState().esquecerFilaAnterior(); }}
             style={({ pressed }) => [styles.voltarFechar, pressed && { opacity: 0.6 }]}>
-            <Ionicons name="close" size={16} color={colors.textTertiary} />
+            <Ionicons name="close" size={20} color={colors.textTertiary} />
           </Pressable>
         </Pressable>
       ) : null}
@@ -413,15 +413,15 @@ export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, nati
           <Text style={[type.caption, { flex: 1, color: colors.text, fontWeight: '600' }]}>
             {escolhidas.size ? `${escolhidas.size} selected` : 'Select songs'}
           </Text>
-          <Pressable hitSlop={10} disabled={!escolhidas.size} accessibilityRole="button" accessibilityLabel="Play the selected songs next"
+          <Pressable hitSlop={13} disabled={!escolhidas.size} accessibilityRole="button" accessibilityLabel="Play the selected songs next"
             onPress={porEscolhidasASeguir} style={styles.acaoDaFila}>
             <Text style={[styles.irParaSessao, !escolhidas.size && { opacity: 0.4 }]}>Play next</Text>
           </Pressable>
-          <Pressable hitSlop={10} disabled={!escolhidas.size} accessibilityRole="button" accessibilityLabel="Remove the selected songs"
+          <Pressable hitSlop={13} disabled={!escolhidas.size} accessibilityRole="button" accessibilityLabel="Remove the selected songs"
             onPress={tirarEscolhidas} style={styles.acaoDaFila}>
             <Text style={[styles.irParaSessao, !escolhidas.size && { opacity: 0.4 }]}>Remove</Text>
           </Pressable>
-          <Pressable hitSlop={10} accessibilityRole="button" onPress={() => { hapticSelection(); sairDaEscolha(); }} style={styles.acaoDaFila}>
+          <Pressable hitSlop={13} accessibilityRole="button" onPress={() => { hapticSelection(); sairDaEscolha(); }} style={styles.acaoDaFila}>
             <Text style={[styles.irParaSessao, { color: colors.text }]}>Cancel</Text>
           </Pressable>
         </View>
@@ -432,18 +432,18 @@ export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, nati
           {emSessao ? ' · SHARED' : radioActive ? ` · ${radioMode === 'on' ? MARCA_DA_FILA[radioTipo] : 'RADIO'}` : ''}
         </Text>
         {emSessao && onOpenSession && (
-          <Pressable hitSlop={10} onPress={onOpenSession}>
+          <Pressable hitSlop={13} onPress={onOpenSession}>
             <Text style={styles.irParaSessao}>Manage</Text>
           </Pressable>
         )}
         {/* Baralhar outra vez e escolher várias (16/11): só na fila de cada um. */}
         {canReorder && upNext.length > 1 ? (
-          <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="Shuffle again" onPress={baralharOutraVez} style={styles.iconeDaFila}>
+          <Pressable hitSlop={9} accessibilityRole="button" accessibilityLabel="Shuffle again" onPress={baralharOutraVez} style={styles.iconeDaFila}>
             <Ionicons name="shuffle" size={18} color={colors.textSecondary} />
           </Pressable>
         ) : null}
         {canReorder && upNext.length > 0 ? (
-          <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="Select songs"
+          <Pressable hitSlop={9} accessibilityRole="button" accessibilityLabel="Select songs"
             onPress={() => { hapticSelection(); setAEscolher(true); }} style={styles.iconeDaFila}>
             <Ionicons name="checkmark-circle-outline" size={18} color={colors.textSecondary} />
           </Pressable>
@@ -455,7 +455,7 @@ export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, nati
         {/* Na Jam a autorização e o apagamento passam pelo servidor da sala. */}
         {!seguido && (!emSessao || podeLimparNaSala) && upNext.length > 0 && (
           <Pressable
-            hitSlop={10}
+            hitSlop={13}
             accessibilityRole="button"
             accessibilityLabel="Clear the queue"
             onPress={() => {

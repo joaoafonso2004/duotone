@@ -95,7 +95,7 @@ export function RetrospetivaScreen({ navigation, route }: Props) {
             {resultado!.anos.map((a) => {
               const activo = a === r?.ano;
               return (
-                <Pressable
+                <Pressable hitSlop={{ top: 7, bottom: 7, left: 4, right: 4 }}
                   key={a}
                   onPress={() => setAno(a)}
                   style={[styles.pilulaAno, activo && { backgroundColor: tema.color }]}
@@ -153,7 +153,7 @@ export function RetrospetivaScreen({ navigation, route }: Props) {
 
             <View style={styles.grelha}>
               <Celula rotulo="Plays" valor={String(r.base.totalPlays)} />
-              <Celula rotulo="Tracks" valor={String(r.base.uniqueTracks)} />
+              <Celula rotulo="Songs" valor={String(r.base.uniqueTracks)} />
               <Celula rotulo="Artists" valor={String(r.base.uniqueArtists)} />
               <Celula
                 rotulo="Discovered"

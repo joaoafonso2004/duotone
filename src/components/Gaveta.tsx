@@ -177,7 +177,7 @@ export function Gaveta({ largura, abertura }: { largura: number; abertura: Anima
                 </Pressable>
               );
             })}
-            <Pressable accessibilityRole="button" accessibilityLabel="New space" hitSlop={8} onPress={criarEspaco} style={styles.mais}>
+            <Pressable accessibilityRole="button" accessibilityLabel="New space" hitSlop={9} onPress={criarEspaco} style={styles.mais}>
               <Ionicons name="add" size={18} color={colors.textSecondary} />
             </Pressable>
           </View>
@@ -205,7 +205,7 @@ export function Gaveta({ largura, abertura }: { largura: number; abertura: Anima
                 <Text style={styles.acrescentarTexto}>Add</Text>
               </Pressable>
               {editar && gaveta && gaveta.espacos.length > 1 && espaco ? (
-                <Pressable accessibilityRole="button" hitSlop={6}
+                <Pressable accessibilityRole="button" hitSlop={7}
                   onPress={() => { hapticSelection(); mudarGaveta((g) => apagarEspaco(g, espaco.id)); }}
                   style={{ alignSelf: 'center', paddingVertical: 6 }}>
                   <Text style={styles.apagar}>Delete this space</Text>

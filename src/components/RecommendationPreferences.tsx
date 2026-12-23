@@ -38,7 +38,7 @@ export function RecommendationPreferences({visible,track,reason,onClose}:{visibl
     {/* O diálogo do PC já tem a margem dele. */}
     <ScrollView style={Platform.OS==='web'?{flexShrink:1}:undefined} contentContainerStyle={{padding:Platform.OS==='web'?0:24,gap:16}}>
       <Text style={s.muted}>Shape your suggestions, daily flow, radio and smart shuffle. Asking for more of an artist also brings in music around them, even if you have none of their songs saved. You can still search for and play these songs yourself.</Text>
-      {track&&reason?<View style={s.listRow}><View style={{flex:1,minWidth:0}}><Text style={s.muted}>Why this track</Text><Text style={s.text}>{reason}</Text></View></View>:null}
+      {track&&reason?<View style={s.listRow}><View style={{flex:1,minWidth:0}}><Text style={s.muted}>Why this song</Text><Text style={s.text}>{reason}</Text></View></View>:null}
       {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}
       {choices.map(p=>{const selected=items.some(x=>x.kind===p.kind&&x.key===p.key);return <View key={p.kind} style={{gap:6}}>
         {p.kind!=='artist'&&<Text style={s.text}>{p.label}</Text>}

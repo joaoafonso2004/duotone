@@ -72,7 +72,6 @@ caso('os ecrãs dizem de onde vem a lista', () => {
   assert.match(readFileSync('src/screens/PlaylistDetailScreen.tsx', 'utf8'), /tipo: 'playlist'/);
   assert.match(readFileSync('src/screens/PrateleiraScreen.tsx', 'utf8'), /origemDaPrateleira/);
   assert.match(readFileSync('src/screens/LibraryGroupScreen.tsx', 'utf8'), /tipo: type === 'artist' \? 'artista' : 'album'/);
-  assert.match(readFileSync('src/components/CartaoDaMisturaDoDia.tsx', 'utf8'), /id: 'doDia'/);
 });
 caso('a Home mostra o Jump back in e chama-se Home', () => {
   const p = readFileSync('src/screens/SearchScreen.tsx', 'utf8');

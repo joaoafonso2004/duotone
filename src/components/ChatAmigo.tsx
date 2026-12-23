@@ -1,14 +1,13 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { BotaoGuardar } from './BotaoGuardar';
 import { DiscoDePlay } from './PlayDeMetal';
 import { detente } from '../lib/haptics';
 import { CapaDaFaixaPartilhada, EtiquetaDaFaixaPartilhada } from './CapaDaFaixaPartilhada';
 import { FriendAvatar } from './FriendAvatar';
-import { SocialIconButton } from './socialUI';
+import { BolaDeVidro, LADO_DE_CIMA } from './BotoesDeVidro';
 import { Toque } from './Toque';
 import { ESCALA } from '../lib/movimento';
 import { avisarErro } from '../lib/avisoDeRemocao';
@@ -53,7 +52,7 @@ export function CabecalhoDoAmigo({
 }) {
   return (
     <View style={styles.cabecalho}>
-      <SocialIconButton label="Back to chats" icon="chevron-back" onPress={onVoltar} />
+      <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={20} icone="chevron-back" label="Back to chats" onPress={onVoltar} />
       <Toque
         escala={ESCALA.cartao}
         onPress={onPerfil}
@@ -74,7 +73,7 @@ export function CabecalhoDoAmigo({
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={styles.nome}>{nome}</Text>
           {aOuvir ? (
-            <Toque escala={ESCALA.cartao} onPress={onOuvir} disabled={!onOuvir} hitSlop={6}
+            <Toque escala={ESCALA.cartao} onPress={onOuvir} disabled={!onOuvir} hitSlop={13}
               accessibilityRole="button" accessibilityLabel={`${nome} is listening to ${tituloDaFaixa(aOuvir)}. Open`}>
               <Text numberOfLines={1} style={[styles.aOuvir, { color: cor }]}>
                 ♪ Listening to {tituloDaFaixa(aOuvir)} · {displayArtist(aOuvir)}
@@ -86,7 +85,7 @@ export function CabecalhoDoAmigo({
         </View>
       </Toque>
       {onOuvirJuntos ? (
-        <SocialIconButton label={`Listen together with ${nome}`} icon="headset-outline" onPress={onOuvirJuntos} />
+        <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={18} icone="headset-outline" label={`Listen together with ${nome}`} onPress={onOuvirJuntos} />
       ) : null}
     </View>
   );
@@ -155,7 +154,7 @@ export function FaixaPartilhada({
     >
       {/* A capa e a etiqueta têm uma variante do PC (a dois tons, 30/10); no iPhone é a de sempre. */}
       <CapaDaFaixaPartilhada faixa={faixa} capas={capas} estilo={styles.capa} estiloVazio={[styles.capa, styles.semCapa]} />
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={styles.textosDaFaixa}>
         <EtiquetaDaFaixaPartilhada faixa={faixa} />
         <Text numberOfLines={1} style={styles.faixaTitulo}>{tituloDaFaixa(faixa)}</Text>
         <Text numberOfLines={1} style={styles.faixaArtista}>{displayArtist(faixa)}</Text>
@@ -227,6 +226,9 @@ const styles = StyleSheet.create({
     minWidth: 230,
   },
   faixaMinha: {},
+  // Do tamanho do título, e só encolhe no fim do balão (23/12, auditoria B3): com `flex: 1`
+  // o cartão media os 230 mínimos e o título cortava-se com espaço livre ao lado.
+  textosDaFaixa: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
   capa: { width: 52, height: 52, borderRadius: radii.sm, borderCurve: 'continuous' },
   semCapa: {
     alignItems: 'center',

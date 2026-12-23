@@ -278,7 +278,7 @@ function StoryDoResumo({ resumo, aoFechar }: { resumo: Resumo; aoFechar: () => v
           ))}
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} onPress={aoFechar} style={estilos.fechar}>
-          <Ionicons name="close" size={22} color="#fff" />
+          <Ionicons name="close" size={20} color="#fff" />
         </Pressable>
       </View>
     </View>

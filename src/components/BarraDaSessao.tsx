@@ -89,7 +89,7 @@ export function BarraDaSessao({ aoAbrir, encostada = true, soAvisos = false }: {
   if (!sessao) {
     if (!acabouSemAviso) return null;
     return (
-      <Toque
+      <Toque hitSlop={{ top: 7, bottom: 7, left: 4, right: 4 }}
         escala={ESCALA.cartao}
         onPress={limparAviso}
         accessibilityLabel="Session ended"

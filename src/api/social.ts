@@ -374,7 +374,7 @@ async function itensDaInbox(data: any[]): Promise<SharedItem[]> {
       album: r.item_type === 'album' ? albumPartilhado(r.track_data) : null,
       preset: r.item_type === 'preset' ? presetPartilhado(r.track_data) : null,
       trackData,
-      message: r.item_type === 'track' && !trackData && !r.message ? 'This shared track is unavailable.' : semOTextoDoEpisodio(r.message, trackData),
+      message: r.item_type === 'track' && !trackData && !r.message ? 'This shared song is unavailable.' : semOTextoDoEpisodio(r.message, trackData),
       createdAt: r.created_at,
       replyToId: r.reply_to_id ?? null,
     };
@@ -452,7 +452,7 @@ async function getConversationMessages(target:{p_friend?:string;p_group?:string}
     const p=map.get(r.sender_id);
     const trackData=r.item_type==='track'?sharedTrack(r.track_data):null;
     return {id:r.id,groupId:r.group_id??null,sender:{id:r.sender_id,name:p?.name||SEM_NOME,username:p?.username||'',avatarUrl:p?.avatar_url||null},
-      itemType:r.item_type,playlistId:r.playlist_id,album:r.item_type==='album'?albumPartilhado(r.track_data):null,preset:r.item_type==='preset'?presetPartilhado(r.track_data):null,sessionId:r.session_id??null,trackData,message:r.item_type==='track'&&!trackData&&!r.message?'This shared track is unavailable.':semOTextoDoEpisodio(r.message,trackData),createdAt:r.created_at,replyToId:r.reply_to_id??null};
+      itemType:r.item_type,playlistId:r.playlist_id,album:r.item_type==='album'?albumPartilhado(r.track_data):null,preset:r.item_type==='preset'?presetPartilhado(r.track_data):null,sessionId:r.session_id??null,trackData,message:r.item_type==='track'&&!trackData&&!r.message?'This shared song is unavailable.':semOTextoDoEpisodio(r.message,trackData),createdAt:r.created_at,replyToId:r.reply_to_id??null};
   });
 }
 

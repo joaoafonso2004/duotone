@@ -53,7 +53,7 @@ export function PesquisaNaLinha({ titulo, textoInicial, acao, aoEscolher, aoFech
   return (
     <View style={styles.caixa}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Close the search for ${titulo}`} accessibilityState={{ expanded: true }}
-        hitSlop={8} onPress={() => { hapticSelection(); aoFechar(); }} style={styles.cabeca}>
+        hitSlop={13} onPress={() => { hapticSelection(); aoFechar(); }} style={styles.cabeca}>
         <Text numberOfLines={1} style={[type.body, styles.titulo]}>{titulo}</Text>
         <Ionicons name="chevron-up" size={16} color={colors.textTertiary} />
       </Pressable>

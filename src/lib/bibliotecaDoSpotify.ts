@@ -5,7 +5,7 @@ import type { LinhaDaPlaylist } from './linkDePlaylist';
  * da pessoa, inteiras -- o link só dava as primeiras 100 de uma playlist
  * pública (o embed), e as Liked Songs não têm link.
  *
- * A leitura é a API do Spotify com o login PKCE de sempre (api/spotifyConta.ts):
+ * A leitura é a API do Spotify com o login PKCE de sempre (retirado a 23/12: ninguém o usava):
  * em modo de desenvolvimento só entram as contas que estão no painel da app,
  * e as outras levam o `nao-registado`. As linhas que daqui saem passam pelo
  * MESMO comparador do link e do CSV (`importSpotifyCsv`): só entram as de

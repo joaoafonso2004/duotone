@@ -57,6 +57,7 @@ function repor(o = {}, euId = 'host') {
 const hook = Object.assign(select => select(loja.getState()), { getState: loja.getState, setState: loja.setState });
 const React = { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }),
   useState: initial => [initial, noop], useEffect: noop };
+const interruptor = { Interruptor: 'Switch' };
 const rn = { View: 'View', Text: 'Text', ScrollView: 'ScrollView', Switch: 'Switch', StyleSheet: { create: s => s } };
 const nomes = { nomeDe: id => id, avatarDe: () => null, rotuloDe: id => id };
 const comuns = { react: React, 'react-native': rn, '@expo/vector-icons/Ionicons': 'Icon',
@@ -73,7 +74,7 @@ const { JanelaDoJam } = carregar('src/desktop/JanelaDoJam.web.tsx', { ...comuns,
 });
 const { FolhaDaSessao } = carregar('src/components/FolhaDaSessao.tsx', { ...comuns,
   'expo-image': { Image: 'Image' }, './BottomSheet': { BottomSheet: 'Sheet', BottomSheetScrollView: 'Scroll' },
-  './FriendAvatar': { FriendAvatar: 'Avatar' }, './Toque': { Toque: 'Toque' },
+  './FriendAvatar': { FriendAvatar: 'Avatar' }, './Toque': { Toque: 'Toque' }, './Interruptor': interruptor,
   '../lib/movimento': { ESCALA: {} }, '../state/theme': { useTheme: s => s({ theme: { color: '#fff' } }) },
   '../lib/capaDoEcraBloqueado': { capaParaLista: u => u }, '../lib/haptics': { hapticSelection: noop },
   '../theme': { colors: {}, spacing: {}, radii: {}, type: {} },

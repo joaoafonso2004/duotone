@@ -92,6 +92,7 @@ import { MUSICA_NO_VIDRO } from '../lib/vidroDaBase';
 import { contextoParaAnalytics } from '../lib/contextoDaDescoberta';
 import { registar } from '../lib/eventos';
 import { AddToPlaylistSheet } from './AddToPlaylistSheet';
+import { Acende } from './Acende';
 import { ProgressBar, TOQUE_DA_BARRA } from './ProgressBar';
 import { YouTubePlayerView } from './YouTubePlayerView';
 import {ArtworkLyricsCube} from './ArtworkLyricsCube';
@@ -2088,7 +2089,7 @@ export function PlayerRoot() {
   const { sleepTimerTimeLeft: sonoRestanteS, pararNoFimDaFaixa: sonoNoFim } = usePlayer.getState();
   const escolhaDoSono = sonoNoFim ? 5 : sonoRestanteS === 0 ? 0
     : sonoRestanteS <= 15 * 60 ? 1 : sonoRestanteS <= 30 * 60 ? 2 : sonoRestanteS <= 45 * 60 ? 3 : 4;
-  const accoesDoSono: PlayerAction[] = ['Off', '15 minutes', '30 minutes', '45 minutes', '1 hour', 'End of track'].map((nome, i) => ({
+  const accoesDoSono: PlayerAction[] = ['Off', '15 minutes', '30 minutes', '45 minutes', '1 hour', 'End of song'].map((nome, i) => ({
     label: nome,
     icon: 'moon-outline' as const,
     escolhida: i === escolhaDoSono,
@@ -2238,7 +2239,7 @@ export function PlayerRoot() {
           </View>
           {/* As opções no canto (22/12), e o fechar de vez dentro delas. */}
           <View ref={ancoraDasOpcoes} collapsable={false}>
-            <BolaDeVidro icone="ellipsis-horizontal" label="Track options" seleciona={false} onPress={abrirOpcoes} />
+            <BolaDeVidro icone="ellipsis-horizontal" label="Song options" seleciona={false} onPress={abrirOpcoes} />
           </View>
         </Animated.View>
 
@@ -2261,7 +2262,7 @@ export function PlayerRoot() {
               estava a acontecer (lib/relatorioDoArranque.ts). Só existe
               enquanto está preso. */}
           {montagem.preso ? (
-            <Toque
+            <Toque hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
               escala={ESCALA.icone}
               onPress={() => { void partilharRelatorioDoArranque(montagem.preso); }}
               style={styles.botaoDoRelatorio}
@@ -2419,7 +2420,7 @@ export function PlayerRoot() {
               <Toque
                 escala={ESCALA.icone}
                 accessibilityRole="button"
-                accessibilityLabel="Previous track"
+                accessibilityLabel="Previous song"
                 // Nunca apagado (3/10): na primeira faixa recomeça-a.
                 onPress={prev}
                 style={styles.transportButton}
@@ -2477,7 +2478,7 @@ export function PlayerRoot() {
               <Toque
                 escala={ESCALA.icone}
                 accessibilityRole="button"
-                accessibilityLabel="Next track"
+                accessibilityLabel="Next song"
                 onPress={() => { void next(); }}
                 // A mesma regra do mini-player (3/10): com o rádio ligado a
                 // fila nunca acaba, e o botão ficava apagado na última faixa.
@@ -2496,7 +2497,7 @@ export function PlayerRoot() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: repeatMode !== 'off' }}
                 accessibilityLabel={
-                  repeatMode === 'one' ? 'Repeat this track'
+                  repeatMode === 'one' ? 'Repeat this song'
                     : repeatMode === 'all' ? 'Repeat queue' : 'Repeat off'
                 }
               >
@@ -2583,7 +2584,7 @@ export function PlayerRoot() {
           {/* A seda a vir da direita (23/12, `SedaDaApp.tsx`). */}
           <SedaDoMini ativo={!shouldHide && !aberto} />
           {/* Para o VoiceOver é um elemento só: os botões de dentro são ações do rotor (23/12, auditoria A4). */}
-          <Pressable style={[styles.miniInner, vidro && styles.miniInnerNoVidro]}
+          <Pressable style={() => [styles.miniInner, vidro && styles.miniInnerNoVidro]}
             accessibilityRole="button"
             accessibilityLabel={`${tituloDaFaixa(faixaMostrada)}, ${displayArtist(faixaMostrada)}`}
             accessibilityHint="Opens the player"
@@ -2888,9 +2889,10 @@ export function PlayerRoot() {
       ) : null}
 
       {/* ===================== TOAST DE ERRO ===================== */}
+      {/* Com o leitor aberto, no cimo da capa (23/12, auditoria M2): em baixo tapava o play. */}
       {aviso ? (
-        <View
-          style={[styles.toast, { bottom: miniBottom + alturaDoMini + 10 }]}
+        <Acende key={aberto ? 'aberto' : 'mini'}
+          style={[styles.toast, aberto ? { top: insets.top + 6 + HEADER_H + 8 } : { bottom: miniBottom + alturaDoMini + 10 }]}
         >
           <Ionicons name="alert-circle" size={16} color={colors.danger} />
           <View style={{ flex: 1, gap: aviso.accoes.length ? 8 : 0 }}>
@@ -2922,7 +2924,7 @@ export function PlayerRoot() {
               </View>
             )}
           </View>
-        </View>
+        </Acende>
       ) : null}
 
 

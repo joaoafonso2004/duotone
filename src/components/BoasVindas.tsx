@@ -38,7 +38,7 @@ function Conteudo({ aoFechar }: { aoFechar: () => void }) {
         {[0, 1, 2].map((i) => <View key={i} style={[styles.passo, i <= p.etapa && { backgroundColor: colors.text }]} />)}
       </View>
       {p.passo !== 'fim' ? (
-        <Pressable accessibilityRole="button" hitSlop={10} onPress={p.saltar}><Text style={styles.saltar}>Skip</Text></Pressable>
+        <Pressable accessibilityRole="button" hitSlop={13} onPress={p.saltar}><Text style={styles.saltar}>Skip</Text></Pressable>
       ) : null}
     </View>
   );

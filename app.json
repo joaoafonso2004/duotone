@@ -9,6 +9,9 @@
     "backgroundColor": "#060608",
     "newArchEnabled": true,
     "icon": "./assets/icon.png",
+    "locales": {
+      "fr": "./assets/locales/fr.json"
+    },
     "splash": {
       "backgroundColor": "#060608",
       "resizeMode": "contain",
@@ -82,7 +85,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Permite ao Duotone escolher a fotografia e a capa do teu perfil.",
+          "photosPermission": "Duotone uses the photo you pick for your profile, a playlist or an artist.",
           "cameraPermission": false,
           "microphonePermission": "Duotone listens for a few seconds to find the song playing around you."
         }

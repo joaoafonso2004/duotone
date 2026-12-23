@@ -512,6 +512,11 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
         {conversation&&(!web||!!group)&&<MusicasDaConversa alvo={conversation} conversa={{tipo:group?'grupo':'amigo',nome:title}} carregadas={contarMusicasCarregadas(messages)}/>}
         {!!error&&<Text style={s.error}>{error}</Text>}{chatLoading&&<ActivityIndicator color={accent}/>}
         {group&&!chatLoading&&!messages.length&&!error?<View style={{flex:1,justifyContent:'center'}}><GroupEmptyState group={group}/></View>:
+        !web&&friend&&!chatLoading&&!messages.length&&!error?<View style={{flex:1,alignItems:'center',justifyContent:'center',paddingHorizontal:28,gap:12}}>
+          <FriendAvatar avatarUrl={friend.avatarUrl} name={title} size={72}/>
+          <Text style={{fontSize:22,lineHeight:28,fontWeight:'800',color:colors.text,textAlign:'center'}}>Start the conversation</Text>
+          <Text style={[s.muted,{textAlign:'center',maxWidth:280}]}>{`Say hello to ${title}, or send a song with the + below.`}</Text>
+        </View>:
         <MascaraDaConversa><FlatList ref={lista} inverted onScrollToIndexFailed={info=>{
           // A original ainda não foi medida (fora do que a lista desenhou):
           // aproxima-se pela altura média e tenta-se outra vez.
@@ -528,7 +533,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
         {group?<GroupComposer campoRef={campo} value={draft} onChange={setDraft} busy={busy} onSend={()=>void send()}/>:
           web?<CampoDeEscreverPc campoRef={campo} valor={draft} aoMudar={setDraft} ocupado={busy} aoEnviar={()=>void send()}
             aoEnviarMusica={()=>setEnviarMusica(true)} aTocar={aTocar} aoEnviarATocar={()=>aTocar&&void enviarItem('track',aTocar)}/>:
-          <View style={[s.row,{alignItems:'flex-end'}]}><Pressable accessibilityRole="button" accessibilityLabel="Send music" onPress={()=>setEnviarMusica(true)}
+          <View style={[s.row,{alignItems:'flex-end'}]}><Pressable hitSlop={{ top: 2, bottom: 2, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel="Send music" onPress={()=>setEnviarMusica(true)}
             style={({pressed}:any)=>[{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(255,255,255,0.08)'},pressed&&{opacity:0.7}]}>
             <Ionicons name="add" size={22} color={colors.text}/></Pressable><TextInput ref={campo} accessibilityLabel="Message" placeholder="Message…" placeholderTextColor={colors.textSecondary} value={draft} onChangeText={setDraft} multiline maxLength={4000} style={[s.input,{flex:1,maxHeight:90},web&&{borderRadius:22,minHeight:44,paddingHorizontal:18}]} editable={!busy}
             {...({onKeyPress:(e:any)=>{const evento=e?.nativeEvent??e;if(!web||evento?.key!=='Enter'||evento?.shiftKey||evento?.isComposing)return;e.preventDefault?.();evento.preventDefault?.();if(!busy&&draft.trim())void send();}} as any)}/>{draft.trim()||!aTocar?(web
@@ -536,14 +541,14 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
                 style={({pressed}:any)=>[{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:colors.text,opacity:busy||!draft.trim()?0.4:1},pressed&&{opacity:0.75}]}>
                 <Ionicons name="arrow-up" size={20} color={colors.bg}/></Pressable>
               :<SocialButton primary disabled={busy||!draft.trim()} onPress={()=>void send()}>Send</SocialButton>)
-            :<Pressable accessibilityRole="button" accessibilityLabel={`Send what you're playing: ${tituloDaFaixa(aTocar)}`} disabled={busy} onPress={()=>void enviarItem('track',aTocar)}
+            :<Pressable hitSlop={{ top: 2, bottom: 2, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={`Send what you're playing: ${tituloDaFaixa(aTocar)}`} disabled={busy} onPress={()=>void enviarItem('track',aTocar)}
               style={({pressed}:any)=>[{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:accent},pressed&&{opacity:0.75}]}>
               <Ionicons name="musical-note" size={18} color={textoSobre(accent)}/></Pressable>}</View>}
       </View></View>;
 
   return <View style={s.body} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
     {conversationTarget ? <View style={{flex:1,minHeight:0}}>
-      {groupHeader??amigoHeader??<View style={s.row}><SocialIconButton label="Back to chats" icon="chevron-back" onPress={closeChat}/><Text style={s.title}>{title}</Text></View>}
+      {groupHeader??amigoHeader??<View style={[s.row,!web&&{paddingHorizontal:12,gap:8}]}><SocialIconButton label="Back to chats" icon="chevron-back" onPress={closeChat}/><Text style={s.title}>{title}</Text></View>}
       {chat}
     </View> : <View style={{flex:1,minHeight:0,flexDirection:split?'row':'column',paddingHorizontal:web?SOCIAL_GUTTER:24,gap:split?24:0,paddingBottom:web?24:0}}>
       {(!web||split||!conversation)&&<View style={{flex:split?undefined:1,width:split?300:undefined,minHeight:0}}>{list}</View>}
@@ -569,7 +574,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
         <Text style={s.muted}>Search by name or username.</Text>
         <TextInput accessibilityLabel="Search people" value={query} onChangeText={setQuery} style={s.input} placeholder="Name or username" placeholderTextColor={colors.textSecondary} autoCapitalize="none" autoFocus/>
         {results.map(p=><View key={p.id} style={s.conversa}>
-          <Pressable onPress={()=>onProfile(p.id)}><FriendAvatar avatarUrl={p.avatar_url} name={p.name} size={44}/></Pressable>
+          <Pressable accessibilityLabel={`Open ${p.name}'s profile`} onPress={()=>onProfile(p.id)}><FriendAvatar avatarUrl={p.avatar_url} name={p.name} size={44}/></Pressable>
           <View style={{flex:1,minWidth:0,gap:2}}>
             <Text numberOfLines={1} style={[s.text,{fontWeight:'600'}]}>{p.name}</Text>
             <Text numberOfLines={1} style={s.muted}>@{p.username}</Text>

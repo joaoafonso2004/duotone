@@ -37,7 +37,7 @@ export function FichasDaHome({ valor, aoEscolher }: { valor: FichaDaHome; aoEsco
 export function Ficha({ rotulo, on, aoTocar }: { rotulo: string; on: boolean; aoTocar: () => void }) {
   const cor = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme).color);
   return (
-    <Pressable
+    <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       onPress={() => { hapticSelection(); aoTocar(); }}

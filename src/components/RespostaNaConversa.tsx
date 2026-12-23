@@ -43,7 +43,7 @@ export function BarraDeResposta({titulo,excerto,accent,onCancelar}:{
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply" hitSlop={10} onPress={onCancelar}
       style={({pressed}:any)=>({padding:4,opacity:pressed?0.6:1})}>
-      <Ionicons name="close" size={18} color={colors.textSecondary}/>
+      <Ionicons name="close" size={20} color={colors.textSecondary}/>
     </Pressable>
   </View>;
 }

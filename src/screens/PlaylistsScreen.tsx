@@ -1,4 +1,4 @@
-import { BolaDeVidro, LADO_DE_CIMA } from '../components/BotoesDeVidro';
+import { BolaDeVidro } from '../components/BotoesDeVidro';
 import { levantar } from '../components/levantarAoSegurar';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { menuDaPlaylist, type IdDaAcaoDaPlaylist } from '../lib/menuDaPlaylist';
@@ -392,13 +392,13 @@ export function PlaylistsScreen() {
         </View>
       ) : undefined}
       right={naRaiz && ficha === 'artistas' ? (nArtistas ?
-        <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={18} icone={procurarArtistas ? 'close' : 'search'}
+        <BolaDeVidro claro seleciona={false} tamanho={20} icone={procurarArtistas ? 'close' : 'search'}
           label={procurarArtistas ? 'Close search' : 'Search artists'}
           onPress={() => { setProcurarArtistas(!procurarArtistas); if (procurarArtistas) setProcura(''); }} /> : undefined)
         : naRaiz && (ficha === 'albuns' || ficha === 'podcasts') ? undefined
         : offline || pastaAberta ? undefined :
         // Era um disco cheio da cor do tema, o ponto mais forte do ecrã (22/12).
-        <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={22} icone="add" label="Add a playlist" onPress={() => setAddMenuOpen(true)} />
+        <BolaDeVidro claro seleciona={false} tamanho={24} icone="add" label="Add a playlist" onPress={() => setAddMenuOpen(true)} />
       }
     >
 

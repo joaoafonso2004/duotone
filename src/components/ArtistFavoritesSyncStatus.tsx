@@ -8,7 +8,7 @@ export function ArtistFavoritesSyncStatus({ style }: { style?: StyleProp<ViewSty
   const estado = useArtistasFavoritos(s => s.estado);
   useSemSalto(estado === 'error' || estado === 'pending');
   if (estado !== 'error' && estado !== 'pending') return null;
-  return <Pressable accessibilityRole="button" onPress={() => void useArtistasFavoritos.getState().carregar()}
+  return <Pressable hitSlop={{ top: 3, bottom: 3, left: 4, right: 4 }} accessibilityRole="button" onPress={() => void useArtistasFavoritos.getState().carregar()}
     style={[{ paddingVertical: 10, paddingHorizontal: 16 }, style]}>
     <Text style={{ color: '#C6C6D0', fontSize: 12 }}>{estado === 'error'
       ? 'Artist favourites waiting to sync. Tap to retry.' : 'Syncing artist favourites…'}</Text>

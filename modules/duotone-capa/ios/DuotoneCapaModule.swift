@@ -50,9 +50,12 @@ public class DuotoneCapaModule: Module {
 
     View(DuotoneSondaView.self) {
       AsyncFunction("noEcra") { (view: DuotoneSondaView) -> [Double] in
-        guard view.window != nil else { return [] }
-        let r = view.convert(view.bounds, to: nil)
-        return [Double(r.origin.x), Double(r.origin.y), Double(r.size.width), Double(r.size.height)]
+        // Já na fila principal: diz-se ao Swift 6, que não o sabe pelo `runOnQueue`.
+        return MainActor.assumeIsolated {
+          guard view.window != nil else { return [] }
+          let r = view.convert(view.bounds, to: nil)
+          return [Double(r.origin.x), Double(r.origin.y), Double(r.size.width), Double(r.size.height)]
+        }
       }.runOnQueue(.main)
     }
   }

@@ -29,7 +29,7 @@ export function LinhaDoRecomendado({ aoEscolherModelo }: { aoEscolherModelo: () 
         {linha.destaque ? <Text style={{ color: colors.text, fontWeight: '600' }}>{linha.destaque}</Text> : null}
       </Text>
       {linha.acao ? (
-        <Pressable accessibilityRole="button" hitSlop={10} onPress={() => { hapticSelection(); aoEscolherModelo(); }}>
+        <Pressable accessibilityRole="button" hitSlop={13} onPress={() => { hapticSelection(); aoEscolherModelo(); }}>
           <Text style={[type.caption, { color: colors.text, fontWeight: '600', textDecorationLine: 'underline' }]}>{linha.acao}</Text>
         </Pressable>
       ) : null}

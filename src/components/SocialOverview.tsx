@@ -165,7 +165,7 @@ export function SocialOverview(props: Props) {
     <View style={styles.raiz}>
       {props.pedidos ? (
         <View style={{ gap: 12 }}>
-          <Pressable accessibilityRole="button" onPress={() => setVerPedidos((v) => !v)}
+          <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} accessibilityRole="button" onPress={() => setVerPedidos((v) => !v)}
             style={({ pressed }) => [styles.pedidos, { backgroundColor: tema.soft }, pressed && styles.premida]}>
             <Ionicons name="person-add" size={14} color={colors.text} />
             <Text style={styles.pedidosTexto}>{props.pedidos} friend {props.pedidos === 1 ? 'request' : 'requests'}</Text>

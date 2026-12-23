@@ -52,7 +52,9 @@ for (const f of ficheiros) {
   const certos = (fonte.match(/trackColor=\{\{\s*false:\s*colors\.surfacePressed,\s*true:\s*colors\.interruptor\s*\}\}\s*thumbColor="#fff"/g) ?? []).length;
   verifica(`${f.replace(/\\/g, '/')}: os ${n} com a cor da app`, certos === n, `${certos} de ${n}`);
 }
-verifica('há interruptores para ver', quantos >= 5, String(quantos));
+// Um só `Switch` do RN no iPhone, dentro da caixa que o centra (23/12, auditoria M3).
+verifica('todos passam pelo Interruptor', quantos === 1, String(quantos));
+verifica('a caixa centra-o na linha', /alignSelf: 'center'/.test(ler('src/components/Interruptor.tsx')));
 
 if (falhas) { console.error(`\n${falhas} falha(s).`); process.exit(1); }
 console.log('\nTudo certo.');

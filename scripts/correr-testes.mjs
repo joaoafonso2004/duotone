@@ -520,6 +520,8 @@ const TESTES = [
   `${RESOLVER} scripts/test-seda-na-app.ts`,
   `${TS} scripts/test-editar-perfil.ts`,
   `${TS} scripts/test-acessibilidade.ts`,
+  `scripts/test-alvos-de-toque.mjs`,
+  `${TS} scripts/test-frances-completo.ts`,
 ];
 
 const raiz = fileURLToPath(new URL('..', import.meta.url));

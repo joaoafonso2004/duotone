@@ -14,7 +14,7 @@ import {  Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchListeningStats, type StatsResult } from '../api/listeningStats';
-import { EmptyState } from '../components/EmptyState';
+import { EmptyState } from '../components/EmptyState';
 import { SkeletonDeEstatisticas } from '../components/Skeleton';
 import { abrirResumoDoMes, nomeDoResumo } from '../components/ResumoDoMes';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
@@ -30,6 +30,7 @@ import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
+import { idiomaAtual } from '../i18n/idioma';
 import { tituloDaFaixa, displayArtist } from '../lib/artistName';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ListeningStats'>;
@@ -181,7 +182,7 @@ export function ListeningStatsScreen({ navigation, route }: Props) {
             </LinearGradient>
 
             <View style={styles.grid}>
-              <Cell label="Tracks" value={String(stats.uniqueTracks)} />
+              <Cell label="Songs" value={String(stats.uniqueTracks)} />
               <Cell label="Artists" value={String(stats.uniqueArtists)} />
               <Cell
                 label="Day streak"
@@ -235,10 +236,11 @@ export function ListeningStatsScreen({ navigation, route }: Props) {
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ paddingHorizontal: spacing.md, gap: 12 }}
+                  contentContainerStyle={{ paddingHorizontal: MARGEM, gap: 12 }}
                 >
                   {stats.topArtists.map((a) => (
-                    <View key={a.name} style={{ alignItems: 'center', width: 84 }}>
+                    <Pressable key={a.name} accessibilityRole="button" accessibilityLabel={`Open ${a.name}`}
+                      onPress={() => irPara({ tipo: 'artista', nome: a.name })} style={{ alignItems: 'center', width: 84 }}>
                       {a.artworkUrl ? (
                         <Image source={{ uri: capaParaLista(a.artworkUrl)! }} style={styles.artistArt} />
                       ) : (
@@ -250,7 +252,7 @@ export function ListeningStatsScreen({ navigation, route }: Props) {
                         {a.name}
                       </Text>
                       <Text style={type.micro}>{a.plays}×</Text>
-                    </View>
+                    </Pressable>
                   ))}
                 </ScrollView>
               </Section>
@@ -272,7 +274,7 @@ export function ListeningStatsScreen({ navigation, route }: Props) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View style={{ marginTop: spacing.xl }}>
-      <Text style={[type.micro, { marginHorizontal: spacing.md, marginBottom: spacing.sm }]}>
+      <Text style={[type.micro, { marginHorizontal: MARGEM, marginBottom: spacing.sm }]}>
         {title}
       </Text>
       {children}
@@ -322,17 +324,22 @@ function Timeline({ buckets, color }: { buckets: TimelineBucket[]; color: string
   );
 }
 
+/** "Dec 20" (com o ano, se não for este). Era "20/12/26" (23/12, auditoria B4). */
 function formatDay(key: string): string {
-  const [y, m, d] = key.split('-');
-  return `${d}/${m}/${y.slice(2)}`;
+  const [y, m, d] = key.split('-').map(Number);
+  const noAno = y === new Date().getFullYear();
+  return new Date(y, m - 1, d).toLocaleDateString(idiomaAtual() === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'short', ...(noAno ? null : { year: 'numeric' }) });
 }
+
+/** A margem das páginas (24), a mesma do resto da app (23/12, auditoria B4). */
+const MARGEM = spacing.xl;
 
 const styles = StyleSheet.create({
   retro: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginHorizontal: spacing.md,
+    marginHorizontal: MARGEM,
     marginBottom: spacing.lg,
     padding: spacing.md,
     backgroundColor: colors.surface,
@@ -340,7 +347,7 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   hero: {
-    marginHorizontal: spacing.md,
+    marginHorizontal: MARGEM,
     borderRadius: radii.lg,
     borderCurve: 'continuous',
     padding: spacing.lg,
@@ -352,7 +359,7 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: MARGEM,
     marginTop: spacing.md,
     gap: spacing.sm,
   },
@@ -372,7 +379,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 3,
     height: 118,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: MARGEM,
   },
   barSlot: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   bar: { width: '100%', borderRadius: 2, minWidth: 3 },
@@ -383,7 +390,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: 8,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: MARGEM,
   },
   rowPressed: { backgroundColor: colors.surface },
   rank: { width: 18, textAlign: 'center', fontWeight: '800', fontSize: 13 },
@@ -409,7 +416,7 @@ const styles = StyleSheet.create({
     ...type.micro,
     color: colors.textTertiary,
     marginTop: spacing.xl,
-    marginHorizontal: spacing.md,
+    marginHorizontal: MARGEM,
     textAlign: 'center',
   },
 });

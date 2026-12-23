@@ -541,7 +541,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                 <ToggleLine label={ROTULOS.explicitas} description="Turn off for clean versions where both exist, and Radio and mixes without explicit songs. Your library stays as it is." value={comExplicitas} onChange={permitirExplicitas} efeito={efeitos.explicitas} />
                 <ToggleLine label={ROTULOS.semMusica} description="Start songs after spoken intros and stop before outros that aren’t music." value={semMusica} onChange={saltarPartesSemMusica} efeito={efeitos.semMusica} />
                 <ToggleLine label={ROTULOS.refraoNaBarra} description="A thin mark where the chorus starts." value={marcaDoRefrao} onChange={ligarMarcaDoRefrao} efeito={efeitos.refrao} />
-                <ChoiceLine label={ROTULOS.temporizador} value={sleepChoice} choices={[['0', 'Off'], ['15', '15 min'], ['30', '30 min'], ['45', '45 min'], ['60', '60 min'], ['fim', 'End of track']]} onChange={(v) => (v === 'fim' ? usePlayer.getState().setSleepTimerNoFimDaFaixa() : usePlayer.getState().setSleepTimer(Number(v)))} efeito={efeitos.temporizador} />
+                <ChoiceLine label={ROTULOS.temporizador} value={sleepChoice} choices={[['0', 'Off'], ['15', '15 min'], ['30', '30 min'], ['45', '45 min'], ['60', '60 min'], ['fim', 'End of song']]} onChange={(v) => (v === 'fim' ? usePlayer.getState().setSleepTimerNoFimDaFaixa() : usePlayer.getState().setSleepTimer(Number(v)))} efeito={efeitos.temporizador} />
                 <View style={[styles.settingLine, { flexDirection: 'column', alignItems: 'stretch', gap: ESP.md }]}>
                   <View>
                     <Text style={styles.settingLabel}>{ROTULOS.velocidade}</Text>
@@ -630,7 +630,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                 </View> : null}
                 <Revelar aberto={!!vidro && vidro.efeito !== 'off'}>{() => <ChoiceLine label="Window strength" description={FRASES_DO_VIDRO.forca}
                   value={String(forcaDoVidro)} choices={FORCAS.map(([v, n]) => [v, n] as [string, string])} onChange={(v) => void mudarForca(v)} />}</Revelar>
-                <ToggleLine label={ROTULOS.duracao} description="Show a time column in track lists." value={duration} onChange={(v) => { setDurationState(v); setShowTrackDuration(v); setShowTrackDurationCache(v); }} />
+                <ToggleLine label={ROTULOS.duracao} description="Show a time column in song lists." value={duration} onChange={(v) => { setDurationState(v); setShowTrackDuration(v); setShowTrackDurationCache(v); }} />
                 <ToggleLine label={ROTULOS.recuo} description="Show back and forward 15-second buttons in the player." value={rewind} onChange={(v) => { setRewindState(v); setShowRewindButton(v); usePlayer.getState().setShowRewindButton(v); }} />
               </SettingsCard>}
 

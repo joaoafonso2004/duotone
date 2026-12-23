@@ -245,25 +245,25 @@ export function recuperacao(tipo: TipoFalha): Recuperacao {
 export function mensagem(tipo: TipoFalha): string {
   switch (tipo) {
     case 'sem-rede':
-      return 'No connection. This track is not downloaded.';
+      return 'No connection. This song is not downloaded.';
     case 'indisponivel':
       return 'This upload is gone. Looking for another copy…';
     case 'embed-bloqueado':
       return 'This upload cannot be played here. Looking for another copy…';
     case 'restrito-idade':
-      return 'This track is age-restricted. Looking for another copy…';
+      return 'This song is age-restricted. Looking for another copy…';
     case 'restrito-regiao':
       return 'Not available in your country. Looking for another copy…';
     case 'bloqueio-bot':
       return 'Streaming is being throttled. Retrying another way…';
     case 'sem-formato':
-      return 'No usable audio for this track. Retrying another way…';
+      return 'No usable audio for this song. Retrying another way…';
     case 'cdn-recusou':
       return 'The audio link was refused. Retrying another way…';
     case 'tempo-esgotado':
-      return 'This track did not start. Retrying another way…';
+      return 'This song did not start. Retrying another way…';
     case 'desconhecido':
-      return "Couldn't play this track.";
+      return "Couldn't play this song.";
   }
 }
 

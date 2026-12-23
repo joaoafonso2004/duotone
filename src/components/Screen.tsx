@@ -222,17 +222,19 @@ function ScreenFixo({ title, subtitle, right, topLeft, onBack, children, style, 
       <View style={{ flex: 1, paddingTop: insets.top + spacing.sm }}>
         {topLeft ? <View style={styles.topLeftRow}>{topLeft}</View> : null}
         {title ? (
-          <View style={[styles.header, onBack ? styles.comVoltar : null]}>
+          <View style={styles.header}>
             {onBack ? (
-              <View style={styles.back}><VoltarDeVidro onPress={onBack} /></View>
+              <View style={[styles.linhaDeCima, styles.back]}><VoltarDeVidro onPress={onBack} /></View>
             ) : null}
             <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={[onBack ? type.title : type.largeTitle, fonte]}>
-                {title}
-              </Text>
+              <View style={styles.linhaDeCima}>
+                <Text numberOfLines={1} style={[onBack ? type.title : type.largeTitle, fonte]}>
+                  {title}
+                </Text>
+              </View>
               {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
             </View>
-            {right}
+            {right ? <View style={styles.linhaDeCima}>{right}</View> : null}
           </View>
         ) : null}
         {fixo}
@@ -346,20 +348,22 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, tituloGrand
           {topLeft ? (
             <Animated.View style={[styles.topLeftRow, { opacity: anim.subtitulo }]}>{topLeft}</Animated.View>
           ) : null}
-          <View pointerEvents="box-none" style={[styles.header, onBack ? styles.comVoltar : null]} onLayout={caixa(setLinha)}>
+          <View pointerEvents="box-none" style={styles.header} onLayout={caixa(setLinha)}>
             {onBack ? (
-              <Animated.View onLayout={caixa(setVoltar)} style={{ transform: [{ translateY: anim.voltar }] }}>
+              <Animated.View onLayout={caixa(setVoltar)} style={[styles.linhaDeCima, { transform: [{ translateY: anim.voltar }] }]}>
                 <View style={styles.back}><VoltarDeVidro onPress={onBack} /></View>
               </Animated.View>
             ) : antes ? (
               // Com outra coisa no lugar do título, sai com ele (22/12): o campo começa na margem.
               <Animated.View onLayout={caixa(setVoltar)} pointerEvents={tituloTrocado ? 'none' : 'auto'}
                 accessibilityElementsHidden={tituloTrocado} importantForAccessibility={tituloTrocado ? 'no-hide-descendants' : 'auto'}
-                style={[{ marginRight: 12, transform: [{ translateY: anim.voltar }] }, troca ? { opacity: troca.sai } : null]}>
+                style={[styles.linhaDeCima, { marginRight: 12, transform: [{ translateY: anim.voltar }] }, troca ? { opacity: troca.sai } : null]}>
                 {antes}
               </Animated.View>
             ) : null}
             <View pointerEvents="none" style={{ flex: 1 }} onLayout={caixa(setColuna)}>
+              {/* No topo da coluna: o `y` do título dentro dela é o que a geometria pede. */}
+              <View style={styles.linhaDeCima}>
               <Animated.Text
                 numberOfLines={1}
                 // Com a letra do sistema grande, "Liked Songs" ficava "Liked Son…"
@@ -378,6 +382,7 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, tituloGrand
               >
                 {title}
               </Animated.Text>
+              </View>
               {subtitle ? (
                 <Animated.Text style={[styles.subtitle, { opacity: anim.subtitulo, transform: [{ translateY: anim.dy }] }]}>
                   {subtitle}
@@ -386,7 +391,7 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, tituloGrand
             </View>
             {right ? (
               <Animated.View onLayout={caixa(setDireita)} pointerEvents={tituloTrocado ? 'none' : 'auto'}
-                style={[{ transform: [{ translateY: anim.direita }] }, troca ? { opacity: troca.sai } : null]}>
+                style={[styles.linhaDeCima, { transform: [{ translateY: anim.direita }] }, troca ? { opacity: troca.sai } : null]}>
                 {right}
               </Animated.View>
             ) : null}
@@ -426,18 +431,19 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'flex-start',
     paddingHorizontal: spacing.xl,
     paddingBottom: spacing.lg,
   },
-  // O voltar (36) e o título (26) ao mesmo meio: encostados em baixo, o botão ficava 5 pt acima (22/12).
-  comVoltar: { alignItems: 'center' },
+  // Uma linha de 44 para o título e os botões, ao mesmo meio em TODAS as páginas (23/12,
+  // auditoria B5). Encostados em baixo, os botões desciam com o que o título tinha por
+  // baixo: 92 na Home e no Perfil, 104 nas Songs e 108 na Library, e saltavam ao trocar.
+  linhaDeCima: { minHeight: 44, justifyContent: 'center' },
   back: {
     marginRight: spacing.md,
   },
   subtitle: {
     ...type.caption,
-    marginTop: 2,
   },
   sobre: { position: 'absolute', top: 0, left: 0, right: 0 },
   // O preto por baixo do fundo das páginas, como no `RootNavigator`.

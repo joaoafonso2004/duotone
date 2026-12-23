@@ -187,9 +187,11 @@ function carregarNoSeparador(state: MaterialTopTabBarProps['state'], navigation:
   pedirFluidez(500);
   const escolhido = state.routes[state.index]?.key === route.key;
   // Páginas abertas por cima: a pilha deste separador volta à raiz (25/10).
-  const pilha = route.state as { key?: string; index?: number } | undefined;
+  // Só com a pilha ainda montada: o estado que ficou de uma já desmontada não tem quem lhe
+  // responda, e o navegador avisava de um POP_TO_TOP sem destino (23/12, auditoria B12).
+  const pilha = route.state as { key?: string; index?: number; stale?: boolean } | undefined;
   const funda = (pilha?.index ?? 0) > 0;
-  if (funda && pilha?.key) navigation.dispatch({ ...StackActions.popToTop(), target: pilha.key });
+  if (funda && pilha?.key && !pilha.stale) navigation.dispatch({ ...StackActions.popToTop(), target: pilha.key });
   if (escolhido) {
     // Já na raiz: a lista ao topo.
     if (!funda) navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
