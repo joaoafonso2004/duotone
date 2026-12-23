@@ -37,12 +37,24 @@ export const useFundoDaMusica = create<{ baixo: string | null; cima: CamadaDoFun
 const ACENDER_MS = 900;
 let contador = 0;
 
+/** A luz das duas cores juntas: 1 com música, desce a 0 quando ela fecha (23/12). */
+export const luzDoFundo = new Animated.Value(1);
+let aApagar: { stop: () => void } | null = null;
+
 /**
  * Uma cor nova por cima da que estava. `imediata` (Reduzir movimento): entra
  * já inteira. A mesma cor seguida não faz nada.
  */
 export function trocarCorDoFundo(cor: string, imediata = false): void {
   const { cima } = useFundoDaMusica.getState();
+  if (!cima) luzDoFundo.setValue(1);
+  else if (aApagar) {
+    // Outra música a meio de apagar: a luz volta de onde ia.
+    aApagar.stop();
+    aApagar = null;
+    if (imediata) luzDoFundo.setValue(1);
+    else Animated.timing(luzDoFundo, { toValue: 1, duration: ACENDER_MS / 2, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  }
   if (cima?.cor === cor) return;
   // A que acendia fica por baixo, inteira (como antes): pára a animação dela.
   cima?.parar?.();
@@ -67,8 +79,27 @@ export function acenderCamada(camada: CamadaDoFundo): void {
   a.start(() => { camada.parar = null; });
 }
 
+/**
+ * A música fechou: a cor apaga-se e só depois se esquece (23/12, o João: "a cor
+ * mantém-se mesmo depois de fechar a música"). A luz fica a 0 até à cor seguinte:
+ * de volta a 1 aqui, via-se a cor antiga até as vistas saírem.
+ */
+export function apagarCorDoFundo(imediata = false): void {
+  if (aApagar || !useFundoDaMusica.getState().cima) return;
+  if (imediata) { esquecerCorDoFundo(); return; }
+  pedirFluidez(ACENDER_MS + 100);
+  const a = Animated.timing(luzDoFundo, {
+    toValue: 0, duration: ACENDER_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true,
+  });
+  aApagar = a;
+  a.start(({ finished }) => { if (finished && aApagar === a) esquecerCorDoFundo(); });
+}
+
 /** Sem fundo da música: pára o que acendia e esquece as duas cores. */
 export function esquecerCorDoFundo(): void {
+  const a = aApagar;
+  aApagar = null;
+  a?.stop();
   useFundoDaMusica.getState().cima?.parar?.();
   useFundoDaMusica.setState({ baixo: null, cima: null });
 }

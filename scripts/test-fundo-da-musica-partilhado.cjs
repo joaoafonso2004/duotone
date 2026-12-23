@@ -24,7 +24,7 @@ function carregar(nome, mocks = {}) {
 }
 
 const animacoes = [];
-class Value { constructor(v) { this.v = v; } }
+class Value { constructor(v) { this.v = v; } setValue(v) { this.v = v; } }
 const Animated = {
   Value,
   timing: (valor, cfg) => {
@@ -34,7 +34,7 @@ const Animated = {
     return a;
   },
 };
-const Easing = { inOut: (x) => x, quad: (x) => x };
+const Easing = { inOut: (x) => x, out: (x) => x, quad: (x) => x };
 let fluidez = 0;
 const { create } = require('zustand');
 const f = carregar('src/state/fundoDaMusica.ts', {
@@ -105,6 +105,47 @@ caso('desligar esquece as duas cores', () => {
   const s = f.useFundoDaMusica.getState();
   assert.equal(s.baixo, null);
   assert.equal(s.cima, null);
+});
+
+caso('fechar a música apaga a cor, e só no fim a esquece (23/12)', () => {
+  f.apagarCorDoFundo();
+  assert.equal(animacoes.filter((a) => a.valor === f.luzDoFundo).length, 0, 'sem cor não há nada para apagar');
+  f.trocarCorDoFundo('#112233');
+  f.apagarCorDoFundo();
+  f.apagarCorDoFundo();
+  const minhas = animacoes.filter((a) => a.valor === f.luzDoFundo);
+  assert.equal(minhas.length, 1, 'uma animação só');
+  assert.equal(minhas[0].cfg.toValue, 0);
+  assert.equal(f.useFundoDaMusica.getState().cima.cor, '#112233', 'a cor fica enquanto se apaga');
+  f.luzDoFundo.v = 0;
+  minhas[0].fim({ finished: true });
+  assert.equal(f.useFundoDaMusica.getState().cima, null);
+  assert.equal(f.luzDoFundo.v, 0, 'sem voltar a 1 com as vistas ainda à vista');
+  f.trocarCorDoFundo('#112233');
+  assert.equal(f.luzDoFundo.v, 1, 'a música seguinte, a mesma ou outra, volta a acender');
+  assert.equal(f.useFundoDaMusica.getState().cima.cor, '#112233');
+});
+
+caso('outra música a meio de apagar: a luz volta e a cor não se perde', () => {
+  f.apagarCorDoFundo();
+  const apaga = animacoes.at(-1);
+  f.trocarCorDoFundo('#112233');
+  assert.equal(apaga.parou, true);
+  assert.equal(animacoes.at(-1).valor, f.luzDoFundo);
+  assert.equal(animacoes.at(-1).cfg.toValue, 1);
+  apaga.fim({ finished: true });
+  assert.equal(f.useFundoDaMusica.getState().cima.cor, '#112233', 'o fim atrasado da que parou não apaga nada');
+});
+
+caso('Reduzir movimento: a cor sai logo', () => {
+  f.apagarCorDoFundo(true);
+  assert.equal(f.useFundoDaMusica.getState().cima, null);
+});
+
+caso('quem conduz apaga a cor sem capa', () => {
+  const c = fs.readFileSync(path.join(__dirname, '..', 'src/components/FundoDaMusica.tsx'), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(c, /if \(!arte\) apagarCorDoFundo\(reduzido\);\n\s+else if \(cor\) trocarCorDoFundo\(cor, reduzido\);\n\s+\}, \[arte, cor, reduzido\]\);/);
+  assert.match(c, /opacity: luzDoFundo/);
 });
 
 caso('as cópias da barra não leem a capa nem animam', () => {

@@ -1,12 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { comAlfa } from '../lib/doca';
 import { useAparencia } from '../state/aparencia';
-import { acenderCamada, esquecerCorDoFundo, trocarCorDoFundo, useFundoDaMusica } from '../state/fundoDaMusica';
+import { acenderCamada, apagarCorDoFundo, esquecerCorDoFundo, luzDoFundo, trocarCorDoFundo, useFundoDaMusica } from '../state/fundoDaMusica';
 import { usePlayer } from '../state/player';
 import { useSemSalto } from './Revelar';
 
@@ -45,8 +45,10 @@ function ConduzirACor() {
   const cor = useCorDoAmbiente(arte ? capaParaLista(arte) : null);
   const reduzido = useReducedMotion();
   useEffect(() => {
-    if (cor) trocarCorDoFundo(cor, reduzido);
-  }, [cor, reduzido]);
+    // Sem música (ou sem capa) a cor apaga-se. Ao chegar uma capa, `cor` ainda é a de antes até se ler.
+    if (!arte) apagarCorDoFundo(reduzido);
+    else if (cor) trocarCorDoFundo(cor, reduzido);
+  }, [arte, cor, reduzido]);
   // Desligada a opção (ou a sair da conta), esquece as cores: ao voltar a
   // ligar não aparece a de uma música antiga antes de se ler a capa nova.
   useEffect(() => () => esquecerCorDoFundo(), []);
@@ -62,14 +64,14 @@ function Lavagens({ conduz }: { conduz: boolean }) {
     if (conduz && cima) acenderCamada(cima);
   }, [conduz, cima]);
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: luzDoFundo }]}>
       {baixo ? <Lavagem cor={baixo} /> : null}
       {cima ? (
         <Animated.View key={cima.n} style={[StyleSheet.absoluteFill, { opacity: cima.acender }]}>
           <Lavagem cor={cima.cor} />
         </Animated.View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
