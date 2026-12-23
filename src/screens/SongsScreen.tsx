@@ -5,7 +5,8 @@ import { useAuth } from '../state/auth';
 import { isAudioCached,useAudioCache } from '../lib/youtubeCache';
 import { readLikedSongsCache } from '../lib/likedSongsCache';
 import { faixasEmCache, lerFaixas, ouvirFaixas } from '../lib/cacheDaBiblioteca';
-import { displayArtist } from '../lib/artistName';
+import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { normalizarPesquisa } from '../lib/searchText';
 import { useFocusEffect, useNavigation, useScrollToTop } from '@react-navigation/native';
 import { useDestinos } from '../navigation/destinos';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -188,15 +189,16 @@ export function SongsScreen() {
     });
   };
 
+  const agulha = normalizarPesquisa(searchQuery);
+  // O texto de cada música, já sem acentos: uma vez por lista, e não por letra escrita.
+  const comAgulha = useMemo(() => (searchOpen
+    ? tracks.map((faixa) => ({ faixa, texto: normalizarPesquisa(`${faixa.title}\n${tituloDaFaixa(faixa)}\n${displayArtist(faixa)}`) }))
+    : []), [tracks, searchOpen]);
   const filteredTracks = useMemo(() => {
-    if (!searchQuery.trim()) return tracks;
-    const query = searchQuery.toLowerCase();
-    return tracks.filter(
-      (t) =>
-        t.title.toLowerCase().includes(query) ||
-        displayArtist(t).toLowerCase().includes(query)
-    );
-  }, [tracks, searchQuery]);
+    if (!agulha) return tracks;
+    // Sem acentos dos dois lados (23/12, auditoria M7): "Iris" não encontrava "Íris Amaro".
+    return comAgulha.filter(({ texto }) => texto.includes(agulha)).map(({ faixa }) => faixa);
+  }, [tracks, agulha, comAgulha]);
 
   const sortedTracks = useMemo(() => {
     const list = [...filteredTracks];
@@ -355,8 +357,8 @@ export function SongsScreen() {
           {!offline && (
             <View style={{ gap: spacing.sm, marginTop: spacing.xl, alignSelf: "stretch", paddingHorizontal: spacing.xl }}>
               <PrimeiroPasso
-                icon="logo-youtube"
-                label="Import a YouTube playlist"
+                icon="download-outline"
+                label="Import your music"
                 onPress={() => navigation.navigate("ImportYouTube")}
               />
               <PrimeiroPasso

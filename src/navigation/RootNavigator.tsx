@@ -93,18 +93,18 @@ import { PersonalizarScreen } from '../screens/PersonalizarScreen';
 import { CamadaDaOrbita } from '../components/CamadaDaOrbita';
 import { CamadaDoQuadrado } from '../components/CamadaDoQuadrado';
 import { PaginaDoQuadrado } from '../components/PaginaDoQuadrado';
+// Os títulos são os que o ecrã mostra, e não o nome da rota (23/12, auditoria A7).
 const OnlineDescobrir=withInternet(DescobrirScreen,'Discover');
-const OnlineImportYouTube=withInternet(ImportYouTubeScreen,'ImportYouTube');
-const OnlineListeningStats=withInternet(ListeningStatsScreen,'ListeningStats');
-const OnlineRetrospetiva=withInternet(RetrospetivaScreen,'Retrospetiva');
+const OnlineImportYouTube=withInternet(ImportYouTubeScreen,'Import music');
+const OnlineListeningStats=withInternet(ListeningStatsScreen,'Your listening');
+const OnlineRetrospetiva=withInternet(RetrospetivaScreen,'Year in review');
 const OnlineAlbum=withInternet(AlbumScreen,'Album');
 const OnlinePodcast=withInternet(PodcastScreen,'Podcast');
-const OnlineLibraryGroup=withInternet(LibraryGroupScreen,'LibraryGroup');
-const OnlinePrateleira=withInternet(PrateleiraScreen,'Prateleira');
 // A Home, o perfil e o Social já não se escondem sem rede (10/11): ficam com o que
 // tinham, com a faixa "No internet connection" (FaixaSemRede). Escondê-los apagava
 // o que se estava a ver, e era isso que o utilizador do comboio contava.
-const OnlineVocesOsDois=withInternet(VocesOsDoisScreen,'Profile');
+// O artista, o álbum da biblioteca e as prateleiras também não: abrem com o que está no iPhone.
+const OnlineVocesOsDois=withInternet(VocesOsDoisScreen,'You two');
 
 /**
  * Os ecrãs das pilhas dos separadores (5/10, auditoria N8): a raiz de cada uma
@@ -259,8 +259,8 @@ function ecrasDaPilha() {
       <Stack.Screen name="Album" component={OnlineAlbum} options={abrePorUmQuadrado} />
       <Stack.Screen name="Podcast" component={OnlinePodcast} />
       <Stack.Screen name="PastaDePlaylists" component={PlaylistsScreen} options={abrePorUmQuadrado} />
-      <Stack.Screen name="LibraryGroup" component={OnlineLibraryGroup} options={abrePorUmQuadrado} />
-      <Stack.Screen name="Prateleira" component={OnlinePrateleira} options={abrePorUmQuadrado} />
+      <Stack.Screen name="LibraryGroup" component={LibraryGroupScreen} options={abrePorUmQuadrado} />
+      <Stack.Screen name="Prateleira" component={PrateleiraScreen} options={abrePorUmQuadrado} />
       <Stack.Screen name="FriendProfile" component={FriendProfileScreen} />
       <Stack.Screen name="VocesOsDois" component={OnlineVocesOsDois} />
       <Stack.Screen name="ListeningStats" component={OnlineListeningStats} />
@@ -458,8 +458,11 @@ function RecorteDaGaveta({ raio, deslize, children }: {
   raio: number; deslize: Animated.AnimatedInterpolation<number>; children: React.ReactNode;
 }) {
   const recorte = useGaveta((s) => s.recorte);
+  // Com o leitor aberto por cima, o VoiceOver não lê a página de trás (23/12, auditoria A5).
+  const tapada = usePlayer((s) => s.expanded);
   return (
-    <Animated.View style={[{ flex: 1, transform: [{ translateX: deslize }] }, recorte ? { overflow: 'hidden', borderRadius: raio } : null]}>
+    <Animated.View accessibilityElementsHidden={tapada} importantForAccessibility={tapada ? 'no-hide-descendants' : 'auto'}
+      style={[{ flex: 1, transform: [{ translateX: deslize }] }, recorte ? { overflow: 'hidden', borderRadius: raio } : null]}>
       {children}
     </Animated.View>
   );

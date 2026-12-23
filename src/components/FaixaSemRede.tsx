@@ -16,7 +16,8 @@ import { useSemSalto } from './Revelar';
  * está por baixo continua a funcionar.
  */
 export function FaixaSemRede() {
-  const offline = useConnectivity((s) => s.offline);
+  // Enquanto se verifica (ao abrir a app) ainda não se sabe: a faixa piscava em cada arranque.
+  const offline = useConnectivity((s) => s.offline && !s.checking);
   const comSessao = useAuth((s) => !!s.session);
   const insets = useSafeAreaInsets();
   useSemSalto(offline && comSessao);

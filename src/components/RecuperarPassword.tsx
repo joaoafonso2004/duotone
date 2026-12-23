@@ -53,7 +53,8 @@ export function RecuperarPassword({ emailInicial = '', emailFixo = false, aoVolt
   };
   const mudar = async () => {
     if (ocupado) return;
-    const invalida = erroDaPassword(nova, repetida);
+    // O código também (23/12, auditoria M13): sem ele ia um pedido que só podia falhar.
+    const invalida = !codigo.trim() ? 'Enter the code from the email.' : erroDaPassword(nova, repetida);
     if (invalida) { setErro(invalida); hapticNotification(); return; }
     setOcupado(true);
     setErro(null);
@@ -78,7 +79,7 @@ export function RecuperarPassword({ emailInicial = '', emailFixo = false, aoVolt
       </Text>
       {emailFixo ? null : <Input icon="mail-outline" placeholder="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false}
         keyboardType="email-address" textContentType="emailAddress" autoComplete="email" containerStyle={s.campo} onSubmitEditing={() => void pedir()} />}
-      {erro ? <Text style={s.erro}>{erro}</Text> : null}
+      {erro ? <Text accessibilityRole="alert" style={s.erro}>{erro}</Text> : null}
       {botao('Send code', () => void pedir())}
       <Pressable onPress={voltar} hitSlop={8} accessibilityRole="button" style={s.ligacao}><Text style={s.ligacaoTexto}>{rotuloDoVoltar}</Text></Pressable>
     </View>;
@@ -91,7 +92,7 @@ export function RecuperarPassword({ emailInicial = '', emailFixo = false, aoVolt
       textContentType="newPassword" autoComplete="new-password" containerStyle={s.campo} />
     <Input icon="lock-closed-outline" placeholder="Repeat the new password" value={repetida} onChangeText={setRepetida} secureTextEntry
       textContentType="newPassword" autoComplete="new-password" containerStyle={s.campo} onSubmitEditing={() => void mudar()} />
-    {erro ? <Text style={s.erro}>{erro}</Text> : null}
+    {erro ? <Text accessibilityRole="alert" style={s.erro}>{erro}</Text> : null}
     {botao('Change password', () => void mudar())}
     <View style={s.linha}>
       <Pressable onPress={espera > 0 || ocupado ? undefined : () => void pedir()} disabled={espera > 0 || ocupado} hitSlop={8} accessibilityRole="button">

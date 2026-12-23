@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchRetrospetiva, type ResultadoRetrospetiva } from '../api/retrospetiva';
@@ -46,12 +46,16 @@ export function RetrospetivaScreen({ navigation, route }: Props) {
   const [resultado, setResultado] = useState<ResultadoRetrospetiva | null>(null);
   const [aCarregar, setACarregar] = useState(true);
 
+  // Só a resposta do último ano pedido conta (23/12, auditoria M15).
+  const pedido = useRef(0);
   const carregar = useCallback(async (qual?: number) => {
+    const este = ++pedido.current;
     setACarregar(true);
     try {
-      setResultado(await fetchRetrospetiva(qual, route.params?.userId));
+      const lido = await fetchRetrospetiva(qual, route.params?.userId);
+      if (este === pedido.current) setResultado(lido);
     } finally {
-      setACarregar(false);
+      if (este === pedido.current) setACarregar(false);
     }
   }, [route.params?.userId]);
 

@@ -68,7 +68,7 @@ import { contextoDaRecomendacaoAtual, usePlayer } from '../state/player';
 import { podcastDoEpisodio, proximaVelocidadeDoEpisodio, saltarNaFaixa, saltarNoEpisodio } from '../state/podcasts';
 import { rotuloDaVelocidade, SALTO_A_FRENTE_S, SALTO_ATRAS_S } from '../lib/podcasts';
 import { usePontoNaBarra } from '../state/refrao';
-import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
+import { colors, ESCALA_MAXIMA, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
 import { useTheme } from '../state/theme';
 import { useShallow } from 'zustand/react/shallow';
 import { useAparencia } from '../state/aparencia';
@@ -2119,6 +2119,9 @@ export function PlayerRoot() {
       >
       <Animated.View
         pointerEvents={(expanded || previaSemAStore) && !aterrando ? 'auto' : 'none'}
+        // O gesto de voltar do VoiceOver (dois dedos em Z) fecha o leitor (23/12).
+        accessibilityElementsHidden={!aberto} importantForAccessibility={aberto ? 'auto' : 'no-hide-descendants'}
+        onAccessibilityEscape={() => setExpanded(false)}
         style={[
           styles.full,
           {
@@ -2563,8 +2566,7 @@ export function PlayerRoot() {
         onHandlerStateChange={aoMudarODeslizeDoMini}
       >
       <Animated.View
-        accessibilityActions={[{name:'dismiss',label:'Close player'}]}
-        onAccessibilityAction={()=>void closePlayerSmoothly()}
+        accessibilityElementsHidden={shouldHide || expanded} importantForAccessibility={shouldHide || expanded ? 'no-hide-descendants' : 'auto'}
         pointerEvents={shouldHide || expanded ? 'none' : 'auto'}
         style={[
           styles.mini,
@@ -2580,7 +2582,25 @@ export function PlayerRoot() {
       >
           {/* A seda a vir da direita (23/12, `SedaDaApp.tsx`). */}
           <SedaDoMini ativo={!shouldHide && !aberto} />
-          <Pressable style={[styles.miniInner, vidro && styles.miniInnerNoVidro]} onPress={() => {if(!swiping.current)setExpanded(true);}}>
+          {/* Para o VoiceOver é um elemento só: os botões de dentro são ações do rotor (23/12, auditoria A4). */}
+          <Pressable style={[styles.miniInner, vidro && styles.miniInnerNoVidro]}
+            accessibilityRole="button"
+            accessibilityLabel={`${tituloDaFaixa(faixaMostrada)}, ${displayArtist(faixaMostrada)}`}
+            accessibilityHint="Opens the player"
+            accessibilityActions={[
+              { name: 'tocar', label: isPlaying ? 'Pause' : 'Play' },
+              eEpisodio ? { name: 'seguinte', label: `Forward ${SALTO_A_FRENTE_S} seconds` } : { name: 'seguinte', label: 'Next song' },
+              ...(faixaDoLeitor.source === 'podcast' ? [] : [{ name: 'guardar', label: guardadaAgora ? 'Remove from Liked Songs' : 'Add to Liked Songs' }]),
+              { name: 'fechar', label: 'Close player' },
+            ]}
+            onAccessibilityAction={(e) => {
+              const n = e.nativeEvent.actionName;
+              if (n === 'tocar') togglePlay();
+              else if (n === 'seguinte') { if (eEpisodio) saltarNoEpisodio(SALTO_A_FRENTE_S); else if (!atQueueEnd) void next(); }
+              else if (n === 'guardar') void saveCurrentToLibrary();
+              else void closePlayerSmoothly();
+            }}
+            onPress={() => {if(!swiping.current)setExpanded(true);}}>
             {tocaNoMotor ? (
               // slot — o WebView flutua exatamente por cima desta área
               <View style={[styles.miniVideoSlot, vidro && styles.miniArtNoVidro]} />
@@ -2599,12 +2619,14 @@ export function PlayerRoot() {
             <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
               <Text
                 numberOfLines={1}
+                // O mini tem altura fixa: a letra grande cortava-se em cima e em baixo (23/12, auditoria A6).
+                maxFontSizeMultiplier={ESCALA_MAXIMA.fixa}
                 style={[type.body, { fontWeight: '600', fontSize: 13.5 }]}
               >
                 {tituloDaFaixa(faixaMostrada)}
               </Text>
               {/* O artista, e não "Downloading…": ver a nota no leitor grande. */}
-              <Text numberOfLines={1} style={[type.caption, { fontSize: 11 }]}>
+              <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[type.caption, { fontSize: 11 }]}>
                 {displayArtist(faixaMostrada)}
               </Text>
             </View>
@@ -2652,6 +2674,7 @@ export function PlayerRoot() {
               onPress={() => { void next(); }}
               // Com o rádio ligado a fila nunca é o fim: o `next()` estende-a.
               disabled={atQueueEnd}
+              accessibilityRole="button" accessibilityLabel="Next song"
               style={[styles.miniBtn, atQueueEnd && styles.dimmed]}
             >
               <Ionicons name="play-skip-forward" size={20} color={colors.text} />
@@ -2740,6 +2763,7 @@ export function PlayerRoot() {
         >
         <Animated.View
           pointerEvents={shouldHide ? 'none' : 'auto'}
+          accessibilityElementsHidden={shouldHide || !aberto} importantForAccessibility={shouldHide || !aberto ? 'no-hide-descendants' : 'auto'}
           style={{
             position: 'absolute',
             opacity: nos.molduraOpacidade,

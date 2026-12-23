@@ -28,13 +28,16 @@ export function VocesOsDoisPage({ userId, nome, back, play }: {
   const meuId = useAuth((s) => s.session?.user?.id);
   const [dados, setDados] = useState<VocesOsDois | null>(null);
   const [aCarregar, setACarregar] = useState(true);
+  const [falhou, setFalhou] = useState(false);
   const [mistura, setMistura] = useState<Track[]>([]);
 
   useEffect(() => {
     let vivo = true;
     setACarregar(true);
+    setFalhou(false);
     void lerVocesOsDois(userId)
       .then((d) => { if (vivo) setDados(d); })
+      .catch(() => { if (vivo) setFalhou(true); })
       .finally(() => { if (vivo) setACarregar(false); });
     return () => { vivo = false; };
   }, [userId]);
@@ -54,6 +57,7 @@ export function VocesOsDoisPage({ userId, nome, back, play }: {
   return <Page title="You two" subtitle={nome ? `You and ${nome}` : undefined} voltar={back}>
     <ContentScroll>
       {aCarregar ? <Carregando forma="blocos" />
+        : falhou ? <Empty icon="alert-circle-outline" title="Couldn't load this page" body="Check your connection and try again." />
         : !valeAPena(d) || !d ? <Empty icon="sparkles-outline" title="Not enough yet" body={`Once you and ${primeiro} have both listened for a while, this page fills up with what you share — and what you don't.`} />
         : <View style={{ maxWidth: 760, width: '100%', alignSelf: 'center', gap: 14 }}>
           <V style={[styles.statsHero, { alignItems: 'center', backgroundImage: `linear-gradient(135deg, ${tema.gradient[0]}, ${tema.gradient[1]})` } as any]}>

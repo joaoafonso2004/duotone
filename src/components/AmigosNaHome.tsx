@@ -128,6 +128,11 @@ export function AmigosNaHome({ aVista = true }: {
       accessibilityRole="button"
       accessibilityLabel={`${nome} is listening to ${titulo} by ${artista}`}
       accessibilityHint="Opens what they are playing. Touch and hold for their profile."
+      accessibilityActions={[{ name: 'seguir', label: 'Listen along' }, { name: 'perfil', label: 'Open profile' }]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'seguir') void seguir();
+        else irPara({ tipo: 'perfil', userId: amigoAVista.friendId });
+      }}
       style={styles.linha}
     >
       <Animated.View style={[styles.dentro, estiloDaTroca]}>

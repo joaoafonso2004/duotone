@@ -48,13 +48,13 @@ const artista = (v: any): Trazido | null =>
     : null;
 
 /**
- * Devolve `null` quando a função ainda não existe na base, quando não são
- * amigos, ou quando a rede falha. Quem chama mostra o vazio -- é a mesma
- * decisão de todas as outras leituras sociais desta app.
+ * Devolve `null` quando a função ainda não existe na base ou não são amigos: é o
+ * vazio. Uma falha (a rede, o servidor) ATIRA (23/12, auditoria M5): dizia-se
+ * "Not enough yet" a quem só estava sem rede.
  */
 export async function lerVocesOsDois(amigoId: string): Promise<VocesOsDois | null> {
-  try {
     const { data, error } = await supabase.rpc('voces_os_dois', { p_amigo: amigoId });
+    if (error && error.code !== 'PGRST202' && error.code !== '42501') throw error;
     if (error || !data || typeof data !== 'object') return null;
     const d = data as any;
     const o = d.obsessao;
@@ -79,9 +79,6 @@ export async function lerVocesOsDois(amigoId: string): Promise<VocesOsDois | nul
           }
         : null,
     };
-  } catch {
-    return null;
-  }
 }
 
 /** Há aqui alguma coisa para mostrar? */

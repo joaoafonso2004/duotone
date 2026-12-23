@@ -14,6 +14,8 @@ export interface Preparada {
   leitura: Leitura | null;
   aLer: boolean;
   erro: string | null;
+  /** Ler outra vez o mesmo link, depois de uma falha (23/12, auditoria M13). */
+  tentarOutraVez: () => void;
 }
 
 /** As leituras desta sessão, por link: colar o mesmo outra vez não volta a pedir. */
@@ -24,6 +26,9 @@ export function useImportacaoPreparada(texto: string, ficheiro: { nome: string; 
   const entrada = useMemo(() => entradaDaImportacao(texto, ficheiro), [texto, ficheiro]);
   const chave = entrada.tipo === 'link' ? JSON.stringify(entrada.link) : null;
   const [lida, setLida] = useState<{ chave: string; leitura: Leitura | null; erro: string | null } | null>(null);
+
+  const [tentativa, setTentativa] = useState(0);
+  const tentarOutraVez = () => { setLida(null); setTentativa((n) => n + 1); };
 
   useEffect(() => {
     if (!chave || entrada.tipo !== 'link') return;
@@ -41,15 +46,15 @@ export function useImportacaoPreparada(texto: string, ficheiro: { nome: string; 
     }, ESPERA_MS);
     return () => { vivo = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a chave diz tudo sobre o link
-  }, [chave]);
+  }, [chave, tentativa]);
 
   if (entrada.tipo === 'lista') {
     const leitura = leituraDasLinhas('lista', { nome: entrada.nome, capa: null, faixas: entrada.lista.linhas }, null);
-    return { entrada, leitura, aLer: false, erro: null };
+    return { entrada, leitura, aLer: false, erro: null, tentarOutraVez };
   }
   if (entrada.tipo === 'link') {
     const desteLink = lida && lida.chave === chave ? lida : null;
-    return { entrada, leitura: desteLink?.leitura ?? null, aLer: !desteLink, erro: desteLink?.erro ?? null };
+    return { entrada, leitura: desteLink?.leitura ?? null, aLer: !desteLink, erro: desteLink?.erro ?? null, tentarOutraVez };
   }
-  return { entrada, leitura: null, aLer: false, erro: null };
+  return { entrada, leitura: null, aLer: false, erro: null, tentarOutraVez };
 }

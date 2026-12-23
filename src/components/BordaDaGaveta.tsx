@@ -137,7 +137,9 @@ export function VeuDaGaveta({ largura, deslize, visto, raio }: {
   return (
     <PanGestureHandler enabled={aberta} activeOffsetX={-8} failOffsetY={[-16, 16]}
       onGestureEvent={evento} onHandlerStateChange={aoMudar}>
-      <Animated.View pointerEvents={aberta ? 'auto' : 'none'}
+      {/* Fechada, também não existe para o VoiceOver (23/12): era um botão invisível do tamanho do ecrã. */}
+      <Animated.View pointerEvents={aberta ? 'auto' : 'none'} accessibilityElementsHidden={!aberta}
+        importantForAccessibility={aberta ? 'auto' : 'no-hide-descendants'}
         style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: raio, transform: [{ translateX: deslize }] }]}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: opacidade }]} />
         <Pressable accessibilityRole="button" accessibilityLabel="Close the drawer" style={StyleSheet.absoluteFill}

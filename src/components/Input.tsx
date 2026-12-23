@@ -26,17 +26,19 @@ export function Input({ icon, onClear, containerStyle, right, ref, ...rest }: Pr
   return (
     <View style={[styles.wrap, containerStyle]}>
       {icon ? (
-        <Ionicons name={icon} size={17} color={colors.textTertiary} />
+        // O símbolo é um caráter da letra dos ícones: o VoiceOver lia-o antes do campo.
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Ionicons name={icon} size={17} color={colors.textTertiary} /></View>
       ) : null}
       <TextInput
         ref={ref}
+        accessibilityLabel={rest.placeholder}
         placeholderTextColor={colors.textTertiary}
         selectionColor={theme.color}
         style={styles.input}
         {...rest}
       />
       {onClear && rest.value ? (
-        <Pressable onPress={onClear} hitSlop={8}>
+        <Pressable onPress={onClear} hitSlop={14} accessibilityRole="button" accessibilityLabel="Clear text">
           <Ionicons
             name="close-circle"
             size={17}

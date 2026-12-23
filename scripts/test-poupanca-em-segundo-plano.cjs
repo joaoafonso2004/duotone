@@ -150,7 +150,7 @@ async function main() {
     const Animated = { Value, timing: animation, loop: animation, sequence: animation, delay: animation,
       add: () => new Value(), multiply: () => new Value(), divide: () => new Value() };
     const Easing = { in: x => x, out: x => x, inOut: x => x, cubic: x => x, quad: x => x, linear: x => x };
-    const player = store({ current: { sourceId: 'song' }, activeBackend: 'resolving', buffering: true });
+    const player = store({ current: { sourceId: 'song' }, activeBackend: 'resolving', buffering: true, isPlaying: true });
     const { useMontagemDaCapa } = a.carregar('src/hooks/useMontagemDaCapa.ts', {
       react: { useEffect: fn => efeitos.push(fn), useMemo: fn => fn(), useRef: x => ({ current: x }), useState: x => [x, () => {}] },
       'react-native': { ...a.rn, Animated, Easing }, '../lib/appVisibility': a.visibilidade,

@@ -5,9 +5,8 @@
  * Supabase (Authentication → Sign In / Providers → "Allow new users to sign
  * up"), para a base não crescer de repente. O servidor responde então
  * "Signups not allowed for this instance" (código `signup_disabled`), que não
- * diz nada a quem chega e parece um erro da app. Os outros erros (email
- * inválido, palavra-passe curta) já vêm em frases que se percebem, e passam
- * como estão.
+ * diz nada a quem chega e parece um erro da app. Os outros erros conhecidos têm a
+ * sua frase, e o resto fica na genérica: nada do servidor chega cru ao ecrã.
  *
  * Sem imports: `scripts/test-mensagem-do-registo.ts`.
  */
@@ -20,5 +19,10 @@ export function mensagemDoRegisto(
   if (!erro) return null;
   const texto = erro.message ?? '';
   if (erro.code === 'signup_disabled' || /sign-?ups? (are )?not allowed/i.test(texto)) return REGISTO_FECHADO;
-  return texto || "Couldn't create the account. Try again.";
+  // O que o Auth responde mais vezes, em frases para pessoas (23/12, auditoria M12).
+  if (erro.code === 'user_already_exists' || /already (been )?registered/i.test(texto)) return 'That email already has an account. Sign in instead.';
+  if (erro.code === 'email_address_invalid' || /(invalid|validate).*email|email.*invalid/i.test(texto)) return "That email doesn't look right. Check it and try again.";
+  if (erro.code === 'weak_password' || /password should|weak password/i.test(texto)) return 'Use a longer password, with at least 6 characters.';
+  if (/rate limit|too many/i.test(texto) || erro.code === 'over_email_send_rate_limit') return 'Too many tries. Wait a few minutes and try again.';
+  return "Couldn't create the account. Try again.";
 }

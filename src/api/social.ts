@@ -38,6 +38,9 @@ export interface Friendship {
   } | null;
 }
 
+/** Quem não tem nome no perfil (23/12: era "Utilizador" e "Sem nome", em português). */
+const SEM_NOME = 'Someone';
+
 /** Quem reagiu ao quê. Uma por pessoa por mensagem — a chave é (item, pessoa). */
 export interface Reaction { itemId:string; userId:string; emoji:string }
 
@@ -314,7 +317,8 @@ export async function shareItem(
   if (error) {
     throw new Error(destinatarios.length > 1
       ? "Couldn't share with everyone."
-      : "Couldn't share this item.");
+      // Só texto é uma mensagem, e não "um item" (23/12, auditoria M6).
+      : item ? "Couldn't share this item." : "Couldn't send your message.");
   }
 }
 
@@ -447,7 +451,7 @@ async function getConversationMessages(target:{p_friend?:string;p_group?:string}
   return [...data].reverse().map((r:any)=>{
     const p=map.get(r.sender_id);
     const trackData=r.item_type==='track'?sharedTrack(r.track_data):null;
-    return {id:r.id,groupId:r.group_id??null,sender:{id:r.sender_id,name:p?.name||'Utilizador',username:p?.username||'',avatarUrl:p?.avatar_url||null},
+    return {id:r.id,groupId:r.group_id??null,sender:{id:r.sender_id,name:p?.name||SEM_NOME,username:p?.username||'',avatarUrl:p?.avatar_url||null},
       itemType:r.item_type,playlistId:r.playlist_id,album:r.item_type==='album'?albumPartilhado(r.track_data):null,preset:r.item_type==='preset'?presetPartilhado(r.track_data):null,sessionId:r.session_id??null,trackData,message:r.item_type==='track'&&!trackData&&!r.message?'This shared track is unavailable.':semOTextoDoEpisodio(r.message,trackData),createdAt:r.created_at,replyToId:r.reply_to_id??null};
   });
 }
@@ -463,7 +467,7 @@ export interface FriendProfile {
 export async function getFriendProfile(friendId: string): Promise<FriendProfile> {
   const data = (await getPublicProfiles([friendId]))[0];
   if (!data) throw new Error('Profile not found.');
-  return { id:data.id, name:data.name || 'Sem nome', username:data.username || '', avatarUrl:data.avatar_url, lastSeenAt:null };
+  return { id:data.id, name:data.name || data.username || SEM_NOME, username:data.username || '', avatarUrl:data.avatar_url, lastSeenAt:null };
 
 }
 
@@ -498,14 +502,16 @@ export interface ChatGroup {
  * ver, porque a politica de leitura pede que se seja membro.
  */
 /**
- * Junta a causa real à mensagem, quando o servidor a dá.
+ * A causa real vai para o registo, e não para o ecrã (23/12, auditoria M12: era o texto
+ * cru do servidor entre parênteses).
  *
  * Deitar fora o erro do Postgres foi o que fez a criação de grupos falhar
  * às escuras: a app dizia "não foi possível" e o servidor tinha dito
  * "new row violates row-level security policy", que é a resposta inteira.
  */
 function detalhe(mensagem: string, erro: { message?: string } | null): string {
-  return erro?.message ? mensagem + ' (' + erro.message + ')' : mensagem;
+  if (erro?.message) console.warn(mensagem, erro.message);
+  return mensagem;
 }
 
 export async function criarGrupo(
@@ -641,7 +647,7 @@ export async function getMensagensCitadas(ids: readonly string[]): Promise<Map<s
     const trackData = r.item_type === 'track' ? sharedTrack(r.track_data) : null;
     mapa.set(r.id, {
       id: r.id, groupId: r.group_id ?? null,
-      sender: { id: r.sender_id, name: p?.name || 'Utilizador', username: p?.username || '', avatarUrl: p?.avatar_url || null },
+      sender: { id: r.sender_id, name: p?.name || SEM_NOME, username: p?.username || '', avatarUrl: p?.avatar_url || null },
       itemType: r.item_type, playlistId: r.playlist_id, album: r.item_type === 'album' ? albumPartilhado(r.track_data) : null,
       preset: r.item_type === 'preset' ? presetPartilhado(r.track_data) : null,
       sessionId: r.session_id ?? null, trackData,

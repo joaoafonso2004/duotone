@@ -3,7 +3,7 @@ import {
   velocidadeQueSeOuve, type AcertoQueFica,
 } from '../lib/velocidadeDoMotor';
 import { posicaoDaSalaParaFaixa } from '../lib/arranqueDaSala';
-import { useConnectivity } from '../state/connectivity';
+import { esperarPelaRede, useConnectivity } from '../state/connectivity';
 import { useEventListener } from 'expo';
 import { useVideoPlayer } from 'expo-video';
 import React, { useEffect, useRef, useState } from 'react';
@@ -1978,7 +1978,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // Retoma onde ficou pelo corte (`corteAqui`, no `beginPlayback`).
     if (track.source === 'podcast') {
       const episodio = episodioConhecido(track.sourceId);
-      if (!episodio || useConnectivity.getState().offline) {
+      const haRede = await esperarPelaRede();
+      if (!alive()) return;
+      if (!episodio || !haRede) {
         pararOEpisodio(episodio ? "This episode isn't available offline." : "Couldn't play this episode.");
         return;
       }
@@ -2030,7 +2032,10 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       }
     }
 
-    if(useConnectivity.getState().offline){
+    // Ao abrir a app ainda se está a ver se há rede: espera pela resposta antes de dizer que não há.
+    const haRede = await esperarPelaRede();
+    if (!alive()) return;
+    if(!haRede){
       setError('This song is not available offline. Choose a downloaded song in Songs.');
       usePlayer.getState()._setBuffering(false);
       return;

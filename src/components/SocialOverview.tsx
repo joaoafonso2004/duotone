@@ -15,6 +15,7 @@ import { ultimaAtividade } from '../lib/socialPresence';
 import { haQuantoTempo } from '../lib/social';
 import { ordenarConversas, CONVERSAS_PARA_PESQUISAR } from '../lib/ordemDasConversas';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
+import { correspondeAPesquisa } from '../lib/searchText';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { useTheme } from '../state/theme';
 import { colors } from './socialTokens';
@@ -75,8 +76,8 @@ export function SocialOverview(props: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [props.groups, props.friends, props.contacts, props.activity]);
 
-  const query = filter.trim().toLowerCase();
-  const filtradas = conversations.filter((c) => !query || c.nome.toLowerCase().includes(query));
+  const query = filter.trim();
+  const filtradas = conversations.filter((c) => correspondeAPesquisa(query, c.nome));
   const chave = (c: (typeof conversations)[number]) => (c.tipo === 'grupo' ? `group:${c.id}` : c.id);
   // Com conversa (ou um grupo): "Chats". Amigos com quem nunca se falou: "Friends", no fim.
   const comConversa = filtradas.filter((c) => c.tipo === 'grupo' || props.previews[chave(c)] || c.quando > 0);

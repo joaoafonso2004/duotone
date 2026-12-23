@@ -24,6 +24,7 @@ import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { RecuperarPassword } from '../components/RecuperarPassword';
 import { useAuth } from '../state/auth';
 import { hapticImpact, hapticNotification, hapticSelection } from '../lib/haptics';
+import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { naoEDoCampo } from '../lib/mensagemDoLogin';
 import { colors, radii, spacing, type } from '../theme';
 
@@ -118,13 +119,17 @@ export function AuthScreen() {
           triggerShake();
         } else {
           hapticNotification();
-          setInfo(
-            'Account created. If email confirmation is on, check your inbox.'
-          );
+          // O próximo passo, e não "if email confirmation is on" (23/12, auditoria M13).
+          const porConfirmar = useAuth.getState().emailPorConfirmar;
+          if (porConfirmar) {
+            setInfo(`We sent a link to ${porConfirmar}. Open it to finish, then sign in here.`);
+            setIdentifier(porConfirmar);
+            setMode(0);
+          }
         }
       }
-    } catch (e: any) {
-      setError(e?.message ?? 'Something went wrong.');
+    } catch (e) {
+      setError(mensagemDeErro(e, 'Something went wrong. Try again.'));
       triggerShake();
     } finally {
       setLoading(false);
@@ -220,6 +225,8 @@ export function AuthScreen() {
                     value={email}
                     onChangeText={setEmail}
                     autoCapitalize="none"
+                    autoCorrect={false}
+                    spellCheck={false}
                     keyboardType="email-address"
                     textContentType="emailAddress"
                     autoComplete="email"
@@ -262,7 +269,9 @@ export function AuthScreen() {
                       hapticSelection();
                       setShowPassword(!showPassword);
                     }}
-                    hitSlop={8}
+                    hitSlop={14}
+                    accessibilityRole="button"
+                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
                     style={styles.eyeBtn}
                   >
                     <Ionicons
@@ -284,19 +293,22 @@ export function AuthScreen() {
                   setARecuperar(true);
                 }}
                 style={styles.forgotBtn}
-                hitSlop={6}
+                hitSlop={14}
+                accessibilityRole="button"
               >
                 <Text style={styles.forgotText}>Forgot password?</Text>
               </Pressable>
             )}
 
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
-            {info ? <Text style={styles.infoText}>{info}</Text> : null}
+            {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+            {info ? <Text accessibilityRole="alert" style={styles.infoText}>{info}</Text> : null}
 
             {/* Premium off-white solid button at the bottom */}
             <Pressable
               onPress={submit}
               disabled={loading}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: loading, busy: loading }}
               style={({ pressed }) => [
                 styles.submitBtn,
                 pressed && { opacity: 0.8 },

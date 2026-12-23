@@ -480,6 +480,10 @@ export function PlaylistsScreen() {
             const naCopia = copia?.get(item.id);
             return (
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${item.name}, ${copia ? legendaSemRede(naCopia) : metaDaPlaylist(item)}`}
+              accessibilityActions={[{ name: 'menu', label: 'More options' }]}
+              onAccessibilityAction={() => setOptionsFor(item)}
               onPress={() => entrarPeloQuadrado(quadrados.get(item.id) ?? null, {
                 capas: item.artworks, raio: radii.md, destino: 'centro',
                 navegar: (voo) => navigation.navigate('PlaylistDetail', { id: item.id, name: item.name, ...(voo ? { voo } : {}) }),
@@ -506,7 +510,9 @@ export function PlaylistsScreen() {
                   {item.name}
                 </Text>
                 <Pressable
-                  hitSlop={8}
+                  hitSlop={14}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Options for ${item.name}`}
                   onPress={() => setOptionsFor(item)}
                   style={{ padding: 2 }}
                 >

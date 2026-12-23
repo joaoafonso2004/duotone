@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {  Pressable,
   ScrollView,
   StyleSheet,
@@ -51,12 +51,17 @@ export function ListeningStatsScreen({ navigation, route }: Props) {
   const [result, setResult] = useState<StatsResult | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Só a resposta do último período pedido conta (23/12, auditoria M15): a de "6 months",
+  // a chegar depois, substituía a de "All time".
+  const pedido = useRef(0);
   const load = useCallback(async (period: StatsPeriod) => {
+    const este = ++pedido.current;
     setLoading(true);
     try {
-      setResult(await fetchListeningStats(period,Date.now(),route.params?.userId));
+      const lido = await fetchListeningStats(period,Date.now(),route.params?.userId);
+      if (este === pedido.current) setResult(lido);
     } finally {
-      setLoading(false);
+      if (este === pedido.current) setLoading(false);
     }
   }, [route.params?.userId]);
 

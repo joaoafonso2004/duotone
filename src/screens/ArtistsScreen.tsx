@@ -160,6 +160,8 @@ export function ArtistasDaBiblioteca({ cab, topo, procura, aoContar }: {
     const novidade = comNovidade.has(artist.chave);
     const favorito = favoritos.has(artist.chave);
     return <Pressable accessibilityRole="button" accessibilityLabel={`${artist.name}, ${artist.count} songs${novidade ? ', new release' : ''}`}
+      accessibilityActions={[{ name: 'favorito', label: favorito ? 'Unfavourite' : 'Favourite' }]}
+      onAccessibilityAction={() => alternarFavorito(artist.chave)}
       onPress={() => {
         const capa = imagens.get(artist.chave) ?? artist.artworkUrl;
         entrarPeloQuadrado(circulos.get(artist.chave) ?? null, {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Text,View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -21,15 +21,20 @@ export function OfflineNotice({compact=false,signIn=false}:{compact?:boolean;sig
     {!compact&&<PillButton label="Try again" onPress={()=>void refreshConnectivity()}/>}
   </View>;
 }
-/** Desmonta só os ecrãs que precisam da rede; a biblioteca e o leitor ficam. */
+/**
+ * Os ecrãs que não têm nada para mostrar sem rede. Só ao ABRIR (23/12, auditoria
+ * A7): perder a rede a meio desmontava-os, e ia-se o texto do Import e a página
+ * que se estava a ler. Já aberto, fica, e a `FaixaSemRede` diz que não há rede.
+ */
 export function withInternet<P extends object>(Component:React.ComponentType<P>,title:string):React.ComponentType<P> {
   return function InternetScreen(props:P){
     const offline=useOfflineMode();
     const navigation=useNavigation<any>();
-    if(!offline)return <Component {...props}/>;
+    const jaAbriu=useRef(false);
+    if(!offline)jaAbriu.current=true;
+    if(jaAbriu.current)return <Component {...props}/>;
     return <Screen title={title} onBack={navigation.canGoBack()?()=>navigation.goBack():undefined}>
       <OfflineNotice/>
-      {title==='Profile'&&<View style={{paddingHorizontal:spacing.xl}}><PillButton label="Settings" onPress={()=>navigation.navigate('Settings')}/></View>}
     </Screen>;
   };
 }

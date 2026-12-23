@@ -5,6 +5,7 @@ import { SocialButton,socialStyles as s } from './socialUI';
 // era a janela do telemóvel, com borda e o fade do react-native-web.
 import { DialogoDoSocial } from './SocialPc';
 import { artistPreferenceKey,setRecommendationFeedback,useRecommendationFeedback } from '../state/recommendationFeedback';
+import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { displayArtist } from '../lib/artistName';
 import type { Feedback } from '../lib/recommendationFeedback';
 import type { Track } from '../types';
@@ -13,7 +14,7 @@ export function RecommendationPreferences({visible,track,reason,onClose}:{visibl
   const items=useRecommendationFeedback(s=>s.items),busy=useRecommendationFeedback(s=>s.busy),ready=useRecommendationFeedback(s=>s.ready);
   const [error,setError]=useState('');
   const [manage,setManage]=useState(false);
-  const change=async(item:Feedback,on:boolean)=>{setError('');try{await setRecommendationFeedback(item,on);}catch(e:any){setError(e.message);}};
+  const change=async(item:Feedback,on:boolean)=>{setError('');try{await setRecommendationFeedback(item,on);}catch(e){setError(mensagemDeErro(e,"Couldn't save this preference. Check your connection and try again."));}};
   const temArtista=track&&artistPreferenceKey(track)&&displayArtist(track)!=='Unknown artist';
   const choices:Feedback[]=track?[
     {kind:'track',key:`${track.source}:${track.sourceId}`,label:track.title.slice(0,500)},

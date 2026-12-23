@@ -14,6 +14,11 @@ import { ESCALA } from '../lib/movimento';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { guardarOrigem } from '../state/origemDaCapa';
 import { hapticSelection } from '../lib/haptics';
+import { avisarErro } from '../lib/avisoDeRemocao';
+import { alternarGuardada } from '../lib/guardarFaixa';
+import { acoesDaLinha } from '../lib/menuDaFaixa';
+import { mensagemDeErro } from '../lib/mensagemDeErro';
+import { ouvirRefrao } from '../state/refrao';
 import { isShowTrackDurationSync } from '../lib/prefs';
 import { relogioDaFaixa } from '../lib/relogioDaFaixa';
 import { useDescarregadaDeProposito } from '../lib/descarregarFaixa';
@@ -145,6 +150,18 @@ function TrackRowComponent({
   const saved = useSaved((s) =>
     showSavedBadge ? s.keys.has(`${track.source}:${track.sourceId}`) : false
   );
+  // O VoiceOver lê a linha como um elemento só, e os botões de dentro não se alcançam
+  // (23/12, auditoria A4): gostar, o menu e o refrão são ações do rotor, como na fila.
+  const guardada = useSaved((s) => s.keys.has(`${track.source}:${track.sourceId}`));
+  const acoesDeVoz = selectMode ? undefined : [
+    ...acoesDaLinha({ indice: 0, total: 1, tocar: false, podeMover: false, tirar: null, guardada: track.source === 'podcast' ? null : guardada, menu: !!onAction }),
+    ...(refrao ? [{ name: 'refrao', label: 'Play chorus preview' }] : []),
+  ];
+  const fazerPelaVoz = (nome: string) => {
+    if (nome === 'menu') onAction?.(track);
+    else if (nome === 'refrao') ouvirRefrao(track);
+    else if (nome === 'guardar') void alternarGuardada(track).catch((e) => avisarErro(mensagemDeErro(e, "Couldn't update your library.")));
+  };
   // A cor do acento só na linha que toca (28/11, A1 da análise do iPhone). Antes
   // cada linha montada subscrevia o tema inteiro, e a passagem de cor de cada
   // música (10 passos em 380 ms, a meio do Eclipse) redesenhava as listas todas
@@ -205,6 +222,11 @@ function TrackRowComponent({
         aquecer.current = setTimeout(() => { aquecer.current = null; aquecerAoTocar(track); }, ESPERA_AO_POUSAR_MS);
       }}
       onPressOut={() => { largarAquecer(); onPressOut?.(); }}
+      accessibilityRole="button"
+      accessibilityLabel={[tituloDaFaixa(track), displayArtist(track), contextLabel].filter(Boolean).join(', ')}
+      accessibilityState={selectMode ? { selected } : ativo ? { selected: true } : undefined}
+      accessibilityActions={acoesDeVoz}
+      onAccessibilityAction={acoesDeVoz ? (e) => fazerPelaVoz(e.nativeEvent.actionName) : undefined}
       // Sem o fundo tingido (3/10): a que toca diz-se pelas barrinhas na capa
       // e pelo título na cor do tema.
       style={styles.row}

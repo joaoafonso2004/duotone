@@ -188,7 +188,7 @@ caso('sem o recuo no skip, nem a abertura nem uma troca com o leitor aberto o co
 caso('o progresso e os avisos do download conservam o mesmo grafo da capa', () => {
   const a = ambiente(), h = a.hooks(), downloads = new Set();
   let download = null, emDisco = false;
-  const estado = { current: { sourceId: 'a' }, activeBackend: 'resolving', buffering: true };
+  const estado = { current: { sourceId: 'a' }, activeBackend: 'resolving', buffering: true, isPlaying: true };
   const player = { getState: () => estado, subscribe: () => () => {} };
   const { useMontagemDaCapa } = carregar('src/hooks/useMontagemDaCapa.ts', {
     react: h.React, 'react-native': a.rn, './useReducedMotion': { useReducedMotion: () => false },
@@ -220,6 +220,28 @@ caso('o progresso e os avisos do download conservam o mesmo grafo da capa', () =
   assert.equal(pronta.preso, null);
   assert.ok(pronta.animacao === animacao);
   assert.ok(animacao.recuos.every(x => a.ler(x) === 0), 'terminar larga o recuo das peças');
+});
+caso('em pausa e por pedir, a capa nasce montada e só conta o tempo depois do play', () => {
+  const a = ambiente(), h = a.hooks(), ouvintes = new Set();
+  let estado = { current: { sourceId: 'a' }, activeBackend: 'resolving', buffering: false, isPlaying: false };
+  const player = { getState: () => estado, subscribe: fn => { ouvintes.add(fn); return () => ouvintes.delete(fn); } };
+  const { useMontagemDaCapa } = carregar('src/hooks/useMontagemDaCapa.ts', {
+    react: h.React, 'react-native': a.rn, './useReducedMotion': { useReducedMotion: () => false },
+    '../state/player': { usePlayer: player }, '../lib/arranqueDaFaixa': { arranqueAtual: () => ({ videoId: 'a', pedidoEm: 10000 }) },
+    '../lib/montagemDaCapa': carregar('src/lib/montagemDaCapa.ts'), '../lib/recuoDoEncaixe': carregar('src/lib/recuoDoEncaixe.ts'),
+    '../state/fluidez': { pedirFluidez() {} },
+    '../lib/appVisibility': { appEstaVisivel: () => true, ouvirVisibilidade: () => () => {}, intervaloComAppVisivel: () => () => {} },
+    '../lib/youtubeCache': { cachedAudioFile: () => null, estadoDoDownload: () => null, ouvirDownloads: () => () => {} },
+  }, a.globais);
+  const inicial = h.mount(() => useMontagemDaCapa('a', true));
+  const animacao = inicial.animacao ?? inicial;
+  const montada = () => animacao.opacidades.every(o => a.ler(o) === 1);
+  assert.ok(montada(), 'a capa está inteira ao abrir a app');
+  a.vencer(60000);
+  assert.equal((h.flush() ?? inicial).preso ?? null, null, 'um minuto em pausa não é um download preso');
+  const antes = estado; estado = { ...estado, isPlaying: true, buffering: true };
+  ouvintes.forEach(fn => fn(estado, antes));
+  assert.ok(montada(), 'o play não a desmonta');
 });
 let falhas = 0;
 for (const [nome, fn] of casos) {

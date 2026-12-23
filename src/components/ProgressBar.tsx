@@ -434,16 +434,18 @@ export function ProgressBar({ positionMs, durationMs, aTocar = false, ritmo = 1,
                     <View style={styles.track} />
                     <View pointerEvents="none" style={styles.onda}>{barrasDaOnda.apagadas}</View>
                     <View pointerEvents="none" style={styles.janelaDaOnda}>
-                      <Animated.View style={[styles.janelaQueAnda, { width, transform: [{ translateX: avancoDoPreenchimento }] }]}>
+                      {width > 0 ? <Animated.View style={[styles.janelaQueAnda, { width, transform: [{ translateX: avancoDoPreenchimento }] }]}>
                         <Animated.View style={[styles.ondaAcesa, { width, transform: [{ translateX: recuoDaOnda }] }]}>
                           {barrasDaOnda.acesas}
                         </Animated.View>
-                      </Animated.View>
+                      </Animated.View> : null}
                     </View>
                   </>
                 ) : (
                 <Animated.View style={[styles.track, grossa && styles.trackGrossa, { transform: [{ scaleY: espessura }] }]}>
-                  <Animated.View style={[styles.fill, grossa && styles.fillGrossa, { width, transform: [{ translateX: avancoDoPreenchimento }] }]} />
+                  {/* Só com a largura conhecida (23/12, auditoria A3): montado antes dela, com a música
+                      em pausa ao abrir a app, ficava a barra cheia em 0:00 até a posição mudar. */}
+                  {width > 0 ? <Animated.View style={[styles.fill, grossa && styles.fillGrossa, { width, transform: [{ translateX: avancoDoPreenchimento }] }]} /> : null}
                 </Animated.View>
                 )}
                 {/* A risca do refrão (25/10, "Chorus on the progress bar"):

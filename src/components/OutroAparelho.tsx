@@ -191,6 +191,8 @@ export function MiniDoOutroAparelho() {
   return (
     <Animated.View style={[estilos.mini, vidro && estilos.miniNoVidro, { bottom: separadores + insets.bottom + 4, transform: [{ translateY: desvioDaMusica }] }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Playing on ${nome}: ${tituloDaFaixa(musica)}`}
+        accessibilityActions={ouve ? [{ name: 'tocar', label: aTocar ? 'Pause' : 'Play' }, { name: 'seguinte', label: 'Next song' }] : undefined}
+        onAccessibilityAction={(e) => { if (aMandar) return; if (e.nativeEvent.actionName === 'tocar') alternar(); else comandar('seguinte'); }}
         onPress={() => { hapticSelection(); abrirLeitorDoOutroAparelho(); }} style={[estilos.miniDentro, vidro && estilos.miniDentroNoVidro]}>
         <DiscoDoOutroAparelho capa={capa} fracao={fracao} cor={cor} corDaMarca={tema.textColorOnGradient} marca={marcaDoAparelho(oferta)}
           lado={(vidro ? MUSICA_NO_VIDRO.capa : 48) + 4} />

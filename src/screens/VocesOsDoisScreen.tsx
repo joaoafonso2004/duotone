@@ -8,6 +8,7 @@ import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { lerMisturaDosDois, lerVocesOsDois, valeAPena, type VocesOsDois } from '../api/vocesOsDois';
 import { EmptyState } from '../components/EmptyState';
+import { FalhaAoCarregar } from '../components/FalhaAoCarregar';
 import { SkeletonDeEstatisticas } from '../components/Skeleton';
 import { PillButton } from '../components/PillButton';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
@@ -56,13 +57,18 @@ export function VocesOsDoisScreen({ route, navigation }: Props) {
   const [dados, setDados] = useState<VocesOsDois | null>(null);
   const [aCarregar, setACarregar] = useState(true);
 
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
+    setACarregar(true);
+    setFalhou(false);
     void lerVocesOsDois(userId)
       .then((d) => { if (vivo) setDados(d); })
+      .catch(() => { if (vivo) setFalhou(true); })
       .finally(() => { if (vivo) setACarregar(false); });
     return () => { vivo = false; };
-  }, [userId]);
+  }, [userId, tentativa]);
 
   // A mistura dos dois: lê-se ao lado dos números, e o botão só aparece quando
   // há música dos dois que chegue (lib/misturaDosDois.ts).
@@ -88,6 +94,10 @@ export function VocesOsDoisScreen({ route, navigation }: Props) {
     <Screen encolhe={cab} title="You two" subtitle={nome ? `You and ${nome}` : undefined} onBack={() => navigation.goBack()}>
       {aCarregar ? (
         <View style={{ marginTop: cab.espaco + 8 }}><SkeletonDeEstatisticas /></View>
+      ) : falhou ? (
+        <View style={{ flex: 1, paddingTop: cab.espaco }}>
+          <FalhaAoCarregar titulo="Couldn't load this page" frase="Check your connection and try again." aoTentar={() => setTentativa((n) => n + 1)} />
+        </View>
       ) : !valeAPena(dados) ? (
         <View style={{ flex: 1, paddingTop: cab.espaco }}>
         <EmptyState

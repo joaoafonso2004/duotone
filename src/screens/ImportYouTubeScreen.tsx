@@ -42,7 +42,7 @@ export function ImportYouTubeScreen({ navigation }: Props) {
 
   const [texto, setTexto] = useState('');
   const [destino, setDestino] = useState<Destino>('playlist');
-  const { entrada, leitura, aLer, erro } = useImportacaoPreparada(texto, null);
+  const { entrada, leitura, aLer, erro, tentarOutraVez } = useImportacaoPreparada(texto, null);
 
   const importar = () => {
     if (!leitura) return;
@@ -67,7 +67,8 @@ export function ImportYouTubeScreen({ navigation }: Props) {
   } else if (entrada.tipo === 'link' && aLer) {
     cartao = <View style={{ marginTop: spacing.lg }}><SkeletonDeFaixas linhas={2} /></View>;
   } else if (entrada.tipo === 'link' && erro) {
-    cartao = <View style={styles.cartao}><Text style={styles.nome}>Couldn't read that playlist</Text><Text style={styles.nota}>{erro}</Text></View>;
+    cartao = <View style={styles.cartao}><Text style={styles.nome}>Couldn't read that playlist</Text><Text style={styles.nota}>{erro}</Text>
+      <PillButton label="Try again" small variant="ghost" onPress={tentarOutraVez} style={{ marginTop: spacing.md, alignSelf: 'flex-start' }} /></View>;
   } else if (leitura && (entrada.tipo === 'link' || entrada.tipo === 'lista')) {
     const nota = notaDoCorte(entrada.tipo === 'link' ? entrada.servico : 'This list', leitura.cortada ? leitura.limite : null);
     const ignoradas = entrada.tipo === 'lista' ? entrada.lista.ignoradas : 0;

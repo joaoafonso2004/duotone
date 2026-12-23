@@ -43,6 +43,7 @@ import { usePuxarParaAtualizar } from './PuxarParaAtualizar';
 import { CabecalhoDoAmigo, FaixaPartilhada, FundoDaApp } from './ChatAmigo';
 import { AcaoDaConversa, MusicasDaConversa } from './MusicasDaConversa';
 import { useConnectivity } from '../state/connectivity';
+import { useSemSalto } from './Revelar';
 import { copiaEmMemoria, guardarCopiaDaConversa, lerCopiaDaConversa } from '../lib/copiaDasConversas';
 import { contarMusicasCarregadas, musicasUnicas, origemDaConversa } from '../lib/musicasDaConversa';
 import { SocialOverview } from './SocialOverview';
@@ -89,6 +90,9 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
   const social=useSocial(),myId=useAuth(x=>x.session?.user.id);
   const [tab,setTab]=useState<'friends'|'add'>('friends'),[query,setQuery]=useState(''),[results,setResults]=useState<PublicProfile[]>([]);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[messages,setMessages]=useState<SharedItem[]>([]),[chatLoading,setChatLoading]=useState(false);
+  /** A mensagem não seguiu (23/12, auditoria M6): diz-se junto ao campo, onde está o texto dela. */
+  const [falhouAoEnviar,setFalhouAoEnviar]=useState(false);
+  useSemSalto(falhouAoEnviar);
   const [older,setOlder]=useState(false),[hasOlder,setHasOlder]=useState(false);
   const [origemDoMenu,setOrigemDoMenu]=useState<OrigemDaFila|null>(null);
   const [track,setTrack]=useState<Track|null>(null),[confirm,setConfirm]=useState<{id:string;group:boolean;conversa?:boolean}|null>(null);
@@ -222,9 +226,9 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
   // No PC a conversa abre ao lado da lista; no iPhone a lista nunca a mostra
   // (`conversation` acima) e ela é uma página da pilha.
   const open=(kind:'friend'|'group',id:string)=>{useSocial.setState({conversation:{kind,id}});if(!web)irPara({tipo:'conversa',kind,id});};
-  const run=async(action:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setError('');try{await action();await social.refresh();}catch(e){setError(mensagemDeErro(e,'That did not go through.'));}finally{setBusy(false);}};
+  const run=async(action:()=>Promise<unknown>,aoFalhar?:()=>void)=>{if(busy)return;setBusy(true);setError('');try{await action();await social.refresh();}catch(e){if(aoFalhar)aoFalhar();else setError(mensagemDeErro(e,'That did not go through.'));}finally{setBusy(false);}};
   useEffect(()=>{if(initialFriend)open('friend',initialFriend);else if(initialGroup)open('group',initialGroup);},[initialFriend,initialGroup]);
-  useEffect(()=>{setGroupDetails(null);setAResponder(null);setDestacada(null);},[key]);
+  useEffect(()=>{setGroupDetails(null);setAResponder(null);setDestacada(null);setFalhouAoEnviar(false);},[key]);
   useEffect(()=>{if(web)messages.forEach(m=>vistas.current.ids.add(m.id));},[messages,key]);
   useEffect(()=>{
     let active=true;
@@ -298,6 +302,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
   };
   const send=async()=>{
     const text=draft.trim();if(!conversation||!text||busy)return;
+    setFalhouAoEnviar(false);
     await run(async()=>{
       const respostaA=aResponder?.id??null;
       if(conversation.kind==='group')await shareComGrupo(conversation.id,'track',null,text,respostaA);else await shareItem(conversation.id,'track',null,text,respostaA);
@@ -322,7 +327,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
       const rows=conversation.kind==='group'?await getGroupMessages(conversation.id):await getChatMessages(conversation.id);
       const current=useSocial.getState().conversation;
       if(current?.id===conversation.id&&current.kind===conversation.kind){setMessages(previous=>mergeMessages(previous,rows));useSocial.getState().rememberConversation(key,rows);const last=rows.filter(m=>m.sender.id!==myId).at(-1);if(last)await social.markRead(key,last.createdAt);}
-    });
+    },()=>setFalhouAoEnviar(true));
   };
   /** Mandar uma música ou uma playlist a esta conversa (a folha do "＋" e o ♪). */
   const enviarItem=async(tipo:'track'|'playlist',item:any)=>{
@@ -516,6 +521,10 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
         {aResponder&&<BarraDeResposta accent={accent} excerto={excerto(aResponder)}
           titulo={aResponder.sender.id===myId?'Replying to yourself':`Replying to ${aResponder.sender.name}`}
           onCancelar={()=>setAResponder(null)}/>}
+        {falhouAoEnviar&&!!draft.trim()?<Pressable accessibilityRole="button" accessibilityLabel="Couldn't send your message. Try again" disabled={busy} onPress={()=>void send()}
+          style={({pressed}:any)=>[{minHeight:44,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:6},pressed&&{opacity:0.7}]}>
+          <Ionicons name="alert-circle" size={16} color={colors.danger}/>
+          <Text accessibilityRole="alert" style={[s.muted,{color:colors.danger}]}>{web?"Couldn't send. Click to try again.":"Couldn't send. Tap to try again."}</Text></Pressable>:null}
         {group?<GroupComposer campoRef={campo} value={draft} onChange={setDraft} busy={busy} onSend={()=>void send()}/>:
           web?<CampoDeEscreverPc campoRef={campo} valor={draft} aoMudar={setDraft} ocupado={busy} aoEnviar={()=>void send()}
             aoEnviarMusica={()=>setEnviarMusica(true)} aTocar={aTocar} aoEnviarATocar={()=>aTocar&&void enviarItem('track',aTocar)}/>:

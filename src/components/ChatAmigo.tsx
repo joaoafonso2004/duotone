@@ -11,6 +11,9 @@ import { FriendAvatar } from './FriendAvatar';
 import { SocialIconButton } from './socialUI';
 import { Toque } from './Toque';
 import { ESCALA } from '../lib/movimento';
+import { avisarErro } from '../lib/avisoDeRemocao';
+import { alternarGuardada } from '../lib/guardarFaixa';
+import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { capasDaFaixaPartilhada } from '../lib/capaDoEcraBloqueado';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { colors, radii, spacing, type } from '../theme';
@@ -54,7 +57,11 @@ export function CabecalhoDoAmigo({
       <Toque
         escala={ESCALA.cartao}
         onPress={onPerfil}
-        accessibilityLabel={`View ${nome}`}
+        accessibilityRole="button"
+        accessibilityLabel={aOuvir ? `${nome}, listening to ${tituloDaFaixa(aOuvir)}` : `${nome}, ${estado}`}
+        accessibilityHint="Opens their profile"
+        accessibilityActions={aOuvir && onOuvir ? [{ name: 'ouvir', label: 'Open what they are playing' }] : undefined}
+        onAccessibilityAction={() => onOuvir?.()}
         style={styles.identidade}
       >
         {/* A bolinha no canto do avatar, e nao uma palavra na linha de baixo:
@@ -137,7 +144,13 @@ export function FaixaPartilhada({
     <Toque
       escala={ESCALA.cartao}
       onPress={onPress}
-      accessibilityLabel={`Play ${tituloDaFaixa(faixa)}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${tituloDaFaixa(faixa)}, ${displayArtist(faixa)}`}
+      accessibilityActions={[...(onTocar ? [{ name: 'tocar', label: 'Play' }] : []), ...(faixa.source === 'podcast' ? [] : [{ name: 'guardar', label: 'Like or unlike' }])]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'tocar') onTocar?.();
+        else void alternarGuardada(faixa).catch((erro) => avisarErro(mensagemDeErro(erro, "Couldn't save the song")));
+      }}
       style={[styles.faixa, minha && styles.faixaMinha]}
     >
       {/* A capa e a etiqueta têm uma variante do PC (a dois tons, 30/10); no iPhone é a de sempre. */}

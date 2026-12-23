@@ -8,20 +8,22 @@
  *  - `accessibilityLabel`, `accessibilityHint` e `aria-label` de qualquer um.
  *
  * Um componente que recebe `label="Save"` e desenha `<Text>{label}</Text>` é
- * traduzido nesse `<Text>`. Em inglês sai logo: o objeto passa intacto.
+ * traduzido nesse `<Text>`. Antes de traduzir, o que todos os textos e botões levam
+ * por omissão: o limite do tamanho da letra e o papel de botão (`porOmissao.ts`, 23/12).
  * No PC não corre (lá traduz-se o DOM, `instalar.web.ts`).
  */
 import * as Real from 'react/jsx-runtime';
 import { traduzir } from './index';
 import { idiomaAtual } from './idioma';
+import { porOmissao, type PecasDoRn } from './porOmissao';
+import { ESCALA_MAXIMA } from '../theme/escala';
 
-type Componentes = { Text: unknown; TextoAnimado: unknown; TextInput: unknown };
-let rn: Componentes | null = null;
-function componentes(): Componentes {
+let rn: PecasDoRn | null = null;
+function componentes(): PecasDoRn {
   // À primeira vez: o react-native também usa o runtime JSX ao carregar.
   if (!rn) {
     const m = require('react-native');
-    rn = { Text: m.Text, TextoAnimado: m.Animated?.Text ?? null, TextInput: m.TextInput };
+    rn = { Text: m.Text, TextoAnimado: m.Animated?.Text ?? null, TextInput: m.TextInput, Pressable: m.Pressable };
   }
   return rn;
 }
@@ -62,12 +64,18 @@ export function traduzirProps(tipo: unknown, props: any): any {
   return p;
 }
 
+/** As duas coisas, por ordem: o que é de todos, e a língua. */
+export function propsDaApp(tipo: unknown, props: any): any {
+  // Os elementos do próprio código (funções da app) não passam por aqui: só as peças do RN.
+  return traduzirProps(tipo, porOmissao(tipo, props, componentes(), ESCALA_MAXIMA.texto));
+}
+
 export const Fragment = Real.Fragment;
 
 export function jsx(tipo: any, props: any, chave?: any) {
-  return (Real as any).jsx(tipo, traduzirProps(tipo, props), chave);
+  return (Real as any).jsx(tipo, propsDaApp(tipo, props), chave);
 }
 
 export function jsxs(tipo: any, props: any, chave?: any) {
-  return (Real as any).jsxs(tipo, traduzirProps(tipo, props), chave);
+  return (Real as any).jsxs(tipo, propsDaApp(tipo, props), chave);
 }

@@ -33,6 +33,21 @@ export function desconfirmarLigacao():void{
   confirmadoAte=0;
   if(ultimo)receive(ultimo);
 }
+/**
+ * Espera que a primeira verificação responda (23/12, auditoria M1): a app abre a
+ * assumir que não há rede, e nesses segundos dizia que a música não estava offline.
+ * Resolve logo se já se sabe, ou ao fim de `MAX_ESPERA_MS`; diz se há rede.
+ */
+const MAX_ESPERA_MS=6000;
+export function esperarPelaRede():Promise<boolean>{
+  const agora=useConnectivity.getState();
+  if(!agora.offline||!agora.checking)return Promise.resolve(!agora.offline);
+  return new Promise(resolver=>{
+    const acabar=()=>{clearTimeout(limite);parar();resolver(!useConnectivity.getState().offline);};
+    const parar=useConnectivity.subscribe(s=>{if(!s.offline||!s.checking)acabar();});
+    const limite=setTimeout(acabar,MAX_ESPERA_MS);
+  });
+}
 const receive=(state:NetInfoState)=>{
   ultimo=state;
   const offline=state.isConnected===false||(!confirmado()&&(state.isConnected!==true||state.isInternetReachable!==true));

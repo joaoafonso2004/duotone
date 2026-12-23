@@ -8,6 +8,7 @@ import { endSession } from '../lib/sessionSync';
 import { terminarPresenca } from '../lib/presenceSync';
 import { esquecerPerfisPublicos } from '../api/profiles';
 import { mensagemDoRegisto } from '../lib/mensagemDoRegisto';
+import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { falhaDoLogin } from '../lib/mensagemDoLogin';
 import { erroDoCodigo, erroDoEmail, limparCodigo, mensagemDaRecuperacao, normalizarEmail } from '../lib/recuperacaoDaPassword';
 
@@ -55,6 +56,8 @@ interface AuthState {
     password: string,
     username: string
   ) => Promise<string | null>;
+  /** O email que o registo mandou confirmar; null quando a conta já entrou. */
+  emailPorConfirmar: string | null;
   signOut: () => Promise<void>;
   /** Atualiza o nome/username (metadata da conta + tabela profiles). */
   updateName: (name: string) => Promise<string | null>;
@@ -80,6 +83,7 @@ let sessaoRetida: Session | null = null;
 export const useAuth = create<AuthState>((set) => ({
   session: null,
   offlineUserId: null,
+  emailPorConfirmar: null,
   initialized: false,
 
   init: () => {
@@ -214,14 +218,17 @@ export const useAuth = create<AuthState>((set) => ({
       });
       if (!error && data === false) return 'That username is already taken.';
     }
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: { data: { name: uname || email.split('@')[0], username: uname } },
     });
     // O registo fechado no painel chega como "Signups not allowed for this
     // instance": troca-se por uma frase que quem chega percebe.
-    return mensagemDoRegisto(error);
+    const falha = mensagemDoRegisto(error);
+    // Sem sessão, o servidor está à espera de que se confirme o email (23/12, auditoria M13).
+    if (!falha) set({ emailPorConfirmar: data.session ? null : email.trim() });
+    return falha;
   },
 
   signOut: async () => {
@@ -270,7 +277,7 @@ export const useAuth = create<AuthState>((set) => ({
     const { data, error } = await supabase.auth.updateUser({
       data: { name: uname, username: uname },
     });
-    if (error) return error.message;
+    if (error) return mensagemDeErro(error, "Couldn't change your name. Try again.");
 
     // Refletir já na sessão local (a UI lê de session.user.user_metadata).
     const { data: sess } = await supabase.auth.getSession();

@@ -147,6 +147,14 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
         respiracao = null;
       }
     };
+    /**
+     * Em pausa e por pedir (23/12, auditoria A3): a app abriu com a última música parada,
+     * e o download só começa no play. A capa está montada, e o "preso" só conta depois dele.
+     */
+    const porPedir = () => {
+      const st = usePlayer.getState();
+      return !st.isPlaying && st.activeBackend === 'resolving' && !estadoDoDownload(id);
+    };
     const pararTudo = () => {
       terminado = true;
       pararRelogio();
@@ -158,25 +166,29 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       respirar(false);
     };
 
-    // Já em disco: a caixa aparece montada, sem animação. É o caso da maioria.
-    if (cachedAudioFile(id)?.exists === true) {
+    // Já em disco (é o caso da maioria), ou em pausa e por pedir: a caixa aparece montada, sem animação.
+    const emDisco = cachedAudioFile(id)?.exists === true;
+    let aDormir = !emDisco && porPedir();
+    /** Nasceu montada: carregar no play não a desmonta, só passa a contar o tempo. */
+    const jaMontada = aDormir;
+    if (emDisco || aDormir) {
       a.pecas.forEach((p) => p.setValue(1));
       a.opacidades.forEach((o) => o.setValue(1));
       a.contorno.setValue(0); a.luzBase.setValue(0); a.luzPulso.setValue(0);
       a.recuoAtivo.setValue(0); a.voo.setValue(1); a.encaixe.setValue(1);
       setPreso(null);
       a.proxima.setValue(-1);
-      return pararTudo;
+      if (emDisco) return pararTudo;
+    } else {
+      a.pecas.forEach((p) => p.setValue(0));
+      a.opacidades.forEach((o) => o.setValue(0));
+      a.voo.setValue(0); a.encaixe.setValue(0); a.recuoAtivo.setValue(0); a.luzPulso.setValue(0);
+      a.proxima.setValue(-1);
+      a.contorno.setValue(0);
+      a.luzBase.setValue(0);
     }
 
-    a.pecas.forEach((p) => p.setValue(0));
-    a.opacidades.forEach((o) => o.setValue(0));
-    a.voo.setValue(0); a.encaixe.setValue(0); a.recuoAtivo.setValue(0); a.luzPulso.setValue(0);
-    a.proxima.setValue(-1);
-    a.contorno.setValue(0);
-    a.luzBase.setValue(0);
-
-    const pedidoLocal = Date.now();
+    let pedidoLocal = Date.now();
     let bocadosVistos = 0;
     const encaixadas = [false, false, false];
     const feito = [{ passo: -1, limite: -1 }, { passo: -1, limite: -1 }, { passo: -1, limite: -1 }];
@@ -187,6 +199,7 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
     const terminar = () => {
       if (terminado) return;
       pararTudo();
+      if (jaMontada) { setPreso(null); return; }
       // O som chegou antes de as arestas encaixarem (o Smart Cache já tinha o
       // início, por exemplo): as que faltam entram pela ordem, ao seu passo, e a
       // face só bate depois delas (21/12, o João: "chega a meio e termina").
@@ -232,6 +245,12 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       if (terminado || !appEstaVisivel()) return;
       const st = usePlayer.getState();
       if (st.current?.sourceId !== id) return;
+      if (aDormir) {
+        if (porPedir()) return;
+        aDormir = false;
+        pedidoLocal = Date.now();
+        pararRelogio = intervaloComAppVisivel(avaliar, 1000);
+      }
       const d = estadoDoDownload(id);
       if (d) bocadosVistos = Math.max(bocadosVistos, d.bocados);
       const noDisco = cachedAudioFile(id)?.exists === true;
@@ -241,12 +260,17 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       if (fase === 'pronta') { terminar(); return; }
 
       const arranque = arranqueAtual();
-      const pedidoEm = arranque?.videoId === id ? arranque.pedidoEm : pedidoLocal;
+      // Acordada pelo play, conta dele: o pedido foi ao abrir a app.
+      const pedidoEm = arranque?.videoId === id && !jaMontada ? arranque.pedidoEm : pedidoLocal;
       // Em segundo plano o relógio não conta: não se vê o ecrã, e voltar podia
       // encontrar um "preso" que era só a app suspensa.
       const novoPreso = AppState.currentState === 'active'
         ? estadoPreso({ fase, agora: Date.now(), pedidoEm, download: leitura })
         : presoAtual;
+      if (jaMontada) {
+        if (novoPreso !== presoAtual) { presoAtual = novoPreso; setPreso(novoPreso); }
+        return;
+      }
       const alvos = alvosDasPecas(fase, leitura);
       const retomar = presoAtual === 'preso-a-meio' && novoPreso !== 'preso-a-meio';
 
@@ -317,11 +341,13 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
 
     pararOuvirDownloads = ouvirDownloads(avaliar);
     pararOuvirLeitor = usePlayer.subscribe((s, p) => {
-      if (s.activeBackend !== p.activeBackend || s.buffering !== p.buffering || s.current !== p.current) avaliar();
+      if (s.activeBackend !== p.activeBackend || s.buffering !== p.buffering || s.current !== p.current
+        || (aDormir && s.isPlaying !== p.isPlaying)) avaliar();
     });
-    pararRelogio = intervaloComAppVisivel(avaliar, 1000);
+    if (!aDormir) pararRelogio = intervaloComAppVisivel(avaliar, 1000);
     pararVisibilidade = ouvirVisibilidade((visivel) => {
       if (visivel) { avaliar(); return; }
+      if (jaMontada) return;
       // Não basta ignorar o tique: o temporizador e os ciclos nativos da luz
       // também param. Os avisos do download serão lidos de uma vez ao voltar.
       emCurso.forEach((x) => x?.stop());

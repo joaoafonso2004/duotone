@@ -34,6 +34,8 @@ import { paginaDoArtista, type AlbumDaPagina, type PaginaDoArtista } from '../ap
 import { useArtistasFavoritos } from '../state/artistasFavoritos';
 import { pesquisarMusica, type DetalheDaPesquisa } from '../api/search';
 import { EmptyState } from '../components/EmptyState';
+import { FalhaAoCarregar } from '../components/FalhaAoCarregar';
+import { readLikedSongsCache } from '../lib/likedSongsCache';
 import { SkeletonDeFaixas, SkeletonDePrateleira } from '../components/Skeleton';
 import { PillButton } from '../components/PillButton';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
@@ -87,6 +89,8 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   const loading = lendo || !identidade.pronta;
   const pelaMusica = type === 'artist' && identidade.pelaMusica;
   const leitura = useRef(0);
+  /** A biblioteca não se leu, e não há cópia: a página diz que falhou. */
+  const [falhou, setFalhou] = useState(false);
   const [actionTrack, setActionTrack] = useState<Track | null>(null);
   const { width } = useWindowDimensions();
 
@@ -104,6 +108,9 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   const [ytAlbums, setYtAlbums] = useState<any[]>([]);
   // A pesquisa arranca ao abrir: começa "a carregar" (27/11), senão o primeiro
   // desenho dava-a por respondida.
+  const [pesquisaFalhou, setPesquisaFalhou] = useState(false);
+  /** O "Try again": a pesquisa e a página do canal pedem-se outra vez. */
+  const [tentativa, setTentativa] = useState(0);
   const [loadingYtTracks, setLoadingYtTracks] = useState(type === 'artist');
   /** A página do canal já respondeu (com discos, sem eles, ou falhou). */
   const [canalRespondeu, setCanalRespondeu] = useState(false);
@@ -135,8 +142,17 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
         const alvo = chaveDeArtista(name);
         setTracks(gruposDaBiblioteca(all).find((g) => g.chave === alvo)?.faixas ?? []);
       }
+      setFalhou(false);
     } catch {
-      // ignorar
+      if (pedido !== leitura.current) return;
+      // Sem rede (23/12, auditoria A7 e M5): as Liked Songs guardadas no iPhone; sem elas,
+      // diz-se que falhou, em vez de "nenhuma música tua".
+      const conta = useAuth.getState().session?.user.id ?? useAuth.getState().offlineUserId;
+      const daCopia = (conta ? await readLikedSongsCache(conta) : [])
+        .filter((t) => (type === 'album' ? t.album === name : eDoArtista(t, chaveDeArtista(name))));
+      if (pedido !== leitura.current) return;
+      if (daCopia.length) setTracks(daCopia);
+      setFalhou(!daCopia.length);
     } finally {
       if (pedido === leitura.current) { setLoading(false); lidaPara.current = `${type}:${name}`; }
     }
@@ -157,6 +173,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     if (type !== 'artist' || !name) return;
     let alive = true;
     setLoadingYtTracks(true);
+    setPesquisaFalhou(false);
     setYtTracks([]);
     setDetalhesDaPesquisa({});
     // Como no PC: só entra o que é deste artista, e pela pesquisa sem quota.
@@ -168,10 +185,10 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
         setYtTracks(faixas.filter((t) => eDoArtista(t, alvo)));
         setDetalhesDaPesquisa(detalhes ?? {});
       })
-      .catch(() => {})
+      .catch(() => { if (alive) setPesquisaFalhou(true); })
       .finally(() => { if (alive) setLoadingYtTracks(false); });
     return () => { alive = false; };
-  }, [type, name]);
+  }, [type, name, tentativa]);
   // Os álbuns, o mais recente e as músicas vêm do canal do artista no YouTube
   // Music, escolhido pelas músicas dele na biblioteca (28/9 e 29/9,
   // `paginaDoArtista`): pelo nome vinham os de um homónimo. Por isso espera que
@@ -191,7 +208,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `provas` resume as faixas que contam
-  }, [type, name, loading, provas]);
+  }, [type, name, loading, provas, tentativa]);
   // A FOTO do artista vem do catálogo (27/9, `fotoDoArtista`). Era a capa da
   // primeira música dele na biblioteca, e quem não tinha nenhuma via uma nota.
   // `undefined`: ainda a caminho; `null`: o catálogo não a tem. A que já se
@@ -328,6 +345,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   const conta = useAuth((s) => s.session?.user.id ?? s.offlineUserId);
   // Sem foto nenhuma, a imagem de um vídeo dele (22/12, `lib/fotoDoArtista.ts`), das
   // pesquisas que a página já fez. Num homónimo não fica lembrada: o nome é do outro.
+  const tentarOutraVez = () => { hapticSelection(); setCanalRespondeu(false); setTentativa((n) => n + 1); void load(); };
   const deOrigem = useFotoDeOrigem(name);
   const imagens = useImagensDosVideos({ ativo: type === 'artist' && foto === null && !avatar, nome: name, canal: pagina?.provada && avatar === null ? pagina.canal ?? null : null,
     pesquisa: ytTracks, detalhes: detalhesDaPesquisa, minhas: tracks, dele: pagina?.musicas });
@@ -518,6 +536,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
           </LinhaEmCascata>
           <LinhaEmCascata indice={1}>
             {waiting ? <SkeletonDeFaixas linhas={4} />
+              : !musicas.length && (pesquisaFalhou || falhou) ? <FalhaAoCarregar titulo="Couldn't load this artist" frase="Check your connection and try again." aoTentar={tentarOutraVez} />
               : !musicas.length ? <EmptyState icon="musical-notes-outline" title={FRASES_DOS_ESTADOS.artistaSemMusicas.titulo} subtitle={FRASES_DOS_ESTADOS.artistaSemMusicas.corpo} />
               // Sem discografia (um artista sem página no catálogo de música), a
               // página acabava nas Top Songs (23/10, Dave Blunts): as músicas
@@ -567,6 +586,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
         initialNumToRender={12} windowSize={7}
         contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: bottomPad }}
         ListEmptyComponent={waiting ? <SkeletonDeFaixas linhas={6} />
+          : falhou ? <FalhaAoCarregar titulo="Couldn't load this album" aoTentar={tentarOutraVez} />
           : <EmptyState icon="albums-outline" title="Nothing here" subtitle="None of this album's songs are in your library." />}
         renderItem={({ item, index }) => <LinhaEmCascata indice={index}><TrackRow track={item} acompanharATocar
           onPress={() => tocarMusica(item, tracksDaAba, true, undefined, origemDaPagina)} onAction={() => setActionTrack(item)} /></LinhaEmCascata>}

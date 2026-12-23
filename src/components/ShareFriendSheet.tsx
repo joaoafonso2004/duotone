@@ -20,6 +20,7 @@ import { ENTRADA, ESCALA } from '../lib/movimento';
 import { linkDaPlaylist } from '../lib/linkDaPlaylist';
 import { pedirFluidez } from '../state/fluidez';
 import { QrDoDuotone } from './QrDoDuotone';
+import { PillButton } from './PillButton';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { ordenarConversas } from '../lib/ordemDasConversas';
 import { correspondeAPesquisa } from '../lib/searchText';
@@ -104,6 +105,8 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
 
   const [deFora, setDeFora] = useState<{ friends: Friendship[]; groups: ChatGroup[] } | null>(null);
   const [aCarregar, setACarregar] = useState(false);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [procura, setProcura] = useState('');
   const [mensagem, setMensagem] = useState('');
   const [escolhidos, setEscolhidos] = useState<string[]>([]);
@@ -138,11 +141,14 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
     if (!visible) return;
     setProcura(''); setMensagem(''); setEscolhidos([]); setEstado('escolher'); setErro(''); setSugerida(false); setVerQr(false);
     let vivo = true;
+    setFalhou(false);
     if (vazia && !deFora) {
       setACarregar(true);
       // Vão os dois, e um falhar não leva o outro.
       Promise.allSettled([getFriendships(), getGrupos()]).then(([a, g]) => {
         if (!vivo) return;
+        // Os dois falharam: não é "não tens amigos" (23/12, auditoria M5).
+        if (a.status === 'rejected' && g.status === 'rejected') { setFalhou(true); return; }
         setDeFora({
           friends: a.status === 'fulfilled' ? a.value : [],
           groups: g.status === 'fulfilled' ? g.value : [],
@@ -151,7 +157,7 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
     }
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }, [visible, tentativa]);
   const depois = (ms: number, fn: () => void) => { temporizadores.current.push(setTimeout(fn, ms)); };
   const limparTemporizadores = () => { temporizadores.current.forEach(clearTimeout); temporizadores.current = []; };
   const darOAviso = () => { const a = avisoPorDar.current; avisoPorDar.current = null; a?.(); };
@@ -372,6 +378,11 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
 
           {aCarregar ? (
             <ActivityIndicator color={colors.text} style={{ marginVertical: spacing.xl }} />
+          ) : falhou && destinos.length === 0 ? (
+            <View style={styles.vazio}>
+              <Text accessibilityRole="alert" style={[type.caption, { textAlign: 'center' }]}>Couldn't load your friends. Check your connection.</Text>
+              <PillButton label="Try again" small variant="ghost" onPress={() => { hapticSelection(); setTentativa((n) => n + 1); }} />
+            </View>
           ) : destinos.length === 0 ? (
             <View style={styles.vazio}>
               <Ionicons name="people-outline" size={24} color={colors.textTertiary} />

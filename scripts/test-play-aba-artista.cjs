@@ -84,6 +84,8 @@ const mocks = {
   // A foto do canal oficial (19/12): aqui o catálogo tem a dele, e não se pede.
   '../hooks/useAvatarDoCanal': { useAvatarDoCanal: () => null },
   '../components/EmptyState': { EmptyState: 'Empty' },
+  '../components/FalhaAoCarregar': { FalhaAoCarregar: 'Falha' },
+  '../lib/likedSongsCache': { readLikedSongsCache: async () => [] },
   '../components/Skeleton': { SkeletonDeFaixas: 'Skeleton', SkeletonDePrateleira: 'ShelfSkeleton' },
   '../state/gruposDaBiblioteca': { gruposDaBiblioteca: tracks => [{chave:'isak',faixas:tracks}] },
   '../state/doca': { useAlturaDosSeparadores: () => 54 },

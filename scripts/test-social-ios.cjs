@@ -24,6 +24,7 @@ const { SocialOverview } = load('src/components/SocialOverview.tsx', {
   '../lib/previaDaConversa': load('src/lib/previaDaConversa.ts'),
   '../lib/socialPresence': { ultimaAtividade: () => '2d ago' }, '../lib/social': { haQuantoTempo: () => 'now' },
   '../lib/ordemDasConversas': load('src/lib/ordemDasConversas.ts'),
+  '../lib/searchText': { correspondeAPesquisa: (q, ...campos) => !q || campos.some(c => String(c ?? '').toLowerCase().includes(q.toLowerCase())) },
   '../lib/artistName': { tituloDaFaixa: t => t.title.replace(/^.* - /, ''), displayArtist: t => t.artist },
   '../lib/capaDoEcraBloqueado': { capaParaLista: x => x }, '../lib/corDaCapa': { textoSobre: () => '#111' },
   '../state/theme': { useTheme: sel => sel({ theme: { color: '#C9A86A', soft: 'soft' } }) },

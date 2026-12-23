@@ -17,6 +17,8 @@ import { SkeletonDeFaixas } from '../components/Skeleton';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
 import { TrackRow } from '../components/TrackRow';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
+import { EmptyState } from '../components/EmptyState';
+import { FalhaAoCarregar } from '../components/FalhaAoCarregar';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { displayArtist, eListaDeUploads, extractArtist } from '../lib/artistName';
 import { avisarErro, avisarFeito } from '../lib/avisoDeRemocao';
@@ -82,6 +84,10 @@ export function AlbumScreen({ route }: Props) {
   // O mesmo lado que a camada do voo prevê para o centro (\`alvoPrevisto\`).
   const lado = Math.min(240, Math.round(width * 0.52));
 
+  // A leitura falhou (23/12, auditoria M5): era um aviso a passar e a página em branco.
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
+  const tentarOutraVez = () => { hapticSelection(); setFalhou(false); setFaixas(null); setTentativa((n) => n + 1); };
   useEffect(() => {
     let vivo = true;
     fetchYouTubePlaylistById(p.id).then((res) => {
@@ -100,13 +106,13 @@ export function AlbumScreen({ route }: Props) {
         source: 'youtube' as const, sourceId: i.videoId, title: i.title,
         artist: extractArtist(i.title, i.channel || null), album: null, artworkUrl: i.thumbnail, durationSeconds: i.durationSeconds ?? null,
       })));
-    }).catch((e) => {
+    }).catch(() => {
       if (!vivo) return;
-      avisarErro(mensagemDeErro(e, "Couldn't load this album."));
+      setFalhou(true);
       setFaixas([]);
     });
     return () => { vivo = false; };
-  }, [p.id]);
+  }, [p.id, tentativa]);
 
   const origem: OrigemDaFila = useMemo(() => ({ tipo: 'album', nome: titulo }), [titulo]);
   // Um canal (1/12, o B2: os uploads dele que parecem música) não tem "o artista":
@@ -183,7 +189,7 @@ export function AlbumScreen({ route }: Props) {
       </AlvoDoVoo>
       <Text numberOfLines={2} style={styles.titulo}
         onLayout={(e) => setFimDoTitulo(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>{titulo}</Text>
-      <Text numberOfLines={1} style={[type.caption, styles.meta]}>{linhaDoAlbum({ ...p, artista }, faixas ? faixas.length : null)}</Text>
+      <Text numberOfLines={1} style={[type.caption, styles.meta]}>{linhaDoAlbum({ ...p, artista }, faixas && !falhou ? faixas.length : null)}</Text>
       <View style={styles.accoes}>
         {/* Um canal não se guarda: sem coração, o Play e o Shuffle ficam os dois ao centro
             (22/12; no lugar dele ficava um círculo vazio, que parecia um botão estragado). */}
@@ -205,7 +211,9 @@ export function AlbumScreen({ route }: Props) {
         ListHeaderComponent={cabecalho}
         onScroll={aoRolar}
         scrollEventThrottle={16}
-        ListEmptyComponent={faixas === null ? <SkeletonDeFaixas linhas={6} /> : null}
+        ListEmptyComponent={faixas === null ? <SkeletonDeFaixas linhas={6} />
+          : falhou ? <FalhaAoCarregar titulo="Couldn't load this album" frase="Check your connection and try again." aoTentar={tentarOutraVez} />
+          : <EmptyState icon="disc-outline" title="Nothing to play here" subtitle="This album has no songs you can play." />}
         contentContainerStyle={{ paddingBottom: insets.bottom + 140 }}
         renderItem={({ item, index }) => (
           <LinhaEmCascata indice={index}>
