@@ -145,6 +145,15 @@ caso('o PC: parado não há laço; as pílulas avisam que nasceram; o play da ba
   assert.doesNotMatch(pc, /MutationObserver|setInterval/);
   assert.doesNotMatch(ler('src/desktop/casca.web.tsx'), /'metal-toque'/, 'o clique e o estado');
 });
+caso('o PC: nítido em qualquer escala, e cada disco com o seu tamanho (23/12)', () => {
+  const pc = ler('src/desktop/metalDoPc.web.ts'), gl = ler('src/desktop/metalGl.web.ts'), css = ler('src/desktop/DiscoDeMetal.web.ts');
+  assert.match(gl, /Math\.max\(1, window\.devicePixelRatio \|\| 1\)/, 'os píxeis exatos do ecrã');
+  assert.doesNotMatch(gl, /Math\.max\(1\.5/);
+  assert.match(gl, /\.62\/uPx/, 'os riscos à densidade do ecrã');
+  assert.match(css, /\[data-dt~="disco-metal"\]::before\{[^}]*metal-nasce/);
+  assert.match(pc, /else tamanhos\?\.observe\(e\.target\)/);
+  assert.match(pc, /dppx/, 'ao mudar de ecrã pinta-se outra vez');
+});
 caso('os nomes dos metais têm francês ("Aluminium" é igual nas duas línguas)', () => {
   const fr = ler('src/i18n/fr.ts');
   for (const n of [...Object.values(NOMES_DOS_METAIS).filter((n) => n !== 'Aluminium'), 'Play button metal', 'The metal of every button that plays music.']) assert.ok(fr.includes(`"${n}": "`), n);

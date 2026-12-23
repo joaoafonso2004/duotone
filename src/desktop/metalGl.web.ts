@@ -10,7 +10,7 @@ import { ENCHIMENTO, RECEITAS, type Luz, type Metal } from '../lib/metal';
 
 const VERTICES = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const PINTURA = `precision highp float;
-uniform vec2 uRes,uTam,uInc;uniform vec4 uLuz;uniform float uGiro,uPeso,uRaio,uChanfro,uEspelho;uniform vec3 uReflexo,uRiscos;
+uniform vec2 uRes,uTam,uInc;uniform vec4 uLuz;uniform float uGiro,uPeso,uRaio,uChanfro,uEspelho,uPx;uniform vec3 uReflexo,uRiscos;
 const float PI=3.14159265;
 float acaso(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float grade(vec2 i,float volta){return acaso(vec2(i.x,mod(i.y,volta))+7.3);}
@@ -48,7 +48,7 @@ void main(){
     vec3 d=reflect(-v,n);c=sala(d,.05)*.65+sala(normalize(d+vec3(rad*.16,0.)),.10)*.35;
     c*=uReflexo+(1.-uReflexo)*pow(1.-max(dot(n,v),0.),5.);c*=uChanfro;
   }else{
-    float fr=min(1.25,.62/pt),R=length(P),q=(disco?R:P.y)*fr,lon=disco?(ang+uGiro)/(2.*PI):P.x/260.+uGiro*.02+3.;
+    float fr=min(1.25,.62/uPx),R=length(P),q=(disco?R:P.y)*fr,lon=disco?(ang+uGiro)/(2.*PI):P.x/260.+uGiro*.02+3.;
     float gr=(ruido(vec2(q,lon*5.),disco?5.:997.)-.5)*.9+(ruido(vec2(q*.53+31.,lon*11.),disco?11.:997.)-.5)*.8+(ruido(vec2(q*2.1+77.,lon*23.),disco?23.:997.)-.5)*.55;
     float g4=ruido(vec2(R*.16+(disco?0.:P.y*.2)+11.,0.),9.);
     float dv=gr*uRiscos.x+(g4-.5)*uRiscos.x*.35;
@@ -92,18 +92,21 @@ function ligar(): typeof motor {
   const onde = gl.getAttribLocation(programa, 'p');
   gl.enableVertexAttribArray(onde); gl.vertexAttribPointer(onde, 2, gl.FLOAT, false, 0, 0);
   const u = (nome: string) => gl.getUniformLocation(programa, nome);
-  const U = { res: u('uRes'), tam: u('uTam'), inc: u('uInc'), luz: u('uLuz'), giro: u('uGiro'), peso: u('uPeso'), raio: u('uRaio'), chanfro: u('uChanfro'), espelho: u('uEspelho'), reflexo: u('uReflexo'), riscos: u('uRiscos') };
+  const U = { res: u('uRes'), tam: u('uTam'), inc: u('uInc'), luz: u('uLuz'), giro: u('uGiro'), peso: u('uPeso'), raio: u('uRaio'), chanfro: u('uChanfro'), espelho: u('uEspelho'), reflexo: u('uReflexo'), riscos: u('uRiscos'), px: u('uPx') };
+  const meio = document.createElement('canvas');
   // A placa pode largar o contexto (o PC a acordar): as peças ficam como estavam, e a próxima liga outro.
   c.addEventListener('webglcontextlost', () => { motor = undefined; });
   return (p, tela, dpr) => {
-    // O dobro dos píxeis nos botões, e depois encolhe-se: os riscos e o chanfro saem sem serrilha.
-    const k = dpr * 2, w = Math.round(p.largura * k), h = Math.round(p.altura * k), m = RECEITAS[p.metal];
+    // Mais píxeis do que o botão tem, e depois encolhe-se: os riscos e o chanfro saem sem serrilha.
+    // Num ecrã a 100 % são quatro vezes (23/12), encolhidos a metade de cada vez: de uma só vez o
+    // browser salta píxeis e o chanfro sai às bolinhas.
+    const denso = dpr >= 1.5, k = dpr * (denso ? 2 : 4), w = Math.round(p.largura * k), h = Math.round(p.altura * k), m = RECEITAS[p.metal];
     if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(U.res, w, h); gl.uniform2f(U.tam, p.largura, p.altura); gl.uniform2f(U.inc, p.ix, p.iy);
     gl.uniform4f(U.luz, p.luz.az, p.luz.el, p.luz.az2, p.luz.el2);
-    gl.uniform1f(U.giro, p.giro); gl.uniform1f(U.peso, p.peso); gl.uniform1f(U.raio, p.raio);
+    gl.uniform1f(U.px, 1 / dpr); gl.uniform1f(U.giro, p.giro); gl.uniform1f(U.peso, p.peso); gl.uniform1f(U.raio, p.raio);
     gl.uniform1f(U.chanfro, m.chanfro); gl.uniform1f(U.espelho, m.espelho);
     gl.uniform3f(U.reflexo, ...m.reflexo); gl.uniform3f(U.riscos, m.desvio, m.abre, m.riscos);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -111,7 +114,10 @@ function ligar(): typeof motor {
     if (tela.width !== L || tela.height !== A) { tela.width = L; tela.height = A; }
     const g = tela.getContext('2d')!;
     g.clearRect(0, 0, L, A); g.imageSmoothingQuality = 'high';
-    g.drawImage(c, 0, c.height - h, w, h, 0, 0, L, A);
+    if (denso) { g.drawImage(c, 0, c.height - h, w, h, 0, 0, L, A); return; }
+    meio.width = L * 2; meio.height = A * 2;
+    meio.getContext('2d')!.drawImage(c, 0, c.height - h, w, h, 0, 0, L * 2, A * 2);
+    g.drawImage(meio, 0, 0, L * 2, A * 2, 0, 0, L, A);
   };
 }
 
@@ -119,6 +125,8 @@ function ligar(): typeof motor {
 export function desenharMetal(p: Peca, tela: HTMLCanvasElement): boolean {
   if (motor === undefined) { try { motor = ligar(); } catch { motor = null; } }
   if (!motor) return false;
-  motor(p, tela, Math.max(1.5, window.devicePixelRatio || 1));
+  // Os píxeis exatos do ecrã (23/12, o João: "é normal o botao metalico estar com pouca
+  // resoluçao?"): pintava-se sempre a 1,5, e num ecrã a 100 % os 54 px encolhiam para 36.
+  motor(p, tela, Math.max(1, window.devicePixelRatio || 1));
   return true;
 }

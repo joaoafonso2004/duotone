@@ -61,7 +61,8 @@ export function estiloDoReflexo(): string {
  * gravado (os SVG não levam `text-shadow`) e as pílulas.
  *
  * Uma pílula tem a largura do seu texto, por isso leva sempre o seu canvas. A animação
- * `metal-nasce` não mostra nada: é como o `metalDoPc.web.ts` sabe que ela apareceu na página.
+ * `metal-nasce` não mostra nada: é como o `metalDoPc.web.ts` sabe que ela, ou um disco, apareceu
+ * na página (o disco leva então o metal pintado ao seu tamanho).
  */
 export function cssDoMetal(): string {
   return `
@@ -72,7 +73,7 @@ export function cssDoMetal(): string {
     [data-dt~="pilula-metal"]{ position: relative; overflow: hidden; isolation: isolate; ${GRAVADO}
       background: var(--metal-fundo, #9b9da3); box-shadow: ${SOMBRA}; }
     [data-dt~="pilula-metal"] > [data-dt~="metal-vivo"]{ z-index: -1; }
-    [data-dt~="pilula-metal"]::before{ content: ""; position: absolute; width: 0; height: 0; animation: metal-nasce 1ms; }
+    [data-dt~="pilula-metal"]::before, [data-dt~="disco-metal"]::before{ content: ""; position: absolute; width: 0; height: 0; animation: metal-nasce 1ms; }
     @keyframes metal-nasce{ from{ opacity: .99; } to{ opacity: 1; } }`;
 }
 

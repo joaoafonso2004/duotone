@@ -16,7 +16,10 @@ import { desenharMetal } from './metalGl.web';
 /** A chave da preferência (`setMetalDosBotoes`, lib/prefs.ts): no PC o AsyncStorage é o localStorage. */
 export const CHAVE_DO_METAL = 'pref:metalDosBotoes';
 const BOTAO = '[data-dt~="disco-metal"],[data-dt~="pilula-metal"]';
-/** Os três desenhos parados do disco, em pontos: os pequenos (`metal-p`), o da barra e os grandes (`metal-g`). */
+/**
+ * Os três desenhos parados do disco, em pontos: os pequenos (`metal-p`), o da barra e os grandes
+ * (`metal-g`). Servem o primeiro instante; depois cada disco leva o do seu tamanho (`vestir`).
+ */
 const PARADOS = [['--metal-disco-p', 26], ['--metal-disco', 36], ['--metal-disco-g', 64]] as const;
 
 export function metalGuardado(): Metal {
@@ -127,16 +130,39 @@ function viva(el: HTMLElement): Viva {
   return p;
 }
 
+/** Um disco parado, pintado ao tamanho e à densidade em que se vê. */
+const porTamanho = new Map<string, string>();
+function discoParado(metal: Metal, lado: number): string {
+  const chave = `${metal}:${lado}`;
+  let url = porTamanho.get(chave);
+  if (url) return url;
+  const c = document.createElement('canvas');
+  if (!desenharMetal({ metal, largura: lado, altura: lado, raio: lado, luz: luzEm(metal, 0, false), ix: 0, iy: 0, giro: 0, peso: 0 }, c)) porNoCanvas(c, metal, lado, lado, 0);
+  url = `url(${c.toDataURL('image/png')})`;
+  if (porTamanho.size > 60) porTamanho.clear();
+  porTamanho.set(chave, url);
+  return url;
+}
+/**
+ * Cada disco leva o metal do SEU tamanho (23/12): um de 52 mostrava a imagem de 64 encolhida,
+ * e o chanfro saía desfocado. Fica no próprio botão, para não refazer as regras da página toda.
+ */
+function vestir(el: HTMLElement): void {
+  const lado = Math.round(el.offsetWidth);
+  if (!lado) return;
+  try { el.style.setProperty('--metal-disco', discoParado(metalDeAgora, lado)); } catch { /* fica o da regra */ }
+  const p = vivas.get(el);
+  if (p) { p.suja = true; acordar(); }
+}
+const tamanhos = typeof ResizeObserver === 'undefined' ? null
+  : new ResizeObserver((quais) => { for (const q of quais) vestir(q.target as HTMLElement); });
+
 const pintados = new Map<Metal, Record<string, string>>();
 function parados(metal: Metal): Record<string, string> {
   let feito = pintados.get(metal);
   if (feito) return feito;
   feito = {};
-  for (const [nome, lado] of PARADOS) {
-    const c = document.createElement('canvas');
-    if (!desenharMetal({ metal, largura: lado, altura: lado, raio: lado, luz: luzEm(metal, 0, false), ix: 0, iy: 0, giro: 0, peso: 0 }, c)) porNoCanvas(c, metal, lado, lado, 0);
-    feito[nome] = `url(${c.toDataURL('image/png')})`;
-  }
+  for (const [nome, lado] of PARADOS) feito[nome] = discoParado(metal, lado);
   pintados.set(metal, feito);
   return feito;
 }
@@ -153,8 +179,20 @@ export function aplicarMetal(metal: Metal): void {
   try {
     for (const [nome, valor] of Object.entries(parados(metal))) s.setProperty(nome, valor);
   } catch { /* fica o degradê das regras */ }
+  document.querySelectorAll<HTMLElement>('[data-dt~="disco-metal"]').forEach(vestir);
   for (const p of vivas.values()) p.suja = true;
   acordar();
+}
+
+/** A janela passou para um ecrã com outra escala: o metal pinta-se outra vez para os píxeis dele. */
+function ouvirAEscala(): void {
+  try {
+    window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => {
+      porTamanho.clear(); pintados.clear();
+      aplicarMetal(metalDeAgora);
+      ouvirAEscala();
+    }, { once: true });
+  } catch { /* fica como estava */ }
 }
 
 /**
@@ -185,12 +223,16 @@ function aoEntrar(e: PointerEvent): void {
 /** Ao arrancar, uma vez por documento. */
 export function arrancarMetal(): void {
   aplicarMetal(metalGuardado());
+  ouvirAEscala();
   document.addEventListener('click', aoCarregar, true);
   document.addEventListener('pointerover', aoEntrar, true);
   // Uma pílula tem a largura do seu texto, por isso não há imagem parada que lhe sirva: a regra
   // `metal-nasce` avisa quando uma aparece na página, sem ninguém andar a vigiar o documento.
   document.addEventListener('animationstart', (e) => {
-    if (e.animationName === 'metal-nasce' && e.target instanceof HTMLElement) viva(e.target);
+    if (e.animationName === 'metal-nasce' && e.target instanceof HTMLElement) {
+      if (e.target.matches('[data-dt~="pilula-metal"]')) viva(e.target);
+      else tamanhos?.observe(e.target);
+    }
   }, true);
   // Só chega às OUTRAS janelas: é assim que o mini leitor muda com as Definições abertas.
   window.addEventListener('storage', (e) => { if (e.key === CHAVE_DO_METAL) aplicarMetal(metalGuardado()); });
