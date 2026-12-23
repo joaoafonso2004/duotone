@@ -198,11 +198,12 @@ caso('o símbolo fica ao centro do disco, e o hover não o mexe', () => {
   const [px, py, pl, pa, px2] = pausa!.slice(1).map(Number);
   assert.equal(px + px2 + pl, lado, 'a pausa ao meio na horizontal');
   assert.equal(2 * py + pa, lado, 'e na vertical');
-  assert.equal(pa, 14, 'mais alta do que larga: com 12 por 10 parecia um quadrado (22/12)');
+  assert.ok(pa! / (px2! + pl! - px!) >= 1.4, 'mais alta do que larga: com 12 por 10 parecia um quadrado (22/12)');
   const tb = /PLAY_DA_BARRA = 'M(\d+) (\d+)v(\d+)l([\d.]+)-([\d.]+)z'/.exec(discoPc);
   assert.ok(tb, 'o lado direito do play num píxel inteiro');
   const [bx, by, bh, bw] = tb!.slice(1, 5).map(Number);
   assert.equal(2 * by + bh, lado);
+  assert.equal(pa, bh, 'a pausa da altura do play (23/12)');
   assert.ok(Math.abs(bx + bw / 3 - lado / 2) < 0.5, 'o centro de massa a menos de meio píxel do meio');
 });
 caso('o mini leitor (outro documento): o mesmo disco nos dois play, e o hover não tapa o metal', () => {
