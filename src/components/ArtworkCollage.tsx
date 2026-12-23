@@ -25,7 +25,7 @@ export function ArtworkCollage({
       <View
         style={[
           styles.fallback,
-          { width: size, height: size, borderRadius: radii.md },
+          { width: size, height: size, borderRadius: radii.md, borderCurve: 'continuous' },
         ]}
       >
         <Ionicons

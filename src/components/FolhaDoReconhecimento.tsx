@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   trilho: { alignSelf: 'stretch', height: 3, borderRadius: 2, backgroundColor: colors.surface, overflow: 'hidden', marginTop: spacing.md },
   enchimento: { height: 3 },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  capa: { width: 72, height: 72, borderRadius: radii.md },
+  capa: { width: 72, height: 72, borderRadius: radii.md, borderCurve: 'continuous' },
   titulo: { ...type.title, color: colors.text },
   artista: { ...type.body, color: colors.textSecondary, marginTop: 2 },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

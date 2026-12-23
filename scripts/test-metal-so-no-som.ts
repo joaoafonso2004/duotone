@@ -64,6 +64,8 @@ const METAL: Record<string, string> = {
   'src/components/DiscoDoAno.tsx': 'abrir a story do ano (exceção pedida pelo João)',
   'src/components/BotaoDaHistoria.tsx': 'abrir a story do ano: era o último metal de antes (22/12, o João)',
   // 22/12: o João pediu o "Support Duotone" com "botao metalico" (`docs/apoiar-janela-maquete.html`).
+  // 23/12: "Estes botões do chat ainda não estão metálicos, faz do género do botão metálico do play" (o João).
+  'src/components/EnviarDeMetal.tsx': 'enviar numa conversa e o + do campo (exceção pedida pelo João)',
   'src/components/JanelaDoApoio.tsx': 'abrir a página das doações (exceção pedida pelo João)',
 };
 /** Rótulos que tocam: um play, um shuffle, um Mix, uma pausa, um "Play here" (e o
@@ -133,7 +135,6 @@ const BRANCOS: Record<string, string> = {
   'src/components/RecuperarPassword.tsx': 'entrar na conta',
   'src/components/Equalizador.tsx': 'o preset escolhido (um estado, não um botão)',
   'src/components/ShareFriendSheet.tsx': 'o Send, com o visto de 8/12 (❓ o João: tinta ou fica)',
-  'src/components/SocialHub.tsx': 'o envio do chat (❓ o João: tinta ou fica)',
 };
 function blocoEm(texto: string, i: number): string {
   let a = i, b = i, prof = 0;

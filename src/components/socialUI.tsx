@@ -28,7 +28,7 @@ export const socialStyles = StyleSheet.create({
   // Sem contorno e com o mesmo raio das outras superficies da app. A caixa
   // desenhada a linha era a linguagem antiga; hoje o que levanta um bloco do
   // fundo e o preenchimento, e nada no resto da app tem moldura.
-  card: { backgroundColor: colors.surface, padding: spacing.lg, borderRadius: radii.md, gap: spacing.md },
+  card: { backgroundColor: colors.surface, padding: spacing.lg, borderRadius: radii.md, borderCurve: 'continuous', gap: spacing.md },
   // Uma linha de lista dentro do perfil: sem caixa nenhuma, como nas Songs.
   linhaSimples: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 10 },
   listRow: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 12, flexDirection: 'row', alignItems: 'center' },
@@ -36,13 +36,13 @@ export const socialStyles = StyleSheet.create({
   // espaço. Uma altura mínima igual para todas é o que dá o ritmo -- havia
   // linhas de duas linhas de texto e outras de três (a que está a tocar), e
   // com o risco a marcar cada uma via-se a diferença.
-  conversa: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 8, paddingHorizontal: 8, borderRadius: radii.md },
+  conversa: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 8, paddingHorizontal: 8, borderRadius: radii.md, borderCurve: 'continuous' },
   pontoOnline: { position: 'absolute', right: -1, bottom: -1, width: 15, height: 15, borderRadius: 8, backgroundColor: colors.online, borderWidth: 3, borderColor: colors.bg },
   pontoPorLer: { width: 9, height: 9, borderRadius: 5 },
   button: { minHeight: 44, overflow: 'hidden', paddingHorizontal: spacing.lg, paddingVertical: 10, borderRadius: web ? radii.md : radii.pill, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, borderWidth: 1, borderColor: colors.borderStrong },
   buttonText: { ...type.body, fontSize: 13, fontWeight: '600', flexShrink:1, minWidth:0, textAlign:'center' },
-  iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md },
-  input: { ...type.body, minHeight: 46, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.md, padding: 13 },
+  iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, borderCurve: 'continuous' },
+  input: { ...type.body, minHeight: 46, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.md, borderCurve: 'continuous', padding: 13 },
   error: { ...type.caption, color: colors.danger, lineHeight: 19 },
   badge: { ...type.caption, fontSize: 12, fontWeight: '600', color: colors.text },
 });

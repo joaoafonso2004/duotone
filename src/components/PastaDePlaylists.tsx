@@ -79,6 +79,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mini: { borderRadius: radii.sm, overflow: 'hidden', backgroundColor: colors.surfaceHigh },
+  mini: { borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surfaceHigh },
   titulo: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 },
 });

@@ -132,7 +132,7 @@ export function SkeletonDePrateleira({ cartoes = 4, largura = 120 }: {
     <View accessibilityLabel="Loading" style={styles.prateleira}>
       {Array.from({ length: cartoes }).map((_, i) => (
         <View key={i} style={{ width: largura, gap: 6 }}>
-          <Barra style={{ width: largura, height: largura, borderRadius: radii.md }} />
+          <Barra style={{ width: largura, height: largura, borderRadius: radii.md, borderCurve: 'continuous' }} />
           <Barra style={{ height: 10, width: `${84 - (i % 3) * 14}%` }} />
           <Barra style={{ height: 9, width: `${56 - (i % 2) * 12}%` }} />
         </View>
@@ -146,7 +146,7 @@ export function SkeletonDePrateleira({ cartoes = 4, largura = 120 }: {
 export function SkeletonDaCapa({ lado }: { lado: number }) {
   return (
     <LuzDoCarregamento>
-      <Barra style={{ width: lado, height: lado, borderRadius: radii.md }} />
+      <Barra style={{ width: lado, height: lado, borderRadius: radii.md, borderCurve: 'continuous' }} />
     </LuzDoCarregamento>
   );
 }
@@ -178,7 +178,7 @@ export function SkeletonDePlaylists({ lado, linhas = 3 }: { lado: number; linhas
     <View accessibilityLabel="Loading" style={styles.grelha}>
       {Array.from({ length: linhas * 2 }).map((_, i) => (
         <View key={i} style={{ width: lado, gap: spacing.sm }}>
-          <Barra style={{ width: lado, height: lado, borderRadius: radii.lg }} />
+          <Barra style={{ width: lado, height: lado, borderRadius: radii.lg, borderCurve: 'continuous' }} />
           <Barra style={{ height: 11, width: `${80 - (i % 3) * 15}%` }} />
           <Barra style={{ height: 9, width: '40%' }} />
         </View>
@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     overflow: 'hidden',
   },
-  capa: { width: 48, height: 48, borderRadius: radii.sm },
+  capa: { width: 48, height: 48, borderRadius: radii.sm, borderCurve: 'continuous' },
   avatarGrande: { width: 54, height: 54, borderRadius: 27 },
   conversa: {
     flexDirection: 'row',
@@ -237,9 +237,9 @@ export function SkeletonDeEstatisticas() {
   return (
     <LuzDoCarregamento>
     <View accessibilityLabel="Loading" style={{ paddingHorizontal: spacing.xl, gap: spacing.lg }}>
-      <Barra style={{ height: 132, borderRadius: radii.lg }} />
+      <Barra style={{ height: 132, borderRadius: radii.lg, borderCurve: 'continuous' }} />
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        {[0, 1, 2].map((i) => <Barra key={i} style={{ flex: 1, height: 74, borderRadius: radii.md }} />)}
+        {[0, 1, 2].map((i) => <Barra key={i} style={{ flex: 1, height: 74, borderRadius: radii.md, borderCurve: 'continuous' }} />)}
       </View>
       {[0, 1, 2, 3].map((i) => (
         <View key={i} style={styles.linha}>
@@ -293,7 +293,7 @@ export function SkeletonDoPerfil() {
     <LuzDoCarregamento>
     <View accessibilityLabel="Loading" style={{ gap: spacing.xl }}>
       <View style={{ gap: spacing.md }}>
-        <Barra style={{ height: 132, borderRadius: radii.lg }} />
+        <Barra style={{ height: 132, borderRadius: radii.lg, borderCurve: 'continuous' }} />
         <View style={{ paddingHorizontal: spacing.xl, gap: 9 }}>
           <Barra style={{ height: 16, width: '46%' }} />
           <Barra style={{ height: 11, width: '30%' }} />

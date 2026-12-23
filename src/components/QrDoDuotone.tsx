@@ -44,9 +44,9 @@ export function QrDoDuotone({ texto, lado, capa, rotulo }: { texto: string; lado
 
 const styles = StyleSheet.create({
   cartao: {
-    backgroundColor: PAPEL, borderRadius: radii.xl,
+    backgroundColor: PAPEL, borderRadius: radii.xl, borderCurve: 'continuous',
     shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 17, shadowOffset: { width: 0, height: 14 },
   },
-  centro: { position: 'absolute', backgroundColor: PAPEL, borderRadius: radii.sm, padding: 3 },
-  capa: { flex: 1, borderRadius: radii.sm },
+  centro: { position: 'absolute', backgroundColor: PAPEL, borderRadius: radii.sm, borderCurve: 'continuous', padding: 3 },
+  capa: { flex: 1, borderRadius: radii.sm, borderCurve: 'continuous' },
 });

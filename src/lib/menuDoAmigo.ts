@@ -142,3 +142,26 @@ export function posicaoDoSubmenu(
   const y = Math.max(folga, Math.min(linha.topo - enchimento, janela.altura - painel.altura - folga));
   return { x, y };
 }
+
+/**
+ * O rato vai a caminho do painel do lado? (23/12, o "triângulo seguro" dos menus da
+ * Amazon). Ir de "Add to playlist" ao painel em diagonal passa por cima das linhas de
+ * baixo, e cada uma fechava-o. Vai a caminho quem está dentro do triângulo entre o ponto de
+ * há pouco (`antes`) e os dois cantos do lado do painel que está mais perto; parado, não.
+ */
+export function vaiACaminhoDoPainel(
+  antes: { x: number; y: number },
+  agora: { x: number; y: number },
+  painel: { esquerda: number; direita: number; topo: number; fundo: number },
+  folga = 12,
+): boolean {
+  const aDireita = painel.esquerda >= antes.x;
+  const borda = aDireita ? painel.esquerda : painel.direita;
+  const andou = aDireita ? agora.x - antes.x : antes.x - agora.x;
+  const falta = Math.abs(borda - antes.x);
+  if (andou < 2 || falta === 0) return false;
+  const parte = Math.min(1, andou / falta);
+  const cima = antes.y + (painel.topo - folga - antes.y) * parte;
+  const baixo = antes.y + (painel.fundo + folga - antes.y) * parte;
+  return agora.y >= cima && agora.y <= baixo;
+}

@@ -1,13 +1,13 @@
 import React from 'react';
-import {ActivityIndicator,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {Platform,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {LinearGradient} from 'expo-linear-gradient';
 import type {ChatGroup,Reaction,SharedItem} from '../api/social';
 import type {Playlist,Track} from '../types';
 import type {AlbumPartilhado} from '../lib/albumPartilhado';
 import {useTheme} from '../state/theme';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import {BotaoGuardar} from './BotaoGuardar';
+import {EnviarDeMetal} from './EnviarDeMetal';
 import {FriendAvatar} from './FriendAvatar';
 import {colors,radii} from './socialTokens';
 import {SocialButton,SocialIconButton,socialStyles as s} from './socialUI';
@@ -133,10 +133,10 @@ export function GroupMessage({message:m,own,showSender=true,playlist,reactions=[
   </View>;
 }
 
-export function GroupComposer({value,onChange,onSend,busy,campoRef}:{value:string;onChange:(text:string)=>void;onSend:()=>void;busy:boolean;
+export function GroupComposer({value,onChange,onSend,campoRef}:{value:string;onChange:(text:string)=>void;onSend:()=>void;
   /** Para responder a uma mensagem abrir logo o teclado. */
   campoRef?:React.RefObject<TextInput|null>}) {
-  const theme=useTheme(s=>s.theme),web=Platform.OS==='web',disabled=busy||!value.trim();
+  const web=Platform.OS==='web',disabled=!value.trim();
   const aoCarregarTecla=(e:any)=>{
     const evento=e?.nativeEvent??e;
     if(!web||evento?.key!=='Enter'||evento?.shiftKey||evento?.isComposing)return;
@@ -145,14 +145,9 @@ export function GroupComposer({value,onChange,onSend,busy,campoRef}:{value:strin
   };
   return <View style={[s.row,{alignItems:'flex-end',gap:8,padding:6,borderRadius:web?radii.lg:28,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.borderStrong}]}>
     <TextInput ref={campoRef} accessibilityLabel="Message" placeholder="Message the group…" placeholderTextColor={colors.textSecondary}
-      value={value} onChangeText={onChange} multiline numberOfLines={1} maxLength={4000} editable={!busy}
+      value={value} onChangeText={onChange} multiline numberOfLines={1} maxLength={4000}
       onKeyPress={aoCarregarTecla}
       style={[s.text,{flex:1,minWidth:0,minHeight:44,maxHeight:110,paddingHorizontal:12,paddingVertical:12}]}/>
-    <Pressable accessibilityRole="button" accessibilityLabel="Send message" accessibilityState={{disabled,busy}} disabled={disabled} onPress={onSend}
-      style={({pressed})=>({width:44,height:44,borderRadius:22,overflow:'hidden',alignItems:'center',justifyContent:'center',
-        backgroundColor:disabled?colors.surfaceHigh:web?colors.accent:theme.color,opacity:pressed?0.7:1})}>
-      {!web&&!disabled&&<LinearGradient colors={theme.gradient} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>}
-      {busy?<ActivityIndicator size="small" color={colors.textSecondary}/>:<Ionicons name="arrow-up" size={23} color={disabled?colors.textSecondary:web?colors.bg:theme.textColorOnGradient}/>}
-    </Pressable>
+    <EnviarDeMetal label="Send message" desligado={disabled} onPress={onSend} lado={44}/>
   </View>;
 }

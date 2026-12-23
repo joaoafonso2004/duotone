@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   },
   pilulaTexto: { ...type.caption, fontWeight: '600', color: colors.text },
 
-  hero: { marginHorizontal: spacing.md, borderRadius: radii.lg, padding: spacing.lg },
+  hero: { marginHorizontal: spacing.md, borderRadius: radii.lg, borderCurve: 'continuous', padding: spacing.lg },
   heroAno: { fontSize: 48, fontWeight: '800', letterSpacing: -1 },
   heroTempo: { fontSize: 17, fontWeight: '600', marginTop: 2 },
   heroNota: { fontSize: 11, marginTop: 6, opacity: 0.8 },
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     borderCurve: 'continuous',
   },
-  capaGrande: { width: 88, height: 88, borderRadius: radii.sm, backgroundColor: colors.surfaceHigh },
+  capaGrande: { width: 88, height: 88, borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh },
   capaRedonda: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.surfaceHigh },
   contagem: { ...type.caption, fontWeight: '800', marginTop: 4 },
 
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
   },
   linhaPremida: { backgroundColor: colors.surface },
   posicao: { width: 18, textAlign: 'center', fontWeight: '800', fontSize: 13 },
-  capa: { width: 44, height: 44, borderRadius: radii.sm, backgroundColor: colors.surfaceHigh },
+  capa: { width: 44, height: 44, borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh },
   semCapa: { alignItems: 'center', justifyContent: 'center' },
   vezes: { ...type.caption, fontWeight: '600', color: colors.textSecondary },
 

@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radii.md,
     borderBottomWidth: 0,
   },
-  solta: { borderRadius: radii.md },
+  solta: { borderRadius: radii.md, borderCurve: 'continuous' },
   acabou: {
     backgroundColor: colors.surface,
     borderColor: colors.border,

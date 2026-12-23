@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   },
   nome: { ...type.body, fontWeight: '600' },
   estado: { ...type.micro, color: colors.textSecondary },
-  capa: { width: 38, height: 38, borderRadius: radii.sm },
+  capa: { width: 38, height: 38, borderRadius: radii.sm, borderCurve: 'continuous' },
   semCapa: {
     alignItems: 'center',
     justifyContent: 'center',

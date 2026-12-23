@@ -658,7 +658,7 @@ export const MiniaturaDaCurva = memo(function MiniaturaDaCurva({ ganhos }: { gan
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={{
-        width: w, height: h, borderRadius: radii.sm, overflow: 'hidden',
+        width: w, height: h, borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden',
         backgroundColor: colors.surface, borderWidth: 0.5, borderColor: colors.border,
       }}
     >

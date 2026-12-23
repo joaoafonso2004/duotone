@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   semCopia: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   pesquisa: { paddingHorizontal: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   erroRecuado: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
-  capa: { width: 44, height: 44, borderRadius: radii.sm, backgroundColor: colors.surfaceHigh },
+  capa: { width: 44, height: 44, borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh },
   semCapa: { alignItems: 'center', justifyContent: 'center' },
   feito: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   vazio: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.xl },

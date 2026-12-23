@@ -563,8 +563,8 @@ async function main() {
   // --- A conversa aberta (lida no código: é um efeito de um componente) --------
   {
     const hub = fs.readFileSync(path.join(__dirname, '../src/components/SocialHub.tsx'), 'utf8');
-    assert.match(hub, /table:'shared_items'\},\(evento\)=>\{if\(minhaDaqui\(evento\.new as any\)\)void load\(\);\}\)/,
-      'só as minhas mensagens desta conversa relêem a conversa (as outras chegam pela inbox)');
+    assert.match(hub, /table:'shared_items'\},\(evento\)=>\{const nova=evento\.new as any;if\(minhaDaqui\(nova\)&&!saiuDaqui\(myId\?\?'',key,nova\.id\)\)void load\(\);\}\)/,
+      'só as minhas mensagens desta conversa, mandadas de outro aparelho, a relêem (as outras chegam pela inbox)');
     assert.match(hub, /intervaloComAppVisivel\(\(\)=>\{if\(!aoVivo\|\|\+\+voltas%5===0\)void load\(\);\},60000\)/,
       'com o canal ligado, a conversa relê-se de cinco em cinco minutos');
     assert.match(hub, /if \(aoVivo && !esteveAtras && !perdida && Date\.now\(\) - ultimaCarga < 60_000\) return;/,

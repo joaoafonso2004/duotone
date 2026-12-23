@@ -110,12 +110,12 @@ const s = StyleSheet.create({
   // O mesmo cartão do artista em destaque (SearchScreen).
   destaque: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginHorizontal: spacing.xl, marginBottom: spacing.lg,
-    padding: spacing.md, borderRadius: radii.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    padding: spacing.md, borderRadius: radii.lg, borderCurve: 'continuous', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
   },
   destaqueDentro: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   destaqueNome: { ...type.body, fontSize: 17, lineHeight: 21, fontWeight: '600', color: colors.text },
   linha: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
-  capa: { width: 56, height: 56, borderRadius: radii.sm, overflow: 'hidden', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  capa: { width: 56, height: 56, borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   texto: { flex: 1, minWidth: 0 },
   seguir: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4 },
   seguirTexto: { fontSize: 13, fontWeight: '600', color: colors.text },

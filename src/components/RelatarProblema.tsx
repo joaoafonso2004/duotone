@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     minHeight: 120,
     maxHeight: 220,
     padding: spacing.md,
-    borderRadius: radii.md,
+    borderRadius: radii.md, borderCurve: 'continuous',
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,

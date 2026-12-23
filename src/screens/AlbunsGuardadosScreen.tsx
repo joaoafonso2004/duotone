@@ -172,6 +172,6 @@ export function GrelhaDosAlbuns({ cab, topo }: { cab: CabecalhoQueEncolhe; topo?
 }
 
 const styles = StyleSheet.create({
-  capa: { borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceHigh },
+  capa: { borderRadius: radii.md, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surfaceHigh },
   semCapa: { alignItems: 'center', justifyContent: 'center' },
 });

@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  capa: { width: 56, height: 56, borderRadius: radii.md, backgroundColor: colors.surfaceHigh },
+  capa: { width: 56, height: 56, borderRadius: radii.md, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh },
   capaVazia: { alignItems: 'center', justifyContent: 'center' },
   etiqueta: { ...type.caption, fontSize: 11, letterSpacing: 0.8, color: colors.textTertiary },
   corrida: {

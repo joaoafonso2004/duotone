@@ -476,7 +476,7 @@ const styles = StyleSheet.create({
     left: 20,
     right: 20,
     height: 60,
-    borderRadius: radii.lg,
+    borderRadius: radii.lg, borderCurve: 'continuous',
     backgroundColor: colors.surfaceHigh,
     borderColor: colors.borderStrong,
     borderWidth: StyleSheet.hairlineWidth,

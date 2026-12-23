@@ -76,7 +76,7 @@ caso('as conversas: as últimas 60, pela ordem, e a mensagem por enviar não se 
   assert.equal(ultimas.at(-1)!.id, 'm69');
   const hub = ler('src/components/SocialHub.tsx');
   assert.match(hub, /setMessages\(daMemoria\?\?\[\]\);setHasOlder\(false\);setChatLoading\(!daMemoria\);/);
-  assert.match(hub, /if\(myId\)guardarCopiaDaConversa\(myId,key,rows\);/);
+  assert.match(hub, /if\(myId\)\{guardarCopiaDaConversa\(myId,key,rows\);/);
   // O rascunho vive no `drafts` do Social, que só se limpa ao trocar de conta.
   assert.match(ler('src/state/social.ts'), /conversation:null,drafts:\{\} \}\);\n\s+\/\/ A cópia do aparelho entra já/);
 });

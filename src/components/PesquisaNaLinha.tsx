@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
   vazio: { paddingVertical: spacing.sm, lineHeight: 18 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 4 },
   textos: { flex: 1, minWidth: 0 },
-  capa: { width: 44, height: 44, borderRadius: radii.sm, backgroundColor: colors.surfaceHigh },
+  capa: { width: 44, height: 44, borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh },
   semCapa: { alignItems: 'center', justifyContent: 'center' },
   icone: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
   erro: { color: colors.danger, paddingBottom: 4 },

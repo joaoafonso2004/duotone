@@ -1592,7 +1592,7 @@ function LinhaDoResultado({ capa, titulo, legenda, redonda, onPress }: {
 const styles = StyleSheet.create({
   destaque: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginHorizontal: spacing.xl, marginBottom: spacing.lg,
-    padding: spacing.md, borderRadius: radii.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    padding: spacing.md, borderRadius: radii.lg, borderCurve: 'continuous', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
   },
   destaqueArtista: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   destaqueFoto: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surfaceHigh },
@@ -1601,7 +1601,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, minHeight: 68,
   },
-  capaPorTipo: { width: 52, height: 52, borderRadius: radii.sm, backgroundColor: colors.surface },
+  capaPorTipo: { width: 52, height: 52, borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: colors.surface },
   linhaDaPesquisa: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   // Um vidro claro em vez da caixa azulada (22/12): deixa passar a cor do fundo.
   campo: { backgroundColor: 'rgba(255,255,255,0.09)', borderColor: 'rgba(255,255,255,0.1)' },

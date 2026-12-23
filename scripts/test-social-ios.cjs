@@ -114,7 +114,7 @@ assert.doesNotMatch(hub, /aOuvir=\{friend\.currentlyPlaying\?\.title/, 'o cabeç
 assert.match(hub, /borderWidth:destacada===m\.id\?1:0/, 'o balão só tem borda quando está destacado');
 assert.match(hub, /separadorPorCima\(m,antiga/, 'a hora vai para separadores ao centro');
 assert.doesNotMatch(hub, /fontSize:11,marginBottom:1,opacity:0\.7/, 'a hora já não vai dentro de cada balão');
-assert.match(hub, /accessibilityLabel="Send music"/, 'o ＋ do compositor manda música');
+assert.match(hub, /icone="add" label="Send music"/, 'o ＋ do compositor manda música');
 assert.match(hub, /onDuploToque=\{\(\)=>void reagir\(m\.id,'❤️'\)\}/, 'dois toques põem ❤️');
 const convite = ler('src/components/ConviteDeSessao.tsx');
 assert.doesNotMatch(convite, /LISTEN TOGETHER/, 'o convite diz quem convidou e que música, sem a etiqueta em maiúsculas');

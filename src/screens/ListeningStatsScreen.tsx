@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
   },
   rowPressed: { backgroundColor: colors.surface },
   rank: { width: 18, textAlign: 'center', fontWeight: '800', fontSize: 13 },
-  art: { width: 44, height: 44, borderRadius: radii.sm, backgroundColor: colors.surfaceHigh },
+  art: { width: 44, height: 44, borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh },
   artFallback: { alignItems: 'center', justifyContent: 'center' },
   count: { ...type.caption, fontWeight: '600', color: colors.textSecondary },
 

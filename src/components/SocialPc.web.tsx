@@ -23,6 +23,7 @@ import { CapaDuotone } from '../desktop/duotone.web';
 import { SeparadorDoPainelDoAmigo } from '../desktop/SeparadorDeLargura.web';
 import { definirCorDaConversa } from '../desktop/corDaConversa.web';
 import { useSaida } from '../desktop/useSaida.web';
+import { EnviarDeMetal } from './EnviarDeMetal';
 import { FriendAvatar } from './FriendAvatar';
 import { SocialIconButton } from './socialUI';
 import { Barrinhas, ouvirJunto } from './SocialOverview.web';
@@ -95,11 +96,11 @@ export function CabecalhoDaConversaPc({ titulo, amigo, estado, comPainel, acoes,
   </View>;
 }
 
-export function CampoDeEscreverPc({ campoRef, valor, aoMudar, ocupado, aoEnviar, aoEnviarMusica, aTocar, aoEnviarATocar }: CampoDeEscreverProps) {
+export function CampoDeEscreverPc({ campoRef, valor, aoMudar, aoEnviar, aoEnviarMusica, aTocar, aoEnviarATocar }: CampoDeEscreverProps) {
   const comTexto = !!valor.trim();
   // Com o campo vazio e uma música a tocar, o disco manda-a (♪); com texto, envia (↑).
   const manda = !comTexto && !!aTocar;
-  const desligado = ocupado || (!comTexto && !aTocar);
+  const desligado = !comTexto && !aTocar;
   return <View style={[flutuante(RAIO.superficie), { flexDirection: 'row', alignItems: 'flex-end', gap: ESP.sm, minHeight: 52, paddingVertical: 8, paddingHorizontal: 8 }]}>
     <Pressable {...marcar('premir')} accessibilityRole="button" accessibilityLabel="Send music" onPress={aoEnviarMusica}
       style={({ hovered, focused }: any) => [{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(233,234,238,0.06)' },
@@ -107,21 +108,16 @@ export function CampoDeEscreverPc({ campoRef, valor, aoMudar, ocupado, aoEnviar,
       <Ionicons name="add" size={20} color={COR.texto}/>
     </Pressable>
     <TextInput ref={campoRef as any} accessibilityLabel="Message" placeholder="Message…" placeholderTextColor={COR.textoFraco}
-      value={valor} onChangeText={aoMudar} multiline maxLength={4000} editable={!ocupado}
+      value={valor} onChangeText={aoMudar} multiline maxLength={4000}
       style={{ flex: 1, minHeight: 36, maxHeight: 120, paddingVertical: 8, paddingHorizontal: 4, fontFamily: FONT.body, fontSize: 14, color: COR.texto, backgroundColor: 'transparent', outlineStyle: 'none' } as any}
       {...({ onKeyPress: (e: any) => {
         const evento = e?.nativeEvent ?? e;
         if (evento?.key !== 'Enter' || evento?.shiftKey || evento?.isComposing) return;
         e.preventDefault?.(); evento.preventDefault?.();
-        if (!ocupado && valor.trim()) aoEnviar();
+        if (valor.trim()) aoEnviar();
       } } as any)}/>
-    <Pressable {...marcar('disco-metal', 'metal-toque', comTexto ? 'com-texto' : '')} accessibilityRole="button"
-      accessibilityLabel={manda && aTocar ? `Send what you're playing: ${tituloDaFaixa(aTocar)}` : 'Send'}
-      disabled={desligado} onPress={() => (manda ? aoEnviarATocar() : aoEnviar())}
-      style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', opacity: desligado ? 0.42 : 1 }}>
-      <View {...marcar('reflexo')} />
-      <View {...marcar('vira')} style={{ zIndex: 1 }}><Ionicons name={manda ? 'musical-note' : 'arrow-up'} size={18} color={TINTA_NO_METAL}/></View>
-    </Pressable>
+    <EnviarDeMetal musica={manda} desligado={desligado} onPress={() => (manda ? aoEnviarATocar() : aoEnviar())}
+      label={manda && aTocar ? `Send what you're playing: ${tituloDaFaixa(aTocar)}` : 'Send'}/>
   </View>;
 }
 

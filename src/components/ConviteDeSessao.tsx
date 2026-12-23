@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   sistemaTexto: { fontSize: type.caption.fontSize, fontWeight: '600', color: colors.textTertiary },
   linha: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   etiqueta: { ...type.micro, letterSpacing: 1.2, fontWeight: '600' },
-  capa: { width: 52, height: 52, borderRadius: radii.sm },
+  capa: { width: 52, height: 52, borderRadius: radii.sm, borderCurve: 'continuous' },
   semCapa: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceHigh },
   titulo: { ...type.body, fontWeight: '600' },
   botao: {

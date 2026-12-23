@@ -150,15 +150,18 @@ caso('o cabeçalho da conversa (B4): a cara de 44, o nome em Archivo 26 e as aç
   assert.match(PAINEL, /\{amigo && musica && !comPainel && !sigo \? <AcaoDeTexto rotulo=\{`Listen along with \$\{titulo\}`\}/);
 });
 caso('o campo de escrever (B4): flutuante de 52, o + dentro, e o enviar num disco de metal que roda ao trocar ♪ e ↑', () => {
-  assert.match(HUB, /web\?<CampoDeEscreverPc campoRef=\{campo\} valor=\{draft\} aoMudar=\{setDraft\} ocupado=\{busy\} aoEnviar=\{\(\)=>void send\(\)\}/);
+  assert.match(HUB, /web\?<CampoDeEscreverPc campoRef=\{campo\} valor=\{draft\} aoMudar=\{escrever\} aoEnviar=\{send\}/);
   assert.match(PAINEL, /<View style=\{\[flutuante\(RAIO\.superficie\), \{ flexDirection: 'row', alignItems: 'flex-end', gap: ESP\.sm, minHeight: 52,/);
-  assert.match(PAINEL, /<Pressable \{\.\.\.marcar\('disco-metal', 'metal-toque', comTexto \? 'com-texto' : ''\)\}/);
-  assert.match(PAINEL, /<Ionicons name=\{manda \? 'musical-note' : 'arrow-up'\}/);
+  assert.match(PAINEL, /<EnviarDeMetal musica=\{manda\} desligado=\{desligado\}/);
+  const disco = ler('src/components/EnviarDeMetal.web.tsx');
+  assert.match(disco, /<Pressable \{\.\.\.marcar\('disco-metal', 'metal-toque', musica \? '' : 'com-texto'\)\}/);
+  assert.match(disco, /<Ionicons name=\{musica \? 'musical-note' : 'arrow-up'\}/);
   assert.match(CASCA, /\[data-dt~="a-seguir"\] > \[data-dt~="vira"\], \[data-dt~="com-texto"\] > \[data-dt~="vira"\]\{ transform: rotate\(360deg\); \}/);
 });
-caso('o compositor antigo fica só no iPhone, com o botão "Send" de sempre (o do PC é o CampoDeEscreverPc, B4)', () => {
+caso('o compositor antigo fica só no iPhone, com o + e o enviar em metal (23/12; o do PC é o CampoDeEscreverPc, B4)', () => {
   assert.match(HUB, /web\?<CampoDeEscreverPc /);
-  assert.match(HUB, /<Ionicons name="arrow-up" size=\{20\} color=\{colors\.bg\}\/><\/Pressable>\n\s+:<SocialButton primary disabled=\{busy\|\|!draft\.trim\(\)\} onPress=\{\(\)=>void send\(\)\}>Send<\/SocialButton>\)/);
+  assert.match(HUB, /<EnviarDeMetal icone="add" label="Send music"/);
+  assert.match(HUB, /<EnviarDeMetal musica=\{!draft\.trim\(\)&&!!aTocar\} desligado=\{!draft\.trim\(\)&&!aTocar\}/);
 });
 caso('a conversa sem moldura (B4): na mesma superfície que a lista, com o painel dele e a cor', () => {
   assert.ok(!/borderColor:colors\.borderStrong,borderRadius:22,overflow:'hidden'/.test(HUB), 'a caixa com moldura saiu');

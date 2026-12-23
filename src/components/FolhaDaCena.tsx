@@ -130,21 +130,21 @@ export function FolhaDaCena() {
 }
 
 const styles = StyleSheet.create({
-  cabeca: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#121216', borderRadius: radii.lg, padding: 14 },
-  iconeGrande: { width: 52, height: 52, borderRadius: radii.lg, backgroundColor: '#E9EAEE', alignItems: 'center', justifyContent: 'center' },
+  cabeca: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#121216', borderRadius: radii.lg, borderCurve: 'continuous', padding: 14 },
+  iconeGrande: { width: 52, height: 52, borderRadius: radii.lg, borderCurve: 'continuous', backgroundColor: '#E9EAEE', alignItems: 'center', justifyContent: 'center' },
   rotulo: { color: colors.textSecondary, fontSize: 12 },
   nome: { color: colors.text, fontSize: 22, fontWeight: '800', padding: 0, marginTop: 2 },
   icones: { flexDirection: 'row', gap: 8 },
-  icone: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: '#16161B', alignItems: 'center', justifyContent: 'center' },
+  icone: { width: 40, height: 40, borderRadius: radii.md, borderCurve: 'continuous', backgroundColor: '#16161B', alignItems: 'center', justifyContent: 'center' },
   iconeEscolhido: { backgroundColor: '#2B2D33', borderWidth: 2, borderColor: '#E9EAEE' },
   seccao: { color: colors.textSecondary, fontSize: 11, fontWeight: '600', letterSpacing: 0.9, marginBottom: 6 },
-  caixa: { backgroundColor: '#121216', borderRadius: radii.lg, paddingHorizontal: 14 },
+  caixa: { backgroundColor: '#121216', borderRadius: radii.lg, borderCurve: 'continuous', paddingHorizontal: 14 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50 },
   linhaComFio: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(233,234,238,0.08)' },
   linhaNome: { flex: 1, color: colors.text, fontSize: 15 },
   valor: { color: colors.text, fontSize: 15, fontWeight: '600' },
   valorDeixar: { color: colors.textSecondary, fontWeight: '500' },
   nota: { color: colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 8 },
-  guardar: { height: 50, borderRadius: radii.xl, backgroundColor: '#E9EAEE', alignItems: 'center', justifyContent: 'center' },
+  guardar: { height: 50, borderRadius: radii.xl, borderCurve: 'continuous', backgroundColor: '#E9EAEE', alignItems: 'center', justifyContent: 'center' },
   guardarTexto: { color: '#060608', fontSize: 15, fontWeight: '600' },
 });

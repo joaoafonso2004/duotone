@@ -1,9 +1,9 @@
-import React,{useCallback,useEffect,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import { ActivityIndicator,Animated,AppState,FlatList,Platform,Pressable,ScrollView,Text,TextInput,View } from 'react-native';
 import type { CabecalhoQueEncolhe } from './Screen';
 import { appEstaVisivel, intervaloComAppVisivel } from '../lib/appVisibility';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { acceptFriendRequest,acrescentarAoGrupo,criarGrupo,declineOrRemoveFriendship,getChatMessages,getGroupMessages,apagarConversa, sairDoGrupo,searchProfiles,sendFriendRequest,getReactions,getMensagensCitadas,setReaction,shareComGrupo,shareItem,type Reaction,type SharedItem } from '../api/social';
+import { acceptFriendRequest,acrescentarAoGrupo,criarGrupo,declineOrRemoveFriendship,getChatMessages,getGroupMessages,apagarConversa, sairDoGrupo,searchProfiles,sendFriendRequest,getReactions,getMensagensCitadas,setReaction,type Reaction,type SharedItem } from '../api/social';
 import type { PublicProfile } from '../api/profiles';
 import { useSocial } from '../state/social';
 import { useAuth } from '../state/auth';
@@ -16,8 +16,11 @@ import { avisarErro, avisarFeito, avisarInfo } from '../lib/avisoDeRemocao';
 import { useMenuDaMensagem } from './MenuDaMensagem';
 import { useMenuDoAmigoNoPc } from './MenuDoAmigoNoPc';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
-import { textoSobre } from '../lib/corDaCapa';
+import { EnviarDeMetal } from './EnviarDeMetal';
 import { EnviarMusica } from './EnviarMusica';
+import { EstadoDoEnvio } from './EstadoDoEnvio';
+import { comAsPorEnviar, sobraNoCampo } from '../lib/porEnviar';
+import { chegaramDoServidor, enviarMensagem, esquecerMensagem, saiuDaqui, tentarOutraVez, usePorEnviarDaConversa } from '../state/porEnviar';
 import { naoLidasPorAmigo } from '../lib/social';
 import { ultimaAtividade } from '../lib/socialPresence';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
@@ -43,7 +46,6 @@ import { usePuxarParaAtualizar } from './PuxarParaAtualizar';
 import { CabecalhoDoAmigo, FaixaPartilhada, FundoDaApp } from './ChatAmigo';
 import { AcaoDaConversa, MusicasDaConversa } from './MusicasDaConversa';
 import { useConnectivity } from '../state/connectivity';
-import { useSemSalto } from './Revelar';
 import { copiaEmMemoria, guardarCopiaDaConversa, lerCopiaDaConversa } from '../lib/copiaDasConversas';
 import { contarMusicasCarregadas, musicasUnicas, origemDaConversa } from '../lib/musicasDaConversa';
 import { SocialOverview } from './SocialOverview';
@@ -90,9 +92,6 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
   const social=useSocial(),myId=useAuth(x=>x.session?.user.id);
   const [tab,setTab]=useState<'friends'|'add'>('friends'),[query,setQuery]=useState(''),[results,setResults]=useState<PublicProfile[]>([]);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[messages,setMessages]=useState<SharedItem[]>([]),[chatLoading,setChatLoading]=useState(false);
-  /** A mensagem não seguiu (23/12, auditoria M6): diz-se junto ao campo, onde está o texto dela. */
-  const [falhouAoEnviar,setFalhouAoEnviar]=useState(false);
-  useSemSalto(falhouAoEnviar);
   const [older,setOlder]=useState(false),[hasOlder,setHasOlder]=useState(false);
   const [origemDoMenu,setOrigemDoMenu]=useState<OrigemDaFila|null>(null);
   const [track,setTrack]=useState<Track|null>(null),[confirm,setConfirm]=useState<{id:string;group:boolean;conversa?:boolean}|null>(null);
@@ -114,7 +113,11 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
   const key=conversation?(conversation.kind==='group'?`group:${conversation.id}`:conversation.id):'';
   const draft=social.drafts[key] || '';
   const unread=naoLidasPorAmigo(social.received,social.seen);
-  const ordered=[...messages].reverse();
+  // As da conversa e as que ainda vão a caminho (23/12): estas veem-se no toque.
+  const porEnviar=usePorEnviarDaConversa(myId,key);
+  const todas=useMemo(()=>comAsPorEnviar(messages,porEnviar),[messages,porEnviar]);
+  const ordered=[...todas].reverse();
+  const estadoDoEnvio=(id:string)=>porEnviar.find(p=>p.mensagem.id===id)?.estado??'enviada';
   // As mensagens só guardam o id da playlist. O nome e as capas vêm daqui, uma
   // vez por conjunto de ids: sem isto o chat só sabia dizer "Open playlist".
   const [playlistsDoChat,setPlaylistsDoChat]=useState<Map<string,Playlist>>(new Map());
@@ -155,7 +158,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
    */
   const reagir=async(itemId:string,emoji:string|null)=>{
     setAReagir(null);
-    if(!myId)return;
+    if(!myId||estadoDoEnvio(itemId)!=='enviada')return;
     setReacoes(anterior=>{
       const copia=new Map(anterior);
       const semAMinha=(copia.get(itemId)??[]).filter(r=>r.userId!==myId);
@@ -175,7 +178,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
   });
   // E num amigo da lista (PC, 24/10): o menu da lateral.
   const {abrirMenuDoAmigo,menuDoAmigo:menuDoAmigoNoPc}=useMenuDoAmigoNoPc();
-  const idsDePlaylist=Array.from(new Set(messages.map(m=>m.playlistId).filter(Boolean) as string[])).sort().join(',');
+  const idsDePlaylist=Array.from(new Set(todas.map(m=>m.playlistId).filter(Boolean) as string[])).sort().join(',');
   useEffect(()=>{
     if(!idsDePlaylist){setPlaylistsDoChat(new Map());return;}
     let vivo=true;
@@ -205,13 +208,15 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
     setTimeout(()=>setDestacada(d=>d===id?null:d),1400);
   };
   const responderA=(m:SharedItem)=>{
-    setAReagir(null);setAResponder(m);
+    setAReagir(null);
+    if(estadoDoEnvio(m.id)!=='enviada')return;
+    setAResponder(m);
     // Como no Instagram: responder abre o teclado.
     setTimeout(()=>campo.current?.focus(),60);
   };
   const citacao=(m:SharedItem)=>{
     if(!m.replyToId)return null;
-    const carregada=acharOriginal(messages,m.replyToId);
+    const carregada=acharOriginal(todas,m.replyToId);
     const original=carregada??citadasFora.mapa.get(m.replyToId)??null;
     // Enquanto a original de fora ainda vem a caminho, não se diz que se perdeu.
     if(!original&&citadasFora.ids!==idsCitadosFora)return null;
@@ -226,10 +231,10 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
   // No PC a conversa abre ao lado da lista; no iPhone a lista nunca a mostra
   // (`conversation` acima) e ela é uma página da pilha.
   const open=(kind:'friend'|'group',id:string)=>{useSocial.setState({conversation:{kind,id}});if(!web)irPara({tipo:'conversa',kind,id});};
-  const run=async(action:()=>Promise<unknown>,aoFalhar?:()=>void)=>{if(busy)return;setBusy(true);setError('');try{await action();await social.refresh();}catch(e){if(aoFalhar)aoFalhar();else setError(mensagemDeErro(e,'That did not go through.'));}finally{setBusy(false);}};
+  const run=async(action:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setError('');try{await action();await social.refresh();}catch(e){setError(mensagemDeErro(e,'That did not go through.'));}finally{setBusy(false);}};
   useEffect(()=>{if(initialFriend)open('friend',initialFriend);else if(initialGroup)open('group',initialGroup);},[initialFriend,initialGroup]);
-  useEffect(()=>{setGroupDetails(null);setAResponder(null);setDestacada(null);setFalhouAoEnviar(false);},[key]);
-  useEffect(()=>{if(web)messages.forEach(m=>vistas.current.ids.add(m.id));},[messages,key]);
+  useEffect(()=>{setGroupDetails(null);setAResponder(null);setDestacada(null);},[key]);
+  useEffect(()=>{if(web)todas.forEach(m=>vistas.current.ids.add(m.id));},[todas,key]);
   useEffect(()=>{
     let active=true;
     if(query.trim().length<2){setResults([]);return;}
@@ -253,7 +258,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
       if(loading){reload=true;return;}loading=true;reload=false;perdida=false;ultimaCarga=Date.now();
       try{const rows=conversation.kind==='group'?await getGroupMessages(conversation.id):await getChatMessages(conversation.id);
         if(active){const passou=erroDaLeitura;if(passou){erroDaLeitura='';setError(antes=>antes===passou?'':antes);}
-          if(firstLoad){setHasOlder(rows.length===100);firstLoad=false;}setMessages(previous=>mergeMessages(previous,rows));useSocial.getState().rememberConversation(key,rows);if(myId)guardarCopiaDaConversa(myId,key,rows);const last=rows.filter(m=>m.sender.id!==myId).at(-1);if(last&&canRead())await useSocial.getState().markRead(key,last.createdAt);}}
+          if(firstLoad){setHasOlder(rows.length===100);firstLoad=false;}setMessages(previous=>mergeMessages(previous,rows));useSocial.getState().rememberConversation(key,rows);if(myId){guardarCopiaDaConversa(myId,key,rows);chegaramDoServidor(myId,key,rows);}const last=rows.filter(m=>m.sender.id!==myId).at(-1);if(last&&canRead())await useSocial.getState().markRead(key,last.createdAt);}}
       // Sem rede não é um erro: ficam as que se viram, com a faixa "No internet connection" (10/11).
       catch(e){if(active&&!useConnectivity.getState().offline)setError(erroDaLeitura=mensagemDeErro(e,"Couldn't refresh this conversation."));}
       finally{loading=false;if(active){setChatLoading(false);if(reload)void load();}}
@@ -287,7 +292,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
     const minhaDaqui=(r:{sender_id?:string;recipient_id?:string|null;group_id?:string|null}|null|undefined)=>!!r&&r.sender_id===myId
       &&(conversation.kind==='group'?r.group_id===conversation.id:!r.group_id&&r.recipient_id===conversation.id);
     const channel=supabase.channel(`chat:${key}`)
-      .on('postgres_changes',{event:'INSERT',schema:'public',table:'shared_items'},(evento)=>{if(minhaDaqui(evento.new as any))void load();})
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'shared_items'},(evento)=>{const nova=evento.new as any;if(minhaDaqui(nova)&&!saiuDaqui(myId??'',key,nova.id))void load();})
       // As reações chegam pelo seu próprio evento, sem esperar pelo polling.
       .on('postgres_changes',{event:'*',schema:'public',table:'item_reactions'},()=>void recarregarReacoesRef.current())
       .subscribe((estado)=>{const antes=aoVivo;aoVivo=estado==='SUBSCRIBED';if(aoVivo&&!antes&&jaLigou)void load();if(aoVivo)jaLigou=true;});
@@ -300,45 +305,31 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
       setMessages(previous=>mergeMessages(previous,rows));setHasOlder(rows.length===100);
     }catch(e){setError(mensagemDeErro(e,"Couldn't load older messages."));}finally{setOlder(false);}
   };
-  const send=async()=>{
-    const text=draft.trim();if(!conversation||!text||busy)return;
-    setFalhouAoEnviar(false);
-    await run(async()=>{
-      const respostaA=aResponder?.id??null;
-      if(conversation.kind==='group')await shareComGrupo(conversation.id,'track',null,text,respostaA);else await shareItem(conversation.id,'track',null,text,respostaA);
-      // Só depois de enviar: se falhar, a resposta continua armada com o texto.
-      setAResponder(null);
-      // Limpar o que foi enviado e MAIS NADA.
-      //
-      // A guarda que estava aqui comparava a string inteira com o rascunho
-      // capturado no início -- e o que foi enviado foi o `trim` dele. Bastava
-      // o campo diferir num espaço, e diferia: o corrector do iOS fecha a
-      // palavra ao carregar em Send, e essa alteração chega depois. A
-      // comparação falhava, a mensagem seguia, e o texto ficava no campo.
-      //
-      // A pergunta certa não é "está igual?" mas "sobrou alguma coisa que eu
-      // não enviei?". Escrever durante o envio continua a ser respeitado, que
-      // era a razão de haver guarda nenhuma.
-      useSocial.setState(s=>{
-        const agora=s.drafts[key]??'';
-        const sobra=agora.trim()===text?'':agora.startsWith(draft)?agora.slice(draft.length).trimStart():agora;
-        return {drafts:{...s.drafts,[key]:sobra}};
-      });
-      const rows=conversation.kind==='group'?await getGroupMessages(conversation.id):await getChatMessages(conversation.id);
-      const current=useSocial.getState().conversation;
-      if(current?.id===conversation.id&&current.kind===conversation.kind){setMessages(previous=>mergeMessages(previous,rows));useSocial.getState().rememberConversation(key,rows);const last=rows.filter(m=>m.sender.id!==myId).at(-1);if(last)await social.markRead(key,last.createdAt);}
-    },()=>setFalhouAoEnviar(true));
+  /** Quem sou nesta conversa, para a mensagem se ver antes de o servidor a devolver. */
+  const alvoDoEnvio=conversation&&myId?{conta:myId,key,alvo:conversation}:null;
+  const eu:SharedItem['sender']=group?.membros.find(m=>m.id===myId)??messages.find(m=>m.sender.id===myId)?.sender??{id:myId??'',name:'You',username:'',avatarUrl:null};
+  /** O que acabou de seguir: o corretor do iOS ainda o devolve ao campo (`sobraNoCampo`). */
+  const enviado=useRef({texto:'',em:0,key:''});
+  const escrever=(texto:string)=>setDraft(enviado.current.key===key?sobraNoCampo(texto,enviado.current.texto,Date.now()-enviado.current.em):texto);
+  /** Desce até à mensagem que se acabou de mandar. */
+  const irParaBaixo=()=>lista.current?.scrollToOffset({offset:0,animated:true});
+  const send=()=>{
+    const text=draft.trim();if(!alvoDoEnvio||!text)return;
+    // A mensagem aparece no toque e o campo fica livre (23/12, `state/porEnviar.ts`).
+    void enviarMensagem(alvoDoEnvio,text,{respostaA:aResponder?.id??null,eu,ultima:todas.at(-1)?.createdAt});
+    enviado.current={texto:text,em:Date.now(),key};
+    setDraft('');setAResponder(null);irParaBaixo();
   };
   /** Mandar uma música ou uma playlist a esta conversa (a folha do "＋" e o ♪). */
-  const enviarItem=async(tipo:'track'|'playlist',item:any)=>{
-    if(!conversation)return;
+  const enviarItem=(tipo:'track'|'playlist',item:any)=>{
+    if(!alvoDoEnvio)return;
     setEnviarMusica(false);
-    await run(async()=>{
-      if(conversation.kind==='group')await shareComGrupo(conversation.id,tipo,item);else await shareItem(conversation.id,tipo,item);
-      const rows=conversation.kind==='group'?await getGroupMessages(conversation.id):await getChatMessages(conversation.id);
-      const current=useSocial.getState().conversation;
-      if(current?.id===conversation.id&&current.kind===conversation.kind){setMessages(previous=>mergeMessages(previous,rows));useSocial.getState().rememberConversation(key,rows);}
-    });
+    // Dois toques seguidos no ♪ são um engano, e não duas vezes a mesma música.
+    const repetida=porEnviar.some(p=>p.estado!=='falhou'&&Date.now()-enviado.current.em<1500&&(tipo==='playlist'?p.mensagem.playlistId===item.id:!!p.mensagem.trackData&&p.mensagem.trackData.sourceId===item.sourceId));
+    if(repetida)return;
+    enviado.current={texto:'',em:Date.now(),key};
+    void enviarMensagem(alvoDoEnvio,'',{item:{tipo,item},eu,ultima:todas.at(-1)?.createdAt});
+    irParaBaixo();
   };
   /**
    * Os auscultadores do cabeçalho: se ele está a ouvir, a folha dele (Listen
@@ -489,6 +480,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
     const linha=<View style={{paddingTop:comAAntiga?2:(group?6:12)}}>
       {separador?<Text style={estiloDoSeparador}>{separador}</Text>:null}
       {corpo}
+      {minha&&alvoDoEnvio?<EstadoDoEnvio estado={estadoDoEnvio(m.id)} aoTentar={()=>tentarOutraVez(alvoDoEnvio,m.id)} aoApagar={()=>esquecerMensagem(alvoDoEnvio,m.id)}/>:null}
     </View>;
     if(!web)return linha;
     // O PC (B4): a cascata ao abrir (só as dez de baixo), e as novas a chegar.
@@ -511,8 +503,8 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
         {/* As músicas da conversa (5/11): Play all e Save as playlist, com duas ou mais. No PC, a dois, sobem ao cabeçalho (B4). */}
         {conversation&&(!web||!!group)&&<MusicasDaConversa alvo={conversation} conversa={{tipo:group?'grupo':'amigo',nome:title}} carregadas={contarMusicasCarregadas(messages)}/>}
         {!!error&&<Text style={s.error}>{error}</Text>}{chatLoading&&<ActivityIndicator color={accent}/>}
-        {group&&!chatLoading&&!messages.length&&!error?<View style={{flex:1,justifyContent:'center'}}><GroupEmptyState group={group}/></View>:
-        !web&&friend&&!chatLoading&&!messages.length&&!error?<View style={{flex:1,alignItems:'center',justifyContent:'center',paddingHorizontal:28,gap:12}}>
+        {group&&!chatLoading&&!todas.length&&!error?<View style={{flex:1,justifyContent:'center'}}><GroupEmptyState group={group}/></View>:
+        !web&&friend&&!chatLoading&&!todas.length&&!error?<View style={{flex:1,alignItems:'center',justifyContent:'center',paddingHorizontal:28,gap:12}}>
           <FriendAvatar avatarUrl={friend.avatarUrl} name={title} size={72}/>
           <Text style={{fontSize:22,lineHeight:28,fontWeight:'800',color:colors.text,textAlign:'center'}}>Start the conversation</Text>
           <Text style={[s.muted,{textAlign:'center',maxWidth:280}]}>{`Say hello to ${title}, or send a song with the + below.`}</Text>
@@ -526,24 +518,13 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
         {aResponder&&<BarraDeResposta accent={accent} excerto={excerto(aResponder)}
           titulo={aResponder.sender.id===myId?'Replying to yourself':`Replying to ${aResponder.sender.name}`}
           onCancelar={()=>setAResponder(null)}/>}
-        {falhouAoEnviar&&!!draft.trim()?<Pressable accessibilityRole="button" accessibilityLabel="Couldn't send your message. Try again" disabled={busy} onPress={()=>void send()}
-          style={({pressed}:any)=>[{minHeight:44,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:6},pressed&&{opacity:0.7}]}>
-          <Ionicons name="alert-circle" size={16} color={colors.danger}/>
-          <Text accessibilityRole="alert" style={[s.muted,{color:colors.danger}]}>{web?"Couldn't send. Click to try again.":"Couldn't send. Tap to try again."}</Text></Pressable>:null}
-        {group?<GroupComposer campoRef={campo} value={draft} onChange={setDraft} busy={busy} onSend={()=>void send()}/>:
-          web?<CampoDeEscreverPc campoRef={campo} valor={draft} aoMudar={setDraft} ocupado={busy} aoEnviar={()=>void send()}
-            aoEnviarMusica={()=>setEnviarMusica(true)} aTocar={aTocar} aoEnviarATocar={()=>aTocar&&void enviarItem('track',aTocar)}/>:
-          <View style={[s.row,{alignItems:'flex-end'}]}><Pressable hitSlop={{ top: 2, bottom: 2, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel="Send music" onPress={()=>setEnviarMusica(true)}
-            style={({pressed}:any)=>[{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(255,255,255,0.08)'},pressed&&{opacity:0.7}]}>
-            <Ionicons name="add" size={22} color={colors.text}/></Pressable><TextInput ref={campo} accessibilityLabel="Message" placeholder="Message…" placeholderTextColor={colors.textSecondary} value={draft} onChangeText={setDraft} multiline maxLength={4000} style={[s.input,{flex:1,maxHeight:90},web&&{borderRadius:22,minHeight:44,paddingHorizontal:18}]} editable={!busy}
-            {...({onKeyPress:(e:any)=>{const evento=e?.nativeEvent??e;if(!web||evento?.key!=='Enter'||evento?.shiftKey||evento?.isComposing)return;e.preventDefault?.();evento.preventDefault?.();if(!busy&&draft.trim())void send();}} as any)}/>{draft.trim()||!aTocar?(web
-              ?<Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={busy||!draft.trim()} onPress={()=>void send()}
-                style={({pressed}:any)=>[{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:colors.text,opacity:busy||!draft.trim()?0.4:1},pressed&&{opacity:0.75}]}>
-                <Ionicons name="arrow-up" size={20} color={colors.bg}/></Pressable>
-              :<SocialButton primary disabled={busy||!draft.trim()} onPress={()=>void send()}>Send</SocialButton>)
-            :<Pressable hitSlop={{ top: 2, bottom: 2, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={`Send what you're playing: ${tituloDaFaixa(aTocar)}`} disabled={busy} onPress={()=>void enviarItem('track',aTocar)}
-              style={({pressed}:any)=>[{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:accent},pressed&&{opacity:0.75}]}>
-              <Ionicons name="musical-note" size={18} color={textoSobre(accent)}/></Pressable>}</View>}
+        {group?<GroupComposer campoRef={campo} value={draft} onChange={escrever} onSend={send}/>:
+          web?<CampoDeEscreverPc campoRef={campo} valor={draft} aoMudar={escrever} aoEnviar={send}
+            aoEnviarMusica={()=>setEnviarMusica(true)} aTocar={aTocar} aoEnviarATocar={()=>aTocar&&enviarItem('track',aTocar)}/>:
+          <View style={[s.row,{alignItems:'flex-end'}]}><EnviarDeMetal icone="add" label="Send music" onPress={()=>setEnviarMusica(true)} style={{marginBottom:1}}/>
+            <TextInput ref={campo} accessibilityLabel="Message" placeholder="Message…" placeholderTextColor={colors.textSecondary} value={draft} onChangeText={escrever} multiline maxLength={4000} style={[s.input,{flex:1,maxHeight:90}]}/>
+            <EnviarDeMetal musica={!draft.trim()&&!!aTocar} desligado={!draft.trim()&&!aTocar} style={{marginBottom:1}}
+              label={!draft.trim()&&aTocar?`Send what you're playing: ${tituloDaFaixa(aTocar)}`:'Send'} onPress={()=>draft.trim()?send():aTocar&&enviarItem('track',aTocar)}/></View>}
       </View></View>;
 
   return <View style={s.body} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>

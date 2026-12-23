@@ -183,6 +183,6 @@ function Capa({ uri }: { uri: string | null }) {
 const s = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
   texto: { flex: 1, minWidth: 0 },
-  capa: { width: 56, height: 56, borderRadius: radii.sm, overflow: 'hidden', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  capa: { width: 56, height: 56, borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   seccao: { ...type.title, fontSize: 17, paddingHorizontal: spacing.xl, marginBottom: spacing.sm },
 });

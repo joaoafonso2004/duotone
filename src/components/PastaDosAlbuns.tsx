@@ -75,14 +75,14 @@ export function PastaDosAlbuns({ albuns, lado, onPress }: {
 const styles = StyleSheet.create({
   capa: {
     position: 'absolute',
-    borderRadius: radii.md,
+    borderRadius: radii.md, borderCurve: 'continuous',
     backgroundColor: colors.surfaceHigh,
     shadowColor: '#000',
     shadowOpacity: 0.45,
     shadowRadius: 13,
     shadowOffset: { width: 0, height: 10 },
   },
-  dentro: { flex: 1, borderRadius: radii.md, overflow: 'hidden' },
+  dentro: { flex: 1, borderRadius: radii.md, borderCurve: 'continuous', overflow: 'hidden' },
   // O cartão vazio de trás: um cinzento da superfície com um fio, sem ícone.
   vazia: { backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   semCapa: { alignItems: 'center', justifyContent: 'center' },

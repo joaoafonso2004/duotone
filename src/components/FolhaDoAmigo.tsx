@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   emoji: { fontSize: 28 },
   seccao: { ...type.caption, color: colors.textTertiary, fontWeight: '600', marginBottom: 2 },
   proxima: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 5 },
-  miniCapa: { width: 36, height: 36, borderRadius: radii.sm, backgroundColor: colors.surfaceHigh },
+  miniCapa: { width: 36, height: 36, borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh },
   mensagem: {
     marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12,
     borderRadius: 16, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.1)',

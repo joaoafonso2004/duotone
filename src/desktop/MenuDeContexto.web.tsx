@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef, useState, useLayoutEffect } from 'react';
 import { sairComFantasma } from './fantasma.web';
 import { Pressable, Text, View } from 'react-native';
-import { posicaoDoMenu, posicaoDoSubmenu } from '../lib/menuDoAmigo';
+import { posicaoDoMenu, posicaoDoSubmenu, vaiACaminhoDoPainel } from '../lib/menuDoAmigo';
 import { COR, flutuante, FONT, RAIO, RAIO_FLUTUANTE, TIPO } from './tokens.web';
 import { marcar } from './ui.web';
 import { pausarAtalhosDaJanela } from './useAtalhosDaJanela.web';
@@ -150,6 +150,20 @@ export function MenuDeContexto({ rato, rotulo, cabecalho, linhas, corpo, submenu
 
   const parar = () => { if (relogio.current) { clearTimeout(relogio.current); relogio.current = null; } };
   const depois = (f: () => void) => { parar(); relogio.current = setTimeout(f, ESPERA_DO_SUBMENU); };
+  /** Com um painel aberto, outra linha só o fecha se o rato não ia a caminho dele. */
+  const rastoDoRato = useRef(rato);
+  const ondeEstaORato = useRef(rato);
+  const semIrParaOPainel = (f: () => void) => {
+    rastoDoRato.current = ondeEstaORato.current;
+    const ver = () => {
+      const p = painel.current?.getBoundingClientRect?.();
+      const agora = ondeEstaORato.current;
+      const vai = !!p && vaiACaminhoDoPainel(rastoDoRato.current, agora, { esquerda: p.left, direita: p.right, topo: p.top, fundo: p.bottom });
+      rastoDoRato.current = agora;
+      if (vai) depois(ver); else f();
+    };
+    depois(ver);
+  };
   const abrir = (id: string) => {
     parar();
     if (abertoAgora.current === id) return;
@@ -191,9 +205,11 @@ export function MenuDeContexto({ rato, rotulo, cabecalho, linhas, corpo, submenu
       lista[proximo]?.focus?.();
     };
     const sair = () => fechar.current();
+    const mexeu = (e: MouseEvent) => { ondeEstaORato.current = { x: e.clientX, y: e.clientY }; };
     // A roda dentro do menu ou do painel é para andar na lista dele.
     const roda = (e: WheelEvent) => { if (!dentro(e.target)) fechar.current(); };
     document.addEventListener('mousedown', fora, true);
+    window.addEventListener('mousemove', mexeu, { passive: true });
     window.addEventListener('keydown', tecla, true);
     window.addEventListener('blur', sair);
     window.addEventListener('resize', sair);
@@ -203,6 +219,7 @@ export function MenuDeContexto({ rato, rotulo, cabecalho, linhas, corpo, submenu
       parar();
       document.removeEventListener('mousedown', fora, true);
       window.removeEventListener('keydown', tecla, true);
+      window.removeEventListener('mousemove', mexeu);
       window.removeEventListener('blur', sair);
       window.removeEventListener('resize', sair);
       window.removeEventListener('wheel', roda);
@@ -253,8 +270,8 @@ export function MenuDeContexto({ rato, rotulo, cabecalho, linhas, corpo, submenu
               disabled={apagada}
               {...(apagada ? {} : marcar('menu-linha'))}
               onHoverIn={() => {
-                if (comPainel) depois(() => abrir(l.id));
-                else if (abertoAgora.current) depois(fecharPainel);
+                if (comPainel) { if (abertoAgora.current && abertoAgora.current !== l.id) semIrParaOPainel(() => abrir(l.id)); else depois(() => abrir(l.id)); }
+                else if (abertoAgora.current) semIrParaOPainel(fecharPainel);
                 else parar();
               }}
               onHoverOut={() => { if (comPainel && abertoAgora.current !== l.id) parar(); }}

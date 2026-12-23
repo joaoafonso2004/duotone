@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   miniatura: {
-    width: 40, height: 40, borderRadius: radii.sm, overflow: 'hidden', backgroundColor: '#22232A',
+    width: 40, height: 40, borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: '#22232A',
     alignItems: 'center', justifyContent: 'center',
   },
   nome: { color: colors.text, fontSize: 15, fontWeight: '600' },

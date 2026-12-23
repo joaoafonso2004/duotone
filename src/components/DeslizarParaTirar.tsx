@@ -72,7 +72,7 @@ export function DeslizarParaTirar({ ativo, aoTirar, children }: {
 const styles = StyleSheet.create({
   fundo: {
     position: 'absolute', top: 0, left: 0, bottom: 0, backgroundColor: colors.danger, flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'flex-start', gap: 6, paddingLeft: 18, borderRadius: radii.md,
+    alignItems: 'center', justifyContent: 'flex-start', gap: 6, paddingLeft: 18, borderRadius: radii.md, borderCurve: 'continuous',
   },
   texto: { color: '#fff', fontSize: 13, fontWeight: '600' },
 });

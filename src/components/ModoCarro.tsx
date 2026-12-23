@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
   sair: { alignSelf: 'flex-end', padding: spacing.sm },
   capaCaixa: { alignItems: 'center' },
   capaVazia: {
-    borderRadius: radii.lg, backgroundColor: colors.surfaceHigh,
+    borderRadius: radii.lg, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh,
     alignItems: 'center', justifyContent: 'center',
   },
   texto: { gap: 4, alignItems: 'center' },

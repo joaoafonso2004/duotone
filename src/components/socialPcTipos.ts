@@ -39,7 +39,6 @@ export type CampoDeEscreverProps = {
   campoRef: React.RefObject<TextInput | null>;
   valor: string;
   aoMudar: (texto: string) => void;
-  ocupado: boolean;
   aoEnviar: () => void;
   /** O "+": mandar música sem sair da conversa. */
   aoEnviarMusica: () => void;

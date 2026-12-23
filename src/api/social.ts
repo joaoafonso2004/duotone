@@ -274,6 +274,8 @@ export async function shareItem(
   message?: string,
   /** O id da mensagem a que isto responde. */
   respostaA?: string | null,
+  /** O id da linha, feito no aparelho (`state/porEnviar.ts`): só com um destinatário. */
+  id?: string,
 ): Promise<void> {
   const currentUid = await currentUserId();
 
@@ -300,8 +302,8 @@ export async function shareItem(
     comum.track_data = eUmEpisodio(itemType, item) ? episodioParaMandar(item) : item;
   }
 
-  const linhas = destinatarios.map((id) => ({
-    ...comum, recipient_id: id, ...(respostaA ? { reply_to_id: respostaA } : {}),
+  const linhas = destinatarios.map((para) => ({
+    ...comum, recipient_id: para, ...(id && destinatarios.length === 1 ? { id } : {}), ...(respostaA ? { reply_to_id: respostaA } : {}),
   }));
 
   let { error } = await supabase.from('shared_items').insert(linhas);
@@ -314,7 +316,7 @@ export async function shareItem(
   if (error && eUmEpisodio(itemType, item) && comum.track_data) {
     ({ error } = await supabase.from('shared_items').insert(linhas.map((linha) => ({ ...linha, track_data: null }))));
   }
-  if (error) {
+  if (error && !jaTinhaChegado(error, id)) {
     throw new Error(destinatarios.length > 1
       ? "Couldn't share with everyone."
       // Só texto é uma mensagem, e não "um item" (23/12, auditoria M6).
@@ -657,6 +659,9 @@ export async function getMensagensCitadas(ids: readonly string[]): Promise<Map<s
   return mapa;
 }
 
+/** Um envio repetido com o mesmo id: a primeira vez tinha chegado, só a resposta é que se perdeu. */
+const jaTinhaChegado = (error: { code?: string }, id?: string) => !!id && error.code === '23505';
+
 /** Partilha (ou escreve) num grupo. */
 export async function shareComGrupo(
   groupId: string,
@@ -665,10 +670,13 @@ export async function shareComGrupo(
   message?: string,
   /** O id da mensagem a que isto responde. */
   respostaA?: string | null,
+  /** O id da linha, feito no aparelho (`state/porEnviar.ts`). */
+  id?: string,
 ): Promise<void> {
   const currentUid = await currentUserId();
 
   const payload: any = {
+    ...(id ? { id } : {}),
     sender_id: currentUid,
     group_id: groupId,
     // A base de dados exige um destino e SO um: com o group_id preenchido, o
@@ -693,7 +701,7 @@ export async function shareComGrupo(
   if (error && eUmEpisodio(itemType, item) && payload.track_data) {
     ({ error } = await supabase.from('shared_items').insert({ ...payload, track_data: null }));
   }
-  if (error) throw new Error("Couldn't send to this group.");
+  if (error && !jaTinhaChegado(error, id)) throw new Error("Couldn't send to this group.");
 }
 
 /** Sair de um grupo. Sair e sempre direito de cada um. */

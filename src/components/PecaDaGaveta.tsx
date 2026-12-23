@@ -520,7 +520,7 @@ const styles = StyleSheet.create({
   sub: { color: colors.textSecondary, fontSize: 12, marginTop: 1 },
   micro: { color: colors.textTertiary, fontSize: 11, fontWeight: '600', letterSpacing: 0.6 },
   agora: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  capaDoAgora: { borderRadius: radii.sm, backgroundColor: '#2B2D33' },
+  capaDoAgora: { borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: '#2B2D33' },
   rodape: { position: 'absolute', left: 10, right: 10, bottom: 9, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   semCapa: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#22232A' },
   artista: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 6 },
