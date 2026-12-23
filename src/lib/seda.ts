@@ -100,7 +100,7 @@ export const TROCAS_DO_TECIDO: readonly (readonly [string, string])[] = [
   ['const float LW=.62;', 'const float LW=3.;'],
   ['uTint,uCaixa;', 'uTint;'],
   ['(-uCaixa-ro)*inv,tb=(uCaixa-ro)*inv', '(-vec3(12.,3.6,1.6)-ro)*inv,tb=(vec3(12.,3.6,1.6)-ro)*inv'],
-  ['p.yz*=rot(p.x*.5+t*1.1+.6+', 'p.yz*=rot(.05+.16*sin(p.x*.45+t*.9)+0.*'],
+  ['p.yz*=rot(p.x*.5+t*1.1+.6)', 'p.yz*=rot(.05+.16*sin(p.x*.45+t*.9))'],
   ['p.z-=.045*sin(p.y*5.+p.x*1.1-uT*.9);', 'p.z-=.15*sin(p.y*2.8+p.x*2.3-uT*.4)+.02*sin(p.y*5.5+p.x*1.9+uT*.3);'],
 ];
 

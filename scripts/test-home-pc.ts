@@ -1,7 +1,7 @@
 /**
  * A Home do PC: o Palco (8/12, `docs/home-pc-palco-maquete.html`, "Sim, faz" do João).
  * O primeiro ecrã é o que toca em grande por cima da sala (desde 19/12 a Seda com o
- * Cetim, com as cores dele e a pancada dos bombos), com as fichas e a pesquisa presas em cima; por baixo, o "Made for you
+ * Cetim, com as cores dele), com as fichas e a pesquisa presas em cima; por baixo, o "Made for you
  * today", o Jump back in e as secções da Home com vida (10/12, a fase 6,
  * `docs/home-pc-viva-maquete.html`). E a Library na lateral (os Artists e os álbuns
  * passam a fichas dela, como no iPhone).
@@ -16,9 +16,9 @@ import { readFileSync } from 'node:fs';
 import { intercalar, porqueDoAmigo } from '../src/lib/seccoesDaHome.ts';
 import { corDoNomeNoPc, PALETA_DO_PC } from '../src/lib/capasDaHome.ts';
 import {
-  alvoDaPancada, caixaDaSeda, FORCA_DA_PANCADA, FUNDO_DA_PANCADA, MEIA_FITA, TORCAO_DA_PANCADA, ESCALA_MINIMA_DA_SALA, estudioDaLuz, FPS_DA_SALA, FPS_SEM_OLHAR,
-  fpsDaSala, refrescosPorDesenho, luzDaSala, MAXIMO_DE_PIXEIS_DA_SALA, medirFotograma, novaPancada, novoRitmo, PALETA_NEUTRA, PANCADA_MAXIMA,
-  PASSO_DA_COR, passoDaPancada, passoNoTempo, ESPERA_DO_REFRAO_MS, letraDoTitulo, paletaDaSala, paraOShader,
+  CAIXA_DA_SEDA, MEIA_FITA, ESCALA_MINIMA_DA_SALA, estudioDaLuz, FPS_DA_SALA, FPS_SEM_OLHAR,
+  fpsDaSala, refrescosPorDesenho, luzDaSala, MAXIMO_DE_PIXEIS_DA_SALA, medirFotograma, novoRitmo, PALETA_NEUTRA,
+  PASSO_DA_COR, passoNoTempo, ESPERA_DO_REFRAO_MS, letraDoTitulo, paletaDaSala, paraOShader,
   rolarDoPalco, sedaNaJanela, tamanhoDaSala, VEU_DAS_LISTAS, VEU_DO_LEITOR, veuDaPagina,
 } from '../src/lib/salaDoPalco.ts';
 
@@ -102,7 +102,7 @@ caso('a 30 e a 60 fps a cor demora o mesmo (o passo conta pelo tempo)', () => {
   assert.ok(Math.abs(demora(FPS_SEM_OLHAR) - demora(FPS_DA_SALA)) < 0.05, `${demora(FPS_SEM_OLHAR)} ${demora(FPS_DA_SALA)}`);
 });
 
-console.log('\na sala: a Seda e a batida (19/12)');
+console.log('\na sala: a Seda (19/12)');
 caso('o shader é o Cetim da maquete aprovada: a fita larga, o brilho espalhado e sem estúdio de caixas', () => {
   // A câmara em (0,0,6) e a fita em (1.95,.6,-1.7): no referencial da fita, o raio parte daqui.
   assert.match(SALA, /vec3 ro=vec3\(-1\.95,-\.6,7\.7\)/);
@@ -113,124 +113,23 @@ caso('o shader é o Cetim da maquete aprovada: a fita larga, o brilho espalhado 
   // O pow de uma base negativa não está definido no GLSL: os quadrados vão por q2.
   assert.doesNotMatch(SALA, /pow\(\(/);
 });
-caso('a batida só dobra a seda: a pancada entra na forma, nunca no brilho', () => {
-  const fs = SALA.slice(SALA.indexOf('const FS_DA_SEDA = `'), SALA.indexOf('`;', SALA.indexOf('const FS_DA_SEDA = `')));
-  // A pancada só se lê dentro de dobrar(), a forma da seda; fora dela nenhuma cor a vê.
-  const local = fs.slice(fs.indexOf('vec3 dobrar(vec3 p){'), fs.indexOf('float mapa('));
-  assert.match(local, /float t=uT\*\.2,b=uPancada;/);
-  const resto = fs.replace(local, '').replace('uniform float uPancada;', '').replace(/\/\/.*$/gm, '');
-  assert.doesNotMatch(resto, /uPancada/);
-  const comB = local.split('\n').filter((l) => /\bb\b/.test(l) && !/^\s*float t=/.test(l) && !/^\s*\/\//.test(l));
-  assert.equal(comB.length, 2, 'o fundo das pregas e a torção');
-  for (const l of comB) assert.match(l, /p\.(z|yz)/, `a pancada fora da forma: ${l.trim()}`);
-  // As ondas de 19/12 saíram: nenhuma conta que viaje pela fita.
-  assert.doesNotMatch(SALA, /uOnda|juntarOnda|ondasParaOShader/);
-});
-
-// Um bombo como o detetor o dá: sobe num instante e cai em 85 ms (`beat.web.ts`), e a seda
-// lê-o no fotograma. Devolve a pancada fotograma a fotograma.
-function pancadaDeBombos(fps: number, bombosS: number[], duracaoS: number, forca = 1): number[] {
-  const p = novaPancada();
-  const fora: number[] = [];
-  for (let f = 1; f <= Math.round(duracaoS * fps); f++) {
-    const t = f / fps;
-    let batida = 0;
-    for (const b of bombosS) if (t >= b) batida = Math.max(batida, forca * Math.exp(-(t - b) / 0.085));
-    if (batida < 0.055) batida = 0;
-    fora.push(passoDaPancada(p, alvoDaPancada(batida, 1), 1 / fps));
-  }
-  return fora;
-}
-caso('a pancada chega já, mas nunca de um fotograma para o outro (o "muda num frame")', () => {
-  const q = pancadaDeBombos(60, [0], 1.2);
-  const pico = Math.max(...q);
-  const quando = q.indexOf(pico) / 60;
-  assert.ok(pico > 0.9 && pico <= PANCADA_MAXIMA, `pico ${pico}`);
-  // Já: o pico chega em ~0,1 s (as ondas chegavam ao meio do ecrã 1 s depois do bombo).
-  assert.ok(quando > 0.05 && quando < 0.15, `pico aos ${quando} s`);
-  // Sem salto: o primeiro fotograma é um começo, e nenhum passo leva mais de um terço.
-  assert.ok(q[0]! / pico < 0.25, `1.º fotograma ${(100 * q[0]! / pico).toFixed(0)} %`);
-  let maior = 0;
-  for (let i = 1; i < q.length; i++) maior = Math.max(maior, Math.abs(q[i]! - q[i - 1]!));
-  assert.ok(maior / pico < 0.34, `${(100 * maior / pico).toFixed(0)} % num fotograma`);
-  // E assenta: meio segundo depois do bombo a seda está quase na forma dela, e no fim em repouso exato.
-  assert.ok(q[Math.round(0.5 * 60)]! < 0.1 * pico);
-  assert.equal(q[q.length - 1], 0);
-});
-caso('a 30, a 60 e a 144 fps a pancada é a mesma (a mola conta pelo tempo)', () => {
-  const pico = (fps: number) => Math.max(...pancadaDeBombos(fps, [0], 0.6));
-  for (const fps of [FPS_SEM_OLHAR, 144]) assert.ok(Math.abs(pico(fps) - pico(FPS_DA_SALA)) / pico(FPS_DA_SALA) < 0.15, `${fps} fps: ${pico(fps)}`);
-});
-caso('um engasgo logo a seguir a um bombo não leva a seda ao teto num salto', () => {
-  const normal = Math.max(...pancadaDeBombos(FPS_SEM_OLHAR, [0], 0.6));
-  const p = novaPancada();
-  // O bombo acaba de bater e o fotograma seguinte chega 100 ms depois, com a batida ainda alta.
-  const depois = passoDaPancada(p, alvoDaPancada(0.95, 1), 0.1);
-  assert.ok(depois <= normal, `${depois} > ${normal}`);
-  assert.ok(depois < PANCADA_MAXIMA);
-  // A 1 fps (a janela tapada), a cada fotograma com um bombo a pancada não se vai somando.
-  const lenta = novaPancada();
-  let maior = 0;
-  for (let i = 0; i < 20; i++) maior = Math.max(maior, passoDaPancada(lenta, alvoDaPancada(1, 1), 1));
-  assert.ok(maior <= normal, `a 1 fps chegou a ${maior}`);
-});
-caso('bombos colados não passam do teto, e a 175 BPM cada bombo ainda se lê', () => {
-  const colados = pancadaDeBombos(60, [0, 0.072, 0.6, 0.672], 1.5);
-  assert.ok(Math.max(...colados) <= PANCADA_MAXIMA);
-  // A 175 BPM (343 ms entre bombos), entre dois bombos a seda desce a menos de metade do pico.
-  const bombos = Array.from({ length: 8 }, (_, i) => i * (60 / 175));
-  const q = pancadaDeBombos(60, bombos, 8 * (60 / 175));
-  const pico = Math.max(...q.slice(60));
-  const vale = Math.min(...q.slice(Math.round(4 * (60 / 175) * 60) - 3, Math.round(4 * (60 / 175) * 60) + 1));
-  assert.ok(vale < 0.5 * pico, `vale ${vale} pico ${pico}`);
-});
-caso('a força: os graves pesam, um bombo nunca some, e sem batida não há pancada', () => {
-  assert.equal(alvoDaPancada(0, 1), 0);
-  assert.ok(Math.abs(alvoDaPancada(1, 1) - 1) < 1e-9);
-  assert.ok(Math.abs(alvoDaPancada(1, 0) - 0.6) < 1e-9);
-  assert.ok(alvoDaPancada(0.82, 0) > 0.45);
-  // O peso (22/12): um bombo cinco vezes mais fraco do que os outros mexe menos de metade.
-  assert.ok(alvoDaPancada(1, 1, 0.2) < 0.4 && alvoDaPancada(1, 1, 0) >= 0.2 - 1e-9);
-  const p = novaPancada();
-  for (let i = 0; i < 200; i++) assert.equal(passoDaPancada(p, 0, 1 / 60), 0);
-});
-caso('só o bombo mexe na seda: sem pratos, volume, andamento nem voz (21/12)', () => {
-  // O João: "eu so queria que reagisse ao bass, tem musicas que ele só treme e parece que
-  // nem ta on beat". O que entrara nessa manhã (docs/seda-reacoes-maquete.html) saiu.
-  assert.doesNotMatch(SALA, /uReacoes|uFluxo|passoDasReacoes|arrepioDaPancada|agudos\(\)|medios\(\)|andamento\(\)|volume\(\)/);
+caso('a seda não ouve a música: só o tempo mexe na forma dela (23/12, "parece que encrava")', () => {
+  // Cada bombo puxava a fita a 11 vezes o andar dela e trazia-a para trás. O João: "Tira a reação".
+  assert.doesNotMatch(SALA, /pedirCaptura|largarCaptura|uPancada|uOnda|batida\(|nivel\(\)|agudos\(\)|isPlaying/);
   const fs = SALA.slice(SALA.indexOf('const FS_DA_SEDA = `'), SALA.indexOf('`;', SALA.indexOf('const FS_DA_SEDA = `')));
   const local = fs.slice(fs.indexOf('vec3 dobrar(vec3 p){'), fs.indexOf('float mapa('));
-  // A forma de sempre (as pregas, a torção e a ondulação fina), mais a pancada.
+  assert.deepEqual([...new Set(local.match(/\bu[A-Z]\w*/g))], ['uT']);
+  // A forma de sempre: as pregas, a torção e a ondulação fina.
   assert.match(local, /p\.y-=\.22\*sin\(p\.x\*\.7\+t\);/);
+  assert.match(local, /p\.z-=\.35\*cos\(p\.x\*\.5-t\*\.8\);/);
+  assert.match(local, /p\.yz\*=rot\(p\.x\*\.5\+t\*1\.1\+\.6\);/);
   assert.match(local, /p\.z-=\.045\*sin\(p\.y\*5\.\+p\.x\*1\.1-uT\*\.9\);/);
   assert.doesNotMatch(local, /uT\*9\.|uT\*3\./, 'nada que trema depressa');
-  const BEAT = ler('src/desktop/glitch/beat.web.ts');
-  assert.doesNotMatch(BEAT, /energiaMedia|rmsDaMusica|medios\(\): number|volume\(\): number/);
+  // E o detetor ficou só com a capa do Now Playing.
+  assert.match(ler('src/desktop/glitch/GlitchArtwork.web.tsx'), /pedirCaptura\(/);
 });
-caso('a pancada mexe na fita com o peso das ondas de antes, não com um safanão (21/12)', () => {
-  // O João, na 9.0.2: "o efeito da seda ficou demasiado forte, antes estava bem".
-  assert.ok(FORCA_DA_PANCADA <= 0.5, 'a menos de metade da de 20/12');
-  // No teto, o fundo a mais não passa do pico de uma onda de antes (0,17 a ~0,7 da força, só num bocado da fita).
-  assert.ok(FUNDO_DA_PANCADA * PANCADA_MAXIMA <= 0.17 * 0.75, `fundo no teto ${FUNDO_DA_PANCADA * PANCADA_MAXIMA}`);
-  assert.ok(TORCAO_DA_PANCADA * PANCADA_MAXIMA <= 0.26 * 0.75, `torção no teto ${TORCAO_DA_PANCADA * PANCADA_MAXIMA}`);
-  // O shader usa as mesmas medidas que a caixa.
-  assert.match(SALA, /p\.z-=\(\.35\+\$\{FUNDO_DA_PANCADA\.toFixed\(4\)\}\*b\)/);
-  assert.match(SALA, /\$\{TORCAO_DA_PANCADA\.toFixed\(4\)\}\*b\*sin/);
-});
-caso('a batida é a da música que toca: só a tocar, a andar e com o som do motor (sem pedir o ecrã)', () => {
-  assert.match(SALA, /const querBatida = !parado && usePlayer\.getState\(\)\.isPlaying && comSomDoMotor\(\);/);
-  assert.match(SALA, /const comSomDoMotor = \(\) => typeof \(window as any\)\.__duotoneMotor\?\.fluxoDoSom === 'function';/);
-  assert.match(SALA, /if \(querBatida && !captura\) captura = pedirCaptura\(\);/);
-  assert.match(SALA, /else if \(!querBatida\) largar\(\);/);
-  // O bombo e os graves, como a capa do Now Playing, a cada fotograma.
-  assert.match(SALA, /if \(captura\) \{ batida = captura\.batida\(agora\); graves = captura\.nivel\(\); peso = captura\.peso\(\); \}/);
-  assert.match(SALA, /const b = parado \? 0 : passoDaPancada\(pancada, alvoDaPancada\(batida, graves, peso\), dt\);/);
-  assert.match(SALA, /gl\.uniform1f\(u\.uPancada, b\);/);
-  // Ao desmontar, e com a janela escondida, o detetor sai.
-  assert.match(SALA, /const pararCiclo = \(\) => \{\s+cancelAnimationFrame\(raf\);[\s\S]*?largar\(\);/);
+caso('com a janela escondida não desenha', () => {
   assert.match(SALA, /if \(semNinguemAVer\(\)\) pararCiclo\(\);/);
-  // Parada, a pancada sai.
-  assert.match(SALA, /if \(parado\) \{ pancada\.x = 0; pancada\.v = 0; \}/);
 });
 
 console.log('\na sala: o custo');
@@ -284,18 +183,13 @@ caso('a escala desce com a placa a falhar o compasso, sobe com folga, e não vol
   assert.equal(r2.escala, 1);
   assert.match(SALA, /if \(ultimo && !parado && medirFotograma\(ritmo, agora - ultimo, periodo, fps\)\) medir\(\);/);
 });
-caso('os píxeis do fundo não procuram a fita: a caixa envolve-a, também com a pancada', () => {
-  const [x, y, z] = caixaDaSeda(0);
+caso('os píxeis do fundo não procuram a fita: a caixa envolve-a', () => {
+  const [x, y, z] = CAIXA_DA_SEDA;
   assert.ok(x >= MEIA_FITA && y >= 0.62 + 0.22 && z >= 0.62 + 0.35);
   // A ponta da fita fora do ecrã (19/12): com 6 via-se a acabar à esquerda numa janela larga.
   assert.ok(MEIA_FITA >= 10, 'abaixo de 10 as pontas entram no ecrã numa janela larga');
   assert.match(SALA, /caixa3\(dobrar\(p\),vec3\(\$\{MEIA_FITA\.toFixed\(1\)\},LW,\.01\)\)/, 'o shader usa o mesmo comprimento que a caixa');
-  // A pancada funda as pregas (FUNDO por unidade): a caixa cresce com ela.
-  const [, y2, z2] = caixaDaSeda(1);
-  assert.ok(y2 >= y && z2 >= z + FUNDO_DA_PANCADA - 1e-9);
-  assert.match(SALA, /gl\.uniform3fv\(u\.uCaixa, caixaDaSeda\(b\)\);/);
-  // Acima do teto não cresce mais (a pancada nunca passa dele).
-  assert.deepEqual(caixaDaSeda(99), caixaDaSeda(PANCADA_MAXIMA));
+  assert.match(SALA, /gl\.uniform3fv\(u\.uCaixa, CAIXA_DA_SEDA\);/);
   assert.match(SALA, /if\(tE<tS\)\{/);
   assert.match(SALA, /const float ESC=\.6;/);
 });
@@ -313,7 +207,7 @@ caso('sem o rato: a seda não o segue (as capas com o rato continuam a pintar a 
   assert.doesNotMatch(SALA, /pointermove|uRatoOn|uRato\b/);
   assert.match(SALA, /gl\.uniformMatrix3fv\(u\.uEstudio, false, estudioDaLuz\(luzDaSala\(tela\.tempo\)\)\);/);
 });
-caso('a sair da Home fica parada no último fotograma, e o detetor sai logo', () => {
+caso('a sair da Home fica parada no último fotograma', () => {
   assert.match(SALA, /ativarSeda\.current\?\.\(!aApagar\)/);
   assert.match(SALA, /if \(!ativa\) \{ cancelarArranque\(\); parar\?\.\(\); parar = undefined; return; \}/);
 });
@@ -325,7 +219,7 @@ caso('com o Reduce Motion do Windows fica parada, e só se redesenha quando a co
 caso('"Background: Still" para a sala ao vivo, sem refazer o WebGL; Moving de origem', () => {
   // A opção lê-se a cada fotograma (as Definições mudam-na ao vivo), e não é dependência do efeito.
   assert.match(SALA, /const estaParada = \(\) => reduzido \|\| useSalaDoPalco\.getState\(\)\.parada;/);
-  assert.match(SALA, /const agoraParada = estaParada\(\);\n\s+\/\/ .*\n\s+if \(agoraParada !== parado\) \{ parado = agoraParada; precisa = true; if \(parado\) \{ pancada\.x = 0; pancada\.v = 0; \} \}/);
+  assert.match(SALA, /const agoraParada = estaParada\(\);\n\s+if \(agoraParada !== parado\) \{ parado = agoraParada; precisa = true; \}/);
   // Parada, a luz fica onde está: o tempo não anda.
   assert.match(SALA, /\/\/ Parada, a luz fica onde está \(o tempo não anda\)\.\n\s+if \(!parado\) tela\.tempo \+= dt;/);
   const loja = ler('src/state/salaDoPalco.ts');

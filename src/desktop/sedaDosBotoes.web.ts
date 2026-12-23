@@ -31,7 +31,7 @@ export const FS_DO_TECIDO = TROCAS_DO_TECIDO.reduce((s, [de, para]) => s.replace
 const LARGURA = 720, ALTURA = 120;
 /** Um fotograma a cada 30 ms (e 60 sem o foco na janela). */
 const COMPASSO_MS = 30, COMPASSO_SEM_FOCO_MS = 60;
-const UNIFORMES = ['uRes', 'uT', 'uC1', 'uC2', 'uC3', 'uTint', 'uEstudio', 'uPancada'] as const;
+const UNIFORMES = ['uRes', 'uT', 'uC1', 'uC2', 'uC3', 'uTint', 'uEstudio'] as const;
 
 /** O que a fita desenha: o tecido liso, ou já com o fio (no escuro e no cetim claro). */
 type Trama = 'lisa' | 'fio' | 'fioClaro';
@@ -83,7 +83,6 @@ export class Fita {
     gl.uniform3f(u.uC3, cores[6]!, cores[7]!, cores[8]!);
     gl.uniform3f(u.uTint, 233 / 255, 234 / 255, 238 / 255);
     gl.uniformMatrix3fv(u.uEstudio, false, estudioDaLuz(luzDaSala(t)));
-    gl.uniform1f(u.uPancada, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
   }

@@ -19,15 +19,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { estudioDaLuz, FUNDO_DA_PANCADA, luzDaSala, MEIA_FITA, TORCAO_DA_PANCADA } from '../src/lib/salaDoPalco.ts';
+import { estudioDaLuz, luzDaSala, MEIA_FITA } from '../src/lib/salaDoPalco.ts';
 import { CORPO_CHEIO, FITA_DO_IPHONE, SETA_DO_SHUFFLE, SETA_NOVA_DO_SHUFFLE, TECIDO_DA_JANELA, TROCAS_DO_TECIDO } from '../src/lib/seda.ts';
 
 const DESTINO = 'assets/seda';
 const sala = readFileSync('src/desktop/SalaDoPalco.web.tsx', 'utf8').replace(/\r\n/g, '\n');
 const inicio = sala.indexOf('FS_DA_SEDA = `') + 'FS_DA_SEDA = `'.length;
 let fs = sala.slice(inicio, sala.indexOf('`;', inicio))
-  .replace('${FUNDO_DA_PANCADA.toFixed(4)}', FUNDO_DA_PANCADA.toFixed(4))
-  .replace('${TORCAO_DA_PANCADA.toFixed(4)}', TORCAO_DA_PANCADA.toFixed(4))
   .replace('${MEIA_FITA.toFixed(1)}', MEIA_FITA.toFixed(1));
 for (const [de, para] of TROCAS_DO_TECIDO) {
   if (!fs.includes(de)) throw new Error(`o shader da Seda mudou: ${de}`);
@@ -45,7 +43,7 @@ const p=programa(${JSON.stringify(fs)});gl.useProgram(p);
 gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
 const u=n=>gl.getUniformLocation(p,n);
 function fita(c1,c2,c3){gl.uniform2f(u('uRes'),L,A);gl.uniform1f(u('uT'),${tempo});gl.uniform3f(u('uC1'),c1,c1,c1);gl.uniform3f(u('uC2'),c2,c2,c2);gl.uniform3f(u('uC3'),c3,c3,c3);gl.uniform3f(u('uTint'),233/255,234/255,238/255);
- gl.uniformMatrix3fv(u('uEstudio'),false,new Float32Array(${JSON.stringify([...estudioDaLuz(luzDaSala(tempo))])}));gl.uniform1f(u('uPancada'),0);gl.drawArrays(gl.TRIANGLES,0,3);const d=new Uint8Array(L*A*4);gl.readPixels(0,0,L,A,gl.RGBA,gl.UNSIGNED_BYTE,d);return d}
+ gl.uniformMatrix3fv(u('uEstudio'),false,new Float32Array(${JSON.stringify([...estudioDaLuz(luzDaSala(tempo))])}));gl.drawArrays(gl.TRIANGLES,0,3);const d=new Uint8Array(L*A*4);gl.readPixels(0,0,L,A,gl.RGBA,gl.UNSIGNED_BYTE,d);return d}
 const base=fita(0,.31,0),viva=fita(.5,.31,0),acento=fita(0,.31,.55);
 const so=fita(0,0,0),CHEIO=${CORPO_CHEIO};
 // O corpo é proporcional à cor do meio: com a cor.png pintada por cima do brilho.png, dá a fita à conta certa.

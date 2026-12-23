@@ -614,7 +614,7 @@ async function run() {
       }
     };
     const S = 20;
-    const ouvir = async (som, volumeEm, atrasoDoSomMs = 0, pesos = null) => {
+    const ouvir = async (som, volumeEm, atrasoDoSomMs = 0) => {
       const mundo = montarMundo(som);
       mundo.caixa.window.__duotoneMotor = grafoReal(mundo, som, volumeEm, atrasoDoSomMs);
       const { pedirCaptura, largarCaptura } = carregar('src/desktop/glitch/beat.web.ts', {
@@ -627,7 +627,6 @@ async function run() {
       mundo.andar(S * 1000, () => {
         const u = c.ultimoAtaque();
         if (u && u.ms !== antes) { antes = u.ms; vistos.push(u.ms); }
-        if (pesos && u) pesos.set(u.ms, c.peso());
       });
       largarCaptura(c);
       return vistos.filter((t) => t > 500);
@@ -653,15 +652,6 @@ async function run() {
     const cheio = contar(await ouvir(musica, () => 1), bombos);
     assert.ok(cheio.certos >= cheio.total - 1, `com a voz alta, ${cheio.certos} de ${cheio.total} bombos`);
     assert.ok(cheio.aMais <= 16, `com a voz alta, ${cheio.aMais} ataques que não são bombos`);
-
-    // O peso (22/12): um bombo a um quinto da altura dos outros pesa bem menos, e um forte pesa tudo.
-    const alternados = new Float32Array(TAXA * S);
-    for (let i = 0, t = 0; t < S; t += 1, i++) bombo(alternados, t, i % 2 ? 0.12 : 0.6);
-    const pesos = new Map();
-    await ouvir(alternados, () => 1, 0, pesos);
-    const doLado = (impar) => [...pesos].filter(([ms]) => ms > 1500 && Math.round(ms / 1000) % 2 === impar).map(([, p]) => p);
-    assert.ok(doLado(0).length > 3 && doLado(0).every((p) => p > 0.85), `os fortes: ${doLado(0)}`);
-    assert.ok(doLado(1).length > 3 && doLado(1).every((p) => p < 0.4), `os fracos: ${doLado(1)}`);
 
     // O volume da app a um quarto: o mesmo efeito (desfaz-se o volume, que entra antes do grafo).
     const baixinho = contar(await ouvir(musica, () => 0.25), bombos);

@@ -9,13 +9,10 @@ import { corCaracteristica, luminancia, saturacao, type RGB } from './corDaCapa'
  * **A Seda** (19/12, `docs/home-fundo-seda-maquete.html`, o João: "faz o cetim"): a
  * tinta deu lugar a uma fita larga de metal acetinado, com as cores da capa no brilho.
  *
- * **A batida só dobra, nunca pisca** (o João, à segunda maquete do Palco: o piscar "é
- * epilético"; e à da Seda: "parece q em 1 frame muda"). Desde 20/12 a Seda lê o mesmo que
- * a capa do Now Playing, a cada fotograma (a batida e os graves), e a pancada funda as
- * pregas e torce a fita; nenhuma conta mexe no brilho, e nenhuma pancada nasce ou some de
- * um fotograma para o outro (`passoDaPancada`). Sem música a tocar não há pancada. Desde
- * 21/12 é só o bombo (o João: "eu so queria que reagisse ao bass"): os pratos, o volume,
- * o andamento e a voz da manhã desse dia saíram.
+ * **Não ouve a música** (23/12, o João: "parece que encrava, quando batem os graves").
+ * De 19 a 23/12 reagiu à batida de cinco maneiras, e nenhuma ficou bem: cada bombo puxava a
+ * fita a 11 vezes o andar dela e trazia-a para trás. Agora só anda devagar, com as cores da
+ * capa; a batida vê-se na capa do Now Playing.
  * Uma cor nova chega aos poucos (`PASSO_DA_COR` por fotograma a 30 fps, mais de um segundo).
  *
  * **Mais lisa e sem o rato** (19/12, `docs/seda-bordas-maquete.html`): a luz anda sozinha,
@@ -166,108 +163,12 @@ export function estudioDaLuz([lx, ly]: readonly [number, number]): Float32Array 
  */
 export const MEIA_FITA = 12;
 /**
- * A caixa que envolve a fita no referencial dela (meias medidas), com a pancada: um raio
- * que não lhe toca fica com o fundo sem dar um passo. A fita tem meia largura 0,62; as
- * pregas e a torção somam-lhe 0,22 de lado e 0,35 de fundo, e a pancada funda as pregas
- * (`FUNDO_DA_PANCADA` por unidade).
+ * A caixa que envolve a fita no referencial dela (meias medidas): um raio que não lhe toca
+ * fica com o fundo sem dar um passo. A fita tem meia largura 0,62; as pregas e a torção
+ * somam-lhe 0,22 de lado e 0,35 de fundo.
  */
-export function caixaDaSeda(pancada: number): [number, number, number] {
-  const b = Math.min(PANCADA_MAXIMA, Math.max(0, pancada));
-  const raio = 0.675 + 0.03;
-  return [MEIA_FITA + 0.05, 0.22 + raio, 0.35 + FUNDO_DA_PANCADA * b + raio];
-}
-
-// --- A pancada da batida (20/12) -------------------------------------------------
-/**
- * A Seda com o algoritmo da capa do Now Playing (20/12, o João: "consegues usar o mesmo
- * algoritmo do currently playing para o do home? só que para efeitos diferentes"). A
- * cada fotograma lê-se o que a capa lê: a batida (o envelope do detetor, que sobe num
- * instante e cai em 85 ms, já com a força do bombo) e os graves. Na capa isso parte a
- * imagem; na Seda só a forma: as pregas fundam e a fita torce. Até 21/12 os agudos davam-lhe
- * também um arrepio fino durante a pancada; saiu com o resto que não é o bombo.
- *
- * Até aqui cada bombo soltava uma onda que nascia à esquerda e só chegava ao meio do
- * ecrã um segundo depois, e os bombos a menos de 0,33 s uns dos outros perdiam-se: por
- * isso reagia "pior" do que a capa. Agora a pancada é já e em todo o lado.
- *
- * O envelope sobe num fotograma; levado tal e qual à forma seria o "muda num frame".
- * A pancada segue-o por uma mola amortecida (4 Hz, sem ressalto): sobe em ~100 ms a
- * começar devagar, e assenta em ~0,4 s. A mola conta pelo tempo, e dá o mesmo a 30,
- * 60 ou 144 fps.
- */
-export const MOLA_DA_PANCADA_HZ = 4;
-/** O ganho: um bombo forte (1) com graves cheios leva a pancada a ~1 no pico da mola. */
-const GANHO_DA_PANCADA = 2.6;
-/**
- * O teto: dois bombos colados (o "double kick") somam. Até 1,3 a marcha do shader nunca
- * atravessa a fita (`ESC`): no teto, medido em 400 mil pontos, o gradiente fica em 1,47 perto
- * dela (o passo de 0,6 aguenta 1,67) e em 1,87 longe, menos do que as ondas de antes (2,2).
- */
-export const PANCADA_MAXIMA = 1.3;
-
-/**
- * Quanto a pancada mexe na forma (21/12, o João na 9.0.2: "o efeito da seda ficou
- * demasiado forte, antes estava bem"). As ondas de antes dobravam só um bocado da fita
- * de cada vez (0,17 de fundo no meio da onda, a ~0,7 da força); a pancada dobra-a toda
- * ao mesmo tempo, e com 0,22 por unidade lia-se como um safanão. Fica a menos de metade:
- * a mesma batida, já e em todo o lado, com o peso das ondas. A pancada (0 a 1,3) não
- * muda; só o que ela faz à fita.
- */
-export const FORCA_DA_PANCADA = 0.4;
-/** O que um bombo quase inaudível ainda faz, ao pé de um forte. */
-export const PANCADA_MINIMA = 0.2;
-/** O fundo das pregas por unidade de pancada (eram 0,22). */
-export const FUNDO_DA_PANCADA = 0.22 * FORCA_DA_PANCADA;
-/** A torção a mais por unidade de pancada (eram 0,28). */
-export const TORCAO_DA_PANCADA = 0.28 * FORCA_DA_PANCADA;
-
-/** A mola: onde vai (`x`) e a que velocidade (`v`). */
-export type Pancada = { x: number; v: number };
-export const novaPancada = (): Pancada => ({ x: 0, v: 0 });
-
-/**
- * Para onde a mola puxa: a batida da capa com a força dos graves (na capa é o mesmo,
- * `nivel × batida`). Sem batida, zero: entre bombos a seda volta à forma dela.
- *
- * `peso` (22/12, o João ainda a achava "demasiado sensível"): quão forte foi este bombo ao pé
- * do mais forte dos últimos segundos. A capa quer cada batida bem à vista e dá-lhes quase a
- * mesma força (0,82 a 1); na Seda, um bombo cinco vezes mais fraco mexia-a quase tanto como
- * um forte. Agora mexe-a menos de metade.
- */
-export function alvoDaPancada(batida: number, graves: number, peso = 1): number {
-  if (!(batida > 0)) return 0;
-  return batida * (0.6 + 0.4 * limitar(graves || 0, 0, 1)) * (PANCADA_MINIMA + (1 - PANCADA_MINIMA) * limitar(peso, 0, 1));
-}
-
-/** A mola a andar `tempo` segundos para `a`, em sub-passos de 2 ms. */
-function andarMola(p: Pancada, a: number, tempo: number): void {
-  const w = 2 * Math.PI * MOLA_DA_PANCADA_HZ;
-  let resto = tempo;
-  while (resto > 1e-9) {
-    const h = Math.min(0.002, resto);
-    p.v += (w * w * (a - p.x) - 2 * w * p.v) * h;
-    p.x += p.v * h;
-    resto -= h;
-  }
-}
-
-/**
- * Um passo da mola: devolve a pancada deste fotograma (0 a `PANCADA_MAXIMA`). A batida
- * lê-se uma vez por fotograma; puxar com ela o fotograma inteiro levava um fotograma
- * lento (um engasgo de 100 ms logo depois de um bombo) ao teto num salto, e a 1 fps (a
- * janela tapada) a pancada ia-se somando. Por isso só o último 1/30 s puxa com a batida
- * lida; o tempo antes dele passa sem ela (a batida de antes já caiu: dura 85 ms), até
- * meio segundo. A 30 fps ou mais é o fotograma inteiro, como sempre.
- */
-export function passoDaPancada(p: Pancada, alvo: number, dt: number): number {
-  const a = Math.max(0, alvo) * GANHO_DA_PANCADA;
-  const tempo = Math.max(0, dt);
-  andarMola(p, 0, Math.min(0.5, Math.max(0, tempo - 1 / 30)));
-  andarMola(p, a, Math.min(1 / 30, tempo));
-  // Em repouso, repouso mesmo: o shader não fica a receber um resto que treme.
-  if (a === 0 && Math.abs(p.x) < 1e-3 && Math.abs(p.v) < 1e-2) { p.x = 0; p.v = 0; }
-  return limitar(p.x, 0, PANCADA_MAXIMA);
-}
+const RAIO_DA_FITA = 0.675 + 0.03;
+export const CAIXA_DA_SEDA = [MEIA_FITA + 0.05, 0.22 + RAIO_DA_FITA, 0.35 + RAIO_DA_FITA] as const;
 
 type HSL = { h: number; s: number; l: number };
 
