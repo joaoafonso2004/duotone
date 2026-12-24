@@ -130,7 +130,7 @@ import { registarNaSessaoDeAudio } from '../lib/playbackDiagnostics';
 import { apresentarErro } from '../lib/erroDeReproducao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { limparOrigem, origemValida, type RectanguloDaCapa } from '../state/origemDaCapa';
-import { registarAberturaNoToque } from '../state/aberturaNoToque';
+import { folhaArrancou, registarAberturaNoToque } from '../state/aberturaNoToque';
 import { comecarMedicaoDaAbertura, marcarNaAbertura } from '../state/medicaoDaAbertura';
 import { reafirmarComandosDeFaixa } from '../lib/comandosDeFaixa';
 import {
@@ -995,7 +995,7 @@ export function PlayerRoot() {
     largarEsperasDoToque();
     molasNaPrevia.current = true;
     redeDaPrevia.current = setTimeout(arrancarNaPrevia, ESPERA_MAXIMA_DA_PREVIA_MS);
-    queueMicrotask(() => setPrevia(faixa));
+    setPrevia(faixa);
     // A capa grande começa a chegar já (2/12), e não quando a música entra na store
     // (~0,3 s depois): troca quando a folha pára, e tem de lá estar.
     if (!offline) preCarregarCapasGrandes([comCatalogo(faixa)]);
@@ -1013,9 +1013,9 @@ export function PlayerRoot() {
     return true;
   };
   /**
-   * A prévia já está no ecrã: as molas de abrir arrancam. A música nova já não
-   * espera por elas (8/12, o plano da fluidez): o `playTrack` põe-na na store logo
-   * no toque, e o som começa enquanto a folha sobe.
+   * A prévia já está no ecrã: as molas de abrir arrancam, e a música nova entra a
+   * seguir (24/12, `esperarQueAFolhaArranque`). Não espera que a folha assente (8/12,
+   * o plano da fluidez): o som começa enquanto ela sobe.
    */
   const arrancarNaPrevia = () => {
     if (!molasNaPrevia.current) return;
@@ -1025,6 +1025,7 @@ export function PlayerRoot() {
     if (redeDaPrevia.current) { clearTimeout(redeDaPrevia.current); redeDaPrevia.current = null; }
     pedirFluidez(900);
     arrancarMolas(1);
+    folhaArrancou();
   };
   useEffect(() => registarAberturaNoToque((faixa) => abrirNoToqueRef.current(faixa)), []);
   // As marcas da medição (state/medicaoDaAbertura.ts): sem medição em curso, nada.

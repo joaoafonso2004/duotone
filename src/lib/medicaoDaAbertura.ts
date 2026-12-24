@@ -39,6 +39,8 @@ export type FotogramasDaAbertura = {
   maiorEmMs?: number;
   primeiroMs: number;
   periodoMs: number;
+  /** As funções em que a thread que desenha estava presa (24/12, DuotoneQuemPrende.swift). */
+  quem?: string;
 };
 
 export type MedicaoDaAbertura = {
@@ -157,11 +159,12 @@ export function linhaDaAbertura(m: MedicaoDaAbertura): string {
   partes.push(ui && ui.quadros > 0
     ? `UI first frame ${ms(ui.primeiroMs)}, ${ui.quadros} frames, ${ui.perdidos} dropped, worst ${ms(ui.maiorMs)}${desde != null ? ` from ${desde} ms` : ''}`
       + (folha != null ? ` (sheet ${folha.toFixed(2)}% from rest then)` : '')
+      + (ui.quem ? ` · stuck in ${ui.quem}` : '')
     : 'UI frames unknown (older build)');
   return `${aberturaLenta(m) ? 'SLOW ' : ''}open: ${partes.join(' · ')}`;
 }
 
-/** Os números para o `app_events` (só números e o caminho, nada da música). */
+/** Os números para o `app_events` (só números, o caminho e nomes de funções, nada da música). */
 export function dadosDaAbertura(m: MedicaoDaAbertura): Record<string, string | number> {
   const d: Record<string, string | number> = { caminho: m.caminho, js_maior_ms: Math.round(m.jsMaiorMs) };
   if (m.motivo) d.motivo = m.motivo;
@@ -173,6 +176,7 @@ export function dadosDaAbertura(m: MedicaoDaAbertura): Record<string, string | n
     d.ui_primeiro_ms = Math.round(m.ui.primeiroMs);
     const desde = piorDesde(m.ui);
     if (desde != null) d.ui_maior_desde_ms = desde;
+    if (m.ui.quem) d.ui_quem = m.ui.quem.slice(0, 900);
     // Em centésimas de %: 6 = meio ponto, o limite do que se vê.
     const folha = folhaNoPiorFotograma(m);
     if (folha != null) d.folha_no_pior_cpct = Math.round(folha * 100);

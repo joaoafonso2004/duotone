@@ -90,6 +90,18 @@ caso('o pior intervalo diz desde quando, e só num binário que o mede', () => {
   assert.equal(d.item_ms, 410);
   assert.equal(d.ui_maior_desde_ms, 115);
 });
+caso('quem prende a thread que desenha (24/12): no relatório e no evento, e nada quando não prendeu', () => {
+  const m: MedicaoDaAbertura = { ...boa(), ui: { ...boa().ui!, quem: '12 samples: CA::Transaction::commit x12' } };
+  assert.match(linhaDaAbertura(m), / · stuck in 12 samples: CA::Transaction::commit x12$/);
+  assert.equal(dadosDaAbertura(m).ui_quem, '12 samples: CA::Transaction::commit x12');
+  assert.ok(String(dadosDaAbertura({ ...m, ui: { ...m.ui!, quem: 'x'.repeat(5000) } }).ui_quem).length <= 900);
+  assert.doesNotMatch(linhaDaAbertura({ ...boa(), ui: { ...boa().ui!, quem: '' } }), /stuck/);
+  // Com a thread suspensa não se pede memória: entre o suspend e o resume, nem texto nem listas.
+  const swift = readFileSync(new URL('../modules/duotone-diagnostico/ios/DuotoneQuemPrende.swift', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const presa = swift.slice(swift.indexOf('guard thread_suspend('), swift.indexOf('    thread_resume(principal)'));
+  assert.ok(presa.length > 200);
+  assert.doesNotMatch(presa, /String|append|\[UInt|dladdr|trinco|print\(/);
+});
 caso('o medidor nativo, a ponte e a troca de fonte dizem-no', () => {
   const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const swift = ler('modules/duotone-diagnostico/ios/DuotoneMedidorDeFotogramas.swift');

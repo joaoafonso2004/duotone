@@ -275,14 +275,14 @@ caso('o leitor abre no próprio toque, com a música tocada à vista (30/11)', (
 
   const store = ler('src/state/player.ts');
   // Antes de qualquer espera e de qualquer `set` do playTrack.
-  const pedido = store.indexOf('if (!interno && shouldExpand && !get().expanded) abrirNoToque(track);');
+  const pedido = store.indexOf('!interno && shouldExpand && !get().expanded && abrirNoToque(track) ? esperarQueAFolhaArranque() : null;');
   assert.ok(pedido > 0, 'o playTrack pede a abertura');
   assert.ok(pedido < store.indexOf('pauseMountedSourceBeforeChange(anterior, track, get()._yt);'), 'antes de calar o som velho');
   assert.ok(pedido < store.indexOf('await applyPlaybackAlternative(track)'), 'antes da espera das alternativas');
 
   const leitor = ler('src/components/PlayerRoot.tsx');
   // A prévia pede-se no toque; as molas arrancam quando ela está no ecrã (1/12).
-  assert.match(leitor, /fechadoV\.setValue\(0\);\n[\s\S]{0,300}molasNaPrevia\.current = true;\n\s*redeDaPrevia\.current = setTimeout\(arrancarNaPrevia, ESPERA_MAXIMA_DA_PREVIA_MS\);\n\s*queueMicrotask\(\(\) => setPrevia\(faixa\)\);/);
+  assert.match(leitor, /fechadoV\.setValue\(0\);\n[\s\S]{0,300}molasNaPrevia\.current = true;\n\s*redeDaPrevia\.current = setTimeout\(arrancarNaPrevia, ESPERA_MAXIMA_DA_PREVIA_MS\);\n\s*setPrevia\(faixa\);/);
   // O efeito do `expanded` não as volta a arrancar (perdia a velocidade a meio).
   // (2/12: e se a mola já assentou antes de a música entrar, a prévia sai aí.)
   assert.match(leitor, /if \(alvo && abertaNoToque\.current\) \{\n\s*abertaNoToque\.current = false;\n[\s\S]{0,200}if \(molaDeAbrirAssentou\.current\) largarPrevia\(\);\n\s*return;\n\s*\}/);
@@ -312,7 +312,7 @@ caso('a mola de abrir assenta à vista aos ~320 ms, e não aos ~690 do repouso d
   assert.match(leitor, /const mola = alvo \? \{ \.\.\.molaIOS\(MOLA_DE_ABRIR\.resposta, MOLA_DE_ABRIR\.amortecimento\), \.\.\.REPOUSO_DA_ABERTURA \}/);
 });
 
-caso('as molas do toque arrancam com a prévia no ecrã, e a música nova entra logo no toque (8/12)', () => {
+caso('as molas do toque arrancam com a prévia no ecrã, e a música nova entra logo a seguir (8/12, 24/12)', () => {
   // O vídeo do João a 60 fps (1/12, 7.6.0): a folha aparecia já a ~60 % do caminho e,
   // com ela quase no sítio, ficava ~280 ms parada e saltava. As medições: a música
   // nova na store aos ~110 ms, e a thread que desenha presa ~300 ms a partir dos ~250.
@@ -320,16 +320,15 @@ caso('as molas do toque arrancam com a prévia no ecrã, e a música nova entra 
   const leitor = ler('src/components/PlayerRoot.tsx');
   // No fotograma a seguir ao da prévia, e com rede se ela não chegar.
   assert.match(leitor, /fotogramaDaPrevia\.current = depoisDoFotograma\(\(\) => \{ fotogramaDaPrevia\.current = null; arrancarNaPrevia\(\); \}\);/);
-  assert.match(leitor, /pedirFluidez\(900\);\n\s*arrancarMolas\(1\);\n\s*\};/);
+  assert.match(leitor, /pedirFluidez\(900\);\n\s*arrancarMolas\(1\);\n\s*folhaArrancou\(\);\n\s*\};/);
   // 8/12 (o plano da fluidez): nenhum relógio segura a música até a folha assentar.
   assert.doesNotMatch(leitor, /relogioDoAssentar|MUSICA_ENTRA_EM_MS|avisarQueAssentou/);
   // No toque já não há `arrancarMolas(1)`: só o pedido da prévia.
   const toque = leitor.slice(leitor.indexOf('abrirNoToqueRef.current = (faixa: Track) => {'), leitor.indexOf('const arrancarNaPrevia = () => {'));
   assert.doesNotMatch(toque, /arrancarMolas\(1\)/);
-  // O playTrack já não espera pela folha antes do `set` da música nova (8/12).
+  // O playTrack não espera que a folha ASSENTE (8/12); só que ARRANQUE (24/12, test-folha-antes-da-musica.cjs).
   const store = ler('src/state/player.ts');
   assert.doesNotMatch(store, /esperarQueAssente/);
-  assert.match(store, /if \(!interno && shouldExpand && !get\(\)\.expanded\) abrirNoToque\(track\);/);
   // A prévia mostra o coração e a barra da música tocada, e não guarda a de antes.
   assert.match(leitor, /const previaSemAStore = emPrevia && !!previa && chaveDoAtual !== `\$\{previa\.source\}:\$\{previa\.sourceId\}`;/);
   const tem = (trecho: string, msg: string) => assert.ok(leitor.includes(trecho), msg);
@@ -369,7 +368,6 @@ caso('as molas do toque arrancam com a prévia no ecrã, e a música nova entra 
 });
 
 // A abertura no toque (state/aberturaNoToque.ts): diz se o leitor abriu, e nunca atira.
-// Desde 8/12 o playTrack já não espera por ela.
 {
   const faixa = { source: 'youtube', sourceId: 'abc', title: 'T', artist: 'A' } as any;
   try {

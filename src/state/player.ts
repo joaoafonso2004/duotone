@@ -1,6 +1,6 @@
 import { proximaFaixa, decisaoDeControlo, restoDaLista, restoBaralhado, baralhada, type PonteJam } from '../lib/jam';
 import { faixasParaAdiantar } from '../lib/adiantarFaixas';
-import { abrirNoToque } from './aberturaNoToque';
+import { abrirNoToque, esperarQueAFolhaArranque } from './aberturaNoToque';
 import { juntarSessao, partirSessao, SUFIXO_DA_FILA } from '../lib/sessaoPartida';
 import { passoLinear, primeiraTocavelAoRestaurar, saltarAteTocavel } from '../lib/filaSemRede';
 import { retomaDoHandoff, type RetomaDoHandoff } from '../lib/handoff';
@@ -1550,7 +1550,7 @@ export const usePlayer = create<PlayerState>()(
     // O leitor do iPhone abre no próprio toque (30/11, state/aberturaNoToque.ts):
     // antes de qualquer espera e de qualquer `set`, com esta música à vista. Sem
     // quem o abra (o PC, ou a primeira música), abre como sempre, no `set` dela.
-    if (!interno && shouldExpand && !get().expanded) abrirNoToque(track);
+    const folha = !interno && shouldExpand && !get().expanded && abrirNoToque(track) ? esperarQueAFolhaArranque() : null;
     // De onde vem a fila, decidido AGORA: o `queue` que chegou comparado com o
     // da store antes dos awaits, que a podem mudar. Ver lib/origemDaFila.ts.
     const chamada={interno,mesmaFila:!!queue&&queue===get().queue};
@@ -1615,8 +1615,10 @@ export const usePlayer = create<PlayerState>()(
     // Numa sessão todos recebem o mesmo sourceId. Uma alternativa lembrada
     // só neste dispositivo não pode trocar a faixa por baixo da sincronização.
     const playableTrack = ouvirJuntos() ? track : await applyPlaybackAlternative(track).catch(() => track);
+    // O pesado (a música nova) só depois de a folha estar a subir (24/12, state/aberturaNoToque.ts).
+    if (folha) await folha;
     if (requestId !== playRequestId) return;
-    // A música nova entra JÁ, com o leitor ainda a abrir (8/12, o plano da fluidez:
+    // A música nova entra com o leitor ainda a abrir (8/12, o plano da fluidez:
     // "é instantâneo a tocar a música no Spotify"). De 1/12 a 8/12 esperava que a
     // folha assentasse (~330-450 ms do toque), porque ~250 ms depois deste `set` a
     // thread que desenha parava ~300 ms. As medições da 7.11.0 puseram o fim dessa

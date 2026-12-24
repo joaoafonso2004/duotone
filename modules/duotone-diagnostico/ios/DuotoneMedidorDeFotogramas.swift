@@ -33,6 +33,9 @@ final class DuotoneMedidorDeFotogramas: NSObject {
   private var maiorEmMs: Double = -1
   private var primeiroMs: Double = -1
   private var periodoMs: Double = 0
+  /** O último sinal de vida da thread principal, para o `quemPrende`. */
+  private var visto: CFTimeInterval = 0
+  private let quemPrende = DuotoneQuemPrende()
 
   /** Começa a contar agora, durante `ms`. Chamado do JavaScript. */
   func comecar(ms: Double) {
@@ -47,8 +50,17 @@ final class DuotoneMedidorDeFotogramas: NSObject {
     maiorEmMs = -1
     primeiroMs = -1
     periodoMs = 0
+    visto = pedido
+    let segundos = ate - pedido
     trinco.unlock()
+    quemPrende.comecar(segundos: segundos) { [weak self] in
+      guard let self = self else { return 0 }
+      self.trinco.lock()
+      defer { self.trinco.unlock() }
+      return (CACurrentMediaTime() - self.visto) * 1000
+    }
     DispatchQueue.main.async {
+      self.quemPrende.marcarPrincipal()
       self.link?.invalidate()
       let novo = CADisplayLink(target: self, selector: #selector(self.tique(_:)))
       if #available(iOS 15.0, *) {
@@ -62,6 +74,7 @@ final class DuotoneMedidorDeFotogramas: NSObject {
   @objc private func tique(_ l: CADisplayLink) {
     let agora = CACurrentMediaTime()
     trinco.lock()
+    visto = agora
     if primeiroMs < 0 { primeiroMs = (agora - pedidoEm) * 1000 }
     let periodo = (l.targetTimestamp - l.timestamp) * 1000
     if periodo > 0 { periodoMs = periodoMs == 0 ? periodo : min(periodoMs, periodo) }
@@ -95,6 +108,7 @@ final class DuotoneMedidorDeFotogramas: NSObject {
       "maiorEmMs": (maiorEmMs * 10).rounded() / 10,
       "primeiroMs": (primeiroMs * 10).rounded() / 10,
       "periodoMs": (periodoMs * 10).rounded() / 10,
+      "quem": quemPrende.ler(),
     ]
   }
 }
