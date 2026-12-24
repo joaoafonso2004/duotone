@@ -6,7 +6,7 @@ import Foundation
  * quanto ondula e onde ficam a cara e o nome; o Swift tem de dizer o mesmo.
  *
  * O Windows nao compila Swift; corre no CI (`.github/workflows/swift-puro.yml`):
- *   swiftc -O -parse-as-library modules/duotone-pano/ios/Puro/*.swift scripts/swift/teste-pano.swift -o teste
+ *   swiftc -O -parse-as-library modules/duotone-pano/ios/Puro/Fisica*.swift scripts/swift/teste-pano.swift -o teste
  *   ./teste <pasta dos casos>
  */
 
