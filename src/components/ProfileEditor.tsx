@@ -355,7 +355,7 @@ export function ProfileEditor(props: PropsDoEditor) {
         </Animated.View>
 
         <Animated.View pointerEvents={modo ? 'none' : 'box-none'} accessibilityElementsHidden={!!modo} style={[estilos.cima, { top: safe.top + 8 }, estilosAnimados.cima]}>
-          <BolaDeVidro seleciona={false} icone="close" label="Cancel" desligado={!!stage} onPress={fechar} />
+          <BolaDeVidro vidro={false} seleciona={false} icone="close" label="Cancel" desligado={!!stage} onPress={fechar} />
           <Guardar podeGuardar={ed.podeGuardar} aGuardar={!!stage} cores={seda} onPress={() => { Keyboard.dismiss(); void ed.save(); }} />
         </Animated.View>
 

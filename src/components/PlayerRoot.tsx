@@ -2200,7 +2200,7 @@ export function PlayerRoot() {
               cinzento sobre cinzento. */}
           <LinearGradient pointerEvents="none" colors={['rgba(6,6,8,0.62)', 'rgba(6,6,8,0.34)', 'rgba(6,6,8,0)']} locations={[0, 0.55, 1]}
             style={[styles.sombraDoTopo, { top: -insets.top - 6, height: insets.top + HEADER_H + 52 }]} />
-          <BolaDeVidro icone="chevron-down" label="Minimize player" seleciona={false} onPress={() => setExpanded(false)} />
+          <BolaDeVidro vidro={false} icone="chevron-down" label="Minimize player" seleciona={false} onPress={() => setExpanded(false)} />
           {/* Marca empilhada: símbolo em cima, nome por baixo, ambos ao
               centro. O ficheiro é quadrado com a marca ao centro (ocupa 84%
               da largura), por isso a caixa também é quadrada -- numa caixa
@@ -2239,7 +2239,7 @@ export function PlayerRoot() {
           </View>
           {/* As opções no canto (22/12), e o fechar de vez dentro delas. */}
           <View ref={ancoraDasOpcoes} collapsable={false}>
-            <BolaDeVidro icone="ellipsis-horizontal" label="Song options" seleciona={false} onPress={abrirOpcoes} />
+            <BolaDeVidro vidro={false} icone="ellipsis-horizontal" label="Song options" seleciona={false} onPress={abrirOpcoes} />
           </View>
         </Animated.View>
 

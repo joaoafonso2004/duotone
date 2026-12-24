@@ -8,6 +8,7 @@ import {
   dadosDoVoo, marcarAlvo, marcarCapaNoAr, marcarPaginaPronta, medirNoEcra, mudarFase, useVoos,
 } from '../state/vooDoQuadrado';
 import { temVoltaADeslizar, VoltaADeslizar } from './VoltaADeslizar';
+import { VidroAVista } from './vidroAVista';
 
 /** Se a pilha nunca avisar o fim da entrada (`transitionEnd`), a animação de sempre volta ao fim disto. */
 const ENTRADA_SEM_AVISO_MS = 1200;
@@ -143,7 +144,7 @@ export function PaginaDoQuadrado({ voo, navigation, children }: {
 
   const pagina = (
     <Animated.View style={{ flex: 1, opacity: opacidade }} onLayout={() => marcarPaginaPronta(voo)}>
-      {children}
+      <VidroAVista.Provider value={fase !== 'a-entrar'}>{children}</VidroAVista.Provider>
     </Animated.View>
   );
   return (

@@ -50,6 +50,9 @@ assert.match(playlist, /capas=\{capasDaPlaylist\}/, 'a capa vai impressa no teci
 
 assert.match(playlist, /tapada: panoAberto \|\| procurarAberto \|\| !capasDoVoo,/, 'a capa não aparece antes de a seda descer');
 
+assert.match(ler('src/screens/LibraryGroupScreen.tsx'), /comVoo\] = useState\(\(\) => !!dadosDoVoo\(route\.params\.voo\)\?\.capa\)/);
+assert.match(ler('src/components/SeccoesDoArtista.tsx'), /opacity: comVoo \? 1 : 0/, 'a fotografia do artista também só chega com a seda');
+
 // --- A Home e o mini ---
 const seda = ler('src/components/SedaDaApp.tsx');
 assert.match(seda, /useTheme\(\(s\) => s\.tecido\)/, 'a cor é a do tema: a da capa com "follow cover"');

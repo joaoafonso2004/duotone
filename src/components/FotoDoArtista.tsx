@@ -10,6 +10,7 @@ import { hapticSelection } from '../lib/haptics';
 import { pedirFluidez } from '../state/fluidez';
 import { colors, ESCALA_MAXIMA, radii, spacing } from '../theme';
 import { BotaoDeSeda } from './Seda';
+import { VidroAVista } from './vidroAVista';
 
 /**
  * Escolher a foto de um artista na página dele, no iPhone (22/12, a A de
@@ -37,7 +38,7 @@ export function ApagaSe({ apagado, style, children, onLayout }: { apagado: boole
   const v = useLigar(apagado);
   return <Animated.View onLayout={onLayout} pointerEvents={apagado ? 'none' : 'box-none'} accessibilityElementsHidden={apagado}
     importantForAccessibility={apagado ? 'no-hide-descendants' : 'auto'}
-    style={[style, { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>{children}</Animated.View>;
+    style={[style, { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}><VidroAVista.Provider value={!apagado}>{children}</VidroAVista.Provider></Animated.View>;
 }
 
 /** O nome sobe com o painel, o que for preciso para não ficar debaixo dele, e volta a descer. */

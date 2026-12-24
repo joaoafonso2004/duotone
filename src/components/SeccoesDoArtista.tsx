@@ -136,18 +136,18 @@ export function CapaDoArtista({ nome, foto, aEsperar = false, fas, tuas, accoes,
 /**
  * O topo do artista com a fotografia em tecido (23/12, a A de `docs/seda-na-app-maquete.html`): a foto
  * é do `PanoDoArtista`, por cima do scroll. Aqui fica a mesma foto, no mesmo recorte, por trás: é onde
- * pousa o círculo que voa, e o que se vê até o tecido desenrolar. O nome, os números e as ações vêm
- * por baixo da fita.
+ * pousa o círculo que voa, e só então se vê (`comVoo`): sem voo aparecia antes de a seda descer
+ * (23/12, como na playlist). O nome, os números e as ações vêm por baixo da fita.
  */
-export function CapaDoArtistaEmPano({ nome, foto, lugares, fas, tuas, accoes, aoMedirNome, editor, aoEscolherFoto }: {
-  nome: string; foto: FotoNoTopo | null; lugares: LugaresDaPagina; fas: string | null; tuas: string | null; accoes?: React.ReactNode;
+export function CapaDoArtistaEmPano({ nome, foto, lugares, fas, tuas, accoes, aoMedirNome, editor, aoEscolherFoto, comVoo }: {
+  nome: string; foto: FotoNoTopo | null; lugares: LugaresDaPagina; comVoo: boolean; fas: string | null; tuas: string | null; accoes?: React.ReactNode;
   aoMedirNome?: (fundo: number) => void; editor: EditorDaFoto; aoEscolherFoto?: () => void;
 }) {
   return (
     <View style={{ paddingTop: lugares.nomeY }}>
       <AlvoDoVoo style={[styles.fotoPorTras, { height: lugares.fundoDaFoto }]}>
-        <View style={{ height: lugares.alturaDaFoto }}><ImagensDoTopo foto={foto} aoMedir={editor.medir} /></View>
-        <LinearGradient pointerEvents="none" colors={['rgba(6,6,8,0)', 'rgba(6,6,8,1)']} locations={[0.62, 1]} style={StyleSheet.absoluteFill} />
+        <View style={{ height: lugares.alturaDaFoto, opacity: comVoo ? 1 : 0 }}><ImagensDoTopo foto={foto} aoMedir={editor.medir} /></View>
+        {comVoo ? <LinearGradient pointerEvents="none" colors={['rgba(6,6,8,0)', 'rgba(6,6,8,1)']} locations={[0.62, 1]} style={StyleSheet.absoluteFill} /> : null}
       </AlvoDoVoo>
       {editor.aEditar ? <View {...(editor.podeAjustar ? editor.panHandlers : {})} accessibilityLabel="Photo position"
         style={[styles.fotoPorTras, { height: lugares.alturaDaFoto }]}

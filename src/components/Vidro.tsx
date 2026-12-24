@@ -1,11 +1,12 @@
 import { BlurView } from 'expo-blur';
-import React, { useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { DESFOCADO_DO_VIDRO, fundoDoVidro } from '../lib/vidroDaBase';
 import { useAparencia } from '../state/aparencia';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { pedirFluidez } from '../state/fluidez';
+import { VidroAVista } from './vidroAVista';
 
 /**
  * O Liquid Glass do iOS 26 (27/11, pedido do João: "o liquid glass do iOS 26 para
@@ -59,10 +60,15 @@ export function useVidro(): boolean {
  * `expo-glass-effect`), e o escuro e o desfocado por baixo acompanham-no.
  */
 const APARECER_S = 0.22;
-export function Vidro({ style, children, interativo = false, visivel = true }: {
+export function Vidro({ style, children, interativo = false, visivel: pedido = true, escuro = 0, semDesfocado = false }: {
   style?: StyleProp<ViewStyle>; children?: React.ReactNode; interativo?: boolean; visivel?: boolean;
+  /** O escuro mínimo por baixo, em %: um símbolo branco por cima de uma fotografia clara. */
+  escuro?: number;
+  /** Sem o "Glass blur": num botão pequeno não passa letra por baixo, e cada um era um desfoque a mais. */
+  semDesfocado?: boolean;
 }) {
-  const opacidade = useAparencia((s) => s.opacidadeDoVidro);
+  const visivel = useContext(VidroAVista) && pedido;
+  const opacidade = Math.max(escuro, useAparencia((s) => s.opacidadeDoVidro));
   const desfocado = useAparencia((s) => s.desfocadoDoVidro);
   const reduzido = useReducedMotion();
   const aparece = useRef(new Animated.Value(visivel ? 1 : 0)).current;
@@ -82,7 +88,7 @@ export function Vidro({ style, children, interativo = false, visivel = true }: {
   return (
     <View style={style}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: aparece }]}>
-      {desfocado > 0 ? (
+      {desfocado > 0 && !semDesfocado ? (
         <BlurView pointerEvents="none" tint={DESFOCADO_DO_VIDRO.tint} intensity={desfocado}
           style={[StyleSheet.absoluteFill, forma, styles.corta]} />
       ) : null}

@@ -17,6 +17,8 @@ import {DissolverEmBaixo} from './DissolverEmBaixo';
 import {colors,SOCIAL_GUTTER} from './socialTokens';
 import {useTheme} from '../state/theme';
 import {BotaoDoPerfil,type CoresDaSedaDoPerfil} from './SedaDoPerfil';
+import {FundoDeVidro} from './BotoesDeVidro';
+import {useVidro} from './Vidro';
 
 /**
  * A identidade (a cara, o nome) sobe por cima da capa esta fração dela (11/10,
@@ -104,11 +106,13 @@ export const ESPACO_ENTRE_BOTOES=10;
 
 /** Um botão redondo de vidro (as conversas, as definições, voltar). */
 export function BotaoDeVidro({label,icon,onPress,badge=0}:{label:string;icon:keyof typeof Ionicons.glyphMap;onPress:()=>void;badge?:number}) {
+  const deVidro=useVidro();
   return <Pressable accessibilityRole="button" accessibilityLabel={badge?`${label}, ${badge} unread`:label} onPress={onPress} hitSlop={6}
     style={({pressed,hovered,focused}:any)=>({width:BOTAO_DE_VIDRO,height:BOTAO_DE_VIDRO,borderRadius:BOTAO_DE_VIDRO/2,alignItems:'center',justifyContent:'center',
-      // No iPhone, o vidro dos botões do topo das outras páginas (22/12, `BolaDeVidro`).
-      backgroundColor:pressed||hovered||focused?colors.surfacePressed:Platform.OS==='web'?'rgba(6,6,8,0.5)':'rgba(6,6,8,0.42)',borderWidth:StyleSheet.hairlineWidth,borderColor:Platform.OS==='web'?'rgba(255,255,255,0.16)':'rgba(255,255,255,0.2)'})}>
-    <Ionicons name={icon} size={Platform.OS==='web'?19:20} color={colors.text}/>
+      // No iPhone, o vidro dos botões do topo das outras páginas (22/12 e 23/12, `BolaDeVidro`).
+      ...(deVidro?{}:{backgroundColor:pressed||hovered||focused?colors.surfacePressed:Platform.OS==='web'?'rgba(6,6,8,0.5)':'rgba(6,6,8,0.42)',borderWidth:StyleSheet.hairlineWidth,borderColor:Platform.OS==='web'?'rgba(255,255,255,0.16)':'rgba(255,255,255,0.2)'})})}>
+    {deVidro&&<FundoDeVidro lado={BOTAO_DE_VIDRO}/>}
+    <View pointerEvents="none"><Ionicons name={icon} size={Platform.OS==='web'?19:20} color={colors.text}/></View>
     {badge>0&&<View style={{position:'absolute',right:-3,top:-3,minWidth:18,height:18,borderRadius:9,paddingHorizontal:4,backgroundColor:colors.danger,justifyContent:'center',borderWidth:2,borderColor:colors.bg}}>
       <Text style={{fontSize:10,fontWeight:'800',color:'#fff',textAlign:'center'}}>{badge>99?'99+':badge}</Text>
     </View>}

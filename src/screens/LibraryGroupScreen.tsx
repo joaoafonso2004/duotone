@@ -62,6 +62,7 @@ import { getOrdemDoArtista, setOrdemDoArtista, type OrdemDoArtista } from '../li
 import { useAuth } from '../state/auth';
 import type { Track } from '../types';
 import { useAlturaDosSeparadores } from '../state/doca';
+import { dadosDoVoo } from '../state/vooDoQuadrado';
 import { avisarErro, avisarFeito } from '../lib/avisoDeRemocao';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 
@@ -288,6 +289,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   // O topo em tecido (23/12, `PanoDaPagina`), se o binário e este iPhone o conseguirem desenhar.
   const grupoDoPano = useId();
   const [panoFalhou, setPanoFalhou] = useState(false);
+  const [comVoo] = useState(() => !!dadosDoVoo(route.params.voo)?.capa);
   const comPano = type === 'artist' && TEM_PANO_NA_PAGINA && !panoFalhou;
   const lugares = useLugaresDaPagina();
   const emFoco = useIsFocused();
@@ -523,7 +525,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
           onScrollEndDrag={verSeOPassou} onMomentumScrollEnd={verSeOPassou}
           // A página começa na foto, por baixo da barra (que flutua sobre ela).
           contentContainerStyle={{ paddingBottom: bottomPad }}>
-          {comPano ? <><MarcaDoPano grupo={grupoDoPano} /><CapaDoArtistaEmPano {...topo} lugares={lugares} /></> : <>
+          {comPano ? <><MarcaDoPano grupo={grupoDoPano} /><CapaDoArtistaEmPano {...topo} lugares={lugares} comVoo={comVoo} /></> : <>
             <FundoDaCorDoArtista foto={capaDoArtista} altura={alturaDaCapaDoArtista(width)} />
             <CapaDoArtista {...topo} aEsperar={!decidida && !escolhida}
               subirNome={editor.aEditar && topoDoPainel ? Math.max(0, fimDoNome - topoDoPainel) : 0} />

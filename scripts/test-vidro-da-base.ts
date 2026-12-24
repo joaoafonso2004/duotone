@@ -59,13 +59,25 @@ caso('a cápsula da música mais baixa do que a dos separadores, com a capa cent
   assert.equal(m.progressoEsquerda, m.dentro + m.capa + 10);
   assert.ok(m.progressoDireita > r - Math.sqrt(r ** 2 - (r - m.progressoFundo) ** 2) + 4);
 });
+// 23/12, o João: "não achas que estes botões deviam ser vidro como estes?".
+caso('os botões redondos do topo são o mesmo vidro da barra de baixo', () => {
+  const b = ler('src/components/BotoesDeVidro.tsx');
+  assert.match(b, /const deVidro = useVidro\(\) && vidro;/, 'sem o Liquid Glass fica o círculo de sempre');
+  assert.match(b, /<Vidro semDesfocado interativo=\{!desligado\}/);
+  assert.match(b, /<View pointerEvents="none" style=\{desligado && \{ opacity: 0\.5 \}\}>\{simbolo\}<\/View>/, 'o toque chega ao vidro, e só o símbolo se apaga');
+  assert.match(ler('src/components/ProfileHero.tsx'), /\{deVidro&&<FundoDeVidro lado=\{BOTAO_DE_VIDRO\}\/>\}/);
+  // O vidro do iOS não aguenta um pai transparente: quem se apaga à volta dele avisa-o.
+  assert.match(ler('src/components/Vidro.tsx'), /useContext\(VidroAVista\) && pedido/);
+  for (const f of ['Screen', 'FotoDoArtista', 'PaginaDoQuadrado']) assert.match(ler(`src/components/${f}.tsx`), /<VidroAVista\.Provider value=/, f);
+  assert.equal((ler('src/components/PlayerRoot.tsx').match(/<BolaDeVidro vidro=\{false\}/g) ?? []).length, 2, 'o leitor apaga-se por opacidade');
+});
 caso('de origem, só o vidro limpo; o desfocado por baixo é uma opção (28/11, depois da 7.3.4)', () => {
   // A 7.3.4 punha o material do sistema por baixo sempre: desfocava muito e metia
   // cinzento. Ficou o "Glass blur" da Customise, desligado de origem.
   assert.deepEqual(DESFOCADO_DO_VIDRO, { tint: 'systemUltraThinMaterialDark' });
   const v = ler('src/components/Vidro.tsx');
   assert.match(v, /const desfocado = useAparencia\(\(s\) => s\.desfocadoDoVidro\);/);
-  assert.match(v, /\{desfocado > 0 \? \(\n\s+<BlurView pointerEvents="none" tint=\{DESFOCADO_DO_VIDRO\.tint\} intensity=\{desfocado\}/,
+  assert.match(v, /\{desfocado > 0 && !semDesfocado \? \(\n\s+<BlurView pointerEvents="none" tint=\{DESFOCADO_DO_VIDRO\.tint\} intensity=\{desfocado\}/,
     'a intensidade é a da barra "Glass blur"; a 0 não há');
   const desfocado = v.indexOf('<BlurView');
   const escuro = v.indexOf('{fundo ? <View pointerEvents="none"');

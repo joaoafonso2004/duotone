@@ -8,6 +8,7 @@ import { fonteDosTitulos } from '../lib/aparencia';
 import { useAparencia } from '../state/aparencia';
 import { BolaDeVidro, LADO_DE_CIMA } from './BotoesDeVidro';
 import { FundoDasPaginas } from './FundoDasPaginas';
+import { VidroAVista } from './vidroAVista';
 
 /**
  * O título que encolhe ao rolar (3/10, variante B). O ecrã cria-o com
@@ -358,7 +359,7 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, tituloGrand
               <Animated.View onLayout={caixa(setVoltar)} pointerEvents={tituloTrocado ? 'none' : 'auto'}
                 accessibilityElementsHidden={tituloTrocado} importantForAccessibility={tituloTrocado ? 'no-hide-descendants' : 'auto'}
                 style={[styles.linhaDeCima, { marginRight: 12, transform: [{ translateY: anim.voltar }] }, troca ? { opacity: troca.sai } : null]}>
-                {antes}
+                <VidroAVista.Provider value={!tituloTrocado}>{antes}</VidroAVista.Provider>
               </Animated.View>
             ) : null}
             <View pointerEvents="none" style={{ flex: 1 }} onLayout={caixa(setColuna)}>
@@ -392,7 +393,7 @@ function ScreenQueEncolhe({ title, subtitle, right, topLeft, onBack, tituloGrand
             {right ? (
               <Animated.View onLayout={caixa(setDireita)} pointerEvents={tituloTrocado ? 'none' : 'auto'}
                 style={[styles.linhaDeCima, { transform: [{ translateY: anim.direita }] }, troca ? { opacity: troca.sai } : null]}>
-                {right}
+                <VidroAVista.Provider value={!tituloTrocado}>{right}</VidroAVista.Provider>
               </Animated.View>
             ) : null}
             {noLugarDoTitulo && troca ? (
