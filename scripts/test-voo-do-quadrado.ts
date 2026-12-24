@@ -84,7 +84,7 @@ caso('as capas de destino e as portas', () => {
   }
 });
 caso('voltar pelo botão encolhe até ao quadrado', () => {
-  assert.match(ler('src/screens/PlaylistDetailScreen.tsx'), /<BolaDeVidro claro [^>]*icone="chevron-back" label="Back" onPress=\{voltar\} \/>/);
+  assert.match(ler('src/screens/PlaylistDetailScreen.tsx'), /<BolaDeVidro claro=\{!comPano\} [^>]*icone="chevron-back" label="Back" onPress=\{voltar\} \/>/);
   const artista = ler('src/screens/LibraryGroupScreen.tsx');
   assert.match(artista, /<BolaDeVidro lado=\{LADO_DE_CIMA\} tamanho=\{20\} icone="chevron-back" label="Back" onPress=\{voltar\} \/>/);
   assert.equal(artista.match(/onBack=\{voltar\}/g)?.length, 2);

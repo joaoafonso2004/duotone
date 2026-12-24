@@ -907,14 +907,14 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
           </View>
         ) : (
           <View style={styles.molduraDeCima}>
-            <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={20} icone="chevron-back" label="Back" onPress={voltar} />
+            <BolaDeVidro claro={!comPano} seleciona={false} lado={LADO_DE_CIMA} tamanho={20} icone="chevron-back" label="Back" onPress={voltar} />
             <View style={styles.acoesDeCima}>
               {tracks.length > 0 || previa ? (
-                <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={18} icone={procurarAberto ? 'close' : 'search'}
+                <BolaDeVidro claro={!comPano} seleciona={false} lado={LADO_DE_CIMA} tamanho={18} icone={procurarAberto ? 'close' : 'search'}
                   label={procurarAberto ? 'Close search' : 'Search this playlist'} onPress={alternarPesquisa} />
               ) : null}
               {/* Sem rede, tudo o que está no ••• precisa do servidor. */}
-              {!offline && <BolaDeVidro claro seleciona={false} lado={LADO_DE_CIMA} tamanho={20} icone="ellipsis-horizontal"
+              {!offline && <BolaDeVidro claro={!comPano} seleciona={false} lado={LADO_DE_CIMA} tamanho={20} icone="ellipsis-horizontal"
                 label="More options" onPress={() => { hapticSelection(); setOptionsOpen(true); }} />}
             </View>
           </View>
