@@ -134,15 +134,21 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
       case 'tocar-a-seguir': player.playNext(t); pedirOrbita({ destino: 'seguinte', capa: capaParaLista(t.artworkUrl), titulo: tituloDaFaixa(t) }); return;
       case 'por-na-fila': player.addToQueue(t); pedirOrbita({ destino: 'fila', capa: capaParaLista(t.artworkUrl), titulo: tituloDaFaixa(t) }); return;
       case 'radio': void comecarRadioDaMusica(t); return;
-      case 'guardar':
-        void alternarGuardada(t).then((ficou) => {
+      case 'guardar': {
+        const pedido = alternarGuardada(t);
+        // A marca já mudou: responde-se no toque, e não quando o servidor acaba (24/12).
+        {
+          const ficou = useSaved.getState().keys.has(savedKey(t));
           // Tirar já vibra com o aviso do "Undo" (3/10). Guardar voa para o
           // separador Songs (a Órbita, que vibra ao pousar); sem voo, vibra aqui.
           if (ficou && !pedirOrbita({ destino: 'guardar', capa: capaParaLista(t.artworkUrl), titulo: tituloDaFaixa(t) })) hapticNotification();
+        }
+        void pedido.then((ficou) => {
           if (ficou && discoveryContext) registar('recomendacao_guardada', contextoParaAnalytics(discoveryContext));
           aoMudarBiblioteca?.();
         }).catch((e: any) => avisarErro(mensagemDeErro(e, "Couldn't update your library.")));
         return;
+      }
       case 'por-em-playlist': setParaPlaylist(t); return;
       case 'ver-artista':
         // Com vários artistas, o primeiro (30/11); os outros pelo nome no leitor.

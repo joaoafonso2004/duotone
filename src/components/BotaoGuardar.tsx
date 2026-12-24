@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable } from 'react-native';
 import { alternarGuardada, garantirGuardadas } from '../lib/guardarFaixa';
-import { hapticSelection } from '../lib/haptics';
+import { hapticDoCoracao } from '../lib/haptics';
 import { savedKey, useSaved } from '../state/saved';
 import { useTheme } from '../state/theme';
 import { colors } from '../theme';
@@ -40,7 +40,7 @@ export function BotaoGuardar({ track, tamanho = 18 }: { track: Track; tamanho?: 
       accessibilityState={{ busy: aGuardar, selected: coracao.mostrada }}
       hitSlop={10}
       disabled={aGuardar}
-      onPressIn={() => { hapticSelection(); coracao.onPressIn(); }}
+      onPressIn={() => { hapticDoCoracao(!coracao.mostrada); coracao.onPressIn(); }}
       onPress={coracao.onPress}
       onPressOut={coracao.onPressOut}
       style={{ padding: 4 }}

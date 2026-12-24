@@ -55,6 +55,7 @@ caso('os corações de guardar uma música usam-no, nas duas plataformas', () =>
     'src/components/BotaoGuardar.tsx',
     'src/components/FolhaDoAmigo.tsx',
     'src/components/MenuFlutuante.tsx',
+    'src/components/CoracaoDoLeitor.tsx',
   ];
   for (const f of sitios) {
     const t = ler(f);
@@ -62,6 +63,33 @@ caso('os corações de guardar uma música usam-no, nas duas plataformas', () =>
     assert.match(t, /<CoracaoAnimado /, `${f}: sem o coração animado`);
     assert.doesNotMatch(t, /name=\{(?:saved|guardada|currentIsSaved) \? 'heart' : 'heart-outline'\}/, `${f}: ainda há um coração parado`);
   }
+});
+// 24/12, o João, com uma gravação do leitor: "o haptic feedback vem atrasado, o coração fica desfocado".
+caso('no iPhone o coração vibra no toque, e nunca à espera do servidor', () => {
+  for (const f of ['CoracaoDoLeitor', 'BotaoGuardar', 'GuardarNaLinha', 'FolhaDoAmigo', 'MenuFlutuante']) {
+    assert.match(ler(`src/components/${f}.tsx`), /onPressIn=\{\(\) => \{ hapticDoCoracao\(!coracao\.mostrada\); coracao\.onPressIn\(\); \}\}/, f);
+  }
+  const leitor = ler('src/components/PlayerRoot.tsx');
+  assert.equal(leitor.match(/<CoracaoDoLeitor/g)?.length, 2, 'o grande e o do mini');
+  assert.doesNotMatch(leitor, /'heart-outline'|hapticNotification/);
+  const guardar = leitor.slice(leitor.indexOf('const saveCurrentToLibrary = async'), leitor.indexOf('// Um aviso some-se sozinho'));
+  assert.doesNotMatch(guardar, /haptic/, 'a vibração é de quem toca');
+  assert.match(guardar, /if \(aindaEEsta\(\)\) \{ setDbTrackId\(newId\)/, 'o id de uma música não fica para a seguinte');
+  for (const f of ['QueueSheet', 'TrackActionsSheet']) {
+    assert.doesNotMatch(ler(`src/components/${f}.tsx`), /\.then\(\(ficou\) => \{ if \(ficou\) hapticNotification/, f);
+  }
+});
+caso('e é uma forma desenhada pelo iOS, nítida a animar, com o de letras como recurso', () => {
+  const js = ler('src/components/CoracaoAnimado.tsx');
+  assert.match(js, /return CoracaoNativo \? <EmForma/);
+  assert.match(js, /cor=\{processColor\(cor\)\} corCheio=\{processColor\(corCheio\)\}/, 'o Expo não lê rgba() em texto');
+  assert.match(ler('modules/duotone-coracao/index.ts'), /requireOptionalNativeModule\('DuotoneCoracao'\)/);
+  const swift = ler('modules/duotone-coracao/ios/DuotoneCoracaoModule.swift');
+  assert.match(swift, /private let cheio = CAShapeLayer\(\)/);
+  assert.doesNotMatch(swift, /shouldRasterize|CADisplayLink/);
+  assert.match(swift, /let anima = jaAplicou && mudou && pulso != pulsoVisto && !parado/, 'outra música não anima');
+  assert.equal(FAISCAS, 6);
+  assert.match(swift, /\(0\.\.<6\)/);
 });
 caso('o iPhone anima no driver nativo e pede a taxa alta; o PC em CSS no documento de quem desenha', () => {
   const ios = ler('src/components/CoracaoAnimado.tsx');
@@ -170,7 +198,6 @@ caso('o motor do PC e o leitor do iPhone são os da 5.0.1', () => {
   assert.match(motor, /export const RECUSAS_SEGUIDAS_NO_MAXIMO = 3;/);
   assert.match(motor, /recusasSeguidas\+\+;\n\s+if \(recusasSeguidas >= RECUSAS_SEGUIDAS_NO_MAXIMO\) \{[\s\S]{0,260}return;\n\s+\}\n\s+void recoverUnavailableVideo\(faixaRef\.current, tipo\);/);
   assert.match(ler('src/api/search.ts'), /setTimeout\(cancelar, ESPERA_DA_PESQUISA_LIVRE_MS\)/);
-  assert.doesNotMatch(ler('src/components/PlayerRoot.tsx'), /CoracaoAnimado|useCoracaoAoCarregar/);
   assert.doesNotMatch(ler('src/components/YouTubePlayerView.tsx'), /proximaFaixaParaOMotor/);
 });
 

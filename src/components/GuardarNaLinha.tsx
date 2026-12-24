@@ -5,7 +5,7 @@ import { useCoracaoAoCarregar } from '../hooks/useCoracaoAoCarregar';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { avisarErro } from '../lib/avisoDeRemocao';
 import { alternarGuardada } from '../lib/guardarFaixa';
-import { hapticSelection } from '../lib/haptics';
+import { hapticDoCoracao } from '../lib/haptics';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { pedirFluidez } from '../state/fluidez';
 import { savedKey, useSaved } from '../state/saved';
@@ -38,7 +38,7 @@ export function GuardarNaLinha({ track }: { track: Track }) {
       accessibilityLabel={coracao.mostrada ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
       accessibilityState={{ selected: coracao.mostrada }}
       hitSlop={8}
-      onPressIn={() => { hapticSelection(); coracao.onPressIn(); }}
+      onPressIn={() => { hapticDoCoracao(!coracao.mostrada); coracao.onPressIn(); }}
       onPress={coracao.onPress}
       onPressOut={coracao.onPressOut}
       style={estilos.caixa}

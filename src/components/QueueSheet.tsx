@@ -67,6 +67,13 @@ interface Props {
   nativa?: boolean;
 }
 
+/** A vibração sai no toque, pela marca que já mudou, e não quando o servidor responde (24/12). */
+function guardarJa(faixa: Track): Promise<boolean> {
+  const pedido = alternarGuardada(faixa);
+  if (useSaved.getState().keys.has(savedKey(faixa))) hapticNotification();
+  return pedido;
+}
+
 export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, nativa = false }: Props) {
   const offline = useOfflineMode();
   // A fila é uma folha nativa: as âncoras medidas cá dentro contam do topo dela
@@ -272,8 +279,7 @@ export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, nati
       case 'radio': setSelection(null); void comecarRadioDaMusica(t); return;
       case 'guardar':
         setSelection(null);
-        void alternarGuardada(t).then((ficou) => { if (ficou) hapticNotification(); })
-          .catch((e: any) => avisarErro(mensagemDeErro(e, "Couldn't update your library.")));
+        guardarJa(t).catch((e: any) => avisarErro(mensagemDeErro(e, "Couldn't update your library.")));
         return;
       case 'por-em-playlist': setPanel('playlist'); return;
       case 'ver-artista': setSelection(null); onVerArtista?.(nomeDoArtista); return;
@@ -536,8 +542,7 @@ export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, nati
                         return;
                       }
                       case 'guardar':
-                        void alternarGuardada(item).then((ficou) => { if (ficou) hapticNotification(); })
-                          .catch((e: any) => avisarErro(mensagemDeErro(e, "Couldn't update your library.")));
+                        guardarJa(item).catch((e: any) => avisarErro(mensagemDeErro(e, "Couldn't update your library.")));
                         return;
                       case 'menu': openActions(item, emSessao ? null : realIndex, false, chaves[index]); return;
                     }

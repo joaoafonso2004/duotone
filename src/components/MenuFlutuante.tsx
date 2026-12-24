@@ -10,7 +10,7 @@ import { useCoracaoAoCarregar } from '../hooks/useCoracaoAoCarregar';
 import { lugarComPrevia, posicaoDoMenu, RECUO_DA_PLACA } from '../lib/posicaoDoMenu';
 import { useTheme } from '../state/theme';
 import { Toque } from './Toque';
-import { hapticSelection } from '../lib/haptics';
+import { hapticDoCoracao, hapticSelection } from '../lib/haptics';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { ESTADO } from '../lib/movimento';
 import { colors, radii, spacing, type } from '../theme';
@@ -414,7 +414,7 @@ function CabecalhoDaFaixa({ faixa, ativo }: { faixa: FaixaDoMenu; ativo: boolean
           accessibilityLabel={coracao.mostrada ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
           accessibilityState={{ disabled: !pode, selected: coracao.mostrada }}
           disabled={!pode}
-          onPressIn={() => { hapticSelection(); coracao.onPressIn(); }}
+          onPressIn={() => { hapticDoCoracao(!coracao.mostrada); coracao.onPressIn(); }}
           onPress={coracao.onPress}
           onPressOut={coracao.onPressOut}
           style={[styles.coracao, !c.disponivel && styles.apagada]}

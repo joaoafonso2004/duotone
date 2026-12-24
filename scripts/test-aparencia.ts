@@ -256,7 +256,7 @@ assert.match(leitor, /frenteTransparente=\{!!capaDaFrente\}/, 'a face da frente 
 assert.match(leitor, /const corDosControlos = ap\.controlos === 'branco' \? colors\.text : theme\.color;/, 'os controlos brancos');
 assert.match(leitor, /\[styles\.playAnel, \{ borderColor: corDosControlos \}\]/, 'o anel do play');
 // O coração da prévia do toque é o da música tocada (1/12, `coracaoAceso`).
-assert.match(leitor, /color=\{coracaoAceso \? corDosControlos : colors\.text\}/, 'o coração');
+assert.match(leitor, /guardada=\{coracaoAceso\}[\s\S]{0,220}corCheio=\{corDosControlos\}/, 'o coração');
 assert.match(leitor, /cor=\{shuffle \? corDosControlos : colors\.textTertiary\}/, 'o shuffle');
 assert.equal(PADRAO.titulo, 'esquerda', 'o título à esquerda de origem (22/12)');
 assert.equal(lerAparencia({ titulo: 'centro' }).titulo, 'esquerda', 'o centro de antes, que era o de origem, passa uma vez');

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, processColor, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CoracaoNativo } from '../../modules/duotone-coracao';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { pedirFluidez } from '../state/fluidez';
 import {
@@ -33,10 +34,22 @@ function passos(valor: Animated.Value, pontos: readonly (readonly [number, numbe
 
 /**
  * O coração de guardar, no iPhone (16/10, `lib/coracaoAoCarregar.ts`): as
- * Faíscas a pôr e o Encolher a tirar. Tudo no driver nativo, com a taxa alta
- * pedida (`pedirFluidez`). Com "Reduzir movimento" só muda o estado.
+ * Faíscas a pôr e o Encolher a tirar. Desde 24/12 é uma forma desenhada pelo
+ * iOS (`modules/duotone-coracao`), nítida durante a animação toda; num binário
+ * sem ela fica o de baixo. Com "Reduzir movimento" só muda o estado.
  */
-export function CoracaoAnimado({ guardada, pulso, tamanho, cor, corCheio }: Props) {
+export function CoracaoAnimado(props: Props) {
+  return CoracaoNativo ? <EmForma {...props} Vista={CoracaoNativo} /> : <EmLetra {...props} />;
+}
+
+function EmForma({ Vista, guardada, pulso, tamanho, cor, corCheio }: Props & { Vista: NonNullable<typeof CoracaoNativo> }) {
+  const parado = useReducedMotion();
+  return <Vista pointerEvents="none" guardada={guardada} pulso={pulso} parado={parado}
+    cor={processColor(cor)} corCheio={processColor(corCheio)} style={{ width: tamanho, height: tamanho }} />;
+}
+
+/** O de antes, com as letras do Ionicons: tudo no driver nativo, com a taxa alta pedida (`pedirFluidez`). */
+function EmLetra({ guardada, pulso, tamanho, cor, corCheio }: Props) {
   const reduzido = useReducedMotion();
   const cheio = useRef(new Animated.Value(guardada ? 1 : 0)).current;
   const escalaDoCheio = useRef(new Animated.Value(1)).current;

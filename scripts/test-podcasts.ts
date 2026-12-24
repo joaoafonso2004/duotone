@@ -379,7 +379,7 @@ caso('no leitor do iPhone, um episódio tem Share e Notes em vez do coração e 
   const [doEpisodio, daMusica] = titulo.split('const coracaoDoTitulo = noEpisodio ? null : (');
   assert.match(doEpisodio, /setPartilhaAberta\(true\)/);
   assert.doesNotMatch(doEpisodio, /heart|saveCurrentToLibrary/);
-  assert.match(daMusica, /saveCurrentToLibrary[\s\S]*'heart'/);
+  assert.match(daMusica, /<CoracaoDoLeitor[\s\S]*saveCurrentToLibrary/);
   const letras = leitor.slice(leitor.indexOf("case 'letras': return noEpisodio ? ("), leitor.indexOf("case 'temporizador': return"));
   const [notas, letra] = letras.split(') : (');
   assert.match(notas, /setSobreAberto\(true\)[\s\S]*>Notes</);
@@ -387,7 +387,7 @@ caso('no leitor do iPhone, um episódio tem Share e Notes em vez do coração e 
   assert.match(letra, /setShowLyrics\(!showLyrics\)/);
   // O mini leitor sem coração, e nem os dois toques na capa nem outro caminho tentam guardar:
   // a base só aceita músicas (upsert_catalog_tracks), e dava "Couldn't update library.".
-  assert.match(leitor, /\{faixaDoLeitor\.source === 'podcast' \? null : \(\n\s+<Toque\n\s+escala=\{ESCALA\.icone\}\n\s+hitSlop=\{8\}\n\s+onPress=\{saveCurrentToLibrary\}/);
+  assert.match(leitor, /\{faixaDoLeitor\.source === 'podcast' \? null : \(\n\s+<NaCorDoTema>\{\(theme\) => \(\n\s+<CoracaoDoLeitor[\s\S]{0,120}aoAlternar=\{saveCurrentToLibrary\}/);
   assert.equal(leitor.match(/\{gosta \? <DuploToqueParaGostar aoGostar=\{aoGostar\} \/> : null\}/g)?.length, 2);
   assert.match(leitor, /const saveCurrentToLibrary = async \(\) => \{[\s\S]{0,420}if \(current\.source === 'podcast'\) return;\n\s+const wasSaved/);
 });

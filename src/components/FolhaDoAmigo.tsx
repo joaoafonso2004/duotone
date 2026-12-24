@@ -9,7 +9,7 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { capaDeRecurso } from '../lib/capaGrande';
 import { textoSobre } from '../lib/corDaCapa';
 import { alternarGuardada } from '../lib/guardarFaixa';
-import { hapticNotification, hapticSelection } from '../lib/haptics';
+import { hapticDoCoracao, hapticNotification, hapticSelection } from '../lib/haptics';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { ESCALA } from '../lib/movimento';
 import { posicaoDoAmigo } from '../lib/posicaoDoAmigo';
@@ -210,7 +210,7 @@ export function FolhaDoAmigo() {
               <Ionicons name="play" size={15} color={colors.text} /><Text style={styles.accaoTexto}>Play</Text>
             </Toque>
             <Toque escala={ESCALA.botao} accessibilityRole="button" accessibilityLabel={coracao.mostrada ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
-              onPressIn={() => { hapticSelection(); coracao.onPressIn(); }} onPress={coracao.onPress} onPressOut={coracao.onPressOut} style={styles.accao}>
+              onPressIn={() => { hapticDoCoracao(!coracao.mostrada); coracao.onPressIn(); }} onPress={coracao.onPress} onPressOut={coracao.onPressOut} style={styles.accao}>
               <CoracaoAnimado guardada={coracao.mostrada} pulso={coracao.pulso} tamanho={16} cor={colors.text} corCheio={tema.color} />
               <Text style={styles.accaoTexto}>{coracao.mostrada ? 'Saved' : 'Save'}</Text>
             </Toque>

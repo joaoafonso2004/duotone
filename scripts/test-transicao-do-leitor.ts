@@ -359,9 +359,9 @@ caso('as molas do toque arrancam com a prévia no ecrã, e a música nova entra 
   }
   tem('if (!offline) preCarregarCapasGrandes([comCatalogo(faixa)]);', 'a capa grande pedida no toque (a do catálogo, 20/12)');
   tem('const fundo = desfoqueLeve(vistaMostrada ? (candidatasDaCapaGrande(vistaMostrada)[0] ?? artVisto) : artVisto, 64);', 'o fundo sempre com o raio da grande');
-  assert.match(leitor, /onPress=\{previaSemAStore \? undefined : saveCurrentToLibrary\}/);
+  assert.match(leitor, /aoAlternar=\{previaSemAStore \? undefined : saveCurrentToLibrary\}/);
   assert.match(leitor, /previaMs=\{previaSemAStore && previa \? \(previa\.durationSeconds \?\? 0\) \* 1000 : null\}/);
-  assert.match(leitor, /if \(previaSemAStore\) return;\n\s*if \(deveGuardar\(guardadaAgora\)\)/);
+  assert.match(leitor, /if \(previaSemAStore\) return;[\s\S]{0,120}hapticImpact\(\);\n\s*if \(!deveGuardar\(guardadaAgora\)\) return;/);
   // Os toques param na folha enquanto a música nova não entra.
   assert.match(leitor, /pointerEvents=\{\(expanded \|\| previaSemAStore\) && !aterrando \? 'auto' : 'none'\}/);
   assert.match(leitor, /\{previaSemAStore \? <View style=\{StyleSheet\.absoluteFill\} onStartShouldSetResponder=\{\(\) => true\} \/> : null\}/);

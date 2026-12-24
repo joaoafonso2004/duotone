@@ -41,7 +41,7 @@ import {
 } from '../lib/feedDescobrir';
 import { SEMENTE_DA_SESSAO } from '../lib/sessao';
 import { alternarGuardada } from '../lib/guardarFaixa';
-import { detente, hapticImpact, hapticSelection } from '../lib/haptics';
+import { detente, hapticDoCoracao, hapticImpact, hapticSelection } from '../lib/haptics';
 import { lyricsIdentity } from '../lib/lyricsMatch';
 import type { LyricLine } from '../lib/lyricsParser';
 import { linhasDoVerso, luzDoVerso } from '../lib/versoDoDescobrir';
@@ -1095,7 +1095,7 @@ function Cartao({
           </Pressable>
           <View style={styles.botoes}>
             <BotaoDeSeda label="Save" ligado={coracaoDoSave.mostrada} desligado={!faixa} paleta={paletaDosBotoes} style={styles.quarto}
-              aoCarregar={() => { hapticSelection(); coracaoDoSave.onPressIn(); }} onPress={coracaoDoSave.onPress} aoLargar={coracaoDoSave.onPressOut}
+              aoCarregar={() => { hapticDoCoracao(!coracaoDoSave.mostrada); coracaoDoSave.onPressIn(); }} onPress={coracaoDoSave.onPress} aoLargar={coracaoDoSave.onPressOut}
               desenho={<CoracaoAnimado guardada={coracaoDoSave.mostrada} pulso={coracaoDoSave.pulso + pulsoDoDuplo} tamanho={22} cor={colors.text} corCheio={tintaDoCoracao} />} />
             {deSeda('add', 'Add to playlist', aoPlaylist)}
             {deSeda('list', 'Add to queue', aoFila)}

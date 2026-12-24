@@ -18,6 +18,7 @@ import { ModoCarro } from './ModoCarro';
 import { loadCapaIOS, useCapaIOS } from '../state/capaIOS';
 import {StateIcon} from './StateIcon';
 import { BolaDoLeitor } from './BolaDoLeitor';
+import { CoracaoDoLeitor } from './CoracaoDoLeitor';
 import { desfazerVidroDoLeitor, formarVidroDoLeitor } from '../state/vidroDoLeitor';
 import { Toque } from './Toque';
 import { TextoQueCabe } from './TextoQueCabe';
@@ -61,7 +62,7 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { saveToLibrary, removeFromLibrary, checkIsSaved } from '../api/library';
-import { hapticImpact, hapticNotification, hapticSelection } from '../lib/haptics';
+import { hapticDoCoracao, hapticImpact, hapticSelection } from '../lib/haptics';
 import { setRepeatMode as persistRepeatMode } from '../lib/prefs';
 import { savedKey, useSaved } from '../state/saved';
 import { garantirGuardadas } from '../lib/guardarFaixa';
@@ -1487,13 +1488,20 @@ export function PlayerRoot() {
   // Dois toques na capa gostam (7/10): só gostam, nunca tiram (`deveGuardar`).
   // Por um ref, para a capa memorizada receber sempre a mesma função.
   const gostarPelaCapa = useRef<() => void>(() => {});
+  /** Quantas vezes se gostou pela capa: o coração do título enche-se também (24/12). */
+  const [gostosNaCapa, setGostosNaCapa] = useState(0);
   gostarPelaCapa.current = () => {
     // Na prévia do toque a `current` ainda é a música de antes (1/12): não se guarda essa.
     if (previaSemAStore) return;
-    if (deveGuardar(guardadaAgora)) void saveCurrentToLibrary(); else hapticImpact();
+    // Vibra no toque; antes, uma por guardar esperava pelo servidor (24/12).
+    hapticImpact();
+    if (!deveGuardar(guardadaAgora)) return;
+    if (!offline) setGostosNaCapa((n) => n + 1);
+    void saveCurrentToLibrary();
   };
   const aoGostarPelaCapa = useCallback(() => gostarPelaCapa.current(), []);
 
+  const guardas = useRef({ n: 0, chave: '', fim: Promise.resolve() as Promise<void> });
   const saveCurrentToLibrary = async () => {
     if(offline){avisarInfo("You're offline", 'Connect to the internet to change your Liked Songs.');return;}
     if (!current) return;
@@ -1505,7 +1513,19 @@ export function PlayerRoot() {
     // O conjunto global também, já: é dele que vem a marca de "já guardada"
     // nas listas e na pesquisa, que ficavam à espera do servidor.
     useSaved.getState().markSaved(current, !wasSaved);
+    // Dois toques seguidos (24/12): o segundo espera pelo primeiro no servidor, e só o
+    // último, com a mesma música ainda a tocar, mexe no que se mostra no fim.
+    const meu = ++guardas.current.n;
+    const anterior = guardas.current.fim;
+    guardas.current.chave = savedKey(current);
+    let acabou = () => {};
+    guardas.current.fim = new Promise<void>((r) => { acabou = r; });
+    const aindaEEsta = () => {
+      const agora = usePlayer.getState().current;
+      return guardas.current.n === meu && !!agora && savedKey(agora) === savedKey(current);
+    };
     try {
+      await anterior;
       if (wasSaved) {
         let idToRemove = dbTrackId;
         if (!idToRemove) {
@@ -1515,19 +1535,22 @@ export function PlayerRoot() {
         if (idToRemove) {
           await removeFromLibrary(idToRemove);
         }
-        setSaved(false);
+        if (aindaEEsta()) setSaved(false);
       } else {
         const newId = await saveToLibrary(current);
-        setDbTrackId(newId);
-        setSaved(true);
-        hapticNotification();
+        if (aindaEEsta()) { setDbTrackId(newId); setSaved(true); }
         const contexto=contextoDaRecomendacaoAtual();
         if(contexto)registar('recomendacao_guardada',contextoParaAnalytics(contexto));
       }
     } catch (e: any) {
-      setSaved(wasSaved);
-      useSaved.getState().markSaved(current, wasSaved);
+      // Outro toque nesta música já pediu outra coisa: é dele a última palavra.
+      if (guardas.current.n === meu || guardas.current.chave !== savedKey(current)) {
+        if (aindaEEsta()) setSaved(wasSaved);
+        useSaved.getState().markSaved(current, wasSaved);
+      }
       avisarErro(mensagemDeErro(e, "Couldn't update library."));
+    } finally {
+      acabou();
     }
   };
 
@@ -1959,22 +1982,18 @@ export function PlayerRoot() {
     </Toque>
   );
   const coracaoDoTitulo = noEpisodio ? null : (
-    <Toque
-      escala={ESCALA.icone}
-      onPress={previaSemAStore ? undefined : saveCurrentToLibrary}
-      style={styles.ladoDoTitulo}
-      accessibilityRole="button"
-      accessibilityLabel={coracaoAceso ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
-    >
-      <NaCorDosControlos>{(corDosControlos) => (
-      <StateIcon
-        pulsar={coracaoAceso}
-        name={coracaoAceso ? 'heart' : 'heart-outline'}
-        size={26}
-        color={coracaoAceso ? corDosControlos : colors.text}
+    <NaCorDosControlos>{(corDosControlos) => (
+      <CoracaoDoLeitor
+        key={faixaVista ? savedKey(faixaVista) : ''}
+        guardada={coracaoAceso}
+        aoAlternar={previaSemAStore ? undefined : saveCurrentToLibrary}
+        pulsoDeFora={gostosNaCapa}
+        tamanho={26}
+        cor={colors.text}
+        corCheio={corDosControlos}
+        estilo={styles.ladoDoTitulo}
       />
-      )}</NaCorDosControlos>
-    </Toque>
+    )}</NaCorDosControlos>
   );
   const veu = veuDoLeitor(ap.brilho);
   /** Os botões de baixo, os escolhidos e pela ordem escolhida. */
@@ -2606,7 +2625,7 @@ export function PlayerRoot() {
               const n = e.nativeEvent.actionName;
               if (n === 'tocar') togglePlay();
               else if (n === 'seguinte') { if (eEpisodio) saltarNoEpisodio(SALTO_A_FRENTE_S); else if (!atQueueEnd) void next(); }
-              else if (n === 'guardar') void saveCurrentToLibrary();
+              else if (n === 'guardar') { hapticDoCoracao(!guardadaAgora); void saveCurrentToLibrary(); }
               else void closePlayerSmoothly();
             }}
             onPress={() => {if(!swiping.current)setExpanded(true);}}>
@@ -2642,22 +2661,18 @@ export function PlayerRoot() {
 
             {/* Guardar sem ter de abrir o player todo. Um episódio não se guarda (14/12). */}
             {faixaDoLeitor.source === 'podcast' ? null : (
-            <Toque
-              escala={ESCALA.icone}
-              hitSlop={8}
-              onPress={saveCurrentToLibrary}
-              accessibilityLabel={guardadaAgora ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
-              style={styles.miniBtn}
-            >
-              <NaCorDoTema>{(theme) => (
-              <StateIcon
-                pulsar={guardadaAgora}
-                name={guardadaAgora ? 'heart' : 'heart-outline'}
-                size={19}
-                color={guardadaAgora ? theme.color : colors.textSecondary}
+            <NaCorDoTema>{(theme) => (
+              <CoracaoDoLeitor
+                key={savedKey(faixaDoLeitor)}
+                guardada={guardadaAgora}
+                aoAlternar={saveCurrentToLibrary}
+                tamanho={19}
+                cor={colors.textSecondary}
+                corCheio={theme.color}
+                estilo={styles.miniBtn}
+                hitSlop={8}
               />
-              )}</NaCorDoTema>
-            </Toque>
+            )}</NaCorDoTema>
             )}
             <Toque escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel={isPlaying ? 'Pause' : 'Play'} hitSlop={8} onPress={togglePlay} style={styles.miniBtn}>
               <NoMetal ligado={ap.play === 'metal'} lado={32} aTocar={isPlaying}>

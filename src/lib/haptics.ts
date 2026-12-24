@@ -19,6 +19,14 @@ export function hapticSelection(): void {
 }
 
 /**
+ * O coração das Liked Songs (24/12): no instante do toque, nunca à espera do servidor.
+ * Tirar sente-se mais leve do que pôr.
+ */
+export function hapticDoCoracao(por: boolean): void {
+  if (por) hapticImpact(); else hapticSelection();
+}
+
+/**
  * O detente dos botões de som (20/12, a fase 7 da auditoria de design: "metal só para
  * o que faz som, e o som sente-se no dedo"): um toque leve ao premir e um clique ao
  * largar, como o botão de uma mesa de mistura. Só os botões de metal o têm (tudo o que
