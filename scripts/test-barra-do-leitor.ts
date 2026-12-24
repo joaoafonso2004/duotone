@@ -62,12 +62,12 @@ caso('continua a ser o mesmo coração: Ctrl+L, o toque que anima e as Faíscas'
   assert.match(barra, /onPressIn=\{coracao\.onPressIn\}/);
   assert.match(barra, /<CoracaoAnimado guardada=\{coracao\.mostrada\} pulso=\{coracao\.pulso\}/);
 });
-caso('o coração enche de baixo para cima e abre um anel (o Encolher e as Faíscas ficam)', () => {
+caso('o coração enche de baixo para cima, sem anel à volta (24/12, o João); o Encolher e as Faíscas ficam', () => {
   assert.match(CORACAO, /@keyframes ca-enche\{0%\{opacity:1;clip-path:inset\(100% 0 0 0\)\}100%\{opacity:1;clip-path:inset\(0 0 0 0\)\}\}/);
-  assert.match(CORACAO, /\.ca-por \.ca-anel\{animation:ca-anel 620ms/);
+  assert.doesNotMatch(CORACAO, /ca-anel/);
   assert.match(CORACAO, /\.ca-tirar \.ca-cheio\{animation:ca-encolhe/);
   assert.match(CORACAO, /\.ca-por \.ca-ponto\{animation:ca-faisca/);
-  assert.match(CORACAO, /\.ca \.ca-anel,?[^{]*\{animation:none !important\}|\.ca \.ca-ponto,\.ca \.ca-anel\{animation:none !important\}/, 'e com menos movimento fica sem o anel');
+  assert.match(CORACAO, /prefers-reduced-motion: reduce\)\{[^}]*\.ca \.ca-ponto\{animation:none !important\}/);
 });
 caso('a música muda sem toque: o coração mostra a dela, e não o fim do último toque (18/12)', () => {
   // O `both` das animações segura o fim delas por cima do `style`; a classe tem de sair.
