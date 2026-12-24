@@ -10,7 +10,7 @@ import {
   amostrasDoDedo, atravesDoCartao, cartaoDoArrasto, deLado, deLadoInverso, destinoNoMini, deveFechar, molaIOS,
   tempoAteAssentar, velocidadeDeAterragem, velocidadeDeVolta, type Geometria,
 } from '../src/lib/transicaoDoLeitor.ts';
-import { depoisDoFotograma } from '../src/lib/fotogramas.ts';
+import { depoisDoFotograma, logoASeguir } from '../src/lib/fotogramas.ts';
 import {
   abrirNoToque, registarAberturaNoToque,
 } from '../src/state/aberturaNoToque.ts';
@@ -312,14 +312,47 @@ caso('a mola de abrir assenta à vista aos ~320 ms, e não aos ~690 do repouso d
   assert.match(leitor, /const mola = alvo \? \{ \.\.\.molaIOS\(MOLA_DE_ABRIR\.resposta, MOLA_DE_ABRIR\.amortecimento\), \.\.\.REPOUSO_DA_ABERTURA \}/);
 });
 
+caso('logoASeguir passa à frente do que está na fila, e larga-se (24/12)', () => {
+  const g = globalThis as any, fila: { p: number; f: () => void; fora?: boolean }[] = [];
+  g.nativeRuntimeScheduler = {
+    unstable_ImmediatePriority: 1,
+    unstable_scheduleCallback: (p: number, f: () => void) => { const t = { p, f }; fila.push(t); return t; },
+    unstable_cancelCallback: (t: any) => { t.fora = true; },
+  };
+  try {
+    const ordem: string[] = [];
+    fila.push({ p: 3, f: () => ordem.push('efeitos do leitor') });
+    logoASeguir(() => ordem.push('molas'));
+    const largar = logoASeguir(() => ordem.push('largada'));
+    assert.deepEqual(ordem, [], 'nunca na mesma tarefa: a prévia ainda não seguiu para o ecrã');
+    largar();
+    fila.filter((t) => !t.fora).sort((a, b) => a.p - b.p).forEach((t) => t.f());
+    assert.deepEqual(ordem, ['molas', 'efeitos do leitor']);
+  } finally { delete g.nativeRuntimeScheduler; }
+});
+
+caso('a fechar, a capa nunca fica transparente (24/12, o vídeo da 9.3.0)', () => {
+  const leitor = readFileSync(new URL('../src/components/PlayerRoot.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const mini = /capaDoMiniAberto = Animated\.add\(aterrar\.interpolate\(\{ inputRange: \[([\d.]+), ([\d.]+)\], outputRange: \[0, 1\]/.exec(leitor)!;
+  const grande = /capaGrandeAberto: Animated\.add\(suave\(aterrar, ([\d.]+), ([\d.]+)\), noMini\)/.exec(leitor)!;
+  const [m0, m1, g0, g1] = [mini[1], mini[2], grande[1], grande[2]].map(Number) as [number, number, number, number];
+  const troco = (x: number, a: number, b: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+  for (let i = 0; i <= 200; i++) {
+    const x = i / 200, t = troco(x, g0, g1);
+    const deBaixo = troco(x, m0, m1), porCima = 1 - t * t * (3 - 2 * t);
+    assert.ok(1 - (1 - deBaixo) * (1 - porCima) > 0.999, `aterrar ${x}: vê-se a lista através da capa`);
+  }
+  assert.ok(m0 >= 0.6, 'a do mini só acende com a grande já quase sem pose');
+});
+
 caso('as molas do toque arrancam com a prévia no ecrã, e a música nova entra logo a seguir (8/12, 24/12)', () => {
   // O vídeo do João a 60 fps (1/12, 7.6.0): a folha aparecia já a ~60 % do caminho e,
   // com ela quase no sítio, ficava ~280 ms parada e saltava. As medições: a música
   // nova na store aos ~110 ms, e a thread que desenha presa ~300 ms a partir dos ~250.
   const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const leitor = ler('src/components/PlayerRoot.tsx');
-  // No fotograma a seguir ao da prévia, e com rede se ela não chegar.
-  assert.match(leitor, /fotogramaDaPrevia\.current = depoisDoFotograma\(\(\) => \{ fotogramaDaPrevia\.current = null; arrancarNaPrevia\(\); \}\);/);
+  // Na tarefa a seguir à da prévia, sem esperar que o JavaScript fique livre, e com rede se ela não chegar.
+  assert.match(leitor, /fotogramaDaPrevia\.current = logoASeguir\(\(\) => \{ fotogramaDaPrevia\.current = null; arrancarNaPrevia\(\); \}\);/);
   assert.match(leitor, /pedirFluidez\(900\);\n\s*arrancarMolas\(1\);\n\s*folhaArrancou\(\);\n\s*\};/);
   // 8/12 (o plano da fluidez): nenhum relógio segura a música até a folha assentar.
   assert.doesNotMatch(leitor, /relogioDoAssentar|MUSICA_ENTRA_EM_MS|avisarQueAssentou/);

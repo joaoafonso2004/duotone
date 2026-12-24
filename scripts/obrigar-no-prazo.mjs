@@ -11,12 +11,12 @@
  * e aí obriga a todas; depois avisa o portfólio, que copia as notas para o
  * `versions.json`.
  *
- * Corre nos jobs `obrigar-no-prazo` e `obrigar-no-prazo-2` do build-ios.yml e do
- * release-windows-tauri.yml, um a seguir ao outro, depois de a release sair. Sem
+ * Corre nos jobs `obrigar-no-prazo`, `-2` e `-3` do build-ios.yml e do
+ * release-windows-tauri.yml, uns a seguir aos outros, depois de a release sair. Sem
  * prazo nas notas, sai logo. Um job do GitHub dura no máximo 6 h, por isso cada
- * um espera até 5 h 30 (21/12, a 9.1.0 com 10 h): se o prazo chega, reescreve; se
+ * um espera até 5 h 30 (21/12, a 9.1.0 com 10 h; o terceiro a 24/12, a 9.3.1 com 15 h): se o prazo chega, reescreve; se
  * não, o seguinte continua. O último (`ULTIMO=1`) falha se ainda não chegou, e aí a
- * linha reescreve-se à mão. Um prazo acima de 11 h falha logo no primeiro.
+ * linha reescreve-se à mão. Um prazo acima de 16 h 30 falha logo no primeiro.
  *
  * Variáveis: GH_TOKEN, REPO (dono/nome), TAG, PORTFOLIO_TOKEN (opcional),
  * PLATAFORMA (ios ou windows, para o portfólio; ios por omissão), ULTIMO.
@@ -29,7 +29,7 @@ const LINHA_COM_PRAZO = /^([ \t\-*]*(?:minimum version|vers[ãa]o m[íi]nima)[ \
 /** Quanto cada job espera, no máximo (um job dura até 6 h). */
 export const ESPERA_POR_JOB_HORAS = 5.5;
 /** Os jobs da espera, um a seguir ao outro. */
-export const JOBS_DA_ESPERA = 2;
+export const JOBS_DA_ESPERA = 3;
 export const MAIOR_PRAZO_HORAS = ESPERA_POR_JOB_HORAS * JOBS_DA_ESPERA;
 
 /** Até quando este job espera: o prazo, ou o fim da espera dele se o prazo for depois. */

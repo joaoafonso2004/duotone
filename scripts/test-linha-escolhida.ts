@@ -7,8 +7,9 @@ const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'ut
 const leitor = ler('src/components/PlayerRoot.tsx');
 const linha = ler('src/components/TrackRow.tsx');
 
-// Curta (o João: "menos tempo ainda"), mas com a linha toda acesa durante metade dela.
-assert.ok(SELECAO_MS <= 80 && ACENDER_MS * 2 <= SELECAO_MS);
+// Curta (o João: "quero 50 ms de espera"), mas com a linha toda acesa durante metade dela.
+assert.ok(SELECAO_MS <= 50 && ACENDER_MS * 2 <= SELECAO_MS);
+// E a rede (250 ms) é rede: na 9.3.0 era ela a arrancar a folha, sempre aos 273-275 ms.
 // E dentro da rede das molas e do teto da espera da música.
 const rede = Number(/const ESPERA_MAXIMA_DA_PREVIA_MS = (\d+);/.exec(leitor)![1]);
 const teto = Number(/const TETO_DA_FOLHA_MS = (\d+);/.exec(ler('src/state/aberturaNoToque.ts'))![1]);
@@ -27,7 +28,7 @@ assert.equal(useLinhaEscolhida.getState().chave, 'youtube:x');
 const toque = leitor.slice(leitor.indexOf('abrirNoToqueRef.current = (faixa: Track) => {'), leitor.indexOf('const arrancarNaPrevia = () => {'));
 assert.match(toque, /if \(linha\) escolherLinha\(faixa\);/);
 assert.ok(toque.indexOf('escolherLinha(faixa)') < toque.indexOf('setPrevia(faixa)'));
-assert.match(toque, /if \(linha\) previaDepoisDaLinha\.current = depoisDoFotograma\(/);
+assert.match(toque, /if \(linha\) previaDepoisDaLinha\.current = logoASeguir\(/);
 assert.match(toque, /if \(!offline\) aquecerAoTocar\(faixa\);/);
 // As molas esperam só o que falta, com um relógio que `largarEsperasDoToque` larga.
 assert.match(leitor, /if \(falta > 4\) \{ redeDaPrevia\.current = setTimeout\(arrancarNaPrevia, falta\); return; \}/);

@@ -49,7 +49,7 @@ for (let ms = 0; ms <= RECUO_DO_ENCAIXE.duracaoMs; ms += 2) {
 // Ligado na app: a aresta fecha e o recuo corre a partir desse fotograma, sem pausa.
 const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const hook = ler('src/hooks/useMontagemDaCapa.ts');
-assert.match(hook, /toValue: 1, duration: contacto[\s\S]{0,160}Animated\.delay\(contacto\)/, 'o recuo começa no fotograma em que a aresta fecha');
+assert.match(hook, /andarPara\(1, contacto, [\s\S]{0,160}Animated\.delay\(contacto\)/, 'o recuo começa no fotograma em que a aresta fecha');
 assert.match(hook, /Animated\.timing\(a\.encaixe, \{ toValue: 1, duration: RECUO_DO_ENCAIXE\.duracaoMs, easing: Easing\.linear/,
   'o recuo percorre a curva à velocidade do relógio');
 assert.ok(!/Animated\.timing\(a\.assentar/.test(hook), 'o assentar de 2 pt depois de a face parar saiu');

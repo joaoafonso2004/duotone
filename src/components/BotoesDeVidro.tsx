@@ -36,6 +36,12 @@ export function FundoDeVidro({ lado, ativo = false, desligado = false }: { lado:
 }
 
 /**
+ * O círculo só se apaga com o vidro já por cima (24/12, o vídeo da 9.3.0): o do iOS começa a ver-se
+ * ~150 ms depois de pedido, e pelo meio o botão ficava sem fundo nenhum.
+ */
+const VIDRO_JA_SE_VE_MS = 280;
+
+/**
  * O círculo de sempre, que passa a vidro quando quem está à volta já não é transparente, e volta a
  * círculo antes de se apagar. O vidro só se monta da primeira vez que é preciso: montado e escondido,
  * o `expo-glass-effect` ficava a cada fotograma a ver se já se via.
@@ -51,8 +57,8 @@ function VidroQueSeForma({ lado, ativo, desligado, quando }: { lado: number; ati
     return depoisDoFotograma(() => setFormado(true));
   }, [quando, montado]);
   useEffect(() => {
-    pedirFluidez(400);
-    const a = Animated.timing(circulo, { toValue: formado ? 0 : 1, duration: 220, useNativeDriver: true });
+    pedirFluidez(formado ? VIDRO_JA_SE_VE_MS + 300 : 400);
+    const a = Animated.timing(circulo, { toValue: formado ? 0 : 1, duration: 220, delay: formado ? VIDRO_JA_SE_VE_MS : 0, useNativeDriver: true });
     a.start();
     return () => a.stop();
   }, [formado, circulo]);

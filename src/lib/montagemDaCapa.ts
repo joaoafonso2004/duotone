@@ -37,10 +37,15 @@ export const PRESO_A_MEIO_MS = 6000;
 
 /** A aresta a correr à volta da capa: 0 sem aresta, 1 a caixa inteira. Os tempos em ms. */
 export const ARESTA = {
-  /** Até onde avança antes de haver download: pouco, para se ver que está vivo. */
-  aPreparar: 0.1,
+  /**
+   * Até onde avança antes de haver download, e em quanto tempo: quase toda a esquerda,
+   * devagar. Era 0,1 (24/12, o vídeo da 9.3.0): quando o endereço da música demorava
+   * (5,7 s no "i got u"), ficava um cantinho parado que parecia encravado.
+   */
+  aPreparar: 0.4,
+  prepararMs: 9000,
   /** Onde está ao começar o download, e com o ficheiro todo à espera do som. */
-  aoComecar: 0.14,
+  aoComecar: 0.41,
   descarregada: 0.84,
   aEsperaDoSom: 0.92,
   /** A parte do bocado seguinte que se adianta enquanto ele não chega. */

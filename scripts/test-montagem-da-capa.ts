@@ -44,6 +44,12 @@ for (const total of [1, 2, 3, 4, 5, 9]) {
   assert.equal(alvos.at(-1), 1, `${total} bocados: com o som, a caixa inteira`);
 }
 assert.ok(alvoDaAresta('a-preparar', download(0, 3)) > 0, 'antes do download já se vê que está viva');
+{
+  // 24/12, o vídeo da 9.3.0: 5,7 s à espera do endereço da música com um cantinho parado.
+  const em = (ms: number) => ARESTA.aPreparar * (1 - (1 - Math.min(1, ms / ARESTA.prepararMs)) ** 2);
+  for (let s = 0; s < 6; s++) assert.ok((em((s + 1) * 1000) - em(s * 1000)) / ARESTA.canto >= 0.05, `no segundo ${s + 1} vê-se a andar pela esquerda abaixo`);
+  assert.ok(ARESTA.aPreparar < ARESTA.canto && ARESTA.prepararMs >= NAO_COMECOU_MS, 'não acaba antes do aviso de que não começou');
+}
 assert.ok(alvoDaAresta('a-descarregar', download(0, 0, { total: null })) >= alvoDaAresta('a-preparar', null), 'sem o tamanho, não volta atrás');
 assert.equal(alvoDaAresta('em-disco', null), 1, 'em disco aparece montada');
 assert.equal(alvoDaAresta('a-descarregar', download(9, 3)), ARESTA.aEsperaDoSom, 'bocados a mais não a fecham antes do som');
@@ -53,6 +59,7 @@ assert.equal(alvoDaAresta('a-descarregar', download(9, 3)), ARESTA.aEsperaDoSom,
   const semMontarJa = gancho.replace(/const montarJa = \(\) => \{[\s\S]*?\n    \};/, '');
   assert.notEqual(semMontarJa, gancho);
   assert.doesNotMatch(semMontarJa.replace(/if \(Date\.now\(\) - caixa\.abriuEm >= AINDA_PLANA_MS\) return;\n\s*a\.aresta\.stopAnimation\(\);\n\s*a\.aresta\.setValue\(0\);/, ''), /a\.aresta\.setValue|v\.setValue/, 'a aresta parte de onde está, salvo com a capa ainda plana');
+  assert.match(gancho, /const contacto = [^\n]*\(1 - ondeVai\(\)\)/, 'o fecho conta de onde a aresta VAI, e não de onde a mandaram');
   assert.match(gancho, /largarFecho = quandoEstiverLivre\(/, 'fecha depois de o arranque do som largar a app');
   const cubo = readFileSync('src/components/ArtworkLyricsCube.tsx', 'utf8').replace(/\r\n/g, '\n');
   const face = cubo.slice(cubo.indexOf('const frontStyle3D='), cubo.indexOf('const lyricsStyle3D='));

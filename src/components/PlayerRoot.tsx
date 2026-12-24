@@ -8,7 +8,7 @@ import { LetraSobACapa } from './LetraSobACapa';
 import { CapaComLuas, LegendaDaPassagem, useLegendaDaPassagem } from './DuasLuas';
 import { CAPA_FLUTUANTE } from '../lib/capaFlutuante3D';
 import { LADO_DO_PLAY, MARGEM_DA_CAPA, RAIO_DA_CAPA, TETO_DA_CAPA } from '../lib/medidasDoLeitor';
-import { depoisDoFotograma } from '../lib/fotogramas';
+import { depoisDoFotograma, logoASeguir } from '../lib/fotogramas';
 import { aquecerAoTocar } from '../lib/aquecerAoTocar';
 import { BarrasNoVoo } from './BarrasDaFaixa';
 import { escolherLinha, SELECAO_MS } from '../state/linhaEscolhida';
@@ -934,7 +934,7 @@ export function PlayerRoot() {
    * As molas do toque esperam pela prévia no ecrã (1/12, o vídeo do João a 60 fps
    * e as medições da 7.6.0). A folha só se vê quando a prévia chega (o `aberto`), e
    * a mola, arrancada no dedo, corria às escondidas: o primeiro fotograma já vinha a
-   * ~60 % do caminho. Agora arranca no fotograma a seguir ao da prévia, e a folha
+   * ~60 % do caminho. Agora arranca logo a seguir à prévia, e a folha
    * sobe desde baixo. A rede (`ESPERA_MAXIMA_DA_PREVIA_MS`) arranca-as na mesma.
    */
   const molasNaPrevia = useRef(false);
@@ -1050,8 +1050,8 @@ export function PlayerRoot() {
       barrasDaLinha.current = linhaDoToque.current?.largura ?? 0;
       setPrevia(faixa);
     };
-    // Um fotograma depois da linha: na mesma tarefa saíam juntas, e ela não se via.
-    if (linha) previaDepoisDaLinha.current = depoisDoFotograma(() => { previaDepoisDaLinha.current = null; mostrarAPrevia(); }, 1);
+    // Na tarefa a seguir à da linha: na mesma saíam juntas, e ela não se via.
+    if (linha) previaDepoisDaLinha.current = logoASeguir(() => { previaDepoisDaLinha.current = null; mostrarAPrevia(); });
     else mostrarAPrevia();
     // A capa grande começa a chegar já (2/12), e não quando a música entra na store
     // (~0,3 s depois): troca quando a folha pára, e tem de lá estar.
@@ -1092,9 +1092,9 @@ export function PlayerRoot() {
   useLayoutEffect(() => {
     if (!previa) return;
     marcarNaAbertura('previa');
-    // No fotograma seguinte ao da prévia: o commit já chegou à thread que desenha.
+    // Na tarefa seguinte à da prévia: o commit já seguiu para a thread que desenha (`logoASeguir`).
     if (molasNaPrevia.current && !fotogramaDaPrevia.current) {
-      fotogramaDaPrevia.current = depoisDoFotograma(() => { fotogramaDaPrevia.current = null; arrancarNaPrevia(); });
+      fotogramaDaPrevia.current = logoASeguir(() => { fotogramaDaPrevia.current = null; arrancarNaPrevia(); });
     }
   }, [previa]);
   useLayoutEffect(() => { marcarNaAbertura('faixa'); }, [current?.sourceId]);
@@ -1879,12 +1879,16 @@ export function PlayerRoot() {
      * grande tem nesse instante, e daí os cantos vão até aos do mini -- recortados
      * durante a descida, e não de repente no fim.
      *
+     * Acende TODA antes de a grande se apagar por cima (24/12, o vídeo da 9.3.0): as duas
+     * a cruzarem-se ao mesmo tempo somavam 75 % a meio, e via-se a lista através da capa.
+     *
      * Com a abertura a 0 já é a do mini, inteira: no fim da aterragem a abertura
      * vai a 0 e o `aterrar` volta a 0 antes de o leitor fechado se desenhar, e
      * nesse intervalo a capa grande voltava à frente.
      */
     const noMini = anim.interpolate({ inputRange: [-0.02, 0, 0.02], outputRange: [0, 1, 0], extrapolate: 'clamp' });
-    const capaDoMiniAberto = Animated.add(suave(aterrar, 0.6, 0.72), noMini)
+    const debaixo = anim.interpolate({ inputRange: [-0.04, -0.02, 0.02, 0.04], outputRange: [0, 1, 1, 0], extrapolate: 'clamp' });
+    const capaDoMiniAberto = Animated.add(aterrar.interpolate({ inputRange: [0.6, 0.625], outputRange: [0, 1], extrapolate: 'clamp' }), debaixo)
       .interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
     const raioDaCapaDoMiniAberto = Animated.add(
       aterrar.interpolate({ inputRange: [0.6, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
@@ -1893,7 +1897,8 @@ export function PlayerRoot() {
     return {
       vooDaMoldura,
       capaDoMiniAberto,
-      capaGrandeAberto: capaDoMiniAberto.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+      capaGrandeAberto: Animated.add(suave(aterrar, 0.625, 0.74), noMini)
+        .interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' }),
       raioDaCapaDoMiniAberto,
       sombra: capaFlutuante ? 0 : capaInteira || capaPoster ? 0 : Animated.multiply(
         sombraAnim,

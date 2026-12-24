@@ -161,17 +161,21 @@ await caso('o build-ios.yml tira o prazo no fim das horas, para as versões que 
   assert.match(wf, /needs: build\n    if: startsWith\(github\.ref, 'refs\/tags\/ios-v'\)/);
   assert.match(wf, /timeout-minutes: 35\d/);
   assert.match(wf, /run: node scripts\/obrigar-no-prazo\.mjs/);
-  // A espera em dois jobs seguidos (21/12, a 9.1.0 com 10 h): o último falha se o prazo não chegou.
+  // A espera em jobs seguidos (21/12, a 9.1.0 com 10 h; 24/12, a 9.3.1 com 15 h): só o último falha se o prazo não chegou.
   assert.match(wf, /obrigar-no-prazo-2:\n    needs: obrigar-no-prazo\n    if: startsWith\(github\.ref, 'refs\/tags\/ios-v'\)/);
-  assert.match(wf, /PLATAFORMA: ios\n          ULTIMO: '1'\n        run: node scripts\/obrigar-no-prazo\.mjs/);
+  assert.match(wf, /obrigar-no-prazo-3:\n    needs: obrigar-no-prazo-2\n    if: startsWith\(github\.ref, 'refs\/tags\/ios-v'\)/);
+  assert.match(wf.slice(wf.indexOf('  obrigar-no-prazo-3:')), /PLATAFORMA: ios\n          ULTIMO: '1'\n        run: node scripts\/obrigar-no-prazo\.mjs/);
+  assert.equal(wf.match(/ULTIMO: '1'/g)?.length, 1, 'um do meio com ULTIMO falhava a espera');
 });
 await caso('o Windows também tira o prazo no fim das horas (21/12, a 9.1.0)', () => {
   const wf = ler('.github/workflows/release-windows-tauri.yml');
   assert.match(wf, /obrigar-no-prazo:\n    needs: release\n    if: startsWith\(github\.ref, 'refs\/tags\/win-v'\)/);
   assert.match(wf, /obrigar-no-prazo-2:\n    needs: obrigar-no-prazo\n    if: startsWith\(github\.ref, 'refs\/tags\/win-v'\)/);
+  assert.match(wf, /obrigar-no-prazo-3:\n    needs: obrigar-no-prazo-2\n    if: startsWith\(github\.ref, 'refs\/tags\/win-v'\)/);
   const jobs = wf.slice(wf.indexOf('  obrigar-no-prazo:'));
-  assert.equal(jobs.match(/PLATAFORMA: windows/g)?.length, 2);
-  assert.equal(jobs.match(/timeout-minutes: 35\d/g)?.length, 2);
+  assert.equal(jobs.match(/PLATAFORMA: windows/g)?.length, 3);
+  assert.equal(jobs.match(/timeout-minutes: 35\d/g)?.length, 3);
+  assert.ok(jobs.indexOf("ULTIMO: '1'") > jobs.indexOf('  obrigar-no-prazo-3:'));
 });
 await caso('o script lê o prazo como a app, e tira só o prazo', async () => {
   const { horasDoPrazo, tirarPrazo, MAIOR_PRAZO_HORAS } = await import('./obrigar-no-prazo.mjs');
@@ -186,7 +190,7 @@ await caso('o script lê o prazo como a app, e tira só o prazo', async () => {
   assert.equal(m.versaoMinimaDasNotas(sem), '8.9.0', 'a app antiga e a nova leem a linha reescrita');
   assert.equal(m.prazoDaMinima(sem, '2026-12-19T20:00:00Z'), null, 'e obriga já');
   assert.equal(horasDoPrazo('Minimum version: 8.9.0 in 1h'), m.prazoDaMinima('Minimum version: 8.9.0 in 1h', '1970-01-01T00:00:00Z') / 3600_000);
-  assert.ok(MAIOR_PRAZO_HORAS >= 10, 'as 10 h da 9.1.0 cabem');
+  assert.ok(MAIOR_PRAZO_HORAS >= 15, 'as 15 h da 9.3.1 cabem');
 });
 await caso('cada job espera até 5 h 30: o prazo, ou o fim da espera dele', async () => {
   const { ESPERA_POR_JOB_HORAS, JOBS_DA_ESPERA, MAIOR_PRAZO_HORAS, esperarAte } = await import('./obrigar-no-prazo.mjs');
@@ -196,6 +200,8 @@ await caso('cada job espera até 5 h 30: o prazo, ou o fim da espera dele', asyn
   assert.equal(esperarAte(5 * h, 0), 5 * h, 'um prazo curto acaba no primeiro job');
   assert.equal(esperarAte(10 * h, 0), 5.5 * h, 'um de 10 h passa ao segundo');
   assert.equal(esperarAte(10 * h, 5.6 * h), 10 * h, 'e o segundo chega a ele');
+  assert.equal(esperarAte(15 * h, 5.6 * h), 11.1 * h, 'um de 15 h passa ao terceiro');
+  assert.equal(esperarAte(15 * h, 11.2 * h), 15 * h, 'e o terceiro chega a ele');
 });
 await caso('volta a ver ao regressar à frente, no máximo de seis em seis horas', () => {
   const folha = ler('src/components/UpdateSheet.tsx');

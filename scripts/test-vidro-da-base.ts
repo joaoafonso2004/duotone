@@ -63,6 +63,9 @@ caso('a cápsula da música mais baixa do que a dos separadores, com a capa cent
 caso('os botões redondos do topo são o mesmo vidro da barra de baixo', () => {
   const b = ler('src/components/BotoesDeVidro.tsx');
   assert.match(b, /const deVidro = useVidro\(\);/, 'sem o Liquid Glass fica o círculo de sempre');
+  // 24/12, o vídeo da 9.3.0: o círculo só se apaga com o vidro já por cima (ele demora ~150 ms a ver-se).
+  assert.ok(Number(/const VIDRO_JA_SE_VE_MS = (\d+);/.exec(b)![1]) >= 250);
+  assert.match(b, /delay: formado \? VIDRO_JA_SE_VE_MS : 0/, 'e volta logo, ao sair');
   // 24/12, o João: as opções do vidro do mini aplicam-se também aqui, sem mínimos.
   assert.match(b, /<Vidro interativo=\{!desligado\} style=/);
   assert.match(ler('src/components/Vidro.tsx'), /const opacidade = useAparencia\(\(s\) => s\.opacidadeDoVidro\);/);
@@ -207,8 +210,9 @@ caso('a capa do mini nunca pisca ao pousar, e os cantos recortam-se na descida (
   assert.match(leitor, /ligada=\{!origemDaEntrada && !aberto\}/, 'sem passagens escondidas com o leitor aberto');
   // Acende quando a pose já saiu (forcaDaPose a 0 com o aterrar a 1/1,6), e com a abertura a 0.
   assert.match(leitor, /const noMini = anim\.interpolate\(\{ inputRange: \[-0\.02, 0, 0\.02\], outputRange: \[0, 1, 0\], extrapolate: 'clamp' \}\);/);
-  assert.match(leitor, /const capaDoMiniAberto = Animated\.add\(suave\(aterrar, 0\.6, 0\.72\), noMini\)/);
-  assert.ok(0.6 < 1 / 1.6 && 1 / 1.6 < 0.72, 'a troca apanha o fim da pose');
+  // 24/12: a de baixo acende toda antes de a de cima se apagar (test-transicao-do-leitor.ts).
+  assert.match(leitor, /const capaDoMiniAberto = Animated\.add\(aterrar\.interpolate\(\{ inputRange: \[0\.6, 0\.625\]/);
+  assert.ok(1 / 1.6 === 0.625, 'a grande só se apaga já sem pose');
   assert.match(leitor, /outputRange: \[raioDaCapaGrande, raioDaMolduraNoMini\], extrapolate: 'clamp' \}\);/, 'do raio da grande ao do mini');
   assert.match(leitor, /const raioDaCapaGrande = capaFlutuante \? CAPA_FLUTUANTE\.raio : capaInteira \? 0 : 20;/);
   assert.match(leitor, /raio=\{capaFlutuante \? CAPA_FLUTUANTE\.raio : capaInteira \? 0 : 20\} pose3D=\{pose3D\}/, 'o mesmo raio que o cubo tem');

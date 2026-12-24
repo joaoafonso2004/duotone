@@ -13,6 +13,9 @@ import { usePlayer } from '../state/player';
 import { useReducedMotion } from './useReducedMotion';
 
 const A_CORRER = Easing.out(Easing.poly(4));
+/** Antes do download: um andar que se vê do princípio ao fim da espera. */
+const A_PREPARAR = Easing.out(Easing.quad);
+const A_RECOLHER = Easing.inOut(Easing.cubic);
 /** Uma faixa que chega até aqui depois de o leitor abrir é a abertura, e não um skip. */
 const ABERTURA_MS = 900;
 /** Até aqui a capa ainda voa plana, e as arestas não se veem (`forcaDaPose`). */
@@ -72,6 +75,8 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
   const caixa = useRef({
     mostrava: false, abriuEm: 0,
     aberta: false,
+    /** Por onde a aresta anda: corre no nativo, e daqui tira-se onde ela vai. */
+    andar: { de: 1, para: 1, desde: 0, ms: 0, curva: A_CORRER as (t: number) => number },
   }).current;
 
   const derivados = useMemo(() => {
@@ -103,6 +108,17 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
     let pedida = -1;
     let aRecolher = false;
 
+    const ondeVai = () => {
+      const { de, para, desde, ms, curva } = caixa.andar;
+      const t = ms > 0 ? Math.min(1, Math.max(0, (Date.now() - desde) / ms)) : 1;
+      return de + (para - de) * curva(t);
+    };
+    const pousarEm = (v: number) => { caixa.andar = { de: v, para: v, desde: 0, ms: 0, curva: A_CORRER }; };
+    const andarPara = (para: number, ms: number, curva: (t: number) => number) => {
+      caixa.andar = { de: ondeVai(), para, desde: Date.now(), ms, curva };
+      return Animated.timing(a.aresta, { toValue: para, duration: ms, easing: curva, useNativeDriver: true });
+    };
+
     /** Abre a caixa. Com a capa ainda plana a aresta sai já; à vista, recolhe (`levarPara`). */
     const abrir = () => {
       caixa.aberta = true;
@@ -111,6 +127,7 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       if (Date.now() - caixa.abriuEm >= AINDA_PLANA_MS) return;
       a.aresta.stopAnimation();
       a.aresta.setValue(0);
+      pousarEm(0);
       pedida = 0;
     };
     const levarPara = (alvo: number) => {
@@ -123,7 +140,7 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       if (primeira) {
         aRecolher = true;
         pedirFluidez(ARESTA.recolherMs + 100);
-        Animated.timing(a.aresta, { toValue: 0, duration: ARESTA.recolherMs, easing: Easing.inOut(Easing.cubic), useNativeDriver: true })
+        andarPara(0, ARESTA.recolherMs, A_RECOLHER)
           .start(({ finished }) => {
             aRecolher = false;
             if (finished && !terminado) correr();
@@ -133,11 +150,13 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       correr();
     };
     const correr = () => {
-      Animated.timing(a.aresta, { toValue: pedida, duration: ARESTA.correrMs, easing: A_CORRER, useNativeDriver: true }).start();
+      const aPreparar = pedida <= ARESTA.aPreparar;
+      andarPara(pedida, aPreparar ? ARESTA.prepararMs : ARESTA.correrMs, aPreparar ? A_PREPARAR : A_CORRER).start();
     };
     /** A caixa inteira, já: só com o leitor fechado ou com menos movimento, onde não se vê. */
     const montarJa = () => {
       [a.aresta, a.encaixe].forEach((v) => { v.stopAnimation(); v.setValue(1); });
+      pousarEm(1);
       caixa.aberta = false;
     };
     /**
@@ -171,12 +190,13 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       // Depois de a app se despachar com o arranque do som (`quandoEstiverLivre`).
       largarFecho = quandoEstiverLivre(() => {
         largarFecho = null;
-        // Quanto mais falta, mais demora: senão a aresta corria a capa toda num instante.
-        const contacto = ARESTA.fecharMs + ARESTA.fecharPorVoltaMs * (1 - Math.max(0, pedida));
+        // Quanto mais falta, mais demora: senão a aresta corria a capa toda num instante. Do
+        // sítio onde ela VAI, e não de onde a mandaram (24/12): num download rápido ia a meio.
+        const contacto = Math.round(ARESTA.fecharMs + ARESTA.fecharPorVoltaMs * (1 - ondeVai()));
         // A 120 Hz do fechar ao fim do recuo (A3 da análise de 28/11): é o momento que se vê.
         pedirFluidez(contacto + RECUO_DO_ENCAIXE.duracaoMs + 100);
         // Fechada, a caixa recua e desce numa mola (lib/recuoDoEncaixe.ts).
-        const volta = Animated.timing(a.aresta, { toValue: 1, duration: contacto, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+        const volta = andarPara(1, contacto, Easing.inOut(Easing.quad));
         const recuo = Animated.sequence([
           Animated.delay(contacto),
           Animated.timing(a.encaixe, { toValue: 1, duration: RECUO_DO_ENCAIXE.duracaoMs, easing: Easing.linear, useNativeDriver: true }),
@@ -278,6 +298,7 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       // Os avisos do download serão lidos de uma vez ao voltar, de onde se ficou.
       if (esperaDaAresta) { clearTimeout(esperaDaAresta); esperaDaAresta = null; }
       a.aresta.stopAnimation();
+      pousarEm(ondeVai());
       pedida = Math.min(pedida, 0);
     });
     avaliar();

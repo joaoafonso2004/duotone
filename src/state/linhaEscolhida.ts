@@ -11,10 +11,10 @@ import type { Track } from '../types';
  * `docs/selecao-antes-de-abrir-maquete.html`.
  */
 
-/** Do toque ao arranque da folha, no mínimo. Era 180 na maquete; o João: "menos tempo ainda". */
-export const SELECAO_MS = 80;
+/** Do toque ao arranque da folha, no mínimo. Era 180 na maquete, 80 na 9.3.0; o João: "quero 50 ms de espera". */
+export const SELECAO_MS = 50;
 /** A linha a acender (tem de caber na espera, com folga). */
-export const ACENDER_MS = 40;
+export const ACENDER_MS = 25;
 /** Até aqui a música nova já está na store, e é ela que mantém a linha marcada. */
 const LARGAR_MS = 1500;
 
