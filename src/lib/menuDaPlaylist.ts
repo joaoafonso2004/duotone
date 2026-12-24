@@ -14,7 +14,7 @@ export type IdDaAcaoDaPlaylist =
   | 'tocar' | 'baralhar' | 'fila'
   | 'partilhar' | 'fixar' | 'atualizar'
   | 'editar' | 'capa' | 'tirar-capa' | 'juntar' | 'apagar' | 'pasta'
-  | 'colaboradores' | 'sair'
+  | 'colaboradores' | 'sair' | 'escolher'
   | 'descarregar' | 'cancelar-download' | 'tirar-downloads';
 
 /**
@@ -86,6 +86,10 @@ export function menuDaPlaylist(s: SituacaoDaPlaylist): AcaoDaPlaylist[] {
   // ao "⋯" de uma playlist que se quer levar sem rede.
   if (s.plataforma === 'ios' && s.onde === 'pagina' && s.temFaixas && s.download) {
     acoes.push(...acoesDoDownload(s.download));
+  }
+  // Escolher várias (24/12, pedido de um utilizador): no PC é o Ctrl+clique, sem menu.
+  if (s.plataforma === 'ios' && s.onde === 'pagina' && s.temFaixas) {
+    acoes.push({ id: 'escolher', rotulo: 'Select songs', icone: 'checkbox-outline' });
   }
   // O QR e o link passaram para dentro desta (24/11, o botão no cartão do que vai):
   // a opção "QR code / Copy link" e a folha dela saíram.

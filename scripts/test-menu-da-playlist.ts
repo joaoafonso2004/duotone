@@ -29,8 +29,13 @@ caso('dentro dela não se repetem os botões grandes, mas há o juntar', () => {
 });
 caso('a de outra pessoa só se partilha', () => {
   // O QR e o link vivem dentro do partilhar desde 24/11: a opção à parte saiu.
-  assert.deepEqual(ids({ ...base, minha: false, onde: 'pagina' }), ['partilhar']);
+  assert.deepEqual(ids({ ...base, minha: false, onde: 'pagina' }), ['escolher', 'partilhar']);
   assert.deepEqual(ids({ ...base, minha: false, onde: 'pagina', plataforma: 'pc' }), ['partilhar', 'fixar']);
+});
+caso('escolher várias (24/12): no iPhone, dentro de uma playlist com músicas, de quem quer que seja', () => {
+  const tem = (x: object) => ids({ ...base, onde: 'pagina', ...x }).includes('escolher');
+  assert.ok(tem({}) && tem({ minha: false }) && tem({ minha: false, colaboro: true }));
+  assert.ok(!tem({ temFaixas: false }) && !tem({ onde: 'cartao' }) && !tem({ plataforma: 'pc' }));
 });
 caso('reler só no PC, dentro da playlist, a quem a edita (22/12: era um ícone solto na lista)', () => {
   const de = (x: object) => ids({ ...base, onde: 'pagina', plataforma: 'pc', ...x }).includes('atualizar');
@@ -62,7 +67,7 @@ caso('colaborativa: o dono gere quem colabora, antes de apagar', () => {
 });
 caso('colaborativa: quem colabora edita e junta, sai, e não apaga nem renomeia', () => {
   const ios = ids({ ...base, minha: false, colaboro: true, onde: 'pagina' });
-  assert.deepEqual(ios, ['partilhar', 'editar', 'juntar', 'colaboradores', 'sair']);
+  assert.deepEqual(ios, ['escolher', 'partilhar', 'editar', 'juntar', 'colaboradores', 'sair']);
   const pc = ids({ ...base, minha: false, colaboro: true, onde: 'pagina', plataforma: 'pc' });
   assert.ok(!pc.includes('editar'), 'no PC o editar é o nome, e o nome é do dono');
   assert.ok(!pc.includes('apagar'));

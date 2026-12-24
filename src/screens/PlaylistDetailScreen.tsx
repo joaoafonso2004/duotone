@@ -5,7 +5,7 @@ import { menuDaPlaylist } from '../lib/menuDaPlaylist';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { ordenarFaixas } from '../lib/ordenacao';
 import { albumDaFaixa, garantirCatalogo, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
-import { avisarRemocao, avisarErro, avisarFeito, avisarInfo } from '../lib/avisoDeRemocao';
+import { avisarRemocao, avisarErro, avisarFeito, avisarInfo, contarMusicas } from '../lib/avisoDeRemocao';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { faixasDaPlaylistSemRede } from '../api/playlistSnapshot';
 import {
@@ -50,7 +50,9 @@ import {
   mergePlaylists,
   removeTrackFromPlaylist,
   reporNaPlaylist,
+  reporVariasNaPlaylist,
   tirarDaPlaylist as tirarLinhaDaPlaylist,
+  tirarVariasDaPlaylist,
   renamePlaylist,
   setPlaylistOrder,
   copiasGuardadas,
@@ -96,6 +98,8 @@ import { getOrdemDaPlaylist, setOrdemDaPlaylist, type OrdemDaPlaylist } from '..
 import type { Playlist, PlaylistTrack, Track } from '../types';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { ArtworkCollage } from '../components/ArtworkCollage';
+import { AddToPlaylistSheet } from '../components/AddToPlaylistSheet';
+import { BarraDasEscolhidas } from '../components/BarraDasEscolhidas';
 import { LinhaArrastavel } from '../components/LinhaArrastavel';
 import { DeslizarParaTirar } from '../components/DeslizarParaTirar';
 import { BolaDeVidro, LADO_DE_CIMA } from '../components/BotoesDeVidro';
@@ -326,7 +330,27 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a revisão diz que o disco mudou
     [visibleTracks, offline, revisaoDoAudio],
   );
+  /** As músicas marcadas (24/12, "Select songs" no •••). `null` = não se está a escolher. */
+  const [escolhidas, setEscolhidas] = useState<ReadonlySet<string> | null>(null);
+  const [juntarEscolhidas, setJuntarEscolhidas] = useState(false);
+  const aEscolher = escolhidas !== null;
+  const acabarDeEscolher = useCallback(() => setEscolhidas(null), []);
+  // Sem rede não há nada a fazer com elas.
+  useEffect(() => { if (offline) { setEscolhidas(null); setJuntarEscolhidas(false); } }, [offline]);
+  /** Só as que ainda cá estão, pela ordem à vista: alguém pode ter tirado uma entretanto. */
+  const faixasEscolhidas = useMemo(
+    () => (escolhidas ? sortedTracks.filter((t) => escolhidas.has(t.id)) : []), [escolhidas, sortedTracks]);
+
   const aoTocarNaLinha = useCallback((item: Track) => {
+    if (aEscolher) {
+      const alvo = item.id;
+      if (alvo) setEscolhidas((antes) => {
+        const novas = new Set(antes);
+        if (!novas.delete(alvo)) novas.add(alvo);
+        return novas;
+      });
+      return;
+    }
     // A que não está no iPhone não toca: diz porquê.
     if (offline && !tocaSemRede(item)) {
       hapticSelection();
@@ -334,7 +358,28 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
       return;
     }
     tocarMusica(item, filaTocavel, true, undefined, origem);
-  }, [tocarMusica, filaTocavel, origem, offline]);
+  }, [aEscolher, tocarMusica, filaTocavel, origem, offline]);
+
+  const desenharLinha = useCallback(({ item, index }: { item: PlaylistTrack; index: number }) => {
+    // Sem rede, a que não está no iPhone fica no lugar dela, apagada
+    // como no Up next, e tocar-lhe diz porquê (16/10, variante A de
+    // docs/playlists-sem-rede.html).
+    const fora = offline && !tocaSemRede(item);
+    const linha = (
+      <TrackRow
+        track={item}
+        acompanharATocar={!aEscolher}
+        selectMode={aEscolher}
+        selected={!!escolhidas?.has(item.id)}
+        onPress={aoTocarNaLinha}
+        onAction={setActionTrack}
+        quemPos={quemPos(quemPosMapa.get(item.id), pessoasVistas)}
+      />
+    );
+    // A cascata quando a capa pousa (25/11): só se a página abriu pelo quadrado.
+    return <LinhaEmCascata indice={index}>{fora ? <View style={{ opacity: 0.4 }}>{linha}</View> : linha}</LinhaEmCascata>;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as linhas apagadas dependem do que está no disco
+  }, [offline, revisaoDoAudio, aEscolher, escolhidas, aoTocarNaLinha, quemPosMapa, pessoasVistas]);
 
   /**
    * O "Remove from this playlist" do menu: tira logo, sem pergunta, e o aviso
@@ -362,6 +407,38 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
       avisarErro(mensagemDeErro(e, "Couldn't remove the song."));
     });
   }, [tracks, id]);
+
+  /** As escolhidas, de uma vez: saem no toque, e o "Undo" põe-nas nos mesmos lugares. */
+  const tirarEscolhidas = async () => {
+    const linhas = faixasEscolhidas;
+    if (!linhas.length) return;
+    const saem = new Set(linhas.map((t) => t.id));
+    const repor = () => setTracks((atual) => {
+      const la = new Set(atual.map((t) => t.id));
+      return [...atual, ...linhas.filter((t) => !la.has(t.id))].sort((a, b) => a.position - b.position);
+    });
+    setEscolhidas(null);
+    setTracks((atual) => atual.filter((t) => !saem.has(t.id)));
+    try {
+      const tiradas = await tirarVariasDaPlaylist(id, [...saem]);
+      // A grelha das Playlists mostra a contagem e as capas.
+      void usePlaylists.getState().carregar(true);
+      avisarRemocao({
+        texto: `Removed ${contarMusicas(linhas.length)}`,
+        detalhe: name,
+        desfazer: async () => {
+          await reporVariasNaPlaylist(tiradas);
+          repor();
+          void usePlaylists.getState().carregar(true);
+        },
+      });
+    } catch (e: any) {
+      // Não saíram (ou nem todas): voltam, e a releitura diz quais ficaram.
+      repor();
+      void load({ silencioso: true });
+      avisarErro(mensagemDeErro(e, "Couldn't remove songs."));
+    }
+  };
 
   // `silencioso` (7/10): reler por baixo do que está à vista -- um aviso de
   // que alguém mexeu, ou o puxar para atualizar. Sem esqueleto, e uma falha
@@ -480,6 +557,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
     setSortMode('default');
     setPlaylistSearchQuery('');
     setProcurarAberto(false);
+    setEscolhidas(null);
     setRascunho(comecarRascunho(name, tracks));
   };
 
@@ -593,7 +671,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
     } finally { setBusy(false); }
   };
 
-  const bottomPad = separadores + insets.bottom + MINI_PLAYER_HEIGHT + 32;
+  const bottomPad = separadores + insets.bottom + MINI_PLAYER_HEIGHT + (aEscolher ? 80 : 32);
   // Puxar para atualizar (7/10): numa playlist colaborativa o que os outros
   // puseram vem já, sem sair e voltar.
   const puxar = usePuxarParaAtualizar(() => load({ silencioso: true }), cab.espaco);
@@ -1039,30 +1117,14 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
           scrollEventThrottle={cab.scrollEventThrottle}
           scrollIndicatorInsets={{ top: topoDaBarra }}
           data={visibleTracks}
-          // As linhas apagadas dependem da rede e do que está no disco.
-          extraData={offline ? revisaoDoAudio : -1}
+          // As linhas à vista só se refazem quando isto muda (`ListaAnimada`).
+          extraData={desenharLinha}
           keyExtractor={(t) => t.id}
           estimatedItemSize={64}
           ListHeaderComponent={cabecalhoDaLista}
           refreshControl={puxar}
           contentContainerStyle={{ paddingTop: espacoDaLista, paddingBottom: bottomPad }}
-          renderItem={({ item, index }) => {
-            // Sem rede, a que não está no iPhone fica no lugar dela, apagada
-            // como no Up next, e tocar-lhe diz porquê (16/10, variante A de
-            // docs/playlists-sem-rede.html).
-            const fora = offline && !tocaSemRede(item);
-            const linha = (
-              <TrackRow
-                track={item}
-                acompanharATocar
-                onPress={aoTocarNaLinha}
-                onAction={setActionTrack}
-                quemPos={quemPos(quemPosMapa.get(item.id), pessoasVistas)}
-              />
-            );
-            // A cascata quando a capa pousa (25/11): só se a página abriu pelo quadrado.
-            return <LinhaEmCascata indice={index}>{fora ? <View style={{ opacity: 0.4 }}>{linha}</View> : linha}</LinhaEmCascata>;
-          }}
+          renderItem={desenharLinha}
         />
       )}
 
@@ -1106,6 +1168,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             if (a.id === 'descarregar') pedirDownloadDaLista();
             else if (a.id === 'cancelar-download') void cancelarDownloadDaLista(chaveDoDownload);
             else if (a.id === 'tirar-downloads') setTirarDownloadsAberto(true);
+            else if (a.id === 'escolher') setEscolhidas(new Set());
             if (a.id === 'partilhar') setShareFriendOpen(true);
             else if (a.id === 'editar') abrirEdicao();
             else if (a.id === 'apagar') setDeleteOpen(true);
@@ -1115,6 +1178,14 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             else if (a.id === 'tirar-capa') void tirarCapaDaPlaylist(id);
           } }))}
       />
+
+      <BarraDasEscolhidas aberta={aEscolher && !editMode} quantas={faixasEscolhidas.length}
+        fundo={separadores + insets.bottom + MINI_PLAYER_HEIGHT + 8}
+        aoJuntar={() => setJuntarEscolhidas(true)}
+        aoTirar={canEdit ? () => { void tirarEscolhidas(); } : undefined}
+        aoFechar={acabarDeEscolher} />
+      <AddToPlaylistSheet visible={juntarEscolhidas} tracks={faixasEscolhidas}
+        onDone={acabarDeEscolher} onClose={() => setJuntarEscolhidas(false)} />
 
       <PessoasDaPlaylist
         visible={pessoasAbertas && details?.id === id}

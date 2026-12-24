@@ -630,6 +630,42 @@ export async function reporNaPlaylist(linha: LinhaTiradaDaPlaylist): Promise<voi
   mudouUmaPlaylist();
 }
 
+/** De quantas em quantas: os ids vão no endereço do pedido, que tem tamanho máximo. */
+const TIRAR_DE_CADA_VEZ = 100;
+
+/** Várias de uma vez (24/12, a seleção do iPhone): um pedido por cada cem, e não um por música. */
+export async function tirarVariasDaPlaylist(playlistId: string, trackIds: string[]): Promise<LinhaTiradaDaPlaylist[]> {
+  const tiradas: LinhaTiradaDaPlaylist[] = [];
+  try {
+    for (let i = 0; i < trackIds.length; i += TIRAR_DE_CADA_VEZ) {
+      const { data, error } = await supabase
+        .from('playlist_tracks')
+        .delete()
+        .eq('playlist_id', playlistId)
+        .in('track_id', trackIds.slice(i, i + TIRAR_DE_CADA_VEZ))
+        .select('track_id, position, added_at');
+      if (error) throw error;
+      for (const r of (data ?? []) as any[]) tiradas.push({ playlistId, trackId: r.track_id, position: r.position, addedAt: r.added_at });
+    }
+  } finally {
+    mudouUmaPlaylist();
+  }
+  return tiradas;
+}
+
+/** O "Undo" do `tirarVariasDaPlaylist`: as mesmas linhas, nas mesmas posições. */
+export async function reporVariasNaPlaylist(linhas: LinhaTiradaDaPlaylist[]): Promise<void> {
+  if (!linhas.length) return;
+  const { error } = await supabase
+    .from('playlist_tracks')
+    .upsert(
+      linhas.map((l) => ({ playlist_id: l.playlistId, track_id: l.trackId, position: l.position, added_at: l.addedAt })),
+      { onConflict: 'playlist_id,track_id', ignoreDuplicates: true }
+    );
+  if (error) throw error;
+  mudouUmaPlaylist();
+}
+
 /** Persiste uma nova ordem (lista completa de track ids, já ordenada). */
 export async function setPlaylistOrder(
   playlistId: string,

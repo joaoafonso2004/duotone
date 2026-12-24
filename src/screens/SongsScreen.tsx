@@ -4,7 +4,7 @@ import { OfflineNotice } from '../components/OfflineNotice';
 import { useAuth } from '../state/auth';
 import { isAudioCached,useAudioCache } from '../lib/youtubeCache';
 import { readLikedSongsCache } from '../lib/likedSongsCache';
-import { faixasEmCache, lerFaixas, ouvirFaixas } from '../lib/cacheDaBiblioteca';
+import { esquecerBiblioteca, faixasEmCache, lerFaixas, ouvirFaixas } from '../lib/cacheDaBiblioteca';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { normalizarPesquisa } from '../lib/searchText';
 import { useFocusEffect, useNavigation, useScrollToTop } from '@react-navigation/native';
@@ -23,6 +23,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLikedSongs, reporGuardadas, tirarDasGuardadas } from '../api/library';
 import { avisarRemocao, contarMusicas, avisarErro } from '../lib/avisoDeRemocao';
+import { BarraDasEscolhidas } from '../components/BarraDasEscolhidas';
 import { AddToPlaylistSheet } from '../components/AddToPlaylistSheet';
 import { EmptyState } from '../components/EmptyState';
 import { PrimeiroPasso } from '../components/PrimeiroPasso';
@@ -139,6 +140,7 @@ export function SongsScreen() {
   }),[userId]);
   useEffect(()=>{if(offline){setSelectMode(false);setSelectedIds(new Set());setPlaylistMultipleOpen(false);}},[offline]);
 
+  const acabarDeEscolher = useCallback(() => { setSelectMode(false); setSelectedIds(new Set()); }, []);
   const toggleSelection = useCallback((trackId: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -154,30 +156,30 @@ export function SongsScreen() {
   // Sem "Tens a certeza?" (3/10): tira logo, e o aviso deixa desfazer. As
   // músicas voltam com a data de antes, ao mesmo sítio da lista.
   const doRemoveMultiple = async () => {
-    if (selectedIds.size === 0) return;
+    const escolhidas = getSelectedTracksObjects().filter((t) => t.id);
+    if (escolhidas.length === 0) return;
+    const dbIds = escolhidas.map((t) => t.id as string);
+    const saem = new Set(dbIds);
+    // Saem da lista no toque; a verdade chega depois, e uma falha relê a lista.
+    acabarDeEscolher();
+    setTracks((atual) => atual.filter((t) => !t.id || !saem.has(t.id)));
+    // A lista em memória também: a API só a esquece com várias, e ao tirar UMA o
+    // `load` voltava a mostrá-la (24/12). O conjunto de "já guardadas" alimenta os
+    // corações da pesquisa; sem o `refresh` ficavam acesos até reiniciar a app.
+    const reler = () => { esquecerBiblioteca(); void useSaved.getState().refresh(); void load(); };
     try {
-      const escolhidas = tracks
-        .filter((t) => t.id && (selectedIds.has(t.id) || (t.source && selectedIds.has(`${t.source}:${t.sourceId}`))));
-      const dbIds = escolhidas.map((t) => t.id).filter(Boolean) as string[];
-
       const tiradas = await tirarDasGuardadas(dbIds);
-      setSelectMode(false);
-      setSelectedIds(new Set());
-      // O conjunto de "já guardadas" alimenta a marca nos resultados de
-      // pesquisa; sem isto o coração ficava lá até reiniciar a app (os
-      // separadores ficam montados).
-      useSaved.getState().refresh();
-      load();
+      reler();
       avisarRemocao({
         texto: `Removed ${contarMusicas(tiradas.length)}`,
         detalhe: 'from Liked Songs',
         desfazer: async () => {
           await reporGuardadas(tiradas, escolhidas);
-          useSaved.getState().refresh();
-          load();
+          reler();
         },
       });
     } catch (e: any) {
+      reler();
       avisarErro(mensagemDeErro(e, "Couldn't remove songs."));
     }
   };
@@ -277,12 +279,9 @@ export function SongsScreen() {
               style={[styles.selectButton,offline&&{opacity:0.4}]}
               disabled={offline}
               onPress={() => {
-                if (selectMode) {
-                  setSelectMode(false);
-                  setSelectedIds(new Set());
-                } else {
-                  setSelectMode(true);
-                }
+                hapticSelection();
+                if (selectMode) acabarDeEscolher();
+                else setSelectMode(true);
               }}
             >
               <Text style={[styles.selectButtonText, selectMode && { color: colors.text }]}>
@@ -379,6 +378,8 @@ export function SongsScreen() {
           <ListaAnimada
             ref={topo}
             data={sortedTracks}
+            // Sem isto as linhas à vista não mudavam ao escolher (`ListaAnimada`).
+            extraData={desenharLinha}
             keyExtractor={chaveDaLinha}
             getFixedItemSize={alturaFixa}
             estimatedItemSize={alturaDaFila}
@@ -392,44 +393,11 @@ export function SongsScreen() {
         </View>
       )}
 
-      {/* Floating Multi-select Action Bar */}
-      {selectMode && (
-        <View style={[styles.actionBar, { bottom: separadores + insets.bottom + MINI_PLAYER_HEIGHT + 8 }]}>
-          <Pressable
-            style={styles.actionButton}
-            onPress={() => setPlaylistMultipleOpen(true)}
-            disabled={selectedIds.size === 0}
-          >
-            <Ionicons
-              name="list-outline"
-              size={20}
-              color={selectedIds.size === 0 ? colors.textTertiary : colors.text}
-            />
-            <Text style={[styles.actionLabel, selectedIds.size === 0 && { color: colors.textTertiary }]}>
-              Add to playlist
-            </Text>
-          </Pressable>
-          <Pressable
-            style={styles.actionButton}
-            onPress={() => { void doRemoveMultiple(); }}
-            disabled={selectedIds.size === 0}
-          >
-            <Ionicons
-              name="trash-outline"
-              size={20}
-              color={selectedIds.size === 0 ? colors.textTertiary : colors.danger}
-            />
-            <Text
-              style={[
-                styles.actionLabel,
-                { color: selectedIds.size === 0 ? colors.textTertiary : colors.danger },
-              ]}
-            >
-              Remove
-            </Text>
-          </Pressable>
-        </View>
-      )}
+      <BarraDasEscolhidas aberta={selectMode} quantas={selectedIds.size}
+        fundo={separadores + insets.bottom + MINI_PLAYER_HEIGHT + 8}
+        aoJuntar={() => setPlaylistMultipleOpen(true)}
+        aoTirar={() => { void doRemoveMultiple(); }}
+        aoFechar={acabarDeEscolher} />
 
       {/* O menu é o de todas as listas (lib/menuDaFaixa.ts); daqui só se diz
           que, depois de tirar da biblioteca, esta lista tem de reler. */}
@@ -444,11 +412,9 @@ export function SongsScreen() {
       <AddToPlaylistSheet
         visible={playlistMultipleOpen}
         tracks={getSelectedTracksObjects()}
-        onClose={() => {
-          setPlaylistMultipleOpen(false);
-          setSelectMode(false);
-          setSelectedIds(new Set());
-        }}
+        // Fechar sem escolher uma playlist não deita fora o que se marcou.
+        onDone={acabarDeEscolher}
+        onClose={() => setPlaylistMultipleOpen(false)}
       />
     </Screen>
   );
@@ -470,35 +436,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: colors.textSecondary,
-  },
-  actionBar: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    height: 60,
-    borderRadius: radii.lg, borderCurve: 'continuous',
-    backgroundColor: colors.surfaceHigh,
-    borderColor: colors.borderStrong,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  actionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-  },
-  actionLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
   },
   actionRow: {
     flexDirection: 'row',

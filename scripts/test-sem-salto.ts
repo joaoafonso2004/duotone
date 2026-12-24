@@ -73,6 +73,7 @@ caso('o Social: uma conversa nova ou quem sobe desliza, mas não a escrever na p
 const EXCECOES: Record<string, string> = {
   Abertura: 'a abertura do arranque anima-se sozinha',
   AvisoDeRemocao: 'o aviso sobe e desce sozinho',
+  BarraDasEscolhidas: 'sobe e desce sozinha, e só se desmonta depois de sair',
   BarreiraDeErros: 'só aparece num erro',
   BoasVindas: 'um ecrã por cima, com a entrada dele',
   BordaDaGaveta: 'a gaveta mede-se e anima-se sozinha',

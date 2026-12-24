@@ -14,9 +14,16 @@ import { AnimatedLegendList } from '@legendapp/list/animated';
  * (a lista expõe o `getScrollableNode`). O `createAnimatedComponent` perde o
  * tipo genérico das linhas: devolve-se aqui.
  */
-type Props<T> = Omit<React.ComponentProps<typeof AnimatedLegendList>, 'data' | 'renderItem' | 'keyExtractor' | 'getFixedItemSize'> & {
+type Props<T> = Omit<React.ComponentProps<typeof AnimatedLegendList>, 'data' | 'renderItem' | 'keyExtractor' | 'getFixedItemSize' | 'extraData'> & {
   data: readonly T[];
   renderItem: (info: { item: T; index: number }) => React.ReactNode;
+  /**
+   * Obrigatório (24/12): a Legend List guarda cada linha desenhada e só a refaz quando
+   * muda a música ou ISTO; uma função nova no `renderItem` não chega. Sem ele, o "Select"
+   * das Liked Songs não punha as caixas nas linhas à vista e um toque tocava a música.
+   * Passa-se a própria função das linhas, com `useCallback`: muda quando elas mudam.
+   */
+  extraData: unknown;
   keyExtractor?: (item: T, index: number) => string;
   /** Todas da mesma altura: posições exatas sem medir. */
   getFixedItemSize?: (item: T, index: number) => number | undefined;
