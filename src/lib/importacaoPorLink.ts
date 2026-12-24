@@ -220,6 +220,21 @@ export async function lerPlaylist(link: LinkDePlaylist, deps: Dependencias): Pro
   return leituraDasLinhas('apple', p, LIMITE_DO_LINK.apple);
 }
 
+/**
+ * As músicas para a playlist acabada de criar, com duas repetições (24/12): uma falha de
+ * rede aqui deixava-a vazia na biblioteca, e o "Try again" fazia outra igual. Repetir é
+ * seguro: as que já entraram são saltadas.
+ */
+const ESPERAS_AO_ADICIONAR_MS = [1500, 5000];
+async function adicionarComRepeticao(deps: Pick<Dependencias, 'adicionar'>, id: string, faixas: FaixaImportada[]): Promise<void> {
+  for (let vez = 0; ; vez++) {
+    try { await deps.adicionar(id, faixas); return; } catch (e) {
+      if (vez >= ESPERAS_AO_ADICIONAR_MS.length) throw e;
+      await new Promise<void>((r) => setTimeout(r, ESPERAS_AO_ADICIONAR_MS[vez]));
+    }
+  }
+}
+
 /** Uma leitura para o destino: as linhas pelo comparador, as faixas prontas direto. */
 export async function importarLeitura(
   l: Leitura,
@@ -240,7 +255,7 @@ export async function importarLeitura(
       return { ...base, playlistId: '' };
     }
     const { id } = await deps.criarPlaylist(l.nome || 'YouTube playlist');
-    await deps.adicionar(id, faixas);
+    await adicionarComRepeticao(deps, id, faixas);
     return { ...base, playlistId: id };
   }
   return importarLinhas({ nome: l.nome, linhas: l.linhas ?? [], cortada: l.cortada, limite: l.limite, destino }, deps, aoProgresso, sinal);
@@ -298,6 +313,6 @@ export async function importarLinhas(
     return { ...base, playlistId: '' };
   }
   const { id } = await deps.criarPlaylist(o.nome);
-  await deps.adicionar(id, boas);
+  await adicionarComRepeticao(deps, id, boas);
   return { ...base, playlistId: id };
 }

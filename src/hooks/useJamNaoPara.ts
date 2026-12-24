@@ -26,7 +26,7 @@ const PACIENCIA_COM_O_MOTOR_MS = 30_000;
 export function useJamNaoPara(): void {
   const id = useOuvirJuntos((s) => s.sessao?.id);
   const faixa = useOuvirJuntos((s) => (s.sessao?.track ? `${s.sessao.track.source}:${s.sessao.track.sourceId}` : null));
-  const anfitriao = useOuvirJuntos((s) => s.souAnfitriao());
+  const anfitriao = useOuvirJuntos((s) => !!s.souAnfitriao());
   const curta = useOuvirJuntos((s) => s.fila.length < MINIMO_NA_FILA);
   const enche = useOuvirJuntos((s) => !s.sessao?.filaAutomaticaPausada && (s.sessao?.radio === true || s.autoFila));
 

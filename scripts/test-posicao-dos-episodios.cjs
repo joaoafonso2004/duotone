@@ -50,6 +50,7 @@ const { usePodcasts, instalarPodcasts, tocarEpisodio } = carregar('src/state/pod
     usePlayer: leitor, registarCorteDoEpisodio: (f) => { corte = f; }, registarTocarEpisodio: () => {}, registarVelocidadeDosEpisodios: () => {},
   },
   './ouvirJuntos': { useOuvirJuntos: { getState: () => ({ sessao }) } },
+  '../lib/aoVoltar': { aoVoltar: () => () => {} },
   '../lib/avisoDeRemocao': { avisarInfo: (t) => avisos.push(t) },
 });
 

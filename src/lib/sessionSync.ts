@@ -236,6 +236,8 @@ export function useHandoffSession(): {
     const leitura = (async () => {
       const sozinha = haOutrosAparelhos() === false;
       const rows = await fetchOtherSessionsLeves();
+      // Falhou: fica o que se sabia (a oferta sumia), e o relógio de minuto a minuto tenta outra vez.
+      if (!rows) { ultimaLeituraEm.current = 0; return; }
       if (mounted.current) setSessions(rows);
       // Apareceu outro aparelho numa conta que não escrevia (ver
       // `haOutrosAparelhos`): escreve-se já, para ele encontrar esta sessão.

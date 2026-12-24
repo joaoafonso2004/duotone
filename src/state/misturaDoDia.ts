@@ -5,7 +5,7 @@ import { misturaDoDia, modosGuardados, type ModoDaMistura } from '../api/descobe
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
 import { guardarEmSegundoPlano } from '../lib/descarregarFaixa';
 import { idDaConta } from '../lib/idDaConta';
-import { diaDe, MUSICAS_DA_MISTURA } from '../lib/misturaDoDia';
+import { diaDe, MISTURA_CURTA, MUSICAS_DA_MISTURA, REFAZER_A_CURTA_MS } from '../lib/misturaDoDia';
 import type { Track } from '../types';
 import { filtroDeExplicitas } from './versoesClean';
 
@@ -72,6 +72,8 @@ let emCurso: Promise<void> | null = null;
 let geracao = 0;
 /** As primeiras já foram mandadas descarregar neste arranque. */
 let guardouEmSegundoPlano = false;
+/** Quando se fez a que está à vista: uma curta (a rede falhou a meio) refaz-se passada uma hora. */
+let feitaEm = 0;
 
 export const useMisturaDoDia = create<MisturaDoDia>((set, get) => ({
   faixas: [],
@@ -90,7 +92,8 @@ export const useMisturaDoDia = create<MisturaDoDia>((set, get) => ({
 
   carregar: async (forcar = false) => {
     if (emCurso) return emCurso;
-    if (!forcar && get().estado === 'pronto' && get().dia === diaDe()) {
+    const curta = get().faixas.length < MISTURA_CURTA && Date.now() - feitaEm > REFAZER_A_CURTA_MS;
+    if (!forcar && get().estado === 'pronto' && get().dia === diaDe() && !curta) {
       // A de hoje veio do aparelho: as primeiras descarregam-se como sempre.
       if (!guardouEmSegundoPlano) { guardouEmSegundoPlano = true; void guardarEmSegundoPlano(get().faixas); }
       return;
@@ -110,7 +113,10 @@ export const useMisturaDoDia = create<MisturaDoDia>((set, get) => ({
         const modos = lidas.modos.map((m) => ({ ...m, faixas: semExplicitas(m.faixas) })).filter((m) => m.faixas.length > 0);
         if (esta !== geracao) return;
         // Vazia (sem rede, por exemplo) não tira a que está no ecrã.
-        if (faixas.length === 0 && get().faixas.length > 0) { set({ estado: 'pronto' }); return; }
+        // Nem fica como a de hoje (24/12): era assim que um arranque sem rede deixava o
+        // dia inteiro sem Daily mix. Volta a tentar-se ao voltar a rede ou à app.
+        if (faixas.length === 0) { set({ estado: 'pronto' }); return; }
+        feitaEm = Date.now();
         set({ faixas, modos: modos.length >= 2 ? modos : [], estado: 'pronto', dia });
         guardouEmSegundoPlano = true;
         void guardarEmSegundoPlano(faixas);
@@ -132,6 +138,7 @@ export const useMisturaDoDia = create<MisturaDoDia>((set, get) => ({
     geracao++;
     emCurso = null;
     guardouEmSegundoPlano = false;
+    feitaEm = 0;
     set({ faixas: [], modos: [], estado: 'vazio', dia: null });
   },
 }));

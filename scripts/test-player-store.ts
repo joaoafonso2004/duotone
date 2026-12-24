@@ -189,7 +189,8 @@ eq('e o índice acompanha', usePlayer.getState().queueIndex, 1);
 preparar({ queueIndex: 3, current: faixa('d') });
 await usePlayer.getState().next();
 eq('no fim da fila, sem rádio, a faixa NÃO muda', atual(), 'd');
-check('e foi mesmo perguntar ao rádio', controlo.chamadas.radio === 1, String(controlo.chamadas.radio));
+// Duas vezes (24/12): uma procura que falhou repete-se antes de a música parar.
+check('e foi mesmo perguntar ao rádio, com uma repetição', controlo.chamadas.radio === 2, String(controlo.chamadas.radio));
 // Este é o estado que fazia o crossfade encravar: a reprodução parava e a
 // faixa ficava onde estava. Sem crossfade isso via-se; com ele, o segundo
 // motor continuava a tocar por cima. Ver a rede de segurança em b16f94e.

@@ -53,6 +53,18 @@ assert.equal(controlo.chamadas.radio, 1);
 assert.deepEqual(controlo.radioContextos.at(-1)?.map((t) => t.sourceId), ['escolhida'], 'a partir da música escolhida, só dela');
 assert.deepEqual(usePlayer.getState().origemDaFila, { tipo: 'guardadas', nome: 'Liked Songs' }, 'a música continua a dizer de onde veio');
 
+// Com a rede má nesse instante, o Radio fica ligado a partir desta música (24/12): desligava-se, e acabava em silêncio.
+await repor(true);
+controlo.radio = [];
+await usePlayer.getState().tocarMusica(escolhida, lista, false);
+assert.deepEqual(ids(), ['escolhida']);
+assert.equal(usePlayer.getState().radioMode, 'on');
+assert.deepEqual(usePlayer.getState().radioContext.map((t) => t.sourceId), ['escolhida']);
+assert.equal(usePlayer.getState().faltaRadio(), true, 'e continua a faltar o lote: volta a pedir-se');
+controlo.radio = [faixa('r9', 'Dillaz')];
+assert.equal(await usePlayer.getState().extendQueueWithRadio(), true);
+assert.deepEqual(ids(), ['escolhida', 'r9']);
+
 // O Play de uma lista toca a lista e desliga o Radio: foi a lista que se pediu.
 await repor(true);
 await usePlayer.getState().tocarLista(lista, false, false, { tipo: 'playlist', nome: 'X', id: 'x' });

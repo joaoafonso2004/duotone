@@ -20,6 +20,7 @@ import { baralhada } from '../lib/jam';
 import { chaveDeArtista } from '../lib/artistName';
 import { artistasParaRecomendacoes } from '../api/plays';
 import { trackKey } from '../lib/shuffle';
+import { useConnectivity } from './connectivity';
 import { misturasPorDecada } from '../lib/decadas';
 import { misturasPorGenero } from '../lib/generos';
 import { anoDaFaixa, encherDoPartilhado, generoDaFaixa } from './catalogoDeFaixas';
@@ -168,6 +169,21 @@ export type NomeDaPrateleira = typeof ORDEM_DAS_PRATELEIRAS[number];
 /** Impede que duas chamadas ao mesmo tempo façam o trabalho a dobrar. */
 let emCurso: Promise<void> | null = null;
 let geracao = 0;
+/** O dia da última carga, e se alguma parte dela falhou (24/12, `precisaDeRefazer`). */
+let diaDaCarga = -1;
+let cargaIncompleta = false;
+let ultimaTentativa = 0;
+const ENTRE_TENTATIVAS_MS = 2 * 60_000;
+
+/**
+ * A Home carregava uma vez por arranque: uma prateleira que falhasse nesse instante não
+ * voltava, e com a app sempre aberta (o PC) as de ontem ficavam dias a fio. Refaz-se ao
+ * mudar de dia ou quando falhou alguma parte, e só quando alguém volta a pedir a página.
+ */
+function precisaDeRefazer(): boolean {
+  if (Date.now() - ultimaTentativa < ENTRE_TENTATIVAS_MS || useConnectivity.getState().offline) return false;
+  return cargaIncompleta || diaDaCarga !== diaDe();
+}
 let rawShelves:Partial<Record<'descobrir'|'nuncaLancado'|'amigos'|'ouvirDeNovo'|'flow'|'maisTocadas'|'esquecidas',Track[]>>={};
 let rawMixes:Mistura[]=[];
 
@@ -425,6 +441,9 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
     emCurso = null;
     monte = MONTE_VAZIO;
     aEncher = null;
+    diaDaCarga = -1;
+    cargaIncompleta = false;
+    ultimaTentativa = 0;
     // Trocar de conta recomeça também as voltas: são um estado da sessão de
     // quem estava a usar a app, e não da app.
     voltasDeRefresco = 0;
@@ -438,8 +457,12 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
       if (forcar) { voltasDeRefresco++; rodarONovoParaTi(); }
       return emCurso;
     }
-    if (!forcar && get().estado === 'pronto') return;
+    if (!forcar && get().estado === 'pronto' && !precisaDeRefazer()) return;
     const atual = geracao;
+    ultimaTentativa = Date.now();
+    cargaIncompleta = false;
+    diaDaCarga = diaDe();
+    const falhou = () => { if (atual === geracao) cargaIncompleta = true; };
 
     /**
      * O que já está no ecrã, para o refrescar não repetir.
@@ -484,7 +507,7 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
         if(atual!==geracao)return;
         Object.assign(rawShelves, campo(v));
         republicar();
-      }).catch(() => {});
+      }).catch(falhou);
 
     const trabalho = Promise.resolve().then(()=>feedbackReady()).then(() => atual!==geracao?undefined:Promise.all([
       publicar(getProfileRecentlyPlayed(POR_PRATELEIRA), (recentes) => ({
@@ -640,7 +663,7 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
             misturasProntas: true,
           });
         })
-        .catch(() => { if (atual === geracao) set({ misturasProntas: true }); }),
+        .catch(() => { falhou(); if (atual === geracao) set({ misturasProntas: true }); }),
       lerFaixas(getLibrary).then((lib) => Promise.all([
         // Uma lista NOVA todos os dias -- ver `descobertasDoDia`. Era
         // refeita a cada arranque, e uma lista que muda todos os dias nunca
@@ -687,9 +710,10 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
             else if (trouxe) useRecomendacoes.setState({});
           });
         }).catch(() => {}),
-      ])).catch(() => {}),
+      ])).catch(falhou),
     ])).then(() => {
       if (atual !== geracao) return;
+      if (useConnectivity.getState().offline) falhou();
       set({ estado: 'pronto', carregadoEm: Date.now() });
     }).catch(() => {
       // Nem isto devia acontecer (cada parte já falha sozinha), mas ficar

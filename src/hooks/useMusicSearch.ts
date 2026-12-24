@@ -9,6 +9,7 @@ import { pesquisarNaBiblioteca } from '../lib/pesquisaLocal';
 import { MAXIMO_PELA_LETRA, pareceUmVerso, soAsNovas, type VersoQueBate } from '../lib/pesquisaPelaLetra';
 import { comCatalogo, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
 import { trocarClean, verGemeas } from '../state/versoesClean';
+import { aoVoltar } from '../lib/aoVoltar';
 import type { Track } from '../types';
 
 /** Pesquisa partilhada; mudar ou apagar o texto invalida logo o pedido anterior. */
@@ -26,16 +27,27 @@ export function useMusicSearch(query: string, onFound: (query: string) => void) 
   // relia-a inteira (30/9, egress). Um gosto muda-a na hora, e uma playlist
   // mexida esquece-a -- guardar e não encontrar a seguir não acontece.
   const [biblioteca, setBiblioteca] = useState<Track[]>(() => faixasEmCache(getLibrary) ?? []);
+  const bibliotecaLida = useRef(false);
+  const comErro = useRef(false);
+  const repetir = useRef<() => void>(() => {});
   useEffect(() => {
     let vivo = true;
-    lerFaixas(getLibrary)
+    const ler = () => lerFaixas(getLibrary)
       .then((faixas) => {
+        bibliotecaLida.current = true;
         if (vivo) setBiblioteca(faixas);
       })
       .catch(() => {
         // Sem biblioteca fica só o YouTube, que é como era antes.
       });
-    return () => { vivo = false; };
+    void ler();
+    // O que falhou sem rede repete-se quando ela volta (24/12): a biblioteca, e a
+    // pesquisa que ficou com o erro à vista.
+    const largar = aoVoltar(() => {
+      if (!bibliotecaLida.current) void ler();
+      if (comErro.current) repetir.current();
+    });
+    return () => { vivo = false; largar(); };
   }, []);
 
   // Com os nomes que o catálogo confirmou por cima dos que a app adivinha:
@@ -59,6 +71,7 @@ export function useMusicSearch(query: string, onFound: (query: string) => void) 
   const aoEncontrar = useRef(onFound);
   aoEncontrar.current = onFound;
   const imediato = useRef(false);
+  comErro.current = !!errorMsg;
 
   useEffect(() => {
     const q = query.trim();
@@ -138,5 +151,6 @@ export function useMusicSearch(query: string, onFound: (query: string) => void) 
     imediato.current = true;
     setSubmissao((n) => n + 1);
   };
+  repetir.current = pesquisarAgora;
   return { results, naBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora };
 }

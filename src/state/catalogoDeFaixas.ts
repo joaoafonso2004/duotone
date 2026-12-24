@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
-import { idDoArtistaResolvido, resolverFaixa, type FaixaResolvida } from '../api/catalogo';
+import { CATALOGO_SEM_RESPOSTA, idDoArtistaResolvido, resolverFaixa, type FaixaResolvida } from '../api/catalogo';
 import {
   chaveDoCatalogo, completarArtistaNoCatalogo, guardarNoCatalogo, lerCatalogoDeFaixas, marcarSemArtistaNoCatalogo,
   marcarSemEdicao,
@@ -108,7 +108,9 @@ export async function garantirCatalogo(faixas: readonly Track[]): Promise<void> 
         void marcarSemEdicao({ source: t.source, sourceId: t.sourceId });
       }
     } catch {
-      semResposta.add(k);
+      // O catálogo não respondeu (24/12): fica por saber, e a leitura seguinte tenta
+      // outra vez. Não vale a pena insistir com as outras deste lote.
+      break;
     } finally {
       aResolver.delete(k);
     }
@@ -361,6 +363,7 @@ export async function varrerCatalogo(
 
   let resolvidas = 0;
   let falhadas = 0;
+  let seguidas = 0;
   aoProgredir(0, porResolver.length);
 
   for (let i = 0; i < porResolver.length; i++) {
@@ -384,9 +387,10 @@ export async function varrerCatalogo(
         semResposta.add(k);
         falhadas++;
       }
+      seguidas = 0;
     } catch {
-      semResposta.add(k);
-      falhadas++;
+      // Sem resposta: não se conta como "não existe", e às cinco seguidas pára e di-lo.
+      if (++seguidas >= 5) throw new Error(CATALOGO_SEM_RESPOSTA);
     }
     aoProgredir(i + 1, porResolver.length);
   }

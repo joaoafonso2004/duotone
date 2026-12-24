@@ -145,17 +145,86 @@ assert.equal(await usePlayer.getState().extendQueueWithRadio(),true);
 ids=usePlayer.getState().queue.map(t=>t.sourceId);
 assert.equal(ids.filter(id=>id==='single-novo').length,1,'nunca duas vezes na fila');
 assert.equal(controlo.lancamentosMarcados,0);
-// Um lote deitado fora (a fila mudou entretanto) não gasta o lançamento.
+// Um lote deitado fora (o Radio desligou-se entretanto) não gasta o lançamento.
 reset();
 assert.equal(await usePlayer.getState().startRadio(),true);
 controlo.lancamentoNoRadio=track('outro-single','Pop Star');
 const resolveTarde=pending();
 const extensao=usePlayer.getState().extendQueueWithRadio();
 for(let n=0;n<10&&controlo.radioPendentes.length;n++)await new Promise(r=>setTimeout(r,0));
-usePlayer.setState({queue:[current,track('manual')]});
+usePlayer.getState().stopRadio();
 resolveTarde([track('tarde','Holly Hood')]);
 assert.equal(await extensao,false);
 assert.equal(controlo.lancamentosMarcados,0,'o lote não entrou: o lançamento fica para a próxima');
+
+// A fila mudou enquanto o lote vinha (24/12: saltar uma música faz uma fila nova): o
+// lote entra na mesma, sem repetir o que lá entrou, e quem o pede a meio espera por ele.
+reset();
+assert.equal(await usePlayer.getState().startRadio(),true);
+{
+  const chamadas=controlo.chamadas.radio;
+  const chegar=pending();
+  const primeira=usePlayer.getState().extendQueueWithRadio();
+  await waitForFetch(chamadas+1);
+  usePlayer.setState({queue:[...usePlayer.getState().queue.slice(0,2),track('manual')]});
+  const segunda=usePlayer.getState().extendQueueWithRadio();
+  chegar([track('manual'),track('chegou','Holly Hood')]);
+  assert.deepEqual([await primeira,await segunda],[true,true],'os dois recebem a mesma resposta');
+  assert.equal(controlo.chamadas.radio-chamadas,1,'com um pedido só');
+  assert.deepEqual(usePlayer.getState().queue.slice(1).map(t=>t.sourceId),['current','manual','chegou']);
+}
+// O fim da fila com o lote a caminho não pára a música: espera por ele.
+reset();
+assert.equal(await usePlayer.getState().startRadio(),true);
+{
+  const q=usePlayer.getState().queue;
+  usePlayer.setState({queueIndex:q.length-1,current:q[q.length-1]});
+  const chamadas=controlo.chamadas.radio;
+  const chegar=pending();
+  const antecipado=usePlayer.getState().extendQueueWithRadio();
+  await waitForFetch(chamadas+1);
+  const seguinte=usePlayer.getState().next(false);
+  chegar([track('a-tempo','Holly Hood')]);
+  await antecipado;await seguinte;
+  assert.equal(usePlayer.getState().current?.sourceId,'a-tempo','tocou o lote que vinha a caminho');
+}
+// E uma procura que falha no fim da fila repete-se uma vez antes do silêncio.
+reset();
+{
+  usePlayer.setState({queue:[current],queueIndex:0,autoplayRadio:true} as any);
+  controlo.radioPendentes.push(Promise.resolve([]));
+  controlo.radio=[track('a-segunda','Holly Hood')];
+  await usePlayer.getState().next(false);
+  assert.equal(usePlayer.getState().current?.sourceId,'a-segunda');
+}
+// A música mudou enquanto se ligava: o Radio parte da que toca agora.
+reset();
+{
+  usePlayer.setState({queue:[past,current,track('outra','Holly Hood')],queueIndex:1});
+  const soltarA=pending();
+  const aLigar=usePlayer.getState().startRadio();
+  await waitForFetch();
+  await usePlayer.getState().next();
+  controlo.radio=[track('dela','Dillaz')];
+  soltarA([track('da-anterior')]);
+  assert.equal(await aLigar,true);
+  assert.equal(usePlayer.getState().radioMode,'on');
+  assert.deepEqual(usePlayer.getState().radioContext.map(t=>t.sourceId),['outra']);
+  assert.deepEqual(usePlayer.getState().queue.map(t=>t.sourceId),['past','current','outra','dela']);
+}
+// Uma tentativa falhada não cala o Autoplay para sempre: só até à música seguinte.
+reset();
+{
+  usePlayer.setState({queue:[past,current,track('ultima')],queueIndex:1,autoplayRadio:true} as any);
+  controlo.radio=[];
+  assert.equal(await usePlayer.getState().startRadio(),false);
+  assert.equal(usePlayer.getState().radioStopped,true);
+  assert.equal((usePlayer as any).persist.getOptions().partialize(usePlayer.getState()).radioStopped,false,'reabrir a app não o trava');
+  await usePlayer.getState().next();
+  assert.equal(usePlayer.getState().radioStopped,false);
+  controlo.radio=[track('volta-a-encher','Holly Hood')];
+  assert.equal(await usePlayer.getState().extendQueueWithRadio(),true);
+}
 
 // Aprende com um salto cedo de uma faixa do Radio, com som (5/10).
 reset();

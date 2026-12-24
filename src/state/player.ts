@@ -784,12 +784,16 @@ interface PlayerState {
    * (useAutoplayRadio, para não haver silêncio) e no `next()` como rede de
    * segurança. */
   extendQueueWithRadio: () => Promise<boolean>;
+  /** A fila está curta e é o rádio (ou o Autoplay) que a deve encher agora. */
+  faltaRadio: () => boolean;
 
   /** interno — devolve o percurso do shuffle alinhado com a fila atual,
    * gerando-o se ainda não existir. Sem isto, remover uma faixa da fila
    * deixava o percurso a apontar para uma chave que já lá não está e o
    * `next()` julgava a fila acabada. */
   _ensureShuffleOrder: () => string[];
+  /** interno — uma tentativa do `startRadio`; `'mudou'` se a música mudou a meio. */
+  _tentarRadio: (tipo: TipoDeRadio) => Promise<boolean | 'mudou'>;
 
   /** interno — ponte com o WebView do YouTube */
   _yt: YtControls | null;
@@ -1049,9 +1053,21 @@ function guardarOPadrao(rate: number): void {
   if (userId) queueTrackAdjustment(userId, CHAVE_DO_PADRAO, value);
 }
 
-/** Guarda contra duas idas à rede do rádio em simultâneo. */
-let radioInFlight = false;
+/**
+ * O lote do rádio que está a caminho, e de que pedido é (24/12). Quem o pede a meio
+ * espera pelo MESMO: respondia-se-lhe "não há", e o fim da fila parava a música com
+ * o lote a chegar um segundo depois. Um lote de um pedido que já não vale não conta.
+ */
+let loteDoRadio: { pedido: number; promessa: Promise<boolean> } | null = null;
 let radioRequest = 0;
+/**
+ * O Radio está parado porque a tentativa de o ligar falhou, e não porque a pessoa o
+ * desligou (24/12): vale até à música seguinte. Ficava assim para sempre, e a lista
+ * acabava em silêncio com o Autoplay ligado.
+ */
+let paradoPorFalha = false;
+/** Entre a procura que falhou no fim da fila e a única repetição dela, antes de parar. */
+const REPETIR_O_RADIO_MS = 2000;
 /** Impede que uma resolucao lenta de uma faixa antiga substitua um clique mais recente. */
 let playRequestId = 0;
 /**
@@ -1781,6 +1797,8 @@ export const usePlayer = create<PlayerState>()(
     const deixada = fotoAntesDoShuffle ?? (listaNova || (daSala && get().queue.length > 1) ? fotoParaVoltar(get()) : null);
     fotoAntesDoShuffle = null;
     if (listaNova) { invalidarPedidosDoSmartShuffle(); radioRequest++; set({ radioMode: 'off', radioContext: [], radioOwner: null, radioStopped: false, radioError: null, radioActive: false }); }
+    // Outra música: a tentativa falhada de ligar o Radio já não trava o Autoplay (24/12).
+    else if (paradoPorFalha && get().radioStopped && get().radioError && trackKey(track) !== (anterior ? trackKey(anterior) : '')) set({ radioStopped: false, radioError: null });
     // `applyPlaybackAlternative` e o download podem demorar. O backend da
     // faixa anterior tem de se calar no proprio gesto, antes desses awaits;
     // esperar pelo efeito do componente deixava a capa nova com o som velho.
@@ -2272,9 +2290,21 @@ export const usePlayer = create<PlayerState>()(
     // se estender, a fila cresceu e a chamada seguinte encontra faixa; se
     // não estender, pára.
     const stopOrRadio = async () => {
-      if (await get().extendQueueWithRadio()) {
-        await get().next(false);
-        return;
+      // Uma tentativa de ligar o Radio que falhou não cala o fim da fila (24/12).
+      if (paradoPorFalha && get().radioStopped && get().radioError) set({ radioStopped: false, radioError: null });
+      const pedido = playRequestId;
+      for (let vez = 0; ; vez++) {
+        const estendeu = await get().extendQueueWithRadio();
+        // Entretanto escolheu-se outra música: já não há fim de fila nenhum para tratar.
+        if (pedido !== playRequestId) return;
+        if (estendeu || (vez > 0 && get().peekNextTrack())) {
+          await get().next(false);
+          return;
+        }
+        // Uma repetição antes do silêncio: um pedido que falhou parava a música.
+        if (vez > 0 || useConnectivity.getState().offline || !get().faltaRadio()) break;
+        await new Promise<void>((r) => setTimeout(r, REPETIR_O_RADIO_MS));
+        if (pedido !== playRequestId) return;
       }
       set(passo(get().maquina, 'quer-parar'));
     };
@@ -2422,6 +2452,18 @@ export const usePlayer = create<PlayerState>()(
   setAutoplayRadio: (v) => set({ autoplayRadio: v }),
 
   startRadio: async (daMusica = false, tipo: TipoDeRadio = 'musica') => {
+    // A música mudou enquanto se procurava (24/12): o Radio parte da que toca agora.
+    // Desligava-se calado, com a pastilha a voltar a Off sem dizer porquê.
+    for (let vez = 0; vez < 3; vez++) {
+      const ligou = await get()._tentarRadio(tipo);
+      if (ligou !== 'mudou') return ligou;
+      // O de UMA música (o menu dela, um toque com ele ligado) é só dessa.
+      if (daMusica) break;
+    }
+    return false;
+  },
+
+  _tentarRadio: async (tipo) => {
     const before = get(), current = before.current;
     if (!current || before.radioMode === 'preparing' || ouvirJuntos() || seguindoAmigo() || useConnectivity.getState().offline) return false;
     const request = ++radioRequest, owner = donoDoSmartShuffle(), playbackRequest = playRequestId;
@@ -2430,20 +2472,28 @@ export const usePlayer = create<PlayerState>()(
     // recurso: um amigo do João que tinha ouvido funk brasileiro ligou-o num
     // rap do DaBaby e recebeu funk. A sessão continua a ensinar, mas só o que
     // se ouve DEPOIS de o ligar (a sessão recomeça ao ligar; `ancorasDoRadio`).
-    void daMusica;
     const context = [current];
     const past = before.shuffle && before.shuffleOrder.length
       ? before.shuffleOrder.slice(0, Math.max(0,before.shuffleOrder.indexOf(trackKey(current))))
         .map(key => before.queue.find(t=>trackKey(t)===key)).filter((t): t is Track => !!t)
       : before.queue.slice(0,before.queueIndex);
     set({ radioMode: 'preparing', radioError: null });
+    const falhou = (radioError: string) => {
+      paradoPorFalha = !before.radioStopped;
+      set({ radioMode: 'off', radioStopped: true, radioError });
+    };
+    const desistir = (): false | 'mudou' => {
+      const mudou = request === radioRequest && playbackRequest !== playRequestId && get().radioMode === 'preparing'
+        && !!get().current && donoDoSmartShuffle() === owner && !useConnectivity.getState().offline;
+      return mudou ? 'mudou' : false;
+    };
     const valid = () => request === radioRequest && playbackRequest === playRequestId && get().current === current && get().queue === before.queue
       && get().radioMode === 'preparing' && donoDoSmartShuffle() === owner && !ouvirJuntos() && !seguindoAmigo() && !useConnectivity.getState().offline;
     try {
       const [discovered, ouvidas, memoria] = await Promise.all([
         chavesDasDescobertasRecentes(owner), identidadesOuvidas(), lerMemoriaDoRadioGuardada(),
       ]);
-      if (!valid()) return false;
+      if (!valid()) return desistir();
       // O que os últimos Radios desta semente levaram (as tuas também) vai para o
       // fim: ligar outra vez traz outras (16/11, lib/radioSemRepetir.ts).
       const semente = tipo === 'mix' ? 'mix' : trackKey(current);
@@ -2468,11 +2518,11 @@ export const usePlayer = create<PlayerState>()(
           // "Sem memória" é sem a das sugestões de toda a app; a desta semente fica sempre.
           lote = filterSuggestions(await fetchRadioTracks([...tentativa.sementes], excluir, 12,
             tentativa.semMemoria ? evitar : comMemoria, tentativa.comRepetidas ? 'automatic' : 'session', ouvidas));
-          if (!valid()) return false;
+          if (!valid()) return desistir();
           if (lote.length) break;
         }
       }
-      if (!valid()) return false;
+      if (!valid()) return desistir();
       // Ao ligar, só um lançamento do artista desta música: os da sessão de
       // antes (outro género, às vezes) não são deste Radio. O Mix não é desta
       // música: sem lançamento ao ligar.
@@ -2481,8 +2531,8 @@ export const usePlayer = create<PlayerState>()(
       // Quase o mesmo lote da última vez (uma semente com poucas parecidas): baralha-se antes de espalhar os artistas.
       const tracks = espalharArtistas(naoRepetir(comNovo.lote, ultimoLote(memoria, semente), trackKey),
         (t) => chaveDeArtista(displayArtist(t)), [chaveDeArtista(displayArtist(current))]);
-      if (!valid()) return false;
-      if (!tracks.length) { set({ radioMode: 'off', radioStopped: true, radioError: 'No related music found for this session. Your queue is unchanged.' }); return false; }
+      if (!valid()) return desistir();
+      if (!tracks.length) { falhou('No related music found for this session. Your queue is unchanged.'); return false; }
       lembrarLoteDoRadio(semente, tracks);
       invalidarPedidosDoSmartShuffle();
       // Preservar o percurso passado e a faixa atual; substituir só Up next.
@@ -2497,7 +2547,8 @@ export const usePlayer = create<PlayerState>()(
       void chavesDaBiblioteca().then(known=>registarSugestoesGuardadas(owner,tracks.filter(t=>!chavesDaFaixaSugerida(t).some(k=>known.has(k))))).catch(()=>{});
       return true;
     } catch {
-      if (valid()) set({ radioMode: 'off', radioStopped: true, radioError: "Couldn't start Radio. Your queue is unchanged. Try again." });
+      if (!valid()) return desistir();
+      falhou("Couldn't start Radio. Your queue is unchanged. Try again.");
       return false;
     } finally {
       if (request === radioRequest && get().radioMode === 'preparing') set({ radioMode: 'off' });
@@ -2527,7 +2578,15 @@ export const usePlayer = create<PlayerState>()(
     // O `playTrack` de uma lista nova desligou-o; volta a partir desta. O
     // `startRadio` confirma ele próprio que a música ainda é esta (outro toque
     // entretanto muda o pedido e ele desiste).
-    if (get().radioMode === 'off') await get().startRadio(true, tipo);
+    if (get().radioMode !== 'off' || await get().startRadio(true, tipo)) return;
+    // Falhou (uma rede má), e o Radio é um modo que estava ligado (24/12): fica ligado a
+    // partir desta música, e o `useAutoplayRadio` volta a tentar. Desligava-se, e com uma
+    // música só na fila era silêncio no fim dela.
+    const s = get();
+    if (!paradoPorFalha || !s.radioError || s.radioMode !== 'off' || !s.current || trackKey(s.current) !== trackKey(track)) return;
+    set({ radioMode: 'on', radioTipo: tipo, radioContext: [s.current], radioOwner: donoDoSmartShuffle(), radioListeningSession: null,
+      radioStopped: false, radioActive: true, radioError: null,
+      shuffle: false, shuffleInteligente: false, shuffleOrder: [], repeatMode: 'off', sugeridas: [] });
   },
 
   setVolumeNormalization: (v) => set({ volumeNormalization: v }),
@@ -2538,23 +2597,24 @@ export const usePlayer = create<PlayerState>()(
     void aplicarEqNoMotor(ganhosEmVigor(get()));
   },
 
-  extendQueueWithRadio: async () => {
+  faltaRadio: () => {
     if (ouvirJuntos() || seguindoAmigo()) return false;
-    const { autoplayRadio, current, queue, queueIndex, repeatMode, radioMode, radioStopped, radioContext, radioOwner, radioTipo } = get();
+    const { autoplayRadio, current, repeatMode, radioMode, radioStopped } = get();
     // Um episódio de podcast (9/12) não tem Radio: acaba, e o leitor pára.
     if (current?.source === 'podcast') return false;
     if (radioMode === 'preparing' || radioStopped) return false;
-    if (
-      radioMode === 'on' ? !current || repeatMode !== 'off' || get().upcomingQueue().length > 3
-        : !shouldExtendWithRadio(autoplayRadio, !!current, get().upcomingQueue().length, repeatMode)
-    ) {
-      return false;
-    }
+    const seguintes = get().upcomingQueue().length;
+    return radioMode === 'on' ? !!current && repeatMode === 'off' && seguintes <= 3
+      : shouldExtendWithRadio(autoplayRadio, !!current, seguintes, repeatMode);
+  },
+
+  extendQueueWithRadio: () => {
+    if (!get().faltaRadio()) return Promise.resolve(false);
     // Duas idas à rede em simultâneo (o efeito de antecipação e o `next()`
-    // disparam quase ao mesmo tempo) duplicavam as faixas na fila.
-    if (radioInFlight) return false;
-    radioInFlight = true;
-    try {
+    // disparam quase ao mesmo tempo) duplicavam as faixas na fila: é a mesma.
+    if (loteDoRadio?.pedido === radioRequest) return loteDoRadio.promessa;
+    const { current, queue, queueIndex, radioMode, radioContext, radioOwner, radioTipo } = get();
+    const promessa = (async (): Promise<boolean> => { try {
       // A mesma memória de 30 dias do Smart Shuffle (28/9): sem ela o rádio
       // repunha sempre as mesmas novas no fim de cada lista.
       const dono = donoDoSmartShuffle();
@@ -2607,18 +2667,20 @@ export const usePlayer = create<PlayerState>()(
           t.semMemoria ? new Set<string>() : jaDescobertas, radioMode === 'on' && !t.comRepetidas ? 'session' : 'automatic', ouvidas))
           .filter((x) => !doArtistaEvitado(x));
         if (tracks.length && i > 0) registarNaFila(`radio: the usual seeds ran dry, kept going (try ${i + 1})`);
-        if (tracks.length || get().queue !== queue || request !== radioRequest) break;
+        if (tracks.length || request !== radioRequest || !get().faltaRadio()) break;
       }
       // Um lançamento novo de um artista que se está a ouvir (16/10).
       const daSessaoOuvida = get().radioListeningSession?.owner === dono ? get().radioListeningSession!.tracks : [];
       const comNovo = doMix ? { lote: tracks, marcar: undefined } : await comLancamentoNovo(tracks, seeds, daSessaoOuvida,
         crivoDoLancamento(queue, tracks, jaDescobertas, ouvidas, doArtistaEvitado));
-      tracks = comNovo.lote;
+      // Vale enquanto o pedido for o mesmo e a fila continuar curta. Exigia-se a MESMA
+      // fila (24/12), e cada mudança de música faz uma nova: saltar com o lote a caminho
+      // deitava-o fora, e ninguém pedia outro. O que entrou entretanto não se repete.
+      if(useConnectivity.getState().offline||donoDoSmartShuffle()!==dono||request!==radioRequest||get().radioMode!==radioMode||!get().faltaRadio())return false;
+      const jaNaFila = new Set(get().queue.map(trackKey));
       // Sem o mesmo artista colado, também contra o fim da fila que já lá está.
-      tracks = espalharArtistas(tracks, (t) => chaveDeArtista(displayArtist(t)),
-        queue.slice(-3).map((t) => chaveDeArtista(displayArtist(t))));
-      if(useConnectivity.getState().offline||get().queue!==queue||ouvirJuntos()||seguindoAmigo()||donoDoSmartShuffle()!==dono||request!==radioRequest
-        ||(radioMode === 'on' ? get().radioMode !== 'on' : !get().autoplayRadio || get().radioStopped || get().radioMode !== 'off'))return false;
+      tracks = espalharArtistas(comNovo.lote.filter((t) => !jaNaFila.has(trackKey(t))), (t) => chaveDeArtista(displayArtist(t)),
+        get().queue.slice(-3).map((t) => chaveDeArtista(displayArtist(t))));
       if (tracks.length === 0) return false;
 
       // A fila pode ter mudado enquanto isto foi à rede — reler o estado,
@@ -2647,9 +2709,11 @@ export const usePlayer = create<PlayerState>()(
       return true;
     } catch {
       return false;
-    } finally {
-      radioInFlight = false;
-    }
+    } })();
+    const meu = { pedido: radioRequest, promessa };
+    loteDoRadio = meu;
+    void promessa.finally(() => { if (loteDoRadio === meu) loteDoRadio = null; });
+    return promessa;
   },
 
   upcomingQueue: () => {
@@ -3366,7 +3430,7 @@ export const usePlayer = create<PlayerState>()(
       // O Radio sobrevive a reabrir a app (5/10): ficava parado (`radioStopped`)
       // e a fila acabava sem ninguém o ter desligado. Uma preparação a meio não
       // conta como ligado.
-      partialize: s => ({...sessaoParaGuardar(s),radioStopped:s.radioStopped,
+      partialize: s => ({...sessaoParaGuardar(s),radioStopped:s.radioStopped && !(paradoPorFalha && !!s.radioError),
         ...(s.radioMode === 'on' ? { radioMode: 'on' as const, radioTipo: s.radioTipo, radioContext: s.radioContext, radioOwner: s.radioOwner } : {})}),
       // No restauro, a sessão volta PAUSADA: o player prepara o áudio
       // (autoplayOnLoad=false) e retoma na posição guardada quando o

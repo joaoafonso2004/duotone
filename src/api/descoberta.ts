@@ -845,7 +845,7 @@ export async function misturaDoDia(
     .catch(async () => ({ faixas: await flowDoDia(limite, biblioteca), modos: [] as ModoDaMistura[] }));
   // Vazia não se guarda: seria fixar o silêncio o dia inteiro.
   if (faixas.length > 0) {
-    await cacheSet(CHAVE_DA_MISTURA_DO_DIA, { dia, faixas, modos });
+    await cacheSet(CHAVE_DA_MISTURA_DO_DIA, { dia, faixas, modos, em: Date.now() });
     // Com as chaves da MÚSICA, como o "Discover daily": é por elas que os dias
     // seguintes as saltam antes de pesquisar. As das mixes de cada modo também.
     const todas = [...faixas, ...modos.flatMap((m) => m.faixas)];

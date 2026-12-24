@@ -32,6 +32,7 @@ const TESTES = [
   'scripts/test-limpar-fila-do-jam-sql.mjs',
   'scripts/test-jam-nao-para-sql.mjs',
   'scripts/test-jam-nao-para.cjs',
+  'scripts/test-voltar-a-tentar.cjs',
   'scripts/test-clear-jam.cjs',
   'scripts/test-escuta-ao-vivo.cjs',
   'scripts/test-escuta-ao-vivo-sql.mjs',

@@ -5,6 +5,10 @@ import { useConnectivity } from '../state/connectivity';
 import { usePlaylists } from '../state/playlists';
 import { useAbertura } from '../state/abertura';
 import { useMisturaDoDia } from '../state/misturaDoDia';
+import { useRecomendacoes } from '../state/recomendacoes';
+import { garantirGuardadas } from '../lib/guardarFaixa';
+import { aoVoltar } from '../lib/aoVoltar';
+import { intervaloComAppVisivel } from '../lib/appVisibility';
 
 /**
  * As secções carregam no ARRANQUE, e não ao primeiro toque no separador.
@@ -56,4 +60,21 @@ export function useAquecerSeccoes(userId: string | undefined): void {
     // chegar. No PC o `guardarEmSegundoPlano` não faz nada (não há downloads).
     void useMisturaDoDia.getState().carregar();
   }, [userId, offline, naAbertura]);
+
+  // Voltar a tentar o que falhou ao abrir, e mudar de dia com a app aberta (24/12): cada
+  // uma destas não faz pedido nenhum se já tiver o de hoje. De meia em meia hora chega
+  // para a virada do dia num PC que nunca se fecha.
+  useEffect(() => {
+    if (!userId || naAbertura) return;
+    const porEmDia = () => {
+      if (usePlaylists.getState().carregadoEm === 0) void usePlaylists.getState().carregar();
+      void garantirGuardadas();
+      void useMisturaDoDia.getState().carregar();
+      // Só refaz a Home que já se carregou: a primeira é da página.
+      if (useRecomendacoes.getState().estado === 'pronto') void useRecomendacoes.getState().carregar();
+    };
+    const largar = aoVoltar(porEmDia, 60_000);
+    const parar = intervaloComAppVisivel(porEmDia, 30 * 60_000);
+    return () => { largar(); parar(); };
+  }, [userId, naAbertura]);
 }

@@ -36,13 +36,29 @@ interface SavedState {
   limpar: () => void;
 }
 
+/**
+ * As que se guardaram ou tiraram há pouco (24/12): uma leitura que já ia a caminho não
+ * as conhece, e apagava o coração acabado de acender.
+ */
+const mexidas = new Map<string, { guardada: boolean; em: number }>();
+const LEITURA_ATRASADA_MS = 15_000;
+
+function comAsMexidas(keys: Set<string>, desde: number): Set<string> {
+  for (const [key, m] of mexidas) {
+    if (m.em < desde - LEITURA_ATRASADA_MS) { mexidas.delete(key); continue; }
+    if (m.guardada) keys.add(key); else keys.delete(key);
+  }
+  return keys;
+}
+
 export const useSaved = create<SavedState>()((set, get) => ({
   keys: new Set(),
   loaded: false,
 
   refresh: async () => {
     try {
-      const keys = await getLibraryKeys();
+      const desde = Date.now();
+      const keys = comAsMexidas(new Set(await getLibraryKeys()), desde);
       set((s) => s.loaded && keys.size === s.keys.size && Array.from(keys).every((key) => s.keys.has(key))
         ? s : { keys, loaded: true });
     } catch {
@@ -59,6 +75,7 @@ export const useSaved = create<SavedState>()((set, get) => ({
     if (typeof track.title === 'string') ajustarGostada(track as Track, saved);
     else esquecerBiblioteca();
     const key = savedKey(track);
+    mexidas.set(key, { guardada: saved, em: Date.now() });
     set((s) => {
       if (s.keys.has(key) === saved) return s;
       // Set novo, não mutado: o zustand compara por referência.
@@ -71,5 +88,5 @@ export const useSaved = create<SavedState>()((set, get) => ({
 
   isSaved: (track) => get().keys.has(savedKey(track)),
 
-  limpar: () => set({ keys: new Set(), loaded: false }),
+  limpar: () => { mexidas.clear(); set({ keys: new Set(), loaded: false }); },
 }));

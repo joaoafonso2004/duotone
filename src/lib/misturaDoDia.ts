@@ -25,11 +25,20 @@ export function diaDe(agora: number = Date.now()): number {
 }
 
 /** A mistura guardada, se for DESTE dia e tiver alguma coisa. */
-export function misturaGuardada<T>(valor: unknown, dia: number): T[] | null {
+export function misturaGuardada<T>(valor: unknown, dia: number, agora = Date.now()): T[] | null {
   if (!valor || typeof valor !== 'object') return null;
-  const v = valor as { dia?: unknown; faixas?: unknown };
-  return v.dia === dia && Array.isArray(v.faixas) && v.faixas.length > 0 ? (v.faixas as T[]) : null;
+  const v = valor as { dia?: unknown; faixas?: unknown; em?: unknown };
+  if (v.dia !== dia || !Array.isArray(v.faixas) || !v.faixas.length) return null;
+  if (v.faixas.length < MISTURA_CURTA && typeof v.em === 'number' && agora - v.em > REFAZER_A_CURTA_MS) return null;
+  return v.faixas as T[];
 }
+
+/**
+ * Abaixo disto a mix saiu curta (24/12): metade dos pedidos falhou, ou a conta é nova.
+ * Mostra-se, mas não fica o dia inteiro: passada uma hora volta a tentar-se.
+ */
+export const MISTURA_CURTA = 10;
+export const REFAZER_A_CURTA_MS = 60 * 60 * 1000;
 
 /**
  * Quais descarregar agora: das primeiras da lista (as que tocam primeiro), as do

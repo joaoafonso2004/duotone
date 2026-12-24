@@ -153,14 +153,17 @@ export async function writeSession(snapshot: SessionSnapshot): Promise<void> {
       if (!error) { colunasNovas = true; if (!filaIgual) filaNoServidor = { conta: uid, fila: snapshot.queue, indice: snapshot.queueIndex, em: agora }; return; }
       // Falhou: a seguinte leva a fila outra vez.
       filaNoServidor = null;
-      if (!naoExiste(error)) return;
+      if (!naoExiste(error)) { ultimaEscritaFeita = null; return; }
       colunasNovas = false;
     }
     const { error } = await supabase.from('player_sessions').upsert(linha, { onConflict: 'user_id,device_id' });
+    // Numa conta com um aparelho só, uma escrita falhada só se repetia no dia seguinte.
+    if (error) ultimaEscritaFeita = null;
     filaNoServidor = error ? null : filaIgual ? filaNoServidor : { conta: uid, fila: snapshot.queue, indice: snapshot.queueIndex, em: agora };
   } catch {
     // silently fail
     filaNoServidor = null;
+    ultimaEscritaFeita = null;
   }
 }
 
@@ -194,6 +197,11 @@ export async function deleteOwnSession(): Promise<void> {
  * com dados de outra origem.
  */
 export async function fetchOtherSessions(): Promise<RemoteSession[]> {
+  return (await lerOutras()) ?? [];
+}
+
+/** `null` quando a leitura falhou: não é o mesmo que não haver outros aparelhos (24/12). */
+async function lerOutras(): Promise<RemoteSession[] | null> {
   try {
     const uid = await idDaConta();
     if (!uid) return [];
@@ -221,11 +229,11 @@ export async function fetchOtherSessions(): Promise<RemoteSession[]> {
       .limit(8);
     const lidaEm = Date.now();
 
-    if (error || !data) return [];
+    if (error || !data) return null;
     lembrarOutros(uid, data);
     return data.map((row) => rowToSession(row, lidaEm));
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -236,8 +244,9 @@ export async function fetchOtherSessions(): Promise<RemoteSession[]> {
  * assume a reprodução, e esse lê-a à parte (`completarSessao`).
  *
  * Sem a migração supabase/handoff-leve.sql é a leitura de sempre, com a fila.
+ * `null` se falhou: quem lê fica com o que tinha.
  */
-export async function fetchOtherSessionsLeves(): Promise<RemoteSession[]> {
+export async function fetchOtherSessionsLeves(): Promise<RemoteSession[] | null> {
   if (leituraLeve !== false) {
     try {
       const uid = await idDaConta();
@@ -259,7 +268,7 @@ export async function fetchOtherSessionsLeves(): Promise<RemoteSession[]> {
       // Cai na leitura de sempre.
     }
   }
-  return fetchOtherSessions();
+  return lerOutras();
 }
 
 /**

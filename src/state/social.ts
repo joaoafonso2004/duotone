@@ -79,6 +79,20 @@ let canalAoVivo = false;
 const jaProcurados = new Set<string>();
 /** A marca de leitura de cada conversa já enviada à conta (não se reenvia a mesma). */
 let marcasNaConta: Record<string, string> = {};
+/**
+ * As que falharam a enviar (24/12): ler uma conversa num túnel deixava-a por ler no
+ * outro aparelho até se voltar a abri-la. Seguem com a leitura boa seguinte, uma vez cada.
+ */
+const marcasPorEnviar = new Map<string, string>();
+async function enviarMarcasEmFalta(gen: number): Promise<void> {
+  const pendentes = [...marcasPorEnviar];
+  marcasPorEnviar.clear();
+  for (const [id, quando] of pendentes) {
+    if (gen !== generation) return;
+    if (Date.parse(marcasNaConta[id] ?? '') >= Date.parse(quando)) continue;
+    try { await marcarConversaVista(id, quando); marcasNaConta = { ...marcasNaConta, [id]: quando }; } catch { return; }
+  }
+}
 
 /** Grupos e remetentes das mensagens que a lista ainda não conhece. */
 function desconhecidos(recebidas: readonly SharedItem[], grupos: readonly ChatGroup[], contactos: readonly PublicProfile[]): string[] {
@@ -259,7 +273,9 @@ export const useSocial = create<SocialState>((set, get) => ({
     // vez era um upsert ao `chat_reads` (6/10): só se manda uma marca mais nova.
     const naConta=Date.parse(marcasNaConta[id]??'');
     if(Number.isFinite(naConta)&&naConta>=Date.parse(timestamp))return;
-    try{await marcarConversaVista(id,timestamp);marcasNaConta={...marcasNaConta,[id]:timestamp};}catch{/* sem rede, ou SQL por aplicar */}
+    try{await marcarConversaVista(id,timestamp);marcasPorEnviar.delete(id);marcasNaConta={...marcasNaConta,[id]:timestamp};}
+    // Sem rede, ou SQL por aplicar: segue com a próxima leitura boa.
+    catch{if(gen===generation)marcasPorEnviar.set(id,timestamp);}
   },
 }));
 const INBOX_ERROR = "Couldn't update messages or friend requests. Retrying while the app is open.";
@@ -310,7 +326,10 @@ function createInboxRefresh(userId: string, gen: number) {
       junta.then((j) => (j ? j.vistos : lerConversasVistas())),
     ]);
     if (gen !== generation) return;
-    if (remote.status === 'fulfilled') marcasNaConta = fundirVistos(marcasNaConta, remote.value);
+    if (remote.status === 'fulfilled') {
+      marcasNaConta = fundirVistos(marcasNaConta, remote.value);
+      if (marcasPorEnviar.size) void enviarMarcasEmFalta(gen);
+    }
     const seen = fundirVistos(useSocial.getState().seen, fundirVistos(
       local.status === 'fulfilled' ? local.value : {}, remote.status === 'fulfilled' ? remote.value : {}));
     const snapshot: InboxSnapshot = {accountId:userId};
@@ -320,6 +339,9 @@ function createInboxRefresh(userId: string, gen: number) {
     } else if (inteira) {
       inboxInteiraPedida = true;
     }
+    // As amizades só vêm na leitura inteira: falhada, um pedido de amizade só aparecia
+    // na seguinte, daí a meia hora (24/12).
+    if (inteira && friendships.status === 'rejected') inboxInteiraPedida = true;
     const amizades = friendships.status === 'fulfilled' ? friendships.value : null;
     if (amizades) {
       snapshot.friends = amizades;
@@ -398,7 +420,7 @@ export function iniciarSocial(userId: string): () => void {
   const inboxRefresh=refreshInbox;
   rawFriends = []; presences = {}; available = false; clockOffset = 0; running = null; queued = false;
   fixosPedidos = true; fixosLidosEm = 0; presencaLidaEm = 0; ultimaAtualizacaoEm = 0; canalAoVivo = false;
-  jaProcurados.clear(); marcasNaConta = {};
+  jaProcurados.clear(); marcasNaConta = {}; marcasPorEnviar.clear();
   useSocial.setState({ inboxSnapshot:null,inboxError:false,contacts:[],friends: [], groups: [], received: [], activity: {}, conversationPreviews: {}, seen: {}, loading: true, error: null,conversation:null,drafts:{} });
   // A cópia do aparelho entra já (sem rede é tudo o que há); a rede vem por cima.
   void lerCopiaDoSocial(userId, gen);

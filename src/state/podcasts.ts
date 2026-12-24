@@ -13,6 +13,7 @@ import { useAuth } from './auth';
 import { registarCorteDoEpisodio, registarTocarEpisodio, registarVelocidadeDosEpisodios, usePlayer } from './player';
 import { useOuvirJuntos } from './ouvirJuntos';
 import { avisarInfo } from '../lib/avisoDeRemocao';
+import { aoVoltar } from '../lib/aoVoltar';
 import { episodioRecebido, feedRecebido, registarQuemConheceOsEpisodios } from '../lib/episodioPartilhado';
 
 /**
@@ -153,6 +154,8 @@ async function lerDoServidor(id: string): Promise<void> {
   }
   usePodcasts.setState(novo);
   gravarDepois();
+  // O Supabase não atira, devolve o erro: sem isto a conta ficava dada como lida (24/12).
+  if (s.error || e.error) throw new Error((s.error ?? e.error)!.message);
 }
 
 async function escrever(fazer: () => PromiseLike<{ error: { message: string } | null }>): Promise<void> {
@@ -176,10 +179,15 @@ function trocarDeConta(id: string | null): void {
       void gravarJa();
     }
   }
-  if (id && servidorLidoPara !== id) {
-    servidorLidoPara = id;
-    void lerDoServidor(id).catch(() => { if (servidorLidoPara === id) servidorLidoPara = null; });
-  }
+  lerSeFaltar();
+}
+
+/** O servidor uma vez por conta; uma leitura falhada volta a tentar-se ao voltar a rede ou à app. */
+function lerSeFaltar(): void {
+  const id = conta;
+  if (!id || servidorLidoPara === id) return;
+  servidorLidoPara = id;
+  void lerDoServidor(id).catch(() => { if (servidorLidoPara === id) servidorLidoPara = null; });
 }
 
 // ------------------------------------------------------------ os feeds
@@ -448,7 +456,15 @@ function enviarPosicao(id: string): void {
   const p = usePodcasts.getState().posicoes[id];
   if (!p || !conta) return;
   enviadoEm = Date.now();
-  void escrever(() => supabase.from('podcast_episodios').upsert({ user_id: conta, ...linhaDoEpisodio(p) }, { onConflict: 'user_id,episodio_id' })).catch(() => {});
+  void escrever(() => supabase.from('podcast_episodios').upsert({ user_id: conta, ...linhaDoEpisodio(p) }, { onConflict: 'user_id,episodio_id' }))
+    .then(() => { porEnviar.delete(id); }, () => { porEnviar.add(id); });
+}
+
+/** As posições que falharam a enviar (24/12): sem rede, o outro aparelho retomava no sítio antigo. */
+const porEnviar = new Set<string>();
+function porEmDia(): void {
+  lerSeFaltar();
+  for (const id of [...porEnviar].slice(0, 10)) enviarPosicao(id);
 }
 
 function anotarPosicao(f: Track, positionMs: number, durationMs: number, enviar: boolean): void {
@@ -575,6 +591,7 @@ function vigiarOLeitor(): void {
 /** Chamar no arranque (as duas plataformas). */
 export function instalarPodcasts(): Promise<void> {
   lido ??= (async () => {
+    aoVoltar(porEmDia, 2 * 60_000);
     registarCorteDoEpisodio((f) => {
       // O que toca começa onde se fixou; um que ainda está na fila, onde ficou.
       const s = retomaDe.get(f.sourceId) ?? (usePlayer.getState().current?.sourceId === f.sourceId ? null : retomaDaPosicao(f.sourceId));

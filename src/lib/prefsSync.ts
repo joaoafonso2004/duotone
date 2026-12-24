@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
+import { aoVoltar } from './aoVoltar';
 import { supabase } from './supabase';
 import { updateAccountPrefs } from './accountPrefs';
 import { CHAVE_DO_DONO, chavesAEscrever, chavesDeOutraConta, DE_FORA, PREFIXO } from './prefsFusao';
@@ -90,6 +91,13 @@ export function sincronizarPreferencias(
   utilizador = userId;
   ultimoEnviado = '';
 
+  // Uma leitura falhada repete-se ao voltar a rede ou à app (24/12): num aparelho novo
+  // aberto num túnel, as preferências da conta só chegavam no arranque seguinte.
+  let lidas = false;
+  /** As preferências de outra conta já saíram do aparelho: só então se leem as desta. */
+  let arrumada = false;
+  let aLer = false;
+
   void (async () => {
     try {
       const dono = await AsyncStorage.getItem(CHAVE_DO_DONO);
@@ -102,10 +110,19 @@ export function sincronizarPreferencias(
     } catch {
       // Sem o disco: fica como estava.
     }
+    arrumada = true;
+    await restaurar();
+  })();
+
+  async function restaurar(): Promise<void> {
+    if (lidas || aLer || !arrumada || utilizador !== userId) return;
+    aLer = true;
     try {
       const { data, error } = await supabase.from('user_prefs')
         .select('prefs').eq('user_id', userId).maybeSingle();
-      if (error || !data?.prefs) return;
+      if (error || utilizador !== userId) return;
+      lidas = true;
+      if (!data?.prefs) return;
 
       const locais = await lerLocais();
       const aEscrever = chavesAEscrever(locais, data.prefs as Record<string, unknown>);
@@ -116,8 +133,11 @@ export function sincronizarPreferencias(
       ultimoEnviado = JSON.stringify(await lerLocais());
     } catch {
       // Sem a migração aplicada, ou sem rede: a app fica como estava.
+    } finally {
+      aLer = false;
     }
-  })();
+  }
+  const largarVolta = aoVoltar(() => { void restaurar(); }, 2 * 60_000);
 
   const aoMudarDeEstado = (estado: string) => {
     if (estado !== 'active') void enviar();
@@ -126,6 +146,7 @@ export function sincronizarPreferencias(
   desligarAppState = () => sub.remove();
 
   return () => {
+    largarVolta();
     void enviar();
     desligarAppState?.();
     desligarAppState = null;

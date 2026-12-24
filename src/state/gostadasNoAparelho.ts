@@ -9,6 +9,8 @@ import {
 import { getDescarregarGostadas, setDescarregarGostadas } from '../lib/prefs';
 import { useConnectivity } from './connectivity';
 import { useSaved } from './saved';
+import { aoVoltar } from '../lib/aoVoltar';
+import { retomarDownloads } from './retomarDownloads';
 
 /**
  * "Download Liked Songs" nas Definições do iPhone (15/11).
@@ -81,6 +83,12 @@ export function lerDescarregarGostadas(): void {
     useDescarregarGostadas.setState({ ligada });
     if (ligada) { vigiarGostos(); void juntarAsQueFaltam(); }
   }).catch(() => {});
+  // Ao abrir, o iPhone ainda se julga sem rede e a lista vinha vazia (24/12): a descarga
+  // só arrancava no gosto seguinte. Junta-se outra vez quando a rede se confirma, e
+  // retomam-se os downloads pedidos que ficaram a meio. A lista vem da cache; o que já
+  // está descarregado não conta.
+  void retomarDownloads();
+  aoVoltar(() => { void juntarAsQueFaltam().then(retomarDownloads); }, 10 * 60_000);
 }
 
 /** Ligar começa já; desligar pára o lote (os ficheiros ficam, salvo `tirarDownloadsDasGostadas`). */

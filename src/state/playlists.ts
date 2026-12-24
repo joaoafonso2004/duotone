@@ -63,6 +63,8 @@ type Playlists = {
 
 /** Impede que duas chamadas ao mesmo tempo façam o trabalho a dobrar. */
 let emCurso: Promise<void> | null = null;
+/** Pediu-se à força com uma leitura a meio: essa pode já ter lido a lista de antes. */
+let outraVez: Promise<void> | null = null;
 let geracao = 0;
 
 /**
@@ -93,13 +95,26 @@ export const usePlaylists = create<Playlists>((set, get) => ({
   limpar: () => {
     geracao++;
     emCurso = null;
+    outraVez = null;
     set({ items: [], estado: 'vazio', erro: '', carregadoEm: 0, listaCompleta: null });
   },
 
   aplicar: (fn) => set({ items: fn(get().items) }),
 
   carregar: async (forcar = false) => {
-    if (emCurso) return emCurso;
+    if (emCurso) {
+      if (!forcar) return emCurso;
+      // Quem força acabou de mudar alguma coisa (24/12): recebia a leitura que já ia a
+      // meio, e a playlist criada ou importada só aparecia na vez seguinte. Lê-se outra a
+      // seguir, uma só por muitos que a peçam.
+      const g = geracao;
+      const minha: Promise<void> = outraVez ?? emCurso.then(() => {
+        if (outraVez === minha) outraVez = null;
+        return g === geracao ? get().carregar(true) : undefined;
+      });
+      outraVez = minha;
+      return minha;
+    }
     const offline = useConnectivity.getState().offline;
     if (offline && get().listaCompleta) set({ listaCompleta: null });
     if (!forcar && get().estado === 'pronto' && Date.now() - get().carregadoEm < FRESCO_MS) return;

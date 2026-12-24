@@ -490,6 +490,8 @@ export async function detalhesDoAlbum(
   return detalhes;
 }
 
+export const CATALOGO_SEM_RESPOSTA = 'O catálogo não respondeu';
+
 /**
  * O que o catálogo confirma sobre uma faixa nossa, ou null.
  *
@@ -508,7 +510,10 @@ export async function resolverFaixa(local: FaixaLocal): Promise<FaixaResolvida |
 
   const tentar = async (procura: string) => {
     const r = await pedir<{ data?: FaixaDeezer[] }>(`/search?limit=5&q=${encodeURIComponent(procura)}`);
-    const candidatos = (r?.data ?? []).map(paraCandidato);
+    // Sem resposta não é "não existe" (24/12): quem chama grava o "não existe" na tabela
+    // de TODA a gente, e um catálogo em baixo dava músicas por perdidas para sempre.
+    if (!r) throw new Error(CATALOGO_SEM_RESPOSTA);
+    const candidatos = (r.data ?? []).map(paraCandidato);
     return escolher(local, candidatos, mesmaChave);
   };
 
