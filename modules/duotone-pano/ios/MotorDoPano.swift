@@ -12,6 +12,8 @@ struct PecasDoPano {
   let chao: MTLRenderPipelineState
   /** A seda por trás da Home e no mini (`DuotoneSedaView`): um quadrado, sem malha nem profundidade. */
   let seda: MTLRenderPipelineState
+  /** O que vai impresso no cartão do Discover: a capa e o videoclipe (`DuotonePanoCartaoView`). */
+  let mistura: MTLRenderPipelineState
   let comProfundidade: MTLDepthStencilState
   let semProfundidade: MTLDepthStencilState
   let malha: MTLBuffer
@@ -51,6 +53,10 @@ struct PecasDoPano {
     seda.vertexFunction = biblioteca.makeFunction(name: "sedaVertice")
     seda.fragmentFunction = biblioteca.makeFunction(name: "sedaFragmento")
     seda.colorAttachments[0]?.pixelFormat = .bgra8Unorm
+    let mistura = MTLRenderPipelineDescriptor()
+    mistura.vertexFunction = biblioteca.makeFunction(name: "misturaVertice")
+    mistura.fragmentFunction = biblioteca.makeFunction(name: "misturaFragmento")
+    mistura.colorAttachments[0]?.pixelFormat = .bgra8Unorm
 
     let com = MTLDepthStencilDescriptor()
     com.depthCompareFunction = .less
@@ -102,6 +108,7 @@ struct PecasDoPano {
       pano: try aparelho.makeRenderPipelineState(descriptor: pano),
       chao: try aparelho.makeRenderPipelineState(descriptor: chao),
       seda: try aparelho.makeRenderPipelineState(descriptor: seda),
+      mistura: try aparelho.makeRenderPipelineState(descriptor: mistura),
       comProfundidade: estadoCom, semProfundidade: estadoSem,
       malha: malha, indices: listaDeIndices, quantosIndices: indices.count,
       amostrador: estadoDaAmostra, vazia: vazia)

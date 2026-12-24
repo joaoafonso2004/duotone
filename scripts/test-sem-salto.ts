@@ -93,6 +93,7 @@ const EXCECOES: Record<string, string> = {
   ResumoDoMes: 'a story entra sozinha',
   Equalizador: 'espera pela largura, sem lugar a abrir',
   PanoDoPerfil: 'sem o módulo não existe; com ele, o pano desenrola-se sozinho e o conteúdo entra a subir',
+  PanoDoCartao: 'sem o módulo não existe; com ele, o nativo acende o tecido',
   PanoDaPagina: 'sem o módulo não existe; com ele, o tecido desenrola-se sozinho',
   SedaDaApp: 'sem o módulo não existe; com ele, a seda acende sozinha por trás',
   ProgressBar: 'espera pela onda, sem lugar a abrir',

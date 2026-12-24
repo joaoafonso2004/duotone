@@ -46,6 +46,11 @@ let CORPO_DO_PANO = #"""
 #define uViva U[4].w
 #define uC1 U[8].xyz
 #define uC2 U[9].xyz
+/* No cartão do Discover: quanto a seda escurece, e quanto a luz roda. A 0 (o perfil e as páginas), nada. */
+#define uEscura U[8].w
+#define uGiro U[9].w
+/* E quanto a sombra da bainha desce, para acabar mesmo debaixo dela: numa capa branca via-se onde começa. */
+#define uFolga U[10].w
 #define uC3 U[10].xyz
 #define uTint U[11].xyz
 #define uCrop U[12]
@@ -250,16 +255,18 @@ float4 pintar(COM_UV Ponto i, bool frente, float2 px COM_FOTO) {
     }
     c = mix(c, c * 0.32, curva * 0.8);
     /* A sombra que a bainha solta deixa na fotografia. */
-    float so = i.sombra > 0.0 ? exp(-i.sombra / 24.0) * 0.62 + exp(-i.sombra / 70.0) * 0.2 : 0.75;
+    float longe = i.sombra + uFolga;
+    float so = longe > 0.0 ? exp(-longe / 24.0) * 0.62 + exp(-longe / 70.0) * 0.2 : 0.75;
     c *= 1.0 - so * (1.0 - smoothstep(-0.6, 0.0, i.w) * 0.4) * smoothstep(-24.0, 34.0, i.len);
   } else {
     float3 s = float3(0.0, 0.0, 0.0);
     float peso = 0.0;
     int fios = int(uFios);
+    float3 rl = float3(r.x * cos(uGiro) - r.z * sin(uGiro), r.y, r.z * cos(uGiro) + r.x * sin(uGiro));
     for (int j = -fios; j <= fios; j++) {
       float f = float(j) / uFios;
       float w = exp(-f * f * 2.0);
-      s += estudio(DAR_UV normalize(r + fio * f * 0.24)) * w;
+      s += estudio(DAR_UV normalize(rl + fio * f * 0.24)) * w;
       peso += w;
     }
     s /= peso;
@@ -269,7 +276,7 @@ float4 pintar(COM_UV Ponto i, bool frente, float2 px COM_FOTO) {
     c *= 1.0 + (ruido(float2(floor(i.uv.x * 2.2), floor(i.uv.y * 0.12))) - 0.5) * 0.05 + (ruido(floor(i.uv * 2.0)) - 0.5) * 0.03;
     /* O fundo das pregas fica escuro. */
     c *= 1.0 - 0.5 * exp(-max(0.0, i.w - 3.14) * 0.55) * step(3.14, i.w);
-    c = acabar(c);
+    c = acabar(c * (1.0 - uEscura));
     /* Seda impressa: do avesso, a fotografia ainda se adivinha. */
     float3 g = FOTO_LOD(uv, 5.5);
     if (uFrente > 0.5) { g = mix(float3(0.31, 0.31, 0.31), g, uCapa * (1.0 - smoothstep(-26.0, 14.0, fora))); }
@@ -352,5 +359,22 @@ vertex NoChao sedaVertice(uint id [[vertex_id]], constant float4 *U [[buffer(1)]
 }
 fragment float4 sedaFragmento(NoChao e [[stage_in]], constant float4 *U [[buffer(1)]]) {
   return sedaSolta(U, e.a);
+}
+/* O que vai impresso no cartão do Discover: a capa, a que a substitui (a grande) e o videoclipe, cada um
+   com o seu recorte (o centro e o tamanho). M[3]: quanto se vê da segunda e do vídeo. */
+vertex NoChao misturaVertice(uint id [[vertex_id]]) {
+  float2 q = float2(float(id & 1), float(id >> 1));
+  NoChao s;
+  s.pos = float4(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.0, 1.0);
+  s.a = q;
+  return s;
+}
+fragment float4 misturaFragmento(NoChao e [[stage_in]], constant float4 *M [[buffer(0)]], texture2d<float> um [[texture(0)]],
+                                 texture2d<float> dois [[texture(1)]], texture2d<float> video [[texture(2)]], sampler am [[sampler(0)]]) {
+  float2 q = e.a - float2(0.5, 0.5);
+  float3 c = um.sample(am, M[0].xy + q * M[0].zw).rgb;
+  c = mix(c, dois.sample(am, M[1].xy + q * M[1].zw).rgb, M[3].x);
+  c = mix(c, video.sample(am, M[2].xy + q * M[2].zw).rgb, M[3].y);
+  return float4(c, 1.0);
 }
 """#

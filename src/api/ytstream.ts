@@ -77,6 +77,7 @@ import { classificar, consolidar, sinalDoErro, type TipoFalha } from '../lib/pla
 import { codecPreferido, type Codec } from '../lib/codecDeAudio';
 import { anotarReproducoes } from '../lib/reproducoesDasFaixas';
 import { soAFaixaOriginal, soAsLinhasOriginais } from '../lib/faixaDeAudioOriginal';
+import { semVideoclipe, videoDoMaster } from '../lib/videoDoHls';
 import { aplicarReceita, type NomeDoCliente } from '../lib/receitaDoResolvedor';
 import { pedirReceitaNova, receitaAtual } from './receitaDoResolvedor';
 
@@ -217,6 +218,8 @@ export interface YtStream {
   /** URL tocável no AVPlayer (m3u8 HLS) ou a descarregar aos pedaços (mp4). */
   url: string;
   isHls: boolean;
+  /** Num HLS, a lista só de imagem do videoclipe (`lib/videoDoHls.ts`), se houver. */
+  video?: string | null;
   expiresAt: number;
   contentLength: number | null;
   hasPoToken?: boolean;
@@ -593,10 +596,12 @@ export async function resolveYouTubeHls(
       }
       const master = data?.streamingData?.hlsManifestUrl;
       if (!master) throw new Error('No HLS manifest');
-      const url = (await pickAudioOnlyHls(master, quality === 'saver')) ?? master;
+      let video: string | null = null;
+      const url = (await pickAudioOnlyHls(master, quality === 'saver', (texto) => { video = videoDoMaster(texto, master); })) ?? master;
       return {
         url,
         isHls: true,
+        video: semVideoclipe(data?.videoDetails?.author) ? null : video,
         expiresAt: Date.now() + 5 * 60 * 60 * 1000,
         contentLength: null,
         durationSeconds: Number(data?.videoDetails?.lengthSeconds) || null,
@@ -681,11 +686,12 @@ async function requestPlayer(
  * Devolve `null` se não houver rendition de áudio — nesse caso fica-se pelo
  * manifesto mestre, que toca na mesma (só gasta mais dados).
  */
-async function pickAudioOnlyHls(masterUrl: string, preferLowBitrate: boolean): Promise<string | null> {
+async function pickAudioOnlyHls(masterUrl: string, preferLowBitrate: boolean, aoLer?: (master: string) => void): Promise<string | null> {
   try {
     const res = await fetchDoYouTube(masterUrl);
     if (!res.ok) return null;
     const text = await res.text();
+    aoLer?.(text);
     // Num vídeo com dobragens há uma rendition por língua: só a original (9/12).
     const medias = soAsLinhasOriginais(text
       .split('\n')

@@ -93,3 +93,71 @@ export function valoresDoPano(f: Fisica, fim: number, altura: number, razao: num
     ...a!, 0, ...b!, 0, ...c!, 0, a![0]! / m, a![1]! / m, a![2]! / m, 0, ...recorte,
   ];
 }
+
+/* --- O cartão do Discover (24/12): `FisicaDoCartao.swift` --- */
+export const CARTAO = { foto: 440, raio: 12, angulo: (2.2 * Math.PI) / 180, escalaDeTras: 0.93, subidaDeTras: 0.55 };
+
+export class FisicaDoCartao {
+  onda = 0; tempo = 3; fase = 0.6; levantado = 0; levantadoV = 0; anterior: number | null = null;
+  gotas = [0, 1, 2].map(() => ({ x: 0, y: 0, forca: 0, idade: 9 }));
+  gota(x: number, y: number, forca: number): void {
+    let i = 0;
+    this.gotas.forEach((g, k) => { if (g.forca < this.gotas[i]!.forca) i = k; });
+    if (this.gotas[i]!.forca < 0.4) this.gotas[i] = { x, y, forca, idade: 0 };
+  }
+  passo(dt: number, lugar: number): boolean {
+    const v = dt > 0 ? (lugar - (this.anterior ?? lugar)) / dt : 0;
+    this.anterior = lugar;
+    const forca = lim(Math.abs(v) * 0.42) * 0.9;
+    this.onda += (forca - this.onda) * (1 - Math.exp(-dt * (forca > this.onda ? 9 : 3.2)));
+    if (this.onda > 0.004) this.tempo += dt;
+    this.fase += v * dt * 0.5 + dt * this.onda * 1.1;
+    const alvo = lim(v * 0.6, -1, 1) * 0.9, h = dt / 4;
+    for (let i = 0; i < 4; i++) {
+      this.levantadoV += ((alvo - this.levantado) * 190 - this.levantadoV * 9) * h;
+      this.levantado += this.levantadoV * h;
+    }
+    let vivo = Math.abs(v) > 0.001 || this.onda > 0.004 || Math.abs(this.levantado) > 0.002 || Math.abs(this.levantadoV) > 0.01;
+    for (const g of this.gotas) {
+      if (g.forca > 0.02) { g.idade += dt; g.forca *= Math.exp(-dt * 2.9); vivo = true; } else g.forca = 0;
+    }
+    return vivo;
+  }
+}
+export const subidaDoCartao = (escala: number): number =>
+  troc(liso(lim((escala - CARTAO.escalaDeTras) / (1 - CARTAO.escalaDeTras)) * 1.15), CARTAO.subidaDeTras, 1);
+export const tecidoDoCartao = (altura: number, bainha: number, subida: number): { dobra: number; comprimento: number } => {
+  const dobra = altura + 15, ponta = troc(subida, altura - 15, bainha);
+  return { dobra, comprimento: dobra + Math.PI * CARTAO.raio + (dobra - ponta) };
+};
+export const recorteNoPano = (aspeto: number, corte: number, janela: number): number[] => {
+  const a = Math.max(0.05, aspeto), j = lim(janela, 0.35, 1), alto = Math.min(1 - 2 * lim(corte, 0, 0.3), a * j);
+  return [0.5, 0.5 - alto / 2 + alto / (2 * j), alto / (a * j), alto / j];
+};
+export const acertoDoVideo = (falta: number): { saltar: boolean; ritmo: number } =>
+  Math.abs(falta) > 1.2 ? { saltar: true, ritmo: 1 } : { saltar: false, ritmo: Math.abs(falta) < 0.05 ? 1 : 1 + lim(falta * 0.4, -0.08, 0.08) };
+
+/** 0 por saber, 1 mexe, 2 parado. */
+export class MovimentoDoVideo {
+  antes: number[] = []; vistas = 0;
+  ver(pontos: number[]): 0 | 1 | 2 {
+    if (!pontos.length || pontos.reduce((a, b) => a + b, 0) / pontos.length < 6) return 0;
+    const antes = this.antes;
+    this.antes = pontos;
+    if (antes.length !== pontos.length) return 0;
+    this.vistas++;
+    const d = pontos.map((p, i) => Math.abs(p - antes[i]!));
+    if (d.reduce((a, b) => a + b, 0) / d.length > 3 || d.filter((x) => x > 9).length / d.length > 0.08) return 1;
+    return this.vistas >= 12 ? 2 : 0;
+  }
+}
+
+/** Os 52 valores do cartão, pela mesma ordem (`valoresDoCartao` em DuotonePanoCartaoView.swift). */
+export function valoresDoCartao(f: FisicaDoCartao, altura: number, bainha: number, subida: number, lugar: number, fios: number, cores: readonly { r: number; g: number; b: number }[]): number[] {
+  const t = tecidoDoCartao(altura, bainha, subida), [a, b, c] = cores.map((k) => [k.r / 255, k.g / 255, k.b / 255]), m = Math.max(...a!, 0.001);
+  return [
+    t.dobra, CARTAO.raio, CARTAO.angulo, 0.05 + Math.abs(f.levantado) * 0.3, f.onda * 0.8, f.tempo, t.comprimento, 0.46, f.fase, CARTAO.foto, 440, altura,
+    0, 0, 1, fios, 1, 0, 1, 1, ...f.gotas.flatMap((g) => [g.x, g.y, forcaDaGota(g), g.idade]),
+    ...a!, 0.58, ...b!, lim(lugar) * 0.5, ...c!, (t.comprimento - t.dobra - Math.PI * CARTAO.raio) * 0.04 + 18, a![0]! / m, a![1]! / m, a![2]! / m, 0, 0.5, 0.5, 1, 1,
+  ];
+}

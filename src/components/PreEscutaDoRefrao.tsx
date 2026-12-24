@@ -63,6 +63,11 @@ export function aquecerPreEscuta(track: Track | null): void {
   void enderecoDoHls(track.sourceId).catch(() => {});
 }
 
+/** O videoclipe da música em pré-escuta, só a imagem (24/12): vem no mesmo manifesto, sem outro pedido. */
+export async function videoDaPreEscuta(videoId: string): Promise<string | null> {
+  return (await enderecoDoHls(videoId)).video ?? null;
+}
+
 /**
  * Um leitor da pré-escuta: abre calado e, logo que pode, fica parado no refrão.
  * O ponto do refrão e o HLS pedem-se ao mesmo tempo (eram um depois do outro).

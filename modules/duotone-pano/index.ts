@@ -46,6 +46,31 @@ export type PropsDaSedaNativa = ViewProps & {
 /** `cara` pára na barra, `selo` apaga-se a caminho, `nome` acende-se nela, `conteudo` é o que rola. */
 export type PropsDoSeguidor = ViewProps & { grupo: string; papel: 'cara' | 'selo' | 'nome' | 'conteudo' };
 
+/** O cartão do Discover em pano (`DuotonePanoCartaoView.swift`). As medidas sem nota são do ecrã. */
+export type PropsDoPanoDoCartao = ViewProps & {
+  cores?: number[] | null;
+  /** O id da imagem partilhada do expo-image, como no `PropsDoPano`. */
+  foto?: number | null;
+  /** A barra preta a tirar em cima e em baixo da capa, de 0 a 0,3. */
+  corte?: number;
+  /** Onde o avesso acaba, num cartão de 440 de largura. */
+  bainha: number;
+  /** O meio do cartão no ecrã, à frente e parado, e quanto ele anda para sair. */
+  repouso: number;
+  caminho: number;
+  aMexer?: boolean;
+  ativo: boolean;
+  /** A lista só de imagem do videoclipe, sem som. `null` tira-o. */
+  video?: string | null;
+  /** O segundo da música em que a pré-escuta começou, e quando se começou a ouvir (ms, relógio da parede). */
+  videoInicio?: number;
+  videoComecou?: number;
+  videoCorte?: number;
+  onFalhou?: () => void;
+  /** `mexe`: é mesmo um vídeo e vai aparecer. Uma capa parada feita vídeo dá `false`. */
+  onVideo?: (e: NativeSyntheticEvent<{ mexe: boolean }>) => void;
+};
+
 const nativo = Platform.OS === 'ios' ? requireOptionalNativeModule('DuotonePano') : null;
 
 /** Um binário com o módulo de antes não sabe recortar nem puxar: o Edit profile fica com a capa parada. */
@@ -53,6 +78,9 @@ export const PANO_QUE_SE_EDITA: boolean = Number(nativo?.versao ?? 0) >= 2;
 
 /** O artista e as playlists em tecido, a seda da Home e a do mini (23/12). Sem isto, ficam como estavam. */
 export const PANO_NA_APP: boolean = Number(nativo?.versao ?? 0) >= 3;
+
+/** O cartão do Discover em pano, com o videoclipe (24/12). Sem isto, é o cartão de antes. */
+export const PANO_NO_DISCOVER: boolean = Number(nativo?.versao ?? 0) >= 4;
 
 /**
  * A fotografia do perfil em tecido (22/12), desenhada em Metal (ver ios/DuotonePanoView.swift). `null`
@@ -66,3 +94,6 @@ export const SeguidorDoPano: ComponentType<PropsDoSeguidor> | null =
 
 export const SedaNativa: ComponentType<PropsDaSedaNativa> | null =
   PANO_NA_APP ? requireNativeView<PropsDaSedaNativa>('DuotonePano', 'DuotoneSedaView') : null;
+
+export const PanoDoCartaoNativo: ComponentType<PropsDoPanoDoCartao> | null =
+  PANO_NO_DISCOVER ? requireNativeView<PropsDoPanoDoCartao>('DuotonePano', 'DuotonePanoCartaoView') : null;

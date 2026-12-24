@@ -7,7 +7,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { aEnrolar, caraEm, Fisica, forcaDaGota, Mola, nomeEm, porDesenrolar, seloEm, type Sitios } from './pano-referencia.ts';
+import { acertoDoVideo, aEnrolar, caraEm, Fisica, FisicaDoCartao, forcaDaGota, Mola, MovimentoDoVideo, nomeEm, porDesenrolar, recorteNoPano, seloEm, subidaDoCartao, tecidoDoCartao, type Sitios } from './pano-referencia.ts';
 
 const pasta = process.argv[2];
 if (!pasta) throw new Error('falta a pasta de saída');
@@ -37,5 +37,26 @@ const puxoes = Array.from({ length: 400 }, (_, i) => {
   const alvo = i < 170 ? 128 : i < 200 ? 0 : 79, dt = i % 3 ? 1 / 120 : 1 / 60, vivo = mola.passo(dt, alvo);
   return { alvo, dt, saida: [vivo ? 1 : 0, mola.valor, mola.velocidade] };
 });
-writeFileSync(path.join(pasta, 'pano.json'), JSON.stringify({ sitios, passos, lugares, tempos, puxoes }));
+// O cartão do Discover (24/12): passa para cima, volta, e um toque a meio.
+const c = new FisicaDoCartao();
+const cartao = Array.from({ length: 300 }, (_, i) => {
+  const lugar = i < 40 ? 0 : i < 90 ? (i - 40) / 50 : i < 130 ? 1 - (i - 90) / 40 : 0, dt = i % 5 ? 1 / 120 : 1 / 60;
+  const gota = i === 20 || i === 150 ? [100 + i, 80, 9] : [];
+  if (gota.length) c.gota(gota[0]!, gota[1]!, gota[2]!);
+  const vivo = c.passo(dt, lugar);
+  return { lugar, dt, gota, saida: [vivo ? 1 : 0, c.onda, c.tempo, c.fase, c.levantado, ...c.gotas.flatMap((g) => [g.x, g.y, forcaDaGota(g), g.idade])] };
+});
+const formas = Array.from({ length: 40 }, (_, i) => {
+  const escala = 0.9 + i * 0.003, aspeto = 0.6 + i * 0.05, corte = (i % 4) * 0.06, falta = -2 + i * 0.1;
+  const t = tecidoDoCartao(600 + i * 5, 300 + i * 3, subidaDoCartao(escala)), v = acertoDoVideo(falta);
+  return { escala, janela: 0.3 + i * 0.02, altura: 600 + i * 5, bainha: 300 + i * 3, aspeto, corte, falta, saida: [subidaDoCartao(escala), t.dobra, t.comprimento, ...recorteNoPano(aspeto, corte, 0.3 + i * 0.02), v.saltar ? 1 : 0, v.ritmo] };
+});
+const videos = [0, 1, 2].map((tipo) => {
+  const m = new MovimentoDoVideo();
+  return Array.from({ length: 16 }, (_, i) => {
+    const pontos = Array.from({ length: 144 }, (_, k) => (tipo === 2 && i < 5 ? 1 : 60 + (k % 9) * 12 + (tipo === 0 ? (i % 2) * 0.8 : k < 20 ? i * 14 : 0)));
+    return { pontos, saida: [m.ver(pontos)] };
+  });
+});
+writeFileSync(path.join(pasta, 'pano.json'), JSON.stringify({ sitios, passos, lugares, tempos, puxoes, cartao, formas, videos }));
 console.log(`${passos.length} passos, ${lugares.length} lugares, ${tempos.length} tempos`);

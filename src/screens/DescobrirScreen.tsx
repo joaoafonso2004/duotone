@@ -17,6 +17,8 @@ import { FundoDaPilulaDeMetal, raioDaBarra, useTintaDoMetal } from '../component
 import { LARGURA_DO_BISEL } from '../lib/metal';
 import { EmptyState } from '../components/EmptyState';
 import { FriendAvatar } from '../components/FriendAvatar';
+import { useCoresDoTecido } from '../components/PanoDaPagina';
+import { PanoDoCartao, TEM_PANO_NO_CARTAO, useVideoDoCartao } from '../components/PanoDoCartao';
 import { aquecerPreEscuta } from '../components/PreEscutaDoRefrao';
 import { useSemSalto } from '../components/Revelar';
 import { BotaoDeSeda, useTintaDaSeda } from '../components/Seda';
@@ -202,6 +204,8 @@ export function DescobrirScreen() {
   const [calada, setCalada] = useState(false);
   const [paraPlaylist, setParaPlaylist] = useState<Track | null>(null);
   const [aPartilhar, setAPartilhar] = useState<Track | null>(null);
+  /** O cartão é tecido (24/12), a não ser que o binário ou o iPhone não o desenhe. */
+  const [emPano, setEmPano] = useState(TEM_PANO_NO_CARTAO);
 
   const descobrir = useRecomendacoes((s) => s.descobrir);
   const raros = useRecomendacoes((s) => s.nuncaLancado);
@@ -650,6 +654,10 @@ export function DescobrirScreen() {
                   lerLetra={focado && (k === indice || k === indice + 1)}
                   naFrenteDaPilha={k === indice}
                   escondido={k > indice + 1}
+                  emPano={emPano}
+                  aoFalharOPano={() => setEmPano(false)}
+                  aVista={focado && ativa}
+                  aMexer={aMexer}
                   reduzido={reduzido}
                   aoTocarNaCapa={() => {
                     const f = faixaDe(c);
@@ -850,7 +858,7 @@ function PlayOuRoda({ aCarregar, cor, gravado }: { aCarregar: boolean; cor: stri
 }
 
 function Cartao({
-  carta, faixa, lido, k, pos, medidas, lerLetra, naFrenteDaPilha, escondido, reduzido,
+  carta, faixa, lido, k, pos, medidas, lerLetra, naFrenteDaPilha, escondido, emPano, aoFalharOPano, aVista, aMexer, reduzido,
   aoTocarNaCapa, aoGostar, aoTocarInteira, aoArtista, aoGuardar, aoPlaylist, aoFila, aoPartilhar, aoSeguinte, aoAnterior,
 }: {
   carta: CartaDoFeed; faixa: Track | null;
@@ -862,6 +870,11 @@ function Cartao({
   naFrenteDaPilha: boolean;
   /** O segundo atrás, ainda transparente: fica com a pequena até ser o de trás (sem pedir a grande cedo). */
   escondido: boolean;
+  emPano: boolean; aoFalharOPano: () => void;
+  /** O separador à frente e a app aberta: fora disso o tecido não desenha. */
+  aVista: boolean;
+  /** A pilha a meio de uma passagem. */
+  aMexer: boolean;
   reduzido: boolean;
   aoTocarNaCapa: () => void; aoGostar: (t: Track) => void; aoTocarInteira: () => void; aoArtista: () => void;
   aoGuardar: (t: Track) => Promise<unknown>; aoPlaylist: (t: Track) => void; aoFila: (t: Track) => void; aoPartilhar: (t: Track) => void;
@@ -899,6 +912,18 @@ function Cartao({
   const semLetra = (letra.lida && !letra.linhas) || altura < ALTO_COM_LETRA;
   useSemSalto(semLetra);
 
+  // O cartão em pano (24/12, `PanoDoCartao`): a capa é o tecido, e o nome e os botões ficam no
+  // avesso, com as cores dela. Com o videoclipe a passar, a capa fica pequena ao lado do nome.
+  const pano = emPano && !!capa;
+  const uriDasCores = useMemo(() => (emPano && pequena ? [pequena] : []), [emPano, pequena]);
+  const coresDaCapa = useCoresDoTecido(uriDasCores);
+  const paletaDosBotoes = pano ? coresDaCapa : undefined;
+  const [corpoEm, setCorpoEm] = useState<number | null>(null);
+  const video = useVideoDoCartao(faixa?.source === 'youtube' ? faixa.sourceId : null, inicioS, ate, pano && naFrenteDaPilha && aVista);
+  const [videoVisto, setVideoVisto] = useState<string | null>(null);
+  const aVerVideo = !!video && videoVisto === video.url;
+  useSemSalto(aVerVideo);
+
   // Onde está na pilha: 0 à frente, -1 atrás, 1 já saiu por cima (ou o anterior, à espera).
   const estilo = useMemo(() => {
     const rel = Animated.subtract(pos, k);
@@ -912,6 +937,8 @@ function Cartao({
           { scale: rel.interpolate({ inputRange: [-1, 0], outputRange: [ESCALA_DE_TRAS, 1], extrapolate: 'clamp' }) },
         ],
       },
+      // O nome do de trás acende com a seda a subir: antes disso estava em cima da capa.
+      nome: rel.interpolate({ inputRange: [-1, -0.7, -0.25], outputRange: [0, 0, 1], extrapolate: 'clamp' }),
       escuro: rel.interpolate({ inputRange: [-1, 0], outputRange: [ESCURO_DE_TRAS, 0], extrapolate: 'clamp' }),
     };
   }, [pos, k, altura, caminho]);
@@ -987,7 +1014,7 @@ function Cartao({
   const tintaDoCoracao = useTintaDaSeda(coracaoDoSave.mostrada);
   // Os quatro são cortes de seda do mesmo tamanho, por baixo do Play song (22/12).
   const deSeda = (nome: keyof typeof Ionicons.glyphMap, rotulo: string, aoTocar: ((t: Track) => void)) => (
-    <BotaoDeSeda icone={nome} label={rotulo} desligado={!faixa} tamanho={22} onPress={() => { if (faixa) aoTocar(faixa); }} style={styles.quarto} />
+    <BotaoDeSeda icone={nome} label={rotulo} desligado={!faixa} tamanho={22} paleta={paletaDosBotoes} onPress={() => { if (faixa) aoTocar(faixa); }} style={styles.quarto} />
   );
 
   const tipo = carta.tipo ?? 'descobrir';
@@ -998,8 +1025,13 @@ function Cartao({
       accessibilityElementsHidden={!naFrenteDaPilha} importantForAccessibility={naFrenteDaPilha ? 'auto' : 'no-hide-descendants'}
       style={[styles.cartao, { left: MARGEM_DO_CARTAO, top: topo, width: largura, height: altura, zIndex: 1000 - k }, estilo.cartao]}>
       <View style={styles.dentroDoCartao}>
-        <View style={[styles.foto, { height: foto }]}>
-          {capa ? <Image source={{ uri: escondido ? pequena ?? capa : capa }} contentFit="cover" transition={150}
+        {pano ? (
+          <PanoDoCartao capa={escondido ? pequena ?? capa : capa} cores={coresDaCapa} corte={corte} corpoEm={corpoEm}
+            largura={largura} altura={altura} topo={topo} caminho={caminho} aMexer={aMexer} ativo={aVista && !escondido}
+            video={video} aoVerVideo={(mexe) => setVideoVisto(mexe && video ? video.url : null)} aoFalhar={aoFalharOPano} />
+        ) : null}
+        <View style={[styles.foto, pano && styles.semFundo, { height: pano && corpoEm != null ? corpoEm : foto }]}>
+          {pano ? null : capa ? <Image source={{ uri: escondido ? pequena ?? capa : capa }} contentFit="cover" transition={150}
             style={[styles.imagem, { height: altoDaImagem, top: (foto - altoDaImagem) / 2 }]} />
             : <View style={[StyleSheet.absoluteFill, styles.semCapa]}><Ionicons name="musical-notes" size={48} color={colors.textTertiary} /></View>}
           <Pressable onPress={tocarNaCapa} accessibilityRole="button"
@@ -1015,23 +1047,28 @@ function Cartao({
           </Pressable>
         </View>
 
-        <View pointerEvents="box-none" style={styles.corpo}>
+        <View pointerEvents="box-none" style={styles.corpo} onLayout={emPano ? (e: LayoutChangeEvent) => setCorpoEm(Math.round(e.nativeEvent.layout.y)) : undefined}>
           {/* A capa dissolve-se aqui, à altura do nome: sobe e desce com ele quando a letra entra. */}
-          <LinearGradient pointerEvents="none" colors={['rgba(34,38,42,0)', 'rgba(34,38,42,0.72)', SUPERFICIE]} locations={[0, 0.68, 1]} style={styles.dissolver} />
-          <View pointerEvents="none" style={styles.solido} />
-          {partes != null
-            ? (
-              <Text numberOfLines={2} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.titulo}>
-                {partes.nome}{partes.convidado ? <Text style={styles.convidado}>{` ${partes.convidado}`}</Text> : null}
-              </Text>
-            )
-            : <View style={styles.tituloALer}><View style={[styles.barraDoTitulo, { width: Math.round(largura * 0.5) }]} /></View>}
-          <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} onPress={aoArtista} style={styles.artista}>{carta.artista}</Text>
-          {/* De onde vem, na linha dela; a de um amigo leva a cara dele. */}
-          <View pointerEvents="none" style={styles.porque}>
-            {tipo === 'amigo' ? <FriendAvatar avatarUrl={carta.avatar} name={carta.quem ?? carta.porque} size={18} /> : null}
-            <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.textoDoPorque}>{carta.porque}</Text>
-          </View>
+          {pano ? null : <LinearGradient pointerEvents="none" colors={['rgba(34,38,42,0)', 'rgba(34,38,42,0.72)', SUPERFICIE]} locations={[0, 0.68, 1]} style={styles.dissolver} />}
+          {pano ? null : <View pointerEvents="none" style={styles.solido} />}
+          <Animated.View pointerEvents="box-none" style={[styles.linhaDoNome, pano && { opacity: estilo.nome }]}>
+            {aVerVideo && pequena ? <Image source={{ uri: pequena }} contentFit="cover" style={styles.capaPequena} /> : null}
+            <View pointerEvents="box-none" style={styles.nomes}>
+              {partes != null
+                ? (
+                  <Text numberOfLines={2} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.titulo, pano && styles.naSeda]}>
+                    {partes.nome}{partes.convidado ? <Text style={styles.convidado}>{` ${partes.convidado}`}</Text> : null}
+                  </Text>
+                )
+                : <View style={styles.tituloALer}><View style={[styles.barraDoTitulo, { width: Math.round(largura * 0.5) }]} /></View>}
+              <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} onPress={aoArtista} style={[styles.artista, pano && styles.naSeda]}>{carta.artista}</Text>
+              {/* De onde vem, na linha dela; a de um amigo leva a cara dele. */}
+              <View pointerEvents="none" style={styles.porque}>
+                {tipo === 'amigo' ? <FriendAvatar avatarUrl={carta.avatar} name={carta.quem ?? carta.porque} size={18} /> : null}
+                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.textoDoPorque, pano && styles.porqueNaSeda]}>{carta.porque}</Text>
+              </View>
+            </View>
+          </Animated.View>
           {semLetra ? null : <Verso linhas={letra.linhas} inicioS={inicioS} ate={ate} />}
 
           <Pressable onPress={faixa ? () => { setToquesNoPlay((n) => n + 1); aoTocarInteira(); } : undefined} disabled={!faixa} accessibilityRole="button" accessibilityLabel="Play the whole song" accessibilityState={{ disabled: !faixa, busy: aCarregar }} {...detente}
@@ -1059,7 +1096,7 @@ function Cartao({
             <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={[styles.textoDaInteira, metal && [{ color: tintaDoMetal.cor }, tintaDoMetal.gravado]]}>Play song</Text>
           </Pressable>
           <View style={styles.botoes}>
-            <BotaoDeSeda label="Save" ligado={coracaoDoSave.mostrada} desligado={!faixa} style={styles.quarto}
+            <BotaoDeSeda label="Save" ligado={coracaoDoSave.mostrada} desligado={!faixa} paleta={paletaDosBotoes} style={styles.quarto}
               aoCarregar={() => { hapticSelection(); coracaoDoSave.onPressIn(); }} onPress={coracaoDoSave.onPress} aoLargar={coracaoDoSave.onPressOut}
               desenho={<CoracaoAnimado guardada={coracaoDoSave.mostrada} pulso={coracaoDoSave.pulso + pulsoDoDuplo} tamanho={22} cor={colors.text} corCheio={tintaDoCoracao} />} />
             {deSeda('add', 'Add to playlist', aoPlaylist)}
@@ -1098,6 +1135,12 @@ const styles = StyleSheet.create({
   dissolver: { position: 'absolute', left: -PAD, right: -PAD, top: SOLIDO_AOS - 250, height: 250 },
   // Um ponto por cima do fim do degradê, para não se ver a junção.
   solido: { position: 'absolute', left: -PAD, right: -PAD, top: SOLIDO_AOS - 1, bottom: -PAD, backgroundColor: SUPERFICIE },
+  semFundo: { backgroundColor: 'transparent' },
+  linhaDoNome: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
+  nomes: { flex: 1 },
+  capaPequena: { width: 64, height: 64, marginTop: 5, borderRadius: 12, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh },
+  naSeda: { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 10, textShadowOffset: { width: 0, height: 1 } },
+  porqueNaSeda: { color: '#DADCE3', textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
   titulo: { fontSize: 32, lineHeight: 39, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
   convidado: { color: 'rgba(255,255,255,0.55)', fontWeight: '600' },
   /** O lugar do nome enquanto o disco de um álbum se lê: a mesma altura, sem nome trocado. */

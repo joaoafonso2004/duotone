@@ -6,7 +6,7 @@ import Foundation
  * quanto ondula e onde ficam a cara e o nome; o Swift tem de dizer o mesmo.
  *
  * O Windows nao compila Swift; corre no CI (`.github/workflows/swift-puro.yml`):
- *   swiftc -O -parse-as-library modules/duotone-pano/ios/Puro/FisicaDoPano.swift scripts/swift/teste-pano.swift -o teste
+ *   swiftc -O -parse-as-library modules/duotone-pano/ios/Puro/*.swift scripts/swift/teste-pano.swift -o teste
  *   ./teste <pasta dos casos>
  */
 
@@ -83,6 +83,32 @@ struct TestePano {
       guard let caso = bruto as? [String: Any] else { continue }
       let vivo = mola.passo(num(caso["dt"]), ate: num(caso["alvo"]))
       comparar("puxão \(i)", [vivo ? 1 : 0, mola.valor, mola.velocidade], lista(caso["saida"]))
+    }
+
+    var cartao = FisicaDoCartao()
+    for (i, bruto) in (casos["cartao"] as? [Any] ?? []).enumerated() {
+      guard let caso = bruto as? [String: Any] else { continue }
+      let gota = lista(caso["gota"])
+      if gota.count == 3 { cartao.gota(x: gota[0], y: gota[1], forca: gota[2]) }
+      let vivo = cartao.passo(num(caso["dt"]), lugar: num(caso["lugar"]))
+      var deu: [Double] = [vivo ? 1 : 0, cartao.onda, cartao.tempo, cartao.fase, cartao.levantado]
+      for g in cartao.gotas { deu.append(contentsOf: [g.x, g.y, FisicaDoPano.forca(g), g.idade]) }
+      comparar("cartão \(i)", deu, lista(caso["saida"]))
+    }
+    for (i, bruto) in (casos["formas"] as? [Any] ?? []).enumerated() {
+      guard let caso = bruto as? [String: Any] else { continue }
+      let subida = FisicaDoCartao.subida(escala: num(caso["escala"]))
+      let t = FisicaDoCartao.tecido(altura: num(caso["altura"]), bainha: num(caso["bainha"]), subida: subida)
+      let v = acertoDoVideo(falta: num(caso["falta"]))
+      let deu = [subida, t.dobra, t.comprimento] + recorteNoPano(aspeto: num(caso["aspeto"]), corte: num(caso["corte"]), janela: num(caso["janela"])) + [v.saltar ? 1 : 0, v.ritmo]
+      comparar("forma \(i)", deu, lista(caso["saida"]))
+    }
+    for (i, bruto) in (casos["videos"] as? [Any] ?? []).enumerated() {
+      var movimento = MovimentoDoVideo()
+      for (n, bruto) in (bruto as? [Any] ?? []).enumerated() {
+        guard let caso = bruto as? [String: Any] else { continue }
+        comparar("vídeo \(i), imagem \(n)", [Double(movimento.ver(lista(caso["pontos"])).rawValue)], lista(caso["saida"]))
+      }
     }
 
     if falhas > 0 || comparados < 10_000 { print("✗ \(falhas) diferenças em \(comparados)"); exit(1) }

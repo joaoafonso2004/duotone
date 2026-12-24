@@ -8,7 +8,7 @@ public class DuotonePanoModule: Module {
 
     // Para o JavaScript saber que o binário tem o pano (modules/duotone-pano/index.ts).
     Constant("versao") {
-      3
+      4
     }
 
     View(DuotonePanoView.self) {
@@ -74,6 +74,52 @@ public class DuotonePanoModule: Module {
       }
       Prop("ativo") { (view: DuotoneSedaView, ativo: Bool) in
         view.definirAtivo(ativo)
+      }
+    }
+
+    // O cartão do Discover (versão 4): a capa impressa, o videoclipe por cima dela, e o avesso em baixo.
+    View(DuotonePanoCartaoView.self) {
+      Events("onFalhou", "onVideo")
+
+      Prop("cores") { (view: DuotonePanoCartaoView, cores: [Double]?) in
+        view.definirCores(cores)
+      }
+      Prop("foto") { (view: DuotonePanoCartaoView, foto: SharedRef<UIImage>?) in
+        view.definirFoto(foto?.ref)
+      }
+      Prop("corte") { (view: DuotonePanoCartaoView, corte: Double?) in
+        view.definirCorte(corte ?? 0)
+      }
+      Prop("bainha") { (view: DuotonePanoCartaoView, bainha: Double) in
+        view.definirBainha(bainha)
+      }
+      Prop("repouso") { (view: DuotonePanoCartaoView, repouso: Double) in
+        view.repouso = repouso
+      }
+      Prop("caminho") { (view: DuotonePanoCartaoView, caminho: Double) in
+        view.caminho = caminho
+      }
+      Prop("aMexer") { (view: DuotonePanoCartaoView, aMexer: Bool?) in
+        view.definirAMexer(aMexer ?? false)
+      }
+      Prop("ativo") { (view: DuotonePanoCartaoView, ativo: Bool) in
+        view.definirAtivo(ativo)
+      }
+      Prop("video") { (view: DuotonePanoCartaoView, video: String?) in
+        view.videoPedido.endereco = video
+      }
+      Prop("videoInicio") { (view: DuotonePanoCartaoView, inicio: Double?) in
+        view.videoPedido.inicio = inicio ?? 0
+      }
+      Prop("videoComecou") { (view: DuotonePanoCartaoView, comecou: Double?) in
+        view.videoPedido.comecou = (comecou ?? 0) / 1000
+      }
+      Prop("videoCorte") { (view: DuotonePanoCartaoView, corte: Double?) in
+        view.videoPedido.corte = corte ?? 0
+      }
+
+      OnViewDidUpdateProps { (view: DuotonePanoCartaoView) in
+        view.acertarVideo()
       }
     }
 

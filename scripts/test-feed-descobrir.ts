@@ -231,7 +231,7 @@ caso('o verso que desliza (9/12): as linhas da pré-escuta, a que soa e a luz de
 });
 caso('o cartão (22/12): a capa enche-o, e por baixo o nome, o artista, de onde vem, a letra, o Play song e quatro de seda', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');
-  const ordem = ['<View style={[styles.foto, { height: foto }]}>', 'style={styles.titulo}', 'style={styles.artista}', 'style={styles.porque}',
+  const ordem = ['<View style={[styles.foto, pano && styles.semFundo,', 'style={[styles.titulo, ', 'style={[styles.artista, ', 'style={styles.porque}',
     '<Verso linhas={letra.linhas}', '>Play song</Text>', '<View style={styles.botoes}>'].map((x) => ecra.indexOf(x));
   assert.ok(ordem.every((v, i) => v > 0 && (!i || v > ordem[i - 1]!)), `a ordem da maquete: ${ordem}`);
   assert.match(ecra, /const foto = Math\.round\(Math\.max\(largura \* 0\.6, alto - ABAIXO_DA_FOTO\)\);/);
@@ -242,7 +242,7 @@ caso('o cartão (22/12): a capa enche-o, e por baixo o nome, o artista, de onde 
   assert.match(ecra, /const corte = useCorteDasBarras\(quadrada \? null : pequena\);\n\s+const altoDaImagem = foto \/ \(1 - 2 \* corte\);\n\s+useSemSalto\(corte\);/);
   assert.match(ecra, /height: altoDaImagem, top: \(foto - altoDaImagem\) \/ 2/);
   // O nome vai até duas linhas, com o "(feat. …)" apagado; nunca cortado a meio.
-  assert.match(ecra, /<Text numberOfLines=\{2\} maxFontSizeMultiplier=\{ESCALA_MAXIMA\.fixa\} style=\{styles\.titulo\}>/);
+  assert.match(ecra, /<Text numberOfLines=\{2\} maxFontSizeMultiplier=\{ESCALA_MAXIMA\.fixa\} style=\{\[styles\.titulo, pano && styles\.naSeda\]\}>/);
   assert.match(ecra, /\{partes\.convidado \? <Text style=\{styles\.convidado\}>/);
   // A letra: linhas inteiras (sem numberOfLines), a que se canta e até quatro das seguintes.
   const versoSrc = ecra.slice(ecra.indexOf('function Verso('), ecra.indexOf('function Abas('));

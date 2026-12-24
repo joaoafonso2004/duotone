@@ -39,13 +39,13 @@ export function MarcaDoPano({ grupo }: { grupo: string }) {
   return <SeguidorDoPano grupo={grupo} papel="conteudo" pointerEvents="none" style={estilos.marca} />;
 }
 
-const idDa = (r: ImageRef | null) => (r as unknown as { __expo_shared_object_id__?: number } | null)?.__expo_shared_object_id__ ?? null;
+export const idDa = (r: ImageRef | null) => (r as unknown as { __expo_shared_object_id__?: number } | null)?.__expo_shared_object_id__ ?? null;
 /** O que se espera por uma imagem antes de desenrolar o tecido sem ela. */
 const ESPERA_MS = 5000;
 
 const doTecido = new Map<string, PaletaDaSala>();
 /** As cores do tecido, da fotografia ou das capas. `null` enquanto não se sabem. */
-function useCoresDoTecido(uris: readonly string[]): PaletaDaSala | null {
+export function useCoresDoTecido(uris: readonly string[]): PaletaDaSala | null {
   const chave = uris.join('\n');
   const [, avisar] = useState(0);
   useEffect(() => {
@@ -65,7 +65,7 @@ function useCoresDoTecido(uris: readonly string[]): PaletaDaSala | null {
 }
 
 /** As imagens já descodificadas, da cache do expo-image. A de um vídeo sem versão grande cai na pequena. */
-function useImagens(uris: readonly string[]): { refs: ImageRef[]; de: string } | null {
+export function useImagens(uris: readonly string[]): { refs: ImageRef[]; de: string } | null {
   const chave = uris.join('\n');
   const [lidas, setLidas] = useState<{ refs: ImageRef[]; de: string } | null>(null);
   useEffect(() => {

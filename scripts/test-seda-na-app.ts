@@ -38,7 +38,7 @@ assert.ok(Math.abs(cinza.r - cinza.b) < 14, 'com o Steel, a Home fica cinzenta')
 const pano = ler('src/components/PanoDaPagina.tsx');
 assert.match(pano, /TEM_PANO_NA_PAGINA = PANO_NA_APP && !!PanoNativo && !!SeguidorDoPano/, 'um binário de antes fica com os topos de antes');
 assert.match(ler('modules/duotone-pano/index.ts'), /PANO_NA_APP: boolean = Number\(nativo\?\.versao \?\? 0\) >= 3/);
-assert.match(ler('modules/duotone-pano/ios/DuotonePanoModule.swift'), /"versao"[\s\S]{0,40}3/);
+assert.match(ler('modules/duotone-pano/ios/DuotonePanoModule.swift'), /"versao"[\s\S]{0,40}4/);
 assert.match(pano, /ativo=\{ativo && !noAr\}/, 'com a capa a voar não desenha');
 assert.doesNotMatch(pano, /setInterval|requestAnimationFrame/);
 const artista = ler('src/screens/LibraryGroupScreen.tsx');

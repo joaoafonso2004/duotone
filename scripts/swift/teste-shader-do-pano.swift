@@ -29,6 +29,11 @@ struct TesteDoShader {
     seda.fragmentFunction = biblioteca.makeFunction(name: "sedaFragmento")
     seda.colorAttachments[0].pixelFormat = .bgra8Unorm
     do { _ = try gpu.makeRenderPipelineState(descriptor: seda) } catch { print("✗ a seda: \(error)"); exit(1) }
+    let mistura = MTLRenderPipelineDescriptor()
+    mistura.vertexFunction = biblioteca.makeFunction(name: "misturaVertice")
+    mistura.fragmentFunction = biblioteca.makeFunction(name: "misturaFragmento")
+    mistura.colorAttachments[0].pixelFormat = .bgra8Unorm
+    do { _ = try gpu.makeRenderPipelineState(descriptor: mistura) } catch { print("✗ a capa e o vídeo: \(error)"); exit(1) }
     print("O shader do pano compila no Metal (\(gpu.name)).")
   }
 }
