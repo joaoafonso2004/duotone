@@ -8,6 +8,7 @@ import { Animated, Easing, Image as ImagemRN, Pressable, ScrollView, StyleSheet,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { EscolherIconeDaApp } from '../components/EscolherIconeDaApp';
+import { FundoDeVidro, SOMBRA_NO_VIDRO } from '../components/BotoesDeVidro';
 import { temLiquidGlass, Vidro } from '../components/Vidro';
 import { comAlfa } from '../lib/doca';
 import type { Track } from '../types';
@@ -525,7 +526,7 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
 
         {/* O topo: o minimizar, a marca ou de onde vem, e as opções. */}
         <View style={[styles.topoDoLeitor, { top: topo }]}>
-          <View style={styles.vidroDoTopo}><Ionicons name="chevron-down" size={19} color={colors.text} /></View>
+          <View style={styles.lugarDoTopo} />
           <View style={{ flex: 1, alignItems: 'center' }}>
             {ap.topo === 'origem' ? (
               <View style={{ alignItems: 'center' }}>
@@ -539,7 +540,7 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
               </View>
             )}
           </View>
-          <View style={styles.vidroDoTopo}><Ionicons name="ellipsis-horizontal" size={19} color={colors.text} /></View>
+          <View style={styles.lugarDoTopo} />
         </View>
 
         {/* A capa, ou o verso dela com a letra (as opções das Lyrics). */}
@@ -606,6 +607,13 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
         </View>
 
       </View>
+      {/* Os dois do topo, no vidro da base como no leitor (24/12), fora do recorte. */}
+      {([['chevron-down', { left: 16 }], ['ellipsis-horizontal', { right: 16 }]] as const).map(([icone, lado]) => (
+        <View key={icone} style={[styles.vidroDoTopo, { top: topo }, lado, ap.vidro && temLiquidGlass && styles.semCirculo]}>
+          {ap.vidro && temLiquidGlass ? <FundoDeVidro lado={44} desligado /> : null}
+          <View style={SOMBRA_NO_VIDRO}><Ionicons name={icone} size={19} color={colors.text} /></View>
+        </View>
+      ))}
       {/* Os botões de baixo soltos, com e sem o Liquid Glass (e61b1e53: a cápsula de vidro à volta deles saiu). */}
       {/* Os botões de baixo, com o nome por baixo de cada um. */}
         <View style={[styles.botoesDoLeitor, { top: yBotoes - 18, left: W * 0.18, right: W * 0.18 }]}>
@@ -1014,7 +1022,9 @@ const styles = StyleSheet.create({
   // O leitor à escala (D, 28/11): as medidas do PlayerRoot.
   topoDoLeitor: { position: 'absolute', left: 16, right: 16, height: 44, flexDirection: 'row', alignItems: 'center' },
   marcaDoLeitor: { fontSize: 11, fontWeight: '600', letterSpacing: 2.6, color: colors.text },
-  vidroDoTopo: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(6,6,8,0.42)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)' },
+  lugarDoTopo: { width: 44, height: 44 },
+  semCirculo: { backgroundColor: 'transparent', borderWidth: 0 },
+  vidroDoTopo: { position: 'absolute', width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(6,6,8,0.42)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)' },
   olhoDoLeitor: { fontSize: 13, lineHeight: 17, fontWeight: '600', color: '#D3D5DC' },
   origemDoLeitor: { fontSize: 17, lineHeight: 22, fontWeight: '600', color: colors.text, maxWidth: 220 },
   caixaDaCapa: { shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 24, shadowOffset: { width: 0, height: 16 }, transform: [{ skewY: '-4deg' }, { scaleX: 0.95 }] },

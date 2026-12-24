@@ -17,7 +17,8 @@ import { partilharRelatorioDoArranque } from '../lib/partilharRelatorioDoArranqu
 import { ModoCarro } from './ModoCarro';
 import { loadCapaIOS, useCapaIOS } from '../state/capaIOS';
 import {StateIcon} from './StateIcon';
-import { BolaDeVidro } from './BotoesDeVidro';
+import { BolaDoLeitor } from './BolaDoLeitor';
+import { desfazerVidroDoLeitor, formarVidroDoLeitor } from '../state/vidroDoLeitor';
 import { Toque } from './Toque';
 import { TextoQueCabe } from './TextoQueCabe';
 import { IndicadorDeVisibilidade } from './IndicadorDeVisibilidade';
@@ -142,6 +143,7 @@ import { PanGestureHandler, State, type PanGestureHandlerStateChangeEvent } from
 import {
   cartaoDoArrasto, deLadoInverso, destinoNoMini, deveFechar, molaIOS, velocidadeDeAterragem, velocidadeDeVolta,
   type Geometria,
+  tempoAteAssentar,
 } from '../lib/transicaoDoLeitor';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { avisarErro, avisarFeito, avisarInfo } from '../lib/avisoDeRemocao';
@@ -934,6 +936,9 @@ export function PlayerRoot() {
     const ir = (valor: Animated.Value, para: number) =>
       Animated.spring(valor, { toValue: para, useNativeDriver: true, ...mola });
     if (alvo) marcarNaAbertura('molas');
+    // O vidro dos botões do topo: com a folha parada à vista, e nunca a sair.
+    if (alvo && !arrastandoRef.current) formarVidroDoLeitor(tempoAteAssentar(MOLA_DE_ABRIR.resposta, MOLA_DE_ABRIR.amortecimento));
+    else desfazerVidroDoLeitor();
     molaDeAbrirAssentou.current = false;
     // Cada uma por si, NUNCA num `Animated.parallel` (2/10). Fechar pelo X tira a
     // faixa: a capa desmonta, o `animRaio` fica sem quem o use e o React
@@ -1219,6 +1224,7 @@ export function PlayerRoot() {
   };
 
   const voltarAoSitio = (vy: number) => {
+    formarVidroDoLeitor(tempoAteAssentar(0.42, 0.8));
     const ge = gestoRef.current;
     // u vai de 1 a 0; continuar o dedo é u a crescer primeiro.
     const vu = velocidadeDeVolta(ge, vy);
@@ -1286,6 +1292,7 @@ export function PlayerRoot() {
     const { state, oldState, translationX, translationY, velocityX, velocityY } = e.nativeEvent;
     const ge = gestoRef.current;
     if (state === State.ACTIVE) {
+      desfazerVidroDoLeitor();
       // O dedo no cartão a 120 Hz, e a aterragem a seguir (state/fluidez.ts).
       largarFluidezRef.current?.();
       largarFluidezRef.current = segurarFluidez(900);
@@ -2201,7 +2208,7 @@ export function PlayerRoot() {
               cinzento sobre cinzento. */}
           <LinearGradient pointerEvents="none" colors={['rgba(6,6,8,0.62)', 'rgba(6,6,8,0.34)', 'rgba(6,6,8,0)']} locations={[0, 0.55, 1]}
             style={[styles.sombraDoTopo, { top: -insets.top - 6, height: insets.top + HEADER_H + 52 }]} />
-          <BolaDeVidro vidro={false} icone="chevron-down" label="Minimize player" seleciona={false} onPress={() => setExpanded(false)} />
+          <BolaDoLeitor icone="chevron-down" label="Minimize player" onPress={() => setExpanded(false)} />
           {/* Marca empilhada: símbolo em cima, nome por baixo, ambos ao
               centro. O ficheiro é quadrado com a marca ao centro (ocupa 84%
               da largura), por isso a caixa também é quadrada -- numa caixa
@@ -2240,7 +2247,7 @@ export function PlayerRoot() {
           </View>
           {/* As opções no canto (22/12), e o fechar de vez dentro delas. */}
           <View ref={ancoraDasOpcoes} collapsable={false}>
-            <BolaDeVidro vidro={false} icone="ellipsis-horizontal" label="Song options" seleciona={false} onPress={abrirOpcoes} />
+            <BolaDoLeitor icone="ellipsis-horizontal" label="Song options" onPress={abrirOpcoes} />
           </View>
         </Animated.View>
 

@@ -139,6 +139,8 @@ export function ProfileEditor(props: PropsDoEditor) {
   const partesDaCara = usePartes(ed.avatar, cara.de, RACIO_DO_AVATAR, ed.avatarX, ed.avatarY, ed.avatarZoom);
 
   // --- Ajustar uma delas
+  // O Modal acende por opacidade: o vidro do fechar forma-se quando ele acabou de entrar.
+  const [mostrado, setMostrado] = useState(false);
   const [modo, setModo] = useState<ProfileMediaKind | null>(null);
   const ultimoModo = useRef<ProfileMediaKind>('cover');
   if (modo) ultimoModo.current = modo;
@@ -302,7 +304,7 @@ export function ProfileEditor(props: PropsDoEditor) {
   const Conteudo: React.ElementType = comPano ? ConteudoDoPano : React.Fragment;
   const partes = partesDaCapa ?? [0.5, 0.5, 1, 1];
   return (
-    <Modal visible={visivel} animationType="fade" onRequestClose={fechar} onDismiss={aoSair}><DentroDeUmModal.Provider value>
+    <Modal visible={visivel} animationType="fade" onShow={() => setMostrado(true)} onRequestClose={fechar} onDismiss={aoSair}><DentroDeUmModal.Provider value>
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
         <Animated.ScrollView ref={pagina} style={estilosAnimados.formulario} pointerEvents={modo ? 'none' : 'auto'} scrollEnabled={!modo} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
           automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: safe.bottom + 48 }}
@@ -355,7 +357,7 @@ export function ProfileEditor(props: PropsDoEditor) {
         </Animated.View>
 
         <Animated.View pointerEvents={modo ? 'none' : 'box-none'} accessibilityElementsHidden={!!modo} style={[estilos.cima, { top: safe.top + 8 }, estilosAnimados.cima]}>
-          <BolaDeVidro vidro={false} seleciona={false} icone="close" label="Cancel" desligado={!!stage} onPress={fechar} />
+          <BolaDeVidro formaSe={mostrado && visivel && !modo} seleciona={false} icone="close" label="Cancel" desligado={!!stage} onPress={fechar} />
           <Guardar podeGuardar={ed.podeGuardar} aGuardar={!!stage} cores={seda} onPress={() => { Keyboard.dismiss(); void ed.save(); }} />
         </Animated.View>
 

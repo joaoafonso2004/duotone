@@ -62,7 +62,7 @@ caso('a cápsula da música mais baixa do que a dos separadores, com a capa cent
 // 23/12, o João: "não achas que estes botões deviam ser vidro como estes?".
 caso('os botões redondos do topo são o mesmo vidro da barra de baixo', () => {
   const b = ler('src/components/BotoesDeVidro.tsx');
-  assert.match(b, /const deVidro = useVidro\(\) && vidro;/, 'sem o Liquid Glass fica o círculo de sempre');
+  assert.match(b, /const deVidro = useVidro\(\);/, 'sem o Liquid Glass fica o círculo de sempre');
   // 24/12, o João: as opções do vidro do mini aplicam-se também aqui, sem mínimos.
   assert.match(b, /<Vidro interativo=\{!desligado\} style=/);
   assert.match(ler('src/components/Vidro.tsx'), /const opacidade = useAparencia\(\(s\) => s\.opacidadeDoVidro\);/);
@@ -71,7 +71,17 @@ caso('os botões redondos do topo são o mesmo vidro da barra de baixo', () => {
   // O vidro do iOS não aguenta um pai transparente: quem se apaga à volta dele avisa-o.
   assert.match(ler('src/components/Vidro.tsx'), /useContext\(VidroAVista\) && pedido/);
   for (const f of ['Screen', 'FotoDoArtista', 'PaginaDoQuadrado']) assert.match(ler(`src/components/${f}.tsx`), /<VidroAVista\.Provider value=/, f);
-  assert.equal((ler('src/components/PlayerRoot.tsx').match(/<BolaDeVidro vidro=\{false\}/g) ?? []).length, 2, 'o leitor apaga-se por opacidade');
+  // 24/12, o João, com um print do leitor: "os botões não estão em vidro". Nenhum fica de fora: onde
+  // tudo se apaga por opacidade, o vidro forma-se com a folha parada e desfaz-se antes de ela sair.
+  for (const f of ['PlayerRoot', 'ProfileEditor', 'BotoesDeVidro']) assert.doesNotMatch(ler(`src/components/${f}.tsx`), /vidro=\{false\}/, f);
+  const leitor = ler('src/components/PlayerRoot.tsx');
+  assert.equal((leitor.match(/<BolaDoLeitor /g) ?? []).length, 2);
+  assert.match(leitor, /if \(alvo && !arrastandoRef\.current\) formarVidroDoLeitor\([^\n]+\n\s+else desfazerVidroDoLeitor\(\);/, 'a fechar, desfaz-se');
+  assert.match(leitor, /if \(state === State\.ACTIVE\) \{\n\s+desfazerVidroDoLeitor\(\);/, 'e com o dedo a puxar a folha');
+  assert.match(leitor, /const voltarAoSitio = \(vy: number\) => \{\n\s+formarVidroDoLeitor\(/, 'e volta com ela');
+  assert.match(ler('src/components/LeitorDoOutroAparelho.tsx'), /<BolaDeVidro icone="chevron-down"/, 'o leitor que comanda o PC');
+  assert.match(ler('src/screens/PersonalizarScreen.tsx'), /<FundoDeVidro lado=\{44\} desligado \/>/, 'e a pré-visualização da Customise');
+  assert.match(b, /\{montado \? <VidroAVista\.Provider value=\{formado\}>/, 'escondido e montado, gastava a cada fotograma');
 });
 caso('de origem, só o vidro limpo; o desfocado por baixo é uma opção (28/11, depois da 7.3.4)', () => {
   // A 7.3.4 punha o material do sistema por baixo sempre: desfocava muito e metia

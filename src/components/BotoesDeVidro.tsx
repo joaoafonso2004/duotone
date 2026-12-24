@@ -1,9 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { depoisDoFotograma } from '../lib/fotogramas';
+import { pedirFluidez } from '../state/fluidez';
 import { colors } from '../theme';
 import { SimboloCentrado } from './SimboloCentrado';
 import { useVidro, Vidro } from './Vidro';
+import { VidroAVista } from './vidroAVista';
 
 /**
  * Os botões de vidro das páginas do iPhone (nasceram na página do artista; desde 22/12
@@ -12,8 +15,9 @@ import { useVidro, Vidro } from './Vidro';
  *
  * Com o Liquid Glass são o vidro da barra de baixo (23/12, o João: "não achas que estes
  * botões deviam ser vidro como estes?"); sem ele (outro iOS, ou desligado na Customise), o
- * círculo translúcido de sempre. Os que vivem dentro do que se apaga (o leitor, o editor do
- * perfil) ficam no de sempre: `vidro={false}`.
+ * círculo translúcido de sempre. Os que vivem dentro do que se apaga por opacidade (o leitor, o
+ * editor do perfil) dizem quando está parado (`formaSe`, 24/12): até lá são o círculo, e o vidro
+ * forma-se por cima dele.
  */
 export const LADO_DE_CIMA = 36;
 
@@ -31,11 +35,40 @@ export function FundoDeVidro({ lado, ativo = false, desligado = false }: { lado:
   );
 }
 
+/**
+ * O círculo de sempre, que passa a vidro quando quem está à volta já não é transparente, e volta a
+ * círculo antes de se apagar. O vidro só se monta da primeira vez que é preciso: montado e escondido,
+ * o `expo-glass-effect` ficava a cada fotograma a ver se já se via.
+ */
+function VidroQueSeForma({ lado, ativo, desligado, quando }: { lado: number; ativo: boolean; desligado: boolean; quando: boolean }) {
+  const [montado, setMontado] = useState(false);
+  const [formado, setFormado] = useState(false);
+  const circulo = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!quando) { setFormado(false); return undefined; }
+    if (!montado) { setMontado(true); return undefined; }
+    // Num fotograma a seguir ao de se montar: assim forma-se, em vez de aparecer feito.
+    return depoisDoFotograma(() => setFormado(true));
+  }, [quando, montado]);
+  useEffect(() => {
+    pedirFluidez(400);
+    const a = Animated.timing(circulo, { toValue: formado ? 0 : 1, duration: 220, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [formado, circulo]);
+  return (
+    <>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.vidro, { borderRadius: lado / 2, opacity: circulo }]} />
+      {montado ? <VidroAVista.Provider value={formado}><FundoDeVidro lado={lado} ativo={ativo} desligado={desligado} /></VidroAVista.Provider> : null}
+    </>
+  );
+}
+
 /** A sombra do próprio símbolo em cima do vidro. */
 export const SOMBRA_NO_VIDRO = { shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 3, shadowOffset: { width: 0, height: 0 } } as const;
 
 /** Um botão redondo de vidro (voltar, coração, shuffle), como os do perfil. */
-export function BolaDeVidro({ icone, label, onPress, ativo = false, lado = 44, desligado = false, tamanho, cor = colors.text, claro = false, seleciona = true, desenho, vidro = true }: {
+export function BolaDeVidro({ icone, label, onPress, ativo = false, lado = 44, desligado = false, tamanho, cor = colors.text, claro = false, seleciona = true, desenho, formaSe }: {
   icone?: keyof typeof Ionicons.glyphMap;
   /** Em vez de um símbolo do Ionicons (a moldura da gaveta). */
   desenho?: React.ReactNode;
@@ -51,10 +84,10 @@ export function BolaDeVidro({ icone, label, onPress, ativo = false, lado = 44, d
   claro?: boolean;
   /** Falso num botão que só faz (voltar, o •••): o VoiceOver não lhe chama "selecionado". */
   seleciona?: boolean;
-  /** Falso onde quem está à volta se apaga por opacidade: o vidro do iOS não a aguenta. */
-  vidro?: boolean;
+  /** Só onde quem está à volta se apaga por opacidade (o vidro do iOS não a aguenta): já está todo à vista. */
+  formaSe?: boolean;
 }) {
-  const deVidro = useVidro() && vidro;
+  const deVidro = useVidro();
   const simbolo = desenho ?? (icone ? <SimboloCentrado name={icone} size={tamanho ?? Math.round(lado * 0.44)} color={cor} /> : null);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label}
@@ -65,7 +98,8 @@ export function BolaDeVidro({ icone, label, onPress, ativo = false, lado = 44, d
           ativo && styles.vidroAtivo, pressed && styles.vidroCarregado, desligado && { opacity: 0.5 }])}>
       {/* O toque é do vidro, que lhe responde: o símbolo deixa-o passar. */}
       {deVidro ? <>
-        <FundoDeVidro lado={lado} ativo={ativo} desligado={desligado} />
+        {formaSe === undefined ? <FundoDeVidro lado={lado} ativo={ativo} desligado={desligado} />
+          : <VidroQueSeForma lado={lado} ativo={ativo} desligado={desligado} quando={formaSe} />}
         <View pointerEvents="none" style={[SOMBRA_NO_VIDRO, desligado && { opacity: 0.5 }]}>{simbolo}</View>
       </> : simbolo}
     </Pressable>

@@ -19,6 +19,7 @@ import { pedirFluidez } from '../state/fluidez';
 import { fecharLeitorDoOutroAparelho, useMusicaDoOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
 import { useTheme } from '../state/theme';
 import { colors } from '../theme';
+import { BolaDeVidro } from './BotoesDeVidro';
 import { BotaoGuardar } from './BotaoGuardar';
 import { NoMetal, useTintaDoMetal } from './DiscoDeMetal';
 import { DentroDeUmModal, useAlgoAFrente } from './dentroDeUmModal';
@@ -123,10 +124,8 @@ function Conteudo({ sessao, ligado }: { sessao: RemoteSession; ligado: boolean }
         style={StyleSheet.absoluteFill} pointerEvents="none" />
 
       <View style={[estilos.cabecalho, { marginTop: insets.top + 6 }]}>
-        <Toque escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel="Minimize player"
-          onPress={fecharLeitorDoOutroAparelho} style={estilos.botaoDoTopo}>
-          <Ionicons name="chevron-down" size={24} color={colors.text} />
-        </Toque>
+        {/* O mesmo do leitor de cá (24/12). Este desce inteiro, sem se apagar: o vidro está sempre. */}
+        <BolaDeVidro icone="chevron-down" label="Minimize player" seleciona={false} onPress={fecharLeitorDoOutroAparelho} />
         {/* A pílula cheia: o sinal que não deixa confundir com ouvir aqui. */}
         <View style={[estilos.pilula, { backgroundColor: tema.color }]} accessibilityRole="text">
           <PontoAoVivo cor={tema.textColorOnGradient} aTocar={aTocar} />
