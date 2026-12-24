@@ -162,8 +162,8 @@ const guardada = sessaoParaGuardar({
   origemDaFila: { tipo: 'playlist', nome: 'Chill Vibes', id: 'p1' }, doRadio: ['youtube:r1'],
   isPlaying: true, shuffle: true, repeatMode: 'all',
 } as any);
-check('guarda os nove campos', Object.keys(guardada).sort().join() ===
-  'current,desdeASugestao,doRadio,durationMs,origemDaFila,positionMs,queue,queueIndex,sugeridas');
+check('guarda os dez campos', Object.keys(guardada).sort().join() ===
+  'current,desdeASugestao,doRadio,durationMs,origemDaFila,positionMs,queue,queueIndex,shuffleOrder,sugeridas');
 // O "From Chill Vibes" do Now Playing: a sessao volta ao abrir, a frase tambem.
 check('guarda de onde veio a fila', guardada.origemDaFila?.nome === 'Chill Vibes');
 check('guarda o que foi o radio a meter', guardada.doRadio.join() === 'youtube:r1');

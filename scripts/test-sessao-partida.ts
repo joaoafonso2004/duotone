@@ -33,6 +33,15 @@ const semFila = juntarSessao(segunda.sessao, null);
 eq('sem a fila no disco fica a faixa atual sozinha', semFila?.state.queue, [faixa(3)]);
 eq('e o índice aponta para ela', semFila?.state.queueIndex, 0);
 eq('uma fila ilegível também', juntarSessao(segunda.sessao, '{partido')?.state.queue, [faixa(3)]);
+// O percurso do shuffle vai à parte (24/12).
+{
+  const v = { state: { ...valor(fila, 0).state, shuffleOrder: ['b', 'a'] }, version: 0 };
+  const p = partirSessao(v, undefined, undefined);
+  eq('o percurso não vai na sessão', p.sessao.includes('shuffleOrder'), false);
+  eq('e volta com ela', juntarSessao(p.sessao, p.fila, p.ordem)?.state.shuffleOrder, ['b', 'a']);
+  eq('o mesmo percurso não se escreve outra vez', partirSessao(v, p.filaEscrita, p.ordemEscrita).ordem, null);
+  eq('um percurso ilegível é como não haver', juntarSessao(p.sessao, p.fila, '{partido')?.state.shuffleOrder, undefined);
+}
 eq('sem sessão, nada', juntarSessao(null, primeira.fila), null);
 
 console.log(mau === 0 ? '\n  Todos os casos passaram.\n' : `\n  ${mau} caso(s) a falhar.\n`);

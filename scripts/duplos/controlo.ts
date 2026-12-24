@@ -34,6 +34,8 @@ export interface Controlo {
   }[];
   /** O que o rádio devolve no fim da fila. */
   radio: Track[];
+  /** O que o rádio de uma música devolve ao Smart Shuffle quando o catálogo não chega. */
+  radioDaMusica: Track[];
   radioContextos: Track[][];
   radioExclusoes: Track[][];
   radioModos: ('automatic' | 'session')[];
@@ -58,7 +60,7 @@ export interface Controlo {
   /** Está sem rede? */
   offline: boolean;
   /** Chamadas feitas, para o teste poder afirmar que NÃO se foi à rede. */
-  chamadas: { candidatas: number; radio: number; lancamentos: number; mix: number };
+  chamadas: { candidatas: number; radio: number; radioDaMusica: number; lancamentos: number; mix: number };
   /** O que o `loteDaMix` devolve (o Radio "Mix", 18/10). */
   mix: Track[];
   /**
@@ -82,6 +84,7 @@ export const controlo: Controlo = {
   falharPerfil: false,
   perfisDaDescoberta: [],
   radio: [],
+  radioDaMusica: [],
   radioContextos: [], radioExclusoes: [], radioModos: [], radioPendentes: [],
   radioJaDescobertas: null,
   radioOuvidas: null,
@@ -93,7 +96,7 @@ export const controlo: Controlo = {
   sessao: null,
   semConta: false,
   offline: false,
-  chamadas: { candidatas: 0, radio: 0, lancamentos: 0, mix: 0 },
+  chamadas: { candidatas: 0, radio: 0, radioDaMusica: 0, lancamentos: 0, mix: 0 },
   mix: [],
   contagens: { plays: [], locais: [], inicios: [] },
   aprendizagem: { saltos: [], escutas: [] },
@@ -110,6 +113,7 @@ export function reporControlo(): void {
   controlo.falharPerfil = false;
   controlo.perfisDaDescoberta = [];
   controlo.radio = [];
+  controlo.radioDaMusica = [];
   controlo.radioContextos = []; controlo.radioExclusoes = []; controlo.radioModos = []; controlo.radioPendentes = [];
   controlo.radioJaDescobertas = null;
   controlo.radioOuvidas = null;
@@ -121,7 +125,7 @@ export function reporControlo(): void {
   controlo.sessao = null;
   controlo.semConta = false;
   controlo.offline = false;
-  controlo.chamadas = { candidatas: 0, radio: 0, lancamentos: 0, mix: 0 };
+  controlo.chamadas = { candidatas: 0, radio: 0, radioDaMusica: 0, lancamentos: 0, mix: 0 };
   controlo.mix = [];
   controlo.contagens = { plays: [], locais: [], inicios: [] };
   controlo.aprendizagem = { saltos: [], escutas: [] };

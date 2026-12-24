@@ -47,6 +47,37 @@ async function perfilDoRadio(): Promise<PerfilDeRecomendacoes | null> {
   return pedido;
 }
 
+/** O rádio de UMA música no YouTube Music (`RDAMVM<id>`). */
+const mistura = (t: Track) => ({ playlistId: `RDAMVM${t.sourceId}`, videoId: t.sourceId, params: null });
+const temRadio = (t: Track) => t.source === 'youtube' && /^[\w-]{11}$/.test(t.sourceId);
+
+/**
+ * As parecidas com estas músicas, para o Smart Shuffle quando o catálogo não conhece
+ * os artistas (24/12): os rádios já lidos (2 h, sem pedidos) e, no máximo, UM novo.
+ * Alternadas entre as sementes, duas por artista, cada uma com a música que a trouxe.
+ */
+export async function radioDasMusicas(sementes: readonly Track[]): Promise<{ track: Track; semente: Track }[]> {
+  const comVideo = sementes.filter(temRadio);
+  const porLer = comVideo.find((t) => !radioJaLido(mistura(t)));
+  if (porLer && !emRecuo() && !useConnectivity.getState().offline) {
+    try { await lerRadioPeloYtMusic(mistura(porLer)); } catch { /* ficam os já lidos */ }
+  }
+  const semExplicitas = await filtroDeExplicitas();
+  const listas = comVideo.map((semente) => semExplicitas(radioJaLido(mistura(semente)) ?? [])
+    .filter((t) => pareceMusica(t) && trackKey(t) !== trackKey(semente)).map((track) => ({ track, semente })));
+  const porArtista = new Map<string, number>(), vistas = new Set<string>();
+  const saida: { track: Track; semente: Track }[] = [];
+  for (let i = 0; listas.some((l) => i < l.length); i++) for (const lista of listas) {
+    const c = lista[i];
+    if (!c || vistas.has(trackKey(c.track))) continue;
+    const a = chaveDeArtista(displayArtist(c.track)), n = porArtista.get(a) ?? 0;
+    if (n >= 2) continue;
+    porArtista.set(a, n + 1); vistas.add(trackKey(c.track));
+    saida.push(c);
+  }
+  return saida.slice(0, 24);
+}
+
 /**
  * De onde sai a música do rádio, por ordem de preferência.
  *
@@ -209,8 +240,7 @@ export async function fetchRadioTracks(
   //    lê um NOVO -- no máximo um por lote, o da primeira semente ainda por ler
   //    -- quando os já lidos não chegam. Como antes, a semente seguinte só
   //    entra quando a anterior se esgota.
-  const mistura = (t: Track) => ({ playlistId: `RDAMVM${t.sourceId}`, videoId: t.sourceId, params: null });
-  const comVideo = seeds.filter((t) => t.source === 'youtube' && /^[\w-]{11}$/.test(t.sourceId)).slice(0, 3);
+  const comVideo = seeds.filter(temRadio).slice(0, 3);
   for (const daMusica of comVideo) pool.push(...(radioJaLido(mistura(daMusica)) ?? []));
   const porLer = comVideo.find((t) => !radioJaLido(mistura(t)));
   if (porLer && !emRecuo() && harvest().length < limit) {

@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import {
-  confiante, intervaloDosPontos, ordenarParaInserir, POSICAO_MAXIMA_NO_CATALOGO,
+  confiante, escolherParaOLugar, intervaloDosPontos, ordenarParaInserir, POSICAO_MAXIMA_NO_CATALOGO,
   type Proveniencia,
 } from '../src/lib/escolhaDaSugestao.ts';
 
@@ -27,6 +27,18 @@ verificar('o mínimo: a própria âncora ou até ao 10.º semelhante', () => {
   assert.equal(confiante(p({ posicaoNoCatalogo: POSICAO_MAXIMA_NO_CATALOGO + 1 })), false);
   assert.equal(confiante(p({ propria: true, posicaoNoCatalogo: 30 })), true);
   assert.equal(confiante(undefined), false, 'sem proveniência não se confia');
+});
+
+verificar('um lugar na fila: a parecida com a música de antes, e nunca encostada ao mesmo artista', () => {
+  const reserva = [
+    { t: 1, artista: 'x', ancora: 'b' }, { t: 2, artista: 'y', ancora: 'a' }, { t: 3, artista: 'a', ancora: 'a' },
+  ];
+  const lugar = (antes: string, depois = '', usados: string[] = []) => escolherParaOLugar(reserva, { antes, depois, usados: new Set(usados) });
+  assert.equal(lugar('a'), 1, 'a que veio do artista de antes');
+  assert.equal(lugar('z'), 0, 'sem ligação, a ordem da reserva');
+  assert.equal(lugar('z', 'x'), 1, 'não encosta ao mesmo artista');
+  assert.equal(lugar('a', '', ['y']), 0, 'um artista já sugerido espera');
+  assert.equal(escolherParaOLugar([], { antes: 'a', depois: '', usados: new Set() }), -1);
 });
 
 verificar('sem nenhuma de confiança, não entra nada', () => {

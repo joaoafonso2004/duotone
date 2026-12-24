@@ -1,7 +1,7 @@
 import { proximaFaixa, decisaoDeControlo, restoDaLista, restoBaralhado, baralhada, type PonteJam } from '../lib/jam';
 import { faixasParaAdiantar } from '../lib/adiantarFaixas';
 import { abrirNoToque, esperarQueAFolhaArranque } from './aberturaNoToque';
-import { juntarSessao, partirSessao, SUFIXO_DA_FILA } from '../lib/sessaoPartida';
+import { juntarSessao, partirSessao, SUFIXO_DA_FILA, SUFIXO_DA_ORDEM } from '../lib/sessaoPartida';
 import { passoLinear, primeiraTocavelAoRestaurar, saltarAteTocavel } from '../lib/filaSemRede';
 import { retomaDoHandoff, type RetomaDoHandoff } from '../lib/handoff';
 import {ensureLyrics} from './lyrics';
@@ -21,9 +21,9 @@ import { barraParaACurva, curvaDe30DbParaANova, curvaQuadraticaParaDb, ganhoFino
 import { avancarEscuta, novaEscuta, type Escuta } from '../lib/contagemDeEscuta';
 import { afastarAsUltimas, reconcileOrder, shuffleKeys, stepIndex, trackKey, upcomingIndexes } from '../lib/shuffle';
 import {
-  chavesRecentesDoSmartShuffle, deveSugerir, intervaloDaIntensidade, intervaloParaALista, type IntensidadeDoSmartShuffle,
-  escolherSugestao, foiSugeridaRecentemente, JANELA_SEM_REPETIR_MS,
-  lerHistoricoDoSmartShuffle, modoDeShuffle, posicaoDaSugestao, proximoModo,
+  chavesRecentesDoSmartShuffle, instanteDaNaoOuvida, intervaloDaIntensidade, intervaloParaALista, type IntensidadeDoSmartShuffle,
+  foiSugeridaRecentemente, JANELA_SEM_REPETIR_MS, lugaresDasSugestoes, SUGESTOES_POUCAS,
+  lerHistoricoDoSmartShuffle, modoDeShuffle, proximoModo,
   juntarHistoricos, registarNoHistoricoDoSmartShuffle, type SugestaoNoHistorico,
 } from '../lib/smartShuffle';
 import {
@@ -31,7 +31,7 @@ import {
 } from '../lib/radio';
 import { juntarAoLote } from '../lib/lancamentosNoRadio';
 import { chaveDoArtistaPrincipal, lancamentoParaOLote } from './lancamentosNoRadio';
-import { fetchRadioTracks } from '../api/radio';
+import { fetchRadioTracks, radioDasMusicas } from '../api/radio';
 import { ancorasDoRadio, rememberRadioListen, rememberRadioSkip, radioSessionSeeds, type RadioListeningSession } from '../lib/radioSession';
 import { comecaListaNova, origemAoTocar, valeGuardarAFilaDeixada, type OrigemDaFila, type ResumoDaFila } from '../lib/origemDaFila';
 import { chaveDoBaralho, inicioAoAcaso, ouvidasParaOFim } from '../lib/baralhoDoShuffle';
@@ -46,7 +46,7 @@ import { aEvitar, lembrarLote, lerMemoriaDoRadio, naoRepetir, ultimoLote, type M
 import { baralharDepois, chavesLogoASeguir, porLogoASeguir, postasAMaoAFrente, tirarIndices } from '../lib/filaEmLote';
 import { chaveDeArtista, displayArtist } from '../lib/artistName';
 import {
-  intervaloDosPontos, ordenarParaInserir, type Proveniencia,
+  escolherParaOLugar, intervaloDosPontos, ordenarParaInserir, type NaReserva, type Proveniencia,
 } from '../lib/escolhaDaSugestao';
 import {
   setShuffle as persistShuffle, setShuffleInteligente as persistShuffleInteligente,
@@ -143,15 +143,24 @@ function filaSemMusicasRepetidas(queue: Track[], currentIndex: number): Track[] 
  * reaberta, continua pelas que faltam em vez de sortear outra vez de entre todas.
  * Sem `origem`, a da fila que está (o `playTrack` de uma lista nova passa a dela).
  */
-function novaOrdemDoShuffle(queue: Track[], currentIndex: number, origem: OrigemDaFila | null = origemDaFilaAtual()): string[] {
-  const ordem = shuffleKeys(filaSemMusicasRepetidas(queue, currentIndex), 0);
-  return ouvidasParaOFim(ordem, ouvidasDaLista(chaveDoBaralho(origem)));
+function novaOrdemDoShuffle(
+  queue: Track[], currentIndex: number, origem: OrigemDaFila | null = origemDaFilaAtual(),
+  doRadio: readonly string[] = usePlayer.getState().doRadio,
+): string[] {
+  const ordem = ouvidasParaOFim(shuffleKeys(filaSemMusicasRepetidas(queue, currentIndex), 0), ouvidasDaLista(chaveDoBaralho(origem)));
+  // As que o Autoplay juntou no fim não são da lista (24/12, um post no Reddit: "playing
+  // songs that are outside of the playlist"): tocam depois dela, nunca misturadas.
+  if (!doRadio.length || ordem.length < 3) return ordem;
+  const [cabeca, ...resto] = ordem;
+  const radio = new Set(doRadio);
+  const daLista = resto.filter((k) => !radio.has(k)), parecidas = resto.filter((k) => radio.has(k));
+  return radio.has(cabeca!) ? [cabeca!, ...parecidas, ...daLista] : [cabeca!, ...daLista, ...parecidas];
 }
 
 function reconciliarOrdemDoShuffle(
   order: string[], queue: Track[], currentIndex: number, origem: OrigemDaFila | null = origemDaFilaAtual(),
 ): string[] {
-  // Sem percurso (a app reaberta: a ordem não se guarda), é uma ordem nova.
+  // Sem percurso (uma sessão guardada antes de 24/12, ou o shuffle ligado agora), é uma ordem nova.
   if (!order.length) return novaOrdemDoShuffle(queue, currentIndex, origem);
   return reconcileOrder(order, filaSemMusicasRepetidas(queue, currentIndex), 0);
 }
@@ -248,6 +257,8 @@ function registarSaltoAntesDoSom(track:Track|null,confirmada:boolean,gesto:'segu
 }
 
 function registarSaltoDeRecomendacao(positionMs:number,track:Track|null,confirmada:boolean):void{
+  // Pela marca da fila e não pelo contexto: tocar numa música do Up next apaga os contextos.
+  if(confirmada&&track&&positionMs<30_000&&usePlayer.getState().sugeridas.includes(trackKey(track)))aprenderComSaltoNoSmart(track);
   if(!contextoAtual)return;
   registar('recomendacao_saltada',{
     ...contextoParaAnalytics(contextoAtual),
@@ -691,7 +702,6 @@ interface PlayerState {
   /** Mete na fila uma faixa relacionada. Devolve se conseguiu. */
   /** Semeia varias sugestoes de uma vez. Devolve quantas entraram. */
   semearSugestoes: () => Promise<number>;
-  intercalarSugestao: () => Promise<boolean>;
   setShowRewindButton: (v: boolean) => void;
   setError: (e: string | null) => void;
   /** Reordena o que se vê em "Up next" -- com shuffle ligado também. */
@@ -839,6 +849,7 @@ function deferredJsonStorage(): PersistStorage<any> {
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** A fila da última escrita que chegou ao disco (referência, não conteúdo). */
   let filaNoDisco: unknown = undefined;
+  let ordemNoDisco: unknown = undefined;
   /** O último retrato tinha música: o seguinte sem ela é um fecho. */
   let tinhaFaixa = false;
   const escrever = () => {
@@ -852,19 +863,20 @@ function deferredJsonStorage(): PersistStorage<any> {
       // Só aqui — uma vez por janela — se serializa, e a fila só se
       // ela mudou. Fila primeiro: a sessão nunca aponta para uma fila
       // que ainda não está no disco.
-      const partes = partirSessao(v as any, filaNoDisco);
+      const partes = partirSessao(v as any, filaNoDisco, ordemNoDisco);
       const fila = partes.fila == null ? Promise.resolve()
         : AsyncStorage.setItem(key + SUFIXO_DA_FILA, partes.fila).then(() => { filaNoDisco = partes.filaEscrita; });
+      if (partes.ordem != null) AsyncStorage.setItem(key + SUFIXO_DA_ORDEM, partes.ordem).then(() => { ordemNoDisco = partes.ordemEscrita; }).catch(() => {});
       fila.then(() => AsyncStorage.setItem(key, partes.sessao)).catch(() => {});
     }
   };
   escreverSessaoPendente = escrever;
   return {
     getItem: async (name: string) => {
-      const [raw, fila] = await Promise.all([
-        AsyncStorage.getItem(name), AsyncStorage.getItem(name + SUFIXO_DA_FILA),
+      const [raw, fila, ordem] = await Promise.all([
+        AsyncStorage.getItem(name), AsyncStorage.getItem(name + SUFIXO_DA_FILA), AsyncStorage.getItem(name + SUFIXO_DA_ORDEM),
       ]);
-      const v = juntarSessao(raw, fila) as StorageValue<any> | null;
+      const v = juntarSessao(raw, fila, ordem) as StorageValue<any> | null;
       // A sessão guardada tinha música: fechar o mini logo a seguir (o primeiro
       // `set` depois de hidratar) também é um fecho, e escreve-se já.
       if ((v as any)?.state?.current) tinhaFaixa = true;
@@ -891,7 +903,8 @@ function deferredJsonStorage(): PersistStorage<any> {
         timer = null;
       }
       filaNoDisco = undefined;
-      return AsyncStorage.multiRemove([name, name + SUFIXO_DA_FILA]);
+      ordemNoDisco = undefined;
+      return AsyncStorage.multiRemove([name, name + SUFIXO_DA_FILA, name + SUFIXO_DA_ORDEM]);
     },
   };
 }
@@ -1052,13 +1065,14 @@ function resumoDaFila(queue: Track[], origem: OrigemDaFila | null): ResumoDaFila
 }
 
 /**
- * Quantas candidatas se pedem por sugestao, e de quantos artistas.
+ * Quantas candidatas se pedem de cada vez, e de quantos artistas se parte.
  *
- * Os valores por omissao do `candidatasParaDescoberta` sao 12 e 2 -- estreitos
- * de mais para uma coisa que corre de quatro em quatro faixas durante horas.
+ * Eram 30 por CADA sugestão, e as que não entravam deitavam-se fora (24/12). Agora
+ * as que sobram ficam na reserva: oito dão para umas trinta músicas de audição, e
+ * chegam em segundos em vez de meio minuto de pesquisas.
  */
-const POR_SUGESTAO = 30;
-const ALVOS_DA_SUGESTAO = 4;
+const POR_PEDIDO = 8;
+const ALVOS_DA_SUGESTAO = 5;
 
 /**
  * Memória do Smart Shuffle, separada da fila.
@@ -1076,12 +1090,27 @@ type SessaoDoSmartShuffle = { geracao: number; dono: string | null };
 let geracaoDoSmartShuffle = 0;
 let mudancasDoShuffle = 0;
 let pedidoDoSmartShuffle: SessaoDoSmartShuffle | null = null;
+/** As que já se encontraram e ainda não couberam na fila. Só valem para esta audição. */
+let reservaDoSmart: NaReserva<Track>[] = [];
+/** De que artista da pessoa veio cada sugestão posta, para aprender com os saltos. */
+const ancoraDaSugestao = new Map<string, string>();
+/** O que se saltou nesta audição: não serve de ponto de partida, nem volta o artista. */
+const saltadasNoSmart = new Set<string>();
+const artistasSaltadosNoSmart = new Set<string>();
+const saltosPorAncora = new Map<string, number>();
+/** Quantas músicas esperar antes de voltar à rede, depois de uma procura que não chegou. */
+let esperaDoSmart = 0;
+let falhasDoSmart = 0;
+let relogioDoSmart: ReturnType<typeof setTimeout> | undefined;
 
 /** Uma lista nova abandona as respostas antigas e pode procurar de imediato.
  * O finally antigo só pode libertar o seu próprio pedido, nunca o novo. */
 function invalidarPedidosDoSmartShuffle(): void {
   geracaoDoSmartShuffle++;
   pedidoDoSmartShuffle = null;
+  reservaDoSmart = [];
+  ancoraDaSugestao.clear(); saltadasNoSmart.clear(); artistasSaltadosNoSmart.clear(); saltosPorAncora.clear();
+  esperaDoSmart = 0; falhasDoSmart = 0;
 }
 
 function donoDoSmartShuffle(): string | null {
@@ -1108,24 +1137,144 @@ function iniciarPedidoDoSmartShuffle(): SessaoDoSmartShuffle | null {
   return pedido;
 }
 
-/** Com menos do que isto a seguir, o Smart Shuffle semeia sem esperar pela sua vez. */
-export const POUCAS_A_SEGUIR_NO_SMART = 2;
+const artistaDe = (t: Track): string => chaveDeArtista(displayArtist(t));
+
 /**
- * O Smart Shuffle com a fila quase vazia (15/12, um utilizador: "Smart shuffle always
- * shows 'queue is empty'"). Uma música tocada sozinha (da pesquisa, da Home, do
- * Discover) era a fila inteira, e as sugestões só entravam no botão, no Shuffle de
- * uma lista ou de quatro em quatro músicas: o Up next ficava vazio até ela acabar.
- * Semeia-se depois de a música mudar, com o mesmo atraso do `next`, se ainda faltar.
- * Custa uma descoberta por música só enquanto a fila está curta.
+ * O que vem a seguir, até às do rádio (que já são músicas novas e não são da
+ * lista), e onde faltam sugestões. Ver `lugaresDasSugestoes`.
  */
-function encherOSmartShuffleSeCurto(): void {
+function lugaresNaFila(): { seguintes: Track[]; lugares: number[]; aFrente: number } {
+  if (!usePlayer.getState().shuffleOrder.length) usePlayer.getState()._ensureShuffleOrder();
+  const s = usePlayer.getState();
+  const radio = new Set(s.doRadio), sugeridas = new Set(s.sugeridas);
+  if (!s.current || radio.has(trackKey(s.current))) return { seguintes: [], lugares: [], aFrente: 0 };
+  const todas = s.upcomingQueue().map((u) => u.track);
+  const corte = todas.findIndex((t) => radio.has(trackKey(t)));
+  const seguintes = corte < 0 ? todas : todas.slice(0, corte);
+  const porVir = seguintes.map((t) => sugeridas.has(trackKey(t)));
+  const lugares = lugaresDasSugestoes({
+    porVir, desde: s.desdeASugestao, intervalo: intervaloDasSugestoes(s),
+    // Com repeat a lista dá a volta: pôr sempre mais uma no fim não a deixava acabar.
+    podeNoFim: corte < 0 && (s.repeatMode !== 'all' || s.queue.filter((t) => !sugeridas.has(trackKey(t))).length <= 1),
+  });
+  return { seguintes, lugares, aFrente: porVir.filter(Boolean).length };
+}
+
+/**
+ * O Smart Shuffle nunca fica sem sugestões à vista (24/12, o João: "só costuma
+ * recomendar 3 músicas e depois é como se estivesse desativado").
+ *
+ * Corre a cada música, venha de onde vier (Next, tocar numa da lista, uma que
+ * falhou, a app reaberta), 2 s depois, para não competir com a troca. Só faz alguma
+ * coisa com menos de `SUGESTOES_POUCAS` à frente, e só vai à rede quando a reserva
+ * não chega: uma procura por ~30 músicas, quando antes era uma a cada 4 ou 5.
+ */
+function manterOSmartShuffle(): void {
   const sessao = sessaoDoSmartShuffle();
   if (!sessaoDoSmartShuffleValida(sessao)) return;
-  setTimeout(() => {
+  if (esperaDoSmart > 0) esperaDoSmart--;
+  clearTimeout(relogioDoSmart);
+  relogioDoSmart = setTimeout(() => {
     if (!sessaoDoSmartShuffleValida(sessao) || seguindoAmigo()) return;
-    if (usePlayer.getState().upcomingQueue().length >= POUCAS_A_SEGUIR_NO_SMART) return;
+    if (esperaDoSmart > 0 && !reservaDoSmart.length) return;
+    const { lugares, aFrente } = lugaresNaFila();
+    if (!lugares.length || aFrente >= SUGESTOES_POUCAS) return;
     void usePlayer.getState().semearSugestoes();
   }, ATRASO_DA_SUGESTAO_MS);
+}
+
+/**
+ * Enche os lugares vazios com as da reserva e devolve as que entraram. Não
+ * interrompe nada: entram na fila e tocam quando lá chegar.
+ */
+function porDaReserva(bloqueadas: ReadonlySet<string>): Track[] {
+  const { seguintes, lugares } = lugaresNaFila();
+  const s = usePlayer.getState();
+  if (!lugares.length || !reservaDoSmart.length || !s.current) return [];
+  const naFila = new Set(s.queue.flatMap(chavesDaFaixaSugerida));
+  const serve = (t: Track) => !!trackKey(t) && !chavesDaFaixaSugerida(t).some((k) => naFila.has(k) || bloqueadas.has(k));
+  reservaDoSmart = reservaDoSmart.filter((c) => serve(c.t) && !artistasSaltadosNoSmart.has(c.artista));
+  const jaSugeridas = new Set(s.sugeridas);
+  const usados = new Set(s.queue.filter((t) => jaSugeridas.has(trackKey(t))).map(artistaDe));
+  const postas: Track[] = [];
+  const porLugar = new Map<number, string[]>();
+  for (const lugar of lugares) {
+    const i = escolherParaOLugar(reservaDoSmart, {
+      antes: artistaDe(seguintes[lugar - 1] ?? s.current),
+      depois: seguintes[lugar] ? artistaDe(seguintes[lugar]) : '',
+      usados,
+    });
+    if (i < 0) break;
+    const [{ t, artista, ancora }] = reservaDoSmart.splice(i, 1);
+    if (!serve(t)) continue; // a mesma música noutro upload acabou de entrar
+    for (const k of chavesDaFaixaSugerida(t)) naFila.add(k);
+    usados.add(artista);
+    postas.push(t);
+    porLugar.set(lugar, [...(porLugar.get(lugar) ?? []), trackKey(t)]);
+    ancoraDaSugestao.set(trackKey(t), ancora);
+    contextosDaFila.set(trackKey(t), contextoDoSmartShuffle());
+  }
+  if (!postas.length) return [];
+  // O percurso NÃO se refaz (as já ouvidas voltavam a entrar): as chaves novas entram
+  // antes da música que está nesse lugar. Na fila de baixo ficam a seguir à atual.
+  const antesDe = new Map([...porLugar].map(([lugar, chaves]) => [seguintes[lugar] ? trackKey(seguintes[lugar]) : null, chaves]));
+  const ordem: string[] = [];
+  for (const k of s.shuffleOrder) { ordem.push(...(antesDe.get(k) ?? []), k); }
+  const noFim = antesDe.get(null);
+  if (noFim) ordem.push(...noFim);
+  usePlayer.setState({
+    queue: [...s.queue.slice(0, s.queueIndex + 1), ...postas, ...s.queue.slice(s.queueIndex + 1)],
+    shuffleOrder: ordem,
+    sugeridas: [...s.sugeridas, ...postas.map(trackKey)].slice(-200),
+  });
+  return postas;
+}
+
+/**
+ * A fila sem as sugestões (fica a que toca, e as que a pessoa pôs à mão). Ao sair do
+ * Smart shuffle ficavam lá, e o shuffle normal tocava músicas de fora da lista
+ * (24/12, um post no Reddit). Vazio se não havia nenhuma.
+ */
+function semAsSugestoes(s: PlayerState): Partial<Pick<PlayerState, 'queue' | 'queueIndex' | 'shuffleOrder' | 'desdeASugestao'>> {
+  const sai = new Set(s.sugeridas);
+  for (const k of s.postasAMao) sai.delete(k);
+  const atual = s.queue[s.queueIndex] ? trackKey(s.queue[s.queueIndex]) : null;
+  if (atual) sai.delete(atual);
+  const queue = s.queue.filter((t) => !sai.has(trackKey(t)));
+  if (queue.length === s.queue.length) return {};
+  return {
+    queue, queueIndex: Math.max(0, queue.findIndex((t) => trackKey(t) === atual)),
+    shuffleOrder: s.shuffleOrder.filter((k) => !sai.has(k)), desdeASugestao: 0,
+  };
+}
+
+/**
+ * Saltar uma sugestão nos primeiros 30 s ensina já esta audição: esse artista não
+ * volta, e ao segundo salto de parecidas com o mesmo artista, as outras também não.
+ * A aprendizagem de sempre (`aprenderComSaltoDeRecomendacao`) é lenta de propósito.
+ */
+function aprenderComSaltoNoSmart(track: Track): void {
+  const chave = trackKey(track);
+  const artista = artistaDe(track), ancora = ancoraDaSugestao.get(chave) ?? '';
+  saltadasNoSmart.add(chave);
+  if (artista) artistasSaltadosNoSmart.add(artista);
+  const saltos = (saltosPorAncora.get(ancora) ?? 0) + 1;
+  if (ancora) saltosPorAncora.set(ancora, saltos);
+  const farto = !!ancora && saltos >= 2;
+  const fora = (a: string, deQuem: string | undefined) => artistasSaltadosNoSmart.has(a) || (farto && deQuem === ancora);
+  reservaDoSmart = reservaDoSmart.filter((c) => !fora(c.artista, c.ancora));
+  const s = usePlayer.getState();
+  const sugeridas = new Set(s.sugeridas), aMao = new Set(s.postasAMao);
+  const saem = new Set(s.upcomingQueue().map((u) => u.track)
+    .filter((t) => sugeridas.has(trackKey(t)) && !aMao.has(trackKey(t)) && fora(artistaDe(t), ancoraDaSugestao.get(trackKey(t))))
+    .map(trackKey));
+  if (!saem.size) return;
+  const atual = s.queue[s.queueIndex] ? trackKey(s.queue[s.queueIndex]) : null;
+  const queue = s.queue.filter((t) => !saem.has(trackKey(t)));
+  usePlayer.setState({
+    queue, queueIndex: Math.max(0, queue.findIndex((t) => trackKey(t) === atual)),
+    shuffleOrder: s.shuffleOrder.filter((k) => !saem.has(k)),
+  });
 }
 
 /** A escolhida dá o contexto inicial; as anteriores só entram se deram som.
@@ -1136,6 +1285,26 @@ function contextoParaSmartShuffle(s: Pick<PlayerState, 'current' | 'escutasDaSes
   const atual = trackKey(s.current);
   // Como na 4.1.4 (5/10, a pedido do João: "estava bom").
   return [s.current, ...ouvidas.filter(t => trackKey(t) !== atual)].slice(0, 3);
+}
+
+/**
+ * De onde partem as sugestões: o que se ouviu (menos o que se saltou) e, a seguir,
+ * outros artistas que vêm aí na lista (24/12). Partia só do que toca, e ao carregar
+ * em Shuffle isso é UMA música: as sugestões de meia hora saíam todas do mesmo lado,
+ * e se esse artista fosse desconhecido do catálogo não saía nenhuma.
+ */
+function contextoDaDescoberta(s: PlayerState): Track[] {
+  const contexto = contextoParaSmartShuffle(s).filter((t, i) => i === 0 || !saltadasNoSmart.has(trackKey(t)));
+  const artistas = new Set(contexto.map(artistaDe));
+  const sugeridas = new Set(s.sugeridas);
+  for (const { track } of s.upcomingQueue()) {
+    if (artistas.size >= ALVOS_DA_SUGESTAO) break;
+    const a = artistaDe(track);
+    if (!a || artistas.has(a) || sugeridas.has(trackKey(track))) continue;
+    artistas.add(a);
+    contexto.push(track);
+  }
+  return contexto;
 }
 
 /**
@@ -1203,11 +1372,25 @@ async function lerHistoricoGuardado(dono: string | null): Promise<SugestaoNoHist
   return leitura;
 }
 
-async function registarSugestoesGuardadas(dono: string | null, tracks: readonly Track[]): Promise<void> {
+/**
+ * Uma sugestão começou a tocar: daqui a 30 dias pode voltar. Só neste aparelho; vai
+ * para a conta com a próxima leva (zero pedidos a mais).
+ */
+async function lembrarSugestaoOuvida(track: Track): Promise<void> {
+  const dono = donoDoSmartShuffle();
+  await lerHistoricoGuardado(dono);
+  const historico = registarNoHistoricoDoSmartShuffle(
+    dono ? historicosDoSmartShuffle.get(dono) ?? [] : historicoSemConta, [chavesDaFaixaSugerida(track)]);
+  if (!dono) { historicoSemConta = historico; return; }
+  historicosDoSmartShuffle.set(dono, historico);
+  await gravarHistoricoLocal(dono, historico);
+}
+
+async function registarSugestoesGuardadas(dono: string | null, tracks: readonly Track[], em?: number): Promise<void> {
   if (tracks.length === 0) return;
   const lido = await lerHistoricoGuardado(dono);
   const atual = dono ? (historicosDoSmartShuffle.get(dono) ?? lido) : historicoSemConta;
-  const historico = registarNoHistoricoDoSmartShuffle(atual, tracks.map(chavesDaFaixaSugerida));
+  const historico = registarNoHistoricoDoSmartShuffle(atual, tracks.map(chavesDaFaixaSugerida), Date.now(), em);
   if (!dono) { historicoSemConta = historico; return; }
   historicosDoSmartShuffle.set(dono, historico);
   await gravarHistoricoLocal(dono, historico);
@@ -1580,7 +1763,7 @@ export const usePlayer = create<PlayerState>()(
     if(!interno){
       if(anterior&&trackKey(anterior)!==trackKey(track))
         registarSaltoAntesDoSom(anterior,get().playbackConfirmed,'outra');
-      if(contextoAtual&&anterior&&trackKey(anterior)!==trackKey(track))
+      if(anterior&&trackKey(anterior)!==trackKey(track))
         registarSaltoDeRecomendacao(get().positionMs,anterior,get().playbackConfirmed);
       contextosDaFila.clear();
       if(discoveryContext){
@@ -1600,16 +1783,13 @@ export const usePlayer = create<PlayerState>()(
     // Fast path dentro do gesto do utilizador: importante para a faixa
     // restaurada, cujo iframe ja existe e pode estar sujeito a autoplay.
     const immediateControls = replayMountedSource(get().current, track, get()._yt);
-    // Conta as faixas desde a ultima sugestao, para o shuffle inteligente
-    // saber quando e a proxima. O `intercalarSugestao` poe isto a zero.
-    set({ desdeASugestao: get().desdeASugestao + 1 });
-    const originalQueue = queue && queue.length > 0 ? queue : [track];
-    const index = Math.max(
-      0,
-      originalQueue.findIndex(
-        (t) => t.source === track.source && t.sourceId === track.sourceId
-      )
-    );
+    // Quantas músicas da lista já tocaram desde a última sugestão (com esta): é daí
+    // que se conta o lugar da próxima. Numa lista nova, as sugestões da anterior
+    // deixam de o ser: a mesma música, se lá estiver, é da pessoa.
+    const eSugestao = !listaNova && get().sugeridas.includes(trackKey(track));
+    set({ desdeASugestao: listaNova ? 1 : eSugestao ? 0 : get().desdeASugestao + 1, ...(listaNova ? { sugeridas: [] } : {}) });
+    if (eSugestao) void lembrarSugestaoOuvida(track).catch(() => {});
+    const onde = (fila: readonly Track[]) => fila.findIndex((t) => t.source === track.source && t.sourceId === track.sourceId);
     // Se esta fonte já falhou antes e foi encontrada uma cópia segura, usar o
     // ID aprendido sem alterar título, capa, histórico ou playlist guardada.
     // Numa sessão todos recebem o mesmo sourceId. Uma alternativa lembrada
@@ -1624,6 +1804,11 @@ export const usePlayer = create<PlayerState>()(
     // thread que desenha parava ~300 ms. As medições da 7.11.0 puseram o fim dessa
     // paragem no item novo do AVPlayer: era o equalizador a ler as faixas do ficheiro
     // em síncrono na main (`DuotoneAudioModule.aplicarNoItem`, agora assíncrono).
+    // A fila lê-se AQUI, depois das esperas: se é a que já cá estava, uma sugestão que
+    // tenha entrado entretanto perdia-se com a cópia de antes (24/12).
+    const viva = get().queue;
+    const originalQueue = !listaNova && chamada.mesmaFila && onde(viva) >= 0 ? viva : queue && queue.length > 0 ? queue : [track];
+    const index = Math.max(0, onde(originalQueue));
     // Durante a resolução ainda se via a fila antiga. Uma procura iniciada
     // nesse intervalo também não pertence à lista que vai ser instalada.
     if (listaNova) invalidarPedidosDoSmartShuffle();
@@ -1637,7 +1822,7 @@ export const usePlayer = create<PlayerState>()(
     // O percurso nasce com a fila, não só no primeiro Next. Uma lista nova
     // sorteia de raiz; os saltos dentro da audição mantêm a ordem percorrida.
     const shuffleOrder = get().shuffle
-      ? listaNova ? novaOrdemDoShuffle(q, index, origemSeguinte) : reconciliarOrdemDoShuffle(get().shuffleOrder, q, index, origemSeguinte)
+      ? listaNova ? novaOrdemDoShuffle(q, index, origemSeguinte, []) : reconciliarOrdemDoShuffle(get().shuffleOrder, q, index, origemSeguinte)
       : [];
     // O baralho do shuffle (27/11): esta já saiu desta lista.
     if (get().shuffle) marcarOuvida(chaveDoBaralho(origemSeguinte), trackKey(playableTrack), shuffleOrder.length);
@@ -1697,7 +1882,7 @@ export const usePlayer = create<PlayerState>()(
       const ganhos = get().eqGanhos;
       setTimeout(() => { void aplicarEqNoMotor(ganhos); }, 900);
     }
-    if (listaNova) encherOSmartShuffleSeCurto();
+    manterOSmartShuffle();
   },
 
   replaceUnavailableTrack: (failedSourceId, replacement) => {
@@ -1832,11 +2017,13 @@ export const usePlayer = create<PlayerState>()(
       // A sessão de outro aparelho não traz de onde veio a fila.
       origemDaFila: null,
       doRadio: [],
+      sugeridas: [],
       postasAMao: [],
       escutasDaSessao: null,
       radioMode: 'off', radioContext: [], radioOwner: null, radioStopped: false,
       radioActive: false, radioError: null, radioListeningSession: null,
     });
+    manterOSmartShuffle();
   },
 
   tocarLista: async (tracks, aleatorio, inteligente = false, origem) => {
@@ -1893,15 +2080,8 @@ export const usePlayer = create<PlayerState>()(
     persistShuffle(true).catch(() => {});
     persistShuffleInteligente(inteligente).catch(() => {});
     await get().playTrack(tracks[start], tracks, true, true, undefined, origem);
-    // SEMEAR AQUI, e depois do `playTrack`. O botão da barra inferior
-    // (`toggleShuffle`) já semeava, mas este caminho -- o Play das Liked
-    // Songs e das playlists -- não: montava uma fila nova por cima da que
-    // tinha sido semeada e ficava sem sugestão nenhuma. O modo dizia "smart
-    // shuffle" e não entrava nada na fila até à quarta faixa, e só voltava
-    // ao normal quem desligasse e ligasse outra vez o botão de baixo.
-    //
-    // Depois e não antes porque é o `playTrack` que monta a fila, e o
-    // `semearSugestoes` semeia na fila que existe nesse momento.
+    // Já, e não daqui a 2 s: quem carregou no Smart shuffle quer ver que entrou alguma
+    // coisa. Depois do `playTrack` porque é ele que monta a fila.
     if (inteligente) void get().semearSugestoes();
   },
 
@@ -2034,66 +2214,8 @@ export const usePlayer = create<PlayerState>()(
       registarSaltoDeRecomendacao(get().positionMs,get().current,get().playbackConfirmed);
     }
 
-    // SHUFFLE INTELIGENTE: de quatro em quatro faixas entra uma que nao esta
-    // na fila, relacionada com o que se anda a ouvir. Sai daqui e nao do
-    // percurso do shuffle de proposito — a sugestao ENTRA na fila, para
-    // aparecer na lista e se poder saltar ou guardar como qualquer outra.
-    //
-    // Se a rede falhar nao acontece nada: cai no shuffle normal. Uma
-    // funcionalidade de descoberta nao pode partir a reproducao.
-    if (deveSugerir(modoDeShuffle(get().shuffle, get().shuffleInteligente), get().desdeASugestao, intervaloDasSugestoes(get()))) {
-      // NAO SE ESPERA POR ISTO. Era `await`, e era a resposta a pergunta "porque
-      // e que o botao de seguinte demora": a sugestao e uma ida a rede -- duas
-      // consultas ao Supabase mais uma pesquisa no YouTube -- e acontecia de
-      // quatro em quatro faixas ANTES de a musica sequer mudar. O utilizador
-      // carregava e ficava a olhar para a faixa antiga enquanto a app procurava
-      // uma sugestao para dali a umas musicas.
-      //
-      // A sugestao entra na fila para uma posicao mais a frente: nao ha razao
-      // nenhuma para ela travar a faixa que se quer ouvir AGORA. Vai para tras
-      // e insere-se na fila que existir quando chegar.
-      //
-      // FALHAR REPOE O CONTADOR NA MESMA. Sem isto, a partir do primeiro
-      // falhanco a condicao ficava verdadeira para sempre e CADA mudanca de
-      // faixa ia a rede, que tem quota diaria.
-      // DEPOIS de a faixa mudar, e nao ao mesmo tempo.
-      //
-      // Correr isto em paralelo com o avanco reintroduzia a corrida que o
-      // comentario mais abaixo descreve: a sugestao inseria-se na fila e o
-      // `playTrack`, que recebe a fila por argumento, gravava a copia ANTIGA
-      // por cima -- a sugestao desaparecia sem deixar rasto. O atraso poe-na
-      // depois de tudo assentar, e a insercao ja usa a fila que existir nessa
-      // altura.
-      //
-      // Dois segundos nao custam nada a uma descoberta que so vai tocar dali a
-      // umas faixas, e custam tudo se estiverem a travar o botao de seguinte.
-      const sessaoDaSugestao = sessaoDoSmartShuffle();
-      setTimeout(() => {
-        if (!sessaoDoSmartShuffleValida(sessaoDaSugestao)) return;
-        void get().intercalarSugestao().then((entrou) => {
-          if (!entrou && sessaoDoSmartShuffleValida(sessaoDaSugestao)) set({ desdeASugestao: 0 });
-        });
-      }, ATRASO_DA_SUGESTAO_MS);
-    } else encherOSmartShuffleSeCurto();
-
-    // A FILA LÊ-SE AQUI, DEPOIS DA SUGESTÃO, e não no início da função.
-    //
-    // Isto era o bug que fazia o shuffle inteligente calar-se depois das
-    // primeiras faixas semeadas: o `intercalarSugestao` mete uma faixa na
-    // fila e a chave dela no percurso, mas quem estivesse com a cópia de
-    // ANTES via um percurso que já a conhecia e uma fila que ainda não. Duas
-    // consequências, as duas más:
-    //
-    //  - o `stepIndex` procurava a chave nessa fila velha, não a encontrava
-    //    e devolvia `null` -- a sugestão era saltada, e ia-se parar ao rádio
-    //    do fim da fila como se o percurso tivesse acabado;
-    //  - e o `playTrack` recebe a fila por argumento e GRAVA-A por cima da
-    //    que está na loja, portanto apagava a sugestão que acabara de
-    //    entrar. Nunca chegava a aparecer no "Up next".
-    //
-    // As semeadas no arranque sobreviviam porque entram pelo `toggleShuffle`
-    // e pelo `playShuffled`, fora daqui -- daí parecer que o modo funcionava
-    // duas ou três vezes e desistia.
+    // As sugestões do Smart Shuffle já estão na fila: quem as repõe é o
+    // `manterOSmartShuffle`, no fim do `playTrack`, sem travar a mudança de música.
     const { queue, queueIndex, repeatMode, shuffle, playTrack } = get();
 
     // Fim da fila: em vez de silêncio, o rádio. Normalmente já estendeu a
@@ -2147,13 +2269,7 @@ export const usePlayer = create<PlayerState>()(
         set({ shuffleOrder: fresh });
         const first = saltarAteTocavel(filaDaVolta, indiceDaVolta, (i) => stepIndex(fresh, filaDaVolta, i, 1), podeTocarAgora);
         if (first !== null) {
-          await playTrack(filaDaVolta[first], filaDaVolta, false, true);
-          if (inteligente) {
-            const sessaoDaVolta = sessaoDoSmartShuffle();
-            setTimeout(() => {
-              if (sessaoDoSmartShuffleValida(sessaoDaVolta)) void get().semearSugestoes();
-            }, ATRASO_DA_SUGESTAO_MS);
-          }
+          await playTrack(filaDaVolta[first], get().queue, false, true);
           return;
         }
       }
@@ -2580,10 +2696,10 @@ export const usePlayer = create<PlayerState>()(
   setShuffle: (v) => {
     ++mudancasDoShuffle;
     if (!v) invalidarPedidosDoSmartShuffle();
-    set((s) => ({
-      shuffle: v,
-      shuffleOrder: v ? novaOrdemDoShuffle(s.queue, s.queueIndex) : [],
-    }));
+    set((s) => (v
+      // Desligado não há percurso: se há um, é o da sessão que se reabriu, e continua.
+      ? { shuffle: true, shuffleOrder: reconciliarOrdemDoShuffle(s.shuffleOrder, s.queue, s.queueIndex) }
+      : { ...semAsSugestoes(s), shuffle: false, shuffleOrder: [] }));
   },
   /** O botão cicla off → normal → inteligente → off. */
   toggleShuffle: () => {
@@ -2594,7 +2710,8 @@ export const usePlayer = create<PlayerState>()(
     if (!ligado) invalidarPedidosDoSmartShuffle();
     // Normal → inteligente conserva o percurso; o botão publica os dois
     // estados juntos antes de guardar preferências ou procurar sugestões.
-    set({ shuffle: ligado, shuffleInteligente: inteligente,
+    // Ao sair do inteligente, as sugestões por tocar saem com ele.
+    set({ ...(inteligente ? {} : semAsSugestoes(atual)), shuffle: ligado, shuffleInteligente: inteligente,
       shuffleOrder: !ligado ? [] : atual.shuffle && atual.shuffleOrder.length
         ? atual.shuffleOrder : novaOrdemDoShuffle(atual.queue, atual.queueIndex) });
     const sessao = sessaoDoSmartShuffle();
@@ -2612,226 +2729,84 @@ export const usePlayer = create<PlayerState>()(
   },
 
   /**
-   * Mete VARIAS sugestoes na fila de uma vez, espalhadas pelo que vem a
-   * seguir. E o que faz ligar o modo ter efeito visivel.
+   * Enche os lugares das sugestões até haver `SUGESTOES_A_VISTA` no Up next. Devolve
+   * quantas entraram.
    *
-   * Espalhadas e nao todas juntas: tres seguidas fariam a playlist parecer
-   * outra. Vao de tres em tres faixas, que e o mesmo ritmo com que entram
-   * depois.
+   * 1. As que sobraram da última procura (a reserva), sem rede nenhuma.
+   * 2. Se não chegam, os artistas parecidos com os do contexto (o catálogo).
+   * 3. Se esses não dão, o rádio das próprias músicas (`radioDasMusicas`): é o que
+   *    salva os artistas que o catálogo não conhece. Um pedido, no máximo.
+   *
+   * Falhar não é um erro: a lista segue, e tenta-se outra vez dali a umas músicas
+   * (2, 4, no máximo 8), com o motivo no relatório.
    */
   semearSugestoes: async () => {
-    const { queue, sugeridas } = get();
-    if (queue.length === 0) return 0;
+    if (get().queue.length === 0) return 0;
     const pedido = iniciarPedidoDoSmartShuffle();
     if (!pedido) return 0;
     const { dono } = pedido;
+    const vale = () => sessaoDoSmartShuffleValida(pedido) && pedidoDoSmartShuffle === pedido;
+    const falta = () => { const { lugares, aFrente } = lugaresNaFila(); return lugares.length > 0 && aFrente < SUGESTOES_POUCAS; };
+    const proveniencias = new Map<string, Proveniencia>();
+    const postas: Track[] = [];
     try {
-      const contexto = contextoParaSmartShuffle(get());
-      if (contexto.length === 0) return 0;
-      const naFila = new Set(queue.map((t) => trackKey(t)));
-      const [bloqueadas, perfil] = await Promise.all([
-        chavesBloqueadasNoSmartShuffle(dono),
-        lerPerfilDeRecomendacoes(),
-      ]);
-      if (!sessaoDoSmartShuffleValida(pedido) || pedidoDoSmartShuffle !== pedido) return 0;
-      // A mesma música noutro upload também conta como já estando na fila.
-      for (const t of queue) for (const chave of chavesDaFaixaSugerida(t)) bloqueadas.add(chave);
-      const proveniencias = new Map<string, Proveniencia>();
-      const candidatas = await candidatasParaDescoberta(
-        contexto, naFila, new Set([...sugeridas, ...bloqueadas]),
-        // Mais fundo e mais largo, e e isto que corrige o "aparecem sempre as
-        // mesmas".
-        //
-        // Estava a usar os valores por omissao: DOIS alvos, tirados apenas das
-        // ultimas tres faixas ouvidas. Dentro de uma playlist essas tres sao
-        // quase sempre do mesmo mundo, portanto os dois alvos eram sempre os
-        // mesmos, os vizinhos deles eram sempre os mesmos, e a lista de onde
-        // se escolhe era sempre a mesma meia duzia. O `sugeridas` evitava o
-        // repetido exacto; nao evitava o poco ser raso.
-        //
-        // Quatro alvos e o que a descoberta ja usa. Nesta sessao, as faixas
-        // realmente ouvidas escolhem as ancoras; o perfil global ajuda a
-        // ordenar os semelhantes sem trocar o ambiente actual.
-        POR_SUGESTAO, ALVOS_DA_SUGESTAO, perfil.escutas, undefined, perfil.externos, 'estrito',
-        proveniencias,
-      );
-      if (!sessaoDoSmartShuffleValida(pedido) || pedidoDoSmartShuffle !== pedido) return 0;
-      if (candidatas.length === 0) {
-        // Sem rasto, um Smart Shuffle que não sugere nada parecia avariado (26/9).
-        registarNaFila(`smart shuffle: nothing to suggest for ${contexto.map((t) => displayArtist(t)).join(', ')}`);
-        return 0;
-      }
-
-      // Pela pontuação e só as de confiança: sem nenhuma, não entra nada.
-      const filtradas=ordenarSugestoes(candidatas, proveniencias, contexto)
-        .filter((t) => !foiSugeridaRecentemente(chavesDaFaixaSugerida(t), bloqueadas));
-      const quantas = Math.min(3, filtradas.length);
-      let fila = [...get().queue];
-      let ordem = [...get().shuffleOrder];
-      const novas: string[] = [];
-      const escolhidas: Track[] = [];
-      const base = get().queueIndex;
-      // O mesmo ritmo das sugestões uma a uma: o da intensidade escolhida.
-      const intervalo=intervaloDasSugestoes(get());
-      const contextoDaSugestao=contextoDoSmartShuffle();
-
-      for (let i = 0; i < quantas; i++) {
-        const t = filtradas[i];
-        const chave = trackKey(t);
-        const identidades = chavesDaFaixaSugerida(t);
-        if (!chave || fila.some((q) => trackKey(q) === chave
-          || chavesDaFaixaSugerida(q).some(k => identidades.includes(k)))
-          || foiSugeridaRecentemente(identidades, bloqueadas)) continue;
-        const posicao = Math.min(base + 1 + (i + 1) * intervalo, fila.length);
-        fila = [...fila.slice(0, posicao), t, ...fila.slice(posicao)];
-        if (ordem.length > 0) {
-          const actual = fila[base] ? trackKey(fila[base]) : null;
-          const onde = actual ? ordem.indexOf(actual) : -1;
-          const alvo = onde >= 0 ? Math.min(onde + 1 + (i + 1) * intervalo, ordem.length) : ordem.length;
-          ordem = [...ordem.slice(0, alvo), chave, ...ordem.slice(alvo)];
+      const bloqueadas = await chavesBloqueadasNoSmartShuffle(dono);
+      if (!vale()) return 0;
+      postas.push(...porDaReserva(bloqueadas));
+      if (falta() && !(postas.length && esperaDoSmart > 0)) {
+        const contexto = contextoDaDescoberta(get());
+        const nomes = contexto.map((t) => displayArtist(t)).join(', ');
+        const perfil = await lerPerfilDeRecomendacoes();
+        if (!vale()) return 0;
+        // A mesma música noutro upload também conta como já estando na fila.
+        const fora = new Set([...get().sugeridas, ...bloqueadas, ...get().queue.flatMap(chavesDaFaixaSugerida)]);
+        const guardar = (candidatas: readonly Track[]): number => {
+          const jaLa = new Set(reservaDoSmart.map((c) => trackKey(c.t)));
+          const novas = ordenarSugestoes(candidatas, proveniencias, contexto)
+            .filter((t) => !jaLa.has(trackKey(t)) && !foiSugeridaRecentemente(chavesDaFaixaSugerida(t), fora));
+          reservaDoSmart.push(...novas.map((t) => ({ t, artista: artistaDe(t), ancora: proveniencias.get(trackKey(t))?.ancora ?? '' })));
+          return novas.length;
+        };
+        // Os artistas do contexto escolhem o ponto de partida; o perfil só ajuda a ordenar.
+        const doCatalogo = await candidatasParaDescoberta(
+          contexto, new Set(get().queue.map(trackKey)), fora, POR_PEDIDO, ALVOS_DA_SUGESTAO,
+          perfil.escutas, undefined, perfil.externos, 'estrito', proveniencias,
+        ).catch(() => [] as Track[]);
+        if (!vale()) return postas.length;
+        let uteis = guardar(doCatalogo), doRadioDaMusica = 0;
+        if (uteis < SUGESTOES_POUCAS) {
+          const parecidas = await radioDasMusicas(contexto).catch(() => []);
+          if (!vale()) return postas.length;
+          parecidas.forEach(({ track, semente }, i) => {
+            const k = trackKey(track);
+            if (!proveniencias.has(k)) proveniencias.set(k, { ancora: artistaDe(semente), propria: artistaDe(track) === artistaDe(semente), posicaoNoCatalogo: 1, pontos: 1, ronda: i });
+          });
+          doRadioDaMusica = guardar(parecidas.map((p) => p.track));
+          uteis += doRadioDaMusica;
         }
-        novas.push(chave);
-        escolhidas.push(t);
-        for (const identidade of identidades) bloqueadas.add(identidade);
-        contextosDaFila.set(chave,contextoDaSugestao);
+        postas.push(...porDaReserva(bloqueadas));
+        // Quando não chegou, não se insiste a cada música.
+        falhasDoSmart = uteis ? 0 : falhasDoSmart + 1;
+        esperaDoSmart = uteis ? (falta() ? 3 : 0) : Math.min(8, 2 ** falhasDoSmart);
+        registarNaFila(postas.length
+          ? `smart shuffle: +${postas.length} (${postas.map((t) => displayArtist(t)).join(', ')}) of ${doCatalogo.length} found${doRadioDaMusica ? ` + ${doRadioDaMusica} from song radio` : ''}, ${reservaDoSmart.length} kept`
+          : `smart shuffle: nothing new for ${nomes} (${doCatalogo.length} found), next try in ${esperaDoSmart} songs`);
       }
-      if (novas.length === 0) {
-        registarNaFila(`smart shuffle: ${candidatas.length} found, all already suggested or in the queue`);
-        return 0;
-      }
-      registarNaFila(`smart shuffle: +${novas.length} (${escolhidas.map((t) => displayArtist(t)).join(', ')})`);
-
-      set({
-        queue: fila,
-        shuffleOrder: ordem,
-        sugeridas: [...sugeridas, ...novas].slice(-200),
-        desdeASugestao: 0,
-      });
-      await registarSugestoesGuardadas(dono, escolhidas);
-      registar('recomendacao_mostrada',{
-        ...contextoParaAnalytics(contextoDaSugestao),
-        quantidade:novas.length,
-        ...proveniencaParaAnalytics(proveniencias.get(novas[0])),
-      });
-      return novas.length;
-    } catch {
-      return 0;
-    } finally {
-      if (pedidoDoSmartShuffle === pedido) pedidoDoSmartShuffle = null;
-    }
-  },
-
-  /**
-   * Mete na fila uma faixa relacionada e toca-a. Devolve se conseguiu.
-   *
-   * As candidatas vêm da descoberta (`api/descoberta.ts`), que já sabe
-   * partir das últimas ouvidas e excluir o que já lá está. Falhar aqui NÃO é
-   * um erro: quem falha volta ao shuffle normal e o utilizador nem dá por
-   * isso — uma funcionalidade de descoberta não pode partir a reprodução.
-   */
-  intercalarSugestao: async () => {
-    const { queue, sugeridas } = get();
-    if (queue.length === 0) return false;
-    const pedido = iniciarPedidoDoSmartShuffle();
-    if (!pedido) return false;
-    const { dono } = pedido;
-    try {
-      // A atual e as últimas confirmadas pelo motor, mesmo com shuffle,
-      // saltos manuais ou a fila reordenada entretanto.
-      const contexto = contextoParaSmartShuffle(get());
-      if (contexto.length === 0) return false;
-      const naFila = new Set(queue.map((t) => trackKey(t)));
-      const [bloqueadas, perfil] = await Promise.all([
-        chavesBloqueadasNoSmartShuffle(dono),
-        lerPerfilDeRecomendacoes(),
-      ]);
-      if (!sessaoDoSmartShuffleValida(pedido) || pedidoDoSmartShuffle !== pedido) return false;
-      for (const t of queue) for (const chave of chavesDaFaixaSugerida(t)) bloqueadas.add(chave);
-      const proveniencias = new Map<string, Proveniencia>();
-      const candidatas = await candidatasParaDescoberta(
-        contexto, naFila, new Set([...sugeridas, ...bloqueadas]),
-        // Mais fundo e mais largo, e e isto que corrige o "aparecem sempre as
-        // mesmas".
-        //
-        // Estava a usar os valores por omissao: DOIS alvos, tirados apenas das
-        // ultimas tres faixas ouvidas. Dentro de uma playlist essas tres sao
-        // quase sempre do mesmo mundo, portanto os dois alvos eram sempre os
-        // mesmos, os vizinhos deles eram sempre os mesmos, e a lista de onde
-        // se escolhe era sempre a mesma meia duzia. O `sugeridas` evitava o
-        // repetido exacto; nao evitava o poco ser raso.
-        //
-        // Quatro alvos e o que a descoberta ja usa. Nesta sessao, as faixas
-        // realmente ouvidas escolhem as ancoras; o perfil global ajuda a
-        // ordenar os semelhantes sem trocar o ambiente actual.
-        POR_SUGESTAO, ALVOS_DA_SUGESTAO, perfil.escutas, undefined, perfil.externos, 'estrito',
-        proveniencias,
-      );
-      if (!sessaoDoSmartShuffleValida(pedido) || pedidoDoSmartShuffle !== pedido) return false;
-      const escolhida = escolherSugestao(
-        ordenarSugestoes(candidatas, proveniencias, contexto)
-          .filter((t) => !foiSugeridaRecentemente(chavesDaFaixaSugerida(t), bloqueadas)),
-        (t) => trackKey(t), naFila, new Set(sugeridas),
-      );
-      if (!escolhida) {
-        registarNaFila(`smart shuffle: nothing new for ${contexto.map((t) => displayArtist(t)).join(', ')} (${candidatas.length} found)`);
-        return false;
-      }
-      // Quantas havia, para um relatório dizer se o poço é raso (3/12: "as mesmas 3 ou 4").
-      registarNaFila(`smart shuffle: +1 (${displayArtist(escolhida)}) of ${candidatas.length} found`);
-
-      // A fila atual, mas apenas da mesma sessão: next e reordenação podem
-      // tê-la mudado; uma lista nova já teria invalidado o pedido acima.
-      const filaAgora = get().queue;
-      const indiceAgora = get().queueIndex;
-      if (filaAgora.length === 0) return false;
-      // Entretanto pode ter entrado por outro caminho.
-      const identidadesDaEscolhida = chavesDaFaixaSugerida(escolhida);
-      if (filaAgora.some((t) => trackKey(t) === trackKey(escolhida)
-        || chavesDaFaixaSugerida(t).some((chave) => identidadesDaEscolhida.includes(chave)))) return false;
-
-      const posicao = posicaoDaSugestao(filaAgora.length, indiceAgora);
-      const nova = [...filaAgora.slice(0, posicao), escolhida, ...filaAgora.slice(posicao)];
-      const chave = trackKey(escolhida);
-      contextosDaFila.set(chave,contextoDoSmartShuffle());
-
-      // O PERCURSO DO SHUFFLE NAO SE LIMPA: enfia-se a chave logo a seguir a
-      // atual. Limpa-lo obrigava a gerar um percurso novo, e num percurso novo
-      // as faixas JA OUVIDAS voltam a entrar -- o shuffle inteligente partia a
-      // garantia de cada faixa tocar uma vez, que e o que este percurso existe
-      // para dar. Apanhado numa captura de ecra do utilizador, com uma faixa
-      // ja tocada de volta no "Up next".
-      const ordem = get().shuffleOrder;
-      let novaOrdem = ordem;
-      if (ordem.length > 0) {
-        const actual = filaAgora[indiceAgora] ? trackKey(filaAgora[indiceAgora]) : null;
-        const onde = actual ? ordem.indexOf(actual) : -1;
-        novaOrdem = onde >= 0
-          ? [...ordem.slice(0, onde + 1), chave, ...ordem.slice(onde + 1)]
-          : [...ordem, chave];
-      }
-
-      // NAO interrompe: a sugestao entra na fila e toca quando la chegar. A
-      // tocar de imediato nunca chegava a estar no "Up next" -- e no iOS, onde
-      // trocar de faixa descarrega o ficheiro primeiro, calava a musica
-      // durante segundos.
-      set({
-        queue: nova,
-        shuffleOrder: novaOrdem,
-        sugeridas: [...sugeridas, chave].slice(-200),
-        desdeASugestao: 0,
-      });
-      await registarSugestoesGuardadas(dono, [escolhida]);
-      registar('recomendacao_mostrada',{
-        ...contextoParaAnalytics(contextoDoSmartShuffle()),
-        quantidade:1,
-        ...proveniencaParaAnalytics(proveniencias.get(chave)),
-      });
-      return true;
+      return postas.length;
     } catch (e: any) {
       registarNaFila(`smart shuffle: failed (${String(e?.message ?? e).slice(0, 80)})`);
-      return false;
+      return postas.length;
     } finally {
       if (pedidoDoSmartShuffle === pedido) pedidoDoSmartShuffle = null;
+      if (postas.length) {
+        // Entraram, mas ninguém as ouviu ainda: guardam-se por pouco tempo.
+        void registarSugestoesGuardadas(dono, postas, instanteDaNaoOuvida()).catch(() => {});
+        registar('recomendacao_mostrada', {
+          ...contextoParaAnalytics(contextoDoSmartShuffle()),
+          quantidade: postas.length,
+          ...proveniencaParaAnalytics(proveniencias.get(trackKey(postas[0]))),
+        });
+      }
     }
   },
   setShowRewindButton: (v) => set({ showRewindButton: v }),
@@ -3366,6 +3341,7 @@ export const usePlayer = create<PlayerState>()(
           // primeira vez depois da atualizacao.
           sugeridas: persisted.sugeridas ?? current.sugeridas,
           desdeASugestao: persisted.desdeASugestao ?? current.desdeASugestao,
+          shuffleOrder: Array.isArray(persisted.shuffleOrder) ? persisted.shuffleOrder : [],
           // O mesmo cuidado para os campos do "From ...": sem o `??` a lista
           // do radio chegava `undefined` e o primeiro `includes` partia.
           origemDaFila: persisted.origemDaFila ?? current.origemDaFila,

@@ -6,8 +6,8 @@
  * relacionadas com o que estás a ouvir. Serve para descobrir coisas sem sair
  * da playlist.
  *
- * **O que este ficheiro decide, e o que não decide.** Decide QUANDO entra uma
- * sugestão e SE uma candidata serve. Não vai à rede nem sabe o que é uma
+ * **O que este ficheiro decide, e o que não decide.** Decide ONDE entram as
+ * sugestões e quando podem voltar. Não vai à rede nem sabe o que é uma
  * recomendação — isso é o `api/radio.ts`, que já existe para o rádio e devolve
  * exatamente o que aqui é preciso. Sem imports de runtime, testável em Node
  * puro (`scripts/test-smart-shuffle.ts`), como o resto da lógica.
@@ -92,9 +92,11 @@ export function registarNoHistoricoDoSmartShuffle(
   historico: readonly SugestaoNoHistorico[],
   sugestoes: readonly (readonly string[])[],
   agora: number = Date.now(),
+  /** O instante que fica escrito: o de agora, ou o `instanteDaNaoOuvida`. */
+  em: number = agora,
 ): SugestaoNoHistorico[] {
   const novas = sugestoes
-    .map((chaves) => ({ em: agora, chaves: [...new Set(chaves.filter(Boolean))].slice(0, MAX_CHAVES_POR_SUGESTAO) }))
+    .map((chaves) => ({ em, chaves: [...new Set(chaves.filter(Boolean))].slice(0, MAX_CHAVES_POR_SUGESTAO) }))
     .filter((item) => item.chaves.length > 0);
   return lerHistoricoDoSmartShuffle([...novas, ...historico], agora);
 }
@@ -143,14 +145,6 @@ export function modoDeShuffle(ligado: boolean, inteligente: boolean): ModoDeShuf
 }
 
 /**
- * Está na hora de sugerir?
- *
- * `desdeAUltima` conta as faixas normais tocadas desde a última sugestão. A
- * primeira sugestão não sai logo à primeira faixa de propósito: começar uma
- * sessão com uma música que não é tua dá a impressão de que a playlist está
- * errada.
- */
-/**
  * Quantas músicas novas o Smart Shuffle mete (26/9, pedido do João: "se
  * recomenda muitas músicas novas ou poucas"). É o intervalo entre sugestões:
  * poucas = uma em cada seis, normal = uma em cada quatro (`A_CADA`), muitas =
@@ -175,48 +169,53 @@ export function intervaloParaALista(base: number, musicasDaLista: number): numbe
   return base;
 }
 
-export function deveSugerir(
-  modo: ModoDeShuffle,
-  desdeAUltima: number,
-  aCada: number = A_CADA,
-): boolean {
-  if (modo !== 'inteligente') return false;
-  if (aCada < 1) return false;
-  return desdeAUltima >= aCada;
-}
+/**
+ * Quantas sugestões o Smart Shuffle tem à vista no Up next, e com quantas volta a
+ * encher (24/12). Punha 3 ao ligar e depois só uma de cada vez, sem aviso quando
+ * falhava: "só costuma recomendar 3 músicas e depois é como se estivesse
+ * desativado" (João). Simulado: 12 músicas depois, o Up next já não mostrava nenhuma.
+ */
+export const SUGESTOES_A_VISTA = 6;
+export const SUGESTOES_POUCAS = 3;
+/** Com menos músicas do que isto a seguir, as sugestões continuam a fila até `SUGESTOES_POUCAS` (15/12). */
+export const POUCAS_A_SEGUIR_NO_SMART = 2;
 
 /**
- * Onde entra a sugestão: logo a seguir à que está a tocar.
+ * Onde entram as sugestões que faltam.
  *
- * Não no fim da fila — a graça é ouvi-la a seguir, não daqui a duas horas. E
- * entra MESMO na fila, para aparecer na lista e se poder saltar ou guardar
- * como qualquer outra.
+ * `porVir` é o que vai tocar, pela ordem, e diz quais já são sugestões; `desde` são
+ * as músicas da lista tocadas desde a última sugestão, com a que está a tocar. Cada
+ * lugar é o índice de `porVir` antes do qual a sugestão entra. Entre duas sugestões
+ * ficam sempre `intervalo` músicas da lista, e nunca duas sugestões seguidas,
+ * a não ser no fim (`podeNoFim`), quando já não há lista para as separar.
  */
-export function posicaoDaSugestao(tamanhoDaFila: number, indiceActual: number): number {
-  if (tamanhoDaFila <= 0) return 0;
-  const i = Math.max(0, Math.min(indiceActual, tamanhoDaFila - 1));
-  return i + 1;
-}
-
-/**
- * A primeira candidata que serve, ou null.
- *
- * Uma sugestão que já está na fila não é sugestão nenhuma — e uma que já foi
- * sugerida antes nesta sessão repetida seria pior do que não sugerir nada.
- */
-export function escolherSugestao<T>(
-  candidatas: readonly T[],
-  chave: (t: T) => string,
-  naFila: ReadonlySet<string>,
-  jaSugeridas: ReadonlySet<string>,
-): T | null {
-  for (const c of candidatas) {
-    const k = chave(c);
-    if (!k) continue;
-    if (naFila.has(k) || jaSugeridas.has(k)) continue;
-    return c;
+export function lugaresDasSugestoes({ porVir, desde, intervalo, aVista = SUGESTOES_A_VISTA, podeNoFim = false }: {
+  porVir: readonly boolean[]; desde: number; intervalo: number; aVista?: number; podeNoFim?: boolean;
+}): number[] {
+  const cada = Math.max(1, Math.floor(intervalo) || A_CADA);
+  let faltam = aVista - porVir.filter(Boolean).length;
+  let conta = desde;
+  const lugares: number[] = [];
+  for (let i = 0; i < porVir.length && faltam > 0; i++) {
+    if (porVir[i]) { conta = 0; continue; }
+    if (conta >= cada) { lugares.push(i); faltam--; conta = 0; }
+    conta++;
   }
-  return null;
+  if (podeNoFim && porVir.length + lugares.length < POUCAS_A_SEGUIR_NO_SMART) {
+    while (porVir.length + lugares.length < SUGESTOES_POUCAS) lugares.push(porVir.length);
+  }
+  return lugares;
+}
+
+/**
+ * Uma sugestão que entrou na fila e nunca chegou a tocar volta a poder sair ao fim
+ * de 3 dias, e não de 30 (24/12). Cada vez que se carregava em Shuffle gastavam-se
+ * por um mês músicas que ninguém tinha ouvido, e o poço secava. Quando toca (mesmo
+ * que se salte), contam os 30 dias.
+ */
+export const DIAS_SEM_REPETIR_NAO_OUVIDA = 3;
+export function instanteDaNaoOuvida(agora: number = Date.now()): number {
+  return agora - (DIAS_SEM_REPETIR - DIAS_SEM_REPETIR_NAO_OUVIDA) * 24 * 60 * 60 * 1000;
 }
 
 /** O rótulo do botão, para o leitor de ecrã e para o tooltip. */

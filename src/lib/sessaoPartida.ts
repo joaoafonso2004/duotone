@@ -15,19 +15,30 @@
  */
 
 export const SUFIXO_DA_FILA = ':fila';
+/**
+ * O percurso do shuffle, também à parte (24/12): sem ele, reabrir a app baralhava
+ * outra vez e desfazia o Up next que se tinha à frente (as sugestões do Smart shuffle
+ * incluídas). Em chaves são ~5 % da fila, e só se escreve quando muda.
+ */
+export const SUFIXO_DA_ORDEM = ':ordem';
 
 type Valor = { state: Record<string, unknown>; version?: number };
 
-/** O que escrever: a sessão sem a fila, e a fila só se não for a última escrita. */
-export function partirSessao(valor: Valor, ultimaFila: unknown): { sessao: string; fila: string | null; filaEscrita: unknown } {
-  const { queue, ...resto } = valor.state;
+/** O que escrever: a sessão sem a fila nem o percurso, e cada um só se não for o último escrito. */
+export function partirSessao(valor: Valor, ultimaFila: unknown, ultimaOrdem?: unknown): {
+  sessao: string; fila: string | null; filaEscrita: unknown; ordem: string | null; ordemEscrita: unknown;
+} {
+  const { queue, shuffleOrder, ...resto } = valor.state;
   const sessao = JSON.stringify({ ...valor, state: resto });
-  if (queue === ultimaFila) return { sessao, fila: null, filaEscrita: ultimaFila };
-  return { sessao, fila: JSON.stringify(queue ?? []), filaEscrita: queue };
+  return {
+    sessao,
+    fila: queue === ultimaFila ? null : JSON.stringify(queue ?? []), filaEscrita: queue,
+    ordem: shuffleOrder === ultimaOrdem ? null : JSON.stringify(shuffleOrder ?? []), ordemEscrita: shuffleOrder,
+  };
 }
 
 /** Junta as duas chaves. Sem fila guardada à parte, vale a de dentro (formato antigo). */
-export function juntarSessao(sessao: string | null, fila: string | null): Valor | null {
+export function juntarSessao(sessao: string | null, fila: string | null, ordem: string | null = null): Valor | null {
   if (!sessao) return null;
   const valor = JSON.parse(sessao) as Valor;
   if (valor?.state && !('queue' in valor.state)) {
@@ -40,6 +51,14 @@ export function juntarSessao(sessao: string | null, fila: string | null): Valor 
       valor.state.queue = valor.state.current ? [valor.state.current] : [];
       valor.state.queueIndex = 0;
     }
+  }
+  if (ordem && valor?.state) {
+    // Um percurso que não bate com a fila (a app morreu entre as escritas) acerta-se
+    // no `reconcileOrder`; um ilegível é como não haver.
+    try {
+      const lida = JSON.parse(ordem);
+      if (Array.isArray(lida)) valor.state.shuffleOrder = lida.filter((k) => typeof k === 'string');
+    } catch { /* sem percurso: faz-se um novo */ }
   }
   return valor;
 }

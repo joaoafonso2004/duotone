@@ -65,6 +65,8 @@ const assentar = async () => {
 /** Põe a loja num ponto conhecido. Sem isto um caso herdava o anterior. */
 function preparar(over: Record<string, unknown> = {}) {
   reporControlo();
+  // Desligar deita fora a reserva e a espera do Smart Shuffle, que vivem fora da loja.
+  usePlayer.getState().setShuffle(false);
   const q = fila('a', 'b', 'c', 'd');
   usePlayer.setState({
     current: q[0], queue: q, queueIndex: 0,
@@ -262,13 +264,13 @@ eq('a faixa muda já, sem esperar pela rede', atual(), 'b');
 await esperarUmTique();
 check('a sugestão entra na fila logo a seguir', ids().includes('nova'), ids().join(','));
 eq('e fica a seguir à que está a tocar', ids()[usePlayer.getState().queueIndex + 1], 'nova');
-// Zero, e nao um. Antes a sugestao corria ANTES do `playTrack`, que depois
-// incrementava o contador para 1. Agora corre depois, e o valor final e o
-// que a propria sugestao deixa -- que e o mais correcto dos dois: acabou
-// de se sugerir, faltam quatro faixas para a proxima.
-eq('o contador da sugestão foi reposto', usePlayer.getState().desdeASugestao, 0);
+// O contador é o das músicas da lista desde a última sugestão TOCADA (24/12): volta a
+// zero quando ela toca, e não quando entra na fila.
+await usePlayer.getState().next();
+eq('a sugestão toca', atual(), 'nova');
+eq('e o contador recomeça nela', usePlayer.getState().desdeASugestao, 0);
 
-// Numa lista de 14 (a de 4 é curta e sugere a cada música, ver abaixo).
+// Numa lista de 14, nunca à primeira nem encostadas: a primeira ao fim do intervalo.
 {
   const longa = fila('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n');
   preparar({
@@ -276,11 +278,11 @@ eq('o contador da sugestão foi reposto', usePlayer.getState().desdeASugestao, 0
     shuffleOrder: longa.map(trackKey),
   });
 }
-controlo.candidatas = [faixa('nova')];
+controlo.candidatas = fila('l1', 'l2', 'l3', 'l4');
 await usePlayer.getState().next();
 await esperarUmTique();
-check('cedo demais não sugere nada', !ids().includes('nova'));
-eq('e nem foi à rede', controlo.chamadas.candidatas, 0);
+eq('as sugestões ficam à vista, de quatro em quatro',
+  usePlayer.getState().upcomingQueue().map((u) => u.track.sourceId).join(','), 'c,d,l1,e,f,g,h,l2,i,j,k,l,l3,m,n');
 
 // 3/12 ("only 3 to 4 songs show and just stay on repeat"): numa lista curta as
 // sugestões vêm mais vezes -- com 4 músicas, a cada música.
@@ -309,13 +311,14 @@ check('numa lista de 4, sugere já à segunda', ids().includes('curta'), ids().j
   await esperarUmTique();
   check('e a fila volta a encher quando fica curta', usePlayer.getState().upcomingQueue().length >= 2, ids().join(','));
 
-  // Uma lista comprida não vai à rede por isto.
+  // Uma lista comprida também mostra logo sugestões, toque-se numa música ou no Shuffle
+  // (24/12): só apareciam à quarta música.
   const longa = fila('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j');
   preparar({ current: null, queue: [], shuffle: true, shuffleInteligente: true, autoplayRadio: false });
-  controlo.candidatas = [faixa('nova')];
+  controlo.candidatas = [faixa('da-longa')];
   await usePlayer.getState().playTrack(longa[0], longa, false, false, undefined, { tipo: 'playlist', nome: 'Longa', id: 'pl' });
   await esperarUmTique();
-  eq('com a fila cheia não semeia nada', controlo.chamadas.candidatas, 0);
+  check('tocar numa música de uma lista também traz sugestões', ids().includes('da-longa'), ids().join(','));
 
   // Com o shuffle normal, nada.
   preparar({ current: null, queue: [], shuffle: true, shuffleInteligente: false, autoplayRadio: false });
@@ -368,10 +371,14 @@ preparar({
 controlo.candidatas = [];
 await usePlayer.getState().next();
 await esperarUmTique();
-eq('sem candidatas, o contador volta a zero e espera', usePlayer.getState().desdeASugestao, 0);
-// Zero pela mesma razao do caso acima: a reposicao passou a ser a ultima coisa
-// a acontecer. O que importa e que NAO fique alto -- senao cada mudanca de
-// faixa ia a rede, e essa tem quota diaria.
+eq('sem candidatas tenta o rádio das músicas, uma vez', controlo.chamadas.radioDaMusica, 1);
+await usePlayer.getState().next();
+await esperarUmTique();
+eq('e não insiste logo na música seguinte', controlo.chamadas.candidatas, 1);
+controlo.candidatas = [faixa('depois-da-espera')];
+await usePlayer.getState().next();
+await esperarUmTique();
+check('mas volta a tentar dali a duas músicas (antes calava-se)', ids().includes('depois-da-espera'), ids().join(','));
 
 // REGRESSAO: o histórico antigo só guardava `youtube:sourceId`. A mesma música
 // noutro upload passava por nova e podia aparecer todos os dias.
@@ -437,19 +444,14 @@ console.log('\na escolha do Smart Shuffle: pontuação e mínimo de confiança')
   controlo.candidatas = [faixa('longe')];
   controlo.proveniencias.set('longe', longe);
   eq('um semelhante além do 10.º não entra na preparação', await usePlayer.getState().semearSugestoes(), 0);
-  // Outra faixa: a anterior pode já estar na memória dos 30 dias.
-  preparar({ shuffle: true, shuffleInteligente: true });
-  controlo.candidatas = [faixa('longe-outra')];
-  controlo.proveniencias.set('longe-outra', longe);
-  eq('nem nas inserções seguintes', await usePlayer.getState().intercalarSugestao(), false);
-  check('e a fila fica só com a lista', !ids().includes('longe-outra'), ids().join(','));
+  check('e a fila fica só com a lista', !ids().includes('longe'), ids().join(','));
 
   const doAtual = chaveDeArtista(displayArtist(faixa('a')));
-  preparar({ shuffle: true, shuffleInteligente: true });
+  preparar({ shuffle: true, shuffleInteligente: true, desdeASugestao: 1, shuffleOrder: fila('a', 'b', 'c', 'd').map(trackKey) });
   controlo.candidatas = [faixa('de-outro'), faixa('do-atual')];
   controlo.proveniencias.set('de-outro', { ancora: 'outra pessoa', propria: false, posicaoNoCatalogo: 1, pontos: 2, ronda: 0 });
   controlo.proveniencias.set('do-atual', { ancora: doAtual, propria: false, posicaoNoCatalogo: 3, pontos: 1, ronda: 0 });
-  eq('a sugestão parte da música que está a tocar', await usePlayer.getState().intercalarSugestao(), true);
+  eq('a sugestão parte da música que está a tocar', await usePlayer.getState().semearSugestoes(), 2);
   eq('e é essa que entra a seguir, mesmo com menos pontos', ids()[1], 'do-atual');
 }
 
@@ -471,9 +473,6 @@ console.log('\no contexto real do Smart Shuffle');
   const contexto = () => controlo.contextosDaDescoberta.at(-1)?.map(t => t.sourceId).join(',');
   await usePlayer.getState().semearSugestoes();
   eq('semear segue as últimas reproduções confirmadas B → F → D', contexto(), 'd,f,b');
-  await usePlayer.getState().intercalarSugestao();
-  eq('intercalar usa o mesmo contexto real', contexto(), 'd,f,b');
-
   // Alterar a fila não altera retroativamente o que se ouviu.
   usePlayer.getState().moveQueueItem(0, 5);
   await usePlayer.getState().semearSugestoes();
@@ -500,7 +499,7 @@ console.log('\no contexto real do Smart Shuffle');
   usePlayer.getState()._onYtStateChange('playing');
   const remota = fila('r', 's', 't');
   usePlayer.getState().adoptSession({ track: remota[2], queue: remota, queueIndex: 2, positionMs: 50_000 });
-  await usePlayer.getState().intercalarSugestao();
+  await usePlayer.getState().semearSugestoes();
   eq('handoff não inventa as músicas anteriores do outro aparelho', contexto(), 't');
   usePlayer.getState()._onYtStateChange('playing');
   await usePlayer.getState().playTrack(remota[0], usePlayer.getState().queue);
@@ -520,7 +519,7 @@ console.log('\no perfil que chega à descoberta');
     { name: 'Aurora Inicial', plays: 1, externo: true, artworkUrl: null },
     { name: '999', plays: 90, externo: false, artworkUrl: null },
   ];
-  for (const acao of ['semearSugestoes', 'intercalarSugestao'] as const) {
+  for (const acao of ['semearSugestoes'] as const) {
     await usePlayer.getState()[acao]();
     const perfil = controlo.perfisDaDescoberta.at(-1);
     eq(`${acao}: preserva o nome e confiança do Spotify`, perfil?.externos?.get('horizonte novo'), 'Horizonte Novo');
@@ -552,7 +551,7 @@ console.log('\nas recomendações que chegam atrasadas');
     return q;
   };
 
-  for (const acao of ['semearSugestoes', 'intercalarSugestao'] as const) {
+  for (const acao of ['semearSugestoes'] as const) {
     for (const mudanca of ['lista', 'handoff', 'fecho', 'modo'] as const) {
       const q = await comecar(`${acao}-${mudanca}`);
       const entregar = adiar();
@@ -607,44 +606,44 @@ console.log('\nas recomendações que chegam atrasadas');
   // gesto e na instalação evita aceitar pedidos feitos durante essa espera.
   await comecar('fonte-em-resolucao');
   const entregarAntesDoGesto = adiar();
-  const antesDoGesto = usePlayer.getState().intercalarSugestao();
+  const antesDoGesto = usePlayer.getState().semearSugestoes();
   await assentar();
   let resolverFonte!: (faixa: Track) => void;
   controlo.alternativaPendente = new Promise(resolve => { resolverFonte = resolve; });
   const outraFonte = fila('fonte-nova');
   const troca = usePlayer.getState().playTrack(outraFonte[0], outraFonte);
   entregarAntesDoGesto([faixa('resultado-anterior-ao-gesto')]);
-  eq('mudar de lista invalida logo, antes de a fonte nova resolver', await antesDoGesto, false);
+  eq('mudar de lista invalida logo, antes de a fonte nova resolver', await antesDoGesto, 0);
   const entregarDurante = adiar();
-  const durante = usePlayer.getState().intercalarSugestao();
+  const durante = usePlayer.getState().semearSugestoes();
   await assentar();
   resolverFonte(outraFonte[0]);
   await troca;
   controlo.alternativaPendente = null;
   entregarDurante([faixa('resultado-durante-a-troca')]);
-  eq('instalar a lista descarta pedidos feitos durante a resolução', await durante, false);
+  eq('instalar a lista descarta pedidos feitos durante a resolução', await durante, 0);
   eq('a nova lista não recebe resultados do intervalo de troca', ids().join(','), 'fonte-nova');
 
   // Uma procura abandonada não bloqueia a lista nova; o finally antigo não
   // pode libertar a vaga ocupada pelo pedido novo e permitir uma terceira ida.
   await comecar('pedido-antigo');
   const entregarAntiga = adiar();
-  const antiga = usePlayer.getState().intercalarSugestao();
+  const antiga = usePlayer.getState().semearSugestoes();
   await assentar();
   const novaFila = fila('pedido-novo-a', 'pedido-novo-b');
   await usePlayer.getState().playTrack(novaFila[0], novaFila);
   const entregarNova = adiar();
-  const nova = usePlayer.getState().intercalarSugestao();
+  const nova = usePlayer.getState().semearSugestoes();
   await assentar();
   eq('lista nova começa a procurar sem esperar pela resposta antiga', controlo.chamadas.candidatas, 2);
   entregarAntiga([faixa('resultado-da-lista-antiga')]);
-  eq('resposta antiga é descartada enquanto a nova está pendente', await antiga, false);
-  const terceira = usePlayer.getState().intercalarSugestao();
+  eq('resposta antiga é descartada enquanto a nova está pendente', await antiga, 0);
+  const terceira = usePlayer.getState().semearSugestoes();
   await assentar();
   eq('finally antigo não liberta o pedido novo ainda em curso', controlo.chamadas.candidatas, 2);
   entregarNova([faixa('resultado-da-lista-nova')]);
-  eq('pedido da lista nova consegue inserir', await nova, true);
-  eq('não começa uma terceira procura concorrente', await terceira, false);
+  eq('pedido da lista nova consegue inserir', await nova, 1);
+  eq('não começa uma terceira procura concorrente', await terceira, 0);
   check('só entra o resultado da lista nova', ids().includes('resultado-da-lista-nova') && !ids().includes('resultado-da-lista-antiga'));
 
   // O next agenda a descoberta 2 s depois: tanto o timer como o seu callback
@@ -655,10 +654,9 @@ console.log('\nas recomendações que chegam atrasadas');
   // Com três: uma lista de uma só semeia por ser curta (15/12), e aqui mede-se o timer antigo.
   const aposTimer = fila('outra-lista-antes-do-timer', 'outra-b', 'outra-c');
   await usePlayer.getState().playTrack(aposTimer[0], aposTimer);
-  usePlayer.setState({ desdeASugestao: 7 });
   await esperarUmTique();
-  eq('timer da lista antiga não inicia uma procura na nova', controlo.chamadas.candidatas, 0);
-  eq('timer antigo não apaga o contador da nova lista', usePlayer.getState().desdeASugestao, 7);
+  eq('só a lista nova procura: o timer da antiga não corre', controlo.chamadas.candidatas, 1);
+  eq('e a procura é a dela', controlo.contextosDaDescoberta[0]?.[0]?.sourceId, 'outra-lista-antes-do-timer');
 
   await comecar('timer-com-resposta');
   const entregarTimer = adiar();
@@ -672,6 +670,90 @@ console.log('\nas recomendações que chegam atrasadas');
   entregarTimer([]);
   await assentar();
   eq('conclusão tardia não apaga o contador da nova lista', usePlayer.getState().desdeASugestao, 7);
+}
+
+console.log('\no Smart Shuffle até ao fim da lista (24/12)');
+// O João: "só costuma recomendar 3 músicas e depois é como se estivesse desativado".
+{
+  const lista = Array.from({ length: 40 }, (_, i): Track => ({ ...faixa(`lista-${i}`), artist: `Artista ${i % 9}` }));
+  const aVista = () => { const s = usePlayer.getState(); return s.upcomingQueue().filter((u) => s.sugeridas.includes(trackKey(u.track))).length; };
+  const novas = (prefixo: string, n: number) => Array.from({ length: n }, (_, i): Track => ({ ...faixa(`${prefixo}-${i}`), artist: `${prefixo} ${i}` }));
+  const origem = { tipo: 'playlist', nome: 'Longa', id: 'pl-40' } as const;
+  preparar({ autoplayRadio: false });
+  controlo.candidatas = novas('n', 8);
+  await usePlayer.getState().playShuffled(lista, true, origem);
+  await assentar();
+  eq('seis à vista logo ao começar', aVista(), 6);
+  eq('com uma só procura', controlo.chamadas.candidatas, 1);
+  check('o contexto leva outros artistas da lista, e não só o que toca',
+    new Set(controlo.contextosDaDescoberta[0].map((t) => t.artist)).size === 5, controlo.contextosDaDescoberta[0].map((t) => t.artist).join(','));
+  // A rede deixa de responder: as duas que sobraram entram sem ela.
+  controlo.candidatas = [];
+  let tocadas = 0, nuncaSeguidas = true, anterior = false;
+  for (let i = 0; i < 21; i++) {
+    await usePlayer.getState().next(false);
+    const s = usePlayer.getState(), e = s.sugeridas.includes(trackKey(s.current!));
+    if (e) tocadas++;
+    if (e && anterior) nuncaSeguidas = false;
+    anterior = e;
+  }
+  await esperarUmTique();
+  eq('em 21 músicas tocaram quatro sugestões', tocadas, 4);
+  check('nunca duas seguidas', nuncaSeguidas);
+  eq('e a reserva repõe sem rede', [aVista(), controlo.chamadas.candidatas].join(), '4,1');
+
+  // Uma que entrou e nunca tocou volta a poder sair ao fim de 3 dias; a que tocou, de 30.
+  const memoria = JSON.parse(armazenamento.get('smart-shuffle:historico:v1:utilizador-de-teste')!) as { em: number; chaves: string[] }[];
+  const dias = (k: string) => Math.max(...memoria.filter((m) => m.chaves.includes(k)).map((m) => 30 - Math.round((Date.now() - m.em) / 86_400_000)));
+  const s = usePlayer.getState();
+  const porTocar = s.upcomingQueue().map((u) => trackKey(u.track)).find((k) => s.sugeridas.includes(k))!;
+  eq('por tocar: 3 dias', dias(porTocar), 3);
+  eq('tocada: 30 dias', dias(s.sugeridas.find((k) => k === trackKey(s.queue.find((t) => t.sourceId === 'n-0')!))!), 30);
+
+  // Sair do inteligente leva as sugestões (o post do Reddit): o normal é só a lista.
+  usePlayer.getState().toggleShuffle();
+  usePlayer.getState().toggleShuffle();
+  eq('desligar e voltar ao shuffle normal deixa só a lista', usePlayer.getState().queue.filter((t) => t.sourceId.startsWith('n-') && trackKey(t) !== trackKey(usePlayer.getState().current!)).length, 0);
+  eq('e nada se perdeu dela', usePlayer.getState().queue.filter((t) => t.sourceId.startsWith('lista-')).length, 40);
+  await assentar();
+
+  // O catálogo não conhece o artista: o rádio das próprias músicas dá as sugestões.
+  preparar({ autoplayRadio: false });
+  controlo.radioDaMusica = novas('radio', 5);
+  await usePlayer.getState().playShuffled(lista, true, origem);
+  await assentar();
+  eq('sem catálogo, o rádio da música enche', aVista(), 5);
+
+  // Saltar uma sugestão cedo tira esse artista do que aí vem.
+  preparar({ autoplayRadio: false });
+  controlo.candidatas = [...novas('gosta', 3), ...Array.from({ length: 3 }, (_, i): Track => ({ ...faixa(`farto-${i}`), artist: 'Farto' }))];
+  for (const t of controlo.candidatas) controlo.proveniencias.set(t.sourceId, { ancora: `de ${t.artist}`, propria: false, posicaoNoCatalogo: 1, pontos: 1, ronda: 0 });
+  await usePlayer.getState().playShuffled(lista, true, origem);
+  await assentar();
+  const doFarto = usePlayer.getState().upcomingQueue().find((u) => u.track.artist === 'Farto')!.track;
+  await usePlayer.getState().playTrack(doFarto, usePlayer.getState().queue, false, true);
+  usePlayer.getState()._onYtStateChange('playing');
+  usePlayer.getState()._setProgress(5_000, 180_000);
+  await usePlayer.getState().next();
+  eq('o artista que se saltou não volta', usePlayer.getState().upcomingQueue().filter((u) => u.track.artist === 'Farto').length, 0);
+  check('os outros ficam', aVista() > 0);
+
+  // Reabrir a app: o Up next é o mesmo, com as sugestões no sítio.
+  const upNext = () => usePlayer.getState().upcomingQueue().map((u) => trackKey(u.track)).join();
+  const antesDeFechar = upNext();
+  const percurso = usePlayer.getState().shuffleOrder;
+  usePlayer.setState({ shuffle: false, shuffleOrder: [] });
+  usePlayer.setState({ shuffleOrder: percurso }); // o que o `merge` repõe
+  usePlayer.getState().setShuffle(true);
+  eq('reabrir a app não volta a baralhar', upNext(), antesDeFechar);
+
+  // As do Autoplay ficam sempre depois da lista, mesmo com uma ordem nova.
+  const doze = lista.slice(0, 12), parecidas = novas('auto', 8);
+  preparar({ queue: [...doze, ...parecidas], current: doze[0], doRadio: parecidas.map(trackKey), autoplayRadio: false });
+  usePlayer.getState().setShuffle(true);
+  const chaves = usePlayer.getState().shuffleOrder;
+  check('a lista inteira primeiro, o Autoplay depois', chaves.slice(0, 12).every((k) => k.includes('lista-')) && chaves.slice(12).every((k) => k.includes('auto-')), chaves.join(','));
+  usePlayer.setState({ doRadio: [] });
 }
 
 console.log('\no play a partir de uma lista');

@@ -72,9 +72,9 @@ caso('com o baralho, ao fim de 95 dias tocaram todas; sem ele, ficavam centenas 
 console.log('\nno player');
 caso('as ordens novas e a primeira passam pelo baralho, e cada música que começa marca-se', () => {
   const p = ler('src/state/player.ts');
-  assert.match(p, /return ouvidasParaOFim\(ordem, ouvidasDaLista\(chaveDoBaralho\(origem\)\)\);/);
+  assert.match(p, /const ordem = ouvidasParaOFim\(shuffleKeys\(.+\), ouvidasDaLista\(chaveDoBaralho\(origem\)\)\);/);
   assert.match(p, /if \(!order\.length\) return novaOrdemDoShuffle\(queue, currentIndex, origem\);/, 'a app reaberta (sem percurso) também');
-  assert.match(p, /listaNova \? novaOrdemDoShuffle\(q, index, origemSeguinte\) : reconciliarOrdemDoShuffle\(get\(\)\.shuffleOrder, q, index, origemSeguinte\)/);
+  assert.match(p, /listaNova \? novaOrdemDoShuffle\(q, index, origemSeguinte, \[\]\) : reconciliarOrdemDoShuffle\(get\(\)\.shuffleOrder, q, index, origemSeguinte\)/);
   assert.match(p, /if \(get\(\)\.shuffle\) marcarOuvida\(chaveDoBaralho\(origemSeguinte\), trackKey\(playableTrack\), shuffleOrder\.length\);/);
   assert.match(p, /const start = inicioAoAcaso\(tracks\.map\(trackKey\), ouvidasDaLista\(chaveDoBaralho\(origem\)\)\);/);
   const disco = ler('src/state/baralhoDoShuffle.ts');

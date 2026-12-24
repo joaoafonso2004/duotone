@@ -305,6 +305,8 @@ export type SessaoGuardada = {
   origemDaFila: OrigemDaFila | null;
   /** Quais destas faixas foi o rádio a acrescentar -- essas não vieram da origem. */
   doRadio: string[];
+  /** O percurso do shuffle: sem ele, reabrir a app baralhava outra vez e misturava as do rádio com a lista (24/12). */
+  shuffleOrder: string[];
 };
 
 /**
@@ -333,5 +335,6 @@ export function sessaoParaGuardar<T extends SessaoGuardada>(s: T): SessaoGuardad
     desdeASugestao: s.desdeASugestao,
     origemDaFila: s.origemDaFila,
     doRadio: s.doRadio,
+    shuffleOrder: s.shuffleOrder,
   };
 }

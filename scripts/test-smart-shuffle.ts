@@ -3,14 +3,13 @@ import {
   chavesDaSugestao,
   chavesRecentesDoSmartShuffle,
   DIAS_SEM_REPETIR,
-  deveSugerir,
-  escolherSugestao,
   foiSugeridaRecentemente,
   intervaloParaALista,
   juntarHistoricos,
   lerHistoricoDoSmartShuffle,
   modoDeShuffle,
-  posicaoDaSugestao,
+  instanteDaNaoOuvida,
+  lugaresDasSugestoes,
   proximoModo,
   registarNoHistoricoDoSmartShuffle,
   rotuloDoModo,
@@ -43,45 +42,21 @@ eq('inteligente sem shuffle nao conta', modoDeShuffle(false, true), 'off');
 eq('ligado e normal', modoDeShuffle(true, false), 'normal');
 eq('ligado e inteligente', modoDeShuffle(true, true), 'inteligente');
 
-console.log('\nquando e que entra uma sugestao');
-check('nunca com o shuffle desligado', !deveSugerir('off', 99));
-check('nunca com o shuffle normal', !deveSugerir('normal', 99));
-check('nao na primeira faixa', !deveSugerir('inteligente', 0));
-check('nem a meio do intervalo', !deveSugerir('inteligente', A_CADA - 1));
-check('sim ao fim do intervalo', deveSugerir('inteligente', A_CADA));
-check('e continua a valer se passar', deveSugerir('inteligente', A_CADA + 3));
-// Um intervalo invalido nao pode fazer sugerir a toda a hora.
-check('intervalo zero nao rebenta', !deveSugerir('inteligente', 5, 0));
-check('intervalo negativo tambem nao', !deveSugerir('inteligente', 5, -2));
+console.log('\nonde entram as sugestoes');
+const lugares = (porVir: string, desde: number, intervalo: number, podeNoFim = false) =>
+  lugaresDasSugestoes({ porVir: [...porVir].map((c) => c === 'S'), desde, intervalo, podeNoFim }).join(',');
+eq('nunca a seguir a primeira, e de quatro em quatro', lugares('.'.repeat(30), 1, 4), '3,7,11,15,19,23');
+eq('o intervalo ja passou: logo a seguir', lugares('..........', 4, 4), '0,4,8');
+eq('conta a partir das que ja la estao', lugares('...S..........', 1, 4), '8,12');
+eq('com seis a vista nao falta nenhuma', lugares('S....S....S....S....S....S.........', 1, 4), '');
+eq('lista curta: uma sim, uma nao', lugares('...', 1, 1), '0,1,2');
+eq('nunca encosta a uma que ja vem ai', lugares('S....', 9, 4), '');
+eq('a lista acaba e pode continuar', lugares('', 1, 1, true), '0,0,0');
+eq('a lista acaba e nao pode', lugares('', 1, 1), '');
+eq('um intervalo invalido nao poe a cada musica', lugares('.....', 1, 0), '3');
 // A frequencia importa: uma em cada duas deixa de ser a playlist do
 // utilizador, uma em cada dez nao se nota.
 check('o intervalo esta entre 3 e 6', A_CADA >= 3 && A_CADA <= 6, String(A_CADA));
-
-console.log('\nonde entra');
-eq('logo a seguir a atual', posicaoDaSugestao(10, 3), 4);
-eq('no inicio da fila', posicaoDaSugestao(10, 0), 1);
-// Nao pode cair fora da fila: um indice a mais dava um buraco.
-eq('no fim da fila entra depois da ultima', posicaoDaSugestao(3, 2), 3);
-eq('um indice alem do fim e preso', posicaoDaSugestao(3, 99), 3);
-eq('um indice negativo e preso', posicaoDaSugestao(3, -5), 1);
-eq('fila vazia nao rebenta', posicaoDaSugestao(0, 0), 0);
-
-console.log('\nescolher a sugestao');
-const chave = (t: { k: string }) => t.k;
-const candidatas = [{ k: 'a' }, { k: 'b' }, { k: 'c' }];
-eq('a primeira que serve',
-  escolherSugestao(candidatas, chave, new Set(), new Set())?.k, 'a');
-// Sugerir algo que ja esta na fila nao e sugerir nada.
-eq('salta as que ja estao na fila',
-  escolherSugestao(candidatas, chave, new Set(['a']), new Set())?.k, 'b');
-// E repetir uma sugestao e pior do que nao sugerir.
-eq('salta as ja sugeridas',
-  escolherSugestao(candidatas, chave, new Set(), new Set(['a', 'b']))?.k, 'c');
-eq('sem nada que sirva devolve null',
-  escolherSugestao(candidatas, chave, new Set(['a', 'b', 'c']), new Set()), null);
-eq('sem candidatas devolve null', escolherSugestao([], chave, new Set(), new Set()), null);
-eq('uma chave vazia e ignorada',
-  escolherSugestao([{ k: '' }, { k: 'b' }], chave, new Set(), new Set())?.k, 'b');
 
 console.log('\na memória entre dias e uploads');
 const DIA = 24 * 60 * 60 * 1000;
@@ -97,6 +72,9 @@ check('outro upload da mesma música fica bloqueado durante 30 dias',
 const aos31Dias = chavesRecentesDoSmartShuffle(historico, AGORA + 31 * DIA);
 check('depois da janela pode voltar', !foiSugeridaRecentemente(maskOffB, aos31Dias));
 eq('a janela está presa a 30 dias', DIAS_SEM_REPETIR, 30);
+const naoOuvida = registarNoHistoricoDoSmartShuffle([], [maskOffA], AGORA, instanteDaNaoOuvida(AGORA));
+check('uma que nunca tocou fica de fora 2 dias', foiSugeridaRecentemente(maskOffB, chavesRecentesDoSmartShuffle(naoOuvida, AGORA + 2 * DIA)));
+check('e ao 4.º já pode voltar', !foiSugeridaRecentemente(maskOffB, chavesRecentesDoSmartShuffle(naoOuvida, AGORA + 4 * DIA)));
 check('persistência estragada não entra no histórico',
   lerHistoricoDoSmartShuffle([{ em: 'ontem', chaves: ['x'] }, null], AGORA).length === 0);
 
@@ -124,7 +102,7 @@ const faixa = (id: string): Track => ({
 {
   const antes = [faixa('a'), faixa('b'), faixa('c')];
   const atual = 0;
-  const onde = posicaoDaSugestao(antes.length, atual);
+  const onde = atual + 1;
   const depois = [...antes.slice(0, onde), faixa('nova'), ...antes.slice(onde)];
   // O percurso, como o `intercalarSugestao` o deixa: a chave nova logo a
   // seguir a da faixa atual.

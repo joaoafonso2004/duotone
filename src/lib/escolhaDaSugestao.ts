@@ -100,3 +100,29 @@ export function ordenarParaInserir<T>(
   };
   return [...alternar(semelhantes), ...alternar(proprias)];
 }
+
+/** Uma candidata à espera de lugar: de que artista é, e de que artista da pessoa veio. */
+export type NaReserva<T> = { t: T; artista: string; ancora: string };
+
+/**
+ * Que candidata da reserva cabe num lugar da fila (24/12). Devolve o índice, ou -1.
+ *
+ * - melhor uma parecida com a música que toca imediatamente antes: é aí que uma
+ *   sugestão soa a continuação e não a engano;
+ * - nunca encostada a outra do mesmo artista, se houver alternativa;
+ * - e um artista já sugerido nesta fila espera pelos outros.
+ *
+ * Em empate manda a ordem da reserva, que já vem pela pontuação (`ordenarParaInserir`).
+ */
+export function escolherParaOLugar<T>(
+  reserva: readonly NaReserva<T>[],
+  { antes, depois, usados }: { antes: string; depois: string; usados: ReadonlySet<string> },
+): number {
+  let melhor = -1, pontos = -Infinity;
+  reserva.forEach((c, i) => {
+    const encostada = !!c.artista && (c.artista === antes || c.artista === depois);
+    const p = (c.ancora && c.ancora === antes ? 2 : 0) - (encostada ? 4 : 0) - (usados.has(c.artista) ? 3 : 0);
+    if (p > pontos) { pontos = p; melhor = i; }
+  });
+  return melhor;
+}

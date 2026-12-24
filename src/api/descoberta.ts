@@ -26,7 +26,7 @@ import {
 import {
   chaveDeCatalogo, pontuarPorGosto, PROVAS_POR_ARTISTA, repartir, type ArtistaDoCatalogo,
 } from '../lib/catalogo';
-import type { Proveniencia } from '../lib/escolhaDaSugestao';
+import { POSICAO_MAXIMA_NO_CATALOGO, type Proveniencia } from '../lib/escolhaDaSugestao';
 import { pareceMusica } from '../lib/musica';
 import { fetchYouTubePlaylistById, searchYouTubePlaylists } from './youtube';
 import { pickBest } from '../lib/trackMatch';
@@ -219,7 +219,7 @@ export async function candidatasParaDescoberta(
   }
 
   const desejadas = await faixasParaProcurar(
-    alvos, afinidade, undefined, aSaltar(biblioteca, jaSugeridas),
+    alvos, afinidade, undefined, aSaltar(biblioteca, jaSugeridas), !!proveniencias,
   );
   if (desejadas.length === 0) return [];
   const saida = await resolverDesejadas(
@@ -307,6 +307,12 @@ async function faixasParaProcurar(
   artistasPorAlvo?: number,
   /** Músicas que não vale a pena procurar. Saltam-se antes da pesquisa. */
   saltar: (faixa: FaixaDoCatalogo) => boolean = () => false,
+  /**
+   * O Smart Shuffle (24/12): só artistas que ele aceita, e as do próprio artista no
+   * fim. Os semelhantes para lá do 10.º eram procurados no YouTube e depois deitados
+   * fora pela escolha (`confiante`): gastavam lugares e pedidos, e o poço ficava raso.
+   */
+  paraInserir = false,
 ): Promise<Desejada[]> {
   // Uma lista POR ALVO, e não todas num saco: juntá-las fazia com que o
   // segundo alvo ficasse sempre atrás do primeiro, e as sugestões saíam todas
@@ -362,6 +368,7 @@ async function faixasParaProcurar(
         const { artista: a, posicao, pontos } = ordenadas[i][posicoes[i]++];
         const k = chaveDeCatalogo(a.nome);
         if (!k || jaEscolhido.has(k)) continue;
+        if (paraInserir && posicao > POSICAO_MAXIMA_NO_CATALOGO) continue;
         jaEscolhido.add(k);
         escolhidos.push(a);
         deQuemVeio.set(a.id, {
@@ -410,6 +417,7 @@ async function faixasParaProcurar(
       if (f) faixas.push({ faixa: f, ancora, proveniencia: { ...proveniencia, ronda: i } });
     });
   }
+  if (paraInserir) return [...faixas.filter((f) => !f.proveniencia.propria), ...faixas.filter((f) => f.proveniencia.propria)];
   return faixas;
 }
 
