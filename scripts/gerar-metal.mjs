@@ -30,7 +30,7 @@ export function linhas(p) {
   }
   return fora;
 }
-function png(p) {
+export function png(p) {
   const cab = Buffer.alloc(13);
   cab.writeUInt32BE(p.largura, 0); cab.writeUInt32BE(p.altura, 4); cab[8] = 8; cab[9] = 6;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloco('IHDR', cab),

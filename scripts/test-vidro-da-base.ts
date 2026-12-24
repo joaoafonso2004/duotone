@@ -8,10 +8,13 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import {
   botaoEscolhido, DESFOCADO_DO_VIDRO, fundoDoVidro, geometriaDoVidro, MUSICA_NO_VIDRO, rotasComBotao, selecaoDoVidro, separadoresDaBarraNativa,
   SIMBOLOS_DOS_SEPARADORES, VIDRO_DA_BASE,
 } from '../src/lib/vidroDaBase.ts';
+import { linhas } from './gerar-metal.mjs';
+import { BOTAO, luzDoVidro, MARGEM, pintarVidro } from './gerar-vidro.mjs';
 
 let falhas = 0;
 function caso(nome: string, fn: () => void): void {
@@ -63,7 +66,13 @@ caso('a cápsula da música mais baixa do que a dos separadores, com a capa cent
 caso('os botões redondos do topo são o mesmo vidro da barra de baixo', () => {
   const b = ler('src/components/BotoesDeVidro.tsx');
   assert.match(b, /const deVidro = useVidro\(\);/, 'sem o Liquid Glass fica o círculo de sempre');
-  // 24/12, o vídeo da 9.3.0: o círculo só se apaga com o vidro já por cima (ele demora ~150 ms a ver-se).
+  // 24/12, os vídeos da 9.3.0 e da 9.3.1: o botão sobe já em vidro (desenhado), que só sai com o
+  // verdadeiro por cima. Nunca o círculo escuro, e nunca um instante sem fundo.
+  const forma = b.slice(b.indexOf('function VidroQueSeForma'), b.indexOf('export const SOMBRA_NO_VIDRO'));
+  assert.match(forma, /opacity: desenho \}\]\}><VidroDesenhado lado=\{lado\} \/>/);
+  assert.doesNotMatch(forma, /styles\.vidro/, 'o disco escuro que depois passava a vidro');
+  assert.match(b, /const fundo = fundoDoVidro\(useAparencia\(\(s\) => s\.opacidadeDoVidro\)\);/, 'com a opacidade da Customise');
+  assert.match(b, new RegExp(`MARGEM_DO_DESENHO = ${MARGEM} / ${BOTAO};`), 'a margem do PNG');
   assert.ok(Number(/const VIDRO_JA_SE_VE_MS = (\d+);/.exec(b)![1]) >= 250);
   assert.match(b, /delay: formado \? VIDRO_JA_SE_VE_MS : 0/, 'e volta logo, ao sair');
   // 24/12, o João: as opções do vidro do mini aplicam-se também aqui, sem mínimos.
@@ -85,6 +94,21 @@ caso('os botões redondos do topo são o mesmo vidro da barra de baixo', () => {
   assert.match(ler('src/components/LeitorDoOutroAparelho.tsx'), /<BolaDeVidro icone="chevron-down"/, 'o leitor que comanda o PC');
   assert.match(ler('src/screens/PersonalizarScreen.tsx'), /<FundoDeVidro lado=\{44\} desligado \/>/, 'e a pré-visualização da Customise');
   assert.match(b, /\{montado \? <VidroAVista\.Provider value=\{formado\}>/, 'escondido e montado, gastava a cada fotograma');
+});
+caso('o vidro desenhado é o que a função desenha hoje (senão: node --experimental-strip-types scripts/gerar-vidro.mjs)', () => {
+  const b = readFileSync(new URL('../assets/vidro/botao@3x.png', import.meta.url));
+  const i = b.indexOf('IDAT', 0, 'latin1');
+  const feitas = inflateSync(b.subarray(i + 4, i + 4 + b.readUInt32BE(i - 4))), certas = Buffer.from(linhas(pintarVidro()));
+  assert.equal(feitas.length, certas.length);
+  let pior = 0;
+  for (let k = 0; k < certas.length; k++) { const d = Math.abs(feitas[k]! - certas[k]!); pior = Math.max(pior, Math.min(d, 256 - d)); }
+  assert.ok(pior <= 2, String(pior));
+  // O que se mediu no verdadeiro: ~10 % de claro no meio, o rebordo aceso em cima e apagado dos lados,
+  // e o fio escuro só dos lados.
+  const raio = (BOTAO * 3) / 2;
+  assert.ok(Math.abs(luzDoVidro(0, 0).branco - 0.1) < 0.02);
+  assert.ok(luzDoVidro(raio - 1, 1).branco > 0.5 && luzDoVidro(raio - 1, 0).branco < 0.1);
+  assert.ok(luzDoVidro(raio + 0.5, 0).preto > 0.6 && luzDoVidro(raio + 0.5, 1).preto === 0);
 });
 caso('de origem, só o vidro limpo; o desfocado por baixo é uma opção (28/11, depois da 7.3.4)', () => {
   // A 7.3.4 punha o material do sistema por baixo sempre: desfocava muito e metia

@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Image, Pressable, StyleSheet, View } from 'react-native';
 import { depoisDoFotograma } from '../lib/fotogramas';
+import { fundoDoVidro } from '../lib/vidroDaBase';
+import { useAparencia } from '../state/aparencia';
 import { pedirFluidez } from '../state/fluidez';
 import { colors } from '../theme';
 import { SimboloCentrado } from './SimboloCentrado';
@@ -16,8 +18,8 @@ import { VidroAVista } from './vidroAVista';
  * Com o Liquid Glass são o vidro da barra de baixo (23/12, o João: "não achas que estes
  * botões deviam ser vidro como estes?"); sem ele (outro iOS, ou desligado na Customise), o
  * círculo translúcido de sempre. Os que vivem dentro do que se apaga por opacidade (o leitor, o
- * editor do perfil) dizem quando está parado (`formaSe`, 24/12): até lá são o círculo, e o vidro
- * forma-se por cima dele.
+ * editor do perfil) dizem quando está parado (`formaSe`, 24/12): até lá são o vidro desenhado
+ * (`VidroDesenhado`), que o verdadeiro substitui sem se notar.
  */
 export const LADO_DE_CIMA = 36;
 
@@ -36,20 +38,44 @@ export function FundoDeVidro({ lado, ativo = false, desligado = false }: { lado:
 }
 
 /**
- * O círculo só se apaga com o vidro já por cima (24/12, o vídeo da 9.3.0): o do iOS começa a ver-se
- * ~150 ms depois de pedido, e pelo meio o botão ficava sem fundo nenhum.
+ * O vidro desenhado (24/12, o João escolheu a A da maquete `docs/botoes-vidro-ao-abrir-maquete.html`:
+ * "já em vidro"): a imagem do Liquid Glass de um botão, medida no vídeo dele (`scripts/gerar-vidro.mjs`),
+ * por cima do escuro da Customise. Uma imagem aguenta um pai transparente; o vidro do iOS não.
  */
-const VIDRO_JA_SE_VE_MS = 280;
+const VIDRO_DESENHADO = require('../../assets/vidro/botao.png');
+/** O PNG tem o botão (44 pt) e 2 pt de margem à volta, para o fio escuro de fora. */
+const MARGEM_DO_DESENHO = 2 / 44;
+function VidroDesenhado({ lado }: { lado: number }) {
+  const fundo = fundoDoVidro(useAparencia((s) => s.opacidadeDoVidro));
+  const margem = lado * MARGEM_DO_DESENHO;
+  return (
+    <>
+      {fundo ? <View style={[StyleSheet.absoluteFill, { borderRadius: lado / 2, backgroundColor: fundo }]} /> : null}
+      <Image source={VIDRO_DESENHADO} resizeMode="stretch" fadeDuration={0} accessible={false}
+        style={{ position: 'absolute', left: -margem, top: -margem, width: lado + margem * 2, height: lado + margem * 2 }} />
+    </>
+  );
+}
 
 /**
- * O círculo de sempre, que passa a vidro quando quem está à volta já não é transparente, e volta a
- * círculo antes de se apagar. O vidro só se monta da primeira vez que é preciso: montado e escondido,
- * o `expo-glass-effect` ficava a cada fotograma a ver se já se via.
+ * O desenho e o verdadeiro cruzam-se. No vídeo da 9.3.1 o do iOS só se começa a ver uns 350 ms depois de
+ * pedido e fica inteiro aos ~480. O desenho sai entre os 300 e os 600: se o verdadeiro chegar mais cedo,
+ * os dois juntos são um nada mais claros, e o botão nunca fica sem fundo.
+ */
+const VIDRO_JA_SE_VE_MS = 300;
+const TROCA_MS = 300;
+/** Ao sair, o desenho volta depressa: a página já vai a apagar-se. */
+const VOLTA_MS = 120;
+
+/**
+ * Um botão que já nasce em vidro: o desenhado, trocado pelo verdadeiro quando quem está à volta já não é
+ * transparente, e outra vez o desenhado antes de se apagar. O verdadeiro só se monta da primeira vez que
+ * é preciso: montado e escondido, o `expo-glass-effect` ficava a cada fotograma a ver se já se via.
  */
 function VidroQueSeForma({ lado, ativo, desligado, quando }: { lado: number; ativo: boolean; desligado: boolean; quando: boolean }) {
   const [montado, setMontado] = useState(false);
   const [formado, setFormado] = useState(false);
-  const circulo = useRef(new Animated.Value(1)).current;
+  const desenho = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (!quando) { setFormado(false); return undefined; }
     if (!montado) { setMontado(true); return undefined; }
@@ -57,15 +83,15 @@ function VidroQueSeForma({ lado, ativo, desligado, quando }: { lado: number; ati
     return depoisDoFotograma(() => setFormado(true));
   }, [quando, montado]);
   useEffect(() => {
-    pedirFluidez(formado ? VIDRO_JA_SE_VE_MS + 300 : 400);
-    const a = Animated.timing(circulo, { toValue: formado ? 0 : 1, duration: 220, delay: formado ? VIDRO_JA_SE_VE_MS : 0, useNativeDriver: true });
+    pedirFluidez(formado ? VIDRO_JA_SE_VE_MS + TROCA_MS + 80 : 400);
+    const a = Animated.timing(desenho, { toValue: formado ? 0 : 1, duration: formado ? TROCA_MS : VOLTA_MS, delay: formado ? VIDRO_JA_SE_VE_MS : 0, useNativeDriver: true });
     a.start();
     return () => a.stop();
-  }, [formado, circulo]);
+  }, [formado, desenho]);
   return (
     <>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.vidro, { borderRadius: lado / 2, opacity: circulo }]} />
       {montado ? <VidroAVista.Provider value={formado}><FundoDeVidro lado={lado} ativo={ativo} desligado={desligado} /></VidroAVista.Provider> : null}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: desenho }]}><VidroDesenhado lado={lado} /></Animated.View>
     </>
   );
 }
