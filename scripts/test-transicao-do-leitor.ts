@@ -282,7 +282,7 @@ caso('o leitor abre no próprio toque, com a música tocada à vista (30/11)', (
 
   const leitor = ler('src/components/PlayerRoot.tsx');
   // A prévia pede-se no toque; as molas arrancam quando ela está no ecrã (1/12).
-  assert.match(leitor, /fechadoV\.setValue\(0\);\n[\s\S]{0,300}molasNaPrevia\.current = true;\n\s*redeDaPrevia\.current = setTimeout\(arrancarNaPrevia, ESPERA_MAXIMA_DA_PREVIA_MS\);\n\s*setPrevia\(faixa\);/);
+  assert.match(leitor, /fechadoV\.setValue\(0\);\n[\s\S]{0,800}molasNaPrevia\.current = true;\n\s*redeDaPrevia\.current = setTimeout\(arrancarNaPrevia, ESPERA_MAXIMA_DA_PREVIA_MS\);\n\s*const mostrarAPrevia = [\s\S]{0,150}setPrevia\(faixa\);/);
   // O efeito do `expanded` não as volta a arrancar (perdia a velocidade a meio).
   // (2/12: e se a mola já assentou antes de a música entrar, a prévia sai aí.)
   assert.match(leitor, /if \(alvo && abertaNoToque\.current\) \{\n\s*abertaNoToque\.current = false;\n[\s\S]{0,200}if \(molaDeAbrirAssentou\.current\) largarPrevia\(\);\n\s*return;\n\s*\}/);
@@ -362,7 +362,7 @@ caso('as molas do toque arrancam com a prévia no ecrã, e a música nova entra 
   assert.match(leitor, /aoAlternar=\{previaSemAStore \? undefined : saveCurrentToLibrary\}/);
   assert.match(leitor, /previa=\{previaSemAStore \? previa : null\} \/>/);
   // A capa voa da linha tocada (24/12), medida no toque e posta no commit da prévia.
-  assert.match(leitor, /linhaDoToque\.current = reducedMotion \? null : origemValida\(H\);\n\s*limparOrigem\(\);\n\s*molasNaPrevia\.current = true;/);
+  assert.match(leitor, /const linha = origemValida\(H\);\n\s*linhaDoToque\.current = reducedMotion \? null : linha;\n\s*limparOrigem\(\);\n[\s\S]{0,500}molasNaPrevia\.current = true;/);
   assert.match(leitor, /toqueDx\.setValue\(o\.x \+ o\.largura \/ 2 - g\.mini\.x\);[\s\S]{0,260}\n  \}, \[previa\]\);/);
   assert.match(leitor, /if \(finished\) \{\n\s*largarALinha\(\);/, 'aberta, a próxima vez parte do mini');
   // E a barra diz a duração que as listas já sabem, em vez de 0:00 até ao som.

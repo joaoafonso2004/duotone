@@ -147,7 +147,7 @@ caso('na altura máxima, os pontos tocam as pontas e o meio enche', () => {
 console.log('\nligado');
 caso('a linha que toca leva as barrinhas e perdeu o fundo tingido', () => {
   const linha = ler('src/components/TrackRow.tsx');
-  assert.match(linha, /\{ativo \? <BarrasDaFaixa \/> : null\}/);
+  assert.match(linha, /\{ativo \? <BarrasDaFaixa escolhida=\{papel === 1\} \/> : null\}/);
   assert.doesNotMatch(linha, /backgroundColor: theme\.soft/);
 });
 caso('as barrinhas passam a reticências suaves e só andam à vista', () => {

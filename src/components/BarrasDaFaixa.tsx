@@ -7,7 +7,24 @@ import { duracoesDasBarras } from '../lib/compasso';
 import {
   ALTURA_MAXIMA, BARRAS, FASES_PARADAS, LARGURA, PASSAGEM_MS, amostrasDaOnda, pecasDaCapsula,
 } from '../lib/barrasDaFaixa';
+import { ACENDER_MS } from '../state/linhaEscolhida';
 import { usePlayer } from '../state/player';
+
+/** A última onda que começou: as barras do voo (`BarrasNoVoo`) continuam-na. */
+let ultimaOnda: { em: number; duracoes: readonly number[] } | null = null;
+
+function nosDasBarras(fases: Animated.Value[], tocando: Animated.Value) {
+  return fases.map((fase, i) => {
+    const extra = Animated.multiply(fase.interpolate({ ...amostrasDaOnda(i), extrapolate: 'clamp' }), tocando);
+    const { escalaDoMeio } = pecasDaCapsula(1);
+    return {
+      cima: Animated.multiply(extra, -0.5),
+      baixo: Animated.multiply(extra, 0.5),
+      // Um quase nada acima de zero: uma escala 0 é uma matriz sem inversa.
+      meio: Animated.add(Animated.multiply(extra, escalaDoMeio), 0.0001),
+    };
+  });
+}
 
 /**
  * As barrinhas por cima da capa da música que toca (3/10, `lib/barrasDaFaixa.ts`).
@@ -20,9 +37,12 @@ import { usePlayer } from '../state/player';
  *
  * Andam no andamento da música quando ele se sabe (S3, `lib/compasso.ts`), e no
  * ciclo de sempre quando não. Só a duração: o motor e o custo são os mesmos.
+ *
+ * `escolhida`: acabou de se tocar nela (24/12, `state/linhaEscolhida.ts`). Entram num
+ * instante e já a mexer, mesmo que a música de antes estivesse em pausa.
  */
-export function BarrasDaFaixa() {
-  const aTocar = usePlayer((s) => s.isPlaying);
+export function BarrasDaFaixa({ escolhida = false }: { escolhida?: boolean }) {
+  const aTocar = usePlayer((s) => s.isPlaying) || escolhida;
   const aVista = useAVista();
   const reduzido = useReducedMotion();
   const bpm = useCompasso()?.bpm;
@@ -32,20 +52,12 @@ export function BarrasDaFaixa() {
   const entrada = useRef(new Animated.Value(0)).current;
 
   // Os nós uma vez só: refazê-los a cada desenho religava o grafo nativo.
-  const barras = useMemo(() => fases.map((fase, i) => {
-    const extra = Animated.multiply(fase.interpolate({ ...amostrasDaOnda(i), extrapolate: 'clamp' }), tocando);
-    const { escalaDoMeio } = pecasDaCapsula(1);
-    return {
-      cima: Animated.multiply(extra, -0.5),
-      baixo: Animated.multiply(extra, 0.5),
-      // Um quase nada acima de zero: uma escala 0 é uma matriz sem inversa.
-      meio: Animated.add(Animated.multiply(extra, escalaDoMeio), 0.0001),
-    };
-  }), [fases, tocando]);
+  const barras = useMemo(() => nosDasBarras(fases, tocando), [fases, tocando]);
+  const entradaMs = useRef(escolhida ? ACENDER_MS : 180).current;
 
   useEffect(() => {
-    Animated.timing(entrada, { toValue: 1, duration: 180, useNativeDriver: true }).start();
-  }, [entrada]);
+    Animated.timing(entrada, { toValue: 1, duration: entradaMs, useNativeDriver: true }).start();
+  }, [entrada, entradaMs]);
 
   // Da barra ao ponto e de volta.
   useEffect(() => {
@@ -78,19 +90,54 @@ export function BarrasDaFaixa() {
         toValue: 1, duration: duracoes[i], easing: Easing.linear, useNativeDriver: true,
       }));
     });
+    ultimaOnda = { em: Date.now(), duracoes };
     voltas.forEach((v) => v.start());
     return () => voltas.forEach((v) => v.stop());
   }, [anda, reduzido, fases, duracoes]);
 
   return (
     <Animated.View pointerEvents="none" style={[styles.veu, { opacity: entrada }]}>
-      {barras.map((b, i) => (
-        <View key={i} style={styles.barra}>
-          <Animated.View style={[styles.meio, { transform: [{ scaleY: b.meio }] }]} />
-          <Animated.View style={[styles.ponto, { transform: [{ translateY: b.cima }] }]} />
-          <Animated.View style={[styles.ponto, { transform: [{ translateY: b.baixo }] }]} />
-        </View>
-      ))}
+      <Capsulas barras={barras} />
+    </Animated.View>
+  );
+}
+
+function Capsulas({ barras }: { barras: ReturnType<typeof nosDasBarras> }) {
+  return <>{barras.map((b, i) => (
+    <View key={i} style={styles.barra}>
+      <Animated.View style={[styles.meio, { transform: [{ scaleY: b.meio }] }]} />
+      <Animated.View style={[styles.ponto, { transform: [{ translateY: b.cima }] }]} />
+      <Animated.View style={[styles.ponto, { transform: [{ translateY: b.baixo }] }]} />
+    </View>
+  ))}</>;
+}
+
+/**
+ * As barrinhas que a capa leva da linha (24/12): a capa grande aparece por cima da
+ * pequena, e sem elas apagavam-se num fotograma. Apagam-se com o voo (`opacidade`), e
+ * a onda segue de onde a da linha ia. `escala`: a capa grande sobre a da linha.
+ */
+export function BarrasNoVoo({ escala, raio, opacidade }: { escala: number; raio: number; opacidade: Animated.AnimatedInterpolation<number> }) {
+  const reduzido = useReducedMotion();
+  const fases = useRef(BARRAS.map((_, i) => {
+    const ms = ultimaOnda?.duracoes[i];
+    return new Animated.Value(ms ? ((Date.now() - ultimaOnda!.em) % ms) / ms : FASES_PARADAS[i]);
+  })).current;
+  const tocando = useRef(new Animated.Value(1)).current;
+  const barras = useMemo(() => nosDasBarras(fases, tocando), [fases, tocando]);
+  useEffect(() => {
+    if (reduzido || !ultimaOnda) return;
+    const { em, duracoes } = ultimaOnda;
+    // Só até ao fim da volta: o voo acaba antes, e a onda fecha no mesmo sítio.
+    const voltas = fases.map((f, i) => Animated.timing(f, {
+      toValue: 1, duration: duracoes[i] - ((Date.now() - em) % duracoes[i]), easing: Easing.linear, useNativeDriver: true,
+    }));
+    voltas.forEach((v) => v.start());
+    return () => voltas.forEach((v) => v.stop());
+  }, [fases, reduzido]);
+  return (
+    <Animated.View pointerEvents="none" style={[styles.veu, { borderRadius: raio, opacity: opacidade }]}>
+      <View style={[styles.fila, { transform: [{ scale: escala }] }]}><Capsulas barras={barras} /></View>
     </Animated.View>
   );
 }
@@ -126,6 +173,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 3,
   },
+  fila: { flexDirection: 'row', gap: 3 },
   barra: { width: LARGURA, height: ALTURA_MAXIMA },
   meio: {
     position: 'absolute',

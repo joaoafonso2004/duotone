@@ -8,6 +8,9 @@ import { CapaComLuas, LegendaDaPassagem, useLegendaDaPassagem } from './DuasLuas
 import { CAPA_FLUTUANTE } from '../lib/capaFlutuante3D';
 import { LADO_DO_PLAY, MARGEM_DA_CAPA, RAIO_DA_CAPA, TETO_DA_CAPA } from '../lib/medidasDoLeitor';
 import { depoisDoFotograma } from '../lib/fotogramas';
+import { aquecerAoTocar } from '../lib/aquecerAoTocar';
+import { BarrasNoVoo } from './BarrasDaFaixa';
+import { escolherLinha, SELECAO_MS } from '../state/linhaEscolhida';
 import { useMontagemDaCapa, type AnimacaoDaMontagem } from '../hooks/useMontagemDaCapa';
 import type { Track } from '../types';
 import { candidatasDaCapaGrande, capaDeRecurso, desfoqueLeve } from '../lib/capaGrande';
@@ -555,6 +558,9 @@ export function PlayerRoot() {
   const linhaDoToque = useRef<RectanguloDaCapa | null>(null);
   /** A voar de uma linha (senão não há nada a gastar nem a repor). */
   const daLinha = useRef(false);
+  /** O lado da capa da linha escolhida (0 sem ela): as barrinhas dela vão no voo (24/12). */
+  const barrasDaLinha = useRef(0);
+  const opacidadeDasBarras = useMemo(() => anim.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: 'clamp' }), []);
   /** A abertura acabou, ou fechou-se: da próxima vez a capa volta ao mini. */
   const largarALinha = () => {
     if (!daLinha.current) return;
@@ -933,10 +939,16 @@ export function PlayerRoot() {
   const molasNaPrevia = useRef(false);
   const fotogramaDaPrevia = useRef<(() => void) | null>(null);
   const redeDaPrevia = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Com uma linha escolhida, as molas não arrancam antes disto (24/12, `SELECAO_MS`). */
+  const molasSoDepoisDe = useRef(0);
+  /** A prévia à espera de a linha acender. À parte: a rede arranca as molas sem a deitar fora. */
+  const previaDepoisDaLinha = useRef<(() => void) | null>(null);
   /** A mola de abrir já assentou (e a prévia saiu, se a música já estava na store). */
   const molaDeAbrirAssentou = useRef(false);
   const largarEsperasDoToque = () => {
     molasNaPrevia.current = false;
+    previaDepoisDaLinha.current?.();
+    previaDepoisDaLinha.current = null;
     fotogramaDaPrevia.current?.();
     fotogramaDaPrevia.current = null;
     if (redeDaPrevia.current) { clearTimeout(redeDaPrevia.current); redeDaPrevia.current = null; }
@@ -1023,11 +1035,23 @@ export function PlayerRoot() {
     // As molas arrancam quando a prévia estiver no ecrã (`arrancarNaPrevia`), e não
     // já: até lá a folha não se vê, e a mola corria às escondidas (1/12).
     largarEsperasDoToque();
-    linhaDoToque.current = reducedMotion ? null : origemValida(H);
+    const linha = origemValida(H);
+    linhaDoToque.current = reducedMotion ? null : linha;
     limparOrigem();
+    // A linha acende já e vê-se antes de a folha subir (24/12, state/linhaEscolhida.ts).
+    if (linha) escolherLinha(faixa);
+    molasSoDepoisDe.current = linha ? Date.now() + SELECAO_MS : 0;
+    // O endereço do áudio pede-se já: a espera da seleção não atrasa o som.
+    if (!offline) aquecerAoTocar(faixa);
     molasNaPrevia.current = true;
     redeDaPrevia.current = setTimeout(arrancarNaPrevia, ESPERA_MAXIMA_DA_PREVIA_MS);
-    setPrevia(faixa);
+    const mostrarAPrevia = () => {
+      barrasDaLinha.current = linhaDoToque.current?.largura ?? 0;
+      setPrevia(faixa);
+    };
+    // Um fotograma depois da linha: na mesma tarefa saíam juntas, e ela não se via.
+    if (linha) previaDepoisDaLinha.current = depoisDoFotograma(() => { previaDepoisDaLinha.current = null; mostrarAPrevia(); }, 1);
+    else mostrarAPrevia();
     // A capa grande começa a chegar já (2/12), e não quando a música entra na store
     // (~0,3 s depois): troca quando a folha pára, e tem de lá estar.
     if (!offline) preCarregarCapasGrandes([comCatalogo(faixa)]);
@@ -1051,10 +1075,13 @@ export function PlayerRoot() {
    */
   const arrancarNaPrevia = () => {
     if (!molasNaPrevia.current) return;
+    if (redeDaPrevia.current) { clearTimeout(redeDaPrevia.current); redeDaPrevia.current = null; }
+    // A prévia chegou antes de a linha se ver o bastante: espera só o que falta.
+    const falta = molasSoDepoisDe.current - Date.now();
+    if (falta > 4) { redeDaPrevia.current = setTimeout(arrancarNaPrevia, falta); return; }
     molasNaPrevia.current = false;
     fotogramaDaPrevia.current?.();
     fotogramaDaPrevia.current = null;
-    if (redeDaPrevia.current) { clearTimeout(redeDaPrevia.current); redeDaPrevia.current = null; }
     pedirFluidez(900);
     arrancarMolas(1);
     folhaArrancou();
@@ -2946,6 +2973,10 @@ export function PlayerRoot() {
                 escurecerCapa={escurecerCapa} aoGostar={aoGostarPelaCapa} aFlutuar={ap.flutuar} aVista={aberto && !filaAberta}
               />
             </Animated.View>
+          ) : null}
+
+          {previa && barrasDaLinha.current ? (
+            <BarrasNoVoo escala={vidFull.w / barrasDaLinha.current} raio={raioDaCapaGrande} opacidade={opacidadeDasBarras} />
           ) : null}
 
           {/* No modo mini, tocar no vídeo expande */}

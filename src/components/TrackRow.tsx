@@ -4,7 +4,7 @@ import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import React, { useEffect, useRef } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import { Toque } from './Toque';
 import { BotaoDoRefrao } from './BotaoDoRefrao';
 import { BarrasDaFaixa } from './BarrasDaFaixa';
@@ -25,6 +25,7 @@ import { useDescarregadaDeProposito } from '../lib/descarregarFaixa';
 import { aquecerAoTocar, aquecerCapaAoPousar, ESPERA_AO_POUSAR_MS } from '../lib/aquecerAoTocar';
 import { colors, radii, spacing, type, ESCALA_MAXIMA } from '../theme';
 import { useSaved } from '../state/saved';
+import { ACENDER_MS, papelDaLinha, useLinhaEscolhida } from '../state/linhaEscolhida';
 import { usePlayer } from '../state/player';
 import { ligarDuracoes, useDuracaoDaLinha } from '../state/duracoes';
 import { useTheme } from '../state/theme';
@@ -103,6 +104,24 @@ function CoracaoDaBadge() {
   return <Ionicons name="heart" size={11} color={cor} />;
 }
 
+/**
+ * A luz da linha escolhida (24/12): acende no toque e apaga-se já debaixo do leitor. Na
+ * música que toca não fica fundo nenhum (3/10, o João).
+ */
+function LuzDaEscolha() {
+  const luz = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const anda = Animated.sequence([
+      Animated.timing(luz, { toValue: 1, duration: ACENDER_MS, useNativeDriver: true }),
+      Animated.delay(400),
+      Animated.timing(luz, { toValue: 0, duration: 300, useNativeDriver: true }),
+    ]);
+    anda.start();
+    return () => anda.stop();
+  }, [luz]);
+  return <Animated.View pointerEvents="none" style={[styles.luzDaEscolha, { opacity: luz }]} />;
+}
+
 function formatDuration(s: number | null): string {
   if (!s) return '';
   return relogioDaFaixa(s);
@@ -130,7 +149,9 @@ function TrackRowComponent({
   const aTocar = usePlayer((s) =>
     acompanharATocar && !!s.current && s.current.source === track.source && s.current.sourceId === track.sourceId,
   );
-  const ativo = !!active || aTocar;
+  // Acabou de se tocar nela: acende já, antes de o leitor a tapar (state/linhaEscolhida.ts).
+  const papel = useLinhaEscolhida((s) => papelDaLinha(s.chave, `${track.source}:${track.sourceId}`, !!active || aTocar));
+  const ativo = papel === 1 || (papel === 0 && (!!active || aTocar));
   const duracao = useDuracaoDaLinha(track);
   // Quantas linhas estão montadas, para o relatório (state/folego.ts): se o
   // botão de pausa fica lento com o tempo, é uma das coisas que pode crescer.
@@ -233,6 +254,7 @@ function TrackRowComponent({
       // e pelo título na cor do tema.
       style={styles.row}
     >
+      {papel === 1 ? <LuzDaEscolha /> : null}
       {selectMode && (
         <View style={styles.checkboxContainer}>
           <Ionicons
@@ -263,7 +285,7 @@ function TrackRowComponent({
           </View>
         )}
         {/* Três barras a mexer; em pausa, reticências (3/10). */}
-        {ativo ? <BarrasDaFaixa /> : null}
+        {ativo ? <BarrasDaFaixa escolhida={papel === 1} /> : null}
       </View>
 
       <View style={styles.meta}>
@@ -350,6 +372,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.xl,
     gap: spacing.md,
+  },
+  luzDaEscolha: {
+    position: 'absolute', top: 0, bottom: 0, left: spacing.sm, right: spacing.sm,
+    borderRadius: radii.md, borderCurve: 'continuous',
+    backgroundColor: 'rgba(255,255,255,0.13)',
   },
   checkboxContainer: {
     justifyContent: 'center',
