@@ -177,7 +177,8 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
     largarVideo()
     videoTentado = videoPedido
     avisado = false
-    guard !fisica.calmo, UIAccessibility.isVideoAutoplayEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled else {
+    // Em poupança de energia e com "Reduzir movimento" também passa (24/12, o João): só o tecido é que fica quieto.
+    guard UIAccessibility.isVideoAutoplayEnabled else {
       onVideo(["mexe": false])
       return
     }

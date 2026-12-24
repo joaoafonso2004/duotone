@@ -77,6 +77,7 @@ const video = ler('modules/duotone-pano/ios/VideoDoCartao.swift');
 assert.match(video, /leitor\.isMuted = true/);
 assert.match(video, /allowsExternalPlayback = false/);
 const vista = ler('modules/duotone-pano/ios/DuotonePanoCartaoView.swift');
-assert.match(vista, /isLowPowerModeEnabled/); assert.match(vista, /!fisica\.calmo, UIAccessibility\.isVideoAutoplayEnabled/);
+assert.match(vista, /guard UIAccessibility\.isVideoAutoplayEnabled else \{/);
+assert.doesNotMatch(vista, /isLowPowerModeEnabled/, 'em poupança de energia e com Reduce Motion também passa (24/12, o João)');
 assert.match(vista, /if parados > 3 \{ relogio\.descansar\(\) \}/, 'parado não gasta');
 console.log('O cartão do Discover em pano e o videoclipe: certo.');
