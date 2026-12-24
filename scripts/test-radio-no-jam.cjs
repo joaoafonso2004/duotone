@@ -49,14 +49,14 @@ const mocks = {
     relogioActualizado: async () => null, continuoNaSessao: async () => {},
     sessaoDaLinha: (r) => r, membroDaLinha: (r) => r, itemDaLinha: (r) => r,
   },
-  '../lib/relogioPartilhado': {}, '../lib/sincronizacao': {}, '../lib/appVisibility': { appEstaVisivel: () => true }, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
+  '../lib/playbackDiagnostics': { registarNaFila() {} }, '../lib/relogioPartilhado': carregar('src/lib/relogioPartilhado.ts'), '../lib/sincronizacao': carregar('src/lib/sincronizacao.ts'), '../lib/appVisibility': { appEstaVisivel: () => true }, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
   '../lib/supabase': { supabase: { channel: () => {
     const canal = { on: (_t, filtro, fn) => { if (filtro.table === 'listening_sessions') aoMudarSessao = fn; return canal; }, subscribe: () => canal };
     return canal;
   }, removeChannel: async () => {} } },
   '../api/descoberta': { candidatasParaDescoberta: async () => { c.descoberta++; return [faixa('descoberta')]; } },
   '../lib/artistName': { chaveDeArtista: (n) => String(n).toLowerCase(), displayArtist: (t) => t.artist },
-  '../api/radio': { fetchRadioTracks: async (sementes, excluir, _n, jaDescobertas) => {
+  '../api/radio': { radioDasMusicas: async () => [], fetchRadioTracks: async (sementes, excluir, _n, jaDescobertas) => {
     c.radio++; c.contextos.push([...sementes].map((t) => t.sourceId)); c.memorias.push([...jaDescobertas]);
     const lote = respostasDoRadio.length ? respostasDoRadio.shift() : [faixa('r1', 'Bispo'), faixa('na-fila', 'X'), faixa('r2', 'Holly Hood')];
     return lote.filter((t) => !excluir.some((e) => e.sourceId === t.sourceId));

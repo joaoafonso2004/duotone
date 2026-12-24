@@ -68,7 +68,7 @@ export const useSeguirAmigo = create<EstadoDeSeguir>()((set) => ({
   limparAviso: () => set({ aviso: null }),
 }));
 
-registarSeguirAmigo(() => !!useSeguirAmigo.getState().seguindo);
+registarSeguirAmigo(() => !!useSeguirAmigo.getState().seguindo, () => useSeguirAmigo.getState().parar(null));
 
 /** A velocidade a que o motor anda, com alguém a seguir: a dele. null sem ninguém. */
 export function ritmoDeQuemSigo(): number | null {
@@ -220,7 +220,12 @@ function ligar(id: string, nome: string): () => void {
       case 'acertar':
         ultimoAcerto = agora;
         if (acao.afinacao) afinacoes++;
-        aplicar(() => usePlayer.getState().seekTo(acao.posicaoMs, true));
+        aplicar(async () => {
+          await usePlayer.getState().seekTo(acao.posicaoMs, true);
+          // Um motor que chegou ao fim não volta a tocar só por mudar de sítio (24/12): com
+          // ele a repetir a música, ou a acabá-la depois, ficava-se em silêncio até à seguinte.
+          if (!acao.afinacao && vivo && usePlayer.getState().isPlaying) usePlayer.getState()._forcarReproducao(true);
+        });
         break;
       case 'pausar':
         aplicar(() => usePlayer.getState()._forcarReproducao(false));

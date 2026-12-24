@@ -179,7 +179,8 @@ export function registarOuvirJuntos(fn: typeof ouvirJuntos): void { ouvirJuntos 
  * música seguinte é ele. Registada por quem segue, sem a store o importar.
  */
 let seguindoAmigo: () => boolean = () => false;
-export function registarSeguirAmigo(fn: typeof seguindoAmigo): void { seguindoAmigo = fn; }
+let deixarDeSeguir: () => void = () => {};
+export function registarSeguirAmigo(fn: typeof seguindoAmigo, deixar: () => void = () => {}): void { seguindoAmigo = fn; deixarDeSeguir = deixar; }
 
 /**
  * O início e o fim que esta faixa tem marcados (1/12, lib/corteDaFaixa.ts), ou
@@ -341,6 +342,16 @@ async function comandarJam(acao: (s: PonteJam) => Promise<void>): Promise<void> 
   const s = ouvirJuntos();
   if (!s) return;
   try { await acao(s); } catch { s.avisarErro(); }
+}
+
+/**
+ * O temporizador de dormir acabou. Numa Jam sai-se dela (24/12): só parar este aparelho
+ * não chegava, porque a música seguinte da sala o voltava a pôr a tocar às três da manhã.
+ * A Jam continua para os outros.
+ */
+function pararParaDormir(): void {
+  usePlayer.getState().pausePlayback();
+  void comandarJam(async (s) => { await s.sairAoFechar(); });
 }
 
 const getInitialVolume = () => {
@@ -1059,6 +1070,27 @@ function fotoParaVoltar(s: PlayerState): FilaAnterior | null {
   };
 }
 
+/**
+ * A seguir um amigo, a fila é a dele e só tem a música que toca: o que se juntasse
+ * desaparecia na música seguinte (24/12). Vai para a fila que se deixou, que volta com
+ * o "Back to …" ao sair.
+ */
+function juntarADeixada(f: FilaAnterior | null, tracks: Track[], aSeguir = false): FilaAnterior {
+  if (!f) {
+    return { faixa: tracks[0], queue: [...tracks], queueIndex: 0, posicaoMs: 0, origem: null,
+      shuffle: false, shuffleInteligente: false, shuffleOrder: [], faltam: tracks.length };
+  }
+  const ja = new Set(f.queue.map(trackKey));
+  const novas = tracks.filter((t) => !ja.has(trackKey(t)));
+  if (!novas.length) return f;
+  const depois = aSeguir ? f.queueIndex + 1 : f.queue.length;
+  const queue = [...f.queue.slice(0, depois), ...novas, ...f.queue.slice(depois)];
+  const chaves = novas.map(trackKey), i = f.shuffleOrder.indexOf(trackKey(f.faixa));
+  const shuffleOrder = !f.shuffle ? f.shuffleOrder
+    : aSeguir && i >= 0 ? [...f.shuffleOrder.slice(0, i + 1), ...chaves, ...f.shuffleOrder.slice(i + 1)] : [...f.shuffleOrder, ...chaves];
+  return { ...f, queue, shuffleOrder, faltam: f.faltam + novas.length };
+}
+
 function resumoDaFila(queue: Track[], origem: OrigemDaFila | null): ResumoDaFila {
   const ultima = queue[queue.length - 1];
   return { origem, tamanho: queue.length, primeira: queue[0] ? trackKey(queue[0]) : null, ultima: ultima ? trackKey(ultima) : null };
@@ -1729,6 +1761,12 @@ export const usePlayer = create<PlayerState>()(
       });
       return;
     }
+    // Escolher outra música deixa de seguir o amigo JÁ (24/12). Quem dava por isso era
+    // quem o segue, a olhar para o leitor, e não olhava enquanto punha a música dele a
+    // tocar: um toque nesse instante era desfeito um segundo depois.
+    if ((!interno || origem !== undefined) && seguindoAmigo() && trackKey(track) !== (get().current ? trackKey(get().current!) : '')) deixarDeSeguir();
+    // A primeira música da sala (uma Jam, um amigo) por cima da fila que se tinha.
+    const daSala = interno && queue?.length === 1 && (!!ouvirJuntos() || seguindoAmigo());
     const anterior=get().current;
     // O leitor do iPhone abre no próprio toque (30/11, state/aberturaNoToque.ts):
     // antes de qualquer espera e de qualquer `set`, com esta música à vista. Sem
@@ -1740,7 +1778,7 @@ export const usePlayer = create<PlayerState>()(
     const origemSeguinte=origemAoTocar(get().origemDaFila,origem,chamada);
     const listaNova=comecaListaNova(origem,chamada);
     // A fila que se deixa (9/11), lida AGORA: o `set` de baixo já lhe apaga as marcas.
-    const deixada = fotoAntesDoShuffle ?? (listaNova ? fotoParaVoltar(get()) : null);
+    const deixada = fotoAntesDoShuffle ?? (listaNova || (daSala && get().queue.length > 1) ? fotoParaVoltar(get()) : null);
     fotoAntesDoShuffle = null;
     if (listaNova) { invalidarPedidosDoSmartShuffle(); radioRequest++; set({ radioMode: 'off', radioContext: [], radioOwner: null, radioStopped: false, radioError: null, radioActive: false }); }
     // `applyPlaybackAlternative` e o download podem demorar. O backend da
@@ -1837,6 +1875,9 @@ export const usePlayer = create<PlayerState>()(
       ...(listaNova && deixada && valeGuardarAFilaDeixada(
         { ...resumoDaFila(deixada.queue, deixada.origem), faltam: deixada.faltam }, resumoDaFila(q, origemSeguinte))
         ? { filaAnterior: deixada } : {}),
+      // Entrar numa Jam ou seguir um amigo deitava a fila fora (24/12): fica guardada, e a
+      // linha "Back to …" devolve-a ao sair. A origem dela já não é a desta música.
+      ...(daSala && deixada && deixada.faltam > 0 ? { filaAnterior: deixada, origemDaFila: null } : {}),
       // Numa lista nova, as marcas do rádio da anterior deixam de valer.
       ...(listaNova ? { doRadio: [], postasAMao: [], escutasDaSessao: null } : {}),
       error: null,
@@ -2091,6 +2132,7 @@ export const usePlayer = create<PlayerState>()(
     // que "adicionar" -- nao havia forma nenhuma de ouvir uma musica a seguir
     // a esta sem carregar nela e atropelar o som de toda a gente.
     if (ouvirJuntos()) { void comandarJam(s => s.sugerir(track, true)); return; }
+    if (seguindoAmigo()) { set({ filaAnterior: juntarADeixada(get().filaAnterior, [track], true) }); return; }
     const { queue } = get();
     if (queue.length === 0) {
       // Sem nada a tocar, "a seguir" é agora. Passar pelo caminho normal é
@@ -2106,6 +2148,7 @@ export const usePlayer = create<PlayerState>()(
 
   addToQueue: (track) => {
     if (ouvirJuntos()) { void comandarJam(s => s.sugerir(track)); return; }
+    if (seguindoAmigo()) { set({ filaAnterior: juntarADeixada(get().filaAnterior, [track]) }); return; }
     const { queue } = get();
     if (queue.length > 0) {
       // Depois das que já se puseram à mão, e não no fim da fila (9/10).
@@ -2130,8 +2173,10 @@ export const usePlayer = create<PlayerState>()(
 
   addManyToQueue: (tracks) => {
     if (tracks.length === 0) return;
-    // Num Jam cada uma é uma sugestão, pela ordem da lista.
-    if (ouvirJuntos()) { void comandarJam(async (s) => { for (const t of tracks) await s.sugerir(t); }); return; }
+    // Num Jam vão todas num pedido só, pela ordem (24/12): uma a uma eram três pedidos
+    // por música, e a meio de cem uma falha deixava metade por pôr.
+    if (ouvirJuntos()) { void comandarJam((s) => (tracks.length === 1 ? s.sugerir(tracks[0]) : s.semearFila(tracks))); return; }
+    if (seguindoAmigo()) { set({ filaAnterior: juntarADeixada(get().filaAnterior, tracks) }); return; }
     // Com a fila vazia, a primeira entra como o `addToQueue` a poria (pronta, sem
     // tocar); as outras juntam-se num `set` só -- uma a uma eram N escritas.
     let aJuntar = tracks;
@@ -2208,6 +2253,9 @@ export const usePlayer = create<PlayerState>()(
     // O sentido da capa: seguinte vem da direita. Antes do jam, para lá valer também.
     set({ saltoDaFaixa: { direcao: 1, em: Date.now() } });
     if (ouvirJuntos()) { await comandarJam(s => s.avancar(false)); return; }
+    // A seguir um amigo a seguinte é a dele. Sem nada nosso à frente, o "seguinte" do
+    // ecrã bloqueado parava a música, e ficava-se em pausa sem perceber porquê (24/12).
+    if (seguindoAmigo() && get().upcomingQueue().length === 0) return;
     if (get().queue.length === 0) return;
     if(manual){
       registarSaltoAntesDoSom(get().current,get().playbackConfirmed,'seguinte');
@@ -2838,16 +2886,17 @@ export const usePlayer = create<PlayerState>()(
 
   _onYtStateChange: (s) => {
     if (get().closing && s === 'ended') return;
-    // A seguir um amigo, o fim desta não avança a fila: a seguinte é a dele,
-    // e chega pela presença (state/seguirAmigo.ts).
-    if (s === 'ended' && seguindoAmigo()) return;
     // "End of track" (16/10): o fim natural desta faixa para a música, em vez
     // de avançar -- também com o repeat de uma. Desliga-se ao parar.
     if (s === 'ended' && get().pararNoFimDaFaixa) {
       set({ pararNoFimDaFaixa: false });
-      get().pausePlayback();
+      pararParaDormir();
       return;
     }
+    // A seguir um amigo, o fim desta não avança a fila: a seguinte é a dele,
+    // e chega pela presença (state/seguirAmigo.ts). Depois do temporizador, que
+    // a seguir alguém nunca parava (24/12).
+    if (s === 'ended' && seguindoAmigo()) return;
     if (s === 'ended') {
       if (ouvirJuntos()) { void comandarJam(jam => jam.avancar(true)); return; }
       const { repeatMode, _yt, current } = get();
@@ -2906,7 +2955,7 @@ export const usePlayer = create<PlayerState>()(
     if (restanteS !== sleepTimerTimeLeft) set({ sleepTimerTimeLeft: restanteS });
     if (terminou) {
       set({ sleepTimerEndsAt: null });
-      get().pausePlayback();
+      pararParaDormir();
     }
   },
 

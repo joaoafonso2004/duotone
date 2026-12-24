@@ -1,5 +1,6 @@
 import { seguirSessao } from '../lib/seguirSessao';
 import { useEqualizadorDaJam } from './useEqualizadorDaJam';
+import { useJamNaoPara } from './useJamNaoPara';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { usePlayer } from '../state/player';
@@ -17,6 +18,8 @@ const AFINACAO_MS = 2000;
 const DESCANSO_APOS_SALTO_MS = 5000;
 const LEITURAS_PARA_SALTAR = 2;
 const SALTOS_POR_FAIXA = 2;
+/** Um minuto certo devolve os dois saltos (24/12): uma chamada a meio de uma música comprida deixava-a torta até ao fim. */
+const SALTOS_DE_VOLTA_MS = 60_000;
 
 /**
  * Quão bom tem de ser o relógio para valer a pena afinar por ele.
@@ -33,6 +36,7 @@ const INCERTEZA_PARA_AFINAR_MS = 300;
  * uma confirmação do motor como se fosse uma escolha do utilizador. */
 export function useSincroniaDaSessao(): void {
   useEqualizadorDaJam();
+  useJamNaoPara();
   const sessao = useOuvirJuntos(s => s.sessao);
   const faixaLocal = usePlayer(s => s.current?.sourceId);
   const fonteLocal = usePlayer(s => s.current?.source);
@@ -94,6 +98,7 @@ export function useSincroniaDaSessao(): void {
         aTocar: p.isPlaying && s.sessao.aTocar, pronta,
       });
       if (correcao.tipo !== 'saltar') { forasSeguidos = 0; return; }
+      if (saltouEm && Date.now() - saltouEm > SALTOS_DE_VOLTA_MS) saltosNestaFaixa = 0;
       if (++forasSeguidos < LEITURAS_PARA_SALTAR || saltosNestaFaixa >= SALTOS_POR_FAIXA) return;
       forasSeguidos = 0;
       saltosNestaFaixa++;

@@ -8,12 +8,12 @@ const mocks = {
   './player': { registarOuvirJuntos: () => {}, usePlayer: {} },
   zustand: { create: createStore }, 'react-native': { AppState: {} },
   '../api/ouvirJuntos': { lerSessao: () => new Promise(r => { entregar = r; }), lerFila: async () => [] },
-  '../lib/relogioPartilhado': {}, '../lib/sincronizacao': {}, '../lib/appVisibility': {}, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
+  '../lib/playbackDiagnostics': { registarNaFila() {} }, '../lib/relogioPartilhado': {}, '../lib/sincronizacao': {}, '../lib/appVisibility': {}, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
   '../lib/supabase': {}, '../api/descoberta': {}, '../lib/artistName': {},
   '../api/radio': {}, '../lib/radio': {},
   '../lib/deviceIdentity': { getDeviceId: async () => 'pc' },
   '../lib/jam': { passouParaMim: () => false, percursoDaSessao: p => p },
-  '../lib/prefs': { getJamAutoFila: async () => false, getJamDesteAparelho: async () => null, setJamDesteAparelho: async () => {} }, '../lib/shuffle': {}, '../lib/eventos': {},
+  '../lib/prefs': { getJamAutoFila: async () => false, getJamDesteAparelho: async () => null, setJamDesteAparelho: async () => {} }, '../lib/shuffle': { trackKey: t => `${t.source}:${t.sourceId}` }, '../lib/eventos': {},
 };
 const moduleOfStore = { exports: {} };
 const file = require('node:path').resolve(__dirname, '../src/state/ouvirJuntos.ts');

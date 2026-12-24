@@ -16,6 +16,8 @@
  *     --import ./scripts/registar-resolver.mjs scripts/test-player-store.ts
  */
 import { ATRASO_DA_SUGESTAO_MS, definirPodeTocarSemRede, usePlayer } from '../src/state/player.ts';
+import { registarOuvirJuntos, registarSeguirAmigo } from '../src/state/player.ts';
+import type { PonteJam } from '../src/lib/jam.ts';
 import { trackKey } from '../src/lib/shuffle.ts';
 import { controlo, reporControlo } from './duplos/controlo.ts';
 import { guardadas } from './duplos/prefs.ts';
@@ -1220,6 +1222,49 @@ console.log('\nvoltar à fila que se deixou (9/11)');
   eq('o Shuffle de outra lista guarda a de antes, com o shuffle de antes', `${anterior()?.queue.length}|${anterior()?.shuffle}`, '4|false');
   eq('voltar desliga o shuffle que a outra ligou', usePlayer.getState().voltarAFilaAnterior() && usePlayer.getState().shuffle, false);
   eq('e a fila é a de antes', ids().join(), 'a,b,c,d');
+}
+
+console.log('\numa Jam ou um amigo por cima da tua fila (24/12)');
+// ===========================================================================
+{
+  const loja = usePlayer.getState;
+  const guardadas = { tipo: 'guardadas' as const, nome: 'Liked Songs' };
+  let segue = true, deixou = 0;
+  registarSeguirAmigo(() => segue, () => { segue = false; deixou++; });
+  preparar({ current: faixa('b'), queueIndex: 1, autoplayRadio: false, positionMs: 42_000, origemDaFila: guardadas, filaAnterior: null });
+  await loja().playTrack(faixa('dele'), [faixa('dele')], false, true);
+  eq('a primeira dele guarda a tua fila', loja().filaAnterior?.queue.map((t) => t.sourceId).join(), 'a,b,c,d');
+  eq('a música dele não diz que vem das tuas', loja().origemDaFila, null);
+  await loja().playTrack(faixa('dele2'), [faixa('dele2')], false, true);
+  eq('a segunda não a troca', loja().filaAnterior?.origem?.nome, 'Liked Songs');
+  loja().addToQueue(faixa('n1')); loja().playNext(faixa('n2')); loja().addManyToQueue(fila('n3', 'n4', 'a'));
+  eq('o que juntas vai para a tua, e não se perde', loja().filaAnterior?.queue.map((t) => t.sourceId).join(), 'a,b,n2,c,d,n1,n3,n4');
+  eq('com as contas certas', loja().filaAnterior?.faltam, 6);
+  await loja().next();
+  eq('o seguinte não pára a música dele', `${atual()}|${loja().isPlaying}`, 'dele2|true');
+  loja().setSleepTimerNoFimDaFaixa(); loja()._onYtStateChange('ended');
+  eq('o "End of track" também vale a seguir alguém', loja().isPlaying, false);
+  await loja().playTrack(faixa('minha'), fila('minha', 'z'), false);
+  eq('escolher outra deixa de o seguir', deixou, 1);
+  eq('e toca', atual(), 'minha');
+  segue = true;
+  await loja().playShuffled(fila('s1', 's2', 's3'), false, guardadas);
+  eq('o Shuffle de uma lista também', deixou, 2);
+  loja().toggleShuffle?.();
+  registarSeguirAmigo(() => false);
+
+  let saiu = 0;
+  let sala: PonteJam | null = { sessao: { id: 'jam' }, fila: [], anfitriao: true, convidadosControlam: false, temFaixa: true, semearAoTocar: true,
+    sugerir: async () => {}, semearFila: async () => {}, anunciarFaixa: async () => {}, alternarPausa: async () => {}, procurar: async () => {},
+    avancar: async () => {}, recuar: async () => false, sairAoFechar: async () => { saiu++; sala = null; return true; }, avisarErro: () => {} };
+  registarOuvirJuntos(() => sala);
+  preparar({ autoplayRadio: false, origemDaFila: guardadas, filaAnterior: null, shuffle: false });
+  await loja().playTrack(faixa('jam1'), [faixa('jam1')], false, true);
+  eq('entrar numa Jam também guarda a tua fila', loja().filaAnterior?.faltam, 3);
+  usePlayer.setState({ sleepTimerEndsAt: Date.now() - 1 }); loja().checkSleepTimer(); await assentar();
+  eq('o temporizador de dormir sai da Jam, senão a música seguinte acordava-te', `${saiu}|${loja().isPlaying}`, '1|false');
+  eq('e cá fora a fila volta', loja().voltarAFilaAnterior() && ids().join(), 'a,b,c,d');
+  registarOuvirJuntos(() => null);
 }
 
 console.log(mau === 0 ? '\n  Todos os casos passaram.\n' : `\n  ${mau} caso(s) a falhar.\n`);

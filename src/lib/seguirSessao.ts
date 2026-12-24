@@ -55,6 +55,9 @@ export async function seguirSessao(
   const posicao = porta.posicaoAgora();
   if (posicao != null && (!sessao.aTocar || comandoDePosicao)) {
     porta.guardarRetoma(posicao);
+    // Quem já tinha chegado ao fim está parado, e mudar de sítio não o põe a tocar (24/12).
+    const estavaNoFim = p.durationMs > 0 && p.positionMs >= p.durationMs - 1500;
     await p.seekTo(posicao, true);
+    if (estavaNoFim && sessao.aTocar && porta.vigente() && porta.player().activeBackend !== 'resolving') porta.player()._forcarReproducao(true);
   }
 }

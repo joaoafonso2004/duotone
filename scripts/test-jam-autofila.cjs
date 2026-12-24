@@ -86,7 +86,7 @@ async function fixture() {
       juntarMuitasAFila: async (id, tracks) => { inserts.push({ id, tracks }); return tracks.length; },
       lerSessao: async () => store.getState().sessao, lerFila: async () => store.getState().fila,
     },
-    '../lib/relogioPartilhado': {}, '../lib/sincronizacao': {}, '../lib/appVisibility': {}, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
+    '../lib/playbackDiagnostics': { registarNaFila() {} }, '../lib/relogioPartilhado': load('src/lib/relogioPartilhado.ts'), '../lib/sincronizacao': load('src/lib/sincronizacao.ts'), '../lib/appVisibility': {}, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
     '../lib/deviceIdentity': { getDeviceId: async () => 'pc' },
     '../lib/supabase': { supabase: {} },
     '../api/descoberta': { candidatasParaDescoberta: async (...args) => {
@@ -98,7 +98,7 @@ async function fixture() {
     '../lib/prefs': { getJamAutoFila: async () => true, setJamAutoFila: async () => {}, getJamDesteAparelho: async () => null, setJamDesteAparelho: async () => {} },
     '../lib/eventos': { registar() {} },
     // Sem o Radio da sala ligado, o enchimento é o de sempre (6/10).
-    '../api/radio': { fetchRadioTracks: async () => { throw Error('sem o Radio da sala não se usa o Radio'); } },
+    '../api/radio': { radioDasMusicas: async () => [], fetchRadioTracks: async () => { throw Error('sem o Radio da sala não se usa o Radio'); } },
     '../lib/radio': { espalharArtistas: (lista) => lista },
   });
   store = exports.useOuvirJuntos;

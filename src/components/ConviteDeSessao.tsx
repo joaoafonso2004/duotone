@@ -52,7 +52,7 @@ export function ConviteDeSessao({ id, mensagem, minha = false, quem }: {
 
   useEffect(() => {
     let vivo = true;
-    void lerSessao(id).then((s) => { if (vivo) setSessao(s); });
+    void lerSessao(id).then((s) => { if (vivo) setSessao(s); }).catch(() => { if (vivo) setSessao(null); });
     return () => { vivo = false; };
   }, [id]);
 
@@ -79,7 +79,7 @@ export function ConviteDeSessao({ id, mensagem, minha = false, quem }: {
           : /amigo/i.test(m) ? 'You can only join a friend.'
           : "Couldn't join. Try again."
       );
-      void lerSessao(id).then(setSessao);
+      void lerSessao(id).then(setSessao).catch(() => {});
     } finally {
       setAEntrar(false);
     }

@@ -336,3 +336,69 @@ export function passouParaMim(
   return !!antes && !!agora && !!euId && antes.id === agora.id
     && antes.hostId !== agora.hostId && agora.hostId === euId;
 }
+
+// ---------------------------------------------------------------------------
+// A Jam que não pára (24/12). As contas; quem as usa é `hooks/useJamNaoPara.ts`.
+// ---------------------------------------------------------------------------
+
+/** Quanto se espera para tentar encher outra vez, depois de `falhas` tentativas sem nada. */
+export function esperaParaEncher(falhas: number): number {
+  const s = [4, 15, 45, 120, 300];
+  return s[Math.min(Math.max(0, falhas), s.length - 1)] * 1000;
+}
+/** Ao fim destas tentativas seguidas sem nada espera-se por outra música (ou por outra coisa que mude). */
+export const TENTATIVAS_DE_ENCHER = 7;
+
+type Tocada = {
+  aTocar: boolean;
+  comecouEmServidor: number | null;
+  pausadaEmMs: number;
+  track: { durationSeconds: number | null } | null;
+};
+
+/**
+ * Há quantos ms a música da sala acabou, pela hora do servidor. `null` se não acabou,
+ * se está em pausa, ou se não se sabe. `duracaoDoMotorMs`: o ficheiro pode ser mais
+ * comprido do que a ficha da música diz, e aí vale o ficheiro.
+ */
+export function acabouHa(s: Tocada | null, agoraNoServidor: number | null, duracaoDoMotorMs = 0): number | null {
+  if (!s?.aTocar || s.comecouEmServidor == null || agoraNoServidor == null) return null;
+  const duracao = Math.max((s.track?.durationSeconds ?? 0) * 1000, duracaoDoMotorMs || 0);
+  if (!(duracao > 0)) return null;
+  const ha = agoraNoServidor - s.comecouEmServidor - duracao;
+  return ha > 0 ? ha : null;
+}
+
+/** O anfitrião volta a tentar passado isto; um convidado só depois, e só pelo servidor. */
+export const VIGIA_DO_ANFITRIAO_MS = 4_000;
+export const VIGIA_DO_CONVIDADO_MS = 10_000;
+
+/** A sala saltou-a: foi-se embora nos primeiros 30 s, e antes de meio. */
+export function foiSaltadaNaSala(posicaoMs: number | null, duracaoMs: number): boolean {
+  if (posicaoMs == null || !Number.isFinite(posicaoMs)) return false;
+  return posicaoMs < 30_000 && (!(duracaoMs > 0) || posicaoMs < duracaoMs / 2);
+}
+
+/**
+ * De onde partem as sugestões da sala: a que toca, as últimas que as PESSOAS puseram, e
+ * só depois as que a app pôs. Nunca as saltadas. Eram as últimas cinco, quaisquer: uma
+ * sugestão que ninguém quis servia de ponto de partida às seguintes.
+ */
+export function ancorasDaSala<T>(
+  atual: T, percurso: readonly T[], chave: (t: T) => string,
+  saltadas: ReadonlySet<string>, daApp: ReadonlySet<string>, maximo = 6,
+): T[] {
+  const saida = [atual], vistas = new Set([chave(atual)]);
+  const boas = [...percurso].reverse().filter((t) => !saltadas.has(chave(t)));
+  for (const t of [...boas.filter((t) => !daApp.has(chave(t))).slice(0, 4), ...boas]) {
+    if (saida.length >= maximo) break;
+    if (vistas.has(chave(t))) continue;
+    vistas.add(chave(t)); saida.push(t);
+  }
+  return saida;
+}
+
+/** O relógio da sala precisa de outra medição? Sem ele, ou com um mau, não há sincronia. */
+export function relogioPorMedir(r: { incertezaMs: number; medidaEm: number } | null, agora: number): boolean {
+  return !r || r.incertezaMs > 300 || agora - r.medidaEm > 30 * 60_000 || r.medidaEm > agora + 60_000;
+}

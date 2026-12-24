@@ -278,18 +278,24 @@ export async function continuoNaSessao(sessao: string): Promise<void> {
 // Leituras
 // ---------------------------------------------------------------------------
 
+/**
+ * As leituras LANÇAM quando falham (24/12). Devolviam `null` e `[]`, iguais a "a Jam
+ * acabou" e a "a fila está vazia": o iPhone a acordar sem rede por um segundo saía da
+ * Jam a dizer que ela tinha acabado, e uma fila mal lida calava a sala no fim da música.
+ * `null` é só uma sessão que já não existe.
+ */
 export async function lerSessao(sessao: string): Promise<SessaoDeEscuta | null> {
   const { data, error } = await supabase
     .from('listening_sessions').select('*').eq('id', sessao).maybeSingle();
-  if (error || !data) return null;
-  return sessaoDaLinha(data);
+  if (error) throw error;
+  return data ? sessaoDaLinha(data) : null;
 }
 
 export async function lerMembros(sessao: string): Promise<MembroDaSessao[]> {
   const { data, error } = await supabase
     .from('listening_members').select('*').eq('session_id', sessao);
-  if (error || !data) return [];
-  return data.map(membroDaLinha);
+  if (error) throw error;
+  return (data ?? []).map(membroDaLinha);
 }
 
 /**
@@ -321,9 +327,12 @@ export async function minhasSessoesAbertas(userId: string): Promise<{ id: string
   type Linha = { session_id: string; joined_at: string | null; last_seen?: string | null };
   const comSinal = await supabase
     .from('listening_members').select('session_id, joined_at, last_seen').eq('user_id', userId);
-  const data: Linha[] | null = comSinal.error
-    ? (await supabase.from('listening_members').select('session_id, joined_at').eq('user_id', userId)).data
-    : comSinal.data;
+  let data: Linha[] | null = comSinal.data;
+  if (comSinal.error) {
+    const semSinal = await supabase.from('listening_members').select('session_id, joined_at').eq('user_id', userId);
+    if (semSinal.error) throw semSinal.error;
+    data = semSinal.data;
+  }
   const linhas = data ?? [];
   if (!linhas.length) return [];
   // As abertas numa consulta só (6/10). Era um pedido por cada Jam em que se
@@ -333,7 +342,8 @@ export async function minhasSessoesAbertas(userId: string): Promise<{ id: string
     .from('listening_sessions').select('*')
     .in('id', [...new Set(linhas.map((l) => l.session_id))])
     .is('ended_at', null);
-  if (error || !sessoes) return [];
+  if (error) throw error;
+  if (!sessoes) return [];
   const entrouEm = new Map(linhas.map((l) => [l.session_id, instante(l.joined_at) ?? 0]));
   const vistoEm = new Map(linhas.map((l) => [l.session_id, l.last_seen === undefined ? null : instante(l.last_seen) ?? instante(l.joined_at)]));
   return sessoes.map(sessaoDaLinha)
@@ -350,6 +360,8 @@ export type ItemDaFila = {
   posicao: number;
   track: Track;
   postoPor: string;
+  /** Foi a app que a pôs, e não uma pessoa (24/12, jam-nao-para.sql). Sem a migração, ausente. */
+  automatica?: boolean;
 };
 
 export function itemDaLinha(r: any): ItemDaFila {
@@ -358,14 +370,15 @@ export function itemDaLinha(r: any): ItemDaFila {
     posicao: Number(r.posicao) || 0,
     track: r.track as Track,
     postoPor: r.added_by,
+    ...(typeof r.automatica === 'boolean' ? { automatica: r.automatica } : {}),
   };
 }
 
 export async function lerFila(sessao: string): Promise<ItemDaFila[]> {
   const { data, error } = await supabase
     .from('listening_queue').select('*').eq('session_id', sessao).order('posicao');
-  if (error || !data) return [];
-  return data.map(itemDaLinha);
+  if (error) throw error;
+  return (data ?? []).map(itemDaLinha);
 }
 
 /**
@@ -451,6 +464,21 @@ export async function avancarFila(sessao: string, item: string): Promise<boolean
   const { data, error } = await supabase.rpc('avancar_fila_da_sessao', { p_session: sessao, p_item: item });
   if (error) throw error;
   return data === true;
+}
+
+/**
+ * A música acabou e ninguém avançou: qualquer pessoa da sala pode pedir para seguir
+ * (24/12, supabase/jam-nao-para.sql). Quem decide é o servidor, pela hora dele. Só o
+ * anfitrião avançava, e com a app dele morta a sala ficava calada até três horas.
+ */
+export type ContinuarAJam = 'avancou' | 'anfitriao' | 'nada' | 'sem-migracao';
+export async function continuarSessaoParada(sessao: string, item: string | null): Promise<ContinuarAJam> {
+  const { data, error } = await supabase.rpc('continuar_sessao_parada', { p_session: sessao, p_item: item });
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') return 'sem-migracao';
+    throw error;
+  }
+  return data === 'avancou' || data === 'anfitriao' ? data : 'nada';
 }
 
 export async function procurarNaSessao(sessao: string, ms: number): Promise<void> {

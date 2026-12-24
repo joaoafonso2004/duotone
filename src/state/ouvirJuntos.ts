@@ -5,6 +5,7 @@ import {
   continuoNaSessao, convidar, criarSessao, definirFaixa, entrar, retratoDaSessao, partilharEqualizador,
   juntarAFila, juntarMuitasAFila, lerFila, lerMembros, lerSessao, marcarPronto, membroDaLinha,
   definirAux, definirRadioDoJam, fecharJamsAbandonadas, minhasSessoesAbertas, pausar, permitirControlo, relogioActualizado, retomar,
+  medirRelogio, continuarSessaoParada,
   sair, sessaoDaLinha, itemDaLinha, tirarDaFila, avancarFila, procurarNaSessao, limparFilaDaSessao,
   type ItemDaFila, type MembroDaSessao, type SessaoDeEscuta, type TipoDoRadioDaSala,
 } from '../api/ouvirJuntos';
@@ -15,13 +16,14 @@ import { avisarInfo } from '../lib/avisoDeRemocao';
 import { supabase } from '../lib/supabase';
 import { candidatasParaDescoberta } from '../api/descoberta';
 import { chaveDeArtista, displayArtist } from '../lib/artistName';
-import { fetchRadioTracks } from '../api/radio';
+import { fetchRadioTracks, radioDasMusicas } from '../api/radio';
 import { espalharArtistas } from '../lib/radio';
-import { anteriorDaSessao, escolherSessao, passouParaMim, percursoDaSessao, porSemear, semOApagado, aoAbrirAApp, sozinhoDesde, JAM_SOZINHO_MS } from '../lib/jam';
+import { ancorasDaSala, foiSaltadaNaSala, relogioPorMedir, anteriorDaSessao, escolherSessao, passouParaMim, percursoDaSessao, porSemear, semOApagado, aoAbrirAApp, sozinhoDesde, JAM_SOZINHO_MS } from '../lib/jam';
 import { getJamAutoFila, getJamDesteAparelho, setJamAutoFila, setJamDesteAparelho } from '../lib/prefs';
 import { getDeviceId } from '../lib/deviceIdentity';
 import { trackKey } from '../lib/shuffle';
 import { registar } from '../lib/eventos';
+import { registarNaFila } from '../lib/playbackDiagnostics';
 import type { Track } from '../types';
 
 /**
@@ -126,7 +128,7 @@ type Estado = {
    * Radio da sala ligado, pelo Radio. `jaAgora` (ao ligar o Radio): um lote
    * mesmo com a fila cheia, depois do que lá está.
    */
-  encherSeSecar: (opcoes?: { jaAgora?: boolean }) => Promise<void>;
+  encherSeSecar: (opcoes?: { jaAgora?: boolean }) => Promise<Enchimento>;
   /**
    * A app põe músicas na fila partilhada sem ninguém pedir?
    *
@@ -138,6 +140,9 @@ type Estado = {
   actualizar: () => Promise<void>;
 };
 
+/** 'juntou' entraram músicas; 'nada' procurou-se e não veio nada; 'parado' não era para encher. */
+export type Enchimento = 'juntou' | 'nada' | 'parado';
+
 export type OrigemDaEntrada = 'app' | 'discord' | 'friend_presence' | 'invite';
 
 let canal: ReturnType<typeof supabase.channel> | null = null;
@@ -147,7 +152,11 @@ let subscricaoDeEstado: { remove: () => void } | null = null;
 let geracao = 0;
 let leitura = 0;
 let avancando = false;
-let aEncher = false;
+/** O enchimento em curso: quem pede outro espera por este. */
+let aEncher: Promise<Enchimento> | null = null;
+/** O que a sala saltou nesta sessão, e os artistas das que a app pôs e a sala saltou (24/12). */
+let saltadas = new Set<string>();
+let artistasSaltados = new Set<string>();
 const limpezasPendentes = new Set<string>();
 /**
  * O que o Radio da sala já pôs na fila nesta sessão (23/10): não volta a pôr,
@@ -162,11 +171,27 @@ let pararLeiturasDaSala: (() => void) | null = null;
  * o que se ouvia era a pausa. Doze de cada vez chega para uns quarenta minutos
  * sem se voltar a pensar no assunto.
  */
-const MINIMO_NA_FILA = 3;
+export const MINIMO_NA_FILA = 3;
 const POR_ENCHIMENTO = 12;
+/**
+ * Sem o Radio, metade de cada vez (24/12): enche-se logo ao abrir, e um lote curto
+ * segue o que a sala vai ouvindo em vez de ficar preso à primeira música.
+ */
+const POR_ENCHIMENTO_SEM_RADIO = 6;
 /** Até seis artistas das músicas que se ouviram realmente nesta sessão. */
 const ALVOS_DA_SALA = 6;
 let fecho: Promise<boolean> | null = null;
+/** O avanço automático em curso: o fim da música e a vigia não avançam os dois. */
+let aAvancarSozinha = false;
+/** O `comecouEmServidor` da música em que a sala parou por não haver outra. */
+let paradaPorFalta: number | null = null;
+/** A sala parou por falta de músicas, e não porque alguém carregou na pausa? */
+export function aEsperaDeMusica(): boolean {
+  const s = useOuvirJuntos.getState().sessao;
+  return !!s && !s.aTocar && paradaPorFalta !== null && paradaPorFalta === s.comecouEmServidor;
+}
+/** No fim com a fila vazia, quanto se espera por uma seguinte antes de pausar a sala. */
+const ESPERA_PELA_SEGUINTE_MS = 10_000;
 
 /**
  * Um lote do Radio da sala (23/10, João: "às vezes repete músicas na radio").
@@ -200,15 +225,69 @@ async function loteDoRadioDaSala(contexto: Track[], fila: readonly Track[]): Pro
  * Junta um lote do Radio da sala à fila partilhada, lembra-o (nesta sessão e,
  * com `dono`, na memória dos 30 dias do Radio) e relê a fila.
  */
-async function juntarDoRadio(sessao: string, lote: Track[], actual: Track, dono: string | null | undefined, versao?: number): Promise<void> {
+async function juntarDoRadio(sessao: string, lote: Track[], actual: Track, dono: string | null | undefined, versao?: number): Promise<boolean> {
   const loja = useOuvirJuntos.getState();
   const porJuntar = porSemear(lote, { fila: loja.fila, track: actual }, trackKey);
-  if (!porJuntar.length) return;
+  if (!porJuntar.length) return false;
   const entraram = await juntarMuitasAFila(sessao, porJuntar, versao !== undefined ? { versao } : undefined);
-  if (entraram <= 0) return;
+  if (entraram <= 0) return false;
   for (const t of porJuntar) doRadioNaSala.add(trackKey(t));
   if (dono !== undefined) void lembrarSugestoesDoRadio(dono, porJuntar).catch(() => {});
   if (useOuvirJuntos.getState().sessao?.id === sessao) await useOuvirJuntos.getState().actualizar();
+  return true;
+}
+
+/** Sem os artistas das sugestões que a sala saltou -- a não ser que não sobre nada. */
+function semOsSaltados(lote: Track[]): Track[] {
+  if (!artistasSaltados.size) return lote;
+  const fica = lote.filter((t) => !artistasSaltados.has(chaveDeArtista(displayArtist(t))));
+  return fica.length ? fica : lote;
+}
+
+const ESPERAS_DA_LIGACAO_MS = [3_000, 10_000, 30_000];
+/** Repete `ler` até resultar, com esperas curtas, enquanto `vale()`. Lança a última falha. */
+async function ateResultar<T>(ler: () => Promise<T>, vale: () => boolean): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await ler(); } catch (e) {
+      if (i >= ESPERAS_DA_LIGACAO_MS.length || !vale()) throw e;
+      await new Promise((r) => setTimeout(r, ESPERAS_DA_LIGACAO_MS[i]));
+      if (!vale()) throw e;
+    }
+  }
+}
+
+let aMedirRelogio = false, medicoesFalhadas = 0, proximaMedicao = 0;
+/**
+ * Mantém o relógio da sala bom (24/12). Media-se só ao entrar: falhada essa medição, não
+ * havia posição nenhuma e o resto da Jam andava sem sincronia. Cinco pedidos por medição,
+ * de 30 em 30 min; com a rede má, espera 20 s, 40 s, até 5 min.
+ */
+export async function manterRelogio(): Promise<void> {
+  const agora = Date.now();
+  const atual = useOuvirJuntos.getState().relogio;
+  if (aMedirRelogio || !useOuvirJuntos.getState().sessao || !relogioPorMedir(atual, agora) || agora < proximaMedicao) return;
+  aMedirRelogio = true;
+  const minha = geracao;
+  try {
+    const nova = await medirRelogio().catch(() => null);
+    if (minha !== geracao) return;
+    const velho = !atual || Date.now() - atual.medidaEm > 30 * 60_000 || atual.medidaEm > Date.now();
+    if (nova && (velho || nova.incertezaMs < atual.incertezaMs)) useOuvirJuntos.setState({ relogio: nova });
+    medicoesFalhadas = relogioPorMedir(useOuvirJuntos.getState().relogio, Date.now()) ? medicoesFalhadas + 1 : 0;
+    proximaMedicao = medicoesFalhadas ? Date.now() + Math.min(300_000, 10_000 * 2 ** medicoesFalhadas) : 0;
+  } finally { aMedirRelogio = false; }
+}
+
+/** Sem a migração (jam-nao-para.sql) não se volta a perguntar nesta abertura da app. */
+let semContinuar = false;
+/** Um convidado pede ao servidor que a sala siga (ver `continuarSessaoParada`). */
+export async function pedirParaContinuar(): Promise<void> {
+  const { sessao, fila } = useOuvirJuntos.getState();
+  if (!sessao || semContinuar) return;
+  const r = await continuarSessaoParada(sessao.id, fila[0]?.id ?? null);
+  if (r === 'sem-migracao') { semContinuar = true; return; }
+  registarNaFila(`Jam: the song had ended, asked the server to go on (${r})`);
+  await useOuvirJuntos.getState().actualizar();
 }
 
 
@@ -284,7 +363,18 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     // (supabase/fechar-jams-abandonadas.sql), e não se volta a ligar a ela.
     if (!preferida) await fecharJamsAbandonadas();
     if (minha !== geracao) return;
-    const [abertas, desteAparelho] = await Promise.all([minhasSessoesAbertas(userId), getJamDesteAparelho()]);
+    let abertas: Awaited<ReturnType<typeof minhasSessoesAbertas>>;
+    let desteAparelho: Awaited<ReturnType<typeof getJamDesteAparelho>>;
+    try {
+      // Sem conseguir ler, insiste-se (24/12): a rede a voltar aos soluços largava a Jam
+      // sem dizer nada. Com uma escolhida à mão, a falha sobe a quem carregou.
+      [abertas, desteAparelho] = await Promise.all([
+        ateResultar(() => minhasSessoesAbertas(userId), () => minha === geracao), getJamDesteAparelho(),
+      ]);
+    } catch (e) {
+      if (preferida && minha === geracao) throw e;
+      return;
+    }
     if (minha !== geracao) return;
     let escolhida: (typeof abertas)[number] | null;
     if (preferida) {
@@ -303,11 +393,13 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     const sessao = escolhida.sessao;
 
     const [membros, fila, relogio] = await Promise.all([
-      lerMembros(sessao.id),
-      lerFila(sessao.id),
-      relogioActualizado(null),
+      // O que falhar aqui volta a pedir-se mal o Realtime ligue (`recuperarFila`).
+      lerMembros(sessao.id).catch(() => [] as MembroDaSessao[]),
+      lerFila(sessao.id).catch(() => [] as ItemDaFila[]),
+      relogioActualizado(null).catch(() => null),
     ]);
     if (minha !== geracao) return;
+    medicoesFalhadas = 0; proximaMedicao = 0;
     set({ sessao, membros, fila, relogio });
     void setJamDesteAparelho({ id: sessao.id, em: Date.now() });
 
@@ -315,20 +407,24 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     let versaoFila = 0, versaoMembros = 0;
     let timerFila: ReturnType<typeof setTimeout> | null = null;
     let timerMembros: ReturnType<typeof setTimeout> | null = null;
-    const recuperarFila = () => {
+    // Uma leitura falhada não é uma fila vazia: fica a que havia e volta-se a pedir.
+    const recuperarFila = (falhas = 0) => {
       if (timerFila) return;
       timerFila = setTimeout(() => {
         timerFila = null; const v = versaoFila;
-        void lerFila(sessao.id).then(f => { if (minha === geracao && v === versaoFila) set({ fila: f }); }).catch(() => {});
-      }, 100);
+        void lerFila(sessao.id).then(f => { if (minha === geracao && v === versaoFila) set({ fila: f }); })
+          .catch(() => { if (minha === geracao && falhas < 5) recuperarFila(falhas + 1); });
+      }, falhas ? 2000 * 2 ** falhas : 100);
     };
-    const recuperarMembros = () => {
+    const recuperarMembros = (falhas = 0) => {
       if (timerMembros) return;
       timerMembros = setTimeout(() => {
         timerMembros = null; const v = versaoMembros;
-        void lerMembros(sessao.id).then(m => { if (minha === geracao && v === versaoMembros) set({ membros: m }); }).catch(() => {});
-      }, 100);
+        void lerMembros(sessao.id).then(m => { if (minha === geracao && v === versaoMembros) set({ membros: m }); })
+          .catch(() => { if (minha === geracao && falhas < 5) recuperarMembros(falhas + 1); });
+      }, falhas ? 2000 * 2 ** falhas : 100);
     };
+    let jaSubscrito = false;
     pararLeiturasDaSala = () => { if (timerFila) clearTimeout(timerFila); if (timerMembros) clearTimeout(timerMembros); };
 
     canal = supabase
@@ -398,19 +494,32 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
         }
       )
       .subscribe(status => {
-        if (minha === geracao && status === 'SUBSCRIBED') { recuperarFila(); recuperarMembros(); }
+        if (minha !== geracao || status !== 'SUBSCRIBED') return;
+        recuperarFila(); recuperarMembros();
+        // O canal caiu e voltou: a música pode ter mudado entretanto, e esse aviso
+        // perdeu-se (24/12). Relia-se a fila e as pessoas, e não o que está a tocar.
+        if (jaSubscrito) void get().actualizar();
+        jaSubscrito = true;
       });
 
-    let soDesde: number | null = null;
+    let soDesde: number | null = null, sinalEscondidoEm = Date.now();
     batimento = setInterval(() => {
       const s = get().sessao;
       if (!s) return;
       // Também com o ecrã apagado: é aí que uma Jam aberta sem querer fica esquecida.
       soDesde = get().souAnfitriao() ? sozinhoDesde(get().membros, get().euId, soDesde, Date.now()) : null;
       if (soDesde !== null && Date.now() - soDesde >= JAM_SOZINHO_MS) { void sairDaJamVazia(); return; }
-      if (!appEstaVisivel()) return;
-      void continuoNaSessao(s.id);
+      // Este aparelho está na Jam, veja-se ou não: fechada pelo iPhone a meio de uma
+      // hora com o ecrã apagado, a app reabria fora dela.
       void setJamDesteAparelho({ id: s.id, em: Date.now() });
+      // Com o ecrã apagado dá-se sinal de 5 em 5 min (12 pedidos por hora, 24/12): sem
+      // sinal nenhum, quem ouvia de telemóvel no bolso contava como ausente, e a Jam
+      // fechava quando o anfitrião saía.
+      if (!appEstaVisivel()) {
+        if (Date.now() - sinalEscondidoEm < 5 * 60_000) return;
+        sinalEscondidoEm = Date.now();
+      }
+      void continuoNaSessao(s.id);
     }, BATIMENTO_MS);
 
     // Ao voltar ao primeiro plano, o relógio pode ter envelhecido e a sessão
@@ -432,13 +541,15 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
       const s = get().sessao;
       if (!s) return;
       const filaAntes = get().fila, membrosAntes = get().membros;
-      void Promise.all([
+      // Acordar sem rede por um segundo não é a Jam ter acabado (24/12): insiste-se.
+      void ateResultar(() => Promise.all([
         lerSessao(s.id), lerMembros(s.id), lerFila(s.id), relogioActualizado(get().relogio),
-      ]).then(([nova, membros, fila, relogio]) => {
+      ]), () => minha === geracao && get().sessao?.id === s.id).then(([nova, membros, fila, relogio]) => {
         if (minha !== geracao) return;
         // Uma resposta começada antes de um evento realtime não repõe a
         // pausa/faixa antiga por cima da confirmação que já chegou.
         if (get().sessao !== s) return;
+        medicoesFalhadas = 0; proximaMedicao = 0;
         // Acabou enquanto a app estava suspensa: o realtime não entrega aí, e
         // é ao voltar que se descobre.
         if (!nova || nova.acabouEm) { get().desligar(); set({ acabouSemAviso: true }); return; }
@@ -620,6 +731,7 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     // Um episódio só este aparelho o conhece: os outros da sala não o tocavam.
     if (track.source === 'podcast') { avisarInfo("Podcasts can't play in a Jam."); return; }
     if (track.source === 'local') { avisarInfo("Your files can't play in a Jam."); return; }
+    if (!get().minhaVez()) { dizerQueNaoEAMinhaVez(s.id); return; }
     await juntarAFila(s.id, track, aSeguir);
     if (get().sessao?.id !== s.id) return;
     await get().actualizar();
@@ -645,8 +757,11 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     if (!s || !tracks.length) return;
     // Só o que ainda não está lá: ver `porSemear`. Sem isto, tocar três
     // músicas do mesmo álbum punha o álbum três vezes na fila de toda a gente.
-    const novas = porSemear(tracks.filter((t) => t.source !== 'local'), { fila: get().fila, track: s.track ?? null }, trackKey);
+    // As que a app lá pôs não contam: escolher uma delas passa-a para a frente.
+    const novas = porSemear(tracks.filter((t) => t.source !== 'local' && t.source !== 'podcast'),
+      { fila: get().fila.filter((i) => !i.automatica), track: s.track ?? null }, trackKey);
     if (!novas.length) return;
+    if (!get().minhaVez()) { dizerQueNaoEAMinhaVez(s.id); return; }
     try {
       const entraram = await juntarMuitasAFila(s.id, novas, s.filaVersao !== undefined ? { versao: s.filaVersao, manual: true } : undefined);
       if (get().sessao?.id !== s.id) return;
@@ -704,7 +819,9 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     if (!s) return;
     const filaAnterior = get().fila;
     const minha = geracao, pedido = ++leitura;
-    const [nova, fila] = await Promise.all([lerSessao(s.id), lerFila(s.id)]);
+    let nova: SessaoDeEscuta | null, fila: ItemDaFila[];
+    // Uma leitura falhada deixa tudo como estava; o Realtime traz o que mudou.
+    try { [nova, fila] = await Promise.all([lerSessao(s.id), lerFila(s.id)]); } catch { return; }
     if (minha !== geracao || pedido !== leitura || get().sessao?.id !== s.id) return;
     if (get().sessao !== s) return;
     if (nova?.acabouEm) { get().desligar(); set({ acabouSemAviso: true }); return; }
@@ -732,21 +849,22 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
   },
 
   encherSeSecar: async (opcoes) => {
+    if (aEncher) return aEncher;
     const s = get().sessao;
-    if (s?.filaAutomaticaPausada || (s && limpezasPendentes.has(s.id))) return;
+    if (s?.filaAutomaticaPausada || (s && limpezasPendentes.has(s.id))) return 'parado';
     // Com o Radio da sala ligado enche-se sempre (6/10); sem ele, desligado o
     // interruptor, a fila só tem o que alguém lá pôs.
     const comRadio = s?.radio === true;
-    if (!comRadio && !get().autoFila) return;
-    if (!s || !get().souAnfitriao() || aEncher) return;
+    if (!comRadio && !get().autoFila) return 'parado';
+    if (!s || !get().souAnfitriao()) return 'parado';
     // Ao LIGAR o Radio enche-se já (23/10, João: "o radio na jam não funciona
     // direito"): só enchia com menos de três na fila, e com a fila cheia ligar
     // não fazia nada que se visse. O lote entra depois do que lá está.
     const jaAgora = comRadio && !!opcoes?.jaAgora;
-    if (!jaAgora && get().fila.length >= MINIMO_NA_FILA) return;
+    if (!jaAgora && get().fila.length >= MINIMO_NA_FILA) return 'parado';
     const actual = s.track;
-    if (!actual) return;
-    const contexto: Track[] = [actual, ...percurso.slice(-5).reverse()];
+    if (!actual) return 'parado';
+    const contexto: Track[] = ancorasDaSala(actual, percurso, trackKey, saltadas, doRadioNaSala, ALVOS_DA_SALA);
     const minha = geracao;
     const vigente = () => {
       const agora = get();
@@ -756,24 +874,22 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
         && trackKey(agora.sessao.track) === trackKey(actual)
         && (jaAgora || agora.fila.length < MINIMO_NA_FILA);
     };
-    aEncher = true;
-    try {
+    const encher = async (): Promise<Enchimento> => {
       // O Mix da sala (23/10): o que a SALA ouve (o retrato dela), e não uma
       // música. É o mesmo caminho do "Queue the whole list" sem Radio.
       const mixDaSala = comRadio && s.radioTipo === 'mix';
       if (comRadio && !mixDaSala) {
         const { faixas, dono } = await loteDoRadioDaSala(contexto, get().fila.map((i) => i.track));
         const doRadio = espalharArtistas(
-          faixas,
+          semOsSaltados(faixas),
           (t) => chaveDeArtista(displayArtist(t)),
           [...get().fila.slice(-3).map((i) => i.track), actual].map((t) => chaveDeArtista(displayArtist(t))),
         );
-        if (!doRadio.length || !vigente()) return;
-        await juntarDoRadio(s.id, doRadio, actual, dono, s.filaVersao);
-        return;
+        if (!vigente()) return 'parado';
+        return doRadio.length && await juntarDoRadio(s.id, doRadio, actual, dono, s.filaVersao) ? 'juntou' : 'nada';
       }
       const retrato = await retratoDaSessao(s.id);
-      if (!vigente()) return;
+      if (!vigente()) return 'parado';
       // As chaves canonicas, que e o que o `escolherAlvos` espera.
       const escutas = new Map<string, number>();
       for (const [nome, peso] of retrato) {
@@ -785,17 +901,31 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
       const jaLa = new Set(get().fila.map((i) => trackKey(i.track)));
       for (const t of [...contexto, ...percurso]) jaLa.add(trackKey(t));
       for (const k of doRadioNaSala) jaLa.add(k);
-      const novas = await candidatasParaDescoberta(
-        contexto, jaLa, new Set<string>(), POR_ENCHIMENTO, ALVOS_DA_SALA, escutas,
+      const quantas = comRadio ? POR_ENCHIMENTO : POR_ENCHIMENTO_SEM_RADIO;
+      let novas = semOsSaltados(await candidatasParaDescoberta(
+        contexto, jaLa, new Set<string>(), quantas, ALVOS_DA_SALA, escutas,
         undefined, undefined, 'estrito',
-      );
-      if (!novas.length || !vigente()) return;
-      await juntarDoRadio(s.id, novas, actual, mixDaSala ? (await memoriaDoRadio().catch(() => null))?.dono ?? null : undefined, s.filaVersao);
-    } catch {
-      // Sem sugestões confirmadas, fica apenas o que as pessoas escolheram.
-    } finally {
-      aEncher = false;
-    }
+      ));
+      if (!vigente()) return 'parado';
+      // O catálogo não conhece estes artistas (24/12): o rádio das próprias músicas, que é
+      // o que salva o Smart shuffle nesses casos. Continua a partir só do que a sala ouve.
+      if (novas.length < MINIMO_NA_FILA) {
+        const jaVistas = new Set([...jaLa, ...novas.map(trackKey)]);
+        const doRadio = (await radioDasMusicas(contexto.slice(0, 3)).catch(() => []))
+          .map((x) => x.track).filter((t) => !jaVistas.has(trackKey(t)));
+        if (!vigente()) return 'parado';
+        novas = [...novas, ...semOsSaltados(doRadio)].slice(0, quantas);
+      }
+      if (!novas.length) return 'nada';
+      return await juntarDoRadio(s.id, novas, actual, mixDaSala ? (await memoriaDoRadio().catch(() => null))?.dono ?? null : undefined, s.filaVersao)
+        ? 'juntou' : 'nada';
+    };
+    aEncher = encher().catch((): Enchimento => 'nada');
+    try {
+      const r = await aEncher;
+      if (r === 'nada') registarNaFila('Jam: nothing found to add to the queue');
+      return r;
+    } finally { aEncher = null; }
   },
 
   avancarPelaFila: async () => {
@@ -809,8 +939,7 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     try {
       const avancou = await avancarFila(s.id, primeira.id);
       if (get().sessao?.id === s.id) await get().actualizar();
-      // Depois de andar, e nao antes: e aqui que se sabe quanto sobrou.
-      void get().encherSeSecar();
+      // Encher depois de andar é do `useJamNaoPara`, que vê a fila curta venha ela de onde vier.
       return avancou;
     } finally { avancando = false; }
   },
@@ -837,6 +966,16 @@ export { membroDaLinha };
 // por isso nao tem de esperar por nenhuma.
 void getJamAutoFila().then((v) => useOuvirJuntos.setState({ autoFila: v }));
 
+/** Não é a minha vez no aux: diz-se, em vez de o servidor recusar e a app falar de um erro. */
+function dizerQueNaoEAMinhaVez(id: string): void {
+  const aviso = 'Not your turn with the aux yet';
+  useOuvirJuntos.setState({ aviso });
+  setTimeout(() => {
+    const s = useOuvirJuntos.getState();
+    if (s.sessao?.id === id && s.aviso === aviso) useOuvirJuntos.setState({ aviso: null });
+  }, 3500);
+}
+
 let percurso: Track[] = [];
 useOuvirJuntos.subscribe((agora, antes) => {
   // O anfitrião saiu e a Jam passou para mim (28/9): diz-se, porque sou eu
@@ -844,7 +983,21 @@ useOuvirJuntos.subscribe((agora, antes) => {
   if (passouParaMim(antes.sessao, agora.sessao, agora.euId)) {
     useOuvirJuntos.setState({ aviso: 'You are now the Jam host' });
   }
-  if (agora.sessao?.id !== antes.sessao?.id) { percurso = []; doRadioNaSala = new Set(); return; }
+  if (agora.sessao?.id !== antes.sessao?.id) {
+    percurso = []; doRadioNaSala = new Set(); saltadas = new Set(); artistasSaltados = new Set();
+    return;
+  }
+  // Mudou de música antes de meio: a sala saltou-a, e não serve de ponto de partida.
+  const saiu = antes.sessao?.track, entrou = agora.sessao?.track;
+  if (saiu && entrou && trackKey(saiu) !== trackKey(entrou)) {
+    const onde = posicaoDaSessao(
+      { ...antes.sessao!, duracaoMs: 0 }, agoraNoServidor(antes.relogio, Date.now()),
+    );
+    if (foiSaltadaNaSala(onde, (saiu.durationSeconds ?? 0) * 1000)) {
+      saltadas.add(trackKey(saiu));
+      if (doRadioNaSala.has(trackKey(saiu))) artistasSaltados.add(chaveDeArtista(displayArtist(saiu)));
+    } else artistasSaltados.delete(chaveDeArtista(displayArtist(saiu)));
+  }
   percurso = percursoDaSessao(
     percurso, antes.sessao?.track ?? null, agora.sessao?.track ?? null, trackKey,
   );
@@ -884,6 +1037,9 @@ registarOuvirJuntos(() => {
       let actual = useOuvirJuntos.getState();
       // O fim automático tem um único dono, mesmo com convidados com controlo.
       if (automatico ? !actual.souAnfitriao() : !actual.possoControlar()) return;
+      if (automatico && aAvancarSozinha) return;
+      if (automatico) aAvancarSozinha = true;
+      try {
       const versao = actual.sessao;
       // Uma sugestão pode ter chegado ao servidor antes do evento realtime.
       // Reler também evita consumir a fila antiga depois de uma mudança remota.
@@ -893,10 +1049,20 @@ registarOuvirJuntos(() => {
       if (actual.sessao?.track?.sourceId !== versao?.track?.sourceId ||
           actual.sessao?.comecouEmServidor !== versao?.comecouEmServidor) return;
       if (!usePlayer.getState().proximaFaixa()) {
-        if (automatico) await actual.anunciarPausa(usePlayer.getState().durationMs);
-        return;
+        // Fila vazia no fim: tenta-se encher antes de calar a sala (24/12), e só uns segundos.
+        const inicio = actual.sessao;
+        await Promise.race([actual.encherSeSecar(), new Promise((r) => setTimeout(r, ESPERA_PELA_SEGUINTE_MS))]);
+        actual = useOuvirJuntos.getState();
+        if (!aindaAqui() || actual.sessao?.comecouEmServidor !== inicio?.comecouEmServidor) return;
+        if (!usePlayer.getState().proximaFaixa()) {
+          if (!automatico) return;
+          paradaPorFalta = inicio?.comecouEmServidor ?? null;
+          await actual.anunciarPausa(Math.max(usePlayer.getState().durationMs, (inicio?.track?.durationSeconds ?? 0) * 1000));
+          return;
+        }
       }
       await actual.avancarPelaFila();
+      } finally { if (automatico) aAvancarSozinha = false; }
     },
     recuar: async () => {
       if (!aindaAqui()) return false;
@@ -909,7 +1075,8 @@ registarOuvirJuntos(() => {
       // A que estava a tocar volta para a FRENTE da fila: quem recua quer ouvir
       // a de trás, não perder esta.
       const atual = actual.sessao?.track ?? null;
-      if (atual) await actual.sugerir(atual, true);
+      // Fora da minha vez no aux o servidor recusava-a, e o "anterior" não fazia nada.
+      if (atual && actual.minhaVez()) await actual.sugerir(atual, true).catch(() => {});
       if (!aindaAqui()) return false;
       await useOuvirJuntos.getState().anunciarFaixa(anterior);
       return true;

@@ -589,7 +589,7 @@ assert.ok(efeitoDaAutoFila(false, true) === efeitoDaAutoFila(false, false),
   assert.deepEqual(escolherSessao([velho, novo], 'ja-acabou'), { escolhida: novo, sobras: [velho] });
   assert.deepEqual(escolherSessao([]), { escolhida: null, sobras: [] });
   const store = readFileSync(new URL('../src/state/ouvirJuntos.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  assert.match(store, /await Promise\.all\(\[minhasSessoesAbertas\(userId\), getJamDesteAparelho\(\)\]\)/, 'o ligar lê todas');
+  assert.match(store, /await Promise\.all\(\[\s*ateResultar\(\(\) => minhasSessoesAbertas\(userId\), \(\) => minha === geracao\), getJamDesteAparelho\(\),?\s*\]\)/, 'o ligar lê todas');
   assert.match(store, /const escolha = escolherSessao\(abertas, preferida\);/, 'entrar à mão escolhe entre todas');
   assert.match(store, /for \(const resto of escolha\.sobras\) void sair\(resto\.id\)/, 'e sai dos restos');
   assert.match(store, /await entrar\(sessao\);\n\s+const euId = get\(\)\.euId;\n\s+if \(euId\) await get\(\)\.ligar\(euId, sessao\);/,
@@ -621,7 +621,7 @@ assert.ok(efeitoDaAutoFila(false, true) === efeitoDaAutoFila(false, false),
   assert.match(store, /aoAbrirAApp\(abertas, Date\.now\(\), desteAparelho, ligadaAgora\)/);
   assert.match(store, /set\(\{ sessao, membros, fila, relogio \}\);\n\s+void setJamDesteAparelho\(\{ id: sessao\.id, em: Date\.now\(\) \}\);/,
     'ligar guarda a Jam deste aparelho');
-  assert.match(store, /void continuoNaSessao\(s\.id\);\n\s+void setJamDesteAparelho\(\{ id: s\.id, em: Date\.now\(\) \}\);/,
+  assert.match(store, /void setJamDesteAparelho\(\{ id: s\.id, em: Date\.now\(\) \}\);[\s\S]{0,700}void continuoNaSessao\(s\.id\);/,
     'e o batimento renova-a');
   assert.match(store, /await sair\(s\.id\);\n\s+if \(get\(\)\.sessao\?\.id === s\.id\) get\(\)\.desligar\(\);\n\s+void setJamDesteAparelho\(null\);/,
     'sair à mão esquece-a');

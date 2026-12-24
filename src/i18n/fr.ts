@@ -82,6 +82,7 @@ export const FR: Readonly<Record<string, string>> = {
   "{0} added to your favourite artists.": "{0} ajouté à vos artistes favoris.",
   "{0} did not answer. Open Duotone there and try again.": "{0} n'a pas répondu. Ouvrez Duotone dessus et réessayez.",
   "{0} has the aux.": "{0} a l'aux.",
+  "Not your turn with the aux yet": "Ce n'est pas encore ton tour avec l'aux",
   "{0} identified · {1} not in any catalogue (usually unreleased).": "{0} identifié(s) · {1} absent(s) de tout catalogue (souvent inédits).",
   "{0} is taken by another app.": "{0} est déjà pris par une autre app.",
   "{0} isn't taking commands right now.": "{0} ne répond pas aux commandes pour l'instant.",
