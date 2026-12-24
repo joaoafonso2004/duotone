@@ -1,5 +1,8 @@
 Duotone for Windows 9.3.0
 
+Improved
+- A Jam nobody joins ends on its own after 30 minutes, and your music keeps playing.
+
 Fixed
 - A circle stayed around the heart for a moment after you liked a song.
 
