@@ -132,6 +132,7 @@ import { registarNaSessaoDeAudio } from '../lib/playbackDiagnostics';
 import { apresentarErro } from '../lib/erroDeReproducao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { limparOrigem, origemValida, type RectanguloDaCapa } from '../state/origemDaCapa';
+import { useDuracaoDaLinha } from '../state/duracoes';
 import { folhaArrancou, registarAberturaNoToque } from '../state/aberturaNoToque';
 import { comecarMedicaoDaAbertura, marcarNaAbertura } from '../state/medicaoDaAbertura';
 import { reafirmarComandosDeFaixa } from '../lib/comandosDeFaixa';
@@ -540,6 +541,26 @@ export function PlayerRoot() {
   const origemDy = useRef(new Animated.Value(0)).current;
   const origemEsc = useRef(new Animated.Value(0)).current;
   const fechadoV = useRef(new Animated.Value(1)).current;
+  /**
+   * A capa voa da linha em que se tocou (24/12, a gravação do João: saía do canto do
+   * mini, a três linhas do dedo). O caminho é o mesmo arco; o que muda é de onde parte:
+   * `toque*` é a distância do mini à linha, e gasta-se com a abertura (0 aberta).
+   * `semToque`: 1 a partir do mini, 0 a partir de uma linha (que não desce com a doca).
+   */
+  const toqueDx = useRef(new Animated.Value(0)).current;
+  const toqueDy = useRef(new Animated.Value(0)).current;
+  const toqueEsc = useRef(new Animated.Value(0)).current;
+  const semToque = useRef(new Animated.Value(1)).current;
+  /** A linha tocada, do toque ao desenho da prévia. */
+  const linhaDoToque = useRef<RectanguloDaCapa | null>(null);
+  /** A voar de uma linha (senão não há nada a gastar nem a repor). */
+  const daLinha = useRef(false);
+  /** A abertura acabou, ou fechou-se: da próxima vez a capa volta ao mini. */
+  const largarALinha = () => {
+    if (!daLinha.current) return;
+    daLinha.current = false;
+    toqueDx.setValue(0); toqueDy.setValue(0); toqueEsc.setValue(0); semToque.setValue(1);
+  };
   /** O centro e o lado da capa grande e do mini, do último desenho (para a origem). */
   const vooRef = useRef<{ full: { x: number; y: number; w: number }; mini: { x: number; y: number; w: number } } | null>(null);
 
@@ -946,14 +967,17 @@ export function PlayerRoot() {
     // Native PÁRA-lhe a animação (o `__detach` de um valor sem filhos) -- e um
     // `parallel` pára as irmãs com ela. A abertura ficava presa no 1, e a app
     // de trás recuada e escura.
+    // Fechar a meio da abertura: a capa vai para o mini, e não para a linha de onde veio.
+    if (!alvo && daLinha.current) { ir(toqueDx, 0).start(); ir(toqueDy, 0).start(); ir(toqueEsc, 0).start(); ir(semToque, 1).start(); }
     ir(anim, alvo).start(({ finished }) => {
       if (finished) {
+        largarALinha();
         setOrigemDaEntrada((o) => (o ? null : o));
         if (alvo) { molaDeAbrirAssentou.current = true; marcarNaAbertura('fim'); largarPrevia(); }
       }
       // Rede de segurança: sem faixa não há leitor por cima, e uma abertura que
       // ficasse a meio deixava a app de trás escura e recuada.
-      else if (!usePlayer.getState().current) anim.setValue(0);
+      else if (!usePlayer.getState().current) { anim.setValue(0); largarALinha(); }
     });
     ir(animRaio, alvo).start();
     // O cartão do gesto volta ao repouso (uma volta ou uma aterragem
@@ -999,6 +1023,8 @@ export function PlayerRoot() {
     // As molas arrancam quando a prévia estiver no ecrã (`arrancarNaPrevia`), e não
     // já: até lá a folha não se vê, e a mola corria às escondidas (1/12).
     largarEsperasDoToque();
+    linhaDoToque.current = reducedMotion ? null : origemValida(H);
+    limparOrigem();
     molasNaPrevia.current = true;
     redeDaPrevia.current = setTimeout(arrancarNaPrevia, ESPERA_MAXIMA_DA_PREVIA_MS);
     setPrevia(faixa);
@@ -1216,6 +1242,7 @@ export function PlayerRoot() {
       // instante -- o que se vê é o mesmo.
       anim.setValue(0);
       animRaio.setValue(0);
+      largarALinha();
       reporGesto();
       ge.baseDx = 0; ge.baseDy = 0; ge.tx = 0; ge.ty = 0; ge.esc = 1; ge.g = 0;
       aterrandoRef.current = false;
@@ -1579,10 +1606,25 @@ export function PlayerRoot() {
   // ou tocar depois de fechar pelo X) rebentava o leitor ("Rendered more hooks");
   // a barreira dele escondia-o 1,5 s e, à terceira, deixava-o de vez.
   useLayoutEffect(() => { fechadoV.setValue(aberto ? 0 : 1); }, [aberto, fechadoV]);
+  // A linha tocada, também no commit da prévia: antes dela, era a capa da música
+  // anterior que saltava do mini para a linha.
+  useLayoutEffect(() => {
+    if (!previa) return;
+    const o = linhaDoToque.current, g = vooRef.current;
+    linhaDoToque.current = null;
+    if (!o || !g) { largarALinha(); return; }
+    toqueDx.setValue(o.x + o.largura / 2 - g.mini.x);
+    toqueDy.setValue(o.y + o.altura / 2 - g.mini.y);
+    toqueEsc.setValue((o.largura - g.mini.w) / g.full.w);
+    semToque.setValue(0);
+    daLinha.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previa]);
   // O andamento e a tonalidade da passagem do AutoMix (C9): por baixo da capa, 3 s.
   const legendaDaPassagem = useLegendaDaPassagem(aberto);
   const montagem = useMontagemDaCapa(
-    current?.sourceId ?? null,
+    // Já na prévia do toque (24/12): a caixa sabe da música nova com a capa ainda plana.
+    (previaSemAStore ? previa?.sourceId : current?.sourceId) ?? null,
     Platform.OS === 'ios' && estiloDaCapaCarregado && estiloDaCapa === 'floating' && aberto,
   );
   // Tocar na linha da letra por baixo da capa abre o verso (presa, não).
@@ -1685,7 +1727,7 @@ export function PlayerRoot() {
   const ladoDaCapaNoMini = vidro ? MUSICA_NO_VIDRO.capa : 48;
   const vidMini = {
     x: vidro ? MUSICA_NO_VIDRO.margem + MUSICA_NO_VIDRO.dentro : 16,
-    y: keyboardVisible && !expanded
+    y: keyboardVisible && !aberto
       ? H + 500
       : H - miniBottom - alturaDoMini + (alturaDoMini - ladoDaCapaNoMini) / 2,
     w: ladoDaCapaNoMini,
@@ -1759,15 +1801,18 @@ export function PlayerRoot() {
     // De -1 a 0 (a linha tocada até ao mini): de 1 a 0, e 0 daí para cima.
     const daOrigem = anim.interpolate({ inputRange: [-1, 0], outputRange: [1, 0], extrapolate: 'clamp' });
     // O voo do mini para cima, e por baixo de 0 a reta até à linha tocada (o valor).
-    const voo = (doMini: Animated.Value, deMini: number, curva: (t: number) => number) => Animated.add(
-      anim.interpolate({ inputRange: AMOSTRAS, outputRange: AMOSTRAS.map((t) => deMini * (1 - curva(t))), extrapolateLeft: 'clamp' }),
+    const falta = (curva: (t: number) => number, vezes = 1) =>
+      anim.interpolate({ inputRange: AMOSTRAS, outputRange: AMOSTRAS.map((t) => vezes * (1 - curva(t))), extrapolateLeft: 'clamp' });
+    // Mais o que vai do mini à linha do toque, gasto pela mesma curva: o arco parte dela.
+    const voo = (doMini: Animated.Value, deMini: number, curva: (t: number) => number, daLinha: Animated.Value) => Animated.add(
+      Animated.add(falta(curva, deMini), Animated.multiply(falta(curva), daLinha)),
       Animated.multiply(daOrigem, doMini),
     );
     const vooDaMoldura = [
       {
         translateX: Animated.add(
           Animated.add(
-            voo(origemDx, deslocacaoMini.x, arcoX),
+            voo(origemDx, deslocacaoMini.x, arcoX, toqueDx),
             reducedMotion ? 0 : Animated.multiply(dragXVisto, fechadoV)
           ),
           // O cartão do gesto: a capa vai com ele, à volta do mesmo pivô.
@@ -1777,9 +1822,9 @@ export function PlayerRoot() {
       {
         translateY: Animated.add(
           Animated.add(
-            voo(origemDy, deslocacaoMini.y, arcoY),
+            voo(origemDy, deslocacaoMini.y, arcoY, toqueDy),
             // No mini-player, a capa desce com a base (state/doca.ts); aberta, não.
-            Animated.multiply(desvioDaMusica, anim.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0], extrapolate: 'clamp' })),
+            Animated.multiply(Animated.multiply(desvioDaMusica, semToque), anim.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0], extrapolate: 'clamp' })),
           ),
           Animated.add(cartaoYVisto, Animated.multiply(Animated.add(cartaoEscVisto, -1), ky)),
         ),
@@ -1787,7 +1832,10 @@ export function PlayerRoot() {
       {
         scale: Animated.multiply(
           Animated.add(
-            anim.interpolate({ inputRange: [0, 1], outputRange: [escalaMini, 1], extrapolateLeft: 'clamp' }),
+            Animated.add(
+              anim.interpolate({ inputRange: [0, 1], outputRange: [escalaMini, 1], extrapolateLeft: 'clamp' }),
+              Animated.multiply(falta((t) => t), toqueEsc),
+            ),
             Animated.multiply(daOrigem, origemEsc),
           ),
           cartaoEscVisto,
@@ -2407,7 +2455,7 @@ export function PlayerRoot() {
               transporte que ela fala, e colada ao título deixava-o sem ar. */}
           <Animated.View style={[styles.controls, { opacity: ESCADA[3].opacidade, transform: [{ translateY: ESCADA[3].subir }] }]}>
             <BarraDoLeitor onSeek={seekTo} onScrubbingChange={setScrubbing} grossa={ap.barra === 'grossa'} emOnda={ap.barra === 'onda'}
-              previaMs={previaSemAStore && previa ? (previa.durationSeconds ?? 0) * 1000 : null} />
+              previa={previaSemAStore ? previa : null} />
               <PlayerControlRow>
               {/* Um episódio de podcast (9/12, a A de docs/feedback-9-12-maquete.html):
                   a velocidade no lugar do shuffle, −15 s e +15 s (eram +30 até 20/12) no lugar de anterior e
@@ -3015,14 +3063,18 @@ export function PlayerRoot() {
  * leitor inteiro -- capa 3D, letras, controlos --, também com o leitor fechado
  * e com o ecrã bloqueado.
  */
-function BarraDoLeitor({ previaMs = null, emOnda = false, ...props }: Pick<React.ComponentProps<typeof ProgressBar>, 'onSeek' | 'onScrubbingChange' | 'grossa'> & {
+function BarraDoLeitor({ previa = null, emOnda = false, ...props }: Pick<React.ComponentProps<typeof ProgressBar>, 'onSeek' | 'onScrubbingChange' | 'grossa'> & {
   /** A prévia do toque antes de a música entrar na store (1/12): a duração DELA, do zero. */
-  previaMs?: number | null;
+  previa?: Track | null;
   /** A barra em onda (7/12, item 11): com a onda lida, as barrinhas; antes, a linha. */
   emOnda?: boolean;
 }) {
   const positionMs = usePlayer((s) => s.positionMs);
-  const durationMs = usePlayer((s) => s.durationMs);
+  const daStore = usePlayer((s) => s.durationMs);
+  // Até o motor a dizer, a que as listas já sabem (24/12: "0:00" até ao som).
+  const conhecida = useDuracaoDaLinha(usePlayer((s) => s.current));
+  const daPrevia = useDuracaoDaLinha(previa);
+  const durationMs = daStore || (conhecida ?? 0) * 1000;
   const ritmo = usePlayer((s) => s.playbackRate);
   // Desliza só com o leitor ABERTO e a app à frente: fechado, ninguém a vê, e
   // uma animação a correr mantinha o ecrã a redesenhar-se (lib/barraSuave.ts).
@@ -3035,9 +3087,9 @@ function BarraDoLeitor({ previaMs = null, emOnda = false, ...props }: Pick<React
   const refraoS = usePontoNaBarra(usePlayer((s) => s.current), aberto);
   const onda = useOndaDaFaixa(faixa, emOnda, aberto);
   const corDoTema = useTheme((s) => s.theme.color);
-  if (previaMs != null) {
+  if (previa) {
     // A da música antiga (a posição, o refrão) não se mostra por baixo da nova.
-    return <ProgressBar positionMs={0} durationMs={previaMs} aTocar={false} ritmo={ritmo} faixa={faixa} aVista={aberto} refraoS={null} {...props} />;
+    return <ProgressBar positionMs={0} durationMs={(daPrevia ?? 0) * 1000} aTocar={false} ritmo={ritmo} faixa={faixa} aVista={aberto} refraoS={null} {...props} />;
   }
   return <ProgressBar positionMs={positionMs} durationMs={durationMs} aTocar={aVista} ritmo={ritmo} faixa={faixa} aVista={aberto} refraoS={refraoS}
     onda={onda} corDoRefrao={corDoTema} {...props} />;
@@ -3090,6 +3142,10 @@ const CapaDoLeitor = React.memo(function CapaDoLeitor({
     chave: transicao?.chave ?? null, sentido: transicao?.sentido === -1 ? -1 : 1, lado: size, capa: artSource,
     corDe: track.artworkUrl ?? null, ligada: aVista && !showLyrics && !capaDaFrente,
   });
+  // Na capa 3D, a face no ar já diz que está a carregar: o véu só escurece com ela
+  // fechada (24/12: a capa passava de escura a acesa num fotograma, quando o som entrava).
+  const veu = useMemo(() => (capaFlutuante ? Animated.multiply(escurecerCapa, montagem.veu) : escurecerCapa),
+    [capaFlutuante, escurecerCapa, montagem.veu]);
   // Dois toques na capa gostam: um episódio não se gosta (14/12).
   const gosta = track.source !== 'podcast';
   return (
@@ -3105,7 +3161,7 @@ const CapaDoLeitor = React.memo(function CapaDoLeitor({
               <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: escurecerCapa }]} />
             </Animated.View>
             {gosta ? <DuploToqueParaGostar aoGostar={aoGostar} /> : null}
-          </> : <>{artSource?<DiscoDaOcultacao passagem={ocultacao} capa={artSource}><CapaComTransicao uri={artSource} onError={onArtError} /></DiscoDaOcultacao>:<View style={StyleSheet.absoluteFill} />}<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: escurecerCapa }]} />{gosta ? <DuploToqueParaGostar aoGostar={aoGostar} /> : null}</>} pose3D={pose3D} />
+          </> : <>{artSource?<DiscoDaOcultacao passagem={ocultacao} capa={artSource}><CapaComTransicao uri={artSource} onError={onArtError} /></DiscoDaOcultacao>:<View style={StyleSheet.absoluteFill} />}<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: veu }]} />{gosta ? <DuploToqueParaGostar aoGostar={aoGostar} /> : null}</>} pose3D={pose3D} />
         </CapaComLuas>
       )}
     </CapaFlutuante3D>

@@ -3,31 +3,27 @@
  *
  * Decidido com o João numa preview interativa (14/9, "A capa a montar-se").
  *
- * ## Monta-se até ao som, não até ao ficheiro (21/12)
+ * ## A capa nunca desaparece (24/12)
  *
- * Era a cada bocado de 1 MB: o 1.º encaixava a aresta esquerda, o 2.º a de
- * baixo, e a face pousava com a faixa pronta. Isso era quando a música só
- * começava com o ficheiro todo. Desde que começa com 3 s à frente (20/12), o
- * som entra logo depois do primeiro bocado, e a caixa saltava para montada com
- * uma aresta a meio caminho (o João: "a animação chega a meio e termina").
- * Escolhida a B da maquete `docs/mix-e-capa-maquete.html`: cada passo do que
- * vem ANTES do som põe uma peça. O download começar encaixa a aresta
- * esquerda, o primeiro bocado a de baixo, e a face bate quando o som entra.
- * Quando a música ainda espera pelo ficheiro todo (sem o stream), os bocados
- * seguintes aproximam a face aos poucos. O JS só sabe do download ao bocado,
- * por isso são estes os passos que há. Nada volta atrás -- a primeira versão
- * recomeçava a aproximação a cada bocado e as etapas pareciam repetir-se.
+ * O João, com a gravação: "eu quero isto mesmo awwwards". Até aqui a face era a
+ * última peça a chegar: a capa voava da lista e, quando a música entrava na
+ * store, apagava-se num fotograma a meio do voo; ficavam as arestas sozinhas, a
+ * face voltava como um fantasma, e no som saltava para o sítio.
  *
- * Entre bocados, a peça seguinte continua a aproximar-se devagar, só até meio
- * do passo seguinte: diz que o download está vivo sem prometer quanto falta.
+ * Agora a capa que voa É a face, inteira e opaca do toque ao fim, e chega ao sítio
+ * como uma caixa maciça. Enquanto a música não soa, a face paira acima dela (a
+ * "tampa"), a respirar devagar; o download baixa-a, e o som fecha-a. Continua a ser
+ * a B da maquete de 21/12 ("monta-se até ao som"), sem peças soltas: as arestas a
+ * chegar uma a uma, ensaiadas primeiro, liam-se como bocados perdidos.
+ *
+ * É igual num skip com o leitor aberto, mas aí a tampa só se levanta se a música
+ * demorar (`TAMPA.esperaNoSkipMs`). Nada volta atrás, e nada aparece do nada.
  *
  * ## Dois presos diferentes
  *
  * - `nao-comecou`: ainda nenhum download a correr para esta faixa (a resolver o
- *   stream, ou à espera de vez na fila) há `NAO_COMECOU_MS`. No ecrã, uma luz
- *   que dava a volta ao lugar da face pára e pulsa.
- * - `preso-a-meio`: há download, mas nenhum bocado há `PRESO_A_MEIO_MS`. A peça
- *   que se aproximava recua um pouco e respira.
+ *   stream, ou à espera de vez na fila) há `NAO_COMECOU_MS`.
+ * - `preso-a-meio`: há download, mas nenhum bocado há `PRESO_A_MEIO_MS`.
  *
  * Nos dois aparece o botão que guarda o relatório (`relatorioDoArranque.ts`),
  * que é para chegar à causa de uma faixa que não arranca.
@@ -37,8 +33,22 @@
 
 export const NAO_COMECOU_MS = 8000;
 export const PRESO_A_MEIO_MS = 6000;
-/** Entre bocados, uma peça vai até esta fração do caminho para o passo seguinte. */
-export const APROXIMAR_ATE = 0.5;
+
+/** A face enquanto a música não soa. Os tempos em ms, as distâncias em lados da capa. */
+export const TAMPA = {
+  /** Quanto paira acima da caixa: vez e meia a espessura dela (0,078). */
+  altura: 0.12,
+  /** Quanto respira, em fração da altura, e o ciclo. */
+  respirar: 0.14,
+  cicloMs: 3600,
+  levantarMs: 760,
+  /** Num skip, o que se espera antes de a levantar: quase todos chegam antes. */
+  esperaNoSkipMs: 450,
+  /** Até onde o download a baixa (0 no alto, 1 fechada): ao começar, e no fim dele. */
+  aoComecar: 0.12,
+  ateAoSom: 0.5,
+  baixarMs: 1100,
+} as const;
 
 export type FaseDoArranque = 'em-disco' | 'a-preparar' | 'a-descarregar' | 'pronta';
 export type Preso = 'nao-comecou' | 'preso-a-meio' | null;
@@ -85,40 +95,11 @@ export function bocadosPrevistos(d: LeituraDoDownload): number {
   return Math.max(1, Math.ceil(d.total / d.bocadoBytes));
 }
 
-export type AlvoDaPeca = {
-  /** Já está no sítio. */
-  encaixada: boolean;
-  /** Onde o último bocado a pôs (0 longe, 1 no sítio). */
-  passo: number;
-  /** Até onde se pode aproximar à espera do bocado seguinte. */
-  limite: number;
-  /** Vê-se: está encaixada, ou é a próxima e há download a correr. */
-  visivel: boolean;
-};
-
-/**
- * As três peças que se veem, pela ordem em que encaixam: a aresta esquerda, a
- * de baixo e a face. As laterais de cima e da direita (escondidas nesta pose)
- * seguem a sua par.
- */
-export function alvosDasPecas(fase: FaseDoArranque, download: LeituraDoDownload): [AlvoDaPeca, AlvoDaPeca, AlvoDaPeca] {
-  const montada = fase === 'em-disco' || fase === 'pronta';
-  const aDescarregar = fase === 'a-descarregar';
-  const bocados = download?.bocados ?? 0;
-  const encaixadas = [montada || aDescarregar, montada || (aDescarregar && bocados >= 1), montada];
+/** Onde deve estar a tampa: 0 no alto, 1 fechada. Só o som a fecha. */
+export function alvoDaTampa(fase: FaseDoArranque, download: LeituraDoDownload): number {
+  if (fase === 'em-disco' || fase === 'pronta') return 1;
+  if (fase !== 'a-descarregar') return 0;
   const total = bocadosPrevistos(download);
-  const alvo = (i: number): AlvoDaPeca => {
-    if (encaixadas[i]) return { encaixada: true, passo: 1, limite: 1, visivel: true };
-    const proxima = encaixadas.slice(0, i).every(Boolean);
-    if (!proxima || fase !== 'a-descarregar') return { encaixada: false, passo: 0, limite: 0, visivel: false };
-    if (i < 2) return { encaixada: false, passo: 0, limite: 0.9 * APROXIMAR_ATE, visivel: true };
-    // A face. Os bocados depois do primeiro aproximam-na um passo cada, sem
-    // nunca a pousar: é o som que a faz bater.
-    const troco = Math.max(1, total - 1);
-    const feitos = Math.max(0, bocados - 1);
-    const passo = total > 2 ? (0.75 * Math.min(feitos, troco)) / troco : 0;
-    const seguinte = total > 2 && feitos + 1 < troco ? (0.75 * (feitos + 1)) / troco : 0.9;
-    return { encaixada: false, passo, limite: passo + (Math.max(seguinte, passo) - passo) * APROXIMAR_ATE, visivel: true };
-  };
-  return [alvo(0), alvo(1), alvo(2)];
+  const feito = total ? Math.min(1, (download?.bocados ?? 0) / total) : 0;
+  return TAMPA.aoComecar + (TAMPA.ateAoSom - TAMPA.aoComecar) * feito;
 }

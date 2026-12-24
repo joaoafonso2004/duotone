@@ -157,6 +157,7 @@ async function main() {
       '../lib/arranqueDaFaixa': { arranqueAtual: () => ({ videoId: 'song', pedidoEm: 10_000 }) },
       '../lib/montagemDaCapa': a.carregar('src/lib/montagemDaCapa.ts'),
       '../lib/recuoDoEncaixe': a.carregar('src/lib/recuoDoEncaixe.ts'),
+      '../lib/capaFlutuante3D': a.carregar('src/lib/capaFlutuante3D.ts'), '../lib/fotogramas': { quandoEstiverLivre: fn => { fn(); return () => {}; } },
       '../lib/youtubeCache': { cachedAudioFile: () => emDisco ? { exists: true } : null,
         estadoDoDownload: () => null, ouvirDownloads: fn => { downloads.add(fn); return () => downloads.delete(fn); } },
       '../state/player': { usePlayer: player }, '../state/fluidez': { pedirFluidez() {} }, './useReducedMotion': { useReducedMotion: () => false },

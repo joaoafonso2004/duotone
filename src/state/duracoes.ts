@@ -42,8 +42,8 @@ export function ligarDuracoes(): void {
   });
 }
 
-/** A duração a mostrar numa linha: a da música, ou a que o leitor já ouviu. */
-export function useDuracaoDaLinha(track: Track): number | null {
-  const aprendida = useDuracoes((s) => (track.durationSeconds ? undefined : s.mapa[track.sourceId]));
-  return track.durationSeconds || aprendida || null;
+/** A duração a mostrar numa linha (e no leitor, antes do som): a da música, ou a que já se ouviu. */
+export function useDuracaoDaLinha(track: Track | null): number | null {
+  const aprendida = useDuracoes((s) => (!track || track.durationSeconds ? undefined : s.mapa[track.sourceId]));
+  return track?.durationSeconds || aprendida || null;
 }

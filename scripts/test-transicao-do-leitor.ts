@@ -195,7 +195,7 @@ caso('a aterragem e a abertura não se atropelam (os bugs da 4.1.6)', () => {
   // parallel parava a abertura com ele -- a app de trás ficava escura.
   assert.doesNotMatch(leitor, /Animated\.parallel\(\[ir\(anim, alvo\), ir\(animRaio, alvo\)\]\)/);
   assert.match(leitor, /ir\(anim, alvo\)\.start\(/);
-  assert.match(leitor, /else if \(!usePlayer\.getState\(\)\.current\) anim\.setValue\(0\);/, 'e sem faixa a abertura nunca fica a meio');
+  assert.match(leitor, /else if \(!usePlayer\.getState\(\)\.current\) \{ anim\.setValue\(0\); largarALinha\(\); \}/, 'e sem faixa a abertura nunca fica a meio');
   // O X desce primeiro e só depois fecha a música.
   assert.match(leitor, /setExpanded\(false\);\s*setTimeout\(\(\) => \{ if \(!usePlayer\.getState\(\)\.expanded\) void close\(\); \}, FECHAR_DEPOIS_DE_DESCER_MS\);/);
   // As letras montam-se depois da faixa.
@@ -360,7 +360,13 @@ caso('as molas do toque arrancam com a prévia no ecrã, e a música nova entra 
   tem('if (!offline) preCarregarCapasGrandes([comCatalogo(faixa)]);', 'a capa grande pedida no toque (a do catálogo, 20/12)');
   tem('const fundo = desfoqueLeve(vistaMostrada ? (candidatasDaCapaGrande(vistaMostrada)[0] ?? artVisto) : artVisto, 64);', 'o fundo sempre com o raio da grande');
   assert.match(leitor, /aoAlternar=\{previaSemAStore \? undefined : saveCurrentToLibrary\}/);
-  assert.match(leitor, /previaMs=\{previaSemAStore && previa \? \(previa\.durationSeconds \?\? 0\) \* 1000 : null\}/);
+  assert.match(leitor, /previa=\{previaSemAStore \? previa : null\} \/>/);
+  // A capa voa da linha tocada (24/12), medida no toque e posta no commit da prévia.
+  assert.match(leitor, /linhaDoToque\.current = reducedMotion \? null : origemValida\(H\);\n\s*limparOrigem\(\);\n\s*molasNaPrevia\.current = true;/);
+  assert.match(leitor, /toqueDx\.setValue\(o\.x \+ o\.largura \/ 2 - g\.mini\.x\);[\s\S]{0,260}\n  \}, \[previa\]\);/);
+  assert.match(leitor, /if \(finished\) \{\n\s*largarALinha\(\);/, 'aberta, a próxima vez parte do mini');
+  // E a barra diz a duração que as listas já sabem, em vez de 0:00 até ao som.
+  assert.match(leitor, /const durationMs = daStore \|\| \(conhecida \?\? 0\) \* 1000;/);
   assert.match(leitor, /if \(previaSemAStore\) return;[\s\S]{0,120}hapticImpact\(\);\n\s*if \(!deveGuardar\(guardadaAgora\)\) return;/);
   // Os toques param na folha enquanto a música nova não entra.
   assert.match(leitor, /pointerEvents=\{\(expanded \|\| previaSemAStore\) && !aterrando \? 'auto' : 'none'\}/);

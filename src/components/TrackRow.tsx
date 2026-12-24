@@ -191,10 +191,12 @@ function TrackRowComponent({
         // Sem vibrar (3/10): tocar numa música é navegar, e vibrar a cada
         // toque gastava a vibração das confirmações (gostar, pôr na fila).
         // Onde é que a capa está NESTE instante, em coordenadas de ecrã. É
-        // daqui que ela voa para o player. A medição é assíncrona e pode
-        // chegar tarde ou nunca -- se não chegar, o player entra como sempre
-        // entrou. Por isso o onPress não espera por ela.
-        capa.current?.measureInWindow((x, y, largura, altura) => {
+        // daqui que ela voa para o player. Medida já (24/12): o leitor abre neste
+        // mesmo toque. Num binário sem isso é assíncrona e pode chegar tarde ou
+        // nunca, e aí o player entra como sempre entrou: o onPress não espera.
+        const r = medirJa(capa.current);
+        if (r) guardarOrigem({ x: r.x, y: r.y, largura: r.width, altura: r.height, uri: capaUri });
+        else capa.current?.measureInWindow((x, y, largura, altura) => {
           guardarOrigem({ x, y, largura, altura, uri: capaUri });
         });
         onPress(track);

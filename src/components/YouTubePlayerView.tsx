@@ -2069,6 +2069,10 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       if (!alive()) return;
       streamRef.current = stream;
       marcarResolver(track.sourceId, { fim: true, cliente: stream.client ?? null });
+      // Uma música guardada sem duração dizia 0:00 até ao som (24/12): sabe-se já aqui.
+      if (stream.durationSeconds && usePlayer.getState().current?.sourceId === track.sourceId && !usePlayer.getState().durationMs) {
+        usePlayer.setState({ durationMs: stream.durationSeconds * 1000 });
+      }
       if (resolverDesde !== null) {
         registarEvento('resolvedor', {
           ok: true,

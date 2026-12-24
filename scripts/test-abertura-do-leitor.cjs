@@ -113,6 +113,7 @@ caso('a primeira abertura não roda uma capa parada nem monta as letras', () => 
     '../hooks/useReducedMotion': { useReducedMotion: () => reduzido }, './LyricsView': { LyricsView: 'Lyrics' },
     '../lib/lyricsCubeGesture': carregar('src/lib/lyricsCubeGesture.ts'),
     '../lib/capaFlutuante3D': carregar('src/lib/capaFlutuante3D.ts'), '../lib/capaGrande': carregar('src/lib/capaGrande.ts'),
+    '../lib/montagemDaCapa': carregar('src/lib/montagemDaCapa.ts'),
     // Sem a vista do Core Animation (A8): as laterais como num binário antigo.
     '../../modules/duotone-capa': { QuadrosNativos: null },
   }, a.globais);
@@ -194,6 +195,7 @@ caso('o progresso e os avisos do download conservam o mesmo grafo da capa', () =
     react: h.React, 'react-native': a.rn, './useReducedMotion': { useReducedMotion: () => false },
     '../state/player': { usePlayer: player }, '../lib/arranqueDaFaixa': { arranqueAtual: () => ({ videoId: 'a', pedidoEm: 10000 }) },
     '../lib/montagemDaCapa': carregar('src/lib/montagemDaCapa.ts'), '../lib/recuoDoEncaixe': carregar('src/lib/recuoDoEncaixe.ts'),
+    '../lib/capaFlutuante3D': carregar('src/lib/capaFlutuante3D.ts'), '../lib/fotogramas': { quandoEstiverLivre: fn => { fn(); return () => {}; } },
     '../state/fluidez': { pedirFluidez() {} },
     '../lib/appVisibility': { appEstaVisivel: () => true, ouvirVisibilidade: () => () => {}, intervaloComAppVisivel: () => () => {} },
     '../lib/youtubeCache': { cachedAudioFile: () => emDisco ? { exists: true } : null, estadoDoDownload: () => download,
@@ -210,16 +212,17 @@ caso('o progresso e os avisos do download conservam o mesmo grafo da capa', () =
   a.vencer(6000); const preso = avisar();
   assert.equal(preso.preso, 'preso-a-meio');
   assert.ok(preso.animacao === animacao, 'o aviso não troca o grafo');
-  const recuo = a.animacoes.findLast(x => x.config?.toValue === 1 && x.config?.duration === 500);
-  recuo.terminar();
-  assert.equal(a.ler(animacao.recuos[0]), 0);
-  assert.equal(a.ler(animacao.recuos[1]), 0);
-  assert.ok(a.ler(animacao.recuos[2]) > 0, 'só a peça seguinte recua');
+  const daTampa = a.animacoes.filter(x => x.tipo === 'timing' && x.config?.toValue > 0 && x.config.toValue < 1).map(x => x.config.toValue);
+  assert.ok(daTampa.length >= 2 && daTampa.every((v, i) => !i || v > daTampa[i - 1]), 'cada bocado baixa a face, e ela não volta a subir');
+  a.animacoes.findLast(x => x.config?.toValue === daTampa.at(-1)).terminar();
+  assert.ok(a.ler(animacao.alturaDaTampa) > 0, 'à espera do som, a face está no ar');
   assert.equal(a.nos(), nos, 'o progresso não cria mais interpolações');
   emDisco = true; const pronta = avisar();
   assert.equal(pronta.preso, null);
   assert.ok(pronta.animacao === animacao);
-  assert.ok(animacao.recuos.every(x => a.ler(x) === 0), 'terminar larga o recuo das peças');
+  a.animacoes.findLast(x => x.config?.toValue === 1 && x.config.duration === 340).terminar();
+  assert.equal(a.ler(animacao.alturaDaTampa), 0, 'com a música pronta, a face fecha');
+  assert.equal(a.ler(animacao.corpo), 0, 'e o corpo por baixo dela deixa de se desenhar');
 });
 caso('em pausa e por pedir, a capa nasce montada e só conta o tempo depois do play', () => {
   const a = ambiente(), h = a.hooks(), ouvintes = new Set();
@@ -229,13 +232,14 @@ caso('em pausa e por pedir, a capa nasce montada e só conta o tempo depois do p
     react: h.React, 'react-native': a.rn, './useReducedMotion': { useReducedMotion: () => false },
     '../state/player': { usePlayer: player }, '../lib/arranqueDaFaixa': { arranqueAtual: () => ({ videoId: 'a', pedidoEm: 10000 }) },
     '../lib/montagemDaCapa': carregar('src/lib/montagemDaCapa.ts'), '../lib/recuoDoEncaixe': carregar('src/lib/recuoDoEncaixe.ts'),
+    '../lib/capaFlutuante3D': carregar('src/lib/capaFlutuante3D.ts'), '../lib/fotogramas': { quandoEstiverLivre: fn => { fn(); return () => {}; } },
     '../state/fluidez': { pedirFluidez() {} },
     '../lib/appVisibility': { appEstaVisivel: () => true, ouvirVisibilidade: () => () => {}, intervaloComAppVisivel: () => () => {} },
     '../lib/youtubeCache': { cachedAudioFile: () => null, estadoDoDownload: () => null, ouvirDownloads: () => () => {} },
   }, a.globais);
   const inicial = h.mount(() => useMontagemDaCapa('a', true));
   const animacao = inicial.animacao ?? inicial;
-  const montada = () => animacao.opacidades.every(o => a.ler(o) === 1);
+  const montada = () => a.ler(animacao.alturaDaTampa) === 0 && a.ler(animacao.veu) === 1;
   assert.ok(montada(), 'a capa está inteira ao abrir a app');
   a.vencer(60000);
   assert.equal((h.flush() ?? inicial).preso ?? null, null, 'um minuto em pausa não é um download preso');

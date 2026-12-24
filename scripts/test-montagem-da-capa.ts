@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  alvosDasPecas, bocadosPrevistos, estadoPreso, faseDoArranque, NAO_COMECOU_MS, PRESO_A_MEIO_MS,
+  alvoDaTampa, bocadosPrevistos, estadoPreso, faseDoArranque, NAO_COMECOU_MS, PRESO_A_MEIO_MS, TAMPA,
   type LeituraDoDownload,
 } from '../src/lib/montagemDaCapa.ts';
 import { montarRelatorioDoArranque, type EntradaDoRelatorio } from '../src/lib/relatorioDoArranque.ts';
@@ -32,46 +32,32 @@ assert.equal(estadoPreso({ fase: 'a-descarregar', agora: 9000, pedidoEm: 0, down
 assert.equal(estadoPreso({ fase: 'pronta', agora: 99999, pedidoEm: 0, download: null }), null);
 assert.equal(estadoPreso({ fase: 'em-disco', agora: 99999, pedidoEm: 0, download: null }), null);
 
-// --- as peças: cada bocado avança a caixa, e nada volta atrás ---
+// --- a tampa: cada bocado baixa a face, nada volta atrás, e só o som a fecha ---
 assert.equal(bocadosPrevistos(download(0, 3)), 3);
 assert.equal(bocadosPrevistos(null), 0);
 for (const total of [1, 2, 3, 4, 5, 9]) {
-  const estados = [];
-  for (let k = 0; k < total; k++) estados.push(alvosDasPecas('a-descarregar', download(k, total)));
-  estados.push(alvosDasPecas('pronta', null));
-  const valor = (a: { encaixada: boolean; passo: number; visivel: boolean }) => (a.encaixada ? 1 : a.visivel ? a.passo : 0);
-  for (let k = 1; k < estados.length; k++) {
-    const antes = estados[k - 1].map(valor), agora = estados[k].map(valor);
-    agora.forEach((v, i) => assert.ok(v >= antes[i], `${total} bocados: a peça ${i} não volta atrás no passo ${k}`));
-    assert.notDeepEqual(agora, antes, `${total} bocados: o passo ${k} mexe na caixa (sem etapas repetidas)`);
-    // Entre bocados a peça aproxima-se, mas nunca chega ao passo seguinte.
-    estados[k - 1].forEach((alvo, i) => {
-      if (!alvo.encaixada && alvo.visivel) assert.ok(alvo.limite < agora[i] + 1e-9, `${total} bocados: a espera da peça ${i} não passa o bocado ${k}`);
-    });
-  }
-  assert.ok(estados.at(-1)!.every((a) => a.encaixada), `${total} bocados: pronta, montada`);
+  const alvos = [alvoDaTampa('a-preparar', null)];
+  for (let k = 0; k <= total; k++) alvos.push(alvoDaTampa('a-descarregar', download(k, total)));
+  alvos.push(alvoDaTampa('pronta', null));
+  for (let k = 1; k < alvos.length; k++) assert.ok(alvos[k]! > alvos[k - 1]!, `${total} bocados: o passo ${k} baixa a face`);
+  assert.equal(alvos.at(-2), TAMPA.ateAoSom, `${total} bocados: descarregada, ainda à espera do som`);
+  assert.equal(alvos.at(-1), 1, `${total} bocados: com o som, fechada`);
 }
-// 21/12: monta-se até ao som, não até ao ficheiro (o som entra logo a seguir ao 1.º bocado).
-const comecou = alvosDasPecas('a-descarregar', download(0, 3));
-assert.equal(comecou[0].encaixada, true, 'o download começar encaixa a aresta esquerda');
-assert.equal(comecou[1].visivel && !comecou[1].encaixada, true, 'e a de baixo passa a aproximar-se');
-assert.equal(comecou[2].visivel, false, 'a face ainda não se vê');
-const primeiro = alvosDasPecas('a-descarregar', download(1, 3));
-assert.equal(primeiro[1].encaixada, true, 'o 1.º bocado encaixa a de baixo');
-assert.equal(primeiro[2].visivel && !primeiro[2].encaixada, true, 'e a face aproxima-se, à espera do som');
-assert.equal(alvosDasPecas('a-descarregar', download(2, 3))[2].encaixada, false, 'a face só pousa com a faixa pronta');
-assert.ok(alvosDasPecas('a-preparar', download(0, 3)).every((a) => !a.encaixada), 'na fila ainda não é download: nada encaixa');
+assert.equal(alvoDaTampa('a-preparar', download(0, 3)), 0, 'na fila ainda não é download: a face no alto');
+assert.equal(alvoDaTampa('em-disco', null), 1, 'em disco aparece montada');
+assert.ok(alvoDaTampa('a-descarregar', download(9, 3)) <= TAMPA.ateAoSom, 'bocados a mais não a fecham antes do som');
 {
+  // A capa nunca desaparece (24/12): foi um `setValue` a apagá-la a meio do voo.
   const gancho = readFileSync('src/hooks/useMontagemDaCapa.ts', 'utf8').replace(/\r\n/g, '\n');
-  const terminar = gancho.slice(gancho.indexOf('const terminar = '), gancho.indexOf('const avaliar = '));
-  assert.match(terminar, /const faltam = \[0, 1\]\.filter\(\(i\) => !encaixadas\[i\]\);/, 'o som antes das arestas: só as que faltam');
-  assert.match(terminar, /delay: faltam\.indexOf\(i\) \* ENTRE_PECAS_MS/, 'pela ordem, uma de cada vez');
-  assert.match(terminar, /const esperaDaFace = faltam\.length \? faltam\.length \* ENTRE_PECAS_MS \+ 120 : 0;/, 'e a face depois delas');
-  assert.match(terminar, /if \(i < 2 && encaixadas\[i\]\) return;/, 'uma aresta já encaixada não volta a animar');
+  const semMontarJa = gancho.replace(/const montarJa = \(\) => \{[\s\S]*?\n    \};/, '');
+  assert.notEqual(semMontarJa, gancho);
+  assert.doesNotMatch(semMontarJa, /a\.tampa\.setValue|v\.setValue/, 'a face parte sempre de onde está');
+  assert.match(gancho, /largarFecho = quandoEstiverLivre\(/, 'fecha depois de o arranque do som largar a app');
+  const cubo = readFileSync('src/components/ArtworkLyricsCube.tsx', 'utf8').replace(/\r\n/g, '\n');
+  const face = cubo.slice(cubo.indexOf('const frontStyle3D='), cubo.indexOf('const corpoStyle='));
+  assert.doesNotMatch(face, /opacity:m/, 'a face não muda de opacidade com a montagem');
 }
-assert.ok(alvosDasPecas('a-preparar', null).every((a) => !a.visivel && !a.encaixada), 'antes de haver download, nenhuma peça mexe');
-assert.ok(alvosDasPecas('em-disco', null).every((a) => a.encaixada), 'em disco aparece montada');
-console.log('Montagem da capa: fases, presos e peças que só avançam passaram.');
+console.log('Montagem da capa: fases, presos e a face que só desce passaram.');
 
 // --- o relatório ---
 const base: EntradaDoRelatorio = {

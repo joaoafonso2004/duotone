@@ -41,16 +41,16 @@ const vezes = (onda: Onda, fator: number, soma = 0) => ({
  */
 function criarPostura(
   pose: ValorDaPose, flutuar: Animated.Value, derivar: Animated.Value, size: number,
-  voo: Animated.Value, assentar: Animado,
+  assentar: Animado,
   recuoX: Animado, recuoZ: Animado,
 ) {
   const c = CAPA_FLUTUANTE;
   const ate = (fim: number) => pose.interpolate({ inputRange: [0, 1], outputRange: [0, fim] });
   const angulo = (graus: number) => pose.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${graus}deg`] });
   // Positivo é para baixo. Uma volta de seno por ciclo, a começar e a acabar no meio.
-  // A montar-se não flutua: `voo` sobe de 0 para 1 quando a caixa fica montada.
-  const noAr = Animated.multiply(Animated.multiply(flutuar.interpolate(vezes(SENO, c.amplitude)), pose), voo);
-  const inclinar = (onda: Onda, graus: number) => Animated.multiply(Animated.multiply(derivar.interpolate(onda), pose), voo)
+  // Flutua também a montar-se (24/12): parava e recomeçava a cada música.
+  const noAr = Animated.multiply(flutuar.interpolate(vezes(SENO, c.amplitude)), pose);
+  const inclinar = (onda: Onda, graus: number) => Animated.multiply(derivar.interpolate(onda), pose)
     .interpolate({ inputRange: [-1, 1], outputRange: [`${-graus}deg`, `${graus}deg`] });
   return [
     { perspective: c.perspectiva * size },
@@ -146,7 +146,6 @@ export function CapaFlutuante3D({ size, enabled, montagem = null, transicao = nu
   );
   // Sem montagem, a caixa está montada e flutua.
   const semMontagem = useRef({ um: new Animated.Value(1), zero: new Animated.Value(0) }).current;
-  const voo = montagem?.voo ?? semMontagem.um;
   const assentar = montagem?.assentar ?? semMontagem.zero;
   const encaixe = montagem?.encaixe ?? semMontagem.um;
   const aterrar = montagem?.aterrar ?? semMontagem.um;
@@ -310,8 +309,8 @@ export function CapaFlutuante3D({ size, enabled, montagem = null, transicao = nu
   // Estáveis entre renders: o leitor volta a desenhar a cada segundo da música,
   // e refazer as interpolações a cada vez era religar o grafo nativo por nada.
   const postura = useMemo(
-    () => criarPostura(poseVista, flutuar, derivar, size, voo, assentar, RecuoNativo ? semMontagem.zero : recuoX, recuoTotal),
-    [poseVista, flutuar, derivar, size, voo, assentar, recuoX, recuoTotal, semMontagem],
+    () => criarPostura(poseVista, flutuar, derivar, size, assentar, RecuoNativo ? semMontagem.zero : recuoX, recuoTotal),
+    [poseVista, flutuar, derivar, size, assentar, recuoX, recuoTotal, semMontagem],
   );
   const pose3D = useMemo<PoseDaCapa3D | null>(
     () => (enabled
@@ -326,7 +325,7 @@ export function CapaFlutuante3D({ size, enabled, montagem = null, transicao = nu
     return {
       ambiente: {
         left: a.x * size, top: a.y * size, width: a.largura * size, height: a.altura * size,
-        // As sombras escurecem com a montagem: o objeto aterra.
+        // As sombras escurecem quando a face fecha: o objeto aterra.
         opacity: Animated.multiply(Animated.multiply(poseVista, aterrar), baixo.interpolate({ inputRange: [0, 1], outputRange: [a.opacidade * 0.85, a.opacidade] })),
         transform: [{ scaleX: baixo.interpolate({ inputRange: [0, 1], outputRange: [1.04, 1] }) }],
       },

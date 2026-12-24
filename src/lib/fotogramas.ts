@@ -32,3 +32,29 @@ export function depoisDoFotograma(f: () => void, fotogramas = 2): () => void {
     if (pedido !== null) cancelar(pedido);
   };
 }
+
+/**
+ * Quando a app deixar de estar ocupada (24/12): `seguidos` fotogramas a chegar a
+ * horas, ou o `tetoMs`. Começar a tocar prende a thread da interface ~0,3 s (o
+ * AVPlayer, o Now Playing), e a capa a fechar nesse instante via-se num fotograma
+ * só -- a gravação do João. Fecha logo a seguir, e vê-se inteira.
+ */
+export function quandoEstiverLivre(
+  f: () => void,
+  { limiteMs = 28, seguidos = 4, tetoMs = 500 }: { limiteMs?: number; seguidos?: number; tetoMs?: number } = {},
+): () => void {
+  let parar: (() => void) | null = null;
+  const inicio = Date.now();
+  let antes = inicio, bons = 0;
+  const passo = () => {
+    parar = depoisDoFotograma(() => {
+      const agora = Date.now();
+      bons = agora - antes <= limiteMs ? bons + 1 : 0;
+      antes = agora;
+      if (bons >= seguidos || agora - inicio >= tetoMs) f();
+      else passo();
+    }, 1);
+  };
+  passo();
+  return () => parar?.();
+}

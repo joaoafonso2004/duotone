@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RECUO_DO_ENCAIXE, curvaDoRecuo, recuoAos } from '../src/lib/recuoDoEncaixe.ts';
+import { TAMPA } from '../src/lib/montagemDaCapa.ts';
 
 // A mola parte do sítio COM velocidade: no contacto já está a recuar.
 assert.equal(recuoAos(0), 0);
@@ -46,12 +47,18 @@ for (let ms = 0; ms <= RECUO_DO_ENCAIXE.duracaoMs; ms += 2) {
   assert.ok(Math.abs(linear - esperado) < 0.03, `a curva nativa afasta-se da mola aos ${ms} ms`);
 }
 
-// Os números da variante B.
-assert.equal(RECUO_DO_ENCAIXE.profundidade, 0.04);
-assert.equal(RECUO_DO_ENCAIXE.desce, 2);
+// Um movimento só (24/12): a caixa parte à velocidade a que a face chega. A face
+// fecha a acelerar (cúbica: 3 vezes a média no contacto), de onde o download a deixou:
+// do alto, se o som veio logo, ou de meio caminho.
+{
+  const velocidadeDaCaixa = (recuoAos(1) - recuoAos(0)) * 1000 * RECUO_DO_ENCAIXE.profundidade;
+  const daFace = (tampa: number) => 3 * TAMPA.altura * (1 - tampa) / (RECUO_DO_ENCAIXE.baterMs / 1000);
+  assert.ok(velocidadeDaCaixa < daFace(0) && velocidadeDaCaixa > daFace(TAMPA.ateAoSom),
+    `a caixa parte a ${velocidadeDaCaixa.toFixed(2)} lados/s; a face chega entre ${daFace(TAMPA.ateAoSom).toFixed(2)} e ${daFace(0).toFixed(2)}`);
+}
 
-// Ligado na app: a face bate (ease-in), o recuo corre a partir do contacto, e as
-// laterais de cima e da direita só aparecem nele (sem a face, via-se o interior).
+// Ligado na app: a face bate (ease-in) e o recuo corre a partir do contacto. Com a
+// face no ar, o corpo da caixa tapa-lhe o interior.
 const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const hook = ler('src/hooks/useMontagemDaCapa.ts');
 assert.match(hook, /Easing\.in\(Easing\.cubic\)/, 'a face chega a acelerar');
@@ -59,8 +66,7 @@ assert.match(hook, /Animated\.timing\(a\.encaixe, \{ toValue: 1, duration: RECUO
   'o recuo percorre a curva à velocidade do relógio');
 assert.ok(!/Animated\.timing\(a\.assentar/.test(hook), 'o assentar de 2 pt depois de a face parar saiu');
 const cubo = ler('src/components/ArtworkLyricsCube.tsx');
-assert.match(cubo, /const fechaACaixa=lado==='direita'\|\|lado==='cima';/, 'as laterais escondidas fecham a caixa');
-assert.match(cubo, /fechaACaixa\?Animated\.multiply\(pose3D\.pose,m\.fecho\)/, 'e só aparecem no contacto');
+assert.match(cubo, /Animated\.multiply\(pose3D\.pose,m\.corpo\)/, 'o corpo da caixa por baixo da face');
 const capa = ler('src/components/CapaFlutuante3D.tsx');
 assert.match(capa, /Animated\.add\(recuoZ, recuoDoEncaixe\)/, 'o recuo do encaixe soma-se ao do skip');
 

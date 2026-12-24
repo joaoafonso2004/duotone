@@ -18,19 +18,21 @@
  */
 
 export const RECUO_DO_ENCAIXE = {
-  /** O ponto mais recuado, em lados da capa, ao longo do eixo da caixa. */
-  profundidade: 0.04,
+  /**
+   * O ponto mais recuado, em lados da capa, ao longo do eixo da caixa. Era 0,04
+   * quando a face vinha de longe. Desde 24/12 fecha de perto (`TAMPA.altura`), e
+   * este número é o que faz a caixa partir à velocidade a que a face chega: quem
+   * olha para a capa vê um movimento só (preso no teste).
+   */
+  profundidade: 0.026,
   /** Quanto desce ao mesmo tempo, em pontos, como quem pousa. */
-  desce: 2,
+  desce: 1.5,
   /** A mola: rigidez e amortecimento (por segundo). Um pouco abaixo do crítico. */
   mola: { rigidez: 230, amortecimento: 21 },
   /** Quanto demora a face a chegar, a acelerar, desde onde estava. */
-  baterMs: 380,
+  baterMs: 340,
   /** O recuo inteiro, até a caixa estar parada no sítio. */
   duracaoMs: 1200,
-  /** A flutuação volta depois do contacto, devagar. */
-  vooDepoisMs: 200,
-  vooMs: 1100,
 } as const;
 
 /** Onde a mola está, de 0 a 1 (1 = o ponto mais recuado), aos `ms` do contacto. */

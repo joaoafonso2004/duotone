@@ -487,7 +487,7 @@ export function ProgressBar({ positionMs, durationMs, aTocar = false, ritmo = 1,
            hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}
           onPress={alternarRestante}
         >
-          <Text style={styles.time}>{restante ? fmtRestante(shownMs, durationMs) : fmt(durationMs)}</Text>
+          <Text style={styles.time}>{restante && durationMs > 0 ? fmtRestante(shownMs, durationMs) : durationMs > 0 ? fmt(durationMs) : '–:––'}</Text>
         </Pressable>
         {/* O ritmo a que se arrasta, entre os dois tempos, só quando abranda. */}
         <Text pointerEvents="none" style={[styles.ritmo, !nomeDoRitmo && styles.escondido]} accessibilityElementsHidden>
