@@ -8,8 +8,7 @@ import {LyricsView} from './LyricsView';
 import { LinearGradient } from './LinearGradient';
 import {CAPA_FLUTUANTE,geometriaDaLateral,LATERAIS,type Lateral} from '../lib/capaFlutuante3D';
 import type {PoseDaCapa3D} from './CapaFlutuante3D';
-import type {AnimacaoDaMontagem} from '../hooks/useMontagemDaCapa';
-import {TAMPA} from '../lib/montagemDaCapa';
+import {ARESTA} from '../lib/montagemDaCapa';
 import {desfoqueLeve} from '../lib/capaGrande';
 import { QuadrosNativos } from '../../modules/duotone-capa';
 import type { QuadrosDaCamada, QuadrosDaPassagem } from '../lib/ocultacao';
@@ -71,13 +70,7 @@ type Props={track:Track;size:number;artwork?:string|null;front:React.ReactNode;s
 // Translação Z equivalente, também nos motores nativos que só expõem X e Y.
 /** Quanto as letras esperam pela faixa: o fim da abertura e do recuo do skip. */
 const LETRAS_DEPOIS_MS=900;
-/** Em pontos: quanto o corpo da caixa fica atrás da face. No mesmo plano, o iOS não saberia qual desenhar por cima. */
-const CORPO_PARA_DENTRO=2;
 const depth=(z:number)=>[{rotateY:'90deg'},{translateX:-z},{rotateY:'-90deg'}];
-
-/** A face afastada ao longo da normal: `quanto` (0 no sítio, 1 a `distancia`). */
-const afastar=(quanto:AnimacaoDaMontagem['alturaDaTampa'],distancia:number)=>
-  [{rotateY:'90deg'},{translateX:quanto.interpolate({inputRange:[0,2],outputRange:[0,-2*distancia]})},{rotateY:'-90deg'}];
 
 /**
  * Uma lateral da caixa 3D: a faixa da capa junto àquela borda, espelhada para a
@@ -124,15 +117,28 @@ const LateralDaCaixa=React.memo(function LateralDaCaixa({lado,size,pose3D,virar,
     :lado==='cima'?[{translateY:-meio},{rotateX:'90deg'}]
     :[{translateY:meio},{rotateX:'-90deg'}];
   const veu:[string,string]=[`rgba(0,0,0,${g.veu.frente})`,`rgba(0,0,0,${g.veu.tras})`];
+  // A aresta a correr com o download (24/12, lib/montagemDaCapa.ts): desce pela
+  // esquerda e segue por baixo. Uma janela que anda e o conteúdo a contra-andar, os
+  // dois DENTRO da lateral: o plano dela não se mexe, e o iOS ordena-a como sempre.
+  // A de cima e a da direita não se veem de frente: aparecem no fim da volta.
+  const aresta=pose3D.montagem?.aresta??null;
+  const corre=useMemo(()=>{
+    if(!aresta||(lado!=='esquerda'&&lado!=='baixo'))return null;
+    const desce=lado==='esquerda';
+    const falta=(sinal:number)=>aresta.interpolate({inputRange:desce?[0,ARESTA.canto]:[ARESTA.canto,1],outputRange:[sinal*size,0],extrapolate:'clamp'});
+    const anda=(sinal:number)=>[desce?{translateY:falta(sinal)}:{translateX:falta(sinal)}];
+    return {janela:[StyleSheet.absoluteFill,{overflow:'hidden' as const,transform:anda(-1)}],dentro:[StyleSheet.absoluteFill,{transform:anda(1)}]};
+  },[aresta,lado,size]);
   // Guardado entre desenhos: a lateral redesenha-se a cada faixa (a capa muda),
   // e um nó animado novo era religar o grafo nativo no instante do skip (2/10).
   const estilo=useMemo(()=>{
+    const base=!aresta||corre?pose3D.pose:Animated.multiply(pose3D.pose,aresta.interpolate({inputRange:[0.94,1],outputRange:[0,1],extrapolate:'clamp'}));
     return {position:'absolute' as const,left:g.left,top:g.top,width:g.largura,height:g.altura,
     overflow:'hidden' as const,backfaceVisibility:'hidden' as const,
-    opacity:pose3D.pose,
+    opacity:base,
     transform:[...pose3D.postura,...depth(-t/2),{rotateY:virar},...colocar]};},
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lado,size,pose3D,virar,t]);
+    [lado,size,pose3D,virar,t,aresta,corre]);
   const sitio={position:'absolute' as const,left:g.imagem.x,top:g.imagem.y,width:size,height:size};
   // Guardado entre desenhos, como o `estilo`: no skip a lateral redesenha-se (a
   // capa nova), e um estilo animado novo era ligar outro nó a meio da passagem.
@@ -146,7 +152,7 @@ const LateralDaCaixa=React.memo(function LateralDaCaixa({lado,size,pose3D,virar,
   const estiloDaVelhaNativa=useMemo(()=>[sitio,{opacity:0}],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [g.imagem.x,g.imagem.y,size]);
-  return <Animated.View pointerEvents="none" shouldRasterizeIOS style={estilo}>
+  const conteudo=<>
     <View style={{width:g.largura,height:g.altura,overflow:'hidden',transform:[g.espelho==='x'?{scaleX:-1}:{scaleY:-1}]}}>
       {artwork?<ImagemDaCapa source={{uri:artwork}} cachePolicy="memory-disk" contentFit="cover" style={sitio} />:null}
       {/* A opacidade só muda na totalidade (de 1 para 0): a lateral rasteriza-se
@@ -161,6 +167,9 @@ const LateralDaCaixa=React.memo(function LateralDaCaixa({lado,size,pose3D,virar,
         :sombra&&estiloDaSombra?<Animated.View collapsable={false} pointerEvents="none" style={estiloDaSombra} />:null}
     </View>
     <LinearGradient colors={veu} start={g.degrade.start} end={g.degrade.end} style={StyleSheet.absoluteFill} />
+  </>;
+  return <Animated.View pointerEvents="none" shouldRasterizeIOS style={estilo}>
+    {corre?<Animated.View collapsable={false} style={corre.janela}><Animated.View collapsable={false} style={corre.dentro}>{conteudo}</Animated.View></Animated.View>:conteudo}
   </Animated.View>;
 });
 
@@ -286,7 +295,6 @@ export function ArtworkLyricsCube({track,size,artwork,front,showLyrics,onChange,
   // refeitos a cada desenho -- e o cubo redesenha-se a cada faixa nova --, e um
   // nó animado novo é religar o grafo do motor nativo das seis faces no
   // instante do skip, em cima do recuo.
-  const m=pose3D?.montagem??null;
   // A capa plana (Simple no iPhone, sem a "3D cover" no PC) sem fundo por trás
   // (8/12, o João: "as capas tem uma outline... não gosto"): o fundo escuro da face
   // espreitava no rebordo arredondado, uma orla fina à volta da capa. Sem capa,
@@ -304,20 +312,16 @@ export function ArtworkLyricsCube({track,size,artwork,front,showLyrics,onChange,
     const espessura=pose3D?.espessura??0;
     const virar=progress.interpolate({inputRange:[0,1],outputRange:['0deg',`${-direction*180}deg`]});
     const pivo=pose3D?[...pose3D.postura,...depth(-espessura/2),{rotateY:virar}]:[];
-    // A montagem com o download (useMontagemDaCapa): a face paira acima da caixa ao
-    // longo da normal e só pousa com o som. Sempre opaca (24/12): é a capa que voou
-    // da lista. O verso não se monta: quem está a ler as letras não pode perdê-las.
-    const frontStyle3D=pose3D?(reduced?{opacity:showLyrics?0:1,transform:[...pose3D.postura]}:{transform:[...pivo,...depth(espessura/2),...(m?afastar(m.alturaDaTampa,TAMPA.altura*size):[])]}):null;
-    // O corpo da caixa, um pouco para dentro da face (24/12): com ela no ar, a fresta
-    // mostrava o fundo do leitor, e a caixa parecia oca.
-    const corpoStyle=pose3D&&m&&!reduced?{opacity:Animated.multiply(pose3D.pose,m.corpo),transform:[...pivo,...depth(espessura/2-CORPO_PARA_DENTRO)]}:null;
+    // A face não entra na montagem (24/12): é a capa que voou da lista, sempre
+    // inteira e opaca. Quem se monta à volta dela são as laterais.
+    const frontStyle3D=pose3D?(reduced?{opacity:showLyrics?0:1,transform:[...pose3D.postura]}:{transform:[...pivo,...depth(espessura/2)]}):null;
     const lyricsStyle3D=pose3D?(reduced?{opacity:showLyrics?1:0,transform:[...pose3D.postura]}:{transform:[...pivo,...depth(-espessura/2),{rotateY:'180deg'}]}):null;
     return {
-      frontStyle, lyricsStyle, virar, frontStyle3D, lyricsStyle3D, corpoStyle,
+      frontStyle, lyricsStyle, virar, frontStyle3D, lyricsStyle3D,
       veuDaFrente:progress.interpolate({inputRange:[0,1],outputRange:[0,0.35]}),
       veuDoVerso:progress.interpolate({inputRange:[0,1],outputRange:[0.4,0]}),
     };
-  },[progress,direction,size,reduced,showLyrics,pose3D,m]);
+  },[progress,direction,size,reduced,showLyrics,pose3D]);
   const {frontStyle,lyricsStyle,virar,frontStyle3D,lyricsStyle3D}=nos;
   // O verso desfoca a miniatura pequena, não a capa grande (ver desfoqueLeve).
   const verso=desfoqueLeve(artwork,28);
@@ -338,9 +342,6 @@ export function ArtworkLyricsCube({track,size,artwork,front,showLyrics,onChange,
         a mesma imagem da de baixo, apagada. */}
     {pose3D?LATERAIS.map((l)=><LateralDaCaixa key={l.lado} lado={l.lado} size={size} pose3D={pose3D} virar={reduced?'0deg':virar} artwork={artwork} velha={velhaDasLaterais??artwork} opacidadeDaVelha={opacidadeDaVelha} sombra={sombrasDasLaterais?.[l.lado]??null}
           quadrosDaVelha={quadrosDasLaterais?.velha??null} quadrosDaSombra={quadrosDasLaterais?.sombras[l.lado]??null} />):null}
-    {nos.corpoStyle?<Animated.View pointerEvents="none" style={[styles.corpo,nos.corpoStyle]}>
-      {artwork?<ImagemDaCapa source={{uri:artwork}} cachePolicy="memory-disk" contentFit="cover" style={styles.capaDoCorpo} />:null}
-    </Animated.View>:null}
     <Animated.View pointerEvents="none" aria-hidden={showLyrics} accessibilityElementsHidden={showLyrics} importantForAccessibility={showLyrics?'no-hide-descendants':'auto'} style={[styles.face,{borderRadius:raio},(frenteTransparente||semFundoNaCapaPlana)&&styles.semFundo,frontStyle3D??frontStyle]}>
       {front}
       {frenteTransparente?null:<Animated.View style={[StyleSheet.absoluteFill,{backgroundColor:'#000',opacity:nos.veuDaFrente}]} />}
@@ -355,9 +356,6 @@ export function ArtworkLyricsCube({track,size,artwork,front,showLyrics,onChange,
   </View>;
 }
 const styles=StyleSheet.create({
-  // Do tamanho das laterais, que ficam para dentro da face.
-  corpo:{position:'absolute',top:CAPA_FLUTUANTE.recuoDasLaterais,bottom:CAPA_FLUTUANTE.recuoDasLaterais,left:CAPA_FLUTUANTE.recuoDasLaterais,right:CAPA_FLUTUANTE.recuoDasLaterais,backgroundColor:'#08080b',overflow:'hidden',backfaceVisibility:'hidden'},
-  capaDoCorpo:{position:'absolute',top:0,bottom:0,left:0,right:0,opacity:0.26},
   semFundo:{backgroundColor:'transparent'},
   face:{position:'absolute',top:0,bottom:0,left:0,right:0,backgroundColor:'#16161d',borderRadius:20,overflow:'hidden',backfaceVisibility:'hidden'},
 });

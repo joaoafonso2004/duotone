@@ -1,16 +1,15 @@
 /**
- * O recuo da capa 3D quando a face encaixa (29/9, variante B da preview
+ * O recuo da capa 3D quando a caixa fica inteira (29/9, variante B da preview
  * `docs/capa-encaixe-recuo.html`, escolhida pelo João).
  *
- * A música acaba de descarregar e a face pousa na caixa. Pousava a abrandar
- * (ease-out) e a caixa assentava 2 pt depois de ela parar: havia uma pausa entre
- * o contacto e o movimento. Agora a face chega a ACELERAR e bate; no fotograma
- * do contacto a caixa recua ao longo do próprio eixo e desce um pouco, e volta.
+ * O som entra, a aresta dá o que lhe falta da volta (24/12, `montagemDaCapa.ts`) e,
+ * no fotograma em que fecha, a caixa recua ao longo do próprio eixo e desce um
+ * pouco, e volta: assenta.
  *
- * O recuo é UMA mola que parte do sítio com a velocidade da face -- a ida e a
+ * O recuo é UMA mola que parte do sítio já com velocidade -- a ida e a
  * volta são o mesmo movimento, sem costura. Duas tentativas mostraram porquê:
  * uma ida cronometrada seguida de uma mola parecia dois movimentos colados, e
- * começar o recuo depois de a face parar parecia atrasado ("não está smooth").
+ * começar o recuo depois de uma pausa parecia atrasado ("não está smooth").
  *
  * A mola é simulada aqui e entregue como uma curva amostrada, que o motor nativo
  * percorre com uma interpolação: o que corre no iPhone é exatamente o que se viu
@@ -20,17 +19,13 @@
 export const RECUO_DO_ENCAIXE = {
   /**
    * O ponto mais recuado, em lados da capa, ao longo do eixo da caixa. Era 0,04
-   * quando a face vinha de longe. Desde 24/12 fecha de perto (`TAMPA.altura`), e
-   * este número é o que faz a caixa partir à velocidade a que a face chega: quem
-   * olha para a capa vê um movimento só (preso no teste).
+   * quando uma face vinha de longe bater na caixa; a fechar a aresta pede menos.
    */
   profundidade: 0.026,
   /** Quanto desce ao mesmo tempo, em pontos, como quem pousa. */
   desce: 1.5,
   /** A mola: rigidez e amortecimento (por segundo). Um pouco abaixo do crítico. */
   mola: { rigidez: 230, amortecimento: 21 },
-  /** Quanto demora a face a chegar, a acelerar, desde onde estava. */
-  baterMs: 340,
   /** O recuo inteiro, até a caixa estar parada no sítio. */
   duracaoMs: 1200,
 } as const;

@@ -259,7 +259,7 @@ caso('iPhone: as laterais da capa 3D trocam na totalidade, sem nada a correr a m
   assert.ok(nova > 0 && daVelha > nova, 'a que sai desenha-se depois (por cima) da nova, na mesma camada');
   assert.match(lateral, /<Animated\.View collapsable=\{false\} style=\{estiloDaVelha\}>/, 'a vista que o motor nativo anima não se achata');
   assert.match(lateral, /const estiloDaVelha=useMemo\(\(\)=>opacidadeDaVelha\?\[sitio,\{opacity:opacidadeDaVelha\}\]:null,/, 'o estilo animado fica entre desenhos');
-  assert.match(lateral, /\n\s+opacity:pose3D\.pose,\n/, 'a camada da lateral não leva a opacidade da passagem');
+  assert.match(lateral, /\n\s+opacity:base,\n/, 'a camada da lateral não leva a opacidade da passagem');
   const l = ler('src/components/PlayerRoot.tsx');
   assert.match(l, /velhaDasLaterais=\{ocultacao\.velha\} opacidadeDaVelha=\{capaDaFrente \? null : ocultacao\.opacidadeDaVelha\}/);
   // A passagem não redesenha o leitor a meio: só no fim (a velha volta a ser a capa que se vê).

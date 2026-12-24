@@ -10,14 +10,15 @@
  * store, apagava-se num fotograma a meio do voo; ficavam as arestas sozinhas, a
  * face voltava como um fantasma, e no som saltava para o sítio.
  *
- * Agora a capa que voa É a face, inteira e opaca do toque ao fim, e chega ao sítio
- * como uma caixa maciça. Enquanto a música não soa, a face paira acima dela (a
- * "tampa"), a respirar devagar; o download baixa-a, e o som fecha-a. Continua a ser
- * a B da maquete de 21/12 ("monta-se até ao som"), sem peças soltas: as arestas a
- * chegar uma a uma, ensaiadas primeiro, liam-se como bocados perdidos.
+ * Agora a capa que voa É a face, inteira e opaca do toque ao fim. Chega como uma
+ * folha, inclinada e sem espessura, e a ARESTA corre à volta dela com o download:
+ * desce pela esquerda e segue por baixo. O som fecha-a, e a caixa recua. É a B do
+ * ensaio de 24/12 (`docs/capa-a-carregar-opcoes.mp4`), que o João escolheu: "dá
+ * mais a entender o que se está a passar". A primeira, com a caixa já feita e a
+ * face a pousar, "parece que já vem feito".
  *
- * É igual num skip com o leitor aberto, mas aí a tampa só se levanta se a música
- * demorar (`TAMPA.esperaNoSkipMs`). Nada volta atrás, e nada aparece do nada.
+ * Num skip com o leitor aberto a aresta só recolhe se a música demorar
+ * (`ARESTA.esperaNoSkipMs`). Em disco não corre nada: a caixa está inteira.
  *
  * ## Dois presos diferentes
  *
@@ -34,20 +35,26 @@
 export const NAO_COMECOU_MS = 8000;
 export const PRESO_A_MEIO_MS = 6000;
 
-/** A face enquanto a música não soa. Os tempos em ms, as distâncias em lados da capa. */
-export const TAMPA = {
-  /** Quanto paira acima da caixa: vez e meia a espessura dela (0,078). */
-  altura: 0.12,
-  /** Quanto respira, em fração da altura, e o ciclo. */
-  respirar: 0.14,
-  cicloMs: 3600,
-  levantarMs: 760,
-  /** Num skip, o que se espera antes de a levantar: quase todos chegam antes. */
+/** A aresta a correr à volta da capa: 0 sem aresta, 1 a caixa inteira. Os tempos em ms. */
+export const ARESTA = {
+  /** Até onde avança antes de haver download: pouco, para se ver que está vivo. */
+  aPreparar: 0.1,
+  /** Onde está ao começar o download, e com o ficheiro todo à espera do som. */
+  aoComecar: 0.14,
+  descarregada: 0.84,
+  aEsperaDoSom: 0.92,
+  /** A parte do bocado seguinte que se adianta enquanto ele não chega. */
+  adiantar: 0.8,
+  /** Uma curva só por bocado, depressa no começo e devagar no fim: nunca pára de vez. */
+  correrMs: 5000,
+  /** Num skip: o que se espera antes de a recolher (quase todos chegam antes), e a recolher. */
   esperaNoSkipMs: 450,
-  /** Até onde o download a baixa (0 no alto, 1 fechada): ao começar, e no fim dele. */
-  aoComecar: 0.12,
-  ateAoSom: 0.5,
-  baixarMs: 1100,
+  recolherMs: 520,
+  /** O som: quanto demora a fechar o que falta, por cada volta inteira que lhe falte. */
+  fecharMs: 340,
+  fecharPorVoltaMs: 380,
+  /** Onde passa da esquerda para a de baixo. */
+  canto: 0.45,
 } as const;
 
 export type FaseDoArranque = 'em-disco' | 'a-preparar' | 'a-descarregar' | 'pronta';
@@ -95,11 +102,14 @@ export function bocadosPrevistos(d: LeituraDoDownload): number {
   return Math.max(1, Math.ceil(d.total / d.bocadoBytes));
 }
 
-/** Onde deve estar a tampa: 0 no alto, 1 fechada. Só o som a fecha. */
-export function alvoDaTampa(fase: FaseDoArranque, download: LeituraDoDownload): number {
+/** Até onde a aresta corre com o que já se sabe. Só o som a leva a 1. */
+export function alvoDaAresta(fase: FaseDoArranque, download: LeituraDoDownload): number {
   if (fase === 'em-disco' || fase === 'pronta') return 1;
-  if (fase !== 'a-descarregar') return 0;
+  if (fase !== 'a-descarregar') return ARESTA.aPreparar;
   const total = bocadosPrevistos(download);
-  const feito = total ? Math.min(1, (download?.bocados ?? 0) / total) : 0;
-  return TAMPA.aoComecar + (TAMPA.ateAoSom - TAMPA.aoComecar) * feito;
+  const vindos = total ? Math.min(total, download?.bocados ?? 0) : 0;
+  if (total && vindos === total) return ARESTA.aEsperaDoSom;
+  const em = (k: number) => ARESTA.aoComecar + (ARESTA.descarregada - ARESTA.aoComecar) * (total ? k / total : 0);
+  // Sem o tamanho ainda, só o começo.
+  return em(vindos) + (em(vindos + 1) - em(vindos)) * ARESTA.adiantar;
 }

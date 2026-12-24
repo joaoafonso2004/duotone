@@ -149,7 +149,7 @@ async function main() {
     const animation = () => ({ start() { animacoes++; }, stop() { paragens++; } });
     const Animated = { Value, timing: animation, loop: animation, sequence: animation, delay: animation,
       add: () => new Value(), multiply: () => new Value(), divide: () => new Value() };
-    const Easing = { in: x => x, out: x => x, inOut: x => x, cubic: x => x, quad: x => x, linear: x => x };
+    const Easing = { in: x => x, out: x => x, inOut: x => x, cubic: x => x, quad: x => x, linear: x => x, poly: () => x => x };
     const player = store({ current: { sourceId: 'song' }, activeBackend: 'resolving', buffering: true, isPlaying: true });
     const { useMontagemDaCapa } = a.carregar('src/hooks/useMontagemDaCapa.ts', {
       react: { useEffect: fn => efeitos.push(fn), useMemo: fn => fn(), useRef: x => ({ current: x }), useState: x => [x, () => {}] },
@@ -157,7 +157,7 @@ async function main() {
       '../lib/arranqueDaFaixa': { arranqueAtual: () => ({ videoId: 'song', pedidoEm: 10_000 }) },
       '../lib/montagemDaCapa': a.carregar('src/lib/montagemDaCapa.ts'),
       '../lib/recuoDoEncaixe': a.carregar('src/lib/recuoDoEncaixe.ts'),
-      '../lib/capaFlutuante3D': a.carregar('src/lib/capaFlutuante3D.ts'), '../lib/fotogramas': { quandoEstiverLivre: fn => { fn(); return () => {}; } },
+      '../lib/fotogramas': { quandoEstiverLivre: fn => { fn(); return () => {}; } },
       '../lib/youtubeCache': { cachedAudioFile: () => emDisco ? { exists: true } : null,
         estadoDoDownload: () => null, ouvirDownloads: fn => { downloads.add(fn); return () => downloads.delete(fn); } },
       '../state/player': { usePlayer: player }, '../state/fluidez': { pedirFluidez() {} }, './useReducedMotion': { useReducedMotion: () => false },

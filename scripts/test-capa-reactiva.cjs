@@ -150,8 +150,8 @@ async function run() {
   // Sem textura por cima da capa nem das letras (2/10: o João achou o grão de
   // pedra feio). A capa fica como é.
   assert.doesNotMatch(cubo, /GraoDaFace|mosaicoDoGrao|pose3D\.grao/, 'a capa 3D não leva grão');
-  // A montagem com o download (24/12): a caixa inteira, e a face a pairar acima dela.
-  assert.match(cubo, /afastar\(m\.alturaDaTampa,TAMPA\.altura\*size\)/, 'a face paira e desce com o download');
+  // A montagem com o download (24/12): a aresta corre pela esquerda e por baixo.
+  assert.match(cubo, /inputRange:desce\?\[0,ARESTA\.canto\]:\[ARESTA\.canto,1\]/, 'a aresta corre com o download');
   // As arestas não podem ficar esbranquiçadas (14/9): sem o fio claro da capa
   // plana na caixa 3D, e
   // as laterais um pouco para dentro da face, para a emenda não mostrar o fundo.
