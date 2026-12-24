@@ -11,7 +11,7 @@
  * meio dela tem uma marca mais nova, e a próxima verificação relê.
  */
 
-export type ParteDaConta = 'mensagens' | 'amizades' | 'ajustes' | 'presets' | 'prefs';
+export type ParteDaConta = 'mensagens' | 'amizades' | 'ajustes' | 'presets' | 'prefs' | 'ficheiros';
 export type Verificacao = { mudou: boolean; confirmar: () => void };
 type Marcas = Record<string, string>;
 type Resposta = Marcas | null | 'sem-funcao';

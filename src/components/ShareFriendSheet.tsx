@@ -230,7 +230,7 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
   };
 
   // Um episódio não toca numa Jam (14/12).
-  const podeOuvirJuntos = itemType === 'track' && !!item?.sourceId && item.source !== 'podcast';
+  const podeOuvirJuntos = itemType === 'track' && !!item?.sourceId && item.source !== 'podcast' && item.source !== 'local';
   const amigosEscolhidos = escolhidosDestinos.filter((d) => d.kind === 'friend').map((d) => d.id);
   const ouvirJuntos = async () => {
     if (sessaoActual) {

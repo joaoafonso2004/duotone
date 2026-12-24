@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { idDaConta } from '../lib/idDaConta';
+import { capaDaqui } from '../lib/capaLocal';
 import { upsertTrack, upsertTracks } from './library';
 import { esquecerId, guardarId, idGuardado } from '../lib/idsNoCatalogo';
 import type { Track } from '../types';
@@ -24,7 +25,7 @@ function rowToTrack(row: any): Track {
     title: row.title,
     artist: row.artist,
     album: row.album,
-    artworkUrl: row.artwork_url,
+    artworkUrl: capaDaqui(row.artwork_url),
     durationSeconds: row.duration_seconds,
   };
 }
@@ -433,7 +434,7 @@ export async function getProfileMostPlayed(limit = 20): Promise<ProfilePlayEntry
     sourceId: row.source_id,
     title: row.title,
     artist: row.artist,
-    artworkUrl: row.artwork_url,
+    artworkUrl: capaDaqui(row.artwork_url),
     durationSeconds: row.duration_seconds,
     count: parseInt(row.play_count || '1', 10),
   }));
@@ -448,7 +449,7 @@ export async function getProfileRecentlyPlayed(limit = 10): Promise<ProfilePlayE
     sourceId: row.source_id,
     title: row.title,
     artist: row.artist,
-    artworkUrl: row.artwork_url,
+    artworkUrl: capaDaqui(row.artwork_url),
     durationSeconds: row.duration_seconds,
     count: 1,
     lastPlayed: row.max_played_at ? new Date(row.max_played_at).getTime() : undefined,
@@ -521,7 +522,7 @@ async function lerTopArtists(limit: number): Promise<TopArtist[]> {
     return (data ?? []).map((row: any) => ({
       name: row.artist as string,
       plays: parseInt(row.play_count || '0', 10),
-      artworkUrl: (row.artwork_url as string) || null,
+      artworkUrl: capaDaqui((row.artwork_url as string) || null),
     }));
   } catch (err) {
     console.error('Error fetching top artists:', err);

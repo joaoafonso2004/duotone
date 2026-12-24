@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { celulasDoBlurhash, type RGB } from './corDaCapa';
 import { amostrarCapaNativa } from '../../modules/duotone-remote-commands';
 import { coresEmCache } from './cacheDasCores';
+import { capaParaDesenhar } from './capaLocal';
 
 /**
  * Ler a cor de uma capa no telemóvel.
@@ -22,6 +23,7 @@ import { coresEmCache } from './cacheDasCores';
  * existe, e quem chama já sabe cair no tema fixo.
  */
 export async function lerCelulasDaCapa(uri: string | null | undefined): Promise<RGB[] | null> {
+  uri = capaParaDesenhar(uri);
   if (!uri) return null;
   return coresEmCache(uri, () => amostrar(uri));
 }
@@ -53,7 +55,9 @@ const finas = new Map<string, RGB[]>();
  * A mesma leitura em 8x8, para o tecido do artista e das playlists (`coresDaFoto`): em 4x4, um casaco
  * vermelho sobre uma parede branca é um castanho. Só fica na memória. Sem o módulo, a de 4x4.
  */
-export async function lerCelulasFinas(uri: string): Promise<RGB[] | null> {
+export async function lerCelulasFinas(nome: string): Promise<RGB[] | null> {
+  const uri = capaParaDesenhar(nome);
+  if (!uri) return null;
   const ja = finas.get(uri);
   if (ja) return ja;
   const valores = await amostrarCapaNativa(uri, 8, 8).catch(() => null);

@@ -2,6 +2,7 @@ import { cacheLikedSongs,changeCachedLikes,likedCacheRevision } from '../lib/lik
 import { supabase } from '../lib/supabase';
 import { esquecerBiblioteca, lerFaixas, tipoDaLista, validarLeitor } from '../lib/cacheDaBiblioteca';
 import { idDaConta } from '../lib/idDaConta';
+import { capaDaqui } from '../lib/capaLocal';
 import { confirmarArtistasEmSegundoPlano } from './artistNames';
 import type { Track } from '../types';
 import { lerFaixasDasPlaylists } from './playlistSnapshot';
@@ -17,7 +18,7 @@ function rowToTrack(row: any): Track {
     title: row.title,
     artist: row.artist,
     album: row.album,
-    artworkUrl: row.artwork_url,
+    artworkUrl: capaDaqui(row.artwork_url),
     durationSeconds: row.duration_seconds,
   };
 }

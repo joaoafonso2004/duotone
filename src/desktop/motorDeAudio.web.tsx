@@ -52,7 +52,9 @@ import { analisarRitmoComDiagnostico, definirLeitorDasJanelas } from '../lib/rit
 import { agendarCurvas, lerJanelasNoPc, zerarCortes } from './automixNoPc.web';
 import type { Track } from '../types';
 import { episodioConhecido } from '../state/podcasts';
+import { garantirNoDisco, porqueNaoToca } from '../state/ficheirosLocais';
 import { registarEpisodioNaCasca } from '../api/podcasts';
+import { avisarErro } from '../lib/avisoDeRemocao';
 
 const ponte = (): any => (typeof window !== 'undefined' ? (window as any).duotoneDesktop : undefined);
 
@@ -467,12 +469,16 @@ async function caminhoDaFaixa(id: string, t0: number | null, fonte: Track['sourc
     if (t0 != null && marca?.id === id) marca.origem = 'podcast';
     return registarEpisodioNaCasca(id, episodio.podcastId, episodio.url);
   }
+  // Um ficheiro da pessoa (24/12, desktop/src/ficheiros.rs): serve-se do disco. Se ainda está só na
+  // conta, descarrega-se primeiro; nunca vai ao YouTube.
+  if (fonte === 'local') await garantirNoDisco(id);
   let caminho: string | null = null;
   try { caminho = (await p.audioNaCache(id))?.caminho ?? null; } catch { caminho = null; }
   if (caminho) {
     if (t0 != null && marca?.id === id) marca.origem = 'cache';
     return caminho;
   }
+  if (fonte === 'local') throw new Error('ficheiro sem caminho na casca');
   // Uma preparada que ficou sem URL resolve de novo: a memória ainda tinha o recusado.
   const s = await resolveYouTubeStream(id, 'high', semUrlBom.delete(id), 'opus');
   if (t0 != null && marca?.id === id) { marca.origem = 'rede'; marca.resolvido = Math.round(performance.now() - t0); }
@@ -661,7 +667,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     const g = oGrafo();
     const prep: Seguinte = { sourceId: t.sourceId, pronta: false, rate: velocidadeDaFaixa(t), inicioS: corteAoTocar(t)?.inicioS ?? 0 };
     seguinteRef.current = prep;
-    void caminhoDaFaixa(t.sourceId, null).then((caminho) => {
+    void caminhoDaFaixa(t.sourceId, null, t.source).then((caminho) => {
       if (seguinteRef.current !== prep) return;
       const e = emEspera(g);
       faderEm(g, e, 0);
@@ -726,10 +732,10 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     const st = usePlayer.getState();
     if (!st.automix || emSala()) return;
     const depois = st.proximasFaixas(2)[1];
-    if (!depois || depois.source !== 'youtube' || depois.sourceId === de || recursoRef.current.has(depois.sourceId)) return;
+    if (!depois || (depois.source !== 'youtube' && depois.source !== 'local') || depois.sourceId === de || recursoRef.current.has(depois.sourceId)) return;
     void (async () => {
       try {
-        const caminho = await caminhoDaFaixa(depois.sourceId, null);
+        const caminho = await caminhoDaFaixa(depois.sourceId, null, depois.source);
         if (faixaRef.current.sourceId !== de) return;
         await analisarRitmoComDiagnostico(depois.sourceId, caminho);
       } catch {
@@ -979,7 +985,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       duracaoSegundos: duracao > 0 ? duracao : null,
       posicaoSegundos: posicao,
       // Uma seguinte que já falhou neste motor vai pelo IFrame: não se prepara aqui.
-      temFaixaSeguinte: !!seguinte && seguinte.source === 'youtube' && !recursoRef.current.has(seguinte.sourceId),
+      temFaixaSeguinte: !!seguinte && (seguinte.source === 'youtube' || seguinte.source === 'local') && !recursoRef.current.has(seguinte.sourceId),
       repeatUma: st.repeatMode === 'one',
       backendNativo: true,
       seguinteCarregada: !!seguinteRef.current?.pronta,
@@ -1474,6 +1480,16 @@ function MotorDoPcTauri({ track }: { track: Track }) {
       registarNaCasca(`motor: episódio ${sourceId} FALHOU (${porque})`);
       usePlayer.getState()._setBuffering(false);
       usePlayer.getState().setError("Couldn't play this episode.");
+      return;
+    }
+    // Um ficheiro da pessoa (24/12) também não: diz-se porquê (sem rede, ainda por enviar, de outra pessoa).
+    if (atual?.source === 'local' && atual.sourceId === sourceId) {
+      registarNaCasca(`motor: ficheiro ${sourceId} FALHOU (${porque})`);
+      const frase = porqueNaoToca(sourceId);
+      usePlayer.getState()._setBuffering(false);
+      usePlayer.getState().setError(frase);
+      avisarErro(frase);
+      void usePlayer.getState().skipUnavailableTrack(sourceId, { limitar: true });
       return;
     }
     registarNaFila(`${sourceId}: motor só de áudio falhou (${porque}); toca pelo IFrame`);

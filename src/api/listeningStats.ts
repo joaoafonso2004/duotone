@@ -9,6 +9,7 @@ import {
 import { supabase } from '../lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { idDaConta } from '../lib/idDaConta';
+import { capaDaqui } from '../lib/capaLocal';
 import {
   aPartirDe,
   cobre,
@@ -63,7 +64,7 @@ function rowToPlay(row: any): PlayRow | null {
     // artistas no resto da app, senão o top daqui não batia certo com o das
     // outras listas.
     artist: displayArtist(track),
-    artworkUrl: (t.artwork_url as string) ?? null,
+    artworkUrl: capaDaqui(t.artwork_url as string),
     durationSeconds: (t.duration_seconds as number) ?? null,
     canal: track.artist,
   };

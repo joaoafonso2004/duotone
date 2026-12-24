@@ -202,8 +202,18 @@ export function cachedAudioFile(videoId: string): any {
   const aac = ficheiroAac(videoId);
   if (aac.exists) return aac;
   const opus = ficheiroOpus(videoId);
-  return opus.exists ? opus : aac;
+  return opus.exists ? opus : ficheiroDaPessoa(videoId) ?? aac;
 }
+
+/**
+ * Os ficheiros que a pessoa importou (24/12, "Your files", `lib/discoDosFicheiros.ts`): estão
+ * noutra pasta, que a limpeza da cache não vê, e tocam por aqui como uma música descarregada.
+ * Registado, e não importado: a cache não depende deles.
+ */
+let ficheiroDaPessoa: (id: string) => any | null = () => null;
+export function registarFicheirosDaPessoa(achar: (id: string) => any | null): void { ficheiroDaPessoa = achar; }
+/** Um deles chegou ou saiu: as listas voltam a perguntar o que está no aparelho. */
+export function avisarFicheirosDaPessoa(): void { useAudioCache.setState((s) => ({ revision: s.revision + 1 })); }
 
 /** A faixa está em disco em Opus (e não em AAC)? */
 export function temOpusEmDisco(videoId: string): boolean {
@@ -340,7 +350,7 @@ export function formatCacheSize(bytes: number): string {
 
 export function isAudioCached(videoId: string): boolean {
   if (Platform.OS === 'web') return false;
-  if (cachedIdsIndex) return cachedIdsIndex.has(videoId);
+  if (cachedIdsIndex) return cachedIdsIndex.has(videoId) || !!ficheiroDaPessoa(videoId);
   const file = cachedAudioFile(videoId);
   return file ? file.exists : false;
 }

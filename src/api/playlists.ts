@@ -7,6 +7,7 @@ import { planearMerge } from '../lib/playlistMerge';
 import { limparNomeDaPasta } from '../lib/pastasDePlaylists';
 // Quem mexe nas playlists muda a co-ocorrência: a descoberta tem de a reler.
 import { esquecerAfinidade } from './afinidade';
+import { capaDaqui } from '../lib/capaLocal';
 import { esquecerAlargada } from '../lib/cacheDaBiblioteca';
 import { esquecerFaixasDasPlaylists, playlistPropriaEmCache } from './playlistSnapshot';
 import type { PessoaDaPlaylist } from '../lib/playlistColaborativa';
@@ -38,8 +39,8 @@ const EMBUTIDO_PESADO = 'playlist_tracks (position, tracks (artwork_url))';
 function primeirasCapas(pts: any[] | undefined): string[] {
   return [...(pts ?? [])]
     .sort((a, b) => a.position - b.position)
-    .map((pt) => pt.tracks?.artwork_url)
-    .filter(Boolean)
+    .map((pt) => capaDaqui(pt.tracks?.artwork_url))
+    .filter((c): c is string => !!c)
     .slice(0, 4);
 }
 
@@ -510,7 +511,7 @@ export async function getPlaylistTracks(
       title: row.tracks.title,
       artist: row.tracks.artist,
       album: row.tracks.album,
-      artworkUrl: row.tracks.artwork_url,
+      artworkUrl: capaDaqui(row.tracks.artwork_url),
       durationSeconds: row.tracks.duration_seconds,
       position: row.position,
     }));
@@ -827,7 +828,7 @@ export async function importSharedPlaylist(sharedPlaylistId: string): Promise<st
       title: t.title,
       artist: t.artist,
       album: t.album,
-      artworkUrl: t.artwork_url,
+      artworkUrl: capaDaqui(t.artwork_url),
       durationSeconds: t.duration_seconds,
     }));
 

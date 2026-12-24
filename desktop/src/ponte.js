@@ -170,6 +170,14 @@
     cancelarDownloadDeAudio: (id) => pedir('audio_cancelar_download', { id }),
     tirarDownloadDeAudio: (id) => pedir('audio_tirar_download', { id }),
     audioNoDisco: () => pedir('audio_no_disco', {}),
+    // Os ficheiros da pessoa (24/12, desktop/src/ficheiros.rs): importar, enviar e descarregar.
+    entradaDeFicheiro: (id, extensao, capa, bytes) => pedir('ficheiro_entrada', { id, extensao, capa, bytes }),
+    ficheirosNoDisco: () => pedir('ficheiros_no_disco', {}),
+    tirarFicheiro: (id, tudo) => pedir('ficheiro_tirar', { id, tudo: tudo === true }),
+    enviarFicheiro: (id, capa, sessao) => pedir('ficheiro_enviar', { id, capa: capa === true, sessao }),
+    baixarFicheiro: (id, extensao, bytes, sessao) => pedir('ficheiro_baixar', { id, extensao, bytes, sessao }),
+    apagarFicheiro: (id, sessao) => pedir('ficheiro_apagar', { id, sessao }),
+    onAvancoDoFicheiro: (listener) => ouvir('ficheiro:avanco', listener),
     aliviarMemoria: () => {},
     // O crossfade do IFrame de recurso pede para o Chromium não estrangular os
     // temporizadores com a janela escondida (o setBackgroundThrottling do Electron).

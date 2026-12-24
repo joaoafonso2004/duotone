@@ -1,4 +1,5 @@
 import { CapaComTransicao } from './CapaComTransicao';
+import { ficheiroNoMenu } from '../state/ficheirosLocais';
 import { DiscoDaOcultacao, OcultacaoDaCapa, useOcultacao } from './OcultacaoDaCapa';
 import { sentidoDaTransicao, type Sentido } from '../lib/transicaoDaCapa';
 import { pausouDeForaHaPouco } from '../lib/pausaDeFora';
@@ -1711,7 +1712,7 @@ export function PlayerRoot() {
   // O que toca no motor nativo (o `YouTubePlayerView`): as músicas e os episódios de
   // podcast. Um episódio ficava de fora (9/12 a 13/12) e o motor nem era montado: 0:00
   // para sempre, sem erro nenhum.
-  const tocaNoMotor = faixaDoLeitor.source === 'youtube' || faixaDoLeitor.source === 'podcast';
+  const tocaNoMotor = faixaDoLeitor.source === 'youtube' || faixaDoLeitor.source === 'podcast' || faixaDoLeitor.source === 'local';
   const atQueueEnd =
     repeatMode === 'off' &&
     !shuffle &&
@@ -1996,6 +1997,7 @@ export function PlayerRoot() {
     temArtista,
     sugestao: eSugestao(faixaDoLeitor),
     episodio: faixaDoLeitor?.source === 'podcast',
+    ficheiro: ficheiroNoMenu(faixaDoLeitor),
   });
   const fazerNaFaixa = (id: IdDaAcao) => {
     const faixa = faixaDoLeitor;

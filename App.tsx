@@ -60,6 +60,7 @@ import { registarAntesDeSair, useAuth } from './src/state/auth';
 import {chaveDaFaixa} from './src/lib/equalizer';
 import { startTrackAdjustmentSync } from './src/state/trackAdjustments';
 import { iniciarPresets } from './src/state/presets';
+import { iniciarFicheirosLocais } from './src/state/ficheirosLocais';
 import { iniciarModoCarro } from './src/state/carro';
 import { iniciarRecomendado } from './src/state/recomendado';
 import { definirEmSegundoPlano, definirGuardarEscutaPorEnviar, definirPodeTocarSemRede, definirScrobbler, gravarSessaoJa, usePlayer } from './src/state/player';
@@ -208,6 +209,10 @@ export default function App() {
   // Os presets do equalizador: os teus, os da app mudados, e o do carro.
   useEffect(() => {
     if (adjustmentUserId) return iniciarPresets(adjustmentUserId);
+  }, [adjustmentUserId]);
+  // As músicas que a pessoa importou (24/12): a lista da conta e o que falta enviar.
+  useEffect(() => {
+    if (adjustmentUserId) return iniciarFicheirosLocais(adjustmentUserId);
   }, [adjustmentUserId]);
   // No carro (CarPlay ou o Bluetooth marcado), o preset do carro por cima.
   useEffect(() => iniciarModoCarro(), []);

@@ -20,6 +20,7 @@
     "allow-discord-presenca",
     "allow-discord-tirar-juncoes",
     "allow-atalhos-ler", "allow-atalhos-definir", "allow-atalhos-a-gravar",
-    "allow-podcast-pesquisa", "allow-podcast-feed", "allow-podcast-registar"
+    "allow-podcast-pesquisa", "allow-podcast-feed", "allow-podcast-registar",
+    "allow-ficheiro-entrada", "allow-ficheiros-no-disco", "allow-ficheiro-tirar", "allow-ficheiro-enviar", "allow-ficheiro-baixar", "allow-ficheiro-apagar"
   ]
 }

@@ -42,6 +42,8 @@ export type Destino =
   | { tipo: 'podcast'; id: string; titulo: string; autor?: string | null; capa?: string | null; feed: string }
   /** A ficha Podcasts da Library (9/12). */
   | { tipo: 'podcasts' }
+  /** A ficha "Your files" da Library (24/12). */
+  | { tipo: 'ficheiros' }
   /** `editar`: abre já na edição (iPhone). */
   | { tipo: 'playlist'; id: string; nome?: string; editar?: boolean }
   /** Uma mistura montada pela app (estilo, rádio, década), por id. */
@@ -93,6 +95,7 @@ const NO_PC: Tabela<RotaDoPc> = {
   disco: (d) => ({ name: 'album', id: d.id, titulo: d.titulo, capa: d.capa ?? null, artista: d.artista ?? null, ano: d.ano ?? null, formato: d.formato ?? null }),
   podcast: (d) => ({ name: 'podcast', id: d.id, titulo: d.titulo, autor: d.autor ?? null, capa: d.capa ?? null, feed: d.feed }),
   podcasts: () => ({ name: 'podcasts' }),
+  ficheiros: () => ({ name: 'ficheiros' }),
   playlist: (d) => ({ name: 'playlist', id: d.id, title: d.nome || 'Playlist' }),
   mistura: (d) => ({ name: 'mistura', id: d.id, titulo: d.nome }),
   // As prateleiras e a Daily mix vivem na própria página principal do PC.
@@ -125,6 +128,7 @@ const NO_IPHONE: Tabela<RotaDoIphone> = {
   disco: (d) => ({ onde: 'pilha', ecra: 'Album', params: { id: d.id, titulo: d.titulo, capa: d.capa ?? null, artista: d.artista ?? null, ano: d.ano ?? null, tipo: d.formato ?? null } }),
   podcast: (d) => ({ onde: 'pilha', ecra: 'Podcast', params: { id: d.id, titulo: d.titulo, autor: d.autor ?? null, capa: d.capa ?? null, feed: d.feed } }),
   podcasts: () => ({ onde: 'separador', ecra: 'Playlists', params: { screen: 'Playlists', params: { ficha: 'podcasts' } } }),
+  ficheiros: () => ({ onde: 'separador', ecra: 'Playlists', params: { screen: 'Playlists', params: { ficha: 'ficheiros' } } }),
   playlist: (d) => ({ onde: 'pilha', ecra: 'PlaylistDetail', params: { id: d.id, name: d.nome || 'Playlist', ...(d.editar ? { editar: true } : {}) } }),
   mistura: (d) => ({ onde: 'pilha', ecra: 'Prateleira', params: { titulo: d.nome, fonte: { tipo: 'mistura', id: d.id } } }),
   prateleira: (d) => ({ onde: 'pilha', ecra: 'Prateleira', params: { titulo: d.titulo, fonte: { tipo: 'prateleira', nome: d.nome } } }),

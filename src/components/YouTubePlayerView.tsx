@@ -5,6 +5,7 @@ import {
 import { posicaoDaSalaParaFaixa } from '../lib/arranqueDaSala';
 import { esperarPelaRede, useConnectivity } from '../state/connectivity';
 import { useEventListener } from 'expo';
+import { avisarErro } from '../lib/avisoDeRemocao';
 import { useVideoPlayer } from 'expo-video';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet } from 'react-native';
@@ -35,6 +36,7 @@ import { anotarOpus, opusProvado } from '../state/saudeDoOpus';
 import { inicioDoSom, primeiraNota, type OrigemDoSom } from '../lib/tocarEnquantoDescarrega';
 import { anotarTransmissao, ligacaoParaTransmitir } from '../state/saudeDoStream';
 import { episodioConhecido } from '../state/podcasts';
+import { garantirNoDisco, porqueNaoToca, useFicheirosLocais } from '../state/ficheirosLocais';
 import { paraHttps } from '../api/podcasts';
 import { diagnosticoDoStream, largarNoArranque, segurarNoArranque } from '../../modules/duotone-stream';
 import { quantasAdiantar, quantoPoupar } from '../lib/adiantarFaixas';
@@ -1043,7 +1045,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     if (aPrepararRef.current || backend !== 'native') return;
     const st = usePlayer.getState();
     const seguinte = st.proximaFaixa();
-    if (!seguinte || seguinte.source !== 'youtube') return;
+    if (!seguinte || (seguinte.source !== 'youtube' && seguinte.source !== 'local')) return;
     if (seguinte.sourceId === track.sourceId) return;
     if (seguinteRef.current?.sourceId === seguinte.sourceId) return;
 
@@ -1765,7 +1767,19 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     usePlayer.getState().pararNaFalha(frase);
   };
 
+  /**
+   * Um ficheiro da pessoa (24/12, "Your files") que não toca: diz-se porquê e passa-se à
+   * seguinte. Não há embed nem cópia que procurar. Sem seguinte pára nele, com o "Try again".
+   */
+  const largarOFicheiro = () => {
+    const frase = porqueNaoToca(track.sourceId);
+    setError(frase);
+    avisarErro(frase);
+    void skipUnavailableTrack(track.sourceId, { limitar: true });
+  };
+
   const irParaOEmbed = (motivo: string, fase?: string) => {
+    if (track.source === 'local') { largarOFicheiro(); return; }
     // Um episódio de podcast (9/12) não tem embed: falhou, e diz-se.
     if (track.source === 'podcast') {
       pararOEpisodio("Couldn't play this episode.");
@@ -1993,6 +2007,17 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       return;
     }
 
+    // Um ficheiro da pessoa (24/12): se ainda só está na conta, descarrega-se do servidor
+    // dela, com o progresso no leitor. Nunca vai ao YouTube.
+    if (track.source === 'local') {
+      const id = track.sourceId;
+      const largar = useFicheirosLocais.subscribe((s, a) => {
+        if (s.aBaixar[id] !== undefined && s.aBaixar[id] !== a.aBaixar[id] && alive()) setDownloadProgress(s.aBaixar[id] / 100);
+      });
+      try { await garantirNoDisco(id); } catch { if (alive()) largarOFicheiro(); return; } finally { largar(); if (alive()) setDownloadProgress(null); }
+      if (!alive()) return;
+    }
+
     // MODO OFFLINE / CACHE RÁPIDO: Se a música já estiver guardada localmente, toca-a imediatamente
     const localFile = cachedAudioFile(track.sourceId);
     if (localFile.exists) {
@@ -2010,8 +2035,10 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // Um Opus que nem abriu: a rede, a seguir, tem de ir buscar o AAC --
         // sem isto voltava a dar o mesmo ficheiro.
         if (temOpusEmDisco(track.sourceId)) recusarOpus('abrir');
+        if (track.source === 'local') { if (alive()) largarOFicheiro(); return; }
       }
     }
+    if (track.source === 'local') { largarOFicheiro(); return; }
 
     // Ao abrir a app ainda se está a ver se há rede: espera pela resposta antes de dizer que não há.
     const haRede = await esperarPelaRede();
@@ -3132,7 +3159,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           player.duration,
         ),
         // Um episódio (9/12) não tem ficheiro para onde fugir: só o "desistir".
-        jaDescarregou: downloadTriedRef.current || track.source === 'podcast',
+        jaDescarregou: downloadTriedRef.current || track.source === 'podcast' || track.source === 'local',
         downloadParadoMs: descarregarRef.current.ativo
           ? Date.now() - descarregarRef.current.at
           : null,
@@ -3174,6 +3201,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           pararOEpisodio("This episode didn't start.");
           return;
         }
+        if (track.source === 'local') { largarOFicheiro(); return; }
         // Agora diz o que faz e faz o que diz. O `skipUnavailableTrack` já
         // sabe o resto: numa sessão avança a fila partilhada, sozinho procura
         // uma cópia segura desta música antes de desistir dela.
@@ -3325,6 +3353,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // disco quando o motor é o nativo, por isso não se lhe tira nada; e um
     // adiantamento que deixa de servir larga a vaga no skip seguinte.
     const timer = setTimeout(async () => {
+      // A seguinte é um ficheiro da pessoa que só está na conta (24/12): vem já, do servidor dela.
+      const aSeguir = quantas > 0 && !cancelled ? usePlayer.getState().proximaFaixa() : null;
+      if (aSeguir?.source === 'local') void garantirNoDisco(aSeguir.sourceId).catch(() => {});
       for (const [i, faixa] of lista.entries()) {
         if (cancelled || useConnectivity.getState().offline) return;
         if (cachedAudioFile(faixa.sourceId).exists) continue;

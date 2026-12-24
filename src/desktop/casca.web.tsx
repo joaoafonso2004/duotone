@@ -623,6 +623,7 @@ export function injectDesktopDocumentStyles() {
     /* Os episódios de um podcast (13/12): a linha acende, e o play na imagem e o "…"
        aparecem pelo CSS. No que toca, o play fica à vista. Os podcasts seguidos da
        Library (14/12) acendem e mostram o "…" da mesma maneira. */
+    [data-dt~="largar-ficheiros"]{ transition: opacity var(--dt-rapido) var(--dt-curva); }
     [data-dt~="episodio"], [data-dt~="podcast-seguido"]{ transition: background-color var(--dt-rapido) var(--dt-curva); }
     [data-dt~="episodio"]:hover, [data-dt~="podcast-seguido"]:hover{ background-color: ${COR.hover}; }
     [data-dt~="episodio-toca"], [data-dt~="episodio-mais"]{ opacity: 0; transition: opacity var(--dt-rapido) var(--dt-curva); }
@@ -1226,7 +1227,7 @@ export function Sidebar({ route, navigate, notify, voltar, leitorAberto = false 
     : route.name === 'voces-os-dois' ? 'social'
     // A Library (8/12): as playlists, os artistas e os álbuns, e o que se abre deles.
     : route.name === 'playlist' || route.name === 'import' || route.name === 'albuns' || route.name === 'album'
-      || route.name === 'artists' || route.name === 'artist' || route.name === 'podcasts' || route.name === 'podcast' ? 'playlists' : route.name;
+      || route.name === 'artists' || route.name === 'artist' || route.name === 'podcasts' || route.name === 'podcast' || route.name === 'ficheiros' ? 'playlists' : route.name;
 
   const [name,setName]=useState('Profile');
   // O @ da conta (30/10): por baixo do nome, em vez do email. É do mesmo perfil

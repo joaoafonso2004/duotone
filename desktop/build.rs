@@ -54,6 +54,7 @@ fn main() {
         "discord_presenca", "discord_tirar_juncoes",
         "atalhos_ler", "atalhos_definir", "atalhos_a_gravar",
         "podcast_pesquisa", "podcast_feed", "podcast_registar",
+        "ficheiro_entrada", "ficheiros_no_disco", "ficheiro_tirar", "ficheiro_enviar", "ficheiro_baixar", "ficheiro_apagar",
     ];
     // As capabilities da identidade desta build (canal.rs): a porta muda com ela.
     println!("cargo:rerun-if-changed=capabilities");

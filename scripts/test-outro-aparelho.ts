@@ -85,7 +85,7 @@ caso('iPhone: a música do PC mostra-se como o PC a mostra, pelo catálogo, e to
   assert.match(estado, /return doPc \? mostrada : faixa;/);
   // O hook pede o catálogo da primeira vez, e um episódio não se procura lá.
   const catalogo = ler('src/state/catalogoDeFaixas.ts');
-  assert.match(catalogo, /const chave = faixa && faixa\.source !== 'podcast' \? chaveDoCatalogo\(faixa\.source, faixa\.sourceId\) : '';/);
+  assert.match(catalogo, /const chave = faixa && faixa\.source !== 'podcast' && faixa\.source !== 'local' \? chaveDoCatalogo\(faixa\.source, faixa\.sourceId\) : '';/);
   assert.match(catalogo, /if \(chave && faixa\) void garantirCatalogo\(\[faixa\]\);/);
   const aviso = ler('src/components/HandoffBanner.tsx');
   const outro = ler('src/components/OutroAparelho.tsx');

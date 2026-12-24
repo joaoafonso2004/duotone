@@ -37,6 +37,8 @@ export type Route =
   /** Um podcast (9/12, paginas/PodcastPage.web.tsx) e a ficha Podcasts da Library. */
   | { name: 'podcast'; id: string; titulo: string; autor?: string | null; capa?: string | null; feed: string }
   | { name: 'podcasts' }
+  /** A ficha "Your files" da Library (24/12). */
+  | { name: 'ficheiros' }
   /** Uma pasta de playlists (16/11): a página das Playlists, só com as dela. */
   | { name: 'pasta-de-playlists'; nome: string }
   | { name: 'stats';userId?:string }

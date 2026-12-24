@@ -3,7 +3,10 @@ import { resolveYouTubeStream } from '../api/ytstream';
 import { useConnectivity } from '../state/connectivity';
 import { usePlayer } from '../state/player';
 import type { Track } from '../types';
+import { baixar, ficheiroDaFaixa, tirarDownload as tirarFicheiro, useFicheirosLocais } from '../state/ficheirosLocais';
 import { criarAcoesDeDownload } from './acoesDeDownload';
+import { avisarErro } from './avisoDeRemocao';
+import { mensagemDeErro } from './mensagemDeErro';
 import { downloadNoMenu, situacaoDoDownload, type DownloadNoMenu, type SituacaoDoDownload } from './downloadsExplicitos';
 import {
   carregarFixados, esquecerPedido, esquecerPedidos, esquecerTodos, marcarADescarregar, registarPedido, temPedido, useDownloadsFixados,
@@ -82,11 +85,14 @@ export function ouveSemRedeNesteAparelho(): boolean {
 
 export function podeDescarregar(track: Track): boolean {
   ligar();
+  // As que a pessoa importou NOUTRO aparelho (24/12): vêm do servidor delas. As daqui já cá estão.
+  if (track.source === 'local') { const f = ficheiroDaFaixa(track); return !!f && !f.daqui && f.enviado; }
   return temDisco() && track.source === 'youtube' && !!track.sourceId;
 }
 
 /** Toca sem rede: está inteira no disco, descarregada ou na cache. */
 export function tocaSemRede(track: Track): boolean {
+  if (track.source === 'local') return !!useFicheirosLocais.getState().noDisco[track.sourceId];
   if (!podeDescarregar(track)) return false;
   const d = useDisco.getState();
   return d.descarregadas.has(track.sourceId) || d.emCache.has(track.sourceId);
@@ -95,6 +101,10 @@ export function tocaSemRede(track: Track): boolean {
 /** O download PEDIDO: conta como em disco só o que está na pasta dos downloads (a protegida). */
 export function situacaoDoDownloadDe(track: Track): SituacaoDoDownload {
   if (!podeDescarregar(track)) return 'nenhum';
+  if (track.source === 'local') {
+    const l = useFicheirosLocais.getState();
+    return l.aBaixar[track.sourceId] !== undefined ? 'a-descarregar' : l.noDisco[track.sourceId] ? 'descarregada' : 'nenhum';
+  }
   const s = useDownloadsFixados.getState();
   return situacaoDoDownload({
     pedido: track.sourceId in s.registo.pedidos,
@@ -110,13 +120,15 @@ export function downloadNoMenuDe(track: Track): DownloadNoMenu {
 export function useRevisaoDosDownloads(): void {
   useDownloadsFixados((s) => s.registo.pedidos);
   useDownloadsFixados((s) => s.aDescarregar);
+  useFicheirosLocais((s) => s.noDisco);
   useDisco((s) => s.revisao);
 }
 
 /** O ↓ das linhas: descarregada de propósito e na pasta. Só redesenha a linha dela. */
 export function useDescarregadaDeProposito(track: Track): boolean {
-  const pedida = useDownloadsFixados((s) => podeDescarregar(track) && track.sourceId in s.registo.pedidos);
-  return useDisco((s) => pedida && s.descarregadas.has(track.sourceId));
+  const pedida = useDownloadsFixados((s) => track.source !== 'local' && podeDescarregar(track) && track.sourceId in s.registo.pedidos);
+  const local = useFicheirosLocais((s) => track.source === 'local' && !!s.noDisco[track.sourceId] && podeDescarregar(track));
+  return useDisco((s) => pedida && s.descarregadas.has(track.sourceId)) || local;
 }
 
 const CANCELADO = 'Download cancelled';
@@ -180,11 +192,17 @@ const acoes = criarAcoesDeDownload({
 
 export async function alternarDownload(track: Track): Promise<void> {
   if (!podeDescarregar(track)) return;
+  if (track.source === 'local') {
+    if (useFicheirosLocais.getState().noDisco[track.sourceId]) { await tirarFicheiro(track.sourceId); return; }
+    await baixar(track.sourceId).catch((e) => { avisarErro(mensagemDeErro(e, "Couldn't download this song. Try again.")); });
+    return;
+  }
   await acoes.alternar(track, situacaoDoDownloadDe(track));
 }
 
 export async function pedirDownload(track: Track): Promise<void> {
   if (!podeDescarregar(track)) return;
+  if (track.source === 'local') { await baixar(track.sourceId).catch(() => {}); return; }
   await acoes.pedir(track);
 }
 
@@ -226,9 +244,9 @@ const lotes = criarLotesDeDownload<Track>({
     const s = situacaoDoDownloadDe(t);
     return s === 'descarregada' || s === 'a-descarregar';
   },
-  emDisco: (t) => useDisco.getState().descarregadas.has(t.sourceId) || useDisco.getState().emCache.has(t.sourceId),
-  pedir: async (t) => (await acoes.pedir(t)) === 'descarregada',
-  tirar: (id) => acoes.tirar(id),
+  emDisco: (t) => !!useFicheirosLocais.getState().noDisco[t.sourceId] || useDisco.getState().descarregadas.has(t.sourceId) || useDisco.getState().emCache.has(t.sourceId),
+  pedir: async (t) => (t.source === 'local' ? baixar(t.sourceId).then(() => true, () => false) : (await acoes.pedir(t)) === 'descarregada'),
+  tirar: (id) => (ficheiroDaFaixa({ source: 'local', sourceId: id }) ? tirarFicheiro(id) : acoes.tirar(id)),
   semRede: () => useConnectivity.getState().offline,
   // O PC não tem dados móveis: a rede é a de casa.
   dadosMoveis: () => false,
@@ -251,7 +269,8 @@ export function usarDadosMoveisNaLista(chave: string): void {
 }
 
 export async function tirarDownloadsDaLista(faixas: readonly Track[]): Promise<void> {
-  const ids = faixas.filter((t) => podeDescarregar(t) && temPedido(t.sourceId)).map((t) => t.sourceId);
+  for (const t of faixas) if (t.source === 'local') await tirarFicheiro(t.sourceId);
+  const ids = faixas.filter((t) => t.source !== 'local' && podeDescarregar(t) && temPedido(t.sourceId)).map((t) => t.sourceId);
   await acoes.tirarVarias(Array.from(new Set(ids)));
 }
 

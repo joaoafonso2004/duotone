@@ -79,7 +79,7 @@ export function SongsScreen() {
   const [loadError,setLoadError]=useState('');
   const generation=useRef(0);
   const [allTracks, setTracks] = useState<Track[]>([]);
-  const tracks=useMemo(()=>offline?allTracks.filter(t=>t.source==='youtube'&&isAudioCached(t.sourceId)):allTracks,[allTracks,offline,cacheVersion]);
+  const tracks=useMemo(()=>offline?allTracks.filter(t=>(t.source==='youtube'||t.source==='local')&&isAudioCached(t.sourceId)):allTracks,[allTracks,offline,cacheVersion]);
   const [loading, setLoading] = useState(true);
   const [actionTrack, setActionTrack] = useState<Track | null>(null);
   

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
+import { capaDaqui, capaParaABase } from './capaLocal';
 import type { Track } from '../types';
 import { medirTrabalho, medirEspera, cederParaInterface } from './trabalhoLocal';
 
@@ -77,7 +78,7 @@ function rowToEntry(row: any): PlayCountEntry {
     sourceId: row.source_id,
     title: row.title,
     artist: row.artist,
-    artworkUrl: row.artwork_url,
+    artworkUrl: capaDaqui(row.artwork_url),
     durationSeconds: row.duration_seconds,
     count: Number(row.play_count) || 0,
     lastPlayed: new Date(row.last_played).getTime(),
@@ -105,7 +106,7 @@ async function applyDeltas(entries: PendingDelta[]): Promise<boolean> {
       sourceId: entry.sourceId,
       title: entry.title,
       artist: entry.artist,
-      artworkUrl: entry.artworkUrl,
+      artworkUrl: capaParaABase(entry.artworkUrl),
       durationSeconds: entry.durationSeconds,
       count: entry.count,
       lastPlayed: entry.lastPlayed,

@@ -307,7 +307,7 @@ async function main() {
     const pedidos = [];
     let conta = 'eu';
     const timers = [];
-    const plays = load('src/api/plays.ts', {
+    const plays = load('src/api/plays.ts', { '../lib/capaLocal': { capaDaqui: (c) => c ?? null },
       '../lib/supabase': { supabase: { from: (tabela) => ({
         upsert: async (linhas) => { pedidos.push([tabela, linhas.length]); return { error: null }; },
       }) } },
@@ -345,7 +345,7 @@ async function main() {
     const pedidos = [], esquecidos = [], guardados = [];
     const noDisco = new Map([['youtube:a', 'id-a'], ['youtube:b', 'id-b']]);
     let erro = null;
-    const plays = load('src/api/plays.ts', {
+    const plays = load('src/api/plays.ts', { '../lib/capaLocal': { capaDaqui: (c) => c ?? null },
       '../lib/supabase': { supabase: { from: (tabela) => ({
         upsert: async (linhas) => { pedidos.push([tabela, linhas.length]); return { error: erro }; },
         insert: async (linhas) => { pedidos.push([tabela, linhas.length]); return { error: erro }; },
@@ -519,7 +519,7 @@ async function main() {
     const chamadas = [];
     let erro = null;
     const timers = [];
-    const plays = load('src/api/plays.ts', {
+    const plays = load('src/api/plays.ts', { '../lib/capaLocal': { capaDaqui: (c) => c ?? null },
       '../lib/supabase': { supabase: { rpc: async (nome, args) => { chamadas.push([nome, args]); return { error: erro }; } } },
       '../lib/idDaConta': { idDaConta: async () => 'eu' },
       '../lib/idsNoCatalogo': { idGuardado: async () => null, guardarId: async () => {}, esquecerId: async () => {} },

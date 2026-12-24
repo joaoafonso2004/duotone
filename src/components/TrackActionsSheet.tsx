@@ -25,6 +25,8 @@ import type { PlayerAction } from './PlayerActionsSheet';
 import { ancoraDoUltimoToque } from '../lib/ultimoToque';
 import { ShareFriendSheet } from './ShareFriendSheet';
 import { AddToPlaylistSheet } from './AddToPlaylistSheet';
+import { ConfirmSheet } from './ConfirmSheet';
+import { apagar, ficheiroNoMenu, tentarOutraVez } from '../state/ficheirosLocais';
 import { avisarErro, avisarFeito } from '../lib/avisoDeRemocao';
 import { AVISO_DO_NAO_INTERESSA, eSugestao, naoInteressa } from '../state/naoInteressa';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
@@ -95,6 +97,8 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
   const [paraSobre, setParaSobre] = React.useState<Track | null>(null);
   /** O início e o fim de uma música (1/12, lib/corteDaFaixa.ts): pelas reticências. */
   const [paraCorte, setParaCorte] = React.useState<Track | null>(null);
+  /** O ficheiro da pessoa que se vai apagar de todos os aparelhos (24/12). */
+  const [paraApagar, setParaApagar] = React.useState<Track | null>(null);
   const [paraPlaylist, setParaPlaylist] = React.useState<Track | null>(null);
   const lida = useSaved((s) => s.loaded);
   const naLoja = useSaved((s) => (track ? s.keys.has(savedKey(track)) : false));
@@ -121,6 +125,7 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
     emJam,
     momentoDoPerfil: !!momentoDoPerfil,
     episodio: track.source === 'podcast',
+    ficheiro: ficheiroNoMenu(track),
   }) : [];
 
   const fazer = (id: IdDaAcao) => {
@@ -175,6 +180,8 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
       case 'tirar-da-playlist': playlist?.aoTirar(t); return;
       case 'tirar-do-perfil': momentoDoPerfil?.aoTirar(); return;
       case 'tirar-da-fila': return;
+      case 'tentar-envio': tentarOutraVez(t.sourceId); return;
+      case 'apagar-ficheiro': setParaApagar(t); return;
     }
   };
 
@@ -247,6 +254,10 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
       />
       <FolhaSobreAMusica visible={!!paraSobre} track={paraSobre} onClose={() => setParaSobre(null)} />
       <FolhaDoCorte visible={!!paraCorte} track={paraCorte} onClose={() => setParaCorte(null)} />
+      <ConfirmSheet visible={!!paraApagar} title="Delete from all devices?" destructive confirmLabel="Delete"
+        message={`"${paraApagar ? tituloDaFaixa(paraApagar) : ''}" leaves your account, your playlists and Liked Songs, on this iPhone and on your PC. The file you imported it from stays where it is.`}
+        onClose={() => setParaApagar(null)}
+        onConfirm={() => { const id = paraApagar?.sourceId; setParaApagar(null); if (id) void apagar(id); }} />
     </>
   );
 }

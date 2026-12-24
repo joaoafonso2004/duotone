@@ -28,7 +28,7 @@ caso('a casca: os downloads noutra pasta, que a poda não leva', () => {
 });
 
 caso('a casca: toca primeiro o download, depois a cache, pelo mesmo /audio/<id>', () => {
-  assert.match(audio, /fn na_cache\(id: &str\) -> Option<PathBuf> \{\n {4}nos_downloads\(id\)\.or_else\(\|\| so_na_cache\(id\)\)\n\}/);
+  assert.match(audio, /fn na_cache\(id: &str\) -> Option<PathBuf> \{\n {4}nos_downloads\(id\)\.or_else\(\|\| so_na_cache\(id\)\)\.or_else\(\|\| crate::ficheiros::audio\(id\)\)\n\}/);
 });
 
 caso('a casca: descarrega aos bocados de 1 MB (um pedido grande sem PO Token leva 403), e da cache só copia', () => {

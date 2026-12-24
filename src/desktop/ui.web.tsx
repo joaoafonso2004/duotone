@@ -12,6 +12,7 @@ import { LIMIAR_ARRASTO_PX } from '../lib/reorder';
 import { usePlayer } from '../state/player';
 import { useDescarregadaDeProposito } from '../lib/descarregarFaixa';
 import { useSaved } from '../state/saved';
+import { useFicheirosLocais } from '../state/ficheirosLocais';
 import { ouvirRefrao, temRefrao, useRefrao } from '../state/refrao';
 import { comecarArrasto, refDoAlvo, type Alvo, type ArrastoAtivo } from './Arrastar.web';
 import { useSelecao, type RemoverVarias } from './selecao.web';
@@ -1215,6 +1216,7 @@ type ContextoDaLinha = {
   larguraDaCara: number;
   plain: boolean;
   comArtista: boolean;
+  comAlbum: boolean;
   showTime: boolean;
   savedKeys: ReadonlySet<string>;
   nasPlaylists: ReadonlySet<string>;
@@ -1227,7 +1229,7 @@ type ContextoDaLinha = {
   aoMenu: (e: any, track: Track, escolhida: boolean) => void;
 };
 
-export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = false, nasPlaylists = EMPTY_KEYS, plain = false, listKey, contexto, ordenacao, colunaDoArtista = true, caraDaLinha, larguraDaCara = 34, rotuloDaCara, divisoria, reordenar, saltoParaAtual = false, removerVarias = null, saoGostadas = false }: {
+export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = false, nasPlaylists = EMPTY_KEYS, plain = false, listKey, contexto, ordenacao, colunaDoArtista = true, colunaDoAlbum = false, caraDaLinha, larguraDaCara = 34, rotuloDaCara, divisoria, reordenar, saltoParaAtual = false, removerVarias = null, saoGostadas = false }: {
   tracks: Track[]; onPlay: (track: Track, discoveryContext?: DiscoveryContext) => void; onMore?: (track: Track, discoveryContext?: DiscoveryContext) => void; empty?: ReactNode;
   /** Marcar as que já estão na biblioteca. Só em listas que misturam
    * guardadas e não guardadas (pesquisa) — na tabela de Songs seria um
@@ -1248,6 +1250,8 @@ export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = fal
   ordenacao?: { modo: ColunaOrdenavel | null; aoMudar: (modo: ColunaOrdenavel | null) => void };
   /** Na página de um artista a coluna diria o mesmo nome em todas as linhas. */
   colunaDoArtista?: boolean;
+  /** O álbum no lugar do artista, que vai por baixo do título (24/12, "Your files"). */
+  colunaDoAlbum?: boolean;
   /** Numa playlist colaborativa (7/10): a cara de quem pôs cada música, antes da duração. */
   caraDaLinha?: (track: Track) => ReactNode;
   /** A largura da coluna do `caraDaLinha`: 34 para as caras das colaborativas; mais para um texto (as reproduções, 11/10). */
@@ -1280,7 +1284,8 @@ export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = fal
   // A coluna do artista só existe com largura para ela; numa janela estreita
   // o artista volta a ir por baixo do título.
   const [largura, setLargura] = useState(0);
-  const comArtista = colunaDoArtista && largura >= LARGURA_PARA_COLUNA_DO_ARTISTA;
+  const comArtista = colunaDoArtista && !colunaDoAlbum && largura >= LARGURA_PARA_COLUNA_DO_ARTISTA;
+  const comAlbum = colunaDoAlbum && largura >= LARGURA_PARA_COLUNA_DO_ARTISTA;
   const ordenarPor = (coluna: ColunaOrdenavel) => ordenacao
     ? () => ordenacao.aoMudar(ordenacao.modo === coluna ? null : coluna)
     : undefined;
@@ -1390,8 +1395,8 @@ export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = fal
   };
   const aoMenu = useCallback((e: any, track: Track, escolhida: boolean) => menu.current(e, track, escolhida), []);
   const ctx = useMemo<ContextoDaLinha>(() => ({
-    onPlay, onMore, contexto, caraDaLinha, larguraDaCara, plain, comArtista, showTime, savedKeys, nasPlaylists, listKey, aoTeclar, aoFocar, aoCarregar, aoMenu,
-  }), [onPlay, onMore, contexto, caraDaLinha, larguraDaCara, plain, comArtista, showTime, savedKeys, nasPlaylists, listKey, aoTeclar, aoFocar, aoCarregar, aoMenu]);
+    onPlay, onMore, contexto, caraDaLinha, larguraDaCara, plain, comArtista, comAlbum, showTime, savedKeys, nasPlaylists, listKey, aoTeclar, aoFocar, aoCarregar, aoMenu,
+  }), [onPlay, onMore, contexto, caraDaLinha, larguraDaCara, plain, comArtista, comAlbum, showTime, savedKeys, nasPlaylists, listKey, aoTeclar, aoFocar, aoCarregar, aoMenu]);
   // Para o reordenar: quantas linhas ficaram de fora, em cima.
   const inicioDaJanela = useRef(0);
   inicioDaJanela.current = janela.inicio;
@@ -1411,6 +1416,7 @@ export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = fal
       <Text numberOfLines={1} style={[ui.colHead, { width: 40, textAlign: 'center' }]}>#</Text>
       <CabecaDeColuna rotulo="Title" estilo={[ui.colunaDoTitulo, { paddingLeft: ESP.sm }]} ativa={ordenacao?.modo === 'title'} aoOrdenar={ordenarPor('title')} />
       {comArtista && <CabecaDeColuna rotulo="Artist" estilo={ui.colunaDoArtista} ativa={ordenacao?.modo === 'artist'} aoOrdenar={ordenarPor('artist')} />}
+      {comAlbum && <CabecaDeColuna rotulo="Album" estilo={ui.colunaDoArtista} ativa={false} />}
       {caraDaLinha && (rotuloDaCara
         ? <Text numberOfLines={1} style={[ui.colHead, { width: larguraDaCara, textAlign: 'right', paddingRight: ESP.md }]}>{rotuloDaCara}</Text>
         : <View style={{ width: larguraDaCara }} />)}
@@ -1443,12 +1449,16 @@ export function TrackTable({ tracks, onPlay, onMore, empty, showSavedBadge = fal
 const LinhaDaTabela = React.memo(function LinhaDaTabela({ track, index, aTocar, escolhida, focavel, entrar, ctx }: {
   track: Track; index: number; aTocar: boolean; escolhida: boolean; focavel: boolean; entrar: boolean; ctx: ContextoDaLinha;
 }) {
-  const { onMore, contexto, caraDaLinha, larguraDaCara, plain, comArtista, showTime, savedKeys, nasPlaylists, listKey, aoTeclar, aoFocar, aoCarregar, aoMenu } = ctx;
+  const { onMore, contexto, caraDaLinha, larguraDaCara, plain, comArtista, comAlbum, showTime, savedKeys, nasPlaylists, listKey, aoTeclar, aoFocar, aoCarregar, aoMenu } = ctx;
   // 40 e não 48: as linhas passaram de 56 para 52 (25/9), e uma biblioteca de
   // milhares de faixas lê-se melhor com mais linhas à vista.
   const artworkSize = 40;
   // Só redesenha esta linha quando muda o download DELA (o seletor dá um booleano).
   const descarregada = useDescarregadaDeProposito(track);
+  // Em "Your files" quem o diz é o estado da linha, à direita.
+  const comSeta = descarregada && !(comAlbum && caraDaLinha);
+  // Um ficheiro de outra pessoa, numa playlist partilhada: só quem o pôs o ouve.
+  const deOutra = useFicheirosLocais((s) => track.source === 'local' && s.lida && !s.lista.some((f) => f.id === track.sourceId));
   // A marca da linha, e o índice na lista inteira (o teclado e as medidas da janela procuram-no).
   const marca = entrar ? marcar('fila', 'entra') : marcar('fila');
   return <P onPress={(e: any) => aoCarregar(e, track, index)}
@@ -1482,17 +1492,19 @@ const LinhaDaTabela = React.memo(function LinhaDaTabela({ track, index, aTocar, 
         <Artwork track={track} size={artworkSize} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={[ui.trackTitle, aTocar && ui.trackTitleATocar]}>{tituloDaFaixa(track)}</Text>
-          {(!comArtista || contexto || descarregada || savedKeys.has(`${track.source}:${track.sourceId}`) || nasPlaylists.has(`${track.source}:${track.sourceId}`)) && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
+          {(!comArtista || contexto || comSeta || deOutra || savedKeys.has(`${track.source}:${track.sourceId}`) || nasPlaylists.has(`${track.source}:${track.sourceId}`)) && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
             {!comArtista && <Text numberOfLines={1} style={ui.trackSource}>{displayArtist(track)}</Text>}
             {savedKeys.has(`${track.source}:${track.sourceId}`) && <Ionicons name="heart" size={10} color={COR.texto} />}
             {nasPlaylists.has(`${track.source}:${track.sourceId}`) && <Ionicons name="list" size={11} color={COR.texto} accessibilityLabel="In your playlists" />}
             {/* Descarregada (25/11, ouvir sem rede): o ↓ do iPhone, ao lado do coração. */}
-            {descarregada && <Ionicons name="arrow-down-circle" size={11} color={COR.texto} accessibilityLabel="Downloaded" />}
+            {deOutra && <Text numberOfLines={1} style={ui.trackSource}>Not available</Text>}
+            {comSeta && <Ionicons name="arrow-down-circle" size={11} color={COR.texto} accessibilityLabel="Downloaded" />}
             {contexto?<>{!comArtista && <Text style={ui.discoveryDot}>·</Text>}<Text numberOfLines={1} style={ui.discoveryReason}>{contexto(track).reason}</Text></>:null}
           </View>}
         </View>
       </View>
       {comArtista && <ArtistaDaLinha track={track} />}
+      {comAlbum && <View style={ui.colunaDoArtista}><Text numberOfLines={1} style={ui.trackSource}>{track.album}</Text></View>}
       {caraDaLinha && <View style={{ width: larguraDaCara, alignItems: larguraDaCara > 34 ? 'flex-end' : 'center' }}>{caraDaLinha(track)}</View>}
       {showTime && <Text numberOfLines={1} style={[ui.trackMeta, { width: LARGURA_DURACAO, textAlign: 'right' }]}>{formatTime(track.durationSeconds)}</Text>}
       <View {...marcar('mais')}>

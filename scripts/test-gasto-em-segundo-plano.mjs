@@ -28,7 +28,7 @@ assert.match(ler('App.tsx'), /if \(estado === 'active'\) pedirLimpezaDoAudio\(\)
 
 // 3. O batimento do handoff só leva a fila quando ela muda.
 const sessoes = ler('src/api/playerSessions.ts');
-assert.match(sessoes, /\.\.\.\(filaIgual \? \{\} : \{ queue: trimmed\.queue, queue_index: trimmed\.queueIndex \}\)/);
+assert.match(sessoes, /\.\.\.\(filaIgual \? \{\} : \{ queue: trimmed\.queue\.map\(\(t\) => comCapa\(t, capaParaABase\)\), queue_index: trimmed\.queueIndex \}\)/);
 assert.match(sessoes, /export async function deleteOwnSession\(\): Promise<void> \{\r?\n  filaNoServidor = null;/, 'apagar a linha obriga a mandar a fila outra vez');
 
 // 4. O vigia do arranque travado desliga-se quando a faixa arrancou.

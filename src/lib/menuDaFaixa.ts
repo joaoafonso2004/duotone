@@ -47,10 +47,14 @@ export type IdDaAcao =
   | 'recomendacoes'
   | 'tirar-da-playlist'
   | 'tirar-da-fila'
-  | 'tirar-do-perfil';
+  | 'tirar-do-perfil'
+  // As da pessoa (24/12, "Your files").
+  | 'tentar-envio'
+  | 'apagar-ficheiro';
 
 /** A ordem de todos os menus. As de contexto e destrutivas ficam no fim. */
 export const ORDEM: readonly IdDaAcao[] = [
+  'tentar-envio',
   'abrir-leitor',
   'tocar-agora',
   'tocar-a-seguir',
@@ -69,6 +73,7 @@ export const ORDEM: readonly IdDaAcao[] = [
   'tirar-da-playlist',
   'tirar-da-fila',
   'tirar-do-perfil',
+  'apagar-ficheiro',
 ];
 
 /** Nomes do Ionicons, escritos aqui para nenhum menu escolher o seu. */
@@ -91,6 +96,7 @@ export type IconeDoMenu =
   | 'close-circle-outline'
   | 'options-outline'
   | 'remove-circle-outline'
+  | 'refresh-outline'
   | 'trash-outline';
 
 /** Porque é que uma ação não se pode fazer agora. Curto: cabe numa linha por baixo do rótulo. */
@@ -104,6 +110,9 @@ export const MOTIVOS = {
   filaMudou: 'The queue changed',
   radioNaJam: 'The Jam has its own Radio · change it in the Jam',
   podcastNaJam: "Podcasts can't play in a Jam",
+  ficheiroNaJam: "Your files can't play in a Jam",
+  aEnviar: 'Waiting to sync',
+  deOutraPessoa: 'Only the person who added it can play it',
 } as const;
 
 /**
@@ -158,7 +167,16 @@ export interface ContextoDoMenu {
    * episode", e o que é de músicas não aparece (EPISODIO_SEM).
    */
   episodio?: boolean;
+  /**
+   * Um ficheiro da pessoa (24/12, `source: 'local'`). `meu`: está na lista desta conta (numa
+   * playlist partilhada pode ser de outra pessoa). `falhou`: não subiu, e há o "Retry sync".
+   * `registado`: a base já o conhece, e só aí entra numa playlist ou nas Liked Songs.
+   */
+  ficheiro?: { meu: boolean; falhou: boolean; registado: boolean } | null;
 }
+
+/** O que um ficheiro da pessoa não tem: ninguém mais o ouve, e não tem canal nem versões. */
+export const FICHEIRO_SEM: ReadonlySet<IdDaAcao> = new Set<IdDaAcao>(['partilhar', 'ver-canal', 'nao-interessa', 'recomendacoes', 'tirar-do-perfil']);
 
 /**
  * O que um episódio não tem (9/12, feedback: "it says 'about this song' instead
@@ -193,7 +211,10 @@ export interface AcaoDoMenu {
  */
 function aplicaSe(id: IdDaAcao, c: ContextoDoMenu): boolean {
   if (c.episodio && EPISODIO_SEM.has(id)) return false;
+  if (c.ficheiro && FICHEIRO_SEM.has(id)) return false;
   switch (id) {
+    case 'tentar-envio': return !!c.ficheiro?.falhou && c.onde === 'lista';
+    case 'apagar-ficheiro': return !!c.ficheiro?.meu && c.onde === 'lista';
     case 'abrir-leitor': return c.onde === 'barra';
     case 'tocar-agora': return c.onde === 'lista' || c.onde === 'fila';
     case 'tocar-a-seguir':
@@ -222,13 +243,17 @@ function aplicaSe(id: IdDaAcao, c: ContextoDoMenu): boolean {
 
 function descrever(id: IdDaAcao, c: ContextoDoMenu): AcaoDoMenu {
   const semRede = c.semRede ? MOTIVOS.semRede : null;
-  const tocar = c.episodio && c.emJam ? MOTIVOS.podcastNaJam : c.semRede && !c.tocaSemRede
+  const porEnviar = c.ficheiro ? (!c.ficheiro.meu ? MOTIVOS.deOutraPessoa : c.ficheiro.registado ? null : MOTIVOS.aEnviar) : null;
+  const tocar = c.ficheiro && !c.ficheiro.meu ? MOTIVOS.deOutraPessoa : c.ficheiro && c.emJam ? MOTIVOS.ficheiroNaJam
+    : c.episodio && c.emJam ? MOTIVOS.podcastNaJam : c.semRede && !c.tocaSemRede
     ? (c.plataforma === 'ios' || c.podeDescarregar ? MOTIVOS.naoDescarregada : MOTIVOS.semRede)
     : null;
   const acao = (rotulo: string, icone: IconeDoMenu, indisponivel: string | null, destrutiva = false): AcaoDoMenu =>
     ({ id, rotulo, icone, destrutiva, indisponivel });
 
   switch (id) {
+    case 'tentar-envio': return acao('Retry sync', 'refresh-outline', semRede);
+    case 'apagar-ficheiro': return acao('Delete from all devices', 'trash-outline', c.ficheiro?.registado ? semRede : null, true);
     case 'abrir-leitor': return acao('Open Now Playing', 'open-outline', null);
     case 'tocar-agora': return acao('Play now', 'play-circle-outline', tocar);
     case 'tocar-a-seguir': return acao('Play next', 'play-forward-outline', tocar);
@@ -236,9 +261,9 @@ function descrever(id: IdDaAcao, c: ContextoDoMenu): AcaoDoMenu {
     case 'radio': return acao('Start Radio', 'radio-outline', semRede ?? (c.emJam ? MOTIVOS.radioNaJam : null));
     case 'guardar': return c.guardada
       ? acao('Remove from Liked Songs', 'heart', semRede)
-      : acao('Add to Liked Songs', 'heart-outline', semRede ?? (c.guardada === null ? MOTIVOS.aVerificar : null));
+      : acao('Add to Liked Songs', 'heart-outline', semRede ?? porEnviar ?? (c.guardada === null ? MOTIVOS.aVerificar : null));
     // No PC abre um painel ao lado (24/10), com a seta: as reticências querem dizer "abre uma folha".
-    case 'por-em-playlist': return acao(c.plataforma === 'pc' ? 'Add to playlist' : 'Add to playlist…', 'albums-outline', semRede);
+    case 'por-em-playlist': return acao(c.plataforma === 'pc' ? 'Add to playlist' : 'Add to playlist…', 'albums-outline', semRede ?? porEnviar);
     case 'ver-artista': return acao('View artist', 'mic-outline', c.temArtista ? null : MOTIVOS.semArtista);
     case 'ver-canal': return acao('Go to channel', 'tv-outline', semRede);
     case 'sobre': return acao(c.episodio ? 'About this episode' : 'About this song', 'information-circle-outline', null);
@@ -274,11 +299,11 @@ export function menuDaFaixa(c: ContextoDoMenu): AcaoDoMenu[] {
  * uma ação pela posição.
  */
 export const GRUPO: Readonly<Record<IdDaAcao, number>> = {
-  'abrir-leitor': 0, 'tocar-agora': 0, 'tocar-a-seguir': 0, 'por-na-fila': 0, 'radio': 0,
+  'tentar-envio': 0, 'abrir-leitor': 0, 'tocar-agora': 0, 'tocar-a-seguir': 0, 'por-na-fila': 0, 'radio': 0,
   'guardar': 1, 'por-em-playlist': 1,
   'ver-artista': 2, 'ver-canal': 2, 'sobre': 2, 'inicio-e-fim': 2, 'partilhar': 2, 'descarregar': 2,
   'nao-interessa': 3, 'recomendacoes': 3,
-  'tirar-da-playlist': 4, 'tirar-da-fila': 4, 'tirar-do-perfil': 4,
+  'tirar-da-playlist': 4, 'tirar-da-fila': 4, 'tirar-do-perfil': 4, 'apagar-ficheiro': 4,
 };
 
 /** Os quadrados do menu compacto, pela ordem, com o nome curto que lá cabe. */

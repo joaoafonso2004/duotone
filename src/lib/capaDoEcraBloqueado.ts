@@ -1,3 +1,5 @@
+import { capaParaDesenhar } from './capaLocal';
+
 /**
  * Que imagem mandar para o Lock Screen / CarPlay.
  *
@@ -36,6 +38,7 @@ const YTIMG_RE = /^https?:\/\/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]{6,})\/[A-Za-z0-9
  * Função pura -- ver scripts/test-capa.ts.
  */
 export function capaParaLista(artworkUrl: string | null | undefined): string | null {
+  artworkUrl = capaParaDesenhar(artworkUrl);
   if (!artworkUrl) return null;
   const m = YTIMG_RE.exec(artworkUrl);
   if (!m) return artworkUrl;
@@ -73,6 +76,7 @@ export function capasDaFaixaPartilhada(t: { source: string; sourceId: string; ar
  * esta função existe para retirar.
  */
 export function urlsDaCapaQuadrada(artworkUrl: string | null | undefined): string[] {
+  artworkUrl = capaParaDesenhar(artworkUrl);
   if (!artworkUrl) return [];
   const m = YTIMG_RE.exec(artworkUrl);
   if (!m) return [artworkUrl];
@@ -85,6 +89,7 @@ export function urlsDaCapaQuadrada(artworkUrl: string | null | undefined): strin
 }
 
 export function urlsDaCapa(artworkUrl: string | null | undefined): string[] {
+  artworkUrl = capaParaDesenhar(artworkUrl);
   if (!artworkUrl) return [];
   const m = YTIMG_RE.exec(artworkUrl);
   if (!m) return [artworkUrl];

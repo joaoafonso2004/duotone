@@ -17,8 +17,8 @@ function load(file, mocks, globals = {}) {
   }, { filename: file });
   return module.exports;
 }
-const capa = load('src/lib/capaGrande.ts', {});
-const lista = load('src/lib/capaDoEcraBloqueado.ts', {});
+const capa = load('src/lib/capaGrande.ts', { './capaLocal': { capaParaDesenhar: (c) => c ?? null } });
+const lista = load('src/lib/capaDoEcraBloqueado.ts', { './capaLocal': { capaParaDesenhar: (c) => c ?? null } });
 const faixa = sourceId => ({ source: 'youtube', sourceId, artworkUrl: null });
 const url = (id, tamanho) => `https://i.ytimg.com/vi/${id}/${tamanho}default.jpg`;
 function ambiente(downloads = []) {

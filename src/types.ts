@@ -2,7 +2,8 @@
 // compatibilidade com o constraint da BD e dados antigos — já não é usado em lado
 // nenhum. 'podcast' (9/12, lib/podcasts.ts) é um episódio: o mp3 de quem o publica,
 // pelo id de 11 letras do episódio. Nunca vai para a tabela das músicas.
-export type Source = 'youtube' | 'spotify' | 'podcast';
+// 'local' (24/12, lib/ficheirosLocais.ts) é um ficheiro da pessoa: só a conta dela o tem.
+export type Source = 'youtube' | 'spotify' | 'podcast' | 'local';
 
 export interface Track {
   /** id na base de dados (presente quando a faixa já foi guardada) */
@@ -18,7 +19,7 @@ export interface Track {
 }
 
 /** Uma faixa que é uma música (as presenças, os atalhos): nunca um episódio. */
-export type FaixaDeMusica = Omit<Track, 'source'> & { source: Exclude<Source, 'podcast'> };
+export type FaixaDeMusica = Omit<Track, 'source'> & { source: Exclude<Source, 'podcast' | 'local'> };
 
 export interface Playlist {
   id: string;

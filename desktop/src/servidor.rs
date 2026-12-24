@@ -201,6 +201,11 @@ fn atender(servidor: Arc<Servidor>, escuta: tiny_http::Server) {
             });
             continue;
         }
+        // Os ficheiros da pessoa (ficheiros.rs): a capa de cada um, e a entrada de um importado.
+        if pedido.url().starts_with("/ficheiros/") {
+            thread::spawn(move || crate::ficheiros::atender(pedido));
+            continue;
+        }
         let inm = pedido.headers().iter().find(|h| h.field.equiv("If-None-Match")).map(|h| h.value.as_str().to_string());
         let r = servidor.servir(pedido.url(), inm.as_deref());
         let mut resposta = tiny_http::Response::from_data(r.corpo).with_status_code(r.estado);

@@ -17,6 +17,7 @@ import { traduzir } from './index';
 import { idiomaAtual } from './idioma';
 import { porOmissao, type PecasDoRn } from './porOmissao';
 import { ESCALA_MAXIMA } from '../theme/escala';
+import { propsComCapa } from '../lib/capaLocal';
 
 let rn: PecasDoRn | null = null;
 function componentes(): PecasDoRn {
@@ -67,7 +68,8 @@ export function traduzirProps(tipo: unknown, props: any): any {
 /** As duas coisas, por ordem: o que é de todos, e a língua. */
 export function propsDaApp(tipo: unknown, props: any): any {
   // Os elementos do próprio código (funções da app) não passam por aqui: só as peças do RN.
-  return traduzirProps(tipo, porOmissao(tipo, props, componentes(), ESCALA_MAXIMA.texto));
+  // A capa de um ficheiro da pessoa é um nome até aqui (24/12, lib/capaLocal.ts).
+  return traduzirProps(tipo, porOmissao(tipo, propsComCapa(props), componentes(), ESCALA_MAXIMA.texto));
 }
 
 export const Fragment = Real.Fragment;

@@ -112,7 +112,7 @@ caso('a primeira abertura não roda uma capa parada nem monta as letras', () => 
     react: h.React, 'react-native': a.rn, 'expo-image': { Image: 'Image' }, './LinearGradient': { LinearGradient: 'Gradient' },
     '../hooks/useReducedMotion': { useReducedMotion: () => reduzido }, './LyricsView': { LyricsView: 'Lyrics' },
     '../lib/lyricsCubeGesture': carregar('src/lib/lyricsCubeGesture.ts'),
-    '../lib/capaFlutuante3D': carregar('src/lib/capaFlutuante3D.ts'), '../lib/capaGrande': carregar('src/lib/capaGrande.ts'),
+    '../lib/capaFlutuante3D': carregar('src/lib/capaFlutuante3D.ts'), '../lib/capaGrande': carregar('src/lib/capaGrande.ts', { './capaLocal': { capaParaDesenhar: c => c ?? null } }),
     '../lib/montagemDaCapa': carregar('src/lib/montagemDaCapa.ts'),
     // Sem a vista do Core Animation (A8): as laterais como num binário antigo.
     '../../modules/duotone-capa': { QuadrosNativos: null },

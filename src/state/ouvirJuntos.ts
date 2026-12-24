@@ -519,6 +519,7 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
   anunciarFaixa: async (track) => {
     const s = get().sessao;
     if (!s || !get().possoControlar()) return;
+    if (track.source === 'local') { avisarInfo("Your files can't play in a Jam."); return; }
     await definirFaixa(s.id, track);
     if (get().sessao?.id === s.id) await get().actualizar();
   },
@@ -613,6 +614,7 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     if (!s) return;
     // Um episódio só este aparelho o conhece: os outros da sala não o tocavam.
     if (track.source === 'podcast') { avisarInfo("Podcasts can't play in a Jam."); return; }
+    if (track.source === 'local') { avisarInfo("Your files can't play in a Jam."); return; }
     await juntarAFila(s.id, track, aSeguir);
     if (get().sessao?.id !== s.id) return;
     await get().actualizar();
@@ -638,7 +640,7 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     if (!s || !tracks.length) return;
     // Só o que ainda não está lá: ver `porSemear`. Sem isto, tocar três
     // músicas do mesmo álbum punha o álbum três vezes na fila de toda a gente.
-    const novas = porSemear(tracks, { fila: get().fila, track: s.track ?? null }, trackKey);
+    const novas = porSemear(tracks.filter((t) => t.source !== 'local'), { fila: get().fila, track: s.track ?? null }, trackKey);
     if (!novas.length) return;
     try {
       const entraram = await juntarMuitasAFila(s.id, novas, s.filaVersao !== undefined ? { versao: s.filaVersao, manual: true } : undefined);

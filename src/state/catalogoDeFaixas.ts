@@ -302,7 +302,7 @@ function achadoDe(faixa: Track | null | undefined): FaixaResolvida | null {
  */
 export function useComCatalogo<T extends Track>(faixa: T | null | undefined): T | null {
   const versao = useCatalogoDeFaixas((s) => (faixa ? s.versao : 0));
-  const chave = faixa && faixa.source !== 'podcast' ? chaveDoCatalogo(faixa.source, faixa.sourceId) : '';
+  const chave = faixa && faixa.source !== 'podcast' && faixa.source !== 'local' ? chaveDoCatalogo(faixa.source, faixa.sourceId) : '';
   useEffect(() => {
     if (chave && faixa) void garantirCatalogo([faixa]);
     // A faixa é a mesma enquanto a chave for a mesma.

@@ -178,6 +178,8 @@ caso('o que entra direto num Page do PC leva a margem da página', () => {
     /^<ContentScroll\b/, /^<View style=\{styles\.songsToolbar\}>/, /^<AbasEmTexto\b/,
     /^<ArtistFavoritesSyncStatus style=\{\{ paddingHorizontal: ESP\.xxxl \}\} \/>/,
     /^menu\w*\}$/, /^<MenuDeContexto\b/, /^<Empty\b/, /^<SocialHub\b/,
+    // A faixa "Syncing 9 songs" leva a margem nela (24/12), porque o bloco abre e fecha.
+    /^<FaixaDoEnvio \/>/,
   ];
   const semCondicao = (t: string) => t.replace(/^\{(?:[^<{}?]*\? (?:null : )?)?/, '');
   const pastas = ['src/desktop', 'src/desktop/paginas'];

@@ -29,7 +29,7 @@ export function musicasUnicas(faixas: readonly (Track | null | undefined)[]): Tr
   const unicas: Track[] = [];
   for (const f of faixas) {
     // Um episódio de podcast (13/12) não é uma música: não entra no Play all nem na playlist.
-    if (!f || !f.source || !f.sourceId || f.source === 'podcast') continue;
+    if (!f || !f.source || !f.sourceId || f.source === 'podcast' || f.source === 'local') continue;
     const chave = `${f.source}:${f.sourceId}`;
     if (vistas.has(chave)) continue;
     vistas.add(chave);

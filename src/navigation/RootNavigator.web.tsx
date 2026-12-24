@@ -84,6 +84,8 @@ import { AlbunsGuardadosPage, ArtistPage, ArtistsPage, MisturaPage, SearchPage, 
 import { DescobrirPage } from '../desktop/paginas/DescobrirPage.web';
 import { AlbumPage } from '../desktop/paginas/AlbumPage.web';
 import { PodcastPage, PodcastsPage } from '../desktop/paginas/PodcastPages.web';
+import { ApagarFicheiro, FicheirosPage, LargarFicheiros } from '../desktop/paginas/FicheirosPage.web';
+import { ficheiroNoMenu, tentarOutraVez } from '../state/ficheirosLocais';
 import { CHAVE_DA_FORCA, CHAVE_DO_VIDRO_NA_PAGINA, FORCA_DE_ORIGEM, camadas, lerEfeito, lerForca, type EfeitoDaJanela } from '../lib/vidroDaJanela';
 
 import { PlaylistPage, PlaylistsPage } from '../desktop/paginas/PlaylistPages.web';
@@ -279,6 +281,8 @@ function DesktopShell() {
   const [recommendationContext,setRecommendationContext]=useState<DiscoveryContext|null>(null);
   /** O "Start and end" de uma música (1/12, lib/corteDaFaixa.ts), pelo menu dela. */
   const [corteDe,setCorteDe]=useState<Track|null>(null);
+  /** O ficheiro da pessoa que se vai apagar de todos os aparelhos (24/12). */
+  const [ficheiroAApagar, setFicheiroAApagar] = useState<Track | null>(null);
   const [trackMenuContext,setTrackMenuContext]=useState<DiscoveryContext|null>(null);
   const [pontoDoMenu, setPontoDoMenu] = useState<PontoNoEcra>({ x: 0, y: 0 });
   // Partilhar é a MESMA janela em toda a app (5/10, auditoria M2): a
@@ -466,6 +470,7 @@ function DesktopShell() {
       // O servidor só aceita músicas (`faixa_valida`): com um episódio a Jam
       // falhava com o aviso da ligação, que não era o motivo.
       if (track.source === 'podcast') { avisarInfo("Podcasts can't play in a Jam."); return; }
+      if (track.source === 'local') { avisarInfo("Your files can't play in a Jam."); return; }
       try {
         await juntos.abrir(track, []);
       } catch (e) {
@@ -772,6 +777,7 @@ function DesktopShell() {
     emJam,
     momentoDoPerfil: trackMenuMomento && trackMenuFila === null,
     episodio: trackMenu.source === 'podcast',
+    ficheiro: ficheiroNoMenu(trackMenu),
   }) : [];
   const fazerNoMenu = (id: IdDaAcao) => {
     const t = trackMenu;
@@ -807,6 +813,8 @@ function DesktopShell() {
       case 'partilhar': setTrackMenuOpen(false); void openShareDialog({ itemType: 'track', item: t, name: t.title }); return;
       case 'recomendacoes': setTrackMenuOpen(false); setRecommendationTrack(t); setRecommendationContext(trackMenuContext); return;
       case 'inicio-e-fim': setTrackMenuOpen(false); setCorteDe(t); return;
+      case 'tentar-envio': setTrackMenuOpen(false); tentarOutraVez(t.sourceId); return;
+      case 'apagar-ficheiro': setTrackMenuOpen(false); setFicheiroAApagar(t); return;
       case 'nao-interessa':
         setTrackMenuOpen(false);
         void naoInteressa(t).then(() => notify(AVISO_DO_NAO_INTERESSA)).catch((e: any) => avisarErro(mensagemDeErro(e, "Couldn't save this preference.")));
@@ -912,6 +920,7 @@ function DesktopShell() {
     // Os podcasts (9/12, paginas/PodcastPages.web.tsx): `key` para um podcast novo não herdar o estado do anterior.
     case 'podcast': page = <PodcastPage key={route.id} podcast={route} back={back} more={more} notify={notify} />; break;
     case 'podcasts': page = <PodcastsPage navigate={navigate} />; break;
+    case 'ficheiros': page = <FicheirosPage navigate={navigate} {...common} />; break;
     case 'stats': page = <StatsPage key={route.userId} back={back} play={play} userId={route.userId} />; break;
     case 'retrospetiva': page = <RetrospetivaPage key={`${route.userId}:${route.ano}`} back={back} play={play} userId={route.userId} ano={route.ano} />; break;
     case 'voces-os-dois': page = <VocesOsDoisPage key={route.userId} userId={route.userId} nome={route.nome} back={back} play={play} />; break;
@@ -972,6 +981,8 @@ function DesktopShell() {
 
     <RecommendationPreferences visible={!!recommendationTrack} track={recommendationTrack} reason={recommendationContext?.reason} onClose={()=>{setRecommendationTrack(null);setRecommendationContext(null);}}/>
     <FolhaDoCorte visible={!!corteDe} track={corteDe} onClose={()=>setCorteDe(null)}/>
+    <ApagarFicheiro faixa={ficheiroAApagar} aoFechar={() => setFicheiroAApagar(null)} />
+    <LargarFicheiros rota={route.name} navigate={navigate} />
 
     <ShareFriendSheet visible={!!shareTarget} itemType={shareTarget?.itemType ?? 'track'} item={shareTarget?.item ?? null} onClose={() => setShareTarget(null)} />
   </View></RotuloDoVoltar.Provider></DestinosProvider>;

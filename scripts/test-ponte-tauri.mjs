@@ -48,7 +48,9 @@ const SO_DO_TAURI = new Set(['pedirAoInnerTube', 'aquecerLigacoes', 'sondarAudio
   // A foto do canal oficial de um artista (19/12, desktop/src/rede.rs `yt_canal`): só no Tauri.
   'lerCanalDoYouTube',
   // As fichas de até 50 vídeos (23/12, desktop/src/rede.rs `ytmusic_fichas`): só no Tauri.
-  'lerFichasDoYtMusic']);
+  'lerFichasDoYtMusic',
+  // Os ficheiros da pessoa (24/12, desktop/src/ficheiros.rs): só no Tauri.
+  'entradaDeFicheiro', 'ficheirosNoDisco', 'tirarFicheiro', 'enviarFicheiro', 'baixarFicheiro', 'apagarFicheiro', 'onAvancoDoFicheiro']);
 assert.match(ponte, /canalDasAtualizacoes: '__CANAL_DAS_ATUALIZACOES__',/);
 assert.match(ler('desktop/src/ponte.rs'), /\.replace\("__CANAL_DAS_ATUALIZACOES__", crate::canal::ATUALIZACAO_ENTRADA\)/, 'a casca põe o canal da identidade');
 for (const chave of doTauri) assert.ok(doElectron.has(chave) || SO_DO_TAURI.has(chave), `"${chave}" não existe no preload do Electron (erro de nome?)`);
@@ -75,7 +77,7 @@ const permissoes = new Set(capacidade.permissions);
 for (const c of comandos) {
   assert.ok(declarados.has(c), `"${c}" não está no AppManifest do desktop/build.rs`);
   assert.ok(permissoes.has(`allow-${c.replace(/_/g, '-')}`), `"allow-${c.replace(/_/g, '-')}" não está na capability`);
-  assert.match(main, new RegExp(`(?:ponte|rede|audio|saude|mini|arranque|barra|notificacoes|atualizacao|spotify|sessao|ambiente|vidro|discord|podcasts|atalhos)::${c}\\b`), `"${c}" não está no generate_handler do main.rs`);
+  assert.match(main, new RegExp(`(?:ponte|rede|audio|saude|mini|arranque|barra|notificacoes|atualizacao|spotify|sessao|ambiente|vidro|discord|podcasts|atalhos|ficheiros)::${c}\\b`), `"${c}" não está no generate_handler do main.rs`);
 }
 // A capability nunca aceita curingas na origem (a ponte existe no frame do YouTube).
 for (const url of capacidade.remote.urls) assert.match(url, /^http:\/\/localhost:\d+(\/\*)?$/, `origem larga demais: ${url}`);

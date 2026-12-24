@@ -148,7 +148,7 @@ export function iniciarPresenca(userId: string): () => void {
   const aoVivo = emitirEscutaAoVivo(userId, sessao, (): EscutaAoVivo | null => {
     const s = usePlayer.getState(), privacidade = usePrivacidade.getState();
     // Um episódio de podcast (9/12) não vai para os amigos: a presença é das músicas.
-    if (terminado || !privacidade.carregada || privacidade.privada || !s.current || s.current.source === 'podcast'
+    if (terminado || !privacidade.carregada || privacidade.privada || !s.current || s.current.source === 'podcast' || s.current.source === 'local'
       || !s.isPlaying || !s.playbackConfirmed || s.buffering || s.error) return null;
     return {
       faixa: { ...(s.current as FaixaDeMusica), positionMs: Math.round(posicaoAgoraParaAPresenca()), rate: ritmoAgora(),
@@ -196,7 +196,7 @@ export function iniciarPresenca(userId: string): () => void {
       const s = usePlayer.getState();
       // Um engasgo (`buffering`) já não tira a música (11/11): no iPhone cada
       // um dava duas publicações, "parou" e "voltou", e os amigos viam-na piscar.
-      const faixa = s.current && s.current.source !== 'podcast' && s.isPlaying && s.playbackConfirmed && !s.error ? s.current : null;
+      const faixa = s.current && s.current.source !== 'podcast' && s.current.source !== 'local' && s.isPlaying && s.playbackConfirmed && !s.error ? s.current : null;
       const privada = usePrivacidade.getState().privada;
       const agora = Date.now();
       // O que os amigos veem. O resto (posição, velocidade, a fila) vai no

@@ -33,7 +33,7 @@ const carregar = (nome, mocks) => {
 async function main() {
   // --- os perfis ---
   const pedidos = [];
-  const perfis = carregar('src/api/profiles.ts', {
+  const perfis = carregar('src/api/profiles.ts', { '../lib/capaLocal': { capaDaqui: (c) => c ?? null },
     '../lib/supabase': { supabase: { rpc: async (nome, args) => {
       pedidos.push([nome, [...args.p_ids]]);
       return { data: args.p_ids.filter((id) => id !== 'apagado').map((id) => ({ id, name: id, username: id, avatar_url: null })), error: null };
@@ -70,7 +70,7 @@ async function main() {
   // --- as músicas de um perfil (14/12): 10 min em memória, partilhadas ---
   const pedidosDeMusicas = [];
   let falhar = false;
-  const musicas = carregar('src/api/profiles.ts', {
+  const musicas = carregar('src/api/profiles.ts', { '../lib/capaLocal': { capaDaqui: (c) => c ?? null },
     '../lib/supabase': { supabase: { rpc: async (nome, args) => {
       pedidosDeMusicas.push(`${args.target_user_id}|${args.p_recent}|${args.p_offset}`);
       if (falhar) return { data: null, error: { message: 'rede' } };

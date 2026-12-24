@@ -29,8 +29,10 @@ caso('pela ordem da conversa, cada uma uma vez, e sem as que não se leem', () =
   assert.deepEqual(lista.map((t) => t.sourceId), ['a', 'b', 'c']);
 });
 caso('a mesma música noutra fonte é outra música', () => {
-  const noutra = { ...faixa('a'), source: 'local' } as Track;
+  const noutra = { ...faixa('a'), source: 'spotify' } as Track;
   assert.equal(musicasUnicas([faixa('a'), noutra]).length, 2);
+  // Um ficheiro de outra pessoa não se ouve (24/12): fica de fora da fila da conversa.
+  assert.equal(musicasUnicas([faixa('a'), { ...faixa('b'), source: 'local' } as Track]).length, 1);
 });
 caso('o pedido vem da mais nova para a mais antiga, e a fila toca da mais antiga', () => {
   assert.deepEqual(pelaOrdemDaConversa([3, 2, 1]), [1, 2, 3]);

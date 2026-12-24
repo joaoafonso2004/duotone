@@ -76,7 +76,7 @@ const mocks = {
   './PlayerActionsSheet':{}, './MenuFlutuante':{MenuFlutuante:'MenuFlutuante'},
   // Fora da folha nativa, a âncora sai igual e na hora (16/11, ReferencialDaFolha).
   './ReferencialDaFolha':{ProvedorDoReferencial:'Referencial',useReferencialDaFolha:()=>({sonda:null,ajustar:(a,feito)=>feito(a)})},
-  '../lib/capaDoEcraBloqueado':{capaParaLista:()=>null}, '../lib/ultimoToque': carregar('src/lib/ultimoToque.ts'),
+  '../lib/capaDoEcraBloqueado':{capaParaLista:()=>null}, '../state/ficheirosLocais':{ficheiroNoMenu:()=>null}, '../lib/ultimoToque': carregar('src/lib/ultimoToque.ts'),
   './AddToPlaylistSheet':{AddToPlaylistSheet:'Playlist'}, './ShareFriendSheet':{ShareFriendSheet:'Share'},
   // Guardar a fila como playlist (11/10): o pedido do nome, a API e o nome sugerido (puro).
   './PromptSheet':{PromptSheet:'Prompt'}, '../api/playlists':{createPlaylist:async()=>({id:'p'}),addTracksToPlaylist:async()=>{}},

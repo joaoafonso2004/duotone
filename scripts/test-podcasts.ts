@@ -273,7 +273,7 @@ caso('os dois leitores tocam o mp3 sem o embed de recurso', () => {
   const ios = ler('src/components/YouTubePlayerView.tsx');
   assert.match(ios, /if \(track\.source === 'podcast'\) \{\s*const episodio = episodioConhecido/);
   assert.match(ios, /Um episódio de podcast \(9\/12\) não tem embed/);
-  assert.match(ios, /jaDescarregou: downloadTriedRef\.current \|\| track\.source === 'podcast',/, 'o vigia não procura um ficheiro');
+  assert.match(ios, /jaDescarregou: downloadTriedRef\.current \|\| track\.source === 'podcast' \|\| track\.source === 'local',/, 'o vigia não procura um ficheiro');
   // 13/12: com a espera do buffer, como o HLS. Desligá-la (10/12) não era a causa do 0:00.
   assert.doesNotMatch(ios, /semEsperarPeloBuffer/);
   assert.match(ios, /fase: 'podcast',/, 'a falha vai para o relatório');
@@ -284,7 +284,7 @@ caso('os dois leitores tocam o mp3 sem o embed de recurso', () => {
 });
 caso('o leitor do iPhone monta o motor com um episódio (13/12: ficava em 0:00 para sempre)', () => {
   const raiz = ler('src/components/PlayerRoot.tsx');
-  assert.match(raiz, /const tocaNoMotor = faixaDoLeitor\.source === 'youtube' \|\| faixaDoLeitor\.source === 'podcast';/);
+  assert.match(raiz, /const tocaNoMotor = faixaDoLeitor\.source === 'youtube' \|\| faixaDoLeitor\.source === 'podcast' \|\| faixaDoLeitor\.source === 'local';/);
   const montado = raiz.split('\n').filter((l) => l.includes('<YouTubePlayerView '));
   assert.equal(montado.length, 1, 'um só sítio monta o motor');
   assert.match(montado[0], /\{tocaNoMotor && current && /, 'e a condição deixa passar os episódios');
@@ -435,7 +435,7 @@ caso('a página do podcast no iPhone procura nos episódios, como a do PC (17/12
 caso('enviar um episódio: diz EPISODE e não oferece ouvir junto, que na Jam não dá (14/12)', () => {
   for (const f of ['src/components/ShareFriendSheet.tsx', 'src/components/ShareFriendSheet.web.tsx']) {
     assert.match(ler(f), /\{item\?\.source === 'podcast' \? '(EPISODE|Episode)' : '(SONG|Song)'\}/, f);
-    assert.match(ler(f), /const podeOuvirJuntos = itemType === 'track' && !!item\?\.sourceId && item\.source !== 'podcast';/, f);
+    assert.match(ler(f), /const podeOuvirJuntos = itemType === 'track' && !!item\?\.sourceId && item\.source !== 'podcast' && item\.source !== 'local';/, f);
   }
 });
 caso('os quatro menus dizem quando é um episódio', () => {

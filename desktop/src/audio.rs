@@ -239,7 +239,16 @@ fn extensao(mime: &str) -> &'static str {
     if mime.starts_with("audio/webm") { "webm" } else { "m4a" }
 }
 fn tipo_da_extensao(ext: &str) -> &'static str {
-    if ext == "webm" { "audio/webm" } else { "audio/mp4" }
+    match ext {
+        "webm" => "audio/webm",
+        // Os ficheiros importados (ficheiros.rs).
+        "mp3" => "audio/mpeg",
+        "aac" => "audio/aac",
+        "flac" => "audio/flac",
+        "wav" => "audio/wav",
+        "ogg" | "opus" => "audio/ogg",
+        _ => "audio/mp4",
+    }
 }
 
 pub fn pasta_da_cache() -> Option<PathBuf> {
@@ -266,9 +275,9 @@ fn nos_downloads(id: &str) -> Option<PathBuf> {
 fn so_na_cache(id: &str) -> Option<PathBuf> {
     ficheiro_em(pasta_da_cache(), id)
 }
-/// Inteira no disco: um download pedido primeiro, depois a cache.
+/// Inteira no disco: um download pedido primeiro, depois a cache, e os ficheiros da pessoa.
 fn na_cache(id: &str) -> Option<PathBuf> {
-    nos_downloads(id).or_else(|| so_na_cache(id))
+    nos_downloads(id).or_else(|| so_na_cache(id)).or_else(|| crate::ficheiros::audio(id))
 }
 
 /// Os ids que estão inteiros numa pasta (os `.parcial` não contam).

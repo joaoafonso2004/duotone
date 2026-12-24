@@ -17,6 +17,7 @@ mod canal;
 mod chaves;
 mod desfoque;
 mod discord;
+mod ficheiros;
 mod janela;
 mod migracao;
 mod mini;
@@ -158,6 +159,7 @@ fn main() {
     registo::linha(&format!("arranque {} (porta {})", canal::IDENTIFICADOR, canal::PORTA));
     // A cache do áudio poda-se só aqui, no arranque (no iPhone, podar a meio fazia cair a app).
     audio::podar_cache();
+    ficheiros::limpar_parciais();
 
     tauri::Builder::default()
         // Primeiro plugin: uma segunda instância sai aqui, antes de abrir a porta.
@@ -186,6 +188,7 @@ fn main() {
             rede::catalogo_pedir, rede::supabase_pedir, rede::spotify_embed, rede::apple_playlist, rede::deezer_link, rede::lyra_partilha,
             rede::innertube_pedir, rede::innertube_aquecer, rede::googlevideo_sondar, audio::audio_registar, audio::audio_adiantar, audio::audio_na_cache,
             podcasts::podcast_pesquisa, podcasts::podcast_feed, podcasts::podcast_registar,
+            ficheiros::ficheiro_entrada, ficheiros::ficheiros_no_disco, ficheiros::ficheiro_tirar, ficheiros::ficheiro_enviar, ficheiros::ficheiro_baixar, ficheiros::ficheiro_apagar,
             audio::audio_descarregar, audio::audio_cancelar_download, audio::audio_tirar_download, audio::audio_no_disco,
             discord::discord_presenca, discord::discord_tirar_juncoes,
             atalhos::atalhos_ler, atalhos::atalhos_definir, atalhos::atalhos_a_gravar,
@@ -270,6 +273,9 @@ fn main() {
                 .initialization_script(ponte::script())
                 // O tom acompanha a velocidade também no IFrame de recurso (o "slowed" do Electron).
                 .initialization_script(webview::script_do_frame_do_youtube())
+                // Largar ficheiros na janela (24/12, "Your files"): com o tratador do Tauri
+                // ligado, o WebView2 não os entrega à página.
+                .disable_drag_drop_handler()
                 // Links para fora no browser; a janela da app nunca sai da origem dela.
                 .on_new_window(|url, _| {
                     webview::abrir_fora(&url);

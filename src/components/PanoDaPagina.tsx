@@ -15,6 +15,7 @@ import { coresDaFoto } from '../lib/seda';
 import { pedirFluidez } from '../state/fluidez';
 import { colors } from '../theme';
 import { useCapaNoAr } from './PaginaDoQuadrado';
+import { capaParaDesenhar } from '../lib/capaLocal';
 
 /**
  * O topo do artista e das playlists em seda (23/12, o João, com `docs/seda-na-app-maquete.html`: "no
@@ -71,7 +72,7 @@ export function useImagens(uris: readonly string[]): { refs: ImageRef[]; de: str
   useEffect(() => {
     if (!chave) return;
     let vivo = true;
-    void Promise.all(chave.split('\n').map((uri) => Image.loadAsync({ uri }).catch(() => {
+    void Promise.all(chave.split('\n').map((uri) => Image.loadAsync({ uri: capaParaDesenhar(uri) ?? uri }).catch(() => {
       const video = videoDaImagem(uri);
       return video ? Image.loadAsync({ uri: imagemPequenaDoVideo(video) }).catch(() => null) : null;
     }))).then((todas) => {

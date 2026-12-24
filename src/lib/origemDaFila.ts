@@ -15,7 +15,9 @@ export type TipoDeOrigem =
   /** O Radio de uma música (25/11, state/radioDaFaixa.ts): a semente diz "Radio", como as que ele mete. */
   | 'radio'
   /** Um episódio de um podcast (9/12, lib/podcasts.ts): `id` é o do podcast. */
-  | 'podcast';
+  | 'podcast'
+  /** Os ficheiros da pessoa (24/12, a ficha "Your files" da Library). */
+  | 'ficheiros';
 
 export type OrigemDaFila = {
   tipo: TipoDeOrigem;
@@ -71,7 +73,7 @@ export type RotuloDaOrigem = {
 };
 
 /** Só estas têm página. Um álbum abre num diálogo, uma prateleira não é página. */
-const NAVEGAVEIS: ReadonlySet<TipoDeOrigem> = new Set(['playlist', 'guardadas', 'artista', 'mistura', 'perfil']);
+const NAVEGAVEIS: ReadonlySet<TipoDeOrigem> = new Set(['playlist', 'guardadas', 'artista', 'mistura', 'perfil', 'ficheiros']);
 
 function alvoDe(o: OrigemDaFila): OrigemDaFila | null {
   if (!NAVEGAVEIS.has(o.tipo)) return null;

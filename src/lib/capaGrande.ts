@@ -1,3 +1,5 @@
+import { capaParaDesenhar } from './capaLocal';
+
 /**
  * A capa GRANDE do leitor do iPhone: que imagem pedir para cada faixa.
  *
@@ -43,7 +45,8 @@ export function candidatasDaCapaGrande(t: FaixaComCapa): string[] {
     const base = `https://i.ytimg.com/vi/${t.sourceId}`;
     return [`${base}/maxresdefault.jpg`, `${base}/hq720.jpg`, `${base}/mqdefault.jpg`];
   }
-  return t.artworkUrl ? [t.artworkUrl] : [];
+  const capa = capaParaDesenhar(t.artworkUrl);
+  return capa ? [capa] : [];
 }
 
 /**

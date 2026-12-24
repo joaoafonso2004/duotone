@@ -2,6 +2,7 @@ import React from 'react';
 import { ICONES } from '../lib/icones';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinhaArrastavel } from './LinhaArrastavel';
+import { ficheiroNoMenu } from '../state/ficheirosLocais';
 import { DeslizarParaTirar } from './DeslizarParaTirar';
 import { chavesEstaveis } from '../lib/arrastarFila';
 import { useArrastarLista } from '../hooks/useArrastarLista';
@@ -270,6 +271,7 @@ export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, nati
     sugestao: eSugestao(selection.track),
     emJam: emSessao,
     episodio: selection.track.source === 'podcast',
+    ficheiro: ficheiroNoMenu(selection.track),
   }) : [];
   const fazer = (id: IdDaAcao) => {
     if (!selection) return;

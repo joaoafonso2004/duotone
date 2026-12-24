@@ -35,6 +35,8 @@ import { ArtistasDaBiblioteca } from './ArtistsScreen';
 import { GrelhaDosAlbuns } from './AlbunsGuardadosScreen';
 import { PodcastsDaBiblioteca } from '../components/PodcastsDaBiblioteca';
 import { usePodcasts } from '../state/podcasts';
+import { FicheirosDaBiblioteca } from '../components/FicheirosDaBiblioteca';
+import { escolherEImportar, useLinhasDosFicheiros } from '../state/ficheirosLocais';
 import { PastaDePlaylists, QuadradoDaPasta } from '../components/PastaDePlaylists';
 import {
   FRASES_DAS_PASTAS, grelhaComPastas, limparNomeDaPasta, nomeDePastaNova, nomesDasPastas, playlistsDaPasta, type ItemDaGrelha,
@@ -99,6 +101,7 @@ export function PlaylistsScreen() {
   // ao abrir, a Library volta a ela. Um destino que peça outra ganha.
   const [ficha, setFicha] = useState<FichaDaBiblioteca>('playlists');
   const nPodcasts = usePodcasts((s) => s.seguidos.length);
+  const nFicheiros = useLinhasDosFicheiros().length;
   const escolheuFicha = useRef(false);
   useEffect(() => {
     if (pastaAberta) return;
@@ -113,7 +116,8 @@ export function PlaylistsScreen() {
     setFicha(fichaPedida);
     void setFichaDaBiblioteca(fichaPedida).catch(() => {});
   }, [fichaPedida, pastaAberta]);
-  const [procurarArtistas, setProcurarArtistas] = useState(false);
+  // A lupa dos artistas e a dos ficheiros (24/12): a mesma caixa, uma ficha de cada vez.
+  const [aProcurar, setAProcurar] = useState(false);
   const [procura, setProcura] = useState('');
   const [nArtistas, setNArtistas] = useState(0);
   const naRaiz = !pastaAberta;
@@ -122,7 +126,7 @@ export function PlaylistsScreen() {
     escolheuFicha.current = true;
     setFicha(f);
     void setFichaDaBiblioteca(f).catch(() => {});
-    setProcurarArtistas(false);
+    setAProcurar(false);
     setProcura('');
     cab.repor();
   };
@@ -378,23 +382,30 @@ export function PlaylistsScreen() {
       subtitle={pastaAberta ? FRASES_DAS_PASTAS.quantas(celulas.length)
         : ficha === 'artistas' ? (nArtistas ? `${nArtistas} ${nArtistas === 1 ? 'artist' : 'artists'}` : undefined)
         : ficha === 'albuns' ? FRASES_DOS_ALBUNS.guardados(albuns.length)
+        : ficha === 'ficheiros' ? (nFicheiros ? `${nFicheiros} ${nFicheiros === 1 ? 'song' : 'songs'}` : undefined)
         : ficha === 'podcasts' ? `${nPodcasts} ${nPodcasts === 1 ? 'podcast' : 'podcasts'}`
         : loading?'Loading…':loadError?undefined:`${playlists.length} ${playlists.length === 1 ? 'playlist' : 'playlists'}`}
       onBack={pastaAberta ? voltar : undefined}
       fixo={naRaiz ? (
         <View style={styles.fichas}>
           <AbasDaBiblioteca valor={ficha} aoEscolher={escolherFicha} />
-          {ficha === 'artistas' && procurarArtistas ? (
+          {(ficha === 'artistas' || ficha === 'ficheiros') && aProcurar ? (
             <View style={styles.procura}>
-              <Input icon="search" placeholder="Search artists" autoFocus value={procura} onChangeText={setProcura} onClear={() => setProcura('')} />
+              <Input icon="search" placeholder={ficha === 'artistas' ? 'Search artists' : 'Search your files'} autoFocus value={procura} onChangeText={setProcura} onClear={() => setProcura('')} />
             </View>
           ) : null}
         </View>
       ) : undefined}
       right={naRaiz && ficha === 'artistas' ? (nArtistas ?
-        <BolaDeVidro claro seleciona={false} tamanho={20} icone={procurarArtistas ? 'close' : 'search'}
-          label={procurarArtistas ? 'Close search' : 'Search artists'}
-          onPress={() => { setProcurarArtistas(!procurarArtistas); if (procurarArtistas) setProcura(''); }} /> : undefined)
+        <BolaDeVidro claro seleciona={false} tamanho={20} icone={aProcurar ? 'close' : 'search'}
+          label={aProcurar ? 'Close search' : 'Search artists'}
+          onPress={() => { setAProcurar(!aProcurar); if (aProcurar) setProcura(''); }} /> : undefined)
+        : naRaiz && ficha === 'ficheiros' ? (nFicheiros ? <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <BolaDeVidro claro seleciona={false} tamanho={20} icone={aProcurar ? 'close' : 'search'}
+            label={aProcurar ? 'Close search' : 'Search your files'}
+            onPress={() => { setAProcurar(!aProcurar); if (aProcurar) setProcura(''); }} />
+          <BolaDeVidro claro seleciona={false} tamanho={24} icone="add" label="Add files" onPress={() => { void escolherEImportar(); }} />
+        </View> : undefined)
         : naRaiz && (ficha === 'albuns' || ficha === 'podcasts') ? undefined
         : offline || pastaAberta ? undefined :
         // Era um disco cheio da cor do tema, o ponto mais forte do ecrã (22/12).
@@ -408,6 +419,8 @@ export function PlaylistsScreen() {
         <GrelhaDosAlbuns cab={cab} topo={topo} />
       ) : naRaiz && ficha === 'podcasts' ? (
         <PodcastsDaBiblioteca cab={cab} topo={topo} />
+      ) : naRaiz && ficha === 'ficheiros' ? (
+        <FicheirosDaBiblioteca cab={cab} topo={topo} procura={procura} />
       ) : <>
       {/* O cabeçalho flutua por cima (3/10): tudo o que não é a lista começa
           por baixo dele. */}

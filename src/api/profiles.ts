@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import type { DbPlayStats } from './plays';
 import type { Track } from '../types';
+import { capaDaqui } from '../lib/capaLocal';
 
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 export interface PublicProfile { id: string; name: string; username: string; avatar_url: string | null }
@@ -114,7 +115,7 @@ export async function getSocialProfileTracks(id: string,recent=false,offset=0,op
     const {data,error}=await supabase.rpc('get_social_profile_tracks',{target_user_id:id,p_recent:recent,p_limit:20,p_offset:offset});
     if(error) throw error;
     return (data ?? []).map((r:any)=>({id:r.id || undefined,source:r.source,sourceId:r.source_id,title:r.title,
-      artist:r.artist,album:r.album,artworkUrl:r.artwork_url,durationSeconds:r.duration_seconds,
+      artist:r.artist,album:r.album,artworkUrl:capaDaqui(r.artwork_url),durationSeconds:r.duration_seconds,
       count:Number(r.play_count),lastPlayed:Date.parse(r.max_played_at)})) as ProfileTrack[];
   })();
   musicasLidas.set(chave, { em: Date.now(), pedido });

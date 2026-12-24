@@ -10,6 +10,7 @@ import { BotaoDoRefrao } from './BotaoDoRefrao';
 import { BarrasDaFaixa } from './BarrasDaFaixa';
 import { GuardarNaLinha } from './GuardarNaLinha';
 import { FriendAvatar } from './FriendAvatar';
+import { EstadoDoFicheiro } from './EstadoDoFicheiro';
 import { ESCALA } from '../lib/movimento';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { guardarOrigem } from '../state/origemDaCapa';
@@ -302,7 +303,7 @@ function TrackRowComponent({
               <FriendAvatar avatarUrl={quemPos.avatarUrl} name={quemPos.nome} size={15} />
             </View>
           ) : null}
-          {descarregada ? (
+          {descarregada && track.source !== 'local' ? (
             // Descarregada de propósito (e já em disco)
             <Ionicons name="arrow-down-circle" size={12} color={colors.textSecondary} />
           ) : null}
@@ -310,7 +311,11 @@ function TrackRowComponent({
             // Já está na biblioteca — evita guardar duas vezes a mesma faixa.
             <CoracaoDaBadge />
           ) : null}
-          {track.artist ? (
+          {track.source === 'local' ? (
+            <EstadoDoFicheiro id={track.sourceId}>
+              <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[type.caption, { flexShrink: 1 }]}>{displayArtist(track)}</Text>
+            </EstadoDoFicheiro>
+          ) : track.artist ? (
             <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[type.caption, { flexShrink: 1 }]}>
               {displayArtist(track)}
             </Text>

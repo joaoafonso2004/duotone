@@ -1,12 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { idDaConta } from '../lib/idDaConta';
+import { capaDaqui } from '../lib/capaLocal';
 import { medirTrabalho, cederParaInterface } from '../lib/trabalhoLocal';
 import { esquecerAlargada } from '../lib/cacheDaBiblioteca';
 
 export type LinhaDePlaylist = {
   playlist_id: string; position: number;
-  tracks: { id: string; source: 'youtube' | 'spotify'; source_id: string; title: string;
+  tracks: { id: string; source: 'youtube' | 'spotify' | 'local'; source_id: string; title: string;
     artist: string | null; album: string | null; artwork_url: string | null; duration_seconds: number | null } | null;
 };
 type Snapshot = { conta: string; revision: number; em: number; verificado: number; linhas: LinhaDePlaylist[]; invalidada?: boolean };
@@ -131,13 +132,13 @@ async function copiaSemRede(conta: string): Promise<LinhaDePlaylist[] | null> {
 }
 
 export type FaixaDaCopia = {
-  id: string; source: 'youtube' | 'spotify'; sourceId: string; title: string; artist: string | null;
+  id: string; source: 'youtube' | 'spotify' | 'local'; sourceId: string; title: string; artist: string | null;
   album: string | null; artworkUrl: string | null; durationSeconds: number | null; position: number;
 };
 
 const daLinha = (l: LinhaDePlaylist): FaixaDaCopia | null => l.tracks ? {
   id: l.tracks.id, source: l.tracks.source, sourceId: l.tracks.source_id, title: l.tracks.title,
-  artist: l.tracks.artist, album: l.tracks.album, artworkUrl: l.tracks.artwork_url,
+  artist: l.tracks.artist, album: l.tracks.album, artworkUrl: capaDaqui(l.tracks.artwork_url),
   durationSeconds: l.tracks.duration_seconds, position: l.position,
 } : null;
 

@@ -191,7 +191,7 @@ public class DuotoneRemoteCommandsModule: Module {
       }
       URLSession.shared.dataTask(with: endereco) { [weak self] dados, resposta, _ in
         guard let self = self,
-              (resposta as? HTTPURLResponse)?.statusCode == 200,
+              self.respondeu(resposta),
               let dados = dados,
               let imagem = UIImage(data: dados),
               let cg = imagem.cgImage
@@ -473,6 +473,12 @@ public class DuotoneRemoteCommandsModule: Module {
     descarregar(urls, indice: 0, chave: chave, estilo: estilo)
   }
 
+  /// Uma capa pode ser um ficheiro do telemóvel (24/12, "Your files"): aí não há código HTTP.
+  private func respondeu(_ resposta: URLResponse?) -> Bool {
+    guard let http = resposta as? HTTPURLResponse else { return resposta?.url?.isFileURL == true }
+    return http.statusCode == 200
+  }
+
   private func descarregar(_ urls: [String], indice: Int, chave: String, estilo: String) {
     guard indice < urls.count, let url = URL(string: urls[indice]) else {
       // Nenhuma respondeu: o próximo `definirCapa` da mesma faixa volta a tentar.
@@ -483,8 +489,7 @@ public class DuotoneRemoteCommandsModule: Module {
     let task = URLSession.shared.dataTask(with: url) { [weak self] dados, resposta, _ in
       guard let self = self else { return }
 
-      let codigo = (resposta as? HTTPURLResponse)?.statusCode ?? 0
-      guard codigo == 200, let dados = dados, let imagem = UIImage(data: dados) else {
+      guard self.respondeu(resposta), let dados = dados, let imagem = UIImage(data: dados) else {
         // Um 404 no maxresdefault é o caso normal, não uma avaria: segue para a
         // fonte seguinte.
         DispatchQueue.main.async {
@@ -575,8 +580,7 @@ public class DuotoneRemoteCommandsModule: Module {
         promise.resolve()
         return
       }
-      let codigo = (resposta as? HTTPURLResponse)?.statusCode ?? 0
-      guard codigo == 200, let dados = dados, let imagem = UIImage(data: dados) else {
+      guard self.respondeu(resposta), let dados = dados, let imagem = UIImage(data: dados) else {
         DispatchQueue.main.async {
           self.miniatura(urls, indice: indice + 1, promise: promise)
         }

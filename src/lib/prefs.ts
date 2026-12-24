@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { GostoDoSpotify } from './gostoDoSpotify';
 import type { Metal } from './metal';
+import { SERVIDOR_DOS_FICHEIROS } from './ficheirosLocais';
 import type { SedaLigada } from './seda';
 import { DURACOES_DO_CROSSFADE, type DuracaoDoCrossfade } from './crossfade';
 import { lerDisposicaoEscolhida, lerFundoDoLeitor, type DisposicaoEscolhida, type FundoDoLeitor } from './leitorDoPc';
@@ -835,9 +836,11 @@ export async function setVistaDosArtistas(value: VistaDosArtistas): Promise<void
 }
 
 /** A ficha da Library onde se estava (8/12): volta a ela ao abrir a app. */
-export type FichaGuardadaDaBiblioteca = 'playlists' | 'artistas' | 'albuns' | 'podcasts';
+export type FichaGuardadaDaBiblioteca = 'playlists' | 'artistas' | 'albuns' | 'podcasts' | 'ficheiros';
 export async function getFichaDaBiblioteca(): Promise<FichaGuardadaDaBiblioteca> {
   const v = await AsyncStorage.getItem('pref:fichaDaBiblioteca');
+  // A dos ficheiros só com o servidor deles a existir (24/12).
+  if (v === 'ficheiros') return SERVIDOR_DOS_FICHEIROS ? v : 'playlists';
   return v === 'artistas' || v === 'albuns' || v === 'podcasts' ? v : 'playlists';
 }
 export async function setFichaDaBiblioteca(value: FichaGuardadaDaBiblioteca): Promise<void> {

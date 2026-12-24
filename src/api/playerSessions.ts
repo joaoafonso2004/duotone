@@ -1,6 +1,7 @@
 import { getDeviceId, getDeviceName, deviceKind } from '../lib/deviceIdentity';
 import { idadeDaAmostra, instanteDaAmostra, trimQueueForSync, type RemoteSession } from '../lib/handoff';
 import { idDaConta } from '../lib/idDaConta';
+import { capaDaqui, capaParaABase } from '../lib/capaLocal';
 import { supabase } from '../lib/supabase';
 import type { Track } from '../types';
 
@@ -94,8 +95,8 @@ function rowToSession(row: any, lidaEm: number): RemoteSession {
     deviceId: row.device_id,
     deviceName: row.device_name,
     deviceKind: row.device_kind,
-    track: row.track,
-    queue: Array.isArray(row.queue) ? row.queue : [],
+    track: comCapa(row.track, capaDaqui),
+    queue: Array.isArray(row.queue) ? row.queue.map((t: Track) => comCapa(t, capaDaqui)) : [],
     queueIndex: row.queue_index ?? 0,
     positionMs: row.position_ms ?? 0,
     isPlaying: !!row.is_playing,
@@ -104,6 +105,11 @@ function rowToSession(row: any, lidaEm: number): RemoteSession {
     lidaEm,
     ritmo: Number(row.ritmo) || 1,
   };
+}
+
+/** A capa de um ficheiro da pessoa (24/12) é um nome na base, e um endereço em cada aparelho. */
+function comCapa<T extends Track | null>(t: T, trocar: (c: string | null | undefined) => string | null): T {
+  return t?.source === 'local' ? { ...t, artworkUrl: trocar(t.artworkUrl) } : t;
 }
 
 /** Escreve a sessão deste dispositivo. Falha em silêncio: perder um
@@ -127,8 +133,8 @@ export async function writeSession(snapshot: SessionSnapshot): Promise<void> {
       device_id: deviceId,
       device_name: deviceName,
       device_kind: deviceKind(),
-      track: snapshot.track,
-      ...(filaIgual ? {} : { queue: trimmed.queue, queue_index: trimmed.queueIndex }),
+      track: comCapa(snapshot.track, capaParaABase),
+      ...(filaIgual ? {} : { queue: trimmed.queue.map((t) => comCapa(t, capaParaABase)), queue_index: trimmed.queueIndex }),
       position_ms: Math.max(0, Math.round(snapshot.positionMs)),
       is_playing: snapshot.isPlaying,
       // O instante da AMOSTRA, não o da escrita, no relógio deste aparelho.
