@@ -17,18 +17,22 @@ import { useVidro, Vidro } from './Vidro';
  */
 export const LADO_DE_CIMA = 36;
 
-/** O escuro por baixo do vidro, em %: sobre a página, e sobre uma fotografia ou a seda. */
-const ESCURO = { pagina: 15, fotografia: 35 } as const;
-
-/** O vidro de um botão redondo, por trás do símbolo. */
-export function FundoDeVidro({ lado, claro = false, ativo = false, desligado = false }: { lado: number; claro?: boolean; ativo?: boolean; desligado?: boolean }) {
+/**
+ * O vidro de um botão redondo, por trás do símbolo: a opacidade e o desfocado são os da
+ * Customise, os mesmos do mini leitor, sem mínimos (24/12, o João: "devem aplicar-se a esses
+ * botões também"). Quem garante o branco sobre uma fotografia clara é a `SOMBRA_NO_VIDRO`.
+ */
+export function FundoDeVidro({ lado, ativo = false, desligado = false }: { lado: number; ativo?: boolean; desligado?: boolean }) {
   const raio = lado / 2;
   return (
-    <Vidro semDesfocado interativo={!desligado} escuro={claro ? ESCURO.pagina : ESCURO.fotografia} style={[StyleSheet.absoluteFill, { borderRadius: raio }]}>
+    <Vidro interativo={!desligado} style={[StyleSheet.absoluteFill, { borderRadius: raio }]}>
       {ativo ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: raio, backgroundColor: 'rgba(233,234,238,0.22)' }]} /> : null}
     </Vidro>
   );
 }
+
+/** A sombra do próprio símbolo em cima do vidro. */
+export const SOMBRA_NO_VIDRO = { shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 3, shadowOffset: { width: 0, height: 0 } } as const;
 
 /** Um botão redondo de vidro (voltar, coração, shuffle), como os do perfil. */
 export function BolaDeVidro({ icone, label, onPress, ativo = false, lado = 44, desligado = false, tamanho, cor = colors.text, claro = false, seleciona = true, desenho, vidro = true }: {
@@ -61,8 +65,8 @@ export function BolaDeVidro({ icone, label, onPress, ativo = false, lado = 44, d
           ativo && styles.vidroAtivo, pressed && styles.vidroCarregado, desligado && { opacity: 0.5 }])}>
       {/* O toque é do vidro, que lhe responde: o símbolo deixa-o passar. */}
       {deVidro ? <>
-        <FundoDeVidro lado={lado} claro={claro} ativo={ativo} desligado={desligado} />
-        <View pointerEvents="none" style={desligado && { opacity: 0.5 }}>{simbolo}</View>
+        <FundoDeVidro lado={lado} ativo={ativo} desligado={desligado} />
+        <View pointerEvents="none" style={[SOMBRA_NO_VIDRO, desligado && { opacity: 0.5 }]}>{simbolo}</View>
       </> : simbolo}
     </Pressable>
   );

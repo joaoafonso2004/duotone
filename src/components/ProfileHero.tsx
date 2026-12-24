@@ -17,7 +17,7 @@ import {DissolverEmBaixo} from './DissolverEmBaixo';
 import {colors,SOCIAL_GUTTER} from './socialTokens';
 import {useTheme} from '../state/theme';
 import {BotaoDoPerfil,type CoresDaSedaDoPerfil} from './SedaDoPerfil';
-import {FundoDeVidro} from './BotoesDeVidro';
+import {FundoDeVidro,SOMBRA_NO_VIDRO} from './BotoesDeVidro';
 import {useVidro} from './Vidro';
 
 /**
@@ -112,7 +112,7 @@ export function BotaoDeVidro({label,icon,onPress,badge=0}:{label:string;icon:key
       // No iPhone, o vidro dos botões do topo das outras páginas (22/12 e 23/12, `BolaDeVidro`).
       ...(deVidro?{}:{backgroundColor:pressed||hovered||focused?colors.surfacePressed:Platform.OS==='web'?'rgba(6,6,8,0.5)':'rgba(6,6,8,0.42)',borderWidth:StyleSheet.hairlineWidth,borderColor:Platform.OS==='web'?'rgba(255,255,255,0.16)':'rgba(255,255,255,0.2)'})})}>
     {deVidro&&<FundoDeVidro lado={BOTAO_DE_VIDRO}/>}
-    <View pointerEvents="none"><Ionicons name={icon} size={Platform.OS==='web'?19:20} color={colors.text}/></View>
+    <View pointerEvents="none" style={deVidro&&SOMBRA_NO_VIDRO}><Ionicons name={icon} size={Platform.OS==='web'?19:20} color={colors.text}/></View>
     {badge>0&&<View style={{position:'absolute',right:-3,top:-3,minWidth:18,height:18,borderRadius:9,paddingHorizontal:4,backgroundColor:colors.danger,justifyContent:'center',borderWidth:2,borderColor:colors.bg}}>
       <Text style={{fontSize:10,fontWeight:'800',color:'#fff',textAlign:'center'}}>{badge>99?'99+':badge}</Text>
     </View>}
