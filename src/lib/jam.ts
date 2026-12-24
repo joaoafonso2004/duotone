@@ -312,6 +312,18 @@ export function aoAbrirAApp<T extends { id: string; vistoEm?: number | null }>(
 }
 
 /**
+ * Uma Jam em que ninguém entrou (24/12, um amigo abriu uma sem querer e ficou horas
+ * nela: a 1x, com a fila presa, e no Social de toda a gente). Ao fim de `JAM_SOZINHO_MS`
+ * o anfitrião sai dela sozinho. O mesmo prazo do `jam_sem_ninguem` (supabase/jams-sozinhas.sql).
+ * Devolve desde quando se está só (`null` com companhia, ou sem saber quem lá está).
+ */
+export const JAM_SOZINHO_MS = 30 * 60_000;
+export function sozinhoDesde(membros: readonly { userId: string }[], euId: string | null, antes: number | null, agora: number): number | null {
+  if (!euId || !membros.some((m) => m.userId === euId) || membros.some((m) => m.userId !== euId)) return null;
+  return antes ?? agora;
+}
+
+/**
  * A Jam passou para mim (28/9, `supabase/jam-passa-o-anfitriao.sql`): o
  * anfitrião saiu e o servidor escolheu-me. A mesma sessão, outro anfitrião, e
  * esse sou eu -- é quando se avisa, porque passo a ser eu a avançar a fila.

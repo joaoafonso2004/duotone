@@ -3149,4 +3149,8 @@ export const FR: Readonly<Record<string, string>> = {
   "{0:n} are Apple Lossless, which Windows can't play": "{0} sont en Apple Lossless, que Windows ne lit pas",
   "one is an OGG, which only plays on your PC": "un est un OGG, qui ne se lit que sur votre PC",
   "{0:n} are OGG, which only play on your PC": "{0} sont des OGG, qui ne se lisent que sur votre PC",
+  "Your Jam ended": "Votre Jam est terminée",
+  "Nobody joined, so you are listening on your own": "Personne n'a rejoint, vous écoutez donc en solo",
+  "{0}’s Jam hidden": "Jam de {0} masquée",
+  "Hide {0}'s Jam": "Masquer la Jam de {0}",
 };

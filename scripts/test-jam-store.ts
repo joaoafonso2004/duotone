@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { registarOuvirJuntos, usePlayer } from '../src/state/player.ts';
 import type { Track } from '../src/types.ts';
-import { anteriorDaSessao, efeitoDaAutoFila, percursoDaSessao, proximaFaixa, decisaoDeControlo, porSemear, restoDaLista, velocidadeNaSessao, assinaturaDaSessao, baralhada, semOApagado, escolherSessao, passouParaMim, aoAbrirAApp, VOLTAR_A_JAM_MS, type PonteJam } from '../src/lib/jam.ts';
+import { anteriorDaSessao, efeitoDaAutoFila, percursoDaSessao, proximaFaixa, decisaoDeControlo, porSemear, restoDaLista, velocidadeNaSessao, assinaturaDaSessao, baralhada, semOApagado, escolherSessao, passouParaMim, aoAbrirAApp, sozinhoDesde, JAM_SOZINHO_MS, VOLTAR_A_JAM_MS, type PonteJam } from '../src/lib/jam.ts';
 import { readFileSync } from 'node:fs';
 import { closePlayerSmoothly, confirmaSwipe } from '../src/lib/closePlayer.ts';
 import { seguirSessao } from '../src/lib/seguirSessao.ts';
@@ -34,6 +34,12 @@ const limpar = () => {
     _yt: null, positionMs: 0, durationMs: 180_000 });
 };
 registarOuvirJuntos(() => ponte);
+// Uma Jam em que ninguém entrou (24/12): conta-se desde que se está só, e a companhia recomeça a conta.
+assert.equal(sozinhoDesde([], 'eu', 5, 9), null, 'sem saber quem lá está não se sai');
+assert.equal(sozinhoDesde([{ userId: 'eu' }], 'eu', null, 9), 9);
+assert.equal(sozinhoDesde([{ userId: 'eu' }], 'eu', 5, 9), 5);
+assert.equal(sozinhoDesde([{ userId: 'eu' }, { userId: 'ela' }], 'eu', 5, 9), null);
+assert.equal(JAM_SOZINHO_MS, Number(/interval '(\d+) minutes'/.exec(readFileSync('supabase/jams-sozinhas.sql', 'utf8'))![1]) * 60_000, 'o prazo da app é o da base');
 limpar();
 await usePlayer.getState().playShuffled([escolhida]);
 assert.equal(usePlayer.getState().current?.sourceId, 'actual', 'Play com shuffle do convidado não pode trocar a faixa local');

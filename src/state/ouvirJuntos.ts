@@ -17,7 +17,7 @@ import { candidatasParaDescoberta } from '../api/descoberta';
 import { chaveDeArtista, displayArtist } from '../lib/artistName';
 import { fetchRadioTracks } from '../api/radio';
 import { espalharArtistas } from '../lib/radio';
-import { anteriorDaSessao, escolherSessao, passouParaMim, percursoDaSessao, porSemear, semOApagado, aoAbrirAApp } from '../lib/jam';
+import { anteriorDaSessao, escolherSessao, passouParaMim, percursoDaSessao, porSemear, semOApagado, aoAbrirAApp, sozinhoDesde, JAM_SOZINHO_MS } from '../lib/jam';
 import { getJamAutoFila, getJamDesteAparelho, setJamAutoFila, setJamDesteAparelho } from '../lib/prefs';
 import { getDeviceId } from '../lib/deviceIdentity';
 import { trackKey } from '../lib/shuffle';
@@ -401,9 +401,14 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
         if (minha === geracao && status === 'SUBSCRIBED') { recuperarFila(); recuperarMembros(); }
       });
 
+    let soDesde: number | null = null;
     batimento = setInterval(() => {
       const s = get().sessao;
-      if (!s || !appEstaVisivel()) return;
+      if (!s) return;
+      // Também com o ecrã apagado: é aí que uma Jam aberta sem querer fica esquecida.
+      soDesde = get().souAnfitriao() ? sozinhoDesde(get().membros, get().euId, soDesde, Date.now()) : null;
+      if (soDesde !== null && Date.now() - soDesde >= JAM_SOZINHO_MS) { void sairDaJamVazia(); return; }
+      if (!appEstaVisivel()) return;
       void continuoNaSessao(s.id);
       void setJamDesteAparelho({ id: s.id, em: Date.now() });
     }, BATIMENTO_MS);
@@ -844,6 +849,16 @@ useOuvirJuntos.subscribe((agora, antes) => {
     percurso, antes.sessao?.track ?? null, agora.sessao?.track ?? null, trackKey,
   );
 });
+
+/** Sair de uma Jam em que ninguém entrou, sem a música parar: a fila dela passa a ser a de quem ouve. */
+async function sairDaJamVazia(): Promise<void> {
+  const jam = useOuvirJuntos.getState();
+  const faixas = jam.fila.map((i) => i.track);
+  try { await jam.abandonar(); } catch { return; } // sem rede: tenta-se no batimento seguinte
+  const p = usePlayer.getState();
+  if (p.current && p.queue.length <= 1 && faixas.length) usePlayer.setState({ queue: [p.current, ...faixas], queueIndex: 0, shuffleOrder: [] });
+  avisarInfo('Your Jam ended', 'Nobody joined, so you are listening on your own');
+}
 
 registarOuvirJuntos(() => {
   const s = useOuvirJuntos.getState();

@@ -115,6 +115,7 @@ export const MIGRACOES: readonly Migracao[] = [
   { ficheiro: 'entrar-na-sessao-do-amigo.sql', marca: 'fn:sessoes_dos_amigos', efeito: "Join a friend's Jam" },
   { ficheiro: 'jam-passa-o-anfitriao.sql', marca: 'fn:passar_ou_fechar_sessao', efeito: 'Jam continues when the host leaves' },
   { ficheiro: 'fechar-jams-abandonadas.sql', marca: 'fn:fechar_jams_abandonadas', efeito: 'Abandoned Jams close on their own' },
+  { ficheiro: 'jams-sozinhas.sql', marca: 'fn:jam_sem_ninguem', efeito: 'A Jam nobody joined stops showing to friends after 30 minutes' },
   { ficheiro: 'radio-no-jam.sql', marca: 'col:listening_sessions.radio', efeito: 'Radio in a Jam' },
   { ficheiro: 'radio-tipo-no-jam.sql', marca: 'col:listening_sessions.radio_tipo', efeito: 'Radio type (song or Mix) in a Jam' },
   { ficheiro: 'limpar-fila-do-jam.sql', marca: 'fn:limpar_fila_da_sessao', efeito: 'Clear the shared Jam queue with guest-control permissions' },

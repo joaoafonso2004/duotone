@@ -13,7 +13,7 @@ import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { abrirFolhaDoAmigo } from '../state/folhaDoAmigo';
 import { mesmoGrupo, separadorPorCima } from '../lib/gruposDeMensagens';
 import { MENSAGEM_DO_CONVITE } from '../lib/playlistColaborativa';
-import { avisarErro, avisarFeito, avisarInfo } from '../lib/avisoDeRemocao';
+import { avisarErro, avisarFeito, avisarInfo, avisarRemocao } from '../lib/avisoDeRemocao';
 import { useMenuDaMensagem } from './MenuDaMensagem';
 import { useMenuDoAmigoNoPc } from './MenuDoAmigoNoPc';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
@@ -357,7 +357,10 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
     const atual=usePlayer.getState().current;
     if(!atual){avisarInfo('Play a song first',`Then ${amigo.name} can listen along with you`);return;}
     void useOuvirJuntos.getState().abrir(atual,[amigo.friendId])
-      .then(()=>avisarFeito(`Invited ${amigo.name} to listen`,tituloDaFaixa(atual)))
+      // Com "Undo" (24/12): o botão está no topo da conversa, e um toque sem querer abria
+      // uma Jam que ficava horas aberta.
+      .then(()=>avisarRemocao({texto:`Invited ${amigo.name} to listen`,detalhe:tituloDaFaixa(atual),luz:'avancar',
+        desfazer:()=>useOuvirJuntos.getState().abandonar().catch(e=>avisarErro(mensagemDeErro(e,"Couldn't leave Jam. Please try again.")))}))
       .catch(e=>avisarErro(mensagemDeErro(e,'Couldn’t start listening together')));
   };
   // Uma lista de conversas ordena-se por quem falou por último, não pela ordem

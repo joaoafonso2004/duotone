@@ -11,6 +11,8 @@ Improved
 - The player opens faster and more smoothly.
 - A sharper heart, with sparks, and the vibration comes the moment you tap.
 - Chats use less battery.
+- Starting a Jam from a chat can be undone, and a Jam nobody joins ends on its own after 30 minutes.
+- You can hide a friend's Jam in Social.
 
 Fixed
 - Select did nothing in Liked Songs.

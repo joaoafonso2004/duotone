@@ -38,6 +38,8 @@ await db.exec(ler('jam-passa-o-anfitriao.sql')); // correr duas vezes não parte
 await db.exec(ler('entrar-na-sessao-do-amigo.sql'));
 await db.exec(ler('fechar-jams-abandonadas.sql'));
 await db.exec(ler('fechar-jams-abandonadas.sql'));
+await db.exec(ler('jams-sozinhas.sql'));
+await db.exec(ler('jams-sozinhas.sql'));
 await db.exec('grant all on all tables in schema public to authenticated;');
 
 // Quatro contas, todas amigas da 1 (a primeira anfitriã).
@@ -172,6 +174,19 @@ await caso('a Jam viva de um amigo continua a aparecer', async () => {
   await fecharTodas();
   const s = await abrir(1);
   assert.deepEqual(await amigosVeem(2), [s]);
+});
+
+await caso('uma Jam em que ninguém entrou some do Social aos 30 min, e continua a tocar para quem a abriu (24/12)', async () => {
+  await fecharTodas();
+  const s = await abrir(1);
+  const idade = async (min) => { await admin(); await q(`update public.listening_sessions set created_at = clock_timestamp() - ($2 || ' minutes')::interval, started_at = clock_timestamp() where id = $1`, [s, String(min)]); };
+  await idade(29);
+  assert.deepEqual(await amigosVeem(2), [s]);
+  await idade(31);
+  assert.deepEqual(await amigosVeem(2), []);
+  assert.equal((await sessao(s)).ended_at, null);
+  await entrar(3, s);
+  assert.deepEqual(await amigosVeem(2), [s], 'com alguém lá dentro volta a aparecer');
 });
 
 await caso('ninguém chama por fora a regra do abandono', async () => {

@@ -42,7 +42,7 @@ const IPHONE: Record<string, RegExp> = {
   MusicasDaConversa: /useSemSalto\(carregadas >= MINIMO_PARA_A_BARRA\);/,
   PessoasDaPlaylist: /useSemSalto\(!!resumo\);\n\s+if \(!resumo\) return null;/,
   ArtistFavoritesSyncStatus: /useSemSalto\(estado === 'error' \|\| estado === 'pending'\);/,
-  OuvirAgora: /useSemSalto\(comJam\.length > 0\);/,
+  OuvirAgora: /useSemSalto\(comJam\.map\(\(a\) => a\.friendId\)\.join\(\)\);/,
   BarraDeSeguir: /useSemSalto\(!!seguindo \|\| \(!!aviso && !compacta\)\);\n\s+if \(!seguindo\) \{/,
   BarraDaSessao: /useSemSalto\(sessao \? !soAvisos \|\| !!aviso : !!acabouSemAviso\);\n\s+if \(!sessao\) \{/,
   ProgressoDaImportacao: /useSemSalto\(!!imp && !haAvisoSocial\);/,

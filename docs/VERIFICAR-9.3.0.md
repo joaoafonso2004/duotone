@@ -10,7 +10,8 @@ Não é obrigatória: a mínima fica na 9.2.0. Swift e Rust mexidos. Suite intei
 5. O Discover em seda, com o videoclipe quando existe.
 6. Select nas Liked Songs e numa playlist (menu › Select songs), com Undo.
 7. Fechar a música tira a cor dela do fundo das páginas.
-8. Se algo encravar, "Report a problem".
+8. Social: o × tira a Jam de um amigo. Os auscultadores no topo de uma conversa convidam com Undo, que fecha a Jam. Correr antes o `supabase/jams-sozinhas.sql`.
+9. Se algo encravar, "Report a problem".
 
 ## Your files (só com o servidor ligado)
 As linhas para as notas, nas duas: "New: Your files. Import your own music and play it on your iPhone and your PC." Antes de sair: o SQL corrido, a página de privacidade mudada e com a data.

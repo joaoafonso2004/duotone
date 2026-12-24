@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
+import { useIsFocused } from '@react-navigation/native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { SocialFriend } from '../state/social';
@@ -8,7 +9,8 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { textoSobre } from '../lib/corDaCapa';
 import { hapticSelection } from '../lib/haptics';
 import { ESCALA } from '../lib/movimento';
-import { jamsDosAmigos } from '../state/jamsDosAmigos';
+import { avisarRemocao } from '../lib/avisoDeRemocao';
+import { esconderJam, jamsDosAmigos, useJamsEscondidas } from '../state/jamsDosAmigos';
 import { ouvirComAmigo } from '../state/ouvirComAmigo';
 import { useTheme } from '../state/theme';
 import { colors, radii, spacing } from '../theme';
@@ -38,18 +40,25 @@ export function OuvirAgora({ amigos, gutter }: { amigos: readonly SocialFriend[]
 /**
  * As Jams abertas dos amigos que estão a ouvir: um cartão com a música dele e
  * "Join". A pergunta é a mesma da Home (`jamsDosAmigos`, guardada 2 min).
+ *
+ * Pergunta-se ao entrar no Social e quando um deles muda de música, só com a página à
+ * vista (24/12: uma Jam que acabava ficava no ecrã): no máximo um pedido por 2 min.
+ * O × tira a Jam daqui (o João: "não há como tirar").
  */
 function JamsDosAmigos({ amigos }: { amigos: readonly SocialFriend[] }) {
   const tema = useTheme((s) => s.theme);
   const [jams, setJams] = useState<Map<string, string>>(new Map());
-  const quantos = amigos.length;
+  const escondidas = useJamsEscondidas((s) => s.ids);
+  const aVista = useIsFocused();
+  const musicas = amigos.map((a) => `${a.friendId}:${a.musicActivity?.track.sourceId}`).join();
   useEffect(() => {
+    if (!aVista) return;
     let vivo = true;
     void jamsDosAmigos().then((m) => { if (vivo) setJams(m); });
     return () => { vivo = false; };
-  }, [quantos]);
-  const comJam = amigos.filter((a) => jams.has(a.friendId));
-  useSemSalto(comJam.length > 0);
+  }, [aVista, musicas]);
+  const comJam = amigos.filter((a) => jams.has(a.friendId) && !escondidas.includes(jams.get(a.friendId)!));
+  useSemSalto(comJam.map((a) => a.friendId).join());
   if (!comJam.length) return null;
   const corDoTexto = textoSobre(tema.color);
   return (
@@ -71,6 +80,16 @@ function JamsDosAmigos({ amigos }: { amigos: readonly SocialFriend[] }) {
               style={[styles.entrar, { backgroundColor: tema.color }]}>
               <Text style={[styles.entrarTexto, { color: corDoTexto }]}>Join</Text>
             </Toque>
+            <Toque hitSlop={{ top: 6, bottom: 6, left: 4, right: 8 }} escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel={`Hide ${nome}'s Jam`}
+              onPress={() => {
+                hapticSelection();
+                const id = jams.get(a.friendId)!;
+                esconderJam(id);
+                avisarRemocao({ texto: `${nome}’s Jam hidden`, desfazer: () => esconderJam(id, false) });
+              }}
+              style={styles.tirar}>
+              <Ionicons name="close" size={18} color={colors.textSecondary} />
+            </Toque>
           </View>
         );
       })}
@@ -87,5 +106,6 @@ const styles = StyleSheet.create({
   jamQuem: { fontSize: 15, fontWeight: '600', color: colors.text },
   jamFaixa: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   entrar: { height: 34, paddingHorizontal: spacing.lg, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  tirar: { width: 32, height: 32, marginLeft: -spacing.xs, marginRight: -spacing.xs, alignItems: 'center', justifyContent: 'center' },
   entrarTexto: { fontSize: 15, fontWeight: '600' },
 });
