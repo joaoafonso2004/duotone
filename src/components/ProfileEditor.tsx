@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, type ImageRef } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from './LinearGradient';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Keyboard, Modal, Pressable, StyleSheet, type ScrollView, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';

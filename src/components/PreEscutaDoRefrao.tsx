@@ -2,7 +2,9 @@ import { createVideoPlayer, type VideoPlayer } from 'expo-video';
 import { useEffect } from 'react';
 import { pontoDoRefrao } from '../api/refrao';
 import { resolveYouTubeHls, type YtStream } from '../api/ytstream';
+import { videoclipeDaMusica } from '../api/ytMusic';
 import { avisarInfo } from '../lib/avisoDeRemocao';
+import { anotarVideoclipe, segundoNoVideoclipe } from '../lib/videoclipeDaMusica';
 import { useConnectivity } from '../state/connectivity';
 import { pararRefrao, refraoComecou, temRefrao, usePreparada, useRefrao } from '../state/refrao';
 import type { Track } from '../types';
@@ -19,7 +21,7 @@ const PRAZO_DO_SOM_MS = 12_000;
 const PREPARADA_MS = 90_000;
 /** O endereço do HLS vale 5 h; aqui guarda-se meia hora, para voltar a uma carta sem o pedir outra vez. */
 const ENDERECO_MS = 30 * 60_000;
-const ENDERECOS_ATE = 8;
+const ENDERECOS_ATE = 16;
 
 /** Leva o volume de um leitor a `para` em `ms`, por um relógio absoluto. */
 function deslizarVolume(p: VideoPlayer, de: number, para: number, ms: number, depois?: () => void) {
@@ -63,9 +65,21 @@ export function aquecerPreEscuta(track: Track | null): void {
   void enderecoDoHls(track.sourceId).catch(() => {});
 }
 
-/** O videoclipe da música em pré-escuta, só a imagem (24/12): vem no mesmo manifesto, sem outro pedido. */
-export async function videoDaPreEscuta(videoId: string): Promise<string | null> {
-  return (await enderecoDoHls(videoId)).video ?? null;
+export type VideoclipeAchado = { url: string; inicioS: number; doPar: boolean };
+
+/**
+ * O videoclipe da música em pré-escuta, só a imagem (24/12). O do próprio vídeo vem no manifesto que já
+ * se leu. Uma música só em áudio (quase todas no Discover) pede o do par: mais dois pedidos, uma vez.
+ * `soOPar`: o próprio já se viu que é uma imagem parada.
+ */
+export async function videoDaPreEscuta(videoId: string, inicioS: number, soOPar = false): Promise<VideoclipeAchado | null> {
+  const proprio = soOPar ? null : (await enderecoDoHls(videoId)).video;
+  if (proprio) return { url: proprio, inicioS, doPar: false };
+  const par = await videoclipeDaMusica(videoId);
+  if (!par) { anotarVideoclipe(videoId, 'no music video'); return null; }
+  const url = (await enderecoDoHls(par.videoId)).video;
+  if (!url) { anotarVideoclipe(videoId, `pair ${par.videoId} without H.264`); return null; }
+  return { url, inicioS: segundoNoVideoclipe(par, inicioS), doPar: true };
 }
 
 /**

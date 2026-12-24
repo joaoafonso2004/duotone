@@ -54,7 +54,7 @@ assert.match(linhas, /Longa/); assert.match(linhas, /Cara/); assert.doesNotMatch
 // O videoclipe do Discover: pára escondido, desiste quando falha, e não puxa os 120.
 const video = ler('modules/duotone-pano/ios/VideoDoCartao.swift'), cartao = ler('modules/duotone-pano/ios/DuotonePanoCartaoView.swift');
 assert.match(video, /audiovisualBackgroundPlaybackPolicy = \.pauses/);
-assert.match(video, /if item\.status == \.failed, veredicto == \.porSaber \{ veredicto = \.parado \}/);
+assert.match(video, /if item\.status == \.failed, veredicto == \.porSaber \{[^}]*veredicto = \.parado\n/);
 assert.match(cartao, /relogio\.sereno = video != nil && !vivo && dedo\?\.embaixo != true/);
 assert.match(cartao, /impresso = nil\n\s+porImprimir = true/);
 

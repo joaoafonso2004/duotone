@@ -13,6 +13,7 @@ import { textoDoProcessamentoAgora } from '../state/processamentoDoAudio';
 import { textoDoTrabalhoDeMetadados } from './trabalhoDeMetadados';
 import { textoDoTrabalhoLocal } from './trabalhoLocal';
 import { textoDosPedidos } from './pedidosAoYouTube';
+import { linhasDosVideoclipes } from './videoclipeDaMusica';
 import { textoDoSupabase } from './pedidosAoSupabase';
 
 /**
@@ -53,6 +54,7 @@ export async function textoDoRelatorioDeReproducao(): Promise<string> {
     + `\n${textoDoTrabalhoDeMetadados()}\n`
     + `\n${textoDoTrabalhoLocal()}\n`
     + `\n${textoDosPedidos()}\n`
+    + (linhasDosVideoclipes().length ? `\n== Discover clips ==\n  ${linhasDosVideoclipes().join('\n  ')}\n` : '')
     // Os pedidos ao servidor, por caminho (17/10, os logs do Supabase).
     + `\n${textoDoSupabase()}\n`
     // O que se gastou com a app em segundo plano (1/10, ecrã desligado).

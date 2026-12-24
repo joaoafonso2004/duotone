@@ -40,6 +40,8 @@ final class VideoDoCartao {
   private var vistoEm: CFTimeInterval = 0
   private var movimento = MovimentoDoVideo()
   private(set) var veredicto = MovimentoDoVideo.Veredicto.porSaber
+  /** Para o relatório: porque não apareceu. */
+  private(set) var porque = "still image"
 
   init?(_ pedido: PedidoDeVideo, aparelho: MTLDevice) {
     guard let texto = pedido.endereco, let url = URL(string: texto) else { return nil }
@@ -67,7 +69,10 @@ final class VideoDoCartao {
 
   private func mudou() {
     // Sem rede ou com a lista recusada: diz-se já, e o cartão deixa de esperar por ele.
-    if item.status == .failed, veredicto == .porSaber { veredicto = .parado }
+    if item.status == .failed, veredicto == .porSaber {
+      porque = "failed: \((item.error as NSError?)?.code ?? 0)"
+      veredicto = .parado
+    }
     guard item.status == .readyToPlay, item.outputs.isEmpty else { return }
     // Num HLS, a saída só dá fotogramas se entrar depois de pronto.
     item.add(saida)

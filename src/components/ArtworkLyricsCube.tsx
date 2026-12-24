@@ -5,7 +5,7 @@ import { Image as ImagemDaCapa } from 'expo-image';
 import {useReducedMotion} from '../hooks/useReducedMotion';
 import type {Track} from '../types';
 import {LyricsView} from './LyricsView';
-import {LinearGradient} from 'expo-linear-gradient';
+import { LinearGradient } from './LinearGradient';
 import {CAPA_FLUTUANTE,geometriaDaLateral,LATERAIS,type Lateral} from '../lib/capaFlutuante3D';
 import type {PoseDaCapa3D} from './CapaFlutuante3D';
 import type {AnimacaoDaMontagem} from '../hooks/useMontagemDaCapa';

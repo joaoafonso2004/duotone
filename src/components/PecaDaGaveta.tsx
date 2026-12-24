@@ -2,7 +2,7 @@ import React, { memo, useEffect, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from './LinearGradient';
 import { Toque } from './Toque';
 import { ESCALA } from '../lib/movimento';
 import { usePlayer } from '../state/player';

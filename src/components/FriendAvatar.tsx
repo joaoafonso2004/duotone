@@ -1,6 +1,6 @@
 import { useProfileMedia } from '../lib/profileMedia';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from './LinearGradient';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { decodeAvatar } from '../lib/avatarPrefs';

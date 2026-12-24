@@ -65,7 +65,7 @@ assert.match(ecra, /useState\(TEM_PANO_NO_CARTAO\)/);
 assert.match(ecra, /aoFalharOPano=\{\(\) => setEmPano\(false\)\}/);
 assert.match(ecra, /\{pano \? null : <View pointerEvents="none" style=\{styles\.solido\} \/>\}/, 'sem pano, a capa dissolve-se como dantes');
 assert.match(ecra, /useSemSalto\(aVerVideo\);/, 'a capa pequena entra sem salto');
-assert.match(pano, /dadosMoveis && \(await getAudioQuality\(\)\) === 'saver'\) return;/, 'o Data saver não gasta dados com imagem');
+assert.match(pano, /dadosMoveis && \(await getAudioQuality\(\)\) === 'saver'\) \{ anotarVideoclipe\(videoId, 'data saver'\); return; \}/, 'o Data saver não gasta dados com imagem');
 // Cada prop da ponte existe no nativo, e vice-versa.
 const swift = ler('modules/duotone-pano/ios/DuotonePanoModule.swift'), doCartao = swift.slice(swift.indexOf('View(DuotonePanoCartaoView.self)'), swift.indexOf('View(DuotonePanoSeguidorView.self)'));
 const doTs = ponte.slice(ponte.indexOf('export type PropsDoPanoDoCartao'), ponte.indexOf('const nativo ='));

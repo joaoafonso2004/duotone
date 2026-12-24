@@ -1,5 +1,5 @@
 import MaskedView from '@react-native-masked-view/masked-view';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from './LinearGradient';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated, Easing, Pressable, ScrollView, StyleSheet, Text,

@@ -51,7 +51,7 @@ const mocks = {
     StyleSheet: { create: x => x, hairlineWidth: 1 }, useWindowDimensions: () => ({ width: 390, height: 844 }) },
   '@react-navigation/native': { useFocusEffect: fn => React.useEffect(fn, [fn]), useIsFocused: () => true },
   'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 34 }) },
-  'expo-image': { Image: 'Image' }, 'expo-linear-gradient': { LinearGradient: 'Gradient' }, '@expo/vector-icons/Ionicons': 'Icon',
+  'expo-image': { Image: 'Image' }, '../components/LinearGradient': { LinearGradient: 'Gradient' }, '@expo/vector-icons/Ionicons': 'Icon',
   // As peças da página (23/10, docs/artista-ios-maquete.html) e a vizinhança do catálogo, sem rede.
   // O topo em tecido (23/12) precisa do nativo: aqui a página é a de sempre.
   '../components/PanoDaPagina': { TEM_PANO_NA_PAGINA: false, MarcaDoPano: 'SilkMark', PanoDoArtista: 'Silk', useLugaresDaPagina: () => ({ medidas: { fim: 126 } }) },

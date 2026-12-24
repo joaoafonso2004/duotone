@@ -182,7 +182,7 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
     avisado = false
     // Em poupança de energia e com "Reduzir movimento" também passa (24/12, o João): só o tecido é que fica quieto.
     guard UIAccessibility.isVideoAutoplayEnabled else {
-      onVideo(["mexe": false])
+      onVideo(["mexe": false, "porque": "autoplay is off in iOS"])
       return
     }
     video = VideoDoCartao(videoPedido, aparelho: pecas.aparelho)
@@ -305,7 +305,7 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
         // O pano acusa a mudança, sem alarde.
         fisica.gota(x: 220, y: 230, forca: 9)
       }
-      onVideo(["mexe": mexe])
+      onVideo(["mexe": mexe, "porque": video.porque])
       if !mexe { largarVideo() }
     }
     let alvo = aVerVideo && imagemDoVideo != nil ? 1.0 : 0.0

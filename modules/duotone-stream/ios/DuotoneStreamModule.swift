@@ -73,11 +73,11 @@ public class DuotoneStreamModule: Module {
     /** A app acordada ate a musica soar (21/12, ver `AcordadaNoArranque`). */
     AsyncFunction("segurarArranque") { () -> Bool in
       return AcordadaNoArranque.shared.segurar()
-    }.runOnQueue(.main)
+    }.runOnQueue(AcordadaNoArranque.fila)
 
     AsyncFunction("largarArranque") { () in
       AcordadaNoArranque.shared.largar()
-    }.runOnQueue(.main)
+    }.runOnQueue(AcordadaNoArranque.fila)
   }
 }
 
@@ -88,8 +88,12 @@ public class DuotoneStreamModule: Module {
  * Antes de o som sair, o iOS nao ve a app a tocar e suspende-a uns segundos
  * depois de o ecra apagar: o download, este delegate e o JS paravam. Uma tarefa
  * de segundo plano da-lhe o tempo de arrancar (cerca de 30 s); quando o som
- * sai, e o modo de audio que a mantem viva. Uma de cada vez, e tudo na thread
- * principal (as duas funcoes correm la, e o iOS chama o fim do prazo la).
+ * sai, e o modo de audio que a mantem viva. Uma de cada vez.
+ *
+ * Tudo na `fila` dela, e nunca na thread principal (24/12): ligar a sessao de audio e
+ * o motor espera pelo processo de audio do iOS, e isso prendia o ecra ~60 ms a meio da
+ * abertura do leitor (o `stuck in` do relatorio da build 940b3b45). O fim do prazo chega
+ * na principal e o iOS conta que a tarefa acabe ali: por isso o trinco.
  * O JS larga-a antes do prazo (src/lib/acordadaNoArranque.ts); se nao largar,
  * o fim do prazo larga-a aqui, para o iOS nao matar a app.
  *
@@ -104,23 +108,45 @@ public class DuotoneStreamModule: Module {
  */
 final class AcordadaNoArranque {
   static let shared = AcordadaNoArranque()
+  static let fila = DispatchQueue(label: "duotone.acordada", qos: .userInitiated)
+  /** So guarda a `tarefa`; o motor e da `fila`. */
+  private let trinco = NSLock()
   private var tarefa: UIBackgroundTaskIdentifier = .invalid
   private var motor: AVAudioEngine?
   private var no: AVAudioPlayerNode?
 
+  /** Na `fila`. A tarefa primeiro: e ela que da tempo ao resto. */
   func segurar() -> Bool {
-    ligarSilencio()
-    if tarefa != .invalid { return true }
-    tarefa = UIApplication.shared.beginBackgroundTask(withName: "duotone-arranque") { [weak self] in
-      self?.largar()
+    trinco.lock()
+    let jaHa = tarefa != .invalid
+    trinco.unlock()
+    if !jaHa {
+      let nova = UIApplication.shared.beginBackgroundTask(withName: "duotone-arranque") { [weak self] in
+        // Na thread principal, com o iOS a espera: a tarefa acaba ja, o motor a seguir.
+        self?.acabarTarefa()
+        AcordadaNoArranque.fila.async { self?.desligarSilencio() }
+      }
+      trinco.lock()
+      tarefa = nova
+      trinco.unlock()
     }
+    ligarSilencio()
+    trinco.lock()
+    defer { trinco.unlock() }
     return tarefa != .invalid
   }
 
+  /** Na `fila`. */
   func largar() {
     desligarSilencio()
+    acabarTarefa()
+  }
+
+  private func acabarTarefa() {
+    trinco.lock()
     let id = tarefa
     tarefa = .invalid
+    trinco.unlock()
     if id != .invalid { UIApplication.shared.endBackgroundTask(id) }
   }
 

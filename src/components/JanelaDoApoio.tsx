@@ -1,4 +1,4 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from './LinearGradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Easing, Image, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { usePaletaDaCapa } from '../hooks/usePaletaDaCapa';

@@ -124,14 +124,15 @@ caso('a ponte só usa as funções se o binário as tiver', () => {
   assert.match(p, /export function largarNoArranque\(\)/);
 });
 
-caso('o Swift abre a tarefa do iOS na thread principal e fecha-a no fim do prazo', () => {
+caso('o Swift abre a tarefa do iOS fora da thread principal e fecha-a no fim do prazo', () => {
   const s = ler('modules/duotone-stream/ios/DuotoneStreamModule.swift');
   assert.match(s, /^import UIKit$/m);
-  assert.match(s, /AsyncFunction\("segurarArranque"\)[\s\S]{0,120}\}\.runOnQueue\(\.main\)/);
-  assert.match(s, /AsyncFunction\("largarArranque"\)[\s\S]{0,120}\}\.runOnQueue\(\.main\)/);
-  assert.match(s, /beginBackgroundTask\(withName: "duotone-arranque"\) \{ \[weak self\] in\n\s+self\?\.largar\(\)/, 'o fim do prazo larga');
+  assert.match(s, /AsyncFunction\("segurarArranque"\)[\s\S]{0,120}\}\.runOnQueue\(AcordadaNoArranque\.fila\)/, 'na principal prendia a abertura do leitor (24/12)');
+  assert.match(s, /AsyncFunction\("largarArranque"\)[\s\S]{0,120}\}\.runOnQueue\(AcordadaNoArranque\.fila\)/);
+  assert.match(s, /beginBackgroundTask\(withName: "duotone-arranque"\) \{ \[weak self\] in\n[^\n]*\n\s+self\?\.acabarTarefa\(\)\n\s+AcordadaNoArranque\.fila\.async \{ self\?\.desligarSilencio\(\) \}/, 'o fim do prazo larga, e a tarefa acaba logo ali');
   assert.match(s, /endBackgroundTask\(id\)/);
-  assert.match(s, /if tarefa != \.invalid \{ return true \}/, 'uma de cada vez');
+  assert.match(s, /let jaHa = tarefa != \.invalid[\s\S]{0,60}if !jaHa \{/, 'uma de cada vez');
+  assert.equal(s.match(/trinco\.lock\(\)/g)?.length, 4 + (s.slice(s.indexOf('final class DuotoneStreamSessoes')).match(/trinco\.lock\(\)/g)?.length ?? 0), 'a tarefa só se toca com o trinco');
   // O Swift aninha comentários: um "/" seguido de "*" dentro de um comentário abre outro.
   const semStrings = s.replace(/"(?:[^"\\\n]|\\.)*"/g, '""');
   assert.equal((semStrings.match(/\/\*/g) ?? []).length, (semStrings.match(/\*\//g) ?? []).length, 'comentários equilibrados');
@@ -143,7 +144,7 @@ caso('desde o toque até soar, a sessão fica ativa a tocar silêncio, e nunca s
   const s = ler('modules/duotone-stream/ios/DuotoneStreamModule.swift');
   assert.match(s, /^import AVFoundation$/m);
   const classe = s.slice(s.indexOf('final class AcordadaNoArranque'), s.indexOf('final class DuotoneStreamProvider'));
-  assert.match(classe, /func segurar\(\) -> Bool \{\n\s+ligarSilencio\(\)/, 'o silêncio liga logo no toque, com a app à frente');
+  assert.match(classe, /func segurar\(\) -> Bool \{[\s\S]{0,900}?\n    ligarSilencio\(\)/, 'o silêncio liga logo no toque, com a app à frente');
   assert.match(classe, /contains\(where: \{ \$0\.portType == \.airPlay \}\) \{ return \}[\s\S]*setCategory/, 'numa coluna AirPlay não há silêncio nenhum (22/12)');
   assert.match(classe, /func largar\(\) \{\n\s+desligarSilencio\(\)/, 'e desliga quando a música soa, na pausa ou ao desistir');
   assert.match(classe, /try sessao\.setCategory\(\.playback, mode: \.default, options: opcoes\)/, 'a categoria do expo-video, para ele não a mudar');

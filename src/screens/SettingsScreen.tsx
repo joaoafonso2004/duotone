@@ -34,7 +34,7 @@ import type { Track } from '../types';
 import { Alert, Animated, Linking, StyleSheet, Text, View, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from '../components/LinearGradient';
 import { useTheme, STEEL } from '../state/theme';
 import { clearLibrary, reporGuardadas } from '../api/library';
 import { avisarRemocao, contarMusicas, avisarErro, avisarFeito } from '../lib/avisoDeRemocao';

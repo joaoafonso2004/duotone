@@ -1,6 +1,6 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, StyleSheet, View } from 'react-native';
+import { LinearGradient } from './LinearGradient';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, AppState, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { lerCelulasDaCapa } from '../lib/celulasDaCapa';
 import { coresDoGradiente } from '../lib/corDaCapa';
@@ -31,6 +31,9 @@ const ONDA = AMOSTRAS.map((t) => (1 - Math.cos(2 * Math.PI * t)) / 2);
  */
 export function FundoEmGradiente({ uri, animar }: { uri: string | null; animar: boolean }) {
   const reduzido = useReducedMotion();
+  // Do tamanho do ecrã: com ele, a diagonal faz-se na placa gráfica (`LinearGradient`).
+  const { width, height } = useWindowDimensions();
+  const ecra = useMemo(() => ({ largura: width, altura: height }), [width, height]);
   const [aFrente, setAFrente] = useState(AppState.currentState === 'active');
   const [camadas, setCamadas] = useState<{ antes: Par | null; agora: Par }>({ antes: null, agora: SEM_CAPA });
   const entrada = useRef(new Animated.Value(1)).current;
@@ -73,9 +76,9 @@ export function FundoEmGradiente({ uri, animar }: { uri: string | null; animar: 
   const opacidadeDoPar = volta.interpolate({ inputRange: AMOSTRAS, outputRange: ONDA });
   const par = (cores: Par) => (
     <>
-      <LinearGradient colors={cores} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={cores} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} tamanho={ecra} style={StyleSheet.absoluteFill} />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: opacidadeDoPar }]}>
-        <LinearGradient colors={[cores[1], cores[0]]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={[cores[1], cores[0]]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} tamanho={ecra} style={StyleSheet.absoluteFill} />
       </Animated.View>
     </>
   );

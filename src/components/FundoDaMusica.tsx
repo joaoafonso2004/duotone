@@ -1,4 +1,4 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from './LinearGradient';
 import React, { useEffect } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';

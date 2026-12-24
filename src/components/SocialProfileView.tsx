@@ -24,7 +24,7 @@ import { ArtworkCollage } from './ArtworkCollage';
 import { ProfileEditor } from './ProfileEditor';
 import { ProfileHero } from './ProfileHero';
 import { ProfileHeroPc } from './ProfileHeroPc';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from './LinearGradient';
 import { CimaDoPerfil } from './CimaDoPerfil';
 import { ConteudoDoPano, PanoDoPerfil, TEM_PANO, useLugaresDoPano } from './PanoDoPerfil';
 import { usePuxarParaAtualizar } from './PuxarParaAtualizar';

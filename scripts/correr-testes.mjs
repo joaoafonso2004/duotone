@@ -525,6 +525,8 @@ const TESTES = [
   `${TS} scripts/test-pano-do-perfil.ts`,
   `${RESOLVER} scripts/test-seda-na-app.ts`,
   `${TS} scripts/test-discover-em-pano.ts`,
+  `${TS} scripts/test-videoclipe-da-musica.ts`,
+  `${TS} scripts/test-degrade.ts`,
   `${TS} scripts/test-conversa-sem-redesenhos.ts`,
   `${TS} scripts/test-editar-perfil.ts`,
   `${TS} scripts/test-acessibilidade.ts`,

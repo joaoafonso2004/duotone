@@ -5,9 +5,10 @@ import { coresDoPano } from '../lib/panoDoPerfil';
 import { getAudioQuality } from '../lib/prefs';
 import { PRE_ESCUTA_S } from '../lib/refrao';
 import type { PaletaDaSala } from '../lib/salaDoPalco';
+import { anotarVideoclipe } from '../lib/videoclipeDaMusica';
 import { useConnectivity } from '../state/connectivity';
 import { idDa, useImagens } from './PanoDaPagina';
-import { videoDaPreEscuta } from './PreEscutaDoRefrao';
+import { videoDaPreEscuta, type VideoclipeAchado } from './PreEscutaDoRefrao';
 
 /**
  * O cartão do Discover em pano (24/12, o João escolheu a C de `docs/discover-seda-maquete.html`): a capa é
@@ -27,27 +28,44 @@ const BAINHA_ATE = 420;
 /** O que se espera pelas cores antes de mostrar o tecido sem elas. */
 const ESPERA_DAS_CORES_MS = 1500;
 
-export type VideoDoCartao = { url: string; inicioS: number; comecou: number };
+export type VideoDoCartao = { url: string; inicioS: number; comecou: number; /** É o videoclipe do par: as barras da capa não são as dele. */ doPar: boolean };
 
-/** O videoclipe da música que está a soar, ou `null`. Com o Data saver em dados móveis, nunca. */
-export function useVideoDoCartao(videoId: string | null, inicioS: number | null, ate: number | null, aVista: boolean): VideoDoCartao | null {
-  const [lido, setLido] = useState<{ de: string; url: string } | null>(null);
-  const procura = TEM_PANO_NO_CARTAO && aVista && !!videoId && inicioS != null && ate != null;
+/**
+ * O videoclipe da música que está a soar, ou `null`. Com o Data saver em dados móveis, nunca. Procura-se
+ * assim que se sabe o refrão, antes de haver som. `aoVer` recebe o que o nativo viu: se o vídeo da própria
+ * música é uma imagem parada, tenta-se o videoclipe do par, uma vez.
+ */
+export function useVideoDoCartao(videoId: string | null, inicioS: number | null, ate: number | null, aVista: boolean) {
+  const [lido, setLido] = useState<(VideoclipeAchado & { de: string }) | null>(null);
+  const [visto, setVisto] = useState<string | null>(null);
+  const [parada, setParada] = useState<string | null>(null);
+  const procura = TEM_PANO_NO_CARTAO && aVista && !!videoId && inicioS != null;
+  const soOPar = !!videoId && parada === videoId;
   useEffect(() => {
     if (!procura || !videoId) return;
     let vivo = true;
     void (async () => {
-      if (useConnectivity.getState().dadosMoveis && (await getAudioQuality()) === 'saver') return;
-      const url = await videoDaPreEscuta(videoId);
-      if (vivo && url) setLido({ de: videoId, url });
-    })().catch(() => {});
+      if (useConnectivity.getState().dadosMoveis && (await getAudioQuality()) === 'saver') { anotarVideoclipe(videoId, 'data saver'); return; }
+      const achado = await videoDaPreEscuta(videoId, inicioS!, soOPar);
+      if (vivo && achado) setLido({ de: videoId, ...achado });
+    })().catch((e) => anotarVideoclipe(videoId, `lookup failed: ${e?.message ?? e}`));
     return () => { vivo = false; };
-  }, [procura, videoId]);
-  const url = lido && lido.de === videoId ? lido.url : null;
-  return useMemo(
-    () => (procura && url ? { url, inicioS: inicioS!, comecou: ate! - PRE_ESCUTA_S * 1000 } : null),
-    [procura, url, inicioS, ate],
+  }, [procura, videoId, inicioS, soOPar]);
+  const achado = lido && lido.de === videoId && (!soOPar || lido.doPar) ? lido : null;
+  const video = useMemo<VideoDoCartao | null>(
+    () => (procura && ate != null && achado
+      ? { url: achado.url, inicioS: achado.inicioS, comecou: ate - PRE_ESCUTA_S * 1000, doPar: achado.doPar } : null),
+    [procura, achado, ate],
   );
+  // Fica até o nativo dizer o que viu: um vídeo que nunca dá imagem fica com esta linha no relatório.
+  useEffect(() => { if (video && videoId) anotarVideoclipe(videoId, `${video.doPar ? 'pair' : 'own'} waiting for the picture`); }, [video, videoId]);
+  const aoVer = (mexe: boolean, porque?: string) => {
+    if (!videoId || !video) return;
+    anotarVideoclipe(videoId, `${video.doPar ? 'pair' : 'own'} ${mexe ? 'shown' : porque ?? 'still image'}`);
+    setVisto(mexe ? video.url : null);
+    if (!mexe && !video.doPar) setParada(videoId);
+  };
+  return { video, aVerVideo: !!video && visto === video.url, aoVer };
 }
 
 export function PanoDoCartao({ capa, cores, corte, corpoEm, largura, altura, topo, caminho, aMexer, ativo, video, aoVerVideo, aoFalhar }: {
@@ -58,7 +76,7 @@ export function PanoDoCartao({ capa, cores, corte, corpoEm, largura, altura, top
   aMexer: boolean; ativo: boolean;
   video: VideoDoCartao | null;
   /** O videoclipe apareceu (`true`), ou não é um videoclipe. */
-  aoVerVideo: (mexe: boolean) => void;
+  aoVerVideo: (mexe: boolean, porque?: string) => void;
   aoFalhar: () => void;
 }) {
   const uris = useMemo(() => [capa], [capa]);
@@ -72,7 +90,7 @@ export function PanoDoCartao({ capa, cores, corte, corpoEm, largura, altura, top
     <PanoDoCartaoNativo pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       cores={paraONativo} foto={cores || demorou ? idDa(lida?.refs[0] ?? null) : null} corte={corte} bainha={bainha}
       repouso={topo + altura / 2} caminho={caminho} aMexer={aMexer} ativo={ativo}
-      video={video?.url ?? null} videoInicio={video?.inicioS ?? 0} videoComecou={video?.comecou ?? 0} videoCorte={corte}
-      onVideo={(e) => aoVerVideo(e.nativeEvent.mexe)} onFalhou={aoFalhar} style={StyleSheet.absoluteFill} />
+      video={video?.url ?? null} videoInicio={video?.inicioS ?? 0} videoComecou={video?.comecou ?? 0} videoCorte={video?.doPar ? 0 : corte}
+      onVideo={(e) => aoVerVideo(e.nativeEvent.mexe, e.nativeEvent.porque)} onFalhou={aoFalhar} style={StyleSheet.absoluteFill} />
   );
 }

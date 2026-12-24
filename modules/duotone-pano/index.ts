@@ -67,8 +67,8 @@ export type PropsDoPanoDoCartao = ViewProps & {
   videoComecou?: number;
   videoCorte?: number;
   onFalhou?: () => void;
-  /** `mexe`: é mesmo um vídeo e vai aparecer. Uma capa parada feita vídeo dá `false`. */
-  onVideo?: (e: NativeSyntheticEvent<{ mexe: boolean }>) => void;
+  /** `mexe`: é mesmo um vídeo e vai aparecer. Uma capa parada feita vídeo dá `false`, e `porque` diz a razão (relatório). */
+  onVideo?: (e: NativeSyntheticEvent<{ mexe: boolean; porque?: string }>) => void;
 };
 
 const nativo = Platform.OS === 'ios' ? requireOptionalNativeModule('DuotonePano') : null;

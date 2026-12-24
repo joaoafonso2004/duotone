@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { ApagaSe, BotaoDaFoto, ImagensDoTopo, SobeComOPainel } from './FotoDoArtista';
 import type { EditorDaFoto, FotoNoTopo } from '../hooks/useFotoDoArtistaNaPagina';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from './LinearGradient';
 import React from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { LugaresDaPagina } from '../lib/panoDoPerfil';

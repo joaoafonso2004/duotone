@@ -10,7 +10,8 @@ import { FILTROS_DA_PESQUISA, type TipoDePesquisa } from '../lib/pesquisaPorTipo
 import { registarArtistasDoVideo } from '../lib/artistName';
 import { lerReproducoes } from '../lib/ordemDoArtista';
 import { anotarReproducoes } from '../lib/reproducoesDasFaixas';
-import { contarPedido, registarPedidoAoYouTube, type TipoDePedido } from '../lib/pedidosAoYouTube';
+import { lerPar, type ParDaMusica } from '../lib/videoclipeDaMusica';
+import { contarPedido, emRecuo, registarPedidoAoYouTube, type TipoDePedido } from '../lib/pedidosAoYouTube';
 import { FICHAS_POR_PEDIDO, lerFichas, type Ficha } from '../lib/cleanNaBiblioteca';
 import { explicitasDaResposta, explicitasPermitidas, marcarExplicitas } from '../lib/explicitas';
 
@@ -330,6 +331,31 @@ export async function letraDoYtMusic(videoId: string): Promise<LetraDoYtMusic | 
   if (!separador) return null;
   const comTempos = lerLetra(await pedir('letra', separador, 'android').catch(() => null));
   return comTempos ?? lerLetra(await pedir('letra', separador, 'web'));
+}
+
+/** Os pares já perguntados nesta sessão (`null` = não tem videoclipe). Uma falha não fica. */
+const paresSabidos = new Map<string, ParDaMusica | null>();
+
+/**
+ * O videoclipe da música que só se tem em áudio (24/12, `lib/videoclipeDaMusica.ts`), só no iPhone:
+ * o `next` com a mistura da própria música é o pedido que traz o par (sozinha, o YouTube Music não o
+ * diz). Um por música, e só com a pré-escuta dela no ecrã. Atira se falhou.
+ */
+export async function videoclipeDaMusica(videoId: string): Promise<ParDaMusica | null> {
+  if (!/^[\w-]{11}$/.test(videoId)) return null;
+  const sabido = paresSabidos.get(videoId);
+  if (sabido !== undefined) return sabido;
+  if (emRecuo()) throw new Error('backing off');
+  const resposta = await pedirAoYtMusic('next', {
+    context: { client: { clientName: 'WEB_REMIX', clientVersion: VERSAO_DO_CLIENTE, hl: 'en', gl: 'US' } },
+    videoId, playlistId: `RDAMVM${videoId}`, isAudioOnly: true, enablePersistentPlaylistPanel: true,
+    watchEndpointMusicSupportedConfigs: { watchEndpointMusicConfig: { hasPersistentPlaylistPanel: true, musicVideoType: 'MUSIC_VIDEO_TYPE_ATV' } },
+  });
+  if (!resposta) throw new Error('no answer');
+  const par = lerPar(resposta, videoId);
+  paresSabidos.set(videoId, par);
+  if (paresSabidos.size > 200) paresSabidos.delete(paresSabidos.keys().next().value!);
+  return par;
 }
 
 /** De que tipo é um pedido direto (o iPhone; no PC conta o `contarPedido` à volta da ponte). */

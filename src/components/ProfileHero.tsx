@@ -5,7 +5,7 @@ import {Animated,Platform,Pressable,StyleSheet,Text,useWindowDimensions,View} fr
 import {Image} from 'expo-image';
 import {profileImageCacheKey} from '../lib/profileMedia';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {LinearGradient} from 'expo-linear-gradient';
+import { LinearGradient } from './LinearGradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {SocialProfile} from '../api/profiles';
 import {FriendAvatar} from './FriendAvatar';

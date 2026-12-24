@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useIsFocused, useScrollToTop } from '@react-navigation/native';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from '../components/LinearGradient';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ActivityIndicator, Animated, AppState, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View,
@@ -919,9 +919,7 @@ function Cartao({
   const coresDaCapa = useCoresDoTecido(uriDasCores);
   const paletaDosBotoes = pano ? coresDaCapa : undefined;
   const [corpoEm, setCorpoEm] = useState<number | null>(null);
-  const video = useVideoDoCartao(faixa?.source === 'youtube' ? faixa.sourceId : null, inicioS, ate, pano && naFrenteDaPilha && aVista);
-  const [videoVisto, setVideoVisto] = useState<string | null>(null);
-  const aVerVideo = !!video && videoVisto === video.url;
+  const { video, aVerVideo, aoVer } = useVideoDoCartao(faixa?.source === 'youtube' ? faixa.sourceId : null, inicioS, ate, pano && naFrenteDaPilha && aVista);
   useSemSalto(aVerVideo);
 
   // Onde está na pilha: 0 à frente, -1 atrás, 1 já saiu por cima (ou o anterior, à espera).
@@ -1028,7 +1026,7 @@ function Cartao({
         {pano ? (
           <PanoDoCartao capa={escondido ? pequena ?? capa : capa} cores={coresDaCapa} corte={corte} corpoEm={corpoEm}
             largura={largura} altura={altura} topo={topo} caminho={caminho} aMexer={aMexer} ativo={aVista && !escondido}
-            video={video} aoVerVideo={(mexe) => setVideoVisto(mexe && video ? video.url : null)} aoFalhar={aoFalharOPano} />
+            video={video} aoVerVideo={aoVer} aoFalhar={aoFalharOPano} />
         ) : null}
         <View style={[styles.foto, pano && styles.semFundo, { height: pano && corpoEm != null ? corpoEm : foto }]}>
           {pano ? null : capa ? <Image source={{ uri: escondido ? pequena ?? capa : capa }} contentFit="cover" transition={150}

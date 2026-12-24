@@ -40,7 +40,7 @@ import { useFotoDoPoster } from '../hooks/useFotoDoPoster';
 import { artistasDaFaixa, displayArtist, tituloDaFaixa, tituloNoLeitor } from '../lib/artistName';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from './LinearGradient';
 import { NoMetal, useTintaDoMetal } from './DiscoDeMetal';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
