@@ -34,6 +34,7 @@ final class VideoDoCartao {
   private var estado: NSKeyValueObservation?
   private var cache: CVMetalTextureCache?
   private var aSaltar = false
+  private var parado = false
   private var saltos = 0
   private var acertadoEm: CFTimeInterval = 0
   private var vistoEm: CFTimeInterval = 0
@@ -56,6 +57,8 @@ final class VideoDoCartao {
     // Nunca leva o som (ou a imagem) para uma coluna ou uma televisão, nem segura o ecrã aceso.
     leitor.allowsExternalPlayback = false
     leitor.preventsDisplaySleepDuringVideoPlayback = false
+    // A app toca em segundo plano; isto não: escondida, nem descodifica nem descarrega.
+    leitor.audiovisualBackgroundPlaybackPolicy = .pauses
     CVMetalTextureCacheCreate(kCFAllocatorDefault, nil, aparelho, nil, &cache)
     estado = item.observe(\.status, options: [.initial, .new]) { [weak self] _, _ in
       DispatchQueue.main.async { self?.mudou() }
@@ -63,6 +66,8 @@ final class VideoDoCartao {
   }
 
   private func mudou() {
+    // Sem rede ou com a lista recusada: diz-se já, e o cartão deixa de esperar por ele.
+    if item.status == .failed, veredicto == .porSaber { veredicto = .parado }
     guard item.status == .readyToPlay, item.outputs.isEmpty else { return }
     // Num HLS, a saída só dá fotogramas se entrar depois de pronto.
     item.add(saida)
@@ -78,7 +83,7 @@ final class VideoDoCartao {
     let sitio = CMTime(seconds: alvo + 0.3, preferredTimescale: 600)
     item.seek(to: sitio, toleranceBefore: .zero, toleranceAfter: CMTime(seconds: 0.2, preferredTimescale: 600)) { [weak self] _ in
       DispatchQueue.main.async {
-        guard let self = self else { return }
+        guard let self = self, !self.parado else { return }
         self.aSaltar = false
         self.leitor.play()
       }
@@ -119,6 +124,7 @@ final class VideoDoCartao {
   }
 
   func parar() {
+    parado = true
     estado?.invalidate()
     estado = nil
     leitor.pause()

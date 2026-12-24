@@ -110,6 +110,7 @@ function social(a, rt) {
       lerInboxJunta: async () => null, getInboxItems: async () => [], lerConversasVistas: async () => ({}), marcarConversaVista: async () => {} },
     '../lib/prefs': { getChatsVistos: async () => ({}), marcarChatVisto: async () => ({}) },
     '../lib/supabase': { supabase: rt.supabase },
+    '../lib/amigosIguais': a.carregar('src/lib/amigosIguais.ts'),
     '../lib/socialPresence': { estadoDaPresenca: () => ({}) },
     '../lib/presencaAoVivo': { ouvirPresencasAoVivo: () => ({ atualizar() {}, pausar() {}, retomar() {}, parar() {} }), presencaDoEstado: () => null },
     '../lib/social': a.carregar('src/lib/social.ts'),

@@ -65,6 +65,17 @@ final class RelogioDoPano: NSObject {
   /** O tempo entre dois fotogramas do ecrã, em ms (8,3 num ProMotion). */
   private(set) var periodoMs: Double = 1000.0 / 60.0
 
+  /**
+   * Só um videoclipe a passar (24/12): 60 voltas por segundo chegam para 30 imagens, e a 120 era a thread
+   * principal a acordar o dobro das vezes para nada. Com o dedo ou o tecido a mexer volta aos 120.
+   */
+  var sereno = false {
+    didSet { if sereno != oldValue { link?.preferredFrameRateRange = ritmo } }
+  }
+  private var ritmo: CAFrameRateRange {
+    sereno ? CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60) : CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+  }
+
   init(dono: DonoDoRelogio) { self.dono = dono }
 
   func andar() {
@@ -74,7 +85,7 @@ final class RelogioDoPano: NSObject {
     }
     let novo = CADisplayLink(target: self, selector: #selector(tique(_:)))
     // 120 onde os há, e nunca menos de 60. O iOS baixa sozinho em poupança de energia.
-    novo.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+    novo.preferredFrameRateRange = ritmo
     novo.add(to: .main, forMode: .common)
     ultimo = 0
     link = novo

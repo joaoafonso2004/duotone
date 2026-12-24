@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { getFriendships, getGrupos, getInboxItems, lerConversasVistas, lerInboxJunta, marcarConversaVista, type Friendship, type ChatGroup, type SharedItem } from '../api/social';
 import { getChatsVistos, marcarChatVisto } from '../lib/prefs';
 import { supabase } from '../lib/supabase';
+import { manterIguais } from '../lib/amigosIguais';
 import { estadoDaPresenca, type SocialPresence } from '../lib/socialPresence';
 import { ouvirPresencasAoVivo, presencaDoEstado } from '../lib/presencaAoVivo';
 import { fundirRecebidas, fundirVistos, marcaDasNovas } from '../lib/social';
@@ -157,12 +158,12 @@ export async function relerPresencas(): Promise<void> {
   useSocial.setState({ now, friends: friendsNow(now) });
 }
 let available = false;
-const friendsNow = (now: number) => rawFriends.map((friend) => {
+const friendsNow = (now: number) => manterIguais<SocialFriend>(useSocial.getState().friends, rawFriends.map((friend) => {
   if (!available) return friend;
   const state = estadoDaPresenca(presences[friend.friendId], now);
   return { ...friend, online: state.online, lastSeenAt: state.lastSeenAt ?? friend.lastSeenAt, currentlyPlaying: state.track,
     musicActivity: musicActivity(presences[friend.friendId], now) };
-});
+}));
 
 export const useSocial = create<SocialState>((set, get) => ({
   inboxSnapshot:null,inboxError:false,contacts:[],profileVersion:0,conversation:null,drafts:{},

@@ -163,6 +163,9 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
       relogio.descansar()
       videoTentado = nil
       largarVideo()
+      // Fora do Discover só fica o que está no ecrã: a folha (8 MB por cartão) volta a imprimir-se ao regressar.
+      impresso = nil
+      porImprimir = true
     }
   }
 
@@ -219,6 +222,7 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
   private func acordar() {
     porDesenhar = true
     parados = 0
+    relogio.sereno = false
     if window != nil && ativo { relogio.andar() }
   }
 
@@ -242,6 +246,7 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
     // Sem capa não há o que desenhar: quem a trouxer acorda-o.
     // Com um dedo no ecrã, fica à espera dele: é ele que mexe os cartões, e isso não passa por aqui.
     parados = vivo || dedo?.embaixo == true || (porDesenhar && capa != nil) || video != nil ? 0 : parados + 1
+    relogio.sereno = video != nil && !vivo && dedo?.embaixo != true
     if parados > 3 { relogio.descansar() }
   }
 

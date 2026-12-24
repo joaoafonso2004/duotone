@@ -74,9 +74,11 @@ export function instalarContadorDoReact(g: any = globalThis): boolean {
   return true;
 }
 
-/** Os ecrãs com pelo menos meio minuto, o que mais tempo teve primeiro. */
+/** Uma visita curta também entra se alocou muito: na 9.2.2 o grosso da memória estava em ecrãs de segundos. */
+const MUITA_MEMORIA_MB = 150;
+/** Os ecrãs com pelo menos meio minuto (ou muita memória), o que mais tempo teve primeiro. */
 export function textoDeQuemTrabalha(ecras: ReadonlyMap<string, TrabalhoDoEcra> = porEcra): string[] {
-  const linhas = [...ecras].filter(([, t]) => t.ms >= 30_000).sort((a, b) => b[1].ms - a[1].ms).slice(0, 10).map(([chave, t]) => {
+  const linhas = [...ecras].filter(([, t]) => t.ms >= 30_000 || (t.ms >= 1000 && t.mb >= MUITA_MEMORIA_MB)).sort((a, b) => b[1].ms - a[1].ms).slice(0, 10).map(([chave, t]) => {
     const min = t.ms / 60_000;
     const quem = [...t.quem].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, v]) => `${n} ${v}`).join(', ');
     return `  ${chave}: ${min.toFixed(1)} min, ${Math.round(t.desenhos / min)} redraws/min, ${Math.round(t.mb / min)} MB/min${quem ? ` | ${quem}` : ''}`;

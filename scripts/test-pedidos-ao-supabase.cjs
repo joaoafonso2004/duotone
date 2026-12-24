@@ -90,6 +90,7 @@ function social(plataforma, oQueMudou) {
       },
       channel: canal, removeChannel: async () => { c.removidos++; },
     } },
+    '../lib/amigosIguais': load('src/lib/amigosIguais.ts'),
     '../lib/socialPresence': load('src/lib/socialPresence.ts'),
     '../lib/presencaAoVivo': { ouvirPresencasAoVivo: () => ({ atualizar() {}, pausar() {}, retomar() {}, parar() {} }), presencaDoEstado: () => null },
     '../lib/social': load('src/lib/social.ts'),

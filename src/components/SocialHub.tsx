@@ -5,6 +5,7 @@ import { appEstaVisivel, intervaloComAppVisivel } from '../lib/appVisibility';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { acceptFriendRequest,acrescentarAoGrupo,criarGrupo,declineOrRemoveFriendship,getChatMessages,getGroupMessages,apagarConversa, sairDoGrupo,searchProfiles,sendFriendRequest,getReactions,getMensagensCitadas,setReaction,type Reaction,type SharedItem } from '../api/social';
 import type { PublicProfile } from '../api/profiles';
+import { useShallow } from 'zustand/react/shallow';
 import { useSocial } from '../state/social';
 import { useAuth } from '../state/auth';
 import { usePlayer } from '../state/player';
@@ -57,6 +58,23 @@ import type { SocialFriend } from '../state/social';
 import { useDestinos } from '../navigation/destinos';
 import type { Playlist,Track } from '../types';
 
+type EstadoDoSocial=ReturnType<typeof useSocial.getState>;
+/**
+ * O que a lista e a conversa leem do Social (24/12, o relato de bateria da 9.2.2: 424 redesenhos por
+ * minuto). Era a store inteira, e nela vive o rascunho: cada letra refazia a conversa e ainda a lista por
+ * baixo. O rascunho lê-o só o `ComRascunho`. A hora anda aos meios minutos: os rótulos vão ao minuto.
+ */
+const MEIO_MINUTO=30_000;
+const doSocial=(s:EstadoDoSocial)=>({contacts:s.contacts,friends:s.friends,groups:s.groups,received:s.received,seen:s.seen,activity:s.activity,
+  conversationPreviews:s.conversationPreviews,loading:s.loading,error:s.error,refresh:s.refresh,now:Math.floor(s.now/MEIO_MINUTO)*MEIO_MINUTO,
+  // No iPhone a conversa é a da rota.
+  conversation:Platform.OS==='web'?s.conversation:null});
+/** O campo de escrever e o botão dele: só eles se redesenham a cada letra. */
+function ComRascunho({chave,children}:{chave:string;children:(draft:string)=>React.ReactNode}){
+  const draft=useSocial(s=>s.drafts[chave]||'');
+  return <>{children(draft)}</>;
+}
+
 /**
  * A lista das conversas e a conversa. Para onde leva (um perfil, uma playlist,
  * um artista, a conversa no iPhone) é o `irPara` da app (5/10, lib/destinos.ts):
@@ -89,7 +107,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
   const accent=useTheme(s=>s.theme.color);
   const tema=useTheme(s=>s.theme);
   const closeChat=()=>onCloseConversation ? onCloseConversation() : useSocial.setState({conversation:null});
-  const social=useSocial(),myId=useAuth(x=>x.session?.user.id);
+  const social=useSocial(useShallow(doSocial)),myId=useAuth(x=>x.session?.user.id);
   const [tab,setTab]=useState<'friends'|'add'>('friends'),[query,setQuery]=useState(''),[results,setResults]=useState<PublicProfile[]>([]);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[messages,setMessages]=useState<SharedItem[]>([]),[chatLoading,setChatLoading]=useState(false);
   const [older,setOlder]=useState(false),[hasOlder,setHasOlder]=useState(false);
@@ -111,12 +129,11 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
   const group=conversation?.kind==='group'?social.groups.find(g=>g.id===conversation.id):null;
   const detailedGroup=social.groups.find(g=>g.id===groupDetails);
   const key=conversation?(conversation.kind==='group'?`group:${conversation.id}`:conversation.id):'';
-  const draft=social.drafts[key] || '';
   const unread=naoLidasPorAmigo(social.received,social.seen);
   // As da conversa e as que ainda vão a caminho (23/12): estas veem-se no toque.
   const porEnviar=usePorEnviarDaConversa(myId,key);
   const todas=useMemo(()=>comAsPorEnviar(messages,porEnviar),[messages,porEnviar]);
-  const ordered=[...todas].reverse();
+  const ordered=useMemo(()=>[...todas].reverse(),[todas]);
   const estadoDoEnvio=(id:string)=>porEnviar.find(p=>p.mensagem.id===id)?.estado??'enviada';
   // As mensagens só guardam o id da playlist. O nome e as capas vêm daqui, uma
   // vez por conjunto de ids: sem isto o chat só sabia dizer "Open playlist".
@@ -314,7 +331,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
   /** Desce até à mensagem que se acabou de mandar. */
   const irParaBaixo=()=>lista.current?.scrollToOffset({offset:0,animated:true});
   const send=()=>{
-    const text=draft.trim();if(!alvoDoEnvio||!text)return;
+    const text=(useSocial.getState().drafts[key]||'').trim();if(!alvoDoEnvio||!text)return;
     // A mensagem aparece no toque e o campo fica livre (23/12, `state/porEnviar.ts`).
     void enviarMensagem(alvoDoEnvio,text,{respostaA:aResponder?.id??null,eu,ultima:todas.at(-1)?.createdAt});
     enviado.current={texto:text,em:Date.now(),key};
@@ -488,6 +505,17 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
     const entrada=!naoVista?null:primeiraLeva?(index<10?'cascata' as const:null):minha?'minha' as const:'dele' as const;
     return <EntradaDaMensagem tipo={entrada} atraso={index*28}>{linha}</EntradaDaMensagem>;
   };
+  // A lista só se refaz quando muda o que as mensagens mostram (24/12): um amigo que muda de música, ou a
+  // hora a andar, redesenhava-as todas. Um valor novo usado no `desenharMensagem` entra aqui.
+  const desenhar=useRef(desenharMensagem);desenhar.current=desenharMensagem;
+  const hoje=new Date(social.now).toDateString();
+  const listaDasMensagens=useMemo(()=><FlatList ref={lista} inverted onScrollToIndexFailed={info=>{
+          // A original ainda não foi medida (fora do que a lista desenhou):
+          // aproxima-se pela altura média e tenta-se outra vez.
+          lista.current?.scrollToOffset({offset:info.averageItemLength*info.index,animated:true});
+          setTimeout(()=>lista.current?.scrollToIndex({index:info.index,animated:true,viewPosition:0.5}),250);
+        }} ListFooterComponent={hasOlder?<SocialButton disabled={older} onPress={()=>void loadOlder()}>{older?'Loading…':'Older messages'}</SocialButton>:null} data={ordered} keyExtractor={m=>m.id} contentContainerStyle={{paddingVertical:10,paddingHorizontal:web?10:0}} style={{flex:1}} keyboardShouldPersistTaps="handled" renderItem={({item:m,index})=>desenhar.current(m,index)}/>,
+    [ordered,porEnviar,reacoes,aReagir,destacada,playlistsDoChat,citadasFora,idsCitadosFora,hoje,accent,tema,group,title,conversation,myId,hasOlder,older,web]);
   const chat=<View style={{flex:1,minHeight:0}}>
       {web&&groupHeader}
       <View style={{flex:1,minHeight:0,padding:web?24:16,gap:12}}>
@@ -509,22 +537,17 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
           <Text style={{fontSize:22,lineHeight:28,fontWeight:'800',color:colors.text,textAlign:'center'}}>Start the conversation</Text>
           <Text style={[s.muted,{textAlign:'center',maxWidth:280}]}>{`Say hello to ${title}, or send a song with the + below.`}</Text>
         </View>:
-        <MascaraDaConversa><FlatList ref={lista} inverted onScrollToIndexFailed={info=>{
-          // A original ainda não foi medida (fora do que a lista desenhou):
-          // aproxima-se pela altura média e tenta-se outra vez.
-          lista.current?.scrollToOffset({offset:info.averageItemLength*info.index,animated:true});
-          setTimeout(()=>lista.current?.scrollToIndex({index:info.index,animated:true,viewPosition:0.5}),250);
-        }} ListFooterComponent={hasOlder?<SocialButton disabled={older} onPress={()=>void loadOlder()}>{older?'Loading…':'Older messages'}</SocialButton>:null} data={ordered} keyExtractor={m=>m.id} contentContainerStyle={{paddingVertical:10,paddingHorizontal:web?10:0}} style={{flex:1}} keyboardShouldPersistTaps="handled" renderItem={({item:m,index})=>desenharMensagem(m,index)}/></MascaraDaConversa>}
+        <MascaraDaConversa>{listaDasMensagens}</MascaraDaConversa>}
         {aResponder&&<BarraDeResposta accent={accent} excerto={excerto(aResponder)}
           titulo={aResponder.sender.id===myId?'Replying to yourself':`Replying to ${aResponder.sender.name}`}
           onCancelar={()=>setAResponder(null)}/>}
-        {group?<GroupComposer campoRef={campo} value={draft} onChange={escrever} onSend={send}/>:
+        <ComRascunho chave={key}>{draft=>group?<GroupComposer campoRef={campo} value={draft} onChange={escrever} onSend={send}/>:
           web?<CampoDeEscreverPc campoRef={campo} valor={draft} aoMudar={escrever} aoEnviar={send}
             aoEnviarMusica={()=>setEnviarMusica(true)} aTocar={aTocar} aoEnviarATocar={()=>aTocar&&enviarItem('track',aTocar)}/>:
           <View style={[s.row,{alignItems:'flex-end'}]}><EnviarDeMetal icone="add" label="Send music" onPress={()=>setEnviarMusica(true)} style={{marginBottom:1}}/>
             <TextInput ref={campo} accessibilityLabel="Message" placeholder="Message…" placeholderTextColor={colors.textSecondary} value={draft} onChangeText={escrever} multiline maxLength={4000} style={[s.input,{flex:1,maxHeight:90}]}/>
             <EnviarDeMetal musica={!draft.trim()&&!!aTocar} desligado={!draft.trim()&&!aTocar} style={{marginBottom:1}}
-              label={!draft.trim()&&aTocar?`Send what you're playing: ${tituloDaFaixa(aTocar)}`:'Send'} onPress={()=>draft.trim()?send():aTocar&&enviarItem('track',aTocar)}/></View>}
+              label={!draft.trim()&&aTocar?`Send what you're playing: ${tituloDaFaixa(aTocar)}`:'Send'} onPress={()=>draft.trim()?send():aTocar&&enviarItem('track',aTocar)}/></View>}</ComRascunho>
       </View></View>;
 
   return <View style={s.body} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
@@ -52,7 +52,11 @@ export function ModoCarro({ visivel, aoFechar }: { visivel: boolean; aoFechar: (
   const tema = useTheme((s) => s.theme);
   const current = usePlayer((s) => s.current);
   const isPlaying = usePlayer((s) => s.isPlaying);
-  const positionMs = usePlayer((s) => s.positionMs);
+  // Só a lê aberto (24/12): está sempre montado, e redesenhava-se a cada aviso do motor sem ninguém a ver.
+  // Ao fechar fica a última, enquanto se apaga.
+  const ultima = useRef(0);
+  const positionMs = usePlayer((s) => (visivel ? s.positionMs : ultima.current));
+  ultima.current = positionMs;
   const durationMs = usePlayer((s) => s.durationMs);
   const togglePlay = usePlayer((s) => s.togglePlay);
   const next = usePlayer((s) => s.next);

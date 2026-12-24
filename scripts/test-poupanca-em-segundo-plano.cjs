@@ -185,6 +185,7 @@ async function main() {
         lerInboxJunta: async () => null, getInboxItems: async () => { inboxCalls++; return []; }, lerConversasVistas: async () => ({}), marcarConversaVista: async () => {} },
       '../lib/prefs': { getChatsVistos: async () => ({}), marcarChatVisto: async () => ({}) },
       '../lib/supabase': { supabase: { rpc: async () => ({ data: null }), channel: () => channel, removeChannel: async () => {} } },
+      '../lib/amigosIguais': a.carregar('src/lib/amigosIguais.ts'),
       '../lib/socialPresence': { estadoDaPresenca: () => ({}) }, '../lib/presencaAoVivo': { ouvirPresencasAoVivo: () => ({ atualizar() {}, pausar() {}, retomar() {}, parar() {} }), presencaDoEstado: () => null }, '../lib/social': a.carregar('src/lib/social.ts'),
       '../lib/profileMedia': { clearProfileMediaCache() {} }, '../api/profiles': { getSocialConversations: async () => [] },
       '../lib/appVisibility': a.visibilidade, '../lib/inAppNotifications': a.carregar('src/lib/inAppNotifications.ts'),
