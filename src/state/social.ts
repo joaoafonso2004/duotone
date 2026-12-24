@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase';
 import { manterIguais } from '../lib/amigosIguais';
 import { estadoDaPresenca, type SocialPresence } from '../lib/socialPresence';
 import { ouvirPresencasAoVivo, presencaDoEstado } from '../lib/presencaAoVivo';
-import { fundirRecebidas, fundirVistos, marcaDasNovas } from '../lib/social';
+import { fundirRecebidas, fundirVistos, marcaDasNovas, mesmosVistos } from '../lib/social';
 import { clearProfileMediaCache } from '../lib/profileMedia';
 import { esquecerPerfisPublicos, getSocialConversations,type PublicProfile } from '../api/profiles';
 import { appEstaVisivel, intervaloComAppVisivel } from '../lib/appVisibility';
@@ -344,6 +344,10 @@ function createInboxRefresh(userId: string, gen: number) {
  * os grupos, as conversas e as mensagens recebidas mais recentes. Sem ela, abrir
  * a app no comboio mostrava o Social vazio. Com rede, a leitura nova vem por
  * cima, como sempre; a cópia só entra se a lista ainda estiver vazia.
+ *
+ * As marcas de leitura vêm com ela (24/12, o João: ao abrir "aparece 99+
+ * notificações mas rapidamente desaparece"): sem elas, as recebidas da cópia
+ * contavam todas como novas até a rede responder.
  */
 const COPIA_DO_SOCIAL = (userId: string) => `duotone:social:${userId}`;
 /** Pedido só quando é preciso: os testes que carregam esta loja não o conhecem. */
@@ -353,17 +357,21 @@ const RECEBIDAS_NA_COPIA = 150;
 
 async function lerCopiaDoSocial(userId: string, gen: number): Promise<void> {
   try {
-    const texto = await (await armazenamento()).getItem(COPIA_DO_SOCIAL(userId));
+    const [texto, daqui] = await Promise.all([
+      armazenamento().then((a) => a.getItem(COPIA_DO_SOCIAL(userId))), getChatsVistos(userId).catch(() => ({}))]);
     if (!texto || gen !== generation) return;
     const s = useSocial.getState();
     if (s.friends.length || s.groups.length || Object.keys(s.conversationPreviews).length) return;
     const c = JSON.parse(texto);
+    // Uma cópia da 9.3.0 ou de antes não traz as marcas: as recebidas esperam pela rede, só dessa vez.
+    const vistos = c.vistos && typeof c.vistos === 'object' ? c.vistos : null;
     if (Array.isArray(c.amizades) && !rawFriends.length) { rawFriends = c.amizades; atualizarCanaisDosAmigos(); }
     useSocial.setState({
       friends: friendsNow(Date.now() + clockOffset),
       contacts: Array.isArray(c.contacts) ? c.contacts : [],
       groups: Array.isArray(c.groups) ? c.groups : [],
-      received: Array.isArray(c.received) ? c.received : [],
+      received: vistos && Array.isArray(c.received) ? c.received : [],
+      seen: fundirVistos(s.seen, fundirVistos(vistos ?? {}, daqui)),
       activity: c.activity && typeof c.activity === 'object' ? c.activity : {},
       conversationPreviews: c.conversationPreviews && typeof c.conversationPreviews === 'object' ? c.conversationPreviews : {},
       loading: false,
@@ -376,7 +384,7 @@ function guardarCopiaDoSocial(userId: string): void {
   if (!rawFriends.length && !s.groups.length && !Object.keys(s.conversationPreviews).length) return;
   const recebidas = [...s.received].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, RECEBIDAS_NA_COPIA);
   const texto = JSON.stringify({
-    amizades: rawFriends, contacts: s.contacts, groups: s.groups, received: recebidas,
+    amizades: rawFriends, contacts: s.contacts, groups: s.groups, received: recebidas, vistos: s.seen,
     activity: s.activity, conversationPreviews: s.conversationPreviews,
   });
   armazenamento().then((a) => a.setItem(COPIA_DO_SOCIAL(userId), texto)).catch(() => { /* sem espaço: fica a da memória */ });
@@ -397,7 +405,8 @@ export function iniciarSocial(userId: string): () => void {
   // E guarda-se de novo quando a lista muda, com uma folga (a lista muda aos bocados).
   let paraGuardar: ReturnType<typeof setTimeout> | undefined;
   const pararCopia = useSocial.subscribe((s, p) => {
-    if (s.friends === p.friends && s.groups === p.groups && s.conversationPreviews === p.conversationPreviews && s.received === p.received) return;
+    if (s.friends === p.friends && s.groups === p.groups && s.conversationPreviews === p.conversationPreviews && s.received === p.received
+      && mesmosVistos(s.seen, p.seen)) return;
     if (s.loading) return;
     clearTimeout(paraGuardar);
     paraGuardar = setTimeout(() => { if (gen === generation) guardarCopiaDoSocial(userId); }, 3000);

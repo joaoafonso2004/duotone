@@ -26,6 +26,7 @@ import { BolaDeVidro } from './BotoesDeVidro';
 import { DentroDeUmModal, useModalDoRNAberto } from './dentroDeUmModal';
 import { EscolherMusicaDoPerfil } from './EscolherMusicaDoPerfil';
 import { FriendAvatar } from './FriendAvatar';
+import { AroDeMetal } from './AroDeMetal';
 import { CaraNoPano, ConteudoDoPano, PanoParaEditar, TEM_PANO_PARA_EDITAR, useFotoDoPano, useLugaresDoPano } from './PanoDoPerfil';
 import { BotaoDeSeda, CorteDeSeda } from './Seda';
 import { useSedaDoPerfil } from './SedaDoPerfil';
@@ -332,7 +333,7 @@ export function ProfileEditor(props: PropsDoEditor) {
               <FriendAvatar avatarUrl={ed.avatarUrl} name={ed.name} size={lugares.caraLado * DOBRO} />
               {ed.avatar && cara.foto && partesDaCara ? <ImagemRecortada foto={cara.foto} partes={partesDaCara} largura={lugares.caraLado * DOBRO} altura={lugares.caraLado * DOBRO} /> : null}
             </View>
-            <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: lugares.caraLado, borderWidth: 3 * DOBRO, borderColor: 'rgba(255,255,255,0.92)' }, estilosAnimados.aroCheio]} />
+            <Animated.View style={[StyleSheet.absoluteFill, estilosAnimados.aroCheio]}><AroDeMetal lado={lugares.caraLado * DOBRO} /></Animated.View>
             <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: lugares.caraLado, borderWidth: 1, borderColor: 'rgba(255,255,255,0.92)' }, estilosAnimados.aroFino]} />
           </Animated.View>
           <Animated.View style={[estilos.maquina, estilosAnimados.maquina]}><Ionicons name="camera-outline" size={17} color={colors.text} /></Animated.View>

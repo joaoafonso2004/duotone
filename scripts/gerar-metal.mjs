@@ -5,13 +5,13 @@
  *   node --experimental-strip-types scripts/gerar-metal.mjs
  *
  * Escreve em assets/metal: por metal, o disco em cada tamanho de `LADOS_DO_DISCO`, a
- * pílula e a barra, com a luz em cada um dos `PASSOS` do caminho. Só @3x: é a resolução dos iPhone
+ * pílula e a barra, com a luz em cada um dos `PASSOS` do caminho, e o aro da cara dos perfis. Só @3x: é a resolução dos iPhone
  * com Face ID, e o RN encolhe-a nos outros. `test-metal.ts` confere que são estes.
  */
 import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { deflateSync, crc32 } from 'node:zlib';
-import { LADOS_DO_DISCO, METAIS, PASSOS, PILULA_DO_IPHONE, pintarMetal, RAIO_DA_BARRA } from '../src/lib/metal.ts';
+import { ARO_DO_IPHONE, LADOS_DO_DISCO, METAIS, PASSOS, PILULA_DO_IPHONE, pintarAro, pintarMetal, RAIO_DA_BARRA } from '../src/lib/metal.ts';
 
 const ESCALA = 3;
 function bloco(tipo, dados) {
@@ -40,8 +40,9 @@ function png(p) {
 export function imagensDoMetal() {
   const formas = [...LADOS_DO_DISCO.map((l) => [String(l), l, l]), ['pilula', PILULA_DO_IPHONE.largura, PILULA_DO_IPHONE.altura],
     ['barra', PILULA_DO_IPHONE.largura, PILULA_DO_IPHONE.altura, RAIO_DA_BARRA]];
-  return METAIS.flatMap((m) => formas.flatMap(([f, l, a, raio]) => Array.from({ length: PASSOS }, (_, i) => (
-    { nome: `${m}-${f}-${i}`, passo: i, pintar: () => pintarMetal(m, l, a, ESCALA, i / (PASSOS - 1), raio) }))));
+  return [...METAIS.flatMap((m) => formas.flatMap(([f, l, a, raio]) => Array.from({ length: PASSOS }, (_, i) => (
+    { nome: `${m}-${f}-${i}`, passo: i, pintar: () => pintarMetal(m, l, a, ESCALA, i / (PASSOS - 1), raio) })))),
+    ...METAIS.map((m) => ({ nome: `${m}-aro`, passo: 0, pintar: () => pintarAro(m, ARO_DO_IPHONE.lado, ARO_DO_IPHONE.largura, ESCALA) }))];
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

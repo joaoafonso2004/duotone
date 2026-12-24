@@ -9,6 +9,8 @@ import { LinearGradient } from './LinearGradient';
 import type { PropsDoHeroPc } from './ProfileHeroPc';
 import { BotaoDeVidro } from './ProfileHero';
 import { FriendAvatar } from './FriendAvatar';
+import { AroDeMetal } from './AroDeMetal';
+import { ARO_DO_PC } from '../lib/metal';
 import { profileImageCacheKey } from '../lib/profileMedia';
 import { enquadrarCapa } from '../lib/profileImageCrop';
 import { estadoDaCapa, eTeclaDaCapa, progressoDaRolagem, tamanhoDoNome } from '../lib/capaDoPerfilPc';
@@ -135,7 +137,7 @@ export function ProfileHeroPc({ profile, own, cover, unread, status, altura, lar
       </View>
       {profile ? <View style={{ alignItems: 'flex-start' }}>
         <View style={estilos.caraComSelo}>
-          <View style={estilos.anel}><FriendAvatar avatarUrl={profile.profile.avatar_url} name={profile.profile.name} size={112} /></View>
+          <View style={estilos.anel}><FriendAvatar avatarUrl={profile.profile.avatar_url} name={profile.profile.name} size={112} /><AroDeMetal lado={ARO_DO_PC.lado} /></View>
           {selo ? <View style={estilos.seloNaFoto}><SeloDoPerfil selo={selo} forma="moeda" tamanho={13} /></View> : null}
         </View>
         {/* Sem `numberOfLines` (22/11, o João: "esta sombra feia"): no react-native-web é um
@@ -186,7 +188,8 @@ function CapaInteira({ caixaRef, cover, aoFechar }: { caixaRef: React.RefObject<
 
 const estilos = StyleSheet.create({
   botoes: { position: 'absolute', top: 16, left: 24, right: 24, flexDirection: 'row', gap: 10, zIndex: 3 },
-  anel: { width: 118, height: 118, borderRadius: 59, borderWidth: 3, borderColor: 'rgba(255,255,255,0.92)', overflow: 'hidden', marginBottom: 18,
+  // O aro de metal (24/12, o João) assenta por cima da borda da fotografia.
+  anel: { width: ARO_DO_PC.lado, height: ARO_DO_PC.lado, borderRadius: ARO_DO_PC.lado / 2, padding: 3, overflow: 'hidden', marginBottom: 18,
     boxShadow: '0 16px 40px rgba(0,0,0,0.5)' } as any,
   // O anel tem `overflow: hidden` (a foto redonda): a moeda fica numa caixa à volta dele.
   caraComSelo: { position: 'relative' },

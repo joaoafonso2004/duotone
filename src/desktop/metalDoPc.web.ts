@@ -10,7 +10,7 @@
  * As duas janelas (a principal e o mini leitor) são documentos diferentes com a mesma
  * preferência: o mini ouve-a mudar pelo `storage`.
  */
-import { lerMetal, luzEm, MOLA_DA_LUZ, pintarMetal, TINTA_DO_METAL, type Metal } from '../lib/metal';
+import { ARO_DO_PC, lerMetal, luzEm, MOLA_DA_LUZ, pintarAro, pintarMetal, type Pixeis, TINTA_DO_METAL, type Metal } from '../lib/metal';
 import { desenharMetal } from './metalGl.web';
 
 /** A chave da preferência (`setMetalDosBotoes`, lib/prefs.ts): no PC o AsyncStorage é o localStorage. */
@@ -97,7 +97,9 @@ class Viva {
 }
 
 function porNoCanvas(c: HTMLCanvasElement, metal: Metal, largura: number, altura: number, t: number, raio?: number): void {
-  const p = pintarMetal(metal, largura, altura, 2, t, raio);
+  porPixeis(c, pintarMetal(metal, largura, altura, 2, t, raio));
+}
+function porPixeis(c: HTMLCanvasElement, p: Pixeis): void {
   c.width = p.largura; c.height = p.altura;
   const g = c.getContext('2d');
   if (!g) return;
@@ -154,6 +156,22 @@ function vestir(el: HTMLElement): void {
   const p = vivas.get(el);
   if (p) { p.suja = true; acordar(); }
 }
+/** O aro da fotografia de um perfil (`AroDeMetal.web.tsx`): parado, por isso é uma imagem, guardada como as dos discos. */
+export function vestirAro(el: HTMLElement): void {
+  const lado = Math.round(el.offsetWidth) || ARO_DO_PC.lado, chave = `aro:${metalDeAgora}:${lado}`;
+  try {
+    let url = porTamanho.get(chave);
+    if (!url) {
+      const c = document.createElement('canvas'), aro = (ARO_DO_PC.largura * lado) / ARO_DO_PC.lado;
+      if (!desenharMetal({ metal: metalDeAgora, largura: lado, altura: lado, raio: lado, aro, luz: luzEm(metalDeAgora, 0, false), ix: 0, iy: 0, giro: 0, peso: 0 }, c)) {
+        porPixeis(c, pintarAro(metalDeAgora, lado, aro, 2));
+      }
+      url = `url(${c.toDataURL('image/png')})`;
+      porTamanho.set(chave, url);
+    }
+    el.style.backgroundImage = url;
+  } catch { /* fica a fotografia sem aro */ }
+}
 const tamanhos = typeof ResizeObserver === 'undefined' ? null
   : new ResizeObserver((quais) => { for (const q of quais) vestir(q.target as HTMLElement); });
 
@@ -180,6 +198,7 @@ export function aplicarMetal(metal: Metal): void {
     for (const [nome, valor] of Object.entries(parados(metal))) s.setProperty(nome, valor);
   } catch { /* fica o degradê das regras */ }
   document.querySelectorAll<HTMLElement>('[data-dt~="disco-metal"]').forEach(vestir);
+  document.querySelectorAll<HTMLElement>('[data-dt~="aro-metal"]').forEach(vestirAro);
   for (const p of vivas.values()) p.suja = true;
   acordar();
 }

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import {
-  ladoDoDesenho, lerMetal, luzEm, METAIS, METAL_DE_ORIGEM, NOMES_DOS_METAIS, PASSOS, pintarMetal, RECEITAS, TINTA_DO_METAL, type Pixeis,
+  ARO_DO_IPHONE, ARO_DO_PC, ladoDoDesenho, lerMetal, luzEm, METAIS, METAL_DE_ORIGEM, NOMES_DOS_METAIS, PASSOS, pintarAro, pintarMetal, RECEITAS, TINTA_DO_METAL, type Pixeis,
 } from '../src/lib/metal.ts';
 import { lerAparencia, PADRAO } from '../src/lib/aparencia.ts';
 import { imagensDoMetal, linhas } from './gerar-metal.mjs';
@@ -47,10 +47,10 @@ caso('as imagens do iPhone são as que a função desenha hoje (senão: node --e
   const imagens = imagensDoMetal() as { nome: string; passo: number; pintar: () => Pixeis }[];
   const pasta = new URL('../assets/metal/', import.meta.url);
   assert.deepEqual(readdirSync(pasta).sort(), imagens.map((i) => `${i.nome}@3x.png`).sort());
-  assert.equal(imagens.length, METAIS.length * 6 * PASSOS);
+  assert.equal(imagens.length, METAIS.length * 6 * PASSOS + METAIS.length, 'e um aro por metal');
   // Uma de cada forma e metal, com a luz num sítio diferente em cada uma: pintá-las todas leva 15 s.
   const provas = imagens.filter((im, i) => im.passo === (Math.floor(i / PASSOS) * 5) % PASSOS);
-  assert.equal(provas.length, METAIS.length * 6);
+  assert.equal(provas.length, METAIS.length * 7);
   for (const { nome, pintar } of provas) {
     const feitas = linhasDoPng(readFileSync(new URL(`${nome}@3x.png`, pasta))), certas = Buffer.from(linhas(pintar()));
     assert.equal(feitas.length, certas.length, nome);
@@ -59,6 +59,30 @@ caso('as imagens do iPhone são as que a função desenha hoje (senão: node --e
     for (let i = 0; i < certas.length; i++) { const d = Math.abs(feitas[i]! - certas[i]!); pior = Math.max(pior, Math.min(d, 256 - d)); }
     assert.ok(pior <= 2, `${nome}: ${pior}`);
   }
+});
+caso('o aro da cara dos perfis (24/12): um anel aberto ao meio, do metal do disco, nas duas plataformas', () => {
+  for (const m of METAIS) {
+    const { lado, largura } = ARO_DO_IPHONE, p = pintarAro(m, lado, largura, 3), n = p.largura, meio = n >> 1;
+    const alfa = (x: number, y: number) => p.dados[(y * n + x) * 4 + 3]!;
+    assert.equal(n, lado * 3);
+    assert.equal(alfa(meio, meio), 0, `${m}: vê-se a fotografia`);
+    assert.equal(alfa(meio, 7), 255, `${m}: a face é cheia`);
+    assert.equal(alfa(0, 0), 0);
+    // O leque de luz do botão: à volta do anel há claros e escuros, e não um cinzento só.
+    const raio = (lado - largura) * 1.5;
+    const volta = Array.from({ length: 72 }, (_, i) => {
+      const x = Math.round(meio + raio * Math.cos((i * Math.PI) / 36)), y = Math.round(meio - raio * Math.sin((i * Math.PI) / 36));
+      return p.dados[(y * n + x) * 4]!;
+    });
+    assert.ok(Math.max(...volta) - Math.min(...volta) > 30, `${m}: ${Math.min(...volta)}-${Math.max(...volta)}`);
+  }
+  const heroi = ler('src/components/ProfileHero.tsx'), pc = ler('src/components/ProfileHeroPc.web.tsx'), editor = ler('src/components/ProfileEditor.tsx');
+  for (const [nome, f] of [['iPhone', heroi], ['PC', pc], ['Edit profile', editor]] as const) assert.match(f, /<AroDeMetal lado=/, nome);
+  assert.match(heroi, /const AVATAR=Platform\.OS==='web'\?76:84;/);
+  assert.equal(84 + 3 * 2, ARO_DO_IPHONE.lado, 'a imagem tem o tamanho da cara: não se escala');
+  assert.ok(ARO_DO_IPHONE.largura > 3 && ARO_DO_PC.largura > 3, 'o aro assenta na fotografia, sem folga entre os dois');
+  const gl = ler('src/desktop/metalGl.web.ts');
+  assert.match(gl, /larg=aro\?uAro\*\.17:/); assert.match(ler('src/lib/metal.ts'), /larg = aro \? aro \* 0\.17 :/);
 });
 caso('cada tamanho do iPhone usa um desenho que quase não se escala', () => {
   for (const lado of [32, 34, 44, 48, 72, 92]) {

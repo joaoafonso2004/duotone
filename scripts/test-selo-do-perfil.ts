@@ -60,8 +60,8 @@ caso('vem no pedido que o perfil já faz (sem pedidos novos)', () => {
 console.log('\nonde se vê');
 caso('na foto, como uma moeda no canto (o sítio escolhido a 30/11), no iPhone e no PC', () => {
   const iphone = ler('src/components/ProfileHero.tsx');
-  assert.match(iphone, /const moeda=selo\?<View style=\{\{position:'absolute',right:-4,bottom:-4\}\}><SeloDoPerfil selo=\{selo\} forma="moeda" tamanho=\{11\}\/><\/View>:null;/);
-  assert.match(iphone, /<FriendAvatar [^\n]*size=\{AVATAR\}\/>\n\s*\{moeda&&aVoltaDoSelo\?aVoltaDoSelo\(moeda\):moeda\}/);
+  assert.match(iphone, /const moeda=selo\?<View style=\{\{position:'absolute',right:-1,bottom:-1\}\}><SeloDoPerfil selo=\{selo\} forma="moeda" tamanho=\{11\}\/><\/View>:null;/);
+  assert.match(iphone, /<FriendAvatar [^\n]*size=\{AVATAR\}\/>\n\s*<AroDeMetal lado=\{LADO_DA_CARA\}\/>\n\s*\{moeda&&aVoltaDoSelo\?aVoltaDoSelo\(moeda\):moeda\}/);
   const pc = ler('src/components/ProfileHeroPc.web.tsx');
   assert.match(pc, /\{selo \? <View style=\{estilos\.seloNaFoto\}><SeloDoPerfil selo=\{selo\} forma="moeda" tamanho=\{13\} \/><\/View> : null\}/);
   // O anel tem overflow hidden: a moeda fica numa caixa à volta dele, não dentro.

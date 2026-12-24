@@ -122,6 +122,13 @@ export function fundirVistos(local: ChatsVistos, remoto: ChatsVistos): ChatsVist
   return juntos;
 }
 
+/** As mesmas marcas de leitura, vindas de leituras diferentes. */
+export function mesmosVistos(a: ChatsVistos, b: ChatsVistos): boolean {
+  if (a === b) return true;
+  const chaves = Object.keys(a);
+  return chaves.length === Object.keys(b).length && chaves.every((k) => a[k] === b[k]);
+}
+
 /**
  * A inbox lê-se às NOVAS (27/9).
  *

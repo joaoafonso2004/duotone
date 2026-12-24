@@ -133,14 +133,19 @@ export type Pixeis = { largura: number; altura: number; dados: Uint8ClampedArray
  * Um botão de `largura` × `altura` pontos, a `escala` píxeis por ponto, com a luz a `t` do
  * caminho. Quadrado é um disco torneado (riscos à volta); o resto é uma placa escovada
  * (riscos ao comprido), com os cantos de `raio` (sem ele, uma pílula).
+ *
+ * Com `aro`, é um anel com essa largura (24/12, a cara dos perfis): o mesmo disco torneado
+ * com um furo, polido dos dois lados, e a sombra dele no que está por baixo. Sem sulcos: numa
+ * peça de 5 pt eram só riscas, e tiravam o leque de luz à face, que é o que se lê como metal.
  */
-export function pintarMetal(metal: Metal, largura: number, altura: number, escala: number, t = 0, raio = altura / 2): Pixeis {
+export function pintarMetal(metal: Metal, largura: number, altura: number, escala: number, t = 0, raio = altura / 2, aro = 0): Pixeis {
   const m = RECEITAS[metal], disco = largura === altura && raio >= altura / 2;
   const n = Math.round(largura * escala), nh = Math.round(altura * escala), dados = new Uint8ClampedArray(n * nh * 4);
   const pt = 1 / escala, H = altura / 2, rr = Math.min(H, raio) - 0.4, bx = largura / 2 - 0.4, by = H - 0.4;
   const luz = luzEm(metal, t, !disco);
   const luzes: [V, V, V] = [dir(luz.az, luz.el), dir(luz.az2, luz.el2), dir(luz.az + 2.05, 1)];
-  const larg = lim(H * 0.085, 1.7, 5), fr = Math.min(1.25, 0.62 * escala);
+  const larg = aro ? aro * 0.17 : lim(H * 0.085, 1.7, 5), furo = H - aro;
+  const sulcoEm = Math.max(0.55, H * 0.016), sulcoLargo = Math.max(0.45, H * 0.013), canto = aro ? aro * 0.06 : Math.max(1, H * 0.035), fr = Math.min(1.25, 0.62 * escala);
   const c: V = [0, 0, 0], u: V = [0, 0, 0];
   // A sala no reflexo de quem olha (v) numa superfície virada para (x, y, z).
   const ver = (v: V, x: number, y: number, z: number, s: number, fora: V) => {
@@ -150,16 +155,22 @@ export function pintarMetal(metal: Metal, largura: number, altura: number, escal
   for (let iy = 0; iy < nh; iy++) {
     for (let ix = 0; ix < n; ix++) {
       const X = (ix + 0.5 - n / 2) * pt, Y = (nh / 2 - iy - 0.5) * pt, px = X / H, py = Y / H;
-      const sd = borda(X, Y, bx, by, rr), alfa = lim(0.5 - sd / pt);
-      if (alfa <= 0) continue;
-      const dentro = -sd, r = Math.hypot(px, py), R = Math.hypot(X, Y);
+      const sd = borda(X, Y, bx, by, rr), r = Math.hypot(px, py), R = Math.hypot(X, Y);
+      const alfa = aro ? Math.min(lim(0.5 - sd / pt), lim(0.5 + (R - furo) / pt)) : lim(0.5 - sd / pt);
+      const sombra = aro && R < furo + pt ? 0.42 * Math.exp((R - furo) / (aro * 0.24)) : 0;
+      if (alfa <= 0) {
+        if (sombra > 0.004) dados[(iy * n + ix) * 4 + 3] = 255 * sombra;
+        continue;
+      }
+      // Num aro, a borda mais perto pode ser a do furo: o chanfro dela vira-se para o centro.
+      const paraDentro = aro > 0 && R - furo < -sd, dentro = paraDentro ? R - furo : -sd, vira = paraDentro ? -1 : 1;
       let rx: number, ry: number;
       if (disco) [rx, ry] = norma(X + 1e-4, Y + 1e-4, 0);
       else [rx, ry] = norma(borda(X + 0.05, Y, bx, by, rr) - borda(X - 0.05, Y, bx, by, rr) + 1e-5, borda(X, Y + 0.05, bx, by, rr) - borda(X, Y - 0.05, bx, by, rr) + 1e-5, 0);
       // O perfil torneado: o chanfro polido, o sulco que o separa, e a face um nada côncava.
       const k = lim(1 - dentro / larg), noChanfro = dentro <= larg;
-      const sx = (dentro - larg - Math.max(0.55, H * 0.016)) / Math.max(0.45, H * 0.013), sulco = Math.exp(-sx * sx);
-      const decl = (noChanfro ? -0.32 - 1.98 * k * k : 0) + sulco * Math.sign(sx) * 0.9;
+      const sx = (dentro - larg - sulcoEm) / sulcoLargo, sulco = aro ? 0 : Math.exp(-sx * sx);
+      const decl = ((noChanfro ? -0.32 - 1.98 * k * k : 0) + sulco * Math.sign(sx) * 0.9) * vira;
       const nn = norma(-rx * decl - (disco ? px * 0.085 : 0), -ry * decl - (disco ? py * 0.085 : py * 0.1), 1);
       const f = disco ? 1 : 0.62, v = norma(-px * f, -py * f, 3.3);
       if (noChanfro) {
@@ -201,14 +212,34 @@ export function pintarMetal(metal: Metal, largura: number, altura: number, escal
           c[1] = c[1] * 1.1 * (1 - m.espelho) + ((0.047 + 0.583 * sobe) * forca + p) * m.espelho;
           c[2] = c[2] * 1.1 * (1 - m.espelho) + ((0.053 + 0.597 * sobe) * forca + p) * m.espelho;
         }
-        const g = (1 + gr * m.riscos) * (1 - 0.62 * sulco) * (1 - 0.3 * Math.exp(-(dentro - larg) / Math.max(1, H * 0.035)));
+        const g = (1 + gr * m.riscos) * (1 - 0.62 * sulco) * (1 - 0.3 * Math.exp(-(dentro - larg) / canto));
         for (let i = 0; i < 3; i++) c[i] = c[i]! * m.reflexo[i]! * g;
       }
       const o = (iy * n + ix) * 4;
-      dados[o] = 255 * tom(c[0]); dados[o + 1] = 255 * tom(c[1]); dados[o + 2] = 255 * tom(c[2]); dados[o + 3] = 255 * alfa;
+      dados[o] = 255 * tom(c[0]); dados[o + 1] = 255 * tom(c[1]); dados[o + 2] = 255 * tom(c[2]); dados[o + 3] = 255 * (alfa + sombra * (1 - alfa));
     }
   }
   return { largura: n, altura: nh, dados };
+}
+
+/** O aro da cara de um perfil, com a luz parada: pintado ao dobro e encolhido, para os fios polidos não saírem às bolinhas. */
+export function pintarAro(metal: Metal, lado: number, largura: number, escala: number): Pixeis {
+  const g = pintarMetal(metal, lado, lado, escala * 2, 0, lado / 2, largura), n = Math.round(lado * escala);
+  const dados = new Uint8ClampedArray(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      let a = 0; const c = [0, 0, 0];
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+        const i = ((y * 2 + dy) * g.largura + x * 2 + dx) * 4, p = g.dados[i + 3]!;
+        a += p; for (let k = 0; k < 3; k++) c[k]! += g.dados[i + k]! * p;
+      }
+      if (!a) continue;
+      const o = (y * n + x) * 4;
+      for (let k = 0; k < 3; k++) dados[o + k] = c[k]! / a;
+      dados[o + 3] = a / 4;
+    }
+  }
+  return { largura: n, altura: n, dados };
 }
 
 /** Em quantas imagens o iPhone leva a viagem da luz: passa de uma para a outra a acender a seguinte por cima. */
@@ -224,5 +255,9 @@ export function ladoDoDesenho(lado: number): LadoDoDisco {
 }
 /** A pílula do iPhone, em pontos: as pontas ficam como estão e só o meio estica à largura do botão. */
 export const PILULA_DO_IPHONE = { largura: 112, altura: 48, ponta: 26 } as const;
+/** A cara de um perfil no iPhone, com o aro: o lado de fora e a largura do metal, em pontos. */
+export const ARO_DO_IPHONE = { lado: 90, largura: 5 } as const;
+/** O mesmo no PC, na página de um perfil. */
+export const ARO_DO_PC = { lado: 118, largura: 6.5 } as const;
 /** O raio da `barra`: a mesma peça com os cantos de um botão largo (o Play das Liked Songs, o do Discover). */
 export const RAIO_DA_BARRA = 12;

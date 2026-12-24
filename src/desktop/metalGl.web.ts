@@ -10,7 +10,7 @@ import { ENCHIMENTO, RECEITAS, type Luz, type Metal } from '../lib/metal';
 
 const VERTICES = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const PINTURA = `precision highp float;
-uniform vec2 uRes,uTam,uInc;uniform vec4 uLuz;uniform float uGiro,uPeso,uRaio,uChanfro,uEspelho,uPx;uniform vec3 uReflexo,uRiscos;
+uniform vec2 uRes,uTam,uInc;uniform vec4 uLuz;uniform float uAro,uGiro,uPeso,uRaio,uChanfro,uEspelho,uPx;uniform vec3 uReflexo,uRiscos;
 const float PI=3.14159265;
 float acaso(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float grade(vec2 i,float volta){return acaso(vec2(i.x,mod(i.y,volta))+7.3);}
@@ -32,14 +32,17 @@ void main(){
   float pt=uTam.y/uRes.y,H=uTam.y*.5;
   vec2 P=(gl_FragCoord.xy-uRes*.5)*pt,p=P/H;
   bool disco=abs(uTam.x-uTam.y)<.5&&uRaio>=H;
-  vec2 b2=uTam*.5-.4;float rr=min(H,uRaio)-.4,sd=borda(P,b2,rr);
-  float alfa=clamp(.5-sd/pt,0.,1.);if(alfa<=0.){gl_FragColor=vec4(0.);return;}
+  vec2 b2=uTam*.5-.4;float rr=min(H,uRaio)-.4,sd=borda(P,b2,rr),R=length(P),furo=H-uAro;
+  float alfa=clamp(.5-sd/pt,0.,1.),sombra=0.;bool aro=uAro>0.;
+  if(aro){alfa=min(alfa,clamp(.5+(R-furo)/pt,0.,1.));if(R<furo+pt)sombra=.42*exp((R-furo)/(uAro*.24));}
+  if(alfa<=0.){gl_FragColor=vec4(0.,0.,0.,sombra);return;}
   vec2 e=vec2(.05,0);
   vec2 rad=disco?normalize(P+1e-4):normalize(vec2(borda(P+e.xy,b2,rr)-borda(P-e.xy,b2,rr),borda(P+e.yx,b2,rr)-borda(P-e.yx,b2,rr))+1e-5);
-  float dentro=-sd,larg=clamp(H*.085,1.7,5.),r=length(p),ang=atan(P.y,P.x);
+  float vira=aro&&R-furo<-sd?-1.:1.;
+  float dentro=vira<0.?R-furo:-sd,larg=aro?uAro*.17:clamp(H*.085,1.7,5.),r=length(p),ang=atan(P.y,P.x);
   float k=clamp(1.-dentro/larg,0.,1.),chanfro=step(dentro,larg);
-  float x=(dentro-larg-max(.55,H*.016))/max(.45,H*.013),sulco=exp(-x*x);
-  float decl=chanfro*(-.32-1.98*k*k)+sulco*sign(x)*.9;
+  float x=(dentro-larg-max(.55,H*.016))/max(.45,H*.013),sulco=aro?0.:exp(-x*x);
+  float decl=(chanfro*(-.32-1.98*k*k)+sulco*sign(x)*.9)*vira;
   vec3 n=disco?vec3(-rad*decl-p*.085,1.):vec3(-rad*decl-vec2(0.,p.y*.10),1.);
   n.xy+=uInc*(chanfro>.5?.6:1.);n=normalize(n);
   vec3 v=normalize(vec3(-p*(disco?1.:.62),3.3));
@@ -48,7 +51,7 @@ void main(){
     vec3 d=reflect(-v,n);c=sala(d,.05)*.65+sala(normalize(d+vec3(rad*.16,0.)),.10)*.35;
     c*=uReflexo+(1.-uReflexo)*pow(1.-max(dot(n,v),0.),5.);c*=uChanfro;
   }else{
-    float fr=min(1.25,.62/uPx),R=length(P),q=(disco?R:P.y)*fr,lon=disco?(ang+uGiro)/(2.*PI):P.x/260.+uGiro*.02+3.;
+    float fr=min(1.25,.62/uPx),q=(disco?R:P.y)*fr,lon=disco?(ang+uGiro)/(2.*PI):P.x/260.+uGiro*.02+3.;
     float gr=(ruido(vec2(q,lon*5.),disco?5.:997.)-.5)*.9+(ruido(vec2(q*.53+31.,lon*11.),disco?11.:997.)-.5)*.8+(ruido(vec2(q*2.1+77.,lon*23.),disco?23.:997.)-.5)*.55;
     float g4=ruido(vec2(R*.16+(disco?0.:P.y*.2)+11.,0.),9.);
     float dv=gr*uRiscos.x+(g4-.5)*uRiscos.x*.35;
@@ -62,14 +65,16 @@ void main(){
     if(uEspelho>0.){vec3 d=reflect(-v,normalize(n+vec3(-p.x*.42,0.,0.)));float h=d.y+(disco?.35*d.x*d.x:0.);
       vec3 esp=mix(vec3(.045,.047,.053),vec3(.62,.63,.65),smoothstep(-.05,.07,h))*(.75+.6*abs(h));
       if(disco)esp+=2.2*painel(d,dir(uLuz.x,uLuz.y),.2,.06);c=mix(c*1.1,esp,uEspelho);}
-    c*=uReflexo*(1.+gr*uRiscos.z)*(1.-.62*sulco)*(1.-.30*exp(-(dentro-larg)/max(1.,H*.035)))*(1.-.10*uPeso);
+    c*=uReflexo*(1.+gr*uRiscos.z)*(1.-.62*sulco)*(1.-.30*exp(-(dentro-larg)/(aro?uAro*.06:max(1.,H*.035))))*(1.-.10*uPeso);
   }
   c=tom(c)+(acaso(gl_FragCoord.xy+3.)-.5)/200.;
-  gl_FragColor=vec4(c*alfa,alfa);
+  gl_FragColor=vec4(c*alfa,alfa+sombra*(1.-alfa));
 }`;
 
 export type Peca = {
   metal: Metal; largura: number; altura: number; raio: number; luz: Luz;
+  /** Um anel com esta largura, em vez de um disco cheio. */
+  aro?: number;
   /** Para onde a peça cede quando se carrega (-1 a 1), quanto os riscos rodaram, e se está premida. */
   ix: number; iy: number; giro: number; peso: number;
 };
@@ -92,7 +97,7 @@ function ligar(): typeof motor {
   const onde = gl.getAttribLocation(programa, 'p');
   gl.enableVertexAttribArray(onde); gl.vertexAttribPointer(onde, 2, gl.FLOAT, false, 0, 0);
   const u = (nome: string) => gl.getUniformLocation(programa, nome);
-  const U = { res: u('uRes'), tam: u('uTam'), inc: u('uInc'), luz: u('uLuz'), giro: u('uGiro'), peso: u('uPeso'), raio: u('uRaio'), chanfro: u('uChanfro'), espelho: u('uEspelho'), reflexo: u('uReflexo'), riscos: u('uRiscos'), px: u('uPx') };
+  const U = { res: u('uRes'), tam: u('uTam'), inc: u('uInc'), luz: u('uLuz'), giro: u('uGiro'), peso: u('uPeso'), raio: u('uRaio'), aro: u('uAro'), chanfro: u('uChanfro'), espelho: u('uEspelho'), reflexo: u('uReflexo'), riscos: u('uRiscos'), px: u('uPx') };
   const meio = document.createElement('canvas');
   // A placa pode largar o contexto (o PC a acordar): as peças ficam como estavam, e a próxima liga outro.
   c.addEventListener('webglcontextlost', () => { motor = undefined; });
@@ -106,7 +111,7 @@ function ligar(): typeof motor {
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(U.res, w, h); gl.uniform2f(U.tam, p.largura, p.altura); gl.uniform2f(U.inc, p.ix, p.iy);
     gl.uniform4f(U.luz, p.luz.az, p.luz.el, p.luz.az2, p.luz.el2);
-    gl.uniform1f(U.px, 1 / dpr); gl.uniform1f(U.giro, p.giro); gl.uniform1f(U.peso, p.peso); gl.uniform1f(U.raio, p.raio);
+    gl.uniform1f(U.px, 1 / dpr); gl.uniform1f(U.giro, p.giro); gl.uniform1f(U.peso, p.peso); gl.uniform1f(U.raio, p.raio); gl.uniform1f(U.aro, p.aro ?? 0);
     gl.uniform1f(U.chanfro, m.chanfro); gl.uniform1f(U.espelho, m.espelho);
     gl.uniform3f(U.reflexo, ...m.reflexo); gl.uniform3f(U.riscos, m.desvio, m.abre, m.riscos);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -37,3 +37,9 @@ export const BARRAS: Record<Metal, readonly ImageSourcePropType[]> = {
   aco: [require('../../assets/metal/aco-barra-0.png'), require('../../assets/metal/aco-barra-1.png'), require('../../assets/metal/aco-barra-2.png'), require('../../assets/metal/aco-barra-3.png'), require('../../assets/metal/aco-barra-4.png'), require('../../assets/metal/aco-barra-5.png'), require('../../assets/metal/aco-barra-6.png'), require('../../assets/metal/aco-barra-7.png'), require('../../assets/metal/aco-barra-8.png')],
   titanio: [require('../../assets/metal/titanio-barra-0.png'), require('../../assets/metal/titanio-barra-1.png'), require('../../assets/metal/titanio-barra-2.png'), require('../../assets/metal/titanio-barra-3.png'), require('../../assets/metal/titanio-barra-4.png'), require('../../assets/metal/titanio-barra-5.png'), require('../../assets/metal/titanio-barra-6.png'), require('../../assets/metal/titanio-barra-7.png'), require('../../assets/metal/titanio-barra-8.png')],
 };
+/** O aro da cara dos perfis (24/12), com a luz parada. */
+export const AROS: Record<Metal, ImageSourcePropType> = {
+  aluminio: require('../../assets/metal/aluminio-aro.png'),
+  aco: require('../../assets/metal/aco-aro.png'),
+  titanio: require('../../assets/metal/titanio-aro.png'),
+};

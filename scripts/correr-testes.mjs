@@ -26,6 +26,7 @@ const TESTES = [
   'scripts/test-cache-em-memoria.cjs',
   'scripts/test-consumo-supabase.cjs',
   'scripts/test-pedidos-ao-supabase.cjs',
+  'scripts/test-avisos-ao-abrir.cjs',
   'scripts/test-jam-leituras.cjs',
   'scripts/test-radio-no-jam.cjs',
   'scripts/test-limpar-fila-do-jam-sql.mjs',

@@ -9,6 +9,7 @@ import { LinearGradient } from './LinearGradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {SocialProfile} from '../api/profiles';
 import {FriendAvatar} from './FriendAvatar';
+import {AroDeMetal} from './AroDeMetal';
 import {socialStyles as s} from './socialUI';
 import {alturaDaCapaNoTelemovel,alturaDoCabecalhoNoPc,degradeDaCorDaCapa,DISSOLVE_DESDE,EXTENSAO_DO_AMBIENTE,enquadrarCapa,enquadrarPreVisualizacao,RACIO_DA_CAPA,veuDoTopo} from '../lib/profileImageCrop';
 import {lerCelulasDaCapa} from '../lib/celulasDaCapa';
@@ -27,7 +28,7 @@ import {useVidro} from './Vidro';
  */
 const SOBREPOSICAO_DA_CAPA=0.4;
 const AVATAR=Platform.OS==='web'?76:84;
-/** O anel branco da cara. */
+/** Quanto o aro de metal (24/12; antes era um anel branco) passa para fora da fotografia; o resto dele assenta nela. */
 const ANEL=3;
 /** A cara com o anel: o lugar dela na página e no perfil em tecido (`PanoDoPerfil`). */
 export const LADO_DA_CARA=AVATAR+ANEL*2;
@@ -131,10 +132,11 @@ function BotaoDasEstatisticas({onPress}:{onPress:()=>void}) {
 export function CaraDoPerfil({perfil,aVoltaDoSelo}:{perfil:SocialProfile;aVoltaDoSelo?:(selo:React.ReactElement)=>React.ReactElement}) {
   const selo=seloDoPerfil(perfil);
   // O selo (30/11): uma moeda no canto da foto, por cima do anel.
-  const moeda=selo?<View style={{position:'absolute',right:-4,bottom:-4}}><SeloDoPerfil selo={selo} forma="moeda" tamanho={11}/></View>:null;
-  return <View style={{borderRadius:LADO_DA_CARA/2,borderWidth:ANEL,borderColor:'rgba(255,255,255,0.92)',
+  const moeda=selo?<View style={{position:'absolute',right:-1,bottom:-1}}><SeloDoPerfil selo={selo} forma="moeda" tamanho={11}/></View>:null;
+  return <View style={{width:LADO_DA_CARA,height:LADO_DA_CARA,padding:ANEL,borderRadius:LADO_DA_CARA/2,backgroundColor:colors.bg,
     shadowColor:'#000',shadowOpacity:0.35,shadowRadius:12,shadowOffset:{width:0,height:6}}}>
     <FriendAvatar avatarUrl={perfil.profile.avatar_url} name={perfil.profile.name} size={AVATAR}/>
+    <AroDeMetal lado={LADO_DA_CARA}/>
     {moeda&&aVoltaDoSelo?aVoltaDoSelo(moeda):moeda}
   </View>;
 }
