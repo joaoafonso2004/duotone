@@ -3153,4 +3153,5 @@ export const FR: Readonly<Record<string, string>> = {
   "Nobody joined, so you are listening on your own": "Personne n'a rejoint, vous écoutez donc en solo",
   "{0}’s Jam hidden": "Jam de {0} masquée",
   "Hide {0}'s Jam": "Masquer la Jam de {0}",
+  "Search your downloads": "Rechercher dans vos téléchargements",
 };

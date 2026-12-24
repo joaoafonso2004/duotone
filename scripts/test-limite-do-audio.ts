@@ -99,6 +99,12 @@ caso('a limpeza usa o teto em vigor, e as Definições mostram-no e mudam-no', (
   assert.doesNotMatch(definicoes, /MAX_CACHE_BYTES/, 'o rodapé ainda diz os 300 MB fixos');
   assert.doesNotMatch(ler('src/screens/DownloadsScreen.tsx'), /MAX_CACHE_BYTES/);
 });
+caso('os Downloads têm pesquisa, nos downloads e na cache (24/12)', () => {
+  const d = ler('src/screens/DownloadsScreen.tsx');
+  assert.match(d, /visiveis\.filter\(\(l\) => serve\(l\.faixa\)\), achadasNaCache: tambemAqui\.filter\(serve\)/);
+  assert.match(d, /onPress=\{\(\) => \{ setProcura\(''\); setAProcurar\(!aProcurar\); \}\}/, 'fechar a pesquisa volta a mostrar tudo');
+  assert.match(d, /keyboardShouldPersistTaps="handled"/, 'tocar numa música com o teclado aberto toca-a logo');
+});
 caso('a barra só aplica ao largar', () => {
   const barra = ler('src/components/BarraDoLimite.tsx');
   assert.match(barra, /<PanGestureHandler minDist=\{0\}/);

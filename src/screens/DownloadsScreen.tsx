@@ -7,7 +7,9 @@ import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLibrary } from '../api/library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
+import { BolaDeVidro } from '../components/BotoesDeVidro';
 import { EmptyState } from '../components/EmptyState';
+import { Input } from '../components/Input';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { PilulaDeMetal } from '../components/PlayDeMetal';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
@@ -15,6 +17,8 @@ import { useOfflineMode } from '../hooks/useOfflineMode';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { avisarErro, avisarRemocao } from '../lib/avisoDeRemocao';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
+import { correspondeAPesquisa } from '../lib/searchText';
+import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { pedirDownload, tirarDownload } from '../lib/descarregarFaixa';
 import {
@@ -145,6 +149,17 @@ export function DownloadsScreen({ navigation }: Props) {
   const [aSair, setASair] = useState<ReadonlySet<string>>(() => new Set());
   const visiveis = useMemo(() => linhas.filter((l) => !aSair.has(l.id)), [linhas, aSair]);
   const nada = linhas.length === 0 && cache.faixas === 0;
+  // A pesquisa (24/12, pedida com 214 downloads), como a das Liked Songs: a lupa abre o
+  // campo por baixo do título. Procura nos downloads e nas gostadas que estão na cache.
+  const [aProcurar, setAProcurar] = useState(false);
+  const [procura, setProcura] = useState('');
+  const comProcura = !!procura.trim();
+  const { achados, achadasNaCache } = useMemo(() => {
+    const serve = (t: Track) => correspondeAPesquisa(procura, t.title, tituloDaFaixa(t), displayArtist(t));
+    return comProcura
+      ? { achados: visiveis.filter((l) => serve(l.faixa)), achadasNaCache: tambemAqui.filter(serve) }
+      : { achados: visiveis, achadasNaCache: [] };
+  }, [visiveis, tambemAqui, procura, comProcura]);
   const [verTodaACache, setVerTodaACache] = useState(false);
   const [comMenu, setComMenu] = useState<Track | null>(null);
   const abrirMenu = (t: Track) => { hapticSelection(); setComMenu(t); };
@@ -232,9 +247,29 @@ export function DownloadsScreen({ navigation }: Props) {
     else void playTrack(tocaveis[0], tocaveis, true, false, undefined, origem);
   };
 
+  /** Um download, com o que se pode fazer com ele à direita. */
+  const linhaDoDownload = (l: Linha) => linha(l.id, l.faixa,
+    l.situacao === 'descarregada' ? formatCacheSize(l.bytes) : l.situacao === 'a-descarregar' ? 'Downloading…' : 'Not downloaded',
+    l.situacao === 'a-descarregar' ? <ActivityIndicator size="small" color={colors.textTertiary} style={styles.botao} />
+      : l.situacao === 'em-falta' ? <>
+        {botao('Download again', 'refresh', () => { hapticSelection(); void pedirDownload(l.faixa); }, offline)}
+        {/* O ••• desta só saberia descarregá-la outra vez. */}
+        {botao('Remove download', 'close', () => remover(l))}
+      </> : mais(l.faixa));
+
   return (
-    <Screen encolhe={cab} title="Downloads" onBack={() => navigation.goBack()}>
-      <Animated.ScrollView onScroll={cab.onScroll} scrollEventThrottle={cab.scrollEventThrottle} scrollIndicatorInsets={{ top: cab.espaco }} contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: insets.bottom + MINI_PLAYER_HEIGHT + spacing.xxl }}>
+    <Screen encolhe={cab} title="Downloads" onBack={() => navigation.goBack()}
+      right={linhas.length + tambemAqui.length > 0 ? (
+        <BolaDeVidro claro seleciona={false} icone={aProcurar ? 'close' : 'search-outline'} label={aProcurar ? 'Close search' : 'Search your downloads'}
+          onPress={() => { setProcura(''); setAProcurar(!aProcurar); }} />
+      ) : undefined}
+      fixo={aProcurar ? (
+        <View style={styles.procura}>
+          <Input icon="search" placeholder="Search your downloads" value={procura} onChangeText={setProcura} onClear={() => setProcura('')}
+            autoCorrect={false} returnKeyType="search" autoFocus />
+        </View>
+      ) : undefined}>
+      <Animated.ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onScroll={cab.onScroll} scrollEventThrottle={cab.scrollEventThrottle} scrollIndicatorInsets={{ top: cab.espaco }} contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: insets.bottom + MINI_PLAYER_HEIGHT + spacing.xxl }}>
         {nada ? (
           <EmptyState
             icon="arrow-down-circle-outline"
@@ -245,6 +280,16 @@ export function DownloadsScreen({ navigation }: Props) {
               { rotulo: 'Browse playlists', aoTocar: () => irPara({ tipo: 'playlists' }) },
             ]}
           />
+        ) : comProcura ? (
+          achados.length + achadasNaCache.length > 0 ? (
+            <>
+              {achados.map(linhaDoDownload)}
+              {achadasNaCache.length > 0 ? <Text accessibilityRole="header" style={[styles.titulo, styles.tituloDaCacheAchada, achados.length > 0 && { marginTop: spacing.xxl }]}>Cache</Text> : null}
+              {achadasNaCache.map((t) => linha(t.sourceId, t, '', mais(t)))}
+            </>
+          ) : (
+            <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura, 'songs')} />
+          )
         ) : (
           <>
             {/* Quantos e quanto ocupam, e à direita o que os tira a todos. */}
@@ -283,14 +328,7 @@ export function DownloadsScreen({ navigation }: Props) {
               </Text>
             ) : null}
 
-            {visiveis.map((l) => linha(l.id, l.faixa,
-              l.situacao === 'descarregada' ? formatCacheSize(l.bytes) : l.situacao === 'a-descarregar' ? 'Downloading…' : 'Not downloaded',
-              l.situacao === 'a-descarregar' ? <ActivityIndicator size="small" color={colors.textTertiary} style={styles.botao} />
-                : l.situacao === 'em-falta' ? <>
-                  {botao('Download again', 'refresh', () => { hapticSelection(); void pedirDownload(l.faixa); }, offline)}
-                  {/* O ••• desta só saberia descarregá-la outra vez. */}
-                  {botao('Remove download', 'close', () => remover(l))}
-                </> : mais(l.faixa)))}
+            {visiveis.map(linhaDoDownload)}
 
             {/* A cache (22/12): o que é, quanto ocupa e o "Clear", tudo no título dela. */}
             {cache.faixas > 0 ? (
@@ -356,6 +394,8 @@ function AcaoDaSeccao({ rotulo, label, aoTocar }: { rotulo: string; label: strin
 const styles = StyleSheet.create({
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginHorizontal: spacing.xl, marginBottom: spacing.lg },
   cabecaTexto: { flex: 1 },
+  procura: { marginHorizontal: spacing.xl, marginBottom: spacing.md },
+  tituloDaCacheAchada: { marginHorizontal: spacing.xl, marginBottom: spacing.sm },
   cabecaDaCache: { marginTop: spacing.xxl, marginBottom: spacing.xs },
   titulo: { fontSize: 22, lineHeight: 28, fontWeight: '800', color: colors.text },
   acaoDaSeccao: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.text },

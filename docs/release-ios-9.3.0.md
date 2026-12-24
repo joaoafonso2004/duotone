@@ -5,6 +5,7 @@ New
 - While a song loads, an edge runs around the 3D cover until the music starts.
 - Discover cards are made of silk, and show part of the music video when there is one.
 - Select songs in any playlist, from its menu.
+- Search your downloads.
 - Glass buttons at the top of every page, which follow your glass settings.
 
 Improved
