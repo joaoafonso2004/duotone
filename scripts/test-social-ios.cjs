@@ -18,6 +18,8 @@ let hook = 0; const state = [];
 const React = { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }),
   useMemo: fn => fn(), useState: initial => { const i = hook++; if (!(i in state)) state[i] = initial; return [state[i], v => { state[i] = typeof v === 'function' ? v(state[i]) : v; }]; } };
 const OuvirAgora = () => null;
+const LeaderboardNoSocial = () => null;
+const idas = [];
 const { SocialOverview } = load('src/components/SocialOverview.tsx', {
   react: React, 'react-native': { Pressable: 'Pressable', Text: 'Text', TextInput: 'TextInput', View: 'View', StyleSheet: { create: x => x } },
   'expo-image': { Image: 'Image' }, '@expo/vector-icons/Ionicons': 'Icon',
@@ -31,6 +33,7 @@ const { SocialOverview } = load('src/components/SocialOverview.tsx', {
   './socialTokens': { colors: {} }, '../theme': { ESCALA_MAXIMA: { lista: 1.4 } },
   './FriendAvatar': { FriendAvatar: 'FriendAvatar' }, './GroupChat': { GroupAvatar: 'GroupAvatar' }, './OuvirAgora': { OuvirAgora }, './levantarAoSegurar': { levantar: () => {} },
   './Revelar': { useSemSalto: () => {} },
+  './FaixaDaLeaderboard': { LeaderboardNoSocial }, '../navigation/destinos': { useDestinos: () => ({ irPara: (d) => idas.push(d) }) },
 });
 const now = Date.parse('2026-10-09T11:00:00Z');
 const track = { source: 'youtube', sourceId: 'a', title: 'DDG - Elon Musk', artist: 'DDG', artworkUrl: 'cover', album: null, durationSeconds: 180 };
@@ -57,6 +60,10 @@ let n = nodes(render());
 assert.deepEqual(n.filter(x => x.props.accessibilityRole === 'header').map(text), ['Chats', 'Friends'],
   'conversas e, no fim, os amigos com quem nunca se falou');
 assert.ok(n.some(x => x.type === OuvirAgora), 'a fila "Listening now" está no topo');
+// A leaderboard (25/12) está por cima dela, e o toque abre a página.
+assert.ok(n.findIndex(x => x.type === LeaderboardNoSocial) < n.findIndex(x => x.type === OuvirAgora));
+n.find(x => x.type === LeaderboardNoSocial).props.onPress();
+assert.deepEqual(idas, [{ tipo: 'leaderboard' }]);
 assert.equal(n.filter(x => x.type === 'ChatButton').length, 0, 'sem botão de conversa repetido em cada linha');
 const rows = linhas(n);
 assert.deepEqual(rows.map(r => r.props.accessibilityLabel.split('.')[0]), ['nuno', 'zyn', 'miguel']);
@@ -82,7 +89,7 @@ props.procurar = true; n = nodes(render());
 const campo = n.find(x => x.type === 'TextInput'); assert.ok(campo, 'a lupa mostra a pesquisa');
 campo.props.onChangeText('zy'); n = nodes(render());
 assert.deepEqual(linhas(n).map(r => r.props.accessibilityLabel.split('.')[0]), ['zyn']);
-assert.ok(!n.some(x => x.type === OuvirAgora), 'a pesquisar, só as conversas');
+assert.ok(!n.some(x => x.type === OuvirAgora || x.type === LeaderboardNoSocial), 'a pesquisar, só as conversas');
 
 // Regras de leitura de código.
 const ler = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');

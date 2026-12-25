@@ -23,6 +23,8 @@ import { ESCALA_MAXIMA } from '../theme';
 import { FriendAvatar } from './FriendAvatar';
 import { GroupAvatar } from './GroupChat';
 import { OuvirAgora } from './OuvirAgora';
+import { LeaderboardNoSocial } from './FaixaDaLeaderboard';
+import { useDestinos } from '../navigation/destinos';
 import { levantar } from './levantarAoSegurar';
 import { useSemSalto } from './Revelar';
 
@@ -62,6 +64,7 @@ const CAPA_DA_LINHA = 42;
 
 export function SocialOverview(props: Props) {
   const tema = useTheme((s) => s.theme);
+  const { irPara } = useDestinos();
   const [filter, setFilter] = useState('');
   const [verPedidos, setVerPedidos] = useState(false);
   const gutter = props.gutter ?? 24;
@@ -181,6 +184,8 @@ export function SocialOverview(props: Props) {
           placeholderTextColor={colors.textSecondary} autoCapitalize="none" autoCorrect={false}
           clearButtonMode="while-editing" style={styles.pesquisa} />
       ) : null}
+
+      {!query ? <LeaderboardNoSocial onPress={() => irPara({ tipo: 'leaderboard' })} /> : null}
 
       {!query ? <OuvirAgora amigos={props.friends} gutter={gutter} /> : null}
 

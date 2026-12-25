@@ -25,6 +25,7 @@ export type Migracao = {
 
 export const MIGRACOES: readonly Migracao[] = [
   { ficheiro: 'ficheiros-locais.sql', marca: 'tab:ficheiros_locais', efeito: 'The songs you import from your files play on your other devices, and can go in Liked Songs and playlists' },
+  { ficheiro: 'leaderboard.sql', marca: 'fn:leaderboard', efeito: 'The leaderboard in Social: who listened the most, and to which artists' },
   { ficheiro: 'lugares-do-ano.sql', marca: 'fn:lugares_do_ano', efeito: 'Your 2026 shows where you stand among the listeners of your top artists' },
   { ficheiro: 'estrelas-do-projeto.sql', marca: 'fn:marcar_estrela', efeito: 'The star on the Duotone page of the portfolio counts the people who gave one' },
   { ficheiro: 'inbox-num-pedido.sql', marca: 'fn:social_inbox', efeito: 'Social reads your messages in one request instead of three, so the server keeps fewer logs' },

@@ -201,7 +201,7 @@ const images = load('src/lib/profileImage.ts', {
 const editor = load('src/hooks/useEditorDoPerfil.ts', {
   react: runtime.react, 'expo-crypto': {},
   '../api/profiles': { appearanceOf: () => ({ cover_path: null, avatar_path: null, bio: '' }) },
-  '../api/playlists': {}, '../api/library': {}, '../lib/cacheDaBiblioteca': {},
+  '../api/leaderboard': { escolhaNaLeaderboard: async () => null }, '../api/playlists': {}, '../api/library': {}, '../lib/cacheDaBiblioteca': {},
   '../lib/profileImage': images, '../lib/profileImageCrop': crop,
   '../lib/profileMedia': { useProfileMedia: () => null },
   '../lib/artistName': {}, '../lib/supabase': {}, '../state/social': {},

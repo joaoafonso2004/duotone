@@ -50,6 +50,7 @@ const EXEMPLOS: Record<TipoDeDestino, Destino> = {
   'voces-os-dois': { tipo: 'voces-os-dois', userId: 'u2', nome: 'Rui' },
   downloads: { tipo: 'downloads' },
   'library-check': { tipo: 'library-check' },
+  leaderboard: { tipo: 'leaderboard' },
   importar: { tipo: 'importar' },
 };
 
@@ -63,7 +64,7 @@ caso('o que falta num lado está NOMEADO: um buraco novo é uma decisão, não u
   // PC: um álbum da biblioteca (pelo nome) não tem página (os discos do YouTube
   // Music têm, 1/12), as prateleiras vivem na página principal, e o leitor do PC
   // não guarda áudio. iPhone: o leitor é uma camada, não um sítio.
-  assert.deepEqual(semPc, ['album', 'downloads', 'mistura-do-dia', 'prateleira']);
+  assert.deepEqual(semPc, ['album', 'downloads', 'leaderboard', 'mistura-do-dia', 'prateleira']);
   assert.deepEqual(semIphone, ['a-tocar']);
 });
 caso('a tradução existe exatamente quando o podeIrPara diz que sim', () => {

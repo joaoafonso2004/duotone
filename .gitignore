@@ -36,6 +36,7 @@ test-*.mjs
 !scripts/test-api-regressions.mjs
 !scripts/test-social-presence.mjs
 !scripts/test-social-database.mjs
+!scripts/test-leaderboard-sql.mjs
 !scripts/test-security-hardening.mjs
 !scripts/test-ouvir-juntos.mjs
 !scripts/test-definicoes-com-efeito.mjs

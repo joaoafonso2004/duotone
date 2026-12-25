@@ -2,6 +2,7 @@ import {useEffect,useMemo,useState} from 'react';
 import * as Crypto from 'expo-crypto';
 import { appearanceOf,definirEstatisticasPublicas,saveProfileEdits,type SocialProfile,type ProfileHighlights } from '../api/profiles';
 import { setPlaylistVisibility } from '../api/playlists';
+import { escolhaNaLeaderboard,type EscolhaNaLeaderboard } from '../api/leaderboard';
 import { getLibrary } from '../api/library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
 import { pickProfileImage,prepareProfileImage,type SelectedProfileImage } from '../lib/profileImage';
@@ -88,6 +89,15 @@ export function useEditorDoPerfil({profile,highlights,playlists,onClose,onSaved}
   // Sem a migração (perfil-limitado.sql) o servidor não diz nada e a linha não aparece.
   const [numerosPublicos,setNumerosPublicos]=useState<boolean|null>(profile.statsPublic??null);
   const alternarNumeros=(v:boolean)=>{setNumerosPublicos(v);marcar();};
+  // Quem vê a pessoa na leaderboard (25/12): os amigos (ligado de origem) e toda a gente
+  // (desligado). Um pedido por cada vez que o editor abre; sem o SQL corrido, não há linhas.
+  const [leaderboard,setLeaderboard]=useState<EscolhaNaLeaderboard|null>(null),[leaderboardGravada,setLeaderboardGravada]=useState<EscolhaNaLeaderboard|null>(null);
+  useEffect(()=>{
+    let vivo=true;
+    void escolhaNaLeaderboard().then(r=>{if(vivo&&r){setLeaderboard(r);setLeaderboardGravada(r);}}).catch(()=>{});
+    return()=>{vivo=false;};
+  },[]);
+  const alternarLeaderboard=(qual:keyof EscolhaNaLeaderboard,v:boolean)=>{setLeaderboard(l=>l&&{...l,[qual]:v});marcar();};
   const alternarVisivel=(id:string,v:boolean)=>{
     setVisiveis(x=>({...x,[id]:v}));
     // Uma que deixa de aparecer deixa também de estar em destaque.
@@ -135,6 +145,10 @@ export function useEditorDoPerfil({profile,highlights,playlists,onClose,onSaved}
         try{await definirEstatisticasPublicas(numerosPublicos);}
         catch{throw new Error("Couldn't change who sees your stats. Please try again.");}
       }
+      if(leaderboard&&leaderboardGravada&&(leaderboard.amigos!==leaderboardGravada.amigos||leaderboard.todos!==leaderboardGravada.todos)){
+        try{await escolhaNaLeaderboard(leaderboard);setLeaderboardGravada(leaderboard);}
+        catch{throw new Error("Couldn't change who sees you on the leaderboard. Please try again.");}
+      }
       useSocial.setState(st=>({profileVersion:st.profileVersion+1}));
       const previous=appearanceOf(profile);
       // Só se apagam os ficheiros antigos depois de a referência nova estar gravada.
@@ -157,7 +171,7 @@ export function useEditorDoPerfil({profile,highlights,playlists,onClose,onSaved}
     avatarX,setAvatarX,avatarY,setAvatarY,coverX,setCoverX,coverY,setCoverY,avatarZoom,setAvatarZoom,coverZoom,setCoverZoom,
     visiveis,stage,error,setError,coverUrl,avatarUrl,marcar,select,remover,temCapa,temFoto,tetoDaCapa,tetoDoAvatar,
     aEscolher,setAEscolher,query,setQuery,aCarregar,erroDasMusicas,encontradas,
-    porId,destacadas,candidatas,mudarDestaques,numerosPublicos,alternarNumeros,alternarVisivel,
+    porId,destacadas,candidatas,mudarDestaques,numerosPublicos,alternarNumeros,alternarVisivel,leaderboard,alternarLeaderboard,
     save,podeGuardar:mudou&&!stage&&name.trim().length>=2,
   };
 }

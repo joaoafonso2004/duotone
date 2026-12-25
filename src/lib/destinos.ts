@@ -56,6 +56,8 @@ export type Destino =
   | { tipo: 'estatisticas'; userId?: string }
   | { tipo: 'retrospetiva'; ano?: number; userId?: string }
   | { tipo: 'voces-os-dois'; userId: string; nome?: string }
+  /** Quem ouviu mais, e que artistas (25/12). Só no iPhone. */
+  | { tipo: 'leaderboard' }
   | { tipo: 'downloads' }
   | { tipo: 'library-check' }
   | { tipo: 'importar' };
@@ -106,6 +108,8 @@ const NO_PC: Tabela<RotaDoPc> = {
   estatisticas: (d) => ({ name: 'stats', userId: d.userId }),
   retrospetiva: (d) => ({ name: 'retrospetiva', ano: d.ano, userId: d.userId }),
   'voces-os-dois': (d) => ({ name: 'voces-os-dois', userId: d.userId, nome: d.nome }),
+  // Por desenhar no PC (a maquete de 25/12 é do iPhone).
+  leaderboard: null,
   // O leitor do PC não guarda áudio.
   downloads: null,
   'library-check': () => ({ name: 'library-check' }),
@@ -137,6 +141,7 @@ const NO_IPHONE: Tabela<RotaDoIphone> = {
   estatisticas: (d) => ({ onde: 'pilha', ecra: 'ListeningStats', params: d.userId ? { userId: d.userId } : undefined }),
   retrospetiva: (d) => ({ onde: 'pilha', ecra: 'Retrospetiva', params: d.ano === undefined && !d.userId ? undefined : { ano: d.ano, userId: d.userId } }),
   'voces-os-dois': (d) => ({ onde: 'pilha', ecra: 'VocesOsDois', params: { userId: d.userId, nome: d.nome } }),
+  leaderboard: () => ({ onde: 'pilha', ecra: 'Leaderboard' }),
   downloads: () => ({ onde: 'pilha', ecra: 'Downloads' }),
   'library-check': () => ({ onde: 'pilha', ecra: 'LibraryCheck' }),
   importar: () => ({ onde: 'pilha', ecra: 'ImportYouTube' }),

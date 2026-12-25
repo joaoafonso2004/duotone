@@ -36,6 +36,7 @@ console.log('\no iPhone');
 const IPHONE: Record<string, RegExp> = {
   AmigosNaHome: /useSemSalto\(haAmigos\);\n\s+if \(!haAmigos\) return null;/,
   AmigosAOuvir: /useSemSalto\(!online\.length \? '' : comCapas \? 'capas' : 'caras'\);\n\s+if \(online\.length === 0\) return null;/,
+  FaixaDaLeaderboard: /useSemSalto\(!!resumo\);\n\s+if \(!resumo\) return null;/,
   FaixaSemRede: /useSemSalto\(offline && comSessao\);\n\s+if \(!offline \|\| !comSessao\) return null;/,
   FeitoParaHoje: /useSemSalto\(!!\(temDia \|\| temDescobrir \|\| osLancamentos\.length > 0\)\);\n\s+if \(!temDia/,
   NovosLancamentos: /useSemSalto\(itens\.length > 0\);\n\s+if \(!itens\.length\) return null;/,

@@ -58,7 +58,7 @@ export function ProfileEditor(props:PropsDoEditor) {
   const {
     featured,setFeatured,value,setValue,name,setName,username,avatar,cover,avatarX,setAvatarX,avatarY,setAvatarY,coverX,setCoverX,coverY,setCoverY,
     avatarZoom,setAvatarZoom,coverZoom,setCoverZoom,visiveis,stage,error,coverUrl,avatarUrl,marcar,select,remover,temCapa,temFoto,tetoDaCapa,tetoDoAvatar,
-    aEscolher,setAEscolher,query,setQuery,aCarregar,erroDasMusicas,encontradas,porId,destacadas,candidatas,mudarDestaques,numerosPublicos,alternarNumeros,alternarVisivel,
+    aEscolher,setAEscolher,query,setQuery,aCarregar,erroDasMusicas,encontradas,porId,destacadas,candidatas,mudarDestaques,numerosPublicos,alternarNumeros,alternarVisivel,leaderboard,alternarLeaderboard,
     save,podeGuardar,
   }=useEditorDoPerfil(props);
   const [adjustingImage,setAdjustingImage]=useState(false),[aAdicionar,setAAdicionar]=useState(false);
@@ -200,6 +200,17 @@ export function ProfileEditor(props:PropsDoEditor) {
         <View style={e.linha}>
           <Text style={[e.nome,{flex:1}]}>Show my stats to everyone</Text>
           <Interruptor value={numerosPublicos} disabled={!!stage} onValueChange={alternarNumeros} accessibilityLabel="Show my stats to everyone"/>
+        </View>
+      </Grupo>}
+
+      {leaderboard&&<Grupo cabecalho="Leaderboard" rodape="Shows your name, photo and minutes in the iPhone app. Never what you listen to.">
+        <View style={e.linha}>
+          <Text style={[e.nome,{flex:1}]}>Show me to friends on the leaderboard</Text>
+          <Interruptor value={leaderboard.amigos} disabled={!!stage} onValueChange={v=>alternarLeaderboard('amigos',v)} accessibilityLabel="Show me to friends on the leaderboard"/>
+        </View>
+        <View style={e.linha}>
+          <Text style={[e.nome,{flex:1}]}>Join the Everyone leaderboard</Text>
+          <Interruptor value={leaderboard.todos} disabled={!!stage} onValueChange={v=>alternarLeaderboard('todos',v)} accessibilityLabel="Join the Everyone leaderboard"/>
         </View>
       </Grupo>}
 

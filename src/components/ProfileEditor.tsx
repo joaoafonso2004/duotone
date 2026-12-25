@@ -297,10 +297,24 @@ export function ProfileEditor(props: PropsDoEditor) {
         </View>
         <Interruptor accessibilityLabel="Show my stats to everyone" value={ed.numerosPublicos} onValueChange={ed.alternarNumeros} />
       </View> : null}
+      {ed.leaderboard ? <View style={[estilos.numeros, { marginTop: 20 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={estilos.linhaForte}>Show me to friends on the leaderboard</Text>
+          <Text style={estilos.linhaFraca}>Your name, photo and minutes</Text>
+        </View>
+        <Interruptor accessibilityLabel="Show me to friends on the leaderboard" value={ed.leaderboard.amigos} onValueChange={(v) => ed.alternarLeaderboard('amigos', v)} />
+      </View> : null}
+      {ed.leaderboard ? <View style={[estilos.numeros, { marginTop: 20 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={estilos.linhaForte}>Join the Everyone leaderboard</Text>
+          <Text style={estilos.linhaFraca}>Anyone on Duotone can see you there</Text>
+        </View>
+        <Interruptor accessibilityLabel="Join the Everyone leaderboard" value={ed.leaderboard.todos} onValueChange={(v) => ed.alternarLeaderboard('todos', v)} />
+      </View> : null}
     </View>
     {/* Só o que se vê aqui: os recortes, que mudam a cada movimento do dedo, ficam de fora. */}
     {/* eslint-disable-next-line react-hooks/exhaustive-deps */}
-  </>, [lugares, campo, stage, ed.name, ed.username, bio, naBio, featured, seda, visiveis, props.playlists, ed.numerosPublicos, ed.temCapa]);
+  </>, [lugares, campo, stage, ed.name, ed.username, bio, naBio, featured, seda, visiveis, props.playlists, ed.numerosPublicos, ed.leaderboard, ed.temCapa]);
 
   const Conteudo: React.ElementType = comPano ? ConteudoDoPano : React.Fragment;
   const partes = partesDaCapa ?? [0.5, 0.5, 1, 1];

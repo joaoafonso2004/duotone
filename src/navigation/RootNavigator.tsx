@@ -61,6 +61,7 @@ import { AlbunsGuardadosScreen } from '../screens/AlbunsGuardadosScreen';
 import { AlbumScreen, type ParametrosDoAlbum } from '../screens/AlbumScreen';
 import { PodcastScreen, type ParametrosDoPodcast } from '../screens/PodcastScreen';
 import { VocesOsDoisScreen } from '../screens/VocesOsDoisScreen';
+import { LeaderboardScreen } from '../screens/LeaderboardScreen';
 import { PlaylistsScreen } from '../screens/PlaylistsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { SearchScreen } from '../screens/SearchScreen';
@@ -128,6 +129,8 @@ export type PilhaParamList = {
   Conversa: {kind:'friend'|'group';id:string};
   /** A pagina sobre ti e um amigo. Ver `screens/VocesOsDoisScreen.tsx`. */
   VocesOsDois: { userId: string; nome?: string };
+  /** Quem ouviu mais, e que artistas (25/12). */
+  Leaderboard: undefined;
   /** `ficha` (8/12): a Library abre nesta ficha (os Artists, por um destino). */
   Playlists: { ficha?: FichaDaBiblioteca } | undefined;
   /** Os álbuns guardados (15/11): a grelha que a pasta das Playlists abre. */
@@ -263,6 +266,8 @@ function ecrasDaPilha() {
       <Stack.Screen name="Prateleira" component={PrateleiraScreen} options={abrePorUmQuadrado} />
       <Stack.Screen name="FriendProfile" component={FriendProfileScreen} />
       <Stack.Screen name="VocesOsDois" component={OnlineVocesOsDois} />
+      {/* Sem withInternet: abre com a última cópia, e sem nenhuma diz que falhou. */}
+      <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />
       <Stack.Screen name="ListeningStats" component={OnlineListeningStats} />
       <Stack.Screen name="Retrospetiva" component={OnlineRetrospetiva} />
       {/* Sem withInternet: ver o que está guardado é justamente o que
