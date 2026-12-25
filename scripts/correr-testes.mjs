@@ -130,6 +130,7 @@ const TESTES = [
   `${TS} scripts/test-aviso-de-versao.ts`,
   `${TS} scripts/test-capa-do-perfil.ts`,
   `${TS} scripts/test-prefs-sync.ts`,
+  'node scripts/test-prefs-voltam.cjs',
   `${RESOLVER} scripts/test-catalogo-faixa.ts`,
   `${RESOLVER} scripts/test-tracker.ts`,
   `${RESOLVER} scripts/test-pesquisa-local.ts`,

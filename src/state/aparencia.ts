@@ -8,9 +8,10 @@ import { useCapaIOS } from './capaIOS';
 
 /**
  * A personalização do iPhone (10/10, `lib/aparencia.ts`): a store que o leitor,
- * a barra de baixo, as listas e o fundo leem. Fica no aparelho
- * (`pref:aparencia`): o iPhone e o PC não se parecem, e não custa nada ao
- * Supabase. Carrega no arranque (`App.tsx`); até lá, o de sempre.
+ * a barra de baixo, as listas e o fundo leem. Grava-se no aparelho (`pref:aparencia`)
+ * e vai na conta com as outras `pref:`, para reinstalar a app não a
+ * apagar. Carrega no arranque (`App.tsx`); até lá, o de sempre. Se chegar da conta
+ * depois, volta a carregar (`state/prefsDaConta.ts`).
  */
 const CHAVE = 'pref:aparencia';
 

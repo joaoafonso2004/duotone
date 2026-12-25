@@ -81,7 +81,7 @@ import { useOuvirJuntos } from './src/state/ouvirJuntos';
 import { useSeguirAmigo } from './src/state/seguirAmigo';
 import { aquecerPerfilProprio, hidratarPerfilProprio, limparCachePerfil } from './src/lib/cachePerfil';
 import { sincronizarPreferencias } from './src/lib/prefsSync';
-import { reporOQueEDaConta } from './src/state/prefsDaConta';
+import { aplicarPrefsRestauradas, reporOQueEDaConta } from './src/state/prefsDaConta';
 import { ResumoDoMes } from './src/components/ResumoDoMes';
 import { HistoriaDoAno } from './src/components/HistoriaDoAno';
 import { Abertura } from './src/components/Abertura';
@@ -248,8 +248,9 @@ export default function App() {
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('duotone:prefs-restauradas', { detail: chaves }));
       }
-      // Os "Pinned" e a gaveta desta conta chegaram: aparecem já (28/11).
-      reporOQueEDaConta(chaves);
+      // Os "Pinned" e a gaveta desta conta chegaram: aparecem já (28/11). E o resto do que
+      // se leu no arranque: o aspeto, as cores dos botões, as opções do leitor (25/12).
+      aplicarPrefsRestauradas(chaves);
       // O EQ padrão desta plataforma chegou da conta (a app foi reinstalada): passa a valer já, a
       // partir da faixa seguinte, e não só no próximo arranque.
       if (!chaves.some((chave) => chave.startsWith('pref:eqPadrao'))) return;

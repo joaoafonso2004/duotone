@@ -50,7 +50,8 @@ const sync = ler('src/lib/prefsSync.ts');
 assert.ok(sync.indexOf('chavesDeOutraConta(') > 0 && sync.indexOf('chavesDeOutraConta(') < sync.indexOf("from('user_prefs')"),
   'as da outra conta saem antes de se ler a conta nova');
 assert.match(ler('App.tsx'), /\}, reporOQueEDaConta\);/);
-assert.match(ler('App.tsx'), /reporOQueEDaConta\(chaves\);/);
+assert.match(ler('App.tsx'), /aplicarPrefsRestauradas\(chaves\);/);
+assert.match(ler('src/state/prefsDaConta.ts'), /function aplicarPrefsRestauradas[^]*?reporOQueEDaConta\(chaves\);/);
 const repor = ler('src/state/prefsDaConta.ts');
 assert.match(repor, /pref:atalhosDaLateral[\s\S]*esquecer\(\)/);
 assert.match(repor, /pref:gaveta[\s\S]*carregarGaveta\(\)/);

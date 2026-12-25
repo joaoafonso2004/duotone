@@ -30,11 +30,18 @@ export function loadCapaIOS(): Promise<void> {
       if (started !== revision) return;
       const style = interpretarEstiloDaCapa(value, legacy);
       useCapaIOS.setState({ style, loaded: true });
-      // Grava já a migração para não depender para sempre da chave do glitch.
-      if (value !== style) writing = writing.then(() => AsyncStorage.setItem(KEY, style)).catch(() => {});
+      // Grava já a migração para não depender para sempre da chave do glitch. Sem nada
+      // guardado não se grava (25/12): numa app reinstalada o valor de origem passava por
+      // escolha, o da conta não entrava, e no envio seguinte era ele que a apagava lá.
+      if (value !== style && (value != null || legacy != null)) writing = writing.then(() => AsyncStorage.setItem(KEY, style)).catch(() => {});
     }).catch(() => {
       if (started === revision) useCapaIOS.setState({ loaded: true });
     });
   }
   return loading;
+}
+/** Volta a ler do disco: o estilo chegou da conta depois do arranque (`state/prefsDaConta.ts`). */
+export function voltarALerCapaIOS(): Promise<void> {
+  loading = null;
+  return loadCapaIOS();
 }

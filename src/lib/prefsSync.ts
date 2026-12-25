@@ -27,6 +27,12 @@ import { CHAVE_DO_DONO, chavesAEscrever, chavesDeOutraConta, DE_FORA, PREFIXO } 
 
 let utilizador: string | null = null;
 let ultimoEnviado = '';
+/**
+ * O que está na conta já se leu. Antes disso não se envia nada (25/12): numa app acabada
+ * de reinstalar, o que o aparelho tem são valores de origem, e bloquear o iPhone antes de
+ * a leitura chegar escrevia-os por cima das escolhas guardadas.
+ */
+let contaLida = false;
 let desligarAppState: (() => void) | null = null;
 /** O envio que está a correr: um segundo pedido no mesmo instante espera por ele. */
 let aEnviar: Promise<void> | null = null;
@@ -56,7 +62,7 @@ function enviar(): Promise<void> {
 }
 
 async function enviarAgora(): Promise<void> {
-  if (!utilizador) return;
+  if (!utilizador || !contaLida) return;
   const userId = utilizador;
   const saco = await lerLocais();
   const retrato = JSON.stringify(saco);
@@ -90,6 +96,7 @@ export function sincronizarPreferencias(
 ): () => void {
   utilizador = userId;
   ultimoEnviado = '';
+  contaLida = false;
 
   // Uma leitura falhada repete-se ao voltar a rede ou à app (24/12): num aparelho novo
   // aberto num túnel, as preferências da conta só chegavam no arranque seguinte.
@@ -122,7 +129,7 @@ export function sincronizarPreferencias(
         .select('prefs').eq('user_id', userId).maybeSingle();
       if (error || utilizador !== userId) return;
       lidas = true;
-      if (!data?.prefs) return;
+      if (!data?.prefs) { contaLida = true; return; }
 
       const locais = await lerLocais();
       const aEscrever = chavesAEscrever(locais, data.prefs as Record<string, unknown>);
@@ -130,7 +137,12 @@ export function sincronizarPreferencias(
         await AsyncStorage.multiSet(aEscrever);
         try { aoRestaurar?.(aEscrever.map(([chave]) => chave)); } catch { /* quem pede não pode partir a sincronização */ }
       }
-      ultimoEnviado = JSON.stringify(await lerLocais());
+      // Só fica como enviado se a conta já tem tudo o que está aqui (25/12): o que se mudou
+      // antes de ela responder, ou sem rede, tem de subir na próxima saída.
+      const agora = await lerLocais(), naConta = data.prefs as Record<string, unknown>;
+      if (utilizador !== userId) return;
+      ultimoEnviado = Object.keys(agora).every((k) => naConta[k] === agora[k]) ? JSON.stringify(agora) : '';
+      contaLida = true;
     } catch {
       // Sem a migração aplicada, ou sem rede: a app fica como estava.
     } finally {
