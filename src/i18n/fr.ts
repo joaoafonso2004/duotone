@@ -1340,6 +1340,7 @@ export const FR: Readonly<Record<string, string>> = {
   "Open the site and download Duotone.": "Ouvrez le site et téléchargez Duotone.",
   "Open your copy": "Ouvrir votre copie",
   "Open your copy of this playlist": "Ouvrir votre copie de cette playlist",
+  "Opens the artist": "Ouvre l'artiste",
   "Opens the Jam": "Ouvre la Jam",
   "Options for {0}": "Options pour {0}",
   "Options for Liked Songs": "Options pour les Titres likés",

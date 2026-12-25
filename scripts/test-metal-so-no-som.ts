@@ -58,7 +58,7 @@ const METAL: Record<string, string> = {
   'src/screens/PlaylistDetailScreen.tsx': 'tocar a playlist',
   'src/screens/PodcastScreen.tsx': 'tocar o último episódio',
   'src/screens/PrateleiraScreen.tsx': 'tocar a prateleira',
-  'src/screens/SearchScreen.tsx': 'o Mix do artista no topo',
+  'src/components/ArtistaNaPesquisa.tsx': 'o Mix do artista no topo da pesquisa',
   'src/screens/SongsScreen.tsx': 'tocar as Liked Songs',
   // 22/12: o "26" de metal que o João escolheu para o perfil (`docs/your-2026-perfil-maquete.html`).
   'src/components/DiscoDoAno.tsx': 'abrir a story do ano (exceção pedida pelo João)',

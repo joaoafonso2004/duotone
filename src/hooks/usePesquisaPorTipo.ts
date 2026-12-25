@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pesquisarNoYtMusicCru } from '../api/ytMusic';
+import { aoVoltar } from '../lib/aoVoltar';
 import { chaveDeArtista } from '../lib/artistName';
 import {
-  artistaEmDestaque, juntarPlaylists, lerAlbunsDaPesquisa, lerArtistasDaPesquisa, lerPlaylistsDaPesquisa, perguntaSemIntencao,
-  type AlbumEncontrado, type ArtistaEncontrado, type PlaylistEncontrada,
+  decidirDestaque, juntarPlaylists, lerAlbunsDaPesquisa, lerArtistasDaPesquisa, lerPlaylistsDaPesquisa, pareceONome, perguntaSemIntencao,
+  type AlbumEncontrado, type ArtistaEncontrado, type DestaqueDaPesquisa, type MusicaDaPesquisa, type PlaylistEncontrada,
 } from '../lib/pesquisaPorTipo';
 
 /** O separador de cima da pesquisa: as músicas são o `useMusicSearch` de sempre. */
@@ -84,25 +85,52 @@ export function usePesquisaPorTipo(query: string, separador: SeparadorDaPesquisa
   return { ...resultado, loading, falhou, repetir };
 }
 
+/** Quanto se espera para voltar a perguntar pelos artistas depois de uma falha. */
+const NOVAS_TENTATIVAS_MS = [1500, 6000];
+
 /**
- * O artista em destaque no topo das Songs e das Playlists (29/9, como o
- * YouTube faz com "drake playlist"): o cartão dele, com o Mix. Usa a MESMA
- * pesquisa de artistas e a mesma memória do separador Artists, por isso ir lá
- * a seguir não pede nada. `null` quando a pergunta não é o nome de um artista.
+ * O artista em destaque no topo das Songs e das Playlists (29/9, como o YouTube faz com
+ * "drake playlist"; a regra é a `decidirDestaque`). Usa a MESMA pesquisa de artistas e a
+ * mesma memória do separador Artists, por isso ir lá a seguir não pede nada. `null` quando
+ * a pergunta não é o nome de um artista.
+ *
+ * Uma falha volta a tentar (25/12): calava-se, e o artista não aparecia. E a escrever o
+ * resto do nome o cartão fica: o anterior só sai quando se sabe que já não é ele.
  */
-export function useArtistaEmDestaque(query: string, ativo: boolean): ArtistaEncontrado | null {
-  const [artista, setArtista] = useState<ArtistaEncontrado | null>(null);
+export function useArtistaEmDestaque(
+  query: string, ativo: boolean,
+  musicas: { daBiblioteca: readonly MusicaDaPesquisa[]; online: readonly MusicaDaPesquisa[] | null },
+): DestaqueDaPesquisa | null {
+  const q = query.trim();
+  const [lidos, setLidos] = useState<{ q: string; artistas: ArtistaEncontrado[] } | null>(null);
   useEffect(() => {
-    const q = query.trim();
-    setArtista(null);
     if (!ativo || q.length < 2) return;
-    let atual = true;
-    const timer = setTimeout(() => {
+    let atual = true, falhou = false, vez = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const tentar = () => {
+      falhou = false;
       void pedir('artistas', q).then((r) => {
-        if (atual && r) setArtista(artistaEmDestaque(q, r.artistas, chaveDeArtista));
+        if (!atual) return;
+        if (r) { setLidos({ q, artistas: r.artistas }); return; }
+        falhou = true;
+        const espera = NOVAS_TENTATIVAS_MS[vez++];
+        if (espera) timer = setTimeout(tentar, espera);
       });
-    }, 350);
-    return () => { atual = false; clearTimeout(timer); };
-  }, [query, ativo]);
-  return artista;
+    };
+    timer = setTimeout(tentar, 350);
+    const largar = aoVoltar(() => { if (falhou) { clearTimeout(timer); tentar(); } });
+    return () => { atual = false; clearTimeout(timer); largar(); };
+  }, [q, ativo]);
+
+  const { daBiblioteca, online } = musicas;
+  const decidido = useMemo(() => {
+    if (!ativo || q.length < 2) return null;
+    if (lidos?.q !== q) return undefined;
+    return decidirDestaque({ pergunta: q, artistas: lidos.artistas, chave: chaveDeArtista, daBiblioteca, online });
+  }, [ativo, q, lidos, daBiblioteca, online]);
+  const anterior = useRef<DestaqueDaPesquisa | null>(null);
+  const agora = decidido !== undefined ? decidido
+    : anterior.current && pareceONome(q, anterior.current.artista.nome, chaveDeArtista) ? anterior.current : null;
+  useEffect(() => { anterior.current = agora; }, [agora]);
+  return agora;
 }

@@ -66,7 +66,9 @@ import { CapaDuotone } from '../duotone.web';
 import { useMusicSearch } from '../../hooks/useMusicSearch';
 import { aproximarDoVerso } from '../../lib/pesquisaPelaLetra';
 import { estadoDaPesquisa, FRASES_DA_PESQUISA } from '../../lib/estadoDaPesquisa';
-import { useArtistaEmDestaque, usePesquisaPorTipo, type SeparadorDaPesquisa } from '../../hooks/usePesquisaPorTipo';
+import { useDestaqueDaPesquisa } from '../../hooks/useDestaqueDaPesquisa';
+import { ArtistaNaPesquisa } from '../ArtistaNaPesquisa.web';
+import { usePesquisaPorTipo, type SeparadorDaPesquisa } from '../../hooks/usePesquisaPorTipo';
 import { usePodcastEmDestaque } from '../../hooks/usePodcast';
 import { PodcastEmDestaque, ResultadosDePodcasts } from './PodcastPages.web';
 import { legendaDoAlbumEncontrado, separadorPedidoPelaPergunta, type ArtistaEncontrado } from '../../lib/pesquisaPorTipo';
@@ -199,7 +201,7 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
   useEffect(() => { useSaved.getState().refresh(); getSearchHistory().then(setHistory); const focus = () => { if (!raiz.current?.closest('[data-dt~="home-fora"]')) input.current?.focus(); }; window.addEventListener('duotone:focus-search', focus); return () => window.removeEventListener('duotone:focus-search', focus); }, []);
   // O "See all results" da paleta do Ctrl+F (26/11): chega com o texto, e procura já.
   useEffect(() => { const pesquisar = (e: Event) => { const q = (e as CustomEvent<string>).detail; if (typeof q === 'string' && q.trim() && !raiz.current?.closest('[data-dt~="home-fora"]')) { setQuery(q); input.current?.focus(); } }; window.addEventListener('duotone:pesquisar', pesquisar); return () => window.removeEventListener('duotone:pesquisar', pesquisar); }, []);
-  const { results, naBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora } = useMusicSearch(query, (q) => {
+  const { results, naBiblioteca, procurarNaBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora } = useMusicSearch(query, (q) => {
     void addSearchHistoryEntry(q).then(setHistory).catch(() => {});
   });
   const run = (q = query) => { setQuery(q); pesquisarAgora(); };
@@ -280,7 +282,10 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
   const abrirArtista = (a: ArtistaEncontrado) => { lembrarCanalDoArtista(a.nome, a.canal); navigate({ name: 'artist', value: a.nome }); };
   // O artista em destaque (29/9): "drake" ou "drake playlist" põem o Drake no
   // topo das Songs e das Playlists, com o Mix dele, como o YouTube faz.
-  const destaque = useArtistaEmDestaque(query, tipoAtivo === 'musicas' || tipoAtivo === 'playlists');
+  // Desde 25/12 (`docs/pesquisa-artista-maquete.html`, a B) as músicas dele vêm logo por baixo.
+  const { destaque, musicas: musicasDele, tuas: tuasDele, outrasTuas, outros } = useDestaqueDaPesquisa({
+    query, ativo: tipoAtivo === 'musicas' || tipoAtivo === 'playlists', naBiblioteca, procurarNaBiblioteca, results, encontradas: resultadosVisiveis, aCarregar: loading,
+  });
   // E o podcast em destaque (14/12), por baixo do artista: só para quem já usa podcasts.
   const podcast = usePodcastEmDestaque(query, tipoAtivo === 'musicas');
   const [aAbrirMix, setAAbrirMix] = useState(false);
@@ -291,6 +296,10 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
     setAAbrirMix(false);
     if (!ok) avisarErro("Couldn't load the mix.");
   };
+  const oArtista = destaque?.artista;
+  const cartaoDoDestaque = oArtista ? <ArtistaNaPesquisa key={oArtista.canal} artista={oArtista}
+    aoAbrir={() => abrirArtista(oArtista)} aoTocarMix={() => void tocarMixDoDestaque(oArtista)} aAbrirMix={aAbrirMix}
+    aoMenu={(e) => abrirMenuDoArtista({ nome: oArtista.nome, canal: oArtista.canal, capa: oArtista.foto }, e)} /> : null;
   // As fichas (8/12, as do iPhone): Mixes só as misturas, New os lançamentos e o New
   // to you. A escolhida fica entre visitas.
   const tudo = ficha === 'tudo';
@@ -367,9 +376,18 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
     <ContentScroll scrollKey="home">
       <View style={{ height: ALTURA_DO_TOPO }} />
       {semPesquisa ? <HeroiDoPalco misturaDoDia={misturaDoDiaFaixas} /> : null}
-      {destaque && (tipoAtivo === 'musicas' || tipoAtivo === 'playlists') ? <ArtistaEmDestaque artista={destaque}
-        aoAbrir={() => abrirArtista(destaque)} aoTocarMix={() => void tocarMixDoDestaque(destaque)} aAbrirMix={aAbrirMix}
-        aoMenu={(e) => abrirMenuDoArtista({ nome: destaque.nome, canal: destaque.canal, capa: destaque.foto }, e)} /> : null}
+      <Revelar aberto={!!destaque && (destaque.aFrente || tipoAtivo === 'playlists')}>{() => cartaoDoDestaque}</Revelar>
+      {/* As músicas dele: as tuas primeiro, e a fila delas são só as tuas. */}
+      <Revelar aberto={!!destaque && tipoAtivo === 'musicas' && musicasDele.length > 0}>{() => <View style={{ marginBottom: ESP.xl }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+          <Text style={styles.sectionTitle}>Songs</Text>
+          <Pressable onPress={() => abrirArtista(destaque!.artista)} accessibilityRole="link" accessibilityLabel={`Open ${destaque!.artista.nome}`}>
+            {({ hovered }: any) => <Text style={[TIPO.corpo, { color: hovered ? COR.texto : COR.textoMedio }]}>See all</Text>}
+          </Pressable>
+        </View>
+        <TrackTable tracks={musicasDele} showSavedBadge onPlay={(t) => tocarMusica(t, tuasDele.includes(t) ? tuasDele : undefined, undefined, { tipo: 'pesquisa', nome: query })}
+          onMore={(t, c) => more(t, c, { de: { tipo: 'pesquisa', nome: query } })} />
+      </View>}</Revelar>
       <Revelar aberto={!!podcast}>{() => <PodcastEmDestaque podcast={podcast!} navigate={navigate} />}</Revelar>
       {
       // A ficha Podcasts (9/12, paginas/PodcastPages.web.tsx): só ela pergunta à lista de podcasts.
@@ -388,29 +406,32 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
       /* O que já é teu vem primeiro e não espera pela rede; o YouTube fica por
          baixo. Ver lib/pesquisaLocal.ts. */
       estado.tipo === 'resultados' ? <>
-        {naBiblioteca.length ? <>
+        {outrasTuas.length ? <>
           <Text style={styles.sectionTitle}>In your library</Text>
-          <TrackTable tracks={naBiblioteca} onPlay={(t) => tocarMusica(t, naBiblioteca, undefined, { tipo: 'pesquisa', nome: query })} onMore={(t, c) => more(t, c, { de: { tipo: 'pesquisa', nome: query } })} />
+          <TrackTable tracks={outrasTuas} onPlay={(t) => tocarMusica(t, naBiblioteca, undefined, { tipo: 'pesquisa', nome: query })} onMore={(t, c) => more(t, c, { de: { tipo: 'pesquisa', nome: query } })} />
         </> : null}
+        {/* Procurou-se uma música com o nome de um artista: a música primeiro, e ele a seguir. */}
+        <Revelar aberto={!!destaque && !destaque.aFrente && outrasTuas.length > 0}>{() => <View style={{ marginTop: 24 }}>{cartaoDoDestaque}</View>}</Revelar>
         {/* "From the lyrics" (9/12, a pesquisa pela letra): as canções cuja letra tem
             o que se escreveu, com a linha numa coluna. Chega depois dos resultados. */}
         <Revelar aberto={pelaLetra.length > 0}>{() => <>
-          <Text style={[styles.sectionTitle, naBiblioteca.length ? { marginTop: 24 } : null]}>From the lyrics</Text>
+          <Text style={[styles.sectionTitle, outrasTuas.length ? { marginTop: 24 } : null]}>From the lyrics</Text>
           <TrackTable tracks={pelaLetra.map((e) => e.track)} showSavedBadge caraDaLinha={versoDaLinha} larguraDaCara={320} rotuloDaCara="Lyrics"
             onPlay={(t) => tocarMusica(t, undefined, undefined, { tipo: 'pesquisa', nome: query })} onMore={(t, c) => more(t, c, { de: { tipo: 'pesquisa', nome: query } })} />
         </>}</Revelar>
         {estado.rodape === 'a-carregar' ? <Carregando forma="linhas" quantas={3} />
           : estado.rodape === 'falhou' ? <FalhaDaPesquisaOnline mensagem={errorMsg} aoTentar={pesquisarAgora} />
-          : results.length ? <>
-            {naBiblioteca.length || pelaLetra.length ? <Text style={[styles.sectionTitle, { marginTop: 24 }]}>More results</Text> : null}
+          : outros.length || versao !== 'todas' ? <>
+            {musicasDele.length || outrasTuas.length || pelaLetra.length ? <Text style={[styles.sectionTitle, { marginTop: 24 }]}>More results</Text> : null}
             {filtrosDaVersao.length > 2 ? <View style={{ marginBottom: 12 }}><Chips rotulo="Filter versions" valor={versao} aoMudar={setVersao}
               opcoes={FILTROS_DE_VERSAO.filter((f) => filtrosDaVersao.includes(f.id)).map((f) => ({ id: f.id, rotulo: f.nome }))} /></View> : null}
             {/* Só a faixa escolhida, NUNCA os resultados: são o que o YouTube
                 casou com o texto, não uma lista de ninguém. Procurar "6:30" e
                 ter o shuffle ligado dava um temporizador de 7 h a seguir (14/9).
                 O rádio continua a partir desta, pelo gosto de quem ouve. */}
-            <TrackTable tracks={resultadosVisiveis} showSavedBadge onPlay={(t) => tocarMusica(t, undefined, undefined, { tipo: 'pesquisa', nome: query })} onMore={(t, c) => more(t, c, { de: { tipo: 'pesquisa', nome: query } })} />
+            <TrackTable tracks={outros} showSavedBadge onPlay={(t) => tocarMusica(t, undefined, undefined, { tipo: 'pesquisa', nome: query })} onMore={(t, c) => more(t, c, { de: { tipo: 'pesquisa', nome: query } })} />
           </> : null}
+        <Revelar aberto={!!destaque && !destaque.aFrente && !outrasTuas.length}>{() => <View style={{ marginTop: 24 }}>{cartaoDoDestaque}</View>}</Revelar>
       </>
       : estado.tipo === 'a-carregar' ? <Carregando forma="linhas" quantas={6} aoTentar={pesquisarAgora} />
       : estado.tipo === 'falhou' ? <Empty icon="cloud-offline-outline" title={FRASES_DA_PESQUISA.falhou} body={errorMsg ?? FRASES_DA_PESQUISA.semMotivo}
@@ -570,34 +591,6 @@ function useMenuDoDisco(
     aoFechar={() => setMenu(null)}
   /> : null;
   return { abrirMenuDoDisco, menuDoDisco, discoDoMenu: menu?.d.id ?? null };
-}
-
-/**
- * O artista em destaque no topo da pesquisa (29/9): a foto, o nome, a
- * audiência, o Mix dele e a página. É o cartão que o YouTube mostra para
- * "drake playlist" -- só quando a pergunta é mesmo o nome dele.
- */
-function ArtistaEmDestaque({ artista, aoAbrir, aoTocarMix, aAbrirMix, aoMenu }: {
-  artista: ArtistaEncontrado; aoAbrir: () => void; aoTocarMix: () => void; aAbrirMix: boolean; aoMenu: (e: any) => void;
-}) {
-  // O cartão não é um botão: os botões estão lá dentro, e botão dentro de
-  // botão é HTML inválido. A foto e o nome abrem a página, como o "Open".
-  return <View style={artistStyles.destaque} {...({ onContextMenu: aoMenu } as any)}>
-    <Pressable onPress={aoAbrir} accessibilityRole="link" accessibilityLabel={`Open ${artista.nome}`}
-      style={({ hovered, focused }: any) => [{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: ESP.xl },
-        (hovered || focused) && { opacity: 0.88 }]}>
-      <CapaSemReferer uri={artista.foto} lado={96} redonda icone="person" />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={artistStyles.ultimoRotulo}>ARTIST</Text>
-        <Text numberOfLines={1} style={artistStyles.destaqueNome}>{artista.nome}</Text>
-        {artista.legenda ? <Text numberOfLines={1} style={artistStyles.albumMeta}>{artista.legenda}</Text> : null}
-      </View>
-    </Pressable>
-    <View style={{ flexDirection: 'row', gap: ESP.sm }}>
-      <Button icon="radio-outline" onPress={aoTocarMix} ocupado={aAbrirMix}>{aAbrirMix ? 'Loading…' : 'Mix'}</Button>
-      <Button secondary icon="person-outline" onPress={aoAbrir}>Open</Button>
-    </View>
-  </View>;
 }
 
 /** Os artistas da pesquisa por tipo: a foto redonda, o nome e a audiência. */
@@ -1564,13 +1557,6 @@ const artistStyles = StyleSheet.create({
     borderWidth: 1, borderColor: COR.linhaSuave, backgroundColor: 'rgba(255,255,255,0.03)',
   },
   ultimoHover: { backgroundColor: COR.hover },
-  // O artista em destaque na pesquisa.
-  destaque: {
-    flexDirection: 'row', alignItems: 'center', gap: ESP.xl, padding: ESP.lg, paddingRight: ESP.xl,
-    marginBottom: ESP.xl, borderRadius: RAIO.superficie, borderWidth: 1, borderColor: COR.linhaSuave,
-    backgroundColor: 'rgba(255,255,255,0.03)', maxWidth: 760,
-  },
-  destaqueNome: { fontFamily: FONT.display, color: COR.texto, fontSize: 26, lineHeight: 32, fontWeight: '700' as any, marginTop: 2 },
   ultimoCapa: { width: 64, height: 64, borderRadius: RAIO.cartao, backgroundColor: COR.elevado },
   ultimoRotulo: { ...TIPO.legenda, color: COR.textoFraco, letterSpacing: 1.2, fontWeight: '700' as any },
   ultimoTitulo: { fontFamily: FONT.display, color: COR.texto, fontSize: 16, lineHeight: 22, fontWeight: '650' as any, marginTop: 2 },

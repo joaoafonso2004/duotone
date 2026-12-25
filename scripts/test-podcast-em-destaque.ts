@@ -192,11 +192,11 @@ caso('só pergunta à lista quem já usa podcasts, depois de parar de escrever, 
 caso('o cartão está na pesquisa das duas apps, só nas Songs e por baixo do artista, sem saltar', () => {
   const ios = ler('src/screens/SearchScreen.tsx');
   assert.match(ios, /usePodcastEmDestaque\(query, tipoAtivo === 'musicas'\);\n\s+useSemSalto\(podcast\?\.id \?\? ''\);/);
-  assert.match(ios, /\{cartaoDoDestaque\}\n\s+\{podcast \? <PodcastEmDestaque podcast=\{podcast\} \/> : null\}/);
+  assert.match(ios, /cartaoDoDestaque : null\}\n\s+\{podcast \? <PodcastEmDestaque podcast=\{podcast\} \/> : null\}/);
   const pc = ler('src/desktop/paginas/BibliotecaPages.web.tsx');
   assert.match(pc, /usePodcastEmDestaque\(query, tipoAtivo === 'musicas'\)/);
   assert.match(pc, /<Revelar aberto=\{!!podcast\}>\{\(\) => <PodcastEmDestaque podcast=\{podcast!\} navigate=\{navigate\} \/>\}<\/Revelar>/);
-  assert.ok(pc.indexOf('<ArtistaEmDestaque artista={destaque}') < pc.indexOf('<PodcastEmDestaque podcast={podcast!}'));
+  assert.ok(pc.indexOf('{() => cartaoDoDestaque}') > 0 && pc.indexOf('{() => cartaoDoDestaque}') < pc.indexOf('<PodcastEmDestaque podcast={podcast!}'));
 });
 
 console.log(falhas ? `\n${falhas} falharam` : '\ntudo bem');

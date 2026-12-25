@@ -22,6 +22,8 @@ export function lerCelulasDaCapa(uri: string | null | undefined): Promise<RGB[] 
   return new Promise((resolver) => {
     const imagem = new window.Image();
     imagem.crossOrigin = 'anonymous';
+    // Com o Referer da app, o servidor das fotografias dos artistas responde 429 (25/12).
+    imagem.referrerPolicy = 'no-referrer';
 
     // Uma capa que nunca responde não pode deixar a promessa pendurada para
     // sempre: quem espera por ela é o tema, e o tema tem de assentar.

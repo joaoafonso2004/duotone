@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pesquisarMaisMusica, pesquisarMusica } from '../api/search';
 import { cancoesPelaLetra, versoDaCancao } from '../api/pesquisaPelaLetra';
 import { getLibrary } from '../api/library';
@@ -54,14 +54,17 @@ export function useMusicSearch(query: string, onFound: (query: string) => void) 
   // procurar `Magnolia` tem de a encontrar mesmo que o título guardado seja
   // `Playboi Carti - Magnolia (Official Video)`.
   const versaoDoCatalogo = useCatalogoDeFaixas((c) => c.versao);
-  const naBiblioteca = useMemo(
+  // Também por outro texto (25/12): com "playboy carti", as tuas do Playboi Carti
+  // acham-se pelo nome certo (`useDestaqueDaPesquisa`).
+  const procurarNaBiblioteca = useCallback(
     // As MESMAS duas letras que o YouTube exige. Com uma só, metade da
     // biblioteca responde e o resultado é ruído -- e as recomendações
     // desapareciam do ecrã por causa de uma tecla.
-    () => (query.trim().length < 2 ? []
-      : pesquisarNaBiblioteca(query, biblioteca.map(comCatalogo))),
-    [query, biblioteca, versaoDoCatalogo],
+    (texto: string): Track[] => (texto.trim().length < 2 ? []
+      : pesquisarNaBiblioteca(texto, biblioteca.map(comCatalogo))),
+    [biblioteca, versaoDoCatalogo],
   );
+  const naBiblioteca = useMemo(() => procurarNaBiblioteca(query), [query, procurarNaBiblioteca]);
   const [results, setResults] = useState<Track[]>([]);
   // "From the lyrics" (9/12, lib/pesquisaPelaLetra.ts): só as que a letra confirmou.
   const [pelaLetra, setPelaLetra] = useState<{ track: Track; verso: VersoQueBate }[]>([]);
@@ -152,5 +155,5 @@ export function useMusicSearch(query: string, onFound: (query: string) => void) 
     setSubmissao((n) => n + 1);
   };
   repetir.current = pesquisarAgora;
-  return { results, naBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora };
+  return { results, naBiblioteca, procurarNaBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora };
 }

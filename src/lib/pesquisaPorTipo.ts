@@ -224,6 +224,104 @@ export function artistaEmDestaque(
   return artistas.slice(0, 3).find((a) => chave(a.nome) === alvo) ?? null;
 }
 
+/** O nome sem espaços nem acentos. Noutro alfabeto a chave fica vazia, e vale o nome como se escreve. */
+export function nomeJunto(nome: string, chave: (nome: string) => string): string {
+  return chave(nome).replace(/ /g, '') || nome.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+}
+
+/** Quantas letras é preciso trocar, tirar ou pôr para ir de uma palavra à outra. */
+function letrasDeDiferenca(a: string, b: string): number {
+  let linha = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const nova = [i];
+    for (let j = 1; j <= b.length; j++) {
+      nova[j] = Math.min(linha[j]! + 1, nova[j - 1]! + 1, linha[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    linha = nova;
+  }
+  return linha[b.length]!;
+}
+/** Os enganos que se perdoam: nenhum numa palavra curta, um até às sete letras, dois daí para cima. */
+const parecidas = (a: string, b: string): boolean => {
+  const n = Math.min(a.length, b.length), perdoa = n >= 8 ? 2 : n >= 4 && Math.max(a.length, b.length) >= 5 ? 1 : 0;
+  return a === b || Math.abs(a.length - b.length) <= perdoa && letrasDeDiferenca(a, b) <= perdoa;
+};
+
+/**
+ * Se a pergunta pode ser este nome escrito a meio ou com um engano (25/12): "carti",
+ * "playboi cart", "playboy carti" e "playboicarti" são o Playboi Carti. Cada palavra tem
+ * de bater com uma palavra diferente do nome.
+ */
+export function pareceONome(pergunta: string, nome: string, chave: (nome: string) => string): boolean {
+  const procurado = perguntaSemIntencao(pergunta), p = nomeJunto(procurado, chave), n = nomeJunto(nome, chave);
+  if (p.length < (chave(procurado) ? 3 : 2) || !n) return false;
+  if (n.startsWith(p) || parecidas(p, n)) return true;
+  const livres = chave(nome).split(' ').filter(Boolean);
+  const palavras = chave(procurado).split(' ').filter(Boolean);
+  return palavras.length > 0 && palavras.every((q, i) => {
+    // A última pode ir numa letra só ("kendrick l"): ainda se está a escrever.
+    const comeca = q.length >= 3 || palavras.length > 1 && i === palavras.length - 1;
+    const onde = livres.findIndex((l) => comeca && l.startsWith(q) || parecidas(q, l));
+    if (onde < 0) return false;
+    livres.splice(onde, 1);
+    return true;
+  });
+}
+
+/** Uma música da pesquisa, como se mostra: o título limpo e os nomes de quem a canta. */
+export type MusicaDaPesquisa = { titulo: string; artistas: readonly string[] };
+export type DestaqueDaPesquisa = {
+  artista: ArtistaEncontrado;
+  /** O artista é o primeiro resultado. Senão, a música com este nome fica à frente dele. */
+  aFrente: boolean;
+};
+/** Um artista com esta audiência é quem se procura, mesmo que haja uma música com o nome dele. */
+const ARTISTA_GRANDE = 1e6;
+/** Quantas das músicas têm de ser dele para um nome a meio, ou com um engano, contar. */
+const MUSICAS_QUE_PROVAM = 3;
+
+/**
+ * O artista que se procurou, e se ele vem antes das músicas (25/12, um utilizador: "I could
+ * search for an artist and their profile was the top result along with their songs below").
+ *
+ * O nome certo chega. Um nome a meio ou com um engano precisa da prova das músicas: três ou
+ * mais das que a pesquisa trouxe são dele. É o que deixa "carti" dar o Playboi Carti sem
+ * "magnolia" dar os Magnolia Park. Uma pergunta que é o título de uma música fica com a
+ * música à frente, a não ser que o artista seja grande ou já o tenhas na biblioteca.
+ *
+ * `online` a `null` são as músicas ainda a chegar, e `undefined` é "ainda não se sabe".
+ */
+export function decidirDestaque({ pergunta, artistas, chave, daBiblioteca, online }: {
+  pergunta: string; artistas: readonly ArtistaEncontrado[]; chave: (nome: string) => string;
+  daBiblioteca: readonly MusicaDaPesquisa[]; online: readonly MusicaDaPesquisa[] | null;
+}): DestaqueDaPesquisa | null | undefined {
+  const alvo = nomeJunto(perguntaSemIntencao(pergunta), chave);
+  if (!alvo) return null;
+  const tresPrimeiros = artistas.slice(0, 3);
+  const dele = (a: ArtistaEncontrado) => {
+    const nome = nomeJunto(a.nome, chave);
+    return (m: MusicaDaPesquisa) => m.artistas.some((x) => nomeJunto(x, chave) === nome);
+  };
+  const haMusicaComEsteNome = (a: ArtistaEncontrado) => {
+    const eDele = dele(a);
+    return [...daBiblioteca, ...(online ?? []).slice(0, 3)].some((m) => nomeJunto(m.titulo, chave) === alvo && !eDele(m));
+  };
+  // O "P!nk" procura-se por "pink".
+  const certo = artistaEmDestaque(pergunta, artistas, chave)
+    ?? tresPrimeiros.find((a) => nomeJunto(a.nome, chave) === alvo || nomeJunto(a.nome.replace(/(\p{L})!(?=\p{L})/gu, '$1i'), chave) === alvo);
+  if (certo) {
+    if ((audienciaDaLegenda(certo.legenda) ?? 0) >= ARTISTA_GRANDE || daBiblioteca.some(dele(certo))) return { artista: certo, aFrente: true };
+    if (haMusicaComEsteNome(certo)) return { artista: certo, aFrente: false };
+    return online ? { artista: certo, aFrente: true } : undefined;
+  }
+  const parecidos = tresPrimeiros.filter((a) => pareceONome(pergunta, a.nome, chave));
+  if (!parecidos.length) return null;
+  if (!online) return undefined;
+  const musicas = [...daBiblioteca, ...online.slice(0, 10)];
+  const artista = parecidos.find((a) => musicas.filter(dele(a)).length >= MUSICAS_QUE_PROVAM && !haMusicaComEsteNome(a));
+  return artista ? { artista, aFrente: true } : null;
+}
+
 /**
  * O separador que a própria pergunta pede: "drake playlist" abre as
  * Playlists, "drake album" os Albums. `null` quando não diz.

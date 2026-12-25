@@ -32,8 +32,8 @@ caso('na grelha dos Artists', () => {
 });
 caso('na pesquisa (os resultados e o artista em destaque)', () => {
   assert.match(home, /aoMenu=\{\(a, e\) => abrirMenuDoArtista\(\{ nome: a\.nome, canal: a\.canal, capa: a\.foto \}, e\)\}/);
-  assert.match(home, /aoMenu=\{\(e\) => abrirMenuDoArtista\(\{ nome: destaque\.nome, canal: destaque\.canal, capa: destaque\.foto \}, e\)\}/);
-  assert.match(home, /<View style=\{artistStyles\.destaque\} \{\.\.\.\(\{ onContextMenu: aoMenu \} as any\)\}>/);
+  assert.match(home, /aoMenu=\{\(e\) => abrirMenuDoArtista\(\{ nome: oArtista\.nome, canal: oArtista\.canal, capa: oArtista\.foto \}, e\)\}/);
+  assert.match(ler('src/desktop/ArtistaNaPesquisa.web.tsx'), /<View style=\{s\.faixa\} \{\.\.\.\(\{ onContextMenu: aoMenu, /);
 });
 caso('no "Fans also like"', () => {
   assert.match(home, /aoMenu=\{\(e\) => abrirMenuDoArtista\(\{ nome: n \}, e\)\}/);

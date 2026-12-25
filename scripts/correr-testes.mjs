@@ -466,6 +466,7 @@ const TESTES = [
   `${TS} scripts/test-selo-do-perfil.ts`,
   `${TS} scripts/test-deslizar-para-a-fila.ts`,
   `${TS} scripts/test-pesquisa-por-tipo.ts`,
+  `node --experimental-strip-types --import ./scripts/registar-resolver.mjs scripts/test-artista-na-pesquisa.ts`,
   `${TS} scripts/test-estado-da-pesquisa.ts`,
   `${TS} scripts/test-leitor-fecha-com-a-pagina.ts`,
   'scripts/test-estado-das-migracoes-sql.mjs',

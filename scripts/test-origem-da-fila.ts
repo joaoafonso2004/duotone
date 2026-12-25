@@ -159,8 +159,8 @@ console.log('\no "Play now" dos menus, o Radio e o PC (25/11)');
   // As prateleiras passam o `more` tal e qual: é a Shelf que lhe junta o nome (o caso de cima).
   check('PC: as tabelas da biblioteca (pesquisa, Liked Songs, mistura, artista, álbum) abrem o menu a dizer de onde',
     // A do álbum passou para a página dele (1/12, AlbumPage.web.tsx); a da letra
-    // entrou na pesquisa (9/12, "From the lyrics").
-    (biblioteca.match(/more\(t, c, \{ de: /g) ?? []).length === 6
+    // entrou na pesquisa (9/12, "From the lyrics"), e a do artista que se procurou (25/12).
+    (biblioteca.match(/more\(t, c, \{ de: /g) ?? []).length === 7
       && /onMore=\{\(t, c\) => props\.more\(t, c, \{ de: origem \}\)\}/.test(ler('src/desktop/paginas/AlbumPage.web.tsx'))
       && (biblioteca.match(/onMore=\{more\}/g) ?? []).length === (biblioteca.match(/<Shelf /g) ?? []).length
       && !/onMore=\{props\.more\}/.test(biblioteca));

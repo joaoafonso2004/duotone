@@ -8,6 +8,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AbasDeTexto } from '../components/AbasDeTexto';
+import { ArtistaNaPesquisa } from '../components/ArtistaNaPesquisa';
 import { MelhorResultado } from '../components/MelhorResultado';
 import { BolaDeVidro } from '../components/BotoesDeVidro';
 import { FILTROS_DE_VERSAO, filtrosComResultados, versaoPassa, type FiltroDeVersao } from '../lib/filtroDeVersao';
@@ -25,7 +26,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMusicSearch } from '../hooks/useMusicSearch';
-import { useArtistaEmDestaque, usePesquisaPorTipo, type SeparadorDaPesquisa } from '../hooks/usePesquisaPorTipo';
+import { useDestaqueDaPesquisa } from '../hooks/useDestaqueDaPesquisa';
+import { usePesquisaPorTipo, type SeparadorDaPesquisa } from '../hooks/usePesquisaPorTipo';
 import { tocarMixDoArtista } from '../state/mixDoArtista';
 import { legendaDoAlbumEncontrado, separadorPedidoPelaPergunta, type ArtistaEncontrado } from '../lib/pesquisaPorTipo';
 
@@ -108,7 +110,6 @@ import { eOrdemDeOrigem, secoesVisiveis, type SecaoDaHome } from '../lib/aparenc
 import { contar, marcarVista, ordenarParaEstaAbertura, useContadorDasSeccoes } from '../state/contadorDasSeccoes';
 import { useAparencia } from '../state/aparencia';
 import { useSemSalto } from '../components/Revelar';
-import { PilulaDeMetal } from '../components/PlayDeMetal';
 
 /** Quantas linhas por página na primeira secção. */
 const LINHAS_NA_LISTA = 3;
@@ -485,7 +486,7 @@ export function SearchScreen() {
   // As recentes guardam o que se CONFIRMOU (20/12, auditoria): o Enter ou um
   // resultado tocado. Antes guardava-se cada pausa ao escrever ("sacrifi",
   // "sacrificio n"...), e cada uma era um upsert na search_history.
-  const { results, naBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora } = useMusicSearch(query, () => {});
+  const { results, naBiblioteca, procurarNaBiblioteca, pelaLetra, loading, errorMsg, pesquisarAgora } = useMusicSearch(query, () => {});
   const gravarPesquisa = useCallback(() => {
     const q = query.trim();
     if (q.length >= 2) void addSearchHistoryEntry(q).then(setHistory).catch(() => {});
@@ -499,9 +500,6 @@ export function SearchScreen() {
   // O melhor resultado (22/12), em cima e maior: o primeiro da biblioteca, que não espera pela
   // rede e por isso não troca quando ela chega; sem nenhum, o primeiro dos encontrados.
   const encontradas = useMemo(() => results.filter((r) => versaoPassa(r.title, versao)), [results, versao]);
-  const melhor = naBiblioteca[0] ?? encontradas[0] ?? null;
-  const outrasTuas = naBiblioteca.slice(1);
-  const maisResultados = useMemo(() => (melhor ? encontradas.filter((t) => trackKey(t) !== trackKey(melhor)) : encontradas), [encontradas, melhor]);
   const versoes = useMemo(() => filtrosComResultados(results.map((r) => r.title)), [results]);
   useEffect(() => { void recs.carregar(); }, [recs.carregar]);
   // A pesquisa por tipo (29/9, `lib/pesquisaPorTipo.ts`), a mesma do PC: só
@@ -518,9 +516,16 @@ export function SearchScreen() {
     lembrarCanalDoArtista(a.nome, a.canal);
     navigation.navigate('LibraryGroup', { type: 'artist', name: a.nome });
   };
-  // O artista em destaque (29/9): "drake" ou "drake playlist" põem o Drake no
-  // topo das Songs e das Playlists, com o Mix dele, como o YouTube faz.
-  const destaque = useArtistaEmDestaque(query, tipoAtivo === 'musicas' || tipoAtivo === 'playlists');
+  // O artista em destaque (29/9): "drake" ou "drake playlist" põem o Drake no topo das Songs e
+  // das Playlists, com o Mix dele. Desde 25/12 (`docs/pesquisa-artista-maquete.html`, a B) as
+  // músicas dele vêm logo por baixo, e o melhor resultado só quando se procura uma música.
+  const { destaque, musicas: musicasDele, tuas: tuasDele, outrasTuas: restoDaBiblioteca, outros } = useDestaqueDaPesquisa({
+    query, ativo: tipoAtivo === 'musicas' || tipoAtivo === 'playlists', naBiblioteca, procurarNaBiblioteca, results, encontradas, aCarregar: loading,
+  });
+  useSemSalto(destaque ? `${destaque.artista.canal}:${destaque.aFrente}` : '');
+  const melhor = destaque?.aFrente ? null : naBiblioteca[0] ?? encontradas[0] ?? null;
+  const outrasTuas = melhor ? restoDaBiblioteca.slice(1) : restoDaBiblioteca;
+  const maisResultados = useMemo(() => (melhor ? outros.filter((t) => trackKey(t) !== trackKey(melhor)) : outros), [outros, melhor]);
   const [aAbrirMix, setAAbrirMix] = useState(false);
   const tocarMixDoDestaque = async (a: ArtistaEncontrado) => {
     if (aAbrirMix) return;
@@ -532,8 +537,8 @@ export function SearchScreen() {
     if (!ok) avisarErro("Couldn't load the mix.", 'Check your connection and try again.');
   };
   const cartaoDoDestaque = destaque ? (
-    <ArtistaEmDestaque artista={destaque} aoAbrir={() => { gravarPesquisa(); abrirArtista(destaque); }}
-      aoTocarMix={() => { gravarPesquisa(); void tocarMixDoDestaque(destaque); }} aAbrirMix={aAbrirMix} />
+    <ArtistaNaPesquisa key={destaque.artista.canal} artista={destaque.artista} aoAbrir={() => { gravarPesquisa(); abrirArtista(destaque.artista); }}
+      aoTocarMix={() => { gravarPesquisa(); void tocarMixDoDestaque(destaque.artista); }} aAbrirMix={aAbrirMix} />
   ) : null;
   // E o podcast em destaque (14/12), por baixo do artista: só para quem já usa podcasts.
   const podcast = usePodcastEmDestaque(query, tipoAtivo === 'musicas');
@@ -1398,9 +1403,32 @@ export function SearchScreen() {
                ao YouTube continua por baixo, e é a mesma de sempre. */
             ListHeaderComponent={
               <View>
-                {cartaoDoDestaque}
-                {podcast ? <PodcastEmDestaque podcast={podcast} /> : null}
+                {destaque?.aFrente ? cartaoDoDestaque : null}
+                {/* As músicas dele: as tuas com o coração, e as outras com o "+". */}
+                {destaque && musicasDele.length > 0 ? (
+                  <View style={{ marginBottom: spacing.lg }}>
+                    <View style={styles.cabecaDosResultados}>
+                      <Text accessibilityRole="header" style={[styles.tituloDosResultados, { flex: 1, paddingHorizontal: 0 }]}>Songs</Text>
+                      <Pressable onPress={() => { gravarPesquisa(); abrirArtista(destaque.artista); }} hitSlop={13} accessibilityRole="button"
+                        accessibilityLabel={`Open ${destaque.artista.nome}`} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+                        <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.versaoTexto}>See all</Text>
+                      </Pressable>
+                    </View>
+                    {musicasDele.map((t) => (
+                      <TrackRow
+                        key={`dele:${trackKey(t)}`}
+                        track={t}
+                        guardar
+                        acompanharATocar
+                        onPress={() => tocarDaPesquisa(t, tuasDele.includes(t) ? tuasDele : undefined)}
+                        onAction={abrirMenuDaPesquisa}
+                      />
+                    ))}
+                  </View>
+                ) : null}
                 {melhor ? <MelhorResultado key={trackKey(melhor)} track={melhor} aoTocar={(t) => tocarDaPesquisa(t, naBiblioteca.length ? naBiblioteca : undefined)} aoMenu={abrirMenuDaPesquisa} /> : null}
+                {destaque && !destaque.aFrente ? cartaoDoDestaque : null}
+                {podcast ? <PodcastEmDestaque podcast={podcast} /> : null}
                 {outrasTuas.length > 0 ? (
                   <View style={{ marginBottom: spacing.lg }}>
                     <Text accessibilityRole="header" style={styles.tituloDosResultados}>In your library</Text>
@@ -1532,40 +1560,6 @@ export function SearchScreen() {
   );
 }
 
-/**
- * O artista em destaque no topo da pesquisa (29/9): a foto, o nome, o Mix e a
- * página. É o cartão que o YouTube mostra para "drake playlist" -- só quando a
- * pergunta é mesmo o nome dele.
- */
-function ArtistaEmDestaque({ artista, aoAbrir, aoTocarMix, aAbrirMix }: {
-  artista: ArtistaEncontrado; aoAbrir: () => void; aoTocarMix: () => void; aAbrirMix: boolean;
-}) {
-  return (
-    <View style={styles.destaque}>
-      <Pressable onPress={aoAbrir} accessibilityRole="button" accessibilityLabel={`Open ${artista.nome}`}
-        style={({ pressed }) => [styles.destaqueArtista, pressed && { opacity: 0.7 }]}>
-        {artista.foto ? (
-          <Image source={{ uri: artista.foto }} style={styles.destaqueFoto} contentFit="cover" />
-        ) : (
-          <View style={[styles.destaqueFoto, { alignItems: 'center', justifyContent: 'center' }]}>
-            <Ionicons name="person" size={28} color={colors.textSecondary} />
-          </View>
-        )}
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[type.micro, { color: colors.textSecondary }]} maxFontSizeMultiplier={ESCALA_MAXIMA.lista}>ARTIST</Text>
-          <Text numberOfLines={1} style={styles.destaqueNome} maxFontSizeMultiplier={ESCALA_MAXIMA.lista}>{artista.nome}</Text>
-          {artista.legenda ? <Text numberOfLines={1} style={[type.caption, { color: colors.textSecondary }]} maxFontSizeMultiplier={ESCALA_MAXIMA.lista}>{artista.legenda}</Text> : null}
-        </View>
-      </Pressable>
-      {/* 36 pt de desenho e 44 de alvo (20/10, revisão de qualidade Q7): o
-          `hitSlop` cabe no padding do cartão, que é o pai -- no Fabric um
-          alvo não sai dos limites do pai. */}
-      {/* Faz som: a pílula de metal, com o detente (fase 7, 20/12). */}
-      <PilulaDeMetal icone="radio-outline" rotulo="Mix" label={`${artista.nome} Mix`} onPress={aoTocarMix} ocupado={aAbrirMix} altura={36} hitSlop={4} />
-    </View>
-  );
-}
-
 /** Uma linha de artista (foto redonda) ou de álbum (capa quadrada) na pesquisa por tipo. */
 function LinhaDoResultado({ capa, titulo, legenda, redonda, onPress }: {
   capa: string | null; titulo: string; legenda: string; redonda?: boolean; onPress: () => void;
@@ -1590,13 +1584,6 @@ function LinhaDoResultado({ capa, titulo, legenda, redonda, onPress }: {
 }
 
 const styles = StyleSheet.create({
-  destaque: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginHorizontal: spacing.xl, marginBottom: spacing.lg,
-    padding: spacing.md, borderRadius: radii.lg, borderCurve: 'continuous', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-  },
-  destaqueArtista: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  destaqueFoto: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surfaceHigh },
-  destaqueNome: { ...type.body, fontSize: 17, fontWeight: '600', color: colors.text },
   linhaPorTipo: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, minHeight: 68,
