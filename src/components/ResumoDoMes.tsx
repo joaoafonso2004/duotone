@@ -14,6 +14,7 @@ import {
   type ResumoDoMes as Resumo,
 } from '../lib/resumoDoMes';
 import { getResumoVistoEm, setResumoVistoEm } from '../lib/prefs';
+import { guardarJaNaConta, prefsDaConta } from '../lib/prefsSync';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAbertura } from '../state/abertura';
 import { useAuth } from '../state/auth';
@@ -76,11 +77,14 @@ export function ResumoDoMes() {
       const agora = new Date();
       const visto = await getResumoVistoEm().catch(() => null);
       if (!vivo || !mostrarResumo(agora, visto)) return;
+      // Numa app acabada de instalar o "já visto" vem da conta (25/12).
+      if (!await prefsDaConta(sessao.user.id, 10_000) || !vivo) return;
+      if (!mostrarResumo(agora, await getResumoVistoEm().catch(() => null))) return;
       const { rows, unavailable } = await lerReproducoes(inicioDaLeitura(agora));
       if (!vivo || unavailable) return;
       const mes = mesAnterior(agora);
       const r = calcularResumoDoMes(rows, mes);
-      void setResumoVistoEm(chaveDoMes(mes)).catch(() => {});
+      void guardarJaNaConta(setResumoVistoEm(chaveDoMes(mes)));
       if (r) setResumo(r);
     })();
     return () => { vivo = false; };

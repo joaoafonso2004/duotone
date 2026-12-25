@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ESPERA_DO_APOIO_MS, podePedirApoio } from '../lib/apoio';
 import { getApoioVisto, setApoioVisto } from '../lib/prefs';
+import { guardarJaNaConta, prefsDaConta } from '../lib/prefsSync';
 import { useAbertura } from './abertura';
 import { useAuth } from './auth';
 import { useConnectivity } from './connectivity';
@@ -26,14 +27,14 @@ export function useJanelaDoApoio(naHome: boolean, livre: () => boolean): { abert
   const aoAbrir = useRef<{ conta: string; n: number } | null>(null);
   if (userId && bibliotecaLida && aoAbrir.current?.conta !== userId) aoAbrir.current = { conta: userId, n: guardadas };
 
-  // Como nas boas-vindas: a fusão das preferências da conta traz o "visto" do outro aparelho.
+  // Como nas boas-vindas: espera-se pela conta, que traz o "visto" do outro aparelho.
   useEffect(() => {
     setVisto(null);
     setAberta(false);
     if (!userId) return;
     let vivo = true;
-    const t = setTimeout(() => { void getApoioVisto().then((v) => { if (vivo) setVisto(v); }); }, 2500);
-    return () => { vivo = false; clearTimeout(t); };
+    void prefsDaConta(userId).then((lida) => (lida ? getApoioVisto() : null)).then((v) => { if (vivo) setVisto(v); });
+    return () => { vivo = false; };
   }, [userId]);
 
   const pode = podePedirApoio({
@@ -52,7 +53,7 @@ export function useJanelaDoApoio(naHome: boolean, livre: () => boolean): { abert
       if (!vivo) return;
       if (ja) { setVisto(true); return; }
       // Conta como vista ao aparecer: fechar a app com ela aberta não a traz outra vez.
-      void setApoioVisto();
+      void guardarJaNaConta(setApoioVisto());
       setAberta(true);
     };
     esperar();

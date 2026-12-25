@@ -17,7 +17,7 @@ assert.ok(DA_CONTA.has('pref:apoioVisto'), 'é da conta: não passa para outra n
 
 const ler = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 const estado = ler('src/state/apoio.ts');
-assert.ok(estado.indexOf('void setApoioVisto();') < estado.indexOf('setAberta(true)'), 'conta como vista ao aparecer');
+assert.ok(estado.indexOf('void guardarJaNaConta(setApoioVisto());') < estado.indexOf('setAberta(true)'), 'conta como vista ao aparecer');
 for (const f of ['src/components/JanelaDoApoio.tsx', 'src/desktop/JanelaDoApoio.web.tsx']) {
   const t = ler(f);
   assert.match(t, /ENDERECO_DO_APOIO/); assert.match(t, /ENDERECO_DO_PROJETO/);

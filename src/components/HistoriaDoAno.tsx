@@ -9,6 +9,7 @@ import { anoAMostrar, anoDaEstacao, fotosEmFalta, paginaComDados, type AnoEmMusi
 import { avisarErro, avisarInfo } from '../lib/avisoDeRemocao';
 import { partilharImagem, receberVideo } from '../lib/partilharImagem';
 import { getAnoVistoEm, setAnoVistoEm } from '../lib/prefs';
+import { guardarJaNaConta, prefsDaConta } from '../lib/prefsSync';
 import { useAbertura } from '../state/abertura';
 import { useAuth } from '../state/auth';
 import type { Track } from '../types';
@@ -62,6 +63,8 @@ const PRONTA_NO_MAXIMO_MS = 6000;
  * depois de o arranque da app ter usado a fila do Deezer.
  */
 const PREPARAR_DEPOIS_MS = 25_000;
+/** Quanto se espera pela conta antes de deixar a story para a próxima abertura. */
+const ESPERA_PELA_CONTA_MS = 10_000;
 let preparado = false;
 
 type Sessao = { ano: number; estreia: boolean; n: number; medir: MedirOrigem | null };
@@ -106,7 +109,11 @@ export function HistoriaDoAno() {
     void (async () => {
       const agora = new Date();
       const estacao = anoDaEstacao(agora);
-      const qual = anoAMostrar(agora, await getAnoVistoEm().catch(() => null));
+      const porVer = async () => anoAMostrar(agora, await getAnoVistoEm().catch(() => null));
+      let qual = await porVer();
+      // Por ver neste aparelho não chega: numa app acabada de instalar o "já visto" vem da conta
+      // (25/12). Se ela não responder, não abre sozinha; tenta na próxima abertura.
+      if (qual !== null) qual = await prefsDaConta(sessao.user.id, ESPERA_PELA_CONTA_MS) ? await porVer() : null;
       if (qual === null) {
         // Já vista (ou fora da janela de aparecer sozinha): só o cartão, se houver story.
         if (estacao !== null && await haAnoEmMusica(estacao).catch(() => false) && vivo) useAnoNaHome.setState({ ano: estacao });
@@ -117,7 +124,7 @@ export function HistoriaDoAno() {
       const r = await lerAnoEmMusica(qual).catch(() => null);
       if (!vivo) return;
       if (r && r !== 'indisponivel') {
-        void setAnoVistoEm(String(qual)).catch(() => {});
+        void guardarJaNaConta(setAnoVistoEm(String(qual)));
         const naHome = qual === estacao;
         if (naHome) useAnoNaHome.setState({ ano: qual, estreia: true });
         pedidoAtual.current = -1;
@@ -126,7 +133,7 @@ export function HistoriaDoAno() {
         setAberta({ ano: qual, estreia: naHome, n: Date.now(), medir: null });
       } else {
         // Sem música que chegue não há story; sem rede, tenta na próxima abertura.
-        if (r === null) void setAnoVistoEm(String(qual)).catch(() => {});
+        if (r === null) void guardarJaNaConta(setAnoVistoEm(String(qual)));
         useHistoriaDoAnoAFrente.setState({ aFrente: false });
       }
     })();

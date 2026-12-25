@@ -118,7 +118,7 @@ assert.ok(!/nativeEvent\.locationX/.test(story));
 // A zona dos toques não é um botão: tem botões dentro ("Play your top 5", "Done").
 assert.match(story, /<Pressable accessible=\{false\} style=\{StyleSheet\.absoluteFill\}/);
 assert.match(story, /if \(finished && pagina < PAGINAS - 1\) avancar\(\)/, 'o cartaz não fecha sozinho');
-assert.match(story, /void setResumoVistoEm\(chaveDoMes\(mes\)\)/, 'marca-se ao mostrar');
+assert.match(story, /void guardarJaNaConta\(setResumoVistoEm\(chaveDoMes\(mes\)\)\)/, 'marca-se ao mostrar');
 assert.match(story, /if \(!resumo \|\| tapado \|\| anoAFrente\) return null;/, 'não sobe por cima da abertura, nem da story do ano (2/12)');
 assert.match(story, /tocarLista\(faixas, false, false, \{ tipo: 'prateleira', nome: `Your \$\{resumo\.nome\}` \}\)/, '"Play your top 5" diz de onde vem');
 assert.match(story, /useTeclasDoResumo\(\{ seguinte: avancar, anterior: recuar, pausa: alternarPausa, fechar: aoFechar \}\)/);

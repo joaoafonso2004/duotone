@@ -95,6 +95,29 @@ function sincronia(api, conta) {
   n.estado.ouvinte('background'); await flush();
   assert.equal(contaNova['pref:automix'], '1');
 
+  // 6. O que aparece uma vez por conta (o "Your 2026") espera pela conta, e a marca sobe logo.
+  const limpo = disco(), contaVista = { 'pref:anoVistoEm': '2026' };
+  const v = sincronia(limpo.api, contaVista);
+  let respondeu = null;
+  // Quem pergunta pode chegar antes de a sincronização começar (os efeitos dos filhos correm primeiro).
+  void v.prefsDaConta('eu').then((r) => { respondeu = r; });
+  v.sincronizarPreferencias('eu'); await flush();
+  assert.equal(respondeu, null, 'com a conta por ler não há resposta');
+  assert.equal(await v.prefsDaConta('eu', 5), false, 'com prazo, desiste');
+  v.estado.soltar(); await flush();
+  assert.equal(respondeu, true);
+  assert.equal(limpo.d.get('pref:anoVistoEm'), '2026', 'e nessa altura o "já visto" está no aparelho');
+  assert.equal(await v.prefsDaConta('eu'), true, 'já lida: responde logo');
+  assert.equal(await v.prefsDaConta('outra', 5), false, 'a conta de outro não serve');
+  await v.guardarJaNaConta(limpo.api.default.setItem('pref:apoioVisto', '1'));
+  assert.equal(contaVista['pref:apoioVisto'], '1', 'sem esperar pelo segundo plano');
+  const historia = ler('src/components/HistoriaDoAno.tsx');
+  assert.match(historia, /if \(qual !== null\) qual = await prefsDaConta\(sessao\.user\.id, ESPERA_PELA_CONTA_MS\) \? await porVer\(\) : null;/);
+  for (const f of ['src/components/HistoriaDoAno.tsx', 'src/components/ResumoDoMes.tsx', 'src/state/apoio.ts', 'src/state/boasVindas.ts']) {
+    assert.match(ler(f), /await prefsDaConta\(|void prefsDaConta\(/, `${f} espera pela conta`);
+    assert.doesNotMatch(ler(f), /void set(AnoVistoEm|ResumoVistoEm|ApoioVisto|BoasVindasFeitas)\(/, `${f}: a marca sobe logo`);
+  }
+
   // Quem vinha do glitch continua a migrar uma vez.
   const antigo = disco({ 'pref:glitchModeIOS': 'off' });
   await capaCom(antigo.api).loadCapaIOS(); await flush();

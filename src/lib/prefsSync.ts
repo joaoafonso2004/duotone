@@ -37,6 +37,38 @@ let desligarAppState: (() => void) | null = null;
 /** O envio que está a correr: um segundo pedido no mesmo instante espera por ele. */
 let aEnviar: Promise<void> | null = null;
 
+/** Quem espera que a conta responda (`prefsDaConta`). */
+const aEspera = new Set<{ userId: string; responder: (lida: boolean) => void }>();
+function avisarQuemEspera(userId: string, lida: boolean): void {
+  for (const e of [...aEspera]) if (e.userId === userId) e.responder(lida);
+}
+
+/**
+ * Espera que o que está na conta já esteja no aparelho (25/12, o João: "o Your 2026 aparece
+ * sempre" depois de desinstalar). O que só aparece uma vez por conta tem de perguntar isto antes
+ * de se mostrar: numa app acabada de instalar o "já visto" ainda vem a caminho, e o disco vazio
+ * lia-se como nunca visto. `false`: a conta não respondeu a tempo, ou mudou. Não faz pedidos:
+ * espera pela leitura que o `sincronizarPreferencias` já faz.
+ */
+export function prefsDaConta(userId: string, limiteMs?: number): Promise<boolean> {
+  if (utilizador === userId && contaLida) return Promise.resolve(true);
+  return new Promise((resolver) => {
+    let relogio: ReturnType<typeof setTimeout> | undefined;
+    const e = { userId, responder: (lida: boolean) => { aEspera.delete(e); clearTimeout(relogio); resolver(lida); } };
+    aEspera.add(e);
+    if (limiteMs !== undefined) relogio = setTimeout(() => e.responder(false), limiteMs);
+  });
+}
+
+/**
+ * Manda já para a conta o que mudou, sem esperar pelo segundo plano: para o que se marca uma vez
+ * ("já viste isto"). Dois pedidos por marca; sem rede, vai na próxima saída da app.
+ */
+export async function guardarJaNaConta(gravar: Promise<unknown>): Promise<void> {
+  try { await gravar; } catch { return; }
+  await enviar();
+}
+
 async function lerLocais(): Promise<Record<string, string>> {
   try {
     const chaves = (await AsyncStorage.getAllKeys())
@@ -129,7 +161,7 @@ export function sincronizarPreferencias(
         .select('prefs').eq('user_id', userId).maybeSingle();
       if (error || utilizador !== userId) return;
       lidas = true;
-      if (!data?.prefs) { contaLida = true; return; }
+      if (!data?.prefs) { contaLida = true; avisarQuemEspera(userId, true); return; }
 
       const locais = await lerLocais();
       const aEscrever = chavesAEscrever(locais, data.prefs as Record<string, unknown>);
@@ -143,6 +175,7 @@ export function sincronizarPreferencias(
       if (utilizador !== userId) return;
       ultimoEnviado = Object.keys(agora).every((k) => naConta[k] === agora[k]) ? JSON.stringify(agora) : '';
       contaLida = true;
+      avisarQuemEspera(userId, true);
     } catch {
       // Sem a migração aplicada, ou sem rede: a app fica como estava.
     } finally {
@@ -162,6 +195,7 @@ export function sincronizarPreferencias(
     void enviar();
     desligarAppState?.();
     desligarAppState = null;
+    // Sem rede o App pára isto e volta a ligá-lo com ela: quem espera sem prazo continua à espera.
     utilizador = null;
     ultimoEnviado = '';
   };

@@ -4,6 +4,7 @@ import { saveToLibrary } from '../api/library';
 import { pesquisarFaixas } from '../api/search';
 import { decidirBoasVindas } from '../lib/boasVindas';
 import { pareceMusica } from '../lib/musica';
+import { guardarJaNaConta, prefsDaConta } from '../lib/prefsSync';
 import { getArtistasSemente, getBoasVindasFeitas, setArtistasSemente, setBoasVindasFeitas } from '../lib/prefs';
 import type { Track } from '../types';
 import { useAbertura } from './abertura';
@@ -25,27 +26,27 @@ export function useBoasVindas(): { aberto: boolean; fechar: () => void } {
   const [feito, setFeito] = useState<boolean | null>(null);
   const [aberto, setAberto] = useState(false);
 
-  // Lê-se um pouco depois de entrar: a fusão das preferências da conta
-  // (lib/prefsSync) corre ao entrar, e é ela que traz o "feito" do outro aparelho.
+  // Lê-se depois de a conta responder (lib/prefsSync): é ela que traz o "feito" do
+  // outro aparelho, ou deste antes de se reinstalar a app.
   useEffect(() => {
     setFeito(null);
     setAberto(false);
     if (!userId) return;
     let vivo = true;
-    const t = setTimeout(() => { void getBoasVindasFeitas().then((f) => { if (vivo) setFeito(f); }); }, 2500);
-    return () => { vivo = false; clearTimeout(t); };
+    void prefsDaConta(userId).then((lida) => (lida ? getBoasVindasFeitas() : null)).then((f) => { if (vivo) setFeito(f); });
+    return () => { vivo = false; };
   }, [userId]);
 
   useEffect(() => {
     if (!userId || aberto) return;
     const d = decidirBoasVindas({ feito, bibliotecaLida, guardadas, aberturaAFrente });
     if (d === 'mostrar') setAberto(true);
-    else if (d === 'marcar-feito') { setFeito(true); void setBoasVindasFeitas(); }
+    else if (d === 'marcar-feito') { setFeito(true); void guardarJaNaConta(setBoasVindasFeitas()); }
   }, [userId, feito, bibliotecaLida, guardadas, aberturaAFrente, aberto]);
 
   return {
     aberto,
-    fechar: () => { setAberto(false); setFeito(true); void setBoasVindasFeitas(); },
+    fechar: () => { setAberto(false); setFeito(true); void guardarJaNaConta(setBoasVindasFeitas()); },
   };
 }
 
