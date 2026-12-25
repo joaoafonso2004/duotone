@@ -12,6 +12,7 @@ import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { usePlayer } from '../state/player';
 import { useSeguirAmigo } from '../state/seguirAmigo';
 import { useTheme } from '../state/theme';
+import { tocarOuPausar, usePlayVisto } from '../state/toquesNoPlay';
 import { colors, radii, spacing, type } from '../theme';
 import { DentroDeUmModal, useModalDoRNAberto } from './dentroDeUmModal';
 import { SimboloCentrado } from './SimboloCentrado';
@@ -53,14 +54,13 @@ export function ModoCarro({ visivel, aoFechar }: { visivel: boolean; aoFechar: (
   const { width, height } = useWindowDimensions();
   const tema = useTheme((s) => s.theme);
   const current = usePlayer((s) => s.current);
-  const isPlaying = usePlayer((s) => s.isPlaying);
+  const aTocar = usePlayVisto(usePlayer((s) => s.isPlaying));
   // Só a lê aberto (24/12): está sempre montado, e redesenhava-se a cada aviso do motor sem ninguém a ver.
   // Ao fechar fica a última, enquanto se apaga.
   const ultima = useRef(0);
   const positionMs = usePlayer((s) => (visivel ? s.positionMs : ultima.current));
   ultima.current = positionMs;
   const durationMs = usePlayer((s) => s.durationMs);
-  const togglePlay = usePlayer((s) => s.togglePlay);
   const next = usePlayer((s) => s.next);
   const prev = usePlayer((s) => s.prev);
   // NAO `usePlayer(s => s.proximaFaixa())`: um selector que CHAMA uma funcao
@@ -144,12 +144,12 @@ export function ModoCarro({ visivel, aoFechar }: { visivel: boolean; aoFechar: (
         <View style={styles.controlos}>
           <Botao icone="play-skip-back" tamanho={grande * 0.62} aoCarregar={() => { hapticImpact(); void prev(); }} etiqueta="Previous" />
           <Botao
-            icone={isPlaying ? 'pause' : 'play'}
+            icone={aTocar ? 'pause' : 'play'}
             tamanho={grande}
             principal
             cor={tema.color}
-            aoCarregar={() => { hapticImpact(); void togglePlay(); }}
-            etiqueta={isPlaying ? 'Pause' : 'Play'}
+            aoCarregar={() => { hapticImpact(); tocarOuPausar(); }}
+            etiqueta={aTocar ? 'Pause' : 'Play'}
           />
           <Botao icone="play-skip-forward" tamanho={grande * 0.62} aoCarregar={() => { hapticImpact(); void next(); }} etiqueta="Next" />
         </View>

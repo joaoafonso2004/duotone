@@ -131,6 +131,7 @@ import { addIntentListener } from '../../modules/duotone-intents';
 import { accaoParaComando } from '../lib/comandosDaSiri';
 import { executarAtalhoDoIcone } from '../state/atalhosDoIcone';
 import { saltarASeguinte } from '../state/saltarASeguinte';
+import { tocarOuPausar, usePlayVisto } from '../state/toquesNoPlay';
 import { descreverSaida, deveRetomar, saidaDesapareceu, type Saida } from '../lib/interrupcaoDeAudio';
 import { registarNaSessaoDeAudio } from '../lib/playbackDiagnostics';
 import { apresentarErro } from '../lib/erroDeReproducao';
@@ -244,6 +245,11 @@ function NaCorDosControlos({ children }: { children: (cor: string) => React.Reac
   const theme = useTheme((s) => s.theme);
   const corDosControlos = ap.controlos === 'branco' ? colors.text : theme.color;
   return <>{children(corDosControlos)}</>;
+}
+
+/** O play segue cada toque sem redesenhar o leitor (`state/toquesNoPlay.ts`): só o botão ouve. */
+function NoToqueDoPlay({ aTocar, children }: { aTocar: boolean; children: (aTocar: boolean) => React.ReactNode }) {
+  return <>{children(usePlayVisto(aTocar))}</>;
 }
 
 /** A cor do destaque, para o coração do mini e as ações do aviso (A1). */
@@ -2539,11 +2545,12 @@ export function PlayerRoot() {
               )}
 
               <NaCorDosControlos>{(corDosControlos) => (
+              <NoToqueDoPlay aTocar={aTocarNoBotao}>{(aTocarNoBotao) => (
               <Toque
                 escala={ESCALA.botao}
                 accessibilityRole="button"
                 accessibilityLabel={aTocarNoBotao ? 'Pause' : 'Play'}
-                onPress={togglePlay}
+                onPress={tocarOuPausar}
                 style={[styles.playBtn, ap.play === 'anel' && [styles.playAnel, { borderColor: corDosControlos }], ap.play === 'icone' && styles.playIcone, ap.play === 'metal' && styles.playMetal]}
               >
                 {/* O metal (23/11, de origem): o disco de metal escovado do PC, com o laço de luz. */}
@@ -2576,6 +2583,7 @@ export function PlayerRoot() {
                 />
                 </NoMetal>
               </Toque>
+              )}</NoToqueDoPlay>
               )}</NaCorDosControlos>
 
               {eEpisodio ? (
@@ -2756,7 +2764,8 @@ export function PlayerRoot() {
               />
             )}</NaCorDoTema>
             )}
-            <Toque escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel={isPlaying ? 'Pause' : 'Play'} hitSlop={8} onPress={togglePlay} style={styles.miniBtn}>
+            <NoToqueDoPlay aTocar={isPlaying}>{(isPlaying) => (
+            <Toque escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel={isPlaying ? 'Pause' : 'Play'} hitSlop={8} onPress={tocarOuPausar} style={styles.miniBtn}>
               <NoMetal ligado={ap.play === 'metal'} lado={32} aTocar={isPlaying}>
                 <StateIcon
                   trocar
@@ -2767,6 +2776,7 @@ export function PlayerRoot() {
                 />
               </NoMetal>
             </Toque>
+            )}</NoToqueDoPlay>
             {/* Num episódio (9/12), o seguinte do mini leitor é o +15 s. */}
             {eEpisodio ? (
               <Toque escala={ESCALA.icone} hitSlop={8} onPress={() => saltarNoEpisodio(SALTO_A_FRENTE_S)}

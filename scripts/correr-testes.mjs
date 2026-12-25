@@ -178,6 +178,7 @@ const TESTES = [
   `${DUPLOS} scripts/test-radio-mode.ts`,
   `${TS} scripts/test-mix-do-radio.ts`,
   `${TS} scripts/test-pausa-de-fora.ts`,
+  `${TS} scripts/test-toques-seguidos.ts`,
   `${DUPLOS} scripts/test-radio-ao-tocar.ts`,
   `${TS} scripts/test-duplo-toque.ts`,
   `${TS} scripts/test-aquecer-ao-tocar.ts`,

@@ -96,6 +96,8 @@ export const PULO = 1.28;
  */
 export const TROCA_ESCALA = 0.7;
 export const TROCA_MS = 120;
+/** Duas trocas a menos disto são toques seguidos: a segunda troca logo, sem cruzar (25/12). */
+export const TROCAS_SEGUIDAS_MS = 320;
 
 /**
  * A barra de progresso debaixo do dedo.

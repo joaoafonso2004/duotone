@@ -801,6 +801,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    */
   const descarregarRef = useRef({ ativo: false, at: Date.now() });
   const wantsPlayRef = useRef(true);
+  /** Quantas ordens de play e de pausa a app já deu (25/12). Ver `verSeFoiDeFora`. */
+  const ordensRef = useRef(0);
 
   /**
    * A faixa que toca enquanto descarrega, quando é o caso (`transmitirAudio`).
@@ -2623,6 +2625,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   const verSeFoiDeFora = (motor: typeof player, aTocarAgora: boolean) => {
     if (backend !== 'native') return;
     const run = runIdRef.current;
+    const ordens = ordensRef.current;
     const faixa = track.sourceId;
     const duracaoDaFaixa = track.durationSeconds;
     // Medido no instante do evento: depois da espera já não diz nada.
@@ -2634,6 +2637,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     const margemS = a && a.run === run ? a.margemS : undefined;
     setTimeout(() => {
       if (!isMountedRef.current || run !== runIdRef.current) return;
+      // Carregou-se entretanto no botão: o que o motor disse era da ordem de antes. Play e
+      // logo pausa apanhava a música ainda a descer o volume, e voltava a tocar sozinha.
+      if (ordens !== ordensRef.current) return;
       let aTocar = aTocarAgora;
       let posicaoS = 0;
       let duracao: number | null = null;
@@ -3402,6 +3408,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     if (backend === 'native') {
       registerYtControls({
         play: () => {
+          ordensRef.current++;
           // A retoma gradual (8/12): do 0 ao volume de sempre. Uma pausa a meio da
           // descida desiste e o som volta a subir de onde ia. Sem isto numa passagem
           // (a curva dela manda nos dois motores), no fecho e na que sai calada.
@@ -3453,6 +3460,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           wantsPlayRef.current = false;
           mantidoVivoRef.current = null;
           largarNoArranque();
+          ordensRef.current++;
           // A pausa gradual (8/12): o som desce até ao 0 e só então o motor pára.
           // O prazo é à parte do fade (que outros caminhos podem cancelar): a pausa
           // acontece sempre, a não ser que um play chegue antes. Depois o volume
