@@ -15,7 +15,7 @@
  *   DUOTONE_DUPLOS=1 node --experimental-strip-types \
  *     --import ./scripts/registar-resolver.mjs scripts/test-player-store.ts
  */
-import { ATRASO_DA_SUGESTAO_MS, definirPodeTocarSemRede, usePlayer } from '../src/state/player.ts';
+import { ATRASO_DA_SUGESTAO_MS, definirPodeTocarSemRede, repeteEstaMusica, usePlayer } from '../src/state/player.ts';
 import { registarOuvirJuntos, registarSeguirAmigo } from '../src/state/player.ts';
 import type { PonteJam } from '../src/lib/jam.ts';
 import { trackKey } from '../src/lib/shuffle.ts';
@@ -1186,6 +1186,38 @@ console.log('\nEnd of song');
   usePlayer.getState().setSleepTimer(15);
   eq('escolher minutos desliga o fim da faixa', usePlayer.getState().pararNoFimDaFaixa, false);
   usePlayer.getState().setSleepTimer(0);
+}
+
+// As falhas caladas e o que a revisão encontrou (25/12).
+console.log('\nrepetir e fins de fila (25/12)');
+{
+  const caladas = () => controlo.eventos.filter((e: any) => e.nome === 'falha_calada').map((e: any) => `${e.dados.tipo}/${e.dados.modo ?? ''}`).join();
+  preparar({ repeatMode: 'one' });
+  eq('com o repeat de uma, o motor repete', repeteEstaMusica(), true);
+  usePlayer.getState().setSleepTimerNoFimDaFaixa();
+  eq('com o "End of song" não: o fim tem de chegar', repeteEstaMusica(), false);
+  usePlayer.getState().setSleepTimer(0);
+  registarSeguirAmigo(() => true);
+  eq('nem a seguir um amigo', repeteEstaMusica(), false);
+  registarSeguirAmigo(() => false);
+  registarOuvirJuntos(() => ({ sessao: { id: 'jam' }, fila: [] }) as any);
+  eq('nem numa Jam, onde a sala ficava presa', repeteEstaMusica(), false);
+  registarOuvirJuntos(() => null);
+
+  preparar({ durationMs: 0, positionMs: 20_000 });
+  await usePlayer.getState().seekTo(30_000);
+  eq('sem duração conhecida, avançar não volta ao princípio', usePlayer.getState().positionMs, 30_000);
+
+  const sozinha = fila('so');
+  preparar({ queue: sozinha, current: sozinha[0], autoplayRadio: false, repeatMode: 'off', isPlaying: true });
+  await usePlayer.getState().next(false);
+  eq('o fim de uma fila que se quis assim não é uma falha', caladas(), '');
+  preparar({ queue: sozinha, current: sozinha[0], autoplayRadio: true, repeatMode: 'off', isPlaying: true });
+  // Uma por tipo de 10 em 10 minutos, e os casos de trás já podem ter gastado a vez.
+  const agora = Date.now;
+  Date.now = () => agora() + 3_600_000;
+  try { await usePlayer.getState().next(false); } finally { Date.now = agora; }
+  eq('com o Autoplay ligado e sem nada que juntar, regista-se', caladas(), 'fila-acabou/autoplay');
 }
 
 console.log('\nvoltar à fila que se deixou (9/11)');

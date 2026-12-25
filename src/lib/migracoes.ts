@@ -121,6 +121,7 @@ export const MIGRACOES: readonly Migracao[] = [
   { ficheiro: 'limpar-fila-do-jam.sql', marca: 'fn:limpar_fila_da_sessao', efeito: 'Clear the shared Jam queue with guest-control permissions' },
   { ficheiro: 'jam-nao-para.sql', marca: 'fn:continuar_sessao_parada', efeito: "A Jam keeps playing when the host's app dies, and people's picks play before automatic ones" },
   { ficheiro: 'painel-de-saude.sql', marca: 'fn:painel_de_saude', efeito: 'App health panel' },
+  { ficheiro: 'falhas-caladas.sql', marca: 'txt:filtrar_eventos_de_fora~falha_calada', efeito: 'Silent failures reach the health panel' },
   { ficheiro: 'playlists-colaborativas.sql', marca: 'fn:pessoas_da_playlist', efeito: 'Collaborative playlists' },
   { ficheiro: 'playlists-ao-vivo.sql', marca: 'pub:playlist_mudancas', efeito: 'Collaborative playlists update live' },
 

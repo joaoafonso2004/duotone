@@ -124,7 +124,7 @@ await caso('vem do conjunto local, que se lê uma vez se faltar (20/11); o id s�
 console.log('\nos eventos');
 await caso('só saem os eventos que o servidor guarda, e a mesma lista do SQL (11/11)', () => {
   const ev = ler('src/lib/eventos.ts');
-  const sqlTexto = ler('supabase/caber-no-plano-gratis.sql');
+  const sqlTexto = ler('supabase/falhas-caladas.sql'); // a última que redefine o filtro
   const doSql = (sqlTexto.match(/if new\.nome = any \(array\[([\s\S]*?)\]\)/)?.[1] ?? '').match(/'([a-z_]+)'/g)?.map((s) => s.slice(1, -1)) ?? [];
   const doCliente = (ev.match(/EVENTOS_QUE_O_SERVIDOR_GUARDA: ReadonlySet<string> = new Set\(\[([\s\S]*?)\]\);/)?.[1] ?? '').match(/'([a-z_]+)'/g)?.map((s) => s.slice(1, -1)) ?? [];
   assert.ok(doSql.length > 5, 'leu a lista do SQL');

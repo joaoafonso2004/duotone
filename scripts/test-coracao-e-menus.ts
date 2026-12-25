@@ -198,7 +198,9 @@ caso('o motor do PC e o leitor do iPhone são os da 5.0.1', () => {
   assert.match(motor, /export const RECUSAS_SEGUIDAS_NO_MAXIMO = 3;/);
   assert.match(motor, /recusasSeguidas\+\+;\n\s+if \(recusasSeguidas >= RECUSAS_SEGUIDAS_NO_MAXIMO\) \{[\s\S]{0,260}return;\n\s+\}\n\s+void recoverUnavailableVideo\(faixaRef\.current, tipo\);/);
   assert.match(ler('src/api/search.ts'), /setTimeout\(cancelar, ESPERA_DA_PESQUISA_LIVRE_MS\)/);
-  assert.doesNotMatch(ler('src/components/YouTubePlayerView.tsx'), /proximaFaixaParaOMotor/);
+  // No iPhone também saiu nesse dia, e voltou a 25/12: com o crossfade ligado, o "End of
+  // song" deixava entrar a seguinte por cima do fim (`test-falhas-caladas.ts`).
+  assert.match(ler('src/components/YouTubePlayerView.tsx'), /proximaFaixaParaOMotor/);
 });
 
 console.log('\nW3, W5, I5 e o EQ (16/10, docs/ui-seguinte.html)');

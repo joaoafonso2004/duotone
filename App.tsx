@@ -110,6 +110,7 @@ import { instalarEscolhaDoCodec } from './src/state/saudeDoOpus';
 import { instalarReproducoesGuardadas } from './src/state/reproducoesGuardadas';
 import { instalarPodcasts } from './src/state/podcasts';
 import { vigiarOLeitor } from './src/state/vigiaDoLeitor';
+import { vigiarOSomQueNaoAnda } from './src/state/vigiaDoSom';
 import { iniciarMedidorDoFolego } from './src/state/folego';
 import { iniciarEnergiaEmSegundoPlano } from './src/state/energiaEmSegundoPlano';
 import { carregarRecentes, instalarRecentes } from './src/state/recentes';
@@ -140,6 +141,8 @@ void instalarReproducoesGuardadas();
 void instalarPodcasts();
 // O que muda na loja do leitor, para a secção "speed" do relatório.
 vigiarOLeitor();
+// E a música que diz que toca e não anda (25/12): só com ela a tocar, de 20 em 20 s.
+vigiarOSomQueNaoAnda();
 // Modo offline (docs/PLANO-OFFLINE-SOCIAL-DESCOBERTA-PC.md, entrega 1): as
 // escutas sem rede ficam guardadas e seguem quando ela volta; e no iPhone a
 // fila sem rede só pára no que está no telemóvel.

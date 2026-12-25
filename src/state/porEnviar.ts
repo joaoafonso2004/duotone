@@ -4,6 +4,8 @@ import { shareComGrupo, shareItem, type SharedItem } from '../api/social';
 import { copiaEmMemoria, guardarCopiaDaConversa } from '../lib/copiaDasConversas';
 import { horaDaNova, semAsQueChegaram, type EstadoDoEnvio, type PorEnviar } from '../lib/porEnviar';
 import type { Track } from '../types';
+import { useAuth } from './auth';
+import { useConnectivity } from './connectivity';
 import { agoraNoServidor, useSocial } from './social';
 
 /**
@@ -19,6 +21,18 @@ const chave = (c: Pick<Conversa, 'conta' | 'key'>) => `${c.conta}|${c.key}`;
 export const usePorEnviar = create<{ porConversa: Record<string, PorEnviar<SharedItem>[]> }>(() => ({ porConversa: {} }));
 /** O que se manda outra vez num "Try again". */
 const pedidos = new Map<string, () => Promise<void>>();
+/**
+ * As que falharam (25/12): seguem sozinhas quando a rede volta, uma vez por volta dela e
+ * pela ordem em que se escreveram. O "Try again" continua lá. O id é feito no aparelho, e
+ * por isso uma que já tinha chegado não chega duas vezes. Só o iPhone sabe da rede.
+ */
+const falhadas = new Map<string, Conversa>();
+useConnectivity.subscribe((s, p) => {
+  if (s.offline || !p.offline || !falhadas.size) return;
+  const lista = [...falhadas];
+  falhadas.clear();
+  for (const [id, c] of lista) if (pedidos.has(id) && useAuth.getState().session?.user.id === c.conta) tentarOutraVez(c, id);
+});
 /** Uma de cada vez por conversa: duas seguidas chegam pela ordem em que se escreveram. */
 const filas = new Map<string, Promise<void>>();
 
@@ -45,7 +59,10 @@ function mandar(c: Conversa, id: string): Promise<void> {
       // A lista das conversas e a cópia do aparelho sabem-na já, sem reler nada.
       useSocial.getState().rememberConversation(c.key, [m]);
       guardarCopiaDaConversa(c.conta, c.key, [...(copiaEmMemoria(c.conta, c.key) ?? []).filter((x) => x.id !== id), m]);
-    } catch { marcar(k, id, 'falhou'); }
+    } catch {
+      marcar(k, id, 'falhou');
+      if (pedidos.has(id)) falhadas.set(id, c);
+    }
   });
   filas.set(k, vez);
   return vez;
@@ -68,11 +85,13 @@ export function enviarMensagem(c: Conversa, texto: string, extra: {
 }
 
 export function tentarOutraVez(c: Conversa, id: string): void {
+  falhadas.delete(id);
   marcar(chave(c), id, 'a-enviar');
   void mandar(c, id);
 }
 export function esquecerMensagem(c: Conversa, id: string): void {
   pedidos.delete(id);
+  falhadas.delete(id);
   mudar(chave(c), (l) => l.filter((p) => p.mensagem.id !== id));
 }
 /** Uma leitura da conversa trouxe estas. */

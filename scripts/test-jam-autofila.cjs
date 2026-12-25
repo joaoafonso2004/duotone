@@ -86,7 +86,7 @@ async function fixture() {
       juntarMuitasAFila: async (id, tracks) => { inserts.push({ id, tracks }); return tracks.length; },
       lerSessao: async () => store.getState().sessao, lerFila: async () => store.getState().fila,
     },
-    '../lib/playbackDiagnostics': { registarNaFila() {} }, '../lib/relogioPartilhado': load('src/lib/relogioPartilhado.ts'), '../lib/sincronizacao': load('src/lib/sincronizacao.ts'), '../lib/appVisibility': {}, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
+    './falhasCaladas': { registarFalhaCalada: () => {} }, '../lib/playbackDiagnostics': { registarNaFila() {} }, '../lib/relogioPartilhado': load('src/lib/relogioPartilhado.ts'), '../lib/sincronizacao': load('src/lib/sincronizacao.ts'), '../lib/appVisibility': {}, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
     '../lib/deviceIdentity': { getDeviceId: async () => 'pc' },
     '../lib/supabase': { supabase: {} },
     '../api/descoberta': { candidatasParaDescoberta: async (...args) => {

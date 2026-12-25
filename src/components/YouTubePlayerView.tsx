@@ -61,7 +61,7 @@ import {
 } from '../lib/playbackDiagnostics';
 import { procurarCopia } from '../api/copiaDaFaixa';
 import { applyPlaybackAlternative, rememberPlaybackAlternative } from '../lib/playbackAlternatives';
-import { baseDoEq, corteAoTocar, ganhosEmVigor, usePlayer } from '../state/player';
+import { baseDoEq, corteAoTocar, ganhosEmVigor, repeteEstaMusica, usePlayer } from '../state/player';
 import { useTomDaVelocidade } from '../state/tomDaVelocidade';
 import { chegouAoFim, fimComCorte, inicioEmMs, pertoDoFim } from '../lib/corteDaFaixa';
 import { abafoDoRefrao, seguirOAbafo } from '../state/refrao';
@@ -662,10 +662,13 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   }, [track.sourceId, track.artworkUrl]);
 
   // Repeat "one": o player nativo repete a própria faixa (sem passar por
-  // 'ended'/next). Reativo ao modo de repetição escolhido no player.
+  // 'ended'/next). Reativo ao modo de repetição escolhido no player, e a quem lhe tira a
+  // vez (`repeteEstaMusica`): o "End of song", uma Jam, um amigo que se segue.
+  const pararNoFim = usePlayer((s) => s.pararNoFimDaFaixa);
+  const aSeguirAlguem = useSeguirAmigo((s) => !!s.seguindo);
   useEffect(() => {
-    player.loop = repeatMode === 'one';
-  }, [player, repeatMode]);
+    player.loop = repeteEstaMusica();
+  }, [player, repeatMode, pararNoFim, sessaoJam, aSeguirAlguem]);
 
   // Quem publica o ecrã de bloqueio. Ligar o NOVO antes de desligar o velho:
   // se os dois ficarem desligados ao mesmo tempo, o expo-video chama
@@ -1044,7 +1047,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   const prepararSeguinte = async () => {
     if (aPrepararRef.current || backend !== 'native') return;
     const st = usePlayer.getState();
-    const seguinte = st.proximaFaixa();
+    // Nenhuma com o "End of song" (25/12): com o crossfade ligado, a seguinte entrava por
+    // cima do fim, e parava logo a seguir.
+    const seguinte = st.proximaFaixaParaOMotor();
     if (!seguinte || (seguinte.source !== 'youtube' && seguinte.source !== 'local')) return;
     if (seguinte.sourceId === track.sourceId) return;
     if (seguinteRef.current?.sourceId === seguinte.sourceId) return;
@@ -1087,7 +1092,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         duracaoSegundos: duracao,
         posicaoSegundos: lastProgressRef.current.time,
         temFaixaSeguinte: true,
-        repeatUma: st.repeatMode === 'one',
+        repeatUma: repeteEstaMusica(st),
         backendNativo: true,
         seguinteCarregada: false,
         aDecorrer: false,
@@ -1241,7 +1246,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // deixa o `playToEnd` tratar da repetição, como sempre. Sem isto o
     // `ended` mandava repetir a faixa que sai -- que a curva já tinha
     // deixado em silêncio -- com a seguinte a tocar por cima.
-    if (usePlayer.getState().repeatMode === 'one') {
+    // O mesmo com o "End of song" escolhido a meio dela: esta acaba, e pára.
+    if (repeteEstaMusica() || usePlayer.getState().pararNoFimDaFaixa) {
       abortarPassagem();
       return;
     }
@@ -1379,7 +1385,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     }
     // Uma resposta de uma passagem antiga nao substitui a da fila atual.
     if (automixRef.current !== pedido) return;
-    if (usePlayer.getState().current?.sourceId !== de || usePlayer.getState().proximaFaixa()?.sourceId !== para) {
+    if (usePlayer.getState().current?.sourceId !== de || usePlayer.getState().proximaFaixaParaOMotor()?.sourceId !== para) {
       automixRef.current = null;
       return;
     }
@@ -2579,7 +2585,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   const avancarPorFimSilencioso = () => {
     if (endedRef.current || usePlayer.getState().closing) return;
     if (nativeTrackIdRef.current !== track.sourceId) return;
-    if (repeatMode === 'one') {
+    if (repeteEstaMusica()) {
       registarNaVelocidade(`play from repeat-one (silent end) | ${fotoDaVelocidade(player)}`);
       player.currentTime = 0;
       player.play();
@@ -2759,7 +2765,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // motor sem fonte -- acaba como o `playToEnd` acabaria
       }
     }
-    if (repeatMode === 'one') {
+    if (repeteEstaMusica()) {
       try { player.currentTime = corteAqui()?.inicioS ?? 0; } catch { /* motor sem fonte */ }
       return;
     }
@@ -2877,7 +2883,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     const agendada = passagemRef.current;
     if (agendada && agendada.inicioS != null && agendada.curva
       && currentTime < agendada.inicioS - preparacaoDaCurva(agendada.curva) - 0.1
-      && usePlayer.getState().proximaFaixa()?.sourceId !== agendada.sourceId) {
+      && usePlayer.getState().proximaFaixaParaOMotor()?.sourceId !== agendada.sourceId) {
       // Uma entrada do AutoMix agendada (até 3 s antes) e ainda por se ouvir, e a
       // seguinte mudou: tirada da fila, outra posta à frente (3/12, o João: "o
       // automix não atualiza para a nova próxima"). Desfaz-se -- o motor que
@@ -2905,7 +2911,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // buscar uma sugestão), a faixa que sai começava uma SEGUNDA
         // passagem por cima da que já estava a tocar em cheio.
         const st = usePlayer.getState();
-        const seguinte = st.proximaFaixa();
+        const seguinte = st.proximaFaixaParaOMotor();
         if (useOuvirJuntos.getState().sessao || !seguinte || seguinte.sourceId !== preparada.sourceId) {
           // A fila mudou por baixo: deixa preparar outra vez (e o plano era da outra).
           seguinteRef.current = null;
@@ -2919,7 +2925,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
             duracaoSegundos: duracaoFiavel,
             posicaoSegundos: currentTime,
             temFaixaSeguinte: true,
-            repeatUma: st.repeatMode === 'one',
+            repeatUma: repeteEstaMusica(st),
             backendNativo: true,
             seguinteCarregada: true,
             aDecorrer: false,
@@ -2960,7 +2966,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // conhecida é aproximada. Fecha-a já: sem mais eventos de tempo a
         // passagem ficava pendurada e a fila não avançava.
         terminarPassagem();
-        return;
+        // Com o "End of song" ela desfez-se, e o fim é este.
+        if (!usePlayer.getState().pararNoFimDaFaixa) return;
       }
       // UM FIM QUE NÃO É FIM (20/12, `fimFalsoNoStream`): a tocar enquanto
       // descarregava, o motor chegou ao fim do que tinha e não ao da música. Era
@@ -2986,7 +2993,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         `${track.sourceId}: engine reported the end at ${lastProgressRef.current.time.toFixed(1)}s`
         + ` of ${track.durationSeconds ?? streamRef.current?.durationSeconds ?? '?'}s`,
       );
-      if (repeatMode === 'one') {
+      if (repeteEstaMusica()) {
         registarNaVelocidade(`play from repeat-one (end) | ${fotoDaVelocidade(player)}`);
         // Do início marcado à mão (1/12), que é onde a música começa.
         player.currentTime = corteAqui()?.inicioS ?? 0;

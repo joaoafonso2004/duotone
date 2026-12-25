@@ -86,7 +86,7 @@ const estado = carregar('src/state/ouvirJuntos.ts', {
   '../api/radio': { fetchRadioTracks: async () => [], radioDasMusicas: async () => { chamadas.radioDaMusica++; return radioDaMusica.map((track) => ({ track, semente: track })); } },
   '../lib/radio': { espalharArtistas: (l) => l }, '../lib/jam': jam,
   '../lib/prefs': { getJamAutoFila: async () => true, setJamAutoFila: async () => {}, getJamDesteAparelho: async () => null, setJamDesteAparelho: async () => {} },
-  '../lib/shuffle': shuffle, '../lib/eventos': { registar() {} }, '../lib/playbackDiagnostics': { registarNaFila() {} },
+  '../lib/shuffle': shuffle, '../lib/eventos': { registar() {} }, './falhasCaladas': { registarFalhaCalada: () => {} }, '../lib/playbackDiagnostics': { registarNaFila() {} },
 });
 const loja = estado.useOuvirJuntos;
 

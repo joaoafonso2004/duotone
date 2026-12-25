@@ -54,6 +54,7 @@ import {
 } from '../lib/prefs';
 import { queueTrackAdjustment } from './trackAdjustments';
 import { registarNaFila, registarNaVelocidade } from '../lib/playbackDiagnostics';
+import { registarFalhaCalada } from './falhasCaladas';
 import { movido } from '../lib/arrastarFila';
 import { useAuth } from './auth';
 import { applyPlaybackAlternative } from '../lib/playbackAlternatives';
@@ -352,6 +353,16 @@ async function comandarJam(acao: (s: PonteJam) => Promise<void>): Promise<void> 
 function pararParaDormir(): void {
   usePlayer.getState().pausePlayback();
   void comandarJam(async (s) => { await s.sairAoFechar(); });
+}
+
+/**
+ * O motor repete esta música sozinho? O iPhone repete-a sem passar pelo `ended` (o
+ * `loop` do player), e por isso o "repeat one" só pode valer onde o fim não é de mais
+ * ninguém (25/12). Com o "End of song" a música nunca parava; numa Jam o anfitrião
+ * ficava preso na mesma, e a sala com ele; a seguir um amigo, quem manda é ele.
+ */
+export function repeteEstaMusica(s: Pick<PlayerState, 'repeatMode' | 'pararNoFimDaFaixa'> = usePlayer.getState()): boolean {
+  return s.repeatMode === 'one' && !s.pararNoFimDaFaixa && !ouvirJuntos() && !seguindoAmigo();
 }
 
 const getInitialVolume = () => {
@@ -2306,6 +2317,13 @@ export const usePlayer = create<PlayerState>()(
         await new Promise<void>((r) => setTimeout(r, REPETIR_O_RADIO_MS));
         if (pedido !== playRequestId) return;
       }
+      // Pediu-se que não parasse, e vai parar (25/12): fica dito no relatório.
+      if (repeatMode === 'all' || get().faltaRadio()) {
+        const modo = repeatMode === 'all' ? 'repeat' : get().radioMode === 'on' ? 'radio' : 'autoplay';
+        const semRede = useConnectivity.getState().offline;
+        registarFalhaCalada('fila-acabou', `the queue ended with ${modo} on${semRede ? ' (offline)' : ''}`,
+          { modo, sem_rede: semRede, shuffle, smart: get().shuffleInteligente, na_fila: queue.length });
+      }
       set(passo(get().maquina, 'quer-parar'));
     };
 
@@ -2350,6 +2368,10 @@ export const usePlayer = create<PlayerState>()(
           await playTrack(filaDaVolta[first], get().queue, false, true);
           return;
         }
+        // Só esta se pode tocar (sem rede, a única descarregada): volta ela, como sem
+        // shuffle (25/12). Parava, com o repetir ligado.
+        const estaMesma = filaDaVolta[indiceDaVolta];
+        if (estaMesma && podeTocarAgora(estaMesma)) { await playTrack(estaMesma, get().queue, false, true); return; }
       }
       await stopOrRadio();
       return;
@@ -2790,7 +2812,8 @@ export const usePlayer = create<PlayerState>()(
     }
     const { current, _yt, durationMs, activeBackend } = get();
     if (!current) return;
-    const clamped = Math.max(0, Math.min(ms, durationMs));
+    // Sem duração conhecida não há teto (25/12): avançar 10 s voltava ao princípio.
+    const clamped = Math.max(0, durationMs > 0 ? Math.min(ms, durationMs) : ms);
     set(posicao(clamped));
     // Numa confirmação Jam recebida durante a troca, estes controlos ainda
     // podem ser da faixa anterior. A retoma guardada alinha a nova ao carregar.
@@ -2899,6 +2922,10 @@ export const usePlayer = create<PlayerState>()(
         postas.push(...porDaReserva(bloqueadas));
         // Quando não chegou, não se insiste a cada música.
         falhasDoSmart = uteis ? 0 : falhasDoSmart + 1;
+        if (falhasDoSmart === 3 && lugaresNaFila().aFrente === 0) {
+          registarFalhaCalada('smart-sem-sugestoes', `smart shuffle has had nothing to add for ${falhasDoSmart} tries`,
+            { do_catalogo: doCatalogo.length, do_radio: doRadioDaMusica, na_fila: get().queue.length, artistas: new Set(contexto.map(artistaDe)).size });
+        }
         esperaDoSmart = uteis ? (falta() ? 3 : 0) : Math.min(8, 2 ** falhasDoSmart);
         registarNaFila(postas.length
           ? `smart shuffle: +${postas.length} (${postas.map((t) => displayArtist(t)).join(', ')}) of ${doCatalogo.length} found${doRadioDaMusica ? ` + ${doRadioDaMusica} from song radio` : ''}, ${reservaDoSmart.length} kept`

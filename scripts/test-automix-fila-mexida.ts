@@ -26,7 +26,7 @@ function caso(nome: string, fn: () => void): void {
 console.log('\niPhone');
 caso('uma entrada agendada e ainda por se ouvir desfaz-se quando a seguinte muda', () => {
   assert.ok(ios.includes('&& currentTime < agendada.inicioS - preparacaoDaCurva(agendada.curva) - 0.1'));
-  assert.ok(ios.includes('&& usePlayer.getState().proximaFaixa()?.sourceId !== agendada.sourceId) {'));
+  assert.ok(ios.includes('&& usePlayer.getState().proximaFaixaParaOMotor()?.sourceId !== agendada.sourceId) {'));
   assert.match(ios, /planning again`\);\n\s+abortarPassagem\(\);\n\s+automixRef\.current = null;/);
   // Já a ouvir-se, não: aí a passagem segue (a que entra já soa).
   assert.match(ios, /\} else if \(agendada\) \{\n\s+if \(duracaoFiavel\) avancarPassagem\(currentTime, duracaoFiavel\);/);

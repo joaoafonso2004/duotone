@@ -24,6 +24,7 @@ import { getDeviceId } from '../lib/deviceIdentity';
 import { trackKey } from '../lib/shuffle';
 import { registar } from '../lib/eventos';
 import { registarNaFila } from '../lib/playbackDiagnostics';
+import { registarFalhaCalada } from './falhasCaladas';
 import type { Track } from '../types';
 
 /**
@@ -923,7 +924,10 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     aEncher = encher().catch((): Enchimento => 'nada');
     try {
       const r = await aEncher;
-      if (r === 'nada') registarNaFila('Jam: nothing found to add to the queue');
+      if (r === 'nada') {
+        registarNaFila('Jam: nothing found to add to the queue');
+        if (!get().fila.length) registarFalhaCalada('jam-sem-musicas', 'the Jam queue is empty and nothing was found to add', { radio: !!get().sessao?.radio, pessoas: get().membros.length });
+      }
       return r;
     } finally { aEncher = null; }
   },

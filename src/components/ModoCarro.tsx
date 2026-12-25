@@ -8,7 +8,9 @@ import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { urlsDaCapaQuadrada } from '../lib/capaDoEcraBloqueado';
 import { hapticImpact } from '../lib/haptics';
 import { getCarroMantemEcra } from '../lib/prefs';
+import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { usePlayer } from '../state/player';
+import { useSeguirAmigo } from '../state/seguirAmigo';
 import { useTheme } from '../state/theme';
 import { colors, radii, spacing, type } from '../theme';
 import { DentroDeUmModal, useModalDoRNAberto } from './dentroDeUmModal';
@@ -61,13 +63,23 @@ export function ModoCarro({ visivel, aoFechar }: { visivel: boolean; aoFechar: (
   const togglePlay = usePlayer((s) => s.togglePlay);
   const next = usePlayer((s) => s.next);
   const prev = usePlayer((s) => s.prev);
-  // NAO `usePlayer(s => s.peekNextTrack())`: um selector que CHAMA uma funcao
+  // NAO `usePlayer(s => s.proximaFaixa())`: um selector que CHAMA uma funcao
   // devolve um valor novo a cada leitura e poe o `useSyncExternalStore` num
   // ciclo -- ja aconteceu nesta app e a versao nao arrancava. Subscreve-se o
   // que muda (a fila e o indice) e chama-se de fora.
   const fila = usePlayer((s) => s.queue);
   const indice = usePlayer((s) => s.queueIndex);
-  const seguinte = React.useMemo(() => usePlayer.getState().peekNextTrack(), [fila, indice]);
+  const percurso = usePlayer((s) => s.shuffleOrder);
+  const repetir = usePlayer((s) => s.repeatMode);
+  // Numa Jam a seguinte é a da sala, e a seguir um amigo é a dele (25/12): dizia a da fila pessoal.
+  const salaId = useOuvirJuntos((s) => s.sessao?.id);
+  const filaDaSala = useOuvirJuntos((s) => s.fila);
+  const amigo = useSeguirAmigo((s) => s.seguindo);
+  const doAmigo = useSeguirAmigo((s) => s.aSeguir);
+  const seguinte = React.useMemo(
+    () => (amigo ? doAmigo[0] ?? null : usePlayer.getState().proximaFaixa()),
+    [fila, indice, percurso, repetir, salaId, filaDaSala, amigo, doAmigo],
+  );
 
   useEffect(() => {
     if (!visivel) return;

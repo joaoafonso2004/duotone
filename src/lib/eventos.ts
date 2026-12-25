@@ -5,7 +5,7 @@ import { souAdministrador } from '../api/painelDeSaude';
 
 /**
  * Os eventos que o servidor guarda de quem não é administrador
- * (`supabase/caber-no-plano-gratis.sql`, `filtrar_eventos_de_fora`): a
+ * (`filtrar_eventos_de_fora`, a última é a de `supabase/falhas-caladas.sql`): a
  * abertura da app e o que está partido. Os outros deitava-os fora à chegada,
  * mas cada lote era um pedido à API, e com a app pública uma conta mandava 17
  * por hora (11/11). Agora nem saem do aparelho. A lista tem de ser a mesma do
@@ -16,7 +16,7 @@ export const EVENTOS_QUE_O_SERVIDOR_GUARDA: ReadonlySet<string> = new Set([
   'erro_js', 'crash', 'bloqueio',
   'faixa_falhou', 'desistiu_de_arrancar', 'extracao_bloqueada', 'fim_encravado',
   'entrega_falhada', 'caiu_no_embed', 'caiu_no_hls', 'opus_recusado',
-  'jam_entrada_falhou',
+  'jam_entrada_falhou', 'falha_calada',
 ]);
 /** Até se saber que a conta é administradora, só saem os que o servidor guarda. */
 let soOsQueOServidorGuarda = true;
@@ -58,6 +58,9 @@ export type NomeDeEvento =
   /** O motor parou logo ao arrancar (ou ao trocar de fonte) e as tentativas não pegaram (22/12).
    * Só sai do aparelho do administrador (não está na lista do servidor). */
   | 'parou_ao_arrancar'
+  /** Falhou sem dar erro (25/12, `lib/falhasCaladas.ts`): diz que toca e não anda, a fila
+   * acabou com o Radio ligado, o Smart shuffle sem sugestões, a Jam sem músicas. */
+  | 'falha_calada'
   /** Três faixas diferentes seguidas bloqueadas pelo YouTube: apareceu o aviso
    * de que a música vai parar com o ecrã bloqueado. Ver `lib/saudeDaReproducao.ts`. */
   | 'extracao_bloqueada'

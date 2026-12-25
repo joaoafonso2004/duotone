@@ -197,6 +197,7 @@ const TESTES = [
   `${DUPLOS} scripts/test-receita-do-resolvedor.ts`,
   `${TS} scripts/test-tocar-enquanto-descarrega.ts`,
   `${TS} scripts/test-saude-da-app.ts`,
+  `${TS} scripts/test-falhas-caladas.ts`,
   `${TS} scripts/test-saude-da-reproducao.ts`,
   `${TS} scripts/test-player-queue.ts`,
   `${TS} scripts/test-playback-machine.ts`,

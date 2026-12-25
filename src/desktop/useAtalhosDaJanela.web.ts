@@ -67,7 +67,7 @@ export function useAtalhosDaJanela(opcoes: { gostar: () => void; pesquisar: () =
         case 'tocar-pausa': if (p.current) void p.togglePlay(); return;
         case 'seguinte': if (p.current) void p.next(); return;
         case 'anterior': if (p.current) void p.prev(); return;
-        case 'avancar-10': if (p.current) void p.seekTo(Math.min(p.durationMs, p.positionMs + SALTO_MS)); return;
+        case 'avancar-10': if (p.current) void p.seekTo(p.durationMs > 0 ? Math.min(p.durationMs, p.positionMs + SALTO_MS) : p.positionMs + SALTO_MS); return;
         case 'recuar-10': if (p.current) void p.seekTo(Math.max(0, p.positionMs - SALTO_MS)); return;
         case 'gostar': if (p.current) ultimas.current.gostar(); return;
         case 'pesquisar': ultimas.current.pesquisar(); return;
