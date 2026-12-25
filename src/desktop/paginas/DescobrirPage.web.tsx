@@ -18,7 +18,7 @@ import {
 import { deveGuardar, duploToque, JANELA_DO_DUPLO_TOQUE_MS } from '../../lib/duploToque';
 import {
   ABAS_DO_FEED, acabouPorSi, CARTAS_ANTES_DO_FIM, cartasDoNovo, cartasDosAmigos, cartasParaTi, continuarOFeed, fonteDaSessao, musicaDoLancamento,
-  nadaDeNovo, naoVistasPrimeiro, partesDoTitulo, POUCAS_POR_VER_NO_FIM,
+  lugarNaAba, nadaDeNovo, naoVistasPrimeiro, partesDoTitulo, POUCAS_POR_VER_NO_FIM,
   posicaoDoRefraoMs, textoDaContagem, tituloDoCartao, type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
 } from '../../lib/feedDescobrir';
 import { SEMENTE_DA_SESSAO } from '../../lib/sessao';
@@ -398,7 +398,9 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
     });
   }, []);
 
-  const aoPrimeiro = () => { setSentido(0); setIndice(0); setCalada(false); };
+  const porAFrente = (i: number) => { setSentido(0); setIndice(i); setCalada(false); };
+  /** A carta onde se ficou em cada aba (25/12). */
+  const ondeEstava = useRef(new Map<AbaDoFeed, string>()).current;
   const calarDoFeed = () => {
     const f = useRefrao.getState().faixa;
     if (f && f.sourceId === doFeed.current) pararRefrao();
@@ -429,7 +431,7 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
     calarDoFeed();
     fixas.delete(qual);
     vistasNoRefresh.current = new Set(vistas);
-    aoPrimeiro();
+    porAFrente(0);
     setRevisao((r) => r + 1);
   };
   useEffect(() => {
@@ -442,8 +444,9 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
   const escolherAba = (a: AbaDoFeed) => {
     if (a === aba) { void refrescar(); return; }
     calarDoFeed();
+    if (carta) ondeEstava.set(aba, carta.chave);
     setAba(a);
-    aoPrimeiro();
+    porAFrente(lugarNaAba(fixas.get(a)?.filter((c) => !saltadas.has(c.chave)), ondeEstava.get(a)));
     setRevisao((r) => r + 1);
   };
 

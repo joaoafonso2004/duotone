@@ -7,7 +7,7 @@ import { capaQuadradaGrande } from '../src/lib/capaGrande.ts';
 import {
   ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS,
   CARTAS_ANTES_DO_FIM, chaveDaCartaDaFaixa, musicaDoLancamento, continuarOFeed, fonteDaSessao, POUCAS_POR_VER_NO_FIM, lerVistasGuardadas, MAXIMO_DE_VISTAS, POUCAS_POR_VER_AO_ABRIR, VISTAS_LEMBRADAS_MS,
-  nadaDeNovo, naoVistasPrimeiro, PADRAO_PARA_TI, partesDoTitulo, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
+  lugarNaAba, nadaDeNovo, naoVistasPrimeiro, PADRAO_PARA_TI, partesDoTitulo, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
 } from '../src/lib/feedDescobrir.ts';
 import { jaTens } from '../src/lib/jaTens.ts';
 import { FICHAS_DA_BIBLIOTECA } from '../src/lib/fichasDaBiblioteca.ts';
@@ -469,6 +469,19 @@ caso('o aviso de nada novo só sai quando não há mesmo (25/12, saía sempre)',
     const ecra = ler(f);
     assert.match(ecra, /vistasNoRefresh\.current = new Set\(vistas\);/, `${f}: uma cópia, e não o conjunto vivo`);
     assert.match(ecra, /if \(nadaDeNovo\(cartas, antes\)\) avisarInfo\('No new songs right now'\);/, f);
+  }
+});
+caso('trocar de aba e voltar fica na mesma carta (25/12)', () => {
+  const c = (chave: string) => ({ chave });
+  assert.equal(lugarNaAba([c('a'), c('b'), c('c')], 'c'), 2);
+  assert.equal(lugarNaAba([c('a'), c('c')], 'c'), 1, 'a carta, e não o número: uma saiu da pilha');
+  assert.equal(lugarNaAba([c('x')], 'c'), 0, 'depois de um refresh, a primeira');
+  assert.equal(lugarNaAba([c('x')], undefined), 0, 'a primeira vez na aba');
+  assert.equal(lugarNaAba(undefined, 'c'), 0);
+  for (const f of ['src/screens/DescobrirScreen.tsx', 'src/desktop/paginas/DescobrirPage.web.tsx']) {
+    const ecra = ler(f);
+    assert.match(ecra, /if \(carta\) ondeEstava\.set\(aba, carta\.chave\);\n\s+setAba\(a\);\n\s+porAFrente\(lugarNaAba\(fixas\.get\(a\)/, f);
+    assert.match(ecra, /vistasNoRefresh\.current = new Set\(vistas\);\n\s+porAFrente\(0\);/, `${f}: um refresh volta ao princípio`);
   }
 });
 caso('o Save muda no toque, com o coração a encher (e dois toques na capa também o enchem)', () => {

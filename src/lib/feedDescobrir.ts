@@ -375,6 +375,15 @@ export function naoVistasPrimeiro<C>(
 }
 
 /**
+ * Onde se estava numa aba (25/12, o João: "se eu for à aba New e voltar à do for you, volta para o
+ * topo"). Guarda-se a carta e não o número: uma do New que sai da pilha mudava a conta. Sem
+ * ela (um refresh, ou a primeira vez na aba), a primeira.
+ */
+export function lugarNaAba(cartas: readonly { chave: string }[] | undefined, chave: string | undefined): number {
+  return chave && cartas ? Math.max(0, cartas.findIndex((c) => c.chave === chave)) : 0;
+}
+
+/**
  * Um refresh sem nada por ver: só então se avisa (25/12). `vistasAntes` são as vistas à
  * hora do refresh. Com o conjunto vivo o aviso saía sempre: a carta nova que chega à
  * frente marca-se como vista antes de se perguntar.

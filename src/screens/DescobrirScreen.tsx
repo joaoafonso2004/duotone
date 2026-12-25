@@ -35,7 +35,7 @@ import { capaQuadradaGrande } from '../lib/capaGrande';
 import { contextoDaPrateleira } from '../lib/contextoDaDescoberta';
 import { deveGuardar, duploToque, JANELA_DO_DUPLO_TOQUE_MS } from '../lib/duploToque';
 import {
-  ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, fonteDaSessao, musicaDoLancamento, nadaDeNovo, naoVistasPrimeiro,
+  ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, fonteDaSessao, lugarNaAba, musicaDoLancamento, nadaDeNovo, naoVistasPrimeiro,
   partesDoTitulo, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, tituloDoCartao,
   type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo,
 } from '../lib/feedDescobrir';
@@ -509,17 +509,19 @@ export function DescobrirScreen() {
     mudarPara(alvo, translationY);
   };
 
-  // Voltar ao primeiro sem animação: trocar de aba, ou tocar no separador onde já se está.
-  const aoPrimeiro = useCallback(() => {
+  // Pôr uma carta à frente sem animação: trocar de aba, ou voltar à primeira num refresh.
+  const porAFrente = useCallback((i: number) => {
     geracao.current++;
     arrasto.stopAnimation();
     aMudar.current = false;
     setAMexer(false);
-    base.setValue(0);
+    base.setValue(i);
     arrasto.setValue(0);
-    setIndice(0);
+    setIndice(i);
     setCalada(false);
   }, [arrasto, base]);
+  /** A carta onde se ficou em cada aba (25/12). */
+  const ondeEstava = useRef(new Map<AbaDoFeed, string>()).current;
   // O refresh (8/12, o João: "arrastar na primeira música ou clicar no botão do
   // Discover de novo enquanto já no Discover deve fazer refresh e aparecer novas
   // músicas"). As cartas que já estiveram à frente passam para o fim. O For you vai
@@ -555,7 +557,7 @@ export function DescobrirScreen() {
     if (f && f.sourceId === doFeed.current) pararRefrao();
     fixas.delete(qual);
     vistasNoRefresh.current = new Set(vistas);
-    aoPrimeiro();
+    porAFrente(0);
     setRevisao((r) => r + 1);
   };
   useEffect(() => {
@@ -586,8 +588,9 @@ export function DescobrirScreen() {
     hapticSelection();
     const f = useRefrao.getState().faixa;
     if (f && f.sourceId === doFeed.current) pararRefrao();
+    if (carta) ondeEstava.set(aba, carta.chave);
     setAba(a);
-    aoPrimeiro();
+    porAFrente(lugarNaAba(fixas.get(a)?.filter((c) => !saltadas.has(c.chave)), ondeEstava.get(a)));
     setRevisao((r) => r + 1);
   };
 
