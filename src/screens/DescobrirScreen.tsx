@@ -655,6 +655,7 @@ export function DescobrirScreen() {
                   medidas={medidas}
                   lerLetra={focado && (k === indice || k === indice + 1)}
                   naFrenteDaPilha={k === indice}
+                  calada={calada && k === indice}
                   escondido={k > indice + 1}
                   emPano={emPano}
                   aoFalharOPano={() => setEmPano(false)}
@@ -860,7 +861,7 @@ function PlayOuRoda({ aCarregar, cor, gravado }: { aCarregar: boolean; cor: stri
 }
 
 function Cartao({
-  carta, faixa, lido, k, pos, medidas, lerLetra, naFrenteDaPilha, escondido, emPano, aoFalharOPano, aVista, aMexer, reduzido,
+  carta, faixa, lido, k, pos, medidas, lerLetra, naFrenteDaPilha, calada, escondido, emPano, aoFalharOPano, aVista, aMexer, reduzido,
   aoTocarNaCapa, aoGostar, aoTocarInteira, aoArtista, aoGuardar, aoPlaylist, aoFila, aoPartilhar, aoSeguinte, aoAnterior,
 }: {
   carta: CartaDoFeed; faixa: Track | null;
@@ -870,6 +871,8 @@ function Cartao({
   /** A da frente e a de trás perguntam já pela letra (a de trás chega à frente arrumada). */
   lerLetra: boolean;
   naFrenteDaPilha: boolean;
+  /** Calou-se a pré-escuta com um toque na capa. */
+  calada: boolean;
   /** O segundo atrás, ainda transparente: fica com a pequena até ser o de trás (sem pedir a grande cedo). */
   escondido: boolean;
   emPano: boolean; aoFalharOPano: () => void;
@@ -921,7 +924,7 @@ function Cartao({
   const coresDaCapa = useCoresDoTecido(uriDasCores);
   const paletaDosBotoes = pano ? coresDaCapa : undefined;
   const [corpoEm, setCorpoEm] = useState<number | null>(null);
-  const { video, aVerVideo, aoVer } = useVideoDoCartao(faixa, pano && aVista && !escondido, naFrenteDaPilha);
+  const { video, aVerVideo, aoVer } = useVideoDoCartao(faixa, pano && aVista && !escondido, naFrenteDaPilha, calada);
   // Preparado atrás (25/12), a capa pequena e o nome já chegam no sítio: só à frente é que a troca desliza.
   const trocasAVista = useRef({ antes: aVerVideo, vezes: 0 }).current;
   if (trocasAVista.antes !== aVerVideo) {

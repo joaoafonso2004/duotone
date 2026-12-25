@@ -224,7 +224,8 @@ final class VideoDoCartao {
     let quando = saida.itemTime(forHostTime: agora)
     guard saida.hasNewPixelBuffer(forItemTime: quando),
           let imagem = saida.copyPixelBuffer(forItemTime: quando, itemTimeForDisplay: nil), let cache = cache else { return nil }
-    if veredicto == .porSaber, agora - vistoEm > 0.35 {
+    // A preparar sem a capa ainda lida, espera por ela: sem ela não se sabe se o vídeo a traz por cima.
+    if veredicto == .porSaber, capa != nil || aSoar, agora - vistoEm > 0.35 {
       vistoEm = agora
       veredicto = movimento.ver(Self.pontos(imagem), parecido: parecido(imagem))
       if veredicto == .capaPorCima { porque = "cover on top" }

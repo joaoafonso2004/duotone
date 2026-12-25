@@ -485,6 +485,7 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
     dedo = nil
     guard let janela = window else {
       relogio.acabar()
+      videoTentado = nil
       largarVideo()
       return
     }
@@ -494,6 +495,8 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
     dedo = novo
     fisica.chegar()
     acordar()
+    // Quem saiu do ecrã largou o vídeo, e as props não mudaram: abre-se outra vez.
+    acertarVideo()
   }
 
   @objc private func voltou() { acordar() }

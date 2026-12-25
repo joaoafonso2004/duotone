@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { PANO_NO_DISCOVER, PanoDoCartaoNativo } from '../../modules/duotone-pano';
 import { pontoDoRefrao } from '../api/refrao';
@@ -28,6 +28,8 @@ const LARGURA_DO_PANO = 440;
 /** O avesso acaba um pouco acima do nome, e nunca abaixo da capa. */
 const ACIMA_DO_NOME = 20;
 const BAINHA_ATE = 420;
+/** Quanto o vídeo fica depois de a pré-escuta acabar: o cartão leva 460 ms a sair, no máximo. */
+const SAIR_COM_O_VIDEO_MS = 700;
 /** O que se espera pelas cores antes de mostrar o tecido sem elas. */
 const ESPERA_DAS_CORES_MS = 1500;
 
@@ -45,7 +47,7 @@ export type VideoDoCartao = {
  * `docs/discover-videos-maquete.html`), e chega à frente já em vídeo. `aoVer` recebe o que o nativo viu: se
  * o vídeo da própria música é uma imagem parada, ou traz a capa por cima, tenta-se o do par, uma vez.
  */
-export function useVideoDoCartao(faixa: Track | null, aVista: boolean, naFrente: boolean) {
+export function useVideoDoCartao(faixa: Track | null, aVista: boolean, naFrente: boolean, calada: boolean) {
   const videoId = faixa?.source === 'youtube' ? faixa.sourceId : null;
   const duracaoS = faixa?.durationSeconds;
   const minha = useRefrao((s) => !!videoId && s.faixa?.sourceId === videoId);
@@ -56,8 +58,21 @@ export function useVideoDoCartao(faixa: Track | null, aVista: boolean, naFrente:
   const [lido, setLido] = useState<(VideoclipeAchado & { de: string }) | null>(null);
   const [visto, setVisto] = useState<string | null>(null);
   const [parada, setParada] = useState<string | null>(null);
+  // O cartão que sai leva o vídeo com ele (25/12): a pré-escuta passa para o seguinte ao largar o dedo, e
+  // a capa voltava e o nome saltava a meio da passagem. Se afinal ficar à frente, volta à capa. Calado
+  // com um toque, volta logo.
+  const aSair = useRef<{ de: string; comecou: number } | null>(null);
+  if (minha && ate != null && videoId) aSair.current = { de: videoId, comecou: ate - PRE_ESCUTA_S * 1000 };
+  const [, setLargou] = useState(0);
+  const segura = !minha && naFrente && !calada && !!videoId && aSair.current?.de === videoId;
+  useEffect(() => {
+    if (!segura) return;
+    const t = setTimeout(() => { aSair.current = null; setLargou((v) => v + 1); }, SAIR_COM_O_VIDEO_MS);
+    return () => clearTimeout(t);
+  }, [segura]);
+  useEffect(() => { if (!naFrente || !aVista) aSair.current = null; }, [naFrente, aVista]);
   // À frente e sem som (uma música inteira a tocar) não fica um vídeo parado: fica a capa.
-  const quer = TEM_PANO_NO_CARTAO && aVista && !!videoId && (minha || (preparada && !naFrente));
+  const quer = TEM_PANO_NO_CARTAO && aVista && !!videoId && (minha || segura || (preparada && !naFrente));
   // O ponto do refrão já está sabido (a preparada pediu-o): isto só o lê.
   useEffect(() => {
     if (!quer || !videoId) return;
@@ -79,12 +94,14 @@ export function useVideoDoCartao(faixa: Track | null, aVista: boolean, naFrente:
     return () => { vivo = false; };
   }, [procura, videoId, inicioS, soOPar]);
   const achado = lido && lido.de === videoId && (!soOPar || lido.doPar) ? lido : null;
-  const comecou = ate != null ? ate - PRE_ESCUTA_S * 1000 : 0;
+  const comecou = ate != null ? ate - PRE_ESCUTA_S * 1000 : segura ? aSair.current!.comecou : 0;
   const video = useMemo<VideoDoCartao | null>(
     () => (procura && achado ? { url: achado.url, inicioS: achado.inicioS, comecou, doPar: achado.doPar } : null),
     [procura, achado, comecou],
   );
   const url = video?.url ?? null;
+  // Um vídeo que se largou volta a provar-se: até lá, a capa pequena não aparece ao lado da grande.
+  useEffect(() => { if (!url) setVisto(null); }, [url]);
   const qual = video?.doPar ? 'pair' : 'own';
   // Fica até o nativo dizer o que viu: um vídeo que nunca dá imagem fica com esta linha no relatório.
   useEffect(() => { if (url && videoId) anotarVideoclipe(videoId, `${qual} waiting for the picture`); }, [url, videoId, qual]);

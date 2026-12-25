@@ -90,8 +90,8 @@ assert.match(ecra, /\{pano \? null : <View pointerEvents="none" style=\{styles\.
 assert.match(ecra, /useSemSalto\(trocasAVista\.vezes\);/, 'a capa pequena entra sem salto');
 assert.match(pano, /dadosMoveis && \(await getAudioQuality\(\)\) === 'saver'\) \{ anotarVideoclipe\(videoId, 'data saver'\); return; \}/, 'o Data saver não gasta dados com imagem');
 // Preparado no cartão de trás (25/12, a A de docs/discover-videos-maquete.html): chega à frente já em vídeo.
-assert.match(ecra, /useVideoDoCartao\(faixa, pano && aVista && !escondido, naFrenteDaPilha\)/);
-assert.match(pano, /\(minha \|\| \(preparada && !naFrente\)\)/, 'à frente, só com a pré-escuta dela');
+assert.match(ecra, /useVideoDoCartao\(faixa, pano && aVista && !escondido, naFrenteDaPilha, calada\)/);
+assert.match(pano, /\(minha \|\| segura \|\| \(preparada && !naFrente\)\)/, 'à frente, só com a pré-escuta dela');
 assert.match(ecra, /if \(naFrenteDaPilha\) trocasAVista\.vezes\+\+;/, 'atrás, o nome vai para o sítio sem se mexer nada à vista');
 // Cada prop da ponte existe no nativo, e vice-versa.
 const swift = ler('modules/duotone-pano/ios/DuotonePanoModule.swift'), doCartao = swift.slice(swift.indexOf('View(DuotonePanoCartaoView.self)'), swift.indexOf('View(DuotonePanoSeguidorView.self)'));
@@ -107,6 +107,7 @@ const vista = ler('modules/duotone-pano/ios/DuotonePanoCartaoView.swift');
 assert.match(vista, /if let tentado = videoTentado, tentado\.mesmoVideo\(videoPedido\)[\s\S]{0,400}video\?\.comecar\(em: videoPedido\.comecou\)/, 'o som a começar não abre o vídeo outra vez');
 assert.match(vista, /video\?\.precisaDoRelogio == true \? 0/, 'preparado e parado, o relógio descansa');
 assert.match(video, /if veredicto == \.mexe \{ return !pousado \}/);
+assert.match(video, /capa != nil \|\| aSoar/, 'a preparar, não decide sem a capa');
 assert.match(vista, /guard UIAccessibility\.isVideoAutoplayEnabled else \{/);
 assert.doesNotMatch(vista, /isLowPowerModeEnabled/, 'em poupança de energia e com Reduce Motion também passa (24/12, o João)');
 assert.match(vista, /if parados > 3 \{ relogio\.descansar\(\) \}/, 'parado não gasta');
