@@ -96,10 +96,11 @@ function TecidoDaFaixa({ foto, aMexer }: { foto: string | null; aMexer: boolean 
 
 const s = StyleSheet.create({
   faixa: { height: 200, marginBottom: ESP.xl, borderRadius: RAIO.superficie, overflow: 'hidden', backgroundColor: COR.elevado, cursor: 'pointer' } as any,
-  veu: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundImage: 'linear-gradient(90deg, rgba(7,7,10,.5), transparent 62%)' } as any,
+  // Sem sombra nas letras (o `numberOfLines` corta-a numa caixa): quem as deixa ler é o véu.
+  veu: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundImage: 'linear-gradient(90deg, rgba(7,7,10,.62), rgba(7,7,10,.36) 34%, transparent 66%)' } as any,
   dentro: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: 26, paddingBottom: 24 },
   texto: { maxWidth: '62%' },
-  nome: { fontFamily: FONT.display, fontSize: 40, lineHeight: 48, fontWeight: '800', letterSpacing: -0.8, color: COR.texto, textShadow: '0 1px 6px rgba(0,0,0,.5)' } as any,
-  legenda: { ...TIPO.corpo, color: 'rgba(255,255,255,.84)', textShadow: '0 1px 5px rgba(0,0,0,.6)' } as any,
+  nome: { fontFamily: FONT.display, fontSize: 40, lineHeight: 48, fontWeight: '800', letterSpacing: -0.8, color: COR.texto },
+  legenda: { ...TIPO.corpo, color: 'rgba(255,255,255,.84)' },
   botoes: { flexDirection: 'row', alignItems: 'center', gap: ESP.md, marginTop: ESP.md },
 });
