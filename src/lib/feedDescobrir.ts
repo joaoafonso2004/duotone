@@ -375,6 +375,15 @@ export function naoVistasPrimeiro<C>(
 }
 
 /**
+ * Um refresh sem nada por ver: só então se avisa (25/12). `vistasAntes` são as vistas à
+ * hora do refresh. Com o conjunto vivo o aviso saía sempre: a carta nova que chega à
+ * frente marca-se como vista antes de se perguntar.
+ */
+export function nadaDeNovo(cartas: readonly { chave: string }[], vistasAntes: ReadonlySet<string>): boolean {
+  return !cartas.length || vistasAntes.has(cartas[0].chave);
+}
+
+/**
  * O For you do PC não acaba (10/12, o João sobre o "7 of 40": "não é suposto ter
  * limite, muito menos o user saber"). A esta distância do fim, junta-se outro lote.
  */

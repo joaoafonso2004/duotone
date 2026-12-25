@@ -7,7 +7,7 @@ import { capaQuadradaGrande } from '../src/lib/capaGrande.ts';
 import {
   ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, ESPACO_DO_ARTISTA, faixaDaCarta, MAX_CARTAS,
   CARTAS_ANTES_DO_FIM, chaveDaCartaDaFaixa, musicaDoLancamento, continuarOFeed, fonteDaSessao, POUCAS_POR_VER_NO_FIM, lerVistasGuardadas, MAXIMO_DE_VISTAS, POUCAS_POR_VER_AO_ABRIR, VISTAS_LEMBRADAS_MS,
-  naoVistasPrimeiro, PADRAO_PARA_TI, partesDoTitulo, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
+  nadaDeNovo, naoVistasPrimeiro, PADRAO_PARA_TI, partesDoTitulo, posicaoDoRefraoMs, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, textoDaContagem, tituloDoCartao, variar,
 } from '../src/lib/feedDescobrir.ts';
 import { jaTens } from '../src/lib/jaTens.ts';
 import { FICHAS_DA_BIBLIOTECA } from '../src/lib/fichasDaBiblioteca.ts';
@@ -455,6 +455,21 @@ caso('o refresh: puxar o primeiro para baixo, o separador outra vez, ou a aba on
   const recs = ler('src/state/recomendacoes.ts');
   assert.match(recs, /const novas = await descobertasDoDia\(DESCOBERTAS_POR_DIA, lib, true, ja\);/, 'só a prateleira das descobertas, sem o que já se viu');
   assert.match(recs, /if \(aRefrescarDescobertas\) return aRefrescarDescobertas;/, 'uma de cada vez');
+});
+caso('o aviso de nada novo só sai quando não há mesmo (25/12, saía sempre)', () => {
+  const c = (chave: string) => ({ chave });
+  const vivas = new Set(['a', 'b']);
+  const antes = new Set(vivas);
+  const cartas = naoVistasPrimeiro([c('a'), c('nova'), c('b')], vivas);
+  vivas.add(cartas[0].chave); // a carta nova chega à frente e marca-se logo
+  assert.equal(nadaDeNovo(cartas, antes), false, 'chegou uma nova: não se avisa');
+  assert.equal(nadaDeNovo([c('a'), c('b')], antes), true, 'tudo visto');
+  assert.equal(nadaDeNovo([], antes), true, 'sem cartas');
+  for (const f of ['src/screens/DescobrirScreen.tsx', 'src/desktop/paginas/DescobrirPage.web.tsx']) {
+    const ecra = ler(f);
+    assert.match(ecra, /vistasNoRefresh\.current = new Set\(vistas\);/, `${f}: uma cópia, e não o conjunto vivo`);
+    assert.match(ecra, /if \(nadaDeNovo\(cartas, antes\)\) avisarInfo\('No new songs right now'\);/, f);
+  }
 });
 caso('o Save muda no toque, com o coração a encher (e dois toques na capa também o enchem)', () => {
   const ecra = ler('src/screens/DescobrirScreen.tsx');

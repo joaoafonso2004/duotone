@@ -18,7 +18,7 @@ import {
 import { deveGuardar, duploToque, JANELA_DO_DUPLO_TOQUE_MS } from '../../lib/duploToque';
 import {
   ABAS_DO_FEED, acabouPorSi, CARTAS_ANTES_DO_FIM, cartasDoNovo, cartasDosAmigos, cartasParaTi, continuarOFeed, fonteDaSessao, musicaDoLancamento,
-  naoVistasPrimeiro, partesDoTitulo, POUCAS_POR_VER_NO_FIM,
+  nadaDeNovo, naoVistasPrimeiro, partesDoTitulo, POUCAS_POR_VER_NO_FIM,
   posicaoDoRefraoMs, textoDaContagem, tituloDoCartao, type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
 } from '../../lib/feedDescobrir';
 import { SEMENTE_DA_SESSAO } from '../../lib/sessao';
@@ -410,7 +410,8 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
   const aRefrescarRef = useRef(false);
   const abaRef = useRef(aba);
   abaRef.current = aba;
-  const avisarSeNadaNovo = useRef(false);
+  /** As vistas à hora do refresh: a carta nova que chega à frente marca-se logo como vista. */
+  const vistasNoRefresh = useRef<ReadonlySet<string> | null>(null);
   const refrescar = async () => {
     if (aRefrescarRef.current) return;
     aRefrescarRef.current = true;
@@ -427,15 +428,16 @@ export function DescobrirPage({ tocarMusica, more, share, salaNaPagina = false, 
     if (abaRef.current !== qual) return;
     calarDoFeed();
     fixas.delete(qual);
-    avisarSeNadaNovo.current = true;
+    vistasNoRefresh.current = new Set(vistas);
     aoPrimeiro();
     setRevisao((r) => r + 1);
   };
   useEffect(() => {
-    if (!avisarSeNadaNovo.current) return;
-    avisarSeNadaNovo.current = false;
-    if (!cartas.length || vistas.has(cartas[0]!.chave)) avisarInfo('No new songs right now');
-  }, [cartas, vistas]);
+    const antes = vistasNoRefresh.current;
+    if (!antes) return;
+    vistasNoRefresh.current = null;
+    if (nadaDeNovo(cartas, antes)) avisarInfo('No new songs right now');
+  }, [cartas]);
 
   const escolherAba = (a: AbaDoFeed) => {
     if (a === aba) { void refrescar(); return; }

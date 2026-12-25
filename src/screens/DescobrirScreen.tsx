@@ -35,7 +35,7 @@ import { capaQuadradaGrande } from '../lib/capaGrande';
 import { contextoDaPrateleira } from '../lib/contextoDaDescoberta';
 import { deveGuardar, duploToque, JANELA_DO_DUPLO_TOQUE_MS } from '../lib/duploToque';
 import {
-  ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, fonteDaSessao, musicaDoLancamento, naoVistasPrimeiro,
+  ABAS_DO_FEED, acabouPorSi, cartaoDepoisDoGesto, cartasDoNovo, cartasDosAmigos, cartasParaTi, fonteDaSessao, musicaDoLancamento, nadaDeNovo, naoVistasPrimeiro,
   partesDoTitulo, PUXAR_PARA_REFRESCAR, puxouParaRefrescar, tituloDoCartao,
   type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo,
 } from '../lib/feedDescobrir';
@@ -530,7 +530,8 @@ export function DescobrirScreen() {
   const aRefrescarRef = useRef(false);
   const abaRef = useRef(aba);
   abaRef.current = aba;
-  const avisarSeNadaNovo = useRef(false);
+  /** As vistas à hora do refresh: a carta nova que chega à frente marca-se logo como vista. */
+  const vistasNoRefresh = useRef<ReadonlySet<string> | null>(null);
   const refrescar = async () => {
     if (aRefrescarRef.current) return;
     aRefrescarRef.current = true;
@@ -553,15 +554,16 @@ export function DescobrirScreen() {
     const f = useRefrao.getState().faixa;
     if (f && f.sourceId === doFeed.current) pararRefrao();
     fixas.delete(qual);
-    avisarSeNadaNovo.current = true;
+    vistasNoRefresh.current = new Set(vistas);
     aoPrimeiro();
     setRevisao((r) => r + 1);
   };
   useEffect(() => {
-    if (!avisarSeNadaNovo.current) return;
-    avisarSeNadaNovo.current = false;
-    if (!cartas.length || vistas.has(cartas[0]!.chave)) avisarInfo('No new songs right now');
-  }, [cartas, vistas]);
+    const antes = vistasNoRefresh.current;
+    if (!antes) return;
+    vistasNoRefresh.current = null;
+    if (nadaDeNovo(cartas, antes)) avisarInfo('No new songs right now');
+  }, [cartas]);
   const topoDaPilha = useRef({ scrollToTop: () => {} });
   topoDaPilha.current.scrollToTop = () => { void refrescar(); };
   useScrollToTop(topoDaPilha);
