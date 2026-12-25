@@ -1,0 +1,15 @@
+# O mesmo servidor (worker.js) com os ficheiros no R2 da Cloudflare, sem Telegram (25/12).
+# Os segredos NÃO entram aqui: `wrangler secret put`. São três, os do Supabase.
+name = "duotone-ficheiros"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# O balde: `npx wrangler r2 bucket create duotone-ficheiros`. Privado; só o servidor o lê.
+[[r2_buckets]]
+binding = "FICHEIROS"
+bucket_name = "duotone-ficheiros"
+
+# Uma vez por dia apaga o que ficou por apagar (contas apagadas, falhas de rede).
+[triggers]
+crons = ["17 5 * * *"]

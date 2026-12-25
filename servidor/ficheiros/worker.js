@@ -1,7 +1,8 @@
 /**
  * O servidor dos ficheiros de cada conta ("Your files", 23/12): um Cloudflare Worker
- * entre a app e o armazém (um canal privado de um bot do Telegram, a escolha do João a
- * 19/12). Quem usa a app não o vê, e a app nunca recebe o token.
+ * entre a app e o armazém: um canal privado de um bot do Telegram (a escolha do João a
+ * 19/12) ou, com a ligação `FICHEIROS`, um balde do R2 da Cloudflare (25/12, porque o
+ * Telegram não o deixava entrar). Quem usa a app não o vê, e a app não sabe qual é.
  *
  *   POST   /ficheiros/:id        envia. Corpo: a capa (JPEG, `x-capa` bytes) e logo a
  *                                seguir o áudio. A linha já existe (`registar_ficheiros`).
@@ -18,8 +19,8 @@
  * **Os erros** levam só um código. O endereço de um ficheiro no Telegram traz o token lá
  * dentro, por isso nenhuma mensagem de erro de um `fetch` sai daqui nem vai para os logs.
  *
- * Segredos (`wrangler secret put`): TELEGRAM_TOKEN, TELEGRAM_CANAL, SUPABASE_URL,
- * SUPABASE_ANON_KEY, SUPABASE_SERVICE_KEY. Testes: `scripts/test-servidor-dos-ficheiros.mjs`.
+ * Segredos (`wrangler secret put`): SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_KEY
+ * e, só com o Telegram, TELEGRAM_TOKEN e TELEGRAM_CANAL. Testes: `scripts/test-servidor-dos-ficheiros.mjs`.
  */
 export const MAXIMO_DE_BYTES = 20_000_000;
 /** O que o Telegram aceita numa miniatura (até 320×320). */
@@ -143,6 +144,112 @@ function formulario(env, id, linha, corpo, capaBytes) {
   return { readable, passar, estado, tipo: `multipart/form-data; boundary=${limite}`, total };
 }
 
+// --- O R2 ------------------------------------------------------------------------------
+/**
+ * O plano grátis guarda 10 GB, e a partir daí paga-se. Com menos do que isto de folga
+ * recusa-se antes de ler o ficheiro: nunca há uma conta à espera do João.
+ */
+export const TETO_DO_R2 = 9_500_000_000;
+const CONTA_VALE_MS = 3_600_000;
+let ocupado = null;
+/** Uma conta por hora (um pedido por cada 1000 ficheiros); entre elas somam-se os que entram. */
+async function haLugar(env, bytes) {
+  if (!ocupado || ocupado.balde !== env.FICHEIROS || Date.now() - ocupado.em > CONTA_VALE_MS) {
+    let total = 0, cursor;
+    do {
+      const l = await env.FICHEIROS.list({ limit: 1000, cursor });
+      for (const o of l.objects) total += o.size;
+      cursor = l.truncated ? l.cursor : undefined;
+    } while (cursor);
+    ocupado = { balde: env.FICHEIROS, bytes: total, em: Date.now() };
+  }
+  // 409 e não 5xx: a app não insiste, e o "Retry" fica com a pessoa.
+  if (ocupado.bytes + bytes > TETO_DO_R2) throw new Falha(409, 'cheio');
+}
+/** O nome no balde é só um número ao acaso: nem o título, nem a conta, nem o id. É o que a fila do que há a apagar guarda. */
+function numeroNovo() {
+  const [a, b] = crypto.getRandomValues(new Uint32Array(2));
+  return (a % 2 ** 20) * 2 ** 32 + b + 1;
+}
+const nomesDo = (n) => [`f/${n}`, `c/${n}`];
+
+async function guardarNoR2(env, linha, corpo, capaBytes) {
+  await haLugar(env, linha.bytes + capaBytes);
+  const n = numeroNovo(), [doAudio, daCapa] = nomesDo(n);
+  const leitor = corpo.getReader();
+  const capa = new Uint8Array(capaBytes);
+  let lidos = 0, resto = null;
+  while (lidos < capaBytes) {
+    const { done, value } = await leitor.read();
+    if (done) throw new Falha(400, 'tamanho');
+    const pedaco = value.subarray(0, capaBytes - lidos);
+    capa.set(pedaco, lidos);
+    lidos += pedaco.length;
+    resto = value.subarray(pedaco.length);
+  }
+  const { readable, writable } = tubo(linha.bytes);
+  let erro = null;
+  const passar = async () => {
+    const escritor = writable.getWriter();
+    let audio = 0;
+    const escrever = async (v) => {
+      audio += v.length;
+      // Um ficheiro maior do que o que foi registado não passa.
+      if (audio > linha.bytes) throw new Falha(400, 'tamanho');
+      await escritor.write(v);
+    };
+    try {
+      if (resto?.length) await escrever(resto);
+      for (;;) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        await escrever(value);
+      }
+      if (audio !== linha.bytes) throw new Falha(400, 'tamanho');
+      await escritor.close();
+    } catch (e) {
+      // O `put` cai com isto, e nada fica no balde a meio.
+      erro = e;
+      await escritor.abort(e).catch(() => {});
+      await leitor.cancel().catch(() => {});
+    }
+  };
+  const aPassar = passar();
+  try {
+    await env.FICHEIROS.put(doAudio, readable, { httpMetadata: { contentType: TIPOS[linha.extensao] } });
+    await aPassar;
+    if (erro) throw erro;
+    if (capaBytes) await env.FICHEIROS.put(daCapa, capa, { httpMetadata: { contentType: 'image/jpeg' } });
+  } catch (e) {
+    await env.FICHEIROS.delete([doAudio, daCapa]).catch(() => {});
+    if (erro instanceof Falha) throw erro;
+    throw e instanceof Falha ? e : new Falha(502, 'armazem');
+  }
+  // Um apagar ao mesmo tempo pode ter pedido uma conta nova.
+  if (ocupado) ocupado.bytes += linha.bytes + capaBytes;
+  return { ficheiro: doAudio, capa: capaBytes ? daCapa : null, numero: n };
+}
+
+/** O pedaço pedido: `null` é o ficheiro inteiro. */
+function pedacoPedido(cabecalho, total) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(cabecalho ?? '');
+  if (!m || (!m[1] && !m[2])) return null;
+  const de = m[1] ? Number(m[1]) : Math.max(0, total - Number(m[2]));
+  const ate = m[1] && m[2] ? Math.min(total - 1, Number(m[2])) : total - 1;
+  if (de > ate) throw new Falha(416, 'pedaco', { 'content-range': `bytes */${total}` });
+  return { offset: de, length: ate - de + 1 };
+}
+async function lerDoR2(env, nome, cabecalho, bytes) {
+  const pedaco = bytes == null ? null : pedacoPedido(cabecalho, bytes);
+  let o;
+  try { o = await env.FICHEIROS.get(nome, pedaco ? { range: pedaco } : undefined); } catch { throw new Falha(502, 'armazem'); }
+  if (!o) throw new Falha(502, 'armazem');
+  const cabecalhos = { 'accept-ranges': 'bytes', 'content-length': String(pedaco ? pedaco.length : o.size) };
+  if (pedaco) cabecalhos['content-range'] = `bytes ${pedaco.offset}-${pedaco.offset + pedaco.length - 1}/${bytes}`;
+  return new Response(o.body, { status: pedaco ? 206 : 200, headers: cabecalhos });
+}
+
+// --- As rotas --------------------------------------------------------------------------
 async function enviar(pedido, env, id) {
   const total = Number(pedido.headers.get('content-length')), capa = Number(pedido.headers.get('x-capa') ?? 0);
   if (!pedido.body || !Number.isInteger(total) || total < 1) throw new Falha(411, 'sem-tamanho');
@@ -152,7 +259,34 @@ async function enviar(pedido, env, id) {
   // O outro aparelho já a tinha enviado, ou a resposta anterior perdeu-se.
   if (linha.tg_file_id) return json({ ok: true, ja: true });
   if (total - capa !== linha.bytes) throw new Falha(400, 'tamanho');
+  const g = env.FICHEIROS ? await guardarNoR2(env, linha, pedido.body, capa) : await guardarNoTelegram(pedido, env, id, linha, capa);
 
+  const apagar = () => tirar(env, [g.numero]).catch(() => {});
+  let escritas;
+  try {
+    escritas = await comoServidor(env, `ficheiros_locais?id=eq.${id}&user_id=eq.${linha.user_id}&tg_file_id=is.null&select=id`, {
+      method: 'PATCH', headers: { prefer: 'return=representation' },
+      // As colunas têm o nome do primeiro armazém; no R2 levam os nomes do balde.
+      body: JSON.stringify({ tg_file_id: g.ficheiro, tg_message_id: g.numero, enviado_em: new Date().toISOString(), tg_capa_id: g.capa }),
+    }, pedido.headers.get('x-duotone-aparelho'));
+  } catch (e) { await apagar(); throw e; }
+  if (!escritas?.length) {
+    // Apagada, ou enviada pelo outro aparelho, enquanto esta subia: a cópia a mais sai.
+    await apagar();
+    const agora = await linhaDaConta(pedido, env, id);
+    return json({ ok: !!agora.tg_file_id, ja: true });
+  }
+  return json({ ok: true });
+}
+
+/** Tira do armazém os que têm estes números. */
+async function tirar(env, numeros) {
+  if (!env.FICHEIROS) return aoTelegram(env, 'deleteMessages', comJson({ chat_id: env.TELEGRAM_CANAL, message_ids: numeros }));
+  await env.FICHEIROS.delete(numeros.flatMap(nomesDo));
+  ocupado = null;
+}
+
+async function guardarNoTelegram(pedido, env, id, linha, capa) {
   const f = formulario(env, id, linha, pedido.body, capa);
   const aPassar = f.passar();
   let mensagem;
@@ -167,50 +301,38 @@ async function enviar(pedido, env, id) {
   }
   await aPassar;
 
-  const apagar = () => aoTelegram(env, 'deleteMessage', comJson({ chat_id: env.TELEGRAM_CANAL, message_id: mensagem.message_id })).catch(() => {});
   const doc = mensagem.document ?? mensagem.audio;
-  if (!doc?.file_id) { await apagar(); throw new Falha(502, 'armazem'); }
-  let escritas;
-  try {
-    escritas = await comoServidor(env, `ficheiros_locais?id=eq.${id}&user_id=eq.${linha.user_id}&tg_file_id=is.null&select=id`, {
-      method: 'PATCH', headers: { prefer: 'return=representation' },
-      body: JSON.stringify({
-        tg_file_id: doc.file_id, tg_message_id: mensagem.message_id, enviado_em: new Date().toISOString(),
-        tg_capa_id: capa ? (doc.thumbnail ?? doc.thumb)?.file_id ?? null : null,
-      }),
-    }, pedido.headers.get('x-duotone-aparelho'));
-  } catch (e) { await apagar(); throw e; }
-  if (!escritas?.length) {
-    // Apagada, ou enviada pelo outro aparelho, enquanto esta subia: a cópia a mais sai.
-    await apagar();
-    const agora = await linhaDaConta(pedido, env, id);
-    return json({ ok: !!agora.tg_file_id, ja: true });
-  }
-  return json({ ok: true });
+  if (!doc?.file_id) { await tirar(env, [mensagem.message_id]).catch(() => {}); throw new Falha(502, 'armazem'); }
+  return { ficheiro: doc.file_id, capa: capa ? (doc.thumbnail ?? doc.thumb)?.file_id ?? null : null, numero: mensagem.message_id };
+}
+
+async function lerDoTelegram(env, ficheiro, pedaco) {
+  const onde = await aoTelegram(env, 'getFile', comJson({ file_id: ficheiro }));
+  if (!onde?.file_path) throw new Falha(502, 'armazem');
+  const r = await pedir('armazem', `https://api.telegram.org/file/bot${env.TELEGRAM_TOKEN}/${onde.file_path}`,
+    { headers: pedaco ? { range: pedaco } : {} });
+  if (r.status !== 200 && r.status !== 206) throw new Falha(502, 'armazem');
+  return r;
 }
 
 async function descarregar(pedido, env, id, soACapa) {
   const linha = await linhaDaConta(pedido, env, id);
   const ficheiro = soACapa ? linha.tg_capa_id : linha.tg_file_id;
   if (!ficheiro) throw new Falha(404, soACapa ? 'sem-capa' : 'por-enviar');
-  const onde = await aoTelegram(env, 'getFile', comJson({ file_id: ficheiro }));
-  if (!onde?.file_path) throw new Falha(502, 'armazem');
   const pedaco = soACapa ? null : pedido.headers.get('range');
-  const r = await pedir('armazem', `https://api.telegram.org/file/bot${env.TELEGRAM_TOKEN}/${onde.file_path}`,
-    { headers: pedaco ? { range: pedaco } : {} });
-  if (r.status !== 200 && r.status !== 206) throw new Falha(502, 'armazem');
+  const r = env.FICHEIROS ? await lerDoR2(env, ficheiro, pedaco, soACapa ? null : linha.bytes) : await lerDoTelegram(env, ficheiro, pedaco);
   // Só estes cabeçalhos: os outros são do armazém, e não são da conta de ninguém.
   const cabecalhos = { 'content-type': soACapa ? 'image/jpeg' : TIPOS[linha.extensao], 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' };
   for (const c of ['content-length', 'content-range', 'accept-ranges']) { const v = r.headers.get(c); if (v) cabecalhos[c] = v; }
   return new Response(r.body, { status: r.status, headers: cabecalhos });
 }
 
-/** Apaga do canal o que a base diz que já não é de ninguém: até 100 de cada vez, num pedido. */
+/** Apaga do armazém o que a base diz que já não é de ninguém: até 100 de cada vez, num pedido. */
 export async function limpar(env) {
   const fila = await comoServidor(env, 'ficheiros_a_apagar?select=tg_message_id&order=pedido_em&limit=100');
   const ids = (fila ?? []).map((l) => l.tg_message_id).filter(Number.isInteger);
   if (!ids.length) return 0;
-  await aoTelegram(env, 'deleteMessages', comJson({ chat_id: env.TELEGRAM_CANAL, message_ids: ids }));
+  await tirar(env, ids);
   await comoServidor(env, `ficheiros_a_apagar?tg_message_id=in.(${ids.join(',')})`, { method: 'DELETE' });
   return ids.length;
 }
