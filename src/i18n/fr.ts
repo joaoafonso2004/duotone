@@ -3165,7 +3165,6 @@ export const FR: Readonly<Record<string, string>> = {
   "{0} min ahead of {1}": "{0} min devant {1}",
   "Tied with {0}": "À égalité avec {0}",
   "{0} is first this week": "{0} est en tête cette semaine",
-  "≈ {0} min": "≈ {0} min",
   "Opens the leaderboard": "Ouvre le classement",
   "Period: {0}": "Période : {0}",
   "Join the Everyone leaderboard": "Rejoindre le classement général",
