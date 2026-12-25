@@ -137,17 +137,48 @@ export const recorteNoPano = (aspeto: number, corte: number, janela: number): nu
 export const acertoDoVideo = (falta: number): { saltar: boolean; ritmo: number } =>
   Math.abs(falta) > 1.2 ? { saltar: true, ritmo: 1 } : { saltar: false, ritmo: Math.abs(falta) < 0.05 ? 1 : 1 + lim(falta * 0.4, -0.08, 0.08) };
 
-/** 0 por saber, 1 mexe, 2 parado. */
+export function contornosDaImagem(largura: number, altura: number, corte: number, aspeto: number, ler: (x: number, y: number) => number): number[] {
+  const C = 48, L = 27, P = 4, alto = altura * (1 - 2 * lim(corte, 0, 0.3)), largo = Math.min(largura, alto * aspeto);
+  const x0 = (largura - largo) / 2, y0 = (altura - alto) / 2, luz = new Array<number>(C * L).fill(0);
+  for (let y = 0; y < L * P; y++) {
+    const py = Math.min(altura - 1, Math.floor(y0 + ((y + 0.5) * alto) / (L * P)));
+    for (let x = 0; x < C * P; x++) {
+      const px = Math.min(largura - 1, Math.floor(x0 + ((x + 0.5) * largo) / (C * P)));
+      luz[Math.floor(y / P) * C + Math.floor(x / P)]! += ler(px, py) / (P * P);
+    }
+  }
+  const fora: number[] = [];
+  for (let y = 0; y < L - 1; y++) for (let x = 0; x < C - 1; x++) {
+    const i = y * C + x;
+    fora.push(Math.abs(luz[i + 1]! - luz[i]!) + Math.abs(luz[i + C]! - luz[i]!));
+  }
+  return fora;
+}
+export function semelhancaDosContornos(a: number[], b: number[]): number {
+  if (a.length !== b.length || !a.length) return 0;
+  const ma = a.reduce((s, x) => s + x, 0) / a.length, mb = b.reduce((s, x) => s + x, 0) / b.length;
+  let ab = 0, aa = 0, bb = 0;
+  a.forEach((v, i) => { const x = v - ma, y = b[i]! - mb; ab += x * y; aa += x * x; bb += y * y; });
+  const d = Math.sqrt(aa * bb);
+  return d > 1e-6 ? ab / d : 0;
+}
+
+/** 0 por saber, 1 mexe, 2 parado, 3 mexe por baixo da capa. */
 export class MovimentoDoVideo {
-  antes: number[] = []; vistas = 0;
-  ver(pontos: number[]): 0 | 1 | 2 {
+  antes: number[] = []; vistas = 0; mexeu = false; semACapa = 0;
+  ver(pontos: number[], parecido: number | null = null): 0 | 1 | 2 | 3 {
     if (!pontos.length || pontos.reduce((a, b) => a + b, 0) / pontos.length < 6) return 0;
     const antes = this.antes;
     this.antes = pontos;
+    if ((parecido ?? 0) < 0.45) this.semACapa++;
     if (antes.length !== pontos.length) return 0;
     this.vistas++;
     const d = pontos.map((p, i) => Math.abs(p - antes[i]!));
-    if (d.reduce((a, b) => a + b, 0) / d.length > 3 || d.filter((x) => x > 9).length / d.length > 0.08) return 1;
+    if (d.reduce((a, b) => a + b, 0) / d.length > 3 || d.filter((x) => x > 9).length / d.length > 0.08) this.mexeu = true;
+    if (this.mexeu) {
+      if (this.semACapa >= 2) return 1;
+      if (this.vistas >= 8) return 3;
+    }
     return this.vistas >= 12 ? 2 : 0;
   }
 }

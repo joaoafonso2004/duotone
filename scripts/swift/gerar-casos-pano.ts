@@ -7,7 +7,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { acertoDoVideo, aEnrolar, caraEm, Fisica, FisicaDoCartao, forcaDaGota, Mola, MovimentoDoVideo, nomeEm, porDesenrolar, recorteNoPano, seloEm, subidaDoCartao, tecidoDoCartao, type Sitios } from './pano-referencia.ts';
+import { acertoDoVideo, aEnrolar, contornosDaImagem, semelhancaDosContornos, caraEm, Fisica, FisicaDoCartao, forcaDaGota, Mola, MovimentoDoVideo, nomeEm, porDesenrolar, recorteNoPano, seloEm, subidaDoCartao, tecidoDoCartao, type Sitios } from './pano-referencia.ts';
 
 const pasta = process.argv[2];
 if (!pasta) throw new Error('falta a pasta de saída');
@@ -58,5 +58,20 @@ const videos = [0, 1, 2].map((tipo) => {
     return { pontos, saida: [m.ver(pontos)] };
   });
 });
-writeFileSync(path.join(pasta, 'pano.json'), JSON.stringify({ sitios, passos, lugares, tempos, puxoes, cartao, formas, videos }));
+// A capa por cima do vídeo (25/12): sempre lá, só às vezes, e nunca.
+const capas = [0, 1, 2].map((tipo) => {
+  const m = new MovimentoDoVideo();
+  return Array.from({ length: 16 }, (_, i) => {
+    const pontos = Array.from({ length: 144 }, (_, k) => 60 + (k % 9) * 12 + (k < 40 ? (i % 2) * 40 : 0));
+    const parecido = tipo === 0 ? 0.5 + (i % 3) * 0.1 : tipo === 1 ? (i % 4 === 3 ? 0.44 : 0.9) : 0.1;
+    return { pontos, parecido, saida: [m.ver(pontos, parecido)] };
+  });
+});
+const luzDeTeste = (semente: number) => (x: number, y: number) => ((x * 7 + y * 13 + ((x * y) >> 3) * semente) % 251);
+const contornos = [[384, 216, 0, 16 / 9, 1], [640, 360, 0.12, 1, 3], [384, 384, 0, 1, 1], [360, 640, 0, 0.5625, 2]].map((c) => {
+  const [largura, altura, corte, aspeto, semente] = c as [number, number, number, number, number];
+  const a = contornosDaImagem(largura, altura, corte, aspeto, luzDeTeste(semente)), b = contornosDaImagem(384, 384, 0, 1, luzDeTeste(1));
+  return { largura, altura, corte, aspeto, semente, saida: [...a, semelhancaDosContornos(a, b)] };
+});
+writeFileSync(path.join(pasta, 'pano.json'), JSON.stringify({ sitios, passos, lugares, tempos, puxoes, cartao, formas, videos, capas, contornos }));
 console.log(`${passos.length} passos, ${lugares.length} lugares, ${tempos.length} tempos`);

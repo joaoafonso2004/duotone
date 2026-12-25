@@ -62,7 +62,7 @@ export type PropsDoPanoDoCartao = ViewProps & {
   ativo: boolean;
   /** A lista só de imagem do videoclipe, sem som. `null` tira-o. */
   video?: string | null;
-  /** O segundo da música em que a pré-escuta começou, e quando se começou a ouvir (ms, relógio da parede). */
+  /** O segundo da música em que a pré-escuta começou, e quando se começou a ouvir (ms, relógio da parede; 0 enquanto não há som: só se prepara). */
   videoInicio?: number;
   videoComecou?: number;
   videoCorte?: number;

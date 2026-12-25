@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { semVideoclipe, videoDoMaster } from '../src/lib/videoDoHls.ts';
-import { acertoDoVideo, FisicaDoCartao, MovimentoDoVideo, recorteNoPano, subidaDoCartao, tecidoDoCartao, valoresDoCartao } from './swift/pano-referencia.ts';
+import { acertoDoVideo, contornosDaImagem, FisicaDoCartao, MovimentoDoVideo, recorteNoPano, semelhancaDosContornos, subidaDoCartao, tecidoDoCartao, valoresDoCartao } from './swift/pano-referencia.ts';
 
 const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const perto = (a: number, b: number, d = 1e-6) => assert.ok(Math.abs(a - b) < d, `${a} devia ser ${b}`);
@@ -57,6 +57,29 @@ const parado = new MovimentoDoVideo(), pontos = Array.from({ length: 144 }, (_, 
 const ditos = Array.from({ length: 14 }, (_, i) => parado.ver(pontos.map((p) => p + (i % 2) * 0.7)));
 assert.ok(!ditos.includes(1) && ditos.at(-1) === 2, 'o ruído da compressão não é movimento');
 
+// Um vídeo com a capa por cima (25/12, o João): mexe, mas os contornos dela estão sempre lá.
+const ver = (parecido: (i: number) => number | null) => {
+  const m = new MovimentoDoVideo();
+  return Array.from({ length: 14 }, (_, i) => m.ver(pontos.map((p, k) => p + (k < 40 ? (i % 2) * 40 : 0)), parecido(i)));
+};
+const comCapa = ver(() => 0.53), aSerio = ver(() => 0.2);
+assert.ok(!comCapa.includes(1) && comCapa.includes(3), 'fica a capa, limpa');
+assert.equal(aSerio[1], 1, 'um videoclipe a sério passa logo na segunda imagem');
+assert.equal(ver(() => null)[1], 1, 'sem saber da capa, conta só o movimento');
+assert.ok(ver((i) => (i < 3 ? 0.9 : 0.1)).includes(1), 'a miniatura é uma imagem do vídeo: parecer-se no princípio não chega');
+// A capa desenhada por cima de um fundo que muda, contra o mesmo fundo sem ela.
+const fundo = (f: number) => (x: number, y: number) => 90 + 50 * Math.sin(x / (30 + f * 9) + f) + 40 * Math.cos(y / (22 + f * 5) - f);
+const riscas = (x: number, y: number) => ((x - 192) ** 2 + (y - 108) ** 2 < 80 ** 2 && Math.floor(x / 14) % 2 === 0 ? 1 : 0);
+const imagem = (f: number, capa: boolean) => contornosDaImagem(384, 216, 0, 16 / 9, (x, y) => (capa && riscas(x, y) ? 250 : fundo(f)(x, y)));
+const daCapa = imagem(0, true);
+for (let q = 1; q < 6; q++) {
+  assert.ok(semelhancaDosContornos(daCapa, imagem(q, true)) > 0.45, 'com ela por cima reconhece-se');
+  assert.ok(semelhancaDosContornos(daCapa, imagem(q, false)) < 0.45, 'sem ela não');
+}
+// Uma capa quadrada compara-se com o meio do vídeo.
+const quadrada = contornosDaImagem(216, 216, 0, 1, (x, y) => riscas(x + 84, y) * 250);
+assert.ok(semelhancaDosContornos(quadrada, contornosDaImagem(384, 216, 0, 1, (x, y) => riscas(x, y) * 250)) > 0.99);
+
 // A ligação: sem o módulo, ou se falhar, o cartão de antes.
 const ponte = ler('modules/duotone-pano/index.ts'), ecra = ler('src/screens/DescobrirScreen.tsx'), pano = ler('src/components/PanoDoCartao.tsx');
 assert.match(ponte, /PANO_NO_DISCOVER: boolean = Number\(nativo\?\.versao \?\? 0\) >= 4/);
@@ -64,8 +87,12 @@ assert.match(ler('modules/duotone-pano/ios/DuotonePanoModule.swift'), /"versao"[
 assert.match(ecra, /useState\(TEM_PANO_NO_CARTAO\)/);
 assert.match(ecra, /aoFalharOPano=\{\(\) => setEmPano\(false\)\}/);
 assert.match(ecra, /\{pano \? null : <View pointerEvents="none" style=\{styles\.solido\} \/>\}/, 'sem pano, a capa dissolve-se como dantes');
-assert.match(ecra, /useSemSalto\(aVerVideo\);/, 'a capa pequena entra sem salto');
+assert.match(ecra, /useSemSalto\(trocasAVista\.vezes\);/, 'a capa pequena entra sem salto');
 assert.match(pano, /dadosMoveis && \(await getAudioQuality\(\)\) === 'saver'\) \{ anotarVideoclipe\(videoId, 'data saver'\); return; \}/, 'o Data saver não gasta dados com imagem');
+// Preparado no cartão de trás (25/12, a A de docs/discover-videos-maquete.html): chega à frente já em vídeo.
+assert.match(ecra, /useVideoDoCartao\(faixa, pano && aVista && !escondido, naFrenteDaPilha\)/);
+assert.match(pano, /\(minha \|\| \(preparada && !naFrente\)\)/, 'à frente, só com a pré-escuta dela');
+assert.match(ecra, /if \(naFrenteDaPilha\) trocasAVista\.vezes\+\+;/, 'atrás, o nome vai para o sítio sem se mexer nada à vista');
 // Cada prop da ponte existe no nativo, e vice-versa.
 const swift = ler('modules/duotone-pano/ios/DuotonePanoModule.swift'), doCartao = swift.slice(swift.indexOf('View(DuotonePanoCartaoView.self)'), swift.indexOf('View(DuotonePanoSeguidorView.self)'));
 const doTs = ponte.slice(ponte.indexOf('export type PropsDoPanoDoCartao'), ponte.indexOf('const nativo ='));
@@ -77,6 +104,9 @@ const video = ler('modules/duotone-pano/ios/VideoDoCartao.swift');
 assert.match(video, /leitor\.isMuted = true/);
 assert.match(video, /allowsExternalPlayback = false/);
 const vista = ler('modules/duotone-pano/ios/DuotonePanoCartaoView.swift');
+assert.match(vista, /if let tentado = videoTentado, tentado\.mesmoVideo\(videoPedido\)[\s\S]{0,400}video\?\.comecar\(em: videoPedido\.comecou\)/, 'o som a começar não abre o vídeo outra vez');
+assert.match(vista, /video\?\.precisaDoRelogio == true \? 0/, 'preparado e parado, o relógio descansa');
+assert.match(video, /if veredicto == \.mexe \{ return !pousado \}/);
 assert.match(vista, /guard UIAccessibility\.isVideoAutoplayEnabled else \{/);
 assert.doesNotMatch(vista, /isLowPowerModeEnabled/, 'em poupança de energia e com Reduce Motion também passa (24/12, o João)');
 assert.match(vista, /if parados > 3 \{ relogio\.descansar\(\) \}/, 'parado não gasta');

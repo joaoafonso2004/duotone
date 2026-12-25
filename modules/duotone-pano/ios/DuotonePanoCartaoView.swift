@@ -50,6 +50,7 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
   private var videoTentado: PedidoDeVideo?
   private var imagemDoVideo: FotogramaDoVideo?
   private var corteDoVideo: Double = 0
+  private var luzDaCapa: LuzDaCapa?
   private var aVerVideo = false
   /** Quanto se vê do vídeo por cima da capa. */
   private var veu: Double = 0
@@ -111,8 +112,11 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
     let pedido = pedidoDaFoto
     DispatchQueue.global(qos: .userInitiated).async {
       let textura = pecas.textura(de: imagem)
+      let luz = LuzDaCapa(imagem)
       DispatchQueue.main.async { [weak self] in
         guard let self = self, pedido == self.pedidoDaFoto, let textura = textura else { return }
+        self.luzDaCapa = luz
+        self.video?.capa = luz
         self.receberFoto(textura)
       }
     }
@@ -134,6 +138,7 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
   /** As barras pretas da miniatura de um vídeo. */
   func definirCorte(_ novo: Double) {
     cortePedido = novo
+    video?.corteDaCapa = novo
     if !jaSeViu { corte = novo }
     porImprimir = true
     acordar()
@@ -169,7 +174,7 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
     }
   }
 
-  /** Depois de todas as props: o vídeo começa, muda ou acaba. */
+  /** Depois de todas as props: o vídeo prepara-se, começa, muda ou acaba. */
   func acertarVideo() {
     guard videoPedido.endereco != nil, ativo else {
       videoTentado = nil
@@ -177,6 +182,17 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
       return
     }
     guard videoTentado != videoPedido, let pecas = pecas else { return }
+    // Já preparado (25/12): o som começou, e só falta andar. Um que não serviu não se volta a abrir.
+    if let tentado = videoTentado, tentado.mesmoVideo(videoPedido) {
+      videoTentado = videoPedido
+      if corteDoVideo != videoPedido.corte {
+        corteDoVideo = videoPedido.corte
+        porImprimir = true
+      }
+      video?.comecar(em: videoPedido.comecou)
+      acordar()
+      return
+    }
     largarVideo()
     videoTentado = videoPedido
     avisado = false
@@ -186,6 +202,8 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
       return
     }
     video = VideoDoCartao(videoPedido, aparelho: pecas.aparelho)
+    video?.capa = luzDaCapa
+    video?.corteDaCapa = cortePedido
     corteDoVideo = videoPedido.corte
     acordar()
   }
@@ -242,10 +260,10 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
       if veu > 0 || aVerVideo { porImprimir = true; porDesenhar = true }
     }
     if porDesenhar { desenhar() }
-    // Com um vídeo o relógio anda, mas só se desenha quando chega um fotograma.
+    // Com um vídeo a andar o relógio anda, mas só se desenha quando chega um fotograma. Preparado e parado, descansa.
     // Sem capa não há o que desenhar: quem a trouxer acorda-o.
     // Com um dedo no ecrã, fica à espera dele: é ele que mexe os cartões, e isso não passa por aqui.
-    parados = vivo || dedo?.embaixo == true || (porDesenhar && capa != nil) || video != nil ? 0 : parados + 1
+    parados = vivo || dedo?.embaixo == true || (porDesenhar && capa != nil) || video?.precisaDoRelogio == true ? 0 : parados + 1
     relogio.sereno = video != nil && !vivo && dedo?.embaixo != true
     if parados > 3 { relogio.descansar() }
   }
@@ -297,15 +315,23 @@ final class DuotonePanoCartaoView: ExpoView, DonoDoRelogio {
         troca = 0
       }
     }
-    if let video = video, !avisado, video.veredicto != .porSaber {
+    if let video = video, !avisado, video.decidido {
       avisado = true
-      let mexe = video.veredicto == .mexe
+      let tarde = video.veredicto == .mexe && video.chegouTarde
+      let mexe = video.veredicto == .mexe && !tarde
       if mexe {
         aVerVideo = true
-        // O pano acusa a mudança, sem alarde.
-        fisica.gota(x: 220, y: 230, forca: 9)
+        if subida < 0.6 {
+          // Ainda é o cartão de trás: chega à frente já em vídeo.
+          veu = 1
+          porImprimir = true
+          vivo = true
+        } else {
+          // O pano acusa a mudança, sem alarde.
+          fisica.gota(x: 220, y: 230, forca: 9)
+        }
       }
-      onVideo(["mexe": mexe, "porque": video.porque])
+      onVideo(["mexe": mexe, "porque": tarde ? "too late" : video.porque])
       if !mexe { largarVideo() }
     }
     let alvo = aVerVideo && imagemDoVideo != nil ? 1.0 : 0.0

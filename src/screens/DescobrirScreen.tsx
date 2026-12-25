@@ -921,8 +921,14 @@ function Cartao({
   const coresDaCapa = useCoresDoTecido(uriDasCores);
   const paletaDosBotoes = pano ? coresDaCapa : undefined;
   const [corpoEm, setCorpoEm] = useState<number | null>(null);
-  const { video, aVerVideo, aoVer } = useVideoDoCartao(faixa?.source === 'youtube' ? faixa.sourceId : null, inicioS, ate, pano && naFrenteDaPilha && aVista);
-  useSemSalto(aVerVideo);
+  const { video, aVerVideo, aoVer } = useVideoDoCartao(faixa, pano && aVista && !escondido, naFrenteDaPilha);
+  // Preparado atrás (25/12), a capa pequena e o nome já chegam no sítio: só à frente é que a troca desliza.
+  const trocasAVista = useRef({ antes: aVerVideo, vezes: 0 }).current;
+  if (trocasAVista.antes !== aVerVideo) {
+    trocasAVista.antes = aVerVideo;
+    if (naFrenteDaPilha) trocasAVista.vezes++;
+  }
+  useSemSalto(trocasAVista.vezes);
 
   // Onde está na pilha: 0 à frente, -1 atrás, 1 já saiu por cima (ou o anterior, à espera).
   const estilo = useMemo(() => {

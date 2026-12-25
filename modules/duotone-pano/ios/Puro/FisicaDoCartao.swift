@@ -96,20 +96,80 @@ func acertoDoVideo(falta: Double) -> (saltar: Bool, ritmo: Double) {
 }
 
 /**
- * Se o vídeo mexe. Muitas músicas só têm a capa parada em vez de um videoclipe, e isso não substitui a
+ * Os contornos de uma imagem, para saber se um vídeo traz a capa por cima (25/12). Uma grelha de 48 por 27
+ * no meio dela, sem as barras (`corte`) e só até ao `aspeto` que a capa e o vídeo têm em comum: uma capa
+ * quadrada compara-se com o meio do vídeo. `ler` dá a luz de um ponto, de 0 a 255.
+ */
+func contornosDaImagem(largura: Int, altura: Int, corte: Double, aspeto: Double, ler: (Int, Int) -> Double) -> [Double] {
+  let colunas = 48
+  let linhas = 27
+  let porCelula = 4
+  let alto = Double(altura) * (1 - 2 * limitarNoPano(corte, 0, 0.3))
+  let largo = min(Double(largura), alto * aspeto)
+  let x0 = (Double(largura) - largo) / 2
+  let y0 = (Double(altura) - alto) / 2
+  var luz = [Double](repeating: 0, count: colunas * linhas)
+  for y in 0..<(linhas * porCelula) {
+    let py = min(altura - 1, Int(y0 + (Double(y) + 0.5) * alto / Double(linhas * porCelula)))
+    for x in 0..<(colunas * porCelula) {
+      let px = min(largura - 1, Int(x0 + (Double(x) + 0.5) * largo / Double(colunas * porCelula)))
+      luz[y / porCelula * colunas + x / porCelula] += ler(px, py) / Double(porCelula * porCelula)
+    }
+  }
+  var fora: [Double] = []
+  fora.reserveCapacity((colunas - 1) * (linhas - 1))
+  for y in 0..<(linhas - 1) {
+    for x in 0..<(colunas - 1) {
+      let i = y * colunas + x
+      fora.append(abs(luz[i + 1] - luz[i]) + abs(luz[i + colunas] - luz[i]))
+    }
+  }
+  return fora
+}
+
+/** Quanto dois desenhos de contornos se parecem: 1 são o mesmo, 0 nada têm a ver. */
+func semelhancaDosContornos(_ a: [Double], _ b: [Double]) -> Double {
+  guard a.count == b.count, !a.isEmpty else { return 0 }
+  let ma = a.reduce(0, +) / Double(a.count)
+  let mb = b.reduce(0, +) / Double(b.count)
+  var ab = 0.0
+  var aa = 0.0
+  var bb = 0.0
+  for i in 0..<a.count {
+    let x = a[i] - ma
+    let y = b[i] - mb
+    ab += x * y
+    aa += x * x
+    bb += y * y
+  }
+  let d = (aa * bb).squareRoot()
+  return d > 1e-6 ? ab / d : 0
+}
+
+/**
+ * Se o vídeo serve. Muitas músicas só têm a capa parada em vez de um videoclipe, e isso não substitui a
  * capa: só se mostra depois de se ver mudar. Recebe a luz (0 a 255) de uma grelha de pontos.
+ *
+ * E há os que mexem por baixo da própria capa (25/12, o João: "têm com a capa por cima"): os contornos
+ * dela estão em todas as imagens. Bastam duas sem eles para ser um videoclipe a sério.
  */
 struct MovimentoDoVideo {
-  enum Veredicto: Int { case porSaber = 0, mexe = 1, parado = 2 }
+  enum Veredicto: Int { case porSaber = 0, mexe = 1, parado = 2, capaPorCima = 3 }
   static let ate = 12
+  static let ateDaCapa = 8
+  static let parecidoComACapa = 0.45
   private var antes: [Double] = []
   private(set) var vistas = 0
+  private var mexeu = false
+  private var semACapa = 0
 
-  mutating func ver(_ pontos: [Double]) -> Veredicto {
+  /** `parecido`: a semelhança com os contornos da capa, ou `nil` se não se sabe. */
+  mutating func ver(_ pontos: [Double], parecido: Double? = nil) -> Veredicto {
     guard !pontos.isEmpty else { return .porSaber }
     // Ainda a preto: um videoclipe que abre devagar não conta como parado.
     if pontos.reduce(0, +) / Double(pontos.count) < 6 { return .porSaber }
     defer { antes = pontos }
+    if (parecido ?? 0) < Self.parecidoComACapa { semACapa += 1 }
     guard antes.count == pontos.count else { return .porSaber }
     vistas += 1
     var soma = 0.0
@@ -120,7 +180,11 @@ struct MovimentoDoVideo {
       if d > 9 { mudados += 1 }
     }
     let n = Double(pontos.count)
-    if soma / n > 3 || Double(mudados) / n > 0.08 { return .mexe }
+    if soma / n > 3 || Double(mudados) / n > 0.08 { mexeu = true }
+    if mexeu {
+      if semACapa >= 2 { return .mexe }
+      if vistas >= Self.ateDaCapa { return .capaPorCima }
+    }
     return vistas >= Self.ate ? .parado : .porSaber
   }
 }

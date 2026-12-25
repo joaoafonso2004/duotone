@@ -110,6 +110,25 @@ struct TestePano {
         comparar("vídeo \(i), imagem \(n)", [Double(movimento.ver(lista(caso["pontos"])).rawValue)], lista(caso["saida"]))
       }
     }
+    for (i, bruto) in (casos["capas"] as? [Any] ?? []).enumerated() {
+      var movimento = MovimentoDoVideo()
+      for (n, bruto) in (bruto as? [Any] ?? []).enumerated() {
+        guard let caso = bruto as? [String: Any] else { continue }
+        let deu = movimento.ver(lista(caso["pontos"]), parecido: num(caso["parecido"]))
+        comparar("capa por cima \(i), imagem \(n)", [Double(deu.rawValue)], lista(caso["saida"]))
+      }
+    }
+    func luz(_ semente: Int) -> (Int, Int) -> Double {
+      return { x, y in Double((x * 7 + y * 13 + ((x * y) >> 3) * semente) % 251) }
+    }
+    let quadrada = contornosDaImagem(largura: 384, altura: 384, corte: 0, aspeto: 1, ler: luz(1))
+    for (i, bruto) in (casos["contornos"] as? [Any] ?? []).enumerated() {
+      guard let caso = bruto as? [String: Any] else { continue }
+      let a = contornosDaImagem(
+        largura: Int(num(caso["largura"])), altura: Int(num(caso["altura"])),
+        corte: num(caso["corte"]), aspeto: num(caso["aspeto"]), ler: luz(Int(num(caso["semente"]))))
+      comparar("contornos \(i)", a + [semelhancaDosContornos(a, quadrada)], lista(caso["saida"]))
+    }
 
     if falhas > 0 || comparados < 10_000 { print("✗ \(falhas) diferenças em \(comparados)"); exit(1) }
     print("O pano do perfil: \(comparados) números iguais aos do TypeScript.")

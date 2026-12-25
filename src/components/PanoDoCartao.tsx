@@ -1,19 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { PANO_NO_DISCOVER, PanoDoCartaoNativo } from '../../modules/duotone-pano';
+import { pontoDoRefrao } from '../api/refrao';
 import { coresDoPano } from '../lib/panoDoPerfil';
 import { getAudioQuality } from '../lib/prefs';
 import { PRE_ESCUTA_S } from '../lib/refrao';
 import type { PaletaDaSala } from '../lib/salaDoPalco';
 import { anotarVideoclipe } from '../lib/videoclipeDaMusica';
 import { useConnectivity } from '../state/connectivity';
+import { usePreparada, useRefrao } from '../state/refrao';
+import type { Track } from '../types';
 import { idDa, useImagens } from './PanoDaPagina';
 import { videoDaPreEscuta, type VideoclipeAchado } from './PreEscutaDoRefrao';
 
 /**
  * O cartão do Discover em pano (24/12, o João escolheu a C de `docs/discover-seda-maquete.html`): a capa é
  * o tecido do perfil, o fundo dobra-se para cima e o avesso, em seda com as cores dela, é onde ficam o
- * nome e os botões. Com a pré-escuta a soar, a capa passa ao videoclipe; quando não há, fica ela.
+ * nome e os botões. Quando há videoclipe, é ele que passa no lugar da capa; quando não há, fica ela.
  *
  * O que mexe é do nativo, que lê onde o cartão está (`DuotonePanoCartaoView.swift`). Um binário sem ele,
  * ou um iPhone que não o desenhe, fica com o cartão de antes.
@@ -28,18 +31,42 @@ const BAINHA_ATE = 420;
 /** O que se espera pelas cores antes de mostrar o tecido sem elas. */
 const ESPERA_DAS_CORES_MS = 1500;
 
-export type VideoDoCartao = { url: string; inicioS: number; comecou: number; /** É o videoclipe do par: as barras da capa não são as dele. */ doPar: boolean };
+export type VideoDoCartao = {
+  url: string; inicioS: number;
+  /** Quando se começou a ouvir (ms). 0: ainda não, e o nativo só o prepara. */
+  comecou: number;
+  /** É o videoclipe do par: as barras da capa não são as dele. */
+  doPar: boolean;
+};
 
 /**
- * O videoclipe da música que está a soar, ou `null`. Com o Data saver em dados móveis, nunca. Procura-se
- * assim que se sabe o refrão, antes de haver som. `aoVer` recebe o que o nativo viu: se o vídeo da própria
- * música é uma imagem parada, tenta-se o videoclipe do par, uma vez.
+ * O videoclipe da música do cartão, ou `null`. Com o Data saver em dados móveis, nunca. O do cartão da
+ * frente é o da pré-escuta; o de trás prepara-se com ela (25/12, `usePreparada`, a A de
+ * `docs/discover-videos-maquete.html`), e chega à frente já em vídeo. `aoVer` recebe o que o nativo viu: se
+ * o vídeo da própria música é uma imagem parada, ou traz a capa por cima, tenta-se o do par, uma vez.
  */
-export function useVideoDoCartao(videoId: string | null, inicioS: number | null, ate: number | null, aVista: boolean) {
+export function useVideoDoCartao(faixa: Track | null, aVista: boolean, naFrente: boolean) {
+  const videoId = faixa?.source === 'youtube' ? faixa.sourceId : null;
+  const duracaoS = faixa?.durationSeconds;
+  const minha = useRefrao((s) => !!videoId && s.faixa?.sourceId === videoId);
+  const ate = useRefrao((s) => (videoId && s.faixa?.sourceId === videoId ? s.ate : null));
+  const doSom = useRefrao((s) => (videoId && s.faixa?.sourceId === videoId ? s.inicioS : null));
+  const preparada = usePreparada((s) => !!videoId && s.faixa?.sourceId === videoId);
+  const [ponto, setPonto] = useState<{ de: string; s: number } | null>(null);
   const [lido, setLido] = useState<(VideoclipeAchado & { de: string }) | null>(null);
   const [visto, setVisto] = useState<string | null>(null);
   const [parada, setParada] = useState<string | null>(null);
-  const procura = TEM_PANO_NO_CARTAO && aVista && !!videoId && inicioS != null;
+  // À frente e sem som (uma música inteira a tocar) não fica um vídeo parado: fica a capa.
+  const quer = TEM_PANO_NO_CARTAO && aVista && !!videoId && (minha || (preparada && !naFrente));
+  // O ponto do refrão já está sabido (a preparada pediu-o): isto só o lê.
+  useEffect(() => {
+    if (!quer || !videoId) return;
+    let vivo = true;
+    void pontoDoRefrao(videoId, duracaoS).then((s) => { if (vivo) setPonto({ de: videoId, s }); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [quer, videoId, duracaoS]);
+  const inicioS = doSom ?? (ponto && ponto.de === videoId ? ponto.s : null);
+  const procura = quer && inicioS != null;
   const soOPar = !!videoId && parada === videoId;
   useEffect(() => {
     if (!procura || !videoId) return;
@@ -52,18 +79,23 @@ export function useVideoDoCartao(videoId: string | null, inicioS: number | null,
     return () => { vivo = false; };
   }, [procura, videoId, inicioS, soOPar]);
   const achado = lido && lido.de === videoId && (!soOPar || lido.doPar) ? lido : null;
+  const comecou = ate != null ? ate - PRE_ESCUTA_S * 1000 : 0;
   const video = useMemo<VideoDoCartao | null>(
-    () => (procura && ate != null && achado
-      ? { url: achado.url, inicioS: achado.inicioS, comecou: ate - PRE_ESCUTA_S * 1000, doPar: achado.doPar } : null),
-    [procura, achado, ate],
+    () => (procura && achado ? { url: achado.url, inicioS: achado.inicioS, comecou, doPar: achado.doPar } : null),
+    [procura, achado, comecou],
   );
+  const url = video?.url ?? null;
+  const qual = video?.doPar ? 'pair' : 'own';
   // Fica até o nativo dizer o que viu: um vídeo que nunca dá imagem fica com esta linha no relatório.
-  useEffect(() => { if (video && videoId) anotarVideoclipe(videoId, `${video.doPar ? 'pair' : 'own'} waiting for the picture`); }, [video, videoId]);
+  useEffect(() => { if (url && videoId) anotarVideoclipe(videoId, `${qual} waiting for the picture`); }, [url, videoId, qual]);
   const aoVer = (mexe: boolean, porque?: string) => {
     if (!videoId || !video) return;
-    anotarVideoclipe(videoId, `${video.doPar ? 'pair' : 'own'} ${mexe ? 'shown' : porque ?? 'still image'}`);
+    // Quando apareceu, para o relatório dizer se a preparação chega a tempo.
+    const quando = comecou ? `at ${Math.max(0, (Date.now() - comecou) / 1000).toFixed(1)} s` : 'ready before the sound';
+    anotarVideoclipe(videoId, `${qual} ${mexe ? `shown, ${quando}` : porque ?? 'still image'}`);
     setVisto(mexe ? video.url : null);
-    if (!mexe && !video.doPar) setParada(videoId);
+    // Tarde de mais, ou o iOS sem vídeos automáticos: o do par dava no mesmo, e são dois pedidos.
+    if (!mexe && !video.doPar && porque !== 'too late' && porque !== 'autoplay is off in iOS') setParada(videoId);
   };
   return { video, aVerVideo: !!video && visto === video.url, aoVer };
 }
