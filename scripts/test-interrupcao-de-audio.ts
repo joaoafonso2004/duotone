@@ -88,4 +88,11 @@ const raiz = readFileSync('src/components/PlayerRoot.tsx', 'utf8').replace(/\r\n
 const removida = raiz.slice(raiz.indexOf('addAudioOutputRemovedListener(() => {'));
 assert.ok(removida.indexOf('saidaDesapareceu(agora)') < removida.indexOf('st.pausePlayback()'), 'pergunta-se antes de pausar');
 
+// Para uma Apple TV vai só o som (26/12): o AVPlayer, de origem, deixa a TV tomar conta da faixa como um vídeo.
+const motores = readFileSync('src/components/YouTubePlayerView.tsx', 'utf8').replace(/\r\n/g, '\n');
+const configurar = motores.slice(motores.indexOf('const configurarMotor = '), motores.indexOf('const motorA = '));
+assert.match(configurar, /p\.allowsExternalPlayback = false;/);
+assert.match(motores, /const motorA = useVideoPlayer\(null, configurarMotor\);\n  const motorB = useVideoPlayer\(null, configurarMotor\);/, 'nos dois motores');
+assert.match(readFileSync('src/components/PreEscutaDoRefrao.tsx', 'utf8'), /p\.allowsExternalPlayback = false;/, 'e na pré-escuta');
+
 console.log('Interrupção de áudio: só se retoma o que estava a tocar, o sistema devolve, e sem mandar os AirPods perdidos para o altifalante.');

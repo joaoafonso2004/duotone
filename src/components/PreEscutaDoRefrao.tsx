@@ -128,6 +128,8 @@ function abrirMotor(track: Track): Motor {
     m.player = p;
     p.showNowPlayingNotification = false;
     p.staysActiveInBackground = false;
+    // Só o som vai para uma Apple TV, como nos motores do leitor (26/12).
+    p.allowsExternalPlayback = false;
     p.loop = false;
     p.volume = 0;
     p.timeUpdateEventInterval = 0.25;

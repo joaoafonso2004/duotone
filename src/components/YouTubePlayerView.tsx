@@ -463,6 +463,10 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    */
   const configurarMotor = (p: any) => {
     p.staysActiveInBackground = true;
+    // Para uma Apple TV vai só o som (26/12, um utilizador: a TV sem capa, e a música a
+    // parar no fim). De origem o AVPlayer deixa a TV ficar com a faixa, como se fosse um
+    // vídeo: abre lá o leitor dela, e a troca entre os dois motores perde-se.
+    p.allowsExternalPlayback = false;
     p.timeUpdateEventInterval = 1;
     p.loop = false;
     // O tom acompanha a velocidade, e desde o primeiro item. O módulo nativo
