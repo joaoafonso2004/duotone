@@ -123,6 +123,7 @@ import { acoesDaLinha, fraseDoMover } from '../lib/menuDaFaixa';
 import { medirRolagem } from '../state/medicaoDaRolagem';
 
 const medirAPlaylist = () => medirRolagem('Playlist');
+
 type Props = NativeStackScreenProps<RootStackParamList, 'PlaylistDetail'>;
 
 export function PlaylistDetailScreen({ route, navigation }: Props) {
