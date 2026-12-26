@@ -18,7 +18,9 @@ func medir(_ url: URL, espera: Bool) async -> [String: Any] {
   var r: [String: Any] = [:]
   let total = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
   guard let sessao = try? DuotoneStreamSession(id: UUID().uuidString, ficheiro: url, total: total) else { return ["erro": "sessao"] }
-  sessao.cresceu(262_144)
+  // O `fixo` serve mais bytes com os mesmos 256 KB do ficheiro de sempre (ver gerar.mjs).
+  let aoLado = try? String(contentsOf: url.deletingPathExtension().appendingPathExtension("inicio"), encoding: .utf8)
+  sessao.cresceu(aoLado.flatMap { Int64($0) } ?? 262_144)
   sessao.chegou(total - 65_536, total)
   let t0 = Date()
   let ms = { Int(Date().timeIntervalSince(t0) * 1000) }
@@ -65,10 +67,41 @@ func medir(_ url: URL, espera: Bool) async -> [String: Any] {
   return r
 }
 
+/** O som descodificado pela Apple, em 16 bits. */
+func som(_ url: URL) async throws -> [Int16] {
+  let asset = AVURLAsset(url: url)
+  let faixa = try await asset.loadTracks(withMediaType: .audio)[0]
+  let leitor = try AVAssetReader(asset: asset)
+  let saida = AVAssetReaderTrackOutput(track: faixa, outputSettings: [
+    AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
+    AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false])
+  leitor.add(saida)
+  guard leitor.startReading() else { throw leitor.error ?? NSError(domain: "ensaio", code: 1) }
+  var tudo: [Int16] = []
+  while let b = saida.copyNextSampleBuffer() {
+    guard let bloco = CMSampleBufferGetDataBuffer(b) else { continue }
+    let n = CMBlockBufferGetDataLength(bloco)
+    var parte = [Int16](repeating: 0, count: n / 2)
+    CMBlockBufferCopyDataBytes(bloco, atOffset: 0, dataLength: n, destination: &parte)
+    tudo += parte
+  }
+  if leitor.status == .failed { throw leitor.error ?? NSError(domain: "ensaio", code: 2) }
+  return tudo
+}
+
 @main
 struct Ensaio {
   static func main() async {
     let a = CommandLine.arguments
+    if a[1] == "comparar" {
+      do {
+        let x = try await som(URL(fileURLWithPath: a[2])), y = try await som(URL(fileURLWithPath: a[3]))
+        var diferentes = 0, maior = 0
+        for i in 0..<min(x.count, y.count) where x[i] != y[i] { diferentes += 1; maior = max(maior, abs(Int(x[i]) - Int(y[i]))) }
+        print("COMPARAR amostras \(x.count) e \(y.count), diferentes \(diferentes), maior diferenca \(maior)")
+      } catch { print("COMPARAR erro \(error)") }
+      return
+    }
     let url = URL(fileURLWithPath: a[1])
     for volta in 1...(Int(a[3]) ?? 3) {
       var r = await medir(url, espera: a[2] == "espera")

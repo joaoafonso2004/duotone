@@ -34,7 +34,8 @@ jobs:
         run: |
           sw_vers
           for modo in espera direto; do
-            for v in original atual mehd sidx mehdsidx; do ./ensaio "out/$v.m4a" "$modo" 3 > "r-$modo-$v.txt" 2>&1 & done
+            for v in atual fixo; do ./ensaio "out/$v.m4a" "$modo" 3 > "r-$modo-$v.txt" 2>&1 & done
             wait
           done
+          ./ensaio comparar out/atual.m4a out/fixo.m4a > r-som.txt 2>&1
           cat r-*.txt | tee -a "$GITHUB_STEP_SUMMARY"
