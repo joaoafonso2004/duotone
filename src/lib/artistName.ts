@@ -225,8 +225,7 @@ function clean(s: string): string {
  * Rocky` e `ASAP Rocky` ficavam em grupos diferentes, que é exatamente o
  * problema que esta função existe para resolver.
  */
-export function chaveDeArtista(nome: string | null | undefined): string {
-  if (!nome) return '';
+function calcularChaveDeArtista(nome: string): string {
   return nome
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -234,6 +233,30 @@ export function chaveDeArtista(nome: string | null | undefined): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+}
+
+/**
+ * As chaves já feitas. A mesma biblioteca pergunta pelos mesmos nomes dezenas de vezes
+ * (26/12, num ensaio do arranque: 308 692 chamadas para 5528 nomes), e cada uma custava um
+ * `normalize` e quatro regex. Só depende do texto, por isso nunca fica desatualizada. Com
+ * o limite cheio, a geração velha sai e a nova passa a velha: a memória não cresce sem
+ * fim e os nomes em uso não se perdem todos de uma vez.
+ */
+const CHAVES_POR_GERACAO = 8000;
+let chavesNovas = new Map<string, string>();
+let chavesVelhas = new Map<string, string>();
+
+export function chaveDeArtista(nome: string | null | undefined): string {
+  if (!nome) return '';
+  const sabida = chavesNovas.get(nome);
+  if (sabida !== undefined) return sabida;
+  const chave = chavesVelhas.get(nome) ?? calcularChaveDeArtista(nome);
+  if (chavesNovas.size >= CHAVES_POR_GERACAO) {
+    chavesVelhas = chavesNovas;
+    chavesNovas = new Map();
+  }
+  chavesNovas.set(nome, chave);
+  return chave;
 }
 
 /** A mesma chave sem espaços. Serve SÓ para reconhecer um nome já conhecido

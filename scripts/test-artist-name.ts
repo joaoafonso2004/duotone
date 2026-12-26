@@ -42,6 +42,15 @@ eq('a virgula nao parte o nome', chaveDeArtista('Tyler, The Creator'), 'tyler th
 eq('A$AP e ASAP sao o mesmo', chaveDeArtista('A$AP Rocky'), chaveDeArtista('ASAP Rocky'));
 eq('vazio nao rebenta', chaveDeArtista(null), '');
 check('NAO junta artistas diferentes', chaveDeArtista('Drake') !== chaveDeArtista('Drakeo'));
+{
+  // A memória das chaves (26/12): cheia e a rodar, responde o mesmo que a frio.
+  let iguais = true;
+  for (let volta = 0; volta < 2; volta++) {
+    for (let i = 0; i < 20_000; i++) if (chaveDeArtista(`Beyoncé $${i}!`) !== `beyonce s${i}`) iguais = false;
+  }
+  check('a memoria das chaves nao muda a resposta, nem depois de cheia', iguais);
+  eq('sem letras latinas continua vazia', `${chaveDeArtista('米津玄師')}|${chaveDeArtista('米津玄師')}`, '|');
+}
 
 console.log('\ncolaboracoes: fica o principal');
 eq('& corta', artistaPrincipal('Juice Wrld & Trippie Redd'), 'Juice Wrld');

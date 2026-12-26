@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { artistasDosVideosConhecidos, registarArtistasDoVideo } from '../lib/artistName';
 import { idDaConta } from '../lib/idDaConta';
+import { medirTrabalho } from '../lib/trabalhoLocal';
 import { emRecuo } from '../lib/pedidosAoYouTube';
 import {
   gastar, INTERVALO_MS, restamHoje, videosAResolver, type Orcamento,
@@ -63,7 +64,7 @@ async function volta(): Promise<void> {
     // Só o histórico já guardado no aparelho: o preenchimento não pede escutas ao Supabase.
     const rows = await escutasNoAparelho();
     if (!rows?.length) return;
-    const candidatos = videosAResolver(rows, { conhecidos: artistasDosVideosConhecidos(), vistos });
+    const candidatos = medirTrabalho('artists.fill', () => videosAResolver(rows, { conhecidos: artistasDosVideosConhecidos(), vistos }));
     if (!candidatos.length) return;
 
     // 1) O que outro aparelho já resolveu.

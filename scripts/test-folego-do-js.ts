@@ -11,6 +11,7 @@ import {
   MAXIMO_DE_TRAVOES, registarTravao, resumoDoFolego, ritmoDosPares, tarefasNaJanela, textoDaMemoria, textoDoFolego,
   TRAVAO_MINIMO_MS, TRAVAO_SENTIDO_MS, type AmostraDaMemoria, type Contexto, type MarcaDeTarefa, type Travao,
 } from '../src/lib/folegoDoJs.ts';
+import { medirTrabalho, msDeTrabalho } from '../src/lib/trabalhoLocal.ts';
 
 let falhas = 0;
 function caso(nome: string, fn: () => void) {
@@ -96,7 +97,21 @@ caso('o medidor marca o leitor, a biblioteca, a Home e o regresso; os separadore
   assert.match(folego, /if \(estado === 'active'\) marcarTarefa\('voltar'\);/);
   // Só a partir do travão mínimo: o passo de meio segundo não faz lixo.
   assert.match(folego, /conta && atraso >= TRAVAO_MINIMO_MS \? tarefasNaJanela\(marcas, esperado - PASSO_MS, agora\) : undefined/);
-  assert.match(folego, /dadosDoEventoLento\(atraso, contexto\(true\), tarefas\)/);
+  assert.match(folego, /dadosDoEventoLento\(atraso, contexto\(true\), tarefas, \{/);
+});
+
+caso('o evento diz quanto do travão foi a ler artistas (26/12)', () => {
+  const antes = Date.now();
+  const gastar = (ms: number) => { const t = performance.now(); while (performance.now() - t < ms); };
+  medirTrabalho('artists.history', () => gastar(20));
+  medirTrabalho('library.merge', () => gastar(20));
+  medirTrabalho('artists.library', () => gastar(1));
+  const artistasMs = msDeTrabalho('artists.', antes, Date.now()), medidoMs = msDeTrabalho('', antes, Date.now());
+  assert.ok(artistasMs >= 20 && medidoMs >= artistasMs + 20, `${artistasMs} de ${medidoMs}`);
+  assert.equal(msDeTrabalho('artists.', antes - 5000, antes - 1000), 0, 'fora da janela não conta');
+  const d = dadosDoEventoLento(900, ctx, [], { artistasMs, medidoMs });
+  assert.equal(d.artistas_ms, artistasMs);
+  assert.equal(d.medido_ms, medidoMs);
 });
 
 caso('o evento leva só números', () => {

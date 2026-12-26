@@ -20,6 +20,7 @@ let version=0, grouping=0;
 const groups = load('src/state/gruposDaBiblioteca.ts',{
   './catalogoDeFaixas':{comCatalogo:t=>({...t,title:t.title+' resolved'}),artistaDoCatalogoDe:()=>null,useCatalogoDeFaixas:{getState:()=>({versao:version})}},
   '../lib/artistName':{agruparPorArtista:tracks=>{grouping++;return [{chave:'isak',faixas:tracks}];},criarLeitorDeArtistas:()=>()=>({nomes:['Isak'],conta:true})},
+  '../lib/trabalhoLocal':{medirTrabalho:(_t,fn)=>fn()},
 }).gruposDaBiblioteca;
 const initial=groups(seeds);
 assert.equal(groups(seeds),initial,'o detalhe reutiliza o agrupamento da lista');

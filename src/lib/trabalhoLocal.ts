@@ -12,6 +12,15 @@ export function medirTrabalho<T>(tarefa: string, fn: () => T): T {
   const inicio = agora();
   try { return fn(); } finally { guardar(tarefa, inicio, 'sync'); }
 }
+/**
+ * Os milissegundos de trabalho seguido (de 8 ms para cima) que acabaram nesta janela, das
+ * tarefas com este prefixo. É o que diz a um travão quanto dele foi dos artistas (26/12).
+ */
+export function msDeTrabalho(prefixo: string, desde: number, ate: number): number {
+  let ms = 0;
+  for (const m of medidas) if (m.tipo === 'sync' && m.em >= desde && m.em <= ate && m.tarefa.startsWith(prefixo)) ms += m.ms;
+  return Math.round(ms);
+}
 export async function medirEspera<T>(tarefa: string, fn: () => PromiseLike<T>): Promise<T> {
   const inicio = agora();
   try { return await fn(); } finally { guardar(tarefa, inicio, 'await'); }

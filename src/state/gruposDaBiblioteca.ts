@@ -2,6 +2,7 @@
 // por biblioteca e versão do catálogo. O WeakMap não retém contas antigas.
 import type { Track } from '../types';
 import { agruparPorArtista, criarLeitorDeArtistas } from '../lib/artistName';
+import { medirTrabalho } from '../lib/trabalhoLocal';
 import { artistaDoCatalogoDe, comCatalogo, useCatalogoDeFaixas } from './catalogoDeFaixas';
 
 type Grupos = ReturnType<typeof agruparPorArtista<Track>>;
@@ -11,7 +12,7 @@ export function gruposDaBiblioteca(faixas: Track[]): Grupos {
   const versao = useCatalogoDeFaixas.getState().versao;
   const anterior = cache.get(faixas);
   if (anterior?.versao === versao) return anterior.grupos;
-  const grupos = agruparOsQueContam(faixas);
+  const grupos = medirTrabalho('artists.library', () => agruparOsQueContam(faixas));
   cache.set(faixas, { versao, grupos });
   return grupos;
 }

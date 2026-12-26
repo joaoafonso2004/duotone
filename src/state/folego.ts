@@ -8,6 +8,7 @@ import { juntarAoEcra, textoDeQuemTrabalha, trabalharEm } from '../lib/quemTraba
 import { useEcraAtual } from './gaveta';
 import { ouvirFaixas } from '../lib/cacheDaBiblioteca';
 import { registar } from '../lib/eventos';
+import { msDeTrabalho } from '../lib/trabalhoLocal';
 import { usePlayer } from './player';
 import { useRecomendacoes } from './recomendacoes';
 
@@ -164,7 +165,10 @@ export function iniciarMedidorDoFolego(): () => void {
     if (agora - ultimaAmostra >= ENTRE_AMOSTRAS_MS) amostrar(visivel);
     if (conta && visivel && atraso >= TRAVAO_SENTIDO_MS && agora - ultimoEvento >= ENTRE_EVENTOS_MS) {
       ultimoEvento = agora;
-      registar('js_lento', dadosDoEventoLento(atraso, contexto(true), tarefas));
+      const desde = esperado - PASSO_MS;
+      registar('js_lento', dadosDoEventoLento(atraso, contexto(true), tarefas, {
+        artistasMs: msDeTrabalho('artists.', desde, agora), medidoMs: msDeTrabalho('', desde, agora),
+      }));
     }
     // Em segundo plano pára: quem o volta a ligar é o regresso à frente. O
     // 'unknown' do arranque conta como à frente.

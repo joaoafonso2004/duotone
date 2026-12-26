@@ -22,6 +22,7 @@ import {
   type HistoricoGuardado,
 } from '../lib/historicoDeEscutas';
 import { artistaDasEscutas } from '../lib/artistasDasEscutas';
+import { medirTrabalho } from '../lib/trabalhoLocal';
 
 /**
  * Vai buscar o histórico de reproduções e agrega-o.
@@ -178,8 +179,10 @@ async function lerAsMinhas(start: number | null, conta: string): Promise<Leitura
  */
 function comArtistasQueContam(l: Leitura): Leitura {
   if (!l.rows.length) return l;
-  const artistaDe = artistaDasEscutas(l.rows);
-  return { ...l, rows: l.rows.map((r) => ({ ...r, artistaQueConta: artistaDe(r) })) };
+  return medirTrabalho('artists.history', () => {
+    const artistaDe = artistaDasEscutas(l.rows);
+    return { ...l, rows: l.rows.map((r) => ({ ...r, artistaQueConta: artistaDe(r) })) };
+  });
 }
 
 /**
