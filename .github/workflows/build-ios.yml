@@ -169,6 +169,34 @@ jobs:
           path: ${{ steps.pack.outputs.name }}
           retention-days: 30
 
+      # Os nomes das funções desta build (26/12): o relatório do iPhone diz
+      # "Duotone+0xe4740", porque o binário vai sem símbolos. Este ficheiro traduz
+      # isso (`node scripts/traduzir-enderecos.mjs <mapa> <relatório>`). Não entra
+      # no .ipa, e falhar aqui nunca parte uma build nem uma release.
+      - name: Guardar os nomes das funções
+        id: simbolos
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          DWARF=build/Duotone.xcarchive/dSYMs/Duotone.app.dSYM/Contents/Resources/DWARF/Duotone
+          xcrun nm -n -arch arm64 "$DWARF" 2>/dev/null \
+            | grep -E '^[0-9a-f]+ [tT] ' \
+            | xcrun swift-demangle --simplified \
+            | c++filt > simbolos.txt
+          wc -l simbolos.txt
+          test "$(wc -l < simbolos.txt)" -gt 1000
+
+      - name: Publicar os nomes como artefacto
+        if: steps.simbolos.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@v4
+        with:
+          name: Duotone-simbolos-${{ steps.vars.outputs.short_sha }}
+          path: simbolos.txt
+          retention-days: 90
+
       # As notas saem dos commits, não do --generate-notes: sem pull requests
       # esse só produz um link "Full Changelog" e nada mais.
       #

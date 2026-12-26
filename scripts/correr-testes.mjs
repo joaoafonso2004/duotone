@@ -199,6 +199,7 @@ const TESTES = [
   `${RESOLVER} scripts/test-copia-da-faixa.ts`,
   'scripts/test-renovacao-e-hls.mjs',
   '--experimental-strip-types scripts/test-renovacoes.ts',
+  '--experimental-strip-types scripts/test-traduzir-enderecos.ts',
   `${DUPLOS} scripts/test-receita-do-resolvedor.ts`,
   `${TS} scripts/test-tocar-enquanto-descarrega.ts`,
   `${TS} scripts/test-saude-da-app.ts`,
