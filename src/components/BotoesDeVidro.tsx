@@ -72,7 +72,7 @@ const VOLTA_MS = 120;
  * transparente, e outra vez o desenhado antes de se apagar. O verdadeiro só se monta da primeira vez que
  * é preciso: montado e escondido, o `expo-glass-effect` ficava a cada fotograma a ver se já se via.
  */
-function VidroQueSeForma({ lado, ativo, desligado, quando }: { lado: number; ativo: boolean; desligado: boolean; quando: boolean }) {
+export function useFormarVidro(quando: boolean) {
   const [montado, setMontado] = useState(false);
   const [formado, setFormado] = useState(false);
   const desenho = useRef(new Animated.Value(1)).current;
@@ -88,6 +88,11 @@ function VidroQueSeForma({ lado, ativo, desligado, quando }: { lado: number; ati
     a.start();
     return () => a.stop();
   }, [formado, desenho]);
+  return { montado, formado, desenho };
+}
+
+function VidroQueSeForma({ lado, ativo, desligado, quando }: { lado: number; ativo: boolean; desligado: boolean; quando: boolean }) {
+  const { montado, formado, desenho } = useFormarVidro(quando);
   return (
     <>
       {montado ? <VidroAVista.Provider value={formado}><FundoDeVidro lado={lado} ativo={ativo} desligado={desligado} /></VidroAVista.Provider> : null}

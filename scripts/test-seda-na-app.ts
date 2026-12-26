@@ -58,9 +58,19 @@ const seda = ler('src/components/SedaDaApp.tsx');
 assert.match(seda, /useTheme\(\(s\) => s\.tecido\)/, 'a cor é a do tema: a da capa com "follow cover"');
 assert.match(seda, /<SedaNativa lado /, 'no mini vem da direita');
 const home = ler('src/screens/SearchScreen.tsx');
-assert.match(home, /<SedaDaHome grupo=\{grupoDaSeda\} rolagem=\{cab\.rolagem\} recuo=\{recuo\} \/>/);
+assert.match(home, /<SedaDaHome grupo=\{grupoDaSeda\} rolagem=\{cab\.rolagem\} recuo=\{recuo\} \{\.\.\.sedaNaPesquisa\} \/>/);
 assert.match(home, /fundoDaBarra=\{<SedaDaHome /, 'a barra opaca não corta a seda');
 assert.match(ler('src/components/PlayerRoot.tsx'), /<SedaDoMini ativo=\{!shouldHide && !aberto\} \/>/);
+
+// A pesquisa em vidro (26/12): sem a seda por trás, o vidro do campo ficava preto.
+assert.match(home, /naPesquisa: deVidro \? SEDA_NA_PESQUISA : 0/, 'sem o Liquid Glass, a pesquisa fica como estava');
+assert.equal(home.match(/\{\.\.\.sedaNaPesquisa\}/g)?.length, 2, 'a de trás e a da barra: a barra é opaca');
+assert.match(home, /<CampoDeVidro aVista=\{emPesquisa\}>/);
+const campoDeVidro = ler('src/components/CampoDeVidro.tsx');
+assert.match(campoDeVidro, /if \(!deVidro\) return <>\{children\}<\/>;/);
+assert.match(campoDeVidro, /setTimeout\(\(\) => setEntrou\(true\), CAMPO_JA_ENTROU_MS\)/, 'o vidro só se forma com o campo já opaco');
+assert.match(ler('modules/duotone-pano/ios/DuotoneSedaView.swift'), /if barra && !pesquisa && jaSeViu && rolado <= 0 \{ return \}/, 'no topo da Home, a da barra também se desenha');
+assert.match(ler('modules/duotone-pano/ios/DuotonePanoModule.swift'), /Prop\("pesquisa"\)/);
 
 // O scroll da Home nunca espera pelo tecido (23/12, o João: "só laga quando estou no topo da home").
 const vistaDaSeda = ler('modules/duotone-pano/ios/DuotoneSedaView.swift');

@@ -10,7 +10,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { AbasDeTexto } from '../components/AbasDeTexto';
 import { ArtistaNaPesquisa } from '../components/ArtistaNaPesquisa';
 import { MelhorResultado } from '../components/MelhorResultado';
-import { BolaDeVidro } from '../components/BotoesDeVidro';
+import { BolaDeVidro, SOMBRA_NO_VIDRO } from '../components/BotoesDeVidro';
 import { FILTROS_DE_VERSAO, filtrosComResultados, versaoPassa, type FiltroDeVersao } from '../lib/filtroDeVersao';
 import {
   FlatList,
@@ -72,7 +72,9 @@ import { addTracksToPlaylist, createPlaylist } from '../api/playlists';
 import type { Playlist } from '../types';
 import type { Mistura } from '../lib/misturas';
 import { Input } from '../components/Input';
-import { MarcaDaSeda, SedaDaHome } from '../components/SedaDaApp';
+import { MarcaDaSeda, SEDA_NA_PESQUISA, SedaDaHome } from '../components/SedaDaApp';
+import { CampoDeVidro } from '../components/CampoDeVidro';
+import { useVidro } from '../components/Vidro';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { BotaoDasMensagens } from '../components/BotaoDasMensagens';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
@@ -1113,6 +1115,9 @@ export function SearchScreen() {
   const reduzido = useReducedMotion();
   const recuo = useRef(new Animated.Value(0)).current;
   const grupoDaSeda = useId();
+  // Com o Liquid Glass o campo é vidro, e a seda do topo fica por trás dele (26/12).
+  const deVidro = useVidro();
+  const sedaNaPesquisa = { naPesquisa: deVidro ? SEDA_NA_PESQUISA : 0, aPesquisar: modoPesquisa };
   /** Onde a Home estava rolada: é para lá que o cabeçalho volta no Cancel. */
   const rolagemDaCasa = useRef(0);
   const guardarRolagemDaCasa = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
@@ -1182,9 +1187,11 @@ export function SearchScreen() {
       noLugarDoTitulo={
         <View style={styles.linhaDaPesquisa}>
           <View style={{ flex: 1 }}>
+            <CampoDeVidro aVista={emPesquisa}>
             <Input
               ref={campo}
               icon="search"
+              noVidro={deVidro ? SOMBRA_NO_VIDRO : undefined}
               containerStyle={styles.campo}
               placeholder="Songs, artists, playlists…"
               value={query}
@@ -1206,10 +1213,11 @@ export function SearchScreen() {
                   onPress={() => { hapticSelection(); Keyboard.dismiss(); setAReconhecer(true); }}
                   style={({ pressed }) => [styles.ouvidoNoCampo, pressed && { opacity: 0.5 }]}
                 >
-                  <Ionicons name="ear-outline" size={20} color={colors.textSecondary} />
+                  <Ionicons name="ear-outline" size={20} color={deVidro ? colors.text : colors.textSecondary} />
                 </Pressable>
               ) : undefined}
             />
+            </CampoDeVidro>
           </View>
           {/* "Cancel", como em qualquer pesquisa do iOS (16/10): fecha o teclado,
               limpa e volta à Home. O ✕ da caixa continua a só apagar o texto. */}
@@ -1219,7 +1227,7 @@ export function SearchScreen() {
         </View>
       }
       trocaDoTitulo={troca}
-      fundoDaBarra={<SedaDaHome barra grupo={`${grupoDaSeda}barra`} rolagem={cab.rolagem} recuo={recuo} />}
+      fundoDaBarra={<SedaDaHome barra grupo={`${grupoDaSeda}barra`} rolagem={cab.rolagem} recuo={recuo} {...sedaNaPesquisa} />}
       tituloTrocado={emPesquisa}
       // Por baixo do título: as fichas da Home; a pesquisar, o que se procura.
       fixo={!emPesquisa ? (
@@ -1241,8 +1249,8 @@ export function SearchScreen() {
           <BotaoDasMensagens onPress={() => irPara({ tipo: 'social' })} />
         </View>
       }>
-      {/* A seda por trás do topo (23/12, `SedaDaApp.tsx`): sai com a Home quando se pesquisa. */}
-      <SedaDaHome grupo={grupoDaSeda} rolagem={cab.rolagem} recuo={recuo} />
+      {/* A seda por trás do topo (23/12, `SedaDaApp.tsx`): sai com a Home quando se pesquisa, menos com o campo em vidro. */}
+      <SedaDaHome grupo={grupoDaSeda} rolagem={cab.rolagem} recuo={recuo} {...sedaNaPesquisa} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}

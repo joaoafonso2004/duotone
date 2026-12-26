@@ -33,6 +33,8 @@ final class DuotoneSedaView: ExpoView, DonoDoRelogio {
   private var jaSeViu = false
   /** A cópia por trás da barra de cima da Home: no topo a barra não se vê, e ela não desenha. */
   private var barra = false
+  /** Por trás do campo de pesquisa em vidro (26/12): à vista sempre, mesmo com a Home no topo ou muito rolada. */
+  private var pesquisa = false
   private let fila = DispatchQueue(label: "duotone.seda", qos: .userInteractive)
   private var pedido: DesenhoDaSeda?
   private var aDesenhar = false
@@ -81,6 +83,12 @@ final class DuotoneSedaView: ExpoView, DonoDoRelogio {
   func definirBarra(_ nova: Bool) {
     barra = nova
     setNeedsLayout()
+  }
+
+  func definirPesquisa(_ nova: Bool) {
+    guard nova != pesquisa else { return }
+    pesquisa = nova
+    acordar()
   }
 
   func definirCores(_ novas: [Double]?) {
@@ -159,9 +167,9 @@ final class DuotoneSedaView: ExpoView, DonoDoRelogio {
     let k = Double(bounds.width) / (lado ? 420 : FisicaDoPano.largura)
     let rolado = Double(scrollLigado?.contentOffset.y ?? 0) / k
     // Depois disto o topo da Home já saiu do ecrã, e quem o apaga é o JavaScript.
-    if !lado && jaSeViu && rolado > 640 { return }
+    if !lado && !pesquisa && jaSeViu && rolado > 640 { return }
     // A barra ainda não se vê: a primeira vez desenha-se na mesma, para estar pronta.
-    if barra && jaSeViu && rolado <= 0 { return }
+    if barra && !pesquisa && jaSeViu && rolado <= 0 { return }
     let pontos: CGFloat = lado ? 2 : leve ? 1 : 1.5
     let tamanho = CGSize(width: (bounds.width * pontos).rounded(), height: (bounds.height * pontos).rounded())
     if metal.drawableSize != tamanho {
@@ -170,7 +178,7 @@ final class DuotoneSedaView: ExpoView, DonoDoRelogio {
     }
     pedido = DesenhoDaSeda(
       pecas: pecas, metal: metal, valores: valoresDaSeda(k: k, rolado: rolado),
-      corte: barra ? corteDaBarra(k: k, rolado: rolado, pontos: pontos, tamanho: tamanho) : nil)
+      corte: barra && !pesquisa ? corteDaBarra(k: k, rolado: rolado, pontos: pontos, tamanho: tamanho) : nil)
     despachar()
   }
 

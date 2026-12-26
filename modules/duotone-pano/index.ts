@@ -37,6 +37,8 @@ export type PropsDaSedaNativa = ViewProps & {
   lado?: boolean;
   /** A cópia por trás da barra de cima: só se pinta o que a barra mostra, e nada no topo da página. */
   barra?: boolean;
+  /** Fica à vista por trás da pesquisa: desenha-se por inteiro, role a Home onde rolar. */
+  pesquisa?: boolean;
   cores?: number[] | null;
   /** Quantas músicas passaram: cada uma leva o tecido mais um bocado. */
   passo?: number;

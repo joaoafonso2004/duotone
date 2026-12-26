@@ -25,26 +25,39 @@ const LARGURA = 440, ALTURA = 560;
  * O topo da Home. As pregas andam com o scroll (no nativo) e o tecido sobe e apaga-se com ele. O
  * `grupo` é o da `MarcaDaSeda` no princípio do scroll. A barra de cima leva uma cópia dela
  * (`fundoDaBarra` do `Screen`), com o seu grupo: opaca, cortava-a a direito.
+ *
+ * A pesquisar apaga-se com a Home (`recuo`). Com o campo em vidro (26/12) fica por trás dele, mais
+ * suave (`naPesquisa`), e no sítio do topo, esteja a Home onde estiver: sem nada por trás, o vidro
+ * ficava preto.
  */
-export function SedaDaHome({ grupo, rolagem, recuo, barra }: { barra?: boolean; grupo: string; rolagem: Animated.Value; recuo: Animated.Value }) {
+export const SEDA_NA_PESQUISA = 0.72;
+export function SedaDaHome({ grupo, rolagem, recuo, barra, naPesquisa = 0, aPesquisar = false }: {
+  barra?: boolean; grupo: string; rolagem: Animated.Value; recuo: Animated.Value;
+  naPesquisa?: number; aPesquisar?: boolean;
+}) {
   const { width } = useWindowDimensions();
   const emFoco = useIsFocused();
   const cores = useCoresDaSeda();
   const estilo = useMemo(() => {
     const k = width / LARGURA;
+    const casa = recuo.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' });
+    const opacidade = Animated.multiply(
+      rolagem.interpolate({ inputRange: [0, 105 * k, 210 * k, 315 * k, 420 * k, 600 * k], outputRange: [1, 0.86, 0.55, 0.24, 0.1, 0], extrapolate: 'clamp' }),
+      casa,
+    );
+    const sobe = rolagem.interpolate({ inputRange: [0, 1000], outputRange: [0, -350], extrapolateLeft: 'clamp' });
     return {
       height: Math.round(ALTURA * k),
-      opacity: Animated.multiply(
-        rolagem.interpolate({ inputRange: [0, 105 * k, 210 * k, 315 * k, 420 * k, 600 * k], outputRange: [1, 0.86, 0.55, 0.24, 0.1, 0], extrapolate: 'clamp' }),
-        recuo.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' }),
-      ),
-      transform: [{ translateY: rolagem.interpolate({ inputRange: [0, 1000], outputRange: [0, -350], extrapolateLeft: 'clamp' }) }],
+      opacity: naPesquisa
+        ? Animated.add(opacidade, recuo.interpolate({ inputRange: [0, 1], outputRange: [0, naPesquisa], extrapolate: 'clamp' }))
+        : opacidade,
+      transform: [{ translateY: naPesquisa ? Animated.multiply(sobe, casa) : sobe }],
     };
-  }, [width, rolagem, recuo]);
+  }, [width, rolagem, recuo, naPesquisa]);
   if (!SedaNativa) return null;
   return (
     <Animated.View pointerEvents="none" style={[estilos.topo, estilo]}>
-      <SedaNativa grupo={grupo} barra={barra} cores={cores} ativo={emFoco} style={StyleSheet.absoluteFill} />
+      <SedaNativa grupo={grupo} barra={barra} pesquisa={aPesquisar && naPesquisa > 0} cores={cores} ativo={emFoco} style={StyleSheet.absoluteFill} />
     </Animated.View>
   );
 }
