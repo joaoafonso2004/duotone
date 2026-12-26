@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {
   DESLIGADO_POR_MS, FALHAS_PARA_DESLIGAR, PRIMEIRA_NOTA_MAX_MS, SAUDE_INICIAL,
-  LIGADO, depoisDeTransmitir, descreverSaude, inicioDoSom, lerSaude, podeTransmitir, primeiraNota,
+  LIGADO, depoisDeTransmitir, descreverSaude, fasesDaPrimeiraNota, inicioDoSom, lerSaude, podeTransmitir, primeiraNota,
 } from '../src/lib/tocarEnquantoDescarrega.ts';
 
 const agora = 1_800_000_000_000;
@@ -55,6 +55,12 @@ assert.deepEqual(primeiraNota(agora, agora, 'cache'), { origem: 'cache', ms: 0 }
 assert.equal(primeiraNota(agora, agora - 1, 'cache'), null, 'relógio que recuou');
 assert.equal(primeiraNota(agora, agora + PRIMEIRA_NOTA_MAX_MS + 1, 'ficheiro'), null, 'a app esteve suspensa');
 assert.equal(primeiraNota(Number.NaN, agora, 'hls'), null);
+// As fases (26/12): só as que se sabem, e nunca de antes do pedido.
+assert.deepEqual(
+  fasesDaPrimeiraNota({ pedidaEm: agora, dadaEm: agora + 300, prontaEm: agora + 1500.4, aTocarEm: agora + 1510, inteiroEm: agora + 1490 }),
+  { fonte_ms: 300, pronta_ms: 1500, a_tocar_ms: 1510, inteiro_ms: 1490 },
+);
+assert.deepEqual(fasesDaPrimeiraNota({ pedidaEm: agora, prontaEm: agora + 40, inteiroEm: null, dadaEm: agora - 1 }), { pronta_ms: 40 });
 // O som começou antes de se saber (4/10): a posição diz quanto já tocou.
 assert.equal(inicioDoSom(agora, 0.8, 1), agora - 800, 'leu 0,8 s: começou 800 ms antes');
 assert.equal(inicioDoSom(agora, 0.8, 2), agora - 400, 'ao dobro da velocidade, metade do tempo');

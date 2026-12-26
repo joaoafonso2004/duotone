@@ -33,7 +33,7 @@ import {
 import { codecParaTocarJa, evitarOpusPara } from '../lib/codecDeAudio';
 import { eConversaoDoOpus, resolverEDescarregar } from '../lib/resolverEDescarregar';
 import { anotarOpus, opusProvado } from '../state/saudeDoOpus';
-import { inicioDoSom, primeiraNota, type OrigemDoSom } from '../lib/tocarEnquantoDescarrega';
+import { fasesDaPrimeiraNota, inicioDoSom, primeiraNota, type OrigemDoSom } from '../lib/tocarEnquantoDescarrega';
 import { anotarTransmissao, ligacaoParaTransmitir } from '../state/saudeDoStream';
 import { episodioConhecido } from '../state/podcasts';
 import { garantirNoDisco, porqueNaoToca, useFicheirosLocais } from '../state/ficheirosLocais';
@@ -850,7 +850,11 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   };
 
   /** Quando se pediu a faixa e de onde veio o som: o evento `primeira_nota`. */
-  const primeiraNotaRef = useRef<{ run: number; pedidaEm: number; origem: OrigemDoSom | null } | null>(null);
+  const primeiraNotaRef = useRef<{
+    run: number; pedidaEm: number; origem: OrigemDoSom | null;
+    /** Quando se deu a fonte ao motor, quando ele a ficou a ter, e quando disse que tocava (`fasesDaPrimeiraNota`, 26/12). */
+    dadaEm?: number; prontaEm?: number; aTocarEm?: number;
+  } | null>(null);
   /**
    * O arranque desta faixa, para a recuperação imediata (4/10): o relatório da
    * 4.4.1 mostrou uma faixa já no telemóvel, depois de outra acabar sozinha, a
@@ -1935,6 +1939,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       // pessoa carregar em play, não quando a faixa ficou pronta.
       const nota = primeiraNotaRef.current;
       if (nota && nota.run === runId) {
+        nota.prontaEm = Date.now();
         if (autoplay) nota.origem = origem;
         else primeiraNotaRef.current = null;
       }
@@ -2235,6 +2240,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         }
       }
 
+      if (primeiraNotaRef.current?.run === runId) primeiraNotaRef.current.dadaEm = Date.now();
       await trocarFonte(motorActivo(), {
         uri: playableUri,
         contentType: stream.isHls ? 'hls' : 'progressive',
@@ -2608,6 +2614,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // Mudar de ritmo faz o expo-video reconstruir os alvos do Now Playing e
     // voltar a ligar os saltos de ±10 s. Reafirmar aqui, não por relógio.
     reafirmarComandosDeFaixa();
+    const aMedir = primeiraNotaRef.current;
+    if (isPlaying && aMedir?.prontaEm && aMedir.run === runIdRef.current) aMedir.aTocarEm ??= Date.now();
     if (backend === 'native' && nativeTrackIdRef.current === track.sourceId) {
       onStateChange(isPlaying ? 'playing' : 'paused');
     }
@@ -2819,7 +2827,10 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           // (20/12: era o que os números diziam, e o `tocarSeJaChega` do módulo de
           // áudio é a correção). `false` é o stream a fazer o que deve.
           const tr = transmissaoRef.current;
-          const dados: Record<string, string | number | boolean> = { ...medida };
+          const inteiroEm = tr && tr.run === runIdRef.current ? tr.inteiroEm : null;
+          const fases = fasesDaPrimeiraNota({ ...nota, inteiroEm });
+          const dados: Record<string, string | number | boolean> = { ...medida, ...fases };
+          if (medida.origem === 'stream') registarNoStream(`${track.sourceId}: start, ms since asked ${JSON.stringify({ ...fases, som_ms: medida.ms })}`);
           if (medida.origem === 'stream' && tr && tr.run === runIdRef.current) {
             dados.depois_do_ficheiro = tr.inteiroEm != null && tr.inteiroEm <= soou;
             // O que o AVPlayer fez antes de tocar (20/12, a sessão nativa):

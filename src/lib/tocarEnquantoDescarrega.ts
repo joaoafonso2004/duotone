@@ -133,6 +133,27 @@ export function inicioDoSom(agora: number, posicaoSegundos: number, ritmo: numbe
   return agora - (posicaoSegundos / r) * 1000;
 }
 
+/**
+ * As fases do `primeira_nota` (26/12), em ms desde que se pediu a faixa: a fonte dada ao
+ * motor (`fonte_ms`), o motor já com ela (`pronta_ms`: o expo-video só a entrega depois
+ * de ler a duração), o motor a dizer que toca (`a_tocar_ms`) e o ficheiro inteiro no
+ * disco (`inteiro_ms`). Num stream, um `pronta_ms` que espera pelo `inteiro_ms` é o iOS
+ * a ler o ficheiro todo para saber quanto dura. Só leva o que se sabe.
+ */
+export function fasesDaPrimeiraNota(n: {
+  pedidaEm: number; dadaEm?: number | null; prontaEm?: number | null; aTocarEm?: number | null; inteiroEm?: number | null;
+}): Record<string, number> {
+  const d: Record<string, number> = {};
+  const por = (chave: string, em?: number | null) => {
+    if (em != null && em >= n.pedidaEm) d[chave] = Math.round(em - n.pedidaEm);
+  };
+  por('fonte_ms', n.dadaEm);
+  por('pronta_ms', n.prontaEm);
+  por('a_tocar_ms', n.aTocarEm);
+  por('inteiro_ms', n.inteiroEm);
+  return d;
+}
+
 export function primeiraNota(
   pedidaEm: number,
   agora: number,
