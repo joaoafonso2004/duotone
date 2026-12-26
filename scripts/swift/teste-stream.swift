@@ -11,7 +11,7 @@ import Foundation
  * decisao, as mesmas contas em cada passo e os mesmos bytes.
  *
  * O Windows nao compila Swift; corre no CI (`.github/workflows/swift-puro.yml`):
- *   swiftc -O -parse-as-library modules/duotone-stream/ios/Puro/*.swift scripts/swift/teste-stream.swift -o teste
+ *   swiftc -O -parse-as-library <os .swift de modules/duotone-stream/ios/Puro> scripts/swift/teste-stream.swift -o teste
  *   ./teste <pasta dos casos>
  */
 

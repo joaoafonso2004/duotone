@@ -153,6 +153,9 @@ caso('o Swift usa os mesmos números, e o CI compara os dois', () => {
   assert.match(puro, new RegExp(`tamanhoFixo = ${TAMANHO_FIXO}\\n`));
   assert.match(puro, new RegExp(`amostrasPorBloco = ${AMOSTRAS_POR_BLOCO}\\n`));
   assert.match(texto('scripts/swift/gerar-casos-stream.ts'), /casosDeM4a\(\)/);
+  // O Swift aninha comentários: um caminho com asterisco num comentário abre outro, e o teste não compila (26/12).
+  const teste = texto('scripts/swift/teste-stream.swift');
+  assert.equal(teste.split('/*').length, teste.split('*/').length, 'comentários por fechar no teste Swift');
   assert.match(texto('scripts/swift/teste-stream.swift'), /compararTraducoes\(/);
   assert.match(texto('.github/workflows/swift-puro.yml'), /src\/lib\/mp4SemFragmentos\.ts/);
 });
