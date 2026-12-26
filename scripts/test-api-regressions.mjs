@@ -53,7 +53,7 @@ function ambiente(fetch, substituicoes = {}) {
     const module = { exports: {} };
     modulos.set(nome, module);
     const contexto = vm.createContext({
-      module, exports: module.exports, fetch, console, setTimeout, clearTimeout, setInterval, clearInterval, AbortController, URL,
+      module, exports: module.exports, fetch, console, setTimeout, clearTimeout, setInterval, clearInterval, AbortController, URL, URLSearchParams,
       require: (pedido) => {
         if (stubs[pedido]) return stubs[pedido];
         if (!pedido.startsWith('.')) return require(pedido);
@@ -216,6 +216,20 @@ assert.equal(pagas, 1, 'e sem gastar quota quando ela responde');
 falhar = true;
 assert.deepEqual(await pesquisa.pesquisarFaixas('rádio sem livre'), ['alternativa'], 'A Data API só quando a livre falha');
 falhar = false;
+
+// Um canal no meio dos vídeos da Data API (26/12): era uma música sem id, e rebentava a pesquisa.
+{
+  const ENV = { ENV: { YOUTUBE_API_KEY: 'x' } };
+  const video = (id) => ({ id: { kind: 'youtube#video', videoId: id }, snippet: { title: `Artista - ${id}`, channelTitle: 'Artista' } });
+  const canal = { id: { kind: 'youtube#channel', channelId: 'UC1' }, snippet: { title: 'Artista', channelTitle: 'Artista' } };
+  const dataApi = ambiente(async (url) => resposta({ items: String(url).includes('/search') ? [canal, video('v1'), video('v2')] : [] }), { 'src/lib/env.ts': ENV });
+  const { searchYouTube } = dataApi.carregar('src/api/youtube.ts');
+  assert.equal((await searchYouTube('artista')).map((t) => t.sourceId).join(), 'v1,v2', 'um canal não é uma música');
+  const guardada = ambiente(async () => { throw Error('Sem rede'); }, { 'src/lib/env.ts': ENV, 'src/api/cache.ts': {
+    DIA_MS: 86400000, cacheGet: async () => [{ source: 'youtube', title: 'Artista' }, { source: 'youtube', sourceId: 'v1', title: 'x' }], cacheSet: async () => {},
+  } });
+  assert.equal((await guardada.carregar('src/api/youtube.ts').searchYouTube('artista')).map((t) => t.sourceId).join(), 'v1', 'nem uma guardada antes da correção');
+}
 
 let pedidos = 0, offline = true;
 const rede = ambiente(async () => { pedidos++; if (offline) throw Error('Sem rede'); return resposta({ data: [] }); });

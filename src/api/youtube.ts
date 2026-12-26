@@ -69,7 +69,8 @@ async function yfetch(path: string, params: Record<string, string>) {
 export async function searchYouTube(query: string): Promise<Track[]> {
   const key = `search:v2:${query.trim().toLowerCase()}`;
   const cached = await cacheGet<Track[]>(key, SEARCH_TTL, { memoria: true });
-  if (cached) return cached;
+  // As respostas guardadas antes de 26/12 podem trazer canais sem id (ver em baixo).
+  if (cached) return cached.filter((t) => !!t?.sourceId);
 
   // A Data API suprime algumas queries curtas e devolve zero resultados sem
   // erro. Tentar por ordem até haver resposta — ver `searchAttempts`.
@@ -99,7 +100,9 @@ export async function searchYouTube(query: string): Promise<Track[]> {
     ])
   );
 
-  const tracks: Track[] = (search.items ?? []).map((it: any) => ({
+  // Mesmo com `type: 'video'` vem às vezes um canal no meio (26/12: 10 de 252 respostas).
+  // Entrava como uma música sem id, e em primeiro lugar rebentava o ecrã da pesquisa.
+  const tracks: Track[] = (search.items ?? []).filter((it: any) => it?.id?.videoId).map((it: any) => ({
     source: 'youtube' as const,
     sourceId: it.id.videoId as string,
     title: decodeEntities(it.snippet?.title ?? ''),
