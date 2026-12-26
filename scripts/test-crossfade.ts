@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { podeCrossfade, deveComecarCrossfade, volumesDoCrossfade, acaoAoInterromper, fimEfectivo, intervaloDaPosicao, devePrepararSeguinte, decorridoDaPassagem, ANTECEDENCIA_DO_PC_S, seguemNoMesmoDisco } from '../src/lib/crossfade.ts';
+import { podeCrossfade, deveComecarCrossfade, volumesDoCrossfade, acaoAoInterromper, fimEfectivo, intervaloDaPosicao, devePrepararSeguinte, decorridoDaPassagem, ANTECEDENCIA_DO_PC_S, fimDoFicheiro, volumeDaDescida, motivoSemPassagem, seguemNoMesmoDisco } from '../src/lib/crossfade.ts';
 
 const base = {
   duracaoDoFade: 6,
@@ -162,6 +162,45 @@ console.log('Crossfade: condições, momento, curva de igual potência e interru
     }
   }
   console.log('Ritmo da posição: 2 s com o ecrã bloqueado, rápido perto do fim, e a passagem começa a tempo.');
+}
+
+// --- a passagem que cortava (26/12, um utilizador no carro) ---
+{
+  assert.equal(fimDoFicheiro(200, 197.4), 197.4, 'o ficheiro acaba antes do indicado: é esse o fim');
+  assert.equal(fimDoFicheiro(200, 400), null, 'o dobro do YouTube nunca conta');
+  assert.equal(fimDoFicheiro(200, 100), null, 'nem um muito mais curto: não é um arredondamento');
+  assert.equal(fimDoFicheiro(200, NaN), null);
+  assert.equal(fimDoFicheiro(null, 197), null);
+
+  const sem = { ...base, seguinteCarregada: false };
+  const v = (posicaoSegundos: number, mais = {}) => volumeDaDescida({ ...sem, posicaoSegundos, ...mais });
+  assert.equal(v(193), 1, 'antes da janela não mexe');
+  assert.ok(v(195) < 1 && v(197) < v(195) && v(199) < v(197), 'desce sempre');
+  assert.ok(v(200) < 1e-9, 'e acaba em silêncio');
+  assert.equal(v(197), volumesDoCrossfade(3, 6, 1, 0).sai, 'pela curva da passagem: se a seguinte chegar a meio, não há degrau');
+  assert.ok(v(197, { fimMusicalSegundos: 197 }) < 1e-9, 'conta do fim verdadeiro');
+  for (const mais of [{ seguinteCarregada: true }, { aDecorrer: true }, { mesmoDisco: true }, { repeatUma: true }, { temFaixaSeguinte: false }, { duracaoDoFade: 0 }, { duracaoSegundos: null }]) {
+    assert.equal(v(197, mais), 1, `não desce com ${JSON.stringify(mais)}`);
+  }
+
+  // Com o ecrã bloqueado as leituras são de 2 em 2 s: perto do fim aceleram.
+  const ritmo = { aPassar: false, seguintePronta: false, podeDescerSozinha: true, ativa: false, posicaoSegundos: 60 as number | null, duracaoSegundos: 200 as number | null, duracaoDoFade: 6 };
+  assert.equal(intervaloDaPosicao(ritmo), 2, 'longe do fim, nada muda');
+  assert.equal(intervaloDaPosicao({ ...ritmo, posicaoSegundos: 187 }), 0.5);
+  assert.equal(intervaloDaPosicao({ ...ritmo, duracaoSegundos: null }), 2, 'sem duração não há descida');
+
+  const porque = { sessao: false, repeatUma: false, temFaixaSeguinte: true, mesmoDisco: false, duracaoSegundos: 200, duracaoDoFade: 6, estaPorDescarregar: false, seguinteNoDisco: true, opusPorProvar: false, seguinteCarregada: false };
+  assert.match(motivoSemPassagem({ ...porque, mesmoDisco: true }), /same album/);
+  assert.match(motivoSemPassagem({ ...porque, seguinteNoDisco: false }), /not downloaded/);
+  assert.match(motivoSemPassagem(porque), /not loaded in time/);
+  assert.match(motivoSemPassagem({ ...porque, seguinteCarregada: true }), /file ended/);
+
+  const motor = readFileSync(new URL('../src/components/YouTubePlayerView.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(motor.match(/fimMusicalSegundos: fimComCorte\(fimDaMusica\(\), /g)?.length, 4, 'o mesmo fim no ritmo, a começar, a cada passo e na descida');
+  assert.match(motor, /const volumeDeSempre = \(\) => ceilingRef\.current \* abafoDoRefrao\(\) \* descidaRef\.current;/, 'uma retoma a meio da descida não salta para o volume todo');
+  assert.match(motor, /entregaRef\.current = null;\n\s+descidaRef\.current = 1;/, 'a música nova nunca começa com a descida da outra');
+  assert.match(motor, /no crossfade \(\$\{motivoSemPassagem\(/, 'o relatório diz porquê');
+  console.log('Crossfade: sem a seguinte pronta a música baixa sozinha, e conta do fim verdadeiro do ficheiro.');
 }
 
 // --- o PC: preparar a seguinte no segundo IFrame, e o decorrido pela posição ---

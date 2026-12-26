@@ -84,6 +84,22 @@ export function fimEfectivo(c: Pick<ContextoDoCrossfade, 'duracaoSegundos' | 'fi
   return Math.min(fim, d);
 }
 
+/** Mais curto do que isto já não é um arredondamento: é o motor (ou o catálogo) a falar de outra coisa. */
+const FICHEIRO_MAIS_CURTO_ATE_S = 20;
+
+/**
+ * Onde o ficheiro acaba mesmo, quando acaba ANTES da duração indicada (26/12, um
+ * utilizador no carro: "o som pára de repente e a outra começa"). A passagem contava
+ * do fim indicado, e o áudio acabava a meio dela.
+ *
+ * A duração do motor só vale para menos: há m4a do YouTube que lhe dão o dobro.
+ */
+export function fimDoFicheiro(duracaoSegundos: number | null, doMotorSegundos: number | null | undefined): number | null {
+  if (!duracaoSegundos || !doMotorSegundos || !Number.isFinite(doMotorSegundos)) return null;
+  const aMenos = duracaoSegundos - doMotorSegundos;
+  return aMenos > 0 && aMenos <= FICHEIRO_MAIS_CURTO_ATE_S ? doMotorSegundos : null;
+}
+
 /**
  * Estão reunidas as condições para haver passagem nesta faixa?
  *
@@ -173,6 +189,8 @@ export type ContextoDoRitmo = {
    * música passava até dois segundos do sítio escolhido.
    */
   pertoDoFimMarcado?: boolean;
+  /** Com o crossfade ligado e sem a seguinte pronta, a que toca vai baixar sozinha (`volumeDaDescida`). */
+  podeDescerSozinha?: boolean;
 };
 
 /**
@@ -189,6 +207,7 @@ export type ContextoDoRitmo = {
  *    fica pronta logo no início de cada música, e o 0,5 s valia daí até ao fim:
  *    com o telemóvel no bolso eram quatro vezes mais travessias nativo -> JS do
  *    que os 2 s de sempre, durante a música inteira;
+ *  - sem ela, com o crossfade ligado, 0,5 s só perto do fim, para a descida começar a horas;
  *  - de resto, 1 s à frente e 2 s atrás.
  *
  * Sem saber onde a faixa vai ou onde acaba, fica o ritmo rápido: é o de sempre.
@@ -198,6 +217,7 @@ export function intervaloDaPosicao(c: ContextoDoRitmo): number {
   if (c.aEsperaDoSom && c.ativa) return 0.1;
   if (c.pertoDoFimMarcado) return 0.25;
   if (c.seguintePronta && (c.ativa || pertoDaPassagem(c))) return 0.5;
+  if (c.podeDescerSozinha && c.duracaoSegundos && c.posicaoSegundos != null && pertoDaPassagem(c)) return 0.5;
   return c.ativa ? 1 : 2;
 }
 
@@ -232,6 +252,37 @@ export function volumesDoCrossfade(
     sai: tetoQueSai * Math.cos((x * Math.PI) / 2),
     entra: tetoQueEntra * Math.sin((x * Math.PI) / 2),
   };
+}
+
+/**
+ * O volume de quem sai quando não há passagem porque a seguinte não está pronta
+ * (26/12: no carro a rede falha, e a música acabava em seco). Desce sozinha pela
+ * mesma curva; se a seguinte ficar pronta a meio, a passagem continua-a sem degrau.
+ * De 0 a 1, e 1 fora dessa janela.
+ */
+export function volumeDaDescida(c: ContextoDoCrossfade): number {
+  if (c.aDecorrer || c.seguinteCarregada || c.posicaoSegundos <= 0 || !podeCrossfade(c)) return 1;
+  const decorrido = decorridoDaPassagem(c);
+  return decorrido > 0 ? volumesDoCrossfade(decorrido, c.duracaoDoFade, 1, 1).sai : 1;
+}
+
+/** Porque é que uma faixa acabou sem passagem, para o relatório (em inglês, como o resto dele). */
+export function motivoSemPassagem(c: {
+  sessao: boolean; repeatUma: boolean; temFaixaSeguinte: boolean; mesmoDisco: boolean;
+  duracaoSegundos: number | null; duracaoDoFade: number;
+  estaPorDescarregar: boolean; seguinteNoDisco: boolean; opusPorProvar: boolean; seguinteCarregada: boolean;
+}): string {
+  if (c.sessao) return 'in a Jam';
+  if (c.repeatUma) return 'repeat one';
+  if (!c.temFaixaSeguinte) return 'nothing next';
+  if (c.mesmoDisco) return 'same album (on purpose)';
+  if (!c.duracaoSegundos) return 'duration unknown';
+  if (c.duracaoSegundos < c.duracaoDoFade * 2) return 'song too short';
+  if (c.estaPorDescarregar) return 'this song was still downloading';
+  if (!c.seguinteNoDisco) return 'next song not downloaded yet';
+  if (c.opusPorProvar) return 'next song is Opus, not proven on this phone';
+  if (!c.seguinteCarregada) return 'next song was not loaded in time';
+  return 'the file ended before the crossfade';
 }
 
 export type Interrupcao = 'salto' | 'anterior' | 'faixa-nova' | 'pausa' | 'seek' | 'fechar';

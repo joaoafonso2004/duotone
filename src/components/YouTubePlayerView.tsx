@@ -18,7 +18,7 @@ import { baterSessao } from '../lib/sessionSync';
 import { capaParaLista, urlsDaCapa } from '../lib/capaDoEcraBloqueado';
 import {
   decorridoDaPassagem, deveComecarCrossfade, podeCrossfade, seguemNoMesmoDisco, volumesDoCrossfade,
-  intervaloDaPosicao,
+  intervaloDaPosicao, fimDoFicheiro, motivoSemPassagem, volumeDaDescida,
 } from '../lib/crossfade';
 import { acaoDoWatchdog, DESISTIR_MS, duracaoParaDetetarOFim, fimFalsoNoStream, fimPorFaltaDeDados, paradoSemDados } from '../lib/fimDeFaixa';
 import { definirCapaDoEcraBloqueado, temCapaNativa } from '../../modules/duotone-remote-commands';
@@ -638,6 +638,20 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    * null. Lido a cada vez: uma mudança na folha "Start and end" vale já.
    */
   const corteAqui = () => corteAoTocar(track, duracaoDeConfianca());
+
+  /**
+   * Onde a música acaba: o que a análise da cauda achou, ou o fim do ficheiro quando
+   * vem antes da duração indicada (26/12). A meio de um download o motor ainda não o sabe.
+   */
+  const fimDaMusica = (): number | null => {
+    const musical = fimMusicalGuardado(track.sourceId);
+    const emStream = streamAtual();
+    let ficheiro: number | null = null;
+    if (!emStream || emStream.inteiro) {
+      try { ficheiro = fimDoFicheiro(duracaoDeConfianca(), player.duration); } catch { /* motor sem fonte */ }
+    }
+    return musical != null && ficheiro != null ? Math.min(musical, ficheiro) : musical ?? ficheiro;
+  };
   /** Já se saltou para o fim do ficheiro por causa do fim marcado (uma vez por chegada). */
   const saltouDoFimMarcadoRef = useRef<string | null>(null);
 
@@ -912,6 +926,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   // (não em estado) porque o fade lê-o dentro de um setInterval.
   const ceilingRef = useRef(1.0);
 
+  /** Quanto fica do volume enquanto a música baixa sozinha no fim (`descerSozinha`): 1 fora disso. */
+  const descidaRef = useRef(1);
+
   /** Recalcula o teto para a faixa atual. Chamado antes de cada arranque. */
   const applyCeiling = () => {
     ceilingRef.current = targetVolume(
@@ -962,8 +979,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       if (t >= 1) { clearInterval(fadeIntervalRef.current); fadeIntervalRef.current = null; }
     }, 20);
   };
-  /** O volume de sempre desta faixa: o teto da normalização, com o abafo do refrão. */
-  const volumeDeSempre = () => ceilingRef.current * abafoDoRefrao();
+  /** O volume de sempre desta faixa: o teto da normalização, com o abafo do refrão e a descida do fim. */
+  const volumeDeSempre = () => ceilingRef.current * abafoDoRefrao() * descidaRef.current;
 
   /**
    * Cala a faixa que sai e deixa-a a TOCAR (ver `mantidoVivoRef`). Devolve se
@@ -1022,16 +1039,17 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     const ponto = pontoDaPosicaoRef.current?.sourceId === track.sourceId ? pontoDaPosicaoRef.current : null;
     const corte = corteAqui();
     const passo = intervaloDaPosicao({
-      aPassar: !!passagemRef.current,
+      aPassar: !!passagemRef.current || descidaRef.current < 1,
       // Os cortes do AutoMix são de uma batida: a 0,25 s ouviam-se aos degraus.
       aPassarDepressa: !!passagemRef.current?.curva,
       aEsperaDoSom: wantsPlayRef.current && nativeTrackIdRef.current === track.sourceId && usePlayer.getState().buffering,
       seguintePronta: !!seguinteRef.current?.pronta,
+      podeDescerSozinha: passagemS(usePlayer.getState()) > 0,
       ativa: AppState.currentState === 'active',
       posicaoSegundos: ponto?.posicao ?? null,
       duracaoSegundos: ponto?.duracao ?? null,
       // O fim marcado à mão (1/12) conta como o fim da música.
-      fimMusicalSegundos: fimComCorte(fimMusicalGuardado(track.sourceId), corte),
+      fimMusicalSegundos: fimComCorte(fimDaMusica(), corte),
       duracaoDoFade: fadeParaORitmo(ponto?.duracao ?? null),
       pertoDoFimMarcado: pertoDoFim(ponto?.posicao, corte),
     });
@@ -1571,7 +1589,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       ? posicaoSegundos - p.inicioS
       : decorridoDaPassagem({
         duracaoDoFade, duracaoSegundos, posicaoSegundos,
-        fimMusicalSegundos: fimComCorte(fimMusicalGuardado(track.sourceId), corteAqui()),
+        fimMusicalSegundos: fimComCorte(fimDaMusica(), corteAqui()),
       });
     if (p.inicioS != null && decorrido < -(p.preparacaoS ?? 0)) return;
     if (p.curva) {
@@ -1591,10 +1609,60 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     if (decorrido >= duracaoDoFade) terminarPassagem();
   };
 
+  /**
+   * A SEGUINTE NÃO ESTÁ PRONTA (26/12, um utilizador no carro: "o som pára de repente e
+   * a outra começa"): com o crossfade ligado, a que toca baixa na mesma. Só mexe no
+   * volume dela, e volta ao normal se se recuar ou se a seguinte deixar de existir. Se
+   * a seguinte ficar pronta a meio, é a passagem de sempre que continua a curva.
+   */
+  const descerSozinha = (posicaoSegundos: number, duracaoSegundos: number | null) => {
+    if (passagemRef.current) { descidaRef.current = 1; return; }
+    const st = usePlayer.getState();
+    if (mantidoVivoRef.current || st.closing || seguinteRef.current?.pronta) return;
+    let volume = volumeDaDescida({
+      duracaoDoFade: passagemS(st), duracaoSegundos, posicaoSegundos,
+      temFaixaSeguinte: true, repeatUma: repeteEstaMusica(st), backendNativo: true,
+      seguinteCarregada: false, aDecorrer: false,
+      fimMusicalSegundos: fimComCorte(fimDaMusica(), corteAqui()),
+    });
+    if (volume < 1) {
+      // Já entregou o lugar: fica calada até a nova entrar.
+      if (endedRef.current) return;
+      const seguinte = st.proximaFaixaParaOMotor();
+      if (!seguinte || seguinte.sourceId === track.sourceId || useOuvirJuntos.getState().sessao || seguemNoMesmoDisco(track, seguinte)) volume = 1;
+    }
+    if (volume === descidaRef.current) return;
+    if (descidaRef.current === 1) registarNaFila(`${track.sourceId}: next song not ready, fading out alone`);
+    descidaRef.current = volume;
+    if (fadeIntervalRef.current) return;
+    try { player.volume = volumeDeSempre(); } catch { /* motor sem fonte */ }
+  };
+
+  /** Para o relatório: a música acabou sem passagem, com o crossfade ligado. */
+  const porqueSemPassagem = (): string => {
+    const st = usePlayer.getState();
+    if (!(passagemS(st) > 0)) return '';
+    const seguinte = st.proximaFaixaParaOMotor();
+    const emStream = streamAtual();
+    return ` | no crossfade (${motivoSemPassagem({
+      sessao: !!useOuvirJuntos.getState().sessao,
+      repeatUma: repeteEstaMusica(st),
+      temFaixaSeguinte: !!seguinte,
+      mesmoDisco: !!seguinte && seguemNoMesmoDisco(track, seguinte),
+      duracaoSegundos: duracaoDeConfianca(),
+      duracaoDoFade: passagemS(st),
+      estaPorDescarregar: !!emStream && !emStream.inteiro,
+      seguinteNoDisco: !!seguinte && cachedAudioFile(seguinte.sourceId).exists,
+      opusPorProvar: !!seguinte && temOpusEmDisco(seguinte.sourceId) && !opusProvado(),
+      seguinteCarregada: !!seguinteRef.current?.pronta,
+    })})${descidaRef.current < 1 ? ', faded out alone' : ''}`;
+  };
+
   useEffect(() => {
     // A faixa mudou: seja para a preparada ou para outra qualquer, a
     // entrega chegou ao destino.
     entregaRef.current = null;
+    descidaRef.current = 1;
 
     // CAMINHO CURTO: a faixa que agora entra já está carregada no outro
     // motor. Troca-se de motor, em vez de resolver e descarregar de novo.
@@ -3002,7 +3070,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
             // Onde a música acaba mesmo, quando a análise da cauda já correu.
             // Sem ela conta-se do fim do ficheiro, como sempre. Com um fim
             // marcado à mão (1/12), é ele, se vier antes.
-            fimMusicalSegundos: fimComCorte(fimMusicalGuardado(track.sourceId), corte),
+            fimMusicalSegundos: fimComCorte(fimDaMusica(), corte),
             mesmoDisco: seguemNoMesmoDisco(track, seguinte),
           })
         ) {
@@ -3010,6 +3078,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         }
       }
     }
+    descerSozinha(currentTime, duracaoFiavel);
 
     // Nunca antecipar o fim com base numa duração arredondada. O código
     // antigo começava um fade quando ainda faltavam 1,5 s e marcava a faixa
@@ -3061,9 +3130,13 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       }
       registarNaFila(
         `${track.sourceId}: engine reported the end at ${lastProgressRef.current.time.toFixed(1)}s`
-        + ` of ${track.durationSeconds ?? streamRef.current?.durationSeconds ?? '?'}s`,
+        + ` of ${track.durationSeconds ?? streamRef.current?.durationSeconds ?? '?'}s${porqueSemPassagem()}`,
       );
       if (repeteEstaMusica()) {
+        if (descidaRef.current < 1) {
+          descidaRef.current = 1;
+          player.volume = volumeDeSempre();
+        }
         registarNaVelocidade(`play from repeat-one (end) | ${fotoDaVelocidade(player)}`);
         // Do início marcado à mão (1/12), que é onde a música começa.
         player.currentTime = corteAqui()?.inicioS ?? 0;
@@ -3296,7 +3369,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   useEffect(() => seguirOAbafo(() => {
     if (backend !== 'native' || mantidoVivoRef.current || fadeIntervalRef.current || passagemRef.current) return;
     if (usePlayer.getState().closing) return;
-    try { motorActivo().volume = ceilingRef.current * abafoDoRefrao(); } catch {}
+    try { motorActivo().volume = volumeDeSempre(); } catch {}
   }), [backend]);
 
   // Ligar/desligar a normalização nas Definições aplica-se já, sem esperar

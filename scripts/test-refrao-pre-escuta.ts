@@ -170,7 +170,7 @@ await t('os dois leitores abafam pela store, e o do PC não deixa o abafo calar'
   assert.match(pc, /const volume = abafado\(volumeParaOMotor\(vol\)\);/);
   assert.match(pc, /useEffect\(\(\) => seguirOAbafo\(/);
   const ios = ler('src/components/YouTubePlayerView.tsx');
-  assert.match(ios, /motorActivo\(\)\.volume = ceilingRef\.current \* abafoDoRefrao\(\);/);
+  assert.match(ios, /motorActivo\(\)\.volume = volumeDeSempre\(\);/);
   assert.match(ios, /if \(backend !== 'native' \|\| mantidoVivoRef\.current \|\| fadeIntervalRef\.current \|\| passagemRef\.current\) return;/);
 });
 

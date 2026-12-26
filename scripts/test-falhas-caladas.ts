@@ -88,7 +88,8 @@ caso('o iPhone só repete sozinho onde o fim não é de mais ninguém', () => {
 });
 caso('com o "End of song" o iPhone não prepara nem começa a seguinte', () => {
   const v = ler('src/components/YouTubePlayerView.tsx');
-  assert.equal(v.match(/st\.proximaFaixaParaOMotor\(\)/g)?.length, 2);
+  // Preparar, começar, a descida sem seguinte pronta e o relatório (26/12).
+  assert.equal(v.match(/st\.proximaFaixaParaOMotor\(\)/g)?.length, 4);
   assert.match(v, /terminarPassagem\(\);\n.*\n\s+if \(!usePlayer\.getState\(\)\.pararNoFimDaFaixa\) return;/);
 });
 caso('o modo carro diz a seguinte da sala', () => {
