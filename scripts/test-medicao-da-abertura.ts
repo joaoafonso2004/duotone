@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   LIMITES_DA_ABERTURA, MOLA_MEDIDA, aberturaLenta, dadosDaAbertura, folhaNoPiorFotograma, linhaDaAbertura, marcarEtapa,
-  novaMedicao, piorDesde, restoDaMolaPct, type MedicaoDaAbertura,
+  novaMedicao, passosDoBuraco, piorDesde, restoDaMolaPct, type MedicaoDaAbertura,
 } from '../src/lib/medicaoDaAbertura.ts';
 
 let falhas = 0;
@@ -151,6 +151,25 @@ caso('a conta da mola é a do leitor, e diz se o encravamento se viu', () => {
   assert.equal(folhaNoPiorFotograma({ ...presa, caminho: 'efeito' }), null);
   // O leitor marca a troca quando a prévia sai.
   assert.match(leitor, /marcarNaAbertura\('capa'\);\n\s*setPrevia\(\(p\) => \(p \? null : p\)\);/);
+});
+
+console.log('\no que encheu o buraco do JavaScript (26/12)');
+caso('só conta o que caiu dentro dele, junta o miúdo e diz o que sobrou', () => {
+  const marcas = [
+    { em: 40, o: 'previa' }, { em: 62, o: 'loja' }, { em: 160, o: 'faixa' }, { em: 163, o: 'desenho' },
+    { em: 300, o: 'efeitos' }, { em: 340, o: 'desenho', quem: 'PlayerRoot' }, { em: 700, o: 'capa' },
+  ];
+  assert.equal(passosDoBuraco(marcas, 50, 350), 'loja 12, faixa 98, efeitos 137, desenho 40 (PlayerRoot), outros 3, resto 10');
+  const soma = [...passosDoBuraco(marcas, 50, 350).matchAll(/ (\d+)/g)].reduce((s, x) => s + Number(x[1]), 0);
+  assert.equal(soma, 300, 'os passos somam o buraco inteiro');
+  assert.equal(passosDoBuraco(marcas, 400, 600), '', 'sem marcas dentro não se inventa nada');
+});
+caso('vai para o relatório e para o evento, e sem ele sai tudo como antes', () => {
+  const m: MedicaoDaAbertura = { ...boa(), jsPassos: 'faixa 98, efeitos 137', jsLixoMs: 22 };
+  assert.match(linhaDaAbertura(m), /JS worst gap 420 ms \[faixa 98, efeitos 137\] · GC 22 ms · UI/);
+  assert.equal(dadosDaAbertura(m).js_passos, 'faixa 98, efeitos 137');
+  assert.equal(dadosDaAbertura(m).js_lixo_ms, 22);
+  assert.ok(!('js_passos' in dadosDaAbertura(boa())));
 });
 
 console.log('\nquem mede');

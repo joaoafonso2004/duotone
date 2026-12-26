@@ -62,14 +62,25 @@ export function juntarAoEcra(chave: string, ms: number, mb: number): void {
   if (t) { t.ms += Math.max(0, ms); t.mb += Math.max(0, mb); }
 }
 
+/**
+ * Quem quer saber o instante em que cada desenho acaba, e o dos efeitos dele (26/12, a
+ * abertura do leitor: `state/medicaoDaAbertura.ts`). Um só ouvinte, e só enquanto mede.
+ */
+type OuvinteDeDesenhos = (fase: 'desenho' | 'efeitos', quem: () => string[], comEfeitos: boolean) => void;
+/** As marcas com que o ReactFabric decide se um desenho tem efeitos por correr (`flushSpawnedWork`). */
+const TEM_EFEITOS = 10256;
+const temEfeitos = (f: any): boolean => (((f?.flags ?? 0) | (f?.subtreeFlags ?? 0)) & TEM_EFEITOS) !== 0;
+let ouvinte: OuvinteDeDesenhos | null = null;
+export function ouvirDesenhos(fn: OuvinteDeDesenhos | null): void { ouvinte = fn; }
+
 export function instalarContadorDoReact(g: any = globalThis): boolean {
   // No PC não se mede, e com as ferramentas do React ligadas o gancho é delas.
   if (typeof g.document !== 'undefined' || g.__REACT_DEVTOOLS_GLOBAL_HOOK__) return false;
   g.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
     supportsFiber: true, isDisabled: false, renderers: new Map(),
     inject: () => 1,
-    onCommitFiberRoot: (_id: number, raiz: any) => contarDesenho(raiz),
-    onPostCommitFiberRoot() {}, onCommitFiberUnmount() {}, onScheduleFiberRoot() {}, setStrictMode() {}, checkDCE() {},
+    onCommitFiberRoot: (_id: number, raiz: any) => { ouvinte?.('desenho', () => quemDesenhou(raiz.current), temEfeitos(raiz.current)); contarDesenho(raiz); },
+    onPostCommitFiberRoot() { ouvinte?.('efeitos', () => [], false); }, onCommitFiberUnmount() {}, onScheduleFiberRoot() {}, setStrictMode() {}, checkDCE() {},
   };
   return true;
 }

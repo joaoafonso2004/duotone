@@ -447,6 +447,7 @@ const TESTES = [
   `${TS} scripts/test-energia-em-segundo-plano.ts`,
   `${TS} scripts/test-transicao-do-leitor.ts`,
   'scripts/test-folha-antes-da-musica.cjs',
+  'scripts/test-passos-da-abertura.cjs',
   `${TS} scripts/test-linha-escolhida.ts`,
   'scripts/test-escolher-musicas.cjs',
   `${TS} scripts/test-medicao-da-abertura.ts`,

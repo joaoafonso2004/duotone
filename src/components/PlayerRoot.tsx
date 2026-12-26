@@ -139,7 +139,7 @@ import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { limparOrigem, origemValida, type RectanguloDaCapa } from '../state/origemDaCapa';
 import { useDuracaoDaLinha } from '../state/duracoes';
 import { folhaArrancou, registarAberturaNoToque } from '../state/aberturaNoToque';
-import { comecarMedicaoDaAbertura, marcarNaAbertura } from '../state/medicaoDaAbertura';
+import { comecarMedicaoDaAbertura, marcarALojaNaAbertura, marcarNaAbertura } from '../state/medicaoDaAbertura';
 import { reafirmarComandosDeFaixa } from '../lib/comandosDeFaixa';
 import {
   abertura, arrasto, aterrar, cartaoEsc, cartaoEscVisto, cartaoX, cartaoXVisto, cartaoY, cartaoYVisto,
@@ -1107,6 +1107,7 @@ export function PlayerRoot() {
   // O som da música nova (2/12): a primeira confirmação do motor de que está a tocar.
   // Pelo `subscribe` e não por um seletor: não redesenha o leitor.
   useEffect(() => usePlayer.subscribe?.((s, antes) => {
+    if (s.current !== antes.current) marcarALojaNaAbertura();
     if (s.playbackConfirmed && !antes.playbackConfirmed) marcarNaAbertura('som');
   }), []);
 

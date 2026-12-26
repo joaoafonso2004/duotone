@@ -18,7 +18,8 @@
  *  - `capa` (2/12): a prévia saiu e entrou a capa grande (e o fundo dela), quando a
  *    mola de abrir assenta (`REPOUSO_DA_ABERTURA` do PlayerRoot: meio ponto);
  *  - `fim`: a mola assentou;
- *  - `jsMaiorMs`: o maior buraco entre fotogramas do JavaScript na janela;
+ *  - `jsMaiorMs`: o maior buraco entre fotogramas do JavaScript na janela, e `jsPassos`
+ *    (26/12) o que correu dentro dele, por ordem: ver `passosDoBuraco`;
  *  - `ui`: os fotogramas da thread que desenha (o medidor nativo): o primeiro
  *    (quanto tardou a thread a responder), os perdidos e o pior intervalo, e
  *    desde quando (`maiorEmMs` é o fim dele: o começo é `maiorEmMs - maiorMs`).
@@ -59,6 +60,10 @@ export type MedicaoDaAbertura = {
   capa: number | null;
   fim: number | null;
   jsMaiorMs: number;
+  /** O que encheu o maior buraco do JavaScript (26/12). Ausente sem marcas dentro dele. */
+  jsPassos?: string;
+  /** O tempo a recolher lixo do Hermes na janela (26/12). Ausente sem o dado. */
+  jsLixoMs?: number;
   ui: FotogramasDaAbertura | null;
 };
 
@@ -102,6 +107,39 @@ export function aberturaLenta(m: MedicaoDaAbertura): boolean {
   return ui.primeiroMs > LIMITES_DA_ABERTURA.primeiroMs
     || ui.perdidos >= LIMITES_DA_ABERTURA.perdidos
     || ui.maiorMs > LIMITES_DA_ABERTURA.maiorMs;
+}
+
+/**
+ * Uma marca do JavaScript durante a abertura (26/12): o instante em que `o` ACABOU.
+ *  - as etapas de cima (`faixa` é um efeito de layout do leitor, já desenhado);
+ *  - `loja`: a música nova entrou na store;
+ *  - `desenho`: o React acabou um desenho (com os efeitos de layout);
+ *  - `efeitos`: os efeitos desse desenho acabaram;
+ *  - `efeitos+desenho`: um desenho que acabou antes de os efeitos do anterior dizerem que
+ *    acabaram (um `set` dentro de um efeito). Não se separam, e o nome não finge que sim.
+ */
+export type MarcaDoJs = { em: number; o: string; quem?: string };
+export const MAXIMO_DE_MARCAS_DO_JS = 160;
+/** Abaixo disto um passo não conta a história: junta-se em `outros`. */
+const PASSO_MINIMO_MS = 8;
+
+/** "loja 12, faixa 96, desenho 30 (PlayerRoot), efeitos 140, resto 10": em ms, só o que caiu no buraco. */
+export function passosDoBuraco(marcas: readonly MarcaDoJs[], desde: number, ate: number): string {
+  const partes: string[] = [];
+  let antes = desde, outros = 0, dentro = 0;
+  for (const m of marcas) {
+    if (m.em < desde || m.em > ate) continue;
+    dentro++;
+    const custou = Math.round(m.em - antes);
+    antes = m.em;
+    if (custou >= PASSO_MINIMO_MS) partes.push(`${m.o} ${custou}${m.quem ? ` (${m.quem})` : ''}`);
+    else outros += custou;
+  }
+  if (!dentro) return '';
+  const resto = Math.round(ate - antes);
+  if (outros > 0) partes.push(`outros ${outros}`);
+  if (resto > 0) partes.push(`resto ${resto}`);
+  return partes.join(', ').slice(0, 600);
 }
 
 const ms = (v: number | null) => (v == null ? '—' : `${Math.round(v)} ms`);
@@ -152,7 +190,7 @@ export function linhaDaAbertura(m: MedicaoDaAbertura): string {
   if (m.fonte != null || m.item != null) partes.push(`source ${ms(m.fonte)} · item ${ms(m.item)}`);
   if (m.som != null) partes.push(`sound ${ms(m.som)}`);
   if (m.capa != null) partes.push(`HD cover ${ms(m.capa)}`);
-  partes.push(`settled ${ms(m.fim)}`, `JS worst gap ${ms(m.jsMaiorMs)}`);
+  partes.push(`settled ${ms(m.fim)}`, `JS worst gap ${ms(m.jsMaiorMs)}${m.jsPassos ? ` [${m.jsPassos}]` : ''}${m.jsLixoMs != null ? ` · GC ${ms(m.jsLixoMs)}` : ''}`);
   const ui = m.ui;
   const desde = piorDesde(ui);
   const folha = folhaNoPiorFotograma(m);
@@ -164,10 +202,12 @@ export function linhaDaAbertura(m: MedicaoDaAbertura): string {
   return `${aberturaLenta(m) ? 'SLOW ' : ''}open: ${partes.join(' · ')}`;
 }
 
-/** Os números para o `app_events` (só números, o caminho e nomes de funções, nada da música). */
+/** Os números para o `app_events` (só números, o caminho e nomes de funções e de componentes, nada da música). */
 export function dadosDaAbertura(m: MedicaoDaAbertura): Record<string, string | number> {
   const d: Record<string, string | number> = { caminho: m.caminho, js_maior_ms: Math.round(m.jsMaiorMs) };
   if (m.motivo) d.motivo = m.motivo;
+  if (m.jsPassos) d.js_passos = m.jsPassos;
+  if (m.jsLixoMs != null) d.js_lixo_ms = m.jsLixoMs;
   for (const k of ['molas', 'previa', 'faixa', 'fonte', 'item', 'som', 'capa', 'fim'] as const) if (m[k] != null) d[`${k}_ms`] = m[k]!;
   if (m.ui && m.ui.quadros > 0) {
     d.ui_quadros = m.ui.quadros;
