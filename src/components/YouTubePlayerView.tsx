@@ -2443,6 +2443,19 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     const myRun = runIdRef.current;
     let resumeAt = 0;
     try { resumeAt = retomarEm ?? motorActivo().currentTime; } catch { resumeAt = retomarEm ?? 0; }
+    // Um motor em erro pode dizer 0: fica a última posição ouvida.
+    if (transmissao && !(resumeAt > 0)) resumeAt = Math.max(lastProgressRef.current.time, arranqueRef.current?.inicioS ?? 0);
+    /**
+     * Onde a música vai AGORA (26/12). O stream continua a tocar o que já chegou enquanto
+     * se espera pelo ficheiro: retomar na posição de quando se pediu fazia a música voltar atrás.
+     */
+    const acertarOndeVai = () => {
+      if (!transmissao) return;
+      try {
+        const m = motorActivo();
+        if (m.currentTime > 0 && (m.playing || retomarEm == null)) resumeAt = m.currentTime;
+      } catch { /* motor largado: fica a que se tinha */ }
+    };
     // Se não foi a rede a falhar, foi o motor que não aguentou o stream -- e
     // isso conta para o desligar.
     if (transmissao) {
@@ -2480,6 +2493,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       );
       setDownloadProgress(null);
       if (!isMountedRef.current || myRun !== runIdRef.current) return true;
+      acertarOndeVai();
       await trocarFonte(motorActivo(), {
         uri,
         contentType: 'progressive',
@@ -2523,6 +2537,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       // O HLS antes do embed (ver `abrirHls`). O stream, se ainda estiver a
       // tocar o que chegou, continua até a fonte mudar.
       if (recuperacao(tipo).embed) {
+        acertarOndeVai();
         const aberto = await abrirHls(ainda);
         if (!ainda()) return true;
         if (aberto) {
@@ -2623,6 +2638,16 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     verSeFoiDeFora(player, isPlaying);
   });
   /**
+   * A música ficou sem bytes a meio de um stream (26/12): em silêncio e com o ecrã
+   * bloqueado, o iOS suspendia a app em segundos, e o download parava com ela. Segura-se
+   * como no arranque; larga-se quando a posição voltar a andar, na pausa ou no prazo.
+   */
+  const segurarSemDados = () => {
+    const emStream = streamAtual();
+    if (!emStream || emStream.inteiro || !wantsPlayRef.current || !usePlayer.getState().isPlaying) return;
+    segurarNoArranque();
+  };
+  /**
    * Pausar ou retomar no ecrã bloqueado, no Centro de Controlo, nos AirPods ou
    * no carro (18/10) -- ver `lib/pausaDeFora.ts`. O expo-video pausa (ou toca)
    * o AVPlayer e o JS só vê este evento; sem isto a intenção ficava a "tocar",
@@ -2638,6 +2663,19 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     const duracaoDaFaixa = track.durationSeconds;
     // Medido no instante do evento: depois da espera já não diz nada.
     const msDesdeOUltimoAvanco = Date.now() - lastProgressRef.current.at;
+    // A falta de bytes também (26/12): 0,7 s depois já podem ter chegado mais, e uma
+    // paragem por falta deles passava por uma pausa de quem ouve.
+    let semDadosNoEvento = false;
+    if (!aTocarAgora && nativeTrackIdRef.current === faixa) {
+      const emStream = streamAtual();
+      try {
+        semDadosNoEvento = !!emStream && motorActivo() === motor && paradoSemDados({
+          aTransmitir: true, inteiro: emStream.inteiro, posicaoSegundos: motor.currentTime,
+          carregadoAteSegundos: motor.bufferedPosition, duracaoSegundos: duracaoDaFaixa ?? motor.duration ?? 0,
+        });
+      } catch { /* motor largado */ }
+      if (semDadosNoEvento) segurarSemDados();
+    }
     // Onde esta música começou (o 0, ou o início marcado, ou o fim da intro): perto
     // dele é um arranque que encravou, e não uma pausa de quem ouve.
     const a = arranqueRef.current;
@@ -2668,10 +2706,10 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       // buffer (o módulo de áudio religa-a quando o motor pára), e o som regressa
       // sozinho quando os bytes chegarem -- o download continua por baixo.
       const emStream = motorAtivoEDestaFaixa ? streamAtual() : null;
-      const semDadosAFrente = !!emStream && paradoSemDados({
+      const semDadosAFrente = !!emStream && (semDadosNoEvento || paradoSemDados({
         aTransmitir: true, inteiro: emStream.inteiro, posicaoSegundos: posicaoS,
         carregadoAteSegundos: carregadoAteS, duracaoSegundos: duracaoDaFaixa ?? duracao ?? 0,
-      });
+      }));
       if (!aTocarAgora && semDadosAFrente && wantsPlayRef.current && st.isPlaying) {
         registarNoStream(
           `${faixa}: the engine stopped at ${posicaoS.toFixed(1)}s with nothing loaded ahead (to ${carregadoAteS.toFixed(1)}s):`
@@ -2840,6 +2878,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
               const d = JSON.parse(diagnosticoDoStream(tr.sessao) || '{}');
               if (typeof d.alemAntesDoSom === 'number') dados.alem = d.alemAntesDoSom;
               if (typeof d.primeiroServidoMs === 'number') dados.motor_ms = d.primeiroServidoMs;
+              // Se o motor viu um mp4 sem fragmentos (26/12), e porque não quando não viu.
+              if (typeof d.traduzido === 'string') dados.traduzido = d.traduzido;
+              if (d.porque) dados.porque = String(d.porque).slice(0, 24);
             } catch {
               // sem módulo, ou a sessão já fechou
             }
@@ -3034,6 +3075,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // `readyToPlay` faz o expo-video reconstruir os alvos. Numa ligação lenta
     // chega muito depois da faixa mudar, fora de qualquer janela de espera.
     if (status === 'readyToPlay') reafirmarComandosDeFaixa();
+    if (status === 'loading' && backend === 'native' && nativeTrackIdRef.current === track.sourceId) segurarSemDados();
 
     // Fim de faixa com o ecrã bloqueado. O `setInterval` do watchdog é
     // suspenso pelo iOS aí; este evento vem de KVO no AVPlayer e continua a

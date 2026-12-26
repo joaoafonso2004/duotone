@@ -97,6 +97,7 @@ const TESTES = [
   // O stream pelo download nativo e as guardas contra saltos e paragens (20/12, 9.0.1).
   'scripts/test-stream-nativo.mjs',
   `${TS} scripts/test-stream-sem-saltos.ts`,
+  `${RESOLVER} scripts/test-mp4-sem-fragmentos.ts`,
   `${TS} scripts/test-acordada-no-arranque.ts`,
   `${TS} scripts/test-audio-range.ts`,
   `${TS} scripts/test-publicar-download.ts`,

@@ -10,11 +10,16 @@
  * chega ao fim, pedaços que se tocam ou se sobrepõem, limites fora do ficheiro)
  * e outros ao acaso.
  *
+ * E o tradutor (`Mp4SemFragmentos`, 26/12), sobre m4a inventados: normais, com cada campo
+ * que pode vir de outra maneira, e estragados ao acaso (`scripts/m4aInventado.ts`).
+ *
  * Correr: node --experimental-strip-types scripts/swift/gerar-casos-stream.ts <pasta>
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chegou, concluir, criarPedacos, cresceu, numSolto, prontoDesde } from '../../src/lib/pedacosNoDisco.ts';
+import { Mp4SemFragmentos } from '../../src/lib/mp4SemFragmentos.ts';
+import { casosDeM4a } from '../m4aInventado.ts';
 
 const pasta = process.argv[2];
 if (!pasta) throw new Error('falta a pasta de saída');
@@ -77,4 +82,36 @@ for (let n = 0; n < 60; n++) {
 }
 
 writeFileSync(path.join(pasta, 'stream.json'), JSON.stringify(casos));
+
+// --- o tradutor: em cada passo, o estado e as contas; no fim, os bytes que o AVPlayer via
+/** FNV-1a de 32 bits: o Swift do CI não tem o CryptoKit. */
+const fnv = (b: Uint8Array) => { let h = 0x811c9dc5; for (const x of b) h = Math.imul(h ^ x, 0x01000193) >>> 0; return h; };
+const traducoes = casosDeM4a().map(({ nome, bytes }, n) => {
+  const ficheiro = `m4a-${n}.bin`;
+  writeFileSync(path.join(pasta, ficheiro), bytes);
+  const ler = (d: number, q: number) => bytes.subarray(d, d + q);
+  const t = new Mp4SemFragmentos(bytes.length);
+  const passos: unknown[] = [];
+  let seguidos = Math.min(bytes.length, 6000 + inteiro(20_000));
+  t.preparar(seguidos, ler);
+  for (;;) {
+    const sondas: unknown[] = [];
+    for (let i = 0; i < 4 && t.totalVirtual > 0; i++) {
+      const de = i === 0 ? 0 : inteiro(t.totalVirtual);
+      const quantos = 1 + inteiro(9000);
+      const r = t.ler(de, quantos, ler)!;
+      sondas.push([de, quantos, r.length, fnv(r)]);
+    }
+    passos.push({
+      seguidos, estado: t.estado, motivo: t.motivo, amostras: t.estado === 'nao' ? 0 : t.amostras,
+      prontas: t.prontas, totalVirtual: t.totalVirtual, prontoAte: t.prontoAte, sondas,
+    });
+    if (seguidos >= bytes.length) break;
+    seguidos = Math.min(bytes.length, seguidos + 1 + inteiro(40_000));
+    t.avancar(seguidos, ler);
+  }
+  return { nome, ficheiro, passos };
+});
+writeFileSync(path.join(pasta, 'traducoes.json'), JSON.stringify(traducoes));
+console.log(`${traducoes.length} m4a inventados`);
 console.log(`${casos.length} casos em ${path.join(pasta, 'stream.json')}`);

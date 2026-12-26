@@ -22,6 +22,13 @@ import Foundation
  * Um pedido dentro de um pedaco solto e servido ate ao fim dele; o que passa
  * dali espera, como sempre. Quando o inicio chega a um pedaco solto, os dois
  * juntam-se.
+ *
+ * SEM FRAGMENTOS (26/12). Mesmo assim o som esperava pelo ficheiro inteiro: o
+ * AVFoundation le uma faixa em fragmentos ate ao fim antes de a dar como pronta.
+ * No primeiro pedido decide-se se este ficheiro se traduz (`Mp4SemFragmentos`, em
+ * Puro/): se sim, o AVPlayer ve um mp4 normal, com outro tamanho e outras posicoes,
+ * e o disco continua igual. Se nao, serve-se o ficheiro como ate aqui. A decisao
+ * nao muda a meio: o AVPlayer ja leu o tamanho.
  */
 final class DuotoneStreamSession: NSObject, AVAssetResourceLoaderDelegate {
   let id: String
@@ -35,6 +42,8 @@ final class DuotoneStreamSession: NSObject, AVAssetResourceLoaderDelegate {
   private var leitor: FileHandle?
   /** O que ja esta no disco: o inicio seguido e os pedacos soltos (Puro/PedacosNoDisco.swift). */
   private var pedacos: PedacosNoDisco
+  /** `sim` a partir do primeiro pedido, quando o ficheiro se deixa traduzir. */
+  private var tradutor: Mp4SemFragmentos
   /** Quando o primeiro byte saiu para o AVPlayer, e quantos pedidos para la do que estava seguido houve no arranque. */
   private var primeiroServidoMs: Int = -1
   private var pedidosAlemAntesDoSom = 0
@@ -49,6 +58,7 @@ final class DuotoneStreamSession: NSObject, AVAssetResourceLoaderDelegate {
     self.id = id
     self.total = total
     self.pedacos = PedacosNoDisco(total: total)
+    self.tradutor = Mp4SemFragmentos(total: Int(total))
     // Aberto ja: o JS pode apagar o `.part` (um ficheiro que nao se publica), e
     // quem o tem aberto continua a le-lo.
     self.leitor = try FileHandle(forReadingFrom: ficheiro)
@@ -61,6 +71,7 @@ final class DuotoneStreamSession: NSObject, AVAssetResourceLoaderDelegate {
     fila.async {
       guard !self.fechada else { return }
       self.pedacos.cresceu(bytes)
+      self.avancarTradutor()
       self.servir()
     }
   }
@@ -70,6 +81,7 @@ final class DuotoneStreamSession: NSObject, AVAssetResourceLoaderDelegate {
     fila.async {
       guard !self.fechada else { return }
       self.pedacos.chegou(inicio, fim)
+      self.avancarTradutor()
       self.servir()
     }
   }
@@ -78,6 +90,7 @@ final class DuotoneStreamSession: NSObject, AVAssetResourceLoaderDelegate {
     fila.async {
       guard !self.fechada else { return }
       self.pedacos.concluir()
+      self.avancarTradutor()
       self.servir()
     }
   }
@@ -107,6 +120,8 @@ final class DuotoneStreamSession: NSObject, AVAssetResourceLoaderDelegate {
         "primeiroServidoMs": primeiroServidoMs,
         "alemAntesDoSom": pedidosAlemAntesDoSom,
         "total": Int(total),
+        "traduzido": tradutor.estado.rawValue,
+        "porque": tradutor.motivo,
         "pendentes": pendentes.count,
         "fechada": fechada,
       ]
@@ -127,16 +142,19 @@ final class DuotoneStreamSession: NSObject, AVAssetResourceLoaderDelegate {
     guard !fechada else {
       return false
     }
+    if tradutor.estado == .porVer {
+      tradutor.preparar(Int(pedacos.seguidos), lerDoDisco)
+    }
     // Nos primeiros bytes servidos (antes de o som poder comecar), quantos
     // pedidos foram para la do que estava seguido: e o que prova a espreitadela
     // ao fim, no `primeira_nota`.
-    if let dados = loadingRequest.dataRequest, dados.requestedOffset > pedacos.seguidos, servidos < 1024 * 1024 {
+    if let dados = loadingRequest.dataRequest, dados.requestedOffset > seguidosParaOMotor, servidos < 1024 * 1024 {
       pedidosAlemAntesDoSom += 1
     }
     anotar(loadingRequest)
     if let info = loadingRequest.contentInformationRequest {
       info.contentType = AVFileType.m4a.rawValue
-      info.contentLength = total
+      info.contentLength = totalParaOMotor
       info.isByteRangeAccessSupported = true
     }
     pendentes.append(loadingRequest)
@@ -149,6 +167,42 @@ final class DuotoneStreamSession: NSObject, AVAssetResourceLoaderDelegate {
     didCancel loadingRequest: AVAssetResourceLoadingRequest
   ) {
     pendentes.removeAll { $0 === loadingRequest }
+  }
+
+  // MARK: - O que o AVPlayer ve
+
+  /** Traduzido (mesmo que um fragmento tenha vindo estragado depois: as posicoes sao as da cabeca nova). */
+  private var traduz: Bool {
+    return tradutor.estado == .sim || tradutor.estado == .partido
+  }
+
+  private var totalParaOMotor: Int64 {
+    return traduz ? Int64(tradutor.totalVirtual) : total
+  }
+
+  private var seguidosParaOMotor: Int64 {
+    return traduz ? Int64(tradutor.prontoAte) : pedacos.seguidos
+  }
+
+  /** Ate onde ha bytes a partir de `cursor`, nas posicoes do AVPlayer. */
+  private func prontoParaOMotor(_ cursor: Int64) -> Int64 {
+    return traduz ? max(cursor, Int64(tradutor.prontoAte)) : pedacos.prontoDesde(cursor)
+  }
+
+  private func avancarTradutor() {
+    guard tradutor.estado == .sim else { return }
+    tradutor.avancar(Int(pedacos.seguidos), lerDoDisco)
+  }
+
+  private func lerDoDisco(_ desde: Int, _ quantos: Int) -> [UInt8] {
+    guard let bytes = ler(desde: Int64(desde), quantos: quantos) else { return [] }
+    return [UInt8](bytes)
+  }
+
+  private func lerParaOMotor(desde: Int64, quantos: Int) -> Data? {
+    guard traduz else { return ler(desde: desde, quantos: quantos) }
+    guard let bytes = tradutor.ler(Int(desde), quantos, lerDoDisco) else { return nil }
+    return Data(bytes)
   }
 
   // MARK: - Servir
@@ -193,22 +247,28 @@ final class DuotoneStreamSession: NSObject, AVAssetResourceLoaderDelegate {
       return (true, false)
     }
     let pedidoAte: Int64 = dados.requestsAllDataToEndOfResource
-      ? total
+      ? totalParaOMotor
       : dados.requestedOffset + Int64(dados.requestedLength)
-    let fim = min(pedidoAte, total)
+    let fim = min(pedidoAte, totalParaOMotor)
     var cursor = dados.currentOffset
     if cursor >= fim {
       pedido.finishLoading()
       return (true, false)
     }
-    let pronto = min(fim, pedacos.prontoDesde(cursor))
+    let pronto = min(fim, prontoParaOMotor(cursor))
     if pronto <= cursor {
+      // Um fragmento estragado: o que falta nunca vai chegar. Com o erro, o JS passa para
+      // o ficheiro no mesmo ponto; a espera, a musica ficava parada.
+      if tradutor.estado == .partido {
+        pedido.finishLoading(with: NSError(domain: NSURLErrorDomain, code: NSURLErrorCannotDecodeRawData, userInfo: nil))
+        return (true, false)
+      }
       return (false, false)
     }
     let ate = min(pronto, cursor + DuotoneStreamSession.porRonda)
     while cursor < ate {
       let quantos = Int(min(ate - cursor, DuotoneStreamSession.porLeitura))
-      guard let bytes = ler(desde: cursor, quantos: quantos), !bytes.isEmpty else {
+      guard let bytes = lerParaOMotor(desde: cursor, quantos: quantos), !bytes.isEmpty else {
         break
       }
       dados.respond(with: bytes)
@@ -243,12 +303,12 @@ final class DuotoneStreamSession: NSObject, AVAssetResourceLoaderDelegate {
     var linha: [String: Any] = [
       "ms": Int(Date().timeIntervalSince(abertaEm) * 1000),
       "info": pedido.contentInformationRequest != nil,
-      "havia": Int(pedacos.seguidos),
+      "havia": Int(seguidosParaOMotor),
     ]
     if let dados = pedido.dataRequest {
       linha["de"] = Int(dados.requestedOffset)
       linha["quantos"] = dados.requestsAllDataToEndOfResource ? -1 : dados.requestedLength
-      linha["solto"] = pedacos.numSolto(dados.requestedOffset)
+      linha["solto"] = !traduz && pedacos.numSolto(dados.requestedOffset)
     }
     pedidosVistos.append(linha)
   }

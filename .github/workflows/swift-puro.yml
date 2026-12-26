@@ -18,6 +18,7 @@ on:
       - 'src/lib/audioRange.ts'
       - 'src/lib/limitador.ts'
       - 'src/lib/pedacosNoDisco.ts'
+      - 'src/lib/mp4SemFragmentos.ts'
       - '.github/workflows/swift-puro.yml'
 
 jobs:

@@ -7,8 +7,11 @@ import Foundation
  * pedacos soltos e ate onde ha bytes a partir de varias posicoes; o Swift tem de
  * dizer o mesmo. E isto que decide o que o AVPlayer recebe e quando.
  *
+ * E o tradutor (`Mp4SemFragmentos`, 26/12) contra o `src/lib/mp4SemFragmentos.ts`: a mesma
+ * decisao, as mesmas contas em cada passo e os mesmos bytes.
+ *
  * O Windows nao compila Swift; corre no CI (`.github/workflows/swift-puro.yml`):
- *   swiftc -O -parse-as-library modules/duotone-stream/ios/Puro/PedacosNoDisco.swift scripts/swift/teste-stream.swift -o teste
+ *   swiftc -O -parse-as-library modules/duotone-stream/ios/Puro/*.swift scripts/swift/teste-stream.swift -o teste
  *   ./teste <pasta dos casos>
  */
 
@@ -25,6 +28,56 @@ func booleano(_ v: Any?) -> Bool {
   if let b = v as? Bool { return b }
   if let n = v as? NSNumber { return n.boolValue }
   return false
+}
+
+/** FNV-1a de 32 bits, como no gerador dos casos. */
+func fnv(_ b: [UInt8]) -> Int64 {
+  var h: UInt32 = 0x811c_9dc5
+  for x in b { h = (h ^ UInt32(x)) &* 0x0100_0193 }
+  return Int64(h)
+}
+
+/** Quantos m4a deram diferente, e quantos passos se viram. */
+func compararTraducoes(_ pasta: URL) -> (falhas: Int, ficheiros: Int, passos: Int) {
+  guard let dados = try? Data(contentsOf: pasta.appendingPathComponent("traducoes.json")),
+        let casos = try? JSONSerialization.jsonObject(with: dados) as? [[String: Any]]
+  else { fatalError("nao li as traducoes") }
+  var falhas = 0
+  var vistos = 0
+  for caso in casos {
+    let nome = caso["nome"] as? String ?? "?"
+    guard let conteudo = try? Data(contentsOf: pasta.appendingPathComponent(caso["ficheiro"] as? String ?? "?"))
+    else { fatalError("nao li o m4a de \(nome)") }
+    let bytes = [UInt8](conteudo)
+    let ler: Mp4SemFragmentos.Ler = { desde, quantos in
+      let de = min(max(0, desde), bytes.count)
+      return Array(bytes[de..<min(bytes.count, de + max(0, quantos))])
+    }
+    var t = Mp4SemFragmentos(total: bytes.count)
+    passos: for (i, passo) in (caso["passos"] as? [[String: Any]] ?? []).enumerated() {
+      vistos += 1
+      let seguidos = Int(n64(passo["seguidos"]))
+      if i == 0 { t.preparar(seguidos, ler) } else { t.avancar(seguidos, ler) }
+      let temos = [t.estado == .nao ? 0 : t.amostras, t.prontas, t.totalVirtual, t.prontoAte].map { Int64($0) }
+      let queremos = ["amostras", "prontas", "totalVirtual", "prontoAte"].map { n64(passo[$0]) }
+      let estado = passo["estado"] as? String ?? "?"
+      let motivo = passo["motivo"] as? String ?? "?"
+      if t.estado.rawValue != estado || t.motivo != motivo || temos != queremos {
+        falhas += 1
+        print("  FALHOU - \(nome), passo \(i + 1): \(t.estado.rawValue) \(t.motivo) \(temos) (JS \(estado) \(motivo) \(queremos))")
+        break passos
+      }
+      for sonda in passo["sondas"] as? [[Any]] ?? [] {
+        let lido = t.ler(Int(n64(sonda[0])), Int(n64(sonda[1])), ler) ?? []
+        if Int64(lido.count) != n64(sonda[2]) || fnv(lido) != n64(sonda[3]) {
+          falhas += 1
+          print("  FALHOU - \(nome), passo \(i + 1): bytes diferentes em \(sonda)")
+          break passos
+        }
+      }
+    }
+  }
+  return (falhas, casos.count, vistos)
 }
 
 @main
@@ -73,6 +126,9 @@ struct TesteStream {
         }
       }
     }
+    let traducoes = compararTraducoes(URL(fileURLWithPath: args[1]))
+    falhas += traducoes.falhas
+    print("\(traducoes.ficheiros) m4a, \(traducoes.passos) passos do tradutor")
     if falhas > 0 {
       print("\(falhas) caso(s) diferentes do JavaScript.")
       exit(1)

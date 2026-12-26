@@ -66,6 +66,7 @@ public class DuotoneAudioModule: Module {
     /** Ver `tocarSeJaChega`: o estado do leitor e o que o item ja tem carregado. */
     var naEspera: NSKeyValueObservation?
     var noBuffer: NSKeyValueObservation?
+    var noPronto: NSKeyValueObservation?
 
     init(_ player: AVPlayer) {
       self.player = player
@@ -80,6 +81,8 @@ public class DuotoneAudioModule: Module {
       naEspera = nil
       noBuffer?.invalidate()
       noBuffer = nil
+      noPronto?.invalidate()
+      noPronto = nil
     }
   }
 
@@ -856,6 +859,15 @@ public class DuotoneAudioModule: Module {
     guard motor.player?.currentItem === item else { return }
     motor.noBuffer?.invalidate()
     motor.noBuffer = item?.observe(\.loadedTimeRanges, options: [.new]) { [weak self, weak motor] _, _ in
+      DispatchQueue.main.async {
+        guard let self, let jogador = motor?.player else { return }
+        self.tocarSeJaChega(jogador)
+      }
+    }
+    // Os segundos podem chegar todos antes de o item ficar pronto (26/12), e depois
+    // disso o buffer ja nao muda: sem isto, ninguem voltava a olhar.
+    motor.noPronto?.invalidate()
+    motor.noPronto = item?.observe(\.status, options: [.new]) { [weak self, weak motor] _, _ in
       DispatchQueue.main.async {
         guard let self, let jogador = motor?.player else { return }
         self.tocarSeJaChega(jogador)
