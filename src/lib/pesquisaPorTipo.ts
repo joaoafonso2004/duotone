@@ -277,6 +277,8 @@ export type DestaqueDaPesquisa = {
 };
 /** Um artista com esta audiência é quem se procura, mesmo que haja uma música com o nome dele. */
 const ARTISTA_GRANDE = 1e6;
+/** Quantas vezes maior tem de ser quem vem em primeiro para um homónimo lhe dar o lugar. */
+const VEZES_MAIOR = 100;
 /** Quantas das músicas têm de ser dele para um nome a meio, ou com um engano, contar. */
 const MUSICAS_QUE_PROVAM = 3;
 
@@ -288,6 +290,11 @@ const MUSICAS_QUE_PROVAM = 3;
  * mais das que a pesquisa trouxe são dele. É o que deixa "carti" dar o Playboi Carti sem
  * "magnolia" dar os Magnolia Park. Uma pergunta que é o título de uma música fica com a
  * música à frente, a não ser que o artista seja grande ou já o tenhas na biblioteca.
+ *
+ * Um nome por que o artista é conhecido (26/12, "ye" dá o Kanye West): a pesquisa põe-no em
+ * primeiro, mas quem tinha o nome igual era o "¡Ye!", um canal pequeno. Quem vem em primeiro
+ * fica com o lugar se for muito maior, se o nome dele não tiver nada da pergunta (com "isak", o
+ * Isak Danielson não o tira ao Isak) e se a pergunta não for uma música dele.
  *
  * `online` a `null` são as músicas ainda a chegar, e `undefined` é "ainda não se sabe".
  */
@@ -310,6 +317,13 @@ export function decidirDestaque({ pergunta, artistas, chave, daBiblioteca, onlin
   const certo = artistaEmDestaque(pergunta, artistas, chave)
     ?? tresPrimeiros.find((a) => nomeJunto(a.nome, chave) === alvo || nomeJunto(a.nome.replace(/(\p{L})!(?=\p{L})/gu, '$1i'), chave) === alvo);
   if (certo) {
+    const primeiro = tresPrimeiros[0]!, quantos = audienciaDaLegenda(primeiro.legenda) ?? 0;
+    if (primeiro !== certo && quantos >= ARTISTA_GRANDE && quantos >= (audienciaDaLegenda(certo.legenda) ?? 0) * VEZES_MAIOR
+      && !pareceONome(pergunta, primeiro.nome, chave) && !daBiblioteca.some(dele(certo))) {
+      if (!online) return undefined;
+      const eDele = dele(primeiro);
+      if (![...daBiblioteca, ...online].some((m) => nomeJunto(m.titulo, chave) === alvo && eDele(m))) return { artista: primeiro, aFrente: true };
+    }
     if ((audienciaDaLegenda(certo.legenda) ?? 0) >= ARTISTA_GRANDE || daBiblioteca.some(dele(certo))) return { artista: certo, aFrente: true };
     if (haMusicaComEsteNome(certo)) return { artista: certo, aFrente: false };
     return online ? { artista: certo, aFrente: true } : undefined;

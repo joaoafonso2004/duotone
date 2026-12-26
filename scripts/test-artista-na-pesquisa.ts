@@ -46,6 +46,18 @@ caso('um artista pequeno com o nome de uma música fica por baixo dela', () => {
   assert.equal(decidir('magnolia', pequeno, DELE, [m('Porch', 'Magnolia')])?.aFrente, true, 'a não ser que o tenhas');
   assert.equal(decidir('magnolia', [a('Magnolia', '4M monthly listeners')], DELE)?.aFrente, true, 'ou que seja grande');
 });
+caso('um nome por que ele é conhecido ganha a um homónimo pequeno', () => {
+  // Os três primeiros da resposta real a "ye" (26/12), e a música que aparecia em cima.
+  const YE = [a('Kanye West', '336M monthly listeners'), a('¥$', '85.3K fans'), a('¡Ye!')];
+  const burna = [m('Ye', 'Burna Boy')];
+  const d = decidir('ye', YE, burna);
+  assert.deepEqual([d?.artista.nome, d?.aFrente], ['Kanye West', true]);
+  assert.equal(decidir('ye', YE, null), undefined, 'espera-se pelas músicas');
+  assert.equal(decidir('ye', YE, burna, [m('Outra', '¡Ye!')])?.artista.nome, '¡Ye!', 'a não ser que tenhas o pequeno');
+  assert.equal(decidir('isak', [a('Isak Danielson', '2.1M monthly listeners'), a('Isak', '1.6K fans')], [])?.artista.nome, 'Isak', 'um nome que só começa igual não tira o lugar');
+  assert.equal(decidir('magnolia', [CARTI[0]!, a('Magnolia', '12K monthly listeners')], DELE)?.artista.nome, 'Magnolia', 'nem quem tem uma música com esse nome');
+  assert.equal(decidir('isak', [a('Outro', '1.2M monthly listeners'), a('Isak', '90K monthly listeners')], [])?.artista.nome, 'Isak', 'nem quem é só um pouco maior');
+});
 caso('nomes noutros alfabetos, e com símbolos', () => {
   for (const nome of ['米津玄師', 'Скриптонит', 'عمرو دياب']) {
     assert.ok(nomeJunto(nome, chaveDeArtista), nome);
