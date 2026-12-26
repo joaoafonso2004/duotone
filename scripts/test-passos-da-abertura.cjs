@@ -52,8 +52,8 @@ function Leitor() {
   React.useEffect(() => { if (atual === 'velha') return; ocupar(EFEITO); if (eco) loja.setState({ eco: Math.random() }); }, [atual]);
   return React.createElement('V', { atual });
 }
-// Um desenho sem efeitos nenhuns, e um com um efeito que muda a store (prioridade normal, como um `setState` solto).
-function SemEfeitos() { const [n, por] = React.useState(0); bater = () => por(x => x + 1); if (n) ocupar(25); return React.createElement('V', { n }); }
+// Um desenho sem efeitos nenhuns (dois seguidos passam folgados dos 50 ms a partir dos quais a app diz os passos), e um com um efeito que muda a store (prioridade normal, como um `setState` solto).
+function SemEfeitos() { const [n, por] = React.useState(0); bater = () => por(x => x + 1); if (n) ocupar(40); return React.createElement('V', { n }); }
 function ComEco() {
   const [n, por] = React.useState(0); porNome = por; const e = loja(s => s.eco); if (e) ocupar(30);
   React.useEffect(() => { if (n) { ocupar(60); loja.setState({ eco: 1 }); } }, [n]);
