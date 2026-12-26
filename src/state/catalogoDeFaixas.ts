@@ -300,17 +300,21 @@ function achadoDe(faixa: Track | null | undefined): FaixaResolvida | null {
  * É o que o PC faz com a música que toca desde 1/11, e o iPhone passou a fazer no
  * leitor (o João: "sim, passa"). Só para MOSTRAR: o motor, o coração, o Continue
  * here e a sessão continuam com a faixa crua. A mesma faixa dá o mesmo objeto
- * enquanto o catálogo não mudar. Um episódio não se procura no catálogo.
+ * enquanto o que o catálogo sabe DELA não mudar. Um episódio não se procura no catálogo.
  */
 export function useComCatalogo<T extends Track>(faixa: T | null | undefined): T | null {
-  const versao = useCatalogoDeFaixas((s) => (faixa ? s.versao : 0));
+  // Só a entrada DESTA faixa (26/12, a A3): pela versão, cada música que o catálogo
+  // identificasse (doze seguidas) dava um objeto novo e redesenhava o leitor inteiro.
+  // É tudo o que o `comCatalogo` lê do catálogo, por isso o que se vê é o mesmo.
+  const achado = useCatalogoDeFaixas((s) => (faixa?.sourceId && faixa.source ? s.porFaixa[chaveDoCatalogo(faixa.source, faixa.sourceId)] : undefined));
   const chave = faixa && faixa.source !== 'podcast' && faixa.source !== 'local' ? chaveDoCatalogo(faixa.source, faixa.sourceId) : '';
   useEffect(() => {
     if (chave && faixa) void garantirCatalogo([faixa]);
     // A faixa é a mesma enquanto a chave for a mesma.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave]);
-  return useMemo(() => (faixa ? comCatalogo(faixa) : null), [faixa, versao]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- o `comCatalogo` lê o `achado` da store
+  return useMemo(() => (faixa ? comCatalogo(faixa) : null), [faixa, achado]);
 }
 
 export function comCatalogo<T extends Track>(faixa: T): T {
