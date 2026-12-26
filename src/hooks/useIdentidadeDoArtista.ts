@@ -63,14 +63,17 @@ export function useIdentidadeDoArtista(
     void (async () => {
       let d: DecisaoDaIdentidade<Track> = { pelaMusica: false, faixas: doNome };
       let id: number | null = null;
+      // A página da biblioteca é quase sempre a certa: pede-se já, e não só depois de se
+      // saber quem é (26/12). Fica em memória, e é a que a página pede a seguir.
+      void paginaDoArtista(nome, doNome.length ? doNome : [musica]).catch(() => {});
       try {
         // Uma leitura à tabela para todas; o Deezer só para o que ela não sabe.
         await garantirCatalogo([musica, ...doNome.slice(0, COM_ID_AO_ABRIR)]).catch(() => {});
         if (chaveDeArtista(artistaDoCatalogoDe(musica)) === alvo) id = await garantirIdDoArtista(musica);
         if (id) {
-          for (const t of doNome.slice(0, COM_ID_AO_ABRIR)) {
-            if (!idDeste(t, alvo) && chaveDeArtista(artistaDoCatalogoDe(t)) === alvo) await garantirIdDoArtista(t);
-          }
+          await Promise.all(doNome.slice(0, COM_ID_AO_ABRIR)
+            .filter((t) => !idDeste(t, alvo) && chaveDeArtista(artistaDoCatalogoDe(t)) === alvo)
+            .map((t) => garantirIdDoArtista(t)));
         }
         const naBiblioteca = doNome.some((t) => `${t.source}:${t.sourceId}` === daMusica);
         const pelosIds = decidirPelosIds(id, doNome, (t) => idDeste(t, alvo), naBiblioteca);

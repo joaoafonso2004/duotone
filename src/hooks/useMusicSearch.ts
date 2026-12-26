@@ -5,6 +5,7 @@ import { getLibrary } from '../api/library';
 import { faixasEmCache, lerFaixas } from '../lib/cacheDaBiblioteca';
 import { FRASES_DA_PESQUISA } from '../lib/estadoDaPesquisa';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
+import { registarEspera } from '../lib/temposDeEspera';
 import { pesquisarNaBiblioteca } from '../lib/pesquisaLocal';
 import { MAXIMO_PELA_LETRA, pareceUmVerso, soAsNovas, type VersoQueBate } from '../lib/pesquisaPelaLetra';
 import { comCatalogo, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
@@ -92,8 +93,11 @@ export function useMusicSearch(query: string, onFound: (query: string) => void) 
         // A letra (9/12): uma pergunta que parece um verso pergunta também às
         // canções do YouTube Music, ao mesmo tempo (um pedido, só com 4 palavras ou mais).
         const daLetra = pareceUmVerso(q) ? cancoesPelaLetra(q, controller.signal).catch(() => [] as Track[]) : null;
-        const found = await pesquisarMusica(q, controller.signal);
+        const inicio = Date.now();
+        const found = await pesquisarMusica(q, controller.signal)
+          .catch((e) => { if (atual) registarEspera('pesquisa', Date.now() - inicio, 'failed'); throw e; });
         if (!atual) return;
+        registarEspera('pesquisa', Date.now() - inicio, found.detalhes ? 'free' : 'fallback');
         setResults(found.faixas);
         if (found.faixas.length) aoEncontrar.current(q);
         setLoading(false);

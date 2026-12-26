@@ -69,6 +69,8 @@ import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 type Props = NativeStackScreenProps<RootStackParamList, 'LibraryGroup'>;
 const SEM_FAIXAS: Track[] = [];
+/** A pesquisa pelo nome espera isto antes de se pedir: a página guardada no aparelho chega primeiro. */
+const ESPERA_DO_RECURSO_MS = 350;
 
 /** Detalhe de um álbum ou artista (vista sobre as faixas guardadas). */
 export function LibraryGroupScreen({ route, navigation }: Props) {
@@ -171,9 +173,14 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     }, [load])
   );
 
+  const [pagina, setPagina] = useState<PaginaDoArtista | null>(null);
+  /** A pesquisa pelo nome é só o recurso: com as músicas do canal não se pede (26/12). */
+  const temDoCanal = !!pagina?.musicas.length;
   useEffect(() => {
     if (type !== 'artist' || !name) return;
+    if (temDoCanal) { setLoadingYtTracks(false); return; }
     let alive = true;
+    const controlo = new AbortController();
     setLoadingYtTracks(true);
     setPesquisaFalhou(false);
     setYtTracks([]);
@@ -181,21 +188,21 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     // Como no PC: só entra o que é deste artista, e pela pesquisa sem quota.
     // Era a `searchYouTube` crua, que trazia os homónimos (28/9).
     const alvo = chaveDeArtista(name);
-    void pesquisarMusica(`${name} music`)
+    // Um instante de espera: uma página guardada no aparelho chega antes dele.
+    const timer = setTimeout(() => void pesquisarMusica(`${name} music`, controlo.signal)
       .then(({ faixas, detalhes }) => {
         if (!alive) return;
         setYtTracks(faixas.filter((t) => eDoArtista(t, alvo)));
         setDetalhesDaPesquisa(detalhes ?? {});
       })
       .catch(() => { if (alive) setPesquisaFalhou(true); })
-      .finally(() => { if (alive) setLoadingYtTracks(false); });
-    return () => { alive = false; };
-  }, [type, name, tentativa]);
+      .finally(() => { if (alive) setLoadingYtTracks(false); }), ESPERA_DO_RECURSO_MS);
+    return () => { alive = false; clearTimeout(timer); controlo.abort(); };
+  }, [type, name, tentativa, temDoCanal]);
   // Os álbuns, o mais recente e as músicas vêm do canal do artista no YouTube
   // Music, escolhido pelas músicas dele na biblioteca (28/9 e 29/9,
   // `paginaDoArtista`): pelo nome vinham os de um homónimo. Por isso espera que
   // a biblioteca seja lida.
-  const [pagina, setPagina] = useState<PaginaDoArtista | null>(null);
   useEffect(() => { setPagina(null); setCanalRespondeu(false); }, [type, name]);
   const provas = identidade.provas.slice(0, 3).map((t) => t.sourceId).join(',');
   useEffect(() => {
@@ -203,9 +210,11 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     let alive = true;
     // A página, os discos e o "respondeu" no mesmo desenho (27/11). Uma releitura
     // (a biblioteca mudou) não volta a esperar: fica o que estava até chegar a nova.
-    void paginaDoArtista(name, identidade.provas).then((res) => res, () => null).then((res) => {
+    // Guardada no aparelho (26/12) aparece logo; a releitura só a troca se houver músicas ou discos novos.
+    const mostrar = (res: PaginaDoArtista) => { setPagina(res); setYtAlbums(res.albuns); };
+    void paginaDoArtista(name, identidade.provas, (nova) => { if (alive) mostrar(nova); }).then((res) => res, () => null).then((res) => {
       if (!alive) return;
-      if (res) { setPagina(res); setYtAlbums(res.albuns); }
+      if (res) mostrar(res);
       setCanalRespondeu(true);
     });
     return () => { alive = false; };

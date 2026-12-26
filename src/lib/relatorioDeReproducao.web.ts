@@ -3,6 +3,7 @@ import { relatorio } from './playbackDiagnostics';
 import { textoDoTrabalhoDeMetadados } from './trabalhoDeMetadados';
 import { textoDoTrabalhoLocal } from './trabalhoLocal';
 import { textoDosPedidos } from './pedidosAoYouTube';
+import { textoDasEsperas } from './temposDeEspera';
 import { textoDoSupabase } from './pedidosAoSupabase';
 import { textoDosRecursos } from './recursosDaApp';
 import { textoDasMigracoes } from './migracoes';
@@ -45,6 +46,7 @@ export async function textoDoRelatorioDeReproducao(): Promise<string> {
     + `\n${textoDoTrabalhoDeMetadados()}\n`
     + `\n${textoDoTrabalhoLocal()}\n`
     + `\n${textoDosPedidos()}\n`
+    + `\n${textoDasEsperas()}\n`
     + `\n${textoDoSupabase()}\n`
     // Do pedido ao som, pelo motor só de áudio da casca Tauri (21/11). No Electron fica vazio.
     + ((window as any).__TAURI_INTERNALS__ ? `\n${textoDoTempoAteAoSom(arranquesMedidos(), 'already on this computer')}\n` : '');

@@ -152,7 +152,7 @@ const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true,
 } }).outputText;
 const moduleUnderTest = { exports: {} };
-vm.runInNewContext(code, { setTimeout, clearTimeout, requestAnimationFrame: fn => setImmediate(fn), cancelAnimationFrame: clearImmediate,
+vm.runInNewContext(code, { AbortController, setTimeout, clearTimeout, requestAnimationFrame: fn => setImmediate(fn), cancelAnimationFrame: clearImmediate,
   module: moduleUnderTest, exports: moduleUnderTest.exports, require: id => {
   assert.ok(id in mocks, 'Import sem duplo: ' + id); return mocks[id];
 } });

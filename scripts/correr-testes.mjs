@@ -200,6 +200,7 @@ const TESTES = [
   'scripts/test-renovacao-e-hls.mjs',
   '--experimental-strip-types scripts/test-renovacoes.ts',
   '--experimental-strip-types scripts/test-traduzir-enderecos.ts',
+  '--experimental-strip-types scripts/test-pagina-do-artista-rapida.ts',
   `${DUPLOS} scripts/test-receita-do-resolvedor.ts`,
   `${TS} scripts/test-tocar-enquanto-descarrega.ts`,
   `${TS} scripts/test-saude-da-app.ts`,

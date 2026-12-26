@@ -1110,7 +1110,7 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
   useEffect(() => {
     if (!pronta) return;
     let cancelado = false;
-    void paginaDoArtista(name, identidade.provas)
+    void paginaDoArtista(name, identidade.provas, (nova) => { if (!cancelado) setLeituraDoCanal({ provas, pagina: nova }); })
       .then((p) => { if (!cancelado) setLeituraDoCanal({ provas, pagina: p }); })
       .catch(() => { if (!cancelado) setLeituraDoCanal({ provas, pagina: null }); });
     return () => { cancelado = true; };

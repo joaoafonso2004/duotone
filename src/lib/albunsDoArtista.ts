@@ -233,7 +233,19 @@ export function canalPelasProvas(
   chaveDeArtista: (nome: string) => string,
 ): string | null {
   if (!alvo) return null;
+  let melhor: string | null = null;
+  let maisVotos = 0;
+  for (const [id, n] of votosDasProvas(provas, alvo, chaveDeArtista)) if (n > maisVotos) { melhor = id; maisVotos = n; }
+  return melhor;
+}
+
+function votosDasProvas(
+  provas: readonly { prova: Prova; cancoes: readonly CancaoComArtistas[] }[],
+  alvo: string,
+  chaveDeArtista: (nome: string) => string,
+): Map<string, number> {
   const votos = new Map<string, number>();
+  if (!alvo) return votos;
   for (const { prova, cancoes } of provas) {
     const titulo = chaveDoTitulo(prova.titulo);
     const destaProva = new Map<string, number>();
@@ -248,10 +260,23 @@ export function canalPelasProvas(
     }
     for (const [id, peso] of destaProva) votos.set(id, (votos.get(id) ?? 0) + peso);
   }
-  let melhor: string | null = null;
-  let maisVotos = 0;
-  for (const [id, n] of votos) if (n > maisVotos) { melhor = id; maisVotos = n; }
-  return melhor;
+  return votos;
+}
+
+/**
+ * As respostas que já chegaram decidem o canal, seja qual for o voto das que `faltam`
+ * (26/12)? Cada prova vale no máximo 2, por isso basta uma vantagem maior do que isso
+ * por cada uma: a página deixa de esperar pela mais lenta, com a mesma decisão.
+ */
+export function canalJaDecidido(
+  provas: readonly { prova: Prova; cancoes: readonly CancaoComArtistas[] }[],
+  faltam: number,
+  alvo: string,
+  chaveDeArtista: (nome: string) => string,
+): boolean {
+  if (faltam <= 0) return true;
+  const [primeiro = 0, segundo = 0] = [...votosDasProvas(provas, alvo, chaveDeArtista).values()].sort((a, b) => b - a);
+  return primeiro - segundo > 2 * faltam;
 }
 
 /**

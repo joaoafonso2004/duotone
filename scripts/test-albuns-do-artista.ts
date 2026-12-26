@@ -99,7 +99,7 @@ for (const f of ['src/desktop/paginas/BibliotecaPages.web.tsx', 'src/screens/Lib
   const src = ler_(f);
   // As provas são as da identidade (15/12, test-identidade-do-artista.ts): as da biblioteca,
   // ou a música de onde se abriu quando é a de um homónimo.
-  assert.match(src, /paginaDoArtista\(name, identidade\.provas\)/, `${f}: os álbuns e as músicas vêm do canal`);
+  assert.match(src, /paginaDoArtista\(name, identidade\.provas, /, `${f}: os álbuns e as músicas vêm do canal`);
   assert.match(src, /pagina\?\.maisRecente/, `${f}: o lançamento mais recente aparece`);
   assert.match(src, /pagina\?\.musicas\.length \? pagina\.musicas : null/, `${f}: as "More tracks" vêm do canal primeiro`);
   assert.match(src, /alternarFavorito\(/, `${f}: favoritar dentro da página`);

@@ -147,7 +147,7 @@ caso('as duas páginas: o canal pelas provas da identidade, e nada pelo nome num
   for (const ficheiro of ['src/desktop/paginas/BibliotecaPages.web.tsx', 'src/screens/LibraryGroupScreen.tsx']) {
     const s = ler(ficheiro);
     assert.match(s, /useIdentidadeDoArtista\(name, /, ficheiro);
-    assert.match(s, /paginaDoArtista\(name, identidade\.provas\)/, ficheiro);
+    assert.match(s, /paginaDoArtista\(name, identidade\.provas, /, ficheiro);
     assert.match(s, /useVizinhancaDoArtista\(name, tracks, [^)]*!pelaMusica\)/, `${ficheiro}: sem os parecidos do nome num homónimo`);
     assert.match(s, /pelaMusica \? SEM_FAIXAS : /, `${ficheiro}: sem a pesquisa pelo nome num homónimo`);
     assert.match(s, /identidade\.doCatalogo\?\.foto/, `${ficheiro}: a foto pelo ID`);

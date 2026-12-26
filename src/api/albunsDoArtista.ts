@@ -1,6 +1,6 @@
 import { chaveDeArtista, tituloNoLeitor, registarArtistasDoVideo } from '../lib/artistName';
 import {
-  canalPelasProvas, canalSemProvas, chaveDoTitulo, FORMA_DO_CANAL, juntarAlbunsDaPesquisa, legendaDoAlbum, lerAlbunsDoCanal, lerCancoesComArtistas, lerMusicasDoCanal,
+  canalJaDecidido, canalPelasProvas, canalSemProvas, chaveDoTitulo, FORMA_DO_CANAL, juntarAlbunsDaPesquisa, legendaDoAlbum, lerAlbunsDoCanal, lerCancoesComArtistas, lerMusicasDoCanal,
   maisRecente, mixDoCanal, nomesDosArtistas, type AlbumDoArtista, type CancaoComArtistas, type MixDoArtista, type Prova,
 } from '../lib/albunsDoArtista';
 import type { Track } from '../types';
@@ -9,6 +9,11 @@ import { anotarReproducoes } from '../lib/reproducoesDasFaixas';
 import type { YtRecommendedPlaylist } from './youtube';
 import { lerNoYtMusic, pesquisarCancoesCru, pesquisarNoYtMusicCru } from './ytMusic';
 import { lerAlbunsDaPesquisa } from '../lib/pesquisaPorTipo';
+import { explicitasPermitidas } from '../lib/explicitas';
+import { emRecuo } from '../lib/pedidosAoYouTube';
+import { estadoDaPagina, mudouAPagina, type LidoDoCanal } from '../lib/paginasDosArtistas';
+import { registarEspera, segundosDaEspera } from '../lib/temposDeEspera';
+import { avisarDosDiscos, canalGuardado, guardarCanal, guardarPagina, paginaGuardada } from './paginasGuardadas';
 
 /** Quantas músicas da biblioteca se procuram para saber qual é o canal. */
 const PROVAS = 3;
@@ -40,7 +45,7 @@ export type PaginaDoArtista = {
 };
 
 const VAZIA: PaginaDoArtista = { albuns: [], maisRecente: null, musicas: [], mix: null, provada: false, info: INFO_VAZIA };
-/** Em memória, por sessão: não vale uma escrita no Supabase por página aberta. */
+/** Em memória, por sessão, e no disco do aparelho (`api/paginasGuardadas.ts`): nunca no Supabase. */
 const memoria = new Map<string, Promise<PaginaDoArtista>>();
 
 /**
@@ -51,8 +56,12 @@ const memoria = new Map<string, Promise<PaginaDoArtista>>();
  * biblioteca -- pelo nome vinham os álbuns e as músicas de um homónimo (o Isak
  * Danielson na página do Isak). Sem chave nem quota. Falhar é página vazia: a
  * página diz "No albums found" e as "More tracks" voltam à pesquisa pelo nome.
+ *
+ * `aoMudar`: a página veio do disco e a releitura trouxe músicas ou discos novos.
  */
-export function paginaDoArtista(nome: string, faixas: readonly Track[]): Promise<PaginaDoArtista> {
+export function paginaDoArtista(
+  nome: string, faixas: readonly Track[], aoMudar?: (nova: PaginaDoArtista) => void,
+): Promise<PaginaDoArtista> {
   const alvo = chaveDeArtista(nome);
   if (!alvo) return Promise.resolve(VAZIA);
   const provas: Prova[] = faixas
@@ -63,11 +72,12 @@ export function paginaDoArtista(nome: string, faixas: readonly Track[]): Promise
   const chave = `${alvo}|${escolhido ?? ''}|${provas.map((p) => p.videoId).join(',')}`;
   let pedido = memoria.get(chave);
   if (!pedido) {
-    pedido = procurar(nome, alvo, provas, escolhido).catch(() => VAZIA);
+    pedido = procurar(nome, alvo, provas, escolhido, chave).catch(() => VAZIA);
     memoria.set(chave, pedido);
     // Uma falha (sem rede) não fica guardada: a próxima visita tenta outra vez.
     void pedido.then((p) => { if (!p.albuns.length && !p.musicas.length) memoria.delete(chave); });
   }
+  if (aoMudar) void pedido.then(() => aRever.get(chave)).then((nova) => { if (nova) aoMudar(nova); });
   return pedido;
 }
 
@@ -98,11 +108,19 @@ function canalEscolhido(alvo: string): string | null {
 async function canalPara(nome: string, alvo: string, provas: Prova[], escolhido: string | null): Promise<string | null> {
   if (escolhido) return escolhido;
   if (provas.length) {
-    const respostas = await Promise.all(provas.map(async (prova) => ({
-      prova,
-      cancoes: lerCancoesComArtistas(await pesquisarCancoesCru(`${nome} ${prova.titulo}`)),
-    })));
-    return canalPelasProvas(respostas, alvo, chaveDeArtista);
+    const respostas: ({ prova: Prova; cancoes: CancaoComArtistas[] } | null)[] = provas.map(() => null);
+    const chegadas = () => respostas.filter((r) => r !== null);
+    await new Promise<void>((pronto, falhou) => {
+      let faltam = provas.length;
+      provas.forEach((prova, i) => {
+        void pesquisarCancoesCru(`${nome} ${prova.titulo}`).then((r) => {
+          respostas[i] = { prova, cancoes: lerCancoesComArtistas(r) };
+          // Duas de acordo decidem: não se espera pela mais lenta (26/12).
+          if (canalJaDecidido(chegadas(), --faltam, alvo, chaveDeArtista)) pronto();
+        }).catch(falhou);
+      });
+    });
+    return canalPelasProvas(chegadas(), alvo, chaveDeArtista);
   }
   return canalSemProvas(lerCancoesComArtistas(await pesquisarCancoesCru(nome)), alvo, chaveDeArtista);
 }
@@ -125,26 +143,98 @@ export async function lancamentosDoArtista(
   if (!canal) return null;
   const pagina = await lerNoYtMusic(canal);
   if (!pagina) return null;
-  return { canal, albuns: lerAlbunsDoCanal(pagina) };
+  const albuns = lerAlbunsDoCanal(pagina);
+  // Um disco novo envelhece a página guardada: a próxima abertura já o mostra (26/12).
+  void avisarDosDiscos(canal, albuns.map((a) => a.id)).catch(() => {});
+  return { canal, albuns };
 }
 
-async function procurar(nome: string, alvo: string, provas: Prova[], escolhido: string | null): Promise<PaginaDoArtista> {
-  const canal = await canalPara(nome, alvo, provas, escolhido);
-  if (!canal) return VAZIA;
+/**
+ * A página, do disco se lá estiver (26/12, `lib/paginasDosArtistas.ts`) ou da rede.
+ * Uma guardada há mais de 12 h mostra-se logo e relê-se por baixo: quem pediu a
+ * página com `aoMudar` recebe a nova, e só se trouxer músicas ou discos diferentes.
+ */
+async function procurar(nome: string, alvo: string, provas: Prova[], escolhido: string | null, chave: string): Promise<PaginaDoArtista> {
+  const inicio = Date.now();
+  // Com o "Allow explicit content" desligado as marcas vêm nas respostas da rede (`comAsMarcas`).
+  const comDisco = explicitasPermitidas();
+  const provada = !!escolhido || provas.length > 0;
+  const sabido = escolhido ?? (comDisco ? await canalGuardado(chave).catch(() => null) : null);
+  const guardada = sabido && comDisco ? await paginaGuardada(sabido).catch(() => null) : null;
+  const estado = estadoDaPagina(guardada, Date.now());
+  if (guardada && estado !== 'nao-serve') {
+    if (estado === 'velha' && !emRecuo()) rever(nome, alvo, provas, guardada, provada, chave);
+    registarEspera('artista', Date.now() - inicio, estado === 'velha' ? 'saved, refreshing' : 'saved');
+    return montar(guardada, nome, provada);
+  }
+  const passos: string[] = [];
+  const lido = await lerDaRede(nome, alvo, provas, sabido, passos);
+  registarEspera('artista', Date.now() - inicio, passos.join(' + ') || 'no channel');
+  if (!lido) return VAZIA;
+  if (comDisco) {
+    if (!escolhido) void guardarCanal(chave, lido.canal).catch(() => {});
+    if (lido.completa) void guardarPagina(lido).catch(() => {});
+  }
+  return montar(lido, nome, provada);
+}
 
-  // A pesquisa de álbuns corre ao mesmo tempo que a página do canal (11/11):
-  // as prateleiras do canal só mostram uma parte. Falhar é ficar só com elas.
-  const [paginaDoCanal, pesquisaDeAlbuns] = await Promise.all([
-    lerNoYtMusic(canal),
-    Promise.resolve().then(() => pesquisarNoYtMusicCru(nome, 'albuns')).catch(() => null),
-  ]);
-  const lidos = juntarAlbunsDaPesquisa(lerAlbunsDoCanal(paginaDoCanal), pesquisaDeAlbuns ? lerAlbunsDaPesquisa(pesquisaDeAlbuns) : [], canal);
+/** As páginas que se estão a reler por baixo: a nova, ou `null` se não mudou nada. */
+const aRever = new Map<string, Promise<PaginaDoArtista | null>>();
+
+function rever(nome: string, alvo: string, provas: Prova[], antes: LidoDoCanal, provada: boolean, chave: string): void {
+  if (aRever.has(chave)) return;
+  const pedido = (async () => {
+    const lido = await lerDaRede(nome, alvo, provas, antes.canal, []);
+    // Uma leitura a meio (sem a lista, sem a pesquisa de álbuns) não troca uma página inteira.
+    if (!lido?.completa) return null;
+    void guardarPagina(lido).catch(() => {});
+    if (!mudouAPagina(antes, lido)) return null;
+    const nova = montar(lido, nome, provada);
+    memoria.set(chave, Promise.resolve(nova));
+    return nova;
+  })().catch(() => null).finally(() => { aRever.delete(chave); });
+  aRever.set(chave, pedido);
+}
+
+/**
+ * As idas à rede. Eram três em fila, cada uma à espera de tudo o que vinha antes
+ * (26/12): a pesquisa de álbuns só precisa do nome e arranca com as provas, e a lista
+ * das músicas arranca mal a página do canal chega. Os pedidos são os mesmos.
+ */
+async function lerDaRede(
+  nome: string, alvo: string, provas: Prova[], sabido: string | null, passos: string[],
+): Promise<(LidoDoCanal & { completa: boolean }) | null> {
+  let em = Date.now();
+  const passo = (rotulo: string) => { passos.push(`${rotulo} ${segundosDaEspera(Date.now() - em)}`); em = Date.now(); };
+  // As prateleiras do canal só mostram uma parte dos discos (11/11). Falhar é ficar só com elas.
+  const aPesquisaDeAlbuns = Promise.resolve().then(() => pesquisarNoYtMusicCru(nome, 'albuns')).catch(() => null);
+  const canal = sabido ?? await canalPara(nome, alvo, provas, null);
+  if (!sabido) passo('channel');
+  if (!canal) return null;
+
+  const paginaDoCanal = await lerNoYtMusic(canal);
+  passo('page');
   const { topo, todas } = lerMusicasDoCanal(paginaDoCanal);
   // A lista inteira é um pedido a mais (grátis); se falhar, ficam as do topo.
-  const daLista = todas ? lerCancoesComArtistas(await lerNoYtMusic(todas)) : [];
-  const albuns = lidos.map(paraLista);
-  const recente = maisRecente(lidos);
+  const [respostaDaLista, pesquisaDeAlbuns] = await Promise.all([todas ? lerNoYtMusic(todas) : null, aPesquisaDeAlbuns]);
+  passo('songs');
+  const daLista = respostaDaLista ? lerCancoesComArtistas(respostaDaLista) : [];
   const cancoes = daLista.length ? daLista : topo;
+  return {
+    canal,
+    discos: juntarAlbunsDaPesquisa(lerAlbunsDoCanal(paginaDoCanal), pesquisaDeAlbuns ? lerAlbunsDaPesquisa(pesquisaDeAlbuns) : [], canal),
+    cancoes: cancoes.map(({ videoId, titulo, artistas, duracaoSec, reproducoes, album }) => ({
+      videoId, titulo, artistas, duracaoSec, reproducoes: reproducoes ?? null, album: album ?? null,
+    })),
+    mix: mixDoCanal(paginaDoCanal),
+    completa: !!paginaDoCanal && !!pesquisaDeAlbuns && cancoes.length > 0 && (!todas || daLista.length > 0),
+  };
+}
+
+/** O que se leu (da rede ou do disco) como a página o mostra. */
+function montar({ canal, discos, cancoes, mix }: LidoDoCanal, nome: string, provada: boolean): PaginaDoArtista {
+  const albuns = discos.map(paraLista);
+  const recente = maisRecente(discos);
   // As reproduções de cada uma (9/12), para o About as mostrar também.
   for (const c of cancoes) anotarReproducoes(c.videoId, lerReproducoes(c.reproducoes));
   return {
@@ -153,10 +243,10 @@ async function procurar(nome: string, alvo: string, provas: Prova[], escolhido: 
     musicas: cancoes.map((c) => paraFaixa(c, nome)),
     info: infoDasMusicas(
       cancoes.map((c) => ({ videoId: c.videoId, titulo: c.titulo, reproducoes: lerReproducoes(c.reproducoes), album: c.album })),
-      lidos, chaveDoTitulo,
+      discos, chaveDoTitulo,
     ),
-    mix: mixDoCanal(paginaDoCanal),
-    provada: !!escolhido || provas.length > 0,
+    mix,
+    provada,
     canal,
   };
 }

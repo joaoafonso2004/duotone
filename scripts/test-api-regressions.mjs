@@ -17,6 +17,8 @@ const POR_OMISSAO = {
   'src/api/capasDasPlaylists.ts': { assinarCapas: async (lista) => lista, apagarCapas: async () => {} },
   // O histórico guardado no aparelho (3/12, o perfil e as ouvidas há pouco): aqui não há.
   'src/api/listeningStats.ts': { escutasNoAparelho: async () => null },
+  // As páginas de artista guardadas no aparelho (26/12, test-pagina-do-artista-rapida.ts): aqui não há nenhuma.
+  'src/api/paginasGuardadas.ts': { canalGuardado: async () => null, guardarCanal: async () => {}, paginaGuardada: async () => null, guardarPagina: async () => {}, avisarDosDiscos: async () => {} },
 };
 
 function ambiente(fetch, substituicoes = {}) {
