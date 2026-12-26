@@ -562,9 +562,13 @@ export async function fetchChunkWithRetry(
   let renewed = false;
   /** A renovação deste bocado, à espera da resposta do CDN (26/12). */
   let renovacao: Renovacao | null = null;
+  let acabouDeRenovar = false;
   for (let attempt = 0; attempt < MAX_ATTEMPTS_PER_CHUNK; attempt++) {
     if (shouldAbort?.()) throw new Error(DOWNLOAD_ABORTED);
-    if (attempt > 0) await esperarDownload(() => sleep(800 * 2 ** (attempt - 1)), shouldAbort); // 800ms, 1.6s, 3.2s
+    // A espera é para uma rede que falhou. Com um URL acabado de renovar não há por que
+    // esperar: eram 0,8 s parados em cada corte, com o link novo já na mão (26/12).
+    if (attempt > 0 && !acabouDeRenovar) await esperarDownload(() => sleep(800 * 2 ** (attempt - 1)), shouldAbort); // 800ms, 1.6s, 3.2s
+    acabouDeRenovar = false;
     if (registo) registo.tentativas = attempt + 1;
     try{
       const nativo = paraFicheiro ? descarregadorNativo : null;
@@ -650,6 +654,7 @@ export async function fetchChunkWithRetry(
         if (registo) (registo.renovacoes ??= []).push(renovacao);
         if (fresh) {
           current = fresh;
+          acabouDeRenovar = true;
           if (registo) registo.urlRenovado = true;
           continue;
         }

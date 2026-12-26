@@ -227,6 +227,8 @@ for (const passa of [true, false]) {
     let vezes = 0;
     const renewUrl = async () => { vezes += 1; renewUrl.qual = vezes % 2 ? 'nova' : 'mesma'; return `https://audio.test/${renewUrl.qual}`; };
     const pedido = observe(h.cache.downloadProgressiveAudio('cortada', 'https://audio.test/velha', audio.length, null, { renewUrl }));
+    // Sem deixar passar tempo nenhum: com o link novo não se espera (eram 0,8 s por corte).
+    if (passa) { await h.time.advance(0); assert.equal(pedido.state, 'fulfilled', 'esperou com o link novo na mão'); }
     for (let i = 0; i < 20 && pedido.state === 'pending'; i++) await h.time.advance(1000);
     assert.equal(fins.length, 1);
     const vistas = JSON.parse(JSON.stringify(fins[0].renovacoes));
