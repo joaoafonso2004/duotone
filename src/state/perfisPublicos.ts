@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { getPublicProfiles, type PublicProfile } from '../api/profiles';
+import { esquecerPerfilGuardado } from '../lib/perfilDaLateral';
 
 /**
  * Nome e fotografia de quem aparece num Jam -- incluindo a própria pessoa.
@@ -40,5 +41,6 @@ export function garantirPerfis(ids: readonly string[]): void {
 /** Ao sair da conta: as caras de uma conta não aparecem a quem entra a seguir. */
 export function limparPerfisPublicos(): void {
   aPedir.clear();
+  esquecerPerfilGuardado();
   usePerfisPublicos.setState({ perfis: {} });
 }

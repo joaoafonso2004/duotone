@@ -5,6 +5,7 @@ import { CHAVE_DO_VIDRO_NA_PAGINA } from '../lib/vidroDaJanela';
 import { AMBIENTE } from '../lib/ecraAmbiente';
 import { FriendAvatar } from '../components/FriendAvatar';
 import { getPublicProfiles } from '../api/profiles';
+import { guardarPerfil, lerPerfilGuardado, pedirPerfilComTentativas } from '../lib/perfilDaLateral';
 import { useSocial } from '../state/social';
 import { naoLidasPorAmigo } from '../lib/social';
 import { menosMovimentoAgora, useReducedMotion } from '../hooks/useReducedMotion';
@@ -1229,21 +1230,21 @@ export function Sidebar({ route, navigate, notify, voltar, leitorAberto = false 
     : route.name === 'playlist' || route.name === 'import' || route.name === 'albuns' || route.name === 'album'
       || route.name === 'artists' || route.name === 'artist' || route.name === 'podcasts' || route.name === 'podcast' || route.name === 'ficheiros' ? 'playlists' : route.name;
 
-  const [name,setName]=useState('Profile');
-  // O @ da conta (30/10): por baixo do nome, em vez do email. É do mesmo perfil
-  // público que já se lê para o nome (cache, sem pedido novo).
-  const [username,setUsername]=useState<string|null>(null);
-  const [publicAvatar,setPublicAvatar]=useState<string|null>(null);
+  // O nome, o @ (30/10, por baixo dele em vez do email) e a fotografia: os últimos
+  // lidos logo ao abrir, e o servidor confirma-os (26/12, `lib/perfilDaLateral.ts`).
+  const [perfil,setPerfil]=useState(()=>lerPerfilGuardado(session?.user.id));
+  const name=perfil?.name||'Profile';
+  const username=perfil?.username||null;
+  const publicAvatar=perfil?.avatar_url??null;
   const profileVersion=useSocial(s=>s.profileVersion);
   const socialReceived=useSocial(s=>s.received);
   const socialSeen=useSocial(s=>s.seen);
   const socialFriends=useSocial(s=>s.friends);
   useEffect(()=>{
-    let active=true;
-    if(!session)return;
-    const refresh=()=>getPublicProfiles([session.user.id]).then(([p])=>{if(active&&p){setName(p.name);setUsername(p.username||null);setPublicAvatar(p.avatar_url);}}).catch(()=>{});
-    void refresh();
-    return()=>{active=false;};
+    const id=session?.user.id;
+    setPerfil(lerPerfilGuardado(id));
+    if(!id)return;
+    return pedirPerfilComTentativas(()=>getPublicProfiles([id]).then(([p])=>p),(p)=>{guardarPerfil(p);setPerfil(p);});
   },[session?.user.id,profileVersion]);
   // Quem ouve contigo (10/12, a H2 da docs/amigos-juntos-maquete.html, sem o Stop): a tua
   // cara ganha o anel de metal e o número, e por baixo "N listening with you".

@@ -216,6 +216,7 @@ const TESTES = [
   `${RESOLVER} scripts/test-importar-de-qualquer-sitio.ts`,
   `${TS} scripts/test-posicao-do-amigo.ts`,
   `${TS} scripts/test-amigos-na-lateral.ts`,
+  `${TS} scripts/test-perfil-da-lateral.ts`,
   `${TS} scripts/test-sem-salto.ts`,
   `${TS} scripts/test-abas-da-biblioteca.ts`,
   `${TS} scripts/test-boas-vindas.ts`,
