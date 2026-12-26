@@ -8,7 +8,7 @@ import { juntarAoEcra, textoDeQuemTrabalha, trabalharEm } from '../lib/quemTraba
 import { useEcraAtual } from './gaveta';
 import { ouvirFaixas } from '../lib/cacheDaBiblioteca';
 import { registar } from '../lib/eventos';
-import { msDeTrabalho } from '../lib/trabalhoLocal';
+import { msDeTrabalho, tarefasMedidas } from '../lib/trabalhoLocal';
 import { usePlayer } from './player';
 import { useRecomendacoes } from './recomendacoes';
 
@@ -167,7 +167,7 @@ export function iniciarMedidorDoFolego(): () => void {
       ultimoEvento = agora;
       const desde = esperado - PASSO_MS;
       registar('js_lento', dadosDoEventoLento(atraso, contexto(true), tarefas, {
-        artistasMs: msDeTrabalho('artists.', desde, agora), medidoMs: msDeTrabalho('', desde, agora),
+        artistasMs: msDeTrabalho('artists.', desde, agora), medidoMs: msDeTrabalho('', desde, agora), tarefas: tarefasMedidas(desde, agora),
       }));
     }
     // Em segundo plano pára: quem o volta a ligar é o regresso à frente. O

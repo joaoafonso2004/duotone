@@ -26,6 +26,7 @@ import { misturasPorGenero } from '../lib/generos';
 import { anoDaFaixa, encherDoPartilhado, generoDaFaixa } from './catalogoDeFaixas';
 import { espacadasPorArtista, misturarPorFamiliaridade } from '../lib/contextoDaDescoberta';
 import { diaDe } from '../lib/misturaDoDia';
+import { medirTrabalho } from '../lib/trabalhoLocal';
 import {
   baralharComSemente, ENCHER_ABAIXO_DE, juntarAoMonte, limparMostradas, marcarMostradas, porMostrar, POR_LOTE, proximoLote, type Mostradas,
 } from '../lib/novoParaTi';
@@ -305,7 +306,9 @@ function comPrazo<T>(p: Promise<T>, ms: number, recurso: T): Promise<T> {
 }
 let libraryKeys=new Set<string>();
 
-function arrumarPrateleiras(): Pick<Recomendacoes, NomeDaPrateleira | 'prontas'> {
+// Medida (26/12): refazem-se todas a cada prateleira que chega, e não se sabia quanto custa.
+const arrumarPrateleiras = () => medirTrabalho('home.shelves', refazerPrateleiras);
+function refazerPrateleiras(): Pick<Recomendacoes, NomeDaPrateleira | 'prontas'> {
   const filtradas = Object.fromEntries(
     ORDEM_DAS_PRATELEIRAS.map((nome) => [nome, filterSuggestions(rawShelves[nome] ?? [])])
   ) as Record<NomeDaPrateleira, Track[]>;

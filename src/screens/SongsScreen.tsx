@@ -50,6 +50,9 @@ import { useAlturaDosSeparadores } from '../state/doca';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { useAparencia } from '../state/aparencia';
 import { alturaDaLinha } from '../lib/aparencia';
+import { medirRolagem } from '../state/medicaoDaRolagem';
+
+const medirAsSongs = () => medirRolagem('Songs');
 
 const chaveDaLinha = (t: Track) => t.id ?? `${t.source}:${t.sourceId}`;
 
@@ -386,6 +389,7 @@ export function SongsScreen() {
             ListHeaderComponent={cabecalhoDaLista}
             contentContainerStyle={conteudoDaLista}
             onScroll={cab.onScroll}
+            onScrollBeginDrag={medirAsSongs}
             scrollEventThrottle={cab.scrollEventThrottle}
             scrollIndicatorInsets={{ top: cab.espaco }}
             renderItem={desenharLinha}

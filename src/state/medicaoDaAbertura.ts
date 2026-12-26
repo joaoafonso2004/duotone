@@ -45,6 +45,8 @@ type EmCurso = {
   passosFechados: boolean;
 };
 let emCurso: EmCurso | null = null;
+/** O medidor de fotogramas é um só: quem mais o usa (o scroll) pergunta primeiro. */
+export const aMedirAAbertura = (): boolean => emCurso !== null;
 
 const agora = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
 

@@ -227,18 +227,18 @@ export function textoDaMemoria(lista: readonly AmostraDaMemoria[]): string[] {
 }
 
 /**
- * Os números do evento `js_lento`: só números, como os outros eventos. O que
+ * Os números do evento `js_lento`: só números e nomes de tarefas, como os outros eventos. O que
  * corria vai como uma chave por tarefa a 1 (`em_separador: 1`, 8/12). O `trabalho` é o
  * que se mediu dentro do travão (26/12): quanto foi a ler artistas, e quanto ao todo.
  */
-export function dadosDoEventoLento(ms: number, c: Contexto, tarefas: readonly TarefaDoJs[] = SEM_TAREFAS, trabalho?: { artistasMs: number; medidoMs: number }): Record<string, number> {
-  const d: Record<string, number> = { ms: Math.round(ms), aberta_min: c.abertaHaMin, fila: c.fila };
+export function dadosDoEventoLento(ms: number, c: Contexto, tarefas: readonly TarefaDoJs[] = SEM_TAREFAS, trabalho?: { artistasMs: number; medidoMs: number; tarefas?: string }): Record<string, number | string> {
+  const d: Record<string, number | string> = { ms: Math.round(ms), aberta_min: c.abertaHaMin, fila: c.fila };
   for (const t of tarefas) d[`em_${t.replace('-', '_')}`] = 1;
   if (c.avisoDoLeitorMs !== null) d.aviso_ms = c.avisoDoLeitorMs;
   if (c.linhasMontadas !== null) d.linhas = c.linhasMontadas;
   if (c.heapMB !== null) d.heap_mb = c.heapMB;
   if (c.recolhas !== null) d.gcs = c.recolhas;
   if (c.recolhasMs !== null) d.gc_ms = c.recolhasMs;
-  if (trabalho) { d.artistas_ms = trabalho.artistasMs; d.medido_ms = trabalho.medidoMs; }
+  if (trabalho) { d.artistas_ms = trabalho.artistasMs; d.medido_ms = trabalho.medidoMs; if (trabalho.tarefas) d.trabalho = trabalho.tarefas; }
   return d;
 }

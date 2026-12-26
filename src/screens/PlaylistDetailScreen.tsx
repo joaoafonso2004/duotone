@@ -120,6 +120,9 @@ import { DentroDeUmModal, useModalDoRNAberto } from '../components/dentroDeUmMod
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 import { atualizarDaOrigem, esquecerOrigem } from '../state/origemDasPlaylists';
 import { acoesDaLinha, fraseDoMover } from '../lib/menuDaFaixa';
+import { medirRolagem } from '../state/medicaoDaRolagem';
+
+const medirAPlaylist = () => medirRolagem('Playlist');
 type Props = NativeStackScreenProps<RootStackParamList, 'PlaylistDetail'>;
 
 export function PlaylistDetailScreen({ route, navigation }: Props) {
@@ -1112,6 +1115,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         // viu -- o que o `getItemLayout` não sabia fazer sem mentir.
         <ListaAnimada
           onScroll={cab.onScroll}
+          onScrollBeginDrag={medirAPlaylist}
           onScrollEndDrag={guardarRolado}
           onMomentumScrollEnd={guardarRolado}
           scrollEventThrottle={cab.scrollEventThrottle}

@@ -430,6 +430,15 @@ export function registarNaAbertura(texto: string, quando: number = Date.now()): 
   if (daAbertura.length > MAX_DA_ABERTURA) daAbertura.splice(0, daAbertura.length - MAX_DA_ABERTURA);
 }
 
+/** O scroll das listas grandes (26/12, state/medicaoDaRolagem.ts). */
+const MAX_DA_ROLAGEM = 12;
+const daRolagem: EventoDaSessaoDeAudio[] = [];
+
+export function registarNaRolagem(texto: string, quando: number = Date.now()): void {
+  daRolagem.push({ quando, texto });
+  if (daRolagem.length > MAX_DA_ROLAGEM) daRolagem.splice(0, daRolagem.length - MAX_DA_ROLAGEM);
+}
+
 export function historicoDaAbertura(): readonly EventoDaSessaoDeAudio[] {
   return daAbertura;
 }
@@ -467,6 +476,7 @@ export function relatorio(
   fila: readonly EventoDaSessaoDeAudio[] = daFila,
   velocidade: readonly EventoDaSessaoDeAudio[] = daVelocidade,
   abertura: readonly EventoDaSessaoDeAudio[] = daAbertura,
+  rolagem: readonly EventoDaSessaoDeAudio[] = daRolagem,
 ): string {
   const linhas: string[] = [];
   // Em ingles como o resto da UI do desktop — o botao que o gera diz "Export
@@ -492,6 +502,7 @@ export function relatorio(
     if (fila.length) secao('queue decisions (track ended, skipped)', fila);
     if (velocidade.length) secao('speed (asked, synced, applied, what the player really had)', velocidade);
     if (abertura.length) secao('player opening (from the tap: springs, song, frames)', abertura);
+    if (rolagem.length) secao('list scrolling (first 1.5 s of a drag)', rolagem);
     // A hora diz quando aconteceu, e um crash da abertura anterior é de antes.
     if (saude.length) secao('app health (errors, crashes, hangs)', [...saude].sort((a, b) => a.quando - b.quando));
   };

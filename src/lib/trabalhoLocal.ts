@@ -21,6 +21,12 @@ export function msDeTrabalho(prefixo: string, desde: number, ate: number): numbe
   for (const m of medidas) if (m.tipo === 'sync' && m.em >= desde && m.em <= ate && m.tarefa.startsWith(prefixo)) ms += m.ms;
   return Math.round(ms);
 }
+/** As tarefas que mais pesaram nesta janela ("library.merge 80, artists.library 60"): dentro de um travão, o nome de cada uma. */
+export function tarefasMedidas(desde: number, ate: number, quantas = 5): string {
+  const soma = new Map<string, number>();
+  for (const m of medidas) if (m.tipo === 'sync' && m.em >= desde && m.em <= ate) soma.set(m.tarefa, (soma.get(m.tarefa) ?? 0) + m.ms);
+  return [...soma].sort((a, b) => b[1] - a[1]).slice(0, quantas).map(([t, ms]) => `${t} ${Math.round(ms)}`).join(', ');
+}
 export async function medirEspera<T>(tarefa: string, fn: () => PromiseLike<T>): Promise<T> {
   const inicio = agora();
   try { return await fn(); } finally { guardar(tarefa, inicio, 'await'); }

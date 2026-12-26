@@ -110,6 +110,9 @@ import { eOrdemDeOrigem, secoesVisiveis, type SecaoDaHome } from '../lib/aparenc
 import { contar, marcarVista, ordenarParaEstaAbertura, useContadorDasSeccoes } from '../state/contadorDasSeccoes';
 import { useAparencia } from '../state/aparencia';
 import { useSemSalto } from '../components/Revelar';
+import { medirRolagem } from '../state/medicaoDaRolagem';
+
+const medirACasa = () => medirRolagem('Home');
 
 /** Quantas linhas por página na primeira secção. */
 const LINHAS_NA_LISTA = 3;
@@ -1257,6 +1260,7 @@ export function SearchScreen() {
               ref={topoDaPagina}
               refreshControl={puxar}
               onScroll={modoPesquisa ? undefined : cab.onScroll}
+              onScrollBeginDrag={medirACasa}
               onScrollEndDrag={guardarRolagemDaCasa}
               onMomentumScrollEnd={guardarRolagemDaCasa}
               scrollEventThrottle={cab.scrollEventThrottle}

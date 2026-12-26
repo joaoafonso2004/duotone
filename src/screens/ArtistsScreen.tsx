@@ -9,7 +9,9 @@ import { getLibrary } from '../api/library';
 import { faixasEmCache, lerFaixas, ouvirFaixas } from '../lib/cacheDaBiblioteca';
 import { chaveDeArtista } from '../lib/artistName';
 import { cartoesDosArtistas, gruposDaBiblioteca } from '../state/gruposDaBiblioteca';
-import { garantirCatalogo, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
+import { garantirCatalogo } from '../state/catalogoDeFaixas';
+import { useCatalogoAssente } from '../hooks/useCatalogoAssente';
+import { medirRolagem } from '../state/medicaoDaRolagem';
 import { ordenarArtistas } from '../lib/ordenacao';
 import { getTopArtists } from '../api/plays';
 import { correspondeAPesquisa } from '../lib/searchText';
@@ -60,6 +62,9 @@ function ImagemDoArtista({ nome, capa, lado, aoSaber }: { nome: string; capa: st
     </View>
     : <View style={[styles.fallback, { width: lado, height: lado, borderRadius: lado / 2 }]}><Ionicons name="person" size={30} color={colors.textTertiary} /></View>;
 }
+
+const medirOsArtistas = () => medirRolagem('Artists');
+
 /**
  * Os artistas da Library (8/12, `docs/sem-artists-maquete.html`): eram um separador
  * (a grelha de fotos grandes e o "On repeat"), que passou a ser o Discover. Aqui
@@ -122,7 +127,7 @@ export function ArtistasDaBiblioteca({ cab, topo, procura, aoContar }: {
     if (leitor !== getLibrary || !userId) return;
     setTracks(items); setLoading(false); void garantirCatalogo(items);
   }), [userId]);
-  const catalogVersion = useCatalogoDeFaixas(s => s.versao);
+  const catalogVersion = useCatalogoAssente();
   const favoritos = useArtistasFavoritos(s => s.chaves);
   const alternarFavorito = useArtistasFavoritos(s => s.alternar);
   useEffect(() => { void useArtistasFavoritos.getState().carregar(); }, []);
@@ -194,7 +199,7 @@ export function ArtistasDaBiblioteca({ cab, topo, procura, aoContar }: {
   if (loading) return <View style={{ paddingTop: cab.espaco, paddingHorizontal: spacing.xl }}><SkeletonDeArtistas /></View>;
   if (!artists.length) return <View style={{ flex: 1, paddingTop: cab.espaco }}><EmptyState icon="mic-outline" title="No artists yet"
     subtitle="Save songs to your library and their artists show up here." /></View>;
-  return <Animated.FlatList ref={topo} data={filtered} onScroll={cab.onScroll} scrollEventThrottle={cab.scrollEventThrottle}
+  return <Animated.FlatList ref={topo} data={filtered} onScroll={cab.onScroll} onScrollBeginDrag={medirOsArtistas} scrollEventThrottle={cab.scrollEventThrottle}
     scrollIndicatorInsets={{ top: cab.espaco }} keyExtractor={a => chaveDeArtista(a.name)}
     keyboardShouldPersistTaps="handled" initialNumToRender={15} windowSize={7}
     contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingTop: cab.espaco + spacing.sm, paddingBottom: fundo }}
