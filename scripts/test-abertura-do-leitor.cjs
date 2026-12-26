@@ -195,7 +195,7 @@ caso('o progresso e os avisos do download conservam o mesmo grafo da capa', () =
     react: h.React, 'react-native': a.rn, './useReducedMotion': { useReducedMotion: () => false },
     '../state/player': { usePlayer: player }, '../lib/arranqueDaFaixa': { arranqueAtual: () => ({ videoId: 'a', pedidoEm: 10000 }) },
     '../lib/montagemDaCapa': carregar('src/lib/montagemDaCapa.ts'), '../lib/recuoDoEncaixe': carregar('src/lib/recuoDoEncaixe.ts'),
-    '../lib/fotogramas': { quandoEstiverLivre: fn => { fn(); return () => {}; } },
+    '../lib/somAChegar': { ouvirSomAChegar: () => () => {} },
     '../state/fluidez': { pedirFluidez() {} },
     '../lib/appVisibility': { appEstaVisivel: () => true, ouvirVisibilidade: () => () => {}, intervaloComAppVisivel: () => () => {} },
     '../lib/youtubeCache': { cachedAudioFile: () => emDisco ? { exists: true } : null, estadoDoDownload: () => download,
@@ -212,8 +212,10 @@ caso('o progresso e os avisos do download conservam o mesmo grafo da capa', () =
   a.vencer(6000); const preso = avisar();
   assert.equal(preso.preso, 'preso-a-meio');
   assert.ok(preso.animacao === animacao, 'o aviso não troca o grafo');
-  const daAresta = a.animacoes.filter(x => x.valor === animacao.aresta).map(x => x.config.toValue);
-  assert.ok(daAresta.length >= 3 && daAresta.every((v, i) => !i || v > daAresta[i - 1]), 'cada bocado leva a aresta mais longe, e ela não volta atrás');
+  // Uma corrida só, do toque ao fim da espera (26/12): o destino é sempre o mesmo, e cada bocado só a apressa.
+  const daAresta = a.animacoes.filter(x => x.valor === animacao.aresta).map(x => x.config);
+  assert.ok(daAresta.length >= 3 && daAresta.every(c => c.toValue === daAresta[0].toValue && c.toValue < 1), 'a aresta corre sempre para o mesmo sítio, antes do fim da volta');
+  assert.ok(daAresta.every((c, i) => !i || c.duration < daAresta[i - 1].duration), 'cada bocado apressa-a, e nada a abranda');
   a.animacoes.findLast(x => x.valor === animacao.aresta).terminar();
   assert.ok(a.ler(animacao.aresta) < 1, 'à espera do som, a volta não está completa');
   assert.equal(a.nos(), nos, 'o progresso não cria mais interpolações');
@@ -232,7 +234,7 @@ caso('em pausa e por pedir, a capa nasce montada e só conta o tempo depois do p
     react: h.React, 'react-native': a.rn, './useReducedMotion': { useReducedMotion: () => false },
     '../state/player': { usePlayer: player }, '../lib/arranqueDaFaixa': { arranqueAtual: () => ({ videoId: 'a', pedidoEm: 10000 }) },
     '../lib/montagemDaCapa': carregar('src/lib/montagemDaCapa.ts'), '../lib/recuoDoEncaixe': carregar('src/lib/recuoDoEncaixe.ts'),
-    '../lib/fotogramas': { quandoEstiverLivre: fn => { fn(); return () => {}; } },
+    '../lib/somAChegar': { ouvirSomAChegar: () => () => {} },
     '../state/fluidez': { pedirFluidez() {} },
     '../lib/appVisibility': { appEstaVisivel: () => true, ouvirVisibilidade: () => () => {}, intervaloComAppVisivel: () => () => {} },
     '../lib/youtubeCache': { cachedAudioFile: () => null, estadoDoDownload: () => null, ouvirDownloads: () => () => {} },
@@ -254,7 +256,7 @@ caso('a descarregada chega inteira, e num skip a aresta só recolhe se a música
     react: h.React, 'react-native': a.rn, './useReducedMotion': { useReducedMotion: () => false },
     '../state/player': { usePlayer: { getState: () => estado, subscribe: () => () => {} } }, '../lib/arranqueDaFaixa': { arranqueAtual: () => null },
     '../lib/montagemDaCapa': carregar('src/lib/montagemDaCapa.ts'), '../lib/recuoDoEncaixe': carregar('src/lib/recuoDoEncaixe.ts'),
-    '../lib/fotogramas': { quandoEstiverLivre: fn => { fn(); return () => {}; } }, '../state/fluidez': { pedirFluidez() {} },
+    '../lib/somAChegar': { ouvirSomAChegar: () => () => {} }, '../state/fluidez': { pedirFluidez() {} },
     '../lib/appVisibility': { appEstaVisivel: () => true, ouvirVisibilidade: () => () => {}, intervaloComAppVisivel: () => () => {} },
     '../lib/youtubeCache': { cachedAudioFile: id => emDisco.has(id) ? { exists: true } : null, estadoDoDownload: () => null, ouvirDownloads: () => () => {} },
   }, a.globais);

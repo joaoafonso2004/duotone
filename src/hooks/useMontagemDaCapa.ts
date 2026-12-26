@@ -2,19 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Easing } from 'react-native';
 import { arranqueAtual } from '../lib/arranqueDaFaixa';
 import { appEstaVisivel, intervaloComAppVisivel, ouvirVisibilidade } from '../lib/appVisibility';
-import { quandoEstiverLivre } from '../lib/fotogramas';
 import {
-  ARESTA, alvoDaAresta, estadoPreso, faseDoArranque, type LeituraDoDownload, type Preso,
+  ARESTA, curvaDaEspera, estadoPreso, faseDoArranque, ritmoDaAresta, type LeituraDoDownload, type Preso,
 } from '../lib/montagemDaCapa';
 import { RECUO_DO_ENCAIXE, curvaDoRecuo } from '../lib/recuoDoEncaixe';
+import { ouvirSomAChegar } from '../lib/somAChegar';
 import { pedirFluidez } from '../state/fluidez';
 import { cachedAudioFile, estadoDoDownload, ouvirDownloads } from '../lib/youtubeCache';
 import { usePlayer } from '../state/player';
 import { useReducedMotion } from './useReducedMotion';
 
-const A_CORRER = Easing.out(Easing.poly(4));
-/** Antes do download: um andar que se vê do princípio ao fim da espera. */
-const A_PREPARAR = Easing.out(Easing.quad);
 const A_RECOLHER = Easing.inOut(Easing.cubic);
 /** Uma faixa que chega até aqui depois de o leitor abrir é a abertura, e não um skip. */
 const ABERTURA_MS = 900;
@@ -76,7 +73,7 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
     mostrava: false, abriuEm: 0,
     aberta: false,
     /** Por onde a aresta anda: corre no nativo, e daqui tira-se onde ela vai. */
-    andar: { de: 1, para: 1, desde: 0, ms: 0, curva: A_CORRER as (t: number) => number },
+    andar: { de: 1, para: 1, desde: 0, ms: 0, curva: curvaDaEspera as (t: number) => number },
   }).current;
 
   const derivados = useMemo(() => {
@@ -102,24 +99,28 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
     let pararVisibilidade = () => {};
     let pararOuvirDownloads = () => {};
     let pararOuvirLeitor = () => {};
-    let largarFecho: (() => void) | null = null;
+    let pararOuvirSom = () => {};
     let aFechar: Animated.CompositeAnimation[] = [];
     let esperaDaAresta: ReturnType<typeof setTimeout> | null = null;
-    let pedida = -1;
+    /** O ritmo a que a aresta anda; `Infinity` enquanto não foi mandada andar. */
+    let ritmo = Infinity;
+    let porRecolher = true;
     let aRecolher = false;
+    /** O motor já avisou que o som desta música vai sair (`somAChegar.ts`). */
+    let somAChegar = false;
 
     const ondeVai = () => {
       const { de, para, desde, ms, curva } = caixa.andar;
       const t = ms > 0 ? Math.min(1, Math.max(0, (Date.now() - desde) / ms)) : 1;
       return de + (para - de) * curva(t);
     };
-    const pousarEm = (v: number) => { caixa.andar = { de: v, para: v, desde: 0, ms: 0, curva: A_CORRER }; };
+    const pousarEm = (v: number) => { caixa.andar = { de: v, para: v, desde: 0, ms: 0, curva: curvaDaEspera }; };
     const andarPara = (para: number, ms: number, curva: (t: number) => number) => {
       caixa.andar = { de: ondeVai(), para, desde: Date.now(), ms, curva };
       return Animated.timing(a.aresta, { toValue: para, duration: ms, easing: curva, useNativeDriver: true });
     };
 
-    /** Abre a caixa. Com a capa ainda plana a aresta sai já; à vista, recolhe (`levarPara`). */
+    /** Abre a caixa. Com a capa ainda plana a aresta sai já; à vista, recolhe (`levarA`). */
     const abrir = () => {
       caixa.aberta = true;
       a.encaixe.stopAnimation();
@@ -128,16 +129,16 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       a.aresta.stopAnimation();
       a.aresta.setValue(0);
       pousarEm(0);
-      pedida = 0;
+      porRecolher = false;
     };
-    const levarPara = (alvo: number) => {
-      // Só para a frente: se o bocado encolher (um 403 do CDN), a aresta não volta atrás.
-      if (!caixa.aberta || alvo <= pedida) return;
-      const primeira = pedida < 0;
-      pedida = alvo;
+    const levarA = (novo: number) => {
+      // Só para apressar: se o bocado encolher (um 403 do CDN), a aresta não abranda.
+      if (!caixa.aberta || novo >= ritmo) return;
+      ritmo = novo;
       // A recolher da música anterior, o que chegar entretanto espera por ela.
       if (aRecolher) return;
-      if (primeira) {
+      if (porRecolher) {
+        porRecolher = false;
         aRecolher = true;
         pedirFluidez(ARESTA.recolherMs + 100);
         andarPara(0, ARESTA.recolherMs, A_RECOLHER)
@@ -150,8 +151,8 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       correr();
     };
     const correr = () => {
-      const aPreparar = pedida <= ARESTA.aPreparar;
-      andarPara(pedida, aPreparar ? ARESTA.prepararMs : ARESTA.correrMs, aPreparar ? A_PREPARAR : A_CORRER).start();
+      // De onde ela vai até ao fim da espera, numa corrida só: nunca pára no meio.
+      andarPara(ARESTA.aEsperaDoSom, ritmo * ARESTA.ritmos, curvaDaEspera).start();
     };
     /** A caixa inteira, já: só com o leitor fechado ou com menos movimento, onde não se vê. */
     const montarJa = () => {
@@ -175,36 +176,35 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       pararVisibilidade();
       pararOuvirDownloads();
       pararOuvirLeitor();
+      pararOuvirSom();
     };
     const pararTudo = () => {
       pararDeOuvir();
-      largarFecho?.();
-      largarFecho = null;
       // Já fechada, o recuo acaba sozinho; a meio de fechar, a seguinte pega na aresta onde ela está.
       if (caixa.aberta) aFechar.forEach((x) => x.stop());
     };
 
-    /** O som entrou: a aresta dá o que falta da volta, e a caixa recua. */
+    /**
+     * O som vai sair: a aresta dá o que falta da volta, e a caixa recua. Já, sem esperar que
+     * a app se despache (26/12): o arranque do som prendia a interface 150 a 250 ms até à
+     * 9.2, e na 9.6.0 prende 24 ms de mediana; a espera só atrasava o fecho.
+     */
     const fechar = () => {
       if (!caixa.aberta) return;
-      // Depois de a app se despachar com o arranque do som (`quandoEstiverLivre`).
-      largarFecho = quandoEstiverLivre(() => {
-        largarFecho = null;
-        // Quanto mais falta, mais demora: senão a aresta corria a capa toda num instante. Do
-        // sítio onde ela VAI, e não de onde a mandaram (24/12): num download rápido ia a meio.
-        const contacto = Math.round(ARESTA.fecharMs + ARESTA.fecharPorVoltaMs * (1 - ondeVai()));
-        // A 120 Hz do fechar ao fim do recuo (A3 da análise de 28/11): é o momento que se vê.
-        pedirFluidez(contacto + RECUO_DO_ENCAIXE.duracaoMs + 100);
-        // Fechada, a caixa recua e desce numa mola (lib/recuoDoEncaixe.ts).
-        const volta = andarPara(1, contacto, Easing.inOut(Easing.quad));
-        const recuo = Animated.sequence([
-          Animated.delay(contacto),
-          Animated.timing(a.encaixe, { toValue: 1, duration: RECUO_DO_ENCAIXE.duracaoMs, easing: Easing.linear, useNativeDriver: true }),
-        ]);
-        aFechar = [volta, recuo];
-        volta.start(({ finished }) => { if (finished) caixa.aberta = false; });
-        recuo.start();
-      }, { tetoMs: ARESTA.esperaPelaAppMs });
+      // Quanto mais falta, mais demora: senão a aresta corria a capa toda num instante. Do
+      // sítio onde ela VAI, e não de onde a mandaram (24/12): num download rápido ia a meio.
+      const contacto = Math.round(ARESTA.fecharMs + ARESTA.fecharPorVoltaMs * (1 - ondeVai()));
+      // A 120 Hz do fechar ao fim do recuo (A3 da análise de 28/11): é o momento que se vê.
+      pedirFluidez(contacto + RECUO_DO_ENCAIXE.duracaoMs + 100);
+      // Fechada, a caixa recua e desce numa mola (lib/recuoDoEncaixe.ts).
+      const volta = andarPara(1, contacto, Easing.inOut(Easing.quad));
+      const recuo = Animated.sequence([
+        Animated.delay(contacto),
+        Animated.timing(a.encaixe, { toValue: 1, duration: RECUO_DO_ENCAIXE.duracaoMs, easing: Easing.linear, useNativeDriver: true }),
+      ]);
+      aFechar = [volta, recuo];
+      volta.start(({ finished }) => { if (finished) caixa.aberta = false; });
+      recuo.start();
     };
 
     const st0 = usePlayer.getState();
@@ -237,7 +237,7 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
     // A abrir, a capa ainda voa plana: chega ao sítio como uma folha, sem aresta.
     if (!soPreso && aAbrir && appEstaVisivel()) {
       if (!caixa.aberta) abrir();
-      levarPara(alvoDaAresta(faseDoArranque({ emDiscoAoComecar: false, pronta: false, download: lerDownload() }), lerDownload()));
+      levarA(ritmoDaAresta(faseDoArranque({ emDiscoAoComecar: false, pronta: false, download: lerDownload() }), lerDownload()));
     }
 
     const avaliar = () => {
@@ -253,7 +253,7 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       }
       const leitura = lerDownload();
       const noDisco = cachedAudioFile(id)?.exists === true;
-      const pronta = noDisco || (st.activeBackend !== 'resolving' && !st.buffering);
+      const pronta = noDisco || somAChegar || (st.activeBackend !== 'resolving' && !st.buffering);
       const fase = faseDoArranque({ emDiscoAoComecar: false, pronta, download: leitura });
       if (fase === 'pronta') {
         pararDeOuvir();
@@ -282,10 +282,11 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
           avaliar();
         }, ARESTA.esperaNoSkipMs);
       }
-      levarPara(alvoDaAresta(fase, leitura));
+      levarA(ritmoDaAresta(fase, leitura));
     };
 
     pararOuvirDownloads = ouvirDownloads(avaliar);
+    pararOuvirSom = ouvirSomAChegar((qual) => { if (qual === id) { somAChegar = true; avaliar(); } });
     pararOuvirLeitor = usePlayer.subscribe((s, p) => {
       if (s.activeBackend !== p.activeBackend || s.buffering !== p.buffering || s.current !== p.current
         || (aDormir && s.isPlaying !== p.isPlaying)) avaliar();
@@ -299,7 +300,7 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
       if (esperaDaAresta) { clearTimeout(esperaDaAresta); esperaDaAresta = null; }
       a.aresta.stopAnimation();
       pousarEm(ondeVai());
-      pedida = Math.min(pedida, 0);
+      ritmo = Infinity;
     });
     avaliar();
     return pararTudo;

@@ -1,10 +1,10 @@
 // A capa 3D a montar-se com o download, os dois presos e o relatório.
 // Ver src/lib/montagemDaCapa.ts e src/lib/relatorioDoArranque.ts.
 import assert from 'node:assert/strict';
-import { intervaloDaPosicao } from '../src/lib/crossfade.ts';
+import { avisarSomAChegar, ouvirSomAChegar } from '../src/lib/somAChegar.ts';
 import { readFileSync } from 'node:fs';
 import {
-  alvoDaAresta, ARESTA, bocadosPrevistos, estadoPreso, faseDoArranque, NAO_COMECOU_MS, PRESO_A_MEIO_MS,
+  ARESTA, bocadosPrevistos, curvaDaEspera, estadoPreso, faseDoArranque, ritmoDaAresta, NAO_COMECOU_MS, PRESO_A_MEIO_MS,
   type LeituraDoDownload,
 } from '../src/lib/montagemDaCapa.ts';
 import { montarRelatorioDoArranque, type EntradaDoRelatorio } from '../src/lib/relatorioDoArranque.ts';
@@ -33,27 +33,29 @@ assert.equal(estadoPreso({ fase: 'a-descarregar', agora: 9000, pedidoEm: 0, down
 assert.equal(estadoPreso({ fase: 'pronta', agora: 99999, pedidoEm: 0, download: null }), null);
 assert.equal(estadoPreso({ fase: 'em-disco', agora: 99999, pedidoEm: 0, download: null }), null);
 
-// --- a aresta: cada bocado leva-a mais longe, nada volta atrás, e só o som a fecha ---
+// --- a aresta: anda sempre, cada bocado apressa-a, nada volta atrás, e só o som a fecha ---
 assert.equal(bocadosPrevistos(download(0, 3)), 3);
 assert.equal(bocadosPrevistos(null), 0);
 for (const total of [1, 2, 3, 4, 5, 9]) {
-  const alvos = [alvoDaAresta('a-preparar', null)];
-  for (let k = 0; k <= total; k++) alvos.push(alvoDaAresta('a-descarregar', download(k, total)));
-  alvos.push(alvoDaAresta('pronta', null));
-  for (let k = 1; k < alvos.length; k++) assert.ok(alvos[k]! > alvos[k - 1]!, `${total} bocados: o passo ${k} leva a aresta mais longe`);
-  assert.equal(alvos.at(-2), ARESTA.aEsperaDoSom, `${total} bocados: descarregada, ainda à espera do som`);
-  assert.equal(alvos.at(-1), 1, `${total} bocados: com o som, a caixa inteira`);
+  const ritmos = [ritmoDaAresta('a-preparar', null)];
+  for (let k = 0; k <= total; k++) ritmos.push(ritmoDaAresta('a-descarregar', download(k, total)));
+  assert.equal(ritmos[0], ARESTA.ritmoMs);
+  assert.equal(ritmos[1], ARESTA.ritmoMs, 'o download começar não a faz saltar');
+  for (let k = 2; k < ritmos.length; k++) assert.ok(ritmos[k]! < ritmos[k - 1]!, `${total} bocados: o passo ${k} apressa-a`);
+  assert.equal(ritmos.at(-1), ARESTA.ritmoNoFimMs, `${total} bocados: descarregada, só falta o som`);
 }
-assert.ok(alvoDaAresta('a-preparar', download(0, 3)) > 0, 'antes do download já se vê que está viva');
+assert.equal(ritmoDaAresta('a-descarregar', download(0, 0, { total: null })), ARESTA.ritmoMs, 'sem o tamanho, anda na mesma');
+assert.equal(ritmoDaAresta('a-descarregar', download(9, 3)), ARESTA.ritmoNoFimMs, 'bocados a mais não a passam do fim');
 {
-  // 24/12, o vídeo da 9.3.0: 5,7 s à espera do endereço da música com um cantinho parado.
-  const em = (ms: number) => ARESTA.aPreparar * (1 - (1 - Math.min(1, ms / ARESTA.prepararMs)) ** 2);
-  for (let s = 0; s < 6; s++) assert.ok((em((s + 1) * 1000) - em(s * 1000)) / ARESTA.canto >= 0.05, `no segundo ${s + 1} vê-se a andar pela esquerda abaixo`);
-  assert.ok(ARESTA.aPreparar < ARESTA.canto && ARESTA.prepararMs >= NAO_COMECOU_MS, 'não acaba antes do aviso de que não começou');
+  // Onde está aos `ms`, sem notícias do download: é o caso do vídeo da 9.6.0 (10 s em 4G).
+  const em = (ms: number) => ARESTA.aEsperaDoSom * curvaDaEspera(Math.min(1, ms / (ARESTA.ritmoMs * ARESTA.ritmos)));
+  assert.equal(em(0), 0);
+  assert.ok(Math.abs(em(1e9) - ARESTA.aEsperaDoSom) < 1e-9 && ARESTA.aEsperaDoSom < 1, 'só o som a leva a 1');
+  for (let s = 0; s < 10; s++) assert.ok(em((s + 1) * 1000) - em(s * 1000) >= 0.01, `no segundo ${s + 1} ainda se vê a andar`);
+  assert.ok(em(3000) > ARESTA.canto, 'aos 3 s já corre por baixo: não fica parada no canto');
+  assert.ok(1 - em(9800) < 0.15, 'aos 9,8 s falta pouco: o som fecha-a de leve, e não a aresta de baixo inteira');
+  assert.ok(ARESTA.ritmoMs * ARESTA.ritmos >= NAO_COMECOU_MS, 'não acaba antes do aviso de que não começou');
 }
-assert.ok(alvoDaAresta('a-descarregar', download(0, 0, { total: null })) >= alvoDaAresta('a-preparar', null), 'sem o tamanho, não volta atrás');
-assert.equal(alvoDaAresta('em-disco', null), 1, 'em disco aparece montada');
-assert.equal(alvoDaAresta('a-descarregar', download(9, 3)), ARESTA.aEsperaDoSom, 'bocados a mais não a fecham antes do som');
 {
   // A capa nunca desaparece (24/12): foi um `setValue` a apagá-la a meio do voo.
   const gancho = readFileSync('src/hooks/useMontagemDaCapa.ts', 'utf8').replace(/\r\n/g, '\n');
@@ -61,16 +63,22 @@ assert.equal(alvoDaAresta('a-descarregar', download(9, 3)), ARESTA.aEsperaDoSom,
   assert.notEqual(semMontarJa, gancho);
   assert.doesNotMatch(semMontarJa.replace(/if \(Date\.now\(\) - caixa\.abriuEm >= AINDA_PLANA_MS\) return;\n\s*a\.aresta\.stopAnimation\(\);\n\s*a\.aresta\.setValue\(0\);/, ''), /a\.aresta\.setValue|v\.setValue/, 'a aresta parte de onde está, salvo com a capa ainda plana');
   assert.match(gancho, /const contacto = [^\n]*\(1 - ondeVai\(\)\)/, 'o fecho conta de onde a aresta VAI, e não de onde a mandaram');
-  assert.match(gancho, /largarFecho = quandoEstiverLivre\(/, 'fecha depois de o arranque do som largar a app');
-  // 26/12, o João: "a música já começou e a animação ainda está a correr". Da primeira nota à
-  // volta fechada, com a aresta só na esquerda: a leitura da posição, os quatro fotogramas e o fecho.
-  assert.match(gancho, /\{ tetoMs: ARESTA\.esperaPelaAppMs \}/);
-  const leitura = intervaloDaPosicao({ aPassar: false, aEsperaDoSom: true, seguintePronta: false, ativa: true, posicaoSegundos: 0, duracaoSegundos: 200, duracaoDoFade: 6 }) * 1000;
-  const fecho = ARESTA.fecharMs + ARESTA.fecharPorVoltaMs * (1 - 0.3);
-  assert.ok(leitura + 4 * 17 + fecho <= 500, `${leitura + 4 * 17 + fecho} ms do som à capa fechada`);
-  assert.ok(leitura + ARESTA.esperaPelaAppMs + fecho <= 750, 'com a app presa também');
+  // 26/12, o João: "a música ainda começa mais cedo que a animação". O fecho parte do aviso do
+  // motor, que nos registos da 9.6.0 veio 77 a 180 ms antes do som, e não espera por mais nada.
+  assert.doesNotMatch(gancho, /quandoEstiverLivre/);
+  assert.match(gancho, /ouvirSomAChegar\(\(qual\) => \{ if \(qual === id\) \{ somAChegar = true; avaliar\(\); \} \}\)/);
+  assert.match(gancho, /pararOuvirLeitor\(\);\n\s*pararOuvirSom\(\);/, 'deixa de ouvir com o resto');
+  const fecho = (onde: number) => ARESTA.fecharMs + ARESTA.fecharPorVoltaMs * (1 - onde);
+  assert.ok(fecho(0) - 77 <= 250, `${fecho(0) - 77} ms do som à capa fechada, no pior caso`);
   const motor = readFileSync('src/components/YouTubePlayerView.tsx', 'utf8').replace(/\r\n/g, '\n');
-  assert.match(motor, /wantsPlayRef\.current = autoplay;\n[^\n]*\n\s*reporIntervaloDeTempo\(\);/, 'a música nova acelera a leitura mal entra no motor');
+  assert.match(motor, /fadeIn\(duracaoDoFade\(resumeMs\)\);\n\s*\}\n[^\n]*\n\s*avisarSomAChegar\(track\.sourceId\);\n\s*\} else \{/, 'só avisa quem vai mesmo tocar, e não uma sessão reposta em pausa');
+  assert.equal(motor.match(/avisarSomAChegar\(/g)?.length, 1);
+  const raiz = readFileSync('src/components/PlayerRoot.tsx', 'utf8').replace(/\r\n/g, '\n');
+  assert.match(raiz, /const largar = ouvirSomAChegar\([\s\S]{0,220}toValue: 1[\s\S]{0,140}largar\(\); \};/, 'a capa que se fecha não fica escurecida');
+  const ouvidos: string[] = [];
+  const largar = ouvirSomAChegar((id) => { ouvidos.push(id); largar(); });
+  avisarSomAChegar('a'); avisarSomAChegar('b');
+  assert.deepEqual(ouvidos, ['a'], 'quem larga a meio de um aviso não ouve o seguinte');
   const cubo = readFileSync('src/components/ArtworkLyricsCube.tsx', 'utf8').replace(/\r\n/g, '\n');
   const face = cubo.slice(cubo.indexOf('const frontStyle3D='), cubo.indexOf('const lyricsStyle3D='));
   assert.doesNotMatch(face, /montagem|aresta/, 'a face não entra na montagem: está sempre inteira');

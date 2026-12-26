@@ -15,6 +15,7 @@ import { BUILD_ID } from '../lib/buildInfo';
 import { reafirmarComandosDeFaixa } from '../lib/comandosDeFaixa';
 import { registar as registarEvento } from '../lib/eventos';
 import { baterSessao } from '../lib/sessionSync';
+import { avisarSomAChegar } from '../lib/somAChegar';
 import { capaParaLista, urlsDaCapa } from '../lib/capaDoEcraBloqueado';
 import {
   decorridoDaPassagem, deveComecarCrossfade, podeCrossfade, seguemNoMesmoDisco, volumesDoCrossfade,
@@ -2041,6 +2042,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         } else {
           fadeIn(duracaoDoFade(resumeMs));
         }
+        // A capa a carregar começa a fechar-se já, ~0,1 s antes do som (26/12).
+        avisarSomAChegar(track.sourceId);
       } else {
         // Garantia explícita de pausa: nada abaixo pode arrancar o playback
         // (o efeito da velocidade também preserva a pausa).

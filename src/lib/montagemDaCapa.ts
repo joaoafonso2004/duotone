@@ -38,32 +38,29 @@ export const PRESO_A_MEIO_MS = 6000;
 /** A aresta a correr à volta da capa: 0 sem aresta, 1 a caixa inteira. Os tempos em ms. */
 export const ARESTA = {
   /**
-   * Até onde avança antes de haver download, e em quanto tempo: quase toda a esquerda,
-   * devagar. Era 0,1 (24/12, o vídeo da 9.3.0): quando o endereço da música demorava
-   * (5,7 s no "i got u"), ficava um cantinho parado que parecia encravado.
+   * Até onde vai sem o som. É uma corrida só, do toque até aqui, cada vez mais devagar
+   * (26/12, o vídeo da 9.6.0: 10 s em 4G com a aresta parada no canto, e a de baixo a
+   * fechar toda em 0,25 s: "bue rápido em vez de ir gradualmente"). Tinha dois patamares,
+   * até 0,4 sem download e por bocados depois; a tocar enquanto descarrega o som vem com
+   * o primeiro bocado, e ela nunca passava do primeiro patamar.
    */
-  aPreparar: 0.4,
-  prepararMs: 9000,
-  /** Onde está ao começar o download, e com o ficheiro todo à espera do som. */
-  aoComecar: 0.41,
-  descarregada: 0.84,
   aEsperaDoSom: 0.92,
-  /** A parte do bocado seguinte que se adianta enquanto ele não chega. */
-  adiantar: 0.8,
-  /** Uma curva só por bocado, depressa no começo e devagar no fim: nunca pára de vez. */
-  correrMs: 5000,
+  /** O ritmo: em cada `ritmoMs` anda 63 % do que lhe falta. 1 s -> 0,26; 3 s -> 0,58; 10 s -> 0,89. */
+  ritmoMs: 3000,
+  /** Com o ficheiro todo no telemóvel, só falta o som. */
+  ritmoNoFimMs: 600,
+  /** Quantos ritmos dura a corrida: ao fim deles está a menos de 1 % do sítio. */
+  ritmos: 6,
   /** Num skip: o que se espera antes de a recolher (quase todos chegam antes), e a recolher. */
   esperaNoSkipMs: 450,
   recolherMs: 520,
   /**
-   * O som: quanto demora a fechar o que falta, e mais por cada volta inteira que lhe falte.
-   * Era 340 e 380 (26/12, o João: "a música já começou e a animação ainda está a correr"):
-   * com o som a chegar em menos de um segundo, falta quase sempre mais de meia volta.
+   * Quanto demora a fechar o que falta, e mais por cada volta inteira que lhe falte. Conta
+   * do aviso de que o som vai sair (`somAChegar.ts`), ~0,1 s antes dele, e sem esperar que a
+   * app se despache (26/12, o João: "a música ainda começa mais cedo que a animação").
    */
-  fecharMs: 180,
-  fecharPorVoltaMs: 200,
-  /** Quanto se espera, no máximo, que a app se despache com o arranque do som. */
-  esperaPelaAppMs: 300,
+  fecharMs: 140,
+  fecharPorVoltaMs: 170,
   /** Onde passa da esquerda para a de baixo. */
   canto: 0.45,
 } as const;
@@ -113,14 +110,17 @@ export function bocadosPrevistos(d: LeituraDoDownload): number {
   return Math.max(1, Math.ceil(d.total / d.bocadoBytes));
 }
 
-/** Até onde a aresta corre com o que já se sabe. Só o som a leva a 1. */
-export function alvoDaAresta(fase: FaseDoArranque, download: LeituraDoDownload): number {
-  if (fase === 'em-disco' || fase === 'pronta') return 1;
-  if (fase !== 'a-descarregar') return ARESTA.aPreparar;
-  const total = bocadosPrevistos(download);
-  const vindos = total ? Math.min(total, download?.bocados ?? 0) : 0;
-  if (total && vindos === total) return ARESTA.aEsperaDoSom;
-  const em = (k: number) => ARESTA.aoComecar + (ARESTA.descarregada - ARESTA.aoComecar) * (total ? k / total : 0);
-  // Sem o tamanho ainda, só o começo.
-  return em(vindos) + (em(vindos + 1) - em(vindos)) * ARESTA.adiantar;
+/**
+ * O ritmo da aresta com o que já se sabe: cada bocado que chega apressa-a, e nada a
+ * abranda nem a faz saltar. Só o som a leva a 1.
+ */
+export function ritmoDaAresta(fase: FaseDoArranque, download: LeituraDoDownload): number {
+  const total = fase === 'a-descarregar' ? bocadosPrevistos(download) : 0;
+  const parte = total ? Math.min(total, download?.bocados ?? 0) / total : 0;
+  return ARESTA.ritmoMs - (ARESTA.ritmoMs - ARESTA.ritmoNoFimMs) * parte;
+}
+
+/** A corrida até ao `aEsperaDoSom`, de 0 a 1: anda sempre, cada vez mais devagar. */
+export function curvaDaEspera(t: number): number {
+  return (1 - Math.exp(-ARESTA.ritmos * t)) / (1 - Math.exp(-ARESTA.ritmos));
 }

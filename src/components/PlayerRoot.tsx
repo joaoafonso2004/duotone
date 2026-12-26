@@ -157,6 +157,7 @@ import { avisarErro, avisarFeito, avisarInfo } from '../lib/avisoDeRemocao';
 import { AVISO_DO_NAO_INTERESSA, eSugestao, naoInteressa } from '../state/naoInteressa';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { centroDoSimbolo } from '../lib/centroDoSimbolo';
+import { ouvirSomAChegar } from '../lib/somAChegar';
 
 const HEADER_H = 44;
 /** O cinzento claro do que se lê por cima da capa desfocada (o `textSecondary` perdia-se numa capa clara). */
@@ -882,7 +883,13 @@ export function PlayerRoot() {
         );
         loop.start();
       }, ESPERA_ANTES_DE_RESPIRAR_MS);
-      return () => { clearTimeout(espera); loop?.stop(); };
+      // O som está a sair (`somAChegar.ts`): a capa que se fecha já não pode estar escurecida.
+      const largar = ouvirSomAChegar(() => {
+        clearTimeout(espera);
+        loop?.stop();
+        Animated.timing(pulse, { toValue: 1, duration: 120, useNativeDriver: true }).start();
+      });
+      return () => { clearTimeout(espera); loop?.stop(); largar(); };
     }
     Animated.timing(pulse, { toValue: 1, duration: 250, useNativeDriver: true }).start();
   }, [buffering, pulse]);
