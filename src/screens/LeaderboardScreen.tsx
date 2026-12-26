@@ -33,8 +33,8 @@ const VISTAS = [{ id: 'friends', label: 'Friends' }, { id: 'artists', label: 'Ar
 
 /**
  * A leaderboard (25/12, a B · Seda que enche de `docs/leaderboard-maquete.html`): quem ouviu
- * mais minutos entre amigos, os artistas mais ouvidos por eles, e toda a gente que quis
- * entrar. Abre com a última cópia e troca-a quando a nova chega.
+ * mais minutos entre amigos, os artistas mais ouvidos por eles, e toda a gente da app que
+ * não se escondeu (26/12). Abre com a última cópia e troca-a quando a nova chega.
  */
 export function LeaderboardScreen({ navigation }: NativeStackScreenProps<PilhaParamList, 'Leaderboard'>) {
   const cab = useCabecalhoQueEncolhe();
@@ -79,7 +79,7 @@ export function LeaderboardScreen({ navigation }: NativeStackScreenProps<PilhaPa
   const entrar = async () => {
     setAEntrar(true);
     try { await escolhaNaLeaderboard({ todos: true }); await carregar(true); }
-    catch (e) { avisarErro(mensagemDeErro(e, "Couldn't join. Try again.")); }
+    catch (e) { avisarErro(mensagemDeErro(e, "Couldn't change who sees you on the leaderboard. Please try again.")); }
     finally { setAEntrar(false); }
   };
 
@@ -103,8 +103,8 @@ export function LeaderboardScreen({ navigation }: NativeStackScreenProps<PilhaPa
 
         {convite ? (
           <View style={estilos.convite}>
-            <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={estilos.frase}>Only people who join show up here, with their name, photo and minutes.</Text>
-            <BotaoDeSeda rotulo="Join" label="Join the Everyone leaderboard" altura={44} onPress={() => void entrar()} ocupado={aEntrar} />
+            <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={estilos.frase}>You're hidden from this list. Others can't see you here.</Text>
+            <BotaoDeSeda rotulo="Show me" label="Show me to everyone on the leaderboard" altura={44} onPress={() => void entrar()} ocupado={aEntrar} />
           </View>
         ) : null}
 

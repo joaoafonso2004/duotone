@@ -55,8 +55,9 @@ assert.match(ler('src/components/SocialOverview.tsx'), /\{!query \? <Leaderboard
 for (const f of ['src/components/ProfileEditor.tsx', 'src/components/ProfileEditor.web.tsx']) {
   const c = ler(f);
   assert.match(c, /Show me to friends on the leaderboard/, f);
-  assert.match(c, /Join the Everyone leaderboard/, f);
+  assert.match(c, /Show me to everyone on the leaderboard/, f);
 }
 assert.match(ler('src/hooks/useEditorDoPerfil.ts'), /await escolhaNaLeaderboard\(leaderboard\)/);
-assert.match(ler('supabase/leaderboard.sql'), /leaderboard_todos boolean not null default false/, 'em Everyone só entra quem quer');
+assert.match(ler('src/hooks/useEditorDoPerfil.ts'), /if\(!v\)setLeaderboard\(l=>l&&\{\.\.\.l,todos:false\}\)/, 'esconder os números tira de Everyone, à vista');
+assert.match(ler('src/screens/LeaderboardScreen.tsx'), /You're hidden from this list/, 'quem saiu pode voltar');
 console.log('A leaderboard: as contas, a frase, a seda e a privacidade.');

@@ -1,7 +1,9 @@
 -- ============================================================
 -- Duotone — a leaderboard do Social (25/12/2026, a B de docs/leaderboard-maquete.html)
--- Correr UMA VEZ no SQL Editor do Supabase, depois do lugares-do-ano.sql (usa a
--- `chave_do_artista`) e do social-profiles.sql. Pode correr-se outra vez.
+-- Correr no SQL Editor do Supabase, depois do lugares-do-ano.sql (usa a
+-- `chave_do_artista`), do social-profiles.sql e do perfil-limitado.sql. Mudou a 26/12
+-- (toda a gente em Everyone): corre-se outra vez. Pode repetir-se sem estragar nada: quem
+-- entretanto saiu da lista não volta a entrar.
 --
 -- PORQUÊ: o João pediu "um hub que mostrasse os users com mais minutos ouvidos, e top de
 -- artistas". As escutas dos outros não se leem no aparelho (a RLS do `plays` não deixa,
@@ -10,7 +12,10 @@
 -- QUEM APARECE:
 --   'friends'  a pessoa e os amigos dela que não se tenham escondido (leaderboard_amigos).
 --   'artists'  os artistas dessas mesmas pessoas, e quem os ouve mais.
---   'everyone' só quem escolheu entrar (leaderboard_todos, desligado de origem).
+--   'everyone' toda a gente da app, menos quem saiu (leaderboard_todos, ligado de origem
+--              desde 26/12, decisão do João: "uma app social"). Quem já tinha escondido os
+--              números do perfil (estatisticas_publicas) fica de fora, e quem os esconder
+--              sai. Um nome que seja um email mostra-se sem o que vem depois do @.
 --   Quem se escondeu dos amigos continua a ver-se a si própria.
 --
 -- COMO SE CONTA: a duração das músicas que contaram como ouvidas (metade, ou quatro
@@ -19,7 +24,9 @@
 -- UTC, para toda a gente ver a mesma lista.
 --
 -- CUSTO: uma linha de log e 1 a 5 KB por pedido. O aparelho guarda cada lista 10 minutos
--- (api/leaderboard.ts) e só pergunta com o Social ou a página à frente.
+-- (api/leaderboard.ts) e só pergunta com o Social ou a página à frente. A soma de toda a
+-- gente é pesada (3,8 s em "All time" a 26/12, com 57 mil escutas): faz-se uma vez para
+-- todos e fica em `leaderboard_de_todos`, 10 minutos (uma hora em "All time").
 --
 -- Sem isto, a faixa não aparece no Social e o resto fica igual.
 -- ============================================================
@@ -28,6 +35,38 @@ begin;
 
 alter table public.profiles add column if not exists leaderboard_amigos boolean not null default true;
 alter table public.profiles add column if not exists leaderboard_todos boolean not null default false;
+
+-- Uma vez só: enquanto a coluna ainda vinha desligada de origem, liga-se a toda a gente.
+do $$ begin
+  if (select column_default from information_schema.columns
+      where table_schema = 'public' and table_name = 'profiles' and column_name = 'leaderboard_todos') = 'false' then
+    update public.profiles set leaderboard_todos = true where estatisticas_publicas and not leaderboard_todos;
+    alter table public.profiles alter column leaderboard_todos set default true;
+  end if;
+end $$;
+
+-- "Show my stats to everyone" desligado também tira a pessoa de Everyone.
+create or replace function public.sair_da_leaderboard_com_os_numeros()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if old.estatisticas_publicas and not new.estatisticas_publicas then new.leaderboard_todos := false; end if;
+  return new;
+end; $$;
+revoke all on function public.sair_da_leaderboard_com_os_numeros() from public, anon, authenticated;
+drop trigger if exists sair_da_leaderboard_com_os_numeros on public.profiles;
+create trigger sair_da_leaderboard_com_os_numeros before update of estatisticas_publicas on public.profiles
+  for each row execute function public.sair_da_leaderboard_com_os_numeros();
+
+-- Os segundos de cada conta em cada período, a cópia de todos. Sem políticas: só a função a lê.
+create table if not exists public.leaderboard_de_todos (
+  periodo text primary key,
+  desde timestamptz not null,
+  em timestamptz not null,
+  contas uuid[] not null,
+  segundos bigint[] not null
+);
+alter table public.leaderboard_de_todos enable row level security;
+revoke all on table public.leaderboard_de_todos from public, anon, authenticated;
 
 -- Mudar a própria escolha (null deixa como está), e saber qual é.
 create or replace function public.escolha_na_leaderboard(p_amigos boolean default null, p_todos boolean default null)
@@ -48,11 +87,14 @@ revoke all on function public.escolha_na_leaderboard(boolean, boolean) from publ
 grant execute on function public.escolha_na_leaderboard(boolean, boolean) to authenticated;
 
 create or replace function public.leaderboard(p_vista text, p_periodo text)
-returns jsonb language plpgsql stable security definer set search_path = public, pg_catalog as $$
+returns jsonb language plpgsql volatile security definer set search_path = public, pg_catalog as $$
 declare
   eu uuid := auth.uid();
   desde timestamptz;
   quem uuid[];
+  segundos bigint[];
+  copia public.leaderboard_de_todos;
+  validade interval := case p_periodo when 'all' then interval '1 hour' else interval '10 minutes' end;
   linhas jsonb;
   entrei boolean;
 begin
@@ -65,7 +107,32 @@ begin
   select pr.leaderboard_todos into entrei from public.profiles pr where pr.id = eu;
 
   if p_vista = 'everyone' then
-    select array_agg(pr.id) into quem from public.profiles pr where pr.leaderboard_todos;
+    select * into copia from public.leaderboard_de_todos c where c.periodo = p_periodo;
+    if copia.em is null or copia.desde <> desde or copia.em < now() - validade then
+      -- Uma conta de cada vez. Quem chega a meio leva a cópia de antes, se for do mesmo período.
+      if not pg_try_advisory_xact_lock(hashtext('leaderboard_de_todos:' || p_periodo)) and (copia.em is null or copia.desde <> desde) then
+        perform pg_advisory_xact_lock(hashtext('leaderboard_de_todos:' || p_periodo));
+        select * into copia from public.leaderboard_de_todos c where c.periodo = p_periodo;
+      end if;
+      -- Só refaz quem tem o cadeado, e se ainda for preciso (quem esperou já a encontra feita).
+      if pg_try_advisory_xact_lock(hashtext('leaderboard_de_todos:' || p_periodo))
+        and (copia.em is null or copia.desde <> desde or copia.em < now() - validade) then
+        with somas as (
+          select p.user_id, sum(least(greatest(coalesce(t.duration_seconds, 0), 0), 1200))::bigint as seg
+          from public.plays p join public.tracks t on t.id = p.track_id
+          where p.played_at >= desde group by p.user_id
+        )
+        insert into public.leaderboard_de_todos as c (periodo, desde, em, contas, segundos)
+        select p_periodo, desde, now(), coalesce(array_agg(s.user_id order by s.user_id), '{}'), coalesce(array_agg(s.seg order by s.user_id), '{}')
+        from somas s
+        on conflict (periodo) do update set desde = excluded.desde, em = excluded.em, contas = excluded.contas, segundos = excluded.segundos
+        returning c.* into copia;
+      end if;
+    end if;
+    -- Quem saiu da lista sai já, sem esperar pela conta seguinte.
+    select array_agg(x.id), array_agg(x.seg) into quem, segundos
+    from unnest(copia.contas, copia.segundos) as x(id, seg)
+    join public.profiles pr on pr.id = x.id and pr.leaderboard_todos;
   else
     select array_agg(pr.id) into quem from public.profiles pr
     where pr.id = eu or (pr.leaderboard_amigos and exists (
@@ -111,12 +178,15 @@ begin
     from topo join escritos e on e.k = topo.k
     left join public.get_public_profiles((select array_agg(distinct t2.quem_mais) from topo t2)) g on g.id = topo.quem_mais;
   else
-    with somas as (
-      select p.user_id, sum(least(greatest(coalesce(t.duration_seconds, 0), 0), 1200)) as seg
-      from public.plays p join public.tracks t on t.id = p.track_id
-      where p.user_id = any(quem) and p.played_at >= desde
-      group by p.user_id
-    ),
+    if p_vista = 'friends' then
+      select array_agg(s.user_id), array_agg(s.seg) into quem, segundos from (
+        select p.user_id, sum(least(greatest(coalesce(t.duration_seconds, 0), 0), 1200))::bigint as seg
+        from public.plays p join public.tracks t on t.id = p.track_id
+        where p.user_id = any(quem) and p.played_at >= desde
+        group by p.user_id
+      ) s;
+    end if;
+    with somas as (select * from unnest(quem, segundos) as x(user_id, seg)),
     lugares as materialized (
       select s.user_id, round(s.seg / 60.0)::int as minutos, rank() over (order by round(s.seg / 60.0) desc)::int as lugar
       from somas s where s.seg >= 60
@@ -127,7 +197,9 @@ begin
       union
       select * from (select * from lugares l order by l.lugar, l.user_id limit 50) z
     )
-    select jsonb_agg(jsonb_build_object('id', v.user_id, 'nome', coalesce(g.name, g.username), 'foto', g.avatar_url,
+    select jsonb_agg(jsonb_build_object('id', v.user_id,
+        'nome', case when p_vista = 'everyone' and coalesce(g.name, g.username) ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+          then split_part(coalesce(g.name, g.username), '@', 1) else coalesce(g.name, g.username) end, 'foto', g.avatar_url,
         'minutos', v.minutos, 'lugar', v.lugar) order by v.lugar, coalesce(g.name, g.username), v.user_id)
       into linhas
     from vistos v
@@ -145,6 +217,6 @@ notify pgrst, 'reload schema';
 
 -- ---------------------------------------------------------------------------
 -- Como confirmar que pegou:
---   select proname from pg_proc where proname in ('leaderboard', 'escolha_na_leaderboard');
--- Dá duas linhas.
+--   select count(*) from public.profiles where leaderboard_todos;
+-- Dá quase toda a gente.
 -- ---------------------------------------------------------------------------

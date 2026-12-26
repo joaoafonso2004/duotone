@@ -88,9 +88,10 @@ export function useEditorDoPerfil({profile,highlights,playlists,onClose,onSaved}
   // campo do formulário como os outros: acende o Save e grava com ele.
   // Sem a migração (perfil-limitado.sql) o servidor não diz nada e a linha não aparece.
   const [numerosPublicos,setNumerosPublicos]=useState<boolean|null>(profile.statsPublic??null);
-  const alternarNumeros=(v:boolean)=>{setNumerosPublicos(v);marcar();};
-  // Quem vê a pessoa na leaderboard (25/12): os amigos (ligado de origem) e toda a gente
-  // (desligado). Um pedido por cada vez que o editor abre; sem o SQL corrido, não há linhas.
+  // Esconder os números tira também de Everyone (26/12): o servidor faz o mesmo (`leaderboard.sql`).
+  const alternarNumeros=(v:boolean)=>{setNumerosPublicos(v);if(!v)setLeaderboard(l=>l&&{...l,todos:false});marcar();};
+  // Quem vê a pessoa na leaderboard (25/12): os amigos e toda a gente, os dois ligados de
+  // origem (26/12). Um pedido por cada vez que o editor abre; sem o SQL corrido, não há linhas.
   const [leaderboard,setLeaderboard]=useState<EscolhaNaLeaderboard|null>(null),[leaderboardGravada,setLeaderboardGravada]=useState<EscolhaNaLeaderboard|null>(null);
   useEffect(()=>{
     let vivo=true;

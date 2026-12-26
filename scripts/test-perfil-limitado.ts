@@ -63,7 +63,7 @@ caso('o interruptor está no Edit profile, acende o Save e grava com ele, só se
   assert.match(iphone, /\{ed\.numerosPublicos !== null \? </, 'no iPhone também não aparece sem a migração');
   assert.match(iphone, /onValueChange=\{ed\.alternarNumeros\}/);
   assert.match(pc, /\{numerosPublicos!==null&&<Grupo cabecalho="Privacy"/, 'sem a migração não aparece');
-  assert.match(ed, /const alternarNumeros=\(v:boolean\)=>\{setNumerosPublicos\(v\);marcar\(\);\};/, 'acende o Save');
+  assert.match(ed, /const alternarNumeros=\(v:boolean\)=>\{setNumerosPublicos\(v\);if\(!v\)[^\n]*marcar\(\);\};/, 'acende o Save');
   assert.match(ed, /if\(numerosPublicos!==null&&numerosPublicos!==\(profile\.statsPublic\?\?null\)\)\{\s*try\{await definirEstatisticasPublicas\(numerosPublicos\);\}/, 'grava no Save');
   assert.ok(!/void definirEstatisticasPublicas\(v\)/.test(ed), 'e já não grava sozinho ao mexer');
 });

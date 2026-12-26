@@ -209,8 +209,8 @@ export function ProfileEditor(props:PropsDoEditor) {
           <Interruptor value={leaderboard.amigos} disabled={!!stage} onValueChange={v=>alternarLeaderboard('amigos',v)} accessibilityLabel="Show me to friends on the leaderboard"/>
         </View>
         <View style={e.linha}>
-          <Text style={[e.nome,{flex:1}]}>Join the Everyone leaderboard</Text>
-          <Interruptor value={leaderboard.todos} disabled={!!stage} onValueChange={v=>alternarLeaderboard('todos',v)} accessibilityLabel="Join the Everyone leaderboard"/>
+          <Text style={[e.nome,{flex:1}]}>Show me to everyone on the leaderboard</Text>
+          <Interruptor value={leaderboard.todos} disabled={!!stage} onValueChange={v=>alternarLeaderboard('todos',v)} accessibilityLabel="Show me to everyone on the leaderboard"/>
         </View>
       </Grupo>}
 

@@ -306,10 +306,10 @@ export function ProfileEditor(props: PropsDoEditor) {
       </View> : null}
       {ed.leaderboard ? <View style={[estilos.numeros, { marginTop: 20 }]}>
         <View style={{ flex: 1 }}>
-          <Text style={estilos.linhaForte}>Join the Everyone leaderboard</Text>
+          <Text style={estilos.linhaForte}>Show me to everyone on the leaderboard</Text>
           <Text style={estilos.linhaFraca}>Anyone on Duotone can see you there</Text>
         </View>
-        <Interruptor accessibilityLabel="Join the Everyone leaderboard" value={ed.leaderboard.todos} onValueChange={(v) => ed.alternarLeaderboard('todos', v)} />
+        <Interruptor accessibilityLabel="Show me to everyone on the leaderboard" value={ed.leaderboard.todos} onValueChange={(v) => ed.alternarLeaderboard('todos', v)} />
       </View> : null}
     </View>
     {/* Só o que se vê aqui: os recortes, que mudam a cada movimento do dedo, ficam de fora. */}
