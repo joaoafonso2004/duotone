@@ -1,0 +1,40 @@
+name: Ensaio da duração (stream)
+
+# Um ensaio à parte, só neste ramo: não faz builds, não publica nada, não usa segredos nem
+# vai à rede buscar música. Ver scripts/swift/duracao/ensaio.swift.
+on:
+  push:
+    branches: [ensaio-stream]
+
+permissions:
+  contents: read
+
+jobs:
+  ficheiros:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: node scripts/swift/duracao/gerar.mjs out && rm out/cru.mp4
+      - uses: actions/upload-artifact@v4
+        with: { name: variantes, path: out, retention-days: 1 }
+
+  medir:
+    needs: ficheiros
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: variantes, path: out }
+      - name: Compilar com a sessão da app
+        run: swiftc -O -swift-version 5 -parse-as-library modules/duotone-stream/ios/DuotoneStreamSession.swift modules/duotone-stream/ios/Puro/*.swift scripts/swift/duracao/ensaio.swift -o ensaio
+      - name: Medir
+        run: |
+          sw_vers
+          for modo in espera direto; do
+            for v in original atual mehd sidx mehdsidx; do ./ensaio "out/$v.m4a" "$modo" 3 > "r-$modo-$v.txt" 2>&1 & done
+            wait
+          done
+          cat r-*.txt | tee -a "$GITHUB_STEP_SUMMARY"
