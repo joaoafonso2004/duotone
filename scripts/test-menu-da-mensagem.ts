@@ -51,6 +51,12 @@ caso('as reações do menu são as seis do painel do chat', () => {
   const painel = readFileSync(new URL('../src/components/ReactionRow.tsx', import.meta.url), 'utf8');
   assert.match(painel, /const RAPIDAS=REACOES_RAPIDAS;/);
 });
+caso('os botões de responder e reagir não fogem ao rato que lhes chega (26/12)', () => {
+  // O `onHoverOut` de um Pressable dispara ao entrar num Pressable de dentro: os botões sumiam antes do clique.
+  const balao = readFileSync(new URL('../src/components/ReactionRow.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(balao, /<Animated\.View[^>]*\n\s*\{\.\.\.\(web\?\{onMouseEnter:\(\)=>setSobre\(true\),onMouseLeave:\(\)=>setSobre\(false\)\}/);
+  assert.doesNotMatch(balao, /onHover(In|Out)=/);
+});
 
 if (falhas) { console.error(`\n  ${falhas} caso(s) falharam.\n`); process.exit(1); }
 console.log('\n  Todos os casos passaram.\n');

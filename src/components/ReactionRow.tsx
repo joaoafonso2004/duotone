@@ -27,6 +27,9 @@ const ARRASTO_MAXIMO=72;
  * passar o rato, porque segurar o botão do rato numa mensagem não é gesto que
  * alguém faça. O estado do rato vive aqui e não no `style` do Pressable: o
  * React Native Web só passa `hovered` ao `style`, nunca à função dos filhos.
+ * E ouve-se no `Animated.View` de fora, com o `mouseenter` do DOM (26/12): o
+ * `onHoverOut` de um Pressable dispara quando o rato entra noutro Pressable lá
+ * dentro, e os dois botões desapareciam antes do clique.
  *
  * O balão NÃO leva `accessibilityRole="button"`. Uma mensagem não é um
  * controlo -- e com esse papel o React Native Web escreve um `<button>`, o
@@ -78,13 +81,13 @@ export function MessageBubble({own,aberto,onAbrir,onResponder,onDuploToque,onMen
   const icone=arrasto.interpolate({inputRange:[-LIMIAR_DA_RESPOSTA,0],outputRange:[1,0],extrapolate:'clamp'});
   const botao=({pressed}:any)=>[{width:26,height:26,borderRadius:13,alignItems:'center',justifyContent:'center',
     backgroundColor:colors.surfaceHigh,borderWidth:1,borderColor:colors.borderStrong},pressed&&{opacity:0.7}];
-  const balao=<Animated.View style={{transform:[{translateX:arrasto}],maxWidth:'100%'}}>
+  const balao=<Animated.View style={{transform:[{translateX:arrasto}],maxWidth:'100%'}}
+    {...(web?{onMouseEnter:()=>setSobre(true),onMouseLeave:()=>setSobre(false)}:{}) as any}>
     {!web&&onResponder?<Animated.View pointerEvents="none" style={{position:'absolute',right:-34,top:0,bottom:0,justifyContent:'center',opacity:icone}}>
       <Ionicons name="arrow-undo" size={18} color={colors.textSecondary}/>
     </Animated.View>:null}
     <Pressable delayLongPress={280} onLongPress={onAbrir}
       onPress={onDuploToque?()=>{const agora=Date.now();if(duploToque(ultimoToque.current,agora)){ultimoToque.current=0;hapticSelection();onDuploToque();}else ultimoToque.current=agora;}:undefined}
-      onHoverIn={()=>setSobre(true)} onHoverOut={()=>setSobre(false)}
       {...(web&&onMenu?{onContextMenu:(e:any)=>{
         if((globalThis as any).getSelection?.()?.toString().trim())return;
         e.preventDefault();onMenu(e);
