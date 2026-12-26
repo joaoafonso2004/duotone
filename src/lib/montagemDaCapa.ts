@@ -55,9 +55,15 @@ export const ARESTA = {
   /** Num skip: o que se espera antes de a recolher (quase todos chegam antes), e a recolher. */
   esperaNoSkipMs: 450,
   recolherMs: 520,
-  /** O som: quanto demora a fechar o que falta, por cada volta inteira que lhe falte. */
-  fecharMs: 340,
-  fecharPorVoltaMs: 380,
+  /**
+   * O som: quanto demora a fechar o que falta, e mais por cada volta inteira que lhe falte.
+   * Era 340 e 380 (26/12, o João: "a música já começou e a animação ainda está a correr"):
+   * com o som a chegar em menos de um segundo, falta quase sempre mais de meia volta.
+   */
+  fecharMs: 180,
+  fecharPorVoltaMs: 200,
+  /** Quanto se espera, no máximo, que a app se despache com o arranque do som. */
+  esperaPelaAppMs: 300,
   /** Onde passa da esquerda para a de baixo. */
   canto: 0.45,
 } as const;

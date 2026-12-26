@@ -1,6 +1,7 @@
 // A capa 3D a montar-se com o download, os dois presos e o relatório.
 // Ver src/lib/montagemDaCapa.ts e src/lib/relatorioDoArranque.ts.
 import assert from 'node:assert/strict';
+import { intervaloDaPosicao } from '../src/lib/crossfade.ts';
 import { readFileSync } from 'node:fs';
 import {
   alvoDaAresta, ARESTA, bocadosPrevistos, estadoPreso, faseDoArranque, NAO_COMECOU_MS, PRESO_A_MEIO_MS,
@@ -61,6 +62,15 @@ assert.equal(alvoDaAresta('a-descarregar', download(9, 3)), ARESTA.aEsperaDoSom,
   assert.doesNotMatch(semMontarJa.replace(/if \(Date\.now\(\) - caixa\.abriuEm >= AINDA_PLANA_MS\) return;\n\s*a\.aresta\.stopAnimation\(\);\n\s*a\.aresta\.setValue\(0\);/, ''), /a\.aresta\.setValue|v\.setValue/, 'a aresta parte de onde está, salvo com a capa ainda plana');
   assert.match(gancho, /const contacto = [^\n]*\(1 - ondeVai\(\)\)/, 'o fecho conta de onde a aresta VAI, e não de onde a mandaram');
   assert.match(gancho, /largarFecho = quandoEstiverLivre\(/, 'fecha depois de o arranque do som largar a app');
+  // 26/12, o João: "a música já começou e a animação ainda está a correr". Da primeira nota à
+  // volta fechada, com a aresta só na esquerda: a leitura da posição, os quatro fotogramas e o fecho.
+  assert.match(gancho, /\{ tetoMs: ARESTA\.esperaPelaAppMs \}/);
+  const leitura = intervaloDaPosicao({ aPassar: false, aEsperaDoSom: true, seguintePronta: false, ativa: true, posicaoSegundos: 0, duracaoSegundos: 200, duracaoDoFade: 6 }) * 1000;
+  const fecho = ARESTA.fecharMs + ARESTA.fecharPorVoltaMs * (1 - 0.3);
+  assert.ok(leitura + 4 * 17 + fecho <= 500, `${leitura + 4 * 17 + fecho} ms do som à capa fechada`);
+  assert.ok(leitura + ARESTA.esperaPelaAppMs + fecho <= 750, 'com a app presa também');
+  const motor = readFileSync('src/components/YouTubePlayerView.tsx', 'utf8').replace(/\r\n/g, '\n');
+  assert.match(motor, /wantsPlayRef\.current = autoplay;\n[^\n]*\n\s*reporIntervaloDeTempo\(\);/, 'a música nova acelera a leitura mal entra no motor');
   const cubo = readFileSync('src/components/ArtworkLyricsCube.tsx', 'utf8').replace(/\r\n/g, '\n');
   const face = cubo.slice(cubo.indexOf('const frontStyle3D='), cubo.indexOf('const lyricsStyle3D='));
   assert.doesNotMatch(face, /montagem|aresta/, 'a face não entra na montagem: está sempre inteira');

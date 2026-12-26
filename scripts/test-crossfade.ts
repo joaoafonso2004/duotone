@@ -135,6 +135,9 @@ console.log('Crossfade: condições, momento, curva de igual potência e interru
   assert.equal(intervaloDaPosicao({ ...ritmo, aPassar: true }), 0.25, 'durante a passagem, a curva não se pode ouvir aos degraus');
   assert.equal(intervaloDaPosicao({ ...ritmo, ativa: true }), 0.5, 'com a app à frente e a seguinte pronta, fica como estava');
   assert.equal(intervaloDaPosicao({ ...ritmo, seguintePronta: false, ativa: true }), 1);
+  // 26/12: a posição é o que diz que a música começou, e a capa a carregar espera por ela.
+  assert.equal(intervaloDaPosicao({ ...ritmo, seguintePronta: false, ativa: true, aEsperaDoSom: true }), 0.1, 'à espera do som, sabe-se logo');
+  assert.equal(intervaloDaPosicao({ ...ritmo, seguintePronta: false, aEsperaDoSom: true }), 2, 'com o ecrã bloqueado não há capa para fechar');
   assert.equal(intervaloDaPosicao({ ...ritmo, seguintePronta: false }), 2);
   assert.equal(intervaloDaPosicao(ritmo), 2, 'com o ecrã bloqueado e longe do fim, de 2 em 2 s mesmo com a seguinte pronta');
   assert.equal(intervaloDaPosicao({ ...ritmo, posicaoSegundos: 185 }), 2, 'faltam 15 s: ainda não');

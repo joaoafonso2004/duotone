@@ -204,7 +204,7 @@ export function useMontagemDaCapa(sourceId: string | null, animar: boolean): Mon
         aFechar = [volta, recuo];
         volta.start(({ finished }) => { if (finished) caixa.aberta = false; });
         recuo.start();
-      });
+      }, { tetoMs: ARESTA.esperaPelaAppMs });
     };
 
     const st0 = usePlayer.getState();

@@ -1020,6 +1020,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       aPassar: !!passagemRef.current,
       // Os cortes do AutoMix são de uma batida: a 0,25 s ouviam-se aos degraus.
       aPassarDepressa: !!passagemRef.current?.curva,
+      aEsperaDoSom: wantsPlayRef.current && nativeTrackIdRef.current === track.sourceId && usePlayer.getState().buffering,
       seguintePronta: !!seguinteRef.current?.pronta,
       ativa: AppState.currentState === 'active',
       posicaoSegundos: ponto?.posicao ?? null,
@@ -1949,6 +1950,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       descarregarRef.current = { ativo: false, at: Date.now() };
       nativeTrackIdRef.current = track.sourceId;
       wantsPlayRef.current = autoplay;
+      // Saber do som assim que ele sai: é o que fecha a capa a carregar (26/12).
+      reporIntervaloDeTempo();
       const inicioDoArranqueS = resumeMs != null && (mesmaNaSala || resumeMs > 1500) ? resumeMs / 1000 : 0;
       arranqueRef.current = autoplay ? { run: runId, em: Date.now(), tentativas: 0, esperas: 0, aVer: false, inicioS: inicioDoArranqueS } : null;
       if (arranqueRef.current && vemDeUmFim && ehAirPlay(useSaidaDeAudio.getState().saida)) {

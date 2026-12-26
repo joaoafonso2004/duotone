@@ -157,6 +157,8 @@ export type ContextoDoRitmo = {
   aPassar: boolean;
   /** É uma passagem do AutoMix, com cortes de uma batida (26/10). */
   aPassarDepressa?: boolean;
+  /** A música nova já está no motor e ainda não se ouviu (26/12). */
+  aEsperaDoSom?: boolean;
   /** A faixa seguinte já está carregada no motor em espera. */
   seguintePronta: boolean;
   /** A app está à frente: há barra de progresso e letras para mexer. */
@@ -177,6 +179,9 @@ export type ContextoDoRitmo = {
  * De quanto em quanto tempo o motor manda a posição, em segundos.
  *
  *  - durante uma passagem, 0,25 s, para a curva não se ouvir aos degraus;
+ *  - à espera do som de uma música nova, com a app à frente, 0,1 s: é a posição a
+ *    andar que diz que ela começou, e a 1 s a capa ficava a "carregar" mais de um
+ *    segundo por cima da música. Parada não há leituras, e à primeira volta ao normal;
  *  - nos últimos segundos antes de um fim marcado à mão, 0,25 s: é a leitura
  *    da posição que o acaba (são oito segundos por música, não o regime normal);
  *  - com a faixa seguinte pronta, 0,5 s, para não se perder o instante de
@@ -190,6 +195,7 @@ export type ContextoDoRitmo = {
  */
 export function intervaloDaPosicao(c: ContextoDoRitmo): number {
   if (c.aPassar) return c.aPassarDepressa ? 0.1 : 0.25;
+  if (c.aEsperaDoSom && c.ativa) return 0.1;
   if (c.pertoDoFimMarcado) return 0.25;
   if (c.seguintePronta && (c.ativa || pertoDaPassagem(c))) return 0.5;
   return c.ativa ? 1 : 2;
