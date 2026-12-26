@@ -111,11 +111,6 @@ await caso('o motor só liga numa casca com registarAudio, e o duotone:motor = i
 // Os relatos de 17/12 ("music lagged"): a identidade guardada levava 403 no 2.º
 // bocado, e uma preparada recusada chegava à vez dela com o mesmo URL da memória
 // e as renovações gastas, e ia logo ao IFrame.
-await caso('no PC, a identidade que uma renovação provou passa a ser a da app', () => {
-  const ligar = MOTOR.slice(MOTOR.indexOf('function ligarOFetch'), MOTOR.indexOf('definirFetchDoYouTube(async'));
-  assert.match(ligar, /definirAdocaoDaIdentidade\(true\)/);
-});
-
 await caso('uma preparada recusada resolve de novo na vez dela, com as renovações todas', () => {
   assert.match(MOTOR, /resolveYouTubeStream\(id, 'high', semUrlBom\.delete\(id\), 'opus'\)/, 'o caminho da faixa força a resolução');
   const naRecusa = MOTOR.indexOf('prep.falhou = true; prep.pronta = false;\n');

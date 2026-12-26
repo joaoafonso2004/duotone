@@ -10,7 +10,7 @@
  * O YouTube é um `fetch` falso: regista cada pedido e responde conforme o
  * cliente e o URL. Corre com o `registar-duplos.mjs` (AsyncStorage em memória).
  */
-import { criarRenovacao, definirAdocaoDaIdentidade, resolveYouTubeHls, resolveYouTubeStream } from '../src/api/ytstream.ts';
+import { criarRenovacao, resolveYouTubeHls, resolveYouTubeStream } from '../src/api/ytstream.ts';
 import { recuperacao } from '../src/lib/playbackDiagnostics.ts';
 
 let bad = 0;
@@ -109,15 +109,12 @@ console.log('\nrenovação depois de um 403');
   await renovar();
   check('a terceira volta à identidade nova', pedidos.filter((p) => p.url === 'visitor_id').length === 1);
 
-  // A identidade nova é só da renovação: a da app não muda.
-  pedidos.length = 0;
+  // Quem mede tem de saber qual das duas renovações foi (26/12).
   const outra = criarRenovacao('def', 'high');
   await outra();
+  const daPrimeira = outra.qual;
   await outra();
-  const vdsDaCascata = pedidos.filter((p) => p.url === 'player').slice(1).map((p) => p.visitorData);
-  const vdNova = pedidos.filter((p) => p.url === 'player')[0]?.visitorData;
-  check('a renovação de sempre não herda a identidade da renovação nova',
-    vdsDaCascata.length > 0 && vdsDaCascata.every((v) => v !== vdNova), `${vdNova} vs ${vdsDaCascata.join(',')}`);
+  check('diz qual das renovações foi: a nova, depois a da app', daPrimeira === 'nova' && outra.qual === 'mesma', `${daPrimeira}, ${outra.qual}`);
 }
 
 {
@@ -132,11 +129,10 @@ console.log('\nrenovação depois de um 403');
   clientesRecusados = new Set();
 }
 
-console.log('\nno PC, a identidade que renovou fica a ser a da app (17/12)');
+console.log('\na identidade que renovou fica a ser a da app (17/12 no PC, 26/12 no iPhone)');
 {
   // Os relatos de 17/12: a identidade guardada levava 403 em quase todas as
   // músicas, e só a da renovação passava, uma música de cada vez.
-  definirAdocaoDaIdentidade(true);
   await resolveYouTubeStream('jkl', 'high');
   const deAntes = pedidos.filter((p) => p.url === 'player').at(-1)?.visitorData;
   pedidos.length = 0;
@@ -149,7 +145,6 @@ console.log('\nno PC, a identidade que renovou fica a ser a da app (17/12)');
   check('e a música resolve já com a identidade que renovou',
     !!daRenovacao && daRenovacao !== deAntes && depois[0]?.visitorData === daRenovacao, `${deAntes} -> ${daRenovacao}, usou ${depois[0]?.visitorData}`);
   check('sem pedir outra identidade ao YouTube', !pedidos.some((p) => p.url === 'visitor_id'));
-  definirAdocaoDaIdentidade(false);
 }
 
 console.log('\nHLS de recurso');

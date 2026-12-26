@@ -217,6 +217,32 @@ await check('403 com renewUrl pendurado cancela já, sem esperar os 30s', async 
   assert.equal(h.time.pending(), 0, 'o timer perdedor da renovação não foi limpo');
 });
 
+// 26/12: cada corte diz que renovação se tentou e o que o CDN respondeu a seguir,
+// tanto num download que acaba bem como no erro que leva ao HLS.
+for (const passa of [true, false]) {
+  await check(`um corte fica registado quando a renovação ${passa ? 'passa' : 'volta a ser cortada'}`, async () => {
+    const h = harness(async (url) => (passa && url.endsWith('/nova') ? response() : response({ status: 403 })));
+    const fins = [];
+    h.cache.ouvirFimDosDownloads((fim) => fins.push(fim));
+    let vezes = 0;
+    const renewUrl = async () => { vezes += 1; renewUrl.qual = vezes % 2 ? 'nova' : 'mesma'; return `https://audio.test/${renewUrl.qual}`; };
+    const pedido = observe(h.cache.downloadProgressiveAudio('cortada', 'https://audio.test/velha', audio.length, null, { renewUrl }));
+    for (let i = 0; i < 20 && pedido.state === 'pending'; i++) await h.time.advance(1000);
+    assert.equal(fins.length, 1);
+    const vistas = JSON.parse(JSON.stringify(fins[0].renovacoes));
+    if (passa) {
+      assert.equal(pedido.state, 'fulfilled');
+      assert.deepEqual(vistas, [{ byte: 0, qual: 'nova', http: 206 }]);
+    } else {
+      assert.equal(pedido.state, 'rejected');
+      assert.ok(vistas.length >= 2, 'a cada tamanho, uma renovação');
+      assert.deepEqual(vistas.slice(0, 2), [{ byte: 0, qual: 'nova', http: 403 }, { byte: 0, qual: 'mesma', http: 403 }]);
+      assert.equal(pedido.error.http, 403, 'o erro continua a dizer o HTTP');
+      assert.equal(pedido.error.renovacoes.length, vistas.length, 'e leva o que se tentou');
+    }
+  });
+}
+
 await check('quem espera emCurso cancela sem abortar o dono do mesmo áudio', async () => {
   const body = deferred();
   let followerAborted = false;

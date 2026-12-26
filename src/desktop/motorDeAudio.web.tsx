@@ -17,7 +17,7 @@
  * erro do `<audio>` sem renovação possível) passa ESSA faixa ao IFrame.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { aquecerResolvedor, criarRenovacao, definirAdocaoDaIdentidade, definirFetchDoYouTube, definirSondaDaCascata, resolveYouTubeStream } from '../api/ytstream';
+import { aquecerResolvedor, criarRenovacao, definirFetchDoYouTube, definirSondaDaCascata, resolveYouTubeStream } from '../api/ytstream';
 import { YouTubePlayerView } from '../components/YouTubePlayerView';
 import { corteAoTocar, usePlayer } from '../state/player';
 import { useTomDaVelocidade } from '../state/tomDaVelocidade';
@@ -76,9 +76,6 @@ function ligarOFetch(): void {
   // Sem a sonda de 2 bytes: um URL morto avisa-o a casca (`onAudioRecusado`), e
   // arranja-se outro. O `<audio>` sozinho não dava erro nenhum (14/12).
   definirSondaDaCascata(false);
-  // A identidade nova que uma renovação provou fica a ser a da app (17/12): as
-  // músicas seguintes deixam de levar o 403 da que ficou marcada.
-  definirAdocaoDaIdentidade(true);
   definirFetchDoYouTube(async (url, init) => {
     const p = ponte();
     const u = String(url);

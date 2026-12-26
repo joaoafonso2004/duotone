@@ -1,5 +1,7 @@
 import { registar } from '../lib/eventos';
 import { ouvirFimDosDownloads, type FimDeDownload } from '../lib/youtubeCache';
+import { registarNoStream } from '../lib/playbackDiagnostics';
+import { contasDasRenovacoes, textoDasRenovacoes } from '../lib/renovacoes';
 import { maiorBloqueio } from '../lib/processamentoDoAudio';
 import { guardarProcessamento } from './processamentoDoAudio';
 
@@ -22,6 +24,8 @@ export function dadosDoFimDeDownload(fim: FimDeDownload): Record<string, string 
     // Arredondado a 0,1 MB: chega para a pergunta, e não identifica a faixa.
     mb: Math.round(fim.bytes / 100_000) / 10,
     url_renovado: fim.urlRenovado,
+    // Depois de um corte: quantas vezes se renovou, e quantas passaram (26/12).
+    ...contasDasRenovacoes(fim.renovacoes),
     // Quanto o fim do download prendeu o JavaScript (3/10): o que decide se o
     // processamento passa para nativo. Converter (Opus) ou corrigir (AAC) e
     // escrever, de uma vez.
@@ -44,5 +48,6 @@ export function ligarMedicoes(): void {
   ouvirFimDosDownloads((fim) => {
     registar('download_terminado', dadosDoFimDeDownload(fim));
     guardarProcessamento(fim);
+    if (fim.renovacoes.length) registarNoStream(`download ${fim.resultado} after a cut: ${textoDasRenovacoes(fim.renovacoes)}`);
   });
 }

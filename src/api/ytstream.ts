@@ -71,6 +71,7 @@
  */
 
 import { fetchGvsPoToken } from './potProvider';
+import type { RenovarUrl } from '../lib/renovacoes';
 import { readLoudnessDb } from '../lib/loudness';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { classificar, consolidar, sinalDoErro, type TipoFalha } from '../lib/playbackDiagnostics';
@@ -104,19 +105,6 @@ export function definirFetchDoYouTube(f: FetchDoYouTube | null): void {
  * a sondar.
  */
 let sondarNaCascata = true;
-/**
- * A identidade nova de uma renovação que funcionou passa a ser a da app (17/12,
- * só no PC: o motor liga-o). Os relatos de 17/12: a identidade guardada a 16/12
- * às 16:03 levava 403 no 2.º bocado (byte 262 144) de quase todas as músicas, e
- * a renovação com identidade nova resolvia-o, uma música de cada vez, durante
- * as 24 h do prazo. Às vezes nem as duas renovações chegavam, e a música
- * recomeçava pelo IFrame (o "music lagged"). No iPhone fica desligado: lá o PO
- * Token é cunhado para a identidade, e trocá-la obrigava a cunhar outro.
- */
-let adotarIdentidadeQueRenova = false;
-export function definirAdocaoDaIdentidade(ligada: boolean): void {
-  adotarIdentidadeQueRenova = ligada;
-}
 export function definirSondaDaCascata(ligada: boolean): void {
   sondarNaCascata = ligada;
 }
@@ -525,9 +513,16 @@ async function pedirVisitorData(): Promise<string | null> {
  * Por isso as renovações alternam: a primeira pede o áudio com uma identidade
  * NOVA -- `visitorData` acabado de pedir e sem PO Token, que o VISIONOS não
  * precisa --, a seguinte faz a renovação de sempre (que é a que resolve um
- * URL morto por troca de IP no 4G, com o token), e assim por diante. A
- * identidade nova NÃO substitui a da app: é só desta renovação, para não
- * obrigar as faixas seguintes a cunhar outro PO Token.
+ * URL morto por troca de IP no 4G, com o token), e assim por diante.
+ *
+ * A identidade nova que respondeu à sonda passa a ser a da app (`adotarIdentidade`):
+ * no PC desde 17/12, no iPhone desde 26/12. Os relatos de 17/12: a identidade
+ * guardada na véspera levava 403 no 2.º bocado de quase todas as músicas, e a nova
+ * resolvia-o, uma música de cada vez, durante as 24 h do prazo. No iPhone ficou
+ * desligado por causa do PO Token, cunhado para a identidade -- mas o
+ * `BotGuardMinter` está desmontado desde agosto e já não há token a perder.
+ *
+ * `qual` diz qual das duas foi a última: é o que as medições leem (lib/renovacoes.ts).
  *
  * Uma renovação que só consiga HLS devolve `null`: um manifesto não serve a
  * quem está a pedir bytes de um ficheiro.
@@ -542,9 +537,9 @@ export function criarRenovacao(
    * conseguir o outro, devolve `null` e o download falha às claras.
    */
   formato: Codec = codecPreferido(videoId, quality),
-): () => Promise<string | null> {
+): RenovarUrl {
   let vezes = 0;
-  return async () => {
+  const renovar: RenovarUrl = async () => {
     vezes += 1;
     if (vezes % 2 === 1) {
       try {
@@ -554,7 +549,8 @@ export function criarRenovacao(
         if (!stream.isHls && (stream.formato ?? 'aac') === formato) {
           const status = await probeMediaUrl(stream.url);
           if (status === 200 || status === 206) {
-            if (adotarIdentidadeQueRenova && identidade) adotarIdentidade(identidade);
+            if (identidade) adotarIdentidade(identidade);
+            renovar.qual = 'nova';
             return stream.url;
           }
         }
@@ -563,8 +559,10 @@ export function criarRenovacao(
       }
     }
     const stream = await resolveYouTubeStream(videoId, quality, true, formato);
+    renovar.qual = 'mesma';
     return stream.isHls || (stream.formato ?? 'aac') !== formato ? null : stream.url;
   };
+  return renovar;
 }
 
 /**

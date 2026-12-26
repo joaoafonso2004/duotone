@@ -56,9 +56,10 @@ import { automixAVista } from '../lib/duasLuas';
 import { anunciarPassagem, desfazerPassagem, marcarInicioDaSeguinte } from '../state/passagemAVista';
 import { comecarArranque, marcarResolver } from '../lib/arranqueDaFaixa';
 import {
-  classificar, consolidar, mensagem as mensagemDaFalha, recuperacao, registar,
+  causaDaFalha, classificar, consolidar, mensagem as mensagemDaFalha, recuperacao, registar,
   registarNaFila, registarNoStream, rotulo as rotuloDaFalha, sinalDoErro, type TipoFalha,
 } from '../lib/playbackDiagnostics';
+import { contasDasRenovacoes, textoDasRenovacoes } from '../lib/renovacoes';
 import { procurarCopia } from '../api/copiaDaFaixa';
 import { applyPlaybackAlternative, rememberPlaybackAlternative } from '../lib/playbackAlternatives';
 import { baseDoEq, corteAoTocar, ganhosEmVigor, repeteEstaMusica, usePlayer } from '../state/player';
@@ -2280,17 +2281,20 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         const potInfo = stream?.hasPoToken
           ? 'pot=yes'
           : `pot=no (${getLastBotGuardError() ?? 'n/a'})`;
+        // Só com etiquetas: a causa de um `desconhecido`, e o que se tentou depois de um corte (26/12).
+        const causa = { causa: causaDaFalha(e), ...contasDasRenovacoes(e?.renovacoes) };
+        const renovou = e?.renovacoes?.length ? ` (renewed: ${textoDasRenovacoes(e.renovacoes)})` : '';
         registar({
           quando: Date.now(),
           videoId: track.sourceId,
           titulo: track.title,
           fase: 'resolver',
           tipo,
-          detalhe: `build=${BUILD_ID} ${clientInfo} ${potInfo} :: ${errMsg}`,
+          detalhe: `build=${BUILD_ID} ${clientInfo} ${potInfo} :: ${errMsg}${renovou}`,
         });
         // O anel acima vive neste telemóvel; a analítica é o que diz, no SQL
         // Editor, se a porta se fechou a mais alguém. Só a etiqueta do tipo.
-        registarEvento('faixa_falhou', { tipo, fase: 'resolver' });
+        registarEvento('faixa_falhou', { tipo, fase: 'resolver', ...causa });
         // Só se a falha foi na resolução (o `stream` ainda não existe).
         if (resolverDesde !== null && !stream) {
           registarEvento('resolvedor', { ok: false, tipo, ms: Date.now() - resolverDesde });
@@ -2300,7 +2304,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // morreu) e quem está sem rede não chegam aqui.
         if (plano.embed) {
           if (await abrirHls(alive)) {
-            registarEvento('caiu_no_hls', { motivo: tipo, fase: 'resolver' });
+            registarEvento('caiu_no_hls', { motivo: tipo, fase: 'resolver', ...causa });
             // Um stream que tenha chegado a abrir já não serve a ninguém.
             fecharTransmissao();
             beginPlayback('hls');
@@ -2535,7 +2539,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         ? 'pot=yes'
         : `pot=no (${getLastBotGuardError() ?? 'n/a'})`;
       const detalhe = `build=${BUILD_ID} client=${stream.client ?? '?'} ${potInfo} :: ${e?.message ?? 'unknown'}`
-        + (cortado ? ' (stream)' : '');
+        + (cortado ? ' (stream)' : '')
+        + (e?.renovacoes?.length ? ` (renewed: ${textoDasRenovacoes(e.renovacoes)})` : '');
 
       // O HLS antes do embed (ver `abrirHls`). O stream, se ainda estiver a
       // tocar o que chegou, continua até a fonte mudar.
@@ -2565,7 +2570,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
             quando: Date.now(), videoId: track.sourceId, titulo: track.title,
             fase: 'download', tipo, detalhe: `${detalhe} -> HLS`,
           });
-          registarEvento('caiu_no_hls', { motivo: tipo, fase: 'download' });
+          registarEvento('caiu_no_hls', { motivo: tipo, fase: 'download', causa: causaDaFalha(e), ...contasDasRenovacoes(e?.renovacoes) });
           useSaudeDaReproducao.getState().observar({ tipo: 'nativo' });
           return true;
         }

@@ -17,6 +17,7 @@ import { converterWebmParaMp4, OPUS_INVALIDO, pareceWebm } from './converterOpus
 import { corrigirMp4NoFicheiro } from './mp4NoFicheiro';
 import { lerCorpoDoAudio, PRAZO_SEM_BYTES_MS } from './lerCorpoDoAudio';
 import { processamentoVazio, type Processamento } from './processamentoDoAudio';
+import { type Renovacao, type RenovarUrl } from './renovacoes';
 
 let File: any;
 let Paths: any;
@@ -549,16 +550,18 @@ export async function fetchChunkWithRetry(
   url: string,
   start: number,
   end: number,
-  renewUrl?: () => Promise<string | null>,
+  renewUrl?: RenovarUrl,
   shouldAbort?: () => boolean,
   expectedTotal?: number,
-  registo?: { tentativas: number; ultimoHttp: number | null; urlRenovado: boolean },
+  registo?: { tentativas: number; ultimoHttp: number | null; urlRenovado: boolean; renovacoes?: Renovacao[] },
   /** Com o módulo nativo: o bocado vai direto para este ficheiro, e `bytes` volta `null`. */
   paraFicheiro?: string,
 ): Promise<{ bytes: Uint8Array | null; escritos: number; url: string }> {
   let lastStatus = 0;
   let current = url;
   let renewed = false;
+  /** A renovação deste bocado, à espera da resposta do CDN (26/12). */
+  let renovacao: Renovacao | null = null;
   for (let attempt = 0; attempt < MAX_ATTEMPTS_PER_CHUNK; attempt++) {
     if (shouldAbort?.()) throw new Error(DOWNLOAD_ABORTED);
     if (attempt > 0) await esperarDownload(() => sleep(800 * 2 ** (attempt - 1)), shouldAbort); // 800ms, 1.6s, 3.2s
@@ -620,6 +623,7 @@ export async function fetchChunkWithRetry(
           signal.removeEventListener('abort', largar);
         }
       }, shouldAbort);
+      if (renovacao) renovacao.http = resposta.status;
       if (resposta.escritos >= 0) return { bytes: resposta.bytes, escritos: resposta.escritos, url: current };
       lastStatus = resposta.status;
     }
@@ -642,6 +646,8 @@ export async function fetchChunkWithRetry(
           return null;
         });
         if (shouldAbort?.()) throw new Error(DOWNLOAD_ABORTED);
+        renovacao = { byte: start, qual: fresh ? renewUrl.qual ?? 'mesma' : 'nenhuma', http: null };
+        if (registo) (registo.renovacoes ??= []).push(renovacao);
         if (fresh) {
           current = fresh;
           if (registo) registo.urlRenovado = true;
@@ -658,6 +664,8 @@ export async function fetchChunkWithRetry(
   // a mensagem, um 403 chegou a ser lido como falta de rede.
   const erro: any = new Error(`Chunk download failed (HTTP ${lastStatus}) at byte ${start}`);
   if (lastStatus > 0) erro.http = lastStatus;
+  // Para quem cai no HLS dizer o que já se tentou (sem mexer na mensagem, que se classifica).
+  if (registo?.renovacoes?.length) erro.renovacoes = registo.renovacoes;
   throw erro;
 }
 
@@ -671,7 +679,7 @@ export interface DownloadOptions {
   /** Pede um URL novo quando o CDN responde 403/401/410. Sem isto um URL
    * expirado (ou preso a um IP antigo) é irrecuperável: os 4 retries
    * repetem exatamente o mesmo URL morto. Devolve null se não der. */
-  renewUrl?: () => Promise<string | null>;
+  renewUrl?: RenovarUrl;
   /** Quem fica a frente na fila. Ver `Prioridade`. */
   prioridade?: Prioridade;
   /**
@@ -754,6 +762,8 @@ export type EstadoDoDownload = {
   tentativas: number;
   ultimoHttp: number | null;
   urlRenovado: boolean;
+  /** O que se tentou depois de cada corte (26/12, lib/renovacoes.ts). */
+  renovacoes?: Renovacao[];
   /** Quanto o fim do download prendeu o JavaScript (3/10, lib/processamentoDoAudio.ts). */
   processamento?: ProcessamentoMedido;
   /** Num stream (20/12): se foi pelo download nativo, e o que aconteceu ao fim pedido logo. */
@@ -810,6 +820,7 @@ export type FimDeDownload = {
   bocados: number;
   bytes: number;
   urlRenovado: boolean;
+  renovacoes: Renovacao[];
   /** Só nos downloads para ficheiro que chegaram ao fim. */
   processamento: ProcessamentoMedido | null;
   /** Só nos streams (20/12). */
@@ -840,6 +851,7 @@ function avisarFim(registo: EstadoDoDownload, resultado: FimDeDownload['resultad
     bocados: registo.bocados,
     bytes: registo.bytes,
     urlRenovado: registo.urlRenovado,
+    renovacoes: registo.renovacoes ?? [],
     processamento: registo.processamento ?? null,
     stream: registo.stream ?? null,
   };

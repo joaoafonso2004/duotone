@@ -147,6 +147,40 @@ export function sinalDoErro(e: any, extra: Sinal = {}): Sinal {
 }
 
 /**
+ * O que estava por trás de um `desconhecido` (26/12): em quatro dias foram 22 quedas
+ * no HLS com esse motivo, em 7 pessoas, e o evento não dizia mais nada.
+ *
+ * Só etiquetas FECHADAS, ou o código da exceção nativa: a mensagem crua pode trazer
+ * URLs, e os eventos não guardam conteúdo (ver `lib/eventos.ts`).
+ */
+const CAUSAS: [RegExp, string][] = [
+  [/resolucao sem resposta/i, 'resolver-sem-resposta'],
+  [/troca de fonte sem resposta/i, 'motor-sem-resposta'],
+  [/^todos os clientes falharam/i, 'clientes-todos'],
+  [/sem resposta do servidor/i, 'cdn-sem-resposta'],
+  [/sem resposta dentro do prazo/i, 'download-fora-do-prazo'],
+  [/sem progresso no corpo/i, 'download-parado'],
+  [/chunk incompleto|gravacao de audio incompleta|total do audio em falta/i, 'download-incompleto'],
+  [/content-range|comprimento http|resposta 200 a um|estado http|excede o range|intervalo de/i, 'resposta-errada'],
+  [/webm\/opus|pacotes opus|u64 fora/i, 'opus-invalido'],
+  [/^mp4:/i, 'mp4-invalido'],
+  [/too large to download/i, 'grande-demais'],
+  [/innertube http/i, 'innertube-http'],
+  [/chunk download failed/i, 'cdn-http'],
+  [/timed? ?out|tempo (limite )?(do pedido )?esgotado|esgotou/i, 'tempo-da-rede'],
+  [/network connection was lost|liga[cç][aã]o .*perdida/i, 'ligacao-perdida'],
+  [/abort|cancel/i, 'cancelado'],
+];
+
+export function causaDaFalha(e: any): string {
+  const texto = typeof e?.message === 'string' ? e.message : e == null ? '' : String(e);
+  for (const [re, causa] of CAUSAS) if (re.test(texto)) return causa;
+  // Os módulos nativos dão um código constante (`ERR_…`): diz a origem sem dizer mais nada.
+  if (typeof e?.code === 'string' && /^[A-Z][A-Z0-9_]{2,39}$/.test(e.code)) return e.code;
+  return texto ? 'outra' : 'sem-mensagem';
+}
+
+/**
  * A cascata de clientes do InnerTube tenta quatro e falha quatro vezes, cada
  * uma por sua razao. O veredito nao e o ultimo erro nem o primeiro — e o mais
  * DECISIVO.
