@@ -13,7 +13,7 @@ import { AroDeMetal } from './AroDeMetal';
 import { ARO_DO_PC } from '../lib/metal';
 import { profileImageCacheKey } from '../lib/profileMedia';
 import { enquadrarCapa } from '../lib/profileImageCrop';
-import { estadoDaCapa, eTeclaDaCapa, progressoDaRolagem, tamanhoDoNome } from '../lib/capaDoPerfilPc';
+import { estadoDaCapa, eTeclaDaCapa, mascaraDaCapa, progressoDaRolagem, tamanhoDoNome } from '../lib/capaDoPerfilPc';
 import { colors } from './socialTokens';
 import { COR, FONT } from '../desktop/tokens.web';
 const { createPortal } = require('react-dom') as { createPortal: (filho: React.ReactNode, onde: Element) => React.ReactElement };
@@ -79,6 +79,9 @@ export function ProfileHeroPc({ profile, own, cover, unread, status, altura, lar
       if (imagemRef.current && !calmo) imagemRef.current.style.transform = `translateY(${e.subida}px) scale(${e.escala})`;
       if (veuRef.current) veuRef.current.style.opacity = String(e.veu);
       if (pistaRef.current) pistaRef.current.style.opacity = String(e.pista);
+      const mascara = mascaraDaCapa(raiz.scrollTop, H);
+      no.style.visibility = mascara ? '' : 'hidden';
+      if (mascara) no.style.maskImage = mascara;
     };
     const agendar = () => { if (!quadro) quadro = requestAnimationFrame(pintar); };
     pintar();
@@ -117,7 +120,7 @@ export function ProfileHeroPc({ profile, own, cover, unread, status, altura, lar
   const tamanho = tamanhoDoNome(nome, largura);
   const bio = profile?.appearance?.bio?.trim();
   return <>
-    <View ref={capaRef} pointerEvents="none" style={{ position: 'sticky', top: 0, height: H, marginBottom: -H, overflow: 'hidden', zIndex: 0 } as any}>
+    <View ref={capaRef} pointerEvents="none" style={{ position: 'sticky', top: 0, height: H, marginBottom: -H, overflow: 'hidden', zIndex: 0, maskImage: mascaraDaCapa(0, H) } as any}>
       <View ref={imagemRef} style={[StyleSheet.absoluteFill, { transformOrigin: '50% 40%' } as any]}>
         {cover && e.largura > 0 ? <Image source={{ uri: cover, cacheKey: profileImageCacheKey(cover) }} contentFit="fill" cachePolicy="memory-disk"
           style={{ position: 'absolute', width: e.largura, height: e.altura, left: e.left, top: e.top }} /> : null}

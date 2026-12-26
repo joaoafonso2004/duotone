@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ESCURECER_MAXIMO, estadoDaCapa, eTeclaDaCapa, progressoDaRolagem, tamanhoDoNome,
+  ESCURECER_MAXIMO, estadoDaCapa, eTeclaDaCapa, mascaraDaCapa, progressoDaRolagem, tamanhoDoNome,
 } from '../src/lib/capaDoPerfilPc.ts';
 
 let falhas = 0;
@@ -99,9 +99,18 @@ caso('a altura da janela do perfil mede-se junto da largura', () => {
   assert.match(PAGINA, /onLayout=\{e=>\{setWidth\(e\.nativeEvent\.layout\.width\);setAltura\(e\.nativeEvent\.layout\.height\);\}\}/);
   assert.match(PAGINA, /altura=\{altura\} largura=\{width\}/);
 });
-caso('o conteúdo sobe por cima da capa presa, com um degradê que a esconde aos poucos', () => {
-  assert.match(PAGINA, /capaPorPagina&&\{position:'relative',zIndex:3,backgroundColor:colors\.bg\}/);
-  assert.match(PAGINA, /<LinearGradient pointerEvents="none" colors=\{\['rgba\(12,12,16,0\)',colors\.bg\]\}/);
+caso('o conteúdo tem o fundo da app, como as outras páginas; é a capa que se apaga por baixo dele (26/12)', () => {
+  assert.match(PAGINA, /capaPorPagina&&\{position:'relative',zIndex:3\} as any\]/);
+  assert.ok(!/colors\.bg/.test(PAGINA), 'nada no perfil pinta um fundo liso de outro tom');
+  assert.match(HERO, /maskImage: mascaraDaCapa\(0, H\)/, 'já no primeiro desenho');
+  assert.match(HERO, /const mascara = mascaraDaCapa\(raiz\.scrollTop, H\);/);
+});
+caso('a capa acaba onde o conteúdo começa, e some quando ele a cobre', () => {
+  assert.equal(mascaraDaCapa(0, 900), 'linear-gradient(180deg, #000 770px, transparent 900px)');
+  assert.equal(mascaraDaCapa(300, 900), 'linear-gradient(180deg, #000 470px, transparent 600px)');
+  assert.equal(mascaraDaCapa(-40, 900), mascaraDaCapa(0, 900));
+  assert.equal(mascaraDaCapa(900, 900), null);
+  assert.equal(mascaraDaCapa(5000, 900), null);
 });
 caso('o botão direito num amigo continua a abrir o menu dele, agora no palco da identidade', () => {
   assert.match(PAGINA, /menu=\{menuNoTopo\}/);

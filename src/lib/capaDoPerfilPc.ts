@@ -34,6 +34,21 @@ export function estadoDaCapa(p: number): EstadoDaCapa {
   };
 }
 
+/** Em quantos px a fotografia se apaga por cima do começo do conteúdo. */
+export const APAGA_EM_PX = 130;
+
+/**
+ * A capa presa acaba onde o conteúdo começa (26/12, o João: "olha a diferença de tom do
+ * perfil para o resto da app"). Era o conteúdo que a tapava, com um fundo liso de outro
+ * tom; agora é ela que se apaga, e por trás do conteúdo fica o fundo da app, como nas
+ * outras páginas. `null`: o conteúdo já a cobriu toda, e nem se desenha.
+ */
+export function mascaraDaCapa(rolado: number, altura: number): string | null {
+  const fim = Math.round(altura - Math.max(0, Number.isFinite(rolado) ? rolado : 0));
+  if (!(fim > 0)) return null;
+  return `linear-gradient(180deg, #000 ${fim - APAGA_EM_PX}px, transparent ${fim}px)`;
+}
+
 /**
  * O tamanho do nome (em pt): 96 a toda a largura, e a descer para um nome
  * comprido não passar da janela (as letras do display têm ~0,55 do corpo de

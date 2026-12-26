@@ -24,7 +24,6 @@ import { ArtworkCollage } from './ArtworkCollage';
 import { ProfileEditor } from './ProfileEditor';
 import { ProfileHero } from './ProfileHero';
 import { ProfileHeroPc } from './ProfileHeroPc';
-import { LinearGradient } from './LinearGradient';
 import { CimaDoPerfil } from './CimaDoPerfil';
 import { ConteudoDoPano, PanoDoPerfil, TEM_PANO, useLugaresDoPano } from './PanoDoPerfil';
 import { usePuxarParaAtualizar } from './PuxarParaAtualizar';
@@ -434,8 +433,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
         onMessage={()=>onMessage(userId)} onRefresh={()=>void load()} pending={friend?.status==='pending'}
         onAddFriend={()=>{void sendFriendRequest(userId).then(()=>useSocial.getState().refresh()).catch(()=>setError("Couldn't send the friend request. Please try again."));}}/>
       </View>}
-      <View style={[{paddingHorizontal:SOCIAL_GUTTER,paddingTop:26,gap:24},capaPorPagina&&{position:'relative',zIndex:3,backgroundColor:colors.bg} as any]}>
-      {capaPorPagina&&<LinearGradient pointerEvents="none" colors={['rgba(12,12,16,0)',colors.bg]} style={{position:'absolute',left:0,right:0,top:-130,height:130}}/>}
+      <View style={[{paddingHorizontal:SOCIAL_GUTTER,paddingTop:26,gap:24},capaPorPagina&&{position:'relative',zIndex:3} as any]}>
       {loading&&!profile&&<SkeletonDoPerfil/>}
       {!!error&&sectionFailure(error)}
       {profile&&<>
