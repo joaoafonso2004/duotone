@@ -1,186 +1,144 @@
 /**
- * A abertura: o ficheiro e o código têm de concordar.
+ * A abertura (o eclipse, 26/12): o guião de `lib/abertura.ts`, as imagens de `assets/abertura`, e os
+ * dois que o tocam (o Swift e o `Abertura.web.tsx`) têm de concordar. Nada os liga a não ser isto.
  *
- * A animação vive dentro do `assets/abertura.webp` e quem decide quando ela
- * sai é um temporizador em `components/Abertura.tsx`, com os tempos de
- * `lib/abertura.ts`. Nada liga os dois a não ser este teste. Lê os blocos do
- * WebP (RIFF) diretamente -- sem biblioteca de imagem -- e confirma o que a app
- * assume sobre ele.
+ * O que mais se prende aqui é o que a faz não encravar: imagens paradas, com os quadros já feitos, e
+ * só `transform` e `opacity`. A geometria do logo confere-a o `gerar-abertura.py --verificar`.
  */
-import { readFileSync } from 'node:fs';
-import { ABERTURA, PORTAL, escalaParaAbrir } from '../src/lib/abertura.ts';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  ABERTURA, FUNDO_DA_ABERTURA, LOGO, LUZ_NO_FIM, TAMANHOS, VAZIO_FEITO_MS, comoSair, escalaParaAbrir, guiaoDaAbertura, ladoDaAbertura, raioDaAbertura,
+  type Peca, type Quadros,
+} from '../src/lib/abertura.ts';
 
 let bad = 0;
 const check = (label: string, cond: boolean, extra = '') => {
   if (!cond) bad++;
   console.log(`  ${cond ? 'ok   ' : 'FALHA'} ${label}${extra ? '  -> ' + extra : ''}`);
 };
+const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const semComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
 
-const b = readFileSync(new URL('../assets/abertura.webp', import.meta.url));
-const u24 = (o: number) => b[o] | (b[o + 1] << 8) | (b[o + 2] << 16);
+// ---------------------------------------------------------------- os tempos
+// A de antes respondia aos 1120 ms e deixava ver a app toda aos 1520. Esta nunca segura a app mais do que ela.
+check('a app pode sair pelo menos tão cedo como antes', ABERTURA.animacaoMs <= 1120, `${ABERTURA.animacaoMs} ms`);
+check('e está toda à vista pelo menos tão cedo', ABERTURA.animacaoMs + ABERTURA.saidaMs <= 1520, `${ABERTURA.animacaoMs + ABERTURA.saidaMs} ms`);
+check('o teto e a espera pelas imagens não cresceram', ABERTURA.tetoMs <= 4000 && ABERTURA.esperaPelasImagensMs <= 1500);
 
-let flags = 0;
-let largura = 0;
-let altura = 0;
-let loop = -1;
-const duracoes: number[] = [];
-for (let i = 12; i + 8 <= b.length;) {
-  const tag = b.toString('latin1', i, i + 4);
-  const n = b.readUInt32LE(i + 4);
-  const d = i + 8;
-  if (tag === 'VP8X') { flags = b[d]; largura = u24(d + 4) + 1; altura = u24(d + 7) + 1; }
-  if (tag === 'ANIM') loop = b.readUInt16LE(d + 4);
-  if (tag === 'ANMF') duracoes.push(u24(d + 12));
-  i = d + n + (n & 1);
+// ---------------------------------------------------------------- as imagens
+/** O tamanho de um WebP com alfa (o cabeçalho VP8X), e se é animado. */
+function webp(b: Buffer) {
+  const certo = b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 16) === 'WEBPVP8X';
+  const u24 = (o: number) => b[o]! | (b[o + 1]! << 8) | (b[o + 2]! << 16);
+  return { certo, alfa: (b[20]! & 0x10) !== 0, animado: (b[20]! & 0x02) !== 0, w: u24(24) + 1, h: u24(27) + 1 };
 }
-const ultimo = duracoes.at(-1) ?? 0;
-const animacao = duracoes.slice(0, -1).reduce((a, x) => a + x, 0);
-
-check('é um WebP', b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP');
-check('é animado', (flags & 0x02) !== 0 && duracoes.length > 30, `${duracoes.length} fotogramas`);
-// Sem alfa via-se o quadrado da imagem por cima do fundo da app.
-check('tem transparência', (flags & 0x10) !== 0);
-check('é quadrado', largura === altura && largura > 0, `${largura}x${altura}`);
-// O CUSTO POR SEGUNDO, que é o que faz a animação andar às pancadas.
-//
-// Cada fotograma é uma tela inteira, e o iPhone tem de a descodificar dentro
-// da duração do fotograma enquanto a thread de JS monta a app. A 720 e 60 fps
-// eram 1,98 MB em 16,7 ms -- 119 MB/s -- e a 12/9 via-se: a animação tremia e
-// o zoom da saída, que corre no driver nativo, não. A 540 e 40 fps são 44 MB/s.
-// Se alguém regenerar o ficheiro maior ou mais rápido, é aqui que parte.
-const porFotogramaMb = (largura * altura * 4) / (1024 * 1024);
-const msPorFotograma = animacao / Math.max(1, duracoes.length - 1);
-const mbPorSegundo = porFotogramaMb / (msPorFotograma / 1000);
-check('a descodificação cabe no aparelho', mbPorSegundo <= 60,
-  `${mbPorSegundo.toFixed(0)} MB/s (${porFotogramaMb.toFixed(2)} MB a cada ${msPorFotograma.toFixed(0)} ms)`);
-// O `loop` do WebP é o número de voltas; 0 seria para sempre.
-check('toca uma vez', loop === 1, `loop = ${loop}`);
-// O último fotograma muda pela última vez aqui. Tem de ser antes de a app
-// sair, senão corta-se o reflexo -- e não muito antes, senão sobra um logo
-// parado a fazer esperar quem abriu a app.
-check('a animação cabe no tempo da app', animacao <= ABERTURA.animacaoMs, `${animacao} ms`);
-check('e não sobra muito tempo parado', animacao >= ABERTURA.animacaoMs - 150, `${animacao} ms`);
-// Se algum leitor ignorasse o loop, o recomeço ficava depois do teto.
-check('o fim fica parado para lá do teto', ultimo >= ABERTURA.tetoMs + ABERTURA.saidaMs, `${ultimo} ms`);
-check('não pesa mais de 1 MB', b.length <= 1024 * 1024, `${(b.length / 1024).toFixed(0)} KB`);
-check('a abertura sai antes do teto', ABERTURA.animacaoMs + ABERTURA.seguraMs < ABERTURA.tetoMs);
-
-
-// ---------------------------------------------------------------- portal ---
-//
-// A saida: o logo vem na direcao do ecra e a app aparece pelo vazio do meio.
-// O ficheiro e gerado pelo `scripts/gerar-portal-da-abertura.py`, que mede o
-// buraco e compara-o com o `PORTAL` daqui (`--verificar`). Aqui prende-se o
-// resto: que o ficheiro existe, tem o mesmo tamanho do WebP, e que a conta da
-// ampliacao chega mesmo para tapar ecras de varios formatos.
-const portal = readFileSync(new URL('../assets/abertura-portal.png', import.meta.url));
-const ehPng = portal.toString('latin1', 1, 4) === 'PNG';
-check('o portal e um PNG', ehPng);
-const larguraPng = ehPng ? portal.readUInt32BE(16) : 0;
-const alturaPng = ehPng ? portal.readUInt32BE(20) : 0;
-// A MESMA tela do WebP, e nao um numero escrito aqui: as duas imagens entram
-// no mesmo quadrado na app e a saida troca-as. Quando o portal enchia a tela e
-// o WebP so ocupava 2/3 dela, o logo dava um salto de 1,5x na troca.
-check('esta na mesma tela do WebP', larguraPng === largura && alturaPng === altura,
-  `${larguraPng}x${alturaPng} contra ${largura}x${altura}`);
-check('tem alfa (senao nao ha vazio nenhum)', ehPng && portal[25] === 6, `tipo de cor ${portal[25]}`);
-
-// Quatro formatos: monitor, ultrawide, telemovel ao alto e janela pequena.
-for (const [largura, altura, lado] of [
-  [1920, 1080, 320], [3440, 1440, 320], [393, 852, 236], [900, 600, 320],
-] as const) {
-  const escala = escalaParaAbrir(largura, altura, lado);
-  const buracoLargura = lado * PORTAL.larguraDoBuraco * escala;
-  const buracoAltura = lado * PORTAL.alturaDoBuraco * escala;
-  check(
-    `a ${largura}x${altura} o vazio passa as bordas`,
-    buracoLargura >= largura && buracoAltura >= altura,
-    `${escala.toFixed(1)}x -> ${buracoLargura.toFixed(0)}x${buracoAltura.toFixed(0)}`,
-  );
+const nomes = Object.keys(TAMANHOS) as (keyof typeof TAMANHOS)[];
+const lista = ler('src/lib/imagensDaAbertura.ts');
+let peso = 0, memoria = 0;
+for (const nome of nomes) {
+  const caminho = new URL(`../assets/abertura/${nome}.webp`, import.meta.url);
+  if (!existsSync(caminho)) { check(`existe a ${nome}`, false); continue; }
+  const b = readFileSync(caminho), i = webp(b), [w, h] = TAMANHOS[nome];
+  peso += b.length; memoria += i.w * i.h * 4;
+  check(`${nome}: parada, com alfa, na proporção do guião e pedida`,
+    i.certo && i.alfa && !i.animado && Math.abs(i.w / i.h - w / h) < 0.02 && lista.includes(`assets/abertura/${nome}.webp`), `${i.w}x${i.h}`);
 }
-check('num ecra maior e preciso crescer mais', escalaParaAbrir(3840, 2160, 320) > escalaParaAbrir(1280, 720, 320));
-// Sem tamanho nao se inventa: 1x e nao NaN nem Infinity.
-check('medidas impossiveis nao dao NaN', escalaParaAbrir(0, 0, 0) === 1 && Number.isFinite(escalaParaAbrir(-5, 100, 320)));
-// O retangulo la de cima nao e a verdade toda: o vazio e uma LENTE, afunila nas
-// pontas, e os CANTOS do ecra sao os ultimos a abrir. Aqui trata-se a lente
-// como uma elipse com a mesma caixa (optimista -- a lente e mais estreita nas
-// pontas), ja com o giro aplicado, e exige-se que os quatro cantos caiam
-// dentro dela. A folga verdadeira foi medida no proprio ficheiro: 1,46 sem
-// giro e 1,70 com os 16 graus, no pior caso (iPhone ao alto). E por isso que
-// ela e 1,8 e nao 1,12, que era o que estava e deixava metal nos cantos no
-// ultimo fotograma.
-for (const [largura, altura, lado] of [
-  [1920, 1080, 320], [3440, 1440, 320], [393, 852, 236], [900, 600, 320],
-] as const) {
-  const escala = escalaParaAbrir(largura, altura, lado);
-  const a = (lado * PORTAL.larguraDoBuraco * escala) / 2;
-  const b = (lado * PORTAL.alturaDoBuraco * escala) / 2;
-  const t = (PORTAL.giroGraus * Math.PI) / 180;
-  const x = largura / 2;
-  const y = altura / 2;
-  const u = x * Math.cos(t) + y * Math.sin(t);
-  const v = -x * Math.sin(t) + y * Math.cos(t);
-  const dentro = (u / a) ** 2 + (v / b) ** 2;
-  check(
-    `a ${largura}x${altura} o canto do ecra fica dentro do vazio rodado`,
-    dentro <= 1,
-    `${dentro.toFixed(2)} do raio (1,00 = a encostar)`,
-  );
-}
-// A app aparece AO LONGO da ida, e nao de uma vez no fim.
-//
-// As tiras do veu vivem dentro do quadrado que cresce, por isso o que se ve da
-// app e sempre o que ja passou pelo vazio -- e o vazio comeca a abrir no
-// primeiro fotograma da saida. O que este teste prende e que a fracao do ecra
-// aberta nunca desce, que ja ha ecra aberto no principio, e que no fim esta
-// TODO aberto: se nao estivesse, a camada a desaparecer libertava o resto num
-// fotograma, que foi como isto se portava com as tiras paradas no ecra.
-const easeInQuad = (t: number) => t * t;
-function reveladoEm(largura: number, altura: number, lado: number, p: number): number {
-  const escala = 1 + (escalaParaAbrir(largura, altura, lado) - 1) * easeInQuad(p);
-  const aberto = Math.min(1, (lado * PORTAL.larguraDoBuraco * escala) / largura);
-  const alto = Math.min(1, (lado * PORTAL.alturaDoBuraco * escala) / altura);
-  return aberto * alto;
-}
-for (const [largura, altura, lado] of [[1920, 1080, 320], [393, 852, 236]] as const) {
-  let anterior = -1;
-  let desceu = false;
-  for (let i = 0; i <= 20; i++) {
-    const agora = reveladoEm(largura, altura, lado, i / 20);
-    if (agora < anterior - 1e-9) desceu = true;
-    anterior = agora;
-  }
-  const inicio = reveladoEm(largura, altura, lado, 0);
-  const meio = reveladoEm(largura, altura, lado, 0.6);
-  const fim = reveladoEm(largura, altura, lado, 1);
-  check(`a ${largura}x${altura} a app aparece aos poucos`, !desceu && inicio > 0 && meio > 0.25,
-    `${(inicio * 100).toFixed(1)}% no inicio, ${(meio * 100).toFixed(0)}% a 60%`);
-  check(`a ${largura}x${altura} no fim nao sobra ecra para libertar`, fim >= 1,
-    `${(fim * 100).toFixed(0)}% aberto quando a camada sai`);
-}
-check('a folga paga a lente e o giro', PORTAL.folga >= 1.7 && PORTAL.folga < 2.5, `${PORTAL.folga}`);
-check('o giro ve-se mas nao rebola', PORTAL.giroGraus > 5 && PORTAL.giroGraus <= 20, `${PORTAL.giroGraus} graus`);
-// A dissolucao tem de caber na ida, senao o WebP ainda esta la quando acaba.
-check(
-  'o WebP sai dentro da ida ao ecra',
-  PORTAL.desvanecerMs > 0 && PORTAL.desvanecerMs < PORTAL.zoomMs / 2,
-  `${PORTAL.desvanecerMs} ms de ${PORTAL.zoomMs} ms`,
-);
-// A saida nao pode durar mais do que a propria animacao: quem abre a app quer
-// e chegar la.
-check('a ida ao ecra e curta', PORTAL.zoomMs > 200 && PORTAL.zoomMs <= ABERTURA.animacaoMs, `${PORTAL.zoomMs} ms`);
+check('não há imagens a mais', readdirSync(new URL('../assets/abertura', import.meta.url)).length === nomes.length);
+// Abrem-se todas antes de começar: é o que a abertura custa ao arranque.
+check('pesam pouco', peso <= 300 * 1024, `${(peso / 1024).toFixed(0)} KB`);
+check('e abertas também', memoria <= 16 * 1024 * 1024, `${(memoria / 1048576).toFixed(1)} MB`);
 
-// A rede lenta (25/11, item 19 do plano de melhorias): o logo respira enquanto
-// a sessão não chega, de leve, e numa camada que envolve o WebP e o portal.
-check('com a rede lenta o logo respira, de leve', ABERTURA.respirar > 0 && ABERTURA.respirar <= 0.03 && ABERTURA.respirarMs >= 700,
-  `${ABERTURA.respirar * 100}% em ${ABERTURA.respirarMs} ms`);
+// ---------------------------------------------------------------- o guião
+const ECRAS = [[393, 852, true], [320, 568, true], [440, 956, true], [1280, 772, false], [1920, 1080, false], [3440, 1440, false], [900, 600, false]] as const;
+const todas = (p: Peca): Peca[] => [p, ...(p.filhos ?? []).flatMap(todas)];
+const CHAVES = ['x', 'y', 'escala', 'escalaX', 'rodar', 'opacidade'] as const;
+const certos = (q: Quadros) => q.t[0] === 0 && q.t[q.t.length - 1] === 1 && q.t.every((t, i) => i === 0 || t > q.t[i - 1]!)
+  && CHAVES.every((k) => !q[k] || (q[k]!.length === q.t.length && q[k]!.every(Number.isFinite)))
+  && (q.opacidade ?? []).every((o) => o >= 0 && o <= 1);
+for (const [w, h, pequeno] of ECRAS) {
+  const g = guiaoDaAbertura(w, h, pequeno), pecas = [...todas(g.peca), ...todas(g.parado)];
+  const quadros = [...pecas.flatMap((p) => [p.entrada, p.saida]), g.assentar].filter((q): q is Quadros => !!q);
+  check(`${w}x${h}: os quadros estão certos`, quadros.every(certos), `${quadros.length} séries`);
+  check(`${w}x${h}: e o pedido é pequeno`, JSON.stringify(g).length <= 64 * 1024 && pecas.length <= 40, `${(JSON.stringify(g).length / 1024).toFixed(0)} KB, ${pecas.length} peças`);
+}
+
+const g = guiaoDaAbertura(393, 852, true), pecas = todas(g.peca);
+const daImagem = (nome: string) => pecas.filter((p) => p.imagem === nome);
+/** O valor de uma série a um instante da entrada, em ms. */
+const aos = (q: Quadros, k: (typeof CHAVES)[number], ms: number) => {
+  const t = ms / g.entradaMs, i = Math.max(1, q.t.findIndex((x) => x >= t)), a = q.t[i - 1]!, b = q.t[i]!;
+  return q[k]![i - 1]! + (q[k]![i]! - q[k]![i - 1]!) * ((t - a) / (b - a));
+};
+check('a entrada dura para lá do teto (com a rede lenta a luz nunca pára)', g.entradaMs >= ABERTURA.tetoMs + 1000, `${g.entradaMs} ms`);
 {
-  const peca = readFileSync(new URL('../src/components/Abertura.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  check('só respira depois de tocar e antes de a sessão chegar',
-    /if \(NA_WEB \|\| !comPortal \|\| !tocou \|\| pronta \|\| fase !== 'a-tocar'\) return undefined;/.test(peca));
-  check('a camada que respira envolve o WebP e o portal (a troca não salta)',
-    /<Camada style=\{respira\}>\n\s+<Camada style=\{\[\{ width: lado, height: lado \}, logo\]\}>/.test(peca));
+  const leque = daImagem('leque')[1]!.entrada!, metal = daImagem('metal')[1]!.entrada!, fio = daImagem('fio')[0]!.entrada!;
+  const anda = (q: Quadros) => { const r = [1500, 2000, 2500, 3000, 3500, 4000].map((ms) => aos(q, 'rodar', ms)); return Math.max(...r) - Math.min(...r); };
+  check('à espera, a luz anda e o metal fica quieto', anda(leque) > 0.3 && anda(fio) > 2
+    && Math.abs(aos(metal, 'x', 2600) - aos(metal, 'x', 1000)) < 0.01);
+  // O `logo.webp` tem esta luz pintada: noutra, via-se a troca ao sair.
+  const e = daImagem('leque')[0]!.entrada!;
+  check('acaba com a luz que está pintada no logo',
+    Math.abs(aos(e, 'rodar', 1000) - LUZ_NO_FIM.lequeE) < 0.02 && Math.abs(aos(leque, 'rodar', 1000) - LUZ_NO_FIM.lequeD) < 0.02
+    && Math.abs(aos(fio, 'rodar', 1000) - LUZ_NO_FIM.fioAngulo) < 0.02 && Math.abs(aos(leque, 'opacidade', 1000) - LUZ_NO_FIM.lequeNoFim) < 0.02);
+  // Nada salta: nenhum quadro dos 60 por segundo muda a luz de repente. O arco nasce como um ponto.
+  const saltos = pecas.filter((p) => p.imagem !== 'arco').flatMap((p) => (p.entrada?.opacidade ?? []).slice(1, 61).map((o, i) => Math.abs(o - p.entrada!.opacidade![i]!)));
+  check('nada acende nem se apaga aos saltos', Math.max(...saltos) < 0.36, Math.max(...saltos).toFixed(2));
 }
 
-console.log(bad ? `\n  ${bad} falha(s)` : `\n  Todos os casos passaram.`);
+// ---------------------------------------------------------------- a saída pelo vazio
+/** O ponto (em `u`, do meio do logo) está dentro do vazio? É dentro dos dois círculos que cortam. */
+const noVazio = (x: number, y: number) => Math.hypot(x - LOGO.corteEx, y - LOGO.corteEy) <= LOGO.corteEr && Math.hypot(x - LOGO.corteDx, y - LOGO.corteDy) <= LOGO.corteDr;
+for (const [w, h, pequeno] of ECRAS) {
+  const u = raioDaAbertura(w, h), escala = guiaoDaAbertura(w, h, pequeno).peca.saida!.escala!;
+  const cantos = (e: number) => [-1, 1].every((sx) => [-1, 1].every((sy) => noVazio((sx * w) / 2 / u / e, (sy * h) / 2 / u / e)));
+  check(`${w}x${h}: no fim os quatro cantos já passaram pelo vazio`, cantos(escala.at(-1)!) && !cantos(1), `${escala.at(-1)!.toFixed(1)}x`);
+  check(`${w}x${h}: e o logo só cresce`, escala[0] === 1 && escala.every((e, i) => i === 0 || e >= escala[i - 1]!));
+}
+check('medidas impossíveis não dão NaN', escalaParaAbrir(0, 0, 0) === 1 && Number.isFinite(escalaParaAbrir(-5, 100, 70)));
+check('o logo tem o tamanho de antes', ladoDaAbertura(393, 852) === 236 && ladoDaAbertura(1920, 1080) === 320);
+check('a app assenta no lugar, e acaba lá', g.assentar.escala!.at(-1) === 1 && g.assentar.escala![0]! >= 0.9 && g.assentar.escala!.every((e) => e <= 1.0001));
+check('e assentar não passa de um instante depois da saída', ABERTURA.assentarMs - ABERTURA.saidaMs <= 250);
+
+check('com menos movimento não há ampliação', comoSair(5000, true) === 'desvanecer' && todas(g.parado).length === 1);
+check('um toque cedo, ou sem ter começado, desvanece', comoSair(200, false) === 'desvanecer' && comoSair(null, false) === 'desvanecer');
+check('a tempo, sai pelo vazio', comoSair(ABERTURA.animacaoMs, false) === 'vazio' && VAZIO_FEITO_MS < ABERTURA.animacaoMs);
+
+// ---------------------------------------------------------------- quem o toca
+const swift = ler('modules/duotone-abertura/ios/DuotoneAberturaModule.swift'), lib = ler('src/lib/abertura.ts');
+const camposDoSwift = (nome: string) => [...swift.match(new RegExp(`struct ${nome}: Decodable \\{([\\s\\S]*?)\\n\\}`))![1]!.matchAll(/var (\w+): ([^\n]+)/g)].map((m) => `${m[1]}${m[2]!.trim().endsWith('?') ? '?' : ''}`).sort();
+const camposDoTipo = (nome: string) => [...semComentarios(lib.match(new RegExp(`export type ${nome} = \\{([\\s\\S]*?)\\n\\};`))![1]!).matchAll(/(\w+)(\??):/g)].map((m) => `${m[1]}${m[2]}`).sort();
+// Um campo a mais ou a menos e o iPhone não lê o guião: não havia abertura, sem erro nenhum.
+for (const [tipo, estrutura] of [['Quadros', 'QuadrosDaAbertura'], ['Peca', 'PecaDaAbertura'], ['Guiao', 'GuiaoDaAbertura']]) {
+  check(`o Swift lê o ${tipo} inteiro`, camposDoSwift(estrutura!).join() === camposDoTipo(tipo!).join(), camposDoSwift(estrutura!).join(' '));
+}
+const [r, gr, b] = [1, 3, 5].map((i) => parseInt(FUNDO_DA_ABERTURA.slice(i, i + 2), 16));
+check('o fundo é o mesmo no Swift', swift.includes(`UIColor(red: ${r} / 255, green: ${gr} / 255, blue: ${b} / 255`));
+check('o Swift anda no Core Animation e abre as imagens fora da thread principal',
+  /CAKeyframeAnimation\(/.test(swift) && /concurrentPerform/.test(swift) && !/CADisplayLink|Timer\.|UIView\.animate/.test(swift));
+
+const ios = semComentarios(ler('src/components/Abertura.tsx')), pc = semComentarios(ler('src/components/Abertura.web.tsx'));
+check('o iPhone não anima nada no JavaScript', !/Animated|requestAnimationFrame|setInterval/.test(ios));
+check('sem o módulo no binário não há abertura', /useFasesDaAbertura\(AberturaNativa != null\)/.test(ios));
+check('o PC também não', !/Animated|requestAnimationFrame|setInterval/.test(pc) && /\.animate\(/.test(pc));
+{
+  const quadro = pc.slice(pc.indexOf('const quadro: Keyframe'), pc.indexOf('return quadro;'));
+  const mexe = [...quadro.matchAll(/quadro\.(\w+) =/g)].map((m) => m[1]).sort().join();
+  check('e só mexe em transform e opacity (é o compositor que os anda)', mexe === 'opacity,transform', mexe);
+}
+check('a app volta ao normal depois (sem a camada à parte)', (pc.match(/willChange = ''/g) ?? []).length === 3);
+
+const fases = ler('src/hooks/useFasesDaAbertura.ts');
+check('só sai com a animação feita e a sessão lida, ou no teto', /if \(\(tocou && pronta\) \|\| desistiu\) sair\(\)/.test(fases));
+check('os avisos esperam enquanto está à frente', /useAbertura\.setState\(\{ aFrente: saida === '' \}\)/.test(fases));
+
+// A seda dos botões compila na placa a meio da entrada. Perguntar-lhe seja o que for antes de estar
+// pronta prendia a página e a placa uns 300 ms, com a abertura parada (medido a 26/12).
+{
+  const seda = ler('src/desktop/sedaDosBotoes.web.ts');
+  const laco = seda.slice(seda.indexOf('function laco('), seda.indexOf('function acordar('));
+  check('a seda dos botões espera pela placa sem a prender',
+    /COMPLETION_STATUS_KHR/.test(seda) && laco.indexOf('fita.pronta()') > 0 && laco.indexOf('fita.pronta()') < laco.indexOf('fita.desenhar('));
+}
+
+console.log(bad ? `\n  ${bad} falha(s)` : '\n  Todos os casos passaram.');
 process.exit(bad ? 1 : 0);

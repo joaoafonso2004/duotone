@@ -35,7 +35,7 @@ const UNIFORMES = ['uRes', 'uT', 'uC1', 'uC2', 'uC3', 'uTint', 'uEstudio'] as co
 
 /** O que a fita desenha: o tecido liso, ou já com o fio (no escuro e no cetim claro). */
 type Trama = 'lisa' | 'fio' | 'fioClaro';
-type Programa = { p: WebGLProgram; u: Record<(typeof UNIFORMES)[number], WebGLUniformLocation | null> };
+type Programa = { p: WebGLProgram; u: Record<(typeof UNIFORMES)[number], WebGLUniformLocation | null> | null };
 
 export class Fita {
   readonly tela = document.createElement('canvas');
@@ -52,6 +52,17 @@ export class Fita {
   }
   /** Uma janela que fecha devolve o contexto à placa. */
   largar(): void { this.tela.remove(); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); }
+  /**
+   * A placa já acabou de compilar? Perguntar por outra coisa qualquer antes disso prende a página, e
+   * a placa com ela: em frio eram uns 300 ms, a meio da abertura da app (26/12). Sem a extensão, sim.
+   */
+  pronta(trama: Trama = 'lisa'): boolean {
+    const { gl } = this;
+    if (!gl || gl.isContextLost()) return true;
+    const paralelo = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+    const { p, u } = this.programa(gl, trama);
+    return !!u || !paralelo || !!gl.getProgramParameter(p, paralelo.COMPLETION_STATUS_KHR);
+  }
   /** Compila-se à primeira vez que faz falta: o fio só existe com o Smart shuffle à vista. */
   private programa(gl: WebGLRenderingContext, trama: Trama): Programa {
     const feito = this.programas[trama];
@@ -66,15 +77,14 @@ export class Fita {
     gl.attachShader(p, compilar(gl.FRAGMENT_SHADER, trama === 'lisa' ? FS_DO_TECIDO : comFio(FS_DO_TECIDO, trama === 'fioClaro')));
     gl.bindAttribLocation(p, 0, 'p');
     gl.linkProgram(p);
-    const u = {} as Programa['u'];
-    for (const k of UNIFORMES) u[k] = gl.getUniformLocation(p, k);
-    return this.programas[trama] = { p, u };
+    return this.programas[trama] = { p, u: null };
   }
   /** Sem placa gráfica (ou com ela perdida) os botões ficam no degradê das regras. */
   desenhar(cores: readonly number[], t: number, trama: Trama = 'lisa'): boolean {
     const { gl } = this;
     if (!gl || gl.isContextLost()) return false;
-    const { p, u } = this.programa(gl, trama);
+    const programa = this.programa(gl, trama), { p } = programa;
+    const u = programa.u ??= Object.fromEntries(UNIFORMES.map((k) => [k, gl.getUniformLocation(p, k)])) as NonNullable<Programa['u']>;
     gl.useProgram(p);
     gl.uniform2f(u.uRes, this.largura, this.altura);
     gl.uniform1f(u.uT, t);
@@ -180,6 +190,8 @@ function laco(agora: number): void {
   }
   if (aVista.length) {
     fita ??= new Fita();
+    // Em frio, os botões ficam no degradê das regras enquanto a placa compila.
+    if (!fita.pronta()) { corNova = true; pedido = requestAnimationFrame(laco); return; }
     if (!fita.desenhar(cores, tempo)) return;
     for (const c of aVista) { c.copiar(fita.tela, false); c.suja = false; }
     const claros = ligadaDeAgora === 'cetim' ? aVista.filter((c) => c.ligado()) : [];
@@ -187,7 +199,8 @@ function laco(agora: number): void {
       for (const c of claros) c.copiar(fita.tela, true);
     }
     const noCetim = ligadaDeAgora === 'cetim', fiados = aVista.filter((c) => c.fiado(agora));
-    if (fiados.length && fita.desenhar(noCetim ? paraOShader(coresDoTecido(paletaAlvo, true)) : cores, tempo, noCetim ? 'fioClaro' : 'fio')) {
+    if (fiados.length && !fita.pronta(noCetim ? 'fioClaro' : 'fio')) mudaCor = corNova = true;
+    else if (fiados.length && fita.desenhar(noCetim ? paraOShader(coresDoTecido(paletaAlvo, true)) : cores, tempo, noCetim ? 'fioClaro' : 'fio')) {
       for (const c of fiados) c.copiar(fita.tela, noCetim, true);
     }
   }
