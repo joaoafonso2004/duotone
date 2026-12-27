@@ -44,6 +44,7 @@ const TESTES = [
   'scripts/test-presenca-ao-vivo-sql.mjs',
   'scripts/test-registar-escutas-sql.mjs',
   'scripts/test-limpar-filas-e-cache-sql.mjs',
+  'scripts/test-limpeza-e-alarme-da-base-sql.mjs',
   'scripts/test-relatar-problema-sql.mjs',
   'scripts/test-estrelas-do-projeto-sql.mjs',
   `${RESOLVER} scripts/test-lugares-do-ano-sql.mjs`,

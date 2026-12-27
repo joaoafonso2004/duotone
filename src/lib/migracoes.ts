@@ -24,6 +24,7 @@ export type Migracao = {
 };
 
 export const MIGRACOES: readonly Migracao[] = [
+  { ficheiro: 'limpeza-e-alarme-da-base.sql', marca: 'fn:vigiar_a_base', efeito: 'Keeps the database small and warns the developer before the free plan runs out' },
   { ficheiro: 'ficheiros-locais.sql', marca: 'tab:ficheiros_locais', efeito: 'The songs you import from your files play on your other devices, and can go in Liked Songs and playlists' },
   { ficheiro: 'leaderboard.sql', marca: 'tab:leaderboard_de_todos', efeito: 'The leaderboard in Social: who listened the most, and to which artists, with everyone on Duotone in it' },
   { ficheiro: 'lugares-do-ano.sql', marca: 'fn:lugares_do_ano', efeito: 'Your 2026 shows where you stand among the listeners of your top artists' },
