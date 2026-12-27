@@ -131,6 +131,7 @@ function medirArranque(doSistema: Promise<number | null>): void {
     parar();
     const agora = agoraPerf();
     if (agora === null) return;
+    const aberturaMs = s.luzEm === null ? null : Math.round(Date.now() - s.luzEm);
     void doSistema.then((processoComecouEm) => {
       const rn = lerInicioDoRuntime();
       // O PC diz quando o processo principal começou, em ms desde 1970;
@@ -139,7 +140,7 @@ function medirArranque(doSistema: Promise<number | null>): void {
         ? processoComecouEm - performance.timeOrigin
         : rn.processo;
       const medida = medidaDoArranque({ agora, processo, runtime: rn.runtime, js: jsComecouEm });
-      if (medida) registar('arranque', { ms: medida.ms, desde: medida.desde });
+      if (medida) registar('arranque', { ms: medida.ms, desde: medida.desde, ...(aberturaMs === null ? {} : { abertura_ms: aberturaMs }) });
     });
   });
 }

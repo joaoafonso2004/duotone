@@ -20,9 +20,9 @@ const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'ut
 const semComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
 
 // ---------------------------------------------------------------- os tempos
-// A de antes respondia aos 1120 ms e deixava ver a app toda aos 1520. Esta nunca segura a app mais do que ela.
-check('a app pode sair pelo menos tão cedo como antes', ABERTURA.animacaoMs <= 1120, `${ABERTURA.animacaoMs} ms`);
-check('e está toda à vista pelo menos tão cedo', ABERTURA.animacaoMs + ABERTURA.saidaMs <= 1520, `${ABERTURA.animacaoMs + ABERTURA.saidaMs} ms`);
+// Com 1000 + 450 ms o João achou-a um segundo comprida demais (27/12). Não volta a crescer.
+check('o logo está feito depressa', ABERTURA.animacaoMs <= 600, `${ABERTURA.animacaoMs} ms`);
+check('e a app toda à vista ao fim de um segundo', ABERTURA.animacaoMs + ABERTURA.saidaMs <= 1000, `${ABERTURA.animacaoMs + ABERTURA.saidaMs} ms`);
 check('o teto e a espera pelas imagens não cresceram', ABERTURA.tetoMs <= 4000 && ABERTURA.esperaPelasImagensMs <= 1500);
 
 // ---------------------------------------------------------------- as imagens
@@ -74,15 +74,18 @@ check('a entrada dura para lá do teto (com a rede lenta a luz nunca pára)', g.
   const leque = daImagem('leque')[1]!.entrada!, metal = daImagem('metal')[1]!.entrada!, fio = daImagem('fio')[0]!.entrada!;
   const anda = (q: Quadros) => { const r = [1500, 2000, 2500, 3000, 3500, 4000].map((ms) => aos(q, 'rodar', ms)); return Math.max(...r) - Math.min(...r); };
   check('à espera, a luz anda e o metal fica quieto', anda(leque) > 0.3 && anda(fio) > 2
-    && Math.abs(aos(metal, 'x', 2600) - aos(metal, 'x', 1000)) < 0.01);
+    && Math.abs(aos(metal, 'x', 2600) - aos(metal, 'x', ABERTURA.animacaoMs)) < 0.01);
   // O `logo.webp` tem esta luz pintada: noutra, via-se a troca ao sair.
+  const feito = ABERTURA.animacaoMs;
   const e = daImagem('leque')[0]!.entrada!;
   check('acaba com a luz que está pintada no logo',
-    Math.abs(aos(e, 'rodar', 1000) - LUZ_NO_FIM.lequeE) < 0.02 && Math.abs(aos(leque, 'rodar', 1000) - LUZ_NO_FIM.lequeD) < 0.02
-    && Math.abs(aos(fio, 'rodar', 1000) - LUZ_NO_FIM.fioAngulo) < 0.02 && Math.abs(aos(leque, 'opacidade', 1000) - LUZ_NO_FIM.lequeNoFim) < 0.02);
-  // Nada salta: nenhum quadro dos 60 por segundo muda a luz de repente. O arco nasce como um ponto.
-  const saltos = pecas.filter((p) => p.imagem !== 'arco').flatMap((p) => (p.entrada?.opacidade ?? []).slice(1, 61).map((o, i) => Math.abs(o - p.entrada!.opacidade![i]!)));
-  check('nada acende nem se apaga aos saltos', Math.max(...saltos) < 0.36, Math.max(...saltos).toFixed(2));
+    Math.abs(aos(e, 'rodar', feito) - LUZ_NO_FIM.lequeE) < 0.02 && Math.abs(aos(leque, 'rodar', feito) - LUZ_NO_FIM.lequeD) < 0.02
+    && Math.abs(aos(fio, 'rodar', feito) - LUZ_NO_FIM.fioAngulo) < 0.02 && Math.abs(aos(leque, 'opacidade', feito) - LUZ_NO_FIM.lequeNoFim) < 0.02);
+  // E o logo já está no sítio quando a saída começa: o que sobra de um disco para o lugar não se vê.
+  check('o metal chegou ao sítio', Math.abs(aos(metal, 'x', feito - 40)) < 0.5, aos(metal, 'x', feito - 40).toFixed(2));
+  // Nada salta: nenhum quadro dos 120 por segundo muda a luz de repente. O arco nasce como um ponto.
+  const saltos = pecas.filter((p) => p.imagem !== 'arco').flatMap((p) => (p.entrada?.opacidade ?? []).slice(1, 73).map((o, i) => Math.abs(o - p.entrada!.opacidade![i]!)));
+  check('nada acende nem se apaga aos saltos', Math.max(...saltos) < 0.28, Math.max(...saltos).toFixed(2));
 }
 
 // ---------------------------------------------------------------- a saída pelo vazio
@@ -129,7 +132,11 @@ check('a app volta ao normal depois (sem a camada à parte)', (pc.match(/willCha
 
 const fases = ler('src/hooks/useFasesDaAbertura.ts');
 check('só sai com a animação feita e a sessão lida, ou no teto', /if \(\(tocou && pronta\) \|\| desistiu\) sair\(\)/.test(fases));
-check('os avisos esperam enquanto está à frente', /useAbertura\.setState\(\{ aFrente: saida === '' \}\)/.test(fases));
+check('os avisos esperam enquanto está à frente', /if \(saida === ''\) \{ useAbertura\.setState\(\{ aFrente: true \}\)/.test(fases));
+// O React Native só entrega a saída ao iOS no fim da tarefa. O resto acordado na mesma tarefa
+// segurava-a uns 0,4 s, com o logo parado.
+check('e o resto da app só acorda depois de a saída ir a caminho',
+  /setTimeout\(\(\) => useAbertura\.setState\(\{ aFrente: false \}\), ACORDAR_O_RESTO_MS\)/.test(fases));
 
 // A seda dos botões compila na placa a meio da entrada. Perguntar-lhe seja o que for antes de estar
 // pronta prendia a página e a placa uns 300 ms, com a abertura parada (medido a 26/12).

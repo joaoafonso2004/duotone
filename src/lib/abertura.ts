@@ -11,10 +11,10 @@
  * As medidas são em raios de um disco do logo (`u`). Sem imports: `scripts/test-abertura.ts`.
  */
 export const ABERTURA = {
-  /** Da luz a nascer ao logo feito. A app pode sair a partir daqui. */
-  animacaoMs: 1000,
+  /** Da luz a nascer ao logo feito. A app pode sair a partir daqui. Eram 1000, e a 27/12 o João achou-a longa. */
+  animacaoMs: 600,
   /** A ida pelo vazio, até a app estar toda à vista. */
-  saidaMs: 450,
+  saidaMs: 400,
   /** Com menos movimento, ou com um toque a meio: desvanece, sem ampliar nada. */
   desvanecerMs: 220,
   /**
@@ -25,7 +25,7 @@ export const ABERTURA = {
   /** Nunca fica mais do que isto à frente, a contar de quando aparece. */
   tetoMs: 4000,
   /** A app por baixo assenta no lugar, e acaba já depois de estar à vista. */
-  assentarMs: 660,
+  assentarMs: 600,
 } as const;
 
 /** O fundo. É a cor pintada na `lente.webp`: outra dava uma emenda à volta do vazio. */
@@ -158,11 +158,18 @@ export function escalaParaAbrir(largura: number, altura: number, u: number): num
 /** O fim dos quadros da entrada: depois do teto, para a luz nunca parar à espera da rede. */
 const ENTRADA_MS = ABERTURA.tetoMs + 2000;
 
-/** Os instantes da entrada (s): 60 por segundo enquanto abre, 8 com a luz só a andar devagar. */
-const A_ABRIR = 61;
+/** Os instantes da entrada (s): 120 por segundo enquanto abre, 8 com a luz só a andar devagar. */
+const ABRE_S = ABERTURA.animacaoMs / 1000;
+const A_ABRIR = Math.round(ABRE_S * 120) + 1;
 const INSTANTES: number[] = [];
-for (let i = 0; i < A_ABRIR; i++) INSTANTES.push(i / 60);
-for (let s = 1.125; s < ENTRADA_MS / 1000 + 0.01; s += 0.125) INSTANTES.push(s);
+for (let i = 0; i < A_ABRIR; i++) INSTANTES.push(i / 120);
+for (let s = ABRE_S + 0.125; s < ENTRADA_MS / 1000 + 0.01; s += 0.125) INSTANTES.push(s);
+
+/**
+ * O guião foi desenhado para um segundo, e o último terço quase não se mexe. Aqui comprime-se: a luz e
+ * os discos andam pouco mais depressa (1,25x ao começar), e é o fim, já parado, que encurta mais.
+ */
+const noGuiao = (s: number) => { const x = lim(s / ABRE_S); return x * (0.75 + 0.25 * x); };
 
 /**
  * As peças para um ecrã deste tamanho. `pequeno` é o iPhone, onde a app assenta de mais longe.
@@ -177,13 +184,14 @@ export function guiaoDaAbertura(largura: number, altura: number, pequeno: boolea
   // --- a entrada
   const fim = INSTANTES[INSTANTES.length - 1];
   const te = INSTANTES.map((t) => Math.round((t / fim) * 1e6) / 1e6);
-  // O que não é luz fica quieto ao fim do primeiro segundo: não leva os quadros da espera.
+  // O que não é luz fica quieto com o logo feito: não leva os quadros da espera.
   const tq = [...te.slice(0, A_ABRIR), 1];
-  const v = INSTANTES.map((t) => {
+  const v = INSTANTES.map((s) => {
+    const t = noGuiao(s);
     const p = ABRIR((t - 0.24) / 0.62);
     const g = ASSENTA((t - 0.26) / 0.74);
     // Com a rede lenta o logo fica quieto e é a luz que continua a andar.
-    const k = Math.max(0, t - 1), a = 1 - Math.exp(-k * 1.3);
+    const k = Math.max(0, s - ABRE_S), a = 1 - Math.exp(-k * 1.3);
     const metal = suave(0.22, 0.3, t);
     return {
       p,
@@ -299,7 +307,7 @@ export function guiaoDaAbertura(largura: number, altura: number, pequeno: boolea
 }
 
 /** A que altura da entrada o vazio já está formado: antes disso um toque desvanece, sem ampliar. */
-export const VAZIO_FEITO_MS = 860;
+export const VAZIO_FEITO_MS = 530;
 
 /** Como sair: pelo vazio, ou só a desvanecer. `ha` são os ms desde que começou (`null`: não começou). */
 export function comoSair(ha: number | null, reduzido: boolean): 'vazio' | 'desvanecer' {

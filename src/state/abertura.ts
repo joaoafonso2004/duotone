@@ -11,4 +11,8 @@ import { create } from 'zustand';
  * montar. Se um dia ela sair do `App.tsx`, os avisos continuam a aparecer em
  * vez de ficarem presos à espera de uma abertura que já não existe.
  */
-export const useAbertura = create<{ aFrente: boolean }>(() => ({ aFrente: false }));
+export const useAbertura = create<{ aFrente: boolean; luzEm: number | null }>(() => ({
+  aFrente: false,
+  /** Quando a luz começou a andar (ms desde 1970), para o evento do arranque dizer quanto isto durou. */
+  luzEm: null,
+}));

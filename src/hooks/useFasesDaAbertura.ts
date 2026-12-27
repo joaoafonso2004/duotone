@@ -5,6 +5,14 @@ import { useAbertura } from '../state/abertura';
 import { useAuth } from '../state/auth';
 import { pedirFluidez } from '../state/fluidez';
 
+/**
+ * O que espera pela abertura (`useAbertura`) só acorda depois de a saída ir a caminho. O React Native
+ * entrega os desenhos ao iOS no fim da tarefa do JavaScript: acordado na mesma, o trabalho todo (as
+ * listas, a Daily mix, o leitor) corria primeiro, e o logo ficava parado ~0,4 s à espera de sair
+ * (27/12, medido num vídeo do João na 9.6.1).
+ */
+const ACORDAR_O_RESTO_MS = 50;
+
 export type SaidaDaAbertura = '' | 'vazio' | 'desvanecer' | 'fim';
 
 /**
@@ -28,14 +36,22 @@ export function useFasesDaAbertura(haAbertura: boolean): {
   const [desistiu, setDesistiu] = useState(false);
   const pronta = useAuth((s) => s.initialized);
 
-  const comecou = useCallback((em: number, reduzido: boolean) => setInicio({ em, reduzido }), []);
+  const comecou = useCallback((em: number, reduzido: boolean) => {
+    useAbertura.setState({ luzEm: em });
+    setInicio({ em, reduzido });
+  }, []);
   const sair = useCallback(() => {
     setSaida((s) => (s ? s : comoSair(inicio ? Date.now() - inicio.em : null, !!inicio?.reduzido)));
   }, [inicio]);
 
   // Enquanto está à frente, os avisos que aparecem sozinhos esperam (ver `state/abertura.ts`).
   // Na saída já podem vir: sobem enquanto isto some.
-  useLayoutEffect(() => { useAbertura.setState({ aFrente: saida === '' }); }, [saida]);
+  useLayoutEffect(() => {
+    if (saida === '') { useAbertura.setState({ aFrente: true }); return undefined; }
+    if (!useAbertura.getState().aFrente) return undefined;
+    const id = setTimeout(() => useAbertura.setState({ aFrente: false }), ACORDAR_O_RESTO_MS);
+    return () => clearTimeout(id);
+  }, [saida]);
   useEffect(() => () => useAbertura.setState({ aFrente: false }), []);
 
   // O teto conta desde que a abertura aparece, comece a animação ou não.
@@ -53,9 +69,13 @@ export function useFasesDaAbertura(haAbertura: boolean): {
   useEffect(() => {
     if (!inicio) return undefined;
     const falta = inicio.reduzido ? 0 : inicio.em + ABERTURA.animacaoMs - Date.now();
-    const id = setTimeout(() => setTocou(true), Math.max(0, falta));
+    const id = setTimeout(() => {
+      setTocou(true);
+      // Já com a sessão lida, sai na mesma volta: cada desenho pelo meio esperava pela vez, com a app ocupada.
+      if (useAuth.getState().initialized) sair();
+    }, Math.max(0, falta));
     return () => clearTimeout(id);
-  }, [inicio]);
+  }, [inicio, sair]);
 
   useEffect(() => { if ((tocou && pronta) || desistiu) sair(); }, [tocou, pronta, desistiu, sair]);
 
