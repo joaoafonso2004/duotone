@@ -60,7 +60,7 @@ assert.match(seda, /<SedaNativa lado /, 'no mini vem da direita');
 const home = ler('src/screens/SearchScreen.tsx');
 assert.match(home, /<SedaDaHome grupo=\{grupoDaSeda\} rolagem=\{cab\.rolagem\} recuo=\{recuo\} \{\.\.\.sedaNaPesquisa\} \/>/);
 assert.match(home, /fundoDaBarra=\{<SedaDaHome /, 'a barra opaca não corta a seda');
-assert.match(ler('src/components/PlayerRoot.tsx'), /<SedaDoMini ativo=\{!shouldHide && !aberto\} \/>/);
+assert.match(ler('src/components/PlayerRoot.tsx'), /<SedaDoMini ativo=\{!!current && !shouldHide && !aberto\} \/>/);
 
 // A pesquisa em vidro (26/12): sem a seda por trás, o vidro do campo ficava preto.
 assert.match(home, /naPesquisa: deVidro \? SEDA_NA_PESQUISA : 0/, 'sem o Liquid Glass, a pesquisa fica como estava');

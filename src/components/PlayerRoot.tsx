@@ -12,6 +12,7 @@ import { depoisDoFotograma, logoASeguir } from '../lib/fotogramas';
 import { aquecerAoTocar } from '../lib/aquecerAoTocar';
 import { BarrasNoVoo } from './BarrasDaFaixa';
 import { escolherLinha, SELECAO_MS } from '../state/linhaEscolhida';
+import { SEM_MUSICA, useLeitorAdiantado } from '../hooks/useLeitorAdiantado';
 import { useMontagemDaCapa, type AnimacaoDaMontagem } from '../hooks/useMontagemDaCapa';
 import type { Track } from '../types';
 import { candidatasDaCapaGrande, capaDeRecurso, desfoqueLeve } from '../lib/capaGrande';
@@ -932,11 +933,15 @@ export function PlayerRoot() {
    * toque (o leitor, a capa 3D, o motor): ~650 ms do dedo à capa, com o mini sem capa
    * pelo meio, e o `app_events` com as molas aos 394 ms e o JavaScript preso 340 ms.
    * Agora fica montado com a última música, escondido e parado (`parado`), e a
-   * seguinte abre no toque como as outras. Só a primeira de todas (sem nenhuma
-   * antes) monta como antes.
+   * seguinte abre no toque como as outras.
+   *
+   * A primeira de todas também (27/12): com a app aberta e quieta, monta-se sem música
+   * nenhuma (`useLeitorAdiantado`). Não com a folha da Jam aberta, que muda de sítio.
    */
   const ultimaRef = useRef<Track | null>(null);
   if (current) ultimaRef.current = current;
+  const adiantado = useLeitorAdiantado(!ultimaRef.current && !sessaoAberta);
+  if (adiantado && !ultimaRef.current) ultimaRef.current = SEM_MUSICA;
   /** A abertura no toque foi a de uma música sem outra a tocar: o voo da linha não corre. */
   const entrouNoToque = useRef(false);
   /** A música que tocava no toque: até a nova chegar, o leitor mostra a prévia. */
@@ -1018,7 +1023,7 @@ export function PlayerRoot() {
   const abrirNoToqueRef = useRef<(faixa: Track) => boolean>(() => false);
   abrirNoToqueRef.current = (faixa: Track) => {
     const st = usePlayer.getState();
-    // Só com o leitor já montado: a primeira música (sem leitor), com o dedo no
+    // Só com o leitor já montado: a primeira música antes de ele se adiantar, com o dedo no
     // cartão ou com a fila por cima, abre como antes. A recusa vai para a medição
     // (30/11: na 7.5.1 todas as aberturas do João foram pelo caminho antigo, e não
     // se sabia porquê).
@@ -2707,7 +2712,7 @@ export function PlayerRoot() {
         ]}
       >
           {/* A seda a vir da direita (23/12, `SedaDaApp.tsx`). */}
-          <SedaDoMini ativo={!shouldHide && !aberto} />
+          <SedaDoMini ativo={!!current && !shouldHide && !aberto} />
           {/* Para o VoiceOver é um elemento só: os botões de dentro são ações do rotor (23/12, auditoria A4). */}
           <Pressable style={() => [styles.miniInner, vidro && styles.miniInnerNoVidro]}
             accessibilityRole="button"

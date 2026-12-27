@@ -11,8 +11,11 @@
  * Puro, sem imports: `scripts/test-separadores-a-montar.ts`.
  */
 
-/** Espera depois de a abertura sair, e entre um separador e o seguinte. */
-export const COMECAR_DEPOIS_MS = 700;
+/**
+ * Espera depois de a abertura sair, e entre um separador e o seguinte. Eram 700: caíam em cima do
+ * leitor, que se adianta ~0,9 s depois de a abertura sair (27/12, `hooks/useLeitorAdiantado.ts`).
+ */
+export const COMECAR_DEPOIS_MS = 1200;
 export const ENTRE_SEPARADORES_MS = 400;
 
 export function proximoAMontar(
