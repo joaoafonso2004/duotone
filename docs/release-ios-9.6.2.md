@@ -1,0 +1,12 @@
+Duotone for iPhone 9.6.2
+
+Improved
+- The app opens faster: the opening animation is shorter.
+- The first song you play after opening the app opens the player right away.
+
+Fixed
+- Playing a song you searched for inside a playlist, Liked Songs or Your files now continues with the rest of that list. The music used to stop after it.
+
+Minimum version: 9.4.1
+
+Full changelog: https://github.com/joaoafonso2004/duotone/compare/ios-v9.6.1...ios-v9.6.2
