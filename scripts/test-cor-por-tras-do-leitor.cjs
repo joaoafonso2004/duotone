@@ -32,6 +32,8 @@ function carregar(f) {
 
 const { useTheme } = carregar('src/state/theme.ts');
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Até a passagem acabar, e não um tempo fixo: a máquina do CI pára às vezes. */
+const acabar = async () => { while (useTheme.getState().theme !== useTheme.getState().destino) await esperar(20); };
 /** Quantas vezes se redesenha quem lê isto: um valor novo do seletor, um desenho. */
 function contar(seletor) {
   let antes = seletor(useTheme.getState()), n = 0;
@@ -51,7 +53,7 @@ function contar(seletor) {
   let iguais = true;
   const parar = useTheme.subscribe((x) => { if (x.porTras !== x.theme || x.tecidoPorTras !== x.tecido) iguais = false; });
   await s().aplicarCapa('a', porCima);
-  await esperar(700);
+  await acabar();
   parar();
   const passos = doLeitor();
   assert.ok(passos >= 8, `a passagem suave continua (${passos} passos)`);
@@ -63,7 +65,7 @@ function contar(seletor) {
   tapado = true;
   doLeitor = contar((x) => x.theme.color); deTras = contar((x) => x.porTras.color); pano = contar((x) => x.tecidoPorTras);
   await s().aplicarCapa('b', porCima);
-  await esperar(700);
+  await acabar();
   assert.notEqual(s().porTras.color, s().theme.color, 'a meio do movimento não se mexe');
   assert.equal(porCorrer.length, 1, 'um só pedido, e não um por passo');
   correr();
@@ -76,7 +78,7 @@ function contar(seletor) {
   await s().aplicarCapa('c', porCima);
   const velhos = porCorrer; porCorrer = [];
   await s().aplicarCapa('a', porCima);
-  await esperar(700);
+  await acabar();
   velhos.forEach((f) => f());
   correr();
   assert.equal(s().porTras, s().destino);
@@ -87,14 +89,14 @@ function contar(seletor) {
   await esperar(100);
   tapado = true;
   deTras = contar((x) => x.porTras.color);
-  await esperar(600);
+  await acabar();
   correr();
   assert.ok(deTras() <= 2);
   assert.equal(s().porTras, s().destino);
 
   // O PC não diz quem tapa: sempre suave. E sair do "follow cover" limpa as duas.
   await s().aplicarCapa('c');
-  await esperar(700);
+  await acabar();
   assert.equal(s().porTras, s().theme);
   await s().setMode('steel');
   assert.equal(s().porTras, s().theme);
