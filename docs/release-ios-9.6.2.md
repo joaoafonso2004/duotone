@@ -7,6 +7,7 @@ Improved
 
 Fixed
 - Playing a song you searched for inside a playlist, Liked Songs or Your files now continues with the rest of that list. The music used to stop after it.
+- Playing a song from a chat with the keyboard open no longer leaves the keyboard over the player.
 
 Minimum version: 9.4.1
 

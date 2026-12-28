@@ -1105,7 +1105,15 @@ export function PlayerRoot() {
     arrancarMolas(1);
     folhaArrancou();
   };
-  useEffect(() => registarAberturaNoToque((faixa) => abrirNoToqueRef.current(faixa)), []);
+  // O leitor a abrir fecha o teclado (28/12, o vídeo do João): a tocar numa música de uma
+  // conversa a escrever, ele ficava por cima do leitor e tapava os botões. No próprio toque,
+  // e no `expanded` para quem abre sem passar por ele (a primeira música, um link).
+  useEffect(() => registarAberturaNoToque((faixa) => {
+    const abriu = abrirNoToqueRef.current(faixa);
+    if (abriu) Keyboard.dismiss();
+    return abriu;
+  }), []);
+  useEffect(() => { if (expanded) Keyboard.dismiss(); }, [expanded]);
   // As marcas da medição (state/medicaoDaAbertura.ts): sem medição em curso, nada.
   useLayoutEffect(() => {
     if (!previa) return;

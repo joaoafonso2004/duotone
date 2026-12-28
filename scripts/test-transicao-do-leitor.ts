@@ -298,7 +298,9 @@ caso('o leitor abre no próprio toque, com a música tocada à vista (30/11)', (
   // no toque: a aterragem deixa de contar, como no efeito do `expanded` (30/11).
   assert.match(leitor, /if \(aAterrar\) \{\n\s*aterragemRef\.current\+\+;\n\s*aterrandoRef\.current = false;\n\s*setAterrando\(false\);\n\s*\}/);
   assert.doesNotMatch(leitor, /\|\| aterrandoRef\.current \|\| arrastandoRef\.current/, 'a aterragem já não recusa');
-  assert.match(leitor, /useEffect\(\(\) => registarAberturaNoToque\(\(faixa\) => abrirNoToqueRef\.current\(faixa\)\), \[\]\);/);
+  // Abrir fecha o teclado (28/12): numa conversa a escrever, ele ficava por cima do leitor.
+  assert.match(leitor, /registarAberturaNoToque\(\(faixa\) => \{\s*const abriu = abrirNoToqueRef\.current\(faixa\);\s*if \(abriu\) Keyboard\.dismiss\(\);\s*return abriu;\s*\}\), \[\]\);/);
+  assert.match(leitor, /useEffect\(\(\) => \{ if \(expanded\) Keyboard\.dismiss\(\); \}, \[expanded\]\);/);
 });
 
 caso('a mola de abrir assenta à vista aos ~320 ms, e não aos ~690 do repouso do React Native (1/12)', () => {
