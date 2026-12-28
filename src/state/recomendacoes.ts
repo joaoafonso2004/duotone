@@ -18,7 +18,10 @@ import { agruparPorEstilo, CANDIDATOS_A_ESTILO, misturasDeEstilo } from '../lib/
 import { vizinhosPorArtista } from '../api/catalogo';
 import { baralhada } from '../lib/jam';
 import { chaveDeArtista } from '../lib/artistName';
-import { artistasParaRecomendacoes } from '../api/plays';
+import { artistasDeAgora, artistasParaAHome, perfilDoMomento } from '../api/gostoDoMomento';
+import { parecidasComAsTuas } from '../api/parecidasComAsTuas';
+import { ordemPeloPeso, osQueSeOuvem } from '../lib/gostoDoMomento';
+import { aceitesDaHome } from './aceitesDaHome';
 import { trackKey } from '../lib/shuffle';
 import { useConnectivity } from './connectivity';
 import { misturasPorDecada } from '../lib/decadas';
@@ -28,14 +31,14 @@ import { espacadasPorArtista, misturarPorFamiliaridade } from '../lib/contextoDa
 import { diaDe } from '../lib/misturaDoDia';
 import { medirTrabalho } from '../lib/trabalhoLocal';
 import {
-  baralharComSemente, ENCHER_ABAIXO_DE, juntarAoMonte, limparMostradas, marcarMostradas, porMostrar, POR_LOTE, proximoLote, type Mostradas,
+  artistasAprendidos, baralharComSemente, ENCHER_ABAIXO_DE, juntarAoMonte, limparMostradas, marcarMostradas, porMostrar, POR_LOTE, proximoLote, type Mostradas,
 } from '../lib/novoParaTi';
 import { INICIO_DA_SESSAO, SEMENTE_DA_SESSAO } from '../lib/sessao';
 import {
   albunsDeQueGostas, artistaParaMaisComo, outrosMaisComo, artistasParaTi, MINIMO_POR_SECCAO, modoDoAgora, paraComecar, pertoDeQuem, pesosDoGosto,
   type AlbumDeQueGostas, type ArtistaParaTi,
 } from '../lib/homeViva';
-import { ancorasRecentes, artistasRecentes, RECENTES_DAS_ANCORAS } from '../lib/artistasRecentes';
+import { ancorasRecentes, artistasRecentes, intercalar, RECENTES_DAS_ANCORAS } from '../lib/artistasRecentes';
 import { escutasNoAparelho } from '../api/listeningStats';
 import { gostoDoAparelho } from './gostoDoUtilizador';
 import { displayArtist } from '../lib/artistName';
@@ -209,8 +212,13 @@ type MonteDosRaros = {
   sessaoDoLote: number;
   /** Quantas vezes se encheu: roda os artistas e a semente das faixas. */
   volta: number;
+  /**
+   * De que artista é cada faixa por sair (a chave), ou '' se veio de uma música parecida
+   * (28/12). Sem isto (`null`), o monte é de antes, e volta a encher-se uma vez.
+   */
+  deQuem: Record<string, string> | null;
 };
-const MONTE_VAZIO: MonteDosRaros = { faixas: [], musicas: [], mostradas: {}, lote: [], diaDoLote: -1, sessaoDoLote: -1, volta: 0 };
+const MONTE_VAZIO: MonteDosRaros = { faixas: [], musicas: [], mostradas: {}, lote: [], diaDoLote: -1, sessaoDoLote: -1, volta: 0, deQuem: {} };
 let monte: MonteDosRaros = MONTE_VAZIO;
 let aEncher: Promise<boolean> | null = null;
 /** As músicas lembradas para não se voltar a procurar: chega para muitos meses. */
@@ -232,7 +240,8 @@ function loteDoMonte(forcar: boolean): Track[] {
     const deHoje = monte.lote.map((k) => porChave.get(k)).filter((t): t is Track => !!t && aindaNova(t));
     if (deHoje.length >= Math.min(POR_LOTE / 2, monte.lote.length)) return deHoje;
   }
-  const lote = proximoLote(monte.faixas, monte.mostradas, agora, trackKey, aindaNova);
+  // Um de cada artista antes do segundo de qualquer um: um lote era quase todo do mesmo.
+  const lote = proximoLote(intercalarPorArtista(monte.faixas, artistPreferenceKey), monte.mostradas, agora, trackKey, aindaNova);
   monte = {
     ...monte,
     lote: lote.map(trackKey),
@@ -244,6 +253,21 @@ function loteDoMonte(forcar: boolean): Track[] {
 }
 
 /**
+ * Tira do monte as faixas dos artistas que já não se ouvem (28/12, o João: "eu já n ouço
+ * muito o tipo de músicas q aparece na home"): o monte dura semanas, e mostrava o gosto
+ * de quando se encheu. Sem histórico que chegue, fica como está.
+ */
+async function podarOMonte(): Promise<void> {
+  const agora = await artistasDeAgora(20).catch(() => null);
+  if (!agora) return;
+  const ficam = new Set(['', ...osQueSeOuvem(agora).map((a) => chaveDeArtista(a.name)),
+    ...artistasAprendidos(aceitesDaHome()).map((a) => a.chave)]);
+  const faixas = monte.faixas.filter((t) => ficam.has(monte.deQuem?.[trackKey(t)] ?? chaveDeArtista(displayArtist(t))));
+  if (faixas.length === monte.faixas.length) return;
+  monte = { ...monte, faixas };
+}
+
+/**
  * Enche o monte pela rede, se faltar o que mostrar (ou se o lote à vista ficou curto).
  * Os artistas rodam a cada enchida, e o que já entrou não se volta a procurar.
  * Devolve `true` se trouxe alguma.
@@ -251,16 +275,32 @@ function loteDoMonte(forcar: boolean): Track[] {
 function encherOMonte(lib: readonly Track[], atual: number): Promise<boolean> {
   if (aEncher) return aEncher;
   const agora = Date.now();
-  if (porMostrar(monte.faixas, monte.mostradas, agora, trackKey, aindaNova) >= ENCHER_ABAIXO_DE) return Promise.resolve(false);
+  if (monte.deQuem && porMostrar(monte.faixas, monte.mostradas, agora, trackKey, aindaNova) >= ENCHER_ABAIXO_DE) return Promise.resolve(false);
   const achadas: string[] = [];
-  aEncher = nuncaLancadas(POR_LOTE + 6, lib,
-    useRecommendationFeedback.getState().items.filter((p) => p.kind === 'track'),
-    { volta: monte.volta, evitarMusicas: new Set(monte.musicas), aoAchar: (_t, musica) => { achadas.push(musica); } })
-    .then((faixas) => {
+  const deQuem: Record<string, string> = {};
+  // Metade por sair dos artistas do momento, metade parecida com as músicas que se ouvem e
+  // guardam agora (28/12): as folhas do "por sair" só existem para alguns artistas.
+  const jaNoMonte = new Set([...monte.faixas.map(trackKey), ...Object.keys(monte.mostradas), ...(rawShelves.descobrir ?? []).map(trackKey)]);
+  const metade = (POR_LOTE + 6) / 2;
+  aEncher = Promise.all([
+    parecidasComAsTuas(lib, metade, jaNoMonte).catch(() => [] as Track[]),
+    nuncaLancadas(metade, lib,
+      useRecommendationFeedback.getState().items.filter((p) => p.kind === 'track'),
+      { volta: monte.volta, evitarMusicas: new Set(monte.musicas), aoAchar: (t, musica, artista) => { achadas.push(musica); deQuem[trackKey(t)] = artista; } })
+      .catch(() => [] as Track[]),
+  ])
+    .then(([parecidas, porSair]) => {
       if (atual !== geracao) return false;
+      for (const t of parecidas) deQuem[trackKey(t)] ??= '';
+      const faixas = intercalar([parecidas, porSair]);
+      const juntas = juntarAoMonte(monte.faixas, faixas, trackKey);
+      const todos: Record<string, string> = { ...monte.deQuem, ...deQuem };
       monte = {
         ...monte,
-        faixas: juntarAoMonte(monte.faixas, faixas, trackKey),
+        faixas: juntas,
+        // Sem nada que chegasse da rede, um monte antigo continua por encher.
+        deQuem: faixas.length || monte.deQuem
+          ? Object.fromEntries(juntas.map(trackKey).filter((k) => todos[k] !== undefined).map((k) => [k, todos[k]!])) : null,
         musicas: [...monte.musicas, ...achadas].slice(-MUSICAS_LEMBRADAS),
         volta: monte.volta + 1,
       };
@@ -538,13 +578,17 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
           set(arrumarPrateleiras());
           // Pelo ponto unico: numa conta nova entram as sementes do
           // primeiro dia, senao estas tres prateleiras nasciam vazias.
-          const artistas = await comPrazo(artistasParaRecomendacoes(CANDIDATOS), 15_000, []);
-          const deslocamentoCedo = Math.floor(Date.now() / 86_400_000) + voltasDeRefresco;
+          // Os do momento (28/12, `lib/gostoDoMomento.ts`), e não a soma dos meses todos. A
+          // ordem do dia sai do peso de cada um: rodavam por igual, e o 12.º aparecia
+          // tantas vezes como o 1.º.
+          const artistas = await comPrazo(artistasParaAHome(CANDIDATOS), 15_000, []);
+          const deslocamento = Math.floor(Date.now() / 86_400_000) + voltasDeRefresco;
+          const doDia = ordemPeloPeso(artistas, deslocamento);
           // As playlists só da biblioteca, JÁ: a página não fica em esqueleto à
           // espera da rede. Quando as descobertas chegarem, são substituídas.
           if (atual === geracao && !useRecomendacoes.getState().misturasProntas) {
-            rawMixes = misturasDaBiblioteca(artistas, lib, artistPreferenceKey,
-              chaveDeArtista, baralhada, deslocamentoCedo, new Map());
+            rawMixes = misturasDaBiblioteca(doDia, lib, artistPreferenceKey,
+              chaveDeArtista, baralhada, 0, new Map());
             set({ misturas: arrumarMisturas(), misturasProntas: true });
           }
           // As descobertas são para os artistas que a página vai MOSTRAR, pela
@@ -552,25 +596,24 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
           // sorteadas à parte, e metade das misturas ia ao YouTube (auditoria
           // de 16/9). As rádios escolhem entre estas, porque só aceitam quem
           // tem vizinhos.
-          const deslocamento = Math.floor(Date.now() / 86_400_000) + voltasDeRefresco;
           // A Home A (10/12): dois dos artistas do agora vão sempre à frente, para o
           // "More like" e o "Start listening" terem as novas deles; os outros quatro
           // continuam a rodar com o dia. São os mesmos seis pedidos.
           const rows = await escutasNoAparelho().catch(() => null) ?? [];
           const doAgora = ancorasRecentes(artistasRecentes(rows, Date.now(), RECENTES_DAS_ANCORAS), deslocamento, 2);
-          const rodados = artistas.map((_, n) => artistas[(deslocamento + n) % artistas.length].name);
+          const rodados = doDia.map((a) => a.name);
           const naFrente = new Set(doAgora.map((a) => a.chave));
           const pelaOrdemDoDia = [...doAgora.map((a) => a.nome), ...rodados.filter((n) => !naFrente.has(chaveDeArtista(n)))];
-          const { vizinhas, ancoras } = await comPrazo(descobertasPorAncora(lib, pelaOrdemDoDia, MISTURAS),
+          const { vizinhas, ancoras } = await comPrazo(perfilDoMomento().then((perfil) => descobertasPorAncora(lib, pelaOrdemDoDia, MISTURAS, undefined, perfil)),
             30_000, { vizinhas: new Map<string, Track[]>(), ancoras: [] as string[] });
           // A rede, e só para quem precisa: o catálogo é a fonte, o YouTube é
           // o remendo das âncoras que ficaram curtas. Nunca corre para um nome
           // que não passou o crivo, nem para quem já tem vizinhos que cheguem.
           await comPrazo(taparBuracosComOYouTube(ancoras, vizinhas, chaveDeArtista), 20_000, undefined);
           if (atual === geracao) await montarSeccoesDaHome(lib, artistas, vizinhas, rows, doAgora).catch(() => {});
-          return [lib, artistas, vizinhas, deslocamento] as const;
+          return [lib, artistas, vizinhas, doDia] as const;
         })
-        .then(async ([lib, artistas, vizinhas, deslocamento]) => {
+        .then(async ([lib, artistas, vizinhas, doDia]) => {
           if (atual !== geracao) return;
           /**
            * Os ESTILOS, que é a segunda forma de misturar.
@@ -658,8 +701,8 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
                 (t) => escutasPorArtista.get(artistPreferenceKey(t)) ?? 0, baralhada),
               ...misturasPorDecada(lib, anoDaFaixa, trackKey,
                 (t) => escutasPorArtista.get(artistPreferenceKey(t)) ?? 0, baralhada),
-              ...misturasDaBiblioteca(artistas, lib, artistPreferenceKey,
-                chaveDeArtista, baralhada, deslocamento, vizinhas),
+              ...misturasDaBiblioteca(doDia, lib, artistPreferenceKey,
+                chaveDeArtista, baralhada, 0, vizinhas),
           ];
           set({
             misturas: arrumarMisturas(),
@@ -698,7 +741,7 @@ export const useRecomendacoes = create<Recomendacoes>((set, get) => ({
         // fora do `trabalho`: nem a página nem o refrescar esperam por ela. Se o
         // lote à vista era curto (o monte vazio do primeiro dia), refaz-se quando
         // ela chega; se não, as novas ficam para o lote seguinte.
-        copiaLida.then(() => {
+        copiaLida.then(podarOMonte).then(() => {
           if (atual !== geracao) return;
           const lote = loteDoMonte(forcar);
           // Um monte vazio (o primeiro dia) deixa o esqueleto à espera da rede.
@@ -841,11 +884,12 @@ function monteDaCopia(c: Record<string, unknown>): MonteDosRaros {
       diaDoLote: typeof m.diaDoLote === 'number' ? m.diaDoLote : -1,
       sessaoDoLote: typeof m.sessaoDoLote === 'number' ? m.sessaoDoLote : -1,
       volta: typeof m.volta === 'number' && Number.isFinite(m.volta) ? m.volta : 0,
+      deQuem: m.deQuem && typeof m.deQuem === 'object' ? m.deQuem : null,
     };
   }
   const antigos = lista(c.nuncaLancado);
   if (!antigos.length) return MONTE_VAZIO;
-  return { ...MONTE_VAZIO, faixas: antigos, mostradas: marcarMostradas({}, antigos, agora, trackKey), volta: 1 };
+  return { ...MONTE_VAZIO, faixas: antigos, mostradas: marcarMostradas({}, antigos, agora, trackKey), volta: 1, deQuem: null };
 }
 
 export function iniciarCopiaDaHome(userId: string): () => void {

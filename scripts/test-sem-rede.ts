@@ -95,7 +95,7 @@ caso('a Home: a cópia entra sem mexer no estado, para a rede a substituir', () 
 caso('o New to you (os Rare finds) sai do monte do aparelho: outro lote a cada abertura da app e a refrescar', () => {
   const r = ler('src/state/recomendacoes.ts');
   // O carregar espera pela cópia; o lote sai do monte sem rede, e a rede só enche o monte.
-  assert.match(r, /copiaLida\.then\(\(\) => \{\n\s+if \(atual !== geracao\) return;\n\s+const lote = loteDoMonte\(forcar\);/);
+  assert.match(r, /copiaLida\.then\(podarOMonte\)\.then\(\(\) => \{\n\s+if \(atual !== geracao\) return;\n\s+const lote = loteDoMonte\(forcar\);/);
   // 10/12, o João: "sempre que reinicio a app, volta o mesmo ... ao new to you". Era um por dia.
   assert.match(r, /if \(!forcar && monte\.sessaoDoLote === INICIO_DA_SESSAO && monte\.diaDoLote === hoje && monte\.lote\.length\)/, 'o mesmo lote enquanto a app está aberta');
   assert.match(r, /sessaoDoLote: INICIO_DA_SESSAO,/);

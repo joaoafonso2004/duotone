@@ -5,7 +5,7 @@ import { ESCUTAS_DE_UM_PREFERIDO } from '../lib/recommendationFeedback';
 import { getLibrary, getLibraryKeys } from './library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
 import { chavesDaMusica, chavesDeTodas, chavesDoCatalogo } from '../lib/identidadeDaMusica';
-import { artistasParaRecomendacoes, getEscutasRecentes, getHeavyRotation, type TopArtist } from './plays';
+import { getEscutasRecentes, getHeavyRotation, type TopArtist } from './plays';
 import { escutasNoAparelho } from './listeningStats';
 import { lerPerfilDeRecomendacoes, type PerfilDeRecomendacoes } from './perfilDeRecomendacoes';
 import { paresDeArtistaEPlaylist } from './afinidade';
@@ -50,7 +50,9 @@ import { chaveDoGenero } from '../lib/generos';
 import type { Track } from '../types';
 import { escutasComAprendidos } from '../lib/novoParaTi';
 import { aceitesDaHome } from '../state/aceitesDaHome';
-import { ancorasRecentes, artistasRecentes, RECENTES_DAS_ANCORAS } from '../lib/artistasRecentes';
+import { ancorasRecentes, artistasRecentes, intercalar, RECENTES_DAS_ANCORAS } from '../lib/artistasRecentes';
+import { artistasParaAHome, perfilDoMomento } from './gostoDoMomento';
+import { parecidasComAsTuas } from './parecidasComAsTuas';
 
 /**
  * Candidatas para descobrir: música que o utilizador **não tem**, escolhida por
@@ -571,14 +573,22 @@ export async function descobertasDoDia(
   // O que se ouviu nos últimos 14 dias não é uma descoberta (3/12, plano D2): do histórico
   // que já está no aparelho, sem pedido.
   const ouvidasHaPouco = await ouvidasNosUltimosDias(DIAS_DAS_OUVIDAS_RECENTES);
-  let faixas: Track[] = [];
+  // Metade parte das MÚSICAS que se ouvem e guardam agora (28/12, `parecidasComAsTuas`), e
+  // a outra dos artistas. Os rádios tomam o lugar de metade das pesquisas; se falharem,
+  // fica tudo por conta dos artistas, como antes.
+  const dasMusicas = await parecidasComAsTuas(biblioteca, Math.round(limite / 2),
+    new Set([...jaSugeridas, ...aEvitar(historico, dia, TENTATIVAS_SEM_REPETIR[0])])).catch(() => [] as Track[]);
+  const jaDasMusicas = new Set(dasMusicas.flatMap((t) => [trackKey(t), ...chavesDaMusica(t)]));
+  const emFalta = limite - dasMusicas.length;
+  let dosArtistas: Track[] = [];
   for (const dias of TENTATIVAS_SEM_REPETIR) {
-    const evitar = new Set([...jaSugeridas, ...ouvidasHaPouco, ...aEvitar(historico, dia, dias)]);
-    faixas = await descobrirNovas(limite, biblioteca, evitar, ALVOS_DA_PRATELEIRA);
+    const evitar = new Set([...jaSugeridas, ...jaDasMusicas, ...ouvidasHaPouco, ...aEvitar(historico, dia, dias)]);
+    dosArtistas = await descobrirNovas(emFalta, biblioteca, evitar, ALVOS_DA_PRATELEIRA);
     // Quem ouve poucos artistas tem poucos vizinhos: excluir um mês inteiro
     // deixava-o sem prateleira. Se não chega, alarga-se a janela.
-    if (chegam(faixas.length, limite)) break;
+    if (chegam(dosArtistas.length, emFalta)) break;
   }
+  const faixas = intercalar([dasMusicas, dosArtistas]);
   // Uma lista vazia não se guarda: seria fixar o silêncio durante um dia.
   if (faixas.length > 0) {
     await cacheSet(CHAVE_DO_DIA, { dia, faixas });
@@ -626,7 +636,8 @@ export async function descobrirNovas(
   // salvou uma vez; o histórico diz o que ele põe a tocar, que é a pergunta.
   // Sem isto, sessenta faixas guardadas há um ano pesavam o mesmo que o
   // artista que ele anda a ouvir todos os dias.
-  const perfil = await lerPerfilDeRecomendacoes();
+  // Do MOMENTO (28/12, `lib/gostoDoMomento.ts`): o de sempre somava os meses todos.
+  const perfil = await perfilDoMomento();
   // O que se guardou da Home pesa (9/12, o João: "a app deve aprender com o que eu
   // seleciono no home"): os artistas dessas músicas sobem nas âncoras. Só aqui (o
   // Discover daily, o Discover e a Daily mix), e não no perfil, que o Smart Shuffle lê.
@@ -732,7 +743,7 @@ async function misturaPeloQueSeOuve(
   });
   const [recentes, perfil, favoritas, gosto] = await Promise.all([
     getEscutasRecentes(7).catch(() => [] as { track: Track; em: number }[]),
-    artistasParaRecomendacoes(20).catch(() => [] as TopArtist[]),
+    artistasParaAHome(20).catch(() => [] as TopArtist[]),
     getHeavyRotation(60).catch(() => [] as Track[]),
     gostoDoAparelho().catch(() => null),
   ]);
@@ -751,12 +762,13 @@ async function misturaPeloQueSeOuve(
 
   // As novas dos dias anteriores ficam de fora; se não chegarem, alarga-se.
   const precisas = Math.round(limite * FRACAO_DE_NOVAS);
+  const doMomento = await perfilDoMomento();
   let vizinhas = new Map<string, Track[]>();
   let confirmadas: string[] = [];
   for (const dias of TENTATIVAS_DA_MISTURA) {
     const evitar = new Set([...evitarHoje, ...aEvitar(historico, dia, dias)]);
     ({ vizinhas, ancoras: confirmadas } = await descobertasPorAncora(
-      biblioteca, ancoras.map((a) => a.nome), ancoras.length, evitar,
+      biblioteca, ancoras.map((a) => a.nome), ancoras.length, evitar, doMomento,
     ));
     const total = [...vizinhas.values()].reduce((s, l) => s + l.length, 0);
     if (confirmadas.length === 0 || chegam(total, precisas)) break;

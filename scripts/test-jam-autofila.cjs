@@ -48,6 +48,8 @@ async function fixture() {
     // O que se aprende da Home (9/12): aqui, nada.
     '../state/aceitesDaHome': { aceitesDaHome: () => [] },
     '../state/gostoDoUtilizador': { gostoDoAparelho: async () => null },
+    // O gosto do momento (28/12) é só da Home: aqui não é chamado.
+    './gostoDoMomento': {}, './parecidasComAsTuas': {},
     './afinidade': { paresDeArtistaEPlaylist: async () => ({ pares: [], faixas: [] }) },
     './catalogo': {
       vizinhancaConfirmada: async name => {

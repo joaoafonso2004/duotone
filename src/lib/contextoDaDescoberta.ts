@@ -144,7 +144,7 @@ export function contextoDaPrateleira(
     case 'descobrir':
       return { surface: 'discover_weekly', reasonCode: 'taste_neighbour', reason: 'Because it is close to artists you play most' };
     case 'nuncaLancado':
-      return { surface: 'rare_finds', reasonCode: 'new_from_your_artists', reason: 'A new-to-you find from one of your artists' };
+      return { surface: 'rare_finds', reasonCode: 'new_from_your_artists', reason: 'New to you, close to what you play lately' };
     case 'amigos':
       return { surface: 'friends_favourites', reasonCode: 'friends_listening', reason: 'Popular with your Duotone friends' };
     case 'ouvirDeNovo':
@@ -179,7 +179,7 @@ export function notaDaPrateleira(nome: RecommendationShelf): string {
     // Curtas: no iPhone a nota cabe numa linha por baixo do título, e no PC vai
     // ao lado dele.
     case 'descobrir': return 'New to you, from what you listen to · a new set every day';
-    case 'nuncaLancado': return 'Unreleased songs from your artists';
+    case 'nuncaLancado': return 'Close to what you play and like lately';
     case 'amigos': return 'Popular with your Duotone friends';
     case 'ouvirDeNovo': return 'Played recently';
     case 'flow': return 'Based on your listening';

@@ -156,8 +156,8 @@ export function juntarAoMonte<T>(monte: readonly T[], novas: readonly T[], chave
 /** Uma música tocada a partir da Home e guardada a seguir. */
 export type Aceite = { artista: string; nome: string; faixa: string; em: number };
 
-/** Os aceites contam durante isto. */
-export const JANELA_DOS_ACEITES_MS = 45 * 24 * 60 * 60 * 1000;
+/** Os aceites contam durante isto (28/12: eram 45 dias, e um artista de que já se tinha passado continuava à frente). */
+export const JANELA_DOS_ACEITES_MS = 14 * 24 * 60 * 60 * 1000;
 export const MAX_ACEITES = 200;
 
 /** Só os válidos, dentro do prazo, sem a mesma faixa duas vezes (fica a mais recente). */

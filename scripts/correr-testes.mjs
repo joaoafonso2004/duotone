@@ -281,6 +281,8 @@ const TESTES = [
   `${TS} scripts/test-voo-do-quadrado.ts`,
   `${RESOLVER} scripts/test-feed-descobrir.ts`,
   `${RESOLVER} scripts/test-artistas-recentes.ts`,
+  `${RESOLVER} scripts/test-gosto-do-momento.ts`,
+  'scripts/test-parecidas-com-as-tuas.cjs',
   `${TS} scripts/test-gosto-do-utilizador.ts`,
   `${TS} scripts/test-home-viva.ts`,
   `${TS} scripts/test-discover-pc.ts`,

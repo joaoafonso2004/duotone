@@ -6,6 +6,8 @@ import {
 import { ABAS_CURADAS, faixasDoArtista, trackerDoArtista } from './trackers';
 import { procurarNoYouTube } from './descoberta';
 import { getFaixasComecadas, getProfileRecentlyPlayed, getTopArtists } from './plays';
+import { artistasDeAgora } from './gostoDoMomento';
+import { ordemPeloPeso, osQueSeOuvem } from '../lib/gostoDoMomento';
 import type { Track } from '../types';
 import { artistasAprendidos, artistasParaEncher, baralharComSemente } from '../lib/novoParaTi';
 import { aceitesDaHome } from '../state/aceitesDaHome';
@@ -86,7 +88,20 @@ const EM_PARALELO = 4;
  * de criar não tem histórico nenhum, mas pode ter acabado de importar mil
  * faixas.
  */
-async function artistasDeInteresse(biblioteca: readonly Track[]): Promise<string[]> {
+async function artistasDeInteresse(biblioteca: readonly Track[], volta: number): Promise<string[]> {
+  // Quem se ouve AGORA, com o peso a mandar (28/12): somava os meses todos e juntava os
+  // artistas das playlists, e cada enchida rodava por eles como se valessem o mesmo.
+  // Os aprendidos da Home entram no sorteio com a força do meio da tabela.
+  const agora = await artistasDeAgora(20).catch(() => null);
+  if (agora) {
+    const lista = osQueSeOuvem(agora);
+    const chaves = new Set(lista.map((a) => chaveDeArtista(a.name)));
+    const meio = lista[Math.floor(lista.length / 2)]?.plays ?? 1;
+    for (const a of artistasAprendidos(aceitesDaHome())) {
+      if (!chaves.has(a.chave)) lista.push({ name: a.nome, plays: meio, artworkUrl: null });
+    }
+    return ordemPeloPeso(lista, volta).map((a) => a.name);
+  }
   const nomes: string[] = [];
   const vistos = new Set<string>();
   const juntar = (nome: string | null | undefined) => {
@@ -103,7 +118,7 @@ async function artistasDeInteresse(biblioteca: readonly Track[]): Promise<string
   }
   // Só os artistas que contam (3/12): um canal de uploads não é semente.
   for (const g of agruparOsQueContam(biblioteca).slice(0, 20)) juntar(g.nome);
-  return nomes;
+  return artistasParaEncher(nomes, artistasAprendidos(aceitesDaHome()).map((a) => a.nome), volta, ARTISTAS, chaveDeArtista);
 }
 
 /** As faixas do tracker de um artista que ele ainda não conhece. */
@@ -134,14 +149,13 @@ export async function nuncaLancadas(
    * O New to you (9/12, `lib/novoParaTi.ts`): `volta` roda os artistas e baralha as
    * faixas de cada um (eram sempre os mesmos três e as primeiras dez da folha);
    * `evitarMusicas` são as que já estão no monte, para não se procurarem outra vez;
-   * `aoAchar` recebe a música (artista e título da folha) de cada faixa que entra.
+   * `aoAchar` recebe a música (artista e título da folha) de cada faixa que entra, e a
+   * chave do artista da folha.
    */
-  opcoes: { volta?: number; evitarMusicas?: ReadonlySet<string>; aoAchar?: (t: Track, musica: string) => void } = {},
+  opcoes: { volta?: number; evitarMusicas?: ReadonlySet<string>; aoAchar?: (t: Track, musica: string, artista: string) => void } = {},
 ): Promise<Track[]> {
   const { volta = 0, evitarMusicas, aoAchar } = opcoes;
-  // Os artistas que se aprenderam da Home vão primeiro (as músicas deles que se guardaram).
-  const nomes = artistasParaEncher(await artistasDeInteresse(biblioteca),
-    artistasAprendidos(aceitesDaHome()).map((a) => a.nome), volta, ARTISTAS, chaveDeArtista);
+  const nomes = await artistasDeInteresse(biblioteca, volta);
   if (nomes.length === 0) return [];
 
   // Sem histórico (sem rede, conta nova) segue-se com o resto: um crivo mais
@@ -198,7 +212,7 @@ export async function nuncaLancadas(
       // "(unreleased)" e o resto do caos.
       const { artista, faixa } = lote[n];
       const musica = chaveDaMusica(chaveDeArtista(artista) ?? '', faixa.titulo);
-      if (passa(`${t.source}:${t.sourceId}`, musica)) { saida.push(t); aoAchar?.(t, musica); }
+      if (passa(`${t.source}:${t.sourceId}`, musica)) { saida.push(t); aoAchar?.(t, musica, chaveDeArtista(artista) ?? ''); }
     });
   }
   return saida;

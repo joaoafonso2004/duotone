@@ -154,7 +154,7 @@ caso('sem pedidos novos: as secções saem das descobertas que as misturas já t
   const rec = ler('src/state/recomendacoes.ts');
   assert.match(rec, /await montarSeccoesDaHome\(lib, artistas, vizinhas, rows, doAgora\)/);
   assert.match(rec, /const pelaOrdemDoDia = \[\.\.\.doAgora\.map\(\(a\) => a\.nome\), \.\.\.rodados\.filter/);
-  assert.match(rec, /descobertasPorAncora\(lib, pelaOrdemDoDia, MISTURAS\)/, 'os mesmos seis');
+  assert.match(rec, /descobertasPorAncora\(lib, pelaOrdemDoDia, MISTURAS, undefined, perfil\)/, 'os mesmos seis');
   const lib = ler('src/lib/homeViva.ts');
   assert.doesNotMatch(lib, /^import /m, 'as regras não importam nada');
 });

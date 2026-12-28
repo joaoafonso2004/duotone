@@ -127,18 +127,21 @@ caso('a Home do iPhone: o New to you no topo, o Jump back in, e o Made for you o
   // O puxar não espera pelas descobertas.
   assert.match(home, /Promise\.race\(\[\n\s+Promise\.all\(\[recs\.carregar\(true\), useSocial\.getState\(\)\.refresh\(\)\]\),\n\s+new Promise<void>\(\(r\) => setTimeout\(r, PUXAR_ATE_MS\)\),/);
   const fr = ler('src/i18n/fr.ts');
-  for (const k of ['Made for you', 'New to you', 'New every day', 'Unreleased songs from your artists']) {
+  for (const k of ['Made for you', 'New to you', 'New every day', 'Close to what you play and like lately']) {
     assert.ok(fr.includes(`  "${k}":`), `o francês de "${k}"`);
   }
 });
 
 caso('a rede só enche o monte: outros artistas, outras faixas, e o que se aprendeu primeiro', () => {
   const nl = ler('src/api/naoLancado.ts');
-  assert.match(nl, /artistasParaEncher\(await artistasDeInteresse\(biblioteca\),\n\s+artistasAprendidos\(aceitesDaHome\(\)\)\.map\(\(a\) => a\.nome\), volta, ARTISTAS, chaveDeArtista\)/);
+  // Desde 28/12 os do momento, com o peso a mandar; sem histórico, a roda de antes.
+  assert.match(nl, /const nomes = await artistasDeInteresse\(biblioteca, volta\);/);
+  assert.match(nl, /return ordemPeloPeso\(lista, volta\)\.map\(\(a\) => a\.name\);/);
+  assert.match(nl, /artistasParaEncher\(nomes, artistasAprendidos\(aceitesDaHome\(\)\)\.map\(\(a\) => a\.nome\), volta, ARTISTAS, chaveDeArtista\)/);
   assert.match(nl, /\.filter\(\(f\) => !evitarMusicas\?\.has\(chaveDaMusica\(alvo, f\.titulo\)\)\)/, 'o que já está no monte não se volta a procurar');
   assert.match(nl, /baralharComSemente\(faltam, volta \* 7919 \+ alvo\.length\)/, 'e não as primeiras dez da folha');
   const r = ler('src/state/recomendacoes.ts');
-  assert.match(r, /if \(porMostrar\(monte\.faixas, monte\.mostradas, agora, trackKey, aindaNova\) >= ENCHER_ABAIXO_DE\) return Promise\.resolve\(false\);/, 'só com poucas por mostrar');
+  assert.match(r, /if \(monte\.deQuem && porMostrar\(monte\.faixas, monte\.mostradas, agora, trackKey, aindaNova\) >= ENCHER_ABAIXO_DE\) return Promise\.resolve\(false\);/, 'só com poucas por mostrar');
   assert.match(r, /volta: monte\.volta \+ 1,/);
   const d = ler('src/api/descoberta.ts');
   assert.match(d, /const \{ escutas, externos \} = escutasComAprendidos\(perfil\.escutas, perfil\.externos, aceitesDaHome\(\)\);/, 'as descobertas aprendem');
