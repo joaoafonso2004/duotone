@@ -26,6 +26,8 @@ eq('acentos e caixa não contam', pontuarNaPesquisa('MAGNÓLIA', f('magnolia')),
 check('título que começa pela pesquisa vale mais do que o que só a contém',
   pontuarNaPesquisa('magnolia', f('Magnolia (Official Video)'))
   > pontuarNaPesquisa('magnolia', f('Playboi Carti - Magnolia')));
+eq('a pontuação não conta', pontuarNaPesquisa('dont', f("Don't")), 100);
+eq('nem no artista', pontuarNaPesquisa('jayz', f('99 Problems', 'JAY-Z')), 85);
 eq('nada a ver dá zero', pontuarNaPesquisa('magnolia', f('Sky')), 0);
 eq('pesquisa vazia dá zero', pontuarNaPesquisa('   ', f('Magnolia')), 0);
 eq('o álbum também conta, por último', pontuarNaPesquisa('die lit', f('Sky', 'Playboi Carti', 'Die Lit')), 15);

@@ -7,3 +7,4 @@ Não é obrigatória (a mínima fica na 9.4.1 no iPhone e na 9.4.2 no Windows). 
 3. **Sem rede (iPhone)**: numa playlist, a fila são só as que estão no iPhone.
 4. **A primeira música (iPhone)**: fechar a app de todo, abrir e tocar logo numa. O leitor abre tão depressa como nas seguintes.
 5. **Abertura (os dois)**: dura cerca de 1 segundo e não fica com o logo parado no fim.
+6. **Procurar sem pontuação (os dois)**: "dont" acha "Don't" nas Liked Songs, numa playlist, na pesquisa geral (In your library) e, no PC, no Ctrl F. Escrever depressa com a biblioteca toda não prende.

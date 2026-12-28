@@ -2,6 +2,7 @@ Duotone for Windows 9.6.2
 
 Improved
 - The app opens faster: the opening animation is shorter.
+- Search ignores punctuation and accents: "dont" finds "Don't", and "jayz" finds "JAY-Z".
 
 Fixed
 - Playing a song you searched for inside a playlist, Liked Songs or Your files now continues with the rest of that list. The music used to stop after it.

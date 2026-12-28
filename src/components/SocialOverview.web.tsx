@@ -15,6 +15,7 @@ import { origemDoPerfil, type OrigemDaFila } from '../lib/origemDaFila';
 import { musicActivityLabel, type ConversationPreview } from '../lib/socialActivity';
 import { previaDaConversa } from '../lib/previaDaConversa';
 import { ultimaAtividade } from '../lib/socialPresence';
+import { correspondeAPesquisa } from '../lib/searchText';
 import { haQuantoTempo } from '../lib/social';
 import { ordenarConversas, CONVERSAS_PARA_PESQUISAR } from '../lib/ordemDasConversas';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
@@ -142,8 +143,8 @@ export function SocialOverview(props: Props) {
       } }))], props.activity)
     // Mesmo um grupo ainda sem mensagens fica pela sua interação, sem ocupar o topo só por ser grupo.
     .sort((a, b) => b.quando - a.quando || a.nome.localeCompare(b.nome));
-  const query = filter.trim().toLowerCase();
-  const shown = conversations.filter(c => !query || c.nome.toLowerCase().includes(query));
+  const query = filter.trim();
+  const shown = conversations.filter(c => correspondeAPesquisa(query, c.nome));
   const aOuvirAgora = listening.filter(f => f.musicActivity!.listening).length;
   const mostrados = listening.slice(0, CARTOES_A_OUVIR);
 

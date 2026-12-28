@@ -13,6 +13,7 @@ import { displayArtist, eListaDeUploads, tituloDaFaixa } from '../lib/artistName
 import { agruparOsQueContam } from '../state/gruposDaBiblioteca';
 import { chaveDoAtalho, estaFixado, MAXIMO_DE_ATALHOS, type Atalho } from '../lib/atalhosDaLateral';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
+import { correspondeAPesquisa } from '../lib/searchText';
 import { capaComBarras, molduraSemBarras } from '../lib/modoLimpo';
 import { useAtalhosDaLateral } from '../state/atalhosDaLateral';
 import { useAuth } from '../state/auth';
@@ -310,8 +311,7 @@ function EscolherAtalho({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
     .sort((a, b) => b.faixas.length - a.faixas.length), [faixas]);
 
   const candidatos = useMemo(() => {
-    const q = texto.trim().toLocaleLowerCase();
-    const casa = (...partes: (string | null | undefined)[]) => !q || partes.some((p) => p?.toLocaleLowerCase().includes(q));
+    const casa = (...partes: (string | null | undefined)[]) => correspondeAPesquisa(texto, ...partes);
     const saida: Atalho[] = [];
     if ((filtro === 'tudo') && casa('Daily mix')) saida.push({ tipo: 'mistura-do-dia' });
     if (filtro === 'tudo' || filtro === 'playlist') {

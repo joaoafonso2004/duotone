@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ACOES_DA_PALETA, ESCOLHAS_DO_TEMPORIZADOR, listaDaPaleta, melhores, moverNaPaleta, normalizar, notaDaProcura, POR_GRUPO,
+  ACOES_DA_PALETA, ESCOLHAS_DO_TEMPORIZADOR, listaDaPaleta, melhores, moverNaPaleta, notaDaProcura, POR_GRUPO,
   type ItemDaPaleta,
 } from '../src/lib/paletaDoPc.ts';
 import { FR } from '../src/i18n/fr.ts';
@@ -19,7 +19,8 @@ const item = (grupo: ItemDaPaleta<string>['grupo'], titulo: string, legenda = ''
   ({ chave: `${grupo}:${titulo}`, grupo, titulo, legenda, valor: titulo });
 
 caso('a procura: todas as palavras, sem acentos; o título a começar ganha', () => {
-  assert.equal(normalizar('  Inês Mar '), 'ines mar');
+  assert.equal(notaDaProcura('dont start', "Don't Start Now", 'Dua Lipa'), 4, 'a pontuação não conta (28/12)');
+  assert.equal(notaDaProcura('jayz', '99 Problems', 'JAY-Z'), 1);
   assert.ok(notaDaProcura('ines', 'Inês Mar') > 0);
   assert.equal(notaDaProcura('lua harbour', 'Neon Harbour', 'Lua Vale') > 0, true, 'a legenda também conta');
   assert.equal(notaDaProcura('lua xyz', 'Neon Harbour', 'Lua Vale'), 0);

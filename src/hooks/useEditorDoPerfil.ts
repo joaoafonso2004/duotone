@@ -9,6 +9,7 @@ import { pickProfileImage,prepareProfileImage,type SelectedProfileImage } from '
 import { LARGURA_DA_CAPA,LARGURA_DO_AVATAR,RACIO_DA_CAPA,RACIO_DO_AVATAR,zoomMaximo,ZOOM_MINIMO } from '../lib/profileImageCrop';
 import { mediaBucket,removeProfileMedia,useProfileMedia,type ProfileMediaKind } from '../lib/profileMedia';
 import { displayArtist } from '../lib/artistName';
+import { correspondeAPesquisa } from '../lib/searchText';
 import { supabase } from '../lib/supabase';
 import { useSocial } from '../state/social';
 import type { Playlist,Track } from '../types';
@@ -72,8 +73,7 @@ export function useEditorDoPerfil({profile,highlights,playlists,onClose,onSaved}
     return()=>{ativo=false;};
   },[aEscolher]);
   const encontradas=useMemo(()=>{
-    const procura=query.trim().toLowerCase();
-    return tracks.filter(t=>t.id&&`${t.title} ${displayArtist(t)}`.toLowerCase().includes(procura));
+    return tracks.filter(t=>t.id&&correspondeAPesquisa(query,t.title,displayArtist(t)));
   },[tracks,query]);
 
 

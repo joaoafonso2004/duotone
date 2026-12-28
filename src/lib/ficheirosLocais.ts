@@ -1,4 +1,5 @@
 import type { Track } from '../types';
+import { prepararCampos, prepararTexto, temAsPalavras } from './searchText';
 
 /**
  * Os ficheiros da pessoa ("Your files", 24/12): uma música importada num aparelho, que se
@@ -206,8 +207,7 @@ export function esperaDoEnvio(tentativas: number, estado: number, pedida: number
 
 /** Pesquisar na lista: título, artista e álbum, sem acentos. */
 export function procurarNosFicheiros(lista: readonly FicheiroLocal[], q: string): FicheiroLocal[] {
-  const limpo = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const palavras = limpo(q).split(/\s+/).filter(Boolean);
-  if (!palavras.length) return [...lista];
-  return lista.filter((f) => { const t = limpo(`${f.titulo} ${f.artista ?? ''} ${f.album ?? ''}`); return palavras.every((p) => t.includes(p)); });
+  const agulha = prepararTexto(q);
+  if (!agulha.bruto) return [...lista];
+  return lista.filter((f) => temAsPalavras(prepararCampos(f.titulo, f.artista, f.album), agulha));
 }

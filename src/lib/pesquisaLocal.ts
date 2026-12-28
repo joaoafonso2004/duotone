@@ -1,4 +1,4 @@
-import { normalizarPesquisa } from './searchText';
+import { normalizarPesquisa, prepararTexto, textoComeca, textoContem, textoIgual, type TextoDaPesquisa } from './searchText';
 
 /**
  * Procurar no que já é teu, antes de ir ao YouTube.
@@ -32,25 +32,24 @@ export interface FaixaPesquisavel {
  * trazer o nome lá dentro). Se "título contém" ganhasse a "artista exacto", a
  * ordem passava a ser aleatória dentro do artista todo.
  */
-export function pontuarNaPesquisa(consulta: string, f: FaixaPesquisavel): number {
-  const q = normalizarPesquisa(consulta);
-  if (!q) return 0;
+export function pontuarNaPesquisa(consulta: string | TextoDaPesquisa, f: FaixaPesquisavel): number {
+  const q = typeof consulta === 'string' ? prepararTexto(consulta) : consulta;
+  if (!q.bruto) return 0;
 
-  const titulo = normalizarPesquisa(f.title);
-  const artista = normalizarPesquisa(f.artist);
-  const album = normalizarPesquisa(f.album);
+  const titulo = prepararTexto(f.title);
+  const artista = prepararTexto(f.artist);
 
-  if (titulo === q) return 100;
+  if (textoIgual(titulo, q)) return 100;
   // O artista exacto vem ANTES de qualquer coisa do título que não seja
   // igual. O caso que o decide: procurar `Playboi Carti` e haver uma faixa
   // de outra pessoa cujo título comece por esse nome (uma participação, ou
   // uma atribuição errada). A faixa que É dele vale mais.
-  if (artista === q) return 85;
-  if (titulo.startsWith(q)) return 75;
-  if (titulo.includes(q)) return 60;
-  if (artista.startsWith(q)) return 50;
-  if (artista.includes(q)) return 40;
-  if (album && album.includes(q)) return 15;
+  if (textoIgual(artista, q)) return 85;
+  if (textoComeca(titulo, q)) return 75;
+  if (textoContem(titulo, q)) return 60;
+  if (textoComeca(artista, q)) return 50;
+  if (textoContem(artista, q)) return 40;
+  if (f.album && textoContem(prepararTexto(f.album), q)) return 15;
   return 0;
 }
 
@@ -74,9 +73,10 @@ export function pesquisarNaBiblioteca<T extends FaixaPesquisavel>(
   limite = 12,
 ): T[] {
   if (!normalizarPesquisa(consulta)) return [];
+  const q = prepararTexto(consulta);
   const comPonto: { f: T; ponto: number }[] = [];
   for (const f of faixas) {
-    const ponto = pontuarNaPesquisa(consulta, f);
+    const ponto = pontuarNaPesquisa(q, f);
     if (ponto > 0) comPonto.push({ f, ponto });
   }
   comPonto.sort((a, b) => b.ponto - a.ponto);

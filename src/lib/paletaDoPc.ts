@@ -10,6 +10,7 @@
  * Aqui a procura e as listas, puras (`scripts/test-paleta-do-pc.ts`). Quem desenha
  * é o `desktop/PaletaDoPc.web.tsx`.
  */
+import { palavraComeca, prepararCampos, prepararTexto, temAsPalavras, textoComeca, textoContem } from './searchText';
 
 export type GrupoDaPaleta = 'Recent' | 'Songs' | 'Artists' | 'Playlists' | 'Actions';
 
@@ -46,24 +47,19 @@ export const ESCOLHAS_DO_TEMPORIZADOR: readonly { valor: number | 'fim' | 0; tit
 /** Quantos por grupo: com texto, quatro de cada; sem texto, quatro recentes e as ações. */
 export const POR_GRUPO = 4;
 
-/** Para comparar: minúsculas e sem acentos ("Inês" encontra-se com "ines"). */
-export function normalizar(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-}
-
 /**
  * Quanto um texto serve a uma procura: 0 não serve. Todas as palavras têm de estar
  * lá; o título a começar pela procura ganha, depois uma palavra do título a começar
  * por ela, depois o resto.
  */
 export function notaDaProcura(procura: string, titulo: string, legenda = ''): number {
-  const q = normalizar(procura);
-  if (!q) return 1;
-  const t = normalizar(titulo), tudo = `${t} ${normalizar(legenda)}`;
-  if (!q.split(/\s+/).every((p) => tudo.includes(p))) return 0;
-  if (t.startsWith(q)) return 4;
-  if (t.split(/[\s\-–—(),.&/]+/).some((p) => p.startsWith(q))) return 3;
-  if (t.includes(q)) return 2;
+  const q = prepararTexto(procura);
+  if (!q.bruto) return 1;
+  const t = prepararTexto(titulo);
+  if (!temAsPalavras(prepararCampos(titulo, legenda), q)) return 0;
+  if (textoComeca(t, q)) return 4;
+  if (palavraComeca(t, q)) return 3;
+  if (textoContem(t, q)) return 2;
   return 1;
 }
 
@@ -88,7 +84,7 @@ export function listaDaPaleta<T>(procura: string, fontes: {
   playlists: readonly ItemDaPaleta<T>[];
   acoes: readonly ItemDaPaleta<T>[];
 }): ItemDaPaleta<T>[] {
-  if (!normalizar(procura)) return [...fontes.recentes.slice(0, POR_GRUPO), ...fontes.acoes];
+  if (!procura.trim()) return [...fontes.recentes.slice(0, POR_GRUPO), ...fontes.acoes];
   return [
     ...melhores(procura, fontes.musicas),
     ...melhores(procura, fontes.artistas),

@@ -50,6 +50,7 @@ const { SocialOverview } = load('src/components/SocialOverview.web.tsx', {
   '../state/seguirAmigo': { useSeguirAmigo: Object.assign((sel) => sel({ seguindo: null }), { getState: () => ({ parar() {} }) }) },
   '../state/jamsDosAmigos': { jamsDosAmigos: async () => new Map([['f0', 'jam-f0']]) },
   '../state/ouvirComAmigo': { ouvirComAmigo: async (amigo, sessao) => { juntados.push([amigo.friendId, sessao]); } },
+  '../lib/searchText': load('src/lib/searchText.ts'),
   '../lib/socialActivity': core,
   '../lib/socialPresence': { ultimaAtividade: () => 'Last seen' }, '../lib/social': { haQuantoTempo: () => 'now' },
   '../lib/ordemDasConversas': load('src/lib/ordemDasConversas.ts'), '../lib/artistName': { tituloDaFaixa: t => t.title, displayArtist: t => t.artist },

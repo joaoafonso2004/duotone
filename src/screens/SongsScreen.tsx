@@ -6,7 +6,7 @@ import { isAudioCached,useAudioCache } from '../lib/youtubeCache';
 import { readLikedSongsCache } from '../lib/likedSongsCache';
 import { esquecerBiblioteca, faixasEmCache, lerFaixas, ouvirFaixas } from '../lib/cacheDaBiblioteca';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
-import { normalizarPesquisa } from '../lib/searchText';
+import { prepararCampos, prepararTexto, textoContem } from '../lib/searchText';
 import { useFocusEffect, useNavigation, useScrollToTop } from '@react-navigation/native';
 import { useDestinos } from '../navigation/destinos';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -202,16 +202,16 @@ export function SongsScreen() {
     () => (sortBy === 'az' ? ordenarFaixas([...tracks], 'title') : tracks),
     [tracks, sortBy],
   );
-  const agulha = normalizarPesquisa(searchQuery);
+  const agulha = useMemo(() => prepararTexto(searchQuery), [searchQuery]);
   // O texto de cada música, já sem acentos: uma vez por lista, e não por letra escrita.
   const comAgulha = useMemo(() => (searchOpen
-    ? todasPorOrdem.map((faixa) => ({ faixa, texto: normalizarPesquisa(`${faixa.title}\n${tituloDaFaixa(faixa)}\n${displayArtist(faixa)}`) }))
+    ? todasPorOrdem.map((faixa) => ({ faixa, texto: prepararCampos(faixa.title, tituloDaFaixa(faixa), displayArtist(faixa)) }))
     : []), [todasPorOrdem, searchOpen]);
   /** As que se veem: as que a lupa deixa, pela mesma ordem. */
   const sortedTracks = useMemo(() => {
-    if (!agulha) return todasPorOrdem;
+    if (!agulha.bruto) return todasPorOrdem;
     // Sem acentos dos dois lados (23/12, auditoria M7): "Iris" não encontrava "Íris Amaro".
-    return comAgulha.filter(({ texto }) => texto.includes(agulha)).map(({ faixa }) => faixa);
+    return comAgulha.filter(({ texto }) => textoContem(texto, agulha)).map(({ faixa }) => faixa);
   }, [todasPorOrdem, agulha, comAgulha]);
 
   const bottomPad = separadores + insets.bottom + MINI_PLAYER_HEIGHT + (selectMode ? 80 : 32);

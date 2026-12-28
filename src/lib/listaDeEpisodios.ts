@@ -5,7 +5,7 @@
  * quem pede as imagens é `api/podcasts.ts`.
  */
 import { estadoDoEpisodio, idDoEpisodio, type Episodio, type EstadoDoEpisodio } from './podcasts';
-import { normalizarPesquisa } from './searchText';
+import { prepararTexto, textoContem } from './searchText';
 
 // ------------------------------------------------------------ as imagens dos episódios
 
@@ -92,12 +92,12 @@ export const FILTROS_DOS_EPISODIOS: readonly { id: FiltroDosEpisodios; rotulo: s
 
 type OndeFicou = { posicaoS: number; duracaoS: number | null; acabado: boolean };
 
-/** Os episódios de um filtro e de uma pesquisa (no título e nas notas, sem acentos nem maiúsculas). */
+/** Os episódios de um filtro e de uma pesquisa (no título e nas notas, sem acentos, maiúsculas nem pontuação). */
 export function filtrarEpisodios<T extends Pick<Episodio, 'id' | 'titulo' | 'descricao' | 'duracaoS'>>(
   episodios: T[], filtro: FiltroDosEpisodios, termo: string, posicoes: Readonly<Record<string, OndeFicou | undefined>>,
 ): T[] {
-  const q = normalizarPesquisa(termo);
-  if (filtro === 'todos' && !q) return episodios;
+  const q = prepararTexto(termo);
+  if (filtro === 'todos' && !q.bruto) return episodios;
   return episodios.filter((e) => {
     if (filtro !== 'todos') {
       const p = posicoes[e.id];
@@ -105,7 +105,7 @@ export function filtrarEpisodios<T extends Pick<Episodio, 'id' | 'titulo' | 'des
       // "Unplayed" é o que ainda não se ouviu até ao fim: um a meio também conta.
       if (filtro === 'a-meio' ? tipo !== 'a-meio' : tipo === 'ouvido') return false;
     }
-    return !q || normalizarPesquisa(e.titulo).includes(q) || normalizarPesquisa(e.descricao).includes(q);
+    return !q.bruto || textoContem(prepararTexto(e.titulo), q) || textoContem(prepararTexto(e.descricao), q);
   });
 }
 
