@@ -41,7 +41,8 @@ export function FicheirosDaBiblioteca({ cab, topo, procura }: { cab: CabecalhoQu
   }, [linhas, procura]);
   const altura = alturaDaLinha(useAparencia((s) => s.listas));
   const alturaFixa = useCallback(() => altura, [altura]);
-  const tocar = useCallback((t: Track) => { void usePlayer.getState().tocarMusica(t, faixas, true, undefined, ORIGEM); }, [faixas]);
+  // A fila são todos os ficheiros, mesmo com a lupa a cortar a lista (28/12).
+  const tocar = useCallback((t: Track) => { void usePlayer.getState().tocarMusica(t, linhas.map((l) => l.faixa), true, undefined, ORIGEM); }, [linhas]);
   const desenhar = useCallback(({ item }: { item: Track }) => <TrackRow track={item} acompanharATocar showSavedBadge onPress={tocar} onAction={setMenuDe} />, [tocar]);
   // Estável: a barra da percentagem redesenha-se sozinha, e a lista não.
   const cabecalho = useMemo(() => <FaixaDoEnvio />, []);

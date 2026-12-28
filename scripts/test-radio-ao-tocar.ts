@@ -131,20 +131,36 @@ await repor(false);
 {
   const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   const usam: [string, RegExp][] = [
-    ['src/screens/SongsScreen.tsx', /tocarMusica\(item, sortedTracks/],
-    // `filaTocavel`: as visíveis, e sem rede só as que estão no iPhone (16/10).
-    ['src/screens/PlaylistDetailScreen.tsx', /tocarMusica\(item, filaTocavel/],
+    ['src/screens/SongsScreen.tsx', /tocarMusica\(item, todasPorOrdem/],
+    // `filaDaPlaylist`: a playlist toda, e sem rede só as que estão no iPhone (16/10).
+    ['src/screens/PlaylistDetailScreen.tsx', /tocarMusica\(item, filaDaPlaylist/],
     // Com a prateleira como origem (24/11): o topo do leitor dizia só o símbolo.
     ['src/screens/SearchScreen.tsx', /tocarMusica\(track, data, true, contextoDe\(track\), origem\)/],
     // O artista (a grelha e a folha com todas) e o álbum (23/10).
     ['src/screens/LibraryGroupScreen.tsx', /tocarMusica\(t, musicas, true, undefined, origemDaPagina\)[\s\S]*tocarMusica\(item, tracksDaAba, true/],
     ['src/screens/PrateleiraScreen.tsx', /tocarMusica\(item, faixas/],
     ['src/components/TrackActionsSheet.tsx', /case 'tocar-agora': void player\.tocarMusica\(/],
-    ['src/desktop/paginas/BibliotecaPages.web.tsx', /props\.tocarMusica\(t, filteredTracks/],
-    ['src/desktop/paginas/PlaylistPages.web.tsx', /props\.tocarMusica\(t, filteredTracks/],
+    ['src/desktop/paginas/BibliotecaPages.web.tsx', /props\.tocarMusica\(t, todasPorOrdem/],
+    ['src/desktop/paginas/PlaylistPages.web.tsx', /props\.tocarMusica\(t, todasPorOrdem/],
     ['src/navigation/RootNavigator.web.tsx', /const common = \{ play, tocarMusica, notify, more, share: openShareDialog \}/],
   ];
   for (const [f, re] of usam) assert.match(ler(f), re, `${f}: tocar numa música passa pelo tocarMusica`);
+  // Com a lupa a cortar a lista, a fila é a lista INTEIRA (28/12, o João: a música achada
+  // acabava e a app parava). Aqui nenhuma fila pode passar pelo que se escreveu na lupa.
+  const semLupa: [string, RegExp, RegExp][] = [
+    ['src/screens/SongsScreen.tsx', /const todasPorOrdem = useMemo\(([\s\S]*?)\n  \);/, /searchQuery|agulha/],
+    ['src/screens/PlaylistDetailScreen.tsx', /const filaDaPlaylist = useMemo\(([\s\S]*?)\n  \);/, /visibleTracks|playlistSearchQuery/],
+    ['src/desktop/paginas/BibliotecaPages.web.tsx', /const todasPorOrdem = useMemo\(([\s\S]*?)\[data\.tracks, ordem\]\);/, /query/],
+    ['src/desktop/paginas/PlaylistPages.web.tsx', /const todasPorOrdem = useMemo\(([\s\S]*?)versaoDoCatalogo\]\);/, /query/],
+    ['src/components/FicheirosDaBiblioteca.tsx', /tocarMusica\(t, (linhas\.map\(\(l\) => l\.faixa\)), true/, /procura/],
+    ['src/desktop/paginas/FicheirosPage.web.tsx', /tocarMusica\(t, (linhas\.map\(\(l\) => l\.faixa\)), undefined/, /procura/],
+    ['src/desktop/paginas/BibliotecaPages.web.tsx', /tocarMusica\(t, (musicas), undefined, \{ tipo: 'artista'/, /Filtradas/],
+  ];
+  for (const [f, re, lupa] of semLupa) {
+    const m = ler(f).replace(/\r\n/g, '\n').match(re);
+    assert.ok(m, `${f}: a fila é a lista inteira`);
+    assert.doesNotMatch(m[1], lupa, `${f}: a lupa não corta a fila`);
+  }
   assert.match(ler('src/screens/LibraryGroupScreen.tsx'), /<PlayDeMetal lado=\{60\}[\s\S]{0,160}tocarLista\(tracksDaAba, /,
     'o Play all continua a tocar a lista');
   // Não há opção nas Definições: o interruptor é a pastilha.

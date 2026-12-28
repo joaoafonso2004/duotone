@@ -702,11 +702,12 @@ export function SongsPage(props: CommonPageProps) {
   }, []);
   const setOrdem = (v: ColunaOrdenavel | null) => { setOrdemLocal(v); void setOrdemDasGostadas(v ?? 'recent'); };
 
-  const filteredTracks = useMemo(() => {
-    const filtradas = data.tracks.filter(t => correspondeAPesquisa(query, t.title, t.artist));
-    if (!ordem) return filtradas;
-    return ordenarFaixas(filtradas, ordem, { titulo: (t) => tituloDaFaixa(t), artista: (t) => displayArtist(t) });
-  }, [data.tracks, query, ordem]);
+  // Todas, pela ordem escolhida: é a fila de quem toca numa música, mesmo com a pesquisa a
+  // cortar a lista (28/12, o João: a música achada acabava e a app parava).
+  const todasPorOrdem = useMemo(() => (ordem
+    ? ordenarFaixas(data.tracks, ordem, { titulo: (t) => tituloDaFaixa(t), artista: (t) => displayArtist(t) })
+    : data.tracks), [data.tracks, ordem]);
+  const filteredTracks = useMemo(() => todasPorOrdem.filter(t => correspondeAPesquisa(query, t.title, t.artist)), [todasPorOrdem, query]);
 
   // O Shuffle liga o modo aleatório do player (Fisher-Yates) em vez de
   // baralhar a lista com `sort(() => Math.random() - 0.5)`, que é enviesado e
@@ -745,7 +746,7 @@ export function SongsPage(props: CommonPageProps) {
         void data.refresh().then((ok) => { if (!ok && comLista) avisarErro("Couldn't refresh your liked songs."); });
       }} />
     </View>
-    <ContentScroll scrollKey="songs">{data.loading ? <Carregando forma="linhas" quantas={10} aoTentar={() => void data.refresh()} /> : data.semLista ? <Empty icon="alert-circle-outline" title="Couldn't load your library" body="Check your connection. Nothing was removed: your songs are still saved." action={<TentarDeNovo onPress={() => void data.refresh()} />} /> : <TrackTable plain saltoParaAtual saoGostadas removerVarias={removerDasGostadas} listKey={`songs:${ordem ?? 'recent'}`} ordenacao={{ modo: ordem, aoMudar: setOrdem }} tracks={filteredTracks} onPlay={(t) => props.tocarMusica(t, filteredTracks, undefined, { tipo: 'guardadas', nome: 'Liked Songs' })} onMore={(t, c) => props.more(t, c, { de: { tipo: 'guardadas', nome: 'Liked Songs' } })} empty={query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'songs')} /> : <Empty icon="heart-outline" title={FRASES_DOS_ESTADOS.semGostadas.titulo} body={FRASES_DOS_ESTADOS.semGostadas.corpo} />} />}</ContentScroll>
+    <ContentScroll scrollKey="songs">{data.loading ? <Carregando forma="linhas" quantas={10} aoTentar={() => void data.refresh()} /> : data.semLista ? <Empty icon="alert-circle-outline" title="Couldn't load your library" body="Check your connection. Nothing was removed: your songs are still saved." action={<TentarDeNovo onPress={() => void data.refresh()} />} /> : <TrackTable plain saltoParaAtual saoGostadas removerVarias={removerDasGostadas} listKey={`songs:${ordem ?? 'recent'}`} ordenacao={{ modo: ordem, aoMudar: setOrdem }} tracks={filteredTracks} onPlay={(t) => props.tocarMusica(t, todasPorOrdem, undefined, { tipo: 'guardadas', nome: 'Liked Songs' })} onMore={(t, c) => props.more(t, c, { de: { tipo: 'guardadas', nome: 'Liked Songs' } })} empty={query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'songs')} /> : <Empty icon="heart-outline" title={FRASES_DOS_ESTADOS.semGostadas.titulo} body={FRASES_DOS_ESTADOS.semGostadas.corpo} />} />}</ContentScroll>
   </Page></>;
 }
 

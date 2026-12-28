@@ -50,7 +50,7 @@ export function FicheirosPage({ navigate, tocarMusica, more }: CommonPageProps &
     <ContentScroll scrollKey="ficheiros">
       {!lida ? <Carregando forma="linhas" quantas={8} /> : <TrackTable plain colunaDoAlbum showSavedBadge saltoParaAtual listKey="ficheiros" tracks={faixas}
         caraDaLinha={estado} larguraDaCara={178}
-        onPlay={(t) => tocarMusica(t, faixas, undefined, ORIGEM)} onMore={(t, c) => more(t, c, { de: ORIGEM })}
+        onPlay={(t) => tocarMusica(t, linhas.map((l) => l.faixa), undefined, ORIGEM)} onMore={(t, c) => more(t, c, { de: ORIGEM })}
         empty={procura ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura)} />
           : <Empty icon="musical-notes-outline" title="Add your own music"
             body="Drop songs here, or choose them. They are synced to your account, so they play on your iPhone too." action={<View style={{ alignItems: 'center', gap: ESP.md, marginTop: ESP.md }}>

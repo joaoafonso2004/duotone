@@ -334,6 +334,13 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a revisão diz que o disco mudou
     [visibleTracks, offline, revisaoDoAudio],
   );
+  // A fila de quem toca numa música: a playlist inteira, mesmo com a lupa a cortar a lista
+  // (28/12, o João: a música achada acabava e a app parava, sem nada a seguir).
+  const filaDaPlaylist = useMemo(
+    () => tocaveisSemRede(sortedTracks, offline, tocaSemRede),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a revisão diz que o disco mudou
+    [sortedTracks, offline, revisaoDoAudio],
+  );
   /** As músicas marcadas (24/12, "Select songs" no •••). `null` = não se está a escolher. */
   const [escolhidas, setEscolhidas] = useState<ReadonlySet<string> | null>(null);
   const [juntarEscolhidas, setJuntarEscolhidas] = useState(false);
@@ -361,8 +368,8 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
       avisarInfo('Not on this iPhone', 'This song needs an internet connection.');
       return;
     }
-    tocarMusica(item, filaTocavel, true, undefined, origem);
-  }, [aEscolher, tocarMusica, filaTocavel, origem, offline]);
+    tocarMusica(item, filaDaPlaylist, true, undefined, origem);
+  }, [aEscolher, tocarMusica, filaDaPlaylist, origem, offline]);
 
   const desenharLinha = useCallback(({ item, index }: { item: PlaylistTrack; index: number }) => {
     // Sem rede, a que não está no iPhone fica no lugar dela, apagada

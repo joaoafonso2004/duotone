@@ -194,26 +194,25 @@ export function SongsScreen() {
     });
   };
 
+  // Todas, pela ordem escolhida: é a fila de quem toca numa música, mesmo com a lupa a
+  // cortar a lista (28/12, o João: a música achada acabava e a app parava).
+  const todasPorOrdem = useMemo(
+    // A MESMA regra do PC: sem isto, `Ángel` e `angel` ordenavam em sítios
+    // diferentes conforme a plataforma. Sem ordem, a da base (added_at desc).
+    () => (sortBy === 'az' ? ordenarFaixas([...tracks], 'title') : tracks),
+    [tracks, sortBy],
+  );
   const agulha = normalizarPesquisa(searchQuery);
   // O texto de cada música, já sem acentos: uma vez por lista, e não por letra escrita.
   const comAgulha = useMemo(() => (searchOpen
-    ? tracks.map((faixa) => ({ faixa, texto: normalizarPesquisa(`${faixa.title}\n${tituloDaFaixa(faixa)}\n${displayArtist(faixa)}`) }))
-    : []), [tracks, searchOpen]);
-  const filteredTracks = useMemo(() => {
-    if (!agulha) return tracks;
+    ? todasPorOrdem.map((faixa) => ({ faixa, texto: normalizarPesquisa(`${faixa.title}\n${tituloDaFaixa(faixa)}\n${displayArtist(faixa)}`) }))
+    : []), [todasPorOrdem, searchOpen]);
+  /** As que se veem: as que a lupa deixa, pela mesma ordem. */
+  const sortedTracks = useMemo(() => {
+    if (!agulha) return todasPorOrdem;
     // Sem acentos dos dois lados (23/12, auditoria M7): "Iris" não encontrava "Íris Amaro".
     return comAgulha.filter(({ texto }) => texto.includes(agulha)).map(({ faixa }) => faixa);
-  }, [tracks, agulha, comAgulha]);
-
-  const sortedTracks = useMemo(() => {
-    const list = [...filteredTracks];
-    if (sortBy === 'az') {
-      // A MESMA regra do PC: sem isto, `Ángel` e `angel` ordenavam em
-      // sítios diferentes conforme a plataforma.
-      return ordenarFaixas(list, 'title');
-    }
-    return list; // default order from database (added_at desc)
-  }, [filteredTracks, sortBy]);
+  }, [todasPorOrdem, agulha, comAgulha]);
 
   const bottomPad = separadores + insets.bottom + MINI_PLAYER_HEIGHT + (selectMode ? 80 : 32);
   const cab = useCabecalhoQueEncolhe();
@@ -232,8 +231,8 @@ export function SongsScreen() {
   // redesenhar a lista inteira.
   const aoTocarNaLinha = useCallback((item: Track) => {
     if (selectMode) toggleSelection(item.id ?? `${item.source}:${item.sourceId}`);
-    else tocarMusica(item, sortedTracks, true, undefined, ORIGEM_GUARDADAS);
-  }, [selectMode, toggleSelection, tocarMusica, sortedTracks]);
+    else tocarMusica(item, todasPorOrdem, true, undefined, ORIGEM_GUARDADAS);
+  }, [selectMode, toggleSelection, tocarMusica, todasPorOrdem]);
   const desenharLinha = useCallback(({ item }: { item: Track }) => (
     <TrackRow
       track={item}
