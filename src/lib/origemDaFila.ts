@@ -23,8 +23,10 @@ export type OrigemDaFila = {
   tipo: TipoDeOrigem;
   /** Como se vê: o nome da playlist, do artista, da prateleira, ou o texto procurado. */
   nome: string;
-  /** Para voltar lá: o id da playlist ou da mistura. */
+  /** Para voltar lá: o id da playlist, da mistura ou do disco (a playlist `OLAK5uy_…`). */
   id?: string;
+  /** A capa de um disco (28/12), para o "Jump back in" não fazer um mosaico com as das músicas dele. */
+  capa?: string | null;
 };
 
 type Chamada = { interno: boolean; mesmaFila: boolean };

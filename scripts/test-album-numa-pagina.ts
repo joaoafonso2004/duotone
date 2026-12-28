@@ -34,7 +34,7 @@ caso('a página: a capa pousa, a cascata, o voltar ao cartão, o play de metal e
   assert.match(p, /const voltar = useVoltarDaPagina\(\);/);
   assert.match(p, /<PlayDeMetal lado=\{LADO_DO_PLAY\}/);
   assert.match(p, /alternarAlbumGuardado\(/);
-  assert.match(p, /\(\{ tipo: 'album', nome: titulo \}\)/, 'o topo do leitor diz de onde vem');
+  assert.match(p, /\(\{ tipo: 'album', nome: titulo, id: p\.id, capa: p\.capa \}\)/, 'o topo do leitor diz de onde vem, e o "Jump back in" volta cá');
 });
 
 caso('os quatro sítios que abriam a folha abrem a página', () => {

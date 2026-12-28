@@ -131,7 +131,7 @@ export function YtPlaylistRecommendationSheet({
   /** De onde vem o que se toca daqui (24/11): o topo do leitor dizia só o símbolo. */
   const nomeDaLista = loadedTitle ?? playlistTitle ?? '';
   const origem: OrigemDaFila = isInternalPlaylist && playlistId ? { tipo: 'playlist', nome: nomeDaLista, id: playlistId }
-    : eAlbum ? { tipo: 'album', nome: nomeDaLista } : { tipo: 'prateleira', nome: nomeDaLista };
+    : eAlbum && playlistId ? { tipo: 'album', nome: nomeDaLista, id: playlistId, capa: playlistArtwork } : { tipo: 'prateleira', nome: nomeDaLista };
   const guardado = useAlbumGuardado(eAlbum ? playlistId : null);
   const [aGuardarAlbum, setAGuardarAlbum] = useState(false);
   const artistaDoAlbum = album?.artista ?? (tracks[0] ? displayArtist(tracks[0]) : null);

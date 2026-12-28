@@ -1424,7 +1424,7 @@ export function useDialogoDoAlbum(props: CommonPageProps) {
         props.notify(`Added ${faixas.length} ${faixas.length === 1 ? 'song' : 'songs'} to the queue.`);
         return;
       }
-      const origem = { tipo: 'album' as const, nome: album.title };
+      const origem = { tipo: 'album' as const, nome: album.title, id: album.id, capa: album.artworkUrl };
       if (modo === 'baralhar') await leitor.playShuffled(faixas, leitor.shuffleInteligente, origem);
       else props.play(faixas[0], faixas, undefined, origem);
     } catch (e) {

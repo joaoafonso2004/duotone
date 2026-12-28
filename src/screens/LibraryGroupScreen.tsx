@@ -62,6 +62,7 @@ import { chaveDoTitulo } from '../lib/albunsDoArtista';
 import { getOrdemDoArtista, setOrdemDoArtista, type OrdemDoArtista } from '../lib/prefs';
 import { useAuth } from '../state/auth';
 import type { Track } from '../types';
+import { discoDoRecente } from '../state/discoDoRecente';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { dadosDoVoo } from '../state/vooDoQuadrado';
 import { avisarErro, avisarFeito } from '../lib/avisoDeRemocao';
@@ -290,6 +291,21 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   const favorito = favoritos.has(chaveDeArtista(name));
   // Abrir o artista tira-lhe o ponto de "lançamento novo" nos Artists (10/10).
   useEffect(() => { if (type === 'artist') marcarArtistaAberto(chaveDeArtista(name)); }, [type, name]);
+
+  // Um disco guardado no "Jump back in" só com o nome (antes de 28/12) abria aqui, vazio:
+  // procura-se qual era e abre-se a página dele (`state/discoDoRecente.ts`).
+  const semMusicas = type === 'album' && !loading && !falhou && tracks.length === 0;
+  const [discoProcurado, setDiscoProcurado] = useState(false);
+  useEffect(() => {
+    if (!semMusicas) return;
+    let vivo = true;
+    void discoDoRecente(name).then((d) => {
+      if (!vivo) return;
+      if (d) navigation.replace('Album', { id: d.id, titulo: d.titulo, capa: d.capa, artista: d.artista, ano: d.ano, tipo: d.tipo });
+      else setDiscoProcurado(true);
+    });
+    return () => { vivo = false; };
+  }, [semMusicas, name, navigation]);
 
   const bottomPad = separadores + insets.bottom + MINI_PLAYER_HEIGHT + 32;
   // O álbum da biblioteca tem a capa e o nome grande no corpo, como uma playlist (23/12, auditoria M4).
@@ -604,7 +620,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
           </>} />}
         initialNumToRender={12} windowSize={7}
         contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: bottomPad }}
-        ListEmptyComponent={waiting ? <SkeletonDeFaixas linhas={6} />
+        ListEmptyComponent={waiting || (semMusicas && !discoProcurado) ? <SkeletonDeFaixas linhas={6} />
           : falhou ? <FalhaAoCarregar titulo="Couldn't load this album" aoTentar={tentarOutraVez} />
           : <EmptyState icon="albums-outline" title="Nothing here" subtitle="None of this album's songs are in your library." />}
         renderItem={({ item, index }) => <LinhaEmCascata indice={index}><TrackRow track={item} acompanharATocar

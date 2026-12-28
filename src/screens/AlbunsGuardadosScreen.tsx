@@ -77,7 +77,7 @@ export function GrelhaDosAlbuns({ cab, topo }: { cab: CabecalhoQueEncolhe; topo?
     } else if (acao === 'guardar') void guardarDiscoComoPlaylist({ id: a.id, title: a.titulo });
     else if (acao === 'partilhar') setAPartilhar(a);
     else if (acao === 'artista') { if (a.artista) navigation.navigate('LibraryGroup', { type: 'artist', name: a.artista }); }
-    else void discoSemAbrir({ id: a.id, title: a.titulo }, acao);
+    else void discoSemAbrir({ id: a.id, title: a.titulo, artworkUrl: a.capa }, acao);
   };
 
   return (

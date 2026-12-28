@@ -25,7 +25,7 @@ export function VoltarAOuvir() {
   const playlists = usePlaylists((s) => s.items);
   const { irPara, podeIrPara } = useDestinos();
   // O mesmo `destinoDoRecente` da Home do iPhone; o que o PC não tem (os
-  // álbuns e as prateleiras, que aqui vivem dentro de outras páginas) fica de fora.
+  // álbuns da biblioteca e as prateleiras, que aqui vivem dentro de outras páginas) fica de fora.
   const visiveis = lista.map((r) => ({ r: comCapasDaPlaylist(r, playlists), destino: destinoDoRecente(r) }))
     .filter((x) => x.destino && podeIrPara(x.destino.tipo)).slice(0, NA_HOME);
   // Três por linha no máximo (8/11): com `flexBasis: 260` cabiam cinco numa janela

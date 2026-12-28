@@ -371,7 +371,7 @@ export function SearchScreen() {
     if (!naPilha) { irPara(destino); return; }
     entrarPeloQuadrado(quadradosDaHome.get(r.chave) ?? null, {
       capas: r.tipo === 'artista' ? r.capas.slice(0, 1) : r.capas.length >= 4 ? r.capas.slice(0, 4) : r.capas.slice(0, 1),
-      destino: r.tipo === 'playlist' ? 'centro' : r.tipo === 'artista' ? 'larga' : 'titulo',
+      destino: r.tipo === 'playlist' || destino.tipo === 'disco' ? 'centro' : r.tipo === 'artista' ? 'larga' : 'titulo',
       navegar: (voo) => irPara(destino, voo ? { voo } : undefined),
     });
   }, [irPara, quadradosDaHome]);

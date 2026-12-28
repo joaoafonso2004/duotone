@@ -89,7 +89,7 @@ const mocks = {
   '../lib/likedSongsCache': { readLikedSongsCache: async () => [] },
   '../components/Skeleton': { SkeletonDeFaixas: 'Skeleton', SkeletonDePrateleira: 'ShelfSkeleton' },
   '../state/gruposDaBiblioteca': { gruposDaBiblioteca: tracks => [{chave:'isak',faixas:tracks}] },
-  '../state/doca': { useAlturaDosSeparadores: () => 54 },
+  '../state/discoDoRecente': { discoDoRecente: async () => null }, '../state/doca': { useAlturaDosSeparadores: () => 54 },
   '../lib/avisoDeRemocao': { avisarErro() {}, avisarFeito() {} },
   // Os álbuns guardados (15/11): o "Save album" do menu de um disco.
   '../state/albunsGuardados': { alternarAlbumGuardado: async () => 'guardado', useAlbunsGuardados: (sel) => sel({ ids: new Set(), albuns: [] }) },

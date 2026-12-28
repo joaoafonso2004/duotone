@@ -14,7 +14,7 @@ import { usePlayer } from './player';
  * ações, com o jeito das playlists do iPhone (`usarPlaylist` nas Playlists):
  * a fila vibra, o baralhar é o `playShuffled`, o tocar respeita o shuffle aceso.
  */
-export type Disco = { id: string; title: string };
+export type Disco = { id: string; title: string; artworkUrl?: string | null };
 
 /** As faixas de um disco, como as lê a folha do álbum e a pré-visualização do PC. */
 export async function faixasDoDisco(id: string): Promise<Track[]> {
@@ -37,7 +37,7 @@ export async function discoSemAbrir(d: Disco, modo: 'tocar' | 'baralhar' | 'fila
     const leitor = usePlayer.getState();
     if (modo === 'fila') { leitor.addManyToQueue(faixas); hapticNotification(); return; }
     // Com a origem: entra no "Jump back in" e no "From ...".
-    const origem = { tipo: 'album' as const, nome: d.title };
+    const origem = { tipo: 'album' as const, nome: d.title, id: d.id, capa: d.artworkUrl };
     if (modo === 'baralhar') await leitor.playShuffled(faixas, leitor.shuffleInteligente, origem);
     else await leitor.tocarLista(faixas, leitor.shuffle, leitor.shuffleInteligente, origem);
   } catch (e) {

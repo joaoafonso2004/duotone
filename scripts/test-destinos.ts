@@ -159,6 +159,12 @@ caso('destinoDoRecente', () => {
   assert.deepEqual(destinoDoRecente({ tipo: 'prateleira', nome: 'Daily mix', id: 'doDia' }), { tipo: 'mistura-do-dia' });
   assert.deepEqual(destinoDoRecente({ tipo: 'prateleira', nome: 'Heavy Rotation', id: 'heavy' }), { tipo: 'prateleira', nome: 'heavy', titulo: 'Heavy Rotation' });
   assert.equal(destinoDoRecente({ tipo: 'playlist', nome: 'Sem id' }), null);
+  // Um disco abre a página dele, nas duas plataformas (28/12: abria vazio, pelo nome); sem id é o da biblioteca.
+  const disco = destinoDoRecente({ tipo: 'album', nome: 'Ultra', id: 'OLAK5uy_x', capas: ['capa'] })!;
+  assert.deepEqual(disco, { tipo: 'disco', id: 'OLAK5uy_x', titulo: 'Ultra', capa: 'capa' });
+  assert.equal(rotaNoIphone(disco)?.ecra, 'Album');
+  assert.equal(rotaNoPc(disco)?.name, 'album');
+  assert.deepEqual(destinoDoRecente({ tipo: 'album', nome: 'Ultra' }), { tipo: 'album', nome: 'Ultra' });
   assert.match(ler('src/screens/SearchScreen.tsx'), /destinoDoRecente\(r\)/);
   assert.match(ler('src/desktop/VoltarAOuvir.web.tsx'), /destinoDoRecente\(r\)/);
 });

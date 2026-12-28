@@ -114,7 +114,7 @@ export function AlbumScreen({ route }: Props) {
     return () => { vivo = false; };
   }, [p.id, tentativa]);
 
-  const origem: OrigemDaFila = useMemo(() => ({ tipo: 'album', nome: titulo }), [titulo]);
+  const origem: OrigemDaFila = useMemo(() => ({ tipo: 'album', nome: titulo, id: p.id, capa: p.capa }), [titulo, p.id, p.capa]);
   // Um canal (1/12, o B2: os uploads dele que parecem música) não tem "o artista":
   // cada música é de quem é. E não se guarda como um álbum.
   const eCanal = eListaDeUploads(p.id);

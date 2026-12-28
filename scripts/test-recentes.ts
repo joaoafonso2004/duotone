@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  MAXIMO_DE_RECENTES, capasDaFila, chaveDoRecente, comCapasDaPlaylist, lerRecentes, podeVoltar, recentesParaMostrar, registarRecente,
+  MAXIMO_DE_RECENTES, capasDaFila, chaveDoRecente, comCapasDaPlaylist, lerRecentes, podeVoltar, recentesParaMostrar, registarRecente, videosDasCapas,
   type Recente,
 } from '../src/lib/recentes.ts';
 
@@ -80,6 +80,22 @@ caso('a Home mostra o Jump back in e chama-se Home', () => {
   assert.match(p, /title="Home"/);
   assert.match(readFileSync('src/navigation/BarraDeSeparadores.tsx', 'utf8'), /Search: 'Home'/);
   assert.match(readFileSync('App.tsx', 'utf8'), /instalarRecentes\(\)/);
+});
+
+caso('um disco guarda o id, e toma o lugar do que só tinha o nome (28/12)', () => {
+  let l = registarRecente([], r('album', 'The Life Of Pablo', undefined, ['m1', 'm2']));
+  l = registarRecente(l, r('artista', 'The Life Of Pablo'));
+  l = registarRecente(l, r('album', 'The Life of Pablo', 'OLAK5uy_1', ['capa']));
+  assert.deepEqual(l.map((x) => x.chave), ['album:OLAK5uy_1', 'artista:the life of pablo']);
+  assert.deepEqual(lerRecentes(JSON.stringify(l))[0]!.id, 'OLAK5uy_1', 'o id sobrevive ao disco');
+  assert.deepEqual(videosDasCapas(['https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg', 'https://lh3.googleusercontent.com/x', 'm1']), ['abcdefghijk']);
+  // Quem toca um disco diz qual é: sem o id, voltar abria o álbum da biblioteca, vazio.
+  for (const f of ['src/screens/AlbumScreen.tsx', 'src/components/YtPlaylistRecommendationSheet.tsx', 'src/state/acoesDoDisco.ts',
+    'src/desktop/paginas/AlbumPage.web.tsx', 'src/desktop/paginas/BibliotecaPages.web.tsx']) {
+    const origens = readFileSync(f, 'utf8').match(/\{ tipo: 'album'(?: as const)?, nome: [^}]*\}/g) ?? [];
+    assert.ok(origens.length > 0, f);
+    for (const o of origens) assert.match(o, /, id: /, `${f}: ${o}`);
+  }
 });
 
 caso('uma playlist recente mostra as capas da playlist, com a escolhida (28/11)', () => {

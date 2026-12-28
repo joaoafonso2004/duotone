@@ -183,12 +183,14 @@ export function mostrarPorta(p: Plataforma, tipo: TipoDeDestino): boolean {
 }
 
 /** O sítio de onde se ouviu ("Jump back in"), igual nas duas plataformas. */
-export function destinoDoRecente(r: Pick<Recente, 'tipo' | 'nome' | 'id'>): Destino | null {
+export function destinoDoRecente(r: Pick<Recente, 'tipo' | 'nome' | 'id'> & { capas?: readonly string[] }): Destino | null {
   switch (r.tipo) {
     case 'guardadas': return { tipo: 'gostadas' };
     case 'playlist': return r.id ? { tipo: 'playlist', id: r.id, nome: r.nome } : null;
     case 'artista': return { tipo: 'artista', nome: r.nome };
-    case 'album': return { tipo: 'album', nome: r.nome };
+    // Um disco abre a página dele (28/12, o João: "the album is empty"): ia só o nome, para
+    // o álbum da biblioteca, vazio quando nenhuma das músicas está guardada.
+    case 'album': return r.id ? { tipo: 'disco', id: r.id, titulo: r.nome, capa: r.capas?.[0] ?? null } : { tipo: 'album', nome: r.nome };
     case 'mistura': return r.id ? { tipo: 'mistura', id: r.id, nome: r.nome } : null;
     case 'prateleira':
       if (r.id === 'doDia') return { tipo: 'mistura-do-dia' };

@@ -367,6 +367,7 @@ const TESTES = [
   `${TS} scripts/test-mensagem-de-erro.ts`,
   `${TS} scripts/test-arrastar-barra.ts`,
   `${TS} scripts/test-recentes.ts`,
+  'scripts/test-disco-do-recente.cjs',
   `${TS} scripts/test-folha-da-fila.ts`,
   'scripts/test-fluidez-e-correcoes.cjs',
   `${TS} scripts/test-downloads-explicitos.ts`,

@@ -15,7 +15,10 @@ export type Recente = {
   chave: string;
   tipo: TipoDeRecente;
   nome: string;
-  /** O id da playlist ou da mistura; numa prateleira, o nome dela ("doDia" é a Daily mix). */
+  /**
+   * O id da playlist ou da mistura; numa prateleira, o nome dela ("doDia" é a Daily mix).
+   * Num álbum, o do disco (28/12); sem ele é o álbum da biblioteca, só com as músicas guardadas.
+   */
   id?: string;
   /** Até quatro capas da lista, para o mosaico. */
   capas: string[];
@@ -29,7 +32,7 @@ export const NA_HOME = 6;
 const TIPOS: ReadonlySet<string> = new Set(['playlist', 'guardadas', 'artista', 'album', 'mistura', 'prateleira']);
 
 /** Uma origem que se pode reabrir. */
-export function podeVoltar(o: { tipo: string; nome?: string; id?: string } | null | undefined): o is { tipo: TipoDeRecente; nome: string; id?: string } {
+export function podeVoltar(o: { tipo: string; nome?: string; id?: string; capa?: string | null } | null | undefined): o is { tipo: TipoDeRecente; nome: string; id?: string; capa?: string | null } {
   if (!o || !TIPOS.has(o.tipo) || !o.nome?.trim()) return false;
   if ((o.tipo === 'playlist' || o.tipo === 'mistura' || o.tipo === 'prateleira') && !o.id) return false;
   return true;
@@ -39,13 +42,22 @@ export function chaveDoRecente(o: { tipo: string; nome: string; id?: string }): 
   return `${o.tipo}:${o.id ?? o.nome.trim().toLowerCase()}`;
 }
 
-/** Entra à frente; o mesmo sítio não aparece duas vezes. */
+/**
+ * Entra à frente; o mesmo sítio não aparece duas vezes. Um disco (com id) toma o lugar
+ * do álbum só com o nome: até 28/12 os discos também se guardavam assim.
+ */
 export function registarRecente(lista: readonly Recente[], novo: Omit<Recente, 'chave'>, maximo = MAXIMO_DE_RECENTES): Recente[] {
   const chave = chaveDoRecente(novo);
   const anterior = lista.find((r) => r.chave === chave);
   // Sem capas novas (uma lista que ainda não carregou), ficam as de antes.
   const capas = novo.capas.length ? novo.capas : anterior?.capas ?? [];
-  return [{ ...novo, chave, capas }, ...lista.filter((r) => r.chave !== chave)].slice(0, maximo);
+  const soComNome = novo.tipo === 'album' && novo.id ? chaveDoRecente({ tipo: 'album', nome: novo.nome }) : null;
+  return [{ ...novo, chave, capas }, ...lista.filter((r) => r.chave !== chave && r.chave !== soComNome)].slice(0, maximo);
+}
+
+/** Os vídeos por trás das capas de um recente (as das músicas são as miniaturas deles). */
+export function videosDasCapas(capas: readonly string[]): string[] {
+  return capas.map((c) => /^https:\/\/i\.ytimg\.com\/vi\/([\w-]{11})\//.exec(c)?.[1]).filter((v): v is string => !!v);
 }
 
 /** As capas da fila, sem repetir, até quatro. */

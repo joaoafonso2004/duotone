@@ -11,14 +11,14 @@ import { usePlayer } from './player';
  */
 export const useRecentes = create<{ lista: Recente[]; conta: string | null }>(() => ({ lista: [], conta: null }));
 
-const chave = (conta: string) => `jump-back-in:v1:${conta}`;
+export const chaveDosRecentes = (conta: string) => `jump-back-in:v1:${conta}`;
 
 /** Chamado quando a conta muda (App.tsx): sem conta, nada. */
 export async function carregarRecentes(conta: string | null): Promise<void> {
   useRecentes.setState({ conta, lista: [] });
   if (!conta) return;
   try {
-    const lista = lerRecentes(await AsyncStorage.getItem(chave(conta)));
+    const lista = lerRecentes(await AsyncStorage.getItem(chaveDosRecentes(conta)));
     // Entretanto pode ter mudado de conta, ou tocado alguma coisa.
     if (useRecentes.getState().conta !== conta) return;
     const agora = useRecentes.getState().lista;
@@ -38,13 +38,13 @@ export function instalarRecentes(): () => void {
     const o = s.origemDaFila;
     if (o === antes.origemDaFila || !podeVoltar(o)) return;
     const daConta = useRecentes.getState().conta;
-    const este = { tipo: o.tipo, nome: o.nome, id: o.id, capas: capasDaFila(s.queue), quando: Date.now() };
+    const este = { tipo: o.tipo, nome: o.nome, id: o.id, capas: o.capa ? [o.capa] : capasDaFila(s.queue), quando: Date.now() };
     depoisDoMovimento(() => {
       const { conta, lista } = useRecentes.getState();
       if (conta !== daConta) return;
       const nova = registarRecente(lista, este);
       useRecentes.setState({ lista: nova });
-      if (conta) void AsyncStorage.setItem(chave(conta), JSON.stringify(nova)).catch(() => {});
+      if (conta) void AsyncStorage.setItem(chaveDosRecentes(conta), JSON.stringify(nova)).catch(() => {});
     });
   });
 }

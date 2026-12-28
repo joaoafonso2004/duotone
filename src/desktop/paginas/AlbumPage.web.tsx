@@ -100,7 +100,6 @@ export function AlbumPage({ album, back, navigate, ...props }: {
     }
     return total;
   }, [faixas]);
-  const origem = { tipo: 'album' as const, nome: titulo };
   // A capa do disco, e a da primeira música quando essa falha (1/12, o feedback de
   // um amigo: pelos fixados a capa "aparece um segundo e desaparece", e mesmo pelas
   // Playlists só carregava 50-60% das vezes). As do disco vêm do servidor de imagens
@@ -110,6 +109,7 @@ export function AlbumPage({ album, back, navigate, ...props }: {
   const capaDoDisco = album.capa ?? faixas[0]?.artworkUrl ?? null;
   const capa = [album.capa, faixas[0]?.artworkUrl].find((u): u is string => !!u && !capasQueFalharam.has(u)) ?? null;
   const capaFalhou = (uri: string) => setCapasQueFalharam((s) => (s.has(uri) ? s : new Set([...s, uri])));
+  const origem = { tipo: 'album' as const, nome: titulo, id: album.id, capa: capaDoDisco };
   const atalho = { tipo: 'album' as const, id: album.id, nome: titulo, capa: capaDoDisco, artista: temArtista ? artista : null };
 
   const tocar = () => { if (faixas.length) props.play(faixas[0], faixas, undefined, origem); };
