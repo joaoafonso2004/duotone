@@ -255,8 +255,8 @@ export function SettingsScreen({ navigation }: Props) {
   const setMode = useTheme((s) => s.setMode);
   // O que a capa a tocar está a dar agora. Serve de amostra na própria
   // escolha: uma opção chamada "segue a capa" tem de mostrar qual é a capa.
-  const temaActual = useTheme((s) => s.theme);
-  const activeTheme = useTheme((s) => s.theme);
+  const temaActual = useTheme((s) => s.porTras);
+  const activeTheme = useTheme((s) => s.porTras);
 
   const [audioQuality, setAudioQualityState] = useState<AudioQuality>('high');
   const [crossfade, setCrossfadeState] = useState<DuracaoDoCrossfade>(0);

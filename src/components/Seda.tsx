@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { PaletaDaSala } from '../lib/salaDoPalco';
-import { corDoCorpo, corDaSetaNova, corDoFio, corteDoNome, CURVA_DO_FIO, FIO_A_ENTRAR_MS, FIO_A_SAIR_MS, luzDoLigado, pedacoDaFita, TOQUE_NA_SEDA } from '../lib/seda';
+import { corDoCorpo, corDaSetaNova, corDoFio, corteDoNome, CURVA_DO_FIO, FIO_A_ENTRAR_MS, FIO_A_SAIR_MS, luzDoLigado, pedacoDaFita, TECIDO_NEUTRO, TOQUE_NA_SEDA } from '../lib/seda';
 import { useAparencia } from '../state/aparencia';
 import { pedirFluidez } from '../state/fluidez';
 import { useTheme } from '../state/theme';
@@ -80,7 +80,8 @@ export function TecidoDeSeda({ nome, altura, ligado = false, tipo = 'normal', to
   /** Os fios soltos do Smart shuffle: entram no tecido ao passar a `true`. Só num botão que o possa ter. */
   fio?: boolean;
 }) {
-  const doTema = useTheme((s) => s.tecido);
+  // Com cores próprias, a do tema não se usa: não se redesenha por ela.
+  const doTema = useTheme((s) => (paleta ? null : s.tecidoPorTras));
   const cetim = useAparencia((s) => s.sedaLigada) === 'cetim';
   const reduzido = useReducedMotion();
   const aceso = useRef(new Animated.Value(ligado ? 1 : 0)).current;
@@ -103,7 +104,7 @@ export function TecidoDeSeda({ nome, altura, ligado = false, tipo = 'normal', to
     if (aEspera) return;
     Animated.timing(cor, { toValue: 1, duration: 320, useNativeDriver: true }).start();
   }, [aEspera, cor]);
-  const tecido = paleta ?? doTema;
+  const tecido = paleta ?? doTema ?? TECIDO_NEUTRO;
 
   const p = pedacoDaFita(altura, corteDoNome(nome));
   const fita = { position: 'absolute' as const, left: p.esquerda, right: 0, top: p.cima, height: p.altura, minWidth: p.largura, width: undefined };
@@ -243,7 +244,7 @@ export function BotaoDeShuffle({ ligado, inteligente, onPress, comNome = false, 
   ligado: boolean; inteligente: boolean; onPress: () => void; comNome?: boolean; altura?: number; desligado?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const cor = useTintaDaSeda(ligado);
-  const noCetim = useTheme((s) => corDaSetaNova(s.tecido, true));
+  const noCetim = useTheme((s) => corDaSetaNova(s.tecidoPorTras, true));
   const toque = useToqueDaSeda();
   const [larguras, setLarguras] = useState<[number, number]>([0, 0]);
   const nome = useRef(new Animated.Value(inteligente ? 1 : 0)).current;

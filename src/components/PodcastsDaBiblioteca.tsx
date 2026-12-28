@@ -34,7 +34,7 @@ export function PodcastsDaBiblioteca({ cab, topo }: { cab: CabecalhoQueEncolhe; 
   const { irPara } = useDestinos();
   const insets = useSafeAreaInsets();
   const separadores = useAlturaDosSeparadores();
-  const theme = useTheme((s) => s.theme);
+  const theme = useTheme((s) => s.porTras);
   const seguidos = usePodcasts((s) => s.seguidos);
   const feeds = usePodcasts((s) => s.feeds);
   const posicoes = usePodcasts((s) => s.posicoes);

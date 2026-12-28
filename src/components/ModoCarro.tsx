@@ -52,7 +52,8 @@ export function ModoCarro({ visivel, aoFechar }: { visivel: boolean; aoFechar: (
   useModalDoRNAberto(visivel);
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const tema = useTheme((s) => s.theme);
+  // Fechado está montado na mesma: não acompanha a passagem de cor.
+  const tema = useTheme((s) => (visivel ? s.theme : s.porTras));
   const current = usePlayer((s) => s.current);
   const aTocar = usePlayVisto(usePlayer((s) => s.isPlaying));
   // Só a lê aberto (24/12): está sempre montado, e redesenhava-se a cada aviso do motor sem ninguém a ver.

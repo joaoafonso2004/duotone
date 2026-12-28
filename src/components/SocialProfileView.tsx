@@ -68,7 +68,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
   // No iPhone o perfil vive sempre numa pilha de um separador, com a barra por
   // baixo (5/10, auditoria N8); o de um amigo também.
   const bottomPadding=useSocialBottomPadding(true);
-  const accent=useTheme(x=>x.theme.color);
+  const accent=useTheme(x=>x.porTras.color);
   // As mensagens e os pedidos de amizade: o mesmo número do botão da Home (23/12, auditoria B1).
   const unread=useAvisosDoSocial();
   const myId=useAuth(x=>x.session?.user.id),own=userId===myId;

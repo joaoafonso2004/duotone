@@ -46,7 +46,7 @@ export function OuvirAgora({ amigos, gutter }: { amigos: readonly SocialFriend[]
  * O × tira a Jam daqui (o João: "não há como tirar").
  */
 function JamsDosAmigos({ amigos }: { amigos: readonly SocialFriend[] }) {
-  const tema = useTheme((s) => s.theme);
+  const tema = useTheme((s) => s.porTras);
   const [jams, setJams] = useState<Map<string, string>>(new Map());
   const escondidas = useJamsEscondidas((s) => s.ids);
   const aVista = useIsFocused();

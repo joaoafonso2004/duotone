@@ -200,7 +200,7 @@ function Feito({ rotulo }: { rotulo: string }) {
 }
 
 function GrupoDuplicado({ grupo }: { grupo: GrupoDeDuplicados }) {
-  const tema = useTheme((s) => s.theme);
+  const tema = useTheme((s) => s.porTras);
   const offline = useOfflineMode();
   const chave = chaveDoGrupo(grupo);
   const feito = useVerificacaoDaBiblioteca((s) => s.resolvidos[chave]);

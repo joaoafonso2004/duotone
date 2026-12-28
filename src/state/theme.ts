@@ -38,11 +38,22 @@ interface ThemeState {
   tecido: PaletaDaSala;
   /** O que a capa actual deu, ou o steel. É o destino da transição. */
   destino: AccentTheme;
+  /**
+   * As mesmas duas cores para o que fica POR BAIXO do leitor do iPhone (28/12, o aquecimento).
+   * Com ele fechado são iguais às de cima, passo a passo. Aberto, ninguém vê a passagem, e cada
+   * música redesenhava dez vezes toda a seda e todos os acentos da app: mudam uma vez só, e
+   * depois de o ecrã parar. O que se vê com o leitor aberto lê `theme` e `tecido`.
+   */
+  porTras: AccentTheme;
+  tecidoPorTras: PaletaDaSala;
   setMode: (mode: ThemeMode) => Promise<void>;
   loadTheme: () => Promise<void>;
   /** Diz qual é a capa a tocar. Sem efeito nenhum fora do modo `cover`. */
-  aplicarCapa: (uri: string | null | undefined) => Promise<void>;
+  aplicarCapa: (uri: string | null | undefined, porCima?: LeitorPorCima) => Promise<void>;
 }
+
+/** O leitor do iPhone: se tapa a app agora, e quem corre o que espera pelo fim do movimento. */
+export type LeitorPorCima = { tapa(): boolean; depois(fn: () => void): unknown };
 
 /**
  * A cor lida de cada capa, guardada por endereço.
@@ -64,19 +75,22 @@ export const useTheme = create<ThemeState>((set, get) => ({
   theme: STEEL,
   tecido: TECIDO_NEUTRO,
   destino: STEEL,
+  porTras: STEEL,
+  tecidoPorTras: TECIDO_NEUTRO,
 
   setMode: async (mode) => {
     const alvo = mode === 'cover' ? get().destino : STEEL;
-    set({ mode, theme: alvo, destino: alvo, ...(mode === 'cover' ? {} : { tecido: TECIDO_NEUTRO }) });
+    set({ mode, theme: alvo, destino: alvo, porTras: alvo, ...(mode === 'cover' ? {} : { tecido: TECIDO_NEUTRO }) });
+    set({ tecidoPorTras: get().tecido });
     await AsyncStorage.setItem(CHAVE, mode);
   },
 
   loadTheme: async () => {
     const guardado = await AsyncStorage.getItem(CHAVE);
-    set({ mode: modoGuardado(guardado), theme: STEEL, tecido: TECIDO_NEUTRO, destino: STEEL });
+    set({ mode: modoGuardado(guardado), theme: STEEL, tecido: TECIDO_NEUTRO, destino: STEEL, porTras: STEEL, tecidoPorTras: TECIDO_NEUTRO });
   },
 
-  aplicarCapa: async (uri) => {
+  aplicarCapa: async (uri, porCima) => {
     if (get().mode !== 'cover') return;
 
     const meu = ++pedido;
@@ -93,8 +107,21 @@ export const useTheme = create<ThemeState>((set, get) => ({
 
     const partida = get().theme, tecidoAntes = get().tecido;
     set({ destino: alvo });
+    // O que está por baixo do leitor muda de uma vez, quando nada se mexer. Fechado entretanto,
+    // é só a última cor que falta, e a música seguinte cancela esta (`pedido`).
+    let deUmaVez = false;
+    const atras = (theme: AccentTheme, cor: PaletaDaSala) => {
+      if (!deUmaVez && !porCima?.tapa()) return { porTras: theme, tecidoPorTras: cor };
+      if (!deUmaVez) {
+        deUmaVez = true;
+        porCima!.depois(() => {
+          if (meu === pedido && get().mode === 'cover') set({ porTras: alvo, tecidoPorTras: tecido });
+        });
+      }
+      return {};
+    };
     if (partida.color === alvo.color) {
-      set({ theme: alvo, tecido });
+      set({ theme: alvo, tecido, ...atras(alvo, tecido) });
       return;
     }
 
@@ -107,10 +134,11 @@ export const useTheme = create<ThemeState>((set, get) => ({
     const andar = () => {
       if (meu !== pedido) return;
       passo++;
-      set(passo >= PASSOS ? { theme: alvo, tecido } : {
-        theme: misturarTemas(partida, alvo, passo / PASSOS),
-        tecido: tecido.map((c, i) => misturar(tecidoAntes[i]!, c, passo / PASSOS)) as unknown as PaletaDaSala,
-      });
+      const [cor, pano] = passo >= PASSOS ? [alvo, tecido] : [
+        misturarTemas(partida, alvo, passo / PASSOS),
+        tecido.map((c, i) => misturar(tecidoAntes[i]!, c, passo / PASSOS)) as unknown as PaletaDaSala,
+      ];
+      set({ theme: cor, tecido: pano, ...atras(cor, pano) });
       if (passo < PASSOS) animacao = setTimeout(andar, TRANSICAO_MS / PASSOS);
     };
     animacao = setTimeout(andar, TRANSICAO_MS / PASSOS);

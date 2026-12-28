@@ -45,7 +45,7 @@ export function EscolherArtistas({
   /** Chamado depois de guardar, para quem mostra isto poder recarregar. */
   aoGuardar: () => void;
 }) {
-  const theme = useTheme((s) => s.theme);
+  const theme = useTheme((s) => s.porTras);
   const [procura, setProcura] = useState('');
   const [resultados, setResultados] = useState<{ nome: string; capa: string | null }[]>([]);
   const [aProcurar, setAProcurar] = useState(false);

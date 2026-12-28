@@ -44,7 +44,7 @@ export function ListeningStatsScreen({ navigation, route }: Props) {
   // O título encolhe ao rolar (3/10, lib/tituloQueEncolhe.ts).
   const cab = useCabecalhoQueEncolhe();
   const insets = useSafeAreaInsets();
-  const theme = useTheme((s) => s.theme);
+  const theme = useTheme((s) => s.porTras);
   // Tocar numa música: com "Start Radio from a song" é o Radio (ver `tocarMusica`).
   const tocarMusica = usePlayer((s) => s.tocarMusica);
 

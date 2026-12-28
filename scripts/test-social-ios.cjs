@@ -29,7 +29,7 @@ const { SocialOverview } = load('src/components/SocialOverview.tsx', {
   '../lib/searchText': { correspondeAPesquisa: (q, ...campos) => !q || campos.some(c => String(c ?? '').toLowerCase().includes(q.toLowerCase())) },
   '../lib/artistName': { tituloDaFaixa: t => t.title.replace(/^.* - /, ''), displayArtist: t => t.artist },
   '../lib/capaDoEcraBloqueado': { capaParaLista: x => x }, '../lib/corDaCapa': { textoSobre: () => '#111' },
-  '../state/theme': { useTheme: sel => sel({ theme: { color: '#C9A86A', soft: 'soft' } }) },
+  '../state/theme': { useTheme: sel => sel({ theme: { color: '#C9A86A', soft: 'soft' }, porTras: { color: '#C9A86A', soft: 'soft' } }) },
   './socialTokens': { colors: {} }, '../theme': { ESCALA_MAXIMA: { lista: 1.4 } },
   './FriendAvatar': { FriendAvatar: 'FriendAvatar' }, './GroupChat': { GroupAvatar: 'GroupAvatar' }, './OuvirAgora': { OuvirAgora }, './levantarAoSegurar': { levantar: () => {} },
   './Revelar': { useSemSalto: () => {} },

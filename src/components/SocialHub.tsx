@@ -104,8 +104,8 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
   const [width,setWidth]=useState(0);
   const split=web&&width>=850;
   const bottomPadding=useSocialBottomPadding();
-  const accent=useTheme(s=>s.theme.color);
-  const tema=useTheme(s=>s.theme);
+  const accent=useTheme(s=>s.porTras.color);
+  const tema=useTheme(s=>s.porTras);
   const closeChat=()=>onCloseConversation ? onCloseConversation() : useSocial.setState({conversation:null});
   const social=useSocial(useShallow(doSocial)),myId=useAuth(x=>x.session?.user.id);
   const [tab,setTab]=useState<'friends'|'add'>('friends'),[query,setQuery]=useState(''),[results,setResults]=useState<PublicProfile[]>([]);

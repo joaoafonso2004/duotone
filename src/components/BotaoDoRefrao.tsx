@@ -18,9 +18,10 @@ import type { Track } from '../types';
  * tema.
  */
 export function BotaoDoRefrao({ track, forma }: { track: Track; forma: 'capa' | 'linha' }) {
-  const cor = useTheme((s) => s.theme.color);
   const meu = useRefrao((s) => s.faixa?.sourceId === track.sourceId);
   const aSoar = useRefrao((s) => s.faixa?.sourceId === track.sourceId && s.ate != null);
+  // Só a soar é que se pinta: nas outras, a cor de cada música redesenhava as prateleiras.
+  const cor = useTheme((s) => (aSoar ? s.porTras.color : null)) ?? colors.text;
   if (!temRefrao(track)) return null;
   const naCapa = forma === 'capa';
   return (

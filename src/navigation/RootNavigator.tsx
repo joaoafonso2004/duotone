@@ -74,7 +74,7 @@ import { SocialScreen } from '../screens/SocialScreen';
 import { ConversaScreen } from '../screens/ConversaScreen';
 import { useAuth } from '../state/auth';
 import { colors } from '../theme';
-import { useTheme } from '../state/theme';
+import { STEEL } from '../state/theme';
 import { useNotifications } from '../state/notifications';
 import { useInAppNotifications } from '../hooks/useInAppNotifications';
 import { NotificationBanner } from '../components/NotificationBanner';
@@ -473,6 +473,27 @@ function RecorteDaGaveta({ raio, deslize, children }: {
   );
 }
 
+/**
+ * Fixo (28/12, o aquecimento): levava a cor da capa no `primary`, que nada mostra (os cabeçalhos e
+ * a barra dos separadores são nossos), e cada música redesenhava a navegação inteira por ela.
+ */
+const TEMA_DA_NAVEGACAO: Theme = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, primary: STEEL.color, background: 'transparent', card: colors.bg, text: colors.text, border: colors.border },
+};
+
+/** O ponto do que há por ver no Social. À parte: um amigo que muda de música não redesenha a navegação. */
+function PontoDoSocial() {
+  const recebidas = useSocial((s) => s.received);
+  const vistas = useSocial((s) => s.seen);
+  const amigos = useSocial((s) => s.friends);
+  useEffect(() => {
+    const ha = naoLidasPorAmigo(recebidas, vistas).size > 0 || amigos.some((f) => f.status === 'pending' && !f.isSender);
+    useNotifications.setState({ hasNotification: ha, hasSocialNotification: ha });
+  }, [recebidas, vistas, amigos]);
+  return null;
+}
+
 export function RootNavigator() {
   const session = useAuth((s) => s.session);
   const offlineUserId=useAuth(s=>s.offlineUserId);
@@ -481,16 +502,6 @@ export function RootNavigator() {
   const baseDasFolhas = fundoApp === 'oled' ? '#000' : GRAFITE_DAS_FOLHAS;
   const offline=useConnectivity(s=>s.offline);
   const initialized = useAuth((s) => s.initialized);
-  const theme = useTheme((s) => s.destino);
-
-  const socialReceived=useSocial(s=>s.received);
-  const socialSeen=useSocial(s=>s.seen);
-  const socialFriends=useSocial(s=>s.friends);
-  useEffect(()=>{
-    const unread=naoLidasPorAmigo(socialReceived,socialSeen).size>0;
-    const pending=socialFriends.some(f=>f.status==='pending'&&!f.isSender);
-    useNotifications.setState({hasNotification:unread||pending,hasSocialNotification:unread||pending});
-  },[socialReceived,socialSeen,socialFriends]);
 
   useInAppNotifications(visibleConversation);
 
@@ -519,21 +530,9 @@ export function RootNavigator() {
 
   if (!initialized) return <Splash />;
 
-  const navTheme: Theme = {
-    ...DarkTheme,
-    colors: {
-      ...DarkTheme.colors,
-      primary: theme.color,
-      background: 'transparent',
-      card: colors.bg,
-      text: colors.text,
-      border: colors.border,
-    },
-  };
-
   return (
     <NavigationContainer
-      theme={navTheme}
+      theme={TEMA_DA_NAVEGACAO}
       ref={navigationRef}
       linking={linking}
       // NUNCA abre sozinha nos Downloads (João, 24/9): a 3.8.1 fazia-o com e sem
@@ -544,6 +543,7 @@ export function RootNavigator() {
     >
       {/* O `irPara` de toda a app (5/10, lib/destinos.ts). */}
       <DestinosProvider value={irPara}>
+      <PontoDoSocial />
       {/* Onde foi o último toque, para os menus nascerem junto ao dedo
           (5/10, lib/ultimoToque.ts). Na captura: antes de qualquer botão, e
           sem nunca ficar com o toque. */}

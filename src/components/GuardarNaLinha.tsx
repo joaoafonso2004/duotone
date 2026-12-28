@@ -21,11 +21,15 @@ import { CoracaoAnimado } from './CoracaoAnimado';
  * o menu, e o que já estava guardado só se via por um coração de 11 pt ao lado do artista.
  */
 export function GuardarNaLinha({ track }: { track: Track }) {
-  const acento = useTheme((s) => s.theme.color);
   const guardada = useSaved((s) => s.keys.has(savedKey(track)));
   const reduzido = useReducedMotion();
   const coracao = useCoracaoAoCarregar(guardada, () => alternarGuardada(track)
     .catch((e) => avisarErro(mensagemDeErro(e, "Couldn't save the song"))));
+  // A cor só de quem mostra o coração; a apagar-se fica com a última.
+  const cor = useTheme((s) => (coracao.mostrada ? s.porTras.color : null));
+  const ultima = useRef<string>(cor ?? colors.textSecondary);
+  if (cor) ultima.current = cor;
+  const acento = ultima.current;
   const troca = useRef(new Animated.Value(coracao.mostrada ? 1 : 0)).current;
   useEffect(() => {
     if (reduzido) { troca.setValue(coracao.mostrada ? 1 : 0); return; }

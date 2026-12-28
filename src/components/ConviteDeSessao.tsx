@@ -43,7 +43,7 @@ export function ConviteDeSessao({ id, mensagem, minha = false, quem }: {
   /** Quem convidou: "nuno invited you to listen". */
   quem?: string;
 }) {
-  const tema = useTheme((s) => s.theme);
+  const tema = useTheme((s) => s.porTras);
   const [sessao, setSessao] = useState<SessaoDeEscuta | null>(null);
   const [aEntrar, setAEntrar] = useState(false);
   const [recusa, setRecusa] = useState<string | null>(null);

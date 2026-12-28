@@ -101,7 +101,7 @@ export const getTrackRowLayout = (_: ArrayLike<Track> | null | undefined, index:
 
 /** O coração de "já está na biblioteca", na cor do acento: só ele redesenha na passagem de cor. */
 function CoracaoDaBadge() {
-  const cor = useTheme((s) => s.theme.color);
+  const cor = useTheme((s) => s.porTras.color);
   return <Ionicons name="heart" size={11} color={cor} />;
 }
 

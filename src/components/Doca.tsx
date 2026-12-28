@@ -156,7 +156,7 @@ export function Doca() {
  */
 function TintaDaDoca() {
   const segue = useTheme((s) => s.mode === 'cover');
-  const cor = useTheme((s) => s.theme.color);
+  const cor = useTheme((s) => s.porTras.color);
   return (
     <>
       <View style={[StyleSheet.absoluteFill, styles.tinta]} />

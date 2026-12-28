@@ -1,7 +1,13 @@
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { usePlayer } from '../state/player';
 import { depoisDeTapar } from '../state/esperaDaOcultacao';
-import { useTheme } from '../state/theme';
+import { depoisDoMovimento } from '../state/fluidez';
+import { useTheme, type LeitorPorCima } from '../state/theme';
+
+/** Só no iPhone o leitor tapa a app inteira; no PC o resto continua à vista, e passa suave. */
+const leitorPorCima: LeitorPorCima | undefined = Platform.OS === 'ios'
+  ? { tapa: () => usePlayer.getState().expanded, depois: depoisDoMovimento } : undefined;
 
 /**
  * Liga a capa a tocar ao acento da app.
@@ -24,6 +30,6 @@ export function useAcompanharCapa(): void {
     // "seguir a capa", sem ser preciso esperar pela música seguinte.
     // Com uma Ocultação a passar (iPhone, 25/11), o tom troca quando o disco tapa a
     // capa, junto com ela; sem nenhuma, já. No PC ninguém a conta, e é como era.
-    return depoisDeTapar(() => { void aplicarCapa(capa); });
+    return depoisDeTapar(() => { void aplicarCapa(capa, leitorPorCima); });
   }, [capa, modo, aplicarCapa]);
 }

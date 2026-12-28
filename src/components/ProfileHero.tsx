@@ -173,7 +173,7 @@ type Props={profile:SocialProfile|null;own:boolean;cover:string|null;unread:numb
  */
 export function ProfileHero({profile,own,cover,unread,status,recorte,botoesFora,onEdit,onMessage,onBack,onSocial,onStats,onRefresh,onAddFriend,pending,onVocesOsDois,onOuvirJunto,seda=null,aoMedirNome,rolagem,lugares}:Props) {
   const web=Platform.OS==='web',safe=useSafeAreaInsets();
-  const acento=useTheme(t=>t.theme.color);
+  const acento=useTheme(t=>t.porTras.color);
   const {width:larguraDaJanela,height:alturaDaJanela}=useWindowDimensions();
   const [largura,setLargura]=useState(0);
   // No PC a altura acompanha a largura, para a fração da fotografia que se vê

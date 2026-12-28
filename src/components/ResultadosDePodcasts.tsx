@@ -93,7 +93,7 @@ export function PodcastEmDestaque({ podcast }: { podcast: Podcast }) {
 
 function Seguir({ podcast }: { podcast: Podcast }) {
   const seguido = usePodcasts((s) => s.seguidos.some((x) => x.id === podcast.id));
-  const cor = useTheme((s) => s.theme.color);
+  const cor = useTheme((s) => s.porTras.color);
   return (
     <Pressable hitSlop={9} accessibilityRole="button" accessibilityLabel={seguido ? `Unfollow ${podcast.titulo}` : `Follow ${podcast.titulo}`}
       onPress={() => {

@@ -35,7 +35,7 @@ export function RetrospetivaScreen({ navigation, route }: Props) {
   // O título encolhe ao rolar (3/10, lib/tituloQueEncolhe.ts).
   const cab = useCabecalhoQueEncolhe();
   const insets = useSafeAreaInsets();
-  const tema = useTheme((s) => s.theme);
+  const tema = useTheme((s) => s.porTras);
   const meuId = useAuth((s) => s.session?.user?.id);
   // A story do ano só existe para as tuas escutas.
   const minhas = !route.params?.userId || route.params.userId === meuId;

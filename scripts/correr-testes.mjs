@@ -552,6 +552,7 @@ const TESTES = [
   `${TS} scripts/test-videoclipe-da-musica.ts`,
   `${TS} scripts/test-degrade.ts`,
   `${TS} scripts/test-conversa-sem-redesenhos.ts`,
+  'scripts/test-cor-por-tras-do-leitor.cjs',
   `${TS} scripts/test-editar-perfil.ts`,
   `${TS} scripts/test-acessibilidade.ts`,
   `scripts/test-alvos-de-toque.mjs`,

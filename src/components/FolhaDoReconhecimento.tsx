@@ -28,7 +28,8 @@ export function FolhaDoReconhecimento({ visible, onClose, aoPesquisar }: {
   onClose: () => void;
   aoPesquisar: (texto: string) => void;
 }) {
-  const cor = useTheme((s) => s.theme.color);
+  // Montada sempre com a Home: fechada, só muda de cor uma vez por música.
+  const cor = useTheme((s) => (visible ? s.theme : s.porTras).color);
   const { fase, musica, faixa, aProcurarFaixa, desde } = useReconhecimento();
   const guardada = useSaved((s) => (faixa ? s.isSaved(faixa) : false));
 

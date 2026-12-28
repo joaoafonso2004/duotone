@@ -26,7 +26,6 @@ export function usePuxarParaAtualizar(
   espaco = 0,
 ): React.ReactElement<React.ComponentProps<typeof RefreshControl>> | undefined {
   const [aAtualizar, setAAtualizar] = useState(false);
-  const cor = useTheme((s) => s.destino.color);
   const acao = useRef(atualizar);
   acao.current = atualizar;
   const montado = useRef(true);
@@ -43,11 +42,15 @@ export function usePuxarParaAtualizar(
 
   if (Platform.OS !== 'ios') return undefined;
   return (
-    <RefreshControl
-      refreshing={aAtualizar}
-      onRefresh={onRefresh}
-      tintColor={cor}
-      progressViewOffset={espaco}
-    />
+    <RodaNaCorDoTema refreshing={aAtualizar} onRefresh={onRefresh} progressViewOffset={espaco} />
   );
+}
+
+/**
+ * A cor lê-se aqui (28/12, o aquecimento): lida no gancho, cada música redesenhava o ecrã
+ * inteiro que o usa (a Home toda, por baixo do leitor) por causa de uma roda que não se vê.
+ */
+function RodaNaCorDoTema(props: React.ComponentProps<typeof RefreshControl>) {
+  const cor = useTheme((s) => s.porTras.color);
+  return <RefreshControl {...props} tintColor={cor} />;
 }

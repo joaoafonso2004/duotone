@@ -8,7 +8,8 @@ import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { registarEspera } from '../lib/temposDeEspera';
 import { pesquisarNaBiblioteca } from '../lib/pesquisaLocal';
 import { MAXIMO_PELA_LETRA, pareceUmVerso, soAsNovas, type VersoQueBate } from '../lib/pesquisaPelaLetra';
-import { comCatalogo, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
+import { comCatalogo } from '../state/catalogoDeFaixas';
+import { useCatalogoAssente } from './useCatalogoAssente';
 import { trocarClean, verGemeas } from '../state/versoesClean';
 import { aoVoltar } from '../lib/aoVoltar';
 import type { Track } from '../types';
@@ -54,7 +55,9 @@ export function useMusicSearch(query: string, onFound: (query: string) => void) 
   // Com os nomes que o catálogo confirmou por cima dos que a app adivinha:
   // procurar `Magnolia` tem de a encontrar mesmo que o título guardado seja
   // `Playboi Carti - Magnolia (Official Video)`.
-  const versaoDoCatalogo = useCatalogoDeFaixas((c) => c.versao);
+  // Só com uma pesquisa escrita, e um lote de cada vez (28/12, o aquecimento): cada música
+  // identificada redesenhava a Home inteira, também sem pesquisa e por baixo do leitor.
+  const versaoDoCatalogo = useCatalogoAssente(query.trim().length >= 2);
   // Também por outro texto (25/12): com "playboy carti", as tuas do Playboi Carti
   // acham-se pelo nome certo (`useDestaqueDaPesquisa`).
   const procurarNaBiblioteca = useCallback(

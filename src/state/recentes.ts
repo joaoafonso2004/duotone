@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { capasDaFila, lerRecentes, podeVoltar, registarRecente, type Recente } from '../lib/recentes';
+import { depoisDoMovimento } from './fluidez';
 import { usePlayer } from './player';
 
 /**
@@ -29,15 +30,21 @@ export async function carregarRecentes(conta: string | null): Promise<void> {
 
 /**
  * Cada lista nova com origem entra à frente (uma vez, no topo do App.tsx).
- * Ouve a store do leitor em vez de cada ecrã se lembrar de registar.
+ * Ouve a store do leitor em vez de cada ecrã se lembrar de registar. Só depois de o ecrã
+ * parar (28/12): a Home redesenhava-se inteira a meio da abertura do leitor.
  */
 export function instalarRecentes(): () => void {
   return usePlayer.subscribe((s, antes) => {
     const o = s.origemDaFila;
     if (o === antes.origemDaFila || !podeVoltar(o)) return;
-    const { conta, lista } = useRecentes.getState();
-    const nova = registarRecente(lista, { tipo: o.tipo, nome: o.nome, id: o.id, capas: capasDaFila(s.queue), quando: Date.now() });
-    useRecentes.setState({ lista: nova });
-    if (conta) void AsyncStorage.setItem(chave(conta), JSON.stringify(nova)).catch(() => {});
+    const daConta = useRecentes.getState().conta;
+    const este = { tipo: o.tipo, nome: o.nome, id: o.id, capas: capasDaFila(s.queue), quando: Date.now() };
+    depoisDoMovimento(() => {
+      const { conta, lista } = useRecentes.getState();
+      if (conta !== daConta) return;
+      const nova = registarRecente(lista, este);
+      useRecentes.setState({ lista: nova });
+      if (conta) void AsyncStorage.setItem(chave(conta), JSON.stringify(nova)).catch(() => {});
+    });
   });
 }

@@ -53,7 +53,7 @@ export function VocesOsDoisScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   // A barra dos separadores MEDIDA (auditoria 1.3), não um 49 à mão.
   const separadores = useAlturaDosSeparadores();
-  const tema = useTheme((s) => s.theme);
+  const tema = useTheme((s) => s.porTras);
   const [dados, setDados] = useState<VocesOsDois | null>(null);
   const [aCarregar, setACarregar] = useState(true);
 

@@ -340,7 +340,7 @@ caso('iPhone: a Ocultação conta-se, e o tom espera por ela', () => {
   assert.match(p, /comecouATapar\(\);\n\s+let tapada = false;/);
   assert.match(p, /const relogioDoTom = setTimeout\(tapar, OCULTACAO\.entradaMs\);/, 'na totalidade (220 ms)');
   assert.match(p, /return \(\) => \{ clearTimeout\(relogioDoTom\); tapar\(\); \};/, 'cancelada, deixa de prender o tom');
-  assert.match(ler('src/hooks/useAcompanharCapa.ts'), /return depoisDeTapar\(\(\) => \{ void aplicarCapa\(capa\); \}\);/);
+  assert.match(ler('src/hooks/useAcompanharCapa.ts'), /return depoisDeTapar\(\(\) => \{ void aplicarCapa\(capa, leitorPorCima\); \}\);/);
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

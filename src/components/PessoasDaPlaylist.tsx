@@ -37,7 +37,7 @@ type Props = {
  * pedem um segundo toque no mesmo sítio, em vez de outra janela por cima.
  */
 export function PessoasDaPlaylist({ visible, onClose, playlistId, papel, pessoas, aoMudar, aoSair }: Props) {
-  const tema = useTheme((s) => s.theme);
+  const tema = useTheme((s) => s.porTras);
   const eu = useAuth((s) => s.session?.user.id);
   const [modo, setModo] = useState<'lista' | 'convidar'>('lista');
   const [amigos, setAmigos] = useState<Friendship[] | null>(null);

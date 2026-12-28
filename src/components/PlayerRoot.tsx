@@ -3242,7 +3242,11 @@ function PreenchimentoDoMini() {
   // Aos saltos de propósito: numa linha de 2 px avança menos de um píxel por
   // segundo, e uma animação contínua mantinha o ecrã a redesenhar-se sempre
   // que há música -- que é o que o aquecimento de 13/9 ensinou a evitar.
-  const fraction = usePlayer((s) => (s.durationMs > 0 ? Math.min(1, s.positionMs / s.durationMs) : 0));
+  // Com o leitor por cima ninguém a vê: anda de 1 em 1% (28/12), e acerta ao fechá-lo.
+  const fraction = usePlayer((s) => {
+    const f = s.durationMs > 0 ? Math.min(1, s.positionMs / s.durationMs) : 0;
+    return s.expanded ? Math.round(f * 100) / 100 : f;
+  });
   // Na cor do tema (3/10): a da capa com "seguir a cor da capa", o steel sem.
   const cor = useTheme((s) => s.destino.color);
   return <View style={[styles.miniTrackFill, { width: `${fraction * 100}%`, backgroundColor: cor }]} />;

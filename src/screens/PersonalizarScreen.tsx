@@ -463,7 +463,7 @@ function PreviaDoLeitor({ ap, capa, faixa, naLetra = false }: { ap: Aparencia; c
   // O título limpo, como o leitor o mostra (o cru é o do vídeo: "Artista - Música ...").
   const titulo = faixa ? tituloNoLeitor(faixa) : null;
   const artista = faixa ? displayArtist(faixa) : null;
-  const corDoTema = useTheme((s) => s.theme.color);
+  const corDoTema = useTheme((s) => s.porTras.color);
   const corDosControlos = ap.controlos === 'branco' ? colors.text : corDoTema;
   const veu = veuDoLeitor(ap.brilho);
   const uri = arte ? capaParaLista(arte) : null;
@@ -802,7 +802,7 @@ function PreviaDaApp({ ap, ecra, faixa, faixas }: { ap: Aparencia; ecra: 'home' 
   const { W, H, topo, fundo, raio } = useContext(MedidasDaPrevia);
   const uri = faixa?.artworkUrl ? capaParaLista(faixa.artworkUrl) : null;
   const corDaMusica = useCorDoAmbiente(ap.fundoDaMusica ? uri : null);
-  const corDoTema = useTheme((s) => s.theme.color);
+  const corDoTema = useTheme((s) => s.porTras.color);
   const capas = faixas.length ? faixas : [];
   const capaDe = (i: number) => {
     const t = capas.length ? capas[i % capas.length] : null;

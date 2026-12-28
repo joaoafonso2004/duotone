@@ -63,7 +63,7 @@ const CARA = 52;
 const CAPA_DA_LINHA = 42;
 
 export function SocialOverview(props: Props) {
-  const tema = useTheme((s) => s.theme);
+  const tema = useTheme((s) => s.porTras);
   const { irPara } = useDestinos();
   const [filter, setFilter] = useState('');
   const [verPedidos, setVerPedidos] = useState(false);

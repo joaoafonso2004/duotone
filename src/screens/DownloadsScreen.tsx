@@ -65,7 +65,7 @@ export function DownloadsScreen({ navigation }: Props) {
   // O título encolhe ao rolar (3/10, lib/tituloQueEncolhe.ts).
   const cab = useCabecalhoQueEncolhe();
   const insets = useSafeAreaInsets();
-  const tema = useTheme((s) => s.theme);
+  const tema = useTheme((s) => s.porTras);
   const offline = useOfflineMode();
   const playTrack = usePlayer((s) => s.playTrack);
   // Tocar numa música: com "Start Radio from a song" é o Radio (ver `tocarMusica`).

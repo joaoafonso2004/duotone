@@ -100,6 +100,7 @@ const mocks = {
   }) },
   '../components/TrackActionsSheet': { TrackActionsSheet: 'Actions' }, '../components/TrackRow': { TrackRow: 'TrackRow' },
   '../components/YtPlaylistRecommendationSheet': { YtPlaylistRecommendationSheet: 'AlbumSheet' }, '../components/ShareFriendSheet': { ShareFriendSheet: 'Share' },
+  '../hooks/useCatalogoAssente': { useCatalogoAssente: () => 0 },
   '../state/catalogoDeFaixas': { comCatalogo: x => x, anoDoCatalogoDe: () => null, useCatalogoDeFaixas: (sel) => sel({ versao: 0 }) }, '../api/library': { getLibrary: async () => library },
   '../lib/cacheDaBiblioteca': { lerFaixas: async read => read() }, '../api/catalogo': { fotoOficialDoArtista: async () => 'catalogo.jpg', fotoOficialJaConhecida: () => undefined },
   // Escolher a foto (22/12) tem o seu teste (test-foto-do-artista.ts): aqui ninguém escolheu nenhuma.
@@ -125,7 +126,7 @@ const mocks = {
   '../state/acoesDoDisco': { discoSemAbrir: async () => {}, guardarDiscoComoPlaylist: async () => {} },
   '../lib/menuDoLancamento': { menuDoLancamento: () => [] },
   '../state/connectivity': { useConnectivity: selector => selector({ offline: false }) },
-  '../state/theme': { useTheme: selector => selector({ theme: { gradient: ['#000', '#333'], color: '#fff' } }) },
+  '../state/theme': { useTheme: selector => selector({ theme: { gradient: ['#000', '#333'], color: '#fff' }, porTras: { color: '#fff' } }) },
   '../theme': { colors: {}, spacing: {}, radii: {}, type: {}, MINI_PLAYER_HEIGHT: 64 }, '../lib/haptics': { hapticSelection() {} },
   '../lib/artistName': { chaveDeArtista: name => name.toLowerCase(), displayArtist: t => t.artist, tituloDaFaixa: t => t.title,
     agruparPorArtista: tracks => [{ chave: 'isak', faixas: tracks }], eDoArtista: (t, chave) => t.artist.toLowerCase() === chave },

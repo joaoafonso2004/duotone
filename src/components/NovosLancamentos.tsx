@@ -19,7 +19,7 @@ const LADO = 140;
  */
 export function NovosLancamentos({ aoAbrir }: { aoAbrir: (l: Lancamento) => void }) {
   const itens = useNovosLancamentos((s) => s.itens);
-  const cor = useTheme((s) => s.theme.color);
+  const cor = useTheme((s) => s.porTras.color);
   useSemSalto(itens.length > 0);
   if (!itens.length) return null;
   return (

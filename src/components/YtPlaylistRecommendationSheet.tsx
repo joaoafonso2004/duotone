@@ -67,7 +67,7 @@ export function YtPlaylistRecommendationSheet({
   const playTrack = usePlayer((s) => s.playTrack);
   // Tocar numa música: com "Start Radio from a song" é o Radio (ver `tocarMusica`).
   const tocarMusica = usePlayer((s) => s.tocarMusica);
-  const theme = useTheme((s) => s.theme);
+  const theme = useTheme((s) => s.porTras);
   // A lista ocupa ~metade do ecrã (11/10): com 220 pt viam-se três músicas de um álbum.
   const { height } = useWindowDimensions();
 

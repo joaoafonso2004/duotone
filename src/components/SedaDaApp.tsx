@@ -15,7 +15,7 @@ import { useTheme } from '../state/theme';
  * ela fica como estava.
  */
 function useCoresDaSeda(): number[] {
-  const tecido = useTheme((s) => s.tecido);
+  const tecido = useTheme((s) => s.tecidoPorTras);
   return useMemo(() => coresDoPano(tecidoEmLuz(tecido)) ?? [], [tecido]);
 }
 

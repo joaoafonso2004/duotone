@@ -41,7 +41,7 @@ import { useSemSalto } from './Revelar';
 export function HandoffBanner() {
   const insets = useSafeAreaInsets();
   const separadores = useAlturaDosSeparadores();
-  const theme = useTheme((s) => s.theme);
+  const theme = useTheme((s) => s.porTras);
   const aTocarAqui = usePlayer((s) => s.isPlaying && !!s.current);
   const comMusicaAqui = usePlayer((s) => !!s.current);
   const expanded = usePlayer((s) => s.expanded);

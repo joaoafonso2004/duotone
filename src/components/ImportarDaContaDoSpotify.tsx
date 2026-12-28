@@ -27,7 +27,7 @@ import { colors, radii, spacing, type } from '../theme';
  */
 
 export function ImportarDaContaDoSpotify({ aoComecar }: { aoComecar: () => void }) {
-  const theme = useTheme((s) => s.theme);
+  const theme = useTheme((s) => s.porTras);
   const [biblioteca, setBiblioteca] = useState<BibliotecaLida | null>(null);
   const [escolhidas, setEscolhidas] = useState<Set<string>>(new Set());
   const [aLer, setALer] = useState<string | null>(null);

@@ -24,7 +24,7 @@ interface Props extends TextInputProps {
 }
 
 export function Input({ icon, onClear, containerStyle, right, noVidro, ref, ...rest }: Props) {
-  const theme = useTheme((s) => s.theme);
+  const theme = useTheme((s) => s.porTras);
   const apagado = noVidro ? styles.noVidroTexto.color : colors.textTertiary;
   return (
     <View style={[styles.wrap, containerStyle, noVidro && styles.noVidro]}>

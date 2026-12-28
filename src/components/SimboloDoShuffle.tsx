@@ -9,7 +9,7 @@ const SETA = require('../../assets/seda/seta.png');
 const NOVA = require('../../assets/seda/seta-nova.png');
 
 /** A cor da seta nova: a outra cor do tecido (a da capa, ou o cinzento do Steel). */
-export const useCorDaSetaNova = (): string => useTheme((s) => corDaSetaNova(s.tecido));
+export const useCorDaSetaNova = (acesa = true): string | null => useTheme((s) => (acesa ? corDaSetaNova(s.tecido) : null));
 
 /**
  * O símbolo do shuffle (22/12, `docs/smart-shuffle-maquete.html`, "Onde não cabe tecido"). Com
@@ -21,7 +21,12 @@ export function SimboloDoShuffle({ tamanho, cor, inteligente = false, corNova }:
   /** Se não for a de sempre (`useCorDaSetaNova`). */
   corNova?: string;
 }) {
-  const daCapa = useCorDaSetaNova();
+  // Só o Smart shuffle a mostra: apagada, a passagem de cor de cada música não redesenha o
+  // símbolo. Ao apagar-se fica com a última, para a seta não mudar de cor a meio.
+  const agora = useCorDaSetaNova(inteligente && !corNova);
+  const ultima = useRef(agora);
+  if (agora) ultima.current = agora;
+  const daCapa = ultima.current ?? cor;
   const reduzido = useReducedMotion();
   const aceso = useRef(new Animated.Value(inteligente ? 1 : 0)).current;
   const antes = useRef(inteligente);

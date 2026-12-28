@@ -15,7 +15,8 @@ import { useVizinhancaDoArtista } from '../hooks/useVizinhancaDoArtista';
 import { chaveDaIdentidade, useIdentidadeDoArtista } from '../hooks/useIdentidadeDoArtista';
 import { useFotoDoHeroiDoArtista } from '../hooks/useFotoDoHeroiDoArtista';
 import { gruposDaBiblioteca } from '../state/gruposDaBiblioteca';
-import { anoDoCatalogoDe, useCatalogoDeFaixas } from '../state/catalogoDeFaixas';
+import { anoDoCatalogoDe } from '../state/catalogoDeFaixas';
+import { useCatalogoAssente } from '../hooks/useCatalogoAssente';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BotaoDeSeda, BotaoDeShuffle } from '../components/Seda';
@@ -256,7 +257,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     videoId: t.sourceId, titulo: tituloDaFaixa(t), ...detalhesDaPesquisa[t.sourceId],
   })), chaveDoTitulo)), [doCanal, ytPeloNome, detalhesDaPesquisa]);
   // Sem ano na página do canal, o do catálogo (3/12, `comAnoDoCatalogo`).
-  const versaoDoCatalogo = useCatalogoDeFaixas((s) => s.versao);
+  const versaoDoCatalogo = useCatalogoAssente();
   const infoDaFaixa = useCallback((t: Track) => comAnoDoCatalogo((pagina ? infoDe(pagina.info, t.sourceId, tituloDaFaixa(t), chaveDoTitulo) : null)
     ?? (infoDaBusca ? infoDe(infoDaBusca, t.sourceId, tituloDaFaixa(t), chaveDoTitulo) : null), anoDoCatalogoDe(t)),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a versão do catálogo muda o ano que o `anoDoCatalogoDe` lê

@@ -51,7 +51,7 @@ export function SocialButton({ children, onPress, disabled = false, quiet = fals
   children: React.ReactNode; onPress: () => void; disabled?: boolean; quiet?: boolean; primary?: boolean; danger?: boolean;
   icon?: keyof typeof Ionicons.glyphMap; badge?: number;
 }) {
-  const theme = useTheme(s => s.theme);
+  const theme = useTheme(s => s.porTras);
   const fill = web ? colors.accent : theme.color;
   const textColor = danger ? colors.danger : primary ? (web ? colors.bg : theme.textColorOnGradient) : colors.text;
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}

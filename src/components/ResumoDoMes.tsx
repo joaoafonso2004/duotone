@@ -181,7 +181,7 @@ function Fundo({ cores, pagina, reduzido }: { cores: Tres[]; pagina: number; red
 
 function StoryDoResumo({ resumo, aoFechar }: { resumo: Resumo; aoFechar: () => void }) {
   useAlgoAFrente(true);
-  const tema = useTheme((s) => s.theme);
+  const tema = useTheme((s) => s.porTras);
   const safe = useSafeAreaInsets();
   const reduzido = useReducedMotion();
   const { width, height } = useWindowDimensions();

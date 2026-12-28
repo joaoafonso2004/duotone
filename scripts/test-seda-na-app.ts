@@ -55,7 +55,7 @@ assert.match(ler('src/components/SeccoesDoArtista.tsx'), /opacity: comVoo \? 1 :
 
 // --- A Home e o mini ---
 const seda = ler('src/components/SedaDaApp.tsx');
-assert.match(seda, /useTheme\(\(s\) => s\.tecido\)/, 'a cor é a do tema: a da capa com "follow cover"');
+assert.match(seda, /useTheme\(\(s\) => s\.tecidoPorTras\)/, 'a cor é a do tema: a da capa com "follow cover"');
 assert.match(seda, /<SedaNativa lado /, 'no mini vem da direita');
 const home = ler('src/screens/SearchScreen.tsx');
 assert.match(home, /<SedaDaHome grupo=\{grupoDaSeda\} rolagem=\{cab\.rolagem\} recuo=\{recuo\} \{\.\.\.sedaNaPesquisa\} \/>/);

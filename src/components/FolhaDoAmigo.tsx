@@ -78,7 +78,7 @@ export function FolhaDoAmigo() {
   const amigoId = aberto ?? ultimoRef.current;
   const amigo = useSocial((s) => (amigoId ? s.friends.find((f) => f.friendId === amigoId) ?? null : null));
   const agora = useSocial((s) => s.now);
-  const tema = useTheme((s) => s.theme);
+  const tema = useTheme((s) => s.porTras);
   const { irPara } = useDestinos();
 
   // A presença crua (posição, velocidade, próximas), ao vivo.
