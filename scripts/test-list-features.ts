@@ -16,10 +16,10 @@ for (const [escrito, titulo] of [
   ['pimp', 'P.I.M.P.'], ['mr brightside', 'Mr. Brightside'], ['rock n roll', "Rock 'n' Roll"],
   ['asap rocky', 'A$AP Rocky'], ['a$ap', 'A$AP Rocky'], ['joey badass', 'Joey Bada$$'], ['kesha', 'Ke$ha'],
   ['whats going on', "What's Going On?"], ['hello goodbye', 'Hello, Goodbye'], ['mo', 'MØ'], ['dja vu', 'Djà... Vu!'],
-  ['?', '?'], ['÷', '÷ (Deluxe)'], ['🔥', 'Lit 🔥'], ['が', 'ありがとう'],
+  ['?', '?'], ['÷', '÷ (Deluxe)'], ['🔥', 'Lit 🔥'], ['が', 'ありがとう'], ['パ', 'パーティー'], ['하', '한강'],
 ] as const) assert.equal(correspondeAPesquisa(escrito, titulo), true, `"${escrito}" acha "${titulo}"`);
 for (const [escrito, titulo] of [
-  ['dont', 'Do Nothing'], ['?', 'Hello'], ['!!!', 'Hello'], ['か', 'ありがとう'], ['badass', 'Bad As Me'],
+  ['dont', 'Do Nothing'], ['?', 'Hello'], ['!!!', 'Hello'], ['か', 'ありがとう'], ['ハ', 'パーティー'], ['badass', 'Bad As Me'],
 ] as const) assert.equal(correspondeAPesquisa(escrito, titulo), false, `"${escrito}" não acha "${titulo}"`);
 assert.equal(correspondeAPesquisa('  ', 'Hello'), true, 'sem nada escrito aparece tudo');
 assert.equal(correspondeAPesquisa('hello world', 'Hello', 'World'), false, 'um campo não se cola ao outro');

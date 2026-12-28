@@ -3,6 +3,8 @@ export function normalizarPesquisa(valor: string | null | undefined): string {
   return String(valor ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    // O NFD também parte o が em か e uma marca, que não é um acento: é outra letra. Volta a juntar-se.
+    .replace(/[\u3040-\u30ff][\u3099\u309a]/g, (c) => c.normalize('NFC'))
     .toLocaleLowerCase()
     .trim();
 }
