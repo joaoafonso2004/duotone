@@ -78,7 +78,7 @@ import {
 import { arredondar as arredondarRate, RATE_NORMAL } from '../lib/playbackRate';
 import {
   aoTocar as ajusteAoTocar, chaveDaFaixa, CHAVE_DO_PADRAO, compensacaoLinear, definirPreAmpAutomatico, fundirAjustes,
-  normalizar as normalizarGanhos, padraoGuardado, PLANO, type Ganhos, type MemoriaDeAjustes,
+  normalizar as normalizarGanhos, padraoGuardado, PLANO, velocidadeDaFaixa, vistoDaEdicao, type Ganhos, type MemoriaDeAjustes,
 } from '../lib/equalizer';
 import { chaveDoCorte, corteDaLinha, duracaoQueConta, inicioEmMs, linhaParaGuardar, type Corte } from '../lib/corteDaFaixa';
 import type { Track } from '../types';
@@ -1029,7 +1029,12 @@ function lembrarDaFaixa(semGanhos = false): void {
   const base = baseDoEq(st);
   const continuaNaBase = semGanhos || (segueABase(st)
     && normalizarGanhos(eqGanhos).every((v, i) => v === base[i]));
-  const value={rate:playbackRate,ganhos:continuaNaBase?null:normalizarGanhos(eqGanhos),visto:Date.now()};
+  const ganhos=continuaNaBase?null:normalizarGanhos(eqGanhos);
+  // Só o EQ mudou, numa música sem velocidade sua: a velocidade fica por dizer (28/12). Um 1×
+  // escrito aqui passava ao outro aparelho como escolha, por cima da que lá se pôs. Sem ganhos
+  // vai sempre concreta: uma linha vazia é recusada.
+  const semVelocidade=ganhos!==null&&playbackRate===st.padraoRate&&velocidadeDaFaixa(ajustesPorFaixa,chave)===null;
+  const value={rate:semVelocidade?null:playbackRate,ganhos,visto:vistoDaEdicao(ajustesPorFaixa,chave,Date.now())};
   const nova=fundirAjustes(ajustesPorFaixa,{[chave]:value});
   usePlayer.setState({ajustesPorFaixa:nova});
   const auth=useAuth.getState(),userId=auth.session?.user.id??auth.offlineUserId;

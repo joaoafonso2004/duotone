@@ -427,8 +427,51 @@ export const MAX_CORTES = 1000;
  * aqui para este ficheiro continuar sem imports (corre em Node puro). */
 const PREFIXO_DO_CORTE = 'corte:';
 
+/**
+ * A velocidade que a OUTRA plataforma pôs numa música (28/12, o João: "guarde as
+ * velocidades entre dispositivos, mas o equalizador não"): `vel:youtube:<id>`.
+ *
+ * As linhas do iPhone e do PC continuam separadas (`lib/eqDaPlataforma.ts`), porque o EQ
+ * é de cada um; da linha do outro só se guarda aqui a velocidade, nunca os ganhos. São
+ * só de leitura: quem as escreve é o aparelho a que pertencem. Qual das duas vale, diz
+ * a `velocidadeDaFaixa`.
+ */
+export const PREFIXO_DA_VELOCIDADE = 'vel:';
+
+/**
+ * Até aqui cada plataforma tinha a sua velocidade, e mexer só no EQ regravava o 1× dela:
+ * um 1× mais recente do que isto é uma escolha; de antes, pode não ser, e perde contra
+ * uma velocidade posta à mão no outro aparelho.
+ */
+export const VELOCIDADE_PARTILHADA_DESDE = Date.UTC(2026, 11, 29);
+
 export function chaveDaFaixa(faixa: { source: string; sourceId: string }): string {
   return `${faixa.source}:${faixa.sourceId}`;
+}
+
+/**
+ * A velocidade guardada de uma música: a que se escolheu por último, no iPhone ou no PC.
+ * `null` sem nenhuma (vale a velocidade padrão).
+ */
+export function velocidadeDaFaixa(memoria: MemoriaDeAjustes, chave: string): number | null {
+  const daqui = memoria[chave], deLa = memoria[PREFIXO_DA_VELOCIDADE + chave];
+  // Uma linha sem velocidade (só EQ) não diz nada sobre ela, por mais recente que seja.
+  if (!daqui || !deLa || daqui.rate === null || deLa.rate === null) return daqui?.rate ?? deLa?.rate ?? null;
+  // No empate manda este aparelho, como no `fundirAjustes`.
+  const [nova, velha] = deLa.visto > daqui.visto ? [deLa, daqui] : [daqui, deLa];
+  if (nova.visto < VELOCIDADE_PARTILHADA_DESDE && nova.rate === 1) return velha.rate;
+  return nova.rate;
+}
+
+/** O `visto` de uma edição feita agora: nunca antes do que o outro aparelho gravou, com o relógio dele adiantado. */
+export function vistoDaEdicao(memoria: MemoriaDeAjustes, chave: string, agora: number): number {
+  return Math.max(agora, (memoria[PREFIXO_DA_VELOCIDADE + chave]?.visto ?? 0) + 1);
+}
+
+/** O que esta música tem de seu mudou entre as duas memórias? (a velocidade de qualquer aparelho, o EQ deste) */
+export function mudouNaFaixa(antes: MemoriaDeAjustes, depois: MemoriaDeAjustes, chave: string): boolean {
+  return JSON.stringify(antes[chave]) !== JSON.stringify(depois[chave])
+    || velocidadeDaFaixa(antes, chave) !== velocidadeDaFaixa(depois, chave);
 }
 
 /**
@@ -529,8 +572,10 @@ export function podar(memoria: MemoriaDeAjustes): MemoriaDeAjustes {
   const chaves = Object.keys(memoria);
   // Os cortes contam à parte (1/12): têm o seu teto e não empurram o EQ, nem o EQ a eles.
   const cortes = chaves.filter((k) => k.startsWith(PREFIXO_DO_CORTE));
-  const faixas = chaves.filter((k) => k !== CHAVE_DO_PADRAO && !k.startsWith(PREFIXO_DO_CORTE));
-  if (faixas.length <= MAX_FAIXAS && cortes.length <= MAX_CORTES) return memoria;
+  // E as velocidades do outro aparelho também (28/12): são músicas dele, não empurram as deste.
+  const velocidades = chaves.filter((k) => k.startsWith(PREFIXO_DA_VELOCIDADE));
+  const faixas = chaves.filter((k) => k !== CHAVE_DO_PADRAO && !k.startsWith(PREFIXO_DO_CORTE) && !k.startsWith(PREFIXO_DA_VELOCIDADE));
+  if (faixas.length <= MAX_FAIXAS && velocidades.length <= MAX_FAIXAS && cortes.length <= MAX_CORTES) return memoria;
   const padrao = memoria[CHAVE_DO_PADRAO];
   const recentes = (lista: string[], teto: number) => lista
     .sort((a, b) => (memoria[b]?.visto ?? 0) - (memoria[a]?.visto ?? 0))
@@ -538,6 +583,7 @@ export function podar(memoria: MemoriaDeAjustes): MemoriaDeAjustes {
   const saida: MemoriaDeAjustes = {};
   if (padrao) saida[CHAVE_DO_PADRAO] = padrao;
   for (const k of recentes(faixas, MAX_FAIXAS)) saida[k] = memoria[k];
+  for (const k of recentes(velocidades, MAX_FAIXAS)) saida[k] = memoria[k];
   for (const k of recentes(cortes, MAX_CORTES)) saida[k] = memoria[k];
   return saida;
 }
@@ -553,13 +599,11 @@ export function aoTocar(
   padrao: { rate: number; ganhos: readonly number[] },
 ): { rate: number; ganhos: Ganhos; lembrado: boolean } {
   const guardado = memoria[chave];
-  if (!guardado) {
-    return { rate: padrao.rate, ganhos: normalizar(padrao.ganhos), lembrado: false };
-  }
   return {
-    rate: guardado.rate ?? padrao.rate,
-    ganhos: guardado.ganhos ? normalizar(guardado.ganhos) : normalizar(padrao.ganhos),
-    lembrado: true,
+    // A velocidade é das duas plataformas (28/12); os ganhos, só os deste aparelho.
+    rate: velocidadeDaFaixa(memoria, chave) ?? padrao.rate,
+    ganhos: normalizar(guardado?.ganhos ?? padrao.ganhos),
+    lembrado: !!guardado || !!memoria[PREFIXO_DA_VELOCIDADE + chave],
   };
 }
 

@@ -13,7 +13,7 @@ import {
 } from '../lib/cleanNaBiblioteca';
 import { chaveDoCorte } from '../lib/corteDaFaixa';
 import { descarregarLista, situacaoDoDownloadDe, tirarDownload } from '../lib/descarregarFaixa';
-import { chaveDaFaixa, fundirAjustes } from '../lib/equalizer';
+import { chaveDaFaixa, fundirAjustes, velocidadeDaFaixa, vistoDaEdicao, type AjusteDaFaixa } from '../lib/equalizer';
 import { explicitasPermitidas } from '../lib/explicitas';
 import { idDaConta } from '../lib/idDaConta';
 import { emRecuo } from '../lib/pedidosAoYouTube';
@@ -87,9 +87,14 @@ function faixaExplicita({ de, para, cancao }: Troca<Track>): Track {
 function levarAjustes(userId: string, de: Track, para: Track): void {
   const memoria = usePlayer.getState().ajustesPorFaixa;
   for (const chaveDe of [chaveDaFaixa, chaveDoCorte]) {
-    const linha = memoria[chaveDe(de)];
+    let linha: AjusteDaFaixa | undefined = memoria[chaveDe(de)];
+    if (chaveDe === chaveDaFaixa) {
+      // A velocidade pode ter sido posta no outro aparelho (28/12), e lá a explícita pode já a ter.
+      const rate = velocidadeDaFaixa(memoria, chaveDe(de));
+      if (rate !== null && velocidadeDaFaixa(memoria, chaveDe(para)) === null) linha = { rate, ganhos: linha?.ganhos ?? null, visto: 0 };
+    }
     if (!linha || memoria[chaveDe(para)]) continue;
-    const value = { ...linha, visto: Date.now() };
+    const value = { ...linha, visto: vistoDaEdicao(memoria, chaveDe(para), Date.now()) };
     usePlayer.setState((s) => ({ ajustesPorFaixa: fundirAjustes(s.ajustesPorFaixa, { [chaveDe(para)]: value }) }));
     queueTrackAdjustment(userId, chaveDe(para), value);
   }

@@ -9,6 +9,10 @@
  * que começam por `pc~`. Cada um ignora as do outro, também as que chegam pelo
  * Realtime.
  *
+ * Desde 28/12 a VELOCIDADE passa entre os dois (o João: "guarde as velocidades
+ * colocadas nas músicas entre dispositivos, mas o equalizador não"): da linha do
+ * outro lê-se só o `rate` (`velocidadeDaFaixa`, lib/equalizer.ts). O EQ não.
+ *
  * A linha do padrão (`padrao:global`) fica de fora: só leva a velocidade
  * padrão, que continua a ser uma para as duas. O EQ padrão já era de cada
  * plataforma desde 31/10 (`pref:eqPadrao:ios` e `:windows`).
@@ -26,6 +30,11 @@ export function eNoPc(): boolean {
 /** O id como vai para o servidor, nesta plataforma. */
 export function idNoServidor(id: string, noPc: boolean = eNoPc()): string {
   return noPc ? PREFIXO_DO_PC + id : id;
+}
+
+/** O id sem o prefixo, seja de que plataforma for. */
+export function idSemPlataforma(id: string): string {
+  return id.startsWith(PREFIXO_DO_PC) ? id.slice(PREFIXO_DO_PC.length) : id;
 }
 
 /** O id como a app o conhece, ou `null` quando a linha é da outra plataforma. */

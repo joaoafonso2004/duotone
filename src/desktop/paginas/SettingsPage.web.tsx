@@ -56,7 +56,7 @@ import { presetsVisiveis } from '../../lib/presetsDoEqualizador';
 import { ligarRecomendado, useRecomendado } from '../../state/recomendado';
 import { EscolhaDoModelo, LinhaDoRecomendado } from '../RecomendadoDoEq.web';
 import { usePresets } from '../../state/presets';
-import { chaveDaFaixa, PLANO } from '../../lib/equalizer';
+import { chaveDaFaixa, PLANO, velocidadeDaFaixa } from '../../lib/equalizer';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { getCapaMetal3D, getCorNaJanela, getEcraAmbiente, setEcraAmbiente, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, setCapaMetal3D, setCorNaJanela, setAutomix, setCrossfadeSegundos, setDiscordRichPresence, setDisposicaoDoLeitor, setDoisTons, setFundoDoLeitor, setIntensidadeDoSmartShuffle, setPreAmpAutomatico as guardarPreAmpAutomatico, setSedaLigada, setMetalDosBotoes, setSalaParada, type CorDoLeitor } from '../../lib/prefs';
 import { definirSalaParada, useSalaDoPalco } from '../../state/salaDoPalco';
@@ -280,6 +280,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   const rateDaFaixa = usePlayer((s) => s.playbackRate);
   const ganhosDaFaixa = usePlayer((s) => s.eqGanhos);
   const ajusteDaFaixa = usePlayer((s) => (s.current ? s.ajustesPorFaixa[chaveDaFaixa(s.current)] : undefined));
+  const velocidadePropria = usePlayer((s) => (s.current ? velocidadeDaFaixa(s.ajustesPorFaixa, chaveDaFaixa(s.current)) : null));
   const radioActivo = usePlayer((s) => s.radioActive);
   const crossfade = usePlayer((s) => s.crossfadeSegundos);
   // O AutoMix (2/12): só com o motor só de áudio do Tauri, que lê o ritmo do ficheiro.
@@ -321,7 +322,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
     ambiente: efeitoDoEcraAmbiente(ecraAmbiente),
     velocidade: efeitoDoPadrao({
       tipo: 'velocidade', temFaixa: !!atual,
-      temAjusteProprio: !!ajusteDaFaixa && ajusteDaFaixa.rate !== null,
+      temAjusteProprio: velocidadePropria !== null,
       igualAoPadrao: Math.abs(rateDaFaixa - padraoRate) < 0.005,
       valorDaFaixa: `${Number(rateDaFaixa.toFixed(2))}×`,
     }),

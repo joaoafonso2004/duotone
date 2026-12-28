@@ -103,9 +103,9 @@ export function startTrackAdjustmentSync(userId:string,apply:(values:MemoriaDeAj
     {event:'*',schema:'public',table:'user_track_adjustments',filter:`user_id=eq.${userId}`},(payload)=>{
       // O eco da própria escrita não relê nada; o que veio de outro aparelho
       // junta-se como chegou (11/11): o aviso já traz a linha inteira.
-      // A linha da outra plataforma (15/11): o EQ de cada uma é só seu.
-      if(payload.eventType!=='DELETE'&&eDaOutraPlataforma(payload.new as any))return;
+      // Da outra plataforma só vem a velocidade (28/12); o EQ de cada uma é só seu (15/11).
       const linha=payload.eventType==='DELETE'?null:linhaDoAjuste(payload.new as any);
+      if(!linha&&payload.eventType!=='DELETE'&&eDaOutraPlataforma(payload.new as any))return;
       if(linha){if(!engine.jaSabe(linha[0],linha[1].visto))engine.receber({[linha[0]]:linha[1]});return;}
       flush();
     }).subscribe((estado)=>{

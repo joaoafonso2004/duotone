@@ -310,8 +310,10 @@ console.log('\nos ajustes por faixa');
     const l = ajustes.linhaDoAjuste({ source: 'youtube', source_id: 'pc~x', rate: 1.2, gains: null, seen_at: new Date(T0).toISOString() });
     // Em JSON: o array vem de dentro da vm, com outro `Array`.
     assert.equal(JSON.stringify(l), JSON.stringify(['youtube:x', { rate: 1.2, ganhos: null, visto: T0 }]));
-    // A do iPhone (sem prefixo) não é do PC; a do padrão é das duas.
-    assert.equal(ajustes.linhaDoAjuste({ source: 'youtube', source_id: 'x', rate: 1.2, gains: null, seen_at: new Date(T0).toISOString() }), null);
+    // Da do iPhone (sem prefixo) o PC só lê a velocidade (28/12), nunca o EQ; a do padrão é das duas.
+    assert.equal(JSON.stringify(ajustes.linhaDoAjuste({ source: 'youtube', source_id: 'x', rate: 1.2, gains: [5, 0, 0, 0, 0, 0, 0, 0, 0, 0], seen_at: new Date(T0).toISOString() })),
+      JSON.stringify(['vel:youtube:x', { rate: 1.2, ganhos: null, visto: T0 }]));
+    assert.equal(ajustes.linhaDoAjuste({ source: 'youtube', source_id: 'x', rate: null, gains: [5, 0, 0, 0, 0, 0, 0, 0, 0, 0], seen_at: new Date(T0).toISOString() }), null);
     assert.equal(ajustes.eDaOutraPlataforma({ source: 'youtube', source_id: 'x' }), true);
     assert.equal(JSON.stringify(ajustes.linhaDoAjuste({ source: 'padrao', source_id: 'global', rate: 1.1, gains: null, seen_at: new Date(T0).toISOString() })),
       JSON.stringify(['padrao:global', { rate: 1.1, ganhos: null, visto: T0 }]));

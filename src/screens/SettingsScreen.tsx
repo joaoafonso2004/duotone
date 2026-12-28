@@ -110,7 +110,7 @@ import { NOMES_DAS_SECCOES_DO_IPHONE, procurarDefinicoes, type DefinicaoProcurav
 import { guardarSeccoesAbertas, lerSeccoesAbertas } from '../state/seccoesAbertas';
 import { MenuFlutuante, type Ancora } from '../components/MenuFlutuante';
 import type { PlayerAction } from '../components/PlayerActionsSheet';
-import { chaveDaFaixa, ePlano, PLANO } from '../lib/equalizer';
+import { chaveDaFaixa, ePlano, PLANO, velocidadeDaFaixa } from '../lib/equalizer';
 import { presetDosGanhos, presetsVisiveis, resumoDosPresets } from '../lib/presetsDoEqualizador';
 import { usePresets } from '../state/presets';
 import { PresetsSheet } from '../components/PresetsSheet';
@@ -250,6 +250,7 @@ export function SettingsScreen({ navigation }: Props) {
   const rateDaFaixa = usePlayer((s) => s.playbackRate);
   const ganhosDaFaixa = usePlayer((s) => s.eqGanhos);
   const ajusteDaFaixa = usePlayer((s) => (s.current ? s.ajustesPorFaixa[chaveDaFaixa(s.current)] : undefined));
+  const velocidadePropria = usePlayer((s) => (s.current ? velocidadeDaFaixa(s.ajustesPorFaixa, chaveDaFaixa(s.current)) : null));
   const radioActivo = usePlayer((s) => s.radioActive);
   const modo = useTheme((s) => s.mode);
   const setMode = useTheme((s) => s.setMode);
@@ -549,7 +550,7 @@ export function SettingsScreen({ navigation }: Props) {
     refrao: efeitoDaMarcaDoRefrao({ ligada: marcaDoRefrao }),
     velocidade: efeitoDoPadrao({
       tipo: 'velocidade', temFaixa: !!atual,
-      temAjusteProprio: !!ajusteDaFaixa && ajusteDaFaixa.rate !== null,
+      temAjusteProprio: velocidadePropria !== null,
       igualAoPadrao: Math.abs(rateDaFaixa - padraoRate) < 0.005,
       valorDaFaixa: `${Number(rateDaFaixa.toFixed(2))}×`,
     }),

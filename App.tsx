@@ -57,7 +57,7 @@ import {
 } from './src/lib/youtubeCache';
 import { retireBackgroundInboxCheck } from './src/lib/backgroundInbox';
 import { registarAntesDeSair, useAuth } from './src/state/auth';
-import {chaveDaFaixa} from './src/lib/equalizer';
+import {chaveDaFaixa,mudouNaFaixa} from './src/lib/equalizer';
 import { startTrackAdjustmentSync } from './src/state/trackAdjustments';
 import { iniciarPresets } from './src/state/presets';
 import { iniciarFicheirosLocais } from './src/state/ficheirosLocais';
@@ -232,7 +232,8 @@ export default function App() {
       // escolhido nas Definições para as faixas seguintes -- mas o PADRÃO em si
       // tem de chegar: sem isto a velocidade das Definições nunca passava de um
       // aparelho para o outro. Ver `_carregarPadrao`.
-      if(!key||JSON.stringify(p.ajustesPorFaixa[key])===JSON.stringify(values[key]))p._carregarPadrao(values);
+      // A velocidade que o outro aparelho pôs nesta música também conta (28/12).
+      if(!key||!mudouNaFaixa(p.ajustesPorFaixa,values,key))p._carregarPadrao(values);
       else p._carregarAjustes(values,p.padraoGanhos,p.padraoRate);
     });
   },[adjustmentUserId,preferencesReady]);

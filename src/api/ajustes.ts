@@ -1,10 +1,11 @@
 import {supabase} from '../lib/supabase';
-import {normalizar,type AjusteDaFaixa,type MemoriaDeAjustes} from '../lib/equalizer';
-import {idDaPlataforma,idNoServidor} from '../lib/eqDaPlataforma';
+import {normalizar,PREFIXO_DA_VELOCIDADE,type AjusteDaFaixa,type MemoriaDeAjustes} from '../lib/equalizer';
+import {idDaPlataforma,idNoServidor,idSemPlataforma} from '../lib/eqDaPlataforma';
 
 /**
  * A linha do padrão (`padrao:global`, só a velocidade padrão) é uma para as
- * duas plataformas; as das faixas são de cada uma (15/11, lib/eqDaPlataforma.ts).
+ * duas plataformas; as das faixas são de cada uma (15/11, lib/eqDaPlataforma.ts),
+ * e da linha da outra só se aproveita a velocidade (28/12).
  */
 const eDoPadrao=(source:unknown)=>source==='padrao';
 /**
@@ -14,7 +15,7 @@ const eDoPadrao=(source:unknown)=>source==='padrao';
  */
 const eDoCorte=(source:unknown)=>source==='corte';
 
-/** A linha é da outra plataforma: o aviso do Realtime não relê nada por ela. */
+/** A linha é da outra plataforma: só traz a velocidade, e sem ela o aviso do Realtime não relê nada. */
 export function eDaOutraPlataforma(row:{source?:unknown;source_id?:unknown}|null|undefined):boolean{
   return !!row&&typeof row.source_id==='string'&&!eDoPadrao(row.source)&&!eDoCorte(row.source)&&idDaPlataforma(row.source_id)===null;
 }
@@ -25,8 +26,11 @@ const msOuNull=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)&&v>=0?Math.r
 export function linhaDoAjuste(row:{source?:unknown;source_id?:unknown;rate?:unknown;gains?:unknown;start_ms?:unknown;end_ms?:unknown;seen_at?:unknown}|null|undefined):[string,AjusteDaFaixa]|null{
   if(!row||typeof row.source!=='string'||typeof row.source_id!=='string'||!row.source||!row.source_id)return null;
   const id=eDoPadrao(row.source)||eDoCorte(row.source)?row.source_id:idDaPlataforma(row.source_id);
-  if(!id)return null; // da outra plataforma
   const visto=Date.parse(String(row.seen_at??''));if(!Number.isFinite(visto))return null;
+  // Da outra plataforma: só a velocidade (28/12). O EQ dela não entra neste aparelho.
+  if(id===null)return typeof row.rate==='number'
+    ?[`${PREFIXO_DA_VELOCIDADE}${row.source}:${idSemPlataforma(row.source_id)}`,{rate:row.rate,ganhos:null,visto}]:null;
+  if(!id)return null;
   if(eDoCorte(row.source)){
     const inicioMs=msOuNull(row.start_ms),fimMs=msOuNull(row.end_ms);
     if(inicioMs===null&&fimMs===null)return null;
@@ -89,6 +93,8 @@ const funcaoEmFalta=(e:{code?:string})=>e.code==='PGRST202'||e.code==='42883';
  */
 export async function guardarAjusteRemoto(userId:string,chave:string,ajuste:AjusteDaFaixa):Promise<void> {
   const at=chave.indexOf(':');if(at<1||at===chave.length-1)throw Error('Invalid track');
+  // A velocidade do outro aparelho é só de leitura: a linha é dele.
+  if(chave.startsWith(PREFIXO_DA_VELOCIDADE))return;
   const source=chave.slice(0,at),id=chave.slice(at+1);
   // O corte (1/12) vai sempre pela função de sete argumentos. Sem a migração
   // fica só neste aparelho, em silêncio: atirar aqui prendia na fila, atrás
