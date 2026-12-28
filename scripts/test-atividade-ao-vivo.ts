@@ -262,7 +262,7 @@ caso('a app e a extensão têm o MESMO tipo, com os campos do JavaScript', () =>
   assert.match(gancho, /if \(AppState\.currentState !== 'active'\) \{ mandar\(\); return; \}/, 'escondida, sem temporizador');
   const motor = ler('src/components/YouTubePlayerView.tsx');
   assert.match(motor, /marcarInicioDaSeguinte\(plano \? \{ de, para, inicioS: plano\.inicioS \} : null\);/);
-  assert.equal((motor.match(/marcarInicioDaSeguinte\(null\);/g) ?? []).length, 3, 'sem agendar, tarde de mais, e a seguinte mudou');
+  assert.equal((motor.match(/marcarInicioDaSeguinte\(null\);/g) ?? []).length, 4, 'sem agendar, tarde de mais, o plano fora de horas, e a seguinte mudou');
   const saltar = ler('src/state/saltarASeguinte.ts');
   assert.match(saltar, /aPassar\.para\.sourceId === seguinte\.sourceId \? fila\[i \+ 1\] : fila\[i\]/, 'a meio da passagem sai a que o cartão mostra');
 });

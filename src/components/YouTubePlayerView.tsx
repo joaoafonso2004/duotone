@@ -206,11 +206,13 @@ import { comCatalogo } from '../state/catalogoDeFaixas';
 import { anotarPrimeiroSom } from '../state/tempoAteAoSom';
 import {
   agendarEntradaNativa, aplicarEqualizadorNativo, definirTomDaVelocidade, ligarAudioNativo, temAutomixComVelocidade, aplicarVelocidadeNativa, estadoDaVelocidadeNativa,
-  temAutomixNativo,
+  estadoDoSomNativo, temAutomixNativo,
 } from '../../modules/duotone-audio';
 import { ehAirPlay } from '../lib/interrupcaoDeAudio';
 import { marcarPausaDeFora, MARGEM_DO_ARRANQUE_NO_AIRPLAY_S, paragemNoArranque, PAUSA_DE_FORA_MS, pausaDeFora, playDeFora } from '../lib/pausaDeFora';
-import { registarNaVelocidade } from '../lib/playbackDiagnostics';
+import { descreverSaida } from '../lib/interrupcaoDeAudio';
+import { registarNaVelocidade, registarNoSom } from '../lib/playbackDiagnostics';
+import { comoEntrou, linhaDoSom, VOLTAR_A_VER_O_SOM_MS, type ComoEntrou } from '../lib/somDaFaixa';
 
 /** Para a secção "speed" do relatório: o que o expo-video diz e o que o AVPlayer tem mesmo. */
 function fotoDaVelocidade(m: any): string {
@@ -869,6 +871,36 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     } catch { return 'engine ?'; }
   };
 
+  /**
+   * Como soou esta música, para o relatório (28/12, lib/somDaFaixa.ts): uma linha
+   * no primeiro som, e outra uns segundos depois só se o iOS mudou a sessão.
+   */
+  const somRef = useRef<{ run: number; entrou: ComoEntrou; origem: string; em?: number; visto?: boolean; nativo?: string } | null>(null);
+  const anotarSom = () => {
+    const s = somRef.current;
+    if (!s || s.run !== runIdRef.current || s.visto) return;
+    const agora = Date.now();
+    const primeira = s.em == null;
+    if (!primeira && agora - s.em! < VOLTAR_A_VER_O_SOM_MS) return;
+    if (primeira) s.em = agora; else s.visto = true;
+    const st = usePlayer.getState();
+    const linha = {
+      id: track.sourceId, entrou: s.entrou, origem: s.origem,
+      saida: descreverSaida(useSaidaDeAudio.getState().saida),
+      ganhos: ganhosEmVigor(st), eqDaSaida: !!st.carro && !st.eqDaJam && !st.eqDaEscuta,
+      velocidade: velocidadeQueToca(), mantemTom, opus: temOpusEmDisco(track.sourceId),
+      automix: st.automix && temAutomixNativo, crossfadeS: st.crossfadeSegundos,
+    };
+    void estadoDoSomNativo(player).then((nativo) => {
+      if (primeira) {
+        s.nativo = nativo;
+        registarNoSom(linhaDoSom({ ...linha, nativo }), agora);
+      } else if (s.nativo !== undefined && nativo !== s.nativo) {
+        registarNoSom(`${linha.id}: iOS changed the session while it played: ${s.nativo} -> ${nativo}`, agora);
+      }
+    });
+  };
+
   /** Quando se pediu a faixa e de onde veio o som: o evento `primeira_nota`. */
   const primeiraNotaRef = useRef<{
     run: number; pedidaEm: number; origem: OrigemDoSom | null;
@@ -1505,14 +1537,24 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   /**
    * No `timeUpdate`, com a seguinte pronta: o AutoMix trata desta passagem
    * (ou está a preparar-se para ela), ou fica o crossfade?
+   *
+   * O PRAZO (28/12): o plano espera-se até à hora do crossfade, e não mais. Um
+   * ritmo que ficasse por ler deixava isto em `a-calcular` até ao fim, e a música
+   * acabava a seco. O plano que chegar depois é deitado fora (`calcularPlanoDoAutomix`).
    */
-  const automixTrataDela = (seguinte: Track, posicao: number): boolean => {
+  const automixTrataDela = (seguinte: Track, posicao: number, naHoraDoCrossfade: boolean): boolean => {
     const st = usePlayer.getState();
     if (!st.automix || !temAutomixNativo) return false;
     const a = automixRef.current;
     if (!a || a.de !== track.sourceId || a.para !== seguinte.sourceId) {
       void calcularPlanoDoAutomix(seguinte);
       return true;
+    }
+    if (a.estado === 'a-calcular' && naHoraDoCrossfade) {
+      automixRef.current = { de: a.de, para: a.para, estado: 'falhou', plano: null };
+      marcarInicioDaSeguinte(null);
+      registarNaFila(`${a.de} -> ${a.para}: automix plan not ready in time (crossfade instead)`);
+      return false;
     }
     if (a.estado === 'a-calcular' || a.estado === 'agendado') return true;
     if (a.estado !== 'pronto' || !a.plano) return false;
@@ -1662,6 +1704,11 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   useEffect(() => {
     // A faixa mudou: seja para a preparada ou para outra qualquer, a
     // entrega chegou ao destino.
+    const entrou = comoEntrou({
+      passagem: !!entregaRef.current,
+      porAutomix: automixRef.current?.estado === 'agendado' && automixRef.current.para === track.sourceId,
+      fimNaturalEm: fimNaturalRef.current?.em ?? null, agora: Date.now(), janelaMs: JANELA_DO_FIM_NATURAL_MS,
+    });
     entregaRef.current = null;
     descidaRef.current = 1;
 
@@ -1680,6 +1727,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       seguinteRef.current = null;
       passagemRef.current = null;
       runIdRef.current++;
+      somRef.current = { run: runIdRef.current, entrou, origem: 'cache' };
       fecharTransmissao();
       primeiraNotaRef.current = null;
       verificarCancelamentos();
@@ -1751,6 +1799,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     }
     seguinteRef.current = null;
     const myRun = ++runIdRef.current;
+    somRef.current = { run: myRun, entrou, origem: '' };
     fecharTransmissao();
     primeiraNotaRef.current = { run: myRun, pedidaEm: Date.now(), origem: null };
     comecarArranque(track.sourceId);
@@ -2023,6 +2072,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       lastProgressRef.current = { time: 0, at: Date.now() };
       descarregarRef.current = { ativo: false, at: Date.now() };
       nativeTrackIdRef.current = track.sourceId;
+      // De onde soa, para o relatório; uma troca de fonte a meio volta a escrever a linha.
+      if (somRef.current) somRef.current = { run: runId, entrou: somRef.current.entrou, origem };
       wantsPlayRef.current = autoplay;
       // Saber do som assim que ele sai: é o que fecha a capa a carregar (26/12).
       reporIntervaloDeTempo();
@@ -2927,7 +2978,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       if (currentTime > lastProgressRef.current.time && currentTime > 0) {
         let aTocar = false;
         try { aTocar = player.playing; } catch { /* motor largado */ }
-        if (aTocar) largarNoArranque();
+        if (aTocar) { largarNoArranque(); anotarSom(); }
       }
       lastProgressRef.current = { time: currentTime, at: Date.now() };
     }
@@ -3058,10 +3109,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           seguinteRef.current = null;
           if (automixRef.current?.estado !== 'agendado') automixRef.current = null;
           reporIntervaloDeTempo();
-        } else if (automixTrataDela(seguinte, currentTime)) {
-          // O AutoMix trata desta passagem, ou está a preparar-se para ela.
-        } else if (
-          deveComecarCrossfade({
+        } else {
+          // Contas só, a cada evento de tempo: serve também de prazo ao plano do AutoMix.
+          const naHoraDoCrossfade = deveComecarCrossfade({
             duracaoDoFade: passagemS(st),
             duracaoSegundos: duracaoFiavel,
             posicaoSegundos: currentTime,
@@ -3075,9 +3125,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
             // marcado à mão (1/12), é ele, se vier antes.
             fimMusicalSegundos: fimComCorte(fimDaMusica(), corte),
             mesmoDisco: seguemNoMesmoDisco(track, seguinte),
-          })
-        ) {
-          comecarPassagem(seguinte);
+          });
+          // O AutoMix primeiro: trata desta passagem, ou está a preparar-se para ela.
+          if (!automixTrataDela(seguinte, currentTime, naHoraDoCrossfade) && naHoraDoCrossfade) comecarPassagem(seguinte);
         }
       }
     }

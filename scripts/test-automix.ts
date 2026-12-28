@@ -358,9 +358,12 @@ t('a entrada agendada no Swift: sem esperar pelo buffer ANTES do setRate, e com 
 
 t('o leitor: o AutoMix decide antes do crossfade, e uma pausa desfaz a entrada marcada', () => {
   const v = readFileSync(new URL('../src/components/YouTubePlayerView.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const automix = v.indexOf('} else if (automixTrataDela(seguinte, currentTime)) {');
-  const crossfade = v.indexOf('deveComecarCrossfade({', automix);
-  assert.ok(automix > 0 && crossfade > automix, 'o AutoMix tem de decidir antes do crossfade');
+  assert.ok(v.includes('if (!automixTrataDela(seguinte, currentTime, naHoraDoCrossfade) && naHoraDoCrossfade) comecarPassagem(seguinte);'),
+    'o AutoMix tem de decidir antes do crossfade');
+  // O prazo (28/12): um plano ainda por calcular à hora do crossfade larga-se, e a
+  // resposta atrasada já não encontra o pedido dela.
+  assert.match(v, /if \(a\.estado === 'a-calcular' && naHoraDoCrossfade\) \{\n\s+automixRef\.current = \{ de: a\.de, para: a\.para, estado: 'falhou', plano: null \};[\s\S]{0,260}?return false;/);
+  assert.ok(v.includes('if (automixRef.current !== pedido) return;'));
   // Só com o binário novo, e a 1x nas duas.
   assert.match(v, /if \(!st\.automix \|\| !temAutomixNativo\) return false;/);
   assert.match(v, /impedimentoDoAutomix\(\{/);

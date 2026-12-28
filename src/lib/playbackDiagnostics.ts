@@ -357,6 +357,7 @@ export function limparHistorico(): void {
   doStream.length = 0;
   daSaude.length = 0;
   daFila.length = 0;
+  doSom.length = 0;
   daAbertura.length = 0;
 }
 
@@ -415,6 +416,19 @@ export function registarNaFila(texto: string, quando: number = Date.now()): void
 
 export function historicoDaFila(): readonly EventoDaSessaoDeAudio[] {
   return daFila;
+}
+
+/**
+ * Como soou cada música (28/12, lib/somDaFaixa.ts): a saída, o equalizador, o
+ * formato e o que o iOS tinha na sessão de áudio. Uma linha por música, e outra
+ * se a sessão mudou nos primeiros segundos. Não são falhas.
+ */
+const MAX_DO_SOM = 40;
+const doSom: EventoDaSessaoDeAudio[] = [];
+
+export function registarNoSom(texto: string, quando: number = Date.now()): void {
+  doSom.push({ quando, texto });
+  if (doSom.length > MAX_DO_SOM) doSom.splice(0, doSom.length - MAX_DO_SOM);
 }
 
 /**
@@ -511,6 +525,7 @@ export function relatorio(
   velocidade: readonly EventoDaSessaoDeAudio[] = daVelocidade,
   abertura: readonly EventoDaSessaoDeAudio[] = daAbertura,
   rolagem: readonly EventoDaSessaoDeAudio[] = daRolagem,
+  som: readonly EventoDaSessaoDeAudio[] = doSom,
 ): string {
   const linhas: string[] = [];
   // Em ingles como o resto da UI do desktop — o botao que o gera diz "Export
@@ -532,6 +547,7 @@ export function relatorio(
   };
   const secaoDeAudio = () => {
     if (audio.length) secao('audio session (calls, alarms, headphones)', audio);
+    if (som.length) secao('how each song sounded (output, format, EQ, iOS audio session)', som);
     if (ctx.stream !== undefined || stream.length) secao(`play while downloading: ${ctx.stream ?? 'unknown'}`, stream);
     if (fila.length) secao('queue decisions (track ended, skipped)', fila);
     if (velocidade.length) secao('speed (asked, synced, applied, what the player really had)', velocidade);

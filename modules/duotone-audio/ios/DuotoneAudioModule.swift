@@ -637,6 +637,26 @@ public class DuotoneAudioModule: Module {
       return texto
     }
 
+    /**
+     * A sessao de audio como o iOS a tem agora, para o relatorio (28/12): a
+     * categoria e o modo, a taxa e os canais da saida, a duracao do buffer, os
+     * TIPOS das portas (nunca os nomes, que sao de quem ouve) e se o item tem o
+     * tap do EQ montado. Uma entrada aberta (`in=`) ou um Bluetooth em HFP sao
+     * som de chamada. So leitura, fora da thread do JS e da main.
+     */
+    AsyncFunction("estadoDoSom") { (referencia: SharedRef<AVPlayer>) -> String in
+      let s = AVAudioSession.sharedInstance()
+      let rota = s.currentRoute
+      let saidas = rota.outputs.map { $0.portType.rawValue }.joined(separator: "+")
+      let entradas = rota.inputs.map { $0.portType.rawValue }.joined(separator: "+")
+      var texto = "\(s.category.rawValue)/\(s.mode.rawValue)"
+      texto += " out=\(saidas.isEmpty ? "none" : saidas)"
+      if !entradas.isEmpty { texto += " in=\(entradas)" }
+      texto += String(format: " %.0fHz %ldch buffer=%.0fms", s.sampleRate, s.outputNumberOfChannels, s.ioBufferDuration * 1000)
+      texto += " tap=\(referencia.ref.currentItem?.audioMix == nil ? 0 : 1)"
+      return texto
+    }
+
     Function("definirTomDaVelocidade") { (mantemTom: Bool) in
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }

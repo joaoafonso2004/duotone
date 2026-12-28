@@ -2,6 +2,7 @@
 export const temAudioNativo = false;
 export function ligarAudioNativo(): void {}
 export function aplicarEqualizadorNativo(): void {}
+export async function estadoDoSomNativo(): Promise<string> { return ''; }
 export const temAutomixNativo = false;
 export const temAutomixComVelocidade = false;
 export async function analisarRitmoNativo(): Promise<number[]> { return []; }

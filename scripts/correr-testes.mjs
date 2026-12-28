@@ -332,6 +332,7 @@ const TESTES = [
   `${TS} scripts/test-juntar-bocados.ts`,
   'scripts/test-catalogo-refrescar.cjs',
   `${TS} scripts/test-automix-fila-mexida.ts`,
+  `${TS} scripts/test-som-da-faixa.ts`,
   `${TS} scripts/test-rascunho.ts`,
   `${TS} scripts/test-por-enviar.ts`,
   `${TS} scripts/test-menu-da-faixa.ts`,

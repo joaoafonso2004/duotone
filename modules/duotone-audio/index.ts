@@ -91,6 +91,18 @@ export function estadoDaVelocidadeNativa(player: unknown): string {
   } catch { return 'native=error'; }
 }
 
+/**
+ * O que o iOS tem na sessão de áudio e no item deste motor, para o relatório
+ * (28/12). Assíncrono: as leituras da sessão vão ao sistema e não prendem o
+ * JavaScript. Vazio num binário sem a função.
+ */
+export async function estadoDoSomNativo(player: unknown): Promise<string> {
+  try {
+    const t = await nativo?.estadoDoSom?.(player);
+    return typeof t === 'string' ? t : '';
+  } catch { return ''; }
+}
+
 /** Change speed on the existing player without restarting its audio graph.
  * Older binaries return false so the caller can use expo-video's fallback. */
 export function aplicarVelocidadeNativa(player: unknown, velocidade: number): boolean {
