@@ -54,8 +54,8 @@ export function textoDoProgresso(c: ContaDaLista, espera: Espera): string {
 }
 
 /** A mesma linha, parada: o que já está no iPhone. */
-export function textoDoDescarregado(c: ContaDaLista): string {
-  if (c.descarregadas >= c.total) return `Downloaded · ${c.total} ${c.total === 1 ? 'song' : 'songs'}`;
+export function textoDoDescarregado(c: ContaDaLista, mantida = false): string {
+  if (c.descarregadas >= c.total) return `${mantida ? 'Kept downloaded' : 'Downloaded'} · ${c.total} ${c.total === 1 ? 'song' : 'songs'}`;
   return `${c.descarregadas} of ${c.total} downloaded`;
 }
 

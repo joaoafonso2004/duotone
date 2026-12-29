@@ -278,6 +278,11 @@ export async function tirarDownloadsDaLista(faixas: readonly Track[]): Promise<v
   await acoes.tirarVarias(Array.from(new Set(ids)));
 }
 
+/** O mesmo, fora de um desenho. */
+export function estadoDoDownloadDaLista(chave: string): EstadoDoLote {
+  return lotes.estado(chave);
+}
+
 export function useDownloadDaLista(chave: string): EstadoDoLote {
   useLotes((s) => s.revisao);
   useConnectivity((s) => s.offline);

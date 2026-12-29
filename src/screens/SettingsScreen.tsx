@@ -57,6 +57,7 @@ import type { GostoDoSpotify } from '../lib/gostoDoSpotify';
 import { getGostoDoSpotify } from '../lib/prefs';
 import { getLoudnessDb } from '../lib/loudnessCache';
 import { limparTodosOsDownloads } from '../lib/descarregarFaixa';
+import { deixarDeManterTodas, usePlaylistsNoAparelho } from '../state/playlistsNoAparelho';
 import { idsPedidos } from '../lib/downloadsFixados';
 import { supabase } from '../lib/supabase';
 import { APP_VERSION } from '../lib/buildInfo';
@@ -481,6 +482,8 @@ export function SettingsScreen({ navigation }: Props) {
   const doClearCache = async () => {
     // Todo o áudio, os downloads pedidos incluídos, e os que estão a meio.
     try {
+      // Senão as playlists que se mantinham descarregadas voltavam todas sozinhas (29/12).
+      await deixarDeManterTodas();
       await limparTodosOsDownloads();
     } catch (e) {
       setCacheBytes(getAudioCacheBytes());
@@ -903,7 +906,7 @@ export function SettingsScreen({ navigation }: Props) {
       <ConfirmSheet
         visible={limparCacheAberto}
         title="Clear the cache?"
-        message={perguntaDeLimparACache({ bytes: cacheBytes, downloads: idsPedidos().filter(isAudioCached).length })}
+        message={perguntaDeLimparACache({ bytes: cacheBytes, downloads: idsPedidos().filter(isAudioCached).length, haMantidas: Object.keys(usePlaylistsNoAparelho.getState().mantidas).length > 0 })}
         confirmLabel="Clear cache"
         destructive
         onClose={() => setLimparCacheAberto(false)}

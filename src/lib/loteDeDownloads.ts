@@ -124,27 +124,33 @@ export function criarLotesDeDownload<T>(d: DependenciasDoLote<T>) {
       while (fila.length) {
         const lote = fila[0];
         let falhasSeguidas = 0;
-        for (const t of lote.faixas) {
-          if (lote.cancelado) break;
-          if (d.jaTratada(t)) continue;
-          while (!lote.cancelado && motivo(lote)) {
+        // A lista pode crescer com o lote a andar (29/12: uma música junta à playlist a meio):
+        // no fim de cada volta vê-se se é outra. As já feitas saltam-se.
+        let lidas: readonly T[] = [];
+        while (!lote.cancelado && falhasSeguidas < FALHAS_SEGUIDAS_PARA_PARAR && lidas !== lote.faixas) {
+          lidas = lote.faixas;
+          for (const t of lidas) {
+            if (lote.cancelado) break;
+            if (d.jaTratada(t)) continue;
+            while (!lote.cancelado && motivo(lote)) {
+              d.aoMudar();
+              await esperar();
+            }
+            if (lote.cancelado) break;
+            const jaEmDisco = d.emDisco(t);
+            atual = { lote, id: d.id(t) };
             d.aoMudar();
-            await esperar();
+            let ficou = false;
+            try { ficou = await d.pedir(t); } catch { ficou = false; }
+            atual = null;
+            if (lote.cancelado) break;
+            falhasSeguidas = ficou ? 0 : falhasSeguidas + 1;
+            if (falhasSeguidas >= FALHAS_SEGUIDAS_PARA_PARAR) {
+              pararamPorFalhas.add(lote.chave);
+              break;
+            }
+            if (!jaEmDisco) await d.pausa(PAUSA_ENTRE_MUSICAS_MS);
           }
-          if (lote.cancelado) break;
-          const jaEmDisco = d.emDisco(t);
-          atual = { lote, id: d.id(t) };
-          d.aoMudar();
-          let ficou = false;
-          try { ficou = await d.pedir(t); } catch { ficou = false; }
-          atual = null;
-          if (lote.cancelado) break;
-          falhasSeguidas = ficou ? 0 : falhasSeguidas + 1;
-          if (falhasSeguidas >= FALHAS_SEGUIDAS_PARA_PARAR) {
-            pararamPorFalhas.add(lote.chave);
-            break;
-          }
-          if (!jaEmDisco) await d.pausa(PAUSA_ENTRE_MUSICAS_MS);
         }
         const i = fila.indexOf(lote);
         if (i >= 0) fila.splice(i, 1);

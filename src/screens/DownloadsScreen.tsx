@@ -22,6 +22,7 @@ import { correspondeAPesquisa } from '../lib/searchText';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 import { alturaDaLinha } from '../lib/aparencia';
 import { pedirDownload, tirarDownload, tirarVariosDownloads } from '../lib/descarregarFaixa';
+import { deixarDeManterTodas, usePlaylistsNoAparelho } from '../state/playlistsNoAparelho';
 import {
   faixaDoPedido, pedidosPorOrdem, situacaoDoDownload, type SituacaoDoDownload,
 } from '../lib/downloadsExplicitos';
@@ -198,10 +199,12 @@ export function DownloadsScreen({ navigation }: Props) {
   // Cada parte limpa-se no seu título (22/12, o João: "o botão para limpar está no fundo
   // da página"). O "Remove all" do fundo levava os downloads E a cache de uma vez.
   // A folha de confirmar da app, e não o aviso do iOS (23/12, auditoria B7).
+  const haMantidas = usePlaylistsNoAparelho((s) => Object.keys(s.mantidas).length > 0);
   const [aConfirmar, setAConfirmar] = useState<'downloads' | 'cache' | null>(null);
   const tirarOsDownloads = () => {
     const quantos = linhas.length;
-    void tirarVariosDownloads(linhas.map((l) => l.id))
+    // As playlists que se mantinham descarregadas deixam de o ser: senão voltava tudo sozinho.
+    void deixarDeManterTodas().then(() => tirarVariosDownloads(linhas.map((l) => l.id)))
       .then(() => avisarRemocao({ texto: 'All downloads removed', detalhe: `${quantos} ${quantos === 1 ? 'song' : 'songs'}` }))
       .catch((e) => avisarErro(mensagemDeErro(e, "Couldn't remove the downloads.")));
   };
@@ -394,7 +397,8 @@ export function DownloadsScreen({ navigation }: Props) {
       <TrackActionsSheet visible={!!comMenu} track={comMenu} origem={ORIGEM} onClose={() => setComMenu(null)}
         aoTirarDownload={(t) => { const l = linhas.find((x) => x.id === t.sourceId); if (l) remover(l); }} />
       <ConfirmSheet visible={aConfirmar === 'downloads'} title="Remove all downloads?" destructive confirmLabel="Remove all"
-        message="They leave this phone. The songs stay in your library and playlists."
+        message={haMantidas ? 'They leave this phone, and your playlists stop downloading by themselves. The songs stay in your library and playlists.'
+          : 'They leave this phone. The songs stay in your library and playlists.'}
         onClose={() => setAConfirmar(null)} onConfirm={() => { setAConfirmar(null); tirarOsDownloads(); }} />
       <ConfirmSheet visible={aConfirmar === 'cache'} title="Clear the cache?" destructive confirmLabel="Clear"
         message="Songs you only played leave this phone. Your downloads stay."

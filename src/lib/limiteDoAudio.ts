@@ -79,3 +79,12 @@ export function limiteParaGuardar(bytes: number, limiteAtual: number): number | 
   for (const mb of DEGRAUS_MB) if (mb * MB >= preciso) return Number.isFinite(mb) ? mb * MB : SEM_LIMITE;
   return SEM_LIMITE;
 }
+
+/**
+ * Os downloads, sozinhos, cabem no limite? (29/12, as playlists que se mantêm descarregadas.)
+ * Mais folgado do que o `limiteParaGuardar`: esse escolhe o degrau ao ligar, com a cache de
+ * cada dia por cima; este só trava o que descarrega sozinho quando já ia apagar outros.
+ */
+export function downloadsCabem(bytes: number, limiteAtual: number): boolean {
+  return Math.max(0, bytes) * 1.25 <= limiteAtual;
+}

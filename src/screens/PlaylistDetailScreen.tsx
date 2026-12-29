@@ -15,6 +15,10 @@ import {
 import {
   contarDaLista, downloadDaLista, TEXTO_DO_LOTE_PARADO, textoDoDescarregado, textoDoProgresso, textoDoTamanho,
 } from '../lib/downloadDaLista';
+import {
+  chaveDoDownloadDaPlaylist, deixarDeManter, juntarAsNovas, limiteQuePede, manterDescarregada, subirOLimite, usePlaylistsNoAparelho,
+} from '../state/playlistsNoAparelho';
+import { FolhaDoDownload, type EscolhaDoDownload } from '../components/FolhaDoDownload';
 import { useAudioCache } from '../lib/youtubeCache';
 import { tocaveisSemRede } from '../lib/playlistsSemRede';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -781,9 +785,16 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
    * `isAudioCached` por musica, e o `useRevisaoDosDownloads` de cima ja faz
    * desenhar quando um download acaba.
    */
-  const chaveDoDownload = `playlist:${id}`;
+  const chaveDoDownload = chaveDoDownloadDaPlaylist(id);
   const loteDaLista = useDownloadDaLista(chaveDoDownload);
   const [tirarDownloadsAberto, setTirarDownloadsAberto] = useState(false);
+  // As que se mantêm descarregadas (29/12, state/playlistsNoAparelho.ts).
+  const mantida = usePlaylistsNoAparelho((s) => !!s.mantidas[id]);
+  const semEspaco = usePlaylistsNoAparelho((s) => !!s.semEspaco[id]);
+  const [folhaDoDownload, setFolhaDoDownload] = useState(false);
+  // Com a página aberta, o que entra vê-se logo aqui (também o que outra pessoa junta).
+  const asDaqui = details?.id === id && !offline;
+  useEffect(() => { if (mantida && asDaqui) juntarAsNovas(id, tracks); }, [mantida, asDaqui, id, tracks]);
   const descarregaveis = useMemo(() => tracks.filter(podeDescarregar), [tracks]);
   const contaDoDownload = contarDaLista(descarregaveis.map(situacaoDoDownloadDe));
   const downloadDaPlaylist = loteDaLista.aCorrer ? 'a-descarregar' as const : downloadDaLista(contaDoDownload);
@@ -791,13 +802,30 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
     ? textoDoProgresso(contaDoDownload, loteDaLista.espera)
     : loteDaLista.parouPorFalhas
       ? TEXTO_DO_LOTE_PARADO
-      : downloadDaPlaylist !== 'nenhum' && !offline ? textoDoDescarregado(contaDoDownload) : null;
-  const pedirDownloadDaLista = () => {
-    descarregarLista(chaveDoDownload, tracks);
-    if (useConnectivity.getState().dadosMoveis) {
-      const faltam = descarregaveis.filter((t) => situacaoDoDownloadDe(t) !== 'descarregada');
+      : semEspaco && !offline ? `Storage limit reached · ${contaDoDownload.descarregadas} of ${contaDoDownload.total}`
+        : downloadDaPlaylist !== 'nenhum' && !offline ? textoDoDescarregado(contaDoDownload, mantida) : null;
+  const faltam = descarregaveis.filter((t) => situacaoDoDownloadDe(t) !== 'descarregada');
+  const manter = (limite: number | null) => {
+    if (limite !== null) subirOLimite(limite);
+    manterDescarregada(id, tracks, {
+      // Pela lista também: sem rede, a página não sabe de quem é.
+      propria: souDono || (!!daLista && !daLista.souColaborador), naLista: !!daLista || papel !== 'leitor',
+    });
+  };
+  const pedirDownloadDaLista = async (e: EscolhaDoDownload) => {
+    if (e.manter) manter(e.limite);
+    else {
+      if (mantida) await deixarDeManter(id);
+      descarregarLista(chaveDoDownload, tracks);
+    }
+    if (faltam.length && useConnectivity.getState().dadosMoveis) {
       avisarInfo('Waiting for Wi-Fi', `${faltam.length} songs, ${textoDoTamanho(faltam.map((t) => t.durationSeconds))}. Tap "Use mobile data" to start now.`);
     }
+  };
+
+  const pararDeManter = async () => {
+    await deixarDeManter(id);
+    avisarFeito('No longer kept downloaded', 'The songs already here stay');
   };
 
   /**
@@ -841,7 +869,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
           {linhaDoDownload && !previa ? (
             <View style={styles.semRede}>
               <Ionicons
-                name={loteDaLista.aCorrer ? 'arrow-down-circle-outline' : loteDaLista.parouPorFalhas ? 'alert-circle-outline' : 'checkmark-circle'}
+                name={loteDaLista.aCorrer ? 'arrow-down-circle-outline' : loteDaLista.parouPorFalhas || semEspaco ? 'alert-circle-outline' : 'checkmark-circle'}
                 size={15}
                 color={downloadDaPlaylist === 'completo' && !loteDaLista.aCorrer ? theme.color : colors.textSecondary}
               />
@@ -849,6 +877,10 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
               {loteDaLista.aCorrer && loteDaLista.espera === 'wifi' ? (
                 <Pressable hitSlop={13} onPress={() => usarDadosMoveisNaLista(chaveDoDownload)}>
                   <Text style={[type.caption, { color: theme.color, fontWeight: '600' }]}>Use mobile data</Text>
+                </Pressable>
+              ) : semEspaco && !loteDaLista.aCorrer && !loteDaLista.parouPorFalhas ? (
+                <Pressable hitSlop={13} onPress={() => setFolhaDoDownload(true)}>
+                  <Text style={[type.caption, { color: theme.color, fontWeight: '600' }]}>Raise limit</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -1197,15 +1229,21 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         // O mesmo menu do PC e do cartão (5/10, lib/menuDaPlaylist.ts).
         actions={menuDaPlaylist({
           plataforma: 'ios', onde: 'pagina', temFaixas: tracks.length > 0, minha: souDono, colaboro: papel === 'colaborador',
-          download: descarregaveis.length ? downloadDaPlaylist : undefined,
+          download: descarregaveis.length ? downloadDaPlaylist : undefined, mantida,
           // Só com a playlist na lista (a minha): é dela que vem o caminho da capa.
           capa: daLista ? situacaoDaCapa(daLista) : false,
         })
           .map((a) => ({ icon: a.icone as any, label: a.rotulo, destructive: a.destrutiva, onPress: () => {
             if (a.id === 'juntar') { void abrirMerge(); return; }
             setOptionsOpen(false);
-            if (a.id === 'descarregar') pedirDownloadDaLista();
-            else if (a.id === 'cancelar-download') void cancelarDownloadDaLista(chaveDoDownload);
+            if (a.id === 'descarregar') setFolhaDoDownload(true);
+            // Mantida, cancelar é deixar de a manter: senão voltava sozinha na próxima abertura.
+            else if (a.id === 'cancelar-download') void (mantida ? pararDeManter() : cancelarDownloadDaLista(chaveDoDownload));
+            // Toda descarregada, só falta caber: sem espaço, a folha diz a que limite subir.
+            else if (a.id === 'manter') {
+              if (limiteQuePede(tracks) !== null) setFolhaDoDownload(true);
+              else { manter(null); avisarFeito('Kept downloaded', 'New songs download by themselves, over Wi-Fi'); }
+            } else if (a.id === 'deixar-de-manter') void pararDeManter();
             else if (a.id === 'tirar-downloads') setTirarDownloadsAberto(true);
             else if (a.id === 'escolher') setEscolhidas(new Set());
             if (a.id === 'partilhar') setShareFriendOpen(true);
@@ -1236,6 +1274,10 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         aoSair={depoisDeSair}
       />
 
+      <FolhaDoDownload visible={folhaDoDownload} onClose={() => setFolhaDoDownload(false)} nome={name} faixas={tracks} faltam={faltam.length}
+        detalhe={`${contarMusicas((faltam.length ? faltam : descarregaveis).length)}, ${textoDoTamanho((faltam.length ? faltam : descarregaveis).map((t) => t.durationSeconds))}`}
+        aoDescarregar={(e) => { void pedirDownloadDaLista(e); }} />
+
       <ConfirmSheet
         visible={tirarDownloadsAberto}
         title="Remove download?"
@@ -1245,7 +1287,8 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         onClose={() => setTirarDownloadsAberto(false)}
         onConfirm={() => {
           setTirarDownloadsAberto(false);
-          void cancelarDownloadDaLista(chaveDoDownload)
+          // Pára também de a manter: tirá-la e ela voltar sozinha não era tirar.
+          void deixarDeManter(id)
             .then(() => tirarDownloadsDaLista(tracks))
             .then(() => avisarFeito('Download removed', name))
             .catch((e) => avisarErro(mensagemDeErro(e, "Couldn't remove the download.")));

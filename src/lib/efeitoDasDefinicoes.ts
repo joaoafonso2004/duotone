@@ -280,10 +280,10 @@ export function fraseDeSair(comListenBrainz: boolean): string {
  * também os downloads, e era num toque só. Diz-se quantos, e onde se limpa só o
  * resto (o "Clear" dos Downloads deixa-os ficar).
  */
-export function perguntaDeLimparACache(e: { bytes: number; downloads: number }): string {
+export function perguntaDeLimparACache(e: { bytes: number; downloads: number; haMantidas?: boolean }): string {
   if (!(e.downloads > 0)) return `This removes ${tamanho(e.bytes)} from this phone. Songs download again when you play them.`;
   const quantos = e.downloads === 1 ? '1 download' : `${e.downloads} downloads`;
-  return `This removes ${tamanho(e.bytes)} from this phone, including your ${quantos}. To keep them, clear only the cache in Downloads.`;
+  return `This removes ${tamanho(e.bytes)} from this phone, including your ${quantos}. To keep them, clear only the cache in Downloads.${e.haMantidas ? ' Your playlists also stop downloading by themselves.' : ''}`;
 }
 
 /**

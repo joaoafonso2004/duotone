@@ -25,6 +25,16 @@ function mudouUmaPlaylist(): void {
   esquecerAlargada();
 }
 
+/** Quem quer saber que entraram músicas numa playlist (state/playlistsNoAparelho.ts). */
+const ouvintesDasNovas = new Set<(playlistId: string) => void>();
+export function ouvirMusicasNovas(fn: (playlistId: string) => void): () => void {
+  ouvintesDasNovas.add(fn);
+  return () => { ouvintesDasNovas.delete(fn); };
+}
+function entraramMusicas(playlistId: string): void {
+  for (const fn of ouvintesDasNovas) fn(playlistId);
+}
+
 async function currentUserId(): Promise<string> {
   const id = await idDaConta();
   if (!id) throw new Error('Session expired');
@@ -546,6 +556,7 @@ export async function addTrackToPlaylist(
     );
   if (error) throw error;
   mudouUmaPlaylist();
+  entraramMusicas(playlistId);
   return trackId;
 }
 
@@ -748,6 +759,7 @@ export async function addTracksToPlaylist(
     }
   } finally {
     mudouUmaPlaylist();
+    entraramMusicas(playlistId);
   }
 }
 

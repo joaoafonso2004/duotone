@@ -15,7 +15,7 @@ export type IdDaAcaoDaPlaylist =
   | 'partilhar' | 'fixar' | 'atualizar'
   | 'editar' | 'capa' | 'tirar-capa' | 'juntar' | 'apagar' | 'pasta'
   | 'colaboradores' | 'sair' | 'escolher'
-  | 'descarregar' | 'cancelar-download' | 'tirar-downloads';
+  | 'descarregar' | 'cancelar-download' | 'tirar-downloads' | 'manter' | 'deixar-de-manter';
 
 /**
  * O download da playlist inteira (15/11, só no iPhone e só dentro dela, onde
@@ -53,6 +53,8 @@ export type SituacaoDaPlaylist = {
   fixada?: boolean;
   /** Só no iPhone, dentro da playlist: o que dela está descarregado. Sem isto, não há ação de download. */
   download?: DownloadDaPlaylist;
+  /** Com o `download`: mantém-se descarregada, e o que lá entra descarrega sozinho (29/12). */
+  mantida?: boolean;
   /**
    * A capa à escolha (26/11, lib/capasDasPlaylists.ts): `false` sem a migração
    * (não se oferece); `'tem'` quando já tem uma (muda-se ou tira-se).
@@ -60,16 +62,21 @@ export type SituacaoDaPlaylist = {
   capa?: false | 'sem' | 'tem';
 };
 
-function acoesDoDownload(d: DownloadDaPlaylist): AcaoDaPlaylist[] {
+const DEIXAR: AcaoDaPlaylist = { id: 'deixar-de-manter', rotulo: 'Stop keeping downloaded', icone: 'pause-circle-outline' };
+function acoesDoDownload(d: DownloadDaPlaylist, mantida: boolean): AcaoDaPlaylist[] {
+  // Liga-se na folha do "Download"; já toda descarregada não há folha, e liga-se aqui.
+  const manter: AcaoDaPlaylist[] = mantida ? [DEIXAR]
+    : d === 'completo' ? [{ id: 'manter', rotulo: 'Keep it downloaded', icone: 'sync-circle-outline' }] : [];
   if (d === 'a-descarregar') return [{ id: 'cancelar-download', rotulo: 'Cancel download', icone: 'close-circle-outline' }];
-  if (d === 'completo') return [{ id: 'tirar-downloads', rotulo: 'Remove download', icone: 'remove-circle-outline' }];
+  if (d === 'completo') return [...manter, { id: 'tirar-downloads', rotulo: 'Remove download', icone: 'remove-circle-outline' }];
   if (d === 'parcial') {
     return [
       { id: 'descarregar', rotulo: 'Download the rest', icone: 'arrow-down-circle-outline' },
+      ...manter,
       { id: 'tirar-downloads', rotulo: 'Remove download', icone: 'remove-circle-outline' },
     ];
   }
-  return [{ id: 'descarregar', rotulo: 'Download', icone: 'arrow-down-circle-outline' }];
+  return [{ id: 'descarregar', rotulo: 'Download', icone: 'arrow-down-circle-outline' }, ...manter];
 }
 
 export function menuDaPlaylist(s: SituacaoDaPlaylist): AcaoDaPlaylist[] {
@@ -85,7 +92,7 @@ export function menuDaPlaylist(s: SituacaoDaPlaylist): AcaoDaPlaylist[] {
   // O download da lista inteira: primeiro, porque é a ação que se vem procurar
   // ao "⋯" de uma playlist que se quer levar sem rede.
   if (s.plataforma === 'ios' && s.onde === 'pagina' && s.temFaixas && s.download) {
-    acoes.push(...acoesDoDownload(s.download));
+    acoes.push(...acoesDoDownload(s.download, !!s.mantida));
   }
   // Escolher várias (24/12, pedido de um utilizador): no PC é o Ctrl+clique, sem menu.
   if (s.plataforma === 'ios' && s.onde === 'pagina' && s.temFaixas) {

@@ -41,6 +41,7 @@ await caso('as frases da linha de progresso', () => {
   assert.equal(textoDoProgresso(c, 'wifi'), 'Waiting for Wi-Fi · 12 of 403');
   assert.equal(textoDoProgresso(c, 'rede'), 'Waiting for a connection · 12 of 403');
   assert.equal(textoDoDescarregado({ total: 403, descarregadas: 403 }), 'Downloaded · 403 songs');
+  assert.equal(textoDoDescarregado({ total: 43, descarregadas: 43 }, true), 'Kept downloaded · 43 songs');
   assert.equal(textoDoDescarregado({ total: 1, descarregadas: 1 }), 'Downloaded · 1 song');
   assert.equal(textoDoDescarregado(c), '12 of 403 downloaded');
 });
@@ -196,6 +197,18 @@ await caso('as listas fazem fila, e pedir a mesma outra vez não a duplica', asy
   assert.deepEqual(m.registo.filter((r) => r.startsWith('pedir')), ['pedir a', 'pedir x']);
 });
 
+await caso('uma música junta com o lote a andar também descarrega (29/12)', async () => {
+  const m = montar();
+  m.segurarPedidos(true);
+  m.lotes.juntar('pl:1', [{ id: 'a' }]);
+  await ate(() => m.registo.includes('pedir a'));
+  m.lotes.juntar('pl:1', [{ id: 'a' }, { id: 'b' }]);
+  m.segurarPedidos(false);
+  m.largar();
+  await ate(() => !m.lotes.estado('pl:1').aCorrer);
+  assert.deepEqual(m.registo.filter((r) => r.startsWith('pedir')), ['pedir a', 'pedir b']);
+});
+
 // --- O menu da playlist -----------------------------------------------------
 
 const base = { plataforma: 'ios' as const, onde: 'pagina' as const, temFaixas: true, minha: true };
@@ -209,12 +222,17 @@ await caso('o menu: cada estado tem a sua ação, primeiro que tudo', () => {
   assert.deepEqual(ids({ ...base, download: 'nenhum' }).slice(0, 1), ['descarregar']);
   assert.deepEqual(ids({ ...base, download: 'parcial' }).slice(0, 2), ['descarregar', 'tirar-downloads']);
   assert.deepEqual(ids({ ...base, download: 'a-descarregar' }).slice(0, 1), ['cancelar-download']);
-  assert.deepEqual(ids({ ...base, download: 'completo' }).slice(0, 1), ['tirar-downloads']);
+  assert.deepEqual(ids({ ...base, download: 'completo' }).slice(0, 2), ['manter', 'tirar-downloads']);
+  // Mantida (29/12): desliga-se aqui, em qualquer estado menos a meio, em que o cancelar já o faz.
+  assert.deepEqual(ids({ ...base, download: 'completo', mantida: true }).slice(0, 2), ['deixar-de-manter', 'tirar-downloads']);
+  assert.deepEqual(ids({ ...base, download: 'parcial', mantida: true }).slice(0, 3), ['descarregar', 'deixar-de-manter', 'tirar-downloads']);
+  assert.deepEqual(ids({ ...base, download: 'nenhum', mantida: true }).slice(0, 2), ['descarregar', 'deixar-de-manter']);
+  assert.deepEqual(ids({ ...base, download: 'a-descarregar', mantida: true }).slice(0, 2), ['cancelar-download', 'escolher']);
   const rotulos = (d: any) => menuDaPlaylist({ ...base, download: d }).map((a) => a.rotulo);
   assert.equal(rotulos('nenhum')[0], 'Download');
   assert.equal(rotulos('parcial')[0], 'Download the rest');
   assert.equal(rotulos('a-descarregar')[0], 'Cancel download');
-  assert.equal(rotulos('completo')[0], 'Remove download');
+  assert.equal(rotulos('completo')[1], 'Remove download');
   assert.equal(menuDaPlaylist({ ...base, download: 'nenhum' }).find((a) => a.id === 'partilhar')?.inicioDeGrupo, true, 'a partilha abre bloco novo');
 });
 
@@ -229,8 +247,8 @@ await caso('o menu: só no iPhone, dentro da playlist, com músicas', () => {
 
 await caso('a página liga as três ações e a linha de progresso', () => {
   const pagina = readFileSync(new URL('../src/screens/PlaylistDetailScreen.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  assert.match(pagina, /a\.id === 'descarregar'\) pedirDownloadDaLista\(\)/);
-  assert.match(pagina, /a\.id === 'cancelar-download'\) void cancelarDownloadDaLista\(chaveDoDownload\)/);
+  assert.match(pagina, /a\.id === 'descarregar'\) setFolhaDoDownload\(true\)/);
+  assert.match(pagina, /a\.id === 'cancelar-download'\) void \(mantida \? pararDeManter\(\) : cancelarDownloadDaLista\(chaveDoDownload\)\)/);
   assert.match(pagina, /a\.id === 'tirar-downloads'\) setTirarDownloadsAberto\(true\)/);
   assert.match(pagina, /usarDadosMoveisNaLista\(chaveDoDownload\)/);
   assert.match(pagina, /download: descarregaveis\.length \? downloadDaPlaylist : undefined/);
