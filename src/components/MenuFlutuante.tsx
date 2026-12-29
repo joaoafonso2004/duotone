@@ -389,8 +389,8 @@ const styles = StyleSheet.create({
   aviso: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   atalhos: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.sm + 2, paddingBottom: spacing.xs },
   atalho: {
-    flex: 1, height: 64, borderRadius: radii.md, borderCurve: 'continuous', gap: 5,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.07)',
+    flex: 1, height: 64, borderRadius: radii.md, borderCurve: 'continuous', gap: 4,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)',
   },
   rotuloDoAtalho: { fontSize: 12, fontWeight: '500', color: colors.text },
 });

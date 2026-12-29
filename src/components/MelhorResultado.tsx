@@ -44,5 +44,5 @@ const estilos = StyleSheet.create({
   capa: { width: ALTURA, height: ALTURA, backgroundColor: colors.surfaceHigh },
   texto: { flex: 1, minWidth: 0, gap: 2 },
   titulo: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: colors.text, ...sombra },
-  legenda: { fontSize: 15, lineHeight: 20, color: 'rgba(255,255,255,0.84)', ...sombra },
+  legenda: { fontSize: 15, lineHeight: 20, color: 'rgba(255,255,255,0.85)', ...sombra },
 });

@@ -39,7 +39,7 @@ export function PrimeiroPasso({
       }]}
     >
       <Ionicons name={icon} size={20} color={colors.text} />
-      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text numberOfLines={1} style={[type.body, { fontWeight: '600' }]}>{label}</Text>
         {!!nota && <Text numberOfLines={1} style={type.caption}>{nota}</Text>}
       </View>

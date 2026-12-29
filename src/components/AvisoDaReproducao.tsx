@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     width: 36, height: 36, borderRadius: 12, backgroundColor: colors.surfacePressed,
     alignItems: 'center', justifyContent: 'center',
   },
-  textos: { flex: 1, minWidth: 0, gap: 3 },
+  textos: { flex: 1, minWidth: 0, gap: 2 },
   marca: { color: colors.textSecondary, fontSize: 11, fontWeight: '600', letterSpacing: 2 },
   titulo: { color: colors.text, fontSize: 15, fontWeight: '600' },
   corpo: { color: colors.textSecondary, fontSize: 13, lineHeight: 18 },

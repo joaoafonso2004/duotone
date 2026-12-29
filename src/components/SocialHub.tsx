@@ -459,7 +459,7 @@ export function SocialHub({visible=true,initialFriend,initialGroup,cabecalho,nov
         {!minha?(fimDoGrupo?<Pressable onPress={()=>onProfile(m.sender.id)} accessibilityLabel={`View ${m.sender.name}`} style={{marginBottom:2}}>
           <FriendAvatar avatarUrl={m.sender.avatarUrl} name={m.sender.name} size={26}/>
         </Pressable>:<View style={{width:26}}/>):null}
-        <View style={{flexShrink:1,gap:5}}>
+        <View style={{flexShrink:1,gap:4}}>
         <MessageBubble own={minha} aberto={aReagir===m.id} onAbrir={()=>setAReagir(a=>a===m.id?null:m.id)}
           onResponder={()=>responderA(m)} onDuploToque={()=>void reagir(m.id,'❤️')}
           onMenu={abrirMenuDaMensagem?e=>abrirMenuDaMensagem(m,e):undefined}

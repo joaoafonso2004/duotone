@@ -90,6 +90,6 @@ const estilos = StyleSheet.create({
   dentro: { flex: 1, justifyContent: 'flex-end', alignItems: 'flex-start', padding: 16, paddingLeft: 18 },
   texto: { maxWidth: '68%' },
   nome: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.4, color: colors.text, ...sombra },
-  legenda: { fontSize: 15, lineHeight: 20, color: 'rgba(255,255,255,0.84)', ...sombra },
+  legenda: { fontSize: 15, lineHeight: 20, color: 'rgba(255,255,255,0.85)', ...sombra },
   mix: { marginTop: 12 },
 });

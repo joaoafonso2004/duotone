@@ -96,6 +96,6 @@ const styles = StyleSheet.create({
   },
   fechar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   conta: { fontSize: 15, fontWeight: '600', color: colors.text },
-  botao: { minWidth: 60, maxWidth: 124, height: 52, paddingHorizontal: 8, gap: 3, alignItems: 'center', justifyContent: 'center' },
+  botao: { minWidth: 60, maxWidth: 124, height: 52, paddingHorizontal: 8, gap: 2, alignItems: 'center', justifyContent: 'center' },
   rotulo: { fontSize: 11, fontWeight: '600' },
 });

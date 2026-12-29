@@ -40,5 +40,5 @@ export function CampoDeVidro({ aVista, children }: { aVista: boolean; children: 
 const styles = StyleSheet.create({
   campo: { minHeight: ALTO },
   raio: { borderRadius: ALTO / 2 },
-  translucido: { backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.1)' },
+  translucido: { backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.1)' },
 });

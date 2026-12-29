@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   centro: { alignItems: 'center', justifyContent: 'center' },
   vidro: {
     backgroundColor: 'rgba(6,6,8,0.42)',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)',
+    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)',
   },
   vidroClaro: { backgroundColor: 'rgba(255,255,255,0.08)' },
   vidroAtivo: { backgroundColor: 'rgba(233,234,238,0.22)', borderColor: 'rgba(255,255,255,0.45)' },

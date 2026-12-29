@@ -68,8 +68,8 @@ const LUZ = {
 };
 
 const styles = StyleSheet.create({
-  linha: { flexDirection: 'row', alignItems: 'flex-end', gap: 22 },
-  linhaPequena: { gap: 18 },
+  linha: { flexDirection: 'row', alignItems: 'flex-end', gap: 20 },
+  linhaPequena: { gap: 16 },
   fio: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(233,234,238,0.12)' },
   opcao: { height: 40, justifyContent: 'center', maxWidth: 180 },
   opcaoPequena: { height: 30, justifyContent: 'center' },

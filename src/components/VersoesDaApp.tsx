@@ -45,7 +45,7 @@ export function VersoesDaApp({ userId }: { userId: string }) {
   return (
     <View style={estilos.cartao} accessibilityLabel={`App version: ${ordenadas.map((v) => `${nomeDaPlataforma(v.plataforma)} ${v.versao}`).join(', ')}`}>
       <Ionicons name="code-slash-outline" size={20} color={colors.textTertiary} />
-      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={estilos.rotulo}>App version</Text>
         {ordenadas.map((v) => (
           <Text key={v.plataforma} numberOfLines={1} style={estilos.linha}>

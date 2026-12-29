@@ -202,11 +202,11 @@ const estilos = StyleSheet.create({
   semCor: { backgroundColor: '#808080', mixBlendMode: 'saturation' },
   cabecalho: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
   botaoDoTopo: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  pilula: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7, height: 34, paddingLeft: 11, paddingRight: 14, borderRadius: 17, borderCurve: 'continuous' },
+  pilula: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingLeft: 11, paddingRight: 14, borderRadius: 17, borderCurve: 'continuous' },
   pilulaTexto: { fontSize: 15, lineHeight: 19, fontWeight: '800', flexShrink: 1 },
   capa: { alignSelf: 'center', marginTop: 20, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface },
   selo: {
-    position: 'absolute', top: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 10,
+    position: 'absolute', top: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: 10,
     borderRadius: 15, borderCurve: 'continuous', borderWidth: 1, backgroundColor: 'rgba(6,6,8,0.72)',
   },
   seloTexto: { fontSize: 13, lineHeight: 16, fontWeight: '800', maxWidth: 120 },

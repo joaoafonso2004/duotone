@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.xl,
   },
-  atalho: { flexGrow: 1, flexBasis: '46%', minWidth: 0, gap: 11 },
+  atalho: { flexGrow: 1, flexBasis: '46%', minWidth: 0, gap: 10 },
   atalhoCapa: { width: ALTURA_DO_ATALHO, height: ALTURA_DO_ATALHO, flexDirection: 'row', flexWrap: 'wrap' },
   // Sem `wrap`: a capa partilha o `flexWrap` da colagem de quatro, e com ele
   // o coração (e a foto do artista) encostava ao topo -- visto nas

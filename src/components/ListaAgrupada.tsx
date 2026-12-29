@@ -277,7 +277,7 @@ function QuadradoDoIcone({ icone, perigo, desativada }: { icone: Comum['icone'];
 }
 
 const styles = StyleSheet.create({
-  bloco: { gap: 7 },
+  bloco: { gap: 6 },
   titulo: {
     fontSize: 13, fontWeight: '600', color: colors.textTertiary,
     textTransform: 'uppercase', letterSpacing: 0.3, paddingHorizontal: spacing.xl,

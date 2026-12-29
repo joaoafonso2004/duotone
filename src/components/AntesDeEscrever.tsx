@@ -146,7 +146,7 @@ function LinhaEnviada({ item, aoTocar, aoGuardar }: { item: SharedItem; aoTocar:
       <View style={estilos.capaDaLinha}>
         {capa ? <Image source={{ uri: capa }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
       </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[type.body, { fontWeight: '600' }]}>{titulo}</Text>
         <View style={estilos.quem}>
           <FriendAvatar avatarUrl={item.sender.avatarUrl} name={de} size={18} />
@@ -176,6 +176,6 @@ const estilos = StyleSheet.create({
   nomeAberto: { fontSize: 13, lineHeight: 17, fontWeight: '600', color: colors.text, marginTop: 7 },
   tipoAberto: { fontSize: 12, lineHeight: 15, color: colors.textTertiary },
   etiquetas: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: spacing.xl },
-  etiqueta: { maxWidth: '100%', paddingHorizontal: 14, paddingVertical: 9, borderRadius: radii.md, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.085)' },
+  etiqueta: { maxWidth: '100%', paddingHorizontal: 14, paddingVertical: 9, borderRadius: radii.md, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.08)' },
   etiquetaTexto: { fontSize: 15, lineHeight: 20, color: colors.text },
 });

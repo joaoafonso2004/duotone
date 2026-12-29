@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
   capaDoAgora: { borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: '#2B2D33' },
   rodape: { position: 'absolute', left: 10, right: 10, bottom: 9, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   semCapa: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#22232A' },
-  artista: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 6 },
+  artista: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 6 },
   cara: { overflow: 'hidden', backgroundColor: '#34303A', alignItems: 'center', justifyContent: 'center' },
   ponto: {
     position: 'absolute', right: 0, bottom: 0, width: 10, height: 10, borderRadius: 5,

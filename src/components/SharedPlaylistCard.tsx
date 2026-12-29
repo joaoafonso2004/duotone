@@ -26,7 +26,7 @@ export function SharedPlaylistCard({playlist,onPress,semFundo=false}:{playlist?:
       : <View style={{width:48,height:48,borderRadius:radii.sm,backgroundColor:colors.surfaceHigh,alignItems:'center',justifyContent:'center'}}>
           <Ionicons name="albums-outline" size={22} color={colors.textSecondary}/>
         </View>}
-    <View style={{flex:1,minWidth:0,gap:3}}>
+    <View style={{flex:1,minWidth:0,gap:2}}>
       <Text numberOfLines={2} style={[s.text,{fontWeight:'600'}]}>{playlist?.name ?? 'Playlist'}</Text>
       <Text numberOfLines={1} style={s.muted}>
         {playlist ? `${playlist.trackCount} ${playlist.trackCount===1?'song':'songs'}` : 'Open playlist'}
@@ -48,7 +48,7 @@ export function SharedAlbumCard({album,onPress,semFundo=false}:{album:AlbumParti
       : <View style={{width:48,height:48,borderRadius:radii.sm,backgroundColor:colors.surfaceHigh,alignItems:'center',justifyContent:'center'}}>
           <Ionicons name="disc-outline" size={22} color={colors.textSecondary}/>
         </View>}
-    <View style={{flex:1,minWidth:0,gap:3}}>
+    <View style={{flex:1,minWidth:0,gap:2}}>
       <Text numberOfLines={2} style={[s.text,{fontWeight:'600'}]}>{album.titulo}</Text>
       <Text numberOfLines={1} style={s.muted}>{legendaDoAlbumPartilhado(album)}</Text>
     </View>
@@ -67,7 +67,7 @@ export function SharedPresetCard({preset,onPress,semFundo=false}:{preset:PresetP
     <View style={{width:48,height:48,borderRadius:radii.sm,borderCurve:'continuous',backgroundColor:colors.surfaceHigh,alignItems:'center',justifyContent:'center'}}>
       <Ionicons name="color-wand-outline" size={22} color={colors.text}/>
     </View>
-    <View style={{flex:1,minWidth:0,gap:3}}>
+    <View style={{flex:1,minWidth:0,gap:2}}>
       <Text numberOfLines={1} style={[s.text,{fontWeight:'600'}]}>{preset.nome}</Text>
       <Text numberOfLines={2} style={s.muted}>{legendaDoPreset(preset)}</Text>
     </View>

@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
     backgroundColor: VIDRO_DA_BASE.corDaSelecao,
     borderWidth: StyleSheet.hairlineWidth, borderColor: VIDRO_DA_BASE.rebordoDaSelecao,
   },
-  separador: { flex: 1, alignItems: 'center', gap: 3 },
+  separador: { flex: 1, alignItems: 'center', gap: 2 },
   // Em minúsculas, como no iOS (3/10): as maiúsculas espaçadas do `micro`
   // liam-se como um painel de administração.
   nome: { fontSize: 11, fontWeight: '600', letterSpacing: 0.1 },

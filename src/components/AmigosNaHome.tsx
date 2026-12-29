@@ -258,7 +258,7 @@ function PaginaDoAmigo({ amigo, outros, largura, copia, toque }: {
         accessibilityLabel={`Listen along with ${nome}`}
         style={styles.join}
       >
-        <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.30)', 'rgba(255,255,255,0.11)', 'rgba(255,255,255,0.22)']}
+        <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.28)', 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0.22)']}
           locations={[0, 0.38, 0.62, 1]} start={{ x: 0, y: 0.2 }} end={{ x: 1, y: 0.8 }} style={StyleSheet.absoluteFill} />
         <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.fixa} style={styles.joinNome}>Join</Text>
       </Toque>
@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
   semCapa: { alignItems: 'center', justifyContent: 'center' },
   textos: { flex: 1, minWidth: 0, paddingLeft: 12, paddingRight: 10, gap: 2 },
   quem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  nome: { flexShrink: 1, fontSize: 13, lineHeight: 18, fontWeight: '600', color: 'rgba(255,255,255,0.86)', ...sombra },
+  nome: { flexShrink: 1, fontSize: 13, lineHeight: 18, fontWeight: '600', color: 'rgba(255,255,255,0.85)', ...sombra },
   musica: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.text, ...sombra },
   artista: { fontWeight: '400', color: 'rgba(255,255,255,0.72)' },
   outros: { flexDirection: 'row', paddingLeft: 7, marginRight: 10 },

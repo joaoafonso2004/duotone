@@ -1097,7 +1097,7 @@ function Cartao({
                   <LinearGradient colors={tintaDoMetal.polido} locations={PARAGENS_DO_METAL} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
                 </Animated.View>
                 <Animated.View pointerEvents="none" style={[styles.fio, fio]}>
-                  <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.5)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+                  <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
                   <LinearGradient colors={['rgba(255,255,255,0)', '#fff', '#fff', 'rgba(255,255,255,0)']} locations={[0, 0.3, 0.7, 1]} style={styles.fioDentro} />
                 </Animated.View>
               </FundoDaPilulaDeMetal>
@@ -1136,7 +1136,7 @@ const styles = StyleSheet.create({
   },
   // Sem a luz à volta, os cantos podem ser os contínuos do iOS.
   dentroDoCartao: { flex: 1, borderRadius: RAIO_DO_CARTAO, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: SUPERFICIE },
-  orla: { borderRadius: RAIO_DO_CARTAO, borderCurve: 'continuous', borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
+  orla: { borderRadius: RAIO_DO_CARTAO, borderCurve: 'continuous', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
   escuro: { backgroundColor: '#000' },
   foto: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden', backgroundColor: colors.surfaceHigh },
   imagem: { position: 'absolute', left: 0, right: 0 },
@@ -1169,10 +1169,10 @@ const styles = StyleSheet.create({
   verso: { height: 72, marginTop: 14, overflow: 'hidden' },
   textoDoVerso: { fontSize: 22, lineHeight: 30, fontWeight: '600', color: '#fff', marginBottom: 10 },
   colunaDoVerso: { position: 'absolute', left: 0, right: 0, top: 0 },
-  botoes: { flexDirection: 'row', gap: 9, marginTop: 10 },
+  botoes: { flexDirection: 'row', gap: 8, marginTop: 10 },
   quarto: { flex: 1, width: undefined },
   inteira: {
-    marginTop: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, height: ALTURA_DO_PLAY, paddingHorizontal: 17,
+    marginTop: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: ALTURA_DO_PLAY, paddingHorizontal: 17,
     borderRadius: raioDaBarra(ALTURA_DO_PLAY), borderCurve: 'continuous', backgroundColor: '#fff', overflow: 'hidden',
   },
   rodaDoPlay: { alignItems: 'center', justifyContent: 'center' },

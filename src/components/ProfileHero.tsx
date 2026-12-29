@@ -111,7 +111,7 @@ export function BotaoDeVidro({label,icon,onPress,badge=0}:{label:string;icon:key
   return <Pressable accessibilityRole="button" accessibilityLabel={badge?`${label}, ${badge} unread`:label} onPress={onPress} hitSlop={6}
     style={({pressed,hovered,focused}:any)=>({width:BOTAO_DE_VIDRO,height:BOTAO_DE_VIDRO,borderRadius:BOTAO_DE_VIDRO/2,alignItems:'center',justifyContent:'center',
       // No iPhone, o vidro dos botões do topo das outras páginas (22/12 e 23/12, `BolaDeVidro`).
-      ...(deVidro?{}:{backgroundColor:pressed||hovered||focused?colors.surfacePressed:Platform.OS==='web'?'rgba(6,6,8,0.5)':'rgba(6,6,8,0.42)',borderWidth:StyleSheet.hairlineWidth,borderColor:Platform.OS==='web'?'rgba(255,255,255,0.16)':'rgba(255,255,255,0.2)'})})}>
+      ...(deVidro?{}:{backgroundColor:pressed||hovered||focused?colors.surfacePressed:Platform.OS==='web'?'rgba(6,6,8,0.5)':'rgba(6,6,8,0.42)',borderWidth:StyleSheet.hairlineWidth,borderColor:Platform.OS==='web'?'rgba(255,255,255,0.18)':'rgba(255,255,255,0.22)'})})}>
     {deVidro&&<FundoDeVidro lado={BOTAO_DE_VIDRO}/>}
     <View pointerEvents="none" style={deVidro&&SOMBRA_NO_VIDRO}><Ionicons name={icon} size={Platform.OS==='web'?19:20} color={colors.text}/></View>
     {badge>0&&<View style={{position:'absolute',right:-3,top:-3,minWidth:18,height:18,borderRadius:9,paddingHorizontal:4,backgroundColor:colors.danger,justifyContent:'center',borderWidth:2,borderColor:colors.bg}}>
@@ -280,6 +280,6 @@ export function BotoesDoPerfil({own,unread,onBack,onSocial,onSettings,onStats,on
 const estilos=StyleSheet.create({
   nome:{fontSize:32,lineHeight:39,fontWeight:'800',letterSpacing:-0.6,color:colors.text},
   arroba:{fontSize:15,lineHeight:20,fontWeight:'500',color:'#D3D5DC'},
-  pilula:{minHeight:44,borderRadius:22,borderWidth:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,paddingHorizontal:18,maxWidth:'100%'},
+  pilula:{minHeight:44,borderRadius:22,borderWidth:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:18,maxWidth:'100%'},
   pilulaTexto:{fontSize:13,fontWeight:'600',flexShrink:1},
 });

@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
   luzDaEscolha: {
     position: 'absolute', top: 0, bottom: 0, left: spacing.sm, right: spacing.sm,
     borderRadius: radii.md, borderCurve: 'continuous',
-    backgroundColor: 'rgba(255,255,255,0.13)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
   },
   checkboxContainer: {
     justifyContent: 'center',

@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   chart: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 3,
+    gap: 2,
     height: 118,
     paddingHorizontal: MARGEM,
   },

@@ -439,7 +439,7 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
       {profile&&<>
         {/* A versão da app desta pessoa no iPhone e no Windows (27/11): só na conta do João. */}
         {!own&&<VersoesDaApp userId={userId}/>}
-        {!web&&aOuvirAgora&&profile.canView&&<View style={{gap:9}}>
+        {!web&&aOuvirAgora&&profile.canView&&<View style={{gap:8}}>
           <Text style={estilos.rotuloDaSeda}>Listening now</Text>
           <MusicaDoPerfil faixa={aOuvirAgora} titulo={tituloDaFaixa(aOuvirAgora)} artista={displayArtist(aOuvirAgora)} capa={aOuvirAgora.artworkUrl??null} cores={seda}
             onTocar={()=>void usePlayer.getState().playTrack({...aOuvirAgora,id:aOuvirAgora.id??undefined,album:null},undefined,undefined,undefined,undefined,origemDe('a-ouvir'))}/>
@@ -463,13 +463,13 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
           :<Text style={s.muted}>Stats become available once you are friends.</Text>):<>
           {/* A música do momento abre a página: uma linha, sem cartão. O menu
               da faixa conserva as ações, incluindo tirá-la do perfil. */}
-          {!web&&highlights.moment&&<View style={{gap:9}}>
+          {!web&&highlights.moment&&<View style={{gap:8}}>
             <Text style={estilos.rotuloDaSeda}>Song of the moment</Text>
             <MusicaDoPerfil faixa={highlights.moment} titulo={tituloDaFaixa(highlights.moment)} artista={displayArtist(highlights.moment)} capa={highlights.moment.artworkUrl??null} cores={seda} ocupado={aTirarMoment}
               onTocar={()=>void usePlayer.getState().tocarMusica(highlights.moment!,[highlights.moment!],undefined,undefined,origemDe('momento'))}
               onSegurar={()=>{hapticSelection();if(highlights.moment)abrirMenu(highlights.moment,'momento');}}/>
           </View>}
-          {web&&highlights.moment&&<View style={{gap:11}}>
+          {web&&highlights.moment&&<View style={{gap:10}}>
             <Text style={estilos.rotuloEditorial}>Song of the moment</Text>
             <View style={[s.row,{gap:8}]}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Play ${highlights.moment.title}`} {...detente} onPress={()=>void usePlayer.getState().tocarMusica(highlights.moment!,[highlights.moment!],undefined,undefined,origemDe('momento'))}

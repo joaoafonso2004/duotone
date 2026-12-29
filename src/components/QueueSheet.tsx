@@ -688,7 +688,7 @@ const styles = StyleSheet.create({
   guardarFilaTexto: { fontSize: 13, fontWeight: '600', color: colors.text },
   nowPlayingCard: {
     // Translúcido (11/10): a folha pode ser grafite, preta ou a capa desfocada.
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: radii.md,
     borderCurve: 'continuous',
     overflow: 'hidden',

@@ -1169,7 +1169,7 @@ const styles = StyleSheet.create({
   capaPorTipo: { width: 52, height: 52, borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: colors.surface },
   linhaDaPesquisa: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   // Um vidro claro em vez da caixa azulada (22/12): deixa passar a cor do fundo.
-  campo: { backgroundColor: 'rgba(255,255,255,0.09)', borderColor: 'rgba(255,255,255,0.1)' },
+  campo: { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: 'rgba(255,255,255,0.1)' },
   cancelar: { fontSize: 17, lineHeight: 23, fontWeight: '500', color: colors.text },
   tituloDosResultados: { fontSize: 17, lineHeight: 23, fontWeight: '800', letterSpacing: -0.2, color: colors.text, paddingHorizontal: spacing.xl, marginBottom: 2 },
   cabecaDosResultados: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl },

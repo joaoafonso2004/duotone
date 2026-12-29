@@ -352,7 +352,7 @@ function RodaDeCamelot({ tom }: { tom: Tom }) {
         return <View key={i} style={{
           position: 'absolute', width: d, height: d, borderRadius: d / 2,
           left: LADO / 2 + RAIO * Math.sin(a) - d / 2, top: LADO / 2 - RAIO * Math.cos(a) - d / 2,
-          backgroundColor: i === aceso ? cor : 'rgba(255,255,255,0.25)',
+          backgroundColor: i === aceso ? cor : 'rgba(255,255,255,0.28)',
         }} />;
       })}
     </View>
@@ -360,7 +360,7 @@ function RodaDeCamelot({ tom }: { tom: Tom }) {
 }
 
 /** O fio das linhas, o mesmo de antes. */
-const FIO = 'rgba(255,255,255,0.07)';
+const FIO = 'rgba(255,255,255,0.08)';
 
 const styles = StyleSheet.create({
   raiz: { paddingBottom: spacing.md },

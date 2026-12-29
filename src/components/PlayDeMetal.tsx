@@ -110,7 +110,7 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
 const styles = StyleSheet.create({
   cheio: { backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
   pilula: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 18, borderCurve: 'continuous',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 18, borderCurve: 'continuous',
   },
   // Com fundo, a sombra faz-se pela forma (como no disco); o metal corta-se sozinho.
   sombra: { backgroundColor: '#0c0d10', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 4, shadowOffset: { width: 0, height: 3 } },

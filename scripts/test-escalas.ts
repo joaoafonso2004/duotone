@@ -58,6 +58,11 @@ function eRedondo(bloco: string, raio: number): boolean {
 const LETRA_DO_IPHONE = new Set([11, 12, 13, 15, 17, 22, 28, 32]);
 const PESOS_DO_IPHONE = new Set(['400', '500', '600', '800']);
 const RAIOS_DO_IPHONE = new Set([0, 6, 8, 12, 18, 24, 999]);
+// Os espaços entre peças e as transparências do branco (28/12, a auditoria): eram 22 e 46
+// valores, muitos a um ponto uns dos outros. Encaixaram no degrau de baixo (nos espaços, para
+// nada deixar de caber) ou no mais perto (no branco).
+const ESPACOS_DO_IPHONE = new Set([0, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32]);
+const BRANCOS_DO_IPHONE = new Set([0, 0.05, 0.08, 0.1, 0.12, 0.14, 0.18, 0.22, 0.28, 0.35, 0.45, 0.55, 0.62, 0.72, 0.85, 0.92, 1]);
 /** Ficheiros do iPhone que ficam de fora das escalas fechadas, e porquê. */
 const FORA_DO_IPHONE: Record<string, string> = {
   'src/components/PlayerRoot.tsx': 'o leitor do iPhone não se mexe sem o João pedir',
@@ -69,7 +74,7 @@ const FORA_DO_IPHONE: Record<string, string> = {
   'src/lib/aparencia.ts': 'os tamanhos da letra à escolha (pequena, média, grande): juntá-los apagava a escolha',
 };
 /** Um valor fora da escala que fica, por ficheiro, com o motivo. */
-const VALORES_DE_FORA: Record<string, { letra?: number[]; raio?: number[]; motivo: string }> = {
+const VALORES_DE_FORA: Record<string, { letra?: number[]; raio?: number[]; espaco?: number[]; branco?: number[]; motivo: string }> = {
   // A letra abaixo de 11: as mesmas exceções do `test-letra-minima.ts`.
   'src/components/BotaoDasMensagens.tsx': { letra: [10], motivo: 'o número no emblema das mensagens' },
   'src/screens/ListeningStatsScreen.tsx': { letra: [8], motivo: 'a escala do gráfico' },
@@ -91,7 +96,12 @@ const VALORES_DE_FORA: Record<string, { letra?: number[]; raio?: number[]; motiv
   'src/components/ModoCarro.tsx': { raio: [4], motivo: 'o enchimento da barra de 8' },
   'src/components/BordaDaGaveta.tsx': { raio: [3.5], motivo: 'a pega da gaveta (15 por 18)' },
   'src/components/SocialOverview.tsx': { raio: [3], motivo: 'a capa de 16' },
-  'src/screens/PersonalizarScreen.tsx': { raio: [4, 1.5, 26], motivo: 'a pré-visualização da app em miniatura' },
+  'src/components/BarrasDaFaixa.tsx': { espaco: [3], motivo: 'o desenho das três barras' },
+  'src/components/LeitorDoOutroAparelho.tsx': { espaco: [44], motivo: 'os três botões do leitor, como no leitor' },
+  'src/screens/DescobrirScreen.tsx': { espaco: [34], motivo: 'as abas do Discover, a T1 que o João escolheu (9/12)' },
+  'src/components/PalavrasDaLetra.tsx': { branco: [0.4], motivo: 'a letra do leitor' },
+  'src/lib/metal.ts': { branco: [0.42, 0.46, 0.34, 0.13, 0.07], motivo: 'o desenho do metal (`scripts/gerar-metal.mjs`)' },
+  'src/screens/PersonalizarScreen.tsx': { raio: [4, 1.5, 26], espaco: [1, 3, 18, 22], branco: [0.2, 0.94, 0.26, 0.78], motivo: 'a pré-visualização da app em miniatura' },
 };
 const doIphone = (f: string) => !/\.web\.tsx?$/.test(f) && !f.startsWith('src/desktop/') && !(f in FORA_DO_IPHONE);
 
@@ -133,6 +143,16 @@ for (const f of ficheiros('src').filter(doIphone)) {
     const lados = [...proprio.matchAll(/(?:^|[^a-zA-Z])(?:width|height|minWidth|minHeight|size)\s*:\s*(\d+(?:\.\d+)?)/g)].map((x) => Number(x[1]));
     if (lados.some((l) => l > 0 && r >= l / 2 - 0.5)) continue;
     errados.push(`${f}:${linha(m.index!)}  raio ${r} (fora da escala do iPhone)`);
+  }
+  // A história do ano é uma página à parte, com o desenho dela.
+  if (f.startsWith('src/wrapped/')) continue;
+  for (const m of texto.matchAll(/\b(?:gap|rowGap|columnGap)\s*:\s*(\d+(?:\.\d+)?)\b/g)) {
+    const v = Number(m[1]);
+    if (!ESPACOS_DO_IPHONE.has(v) && !fora?.espaco?.includes(v)) errados.push(`${f}:${linha(m.index!)}  espaço ${v} (fora da escala do iPhone)`);
+  }
+  for (const m of texto.matchAll(/rgba\(\s*255\s*,\s*255\s*,\s*255\s*,\s*([\d.]+)\s*\)/g)) {
+    const v = Number(m[1]);
+    if (!BRANCOS_DO_IPHONE.has(v) && !fora?.branco?.includes(v)) errados.push(`${f}:${linha(m.index!)}  branco a ${v} (fora da escala do iPhone)`);
   }
 }
 

@@ -112,7 +112,7 @@ function Capa({ uri, lado, raio, style }: { uri: string | null; lado: number; ra
   return u
     ? <Image source={{ uri: u }} contentFit="cover" style={[{ width: lado, height: lado, borderRadius: raio }, style]} />
     : <View style={[{ width: lado, height: lado, borderRadius: raio, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }, style]}>
-        <Ionicons name="musical-notes" size={Math.round(lado / 3)} color="rgba(255,255,255,0.5)" />
+        <Ionicons name="musical-notes" size={Math.round(lado / 3)} color="rgba(255,255,255,0.55)" />
       </View>;
 }
 
@@ -286,15 +286,15 @@ function PaginaDoArtista({ resumo, cor, escala, reduzido }: PropsDaPagina) {
       <Entra i={3} reduzido={reduzido}>
         <Text style={e.meta}>{`${topo.escutas.toLocaleString('en')} plays · ${topo.parte}% of your month`}</Text>
       </Entra>
-      <View style={{ marginTop: 20, gap: 11 }}>
+      <View style={{ marginTop: 20, gap: 10 }}>
         {resto.map((a, i) => (
           <Entra key={a.nome} i={i + 4} reduzido={reduzido} style={e.linhaDoTop}>
             <Text style={e.posicao}>{i + 2}</Text>
             <Capa uri={a.capa} lado={30} raio={15} />
-            <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
               <Text numberOfLines={1} style={e.nomeDoTop}>{a.nome}</Text>
               <View style={{ flexDirection: 'row' }}>
-                <Barra fracao={a.escutas / topo.escutas} cor="rgba(255,255,255,0.4)" reduzido={reduzido} atraso={(i + 4) * 110 + 300} grossura={3} />
+                <Barra fracao={a.escutas / topo.escutas} cor="rgba(255,255,255,0.45)" reduzido={reduzido} atraso={(i + 4) * 110 + 300} grossura={3} />
               </View>
             </View>
             <Text style={e.contagem}>{a.escutas}</Text>
@@ -350,7 +350,7 @@ function PaginaDaMusica({ resumo, escala, reduzido, aoTocarTop5 }: PropsDaPagina
           {topo.minutos > 0 ? `${topo.escutas} plays · about ${duracaoEmTexto(topo.minutos)} of it` : `${topo.escutas} plays`}
         </Text>
       </Entra>
-      <View style={{ marginTop: 16, gap: 9 }}>
+      <View style={{ marginTop: 16, gap: 8 }}>
         {resto.map((m, i) => (
           <Entra key={m.sourceId} i={i + 5} reduzido={reduzido} style={e.linhaDoTop}>
             <Text style={[e.posicao, { width: 16 }]}>{i + 2}</Text>
@@ -395,7 +395,7 @@ function Relogio({ resumo, lado, reduzido }: { resumo: Resumo; lado: number; red
         return (
           <Animated.View key={h} style={{
             position: 'absolute', left: cx - len / 2, top: cx - grossura / 2, width: len, height: grossura, borderRadius: grossura / 2,
-            backgroundColor: pico ? '#fff' : 'rgba(255,255,255,0.38)',
+            backgroundColor: pico ? '#fff' : 'rgba(255,255,255,0.35)',
             transform: [
               { rotate: `${(h / 24) * 360 - 90}deg` },
               { translateX: cresce.interpolate({ inputRange: [de, ate], outputRange: [r0, r0 + len / 2], extrapolate: 'clamp' }) },
@@ -494,30 +494,30 @@ const e = StyleSheet.create({
   cheia: { flex: 1 },
   rotulo: { fontSize: 12, fontWeight: '600', letterSpacing: 2.2, color: 'rgba(255,255,255,0.72)' },
   mes: { fontWeight: '800', letterSpacing: -3.5, color: '#fff' },
-  ano: { fontSize: 28, fontWeight: '600', letterSpacing: -0.5, color: 'rgba(255,255,255,0.7)', marginTop: 10 },
+  ano: { fontSize: 28, fontWeight: '600', letterSpacing: -0.5, color: 'rgba(255,255,255,0.72)', marginTop: 10 },
   linhaDoResumo: { flexDirection: 'row', gap: 16, marginTop: 18 },
   miudo: { fontSize: 15, fontWeight: '600', color: 'rgba(255,255,255,0.85)' },
   forte: { fontWeight: '800', color: '#fff' },
-  comecar: { marginTop: 22, fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.6)' },
+  comecar: { marginTop: 22, fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.62)' },
   titulo: { fontSize: 28, fontWeight: '800', letterSpacing: -0.4, color: '#fff', marginTop: 14 },
   numero: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 4 },
   numeroGrande: { fontWeight: '800', letterSpacing: -6, color: '#fff', fontVariant: ['tabular-nums'] },
   unidade: { fontSize: 28, fontWeight: '800', color: '#fff' },
-  frase: { fontSize: 17, color: 'rgba(255,255,255,0.82)', marginTop: 6 },
+  frase: { fontSize: 17, color: 'rgba(255,255,255,0.85)', marginTop: 6 },
   cartao: { padding: 14, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.28)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
   cabDoCartao: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
-  cabTexto: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.6)' },
+  cabTexto: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.62)' },
   grelha: { flexDirection: 'row', flexWrap: 'wrap' },
   semana: { fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.45)', textAlign: 'center' },
   comparar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  compararNome: { width: 30, fontSize: 13, color: 'rgba(255,255,255,0.7)' },
+  compararNome: { width: 30, fontSize: 13, color: 'rgba(255,255,255,0.72)' },
   compararValor: { minWidth: 54, textAlign: 'right', fontSize: 13, fontWeight: '600', color: '#fff', fontVariant: ['tabular-nums'] },
   nomeGrande: { fontSize: 44, lineHeight: 53, fontWeight: '800', letterSpacing: -1.8, color: '#fff' },
-  meta: { fontSize: 15, color: 'rgba(255,255,255,0.8)', marginTop: 8 },
+  meta: { fontSize: 15, color: 'rgba(255,255,255,0.85)', marginTop: 8 },
   linhaDoTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   posicao: { width: 18, fontSize: 15, fontWeight: '800', color: 'rgba(255,255,255,0.55)', fontVariant: ['tabular-nums'] },
   nomeDoTop: { fontSize: 17, fontWeight: '600', color: '#fff' },
-  contagem: { fontSize: 13, color: 'rgba(255,255,255,0.7)', fontVariant: ['tabular-nums'] },
+  contagem: { fontSize: 13, color: 'rgba(255,255,255,0.72)', fontVariant: ['tabular-nums'] },
   pilula: { alignSelf: 'flex-start', marginTop: 12, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)' },
   pilulaTexto: { fontSize: 15, fontWeight: '600', color: '#fff' },
   nomeDaMusica: { fontSize: 15, fontWeight: '600', color: '#fff' },
@@ -525,19 +525,19 @@ const e = StyleSheet.create({
   botaoBranco: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, paddingHorizontal: 20, borderRadius: 23, backgroundColor: '#fff' },
   botaoBrancoTexto: { fontSize: 15, fontWeight: '600', color: '#060608' },
   horaDoPico: { fontSize: 28, fontWeight: '800', letterSpacing: -1, color: '#fff' },
-  horaDoPicoLegenda: { fontSize: 12, color: 'rgba(255,255,255,0.7)' },
+  horaDoPicoLegenda: { fontSize: 12, color: 'rgba(255,255,255,0.72)' },
   tipo: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -1, color: '#fff' },
-  tipoLegenda: { fontSize: 15, fontWeight: '500', color: 'rgba(255,255,255,0.75)', marginTop: 6 },
+  tipoLegenda: { fontSize: 15, fontWeight: '500', color: 'rgba(255,255,255,0.72)', marginTop: 6 },
   ladrilhos: { flexDirection: 'row', gap: 10, marginTop: 20 },
   ladrilho: { flex: 1, padding: 14, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.28)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
   ladrilhoNumero: { fontSize: 32, fontWeight: '800', letterSpacing: -1, color: '#fff', fontVariant: ['tabular-nums'] },
   ladrilhoLinha: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
-  ladrilhoTexto: { fontSize: 13, color: 'rgba(255,255,255,0.75)' },
-  cartaz: { borderRadius: 24, padding: 20, backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 30, shadowOffset: { width: 0, height: 30 } },
+  ladrilhoTexto: { fontSize: 13, color: 'rgba(255,255,255,0.72)' },
+  cartaz: { borderRadius: 24, padding: 20, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 30, shadowOffset: { width: 0, height: 30 } },
   cartazCab: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   cartazTitulo: { fontSize: 28, fontWeight: '800', letterSpacing: -1.2, color: '#fff' },
-  cartazMarca: { fontSize: 11, fontWeight: '600', letterSpacing: 2, color: 'rgba(255,255,255,0.6)' },
+  cartazMarca: { fontSize: 11, fontWeight: '600', letterSpacing: 2, color: 'rgba(255,255,255,0.62)' },
   cartazGrelha: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 },
-  cartazRotulo: { fontSize: 11, fontWeight: '600', letterSpacing: 1.6, color: 'rgba(255,255,255,0.6)' },
+  cartazRotulo: { fontSize: 11, fontWeight: '600', letterSpacing: 1.6, color: 'rgba(255,255,255,0.62)' },
   cartazValor: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.6, color: '#fff', marginTop: 4 },
 });

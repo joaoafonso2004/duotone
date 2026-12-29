@@ -177,7 +177,7 @@ export function FolhaDoAmigo() {
           {capa ? <Image source={{ uri: capa }} style={styles.capa} contentFit="cover" transition={200} cachePolicy="memory-disk" />
             : <View style={[styles.capa, styles.semCapa]}><Ionicons name="musical-notes" size={40} color={colors.textTertiary} /></View>}
 
-          <View style={{ alignItems: 'center', gap: 3 }}>
+          <View style={{ alignItems: 'center', gap: 2 }}>
             <Text numberOfLines={2} style={styles.titulo}>{tituloDaFaixa(faixa)}</Text>
             <Toque hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} escala={ESCALA.cartao} onPress={() => fecharE(() => irPara({ tipo: 'artista', nome: displayArtist(faixa), musica: faixa }))}
               accessibilityRole="link" accessibilityLabel={`View ${displayArtist(faixa)}`}>
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
   principalTexto: { fontSize: 17, fontWeight: '600' },
   accoes: { flexDirection: 'row', gap: spacing.sm },
   accao: {
-    flex: 1, height: 42, borderRadius: 21, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.07)',
+    flex: 1, height: 42, borderRadius: 21, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.08)',
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
   },
   accaoTexto: { fontSize: 15, fontWeight: '600', color: colors.text },

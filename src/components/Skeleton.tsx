@@ -100,7 +100,7 @@ export function SkeletonDeFaixas({ linhas = 8 }: { linhas?: number }) {
       {Array.from({ length: linhas }).map((_, i) => (
         <View key={i} style={styles.linha}>
           <Barra style={styles.capa} />
-          <View style={{ flex: 1, gap: 7 }}>
+          <View style={{ flex: 1, gap: 6 }}>
             {/* Larguras diferentes por linha: todas iguais leem-se como uma
                 grelha vazia, não como uma lista a chegar. */}
             <Barra style={{ height: 11, width: `${72 - (i % 3) * 12}%` }} />
@@ -244,7 +244,7 @@ export function SkeletonDeEstatisticas() {
       {[0, 1, 2, 3].map((i) => (
         <View key={i} style={styles.linha}>
           <Barra style={styles.capa} />
-          <View style={{ flex: 1, gap: 7 }}>
+          <View style={{ flex: 1, gap: 6 }}>
             <Barra style={{ height: 11, width: `${70 - (i % 3) * 14}%` }} />
             <Barra style={{ height: 9, width: `${42 - (i % 2) * 12}%` }} />
           </View>
@@ -294,7 +294,7 @@ export function SkeletonDoPerfil() {
     <View accessibilityLabel="Loading" style={{ gap: spacing.xl }}>
       <View style={{ gap: spacing.md }}>
         <Barra style={{ height: 132, borderRadius: radii.lg, borderCurve: 'continuous' }} />
-        <View style={{ paddingHorizontal: spacing.xl, gap: 9 }}>
+        <View style={{ paddingHorizontal: spacing.xl, gap: 8 }}>
           <Barra style={{ height: 16, width: '46%' }} />
           <Barra style={{ height: 11, width: '30%' }} />
         </View>
@@ -305,7 +305,7 @@ export function SkeletonDoPerfil() {
           {[0, 1, 2].map((i) => (
             <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
               <Barra style={styles.capa} />
-              <View style={{ flex: 1, gap: 7 }}>
+              <View style={{ flex: 1, gap: 6 }}>
                 <Barra style={{ height: 11, width: `${70 - (i % 3) * 14}%` }} />
                 <Barra style={{ height: 9, width: `${42 - (i % 2) * 12}%` }} />
               </View>

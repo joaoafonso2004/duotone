@@ -263,7 +263,7 @@ export function ProfileEditor(props: PropsDoEditor) {
             <Image source={momento.artworkUrl ? { uri: capaParaLista(momento.artworkUrl)! } : null} contentFit="cover" transition={180} style={estilos.capaDoMomento} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text numberOfLines={1} style={[estilos.linhaForte, estilos.sombra]}>{tituloDaFaixa(momento)}</Text>
-              <Text numberOfLines={1} style={[estilos.linhaFraca, estilos.sombra, { color: 'rgba(255,255,255,0.84)' }]}>{displayArtist(momento)}</Text>
+              <Text numberOfLines={1} style={[estilos.linhaFraca, estilos.sombra, { color: 'rgba(255,255,255,0.85)' }]}>{displayArtist(momento)}</Text>
             </View>
             <Text style={[estilos.linhaForte, estilos.sombra]}>Change</Text>
           </> : <>
@@ -406,13 +406,13 @@ function Guardar({ podeGuardar, aGuardar, cores, onPress }: { podeGuardar: boole
 const sombra = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 } as const;
 const estilos = StyleSheet.create({
   cima: { position: 'absolute', left: SOCIAL_GUTTER, right: SOCIAL_GUTTER, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  botaoDaCapa: { position: 'absolute', right: SOCIAL_GUTTER, height: 38, paddingHorizontal: 14, borderRadius: 19, flexDirection: 'row', alignItems: 'center', gap: 7,
+  botaoDaCapa: { position: 'absolute', right: SOCIAL_GUTTER, height: 38, paddingHorizontal: 14, borderRadius: 19, flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: 'rgba(6,6,8,0.5)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
   cara: { position: 'absolute', backgroundColor: colors.surfaceHigh, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } },
   maquina: { position: 'absolute', right: -7, bottom: -5, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(22,22,26,0.9)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
   nome: { height: 44, padding: 0, fontSize: 32, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
-  risca: { height: 1, marginTop: 6, backgroundColor: 'rgba(255,255,255,0.09)', overflow: 'hidden' },
+  risca: { height: 1, marginTop: 6, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' },
   riscaAcesa: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#eceef3' },
   arroba: { fontSize: 15, lineHeight: 20, fontWeight: '500', color: '#D3D5DC', marginTop: 8 },
   bio: { padding: 0, paddingRight: 60, fontSize: 17, color: colors.text },

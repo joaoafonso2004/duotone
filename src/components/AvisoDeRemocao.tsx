@@ -179,6 +179,6 @@ const styles = StyleSheet.create({
   detalhe: { color: colors.textSecondary, fontSize: 13, marginTop: 1 },
   botao: { paddingVertical: 8, paddingHorizontal: 8 },
   desfazer: { fontSize: 15, fontWeight: '600' },
-  trilho: { position: 'absolute', left: 14, right: 14, bottom: 0, height: 2, borderRadius: 1, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.06)' },
+  trilho: { position: 'absolute', left: 14, right: 14, bottom: 0, height: 2, borderRadius: 1, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.05)' },
   tempo: { height: 2, backgroundColor: 'rgba(255,255,255,0.28)', transformOrigin: 'left' },
 });

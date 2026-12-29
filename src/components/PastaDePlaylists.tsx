@@ -80,5 +80,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   mini: { borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surfaceHigh },
-  titulo: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 },
+  titulo: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
 });

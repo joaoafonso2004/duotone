@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   compacta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     maxWidth: 190,
     paddingHorizontal: 10,
     paddingVertical: 5,

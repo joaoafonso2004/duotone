@@ -54,12 +54,12 @@ export function UltimoEpisodio({ episodio: ep, podcast, novo, cor, aoMenu }: {
 
 const s = StyleSheet.create({
   cartao: { alignSelf: 'stretch', borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden', padding: 14, backgroundColor: colors.surface },
-  cima: { flexDirection: 'row', gap: 13 },
+  cima: { flexDirection: 'row', gap: 12 },
   capa: { width: 92, height: 92, borderRadius: radii.sm + 2, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
-  etiquetas: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  etiquetas: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   novo: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   novoTexto: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
-  data: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: 'rgba(255,255,255,0.68)' },
+  data: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: 'rgba(255,255,255,0.72)' },
   titulo: { fontSize: 17, lineHeight: 21, fontWeight: '600', color: colors.text, marginTop: 5 },
   resumo: { fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.72)', marginTop: 11 },
   play: { alignSelf: 'flex-start', marginTop: 13 },

@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   aparelho: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44,
     paddingHorizontal: spacing.md, borderRadius: 12, borderCurve: 'continuous',
-    backgroundColor: 'rgba(255,255,255,0.06)', marginTop: -spacing.sm,
+    backgroundColor: 'rgba(255,255,255,0.05)', marginTop: -spacing.sm,
   },
   opcao: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 10 },
 });

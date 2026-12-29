@@ -483,7 +483,7 @@ const styles = StyleSheet.create({
   // Os espaços (15/11): texto, e uma linha de luz de aço por baixo do ativo -- sem pílulas.
   // Desde 16/11 são o cabeçalho inteiro: o nome do espaço ativo já está aqui.
   espacos: {
-    flexDirection: 'row', alignItems: 'flex-end', gap: 22, marginHorizontal: MARGEM + 4,
+    flexDirection: 'row', alignItems: 'flex-end', gap: 20, marginHorizontal: MARGEM + 4,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(233,234,238,0.12)',
   },
   espaco: { height: 40, justifyContent: 'center', maxWidth: 140 },

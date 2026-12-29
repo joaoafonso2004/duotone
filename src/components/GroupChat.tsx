@@ -102,7 +102,7 @@ export function GroupMessage({message:m,own,showSender=true,playlist,reactions=[
   const corDoTema=useTheme(s=>s.destino.color);
   return <View style={{alignSelf:own?'flex-end':'flex-start',maxWidth:Platform.OS==='web'?'82%':'94%',minWidth:128,gap:6,marginTop:showSender?12:0}}>
     {showSender&&<Pressable accessibilityRole="button" accessibilityLabel={`View ${m.sender.name}'s profile`} onPress={()=>onProfile(m.sender.id)}
-      style={({pressed})=>[s.row,{gap:7,alignSelf:own?'flex-end':'flex-start',maxWidth:'100%',minHeight:36,opacity:pressed?0.7:1}]}>
+      style={({pressed})=>[s.row,{gap:6,alignSelf:own?'flex-end':'flex-start',maxWidth:'100%',minHeight:36,opacity:pressed?0.7:1}]}>
       <FriendAvatar avatarUrl={m.sender.avatarUrl} name={m.sender.name} size={26}/>
       <Text numberOfLines={1} style={[s.muted,{fontWeight:'600',color:colors.text,flexShrink:1}]}>{m.sender.name}</Text>
       {own&&<Text style={[s.muted,{fontSize:11}]}>You</Text>}
@@ -118,7 +118,7 @@ export function GroupMessage({message:m,own,showSender=true,playlist,reactions=[
         {/* A mesma capa da conversa a dois (11/11): a guardada, e a do vídeo quando falta ou não carrega. */}
         <CapaDaFaixaPartilhada faixa={m.trackData} capas={capasDaFaixaPartilhada(m.trackData)} estilo={estiloDaCapa}
           estiloVazio={[estiloDaCapa,{backgroundColor:colors.surfaceHigh,alignItems:'center',justifyContent:'center'}]}/>
-        <View style={{flex:1,minWidth:0,gap:3}}><Text numberOfLines={2} style={[s.text,{fontWeight:'600'}]}>{tituloDaFaixa(m.trackData)}</Text><Text numberOfLines={1} style={s.muted}>{displayArtist(m.trackData)}</Text></View>
+        <View style={{flex:1,minWidth:0,gap:2}}><Text numberOfLines={2} style={[s.text,{fontWeight:'600'}]}>{tituloDaFaixa(m.trackData)}</Text><Text numberOfLines={1} style={s.muted}>{displayArtist(m.trackData)}</Text></View>
         {/* Guardar sem sair da conversa -- o mesmo coração da conversa a dois. */}
         {m.trackData.source==='podcast'?null:<BotaoGuardar track={m.trackData}/>}
         <Ionicons name="chevron-forward" size={16} color={colors.textSecondary}/>

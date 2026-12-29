@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   tituloDaSeccao: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, color: colors.text },
   pontos: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
   ponto: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.22)' },
-  pontoAtivo: { backgroundColor: 'rgba(255,255,255,0.8)' },
+  pontoAtivo: { backgroundColor: 'rgba(255,255,255,0.85)' },
   lancamento: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: spacing.xl },
   lancamentoCapa: {
     width: 148, height: 148, borderRadius: radii.md, borderCurve: 'continuous', backgroundColor: colors.surface,
@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
   sobreValor: { fontSize: 40, lineHeight: 48, fontWeight: '800', letterSpacing: -1, color: colors.text },
   sobreRotulo: { fontSize: 13, color: 'rgba(233,234,238,0.75)', marginTop: 2 },
   sobreLinha: {
-    flexDirection: 'row', gap: 22, marginTop: 16, paddingTop: 14,
+    flexDirection: 'row', gap: 20, marginTop: 16, paddingTop: 14,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.22)',
   },
   sobreNumero: { fontSize: 17, fontWeight: '600', color: colors.text },

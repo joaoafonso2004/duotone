@@ -142,7 +142,7 @@ const estilos = StyleSheet.create({
   lugar: { width: 32, textAlign: 'center', fontSize: 22, lineHeight: 28, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'], ...sombra },
   texto: { flex: 1, minWidth: 0 },
   nome: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: colors.text, ...sombra },
-  minutos: { fontSize: 15, lineHeight: 20, color: 'rgba(255,255,255,0.84)', fontVariant: ['tabular-nums'], ...sombra },
+  minutos: { fontSize: 15, lineHeight: 20, color: 'rgba(255,255,255,0.85)', fontVariant: ['tabular-nums'], ...sombra },
   // Qual é a tua: um aro fino à volta da linha toda, e não só do que a seda enche.
   aro: { ...StyleSheet.absoluteFill, borderRadius: radii.lg, borderCurve: 'continuous', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)' },
   porta: { borderRadius: radii.lg, borderCurve: 'continuous', paddingLeft: 12, paddingRight: 16 },

@@ -47,5 +47,5 @@ export function FundoDaFolha({ raio = 0, semLinha = false }: {
 const styles = StyleSheet.create({
   // Maior do que a folha: as bordas de um desfoque ficam claras e moles.
   capa: { transform: [{ scale: 1.4 }] },
-  linha: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.16)' },
+  linha: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
 });

@@ -60,7 +60,7 @@ export const LinhaDoEpisodio = React.memo(function LinhaDoEpisodio({ episodio: e
 });
 
 const s = StyleSheet.create({
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 9, paddingHorizontal: spacing.xl },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: spacing.xl },
   capa: { width: 58, height: 58, borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   titulo: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.text },
   porBaixo: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },

@@ -217,7 +217,7 @@ export function SocialOverview(props: Props) {
 
 const styles = StyleSheet.create({
   // Um palmo entre o cabeçalho e o primeiro título (22/12): ficavam colados.
-  raiz: { gap: 26, paddingTop: 10 },
+  raiz: { gap: 24, paddingTop: 10 },
   titulo: { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.3, marginBottom: 4 },
   pedidos: {
     alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, height: 32,
@@ -228,8 +228,8 @@ const styles = StyleSheet.create({
     minHeight: 40, borderRadius: 12, borderCurve: 'continuous', backgroundColor: colors.surface,
     color: colors.text, paddingHorizontal: 14, fontSize: 15,
   },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 8, minHeight: 70 },
-  premida: { backgroundColor: 'rgba(255,255,255,0.04)' },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 70 },
+  premida: { backgroundColor: 'rgba(255,255,255,0.05)' },
   online: {
     position: 'absolute', right: -1, bottom: -1, width: 15, height: 15, borderRadius: 8,
     backgroundColor: colors.online, borderWidth: 3, borderColor: colors.bg,

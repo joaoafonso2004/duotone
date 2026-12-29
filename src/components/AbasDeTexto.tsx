@@ -114,7 +114,7 @@ const ALTURA = 40;
 const styles = StyleSheet.create({
   // A linha fina de baixo vai de uma ponta à outra do ecrã; a risca anda por cima dela.
   caixa: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.12)' },
-  fila: { gap: 22, paddingHorizontal: spacing.xl, height: ALTURA, alignItems: 'stretch' },
+  fila: { gap: 20, paddingHorizontal: spacing.xl, height: ALTURA, alignItems: 'stretch' },
   aba: { justifyContent: 'flex-end', paddingBottom: 10 },
   texto: { fontSize: 15, fontWeight: '600', color: colors.textSecondary },
   textoAberto: { color: colors.text },

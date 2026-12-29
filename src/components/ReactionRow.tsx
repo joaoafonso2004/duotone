@@ -151,7 +151,7 @@ export function ReactionRow({reactions,myId,own,aberto,onEscolher,onFechar,onRes
       borderWidth:1,borderColor:colors.borderStrong,flexWrap:'wrap'}]}>
       {onResponder&&<Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel="Reply to this message"
         onPress={()=>{onFechar();onResponder();}}
-        style={({pressed,hovered}:any)=>[s.row,{height:36,gap:5,paddingHorizontal:10,borderRadius:18,alignItems:'center'},
+        style={({pressed,hovered}:any)=>[s.row,{height:36,gap:4,paddingHorizontal:10,borderRadius:18,alignItems:'center'},
           (pressed||hovered)&&{backgroundColor:colors.surfacePressed}]}>
         <Ionicons name="arrow-undo-outline" size={17} color={colors.text}/>
         <Text style={[s.text,{fontSize:13}]}>Reply</Text>

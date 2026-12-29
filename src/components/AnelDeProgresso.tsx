@@ -9,7 +9,7 @@ import { rotacoesDoAnel } from '../lib/anelDeProgresso';
  * a uma build. Cada metade do anel é uma janela que corta uma circunferência com duas
  * bordas acesas (meia volta), e é a rotação dela que diz até onde se vê.
  */
-export function AnelDeProgresso({ lado, grossura = 2, fracao, cor = '#fff', fundo = 'rgba(255,255,255,0.2)', children }: {
+export function AnelDeProgresso({ lado, grossura = 2, fracao, cor = '#fff', fundo = 'rgba(255,255,255,0.22)', children }: {
   lado: number; grossura?: number; fracao: number; cor?: string; fundo?: string; children?: React.ReactNode;
 }) {
   const { direita, esquerda } = rotacoesDoAnel(fracao);

@@ -99,7 +99,7 @@ export function AmigosAOuvir({ margem = spacing.xl }: { /** A margem da página 
 const styles = StyleSheet.create({
   cabeca: { fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.3, color: colors.text, marginBottom: 12 },
   // A cara passa 5 pt para fora da capa; sem este espaço o ScrollView cortava a do fim.
-  fila: { gap: 13, paddingBottom: 2 },
+  fila: { gap: 12, paddingBottom: 2 },
   cartao: { width: CAPA },
   quadro: { width: CAPA, height: CAPA, marginBottom: 10 },
   capa: { width: CAPA, height: CAPA, borderRadius: 8, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh },
