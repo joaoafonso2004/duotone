@@ -91,10 +91,10 @@ export type PedidoDoRadio = {
 /**
  * De onde sai a música do rádio, por ordem de preferência.
  *
- * 1. A biblioteca, pelos mesmos artistas. 2. Os SEMELHANTES do catálogo (a
- * descoberta do Smart Shuffle, estrita: parte só do que está a tocar). 3. Uma
- * página musical do artista, confirmado pelas músicas dele. 4. O rádio da
- * própria música no YouTube Music.
+ * 1. A biblioteca, pelos mesmos artistas. 2. O rádio da própria música no YouTube
+ * Music (primeiro desde 29/12). 3. Os SEMELHANTES do catálogo (a descoberta do Smart
+ * Shuffle, estrita: parte só do que está a tocar). 4. A página musical do artista,
+ * confirmado pelas músicas dele. 5. O rádio de outras dele e das parecidas.
  *
  * **Nunca o Flow geral do perfil** (15/10). Era a segunda fonte até 25/9, e era
  * ele que fazia a fila "nunca ser parecida" (João: "se clico em Morad deve ser
@@ -198,20 +198,49 @@ export async function fetchRadioTracks(
       // biblioteca indisponível — seguir para a fonte seguinte
     }
   }
-  // Não se pára aqui mesmo com a biblioteca cheia dele: sem os semelhantes o
+  // Não se pára aqui mesmo com a biblioteca cheia dele: sem as parecidas o
   // lote era só o mesmo artista.
 
-  // 2. Os semelhantes do catálogo: artistas parecidos com o que está a tocar,
+  // 2. O rádio da PRÓPRIA música no YouTube Music (`RDAMVM<id>`, 10/10): o "Start
+  //    radio" de lá, pelo mesmo `next` do Mix do artista. É música parecida com ESTA.
+  //    Era a última fonte, atrás do catálogo; passou a primeira a 29/12 (o João): é UM
+  //    pedido com umas cinquenta, e o catálogo são até duas dúzias de pesquisas por lote,
+  //    que faziam o YouTube recusar pedidos e deixavam o Radio só com a biblioteca.
+  //    16/10: um rádio lido vale 2 h (`radioJaLido`) e entra de graça nos lotes seguintes;
+  //    a semente seguinte (até três) só se lê quando a anterior se esgota.
+  const passadas = new Set<string>();
+  const juntarRadios = async (sementes: readonly Track[]) => {
+    for (const s of sementes) {
+      if (chega()) return;
+      if (!temRadio(s) || passadas.has(s.sourceId)) continue;
+      passadas.add(s.sourceId);
+      const lido = radioJaLido(mistura(s));
+      if (lido) { pool.push(...lido); continue; }
+      // Em recuo só pergunta quem carregou no Radio, e uma vez: não é trabalho de fundo.
+      if (emRecuo()) leituras.restam = aMao ? Math.min(leituras.restam, 1) : 0;
+      if (leituras.restam <= 0 || leituras.semRadio?.has(s.sourceId)) continue;
+      leituras.restam--;
+      const faixas = await lerRadioPeloYtMusic(mistura(s)).catch(() => []);
+      if (faixas.length) pool.push(...faixas);
+      else (leituras.semRadio ??= new Set()).add(s.sourceId);
+    }
+  };
+  await juntarRadios(seeds.filter(temRadio).slice(0, 3));
+  if (chega()) return harvest();
+
+  // 3. Os semelhantes do catálogo: artistas parecidos com o que está a tocar,
   //    e músicas do próprio que ele ainda não tem. Estrito: parte SÓ das
   //    sementes (o perfil ordena, não escolhe), e cada artista é confirmado
   //    pelas músicas dele (ver `vizinhancaConfirmada`).
   try {
     const perfil = await perfilDoRadio();
     const jaLa = new Set([...exclude, ...pool].map(trackKey));
+    // Cada uma é uma pesquisa: só o dobro do que falta (era sempre o dobro do lote).
+    const quantas = Math.min(limit * 2, Math.max(Math.ceil(limit / 2), (limit - harvest().length) * 2));
     // Com a memória, como no Smart Shuffle: a descoberta salta-as ANTES de
     // pesquisar e vai mais fundo no catálogo em vez de devolver as de sempre.
     const doCatalogoAgora = await candidatasParaDescoberta(
-      seeds.slice(0, 3), jaLa, jaDescobertas, limit * 2, 3,
+      seeds.slice(0, 3), jaLa, jaDescobertas, quantas, 3,
       perfil?.escutas, undefined, perfil?.externos, 'estrito',
     );
     for (const t of doCatalogoAgora) doCatalogo.add(trackKey(t));
@@ -221,7 +250,7 @@ export async function fetchRadioTracks(
   }
   if (chega()) return harvest();
 
-  // 3. As músicas do canal confirmado no YouTube Music, com a cache da página
+  // 4. As músicas do canal confirmado no YouTube Music, com a cache da página
   //    do artista. Pesquisar só "Isak" no YouTube trazia o futebolista Alexander
   //    Isak: quatro minutos e o nome no título não provam que seja música.
   // O YouTube está a recusar pedidos desta ligação (16/10,
@@ -245,44 +274,10 @@ export async function fetchRadioTracks(
   }
   if (chega()) return harvest();
 
-  // 4. O rádio da PRÓPRIA música no YouTube Music (`RDAMVM<id>`, 10/10): o
-  //    "Start radio" de lá, pelo mesmo `next` do Mix do artista. Quando o
-  //    catálogo não conhece o artista (um nome mal lido, reggaeton de 2008, um
-  //    canal de uploads) era aqui que o Radio acabava vazio: "No related music
-  //    found". É música parecida com ESTA, por isso serve também à sessão.
-  //    Um pedido ao YouTube Music, e só quando o resto não chegou.
-  //    15/10: até três sementes, e não só a primeira -- o rádio de uma música
-  //    só tem umas cinquenta, e numa tarde de Radio gastavam-se: era aí que
-  //    voltavam as mesmas.
-  //    16/10: o mesmo resultado com muito menos pedidos. Cada lote voltava a
-  //    pedir os mesmos rádios (até três), e um lote usa ~12 das ~50 de cada um.
-  //    Agora os rádios já lidos (2 h, `radioJaLido`) entram de graça, e só se
-  //    lê um NOVO -- no máximo um por lote, o da primeira semente ainda por ler
-  //    -- quando os já lidos não chegam. Como antes, a semente seguinte só
-  //    entra quando a anterior se esgota.
-  //    29/12: uma semente sem rádio (um upload), ou com as parecidas todas já
-  //    sugeridas, deixava o lote em duas músicas da mesma banda. Se ainda não
-  //    chega, segue-se para outras do MESMO artista (a versão oficial desta
-  //    primeiro) e depois para as parecidas que já apareceram, dentro das
-  //    `leituras`.
-  const passadas = new Set<string>();
-  const juntarRadios = async (sementes: readonly Track[]) => {
-    for (const s of sementes) {
-      if (chega()) return;
-      if (!temRadio(s) || passadas.has(s.sourceId)) continue;
-      passadas.add(s.sourceId);
-      const lido = radioJaLido(mistura(s));
-      if (lido) { pool.push(...lido); continue; }
-      // Em recuo só pergunta quem carregou no Radio, e uma vez: não é trabalho de fundo.
-      if (emRecuo()) leituras.restam = aMao ? Math.min(leituras.restam, 1) : 0;
-      if (leituras.restam <= 0 || leituras.semRadio?.has(s.sourceId)) continue;
-      leituras.restam--;
-      const faixas = await lerRadioPeloYtMusic(mistura(s)).catch(() => []);
-      if (faixas.length) pool.push(...faixas);
-      else (leituras.semRadio ??= new Set()).add(s.sourceId);
-    }
-  };
-  await juntarRadios(seeds.filter(temRadio).slice(0, 3));
+  // 5. Ainda não chega (29/12: uma semente sem rádio, ou com as parecidas todas já
+  //    sugeridas, deixava o lote em duas músicas da mesma banda): o rádio de outras do
+  //    MESMO artista (a versão oficial desta primeiro) e depois o das parecidas que já
+  //    apareceram, dentro das `leituras`.
   const desteArtista = artists[0] ? chaveDeArtista(artists[0]) : '';
   if (desteArtista) {
     const daSemente = new Set(seeds.slice(0, 1).flatMap(chavesDe));

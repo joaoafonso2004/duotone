@@ -12,7 +12,7 @@ function load(file,mocks={}){
 }
 const t=(id,title,artist='Isak Zigarro')=>({source:'youtube',sourceId:id,title,artist,durationSeconds:180,artworkUrl:null,album:null});
 const identity=load('src/lib/identidadeDaMusica.ts');
-let library=[],discovered=[],page=[],songRadio=[],flowCalls=0,radioMemo=null,refusing=false,radioOf=null;const radioCalls=[];
+let library=[],discovered=[],page=[],songRadio=[],flowCalls=0,radioMemo=null,refusing=false,radioOf=null;const catalogAsks=[];const radioCalls=[];
 const {fetchRadioTracks}=load('src/api/radio.ts',{
   '../state/connectivity':{useConnectivity:{getState:()=>({offline:false})}},
   '../state/recommendationFeedback':{feedbackReady:async()=>{},filterSuggestions:ts=>ts},
@@ -24,7 +24,7 @@ const {fetchRadioTracks}=load('src/api/radio.ts',{
   './perfilDeRecomendacoes':{lerPerfilDeRecomendacoes:async()=>({escutas:new Map(),externos:new Map()})},
   '../lib/idDaConta':{idDaConta:async()=>'conta-de-teste'},
   '../lib/pedidosAoYouTube':{emRecuo:()=>refusing},
-  './descoberta':{candidatasParaDescoberta:async()=>discovered},
+  './descoberta':{candidatasParaDescoberta:async(...a)=>{catalogAsks.push(a[3]);return discovered;}},
   './ytMusic':{lerRadioPeloYtMusic:async(mix)=>{radioCalls.push(mix.playlistId);if(radioOf)return radioOf(mix.videoId);if(radioMemo&&songRadio.length)radioMemo.set(mix.playlistId,songRadio);return songRadio;},
     radioJaLido:(mix)=>radioMemo?.get(mix.playlistId)??null,reproducoesConhecidas:()=>null},
 });
@@ -121,6 +121,15 @@ const {fetchRadioTracks}=load('src/api/radio.ts',{
   // Enough at the first try: still one request.
   library=mine;radioCalls.length=0;radioOf=()=>related(100);await ask(byHand());
   assert.equal(radioCalls.length,1,'a good radio costs what it always did');
+  // 29/12, João: the song's own radio comes FIRST. One request brings about fifty; the catalogue is
+  // one search per song, and that many searches is what got the app refused.
+  library=[];radioCalls.length=0;catalogAsks.length=0;radioOf=()=>related(100);
+  assert.equal((await ask(byHand())).length,12);
+  assert.deepEqual([radioCalls.length,catalogAsks.length],[1,0],'a good radio: one request, no catalogue searches');
+  radioOf=()=>related(100).slice(0,9);await ask();
+  assert.deepEqual(catalogAsks,[6],'nine of twelve: the catalogue only looks for what is missing');
+  catalogAsks.length=0;radioOf=()=>[];await ask();
+  assert.deepEqual(catalogAsks,[24],'no radio at all: the catalogue does the whole job, as before');
   radioOf=null;library=[];
   // The song radio (16/10): a video carries its views in the byline, an audio track does not.
   const {lerRadioDoYtMusic}=load('src/lib/albunsDoArtista.ts',{});
