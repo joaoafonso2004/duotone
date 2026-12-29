@@ -66,7 +66,8 @@ export function ordenarFaixas<T extends { title: string; artist: string | null; 
     return copia.sort((a, b) =>
       compararTexto(artista(a), artista(b)) || compararTexto(titulo(a), titulo(b)));
   }
-  return copia.sort((a, b) => compararTexto(titulo(a), titulo(b)));
+  // O título lê-se uma vez por música, e não duas por comparação: o limpo custa contas.
+  return copia.map((t) => ({ t, titulo: titulo(t) })).sort((a, b) => compararTexto(a.titulo, b.titulo)).map(({ t }) => t);
 }
 
 export type GrupoOrdenavel = { nome: string; chave: string; faixas: readonly unknown[] };

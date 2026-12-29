@@ -518,13 +518,16 @@ export async function getPlaylistTracks(
 }
 
 async function nextPosition(playlistId: string): Promise<number> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('playlist_tracks')
     .select('position')
     .eq('playlist_id', playlistId)
     .order('position', { ascending: false })
     .limit(1)
     .maybeSingle();
+  // Sem isto uma falha da rede lia-se como "playlist vazia", e as músicas novas
+  // entravam na posição 0, por cima das que lá estavam (28/12, auditoria).
+  if (error) throw error;
   return (data?.position ?? -1) + 1;
 }
 
@@ -802,6 +805,12 @@ export async function getPlaylistName(playlistId: string): Promise<string | null
   return data?.name ?? null;
 }
 
+/**
+ * Copia para a conta uma playlist que um amigo mandou. Lê-se TODA antes de criar a
+ * cópia, em páginas (28/12, auditoria: o Supabase corta às 1000 linhas, e a cópia de
+ * uma playlist maior ficava sem o resto, sem aviso). Uma falha a meio desfaz a cópia:
+ * antes ficava uma playlist vazia ou incompleta, e repetir fazia outra ao lado.
+ */
 export async function importSharedPlaylist(sharedPlaylistId: string): Promise<string> {
   const { data: plData, error: plError } = await supabase
     .from('playlists')
@@ -810,30 +819,13 @@ export async function importSharedPlaylist(sharedPlaylistId: string): Promise<st
     .single();
   if (plError || !plData) throw new Error('Shared playlist not found');
 
-  const { data: tracksData, error: tracksError } = await supabase
-    .from('playlist_tracks')
-    .select('position, tracks (id, source, source_id, title, artist, album, artwork_url, duration_seconds)')
-    .eq('playlist_id', sharedPlaylistId)
-    .order('position', { ascending: true });
-  if (tracksError) throw tracksError;
-
+  const faixas = await getPlaylistTracks(sharedPlaylistId);
   const newPl = await createPlaylist(plData.name + ' (Shared)');
-
-  const tracksToInsert = (tracksData ?? [])
-    .map((row: any) => row.tracks)
-    .filter(Boolean)
-    .map((t: any) => ({
-      source: t.source,
-      sourceId: t.source_id,
-      title: t.title,
-      artist: t.artist,
-      album: t.album,
-      artworkUrl: capaDaqui(t.artwork_url),
-      durationSeconds: t.duration_seconds,
-    }));
-
-  if (tracksToInsert.length > 0) {
-    await addTracksToPlaylist(newPl.id, tracksToInsert);
+  try {
+    await addTracksToPlaylist(newPl.id, faixas);
+  } catch (e) {
+    await deletePlaylist(newPl.id).catch(() => {});
+    throw e;
   }
   return newPl.id;
 }

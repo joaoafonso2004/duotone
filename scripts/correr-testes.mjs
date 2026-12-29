@@ -24,6 +24,7 @@ const TESTES = [
   'scripts/test-social-ios.cjs',
   'scripts/test-capas-com-audio.cjs',
   'scripts/test-cache-em-memoria.cjs',
+  'scripts/test-copiar-playlist-partilhada.cjs',
   'scripts/test-consumo-supabase.cjs',
   'scripts/test-pedidos-ao-supabase.cjs',
   'scripts/test-avisos-ao-abrir.cjs',

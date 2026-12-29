@@ -201,7 +201,8 @@ export function SongsScreen() {
   const todasPorOrdem = useMemo(
     // A MESMA regra do PC: sem isto, `Ángel` e `angel` ordenavam em sítios
     // diferentes conforme a plataforma. Sem ordem, a da base (added_at desc).
-    () => (sortBy === 'az' ? ordenarFaixas([...tracks], 'title') : tracks),
+    // Pelo título que se vê, e não pelo do upload (28/12): "Artista - X" ia parar à letra do artista.
+    () => (sortBy === 'az' ? ordenarFaixas(tracks, 'title', { titulo: (t) => tituloDaFaixa(t) }) : tracks),
     [tracks, sortBy],
   );
   const agulha = useMemo(() => prepararTexto(searchQuery), [searchQuery]);

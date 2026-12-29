@@ -36,6 +36,8 @@ const memoria = new Map<string, NaMemoria>();
 const aCaminho = new Map<string, Promise<unknown>>();
 const MAX_NA_MEMORIA = 600;
 const FALTA_VALE_MS = 10 * 60 * 1000;
+/** Uma leitura que FALHOU não é uma falta (28/12): volta-se a tentar daqui a pouco. */
+const FALHA_VALE_MS = 30 * 1000;
 
 function lembrar(key: string, valor: NaMemoria): void {
   // Map pela ordem de inserção: reinserir põe-na no fim, e sai a mais antiga.
@@ -65,11 +67,12 @@ function buscarNoServidor(key: string, guardar: boolean): Promise<{ payload: unk
   if (pendente) return pendente;
   contarCache('servidor', guardar);
   const pedido = (async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('yt_cache')
       .select('payload, fetched_at')
       .eq('cache_key', key)
       .maybeSingle();
+    if (error) throw error;
     return (data as { payload: unknown; fetched_at: string } | null) ?? null;
   })().finally(() => { if (aLerDoServidor.get(key) === pedido) aLerDoServidor.delete(key); });
   aLerDoServidor.set(key, pedido);
@@ -88,6 +91,9 @@ async function lerDoServidor<T>(key: string, maxAgeMs: number, guardar: boolean)
     if (guardar) void guardarCacheExternaLocal(key, { payload: data.payload, em });
     return data.payload as T;
   } catch {
+    // Sem isto uma falha da rede ficava dez minutos lida como "não existe". Os 30 s
+    // são só para um ecrã com muitas chaves não insistir em cada uma.
+    if (guardar) lembrar(key, { payload: FALTA, em: Date.now() - FALTA_VALE_MS + FALHA_VALE_MS });
     return null;
   }
 }

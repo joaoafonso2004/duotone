@@ -13,7 +13,7 @@ function load(file, mocks) {
   const code = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText;
-  vm.runInNewContext(code, { module, exports: module.exports, console, Date, Symbol, Map, Promise,
+  vm.runInNewContext(code, { module, exports: module.exports, console, Date: Relogio, Symbol, Map, Promise,
     require: (name) => { if (!(name in mocks)) throw Error(`Import não simulado: ${name}`); return mocks[name]; },
   }, { filename: file });
   return module.exports;
@@ -22,7 +22,8 @@ function load(file, mocks) {
 // Um Supabase de mentira: guarda as linhas e conta as leituras.
 const linhas = new Map();
 let leituras = 0, escritas = 0;
-let atrasar = null;
+let atrasar = null, falhar = false, agora = 0;
+class Relogio extends Date { static now() { return Date.now() + agora; } }
 const supabase = {
   from: () => ({
     select: () => ({
@@ -30,7 +31,7 @@ const supabase = {
         maybeSingle: async () => {
           leituras++;
           if (atrasar) await atrasar;
-          return { data: linhas.get(chave) ?? null };
+          return falhar ? { data: null, error: { message: 'Network request failed' } } : { data: linhas.get(chave) ?? null, error: null };
         },
       }),
     }),
@@ -44,7 +45,7 @@ const cache = load('src/api/cache.ts', { '../lib/supabase': { supabase },
 const HORA = 60 * 60 * 1000;
 let falhas = 0;
 async function caso(nome, f) {
-  cache.esquecerCacheEmMemoria(); linhas.clear(); leituras = 0; escritas = 0; atrasar = null;
+  cache.esquecerCacheEmMemoria(); linhas.clear(); leituras = 0; escritas = 0; atrasar = null; falhar = false; agora = 0;
   try { await f(); console.log(`  ok - ${nome}`); } catch (e) { falhas++; console.error(`  FALHOU - ${nome}: ${e.message}`); }
 }
 
@@ -77,6 +78,19 @@ async function caso(nome, f) {
     assert.equal((await cache.cacheGet('b', HORA, { memoria: true })).novo, true);
     assert.equal(leituras, 1);
     assert.equal(escritas, 1, 'o cacheSet continua a escrever no servidor');
+  });
+  await caso('uma leitura que falhou não fica dez minutos como "não existe" (28/12)', async () => {
+    linhas.set('rede', { payload: 5, fetched_at: new Date().toISOString() });
+    falhar = true;
+    assert.equal(await cache.cacheGet('rede', HORA, { memoria: true }), null);
+    assert.equal(await cache.cacheGet('rede', HORA, { memoria: true }), null);
+    assert.equal(leituras, 1, 'não insiste logo a seguir');
+    falhar = false; agora = 31_000;
+    assert.equal(await cache.cacheGet('rede', HORA, { memoria: true }), 5, 'meio minuto depois já lá vai outra vez');
+    assert.equal(await cache.cacheGet('falta', HORA, { memoria: true }), null);
+    agora += 5 * 60_000;
+    await cache.cacheGet('falta', HORA, { memoria: true });
+    assert.equal(leituras, 3, 'uma falta a sério continua a valer dez minutos');
   });
   await caso('o que caducou não serve, nem da memória', async () => {
     const velho = new Date(Date.now() - 2 * HORA).toISOString();

@@ -317,7 +317,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
     const getPlayKey = (t: Track) => `${t.source}:${t.sourceId}`;
     switch (sortMode) {
       case 'title':
-        return [...tracks].sort((a, b) => a.title.localeCompare(b.title));
+        return ordenarFaixas(tracks, 'title', { titulo: (t) => tituloDaFaixa(t) });
       case 'recent':
         return [...tracks].sort((a, b) => b.position - a.position);
       case 'played_recent':
