@@ -497,6 +497,24 @@ await check('as duas versões da mesma faixa: uma linha, o AAC primeiro, e sair 
   assert.deepEqual([...h.disk.keys()], []);
 });
 
+await check('os tamanhos dos Downloads ficam em memória, e uma mudança mede só a faixa dela (28/12)', async () => {
+  const h = harness();
+  for (const [id, n] of [['a', 10], ['b', 20], ['c', 30]]) h.disk.set(`${DOC}yt-audio-${id}.m4a`, new Uint8Array(n));
+  h.cache.loadCachedAudioIndex();
+  const tamanhos = () => JSON.stringify(h.cache.listarDescarregados().map((f) => [f.id, f.bytes]).sort());
+  assert.equal(tamanhos(), '[["a",10],["b",20],["c",30]]');
+  // Posto por fora: só se vê quando a pasta se voltar a ler, e uma remoção não a volta a ler.
+  h.disk.set(`${DOC}yt-audio-z.m4a`, new Uint8Array(1));
+  h.cache.removeDownloadedAudio('a');
+  assert.equal(tamanhos(), '[["b",20],["c",30]]');
+  const antes = h.cache.useAudioCache.getState().revision;
+  h.cache.removerVariosDescarregados(['b', 'c']);
+  assert.equal(tamanhos(), '[]');
+  assert.equal(h.cache.useAudioCache.getState().revision, antes + 1, 'o "Remove all" avisa uma vez');
+  h.cache.loadCachedAudioIndex();
+  assert.equal(tamanhos(), '[["z",1]]', 'o índice relido manda ler a pasta');
+});
+
 await check('a limpeza e o "Clear cache" veem as duas versões', async () => {
   const h = harness();
   h.disk.set(`${DOC}yt-audio-a.m4a`, new Uint8Array(10));

@@ -1,6 +1,14 @@
 import { create } from 'zustand';
 export const useAudioCache=create<{revision:number}>(()=>({revision:0}));
-const changed=()=>{
+/**
+ * O tamanho e a data de cada faixa em disco, em memória (28/12, auditoria): os Downloads
+ * reliam a pasta toda a cada mudança. Uma mudança que diz de que faixas é mede só essas;
+ * sem dizer, volta-se a ler a pasta da próxima vez que alguém pergunte.
+ */
+let fichas: Map<string, FicheiroEmCache> | null = null;
+const changed=(mudaram?: string | readonly string[])=>{
+  if (mudaram === undefined) fichas = null;
+  else for (const id of typeof mudaram === 'string' ? [mudaram] : mudaram) medirDeNovo(id);
   useAudioCache.setState(s=>({revision:s.revision+1}));
   pedirLimpezaDoAudio();
 };
@@ -232,7 +240,7 @@ export function removerOpusDaFaixa(videoId: string): void {
     // em uso -- o próximo arranque trata dele pela limpeza
   }
   if (!ficheiroAac(videoId).exists) cachedIdsIndex?.delete(videoId);
-  changed();
+  changed(videoId);
 }
 
 /** O id de um ficheiro acabado da cache (AAC ou Opus), ou `null` (um `.part`, outro ficheiro). */
@@ -317,8 +325,29 @@ export function getAudioCacheBytes(): number {
   }
 }
 
+/** Volta a medir os ficheiros de UMA faixa, depois de um entrar ou sair. */
+function medirDeNovo(id: string): void {
+  if (!fichas) return;
+  try {
+    const ha = [ficheiroAac(id), ficheiroOpus(id)].filter((f) => f.exists);
+    if (!ha.length) { fichas.delete(id); return; }
+    fichas.set(id, {
+      id,
+      bytes: ha.reduce((n, f) => n + (f.size ?? 0), 0),
+      modificadoEm: Math.max(...ha.map((f) => f.modificationTime ?? 0)),
+    });
+  } catch {
+    fichas = null;
+  }
+}
+
 /** O que está descarregado, com tamanho e data. Para o ecrã de Downloads. */
 export function listarDescarregados(): FicheiroEmCache[] {
+  return fichas ? [...fichas.values()] : lerDescarregadosDoDisco();
+}
+
+/** O mesmo, sempre da pasta: a limpeza não apaga pelo que se lembra. */
+function lerDescarregadosDoDisco(): FicheiroEmCache[] {
   if (Platform.OS === 'web') return [];
   try {
     // Uma entrada por FAIXA: com AAC e Opus em disco, somam-se os dois.
@@ -334,6 +363,7 @@ export function listarDescarregados(): FicheiroEmCache[] {
         ? { id, bytes: antes.bytes + bytes, modificadoEm: Math.max(antes.modificadoEm, modificadoEm) }
         : { id, bytes, modificadoEm });
     }
+    fichas = porId;
     return [...porId.values()];
   } catch {
     return [];
@@ -362,7 +392,26 @@ export function removeDownloadedAudio(videoId: string): void {
   for (const f of [ficheiroAac(videoId), ficheiroOpus(videoId)]) {
     if (f.exists) f.delete();
   }
-  cachedIdsIndex?.delete(videoId);changed();
+  cachedIdsIndex?.delete(videoId);changed(videoId);
+}
+
+/**
+ * O mesmo para várias, com um só aviso no fim (28/12: o "Remove all" dos Downloads avisava a
+ * app a cada ficheiro). Um que não se deixe apagar não impede os outros; o erro sai no fim.
+ */
+export function removerVariosDescarregados(ids: readonly string[]): void {
+  if (Platform.OS === 'web' || !ids.length) return;
+  let falhou: { erro: unknown } | null = null;
+  for (const id of ids) {
+    try {
+      for (const f of [ficheiroAac(id), ficheiroOpus(id)]) if (f.exists) f.delete();
+      cachedIdsIndex?.delete(id);
+    } catch (erro) {
+      falhou ??= { erro };
+    }
+  }
+  changed(ids);
+  if (falhou) throw falhou.erro;
 }
 
 /** Apaga todo o áudio de YouTube descarregado localmente (Definições > Clear cache). */
@@ -488,10 +537,10 @@ export function iniciarLimpezaAutomaticaDoAudio(config: LimpezaAutomatica): () =
 export function pruneAudioCacheLRU(protectedIds: string[] = [], limiteBytes = limiteDoAudio): string[] {
   if (Platform.OS === 'web') return [];
   const removidas: string[] = [];
-  let mudou = false;
+  const mexidas = new Set<string>();
   try {
     const protegidos = [...protectedIds, ...idsDoAudioEmUso(), ...downloads.keys(), ...emCurso.keys()];
-    const ficheiros = listarDescarregados();
+    const ficheiros = lerDescarregadosDoDisco();
     let total = ficheiros.reduce((n, f) => n + Math.max(0, f.bytes), 0);
     if (total <= limiteBytes) return [];
     // Pedir a ordem completa permite continuar se um ficheiro recusar sair.
@@ -505,7 +554,7 @@ export function pruneAudioCacheLRU(protectedIds: string[] = [], limiteBytes = li
           const bytes = f.size ?? 0;
           f.delete();
           total -= bytes;
-          mudou = true;
+          mexidas.add(id);
         } catch {
           // Um ficheiro em uso não impede tentar outra faixa antiga.
         }
@@ -518,7 +567,7 @@ export function pruneAudioCacheLRU(protectedIds: string[] = [], limiteBytes = li
   } catch {
     // A limpeza nunca pode interromper o leitor.
   }
-  if (mudou) changed();
+  if (mexidas.size) changed([...mexidas]);
   return removidas;
 }
 
@@ -1200,7 +1249,7 @@ async function descarregarAgora(
     });
     proc.escreverMs = relogio() - t;
     if (registo) registo.processamento = { ...proc, formato: 'opus' };
-    cachedIdsIndex?.add(videoId);changed();
+    cachedIdsIndex?.add(videoId);changed(videoId);
     return uriOpus;
   }
 
@@ -1229,7 +1278,7 @@ async function descarregarAgora(
   });
   proc.escreverMs = relogio() - t;
   if (registo) registo.processamento = { ...proc, formato: 'aac' };
-  cachedIdsIndex?.add(videoId);changed();
+  cachedIdsIndex?.add(videoId);changed(videoId);
   return uri;
 }
 
@@ -1308,7 +1357,7 @@ async function descarregarParaFicheiro(
       if (!destinoOpus.exists) convertido.moveSync(destinoOpus);
       proc.escreverMs = relogio() - t;
       if (registo) registo.processamento = { ...proc, formato: 'opus' };
-      cachedIdsIndex?.add(videoId); changed();
+      cachedIdsIndex?.add(videoId); changed(videoId);
       return destinoOpus.uri;
     }
 
@@ -1317,7 +1366,7 @@ async function descarregarParaFicheiro(
     if (!destino.exists) parcial.moveSync(destino);
     proc.escreverMs = relogio() - t;
     if (registo) registo.processamento = { ...proc, formato: 'aac' };
-    cachedIdsIndex?.add(videoId); changed();
+    cachedIdsIndex?.add(videoId); changed(videoId);
     return destino.uri;
   } finally {
     // Depois de um `moveSync` o objeto aponta para o DESTINO (a lição da
@@ -1641,7 +1690,7 @@ async function transmitirAgora(
       if (dest.exists) return dest.uri;
       parcial.moveSync(dest);
       publicado = true;
-      cachedIdsIndex?.add(videoId); changed();
+      cachedIdsIndex?.add(videoId); changed(videoId);
       return dest.uri;
     }
 
@@ -1674,7 +1723,7 @@ async function transmitirAgora(
     if (dest.exists) return dest.uri;
     parcial.moveSync(dest);
     publicado = true;
-    cachedIdsIndex?.add(videoId);changed();
+    cachedIdsIndex?.add(videoId);changed(videoId);
     return dest.uri;
   } finally {
     if (escrita) {

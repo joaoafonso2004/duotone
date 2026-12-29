@@ -19,7 +19,7 @@ import {
 import { contagensNoAparelho, incrementPlayCount } from '../lib/playCounts';
 import { barraParaACurva, curvaDe30DbParaANova, curvaQuadraticaParaDb, ganhoFinoDaBarra } from '../lib/curvaDoVolume';
 import { avancarEscuta, novaEscuta, type Escuta } from '../lib/contagemDeEscuta';
-import { afastarAsUltimas, reconcileOrder, shuffleKeys, stepIndex, trackKey, upcomingIndexes } from '../lib/shuffle';
+import { afastarAsUltimas, passoDoPercurso, reconcileOrder, shuffleKeys, stepIndex, trackKey, upcomingIndexes } from '../lib/shuffle';
 import {
   chavesRecentesDoSmartShuffle, instanteDaNaoOuvida, intervaloDaIntensidade, intervaloParaALista, type IntensidadeDoSmartShuffle,
   foiSugeridaRecentemente, JANELA_SEM_REPETIR_MS, lugaresDasSugestoes, SUGESTOES_POUCAS,
@@ -2339,7 +2339,7 @@ export const usePlayer = create<PlayerState>()(
     // de 20, ouvir as 20 sem repetição era praticamente impossível.
     if (shuffle && queue.length > 1) {
       const order = get()._ensureShuffleOrder();
-      const target = saltarAteTocavel(queue, queueIndex, (i) => stepIndex(order, queue, i, 1), podeTocarAgora);
+      const target = saltarAteTocavel(queue, queueIndex, passoDoPercurso(order, queue, 1), podeTocarAgora);
       if (target !== null) {
         await playTrack(queue[target], queue, false, true);
         return;
@@ -2368,7 +2368,7 @@ export const usePlayer = create<PlayerState>()(
         // E não começa pelas que acabaram de tocar (`afastarAsUltimas`).
         const fresh = afastarAsUltimas(novaOrdemDoShuffle(filaDaVolta, indiceDaVolta), order);
         set({ shuffleOrder: fresh });
-        const first = saltarAteTocavel(filaDaVolta, indiceDaVolta, (i) => stepIndex(fresh, filaDaVolta, i, 1), podeTocarAgora);
+        const first = saltarAteTocavel(filaDaVolta, indiceDaVolta, passoDoPercurso(fresh, filaDaVolta, 1), podeTocarAgora);
         if (first !== null) {
           await playTrack(filaDaVolta[first], get().queue, false, true);
           return;
@@ -2418,15 +2418,17 @@ export const usePlayer = create<PlayerState>()(
     // enquanto a ordem era sorteada a cada salto.
     if (get().shuffle && queue.length > 1) {
       const order = get()._ensureShuffleOrder();
-      const target = saltarAteTocavel(queue, queueIndex, (i) => stepIndex(order, queue, i, -1), podeTocarAgora);
+      const target = saltarAteTocavel(queue, queueIndex, passoDoPercurso(order, queue, -1), podeTocarAgora);
       if (target !== null) {
         await playTrack(queue[target], queue, false, true);
         return;
       }
       if (repeatMode === 'all') {
         // A última do percurso que se possa tocar (com rede, é a última).
+        const naFila = new Map<string, number>();
+        queue.forEach((t, i) => { const k = trackKey(t); if (!naFila.has(k)) naFila.set(k, i); });
         for (let k = order.length - 1; k >= 0; k--) {
-          const i = queue.findIndex((t) => trackKey(t) === order[k]);
+          const i = naFila.get(order[k]) ?? -1;
           if (i >= 0 && podeTocarAgora(queue[i])) { await playTrack(queue[i], queue, false, true); return; }
         }
       }
@@ -2787,7 +2789,7 @@ export const usePlayer = create<PlayerState>()(
       // se adivinha — gerar aqui daria uma ordem diferente da que o `next()`
       // vai usar, e pré-carregava-se a faixa errada.
       if (shuffleOrder.length === 0) return null;
-      const target = saltarAteTocavel(queue, queueIndex, (i) => stepIndex(shuffleOrder, queue, i, 1), podeTocarAgora);
+      const target = saltarAteTocavel(queue, queueIndex, passoDoPercurso(shuffleOrder, queue, 1), podeTocarAgora);
       // Fim do percurso com repeat "all": vai baralhar outra vez, é
       // imprevisível por definição. Melhor não pré-carregar nada.
       return target !== null ? queue[target] : null;

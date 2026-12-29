@@ -1,5 +1,6 @@
 import {
   afastarAsUltimas,
+  passoDoPercurso,
   reconcileOrder,
   shuffleKeys,
   stepIndex,
@@ -132,6 +133,34 @@ check('chaves fora da fila sao ignoradas', upcomingIndexes(['youtube:c', 'youtub
   check('numa lista muito curta não mexe', afastarAsUltimas(['a', 'b', 'c'], ['c', 'b', 'a']).join() === 'a,b,c');
   const quatro = afastarAsUltimas(['x', 'd', 'a', 'b'], ['a', 'b', 'c', 'd']);
   check('lista de 4: a última da volta anterior não vem logo a seguir', quatro[1] !== 'd', quatro.join());
+}
+
+// 28/12: andar muitos passos (sem rede, até à próxima descarregada) dá o mesmo do `stepIndex`, sem prender.
+{
+  let iguais = true;
+  for (let semente = 1; semente <= 60; semente++) {
+    const r = seeded(semente);
+    // Com repetidas na fila e uma ordem a que faltam músicas ou que tem a mais.
+    const f = fila(...Array.from({ length: 2 + Math.floor(r() * 14) }, () => `m${Math.floor(r() * 12)}`));
+    const ordem = shuffleKeys(f, 0, r).filter(() => r() > 0.15);
+    if (r() > 0.6) ordem.splice(Math.floor(r() * ordem.length), 0, 'youtube:fora');
+    for (const d of [1, -1] as const) {
+      const passo = passoDoPercurso(ordem, f, d);
+      let a: number | null = Math.floor(r() * f.length), b = a;
+      for (let n = 0; n < f.length + 2 && a !== null && b !== null; n++) {
+        a = stepIndex(ordem, f, a, d); b = passo(b);
+        if (a !== b) iguais = false;
+      }
+    }
+  }
+  check('o percurso com índices dá o mesmo do passo a passo', iguais);
+  const enorme = fila(...Array.from({ length: 4000 }, (_, i) => `g${i}`));
+  const ordem = shuffleKeys(enorme, 0, seeded(5)), passo = passoDoPercurso(ordem, enorme, 1);
+  const t0 = performance.now();
+  let i: number | null = 0, n = 0;
+  while (i !== null) { i = passo(i); n++; }
+  const ms = performance.now() - t0;
+  check('4000 músicas por descarregar passam-se sem prender', n === 4000 && ms < 250, `${n} passos em ${ms.toFixed(0)} ms`);
 }
 
 console.log(bad ? `\n  ${bad} falha(s)` : `\n  Todos os casos passaram.`);

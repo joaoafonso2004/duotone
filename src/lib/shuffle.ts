@@ -130,6 +130,31 @@ export function stepIndex(
 }
 
 /**
+ * O `stepIndex` para andar MUITOS passos seguidos na mesma fila (28/12, auditoria): sem rede,
+ * saltar até à próxima música descarregada procurava na ordem e na fila inteiras a cada passo,
+ * e numa lista de 3000 isso prendia a app. O primeiro passo é o de sempre (com rede chega ele);
+ * do segundo em diante usam-se dois índices, com o mesmo resultado.
+ */
+export function passoDoPercurso(order: string[], queue: Track[], direction: 1 | -1): (i: number) => number | null {
+  let naOrdem: Map<string, number> | null = null;
+  let naFila: Map<string, number> | null = null;
+  let passos = 0;
+  const primeiros = (chaves: readonly string[]) => {
+    const m = new Map<string, number>();
+    chaves.forEach((k, i) => { if (!m.has(k)) m.set(k, i); });
+    return m;
+  };
+  return (i) => {
+    if (passos++ === 0 || !queue.length || !order.length) return stepIndex(order, queue, i, direction);
+    naOrdem ??= primeiros(order);
+    naFila ??= primeiros(queue.map(trackKey));
+    const pos = queue[i] ? naOrdem.get(trackKey(queue[i])) ?? -1 : -1;
+    const alvo = pos < 0 ? (direction === 1 ? 0 : order.length - 1) : pos + direction;
+    return naFila.get(order[alvo]) ?? null;
+  };
+}
+
+/**
  * Índices da fila pela ordem em que vão MESMO tocar, a seguir à atual.
  *
  * Serve para a lista "Up next" não mentir: com o shuffle ligado, mostrar

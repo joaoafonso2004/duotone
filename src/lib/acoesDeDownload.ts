@@ -31,6 +31,8 @@ export interface DependenciasDasAcoes {
   /** Resolve e descarrega. Atira `DOWNLOAD_ABORTED` quando `parar` diz que sim. */
   descarregar(t: Track, parar: () => boolean): Promise<void>;
   apagarFicheiro(id: string): void;
+  /** Vários de uma vez, com um só aviso de que o disco mudou. Sem ele, um a um. */
+  apagarVarios?(ids: readonly string[]): void;
   apagarTudo(): void;
   /** `verificarCancelamentos`: quem espera pela rede pergunta já se deve parar. */
   avisarCancelamentos(): void;
@@ -101,7 +103,8 @@ export function criarAcoesDeDownload(d: DependenciasDasAcoes) {
     d.avisarCancelamentos();
     if (d.esquecerVarios) await d.esquecerVarios(ids);
     else for (const id of ids) await d.esquecer(id);
-    for (const id of ids) d.apagarFicheiro(id);
+    if (d.apagarVarios) d.apagarVarios(ids);
+    else for (const id of ids) d.apagarFicheiro(id);
   }
 
   /** "Clear YouTube cache" e "Remover tudo": pedidos, proteção e ficheiros. */

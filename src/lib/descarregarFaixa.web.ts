@@ -210,6 +210,10 @@ export async function tirarDownload(videoId: string): Promise<void> {
   await acoes.tirar(videoId);
 }
 
+export async function tirarVariosDownloads(ids: readonly string[]): Promise<void> {
+  await acoes.tirarVarias(ids);
+}
+
 export async function limparTodosOsDownloads(): Promise<void> {
   if (!temDisco()) return;
   await acoes.limparTudo();

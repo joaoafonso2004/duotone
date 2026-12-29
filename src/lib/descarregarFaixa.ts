@@ -18,7 +18,7 @@ import { getAudioQuality } from './prefs';
 import { resolverEDescarregar } from './resolverEDescarregar';
 import {
   clearDownloadedAudioCache, DOWNLOAD_ABORTED, isAudioCached,
-  removeDownloadedAudio, useAudioCache, verificarCancelamentos,
+  removeDownloadedAudio, removerVariosDescarregados, useAudioCache, verificarCancelamentos,
 } from './youtubeCache';
 import { AppState } from 'react-native';
 
@@ -126,6 +126,7 @@ const acoes = criarAcoesDeDownload({
     await resolverEDescarregar(track.sourceId, quality, track.durationSeconds, { prioridade: 'explicito', shouldAbort: parar });
   },
   apagarFicheiro: removeDownloadedAudio,
+  apagarVarios: removerVariosDescarregados,
   apagarTudo: clearDownloadedAudioCache,
   avisarCancelamentos: verificarCancelamentos,
   foiCancelado: (e) => e instanceof Error && e.message === DOWNLOAD_ABORTED,
@@ -153,6 +154,11 @@ export async function pedirDownload(track: Track): Promise<void> {
 /** Tira o pedido e apaga o ficheiro desta faixa. */
 export async function tirarDownload(videoId: string): Promise<void> {
   await acoes.tirar(videoId);
+}
+
+/** O mesmo para várias, numa só escrita do registo (o "Remove all" dos Downloads). */
+export async function tirarVariosDownloads(ids: readonly string[]): Promise<void> {
+  await acoes.tirarVarias(ids);
 }
 
 /**

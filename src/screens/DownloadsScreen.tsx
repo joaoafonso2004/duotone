@@ -21,7 +21,7 @@ import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { correspondeAPesquisa } from '../lib/searchText';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 import { alturaDaLinha } from '../lib/aparencia';
-import { pedirDownload, tirarDownload } from '../lib/descarregarFaixa';
+import { pedirDownload, tirarDownload, tirarVariosDownloads } from '../lib/descarregarFaixa';
 import {
   faixaDoPedido, pedidosPorOrdem, situacaoDoDownload, type SituacaoDoDownload,
 } from '../lib/downloadsExplicitos';
@@ -201,7 +201,7 @@ export function DownloadsScreen({ navigation }: Props) {
   const [aConfirmar, setAConfirmar] = useState<'downloads' | 'cache' | null>(null);
   const tirarOsDownloads = () => {
     const quantos = linhas.length;
-    void (async () => { for (const l of linhas) await tirarDownload(l.id); })()
+    void tirarVariosDownloads(linhas.map((l) => l.id))
       .then(() => avisarRemocao({ texto: 'All downloads removed', detalhe: `${quantos} ${quantos === 1 ? 'song' : 'songs'}` }))
       .catch((e) => avisarErro(mensagemDeErro(e, "Couldn't remove the downloads.")));
   };
