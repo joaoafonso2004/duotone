@@ -197,7 +197,7 @@ console.log('Crossfade: condições, momento, curva de igual potência e interru
 
   const motor = readFileSync(new URL('../src/components/YouTubePlayerView.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(motor.match(/fimMusicalSegundos: fimComCorte\(fimDaMusica\(\), /g)?.length, 4, 'o mesmo fim no ritmo, a começar, a cada passo e na descida');
-  assert.match(motor, /const volumeDeSempre = \(\) => ceilingRef\.current \* abafoDoRefrao\(\) \* descidaRef\.current;/, 'uma retoma a meio da descida não salta para o volume todo');
+  assert.match(motor, /const volumeDeSempre = \(\) => tetoAgora\(\) \* abafoDoRefrao\(\) \* descidaRef\.current;/, 'uma retoma a meio da descida não salta para o volume todo');
   assert.match(motor, /entregaRef\.current = null;\n\s+descidaRef\.current = 1;/, 'a música nova nunca começa com a descida da outra');
   assert.match(motor, /no crossfade \(\$\{motivoSemPassagem\(/, 'o relatório diz porquê');
   console.log('Crossfade: sem a seguinte pronta a música baixa sozinha, e conta do fim verdadeiro do ficheiro.');

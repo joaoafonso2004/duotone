@@ -80,6 +80,16 @@ interface Props {
   /** Explicação curta para uma faixa recomendada. */
   contextLabel?: string;
   /**
+   * O que se diz a seguir ao artista, com a letra dele (28/12, os Downloads: o tamanho). Com
+   * ele a seta de "descarregada" não aparece: nos Downloads estava em todas as linhas.
+   */
+  detalhe?: string;
+  /**
+   * No lugar da duração e do "…" (28/12): um download a meio ou em falta tem os botões dele.
+   * É um elemento novo a cada desenho, por isso só nas poucas linhas que precisam.
+   */
+  direita?: React.ReactNode;
+  /**
    * Quem pôs a música, numa playlist colaborativa (7/10): uma cara pequena
    * antes do artista. Tem de ser um objeto estável (o da lista das pessoas),
    * senão desfaz o memo.
@@ -143,6 +153,8 @@ function TrackRowComponent({
   onPressOut,
   mostrarDuracao = true,
   contextLabel,
+  detalhe,
+  direita,
   quemPos,
   refrao = false,
   guardar = false,
@@ -233,7 +245,7 @@ function TrackRowComponent({
               const ret = medirJa(linha.current);
               if (ret) {
                 mostrarPrevia(ret, <TrackRow track={track} onPress={() => {}} mostrarDuracao={mostrarDuracao}
-                  showSavedBadge={showSavedBadge} contextLabel={contextLabel} quemPos={quemPos} acompanharATocar={acompanharATocar} />);
+                  showSavedBadge={showSavedBadge} contextLabel={contextLabel} detalhe={detalhe} quemPos={quemPos} acompanharATocar={acompanharATocar} />);
               }
               onAction(track);
             }
@@ -247,7 +259,7 @@ function TrackRowComponent({
       }}
       onPressOut={() => { largarAquecer(); onPressOut?.(); }}
       accessibilityRole="button"
-      accessibilityLabel={[tituloDaFaixa(track), displayArtist(track), contextLabel].filter(Boolean).join(', ')}
+      accessibilityLabel={[tituloDaFaixa(track), displayArtist(track), detalhe, contextLabel].filter(Boolean).join(', ')}
       accessibilityState={selectMode ? { selected } : ativo ? { selected: true } : undefined}
       accessibilityActions={acoesDeVoz}
       onAccessibilityAction={acoesDeVoz ? (e) => fazerPelaVoz(e.nativeEvent.actionName) : undefined}
@@ -303,7 +315,7 @@ function TrackRowComponent({
               <FriendAvatar avatarUrl={quemPos.avatarUrl} name={quemPos.nome} size={15} />
             </View>
           ) : null}
-          {descarregada && track.source !== 'local' ? (
+          {descarregada && !detalhe && track.source !== 'local' ? (
             // Descarregada de propósito (e já em disco)
             <Ionicons name="arrow-down-circle" size={12} color={colors.textSecondary} />
           ) : null}
@@ -320,18 +332,22 @@ function TrackRowComponent({
               {displayArtist(track)}
             </Text>
           ) : null}
+          {detalhe ? (
+            // Não encolhe: com um artista comprido é o nome que corta, e o tamanho fica.
+            <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={type.caption}>{track.artist ? '· ' : ''}{detalhe}</Text>
+          ) : null}
           {contextLabel ? <Text style={styles.contextDot}>·</Text> : null}
           {contextLabel ? <Text numberOfLines={1} style={styles.contextLabel}>{contextLabel}</Text> : null}
         </View>
       </View>
 
-      {mostrarDuracao && isShowTrackDurationSync() ? (
+      {!direita && mostrarDuracao && isShowTrackDurationSync() ? (
         <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.duration}>{formatDuration(duracao)}</Text>
       ) : null}
 
       {refrao && !selectMode ? <BotaoDoRefrao track={track} forma="linha" /> : null}
 
-      {guardar && !selectMode ? <GuardarNaLinha track={track} /> : !selectMode && onAction ? (
+      {direita ?? (guardar && !selectMode ? <GuardarNaLinha track={track} /> : !selectMode && onAction ? (
         <Toque
           escala={ESCALA.icone}
           onPress={() => onAction(track)}
@@ -342,7 +358,7 @@ function TrackRowComponent({
         >
           <Ionicons name={actionIcon} size={18} color={colors.textSecondary} />
         </Toque>
-      ) : null}
+      ) : null)}
     </Toque>
     {/* A barra de scroll do iOS (19/12, o João: "quando tento arrastar a barra de
         scroll do lado direito, seleciona a música"). Segurar e arrastar o
@@ -419,7 +435,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   contextDot: { ...type.caption, color: colors.textTertiary },
-  contextLabel: { ...type.caption, fontSize: 11, color: colors.textTertiary, flex: 1 },
+  contextLabel: { ...type.caption, fontSize: 11, color: colors.textTertiary, flex: 1, minWidth: 52 },
   actionBtn: {
     padding: 4,
   },

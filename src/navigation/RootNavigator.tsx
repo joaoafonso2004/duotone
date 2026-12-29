@@ -113,7 +113,8 @@ const OnlineVocesOsDois=withInternet(VocesOsDoisScreen,'You two');
  * separadores e as folhas (`RootStackParamList`).
  */
 export type PilhaParamList = {
-  Search: undefined;
+  /** `pesquisa`: abre já a procurar isto (28/12, `irPara({ tipo: 'inicio', pesquisa })`). */
+  Search: { pesquisa?: { texto: string } } | undefined;
   Songs: undefined;
   Profile: undefined;
   Social: undefined;

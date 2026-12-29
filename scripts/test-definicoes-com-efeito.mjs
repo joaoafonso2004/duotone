@@ -43,6 +43,9 @@ const TABELA = [
     leitores: [['src/state/player.ts', /ganhos: baseDoEq\(st\)/]] },
   { opcao: 'Sleep timer', escreve: [],
     leitores: [['App.tsx', /sleepTimerEndsAt/]] },
+  // O Fade out vive na folha do temporizador (28/12).
+  { opcao: 'Sleep timer: fade out', escreve: [],
+    leitores: [['src/components/YouTubePlayerView.tsx', /useTemporizador\.getState\(\)\.descer/]] },
   { opcao: 'Normalize volume', escreve: ['setVolumeNormalization'],
     leitores: [['src/components/YouTubePlayerView.tsx', /volumeNormalization/]] },
   { opcao: 'Autoplay radio', escreve: ['setAutoplayRadio'],

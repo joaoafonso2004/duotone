@@ -67,6 +67,8 @@ import { baseDoEq, corteAoTocar, ganhosEmVigor, repeteEstaMusica, usePlayer } fr
 import { useTomDaVelocidade } from '../state/tomDaVelocidade';
 import { chegouAoFim, fimComCorte, inicioEmMs, pertoDoFim } from '../lib/corteDaFaixa';
 import { abafoDoRefrao, seguirOAbafo } from '../state/refrao';
+import { lerTemporizador, useTemporizador } from '../state/temporizador';
+import { faltaParaDormirMs, volumeParaDormir } from '../lib/temporizador';
 import { useSaudeDaReproducao } from '../state/saudeDaReproducao';
 import { aoTocar as ajusteAoTocar, chaveDaFaixa, compensacaoLinear, ePlano } from '../lib/equalizer';
 import { arredondar as arredondarRate } from '../lib/playbackRate';
@@ -962,6 +964,23 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   /** Quanto fica do volume enquanto a música baixa sozinha no fim (`descerSozinha`): 1 fora disso. */
   const descidaRef = useRef(1);
 
+  /** O que o "Fade out" do temporizador deixa passar agora, de 1 a 0 (`lib/temporizador.ts`). */
+  const sonoRef = useRef(1);
+  const volumeDoSono = (): number => {
+    const st = usePlayer.getState();
+    if ((!st.sleepTimerEndsAt && !st.pararNoFimDaFaixa) || !useTemporizador.getState().descer) return 1;
+    // O "End of song" conta do que resta DESTA música: com outra ainda a chegar, não se sabe.
+    const nesta = nativeTrackIdRef.current === track.sourceId;
+    return volumeParaDormir(faltaParaDormirMs({
+      fimEm: st.sleepTimerEndsAt, noFimDaFaixa: st.pararNoFimDaFaixa && nesta, agora: Date.now(),
+      posicaoS: lastProgressRef.current.time,
+      duracaoS: st.pararNoFimDaFaixa ? fimComCorte(fimDaMusica(), corteAqui()) ?? duracaoDeConfianca() : null,
+      velocidade: velocidadeQueToca(),
+    }));
+  };
+  /** O teto da faixa com a descida do temporizador: é este que se escreve no motor. */
+  const tetoAgora = () => ceilingRef.current * volumeDoSono();
+
   /** Recalcula o teto para a faixa atual. Chamado antes de cada arranque. */
   const applyCeiling = () => {
     ceilingRef.current = targetVolume(
@@ -974,7 +993,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   const fadeIn = (duracaoMs: number = FADE_DE_RETOMA_MS) => {
     if(usePlayer.getState().closing)return;
     if (fadeIntervalRef.current) clearInterval(fadeIntervalRef.current);
-    const ceiling = ceilingRef.current;
+    const ceiling = tetoAgora();
     player.volume = 0.0;
     let vol = 0.0;
     // Passos iguais até ao teto, seja ele qual for — o fade dura o mesmo
@@ -1013,7 +1032,28 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     }, 20);
   };
   /** O volume de sempre desta faixa: o teto da normalização, com o abafo do refrão e a descida do fim. */
-  const volumeDeSempre = () => ceilingRef.current * abafoDoRefrao() * descidaRef.current;
+  const volumeDeSempre = () => tetoAgora() * abafoDoRefrao() * descidaRef.current;
+
+  /**
+   * A descida do temporizador de dormir (28/12): o volume que o motor já tem por causa dela
+   * mudou? Chamada a cada `timeUpdate`, que é o que corre com o ecrã bloqueado, e quando o
+   * temporizador muda. Numa passagem é a curva que a leva (`volumeDoSono`).
+   */
+  const acompanharOSono = () => {
+    const v = volumeDoSono();
+    const antes = sonoRef.current;
+    if (v === antes) return;
+    if (antes === 1) registarNaFila(`${track.sourceId}: sleep timer, fading out`);
+    sonoRef.current = v;
+    if (passagemRef.current || mantidoVivoRef.current || pausaPendenteRef.current || usePlayer.getState().closing) return;
+    if (v > antes) {
+      // Desligou-se (ou deu-se mais tempo) a meio: sobe, em vez de saltar.
+      let aTocar = false;
+      try { aTocar = wantsPlayRef.current && player.playing; } catch { /* motor sem fonte */ }
+      if (aTocar) { deslizarMotor(volumeDeSempre(), FADE_DO_PLAY_MS); return; }
+    } else if (fadeIntervalRef.current) return;
+    try { player.volume = volumeDeSempre(); } catch { /* motor sem fonte */ }
+  };
 
   /**
    * Cala a faixa que sai e deixa-a a TOCAR (ver `mantidoVivoRef`). Devolve se
@@ -1072,7 +1112,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     const ponto = pontoDaPosicaoRef.current?.sourceId === track.sourceId ? pontoDaPosicaoRef.current : null;
     const corte = corteAqui();
     const passo = intervaloDaPosicao({
-      aPassar: !!passagemRef.current || descidaRef.current < 1,
+      aPassar: !!passagemRef.current || descidaRef.current < 1 || sonoRef.current < 1,
       // Os cortes do AutoMix são de uma batida: a 0,25 s ouviam-se aos degraus.
       aPassarDepressa: !!passagemRef.current?.curva,
       aEsperaDoSom: wantsPlayRef.current && nativeTrackIdRef.current === track.sourceId && usePlayer.getState().buffering,
@@ -1288,7 +1328,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       // motor sem fonte — ignorar
     }
     try {
-      player.volume = p.tetoSai;
+      player.volume = p.tetoSai * volumeDoSono();
     } catch {
       // motor sem fonte — ignorar
     }
@@ -1318,7 +1358,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     passagemRef.current = null;
     reporIntervaloDeTempo();
     try {
-      motorEmEspera.volume = p.tetoEntra;
+      motorEmEspera.volume = p.tetoEntra * volumeDoSono();
     } catch {
       // motor sem fonte — ignorar
     }
@@ -1583,7 +1623,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     }
     const e = estadoDaPassagem(p.curva, decorrido);
     try {
-      motorEmEspera.volume = p.tetoEntra * e.volEntra;
+      motorEmEspera.volume = p.tetoEntra * e.volEntra * volumeDoSono();
     } catch {
       // motor sem fonte — ignorar
     }
@@ -1603,7 +1643,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // o som três vezes na que ainda se ouvia (23/12, o relato da 9.2.2). Ver `podeDobrar`.
     const e = estadoDaPassagem(p.curva, decorrido);
     try {
-      player.volume = p.tetoSai * e.volSai;
+      player.volume = p.tetoSai * e.volSai * volumeDoSono();
     } catch {
       // motor sem fonte — ignorar
     }
@@ -1642,7 +1682,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       return;
     }
     if (p.inicioS != null && decorrido < 0) return;
-    const v = volumesDoCrossfade(decorrido, duracaoDoFade, p.tetoSai, p.tetoEntra);
+    const v = volumesDoCrossfade(decorrido, duracaoDoFade, p.tetoSai * volumeDoSono(), p.tetoEntra * volumeDoSono());
     try {
       player.volume = v.sai;
       motorEmEspera.volume = v.entra;
@@ -1755,7 +1795,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // motor sem fonte — ignorar
       }
       try {
-        entra.volume = ceilingRef.current;
+        entra.volume = tetoAgora();
         registarNaVelocidade(`play at track start/crossfade (entra) | ${fotoDaVelocidade(entra)}`);
         // Entrou com o andamento acertado (0,96 para 1): fica assim até ao fim
         // dela, sem degrau nem passos na faixa que agora se ouve (31/10).
@@ -2089,7 +2129,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         if (semFade) {
           // A anterior acabou sozinha: a música entra inteira, como no álbum.
           if (fadeIntervalRef.current) { clearInterval(fadeIntervalRef.current); fadeIntervalRef.current = null; }
-          motorActivo().volume = ceilingRef.current;
+          motorActivo().volume = tetoAgora();
         } else {
           fadeIn(duracaoDoFade(resumeMs));
         }
@@ -2103,7 +2143,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         } catch {
           // player sem fonte — ignorar
         }
-        motorActivo().volume = ceilingRef.current;
+        motorActivo().volume = tetoAgora();
         st._setIsPlaying(false);
         st._setBuffering(false);
       }
@@ -2532,7 +2572,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         motorActivo().play();
         fadeIn(FADE_DA_TROCA_MS);
       } else {
-        motorActivo().volume = ceilingRef.current;
+        motorActivo().volume = tetoAgora();
       }
       return true;
     } catch (e: any) {
@@ -2648,7 +2688,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         motorActivo().play();
         fadeIn(FADE_DA_TROCA_MS);
       } else {
-        motorActivo().volume = ceilingRef.current;
+        motorActivo().volume = tetoAgora();
       }
     } catch (e: any) {
       setDownloadProgress(null);
@@ -2690,7 +2730,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
             motorActivo().play();
             fadeIn(FADE_DA_TROCA_MS);
           } else {
-            motorActivo().volume = ceilingRef.current;
+            motorActivo().volume = tetoAgora();
           }
           registar({
             quando: Date.now(), videoId: track.sourceId, titulo: track.title,
@@ -2982,6 +3022,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       }
       lastProgressRef.current = { time: currentTime, at: Date.now() };
     }
+    acompanharOSono();
     // O áudio começou mesmo → deixa de estar "a carregar" (pára o pulsar).
     if (currentTime > 0) setBuffering(false);
     if (currentTime > 0) {
@@ -3416,6 +3457,15 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     return () => clearInterval(id);
   }, [backend, track.durationSeconds, track.sourceId, repeatMode, player, onStateChange]);
 
+  // O temporizador mudou (ligou-se, desligou-se, acabou): o volume acerta-se já, também em pausa.
+  const fimDoSono = usePlayer((s) => s.sleepTimerEndsAt);
+  const descerNoFim = useTemporizador((s) => s.descer);
+  useEffect(lerTemporizador, []);
+  useEffect(() => {
+    if (backend === 'native' && nativeTrackIdRef.current === track.sourceId) acompanharOSono();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fimDoSono, pararNoFim, descerNoFim]);
+
   // A pré-escuta do refrão (25/10, state/refrao.ts): a música que toca fica
   // mais baixa por baixo dela, e volta no fim. Com as guardas do teto, logo
   // abaixo: nem a meio de um fade, de uma passagem ou do fecho, nem na que sai.
@@ -3439,7 +3489,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // teto novo à mesma.
     if (!fadeIntervalRef.current && !passagemRef.current && !usePlayer.getState().closing) {
       try {
-        player.volume = ceiling * abafoDoRefrao();
+        player.volume = ceiling * volumeDoSono() * abafoDoRefrao();
       } catch {
         // player sem fonte — ignorar
       }
@@ -3458,7 +3508,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     } else if(closingVolume.current !== null){
       closingVolume.current=null;
       // Fecho cancelado por uma música nova: a que sai fica calada (ver acima).
-      if(!mantidoVivoRef.current) player.volume=ceilingRef.current;
+      if(!mantidoVivoRef.current) player.volume=tetoAgora();
     }
   },[closeGain,closing,backend,player]);
 
@@ -3673,6 +3723,12 @@ export function YouTubePlayerView({ track }: { track: Track }) {
             return;
           }
           player.pause();
+          // O temporizador acabou com o som já em baixo: o volume volta com o motor parado,
+          // senão um play do ecrã bloqueado de manhã tocava calado (28/12).
+          if (sonoRef.current < 1) {
+            sonoRef.current = volumeDoSono();
+            try { player.volume = volumeDeSempre(); } catch { /* motor sem fonte */ }
+          }
           registarNaVelocidade(`pause | ${fotoDaVelocidade(player)}`);
           setTimeout(() => registarNaVelocidade(`+0.5 s after pause: ${fotoDaVelocidade(player)}`), 500);
           // `suspender`: quem pausa quer voltar, e a passagem continua de
@@ -3747,7 +3803,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       if (pausaPendenteRef.current) {
         clearTimeout(pausaPendenteRef.current);
         pausaPendenteRef.current = null;
-        if (!wantsPlayRef.current) { try { player.pause(); player.volume = ceilingRef.current * abafoDoRefrao(); } catch { /* motor sem fonte */ } }
+        if (!wantsPlayRef.current) { try { player.pause(); player.volume = tetoAgora() * abafoDoRefrao(); } catch { /* motor sem fonte */ } }
       }
       registerYtControls(null);
     };

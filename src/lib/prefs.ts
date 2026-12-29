@@ -570,6 +570,23 @@ export async function setRefraoNaBarra(v: boolean): Promise<void> {
 }
 
 /**
+ * As escolhas do temporizador de dormir (28/12): os últimos minutos e se o som desce no fim.
+ * Do aparelho (`prefs:`, fora do prefsSync): é o iPhone que se leva para a cama.
+ */
+const KEY_TEMPORIZADOR = 'prefs:temporizador';
+
+export async function getEscolhasDoTemporizador(): Promise<{ minutos?: unknown; descer?: unknown }> {
+  try {
+    const g = JSON.parse((await AsyncStorage.getItem(KEY_TEMPORIZADOR)) ?? '{}');
+    return g && typeof g === 'object' ? g : {};
+  } catch { return {}; }
+}
+
+export async function setEscolhasDoTemporizador(e: { minutos: number; descer: boolean }): Promise<void> {
+  await AsyncStorage.setItem(KEY_TEMPORIZADOR, JSON.stringify({ minutos: e.minutos, descer: e.descer }));
+}
+
+/**
  * Como as playlists são ordenadas.
  *
  * Guardado porque não o estar era um imposto a cada visita: escolhia-se a
@@ -582,14 +599,14 @@ export async function setRefraoNaBarra(v: boolean): Promise<void> {
  *
  * O PC passou a usá-la a 9/10 (voltava sempre a "Playlist order"). É do
  * APARELHO (`prefs:`, fora do prefsSync): cada um tem as suas ordens -- o PC
- * tem a do artista, o iPhone as das escutas.
+ * tem a do artista, o iPhone as das escutas e a do andamento (28/12).
  */
 export type OrdemDaPlaylist =
-  'default' | 'title' | 'artist' | 'recent' | 'played_recent' | 'played_most' | 'duration' | 'album';
+  'default' | 'title' | 'artist' | 'recent' | 'played_recent' | 'played_most' | 'duration' | 'album' | 'tempo';
 
 const KEY_ORDEM_PLAYLIST = 'prefs:ordemDaPlaylist';
 const ORDENS: readonly OrdemDaPlaylist[] =
-  ['default', 'title', 'artist', 'recent', 'played_recent', 'played_most', 'duration', 'album'];
+  ['default', 'title', 'artist', 'recent', 'played_recent', 'played_most', 'duration', 'album', 'tempo'];
 
 export async function getOrdemDaPlaylist(): Promise<OrdemDaPlaylist> {
   const v = await AsyncStorage.getItem(KEY_ORDEM_PLAYLIST);

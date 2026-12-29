@@ -1,6 +1,7 @@
 import { PainelDeSaude } from '../components/PainelDeSaude';
 import { RelatarProblema } from '../components/RelatarProblema';
 import { FolhaDoListenBrainz } from '../components/FolhaDoListenBrainz';
+import { FolhaDoTemporizador } from '../components/FolhaDoTemporizador';
 import { FRASES_DO_SCROBBLING } from '../lib/scrobbling';
 import { useScrobbling } from '../state/scrobbling';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
@@ -238,7 +239,6 @@ export function SettingsScreen({ navigation }: Props) {
   const recomendadoLigado = useRecomendado((s) => s.ligado);
   const modeloRecomendado = useRecomendado((s) => s.recomendacao.modelo);
   const sleepTimerTimeLeft = usePlayer((s) => s.sleepTimerTimeLeft);
-  const setSleepTimer = usePlayer((s) => s.setSleepTimer);
   const pararNoFimDaFaixa = usePlayer((s) => s.pararNoFimDaFaixa);
   // O que está a tocar AGORA, para cada opção dizer o efeito que tem nesta
   // música -- ver lib/efeitoDasDefinicoes.ts.
@@ -587,10 +587,6 @@ export function SettingsScreen({ navigation }: Props) {
 
   // As escolhas abrem um menu junto ao dedo (variante B, 4/10): a linha mostra
   // o valor, e o menu tem o ✓ na escolhida.
-  const indiceDoTemporizador = pararNoFimDaFaixa ? 5 : sleepTimerTimeLeft === 0 ? 0
-    : sleepTimerTimeLeft <= 15 * 60 ? 1
-    : sleepTimerTimeLeft <= 30 * 60 ? 2
-    : sleepTimerTimeLeft <= 45 * 60 ? 3 : 4;
   const escolhas: Record<string, { opcoes: string[]; atual: number; escolher: (i: number) => void }> = {
     smart: {
       opcoes: ['Few', 'Some', 'Lots'],
@@ -605,11 +601,6 @@ export function SettingsScreen({ navigation }: Props) {
       opcoes: ['Off', '3 seconds', '6 seconds', '9 seconds'],
       atual: DURACOES_DO_CROSSFADE.indexOf(crossfade),
       escolher: changeCrossfade,
-    },
-    temporizador: {
-      opcoes: ['Off', '15 minutes', '30 minutes', '45 minutes', '1 hour', 'End of song'],
-      atual: indiceDoTemporizador,
-      escolher: (i) => (i === 5 ? usePlayer.getState().setSleepTimerNoFimDaFaixa() : setSleepTimer([0, 15, 30, 45, 60][i] ?? 0)),
     },
     qualidade: { opcoes: ['High', 'Data saver'], atual: audioQuality === 'saver' ? 1 : 0, escolher: (i) => void changeAudioQuality(i) },
     destaque: { opcoes: ['Steel', 'Cover'], atual: modo === 'cover' ? 1 : 0, escolher: (i) => void setMode(i === 1 ? 'cover' : 'steel') },
@@ -639,6 +630,7 @@ export function SettingsScreen({ navigation }: Props) {
   // O equalizador padrão saiu da página para uma folha (4/10); a linha diz o
   // preset que ele é, se for um.
   const [eqAberto, setEqAberto] = useState(false);
+  const [temporizadorAberto, setTemporizadorAberto] = useState(false);
   const presetDoPadrao = presetDosGanhos(presetsNaFila, padraoGanhos);
   const valorDoEq = recomendadoLigado ? 'Recommended' : presetDoPadrao?.nome ?? (ePlano(padraoGanhos) ? 'Flat' : 'Custom');
   const amostraDoDestaque = modo === 'cover' ? temaActual : STEEL;
@@ -648,6 +640,7 @@ export function SettingsScreen({ navigation }: Props) {
       <RecommendationPreferences visible={recommendationsOpen} onClose={()=>setRecommendationsOpen(false)}/>
       <PresetsSheet visible={presetsOpen} onClose={() => setPresetsOpen(false)} ganhosIniciais={padraoGanhos} />
       <EqualizadorPadrao visivel={eqAberto} aoFechar={() => setEqAberto(false)} ganhos={padraoGanhos} presets={presetsNaFila} efeito={efeitos.equalizador} />
+      <FolhaDoTemporizador visible={temporizadorAberto} onClose={() => setTemporizadorAberto(false)} />
       <MenuFlutuante visivel={!!menu} ancora={menu?.ancora ?? null} accoes={accoesDoMenu} aoFechar={() => setMenu(null)} />
       <Animated.ScrollView
         ref={rolo}
@@ -710,9 +703,9 @@ export function SettingsScreen({ navigation }: Props) {
             <Linha
               icone="moon"
               rotulo={ROTULOS.temporizador}
-              valor={sleepTimerTimeLeft > 0 ? formatTimeLeft(sleepTimerTimeLeft) : 'Off'}
+              valor={pararNoFimDaFaixa ? 'End of song' : sleepTimerTimeLeft > 0 ? formatTimeLeft(sleepTimerTimeLeft) : 'Off'}
               chevron
-              aoTocar={abrirMenu('temporizador')}
+              aoTocar={() => { hapticSelection(); setTemporizadorAberto(true); }}
             />
             <LinhaInterruptor icone="radio-outline" rotulo={ROTULOS.autoplay} valor={autoplayRadio} aoMudar={toggleAutoplayRadio} />
             <LinhaInterruptor icone="alert-circle-outline" rotulo={ROTULOS.explicitas} valor={comExplicitas}

@@ -20,8 +20,11 @@ import type { Track } from '../types';
 export type Plataforma = 'ios' | 'pc';
 
 export type Destino =
-  /** A página principal (Home no iPhone, a página "search" no PC). */
-  | { tipo: 'inicio' }
+  /**
+   * A página principal (Home no iPhone, a página "search" no PC). `pesquisa` (28/12, só no
+   * iPhone): abre já a procurar isto, o "Search everywhere" das Liked Songs.
+   */
+  | { tipo: 'inicio'; pesquisa?: string }
   | { tipo: 'gostadas' }
   | { tipo: 'artistas' }
   | { tipo: 'playlists' }
@@ -117,7 +120,8 @@ const NO_PC: Tabela<RotaDoPc> = {
 };
 
 const NO_IPHONE: Tabela<RotaDoIphone> = {
-  inicio: () => ({ onde: 'separador', ecra: 'Search' }),
+  // `pop`: com uma página aberta na Home, volta à raiz em vez de pôr outra Home por cima.
+  inicio: (d) => ({ onde: 'separador', ecra: 'Search', ...(d.pesquisa ? { params: { screen: 'Search', pop: true, params: { pesquisa: { texto: d.pesquisa } } } } : {}) }),
   gostadas: () => ({ onde: 'separador', ecra: 'Songs' }),
   // Os artistas vivem na Library desde 8/12 (o separador deles é o Discover).
   artistas: () => ({ onde: 'separador', ecra: 'Playlists', params: { screen: 'Playlists', params: { ficha: 'artistas' } } }),

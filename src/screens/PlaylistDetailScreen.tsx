@@ -94,6 +94,8 @@ import { usePlayer } from '../state/player';
 import { useAuth } from '../state/auth';
 import { BotaoDeShuffle } from '../components/Seda';
 import { colors, MINI_PLAYER_HEIGHT, spacing, type, radii } from '../theme';
+import { andamentoDaFaixa, ordenarPorAndamento } from '../lib/andamentoDaFaixa';
+import { lerRitmos, ritmoGuardado } from '../lib/ritmoGuardado';
 import { getOrdemDaPlaylist, setOrdemDaPlaylist, type OrdemDaPlaylist } from '../lib/prefs';
 import type { Playlist, PlaylistTrack, Track } from '../types';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
@@ -125,6 +127,8 @@ import { medirRolagem } from '../state/medicaoDaRolagem';
 const medirAPlaylist = () => medirRolagem('Playlist');
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PlaylistDetail'>;
+
+const SEM_ANDAMENTOS: ReadonlyMap<string, number> = new Map();
 
 export function PlaylistDetailScreen({ route, navigation }: Props) {
   // Os vazios dizem para onde ir (25/11, item 14 do plano de melhorias).
@@ -289,6 +293,25 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
   // Por álbum, os álbuns vêm do catálogo: pedem-se só quando se escolhe esta ordem.
   const versaoDoCatalogo = useCatalogoDeFaixas((s) => (sortMode === 'album' ? s.versao : 0));
   useEffect(() => { if (sortMode === 'album' && tracks.length) void garantirCatalogo(tracks).catch(() => {}); }, [sortMode, tracks]);
+  // Por andamento (28/12): o que o AutoMix já mediu neste iPhone, lido uma vez ao escolher a
+  // ordem (ou ao abrir a folha, que diz quantas se conhecem). Uma música medida entretanto só
+  // entra da próxima vez: a lista não se rearruma sozinha enquanto se ouve.
+  const [andamentos, setAndamentos] = useState<ReadonlyMap<string, number>>(SEM_ANDAMENTOS);
+  const precisaDoAndamento = sortMode === 'tempo' || sortOpen;
+  useEffect(() => {
+    if (!precisaDoAndamento || !tracks.length) return;
+    let vivo = true;
+    void lerRitmos().then(() => {
+      if (!vivo) return;
+      const m = new Map<string, number>();
+      for (const t of tracks) {
+        const bpm = andamentoDaFaixa(ritmoGuardado(t.sourceId)).bpm;
+        if (bpm) m.set(t.id, bpm);
+      }
+      setAndamentos(m);
+    });
+    return () => { vivo = false; };
+  }, [precisaDoAndamento, tracks]);
   const sortedTracks = useMemo(() => {
     void versaoDoCatalogo;
     const getPlayKey = (t: Track) => `${t.source}:${t.sourceId}`;
@@ -314,10 +337,12 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
       case 'album':
         // Por álbum (7/12): cada álbum junto, pela ordem da playlist; sem álbum, no fim.
         return ordenarFaixas([...tracks].sort((a, b) => a.position - b.position), 'album', { artista: (t) => displayArtist(t), album: albumDaFaixa });
+      case 'tempo':
+        return ordenarPorAndamento([...tracks].sort((a, b) => a.position - b.position), (t) => andamentos.get(t.id));
       default:
         return [...tracks].sort((a, b) => a.position - b.position);
     }
-  }, [tracks, sortMode, playCounts, versaoDoCatalogo]);
+  }, [tracks, sortMode, playCounts, versaoDoCatalogo, andamentos]);
 
   const visibleTracks = useMemo(
     () => sortedTracks.filter((t) => correspondeAPesquisa(playlistSearchQuery, t.title, displayArtist(t))),
@@ -376,9 +401,11 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
     // como no Up next, e tocar-lhe diz porquê (16/10, variante A de
     // docs/playlists-sem-rede.html).
     const fora = offline && !tocaSemRede(item);
+    const bpm = sortMode === 'tempo' ? andamentos.get(item.id) : undefined;
     const linha = (
       <TrackRow
         track={item}
+        contextLabel={bpm ? `${bpm} BPM` : undefined}
         acompanharATocar={!aEscolher}
         selectMode={aEscolher}
         selected={!!escolhidas?.has(item.id)}
@@ -390,7 +417,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
     // A cascata quando a capa pousa (25/11): só se a página abriu pelo quadrado.
     return <LinhaEmCascata indice={index}>{fora ? <View style={{ opacity: 0.4 }}>{linha}</View> : linha}</LinhaEmCascata>;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as linhas apagadas dependem do que está no disco
-  }, [offline, revisaoDoAudio, aEscolher, escolhidas, aoTocarNaLinha, quemPosMapa, pessoasVistas]);
+  }, [offline, revisaoDoAudio, aEscolher, escolhidas, aoTocarNaLinha, quemPosMapa, pessoasVistas, sortMode, andamentos]);
 
   /**
    * O "Remove from this playlist" do menu: tira logo, sem pergunta, e o aviso
@@ -1279,6 +1306,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             { label: 'Recently played', value: 'played_recent', icon: 'play-outline' },
             { label: 'Most played', value: 'played_most', icon: 'stats-chart-outline' },
             { label: 'Duration', value: 'duration', icon: 'hourglass-outline' },
+            { label: 'Tempo', value: 'tempo', icon: 'pulse-outline' },
           ] as const
         ).map((opt) => {
           const isActive = sortMode === opt.value;
@@ -1310,6 +1338,10 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
               >
                 {opt.label}
               </Text>
+              {/* Só se ordena o que o AutoMix já mediu: diz-se quantas são, antes de escolher. */}
+              {opt.value === 'tempo' && tracks.length && andamentos.size < tracks.length ? (
+                <Text style={[type.caption, { marginRight: spacing.xs }]}>{`${andamentos.size} of ${tracks.length} known`}</Text>
+              ) : null}
               {isActive && (
                 <Ionicons name="checkmark" size={18} color={theme.color} />
               )}

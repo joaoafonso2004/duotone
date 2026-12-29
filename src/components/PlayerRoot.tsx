@@ -118,6 +118,7 @@ import { EqualizerIcon } from './EqualizerIcon';
 import { modoDeShuffle, rotuloDoModo } from '../lib/smartShuffle';
 import { SimboloDoShuffle } from './SimboloDoShuffle';
 import { EqualizadorSheet } from './EqualizadorSheet';
+import { FolhaDoTemporizador } from './FolhaDoTemporizador';
 import { SedaDoMini } from './SedaDaApp';
 import { ShareFriendSheet } from './ShareFriendSheet';
 import { irParaNoIphone, navigationRef } from '../navigation/RootNavigator';
@@ -589,7 +590,7 @@ export function PlayerRoot() {
 
   const [playlistOpen, setPlaylistOpen] = useState(false);
   // O temporizador nos botões de baixo (15/11): o menu abre junto ao dedo.
-  const [menuDoSono, setMenuDoSono] = useState<Ancora | null>(null);
+  const [folhaDoSono, setFolhaDoSono] = useState(false);
   // O tempo do temporizador não se lê aqui (A5): mudava a cada segundo e redesenhava o
   // leitor inteiro. O botão lê-o sozinho (`BotaoDoTemporizador`), e o ✓ do menu lê-o
   // quando o menu abre.
@@ -2176,7 +2177,7 @@ export function PlayerRoot() {
       // Os de 15/11 (Customise › Buttons below).
       case 'temporizador': return (
         <Toque key={b} escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel={NOMES_DOS_BOTOES.temporizador}
-          onPress={() => { hapticSelection(); setMenuDoSono(ancoraDoUltimoToque({ largura: W, altura: H })); }}
+          onPress={() => { hapticSelection(); setFolhaDoSono(true); }}
           style={styles.utilityIconBtn}>
           <BotaoDoTemporizador />
         </Toque>
@@ -2220,23 +2221,6 @@ export function PlayerRoot() {
       );
     }
   };
-  /** O menu do temporizador: as mesmas escolhas das Definições, com o ✓ na de agora. */
-  const minutosDoSono = [0, 15, 30, 45, 60];
-  const { sleepTimerTimeLeft: sonoRestanteS, pararNoFimDaFaixa: sonoNoFim } = usePlayer.getState();
-  const escolhaDoSono = sonoNoFim ? 5 : sonoRestanteS === 0 ? 0
-    : sonoRestanteS <= 15 * 60 ? 1 : sonoRestanteS <= 30 * 60 ? 2 : sonoRestanteS <= 45 * 60 ? 3 : 4;
-  const accoesDoSono: PlayerAction[] = ['Off', '15 minutes', '30 minutes', '45 minutes', '1 hour', 'End of song'].map((nome, i) => ({
-    label: nome,
-    icon: 'moon-outline' as const,
-    escolhida: i === escolhaDoSono,
-    onPress: () => {
-      setMenuDoSono(null);
-      const p = usePlayer.getState();
-      if (i === 5) p.setSleepTimerNoFimDaFaixa();
-      else p.setSleepTimer(minutosDoSono[i] ?? 0);
-    },
-  }));
-
   return (
     <>
     <View style={[StyleSheet.absoluteFill, parado && styles.parado]} pointerEvents={parado ? 'none' : 'box-none'}
@@ -3081,14 +3065,8 @@ export function PlayerRoot() {
         track={current}
         onClose={() => setPlaylistOpen(false)}
       />
-      {/* O temporizador dos botões de baixo (15/11). */}
-      <MenuFlutuante
-        visivel={menuDoSono !== null}
-        ancora={menuDoSono}
-        aoFechar={() => setMenuDoSono(null)}
-        titulo={NOMES_DOS_BOTOES.temporizador}
-        accoes={accoesDoSono}
-      />
+      {/* O temporizador dos botões de baixo (15/11; a folha é de 28/12). */}
+      <FolhaDoTemporizador visible={folhaDoSono} onClose={() => setFolhaDoSono(false)} />
 
       {/* ========================== MODO CARRO ========================== */}
       <ModoCarro visivel={modoCarro} aoFechar={() => setModoCarro(false)} />

@@ -97,6 +97,14 @@ caso('os parâmetros chegam com o nome que a página lê', () => {
   assert.deepEqual(rotaNoPc({ tipo: 'perfil', userId: 'u2' }), { name: 'friend-profile', userId: 'u2' });
 });
 
+caso('a Home abre já a procurar (28/12, o "Search everywhere"), na raiz dela', () => {
+  assert.deepEqual(rotaNoIphone({ tipo: 'inicio' }), { onde: 'separador', ecra: 'Search' });
+  assert.deepEqual(rotaNoIphone({ tipo: 'inicio', pesquisa: 'whistle' }),
+    { onde: 'separador', ecra: 'Search', params: { screen: 'Search', pop: true, params: { pesquisa: { texto: 'whistle' } } } });
+  assert.match(ler('src/screens/SearchScreen.tsx'), /if \(pedida\) \{ setQuery\(pedida\.texto\); setPesquisaAberta\(true\); \}/);
+  assert.match(ler('src/screens/SongsScreen.tsx'), /rotulo: 'Search everywhere'[\s\S]{0,90}irPara\(\{ tipo: 'inicio', pesquisa: procurado \}\)/);
+});
+
 console.log('\nno iPhone: uma pilha por separador (N8, T7)');
 const navegador = ler('src/navigation/RootNavigator.tsx');
 const naPilha = new Set([...(/function ecrasDaPilha\(\) \{([\s\S]*?)\n\}/.exec(navegador)?.[1] ?? '').matchAll(/name="(\w+)"/g)].map((m) => m[1]));

@@ -1194,6 +1194,7 @@ export const FR: Readonly<Record<string, string>> = {
   "No loudness data for this song · plays at full volume": "Pas de données de volume pour ce titre · lu à plein volume",
   "No lyrics for this song": "Pas de paroles pour ce titre",
   "No matches": "Aucun résultat",
+  "Search everywhere": "Chercher partout",
   "No matching songs in your library.": "Aucun titre correspondant dans votre bibliothèque.",
   "No measured headphones match \"": "Aucun casque mesuré ne correspond à « ",
   "No playlist with that name.": "Aucune playlist de ce nom.",
@@ -2585,6 +2586,14 @@ export const FR: Readonly<Record<string, string>> = {
   "Not listening": "N'écoute rien",
   "Sleep timer, {0}": "Minuteur de veille, {0}",
   "End of song": "Fin du titre",
+  // A folha do temporizador (28/12).
+  "Start timer": "Lancer la minuterie",
+  "On now": "En cours",
+  // A ordem "Tempo" das playlists: quantas já têm andamento.
+  "{0} of {1} known": "{0} sur {1} connus",
+  "Fade out": "Baisser en douceur",
+  "Lowers the volume over the last 30 seconds": "Baisse le volume pendant les 30 dernières secondes",
+  "Turn off": "Désactiver",
   "Private listening, on": "Écoute privée, activée",
   "Private listening, off": "Écoute privée, désactivée",
   "Speed, {0}": "Vitesse, {0}",

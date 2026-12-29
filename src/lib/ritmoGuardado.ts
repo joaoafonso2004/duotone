@@ -82,6 +82,9 @@ function gravar(g: Guardado): void {
   AsyncStorage.setItem(CHAVE, JSON.stringify(g)).catch(() => {});
 }
 
+/** Lê o que está guardado, para o `ritmoGuardado` responder (a ordem por Tempo das playlists, 28/12). Não analisa nada. */
+export const lerRitmos = (): Promise<void> => ler().then(() => {});
+
 /** O que já se sabe desta faixa, sem ler o disco nem analisar. */
 export function ritmoGuardado(id: string): RitmoDaFaixa | null {
   const l = memoria?.faixas[id];

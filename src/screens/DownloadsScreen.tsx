@@ -1,25 +1,26 @@
 import { useDestinos } from '../navigation/destinos';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Image } from 'expo-image';
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLibrary } from '../api/library';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
 import { BolaDeVidro } from '../components/BotoesDeVidro';
 import { EmptyState } from '../components/EmptyState';
 import { Input } from '../components/Input';
+import { ListaAnimada } from '../components/ListaAnimada';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { PilulaDeMetal } from '../components/PlayDeMetal';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
+import { TrackRow } from '../components/TrackRow';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { avisarErro, avisarRemocao } from '../lib/avisoDeRemocao';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { correspondeAPesquisa } from '../lib/searchText';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
-import { capaParaLista } from '../lib/capaDoEcraBloqueado';
+import { alturaDaLinha } from '../lib/aparencia';
 import { pedirDownload, tirarDownload } from '../lib/descarregarFaixa';
 import {
   faixaDoPedido, pedidosPorOrdem, situacaoDoDownload, type SituacaoDoDownload,
@@ -29,11 +30,12 @@ import { hapticSelection } from '../lib/haptics';
 import { readLikedSongsCache } from '../lib/likedSongsCache';
 import { formatCacheSize, limiteDoAudioGuardado, limparSoACache, listarDescarregados, useAudioCache } from '../lib/youtubeCache';
 import { rotuloDoLimite } from '../lib/limiteDoAudio';
+import { useAparencia } from '../state/aparencia';
 import { useAuth } from '../state/auth';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
-import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
+import { colors, MINI_PLAYER_HEIGHT, spacing, type } from '../theme';
 import type { Track } from '../types';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 
@@ -45,6 +47,16 @@ interface Linha {
   situacao: SituacaoDoDownload;
   bytes: number;
 }
+
+/** O que a lista desenha: os downloads, o título da cache e as gostadas que estão nela. */
+type Item = { tipo: 'download'; linha: Linha } | { tipo: 'titulo-da-cache' } | { tipo: 'cache'; faixa: Track };
+const chaveDoItem = (i: Item) => (i.tipo === 'download' ? i.linha.id : i.tipo === 'cache' ? `cache:${i.faixa.sourceId}` : i.tipo);
+
+/** O topo do leitor diz de onde vem (24/11); era só o símbolo. */
+const ORIGEM = { tipo: 'prateleira' as const, nome: 'Downloads' };
+
+/** Um pedido antigo pode não ter a capa: a do próprio vídeo. */
+const comCapa = (t: Track): Track => (t.artworkUrl ? t : { ...t, artworkUrl: `https://i.ytimg.com/vi/${t.sourceId}/mqdefault.jpg` });
 
 /**
  * Os downloads pedidos neste telemóvel, e à parte a cache.
@@ -123,7 +135,7 @@ export function DownloadsScreen({ navigation }: Props) {
       const p = registo.pedidos[id];
       return {
         id,
-        faixa: p.faixa ? faixaDoPedido(id, p) : (daBiblioteca?.get(id) ?? faixaDoPedido(id, p)),
+        faixa: comCapa(p.faixa ? faixaDoPedido(id, p) : (daBiblioteca?.get(id) ?? faixaDoPedido(id, p))),
         situacao: situacaoDoDownload({ pedido: true, emDisco: ficheiros.has(id), aDescarregar: aDescarregar.has(id) }),
         bytes: ficheiros.get(id) ?? 0,
       };
@@ -162,27 +174,13 @@ export function DownloadsScreen({ navigation }: Props) {
   }, [visiveis, tambemAqui, procura, comProcura]);
   const [verTodaACache, setVerTodaACache] = useState(false);
   const [comMenu, setComMenu] = useState<Track | null>(null);
-  const abrirMenu = (t: Track) => { hapticSelection(); setComMenu(t); };
-  /** Uma música: a capa, o nome, o detalhe e, à direita, o ••• de sempre (22/12). */
-  const linha = (id: string, faixa: Track, detalhe: string, direita: React.ReactNode) => (
-    <View key={id} style={styles.linha}>
-      <Pressable onPress={() => tocar(faixa)} style={styles.parteTocavel}>
-        <Image source={{ uri: capaParaLista(faixa.artworkUrl) ?? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` }} style={styles.capa} contentFit="cover" />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={[type.body, { fontWeight: '600' }]}>{tituloDaFaixa(faixa)}</Text>
-          <Text numberOfLines={1} style={type.caption}>{[displayArtist(faixa), detalhe].filter(Boolean).join(' · ')}</Text>
-        </View>
-      </Pressable>
-      {direita}
-    </View>
-  );
+  const abrirMenu = useCallback((t: Track) => { hapticSelection(); setComMenu(t); }, []);
   const botao = (label: string, icone: keyof typeof Ionicons.glyphMap, aoTocar: () => void, desligado = false) => (
     <Pressable onPress={aoTocar} disabled={desligado} hitSlop={8} accessibilityRole="button" accessibilityLabel={label}
       style={({ pressed }) => [styles.botao, (pressed || desligado) && { opacity: 0.4 }]}>
       <Ionicons name={icone} size={20} color={colors.textSecondary} />
     </Pressable>
   );
-  const mais = (faixa: Track) => botao(`More options for ${tituloDaFaixa(faixa)}`, 'ellipsis-horizontal', () => abrirMenu(faixa));
 
   // Sem pergunta (3/10): sai já da lista, e o ficheiro só se apaga quando o
   // aviso sai -- assim desfazer não precisa de rede nem de descarregar outra vez.
@@ -234,28 +232,72 @@ export function DownloadsScreen({ navigation }: Props) {
     () => [...linhas.filter((l) => l.situacao === 'descarregada').map((l) => l.faixa), ...tambemAqui],
     [linhas, tambemAqui],
   );
-  /** O topo do leitor diz de onde vem (24/11); era só o símbolo. */
-  const origem = { tipo: 'prateleira' as const, nome: 'Downloads' };
-  const tocar = (faixa: Track) => {
+  const tocar = useCallback((faixa: Track) => {
     const dentro = tocaveis.some((t) => t.sourceId === faixa.sourceId);
     if (!dentro && offline) return;
-    void tocarMusica(faixa, dentro ? tocaveis : [faixa], true, undefined, origem);
-  };
+    void tocarMusica(faixa, dentro ? tocaveis : [faixa], true, undefined, ORIGEM);
+  }, [tocaveis, offline, tocarMusica]);
   const tocarTudo = (baralhar: boolean) => {
     if (!tocaveis.length) return;
-    if (baralhar) void playShuffled(tocaveis, false, origem);
-    else void playTrack(tocaveis[0], tocaveis, true, false, undefined, origem);
+    if (baralhar) void playShuffled(tocaveis, false, ORIGEM);
+    else void playTrack(tocaveis[0], tocaveis, true, false, undefined, ORIGEM);
   };
 
-  /** Um download, com o que se pode fazer com ele à direita. */
-  const linhaDoDownload = (l: Linha) => linha(l.id, l.faixa,
-    l.situacao === 'descarregada' ? formatCacheSize(l.bytes) : l.situacao === 'a-descarregar' ? 'Downloading…' : 'Not downloaded',
-    l.situacao === 'a-descarregar' ? <ActivityIndicator size="small" color={colors.textTertiary} style={styles.botao} />
-      : l.situacao === 'em-falta' ? <>
-        {botao('Download again', 'refresh', () => { hapticSelection(); void pedirDownload(l.faixa); }, offline)}
-        {/* O ••• desta só saberia descarregá-la outra vez. */}
-        {botao('Remove download', 'close', () => remover(l))}
-      </> : mais(l.faixa));
+  // A linha é a das Liked Songs (28/12, a 1A de `docs/auditoria-2026-12-28-maquete.html`): a
+  // capa de 52, a duração, as barrinhas na que toca e o menu ao segurar, com o tamanho a seguir
+  // ao artista. Era uma linha à parte, sem nada disso.
+  const linhaDoDownload = (l: Linha) => (
+    <TrackRow track={l.faixa} acompanharATocar onPress={tocar}
+      detalhe={l.situacao === 'descarregada' ? formatCacheSize(l.bytes) : l.situacao === 'a-descarregar' ? 'Downloading…' : 'Not downloaded'}
+      onAction={l.situacao === 'descarregada' ? abrirMenu : undefined}
+      direita={l.situacao === 'a-descarregar' ? <ActivityIndicator size="small" color={colors.textTertiary} style={styles.botao} />
+        : l.situacao === 'em-falta' ? <>
+          {botao('Download again', 'refresh', () => { hapticSelection(); void pedirDownload(l.faixa); }, offline)}
+          {/* O ••• desta só saberia descarregá-la outra vez. */}
+          {botao('Remove download', 'close', () => remover(l))}
+        </> : undefined} />
+  );
+
+  // Uma lista só, com o título da cache pelo meio (28/12): com centenas de downloads, só as
+  // linhas à vista se montam. Num ScrollView montavam-se todas ao abrir a página.
+  const itens = useMemo<Item[]>(() => {
+    const daCache = comProcura ? achadasNaCache : verTodaACache ? tambemAqui : tambemAqui.slice(0, CACHE_A_VISTA);
+    return [
+      ...achados.map((linha): Item => ({ tipo: 'download', linha })),
+      ...((comProcura ? daCache.length : cache.faixas) > 0 ? [{ tipo: 'titulo-da-cache' } as Item] : []),
+      ...daCache.map((faixa): Item => ({ tipo: 'cache', faixa })),
+    ];
+  }, [achados, achadasNaCache, tambemAqui, verTodaACache, comProcura, cache.faixas]);
+  const alturaDaFila = alturaDaLinha(useAparencia((s) => s.listas));
+  const alturaFixa = useCallback((i: Item) => (i.tipo === 'titulo-da-cache' ? undefined : alturaDaFila), [alturaDaFila]);
+  const desenharItem = useCallback(({ item }: { item: Item }) => {
+    if (item.tipo === 'download') return linhaDoDownload(item.linha);
+    if (item.tipo === 'cache') return <TrackRow track={item.faixa} acompanharATocar onPress={tocar} onAction={abrirMenu} />;
+    if (comProcura) return <Text accessibilityRole="header" style={[styles.titulo, styles.tituloDaCacheAchada, achados.length > 0 && { marginTop: spacing.xxl }]}>Cache</Text>;
+    // A cache (22/12): o que é, quanto ocupa e o "Clear", tudo no título dela.
+    return (
+      <>
+        <View style={[styles.cabeca, styles.cabecaDaCache]}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text accessibilityRole="header" style={styles.titulo}>Cache</Text>
+            <Text style={type.caption}>
+              {`${cache.faixas} played ${cache.faixas === 1 ? 'song' : 'songs'} · ${formatCacheSize(cache.bytes)}`}
+            </Text>
+          </View>
+          <AcaoDaSeccao rotulo="Clear" label="Clear the cache" aoTocar={() => setAConfirmar('cache')} />
+        </View>
+        {/* Dizer o limite é o que torna a limpeza automática previsível em vez de
+            misteriosa. O teto é o das Definições (11/11). */}
+        <Text style={styles.nota}>
+          {Number.isFinite(limiteDoAudioGuardado())
+            ? `Kept because you played them. Above ${rotuloDoLimite(limiteDoAudioGuardado())}, the oldest songs leave by themselves, downloads included.`
+            : 'Kept because you played them, until you clear them.'}
+        </Text>
+      </>
+    );
+    // As linhas só mudam com isto: o resto que usam é estável.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tocar, abrirMenu, offline, comProcura, achados.length, cache.faixas, cache.bytes]);
 
   return (
     <Screen encolhe={cab} title="Downloads" onBack={() => navigation.goBack()}
@@ -269,8 +311,20 @@ export function DownloadsScreen({ navigation }: Props) {
             autoCorrect={false} returnKeyType="search" autoFocus />
         </View>
       ) : undefined}>
-      <Animated.ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onScroll={cab.onScroll} scrollEventThrottle={cab.scrollEventThrottle} scrollIndicatorInsets={{ top: cab.espaco }} contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: insets.bottom + MINI_PLAYER_HEIGHT + spacing.xxl }}>
-        {nada ? (
+      <ListaAnimada
+        data={itens}
+        renderItem={desenharItem}
+        extraData={desenharItem}
+        keyExtractor={chaveDoItem}
+        getFixedItemSize={alturaFixa}
+        estimatedItemSize={alturaDaFila}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onScroll={cab.onScroll}
+        scrollEventThrottle={cab.scrollEventThrottle}
+        scrollIndicatorInsets={{ top: cab.espaco }}
+        contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: insets.bottom + MINI_PLAYER_HEIGHT + spacing.xxl }}
+        ListHeaderComponent={nada ? (
           <EmptyState
             icon="arrow-down-circle-outline"
             title="Nothing saved yet"
@@ -280,17 +334,9 @@ export function DownloadsScreen({ navigation }: Props) {
               { rotulo: 'Browse playlists', aoTocar: () => irPara({ tipo: 'playlists' }) },
             ]}
           />
-        ) : comProcura ? (
-          achados.length + achadasNaCache.length > 0 ? (
-            <>
-              {achados.map(linhaDoDownload)}
-              {achadasNaCache.length > 0 ? <Text accessibilityRole="header" style={[styles.titulo, styles.tituloDaCacheAchada, achados.length > 0 && { marginTop: spacing.xxl }]}>Cache</Text> : null}
-              {achadasNaCache.map((t) => linha(t.sourceId, t, '', mais(t)))}
-            </>
-          ) : (
-            <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura, 'songs')} />
-          )
-        ) : (
+        ) : comProcura ? (itens.length > 0 ? null : (
+          <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura, 'songs')} />
+        )) : (
           <>
             {/* Quantos e quanto ocupam, e à direita o que os tira a todos. */}
             <View style={styles.cabeca}>
@@ -327,46 +373,25 @@ export function DownloadsScreen({ navigation }: Props) {
                 No downloads yet. Tap Download in a song's menu.
               </Text>
             ) : null}
-
-            {visiveis.map(linhaDoDownload)}
-
-            {/* A cache (22/12): o que é, quanto ocupa e o "Clear", tudo no título dela. */}
-            {cache.faixas > 0 ? (
-              <>
-                <View style={[styles.cabeca, styles.cabecaDaCache]}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text accessibilityRole="header" style={styles.titulo}>Cache</Text>
-                    <Text style={type.caption}>
-                      {`${cache.faixas} played ${cache.faixas === 1 ? 'song' : 'songs'} · ${formatCacheSize(cache.bytes)}`}
-                    </Text>
-                  </View>
-                  <AcaoDaSeccao rotulo="Clear" label="Clear the cache" aoTocar={() => setAConfirmar('cache')} />
-                </View>
-                {/* Dizer o limite é o que torna a limpeza automática previsível em vez de
-                    misteriosa. O teto é o das Definições (11/11). */}
-                <Text style={styles.nota}>
-                  {Number.isFinite(limiteDoAudioGuardado())
-                    ? `Kept because you played them. Above ${rotuloDoLimite(limiteDoAudioGuardado())}, the oldest songs leave by themselves, downloads included.`
-                    : 'Kept because you played them, until you clear them.'}
-                </Text>
-                {(verTodaACache ? tambemAqui : tambemAqui.slice(0, CACHE_A_VISTA)).map((t) => linha(t.sourceId, t, '', mais(t)))}
-                {!verTodaACache && tambemAqui.length > CACHE_A_VISTA ? (
-                  <Pressable hitSlop={{ top: 1, bottom: 1, left: 4, right: 4 }} onPress={() => { hapticSelection(); setVerTodaACache(true); }} accessibilityRole="button"
-                    style={({ pressed }) => [styles.verMais, pressed && { opacity: 0.6 }]}>
-                    <Text style={styles.verMaisTexto}>{`Show all ${tambemAqui.length} songs`}</Text>
-                  </Pressable>
-                ) : null}
-                {cache.faixas > tambemAqui.length && (verTodaACache || tambemAqui.length <= CACHE_A_VISTA) ? (
-                  <Text style={[styles.nota, { marginTop: spacing.sm }]}>
-                    {tambemAqui.length > 0 ? `And ${cache.faixas - tambemAqui.length} more that aren't in your Liked Songs.` : "None of them is in your Liked Songs."}
-                  </Text>
-                ) : null}
-              </>
+          </>
+        )}
+        ListFooterComponent={nada || comProcura || cache.faixas === 0 ? null : (
+          <>
+            {!verTodaACache && tambemAqui.length > CACHE_A_VISTA ? (
+              <Pressable hitSlop={{ top: 1, bottom: 1, left: 4, right: 4 }} onPress={() => { hapticSelection(); setVerTodaACache(true); }} accessibilityRole="button"
+                style={({ pressed }) => [styles.verMais, pressed && { opacity: 0.6 }]}>
+                <Text style={styles.verMaisTexto}>{`Show all ${tambemAqui.length} songs`}</Text>
+              </Pressable>
+            ) : null}
+            {cache.faixas > tambemAqui.length && (verTodaACache || tambemAqui.length <= CACHE_A_VISTA) ? (
+              <Text style={[styles.nota, { marginTop: spacing.sm }]}>
+                {tambemAqui.length > 0 ? `And ${cache.faixas - tambemAqui.length} more that aren't in your Liked Songs.` : "None of them is in your Liked Songs."}
+              </Text>
             ) : null}
           </>
         )}
-      </Animated.ScrollView>
-      <TrackActionsSheet visible={!!comMenu} track={comMenu} origem={origem} onClose={() => setComMenu(null)}
+      />
+      <TrackActionsSheet visible={!!comMenu} track={comMenu} origem={ORIGEM} onClose={() => setComMenu(null)}
         aoTirarDownload={(t) => { const l = linhas.find((x) => x.id === t.sourceId); if (l) remover(l); }} />
       <ConfirmSheet visible={aConfirmar === 'downloads'} title="Remove all downloads?" destructive confirmLabel="Remove all"
         message="They leave this phone. The songs stay in your library and playlists."
@@ -411,15 +436,5 @@ const styles = StyleSheet.create({
   },
   semDownloads: { marginHorizontal: spacing.xl, marginBottom: spacing.md },
   tocarTudo: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginBottom: spacing.lg },
-  linha: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingVertical: 6,
-    gap: spacing.sm,
-  },
-  parteTocavel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minWidth: 0 },
-  capa: { width: 44, height: 44, borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh },
   botao: { padding: 6 },
-
 });

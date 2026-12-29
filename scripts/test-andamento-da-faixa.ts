@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { andamentoDaFaixa, NOTAS, periodoDaBatida, textoDaTonalidade } from '../src/lib/andamentoDaFaixa.ts';
+import { andamentoDaFaixa, NOTAS, ordenarPorAndamento, periodoDaBatida, textoDaTonalidade } from '../src/lib/andamentoDaFaixa.ts';
 import type { Ritmo } from '../src/lib/ritmo.ts';
 import { FR } from '../src/i18n/fr.ts';
 
@@ -80,6 +80,16 @@ caso('o About do iPhone com o que o PC mostra (28/11)', () => {
   assert.match(folha, /if \(usePlayer\.getState\(\)\.expanded\) usePlayer\.getState\(\)\.setExpanded\(false\);\n(?:\s+\/\/[^\n]*\n)*\s+irParaNoIphone\(\{ tipo: 'artista', nome[,\s]/, 'fecha o leitor antes de ir ao artista');
   assert.doesNotMatch(folha, /borderRadius: 999|PillButton/, 'os parecidos em texto, sem pílulas');
   for (const t of ['Play from here', 'plays of theirs', 'songs in your library', '{0} plays', 'Add to your favourite artists', 'Go to artist, {0}']) assert.ok(FR[t], t);
+});
+
+caso('a ordem "Tempo" das playlists (28/12): do lento para o rápido, sem andamento no fim e pela ordem', () => {
+  const bpm: Record<string, number | undefined> = { a: undefined, b: 140, c: 90, d: undefined, e: 90 };
+  assert.deepEqual(ordenarPorAndamento(['a', 'b', 'c', 'd', 'e'], (t) => bpm[t]), ['c', 'e', 'b', 'a', 'd']);
+  const ecra = ler('src/screens/PlaylistDetailScreen.tsx');
+  assert.match(ecra, /case 'tempo':\n\s+return ordenarPorAndamento\(/);
+  assert.match(ecra, /label: 'Tempo', value: 'tempo'/);
+  assert.match(ecra, /\$\{andamentos\.size\} of \$\{tracks\.length\} known/, 'diz quantas se conhecem, antes de escolher');
+  assert.doesNotMatch(ecra, /analisarRitmo/, 'só lê o que já foi medido');
 });
 
 console.log(falhas ? `\n  ${falhas} caso(s) falharam.\n` : '\n  Todos os casos passaram.\n');

@@ -136,7 +136,7 @@ verificar('na troca, a que sai fica a tocar calada até a nova estar pronta', ()
   // 'native') e devolvia o volume à que saía -- ouvia-se durante o download.
   assert.match(motor, /if \(backend !== 'native' \|\| mantidoVivoRef\.current \|\| nativeTrackIdRef\.current !== track\.sourceId\) return;\s*const ceiling = applyCeiling\(\);/,
     'a normalização não devolve o volume à que sai');
-  assert.match(motor, /if\(!mantidoVivoRef\.current\) player\.volume=ceilingRef\.current;/, 'nem o fecho cancelado');
+  assert.match(motor, /if\(!mantidoVivoRef\.current\) player\.volume=tetoAgora\(\);/, 'nem o fecho cancelado');
   const vida = readFileSync(new URL('../src/lib/playerLifecycle.ts', import.meta.url), 'utf8');
   assert.match(vida, /if \(controls\.silenciarParaTrocar\) controls\.silenciarParaTrocar\(\);\s*else controls\.pause\(\);/);
 });

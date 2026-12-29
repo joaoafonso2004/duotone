@@ -45,7 +45,7 @@ import { semGritar } from '../lib/semGritar';
 import type { PaletaDaSala } from '../lib/salaDoPalco';
 import { ArrastoDaGaveta, BotaoDaGaveta } from '../components/BordaDaGaveta';
 import { Animated, useWindowDimensions } from 'react-native';
-import { useNavigation, useScrollToTop } from '@react-navigation/native';
+import { useNavigation, useRoute, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useDestinos } from '../navigation/destinos';
@@ -292,6 +292,10 @@ export function SearchScreen() {
   const [ficha, setFicha] = useState<FichaDaHome>('tudo');
   // "What's playing?" (7/12, state/reconhecerMusica.ts): o ouvido ao lado da pesquisa.
   const [aReconhecer, setAReconhecer] = useState(false);
+  // Quem chega com o que procurar (28/12, o "Search everywhere" das Liked Songs): um objeto
+  // novo por pedido, por isso o mesmo texto pedido duas vezes também abre a pesquisa.
+  const pedida = (useRoute().params as { pesquisa?: { texto: string } } | undefined)?.pesquisa;
+  useEffect(() => { if (pedida) { setQuery(pedida.texto); setPesquisaAberta(true); } }, [pedida]);
 
   const hasFeedback=useRecommendationFeedback(s=>s.items.length>0);
   const recs = useRecomendacoes();

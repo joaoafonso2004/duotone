@@ -21,7 +21,7 @@ const IGUAIS = new Set<string>([
   'DUOTONE', 'Duotone', 'CarPlay', 'Bluetooth', 'iOS', 'Windows', 'Liquid Glass', 'Scrobbling', 'Social',
   'open.spotify.com/playlist/…', 'youtube.com/playlist?list=…', '{…} dB',
   'Zoom', 'RADIO', 'Radio', 'Message', 'Message…', 'Album', 'Albums', 'Tempo', 'Podcast', 'Podcasts', 'PODCAST', 'Photo', 'Pause',
-  'Versions', 'Notes', 'Options', 'Bio', 'Playlist', 'Playlists', 'PLAYLIST', 'Cache', 'Mix', 'Top',
+  'Versions', 'Notes', 'Options', 'Minutes', 'Bio', 'Playlist', 'Playlists', 'PLAYLIST', 'Cache', 'Mix', 'Top',
   // Montadas em pedaços: as versões inteiras estão no dicionário.
   'New {…}', '{…} {…} in the background{…}', '{…} played {…} · {…}',
 ]);

@@ -15,6 +15,7 @@ import {
   ActivityIndicator,
   Animated,
   FlatList,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -48,6 +49,7 @@ import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
+import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 import { useAparencia } from '../state/aparencia';
 import { alturaDaLinha } from '../lib/aparencia';
 import { medirRolagem } from '../state/medicaoDaRolagem';
@@ -256,6 +258,14 @@ export function SongsScreen() {
       {!!loadError&&!semLista&&<Text accessibilityRole="alert" style={{color:colors.textSecondary,paddingHorizontal:spacing.xl,paddingBottom:12}}>{loadError}</Text>}
     </>
   );
+  // A lupa que não achou nada (28/12, a 2B de `docs/auditoria-2026-12-28-maquete.html`): era uma
+  // página em branco. O botão leva o que se escreveu para a pesquisa da Home.
+  const procurado = searchQuery.trim();
+  const semCorrespondencias = searchOpen && procurado ? (
+    <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo}
+      subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procurado, 'songs')}
+      acoes={offline ? undefined : [{ rotulo: 'Search everywhere', aoTocar: () => { Keyboard.dismiss(); irPara({ tipo: 'inicio', pesquisa: procurado }); } }]} />
+  ) : null;
   const cabecalhoDaLista = (
     <View>
       {avisosDoTopo}
@@ -386,6 +396,10 @@ export function SongsScreen() {
             getFixedItemSize={alturaFixa}
             estimatedItemSize={alturaDaFila}
             ListHeaderComponent={cabecalhoDaLista}
+            ListEmptyComponent={semCorrespondencias}
+            // Com o teclado aberto, o primeiro toque já toca a música (ou procura), em vez de só o fechar.
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             contentContainerStyle={conteudoDaLista}
             onScroll={cab.onScroll}
             onScrollBeginDrag={medirAsSongs}

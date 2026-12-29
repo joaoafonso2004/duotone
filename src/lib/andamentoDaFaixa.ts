@@ -33,6 +33,17 @@ export function andamentoDaFaixa(r: { inicio: Ritmo | null; fim: Ritmo | null } 
   return { bpm: comBatida ? Math.round(comBatida.bpm) : null, tom };
 }
 
+/**
+ * Do andamento mais lento para o mais rápido (28/12, a ordem "Tempo" das playlists). As que
+ * ainda não foram medidas vão para o fim, pela ordem em que vinham.
+ */
+export function ordenarPorAndamento<T>(faixas: readonly T[], bpmDe: (t: T) => number | null | undefined): T[] {
+  return faixas
+    .map((t, i) => ({ t, i, bpm: bpmDe(t) || Infinity }))
+    .sort((a, b) => (a.bpm === b.bpm ? a.i - b.i : a.bpm - b.bpm))
+    .map((x) => x.t);
+}
+
 /** "A minor · 8A": a tonalidade e o lugar dela na roda de Camelot. */
 export function textoDaTonalidade(t: Tom): string {
   const c = camelot(t);

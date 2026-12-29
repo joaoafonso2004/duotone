@@ -468,7 +468,7 @@ t('o leitor: a velocidade de cada uma e o EQ de cada uma, por baixo dos cortes',
   assert.match(v, /const eqSai = comTapRef\.current\.get\(player\) === track\.sourceId \|\| !ePlano\(ganhosSai\);/);
   // No fim e ao desfazer, os dois perfis voltam sem os cortes.
   assert.match(v, /const abortarPassagem = \(\) => \{\n\s+const p = passagemRef\.current;\n\s+if \(!p\) return;\n\s+reporEqDaPassagem\(p\);/);
-  assert.match(v, /reporEqDaPassagem\(p\);\n\s+passagemRef\.current = null;\n\s+reporIntervaloDeTempo\(\);\n\s+try \{\n\s+motorEmEspera\.volume = p\.tetoEntra;/);
+  assert.match(v, /reporEqDaPassagem\(p\);\n\s+passagemRef\.current = null;\n\s+reporIntervaloDeTempo\(\);\n\s+try \{\n\s+motorEmEspera\.volume = p\.tetoEntra \* volumeDoSono\(\);/);
   // A curva anda pelo tempo da que sai, e a que sai pode começar antes do instante (o corte).
   assert.match(v, /if \(p\.inicioS != null && decorrido < -\(p\.preparacaoS \?\? 0\)\) return;/);
   assert.match(v, /aPassarDepressa: !!passagemRef\.current\?\.curva,/);
