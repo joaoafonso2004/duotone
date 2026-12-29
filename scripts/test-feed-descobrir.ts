@@ -404,6 +404,9 @@ caso('passar pelo Discover a deslizar entre separadores não mexe na música: s�
 caso('a capa das cartas em HD: a grande do leitor, ou o disco quadrado a 1080', () => {
   assert.equal(capaQuadradaGrande('https://lh3.googleusercontent.com/abc=w120-h120-l90-rj'), 'https://lh3.googleusercontent.com/abc=w1080-h1080-l90-rj');
   assert.equal(capaQuadradaGrande('https://lh3.googleusercontent.com/abc=s120'), 'https://lh3.googleusercontent.com/abc=s1080');
+  // A fotografia de um artista vem do yt3 (29/12: ficava a 120 px, desfocada no cartão da pesquisa).
+  assert.equal(capaQuadradaGrande('https://yt3.googleusercontent.com/abc=w120-h120-p-l90-rj', 720), 'https://yt3.googleusercontent.com/abc=w720-h720-p-l90-rj');
+  assert.equal(capaQuadradaGrande('https://yt3.ggpht.com/abc=s120-c-k', 720), 'https://yt3.ggpht.com/abc=s720-c-k');
   assert.equal(capaQuadradaGrande('https://i.ytimg.com/vi/abc/mqdefault.jpg'), null);
   assert.equal(capaQuadradaGrande(null), null);
   const ecra = ler('src/screens/DescobrirScreen.tsx');
