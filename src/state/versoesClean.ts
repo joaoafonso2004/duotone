@@ -4,6 +4,7 @@ import { lerCancoes } from '../lib/cancoesDoYtMusic';
 import {
   aplicarTrocas, chaveDoGrupo, gruposDeGemeas, juntarTrocas, paresDoYtMusic, perguntaDoGrupo,
 } from '../lib/versoesClean';
+import { dizClean } from '../lib/cleanNaBiblioteca';
 import type { Track } from '../types';
 import { explicitasPermitidas, semAsMarcadas, trocasNoSentido } from '../lib/explicitas';
 import { useConnectivity } from './connectivity';
@@ -94,13 +95,20 @@ export async function semCleanNosResultados<R extends { track: Track }>(resultad
 /**
  * Para o Radio, o autoplay e as misturas (1/12): com o "Allow explicit content"
  * desligado, a explícita de um par conhecido troca-se pela clean, e as que o
- * YouTube Music marcou e não têm clean conhecida saltam-se. Ligado (de origem),
- * devolve a lista como está. Lê os pares uma vez; o filtro devolvido é síncrono
+ * YouTube Music marcou e não têm clean conhecida saltam-se. Ligado (de origem), é ao
+ * contrário (29/12): a clean conhecida dá lugar à explícita, e a que se diz censurada no
+ * título salta-se, menos as que a pessoa quis manter. Lê os pares uma vez; o filtro devolvido é síncrono
  * (o Radio refaz o lote várias vezes).
  */
 export async function filtroDeExplicitas(): Promise<(faixas: Track[]) => Track[]> {
-  if (explicitasPermitidas()) return (faixas) => faixas;
-  const trocas = trocasNoSentido((await ler()).trocas, false);
+  const m = await ler();
+  if (explicitasPermitidas()) {
+    const fica = new Set(m.manter ?? []);
+    const pares = Object.fromEntries(Object.entries(m.trocas).filter(([clean]) => !fica.has(clean)));
+    const censurada = (f: Track) => dizClean(f.title) && !fica.has(idDoVideo(f));
+    return (faixas) => aplicarTrocas(faixas.some(censurada) ? faixas.filter((f) => !censurada(f)) : faixas, pares, idDoVideo, comOutroVideo);
+  }
+  const trocas = trocasNoSentido(m.trocas, false);
   return (faixas) => semAsMarcadas(aplicarTrocas(faixas, trocas, idDoVideo, comOutroVideo), idDoVideo);
 }
 

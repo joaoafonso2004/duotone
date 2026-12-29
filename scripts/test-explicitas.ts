@@ -14,7 +14,7 @@ import {
   marcarExplicitas, semAsMarcadas, TETO_DE_MARCAS, trocasNoSentido,
 } from '../src/lib/explicitas.ts';
 import { lerCancoes, resultadosDasCancoes } from '../src/lib/cancoesDoYtMusic.ts';
-import { esquecerEmMemoria, filtroDeExplicitas, trocarClean } from '../src/state/versoesClean.ts';
+import { aprenderPares, esquecerEmMemoria, filtroDeExplicitas, manterClean, trocarClean } from '../src/state/versoesClean.ts';
 import type { Track } from '../src/types.ts';
 
 let falhas = 0;
@@ -47,6 +47,16 @@ await caso('ligada, o filtro do Radio devolve a lista tal como vem, marcadas inc
   const filtro = await filtroDeExplicitas();
   const lista = [faixa(EXPLICITA), faixa('marcada123'), faixa('outra')];
   assert.equal(filtro(lista), lista);
+});
+await caso('ligada, o Radio salta as que se dizem censuradas no título (29/12)', async () => {
+  const filtro = await filtroDeExplicitas();
+  assert.deepEqual(ids(filtro([faixa('a', 'Last Resort Censored Version'), faixa('b', 'HUMBLE. (Clean)'), faixa('c', 'So Fresh, So Clean')])), ['c']);
+});
+await caso('ligada, a clean de um par conhecido dá lugar à explícita, menos a que se quis manter', async () => {
+  await aprenderPares(PARES);
+  assert.deepEqual(ids((await filtroDeExplicitas())([faixa(CLEAN), faixa('outra')])), [EXPLICITA, 'outra']);
+  await manterClean([CLEAN]);
+  assert.deepEqual(ids((await filtroDeExplicitas())([faixa(CLEAN, 'Laugh Now Cry Later (Clean)')])), [CLEAN]);
 });
 await caso('ligada, a importação fica com a explícita no empate', () => {
   const cancoes = lerCancoes(fixture('ytmusic-cancoes.json'));

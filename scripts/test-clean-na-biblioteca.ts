@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lerCancoes } from '../src/lib/cancoesDoYtMusic.ts';
 import {
-  darVolta, dizClean, explicitaDe, FICHAS_POR_PEDIDO, lerFichas, semMarcaClean, temExplicita,
+  darVolta, dizClean, explicitaDe, faixaDeAudioDe, FICHAS_POR_PEDIDO, lerFichas, semMarcaClean, temExplicita,
   type Alvo, type DaBiblioteca, type Dependencias, type DoCatalogo, type Ficha, type Troca,
 } from '../src/lib/cleanNaBiblioteca.ts';
 
@@ -58,7 +58,8 @@ await caso('"(Clean)" é marca; "Clean" num nome não', () => {
   for (const t of ['HUMBLE. (Clean)', 'HUMBLE. [Clean Version]', 'HUMBLE. - Clean', 'HUMBLE. (Censored)']) {
     assert.ok(dizClean(t), t); assert.equal(semMarcaClean(t), 'HUMBLE.', t);
   }
-  for (const t of ['Clean', 'Clean Up', 'So Fresh, So Clean', 'Rather Be (feat. Clean Bandit)', 'Mr. Clean']) assert.ok(!dizClean(t), t);
+  assert.equal(semMarcaClean('Last Resort Censored Version'), 'Last Resort');
+  for (const t of ['Clean', 'Clean Up', 'A Clean Version of Me', 'So Fresh, So Clean', 'Rather Be (feat. Clean Bandit)', 'Mr. Clean']) assert.ok(!dizClean(t), t);
 });
 await caso('o catálogo: explícita ou editada diz que há; só normais diz que não; nada igual é "não sei"', () => {
   assert.equal(temExplicita(LNCL, [doCatalogo('Laugh Now Cry Later', 'Drake', 261, 1), doCatalogo('Laugh Now Cry Later', 'Drake', 261, 3)]), 'sim');

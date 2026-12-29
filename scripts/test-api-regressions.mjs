@@ -106,7 +106,7 @@ const resposta = (corpo) => ({ ok: true, json: async () => corpo });
         pesquisarNoYtMusicCru: async () => null,
         lerNoYtMusic: async (id) => { canais.push(id); return id.startsWith('UC') ? fixture('ytmusic-artista-isak.json') : null; },
         radioJaLido: () => null,
-        lerRadioPeloYtMusic: async () => [],
+        marcaDoRadio: () => null, procurarCancoes: async () => [], lerRadioPeloYtMusic: async () => [],
       },
     });
     const nomes = mundo.carregar('src/lib/artistName.ts');
@@ -174,6 +174,7 @@ const resposta = (corpo) => ({ ok: true, json: async () => corpo });
       pesquisarCancoesCru: async () => null,
       pesquisarNoYtMusicCru: async () => null,
       lerNoYtMusic: async () => null,
+      marcaDoRadio: () => null, procurarCancoes: async () => [],
       lerRadioPeloYtMusic: async (mix) => { radios.push(mix); return [semente, futebol, ...parecidas]; },
       radioJaLido: () => null,
     },

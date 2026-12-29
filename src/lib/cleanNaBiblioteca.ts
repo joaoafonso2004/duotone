@@ -52,8 +52,8 @@ const FOLGA_LARGA_SEG = 4;
 const norma = (s: string) => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
-/** "(Clean)", "[Clean Version]", "(Censored)", " - Clean": só como marca, nunca uma palavra do nome. */
-const MARCA_CLEAN = /\s*(?:[([]\s*(?:super\s+)?(?:clean|censored)(?:\s+(?:version|edit|audio|lyrics))?\s*[)\]]|\s[-–]\s*(?:clean|censored)(?:\s+(?:version|edit))?\s*$)/i;
+/** "(Clean)", "[Clean Version]", "(Censored)", " - Clean", "Last Resort Censored Version": só como marca, nunca uma palavra do nome. */
+const MARCA_CLEAN = /\s*(?:[([]\s*(?:super\s+)?(?:clean|censored)(?:\s+(?:version|edit|audio|lyrics))?\s*[)\]]|\s[-–]\s*(?:clean|censored)(?:\s+(?:version|edit))?\s*$|\s(?:clean|censored)\s+version\s*$)/i;
 const MARCA_EXPLICIT = /\s*[([]\s*explicit(?:\s+(?:version|audio))?\s*[)\]]/i;
 const CONVIDADOS = /\s*[([]\s*(?:feat|ft|featuring|with)\b\.?[^)\]]*[)\]]/gi;
 
@@ -127,6 +127,25 @@ export function explicitaDe(alvo: Alvo, cancoes: readonly Cancao[], folga = FOLG
   const longe = (c: Cancao) => Math.abs((c.duracaoSec ?? 0) - (alvo.duracaoSec ?? 0));
   return provadas.sort((a, b) => longe(a) - longe(b))[0] ?? null;
 }
+
+/**
+ * A faixa de áudio desta música, para o Radio partir dela (29/12): a do mesmo título e artista, a
+ * explícita à frente e depois a de duração mais próxima (um videoclipe dura mais do que a gravação,
+ * por isso a duração só desempata). Sem ela, a primeira canção do mesmo artista: o rádio dela é
+ * parecido. `null` se nenhuma é dele.
+ */
+export function faixaDeAudioDe(alvo: Alvo, cancoes: readonly Cancao[]): Cancao | null {
+  const dele = cancoes.filter((c) => c.videoId && !dizClean(c.titulo) && mesmoArtista(alvo.artistas, c.artista));
+  const titulo = tituloLiso(alvo.titulo);
+  const longe = (c: Cancao) => Math.abs((c.duracaoSec ?? 0) - (alvo.duracaoSec ?? 0));
+  const iguais = dele.filter((c) => titulo && tituloLiso(c.titulo) === titulo)
+    .sort((a, b) => Number(b.explicita) - Number(a.explicita) || longe(a) - longe(b));
+  return iguais[0] ?? dele[0] ?? null;
+}
+
+/** O que se pergunta ao catálogo: o artista principal e o título, sem a marca nem os convidados. */
+export const perguntaAoCatalogo = (alvo: Alvo): string =>
+  `${alvo.artistas[0] ?? ''} ${semMarcaClean(alvo.titulo)}`.replace(CONVIDADOS, '');
 
 /** Uma música da biblioteca, com o que o ecrã mostra dela (para os vídeos de outras pessoas). */
 export type DaBiblioteca<T> = { id: string; faixa: T; titulo: string; artista: string; duracaoSec: number | null };

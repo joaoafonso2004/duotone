@@ -51,6 +51,8 @@ export type CancaoComArtistas = {
   reproducoes?: string | null;
   /** E o álbum (o link `MPREb_...`): é por ele que se sabe o ano da música. */
   album?: string | null;
+  /** Só nos rádios (29/12): a faixa de áudio da editora, e a marca de explícita. */
+  audio?: boolean; explicita?: boolean;
 };
 export type Prova = { videoId: string | null; titulo: string };
 
@@ -133,7 +135,14 @@ export function lerRadioDoYtMusic(resposta: unknown): CancaoComArtistas[] {
     // faixa de áudio traz o álbum e o ano, e fica sem número (16/10).
     const reproducoes = texto(v.longBylineText).split('•').map((p) => p.trim())
       .find((p) => /^[\d.,]+\s*[KMB]?\s+(?:views|plays)$/i.test(p)) ?? null;
-    fora.push({ videoId, titulo, artistas, duracaoSec: segundos(texto(v.lengthText).trim()), ...(reproducoes ? { reproducoes } : {}) });
+    // Se é a faixa de áudio da editora (um videoclipe não diz se é explícito) e se tem a marca (29/12).
+    const audio = v.navigationEndpoint?.watchEndpoint?.watchEndpointMusicSupportedConfigs
+      ?.watchEndpointMusicConfig?.musicVideoType === 'MUSIC_VIDEO_TYPE_ATV';
+    const explicita = JSON.stringify(v.badges ?? []).includes('MUSIC_EXPLICIT_BADGE');
+    fora.push({
+      videoId, titulo, artistas, duracaoSec: segundos(texto(v.lengthText).trim()), ...(reproducoes ? { reproducoes } : {}),
+      ...(audio ? { audio } : {}), ...(explicita ? { explicita } : {}),
+    });
   }
   return fora;
 }

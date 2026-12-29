@@ -86,6 +86,11 @@ export async function fichasDosVideos(videoIds: string[]): Promise<Ficha[] | nul
   }
 }
 
+/** O que os rádios lidos disseram de cada vídeo (29/12): se é a faixa de áudio, e se tem a marca de explícita. */
+export type MarcaDoRadio = { audio: boolean; explicita: boolean };
+const marcasDoRadio = new Map<string, MarcaDoRadio>();
+export const marcaDoRadio = (videoId: string): MarcaDoRadio | null => marcasDoRadio.get(videoId) ?? null;
+
 /** A resposta inteira da pesquisa de canções, ou `null` se falhou. */
 export function pesquisarCancoesCru(pergunta: string, sinal?: AbortSignal): Promise<unknown | null> {
   return pesquisarNoYtMusicCru(pergunta, 'cancoes', sinal);
@@ -254,6 +259,8 @@ async function lerRadioSemGuardar(mix: MixDoArtista): Promise<Track[]> {
     // De graça: ensina os artistas de cada vídeo ao `displayArtist` (11/10), sem
     // o canal de quem o pôs (3/12: um vídeo de leaks dava o canal como artista).
     registarArtistasDoVideo(c.videoId, nomesDosArtistas(c.artistas));
+    marcasDoRadio.set(c.videoId, { audio: !!c.audio, explicita: !!c.explicita });
+    if (marcasDoRadio.size > 3000) marcasDoRadio.delete(marcasDoRadio.keys().next().value!);
     const n = lerReproducoes(c.reproducoes);
     if (n != null) {
       reproducoesDoRadio.set(c.videoId, n);

@@ -152,7 +152,7 @@ assert.equal(mixDoCanal({ header: { musicImmersiveHeaderRenderer: { startRadioBu
   watchEndpoint: { videoId: 'A3CLMCcesms', playlistId: '"><script>' } } } } } } }), null, 'só a forma de um Mix');
 const radio = lerRadioDoYtMusic(ler('ytmusic-mix-do-artista.json'));
 assert.equal(radio.length, 6, 'sem a repetida');
-assert.deepEqual(radio[0], { videoId: 'A3CLMCcesms', titulo: 'Fácil', artistas: [{ nome: 'Holly Hood', id: radio[0]!.artistas[0]!.id }], duracaoSec: 207 });
+assert.deepEqual(radio[0], { videoId: 'A3CLMCcesms', titulo: 'Fácil', artistas: [{ nome: 'Holly Hood', id: radio[0]!.artistas[0]!.id }], duracaoSec: 207, audio: true, explicita: true });
 assert.ok(/^UC[\w-]{22}$/.test(radio[0]!.artistas[0]!.id), 'o artista é o canal');
 assert.deepEqual(radio[1]!.artistas.map((a) => a.nome), ['Isak', 'Zigarro', 'Armando Teles'], 'uma colaboração são três');
 assert.deepEqual(lerRadioDoYtMusic({}), []);

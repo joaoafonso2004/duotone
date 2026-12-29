@@ -14,7 +14,7 @@ import {
   seedArtists,
   shuffleCandidates,
 } from '../lib/radio';
-import { chavesDaMusica } from '../lib/identidadeDaMusica';
+import { chavesDaMusica, chavesDeTodas } from '../lib/identidadeDaMusica';
 import { foiSugeridaRecentemente } from '../lib/smartShuffle';
 import { trackKey } from '../lib/shuffle';
 import { getLibrary } from './library';
@@ -28,6 +28,7 @@ import { candidatasParaDescoberta } from './descoberta';
 import { lerPerfilDeRecomendacoes, type PerfilDeRecomendacoes } from './perfilDeRecomendacoes';
 import { idDaConta } from '../lib/idDaConta';
 import { filtroDeExplicitas } from '../state/versoesClean';
+import { eCensurada, procurarCensuradas, versaoDeAudio } from './versaoDeAudio';
 
 /**
  * O perfil de escuta (uma RPC ao Supabase) guardado 10 min, por conta (16/10,
@@ -48,7 +49,7 @@ async function perfilDoRadio(): Promise<PerfilDeRecomendacoes | null> {
 }
 
 /** O rádio de UMA música no YouTube Music (`RDAMVM<id>`). */
-const mistura = (t: Track) => ({ playlistId: `RDAMVM${t.sourceId}`, videoId: t.sourceId, params: null });
+const mistura = (videoId: string) => ({ playlistId: `RDAMVM${videoId}`, videoId, params: null });
 const temRadio = (t: Track) => t.source === 'youtube' && /^[\w-]{11}$/.test(t.sourceId);
 
 /**
@@ -58,13 +59,22 @@ const temRadio = (t: Track) => t.source === 'youtube' && /^[\w-]{11}$/.test(t.so
  */
 export async function radioDasMusicas(sementes: readonly Track[]): Promise<{ track: Track; semente: Track }[]> {
   const comVideo = sementes.filter(temRadio);
-  const porLer = comVideo.find((t) => !radioJaLido(mistura(t)));
+  // De cada uma, o rádio da faixa de áudio (29/12, `versaoDeAudio`): o do videoclipe traz censuradas.
+  const deOnde = new Map<Track, string>();
+  for (const t of comVideo) deOnde.set(t, await versaoDeAudio(t, false) ?? t.sourceId);
+  const daqui = (t: Track) => mistura(deOnde.get(t) ?? t.sourceId);
+  const porLer = comVideo.find((t) => !radioJaLido(daqui(t)));
   if (porLer && !emRecuo() && !useConnectivity.getState().offline) {
-    try { await lerRadioPeloYtMusic(mistura(porLer)); } catch { /* ficam os já lidos */ }
+    try {
+      deOnde.set(porLer, await versaoDeAudio(porLer, true) ?? porLer.sourceId);
+      if (!radioJaLido(daqui(porLer))) await lerRadioPeloYtMusic(daqui(porLer));
+    } catch { /* ficam os já lidos */ }
   }
   const semExplicitas = await filtroDeExplicitas();
-  const listas = comVideo.map((semente) => semExplicitas(radioJaLido(mistura(semente)) ?? [])
-    .filter((t) => pareceMusica(t) && trackKey(t) !== trackKey(semente)).map((track) => ({ track, semente })));
+  // A faixa de áudio da própria semente é ela mesma, com outro id.
+  const aMesma = (a: Track, b: Track) => trackKey(a) === trackKey(b) || chavesDaMusica(a).some((k) => chavesDaMusica(b).includes(k));
+  const listas = comVideo.map((semente) => semExplicitas(radioJaLido(daqui(semente)) ?? [])
+    .filter((t) => pareceMusica(t) && !eCensurada(t.sourceId) && !aMesma(t, semente)).map((track) => ({ track, semente })));
   const porArtista = new Map<string, number>(), vistas = new Set<string>();
   const saida: { track: Track; semente: Track }[] = [];
   for (let i = 0; listas.some((l) => i < l.length); i++) for (const lista of listas) {
@@ -126,14 +136,18 @@ export async function fetchRadioTracks(
   if(useConnectivity.getState().offline)return [];
   await feedbackReady();
   // "Allow explicit content" desligado (1/12): a clean no lugar da explícita
-  // conhecida, e as marcadas saltam-se. Ligado, não mexe em nada.
+  // conhecida, e as marcadas saltam-se. Ligado (29/12): ao contrário, e sem as censuradas.
   const semExplicitas = await filtroDeExplicitas();
   const artists = seedArtists(seeds, displayArtist);
   const pool: Track[] = [];
   let library:Track[]=[];
   // Da cache partilhada: cada lote do rádio relia a biblioteca inteira (30/9).
   try{library=await lerFaixas(getLibrary);}catch{/* O rádio ainda pode sair do histórico. */}
+  // Pela identidade, e não só pelo vídeo (29/12): o rádio traz a faixa de áudio de músicas que ele
+  // tem em videoclipe, e contavam como novas.
   const knownKeys=new Set(library.map(trackKey));
+  const daBiblioteca=chavesDeTodas(library);
+  const tenho=(t:Track)=>knownKeys.has(trackKey(t))||chavesDe(t).some(k=>daBiblioteca.has(k));
   // As identidades de cada faixa, uma vez por pedido: o lote refaz-se várias
   // vezes, e no iPhone isto corre no JavaScript da interface.
   const chavesMemo=new Map<Track,string[]>();
@@ -157,7 +171,7 @@ export async function fetchRadioTracks(
     // primeiro lote for todo conhecido, as três novas por cada tua nunca
     // chegariam às candidatas novas que estão logo a seguir.
     // E antes disso, fora o que não é música (ver `onlyPlausibleMusic`).
-    const musica=onlyPlausibleMusic(filterSuggestions(semExplicitas(pool)),(t)=>knownKeys.has(trackKey(t)),pareceMusica);
+    const musica=onlyPlausibleMusic(filterSuggestions(semExplicitas(pool)).filter((t)=>!eCensurada(t.sourceId)),tenho,pareceMusica);
     // O mesmo artista é tempero: no máximo um quarto do lote. O resto vem de
     // artistas com um tom parecido (ver `limitarMesmoArtista`).
     const variadas=limitarMesmoArtista(musica,artists,displayArtist,chaveDeArtista,limit);
@@ -168,8 +182,8 @@ export async function fetchRadioTracks(
       keys.forEach(k=>seen.add(k));
       return true;
     });
-    const conhecidas=candidatas.filter((t)=>knownKeys.has(trackKey(t)));
-    const novas=porPopularidade(candidatas.filter((t)=>!knownKeys.has(trackKey(t))),reproducoes,(t)=>doCatalogo.has(trackKey(t)));
+    const conhecidas=candidatas.filter(tenho);
+    const novas=porPopularidade(candidatas.filter((t)=>!tenho(t)),reproducoes,(t)=>doCatalogo.has(trackKey(t)));
     return loteSemRepetir(conhecidas,novas,recente,limit,comRepetidas,
       (c,n,l)=>misturarPorFamiliaridade(c,n,l,'radio'),quando);
   };
@@ -178,7 +192,15 @@ export async function fetchRadioTracks(
   // já tenho em vez de encontrar coisas novas"): metade tem de ser nova, ou vai-se à fonte seguinte.
   const chega = () => {
     const lote = harvest();
-    return lote.length >= limit && lote.filter((t) => !knownKeys.has(trackKey(t))).length >= Math.ceil(limit / 2);
+    return lote.length >= limit && lote.filter((t) => !tenho(t)).length >= Math.ceil(limit / 2);
+  };
+
+  // O que se entrega: as faixas de áudio sem marca confirmam-se no catálogo, e o lugar de uma
+  // censurada vai para a seguinte (29/12). Quem carregou está à espera: 1,5 s ao todo.
+  const entregar = async (comRepetidas = false) => {
+    const ate = Date.now() + (aMao ? 1500 : 4000);
+    while (await procurarCensuradas(harvest(comRepetidas), ate - Date.now())) { /* as que entraram no lugar delas */ }
+    return harvest(comRepetidas);
   };
 
   // 1. A própria biblioteca, pelos artistas que se estava a ouvir. Custo zero
@@ -214,19 +236,22 @@ export async function fetchRadioTracks(
       if (chega()) return;
       if (!temRadio(s) || passadas.has(s.sourceId)) continue;
       passadas.add(s.sourceId);
-      const lido = radioJaLido(mistura(s));
+      const podeLer = leituras.restam > 0 && !leituras.semRadio?.has(s.sourceId);
+      // Parte-se da faixa de áudio (29/12): o rádio de um videoclipe traz as censuradas.
+      const daqui = mistura(await versaoDeAudio(s, podeLer && !emRecuo()) ?? s.sourceId);
+      const lido = radioJaLido(daqui);
       if (lido) { pool.push(...lido); continue; }
       // Em recuo só pergunta quem carregou no Radio, e uma vez: não é trabalho de fundo.
       if (emRecuo()) leituras.restam = aMao ? Math.min(leituras.restam, 1) : 0;
       if (leituras.restam <= 0 || leituras.semRadio?.has(s.sourceId)) continue;
       leituras.restam--;
-      const faixas = await lerRadioPeloYtMusic(mistura(s)).catch(() => []);
+      const faixas = await lerRadioPeloYtMusic(daqui).catch(() => []);
       if (faixas.length) pool.push(...faixas);
       else (leituras.semRadio ??= new Set()).add(s.sourceId);
     }
   };
   await juntarRadios(seeds.filter(temRadio).slice(0, 3));
-  if (chega()) return harvest();
+  if (chega()) return entregar();
 
   // 3. Os semelhantes do catálogo: artistas parecidos com o que está a tocar,
   //    e músicas do próprio que ele ainda não tem. Estrito: parte SÓ das
@@ -248,7 +273,7 @@ export async function fetchRadioTracks(
   } catch {
     // sem catálogo: segue para a pesquisa
   }
-  if (chega()) return harvest();
+  if (chega()) return entregar();
 
   // 4. As músicas do canal confirmado no YouTube Music, com a cache da página
   //    do artista. Pesquisar só "Isak" no YouTube trazia o futebolista Alexander
@@ -272,7 +297,7 @@ export async function fetchRadioTracks(
       // Sem canal confirmado ou sem rede: segue para o Flow, sem adivinhar.
     }
   }
-  if (chega()) return harvest();
+  if (chega()) return entregar();
 
   // 5. Ainda não chega (29/12: uma semente sem rádio, ou com as parecidas todas já
   //    sugeridas, deixava o lote em duas músicas da mesma banda): o rádio de outras do
@@ -286,16 +311,16 @@ export async function fetchRadioTracks(
     await juntarRadios([...irmas.filter(aMesma), ...irmas.filter((t) => !aMesma(t))].slice(0, 4));
   }
   await juntarRadios(harvest(true).filter((t) => chaveDeArtista(displayArtist(t)) !== desteArtista).slice(0, 4));
-  if (chega()) return harvest();
+  if (chega()) return entregar();
 
   // O modo escolhido na fila mantém as âncoras da sessão, e tem as suas
   // próprias tentativas (`tentativasDoRadio`): um lote curto é preferível a
   // voltar às mesmas sugestões. Inclui a continuação do Smart Shuffle.
-  if (context === 'session') return harvest();
+  if (context === 'session') return entregar();
 
   // O autoplay do fim da fila tenta uma vez só (e o Radio na última
   // tentativa): o que faltar sai das parecidas que a memória guardava --
   // repetidas, as ouvidas há mais tempo primeiro, mas do mesmo género. Nada
   // parecido, a fila acaba (nunca o gosto geral, ver em cima).
-  return harvest(true);
+  return entregar(true);
 }

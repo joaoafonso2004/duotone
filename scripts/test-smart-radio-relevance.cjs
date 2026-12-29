@@ -12,12 +12,15 @@ function load(file,mocks={}){
 }
 const t=(id,title,artist='Isak Zigarro')=>({source:'youtube',sourceId:id,title,artist,durationSeconds:180,artworkUrl:null,album:null});
 const identity=load('src/lib/identidadeDaMusica.ts');
-let library=[],discovered=[],page=[],songRadio=[],flowCalls=0,radioMemo=null,refusing=false,radioOf=null;const catalogAsks=[];const radioCalls=[];
-const {fetchRadioTracks}=load('src/api/radio.ts',{
+let library=[],discovered=[],page=[],songRadio=[],flowCalls=0,radioMemo=null,refusing=false,radioOf=null,audioOf=null,censored=new Set();const audioAsks=[];const catalogAsks=[];const radioCalls=[];
+const {fetchRadioTracks,radioDasMusicas}=load('src/api/radio.ts',{
   '../state/connectivity':{useConnectivity:{getState:()=>({offline:false})}},
   '../state/recommendationFeedback':{feedbackReady:async()=>{},filterSuggestions:ts=>ts},
   // "Allow explicit content" (1/12): ligada, o filtro deixa tudo passar.
   '../state/versoesClean':{filtroDeExplicitas:async()=>ts=>ts},
+  './versaoDeAudio':{versaoDeAudio:async(s,may)=>{if(may)audioAsks.push(s.sourceId);return audioOf?.(s.sourceId,may)??null;},
+    eCensurada:(id)=>censored.has('known '+id),
+    procurarCensuradas:async(batch,ms)=>{assert.ok(ms<=4000);const f=batch.filter(x=>censored.delete(x.sourceId));f.forEach(x=>censored.add('known '+x.sourceId));return f.length>0;}},
   './library':{getLibrary:async()=>library},'../lib/cacheDaBiblioteca':{lerFaixas:fn=>fn()},
   './plays':{getFlowMix:async()=>{flowCalls++;return [t('bruno','Unrelated','Bruno Mars')];}},
   './albunsDoArtista':{paginaDoArtista:async()=>({musicas:page})},
@@ -130,6 +133,31 @@ const {fetchRadioTracks}=load('src/api/radio.ts',{
   assert.deepEqual(catalogAsks,[6],'nine of twelve: the catalogue only looks for what is missing');
   catalogAsks.length=0;radioOf=()=>[];await ask();
   assert.deepEqual(catalogAsks,[24],'no radio at all: the catalogue does the whole job, as before');
+  // 29/12, João: "the radio is recommending censored songs". A video's radio is all videos, which never
+  // say which one is explicit; the radio of the song's AUDIO track brings the marked versions.
+  library=[];radioCalls.length=0;audioAsks.length=0;
+  audioOf=(v,may)=>may?'audioaudio1':null;radioOf=(v)=>v==='audioaudio1'?related(300):related(100);
+  result=await ask(byHand());
+  assert.deepEqual(radioCalls,['RDAMVMaudioaudio1'],'starts from the audio track, and never reads the video radio');
+  assert.ok(result.every(x=>Number(x.sourceId.slice(1))>=300));assert.deepEqual(audioAsks,[rise.sourceId]);
+  refusing=true;radioCalls.length=0;audioAsks.length=0;await ask(byHand());
+  assert.deepEqual([audioAsks.length,radioCalls],[0,[`RDAMVM${rise.sourceId}`]],'while refusing: still one request, not two');
+  refusing=false;
+  // The catalogue says two of them are the clean version: the next ones take their place.
+  const [bad1,bad2]=result.slice(3,5);censored=new Set([bad1.sourceId,bad2.sourceId]);radioOf=()=>related(300);
+  result=await ask(byHand());
+  assert.equal(result.length,12);assert.ok(!result.some(x=>x.sourceId===bad1.sourceId||x.sourceId===bad2.sourceId),'no censored version');
+  censored=new Set();audioOf=null;
+  // The Smart Shuffle fallback starts from the audio track too, and never suggests that same song back.
+  audioOf=(v,may)=>may?'audioaudio1':null;radioCalls.length=0;radioMemo=new Map();songRadio=[{...rise,sourceId:'audioaudio1'},...related(300)];radioOf=null;
+  const near=await radioDasMusicas([rise]);radioMemo=null;songRadio=[];audioOf=null;
+  assert.deepEqual(radioCalls,['RDAMVMaudioaudio1']);
+  assert.equal(near.length,14);assert.ok(!near.some(x=>x.track.sourceId==='audioaudio1'));
+  // A song he has as a video comes back as its audio track: still a song he has, not a new one.
+  const have=related(100).slice(0,12).map((x,n)=>({...x,sourceId:id(700+n)}));library=have;
+  radioOf=(v)=>v===rise.sourceId?related(100).slice(0,12):related(400);
+  result=await ask(byHand());
+  assert.ok(result.filter(x=>Number(x.sourceId.slice(1))>=400).length>=6,'the other upload of a saved song does not count as new');
   radioOf=null;library=[];
   // The song radio (16/10): a video carries its views in the byline, an audio track does not.
   const {lerRadioDoYtMusic}=load('src/lib/albunsDoArtista.ts',{});
