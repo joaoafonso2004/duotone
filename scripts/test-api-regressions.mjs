@@ -106,6 +106,7 @@ const resposta = (corpo) => ({ ok: true, json: async () => corpo });
         pesquisarNoYtMusicCru: async () => null,
         lerNoYtMusic: async (id) => { canais.push(id); return id.startsWith('UC') ? fixture('ytmusic-artista-isak.json') : null; },
         radioJaLido: () => null,
+        lerRadioPeloYtMusic: async () => [],
       },
     });
     const nomes = mundo.carregar('src/lib/artistName.ts');

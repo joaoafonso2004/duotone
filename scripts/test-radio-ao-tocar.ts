@@ -30,7 +30,8 @@ async function repor(radioLigado: boolean) {
     assert.equal(await usePlayer.getState().startRadio(), true);
     assert.equal(usePlayer.getState().radioMode, 'on');
     controlo.chamadas.radio = 0;
-    controlo.radio = [faixa('r3', 'Dillaz'), faixa('r4', 'Regula')];
+    // Seis: menos é um lote curto, e o Radio continua a procurar (29/12).
+    controlo.radio = [faixa('r3', 'Dillaz'), faixa('r4', 'Regula'), faixa('r5', 'Bispo'), faixa('r6', 'Plutonio'), faixa('r7', 'Holly Hood'), faixa('r8', 'Slow J')];
   }
 }
 
@@ -46,7 +47,7 @@ assert.equal(controlo.chamadas.radio, 0, 'sem Radio ligado não se pede Radio ne
 await repor(true);
 usePlayer.setState({ radioListeningSession: { owner: 'utilizador-de-teste', tracks: [faixa('ouvida1', 'Bispo'), faixa('ouvida2', 'Bispo')] } } as any);
 await usePlayer.getState().tocarMusica(escolhida, lista, false, undefined, { tipo: 'guardadas', nome: 'Liked Songs' });
-assert.deepEqual(ids(), ['escolhida', 'r3', 'r4'], 'o resto da lista não vai atrás; vem o Radio a partir dela');
+assert.deepEqual(ids(), ['escolhida', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8'], 'o resto da lista não vai atrás; vem o Radio a partir dela');
 assert.equal(usePlayer.getState().current?.sourceId, 'escolhida');
 assert.equal(usePlayer.getState().radioMode, 'on', 'o Radio continua ligado');
 assert.equal(controlo.chamadas.radio, 1);

@@ -10,11 +10,12 @@ export async function radioDasMusicas(sementes: readonly Track[]): Promise<{ tra
 
 export function fetchRadioTracks(
   sementes?: Track[], _excluir?: Track[], _limite?: number, jaDescobertas?: ReadonlySet<string>, modo: 'automatic' | 'session' = 'automatic',
-  ouvidas?: ReadonlyMap<string, number>,
+  ouvidas?: ReadonlyMap<string, number>, pedido?: { aMao?: boolean; leituras?: { restam: number } },
 ): Promise<Track[]> {
   controlo.chamadas.radio++;
   controlo.radioJaDescobertas = jaDescobertas ?? null;
   controlo.radioOuvidas = ouvidas ?? null;
+  controlo.radioPedidos.push(pedido ?? null);
   controlo.radioContextos.push([...(sementes ?? [])]); controlo.radioModos.push(modo);
   controlo.radioExclusoes.push([...(_excluir ?? [])]);
   return controlo.radioPendentes.shift() ?? Promise.resolve([...controlo.radio]);

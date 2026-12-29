@@ -32,6 +32,8 @@ function reset(){
   controlo.ouvidasNoAparelho=[{source:'youtube',sourceId:'ouvida-ha-pouco',title:'Telescópio',artist:'Isak',artworkUrl:null,durationSeconds:60,count:3,lastPlayed:Date.now()-60*60*1000}];
   pauses=plays=seeks=0;
 }
+/** Um lote que chega (29/12: menos de seis é curto, e o Radio continua a procurar). */
+const lote=(id:string,artist='Isak')=>[track(id,artist),...[2,3,4,5,6].map(n=>track(`${id}-${n}`,`Parecido ${n}`))];
 const pending=()=>{let resolve!:(ts:Track[])=>void;const promise=new Promise<Track[]>(r=>{resolve=r;});controlo.radioPendentes.push(promise);return resolve;};
 async function waitForFetch(expected=1){for(let n=0;n<20&&controlo.chamadas.radio<expected;n++)await new Promise(r=>setTimeout(r,0));assert.equal(controlo.chamadas.radio,expected);}
 
@@ -102,7 +104,7 @@ assert.equal(await usePlayer.getState().startRadio(),true);
 assert.ok((controlo.radioOuvidas?.size ?? 0)>0 && [...controlo.radioOuvidas!.values()].every(v=>v<Date.now()),
   'o Radio recebe o que se ouviu (o histórico do aparelho), para não o repor');
 controlo.radioPendentes.push(Promise.resolve([]));
-controlo.radio=[track('more','Holly Hood')];
+controlo.radio=lote('more','Holly Hood');
 let chamadasAntes=controlo.chamadas.radio;
 assert.equal(await usePlayer.getState().extendQueueWithRadio(),true,'um lote vazio não acaba o Radio');
 assert.equal(controlo.chamadas.radio-chamadasAntes,2,'pediu outra vez');
@@ -125,6 +127,29 @@ assert.equal(modos.at(-1),'automatic','a última aceita repetidas');
 assert.ok(modos.slice(0,-1).every(m=>m==='session'),'as outras não');
 assert.equal(controlo.radioJaDescobertas?.size,0,'e já sem a memória');
 assert.ok(controlo.chamadas.radio-chamadasAntes>=4,'antes disso, caminhou e largou a memória');
+
+// Um lote curto não chega (29/12, um amigo do João: duas músicas da mesma banda, que ele já tinha).
+// Ao ligar continua a procurar e fica o MAIOR; a reabastecer caminha, sem largar a memória.
+reset();
+controlo.radioPendentes.push(Promise.resolve([track('mesma-1'),track('mesma-2')]));
+controlo.radio=lote('variada','Holly Hood');
+assert.equal(await usePlayer.getState().startRadio(),true);
+assert.equal(controlo.chamadas.radio,2,'duas músicas não fecham o Radio');
+assert.equal(usePlayer.getState().doRadio.length,6);
+assert.deepEqual(controlo.radioPedidos.map(p=>p?.aMao),[true,true],'quem carregou no Radio pergunta mesmo em recuo');
+assert.equal(controlo.radioPedidos[0]?.leituras,controlo.radioPedidos[1]?.leituras,'as tentativas partilham o teto de pedidos');
+reset();
+controlo.radioPendentes.push(Promise.resolve([track('uma'),track('outra')]));
+controlo.radio=[track('so-uma')];
+assert.equal(await usePlayer.getState().startRadio(),true);
+assert.deepEqual(usePlayer.getState().doRadio.length,2,'sem melhor, fica o maior dos curtos');
+controlo.radio=[track('curta','Holly Hood')];
+{
+  const antesDeEncher=controlo.radioPedidos.length;
+  assert.equal(await usePlayer.getState().extendQueueWithRadio(),true);
+  assert.ok((controlo.radioJaDescobertas?.size ?? 0)>0,'com uma nova na mão não larga a memória');
+  assert.ok(controlo.radioPedidos.slice(antesDeEncher).every(p=>!p?.aMao),'encher sozinho respeita o recuo');
+}
 
 // Um lançamento novo de um artista que se ouve entra no lote, no início, e só
 // fica marcado como usado depois de o lote entrar na fila (16/10).
@@ -168,10 +193,10 @@ assert.equal(await usePlayer.getState().startRadio(),true);
   await waitForFetch(chamadas+1);
   usePlayer.setState({queue:[...usePlayer.getState().queue.slice(0,2),track('manual')]});
   const segunda=usePlayer.getState().extendQueueWithRadio();
-  chegar([track('manual'),track('chegou','Holly Hood')]);
+  chegar([track('manual'),...lote('chegou','Holly Hood')]);
   assert.deepEqual([await primeira,await segunda],[true,true],'os dois recebem a mesma resposta');
   assert.equal(controlo.chamadas.radio-chamadas,1,'com um pedido só');
-  assert.deepEqual(usePlayer.getState().queue.slice(1).map(t=>t.sourceId),['current','manual','chegou']);
+  assert.deepEqual(usePlayer.getState().queue.slice(1).map(t=>t.sourceId).filter(id=>!/-\d$/.test(id)),['current','manual','chegou']);
 }
 // O fim da fila com o lote a caminho não pára a música: espera por ele.
 reset();
@@ -337,7 +362,7 @@ assert.ok(controlo.radioExclusoes[0].some(t=>t.sourceId===past.sourceId),'o que 
 for(const vazias of [1,2]){
   reset();
   for(let n=0;n<vazias;n++)controlo.radioPendentes.push(Promise.resolve([]));
-  controlo.radio=[track('parecida-outra-vez')];
+  controlo.radio=lote('parecida-outra-vez');
   assert.equal(await usePlayer.getState().startRadio(),true,'tenta de novo com a mesma música antes de declarar vazio');
   assert.equal(controlo.chamadas.radio,vazias+1);
   assert.ok(controlo.radioContextos.every(c=>c.length===1&&c[0]===current),'as tentativas mantêm a mesma âncora');

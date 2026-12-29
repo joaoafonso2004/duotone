@@ -465,7 +465,9 @@ export async function procurarNoYouTube(
   } catch {
     return null;
   }
-  if (achados.length === 0) { if (chave) guardarProcura(chave, null); return null; }
+  // Nem um resultado não é "não existe" (29/12): uma música do catálogo dá sempre alguma coisa, e uma
+  // lista vazia é o YouTube a travar a ligação. Guardada 3 dias, secava o Radio até reinstalar a app.
+  if (achados.length === 0) return null;
 
   const { best, confident } = pickBest(
     achados.map((a) => ({

@@ -255,6 +255,12 @@ export type TentativaDoRadio<T> = {
   /** A última: aceita repetidas, as ouvidas há mais tempo primeiro (15/10). */
   comRepetidas?: boolean;
 };
+/**
+ * Um lote do Radio chega com metade do que se pediu (29/12): aceitava-se qualquer um, e o Radio
+ * ligava com duas músicas da mesma banda. Mais curto, seguem as outras tentativas e fica o maior.
+ */
+export const loteDoRadioChega = (quantas: number, pedidas: number): boolean => quantas >= Math.ceil(pedidas / 2);
+
 export function tentativasDoRadio<T>(
   tentativas: readonly TentativaDoRadio<T>[],
   chave: (t: T) => string,

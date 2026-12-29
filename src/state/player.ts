@@ -27,7 +27,7 @@ import {
   juntarHistoricos, registarNoHistoricoDoSmartShuffle, type SugestaoNoHistorico,
 } from '../lib/smartShuffle';
 import {
-  espalharArtistas, JANELA_DAS_OUVIDAS_MS, ouvidaEm, radioSeeds, shouldExtendWithRadio, tentativasDoRadio, type TentativaDoRadio,
+  espalharArtistas, JANELA_DAS_OUVIDAS_MS, loteDoRadioChega, ouvidaEm, radioSeeds, shouldExtendWithRadio, tentativasDoRadio, type TentativaDoRadio,
 } from '../lib/radio';
 import { juntarAoLote } from '../lib/lancamentosNoRadio';
 import { chaveDoArtistaPrincipal, lancamentoParaOLote } from './lancamentosNoRadio';
@@ -2543,12 +2543,15 @@ export const usePlayer = create<PlayerState>()(
           { sementes: context, semMemoria: true },
           { sementes: context, semMemoria: true, comRepetidas: true },
         ], trackKey);
+        // Foi alguém que carregou (29/12): pergunta mesmo com o YouTube a recusar, até três rádios.
+        const pedido = { aMao: true, leituras: { restam: 3 } };
         for (const tentativa of tentativas) {
           // "Sem memória" é sem a das sugestões de toda a app; a desta semente fica sempre.
-          lote = filterSuggestions(await fetchRadioTracks([...tentativa.sementes], excluir, 12,
-            tentativa.semMemoria ? evitar : comMemoria, tentativa.comRepetidas ? 'automatic' : 'session', ouvidas));
+          const este = filterSuggestions(await fetchRadioTracks([...tentativa.sementes], excluir, 12,
+            tentativa.semMemoria ? evitar : comMemoria, tentativa.comRepetidas ? 'automatic' : 'session', ouvidas, pedido));
           if (!valid()) return desistir();
-          if (lote.length) break;
+          if (este.length > lote.length) lote = este;
+          if (loteDoRadioChega(lote.length, 12)) break;
         }
       }
       if (!valid()) return desistir();
@@ -2689,14 +2692,20 @@ export const usePlayer = create<PlayerState>()(
         tracks = (await loteDaMix(12, [...queue, ...(get().radioListeningSession?.owner === dono ? get().radioListeningSession!.tracks : [])], jaDescobertas, ouvidas))
           .filter((x) => !doArtistaEvitado(x));
       }
+      const pedido = { leituras: { restam: 2 } };
       for (let i = 0; !doMix && i < tentativas.length; i++) {
         const t = tentativas[i];
+        // Um lote curto caminha por outras sementes, mas não larga a memória: isso é só sem nada (29/12).
+        if (tracks.length && t.semMemoria) break;
         // A última do Radio pede como o autoplay: no fim aceita repetidas.
-        tracks = filterSuggestions(await fetchRadioTracks([...t.sementes], queue, radioMode === 'on' ? 12 : undefined,
-          t.semMemoria ? new Set<string>() : jaDescobertas, radioMode === 'on' && !t.comRepetidas ? 'session' : 'automatic', ouvidas))
+        const este = filterSuggestions(await fetchRadioTracks([...t.sementes], queue, radioMode === 'on' ? 12 : undefined,
+          t.semMemoria ? new Set<string>() : jaDescobertas, radioMode === 'on' && !t.comRepetidas ? 'session' : 'automatic', ouvidas, pedido))
           .filter((x) => !doArtistaEvitado(x));
-        if (tracks.length && i > 0) registarNaFila(`radio: the usual seeds ran dry, kept going (try ${i + 1})`);
-        if (tracks.length || request !== radioRequest || !get().faltaRadio()) break;
+        if (este.length > tracks.length) tracks = este;
+        // Com a fila no fim há quem espere pela música: serve o que houver.
+        const chega = loteDoRadioChega(tracks.length, 12) || (tracks.length > 0 && !get().peekNextTrack());
+        if (chega && i > 0) registarNaFila(`radio: the usual seeds ran dry, kept going (try ${i + 1})`);
+        if (chega || request !== radioRequest || !get().faltaRadio()) break;
       }
       // Um lançamento novo de um artista que se está a ouvir (16/10).
       const daSessaoOuvida = get().radioListeningSession?.owner === dono ? get().radioListeningSession!.tracks : [];

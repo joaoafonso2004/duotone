@@ -12,7 +12,7 @@ function load(file,mocks={}){
 }
 const t=(id,title,artist='Isak Zigarro')=>({source:'youtube',sourceId:id,title,artist,durationSeconds:180,artworkUrl:null,album:null});
 const identity=load('src/lib/identidadeDaMusica.ts');
-let library=[],discovered=[],page=[],songRadio=[],flowCalls=0,radioMemo=null;const radioCalls=[];
+let library=[],discovered=[],page=[],songRadio=[],flowCalls=0,radioMemo=null,refusing=false,radioOf=null;const radioCalls=[];
 const {fetchRadioTracks}=load('src/api/radio.ts',{
   '../state/connectivity':{useConnectivity:{getState:()=>({offline:false})}},
   '../state/recommendationFeedback':{feedbackReady:async()=>{},filterSuggestions:ts=>ts},
@@ -23,8 +23,9 @@ const {fetchRadioTracks}=load('src/api/radio.ts',{
   './albunsDoArtista':{paginaDoArtista:async()=>({musicas:page})},
   './perfilDeRecomendacoes':{lerPerfilDeRecomendacoes:async()=>({escutas:new Map(),externos:new Map()})},
   '../lib/idDaConta':{idDaConta:async()=>'conta-de-teste'},
+  '../lib/pedidosAoYouTube':{emRecuo:()=>refusing},
   './descoberta':{candidatasParaDescoberta:async()=>discovered},
-  './ytMusic':{lerRadioPeloYtMusic:async(mix)=>{radioCalls.push(mix.playlistId);if(radioMemo&&songRadio.length)radioMemo.set(mix.playlistId,songRadio);return songRadio;},
+  './ytMusic':{lerRadioPeloYtMusic:async(mix)=>{radioCalls.push(mix.playlistId);if(radioOf)return radioOf(mix.videoId);if(radioMemo&&songRadio.length)radioMemo.set(mix.playlistId,songRadio);return songRadio;},
     radioJaLido:(mix)=>radioMemo?.get(mix.playlistId)??null,reproducoesConhecidas:()=>null},
 });
 (async()=>{
@@ -82,6 +83,45 @@ const {fetchRadioTracks}=load('src/api/radio.ts',{
   await fetchRadioTracks([s1,s2,s3,s4],[s1,s2,s3,s4],10,new Set(),'session');
   assert.deepEqual(radioCalls,['RDAMVMaaaaaaaaaa1','RDAMVMaaaaaaaaaa2'],'the first radio comes from memory; still short, so the next seed');
   radioMemo=null;
+  // 29/12, a friend of João's: "Songs like this one" said there was nothing, or gave two songs of
+  // the same band he already had. Three ways to get there, and each one now finds related music.
+  const id=(n)=>`v${String(n).padStart(10,'0')}`,band='Drowning Pool';
+  const rise=t(id(1),'Rise Up',band),mine=[t(id(2),'Bodies',band),t(id(3),'Reminded',band)];
+  const related=(from)=>Array.from({length:14},(_,n)=>t(id(from+n),`Related ${from+n}`,`Band ${from+n}`));
+  const ask=(opts,memory=new Set())=>fetchRadioTracks([rise],[rise],12,memory,'session',new Map(),opts);
+  const byHand=(n=3)=>({aMao:true,leituras:{restam:n}});
+  const others=(l)=>l.filter(x=>x.artist!==band).length;
+  discovered=[];page=[];library=mine;radioCalls.length=0;
+  // a) YouTube refused something a moment ago: background work waits, the person who pressed Radio asks once.
+  refusing=true;radioOf=()=>related(100);
+  assert.deepEqual((await ask()).map(x=>x.artist),[band,band],'in the background it still makes do with the library');
+  assert.equal(radioCalls.length,0,'and asks nothing');
+  result=await ask(byHand());
+  assert.equal(result.length,12);assert.ok(others(result)>=9,'pressed by hand: other bands');
+  assert.equal(radioCalls.length,1,'one request, no insisting');
+  radioCalls.length=0;radioOf=()=>[];await ask(byHand());
+  assert.equal(radioCalls.length,1,'an empty answer while refusing does not become three requests');
+  // b) An upload has no radio of its own: another song of the same artist does.
+  refusing=false;radioCalls.length=0;radioOf=(v)=>v===rise.sourceId?[]:related(100);
+  result=await ask(byHand());
+  assert.ok(others(result)>=9,'the radio of a sibling song');
+  assert.deepEqual(radioCalls,[`RDAMVM${rise.sourceId}`,`RDAMVM${mine[0].sourceId}`]);
+  // the same request never asks again for a video known to have none, even in its next attempt
+  const shared={leituras:{restam:1}};radioCalls.length=0;await ask(shared);shared.leituras.restam=1;
+  result=await ask(shared);
+  assert.deepEqual(radioCalls,[`RDAMVM${rise.sourceId}`,`RDAMVM${mine[0].sourceId}`]);assert.ok(others(result)>=9);
+  // c) Everything in this radio was already suggested, or is already saved: walk on to a related song's radio.
+  for(const known of [false,true]){
+    library=known?[...mine,...related(100)]:mine;radioCalls.length=0;
+    radioOf=(v)=>v===rise.sourceId||mine.some(m=>m.sourceId===v)?related(100):related(200);
+    result=await ask(byHand(5),known?new Set():new Set(related(100).flatMap(x=>identity.chavesDaMusica(x))));
+    const fresh=result.filter(x=>Number(x.sourceId.slice(1))>=200).length;
+    assert.ok(fresh>=6,`new music, not only what they have (${known?'saved':'suggested'}: ${fresh})`);
+  }
+  // Enough at the first try: still one request.
+  library=mine;radioCalls.length=0;radioOf=()=>related(100);await ask(byHand());
+  assert.equal(radioCalls.length,1,'a good radio costs what it always did');
+  radioOf=null;library=[];
   // The song radio (16/10): a video carries its views in the byline, an audio track does not.
   const {lerRadioDoYtMusic}=load('src/lib/albunsDoArtista.ts',{});
   const item=(id,linha)=>({playlistPanelVideoRenderer:{videoId:id,title:{runs:[{text:id}]},longBylineText:{runs:[{text:linha}]},lengthText:{runs:[{text:'3:00'}]}}});

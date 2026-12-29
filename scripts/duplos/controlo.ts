@@ -44,6 +44,8 @@ export interface Controlo {
   radioJaDescobertas: ReadonlySet<string> | null;
   /** O que o Radio recebeu como já ouvido (identidade -> quando). */
   radioOuvidas: ReadonlyMap<string, number> | null;
+  /** Quem pediu cada lote do Radio (à mão?) e o teto de rádios novos (29/12). */
+  radioPedidos: ({ aMao?: boolean; leituras?: { restam: number } } | null)[];
   /** O histórico de escutas do aparelho que o duplo do playCounts devolve. */
   ouvidasNoAparelho: unknown[];
   /** A música de um lançamento novo que o duplo dos lançamentos no Radio oferece. */
@@ -88,6 +90,7 @@ export const controlo: Controlo = {
   radioContextos: [], radioExclusoes: [], radioModos: [], radioPendentes: [],
   radioJaDescobertas: null,
   radioOuvidas: null,
+  radioPedidos: [],
   ouvidasNoAparelho: [],
   lancamentoNoRadio: null,
   lancamentosMarcados: 0,
@@ -117,6 +120,7 @@ export function reporControlo(): void {
   controlo.radioContextos = []; controlo.radioExclusoes = []; controlo.radioModos = []; controlo.radioPendentes = [];
   controlo.radioJaDescobertas = null;
   controlo.radioOuvidas = null;
+  controlo.radioPedidos = [];
   controlo.ouvidasNoAparelho = [];
   controlo.lancamentoNoRadio = null;
   controlo.lancamentosMarcados = 0;
