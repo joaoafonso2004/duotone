@@ -122,10 +122,10 @@ console.log('\no perfil, o Jam e os ecrãs que tocavam sem dizer de onde (24/11)
   const topo = lerFicheiro('src/components/PlayerRoot.tsx');
   check('no leitor do iPhone, num Jam o topo é o do Jam (era só o símbolo)', /const origemNoTopo = temSessao \? ROTULO_DO_JAM : rotuloDaOrigem\(/.test(topo));
   check('e tocar nele abre o painel do Jam', /if \(temSessao\) \{ setSessaoAberta\(true\); return; \}/.test(topo));
-  const home = lerFicheiro('src/screens/SearchScreen.tsx');
+  const home = lerFicheiro('src/screens/SearchScreen.tsx'), prateleiras = lerFicheiro('src/components/PrateleirasDaHome.tsx');
   check('as prateleiras da Home tocam com a origem (a mesma do "See all")',
-    /const origem:OrigemDaFila=\{tipo:'prateleira',nome:title,id:nome\};/.test(home)
-      && (home.match(/tocarMusica\(track, data, true, contextoDe\(track\), origem\)/g) ?? []).length === 3);
+    /const origem:OrigemDaFila=\{tipo:'prateleira',nome:title,id:nome\};/.test(prateleiras)
+      && (prateleiras.match(/tocarMusica\(track, data, true, contextoDe\(track\), origem\)/g) ?? []).length === 3);
   check('a pesquisa toca com o "From search"',
     // Desde 22/12 as três maneiras de tocar da pesquisa passam pelo `tocarDaPesquisa`.
     /const tocarDaPesquisa = [\s\S]{0,260}tocarMusica\(t, lista, true, undefined, origemDaPesquisa\);/.test(home));

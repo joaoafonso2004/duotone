@@ -17,7 +17,7 @@ const LADO = 140;
  * tema; tocar abre a mesma folha dos álbuns da página do artista. Sem nada
  * para mostrar, não aparece.
  */
-export function NovosLancamentos({ aoAbrir }: { aoAbrir: (l: Lancamento) => void }) {
+export const NovosLancamentos = React.memo(function NovosLancamentos({ aoAbrir }: { aoAbrir: (l: Lancamento) => void }) {
   const itens = useNovosLancamentos((s) => s.itens);
   const cor = useTheme((s) => s.porTras.color);
   useSemSalto(itens.length > 0);
@@ -58,7 +58,7 @@ export function NovosLancamentos({ aoAbrir }: { aoAbrir: (l: Lancamento) => void
       </ScrollView>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   seccao: { marginTop: HOME.entreSeccoes, gap: HOME.tituloAoConteudo },

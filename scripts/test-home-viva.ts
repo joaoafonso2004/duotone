@@ -15,7 +15,7 @@ let falhas = 0;
 function caso(nome: string, f: () => void) {
   try { f(); console.log(`  ok  ${nome}`); } catch (e) { falhas++; console.log(`  FALHOU  ${nome}\n    ${(e as Error).message}`); }
 }
-const HOME = ler('src/screens/SearchScreen.tsx');
+const HOME = ler('src/screens/SearchScreen.tsx') + ler('src/components/PrateleirasDaHome.tsx');
 const CAPAS = ler('src/components/CapasDaHome.tsx');
 
 console.log('as capas (R2 e M2)');
@@ -27,7 +27,7 @@ caso('a cor sai do nome: a mesma sempre, e da paleta', () => {
 caso('o rádio leva as caras do artista e de dois parecidos, e a etiqueta RADIO', () => {
   assert.match(CAPAS, /export function CapaDoRadio/);
   assert.match(CAPAS, />RADIO</);
-  assert.match(HOME, /case 'radios': return renderPrateleiraDeMisturas\('Radio', radiosAMostrar, 'radio'\);/);
+  assert.match(HOME, /case 'radios': return <PrateleiraDeMisturas titulo="Radio" lista=\{radiosAMostrar\} forma="radio" /);
   assert.match(HOME, /<CapaDoRadio artista=\{artista\} vizinhos=\{nomes\.slice\(0, 2\)\}/);
 });
 caso('a mistura é uma capa com a risca do nome, e não o mosaico', () => {
@@ -38,14 +38,14 @@ caso('a mistura é uma capa com a risca do nome, e não o mosaico', () => {
 console.log('\nas secções');
 caso('"Your mixes" junta os estilos, os géneros e as playlists de artista', () => {
   assert.match(HOME, /const listas = \[misturasDeEstilo, generos, misturasDeArtista\];/);
-  assert.match(HOME, /renderPrateleiraDeMisturas\('Your mixes', asMisturas\)/);
+  assert.match(HOME, /<PrateleiraDeMisturas titulo="Your mixes" lista=\{asMisturas\} /);
   assert.doesNotMatch(HOME, /case 'generos'|case 'playlists'/);
   const ap = ler('src/lib/aparencia.ts');
   assert.match(ap, /estilos: 'Your mixes'/);
   assert.doesNotMatch(ap, /'generos'|'playlists'/);
 });
 caso('os favoritos dos amigos em capas grandes, com quem os ouve', () => {
-  assert.match(HOME, /case 'amigos': return renderRecommendationSection\('amigos', "Your friends' favourites", amigosAMostrar, jaChegou\('amigos'\), \{\n\s+largura: LADO_DE_HOJE, porque:/);
+  assert.match(HOME, /case 'amigos': return <PrateleiraDeFaixas nome="amigos" title="Your friends' favourites" data=\{amigosAMostrar\} chegou=\{jaChegou\('amigos'\)\} aoAbrirAcoes=\{abrirAcoes\} largura=\{LADO_DE_HOJE\} porque=\{porqueDoAmigo\} \/>/);
   assert.match(ler('src/lib/seccoesDaHome.ts'), /`Loved by \$\{nomes\[0\]\}`/);
 });
 caso('os textos novos têm francês', () => {

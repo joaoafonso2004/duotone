@@ -39,7 +39,7 @@ caso('a página: a capa pousa, a cascata, o voltar ao cartão, o play de metal e
 
 caso('os quatro sítios que abriam a folha abrem a página', () => {
   const home = ler('src/screens/SearchScreen.tsx');
-  assert.match(home, /aoAbrir=\{\(l\) => abrirAlbum\(navigation, \{ id: l\.id, titulo: l\.titulo, capa: l\.capa \}\)\}/);
+  assert.match(home, /const abrirLancamento = useCallback\(\(l: Lancamento\) => abrirAlbum\(navigation, \{ id: l\.id, titulo: l\.titulo, capa: l\.capa \}\)/);
   assert.doesNotMatch(home, /setAlbumAberto\(/);
   assert.match(ler('src/screens/LibraryGroupScreen.tsx'), /const abrirDisco = [\s\S]{0,120}abrirAlbum\(navigation, \{/);
   assert.match(ler('src/screens/AlbunsGuardadosScreen.tsx'), /onPress=\{\(e\) => abrirAlbum\(navigation, \{[^}]*\}, e\.currentTarget\)\}/, 'a sair do cartão');

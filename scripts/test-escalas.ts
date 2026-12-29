@@ -73,7 +73,7 @@ const VALORES_DE_FORA: Record<string, { letra?: number[]; raio?: number[]; motiv
   // A letra abaixo de 11: as mesmas exceções do `test-letra-minima.ts`.
   'src/components/BotaoDasMensagens.tsx': { letra: [10], motivo: 'o número no emblema das mensagens' },
   'src/screens/ListeningStatsScreen.tsx': { letra: [8], motivo: 'a escala do gráfico' },
-  'src/screens/SearchScreen.tsx': { letra: [9], raio: [26], motivo: 'o selo em cima das capas; a capa redonda de um artista (52)' },
+  'src/screens/SearchScreen.tsx': { raio: [26], motivo: 'a capa redonda de um artista (52)' },
   // A letra de cartaz, acima da escala.
   'src/components/ProfileHero.tsx': { letra: [10, 42], motivo: 'o número no emblema do perfil; o nome no cabeçalho' },
   'src/components/SeccoesDoArtista.tsx': { letra: [58, 40], motivo: 'o nome do artista no cabeçalho' },

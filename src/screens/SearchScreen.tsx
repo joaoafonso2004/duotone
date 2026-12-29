@@ -1,5 +1,4 @@
 import { abrirAlbum } from '../navigation/abrirAlbum';
-import { levantar } from '../components/levantarAoSegurar';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { ENTRADA } from '../lib/movimento';
 import { pedirFluidez } from '../state/fluidez';
@@ -16,7 +15,6 @@ import {
   FlatList,
   Keyboard,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -40,9 +38,7 @@ import { useRecentes } from '../state/recentes';
 import { entrarPeloQuadrado } from '../state/vooDoQuadrado';
 import { capasDaFila, chaveDoRecente, comCapasDaPlaylist, recentesParaMostrar, type Recente } from '../lib/recentes';
 import { usePlaylists } from '../state/playlists';
-import { BotaoDeSeda, CorteDeSeda } from '../components/Seda';
-import { semGritar } from '../lib/semGritar';
-import type { PaletaDaSala } from '../lib/salaDoPalco';
+import { BotaoDeSeda } from '../components/Seda';
 import { ArrastoDaGaveta, BotaoDaGaveta } from '../components/BordaDaGaveta';
 import { Animated, useWindowDimensions } from 'react-native';
 import { useNavigation, useRoute, useScrollToTop } from '@react-navigation/native';
@@ -50,18 +46,15 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useDestinos } from '../navigation/destinos';
 import { destinoDoRecente } from '../lib/destinos';
-import { chaveDeArtista, displayArtist, tituloDaFaixa } from '../lib/artistName';
-import { CapaDaMistura, CapaDoRadio, CirculoDoArtista, TituloMaisComo } from '../components/CapasDaHome';
-import { capaParaLista } from '../lib/capaDoEcraBloqueado';
+import { chaveDeArtista, displayArtist } from '../lib/artistName';
 import { useSaved } from '../state/saved';
 import { EmptyState } from '../components/EmptyState';
 import { SkeletonDeFaixas, SkeletonDePrateleira } from '../components/Skeleton';
 import { FeitoParaHoje, LADO_DE_HOJE } from '../components/FeitoParaHoje';
 import { FichasDaHome, type FichaDaHome } from '../components/FichasDaHome';
 import { AmigosNaHome } from '../components/AmigosNaHome';
-import { BotaoDoRefrao } from '../components/BotaoDoRefrao';
 import { NovosLancamentos } from '../components/NovosLancamentos';
-import { legendaDoLancamento } from '../lib/novosLancamentos';
+import type { Lancamento } from '../lib/novosLancamentos';
 import { EscolherArtistas } from '../components/EscolherArtistas';
 import { PillButton } from '../components/PillButton';
 import { MenuFlutuante, type Ancora } from '../components/MenuFlutuante';
@@ -81,6 +74,10 @@ import { TrackActionsSheet } from '../components/TrackActionsSheet';
 import { PodcastEmDestaque, ResultadosDePodcasts } from '../components/ResultadosDePodcasts';
 import { usePodcastEmDestaque } from '../hooks/usePodcast';
 import { PelaLetra } from '../components/PelaLetra';
+import {
+  estilosDasPrateleiras as prateleiras, loteDoNovoParaTi, PrateleiraDeAlbuns, PrateleiraDeArtistas, PrateleiraDeFaixas, PrateleiraDeMisturas,
+  PrateleiraParaVoltar,
+} from '../components/PrateleirasDaHome';
 import { TrackRow } from '../components/TrackRow';
 import { addSearchHistoryEntry, clearSearchHistory, getSearchHistory, removeSearchHistoryEntry } from '../api/searchHistory';
 import { AntesDeEscrever } from '../components/AntesDeEscrever';
@@ -92,7 +89,7 @@ import { colors, ESCALA_MAXIMA, HOME, MINI_PLAYER_HEIGHT, radii, spacing, type }
 import type { Track } from '../types';
 import type { OrigemDaFila } from '../lib/origemDaFila';
 import {
-  contextoDaPrateleira, contextoParaAnalytics, notaDaPrateleira, type DiscoveryContext, type RecommendationShelf,
+  contextoDaPrateleira, contextoParaAnalytics, type DiscoveryContext,
 } from '../lib/contextoDaDescoberta';
 import { escolherParaHoje, MINIMO_POR_SECCAO, semRepetirNoNovo, type Candidata } from '../lib/homeViva';
 import { porqueDoAmigo } from '../lib/seccoesDaHome';
@@ -109,21 +106,12 @@ import { usePuxarParaAtualizar } from '../components/PuxarParaAtualizar';
 import { useSocial } from '../state/social';
 import { useShallow } from 'zustand/react/shallow';
 import { eOrdemDeOrigem, secoesVisiveis, type SecaoDaHome } from '../lib/aparencia';
-import { contar, marcarVista, ordenarParaEstaAbertura, useContadorDasSeccoes } from '../state/contadorDasSeccoes';
+import { marcarVista, ordenarParaEstaAbertura, useContadorDasSeccoes } from '../state/contadorDasSeccoes';
 import { useAparencia } from '../state/aparencia';
 import { useSemSalto } from '../components/Revelar';
 import { medirRolagem } from '../state/medicaoDaRolagem';
 
 const medirACasa = () => medirRolagem('Home');
-
-/** Quantas linhas por página na primeira secção. */
-const LINHAS_NA_LISTA = 3;
-
-
-/** Os círculos do "Artists you might like" (a maquete: círculos de 120). */
-const CIRCULO_DO_ARTISTA = 120;
-/** Largura dos cartões largos das secções de baixo. */
-const CARTAO_LARGO = 260;
 
 /** O que se procura, em abas por baixo do campo. */
 const SEPARADORES_DA_PESQUISA: readonly { id: SeparadorDaPesquisa; rotulo: string }[] = [
@@ -131,30 +119,8 @@ const SEPARADORES_DA_PESQUISA: readonly { id: SeparadorDaPesquisa; rotulo: strin
   { id: 'playlists', rotulo: 'Playlists' }, { id: 'podcasts', rotulo: 'Podcasts' },
 ];
 
-/** Os artistas de uma mistura, pela ordem em que aparecem, sem o `fora` (o do rádio). */
-function artistasDaMistura(faixas: readonly Track[], fora: string): string[] {
-  const vistos = new Set([chaveDeArtista(fora)]);
-  const nomes: string[] = [];
-  for (const t of faixas) {
-    const n = displayArtist(t);
-    const k = chaveDeArtista(n);
-    if (!k || vistos.has(k) || n === 'Unknown artist') continue;
-    vistos.add(k);
-    nomes.push(n);
-    if (nomes.length >= 3) break;
-  }
-  return nomes;
-}
-
 /** O nome da versão no menu e na linha: "All" sozinho não dizia de quê. */
 const nomeDaVersao = (v: FiltroDeVersao): string => (v === 'todas' ? 'All versions' : FILTROS_DE_VERSAO.find((f) => f.id === v)!.nome);
-
-/** Parte uma lista em páginas de `n`. A última pode vir mais curta. */
-function paginasDe<T>(lista: readonly T[], n: number): T[][] {
-  const saida: T[][] = [];
-  for (let i = 0; i < lista.length; i += n) saida.push(lista.slice(i, i + n));
-  return saida;
-}
 
 /**
  * Fora da lista de baixo (9/12, o João: "Nao quero o made for you today no topo, quero
@@ -172,16 +138,8 @@ const DAS_MISTURAS = new Set<SecaoDaHome>(['estilos', 'radios', 'decadas']);
  */
 const DO_NOVO = ['descobrir', 'maisComo', 'como1', 'ineditas', 'como2', 'como3', 'amigos'] as const;
 const LINHAS_NO_NOVO = 5;
-/** Quem é o lote do New to you que está à vista: a primeira faixa dele chega. */
-const loteDoNovoParaTi = (faixas: readonly Track[]): string => (faixas[0] ? `lote:${faixas[0].source}:${faixas[0].sourceId}` : 'lote:');
 /** O mais que o puxar para atualizar fica à vista: o resto das prateleiras chega depois. */
 const PUXAR_ATE_MS = 1200;
-/** Os atalhos do Jump back in na Home A: quatro, duas linhas. */
-const ATALHOS_NA_HOME = 4;
-const ALTURA_DO_ATALHO = 56;
-/** O tecido do atalho das Liked Songs, que não tem capa: o rosa da maquete (22/12). */
-const SEDA_DAS_GUARDADAS: PaletaDaSala = [{ r: 196, g: 84, b: 148 }, { r: 96, g: 52, b: 112 }, { r: 170, g: 120, b: 190 }];
-
 export function SearchScreen() {
   // Tocar no separador onde ja se esta volta ao topo (3/10, como no iOS).
   const topoDaPagina = useRef<any>(null);
@@ -190,34 +148,6 @@ export function SearchScreen() {
   useScrollToTop(topoDosResultados);
   // O título encolhe ao rolar a lista que estiver à vista (3/10).
   const cab = useCabecalhoQueEncolhe();
-  /**
-   * A página é mais estreita do que o ecrã, e a diferença é o ponto.
-   *
-   * Com `pagingEnabled` cada página ocupava o ecrã inteiro e não sobrava nada
-   * para se ver da seguinte -- e três linhas sem nada à direita lêem-se como
-   * "só há três músicas". O que diz que há mais não é o "See all": é a capa
-   * seguinte a assomar na margem.
-   *
-   * Por isso o encaixe passa a ser à mão: `snapToInterval` na largura da
-   * página mais o intervalo, em vez do `pagingEnabled`, que só sabe encaixar
-   * na largura do `ScrollView`.
-   */
-  /**
-   * Quanto da pagina seguinte assoma na margem.
-   *
-   * Eram 44, e 44 corta a capa seguinte ao meio -- uma capa cortada le-se como
-   * um erro de desenho, nao como "ha mais para o lado". O numero certo sai da
-   * propria `TrackRow`: 24 de `paddingHorizontal` mais 52 de capa dao 76, e os
-   * 80 aqui deixam a capa inteira com uma folga de quatro para nao encostar a
-   * borda.
-   *
-   * E nao pode passar de 88: o titulo comeca 12 depois da capa (76 + 12), e a
-   * partir dai comecava a espreitar TEXTO cortado, que e o que se queria
-   * evitar. Uma capa inteira diz "ha mais"; meia palavra diz "isto esta mal".
-   */
-  const espreitadela = 80;
-  const larguraDaPagina = useWindowDimensions().width - espreitadela;
-
   // --- guardar e partilhar uma mistura -------------------------------------
   //
   // Uma mistura não é uma playlist: existe em memória e não tem linha nenhuma
@@ -225,7 +155,6 @@ export function SearchScreen() {
   // precisa de uma playlist com id, por isso PARTILHAR TEM DE GUARDAR ANTES.
   // Não é um atalho: é o que "partilhar" quer dizer quando a coisa ainda não
   // existe do outro lado.
-  const molduras = useRef<Record<string, View | null>>({});
   const [misturaAberta, setMisturaAberta] = useState<Mistura | null>(null);
   const [ancoraDaMistura, setAncoraDaMistura] = useState<Ancora | null>(null);
   const [aGuardarMistura, setAGuardarMistura] = useState(false);
@@ -248,13 +177,17 @@ export function SearchScreen() {
     }
   };
 
-  const abrirMistura = (m: Mistura) => {
+  const abrirMistura = useCallback((m: Mistura, cartao: View | null) => {
     hapticSelection();
-    molduras.current[m.id]?.measureInWindow((x: number, y: number, width: number, height: number) => {
+    cartao?.measureInWindow((x: number, y: number, width: number, height: number) => {
       setAncoraDaMistura({ x, y, width, height });
       setMisturaAberta(m);
     });
-  };
+  }, []);
+  /** Segurar numa música de uma prateleira. Estável: as prateleiras são `memo`. */
+  const abrirAcoes = useCallback((t: Track, contexto: DiscoveryContext, origem: OrigemDaFila) => {
+    setActionTrack(t); setActionContext(contexto); setActionOrigem(origem);
+  }, []);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   // A Home é a raiz da pilha do seu separador (5/10): uma prateleira, uma
   // playlist ou um artista entram por cima, com a barra por baixo. O que é
@@ -367,18 +300,19 @@ export function SearchScreen() {
   // O mesmo `destinoDoRecente` do "Jump back in" do PC (lib/destinos.ts).
   // Entrar pelo quadrado (24/11): o que abre uma página da pilha abre a partir da
   // capa do atalho; as Liked Songs são um separador e mudam como sempre.
-  const quadradosDaHome = React.useRef(new Map<string, View | null>()).current;
-  const voltarA = useCallback((r: Recente) => {
+  const voltarA = useCallback((r: Recente, quadrado: View | null) => {
     const destino = destinoDoRecente(r);
     if (!destino) return;
     const naPilha = r.tipo === 'playlist' || r.tipo === 'artista' || r.tipo === 'mistura' || r.tipo === 'prateleira' || r.tipo === 'album';
     if (!naPilha) { irPara(destino); return; }
-    entrarPeloQuadrado(quadradosDaHome.get(r.chave) ?? null, {
+    entrarPeloQuadrado(quadrado, {
       capas: r.tipo === 'artista' ? r.capas.slice(0, 1) : r.capas.length >= 4 ? r.capas.slice(0, 4) : r.capas.slice(0, 1),
       destino: r.tipo === 'playlist' || destino.tipo === 'disco' ? 'centro' : r.tipo === 'artista' ? 'larga' : 'titulo',
       navegar: (voo) => irPara(destino, voo ? { voo } : undefined),
     });
-  }, [irPara, quadradosDaHome]);
+  }, [irPara]);
+
+  const abrirLancamento = useCallback((l: Lancamento) => abrirAlbum(navigation, { id: l.id, titulo: l.titulo, capa: l.capa }), [navigation]);
 
   const misturasDeEstilo = React.useMemo(
     () => misturas.filter((m) => m.id.startsWith('estilo:')),
@@ -435,6 +369,7 @@ export function SearchScreen() {
   }, [dosTeus, dosAmigos, descobrir, pertoDe, pesos]);
   const faixasEscolhidas = useMemo(() => escolhidas.map((c) => c.faixa), [escolhidas]);
   const porqueDaEscolha = useMemo(() => new Map(escolhidas.map((c) => [c.chave, c.porque])), [escolhidas]);
+  const porqueFoiEscolhida = useCallback((t: Track) => porqueDaEscolha.get(trackKey(t)) ?? null, [porqueDaEscolha]);
   const amigosAMostrar = useMemo(() => dosAmigos.filter((t) => !porqueDaEscolha.has(trackKey(t))), [dosAmigos, porqueDaEscolha]);
   // A ficha New (23/12): o que ainda não se viu no Discover primeiro, e nada em duas prateleiras.
   const novidades = useMemo(() => semRepetirNoNovo(DO_NOVO, {
@@ -610,323 +545,6 @@ export function SearchScreen() {
 
   const bottomPad = alturaDosSeparadores + insets.bottom + MINI_PLAYER_HEIGHT + 32;
 
-  /**
-   * Uma prateleira de MISTURAS -- estilos, radios ou playlists.
-   *
-   * Eram tres blocos de JSX quase identicos, com o mosaico de quatro celulas
-   * escrito por extenso em cada um. O que muda entre eles e o titulo e a
-   * lista; tudo o resto tem de ser igual, e a maneira de garantir isso e
-   * haver um so sitio onde esta escrito.
-   */
-  const renderPrateleiraDeMisturas = (titulo: string, lista: Mistura[], forma: 'mistura' | 'radio' = 'mistura') => {
-    if (lista.length === 0) return null;
-    return (
-      <View style={styles.recsSection}>
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { flex: 1 }]}>{titulo}</Text>
-        </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalScroll}
-        >
-          {lista.map((m) => {
-            // As capas da Home com vida (10/12): o rádio R2 (as caras no quadrado de cor)
-            // e a mistura M2 (uma capa e a risca com o nome). Eram todas um mosaico.
-            const artista = forma === 'radio' ? m.nome.replace(/ radio$/i, '') : '';
-            const nomes = artistasDaMistura(m.faixas, artista);
-            const capa = m.faixas.find((t) => t.artworkUrl)?.artworkUrl ?? null;
-            return (
-              <Pressable
-                key={m.id}
-                ref={(r) => { molduras.current[m.id] = r; }}
-                collapsable={false}
-                onPress={() => entrarPeloQuadrado(quadradosDaHome.get(`mistura:${m.id}`) ?? null, {
-                  capas: forma === 'radio' ? m.faixas.slice(0, 4).map((t) => t.artworkUrl) : [capa], raio: radii.sm, destino: 'titulo',
-                  navegar: (voo) => navigation.navigate('Prateleira', { titulo: m.nome, fonte: { tipo: 'mistura', id: m.id }, ...(voo ? { voo } : {}) }),
-                })}
-                onLongPress={() => abrirMistura(m)}
-                delayLongPress={350}
-                style={({ pressed }) => [{ width: LADO_DE_HOJE }, pressed && { opacity: 0.8 }]}
-              >
-                <View ref={(v) => { quadradosDaHome.set(`mistura:${m.id}`, v); }} collapsable={false}>
-                  {forma === 'radio'
-                    ? <CapaDoRadio artista={artista} vizinhos={nomes.slice(0, 2)} lado={LADO_DE_HOJE} />
-                    : <CapaDaMistura capa={capa} nome={m.nome} lado={LADO_DE_HOJE} />}
-                </View>
-                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardTitle}>{m.nome}</Text>
-                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardArtist}>
-                  {(forma === 'radio' ? [artista, ...nomes.slice(0, 2)] : nomes.slice(0, 3)).join(', ') || `${m.faixas.length} songs`}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-    );
-  };
-
-  /** "Albums with songs you like" (10/12): os da biblioteca com 3 ou mais; abrem a página do álbum. */
-  const renderAlbunsDeQueGostas = () => {
-    if (albuns.length < 2) return null;
-    return (
-      <View style={styles.recsSection}>
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { flex: 1 }]}>Albums with songs you like</Text>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
-          {albuns.map((a) => {
-            const capa = a.faixas.find((t) => t.artworkUrl)?.artworkUrl;
-            return (
-              <Pressable
-                key={`${a.artista}:${a.album}`}
-                accessibilityRole="button"
-                accessibilityLabel={`${a.album}, ${a.artista}`}
-                onPress={() => { contar('albuns', 'tocadas'); irPara({ tipo: 'album', nome: a.album }); }}
-                style={({ pressed }) => [{ width: LADO_DE_HOJE }, pressed && { opacity: 0.8 }]}
-              >
-                <View style={[styles.capaDoAlbum, { width: LADO_DE_HOJE, height: LADO_DE_HOJE }]}>
-                  {capa ? <Image source={{ uri: capaParaLista(capa)! }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
-                    : <Ionicons name="disc-outline" size={28} color={colors.textTertiary} />}
-                </View>
-                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardTitle}>{a.album}</Text>
-                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardArtist}>
-                  {`${a.artista} · ${a.faixas.length} songs you like`}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-    );
-  };
-
-  /** "Artists you might like" (10/12): círculos; abrem a página do artista. */
-  const renderArtistasParaTi = () => {
-    if (paraTi.length < MINIMO_POR_SECCAO) return null;
-    return (
-      <View style={styles.recsSection}>
-        <View style={[styles.sectionHeader, { alignItems: 'flex-start' }]}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.sectionTitle}>Artists you might like</Text>
-            <Text numberOfLines={1} style={styles.sectionNota}>Close to who you play</Text>
-          </View>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
-          {paraTi.map((a) => (
-            <Pressable
-              key={a.chave}
-              accessibilityRole="button"
-              accessibilityLabel={a.nome}
-              onPress={() => { contar('artistas', 'tocadas'); irPara({ tipo: 'artista', nome: a.nome }); }}
-              style={({ pressed }) => [{ width: CIRCULO_DO_ARTISTA, alignItems: 'center' }, pressed && { opacity: 0.8 }]}
-            >
-              <CirculoDoArtista nome={a.nome} lado={CIRCULO_DO_ARTISTA} />
-              <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.cardTitle, { textAlign: 'center' }]}>{a.nome}</Text>
-              {a.perto[0] ? (
-                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={[styles.cardArtist, { textAlign: 'center' }]}>{`Close to ${a.perto[0]}`}</Text>
-              ) : null}
-            </Pressable>
-          ))}
-        </ScrollView>
-      </View>
-    );
-  };
-
-  // Render horizontal recommendation lists
-  const renderRecommendationSection = (
-    nome: RecommendationShelf, title: string, data: Track[], chegou: boolean,
-    { largura = 120, lista = false, linhas = LINHAS_NA_LISTA, largas = false, selo, porque, cabecalho }:
-      { largura?: number; lista?: boolean; linhas?: number; largas?: boolean; selo?: string;
-        /** S1 (10/12): uma linha por cima do título a dizer porque está ali ("Loved by Rita"). */
-        porque?: (t: Track) => string | null;
-        /** Um título desenhado (o "More like" com a cara do artista) em vez do texto. */
-        cabecalho?: React.ReactNode } = {},
-  ) => {
-    // Só as prateleiras da store têm "See all": as secções da Home A são listas curtas.
-    const daStore = (ORDEM_DAS_PRATELEIRAS as readonly string[]).includes(nome);
-    // Chegou e veio vazia: a seccao desaparece, sem deixar um titulo orfao. Com
-    // a carga acabada e nada a chegar (falhou, e não havia cópia), também: um
-    // esqueleto que já não espera por nada ficava em "Still loading…" (8/12).
-    if ((chegou || recs.estado === 'pronto') && data.length === 0) return null;
-    // A primeira seccao e uma LISTA e as outras carrosseis, de proposito: seis
-    // prateleiras da mesma forma leem-se como um rolo so, e a mudanca de forma
-    // e o que diz "isto aqui e outra coisa" sem precisar de o escrever.
-    const emLista = lista && chegou;
-    const contextoDe=(track:Track)=>contextoDaPrateleira(nome,savedKeys.has(`${track.source}:${track.sourceId}`));
-    // De onde vem (24/11): o topo do leitor ficava só com o símbolo. A mesma do "See all".
-    const origem:OrigemDaFila={tipo:'prateleira',nome:title,id:nome};
-    const abrirAcoes=(track:Track)=>{setActionTrack(track);setActionContext(contextoDe(track));setActionOrigem(origem);};
-    return (
-      <View style={styles.recsSection}>
-        <View style={[styles.sectionHeader, { alignItems: 'flex-start' }]}>
-          {/* O motivo vai aqui, uma vez, e não por baixo de cada cartão: era a
-              mesma frase em todos, cortada a meio. Ver `notaDaPrateleira`. */}
-          <View style={{ flex: 1, minWidth: 0 }}>
-            {cabecalho ?? (
-              <>
-                <Text style={styles.sectionTitle}>{title}</Text>
-                <Text numberOfLines={1} style={styles.sectionNota}>{notaDaPrateleira(nome)}</Text>
-              </>
-            )}
-          </View>
-          {daStore && chegou && data.length > (emLista ? linhas : 0) && (
-            <Pressable
-              hitSlop={13}
-              onPress={() => navigation.navigate('Prateleira', {
-                titulo: title, fonte: { tipo: 'prateleira', nome: nome as NomeDaPrateleira },
-              })}
-            >
-              {/* Na linha do título, e não ao meio das duas linhas do
-                  cabeçalho. */}
-              <Text style={[styles.verTudo, { paddingTop: 3 }]}>See all</Text>
-            </Pressable>
-          )}
-        </View>
-        {emLista ? (
-          // Páginas de três linhas, e desliza-se para a direita. Uma lista
-          // vertical cortada em três dava três músicas e um "See all"; assim
-          // cabem trinta no espaço de três, sem sair do ecrã.
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            decelerationRate="fast"
-            snapToInterval={larguraDaPagina}
-            snapToAlignment="start"
-            disableIntervalMomentum
-          >
-            {paginasDe(data, linhas).map((pagina, n) => (
-              <View key={n} style={{ width: larguraDaPagina }}>
-                {pagina.map((track) => (
-                  <TrackRow
-                    key={`${track.source}:${track.sourceId}`}
-                    track={track}
-                    mostrarDuracao={false}
-                    refrao
-                    onPress={() => tocarMusica(track, data, true, contextoDe(track), origem)}
-                    onAction={() => abrirAcoes(track)}
-                  />
-                ))}
-              </View>
-            ))}
-          </ScrollView>
-        ) : !chegou ? (
-          // Com a FORMA do que vem. Um esqueleto de carrossel a dar lugar a
-          // uma lista é um salto, e um esqueleto existe justamente para não
-          // haver salto nenhum.
-          lista ? <SkeletonDeFaixas linhas={linhas} />
-                : <SkeletonDePrateleira largura={largas ? CARTAO_LARGO : largura} cartoes={largas ? 2 : 4} />
-        ) : largas ? (
-          // Capa à esquerda, texto à direita. Depois das playlists a página já
-          // deu duas formas -- páginas de linhas e mosaicos grandes -- e uma
-          // terceira volta aos quadradinhos seria voltar atrás. Isto lê-se
-          // como a fila de reprodução, que é uma forma que já existe na app.
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
-            {data.map((track) => (
-              <Pressable
-                key={`${track.source}:${track.sourceId}`}
-                onPress={() => tocarMusica(track, data, true, contextoDe(track), origem)}
-                onLongPress={(e) => {
-                  hapticSelection();
-                  // Segurar e levantar (25/11): o cartão sobe para o menu.
-                  levantar(e.currentTarget, (
-                    <View style={styles.cartaoLargo}>
-                      {track.artworkUrl ? <Image source={{ uri: capaParaLista(track.artworkUrl)! }} style={styles.capaLarga} contentFit="cover" /> : <View style={[styles.capaLarga, styles.artFallback]} />}
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text numberOfLines={1} style={styles.cardTitle}>{tituloDaFaixa(track)}</Text>
-                        <Text numberOfLines={1} style={styles.cardArtist}>{displayArtist(track)}</Text>
-                      </View>
-                    </View>
-                  ), { semFundo: true });
-                  abrirAcoes(track);
-                }}
-                delayLongPress={350}
-                style={({ pressed }) => [styles.cartaoLargo, pressed && { opacity: 0.8 }]}
-              >
-                {track.artworkUrl ? (
-                  <Image source={{ uri: capaParaLista(track.artworkUrl)! }} style={styles.capaLarga} contentFit="cover" transition={200} />
-                ) : (
-                  <View style={[styles.capaLarga, styles.artFallback]}>
-                    <Ionicons name="musical-note" size={20} color={colors.textTertiary} />
-                  </View>
-                )}
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardTitle}>{tituloDaFaixa(track)}</Text>
-                  <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardArtist}>{displayArtist(track)}</Text>
-                </View>
-              </Pressable>
-            ))}
-          </ScrollView>
-        ) : (
-        <ScrollView
-          // O New to you troca de lote inteiro: uma fila nova (volta ao princípio), e a
-          // velha apaga por cima dela (`desenhoDasPrateleiras`).
-          key={nome === 'nuncaLancado' ? loteDoNovoParaTi(data) : undefined}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalScroll}
-        >
-          {data.map((track) => (
-            <Pressable
-              key={`${track.source}:${track.sourceId}`}
-              onPress={() => tocarMusica(track, data, true, contextoDe(track), origem)}
-              onLongPress={(e) => {
-                hapticSelection();
-                // Segurar e levantar (25/11): o cartão sobe para o menu.
-                levantar(e.currentTarget, (
-                  <View style={[styles.recCard, { width: largura }]}>
-                    {track.artworkUrl ? <Image source={{ uri: capaParaLista(track.artworkUrl)! }} style={[styles.cardArt, { width: largura, height: largura }]} contentFit="cover" />
-                      : <View style={[styles.cardArt, { width: largura, height: largura }, styles.artFallback]} />}
-                    <Text numberOfLines={1} style={styles.cardTitle}>{tituloDaFaixa(track)}</Text>
-                    <Text numberOfLines={1} style={styles.cardArtist}>{displayArtist(track)}</Text>
-                  </View>
-                ), { semFundo: true });
-                abrirAcoes(track);
-              }}
-              delayLongPress={350}
-              style={({ pressed }) => [styles.recCard, { width: largura }, pressed && { opacity: 0.8 }]}
-            >
-              <View>
-                {track.artworkUrl ? (
-                  <Image
-                    // A mqdefault: a hqdefault traz o vídeo 16:9 com duas faixas
-                    // pretas, que num quadrado se viam por baixo da capa.
-                    source={{ uri: capaParaLista(track.artworkUrl)! }}
-                    style={[styles.cardArt, { width: largura, height: largura }]}
-                    contentFit="cover"
-                    transition={200}
-                  />
-                ) : (
-                  <View style={[styles.cardArt, { width: largura, height: largura }, styles.artFallback]}>
-                    <Ionicons name="musical-note" size={24} color={colors.textTertiary} />
-                  </View>
-                )}
-                {selo ? (
-                  <View style={styles.selo} pointerEvents="none">
-                    <Text style={styles.seloTexto}>{selo}</Text>
-                  </View>
-                ) : null}
-                <BotaoDoRefrao track={track} forma="capa" />
-              </View>
-              {porque ? (
-                <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardPorque}>{porque(track) ?? ' '}</Text>
-              ) : null}
-              <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardTitle}>
-                {tituloDaFaixa(track)}
-              </Text>
-              <Text numberOfLines={1} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.cardArtist}>
-                {displayArtist(track)}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-        )}
-      </View>
-    );
-  };
-
-
-
   // A lista à vista muda (descoberta, resultados, histórico...): a nova começa
   // no topo, por isso o cabeçalho volta a abrir (3/10).
   const listaAVista = tipoAtivo !== 'musicas' ? `tipo:${tipoAtivo}`
@@ -973,71 +591,24 @@ export function SearchScreen() {
       // últimos sítios de onde se ouviu, para voltar onde se estava
       // (lib/recentes.ts). Os atalhos de sempre -- Liked Songs e as misturas --
       // só enchem o que falta: uma conta nova ainda não ouviu nada.
-      case 'voltar': return paraVoltar.length >= 2 && (
-        <View style={{ marginTop: HOME.entreSeccoes }}>
-          <View style={styles.sectionHeader}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>Jump back in</Text>
-          </View>
-          <View style={[styles.atalhos, { marginTop: HOME.tituloAoConteudo }]}>
-            {/* Quatro na Home A (8/12): desce para depois da primeira linha e encolhe. */}
-            {paraVoltar.slice(0, ATALHOS_NA_HOME).map((r) => (
-              // Cada um é um corte de seda da cor da capa dele (22/12).
-              <CorteDeSeda
-                key={r.chave}
-                nome={r.chave}
-                altura={ALTURA_DO_ATALHO}
-                capa={r.tipo === 'guardadas' ? null : capaParaLista(r.capas[0] ?? null)}
-                paleta={r.tipo === 'guardadas' ? SEDA_DAS_GUARDADAS : undefined}
-                label={r.nome}
-                onPress={() => voltarA(r)}
-                style={styles.atalho}
-              >
-                {r.tipo === 'guardadas' ? (
-                  // Sem capa: o coração por cima do tecido.
-                  <View style={[styles.atalhoCapa, styles.atalhoCoracao]}>
-                    <Ionicons name="heart" size={22} color={colors.text} />
-                  </View>
-                ) : r.tipo === 'artista' && !r.capas[0] ? (
-                  <View style={[styles.atalhoCapa, styles.atalhoCoracao]}>
-                    <Ionicons name="person" size={22} color={colors.text} />
-                  </View>
-                ) : (
-                  // A fotografia de um artista enche o quadrado como as capas (era um círculo).
-                  <View ref={(v) => { quadradosDaHome.set(r.chave, v); }} collapsable={false} style={styles.atalhoCapa}>
-                    {(r.tipo !== 'artista' && r.capas.length >= 4 ? r.capas.slice(0, 4) : r.capas.slice(0, 1)).map((c, i, todas) => (
-                      <Image
-                        key={i}
-                        source={{ uri: capaParaLista(c)! }}
-                        style={todas.length === 1 ? { width: '100%', height: '100%' } : { width: '50%', height: '50%' }}
-                        contentFit="cover"
-                        transition={200}
-                      />
-                    ))}
-                  </View>
-                )}
-                <Text numberOfLines={2} maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.atalhoNome}>{r.tipo === 'playlist' ? semGritar(r.nome) : r.nome}</Text>
-              </CorteDeSeda>
-            ))}
-          </View>
-        </View>
-      );
+      case 'voltar': return <PrateleiraParaVoltar atalhos={paraVoltar} aoVoltar={voltarA} />;
       // A Daily mix: desde 8/12 (a Home A) é uma capa da primeira linha
       // (`FeitoParaHoje`), e o "Your 2026" vive no próprio perfil (`DiscoDoAno`, 22/12).
       case 'misturaDoDia': return null;
       // Os novos lançamentos dos teus artistas (10/10): mudam todos os dias. Um
       // álbum abre a mesma folha dos álbuns da página do artista.
       // Um álbum abre numa página (26/11, item 15 do plano de melhorias), e não numa folha.
-      case 'lancamentos': return <NovosLancamentos aoAbrir={(l) => abrirAlbum(navigation, { id: l.id, titulo: l.titulo, capa: l.capa })} />;
+      case 'lancamentos': return <NovosLancamentos aoAbrir={abrirLancamento} />;
       // Só descoberta: música que ele não tem, escolhida pelo que ele ouve. Muda
       // TODOS OS DIAS (`descobertasDoDia`); o que se viu nos últimos 28 dias não volta.
-      case 'descobrir': return renderRecommendationSection('descobrir', 'Discover daily', descobrir, jaChegou('descobrir'), { lista: true });
+      case 'descobrir': return <PrateleiraDeFaixas nome="descobrir" title="Discover daily" data={descobrir} chegou={jaChegou('descobrir')} aoAbrirAcoes={abrirAcoes} lista />;
       // O "Discover daily" vai para FORA (artistas vizinhos, só música que
       // saiu); esta vai para dentro: o que os artistas dele nunca lançaram (ver
       // api/naoLancado.ts). "New to you" é uma promessa que ele cumpre: nada
       // guardado, ouvido há pouco ou ocultado, em versão nenhuma.
       // O New to you (os Rare finds até 9/12): um lote de um monte do aparelho, outro
       // a cada dia e a cada refrescar (`state/recomendacoes.ts`, `lib/novoParaTi.ts`).
-      case 'raros': return renderRecommendationSection('nuncaLancado', 'New to you', nuncaLancado, jaChegou('nuncaLancado'), { largura: LADO_DE_HOJE });
+      case 'raros': return <PrateleiraDeFaixas nome="nuncaLancado" title="New to you" data={nuncaLancado} chegou={jaChegou('nuncaLancado')} aoAbrirAcoes={abrirAcoes} largura={LADO_DE_HOJE} />;
       // As playlists que a app monta: três prateleiras da MESMA forma, e a
       // diferença está toda no título (Your styles: artistas teus que partilham
       // vizinhos; Radio: três faixas novas por cada tua; Playlists: a tua
@@ -1045,60 +616,51 @@ export function SearchScreen() {
       // "Your mixes" (10/12, a Home A): os estilos, os géneros e as playlists de artista
       // numa secção só, com a capa M2. Eram três prateleiras do mesmo mosaico.
       case 'estilos': return (!misturasProntas || asMisturas.length > 0) && (misturasProntas
-        ? renderPrateleiraDeMisturas('Your mixes', asMisturas)
+        ? <PrateleiraDeMisturas titulo="Your mixes" lista={asMisturas} aoAbrirMenu={abrirMistura} />
         : (
-          <View style={styles.recsSection}>
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { flex: 1 }]}>Your mixes</Text>
+          <View style={prateleiras.recsSection}>
+            <View style={prateleiras.sectionHeader}>
+              <Text style={[prateleiras.sectionTitle, { flex: 1 }]}>Your mixes</Text>
             </View>
             <SkeletonDePrateleira largura={LADO_DE_HOJE} cartoes={2} />
           </View>
         ));
-      case 'radios': return renderPrateleiraDeMisturas('Radio', radiosAMostrar, 'radio');
+      case 'radios': return <PrateleiraDeMisturas titulo="Radio" lista={radiosAMostrar} forma="radio" aoAbrirMenu={abrirMistura} />;
       // As secções novas da Home A (10/12, `lib/homeViva.ts`; dados em `state/recomendacoes.ts`).
-      case 'escolhidas': return renderRecommendationSection('escolhidas', 'Picked for today', faixasEscolhidas,
-        jaChegou('descobrir') && jaChegou('amigos'), { largura: LADO_DE_HOJE, porque: (t) => porqueDaEscolha.get(trackKey(t)) ?? null });
-      case 'maisComo': return maisComo ? renderRecommendationSection('maisComo', `More like ${maisComo.artista}`, maisComo.faixas, true, {
-        largura: LADO_DE_HOJE, cabecalho: <TituloMaisComo artista={maisComo.artista} />,
-      }) : null;
+      case 'escolhidas': return <PrateleiraDeFaixas nome="escolhidas" title="Picked for today" data={faixasEscolhidas} chegou={jaChegou('descobrir') && jaChegou('amigos')} aoAbrirAcoes={abrirAcoes} largura={LADO_DE_HOJE} porque={porqueFoiEscolhida} />;
+      case 'maisComo': return maisComo ? <PrateleiraDeFaixas nome="maisComo" title={`More like ${maisComo.artista}`} data={maisComo.faixas} chegou aoAbrirAcoes={abrirAcoes} largura={LADO_DE_HOJE} maisComo={maisComo.artista} /> : null;
       case 'comecar': return comecar.length > 0
-        ? renderRecommendationSection('comecar', 'Start listening', comecar, true, { lista: true }) : null;
-      case 'albuns': return renderAlbunsDeQueGostas();
-      case 'artistas': return renderArtistasParaTi();
+        ? <PrateleiraDeFaixas nome="comecar" title="Start listening" data={comecar} chegou aoAbrirAcoes={abrirAcoes} lista /> : null;
+      case 'albuns': return <PrateleiraDeAlbuns albuns={albuns} />;
+      case 'artistas': return <PrateleiraDeArtistas paraTi={paraTi} />;
       // Géneros e décadas arrumam a biblioteca por uma gaveta que não é o
       // artista, sem perguntar nada a catálogo nenhum (`lib/generos.ts`, `lib/decadas.ts`).
-      case 'decadas': return renderPrateleiraDeMisturas('Decades', decadas);
+      case 'decadas': return <PrateleiraDeMisturas titulo="Decades" lista={decadas} aoAbrirMenu={abrirMistura} />;
       // Os amigos: a única prateleira daqui que não sai do teu próprio histórico.
       // Em capas grandes com quem a ouve (S1, 10/12), e não em linhas pequenas.
-      case 'amigos': return renderRecommendationSection('amigos', "Your friends' favourites", amigosAMostrar, jaChegou('amigos'), {
-        largura: LADO_DE_HOJE, porque: porqueDoAmigo,
-      });
-      case 'ouvirDeNovo': return renderRecommendationSection('ouvirDeNovo', 'Listen again', listenAgain, jaChegou('ouvirDeNovo'), { largas: true });
-      case 'maisTocadas': return renderRecommendationSection('maisTocadas', 'Heavy rotation', heavyRotation, jaChegou('maisTocadas'), { largas: true });
-      case 'esquecidas': return renderRecommendationSection('esquecidas', 'Forgotten favourites', forgottenFavorites, jaChegou('esquecidas'), { largas: true });
+      case 'amigos': return <PrateleiraDeFaixas nome="amigos" title="Your friends' favourites" data={amigosAMostrar} chegou={jaChegou('amigos')} aoAbrirAcoes={abrirAcoes} largura={LADO_DE_HOJE} porque={porqueDoAmigo} />;
+      case 'ouvirDeNovo': return <PrateleiraDeFaixas nome="ouvirDeNovo" title="Listen again" data={listenAgain} chegou={jaChegou('ouvirDeNovo')} aoAbrirAcoes={abrirAcoes} largas />;
+      case 'maisTocadas': return <PrateleiraDeFaixas nome="maisTocadas" title="Heavy rotation" data={heavyRotation} chegou={jaChegou('maisTocadas')} aoAbrirAcoes={abrirAcoes} largas />;
+      case 'esquecidas': return <PrateleiraDeFaixas nome="esquecidas" title="Forgotten favourites" data={forgottenFavorites} chegou={jaChegou('esquecidas')} aoAbrirAcoes={abrirAcoes} largas />;
     }
   };
 
   /** A ficha New por baixo do New to you (23/12). O que se escondeu no Customise também não aparece aqui. */
   const oNovo = (): React.ReactNode => {
     const ha = (s: SecaoDaHome) => secoesDaHome.includes(s);
-    const como = (artista: string | undefined, faixas: Track[]) => (artista && faixas.length ? renderRecommendationSection('maisComo', `More like ${artista}`, faixas, true, {
-      largura: LADO_DE_HOJE, cabecalho: <TituloMaisComo artista={artista} />,
-    }) : null);
+    const como = (artista: string | undefined, faixas: Track[]) => (artista && faixas.length ? <PrateleiraDeFaixas nome="maisComo" title={`More like ${artista}`} data={faixas} chegou aoAbrirAcoes={abrirAcoes} largura={LADO_DE_HOJE} maisComo={artista} /> : null);
     const comos = ha('maisComo');
     return (
       <>
-        {ha('descobrir') ? renderRecommendationSection('descobrir', 'Fresh finds', novidades.descobrir, jaChegou('descobrir'), { lista: true, linhas: LINHAS_NO_NOVO }) : null}
+        {ha('descobrir') ? <PrateleiraDeFaixas nome="descobrir" title="Fresh finds" data={novidades.descobrir} chegou={jaChegou('descobrir')} aoAbrirAcoes={abrirAcoes} lista linhas={LINHAS_NO_NOVO} /> : null}
         {comos ? como(maisComo?.artista, novidades.maisComo) : null}
         {ha('lancamentos') ? blocoDaHome('lancamentos') : null}
         {comos ? como(outrosComo[0]?.artista, novidades.como1) : null}
         {ha('escolhidas') && novidades.ineditas.length > 0
-          ? renderRecommendationSection('ineditas', 'Not heard yet', novidades.ineditas, true, { largura: LADO_DE_HOJE }) : null}
+          ? <PrateleiraDeFaixas nome="ineditas" title="Not heard yet" data={novidades.ineditas} chegou aoAbrirAcoes={abrirAcoes} largura={LADO_DE_HOJE} /> : null}
         {ha('artistas') ? blocoDaHome('artistas') : null}
         {comos ? como(outrosComo[1]?.artista, novidades.como2) : null}
-        {ha('amigos') && novidades.amigos.length > 0 ? renderRecommendationSection('amigos', "Your friends' favourites", novidades.amigos, true, {
-          largura: LADO_DE_HOJE, porque: porqueDoAmigo,
-        }) : null}
+        {ha('amigos') && novidades.amigos.length > 0 ? <PrateleiraDeFaixas nome="amigos" title="Your friends' favourites" data={novidades.amigos} chegou aoAbrirAcoes={abrirAcoes} largura={LADO_DE_HOJE} porque={porqueDoAmigo} /> : null}
         {comos ? como(outrosComo[2]?.artista, novidades.como3) : null}
         {ha('radios') ? blocoDaHome('radios') : null}
         {temRecomendacoes(recs) ? (
@@ -1619,117 +1181,7 @@ const styles = StyleSheet.create({
   direitaDaHome: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   // Sem margem por baixo: a primeira secção já traz o espaço de todas (22/12; eram 44 aqui e 12 no "Made for you").
   controls: { paddingHorizontal: spacing.xl },
-  /**
-   * A grelha de atalhos: duas colunas de rectangulos baixos.
-   *
-   * Rectangulo e nao quadrado, e e essa a diferenca entre isto e as
-   * prateleiras: aqui a capa e pequena e o nome vive AO LADO dela, o que faz
-   * caber oito destinos na altura que uma prateleira gasta com quatro.
-   */
-  atalhos: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.xl,
-  },
-  atalho: { flexGrow: 1, flexBasis: '46%', minWidth: 0, gap: 11 },
-  atalhoCapa: { width: ALTURA_DO_ATALHO, height: ALTURA_DO_ATALHO, flexDirection: 'row', flexWrap: 'wrap' },
-  // Sem `wrap`: a capa partilha o `flexWrap` da colagem de quatro, e com ele
-  // o coração (e a foto do artista) encostava ao topo -- visto nas
-  // screenshots de 4/10.
-  atalhoCoracao: {
-    flexWrap: 'nowrap',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  atalhoNome: {
-    flex: 1, fontSize: 15, lineHeight: 19, fontWeight: '600', color: colors.text, paddingRight: spacing.sm,
-    textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5,
-  },
-  recsSection: {
-    marginTop: HOME.entreSeccoes,
-    gap: HOME.tituloAoConteudo,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.xl,
-  },
-  // 22 pt (3/10, auditoria 1.2): a hierarquia saltava do título de 32 para
-  // 16, e as prateleiras liam-se como listas.
-  sectionTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-    color: colors.text,
-  },
   maisNovidades: { alignItems: 'center', marginTop: HOME.entreSeccoes, paddingHorizontal: spacing.xl },
-  horizontalScroll: {
-    paddingHorizontal: spacing.xl,
-    gap: spacing.md,
-  },
-  recCard: {
-    width: 120,
-    gap: 4,
-  },
-  cardArt: {
-    width: 120,
-    height: 120,
-    borderRadius: radii.md,
-    borderCurve: 'continuous',
-    backgroundColor: colors.surface,
-  },
-  artFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Os tamanhos do "Made for you" (22/12): as prateleiras tinham o nome a 13 e o artista a 11.
-  cardTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.text, marginTop: 4 },
-  cardArtist: { fontSize: 13, lineHeight: 17, color: colors.textSecondary, marginTop: -3 },
-  cardPorque: { fontSize: 12, lineHeight: 16, color: colors.textTertiary, marginTop: 4, marginBottom: -6 },
-  capaDoAlbum: {
-    borderRadius: radii.sm, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  sectionNota: { fontSize: 13, lineHeight: 18, color: colors.textSecondary, marginTop: 1 },
-  selo: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: radii.pill,
-    backgroundColor: 'rgba(10, 10, 14, 0.78)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
-  },
-  seloTexto: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: colors.text,
-  },
-  cartaoLargo: {
-    width: CARTAO_LARGO,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingRight: spacing.sm,
-  },
-  capaLarga: {
-    width: 52,
-    height: 52,
-    borderRadius: radii.sm,
-    borderCurve: 'continuous',
-    backgroundColor: colors.surface,
-  },
-  verTudo: {
-    ...type.caption,
-    fontSize: 15, lineHeight: 20,
-    color: colors.textSecondary,
-  },
   /** A parte online falhou, por baixo das músicas da biblioteca (20/10). */
   falhaOnline: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,

@@ -1,3 +1,4 @@
+import { manterSeIgual } from '../lib/mesmaLista';
 import { artistPreferenceKey,feedbackReady,filterSuggestions,useRecommendationFeedback } from './recommendationFeedback';
 import { create } from 'zustand';
 import { Platform } from 'react-native';
@@ -69,7 +70,7 @@ registarGeneroDaFaixa(generoDaFaixa);
 
 export type EstadoDasRecomendacoes = 'vazio' | 'a-carregar' | 'pronto';
 
-type Recomendacoes = {
+export type Recomendacoes = {
   descobrir: Track[];
   /** O que os teus artistas nunca lançaram. Ver api/naoLancado.ts. */
   nuncaLancado: Track[];
@@ -371,7 +372,8 @@ function refazerPrateleiras(): Pick<Recomendacoes, NomeDaPrateleira | 'prontas'>
       const novas=faixas.filter((t)=>!libraryKeys.has(trackKey(t)));
       faixas=misturarPorFamiliaridade(conhecidas,novas,faixas.length,'flow');
     }
-    return [nome,espacadasPorArtista(faixas,artistPreferenceKey,7)];
+    // A que não mudou fica a mesma lista: só se redesenha a prateleira que chegou (28/12).
+    return [nome,manterSeIgual(useRecomendacoes.getState()[nome],espacadasPorArtista(faixas,artistPreferenceKey,7))];
   })) as Record<NomeDaPrateleira, Track[]>;
   return {...arrumadas,prontas:ORDEM_DAS_PRATELEIRAS.filter((nome)=>rawShelves[nome]!==undefined)};
 }

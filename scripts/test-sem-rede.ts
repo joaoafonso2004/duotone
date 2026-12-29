@@ -111,7 +111,7 @@ caso('o New to you (os Rare finds) sai do monte do aparelho: outro lote a cada a
   // Trocar de conta esquece-o.
   assert.match(r, /emCurso = null;\n\s+monte = MONTE_VAZIO;/);
   // Uma prateleira que não chegou com a carga acabada não fica em "Still loading…".
-  assert.match(ler('src/screens/SearchScreen.tsx'), /if \(\(chegou \|\| recs\.estado === 'pronto'\) && data\.length === 0\) return null;/);
+  assert.match(ler('src/components/PrateleirasDaHome.tsx'), /const acabou = useRecomendacoes\(\(e\) => !data\.length && e\.estado === 'pronto'\);[\s\S]*if \(\(chegou \|\| acabou\) && data\.length === 0\) return null;/);
 });
 
 if (falhas) { console.error(`\n${falhas} caso(s) falharam.`); process.exit(1); }

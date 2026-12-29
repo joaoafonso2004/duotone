@@ -212,7 +212,7 @@ await t('PC: a carta seguinte do Discover vem preparada, calada e parada no refr
 });
 
 await t('iPhone: o auscultador só nas descobertas', () => {
-  const pesquisa = ler('src/screens/SearchScreen.tsx');
+  const pesquisa = ler('src/components/PrateleirasDaHome.tsx');
   assert.equal((pesquisa.match(/<BotaoDoRefrao /g) ?? []).length, 1, 'nos cartões quadrados (Rare finds)');
   assert.equal((pesquisa.match(/\n\s+refrao\n/g) ?? []).length, 1, 'e nas linhas do Discover daily');
   assert.match(ler('src/screens/PrateleiraScreen.tsx'), /refrao=\{fonte\.tipo === 'prateleira' && \(fonte\.nome === 'descobrir' \|\| fonte\.nome === 'nuncaLancado'\)\}/);

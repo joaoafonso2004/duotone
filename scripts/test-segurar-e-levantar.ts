@@ -94,7 +94,7 @@ caso('os cartões levantam-se como são, sem a placa das linhas (Playlists, Home
   assert.equal(levarPrevia()?.semFundo, true);
   assert.match(ler('src/components/MenuFlutuante.tsx'), /previaVisivel\.semFundo && styles\.previaSemFundo/);
   assert.match(ler('src/screens/PlaylistsScreen.tsx'), /levantar\(quadrados\.get\(item\.id\) \?\? null, <ArtworkCollage artworks=\{item\.artworks\} size=\{cardSize\} \/>, \{ semFundo: true \}\);\n\s+setOptionsFor\(item\);/);
-  const home = ler('src/screens/SearchScreen.tsx');
+  const home = ler('src/components/PrateleirasDaHome.tsx');
   assert.equal((home.match(/levantar\(e\.currentTarget, \(/g) ?? []).length, 2, 'os cartões largos e os quadrados');
   assert.match(ler('src/screens/AlbunsGuardadosScreen.tsx'), /levantar\(e\.currentTarget, \([\s\S]{0,700}\), \{ semFundo: true \}\);\n\s+setComMenu\(item\);/);
 });

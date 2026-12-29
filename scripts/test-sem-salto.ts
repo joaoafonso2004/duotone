@@ -80,6 +80,7 @@ const EXCECOES: Record<string, string> = {
   BordaDaGaveta: 'a gaveta mede-se e anima-se sozinha',
   Gaveta: 'a gaveta mede-se e anima-se sozinha',
   OuvemComigo: 'o leitor pede o desenho suave (useSemSalto(haQuemOuveComigo)) e só monta o botão com alguém',
+  PrateleirasDaHome: 'a Home pede o desenho suave por todas (useSemSalto(desenhoDasPrateleiras))',
   PecaDaGaveta: 'a gaveta mede-se e anima-se sozinha',
   BotaoDoRefrao: 'vem com a faixa, não chega depois',
   CamadaDaOrbita: 'os voos são a animação',

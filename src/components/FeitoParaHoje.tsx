@@ -53,7 +53,7 @@ function artistasDe(faixas: readonly Track[]): string {
  * e os lançamentos novos dos teus artistas. Antes era a pesquisa, os amigos online,
  * o Jump back in e dois cartões grandes até à primeira música nova.
  */
-export function FeitoParaHoje({ mostrar }: { mostrar: OQueHoje }) {
+export const FeitoParaHoje = React.memo(function FeitoParaHoje({ mostrar }: { mostrar: OQueHoje }) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const faixasDoDia = useMisturaDoDia((s) => s.faixas);
   const modos = useMisturaDoDia((s) => s.modos);
@@ -125,7 +125,7 @@ export function FeitoParaHoje({ mostrar }: { mostrar: OQueHoje }) {
       </ScrollView>
     </View>
   );
-}
+});
 
 /** As cores da risca das mixes de cada modo, pela ordem. */
 const RISCAS = ['#7C5CE0', '#1E9E78', '#D9465F'] as const;

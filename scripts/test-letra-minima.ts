@@ -23,7 +23,6 @@ const EXCECOES: Record<string, string> = {
   'src/components/ProfileHero.tsx': 'o número no emblema do perfil',
   'src/screens/ListeningStatsScreen.tsx': 'a escala do gráfico',
   'src/screens/RetrospetivaScreen.tsx': 'os meses do gráfico',
-  'src/screens/SearchScreen.tsx': 'o selo em cima das capas',
 };
 
 function ficheiros(pasta: string): string[] {

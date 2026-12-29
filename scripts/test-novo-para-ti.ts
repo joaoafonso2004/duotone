@@ -117,13 +117,13 @@ caso('a Home do iPhone: o New to you no topo, o Jump back in, e o Made for you o
   assert.ok(topo > 0 && topo < voltar && voltar < feito && feito < resto, 'a ordem pedida');
   assert.match(home, /\(ficha === 'tudo' \|\| ficha === 'novo'\) && secoesDaHome\.includes\('raros'\)/, 'o New to you também na ficha New');
   assert.match(home, /const NA_PRIMEIRA_LINHA = new Set<SecaoDaHome>\(\['raros', 'voltar', 'misturaDoDia', 'descobrir', 'lancamentos'\]\);/);
-  assert.match(home, /case 'raros': return renderRecommendationSection\('nuncaLancado', 'New to you', nuncaLancado, jaChegou\('nuncaLancado'\), \{ largura: LADO_DE_HOJE \}\);/, 'sem o selo: o título já o diz');
+  assert.match(home, /case 'raros': return <PrateleiraDeFaixas nome="nuncaLancado" title="New to you" data=\{nuncaLancado\} chegou=\{jaChegou\('nuncaLancado'\)\} aoAbrirAcoes=\{abrirAcoes\} largura=\{LADO_DE_HOJE\} \/>;/, 'sem o selo: o título já o diz');
   assert.doesNotMatch(home, /'Rare finds'/);
   assert.match(ler('src/components/FeitoParaHoje.tsx'), />Made for you<\/Text>/);
   assert.match(ler('src/lib/aparencia.ts'), /raros: 'New to you',/, 'o Customise chama-lhe o mesmo');
   // O lote troca sem salto: o desenho anima, e a fila nova tem a chave do lote.
   assert.match(home, /loteDoNovoParaTi\(nuncaLancado\),\n(?:\s+\/\/.*\n\s+ficha === 'novo'.*\n)?\s+\]\.join\('\|'\);\n\s+useSemSalto\(desenhoDasPrateleiras\);/);
-  assert.match(home, /key=\{nome === 'nuncaLancado' \? loteDoNovoParaTi\(data\) : undefined\}/);
+  assert.match(ler('src/components/PrateleirasDaHome.tsx'), /key=\{nome === 'nuncaLancado' \? loteDoNovoParaTi\(data\) : undefined\}/);
   // O puxar não espera pelas descobertas.
   assert.match(home, /Promise\.race\(\[\n\s+Promise\.all\(\[recs\.carregar\(true\), useSocial\.getState\(\)\.refresh\(\)\]\),\n\s+new Promise<void>\(\(r\) => setTimeout\(r, PUXAR_ATE_MS\)\),/);
   const fr = ler('src/i18n/fr.ts');
