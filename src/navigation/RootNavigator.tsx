@@ -663,7 +663,8 @@ export function RootNavigator() {
                 permanencia. <BotGuardMinter /> para reativar. */}
           </View>
         ) : (
-          <View style={{flex:1}}>{offline&&<OfflineNotice compact signIn/>}<AuthScreen /></View>
+          // O aviso também aqui: apagar a conta acaba neste ecrã, e é nele que se diz que correu bem (28/12).
+          <View style={{flex:1}}>{offline&&<OfflineNotice compact signIn/>}<AuthScreen /><AvisoDeRemocao /></View>
         )}
       </View>
       </DestinosProvider>

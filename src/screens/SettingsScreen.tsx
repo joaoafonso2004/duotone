@@ -32,7 +32,7 @@ import {
 import { useDownloadDaLista } from '../lib/descarregarFaixa';
 import { bytesEstimados, textoDoTamanho } from '../lib/downloadDaLista';
 import type { Track } from '../types';
-import { Alert, Animated, Linking, StyleSheet, Text, View, Platform } from 'react-native';
+import { Animated, Linking, StyleSheet, Text, View, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from '../components/LinearGradient';
@@ -525,7 +525,7 @@ export function SettingsScreen({ navigation }: Props) {
       setDeleteAccountOpen(false);
       hapticNotification();
       await signOut();
-      Alert.alert('Deleted', 'Your account has been deleted.');
+      avisarFeito('Your account has been deleted.');
     } catch (e: any) {
       avisarErro(mensagemDeErro(e, "Couldn't delete your account."));
     } finally {

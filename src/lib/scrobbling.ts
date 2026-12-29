@@ -78,10 +78,19 @@ export function pedidoDeEscutas(escutas: readonly EscutaPorEnviar[], versao: str
   };
 }
 
+const mesma = (a: EscutaPorEnviar, b: EscutaPorEnviar) => a.em === b.em && a.titulo === b.titulo && a.artista === b.artista;
+
+/**
+ * A fila sem as que já seguiram (28/12). Tiram-se da fila de AGORA, e não da que se leu
+ * antes do pedido: uma escuta que entrou durante o envio perdia-se.
+ */
+export function semAsEnviadas(fila: readonly EscutaPorEnviar[], enviadas: readonly EscutaPorEnviar[]): EscutaPorEnviar[] {
+  return fila.filter((e) => !enviadas.some((x) => mesma(x, e)));
+}
+
 /** Junta à fila do aparelho, sem repetir a mesma escuta e com o teto. */
 export function juntarAFila(fila: readonly EscutaPorEnviar[], nova: EscutaPorEnviar): EscutaPorEnviar[] {
-  const mesma = (a: EscutaPorEnviar) => a.em === nova.em && a.titulo === nova.titulo && a.artista === nova.artista;
-  const sem = fila.filter((e) => !mesma(e));
+  const sem = fila.filter((e) => !mesma(e, nova));
   return [...sem, nova].slice(-MAXIMO_POR_ENVIAR);
 }
 

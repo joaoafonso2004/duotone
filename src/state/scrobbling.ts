@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { APP_VERSION } from '../lib/buildInfo';
 import {
-  API_DO_LISTENBRAINZ, juntarAFila, lerFila, POR_LOTE, pedidoDeAgora, pedidoDeEscutas, podeScrobblar, valeTentarDeNovo,
+  API_DO_LISTENBRAINZ, juntarAFila, lerFila, POR_LOTE, pedidoDeAgora, pedidoDeEscutas, podeScrobblar, semAsEnviadas, valeTentarDeNovo,
   type EscutaPorEnviar, type MusicaParaScrobble,
 } from '../lib/scrobbling';
 import { guardarSegredo, lerSegredo } from '../lib/segredos';
@@ -110,20 +110,35 @@ async function gravarAFila(f: readonly EscutaPorEnviar[]): Promise<void> {
   else await AsyncStorage.removeItem(CHAVE_DA_FILA).catch(() => {});
 }
 
+/**
+ * Ler, mudar e gravar a fila, uma mudança de cada vez (28/12, auditoria): duas ao mesmo
+ * tempo liam a mesma fila, e a segunda a gravar apagava o que a primeira tinha posto.
+ */
+let aMexer: Promise<unknown> = Promise.resolve();
+function mudarAFila(f: (fila: EscutaPorEnviar[]) => EscutaPorEnviar[]): Promise<EscutaPorEnviar[]> {
+  const vez = aMexer.then(async () => {
+    const nova = f(await lerAFila());
+    // Desligou-se entretanto: a fila já se apagou, e não volta.
+    if (token) await gravarAFila(nova);
+    return nova;
+  });
+  aMexer = vez.catch(() => {});
+  return vez;
+}
+
 let aEnviar = false;
 /** As que ficaram por enviar, em lotes. Pára no primeiro que falhe. */
 async function enviarPorEnviar(): Promise<void> {
   if (aEnviar || !token) return;
   aEnviar = true;
   try {
-    let fila = await lerAFila();
-    while (fila.length) {
+    let fila = await mudarAFila((f) => f);
+    while (fila.length && token) {
       const lote = fila.slice(0, POR_LOTE);
       const estado = await mandar(pedidoDeEscutas(lote, APP_VERSION));
       if (estado == null || valeTentarDeNovo(estado)) break;
       // Recusadas (um erro do pedido) não se tentam outra vez: ficavam ali para sempre.
-      fila = fila.slice(lote.length);
-      await gravarAFila(fila);
+      fila = await mudarAFila((f) => semAsEnviadas(f, lote));
     }
   } finally {
     aEnviar = false;
@@ -150,7 +165,7 @@ export const scrobblerDoListenBrainz = {
     void (async () => {
       const estado = await mandar(pedidoDeEscutas([escuta], APP_VERSION));
       if (estado != null && estado < 300) { void enviarPorEnviar(); return; }
-      if (valeTentarDeNovo(estado)) await gravarAFila(juntarAFila(await lerAFila(), escuta));
+      if (valeTentarDeNovo(estado)) await mudarAFila((f) => juntarAFila(f, escuta));
     })();
   },
 };
