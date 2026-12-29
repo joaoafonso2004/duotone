@@ -181,7 +181,15 @@ export function registarOuvirJuntos(fn: typeof ouvirJuntos): void { ouvirJuntos 
  */
 let seguindoAmigo: () => boolean = () => false;
 let deixarDeSeguir: () => void = () => {};
-export function registarSeguirAmigo(fn: typeof seguindoAmigo, deixar: () => void = () => {}): void { seguindoAmigo = fn; deixarDeSeguir = deixar; }
+/** A passagem do AutoMix dele (29/12, lib/passagemDoAmigo.ts): a que entra, e o que fazer quando esta acaba. */
+let seguinteDoAmigo: () => Track | null = () => null;
+let acabouASeguir: () => void = () => {};
+export function registarSeguirAmigo(
+  fn: typeof seguindoAmigo, deixar: () => void = () => {},
+  passagem: { seguinte: () => Track | null; aoAcabar: () => void } = { seguinte: () => null, aoAcabar: () => {} },
+): void {
+  seguindoAmigo = fn; deixarDeSeguir = deixar; seguinteDoAmigo = passagem.seguinte; acabouASeguir = passagem.aoAcabar;
+}
 
 /**
  * O início e o fim que esta faixa tem marcados (1/12, lib/corteDaFaixa.ts), ou
@@ -2776,9 +2784,14 @@ export const usePlayer = create<PlayerState>()(
   },
 
   proximaFaixa: () => proximaFaixa(ouvirJuntos(), get().peekNextTrack),
-  proximaFaixaParaOMotor: () => (get().pararNoFimDaFaixa ? null : get().proximaFaixa()),
+  // A seguir um amigo só há seguinte com a passagem dele à vista (29/12): a fila de quem
+  // segue é uma música só.
+  proximaFaixaParaOMotor: () => (get().pararNoFimDaFaixa ? null : seguindoAmigo() ? seguinteDoAmigo() : get().proximaFaixa()),
 
   proximasFaixas: (quantas) => {
+    // A seguinte de quem se segue tem de estar no aparelho antes da passagem, também em dados móveis.
+    const doAmigo = seguindoAmigo() ? seguinteDoAmigo() : null;
+    if (doAmigo) return faixasParaAdiantar(doAmigo, [], get().current?.sourceId ?? null, quantas);
     // Numa sessão manda a fila partilhada; fora dela, a pessoal com o shuffle.
     const sessao = ouvirJuntos();
     const seguintes = sessao
@@ -3001,9 +3014,9 @@ export const usePlayer = create<PlayerState>()(
       return;
     }
     // A seguir um amigo, o fim desta não avança a fila: a seguinte é a dele,
-    // e chega pela presença (state/seguirAmigo.ts). Depois do temporizador, que
-    // a seguir alguém nunca parava (24/12).
-    if (s === 'ended' && seguindoAmigo()) return;
+    // e chega pela presença, ou já chegou com a passagem do AutoMix dele (29/12,
+    // state/seguirAmigo.ts). Depois do temporizador, que a seguir alguém nunca parava (24/12).
+    if (s === 'ended' && seguindoAmigo()) { acabouASeguir(); return; }
     if (s === 'ended') {
       if (ouvirJuntos()) { void comandarJam(jam => jam.avancar(true)); return; }
       const { repeatMode, _yt, current } = get();

@@ -106,6 +106,7 @@ async function main() {
       '../state/player': { usePlayer: player, ganhosEmVigor: () => Array(10).fill(0) },
       './escutaAoVivo': { emitirEscutaAoVivo: () => ({ mudou() {}, parar: async () => {} }) },
       './presencaAoVivo': { declararPresencaAoVivo: () => ({ declarar() {}, aoVivo: () => false, parar: async () => {} }), estadoParaDeclarar: (o) => o },
+      '../state/passagemDoAmigo': { minhaPassagem: () => null, ouvirMinhaPassagem: () => () => {}, velocidadeAcertada: () => null },
       '../state/seguirAmigo': { ritmoDeQuemSigo: () => null, useSeguirAmigo: store({ ritmo: null }) },
       '../state/privacidade': { garantirPrivacidade: async () => {}, usePrivacidade: store({ privada: false }) },
       '../state/ouvirJuntos': { useOuvirJuntos: store({ sessao: null }) },

@@ -97,6 +97,23 @@ export function chaveDaFaixa(f: { source: string; sourceId: string } | null | un
   return f ? `${f.source}:${f.sourceId}` : null;
 }
 
+/** Depois de a nossa passagem acabar, ele ainda pode ir na dele isto: não se volta à música que acabou. */
+export const ESPERA_PELA_PASSAGEM_DELE_MS = 10_000;
+
+/**
+ * A passagem do AutoMix dele que este motor está a fazer (29/12, `lib/passagemDoAmigo.ts`).
+ * Os dois não vão ao milissegundo: um acaba-a primeiro, e o outro não se corrige por isso.
+ */
+export type PassagemEmCurso = {
+  /** As chaves da que sai e da que entra. */
+  de: string;
+  para: string;
+  /** Marcada no motor ou já a ouvir-se. */
+  aPassar: boolean;
+  /** Quando o motor passou para a que entra (relógio deste aparelho); null antes disso. */
+  entregueEm: number | null;
+};
+
 export type Olhar = {
   /** A faixa dele agora, ou null (pausou, a carregar, saiu). */
   dele: FaixaDoAmigo | null;
@@ -119,6 +136,7 @@ export type Olhar = {
   ultimoAcerto: number;
   /** Quantas afinações (desvios pequenos) já se fizeram nesta música. */
   afinacoes: number;
+  passagem?: PassagemEmCurso | null;
 };
 
 export type Acao =
@@ -140,6 +158,19 @@ export function decidir(o: Olhar): Acao {
   // Pausado à mão (uma chamada, um aviso): não se mexe em nada até voltar a
   // carregar em play -- e aí vai-se direto para onde ele estiver.
   if (o.pausadoPorMim) return { tipo: 'nada' };
+  const p = o.passagem;
+  if (p && o.minha.aTocar) {
+    const chaveDele = chaveDaFaixa(o.dele);
+    // Já acabei a passagem, e ele ainda está na música de onde ela saiu.
+    if (p.entregueEm !== null && chaveDele === p.de && o.minha.chave === p.para
+      && o.agora - p.entregueEm < ESPERA_PELA_PASSAGEM_DELE_MS) return { tipo: 'nada' };
+    if (p.aPassar && o.minha.chave === p.de) {
+      // Ele já a acabou, e eu vou a meio: trocar agora cortava-a.
+      if (chaveDele === p.para) return { tipo: 'nada' };
+      // Um salto de acerto desfazia-a. Se ele arrastou a barra, segue-se na mesma.
+      if (chaveDele === p.de && (o.ondeEle === null || Math.abs(o.minha.posicaoMs - o.ondeEle) <= DESVIO_GRANDE_MS)) return { tipo: 'nada' };
+    }
+  }
   if (chaveDaFaixa(o.dele) !== o.minha.chave) return { tipo: 'tocar', faixa: o.dele };
   if (!o.minha.aTocar) return { tipo: 'retomar' };
   if (!o.minha.pronta || o.ondeEle === null) return { tipo: 'nada' };

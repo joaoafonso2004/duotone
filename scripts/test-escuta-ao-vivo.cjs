@@ -76,10 +76,20 @@ function rede() {
 const faixa = id => ({ source: 'youtube', sourceId: id, title: id, artist: 'Duotone', artworkUrl: null, durationSeconds: 180,
   rate: 0.8, positionMs: 12345, aSeguir: [] });
 const estado = (id = 'a') => ({ faixa: faixa(id), ganhos: Array(10).fill(3) });
+// A passagem do AutoMix (29/12): a leitura é a verdadeira, e só o limite dos cortes vem do duplo.
+const passagens = a => a.carregar('src/lib/passagemDoAmigo.ts', {
+  './automix': { CORTE_DB: -20 }, './estadoDaPresencaAoVivo': a.carregar('src/lib/estadoDaPresencaAoVivo.ts'),
+});
+const passagem = (de = 'a', para = 'b') => {
+  const plano = [[0, 0]], volume = [[0, 1], [4, 0]];
+  return { de, para: faixa(para), taxaEntra: 0.9, taxaDepois: 0.92, ganhos: Array(10).fill(-3), plano: {
+    tipo: 'batida', inicioS: 170, entraEmS: 0.4, duracaoS: 4, acertoEntra: 1.02, semitons: 0, bpmSai: 100, bpmEntra: 102, tomSai: '8A', tomEntra: '9A',
+    curva: { volSai: volume, volEntra: volume, gravesSai: plano, gravesEntra: plano, mediosSai: plano, mediosEntra: plano, agudosSai: plano, agudosEntra: plano } } };
+};
 function transporte(a, cliente) {
   return a.carregar('src/lib/escutaAoVivo.ts', {
     'expo-crypto': { randomUUID: () => String(Math.random()) }, './supabase': { supabase: cliente },
-    './equalizer': { BANDAS: Array(10), GANHO_MAXIMO: 20 },
+    './equalizer': { BANDAS: Array(10), GANHO_MAXIMO: 20 }, './passagemDoAmigo': passagens(a),
     './seguirAmigo': { proximasParaAPresenca: a => a.slice(0, 5) },
   });
 }
@@ -93,6 +103,13 @@ async function main() {
     const parar = t.ouvirEscutaAoVivo('dono', v => { visto = v; }, () => quedas++);
     await flush(); assert.equal(visto.faixa.rate, 0.8); assert.equal(visto.ganhos[0], 3);
     assert.ok(r.canais.every(c => c.options.config.private === true));
+    // O plano da passagem vai no mesmo pacote, e só o da música que ele está a tocar.
+    assert.equal(visto.passagem, undefined);
+    som = { ...som, passagem: passagem() }; emissor.mudou(); await a.avancar(300);
+    assert.equal(visto.passagem.para.sourceId, 'b'); assert.equal(visto.passagem.plano.inicioS, 170);
+    som = { ...som, passagem: passagem('outra') }; emissor.mudou(); await a.avancar(300);
+    assert.equal(visto.passagem, undefined, 'a de outra música não conta');
+    som = estado();
     const antes = r.enviados.length;
     for (let i = 0; i < 200; i++) {
       som = { ...som, ganhos: [i / 10 - 10, ...som.ganhos.slice(1)], faixa: { ...som.faixa, rate: 0.5 + i / 200 } };
@@ -130,6 +147,7 @@ async function main() {
       // As próximas seguem a fila: a presença só publica quando elas mudam (11/11).
       upcomingQueue: () => player.getState().queue.map(i => ({ track: { source: 'youtube', sourceId: `q${i}` } })) });
     const privacidade = loja({ privada: false, carregada: true });
+    let minhaPassagem = null, avisarPassagem, seguinteDoMotor = null, acertada = null;
     let lerDirecto, ajustes = 0, parado = false, abortado = false, pendurar = true;
     const { iniciarPresenca } = a.carregar('src/lib/presenceSync.ts', {
       'react-native': { Platform: { OS: 'ios' }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) } },
@@ -150,6 +168,8 @@ async function main() {
       '../state/privacidade': { usePrivacidade: privacidade, garantirPrivacidade: async () => {} },
       '../state/ouvirJuntos': { useOuvirJuntos: loja({ sessao: null }) },
       '../state/seguirAmigo': { ritmoDeQuemSigo: () => null, useSeguirAmigo: loja({ ritmo: null }) },
+      '../state/passagemDoAmigo': { minhaPassagem: () => minhaPassagem, velocidadeAcertada: () => acertada,
+        ouvirMinhaPassagem: fn => { avisarPassagem = fn; return () => { avisarPassagem = null; }; } },
       './seguirAmigo': { proximasParaAPresenca: x => x, posicaoProjetada: s => s.positionMs },
       './presencaAoVivo': { declararPresencaAoVivo: () => ({ declarar() {}, aoVivo: () => false, parar: async () => {} }), estadoParaDeclarar: (o) => o },
       './escutaAoVivo': { emitirEscutaAoVivo: (_, __, ler) => { lerDirecto = ler; return { mudou() { ajustes++; }, parar: async () => { parado = true; } }; } },
@@ -161,6 +181,17 @@ async function main() {
     assert.equal(publicados.at(-1).p_track.sourceId, 'a', 'som confirmado publica sem esperar pelo debounce');
     assert.equal(a.agora(), 10000);
     assert.equal(lerDirecto().faixa.sourceId, 'a');
+    // O motor calculou a passagem (29/12): sai pelo canal, sem mais nenhum pedido à base.
+    player.mudar({ proximaFaixaParaOMotor: () => seguinteDoMotor });
+    assert.equal(lerDirecto().passagem, undefined);
+    minhaPassagem = passagem(); seguinteDoMotor = faixa('b');
+    const antesDaPassagem = ajustes, pedidos = publicados.length; avisarPassagem();
+    assert.equal(ajustes, antesDaPassagem + 1); assert.equal(publicados.length, pedidos);
+    assert.equal(lerDirecto().passagem.para.sourceId, 'b');
+    seguinteDoMotor = faixa('c'); assert.equal(lerDirecto().passagem, undefined, 'a fila mudou: o plano era da outra');
+    minhaPassagem = null; acertada = 1.03;
+    assert.equal(lerDirecto().faixa.rate, 1.03, 'quem segue anda à velocidade a que ela se ouve');
+    acertada = null;
     const n = publicados.length;
     // A fila lá ao fundo não se vê (11/11): espera pelo acerto, e sai uma vez.
     for (let i = 0; i < 20; i++) { player.mudar({ queue: [i] }); await a.avancar(100); }
@@ -202,7 +233,7 @@ async function main() {
   {
     const a = ambiente(), { createStore } = require('zustand/vanilla');
     let presenca = { currently_playing: { ...faixa('a'), updatedAt: new Date(a.agora()).toISOString() }, playing_until: new Date(300000).toISOString() };
-    let receber, avisarPresenca, leituras = 0, desligados = 0, guardaSeguindo, concluirPlay;
+    let receber, avisarPresenca, leituras = 0, desligados = 0, guardaSeguindo, concluirPlay, daPassagem, anunciada = null;
     const player = createStore(() => ({ current: faixa('a'), isPlaying: true, buffering: false, playbackConfirmed: true,
       playbackRate: 1.1, eqGanhos: Array(10).fill(2), eqDaEscuta: null, positionMs: 12345, positionAt: a.agora(),
       _aplicarEqDaEscuta: g => {
@@ -219,7 +250,8 @@ async function main() {
       '../lib/posicaoDoAmigo': a.carregar('src/lib/posicaoDoAmigo.ts'), '../lib/seguirAmigo': puros,
       '../lib/relogioPartilhado': { agoraNoServidor: (_, em) => em },
       '../api/ouvirJuntos': { relogioActualizado: async () => null },
-      './player': { usePlayer: player, registarSeguirAmigo: fn => { guardaSeguindo = fn; } },
+      './player': { usePlayer: player, registarSeguirAmigo: (fn, _, p) => { guardaSeguindo = fn; daPassagem = p; } },
+      '../lib/passagemDoAmigo': passagens(a), './passagemAVista': { passagemAtual: () => anunciada },
       './social': { agoraNoServidor: a.agora, presencaDe: () => presenca,
         ouvirPresencas: fn => { avisarPresenca = fn; return () => {}; }, relerPresencas: async () => { leituras++; } },
       './ouvirJuntos': { useOuvirJuntos: jam }, '../lib/descarregarFaixa': { guardarEmSegundoPlano: async () => 0 },
@@ -249,6 +281,42 @@ async function main() {
     presenca = { ...presenca, currently_playing: null };
     seguir.getState().iniciar('amigo', 'Amigo'); await flush();
     assert.equal(leituras, 1, 'carregar em ouvir com uma presença vazia verifica já a atividade');
+    // --- A passagem do AutoMix dele (29/12), do plano à música seguinte.
+    const agoraIso = () => new Date(a.agora()).toISOString();
+    presenca = { currently_playing: { ...faixa('a'), updatedAt: agoraIso() }, playing_until: new Date(9e8).toISOString() };
+    player.setState({ current: faixa('a'), isPlaying: true, positionMs: 12345, positionAt: a.agora() });
+    seguir.getState().parar(); seguir.getState().iniciar('amigo', 'Amigo'); await flush();
+    const dizer = (id, extra = {}, ganhos = 3) => receber({ faixa: { ...faixa(id), rate: 1, ...extra }, ganhos: Array(10).fill(ganhos),
+      ...(extra.passagem ? { passagem: extra.passagem } : {}) });
+    dizer('a'); assert.equal(daPassagem.seguinte(), null, 'sem plano, o motor não tem seguinte');
+    dizer('a', { passagem: passagem(), aSeguir: [faixa('b'), faixa('c')] });
+    assert.equal(daPassagem.seguinte().sourceId, 'b', 'com o plano, o motor prepara a que entra');
+    const guardada = seguir.getState().passagem;
+    dizer('a', { passagem: passagem(), aSeguir: [faixa('b'), faixa('c')] }, 4);
+    assert.equal(seguir.getState().passagem, guardada, 'a mesma mandada outra vez é o mesmo objeto');
+    dizer('a', {}); assert.equal(daPassagem.seguinte(), null, 'ele mexeu na fila: deixa de haver passagem');
+    dizer('a', { passagem: passagem(), aSeguir: [faixa('b'), faixa('c')] });
+    // O motor já a faz, e ele acaba-a primeiro: nada muda aqui a meio dela.
+    anunciada = { de: 'a', para: faixa('b'), comecaEm: a.agora() - 1000, duracaoMs: 4000 };
+    concluirPlay = null;
+    receber(null); assert.equal(daPassagem.seguinte().sourceId, 'b', 'ele a trocar de música não a tira');
+    dizer('a', {}); assert.equal(daPassagem.seguinte().sourceId, 'b', 'já a ouvir-se, só acaba no fim: o motor tem de saber para onde passa');
+    dizer('b', { rate: 0.92 }, -3); await flush();
+    assert.equal(concluirPlay, null, 'não se corta a passagem a meio');
+    assert.equal(seguir.getState().ritmo, 1); assert.equal(player.getState().eqDaEscuta[0], 3);
+    // Acabou aqui: a que entrou passa a ser a música, com a velocidade e o EQ dela.
+    anunciada = null; daPassagem.aoAcabar(); await flush();
+    assert.equal(seguir.getState().ritmo, 0.92); assert.equal(player.getState().eqDaEscuta[0], -3);
+    concluirPlay(); await flush();
+    assert.equal(player.getState().current.sourceId, 'b'); assert.ok(seguir.getState().seguindo, 'continua a segui-lo');
+    assert.equal(seguir.getState().aSeguir[0].sourceId, 'c'); assert.equal(seguir.getState().passagem, null);
+    // Ao contrário: acabamos primeiro, e ele ainda diz a antiga.
+    dizer('b', { rate: 1, passagem: passagem('b', 'c') }); concluirPlay = null;
+    daPassagem.aoAcabar(); await flush(); concluirPlay(); await flush(); concluirPlay = null;
+    dizer('b', { rate: 1, passagem: passagem('b', 'c') }); a.bater(1000); await flush();
+    assert.equal(player.getState().current.sourceId, 'c'); assert.equal(concluirPlay, null, 'não se volta à que acabou');
+    assert.equal(seguir.getState().ritmo, 0.92, 'nem à velocidade dela');
+    dizer('c', { rate: 1 }); assert.equal(seguir.getState().ritmo, 1, 'ele chegou: volta tudo ao normal');
     jam.setState({ sessao: { id: 'jam' } }); a.bater(1000);
     assert.equal(seguir.getState().seguindo, null, 'entrar num Jam termina a escuta e repõe o som');
     assert.equal(player.getState().eqDaEscuta, null);

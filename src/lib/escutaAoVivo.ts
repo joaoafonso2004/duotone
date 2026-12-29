@@ -1,10 +1,15 @@
 import * as Crypto from 'expo-crypto';
 import { supabase } from './supabase';
 import { BANDAS, GANHO_MAXIMO, type Ganhos } from './equalizer';
+import { lerPassagem, type PassagemDoAmigo } from './passagemDoAmigo';
 import { proximasParaAPresenca, type FaixaDoAmigo } from './seguirAmigo';
 
 /** Som temporário de quem se segue; nunca é um ajuste guardado na conta. */
-export type EscutaAoVivo = { faixa: FaixaDoAmigo; ganhos: Ganhos };
+export type EscutaAoVivo = {
+  faixa: FaixaDoAmigo; ganhos: Ganhos;
+  /** A passagem do AutoMix para a seguinte, quando o motor dele já a calculou (29/12). */
+  passagem?: PassagemDoAmigo | null;
+};
 const EVENTO = 'escuta';
 const ENTRE_ENVIOS_MS = 200;
 const topico = (id: string) => `escuta:${id}`;
@@ -23,6 +28,7 @@ export function lerEscutaAoVivo(p: any): EscutaAoVivo | null | undefined {
     || !p.ganhos.every((g: unknown) => typeof g === 'number' && Number.isFinite(g) && Math.abs(g) <= GANHO_MAXIMO)
     || typeof f.rate !== 'number' || !Number.isFinite(f.rate) || f.rate < 0.25 || f.rate > 4
     || typeof f.positionMs !== 'number' || !Number.isFinite(f.positionMs) || f.positionMs < 0 || f.positionMs > 86_400_000) return undefined;
+  const passagem = lerPassagem(p.passagem);
   const texto = (v: unknown) => typeof v === 'string' ? v.slice(0, 3000) : null;
   return {
     faixa: {
@@ -38,6 +44,7 @@ export function lerEscutaAoVivo(p: any): EscutaAoVivo | null | undefined {
       })) : []),
     },
     ganhos: p.ganhos.slice(),
+    ...(passagem?.de === f.sourceId ? { passagem } : {}),
   };
 }
 

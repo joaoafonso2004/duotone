@@ -75,7 +75,9 @@ import { arredondar as arredondarRate } from '../lib/playbackRate';
 import { TROCA_SEM_RESPOSTA, trocarFonte } from '../lib/trocaDeFonte';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { velocidadeNaSessao } from '../lib/jam';
-import { ritmoDeQuemSigo, useSeguirAmigo } from '../state/seguirAmigo';
+import { passagemDeQuemSigo, ritmoDeQuemSigo, useSeguirAmigo } from '../state/seguirAmigo';
+import { anunciarAosAmigos, registarVelocidadeAcertada } from '../state/passagemDoAmigo';
+import type { PassagemDoAmigo } from '../lib/passagemDoAmigo';
 import { useArranqueTravado } from '../hooks/useArranqueTravado';
 import { curvaDoFade, duracaoDoFade, entraSemFade, FADE_DA_PAUSA_MS, FADE_DE_RETOMA_MS, FADE_DO_PLAY_MS, JANELA_DO_FIM_NATURAL_MS, type FimNatural } from '../lib/fadeDeEntrada';
 
@@ -397,6 +399,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   // A seguir um amigo, anda-se à velocidade DELE (state/seguirAmigo.ts).
   const ritmoSeguido = useSeguirAmigo((s) => s.ritmo);
   const playbackRate = ritmoSeguido ?? velocidadeNaSessao(velocidadeEscolhida, !!sessaoJam);
+  // A que entra na passagem do AutoMix dele (29/12): vem já para o disco, como a nossa seguinte.
+  const seguinteDele = useSeguirAmigo((s) => s.passagem?.para.sourceId);
   // Só para as dependências do pré-carregamento: ligar/desligar o shuffle a
   // meio de uma faixa muda qual é a faixa seguinte.
   const shuffle = usePlayer((s) => s.shuffle);
@@ -566,6 +570,19 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    * velocidade e enquanto o motor estiver à acertada (`acertoEmVigor`).
    */
   const acertoRef = useRef<AcertoQueFica | null>(null);
+  // Quem nos segue anda à velocidade a que esta se OUVE (29/12): sem isto desviava-se até
+  // 2 s por minuto, e corrigia-se aos saltos. Qualquer dos dois motores serve: a meio da
+  // troca de papéis o ativo ainda é o que saiu.
+  useEffect(() => registarVelocidadeAcertada(() => {
+    const a = acertoRef.current;
+    const st = usePlayer.getState();
+    if (!a || !st.current || useOuvirJuntos.getState().sessao) return null;
+    try {
+      return [motorA, motorB].some((m) => acertoEmVigor(a, st.current!.sourceId, st.playbackRate, m.playbackRate)) ? a.taxa : null;
+    } catch {
+      return null;
+    }
+  }), [motorA, motorB]);
 
   /**
    * A passagem a decorrer, ou `null`.
@@ -1185,12 +1202,17 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     const emStream = streamAtual();
     if (emStream && !emStream.inteiro) return;
 
+    // A passagem do AutoMix de quem se segue (29/12): o plano já vem feito, e é ele que diz
+    // quando. Sem o AutoMix nativo não há como fazê-la.
+    const dele = passagemDeQuemSigo(track.sourceId);
+    if (dele && !temAutomixNativo) return;
+
     const duracao = duracaoDeConfianca();
-    if (st.automix && temAutomixNativo && !(duracao != null && Number.isFinite(duracao) && duracao > 0)) {
+    if (!dele && st.automix && temAutomixNativo && !(duracao != null && Number.isFinite(duracao) && duracao > 0)) {
       avisarImpedimentoDoAutomix(seguinte.sourceId, 'duration missing');
     }
     if (
-      !podeCrossfade({
+      !dele && !podeCrossfade({
         duracaoDoFade: passagemS(st),
         duracaoSegundos: duracao,
         posicaoSegundos: lastProgressRef.current.time,
@@ -1208,7 +1230,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // Só perto do fim. Preparar no primeiro segundo deixava um AVPlayerItem
     // inteiro em memória durante a faixa toda, sem proveito nenhum. O fim é o
     // marcado à mão, quando há (1/12): a passagem acaba lá.
-    const falta = (corteAqui()?.fimS ?? duracao!) - lastProgressRef.current.time;
+    const falta = dele ? 0 : (corteAqui()?.fimS ?? duracao!) - lastProgressRef.current.time;
     // Com o AutoMix mais cedo: a passagem pode começar uns compassos antes, e
     // o ritmo das duas tem de estar lido antes disso.
     if (falta > passagemS(st) + (st.automix && temAutomixNativo ? 45 : 20)) return;
@@ -1227,7 +1249,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // sem registo voltam ao padrão -- é o mesmo cálculo que o `playTrack` faz.
     // Tem de ser feito aqui e não lá: a store só passa a estes valores quando a
     // faixa começar mesmo, e nessa altura a passagem já acabou.
-    const ajuste = ajusteAoTocar(
+    // A que entra na passagem de um amigo vem como ele a ouve.
+    const ajuste = dele ? { rate: dele.taxaEntra, ganhos: dele.ganhos } : ajusteAoTocar(
       st.ajustesPorFaixa,
       chaveDaFaixa(seguinte),
       // A base com o Recommended (25/10): a curva dos auscultadores ligados.
@@ -1256,12 +1279,12 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // faz a música que entra numa passagem já vir com o equalizador certo,
         // em vez de o apanhar de repente no fim do fade.
         // No carro, quem entra também leva a curva do carro, e não a sua.
-        const ganhosDaSeguinte = usePlayer.getState().carro?.ganhos ?? ajuste.ganhos;
+        const ganhosDaSeguinte = dele ? ajuste.ganhos : usePlayer.getState().carro?.ganhos ?? ajuste.ganhos;
         // Com o AutoMix, o tap monta-se JÁ, antes de ela soar, mesmo com o EQ
         // plano: uma margem um nada abaixo de 1 (-0,02 dB) obriga o nativo a
         // montá-lo. É ele que deixa trocar os graves a meio de uma passagem
         // sem o corte de o montar com o som a correr (DuotoneEq).
-        const comAutomix = usePlayer.getState().automix && temAutomixNativo;
+        const comAutomix = (!!dele || usePlayer.getState().automix) && temAutomixNativo;
         const margem = compensacaoLinear(ganhosDaSeguinte);
         aplicarEqualizadorNativo(emEspera, ganhosDaSeguinte, comAutomix ? Math.min(margem, MARGEM_QUE_MONTA_O_TAP) : margem);
         if (comAutomix) comTapRef.current.set(emEspera, seguinte.sourceId);
@@ -1379,7 +1402,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    * seguinte comparam-se com esta.
    */
   const velocidadeQueToca = () => {
-    const pedida = usePlayer.getState().playbackRate;
+    const pedida = ritmoDeQuemSigo() ?? usePlayer.getState().playbackRate;
     try {
       return velocidadeQueSeOuve(acertoRef.current, track.sourceId, pedida, player.playbackRate);
     } catch {
@@ -1495,6 +1518,17 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     automixRef.current = { de, para, estado: plano ? 'pronto' : 'falhou', plano };
     // A contagem do carro conta até ao ponto do plano (11/12); sem ele, até ao crossfade.
     marcarInicioDaSeguinte(plano ? { de, para, inicioS: plano.inicioS } : null);
+    // Quem nos segue faz a mesma passagem (29/12), e fica à velocidade a que esta ficar
+    // aqui: a acertada até ao fim dela (`acertoQueFica`).
+    const taxaEntra = seguinteRef.current?.rate ?? 1;
+    anunciarAosAmigos(plano && seguinte.source === 'youtube' ? {
+      de, para: seguinte as PassagemDoAmigo['para'], plano, taxaEntra,
+      taxaDepois: acertoQueFica(para, taxaEntra * plano.acertoEntra, taxaEntra)?.taxa ?? taxaEntra,
+      ganhos: [...(seguinteRef.current?.ganhos ?? ajusteAoTocar(
+        usePlayer.getState().ajustesPorFaixa, chaveDaFaixa(seguinte),
+        { rate: taxaEntra, ganhos: baseDoEq(usePlayer.getState()) },
+      ).ganhos)],
+    } : null);
     registarNaFila(plano ? `${de} -> ${para}: ${descreverPlano(plano)}`
       : `${de} -> ${para}: automix without a plan: ${motivo} (crossfade instead)`);
     reporIntervaloDeTempo();
@@ -1570,6 +1604,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     }
     if (minha) abortarPassagem();
     if (automixRef.current === a) a.estado = 'falhou';
+    anunciarAosAmigos(null);
     marcarInicioDaSeguinte(null);
     registarNaFila(`${track.sourceId}: automix not scheduled (crossfade instead)`);
   };
@@ -1584,7 +1619,14 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    */
   const automixTrataDela = (seguinte: Track, posicao: number, naHoraDoCrossfade: boolean): boolean => {
     const st = usePlayer.getState();
-    if (!st.automix || !temAutomixNativo) return false;
+    // A de quem se segue (29/12) vale com o AutoMix desligado aqui: ouve-se o que ele ouve.
+    const dele = passagemDeQuemSigo(track.sourceId);
+    if ((!st.automix && !dele) || !temAutomixNativo) return false;
+    if (dele && automixRef.current?.estado !== 'agendado' && automixRef.current?.plano !== dele.plano) {
+      automixRef.current = { de: dele.de, para: dele.para.sourceId, estado: 'pronto', plano: dele.plano };
+      registarNaFila(`${dele.de} -> ${dele.para.sourceId}: ${descreverPlano(dele.plano)} (from the friend you follow)`);
+      reporIntervaloDeTempo();
+    }
     const a = automixRef.current;
     if (!a || a.de !== track.sourceId || a.para !== seguinte.sourceId) {
       void calcularPlanoDoAutomix(seguinte);
@@ -1606,6 +1648,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // atrasado): fica o crossfade.
     if (a.plano.inicioS - posicao > 0.4) return true;
     a.estado = 'falhou';
+    anunciarAosAmigos(null);
     marcarInicioDaSeguinte(null);
     registarNaFila(`${track.sourceId}: automix too late (${posicao.toFixed(2)}s, planned ${a.plano.inicioS.toFixed(2)}s; crossfade instead)`);
     return false;
@@ -1712,7 +1755,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       // Já entregou o lugar: fica calada até a nova entrar.
       if (endedRef.current) return;
       const seguinte = st.proximaFaixaParaOMotor();
-      if (!seguinte || seguinte.sourceId === track.sourceId || useOuvirJuntos.getState().sessao || seguemNoMesmoDisco(track, seguinte)) volume = 1;
+      if (!seguinte || seguinte.sourceId === track.sourceId || useOuvirJuntos.getState().sessao || useSeguirAmigo.getState().seguindo || seguemNoMesmoDisco(track, seguinte)) volume = 1;
     }
     if (volume === descidaRef.current) return;
     if (descidaRef.current === 1) registarNaFila(`${track.sourceId}: next song not ready, fading out alone`);
@@ -1799,9 +1842,15 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         registarNaVelocidade(`play at track start/crossfade (entra) | ${fotoDaVelocidade(entra)}`);
         // Entrou com o andamento acertado (0,96 para 1): fica assim até ao fim
         // dela, sem degrau nem passos na faixa que agora se ouve (31/10).
-        const alvo = usePlayer.getState().playbackRate;
+        const seguido = ritmoDeQuemSigo();
+        const alvo = seguido ?? usePlayer.getState().playbackRate;
         const acerto = acertoQueFica(track.sourceId, entra.playbackRate, alvo);
-        if (acerto && !useOuvirJuntos.getState().sessao && !ritmoDeQuemSigo()) {
+        if (seguido != null && !acerto) {
+          // A passagem de quem se segue (29/12) deixou-a já à velocidade a que ele a ouve:
+          // nenhuma escrita, nem a do arredondamento, que cortava.
+          acertoRef.current = { sourceId: track.sourceId, taxa: entra.playbackRate, dela: arredondarRate(alvo) };
+          if (!entra.playing) entra.play();
+        } else if (acerto && !useOuvirJuntos.getState().sessao && seguido == null) {
           acertoRef.current = acerto;
           registarNaVelocidade(`mixed in at ${acerto.taxa.toFixed(3)} (own ${alvo}): stays there until the track ends`);
           // Já está a tocar à velocidade acertada: nenhuma escrita (nem a de 0,001
@@ -3168,7 +3217,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
             mesmoDisco: seguemNoMesmoDisco(track, seguinte),
           });
           // O AutoMix primeiro: trata desta passagem, ou está a preparar-se para ela.
-          if (!automixTrataDela(seguinte, currentTime, naHoraDoCrossfade) && naHoraDoCrossfade) comecarPassagem(seguinte);
+          // A seguir um amigo não há crossfade de recurso: ou a passagem dele, ou a troca de sempre.
+          if (!automixTrataDela(seguinte, currentTime, naHoraDoCrossfade) && naHoraDoCrossfade && !useSeguirAmigo.getState().seguindo) comecarPassagem(seguinte);
         }
       }
     }
@@ -3641,7 +3691,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       // O setup seguinte decide o que deixou de servir. Um abort() aqui não
       // pode ser desfeito ao repor abandonado=false na faixa que passou a tocar.
     };
-  }, [track.sourceId, backend, queue, queueIndex, shuffle, percursoDoShuffle, repeatMode, sessaoJam, filaJam, emDadosMoveis, appAFrente, noCarro]);
+  }, [track.sourceId, backend, queue, queueIndex, shuffle, percursoDoShuffle, repeatMode, sessaoJam, filaJam, emDadosMoveis, appAFrente, noCarro, seguinteDele]);
 
   // Registar os controlos do backend ativo na store (play/pause/seek).
   useEffect(() => {

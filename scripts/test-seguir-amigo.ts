@@ -89,7 +89,7 @@ caso('as próximas na presença: poucas, e só o que se desenha', () => {
 caso('a ligação: a store não avança nem chama o rádio a seguir alguém', () => {
   const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   const tem = (f: string, trecho: string, porque: string) => assert.ok(ler(f).includes(trecho), `${f}: ${porque}`);
-  tem('src/state/player.ts', "if (s === 'ended' && seguindoAmigo()) return;", 'o fim de uma música não avança a fila pessoal');
+  tem('src/state/player.ts', "if (s === 'ended' && seguindoAmigo()) { acabouASeguir(); return; }", 'o fim de uma música não avança a fila pessoal');
   tem('src/state/player.ts', 'if (ouvirJuntos() || seguindoAmigo()) return false;', 'nem o rádio a estende');
   tem('src/state/ouvirComAmigo.ts', 'useSeguirAmigo.getState().iniciar(', 'sem Jam aberto, segue-se');
   tem('src/components/YouTubePlayerView.tsx', 'ritmoDeQuemSigo() ?? velocidadeNaSessao(', 'anda-se à velocidade dele');

@@ -23,7 +23,7 @@ const ENQUANTO_ESTA_NO_CANAL_MS = 24 * 60 * 60_000;
 const texto = (v: unknown, max: number): string | null =>
   typeof v === 'string' && v.length > 0 && v.length <= max ? v : null;
 
-function faixaSimples(f: any): FaixaSimples | null {
+export function faixaSimples(f: any): FaixaSimples | null {
   if (!f || (f.source !== 'youtube' && f.source !== 'spotify')) return null;
   const sourceId = texto(f.sourceId, 300);
   const title = texto(f.title, 1000);

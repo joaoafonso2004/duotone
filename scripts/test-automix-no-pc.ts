@@ -243,8 +243,10 @@ caso('o motor faz a passagem e as Definições do PC mostram a opção (2/12)', 
   // Depois de uma passagem na batida a velocidade volta numa rampa, e o efeito da velocidade não a corta.
   assert.match(m, /rampaRef\.current = \{ id, de: e\.audio\.playbackRate, para: alvo, inicio: performance\.now\(\) \};/);
   assert.match(m, /if \(rampa && rampa\.inicio > 0 && rampa\.id === ativa\(g\)\.id\) rampa\.para = velocidade;/);
-  // A seguinte da Jam ou de quem se segue não passa por aqui (o `emSala` sai antes).
-  assert.ok(m.indexOf('if (emSala())') < m.indexOf('automixTrata(seguinte, posicao'));
+  // A seguinte da Jam ou de quem se segue não passa por aqui (o `emSala` sai antes). A
+  // passagem de quem se segue (29/12) tem a função dela, só com o plano dele.
+  const daqui = m.slice(m.indexOf('const cuidarDaPassagem = '));
+  assert.ok(daqui.indexOf('if (emSala())') > 0 && daqui.indexOf('if (emSala())') < daqui.indexOf('automixTrata(seguinte, posicao'));
   // As Definições: a opção só com o motor só de áudio, guardada como no iPhone.
   const d = ler('src/desktop/paginas/SettingsPage.web.tsx');
   assert.match(d, /\{haMotorSoDeAudio\(\) \? \(\n\s+<ToggleLine label=\{ROTULOS\.automix\}/);

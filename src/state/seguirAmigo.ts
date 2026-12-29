@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Track } from '../types';
 import { posicaoDoAmigo } from '../lib/posicaoDoAmigo';
-import { chaveDaFaixa, decidir, posicaoProjetada, type FaixaDoAmigo, type FaixaSimples } from '../lib/seguirAmigo';
+import { chaveDaFaixa, decidir, ESPERA_PELA_PASSAGEM_DELE_MS, posicaoProjetada, type FaixaDoAmigo, type FaixaSimples } from '../lib/seguirAmigo';
 import { agoraNoServidor as agoraPeloRelogio, type Estimativa } from '../lib/relogioPartilhado';
 import { relogioActualizado } from '../api/ouvirJuntos';
 import { registarSeguirAmigo, usePlayer } from './player';
@@ -9,6 +9,8 @@ import { agoraNoServidor, ouvirPresencas, presencaDe, relerPresencas } from './s
 import { useOuvirJuntos } from './ouvirJuntos';
 import { guardarEmSegundoPlano } from '../lib/descarregarFaixa';
 import { ouvirEscutaAoVivo, type EscutaAoVivo } from '../lib/escutaAoVivo';
+import { mesmaPassagem, type PassagemDoAmigo } from '../lib/passagemDoAmigo';
+import { passagemAtual } from './passagemAVista';
 
 /**
  * Seguir um amigo ("Listen along", 27/9). As decisões estão em
@@ -26,6 +28,10 @@ import { ouvirEscutaAoVivo, type EscutaAoVivo } from '../lib/escutaAoVivo';
  * - A hora do servidor é a do Jam (1/10): o relógio medido como o NTP, em vez
  *   da hora que veio com a lista das presenças, que vinha atrasada a viagem de
  *   volta. A posição dos dois lados projeta-se para o instante (`posicaoProjetada`).
+ * - As passagens do AutoMix dele também se ouvem (29/12, `lib/passagemDoAmigo.ts`): o
+ *   plano chega pelo canal ao vivo, o motor daqui faz a mesma passagem, e no fim dela
+ *   (`aoAcabarASeguir`) toca-se a que entrou sem esperar pela presença. Enquanto os dois
+ *   não a acabam, a velocidade, o EQ e as próximas ficam como estavam.
  */
 
 type Seguido = { id: string; nome: string };
@@ -36,6 +42,8 @@ interface EstadoDeSeguir {
   ritmo: number | null;
   /** As próximas dele (a presença traz até cinco), para o Up next. */
   aSeguir: Track[];
+  /** A passagem do AutoMix dele para a música seguinte, quando já a mandou. */
+  passagem: PassagemDoAmigo | null;
   /** O que se diz quando se deixa de o seguir sem ser por vontade própria. */
   aviso: string | null;
   iniciar: (id: string, nome: string) => void;
@@ -48,27 +56,54 @@ const TIQUE_MS = 1000;
 /** Sem notícias dele há isto (o Realtime calou?), relê-se a presença. Ele publica de 75 em 75 s. */
 const RELER_SEM_NOTICIAS_MS = 100_000;
 
+/**
+ * Uma passagem anunciada ainda conta isto depois do fim previsto (a entrega demora um
+ * pouco), e isto antes do início, se ele já está a trocar de música: pode ir à frente.
+ */
+const FOLGA_DA_PASSAGEM_MS = 1500;
+/** Duas velocidades a menos disto são a mesma: mudá-la no iPhone corta o som. */
+const MESMO_RITMO = 0.002;
+
 let desligar: (() => void) | null = null;
+let entregar: ((p: PassagemDoAmigo) => void) | null = null;
 
 export const useSeguirAmigo = create<EstadoDeSeguir>()((set) => ({
   seguindo: null,
   ritmo: null,
   aSeguir: [],
+  passagem: null,
   aviso: null,
   iniciar: (id, nome) => {
     desligar?.();
-    set({ seguindo: { id, nome }, ritmo: null, aSeguir: [], aviso: null });
+    set({ seguindo: { id, nome }, ritmo: null, aSeguir: [], passagem: null, aviso: null });
     desligar = ligar(id, nome);
   },
   parar: (aviso = null) => {
     desligar?.();
     desligar = null;
-    set({ seguindo: null, ritmo: null, aSeguir: [], aviso });
+    entregar = null;
+    set({ seguindo: null, ritmo: null, aSeguir: [], passagem: null, aviso });
   },
   limparAviso: () => set({ aviso: null }),
 }));
 
-registarSeguirAmigo(() => !!useSeguirAmigo.getState().seguindo, () => useSeguirAmigo.getState().parar(null));
+/** A passagem dele que sai desta música, para os dois motores. */
+export function passagemDeQuemSigo(sourceId: string | null | undefined): PassagemDoAmigo | null {
+  const { seguindo, passagem } = useSeguirAmigo.getState();
+  return seguindo && passagem && passagem.de === sourceId ? passagem : null;
+}
+const passagemDaqui = () => passagemDeQuemSigo(usePlayer.getState().current?.sourceId);
+
+/** A música acabou (ou a passagem entregou o lugar): com a dele à vista, toca-se já a que entrou. */
+function aoAcabarASeguir(): void {
+  const p = passagemDaqui();
+  if (p) entregar?.(p);
+}
+
+registarSeguirAmigo(() => !!useSeguirAmigo.getState().seguindo, () => useSeguirAmigo.getState().parar(null), {
+  seguinte: () => { const p = passagemDaqui(); return p ? paraFaixa(p.para) : null; },
+  aoAcabar: aoAcabarASeguir,
+});
 
 /** A velocidade a que o motor anda, com alguém a seguir: a dele. null sem ninguém. */
 export function ritmoDeQuemSigo(): number | null {
@@ -114,6 +149,8 @@ function ligar(id: string, nome: string): () => void {
   let ultimaNoticia = Date.now();
   let adiantada: string | null = null;
   let afinacoes = 0;
+  /** A última passagem que acabámos aqui: ele pode ainda ir a meio dela. */
+  let entregue: { de: string; para: string; em: number } | null = null;
   let aoVivo: { estado: EscutaAoVivo | null; recebidoEm: number; emNoServidor: number } | null = null;
   const faixaActual = () => {
     const banco = faixaDele(id);
@@ -168,13 +205,32 @@ function ligar(id: string, nome: string): () => void {
     semFaixaDesde = dele ? null : (semFaixaDesde ?? agora);
 
     const estado = useSeguirAmigo.getState();
-    const ritmo = ritmoDe(dele);
+    const chaveDele = chaveDaFaixa(dele);
+    // A passagem dele que este motor está a fazer (29/12): marcada, ou já a ouvir-se.
+    const anunciada = passagemAtual();
+    const emCurso = estado.passagem && anunciada && anunciada.de === estado.passagem.de
+      && anunciada.para.sourceId === estado.passagem.para.sourceId
+      && agora < anunciada.comecaEm + anunciada.duracaoMs + FOLGA_DA_PASSAGEM_MS ? anunciada : null;
+    const paraOnde = estado.passagem ? chaveDaFaixa(estado.passagem.para) : null;
+    if (entregue && (chaveDele === entregue.para || agora - entregue.em >= ESPERA_PELA_PASSAGEM_DELE_MS)) entregue = null;
+    // A passagem já se ouve (ou está em cima da hora, e o motor já não a larga), ou um dos
+    // dois acabou-a e o outro ainda não: a daqui fica como está até ao fim, e a passagem
+    // também, que é ela que diz para que música se passa.
+    const segura = emCurso ? agora >= emCurso.comecaEm - FOLGA_DA_PASSAGEM_MS || chaveDele === paraOnde
+      : !!entregue && (!dele || chaveDele === entregue.de);
     const proximas = dele?.aSeguir ?? [];
-    if (estado.ritmo !== ritmo || (dele && !mesmaLista(estado.aSeguir, proximas))) {
-      useSeguirAmigo.setState({ ritmo, ...(dele ? { aSeguir: proximas.map(paraFaixa) } : {}) });
+    if (!segura) {
+      const pedido = dele ? ritmoDe(dele) : estado.ritmo ?? 1;
+      const ritmo = estado.ritmo !== null && Math.abs(estado.ritmo - pedido) < MESMO_RITMO ? estado.ritmo : pedido;
+      const recebida = aoVivo?.estado?.passagem ?? null;
+      const nova = recebida && chaveDele === `youtube:${recebida.de}` ? recebida : null;
+      const passagem = mesmaPassagem(estado.passagem, nova) ? estado.passagem : nova;
+      if (estado.ritmo !== ritmo || estado.passagem !== passagem || (dele && !mesmaLista(estado.aSeguir, proximas))) {
+        useSeguirAmigo.setState({ ritmo, passagem, ...(dele ? { aSeguir: proximas.map(paraFaixa) } : {}) });
+      }
     }
     const curva = aoVivo?.estado;
-    usePlayer.getState()._aplicarEqDaEscuta(curva && chaveDaFaixa(curva.faixa) === chaveDaFaixa(dele) ? curva.ganhos : null);
+    if (!segura) usePlayer.getState()._aplicarEqDaEscuta(curva && chaveDaFaixa(curva.faixa) === chaveDaFaixa(dele) ? curva.ganhos : null);
     if (aplicando > 0) return;
     // A seguinte DELE vem já para o telemóvel (em Wi-Fi, atrás de tudo, como a
     // Daily mix): quando ele passar a ela, não se espera pelo download. Não
@@ -197,13 +253,15 @@ function ligar(id: string, nome: string): () => void {
       minha: {
         chave: chaveDaFaixa(s.current),
         // Onde vai AGORA, e não onde ia no último aviso do motor.
-        posicaoMs: posicaoProjetada({ positionMs: s.positionMs, positionAt: s.positionAt, aSoar: s.isPlaying && pronta, ritmo }, agora),
+        posicaoMs: posicaoProjetada({ positionMs: s.positionMs, positionAt: s.positionAt, aSoar: s.isPlaying && pronta, ritmo: useSeguirAmigo.getState().ritmo ?? 1 }, agora),
         aTocar: s.isPlaying,
         pronta,
       },
       pausadoPorMim,
       ultimoAcerto,
       afinacoes,
+      passagem: emCurso && paraOnde ? { de: `youtube:${emCurso.de}`, para: paraOnde, aPassar: true, entregueEm: null }
+        : entregue ? { de: entregue.de, para: entregue.para, aPassar: false, entregueEm: entregue.em } : null,
     });
 
     switch (acao.tipo) {
@@ -240,6 +298,23 @@ function ligar(id: string, nome: string): () => void {
       default:
         break;
     }
+  };
+
+  // A passagem acabou aqui: a que entrou já soa no motor, e a loja passa para ela, com a
+  // velocidade e o EQ que ela tem no aparelho dele.
+  entregar = (p) => {
+    if (!vivo) return;
+    entregue = { de: `youtube:${p.de}`, para: chaveDaFaixa(p.para)!, em: Date.now() };
+    ultimoAcerto = Date.now();
+    afinacoes = 0;
+    const { aSeguir } = useSeguirAmigo.getState();
+    useSeguirAmigo.setState({
+      passagem: null, ritmo: p.taxaDepois,
+      aSeguir: chaveDaFaixa(aSeguir[0]) === entregue.para ? aSeguir.slice(1) : aSeguir,
+    });
+    usePlayer.getState()._aplicarEqDaEscuta(p.ganhos);
+    const faixa = paraFaixa(p.para);
+    aplicar(() => usePlayer.getState().playTrack(faixa, [faixa], false, true));
   };
 
   // O que o utilizador faz no leitor. Os nossos passos vêm com `aplicando`.

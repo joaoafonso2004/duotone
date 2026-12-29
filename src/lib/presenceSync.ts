@@ -12,6 +12,8 @@ import { proximasParaAPresenca, posicaoProjetada } from './seguirAmigo';
 import { emitirEscutaAoVivo, type EscutaAoVivo } from './escutaAoVivo';
 import { declararPresencaAoVivo, estadoParaDeclarar } from './presencaAoVivo';
 import type { FaixaDeMusica } from '../types';
+import type { PassagemDoAmigo } from './passagemDoAmigo';
+import { minhaPassagem, ouvirMinhaPassagem, velocidadeAcertada } from '../state/passagemDoAmigo';
 
 let terminarAtual: (() => Promise<void>) | null = null;
 // O servidor mantém cada publicação válida por 120 s. Setenta e cinco deixa
@@ -126,6 +128,7 @@ export function iniciarPresenca(userId: string): () => void {
   const dispositivo = getDeviceId();
   let lerRitmoSeguido: () => number | null = () => null;
   let lerQuemSigo: () => string | null = () => null;
+  let lerPassagemSeguida: () => PassagemDoAmigo | null = () => null;
   let pararRitmoSeguido = () => {};
   /**
    * Com quem se está a ouvir (10/12): quem se segue no Listen along, ou o
@@ -138,7 +141,17 @@ export function iniciarPresenca(userId: string): () => void {
     const jam = useOuvirJuntos.getState().sessao;
     return jam?.hostId && jam.hostId !== userId ? jam.hostId : null;
   };
-  const ritmoAgora = () => lerRitmoSeguido() ?? (useOuvirJuntos.getState().sessao ? 1 : usePlayer.getState().playbackRate || 1);
+  /**
+   * A passagem do AutoMix para quem nos segue (29/12): a do nosso motor, ou a de quem
+   * seguimos. Só vale da música de agora para a que o motor tem mesmo a seguir.
+   */
+  const passagemAgora = (s: ReturnType<typeof usePlayer.getState>): PassagemDoAmigo | null => {
+    const p = lerPassagemSeguida() ?? minhaPassagem();
+    return p && p.de === s.current?.sourceId && s.proximaFaixaParaOMotor()?.sourceId === p.para.sourceId ? p : null;
+  };
+  // A velocidade a que se OUVE (29/12): depois de uma passagem na batida o iPhone fica à
+  // acertada (até 4 %), e com a da loja quem segue desviava-se até dar um salto.
+  const ritmoAgora = () => lerRitmoSeguido() ?? (useOuvirJuntos.getState().sessao ? 1 : velocidadeAcertada() ?? (usePlayer.getState().playbackRate || 1));
   /** Só projeta com som confirmado e à velocidade que o motor usa. */
   const posicaoAgoraParaAPresenca = () => {
     const s = usePlayer.getState();
@@ -156,8 +169,10 @@ export function iniciarPresenca(userId: string): () => void {
         aSeguir: proximasParaAPresenca(useOuvirJuntos.getState().sessao
           ? useOuvirJuntos.getState().fila.map(i => i.track) : s.upcomingQueue().map(e => e.track)),
       }, ganhos: ganhosEmVigor(s),
+      ...((passagem) => (passagem ? { passagem } : {}))(passagemAgora(s)),
     };
   });
+  const pararPassagem = ouvirMinhaPassagem(() => aoVivo.mudou());
   const publicar = (encerrar = false, prioritario = false) => {
     clearTimeout(timer);
     timer = undefined;
@@ -340,8 +355,9 @@ export function iniciarPresenca(userId: string): () => void {
     if (terminado) return;
     lerRitmoSeguido = ritmoDeQuemSigo;
     lerQuemSigo = () => useSeguirAmigo.getState().seguindo?.id ?? null;
+    lerPassagemSeguida = () => useSeguirAmigo.getState().passagem;
     pararRitmoSeguido = useSeguirAmigo.subscribe((s, p) => {
-      if (s.ritmo !== p.ritmo) aoVivo.mudou();
+      if (s.ritmo !== p.ritmo || s.passagem !== p.passagem) aoVivo.mudou();
       // Começar ou deixar de seguir muda o fio dos amigos: publica já.
       if (s.seguindo?.id !== p.seguindo?.id) void publicar();
     });
@@ -379,7 +395,7 @@ export function iniciarPresenca(userId: string): () => void {
   const terminar = async () => {
     if (terminado) return;
     terminado = true;
-    clearTimeout(timer); clearTimeout(timerDoRitmo); clearInterval(beat); clearInterval(vigiaDoPc); unsubscribe(); pararPrivacidade(); pararJam(); pararRitmoSeguido(); app.remove();
+    clearTimeout(timer); clearTimeout(timerDoRitmo); clearInterval(beat); clearInterval(vigiaDoPc); unsubscribe(); pararPassagem(); pararPrivacidade(); pararJam(); pararRitmoSeguido(); app.remove();
     if (Platform.OS === 'web') { window.removeEventListener('online', voltar); window.removeEventListener('focus', voltar); window.removeEventListener('pagehide', sair); }
     const fecharAoVivo = aoVivo.parar();
     // Sai do canal da presença: os amigos veem-no offline na hora.

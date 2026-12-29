@@ -458,6 +458,7 @@ const TESTES = [
   `${TS} scripts/test-barra-suave.ts`,
   'scripts/test-sem-youtube-na-interface.mjs',
   `${TS} scripts/test-seguir-amigo.ts`,
+  `${TS} --import ./scripts/registar-resolver.mjs scripts/test-passagem-do-amigo.ts`,
   `${TS} scripts/test-folego-do-js.ts`,
   `${TS} scripts/test-energia-em-segundo-plano.ts`,
   `${TS} scripts/test-transicao-do-leitor.ts`,

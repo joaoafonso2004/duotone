@@ -499,7 +499,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   const cuidarDaPassagem = useCallback((posicao: number, duracao: number): number | null => {
     const st = usePlayer.getState();
     const emJam = !!useOuvirJuntos.getState().sessao;
-    const seguinte = emJam ? null : st.proximaFaixaParaOMotor();
+    // A seguir um amigo também não: a passagem dele (29/12) só o motor de áudio a sabe fazer.
+    const seguinte = emJam || ritmoDeQuemSigo() != null ? null : st.proximaFaixaParaOMotor();
     const prep = seguinteRef.current;
     // A seguinte mudou (fila mexida, shuffle, repeat): a preparada já não serve.
     if (prep && !passagemRef.current && prep.sourceId !== seguinte?.sourceId) largarSeguinte();

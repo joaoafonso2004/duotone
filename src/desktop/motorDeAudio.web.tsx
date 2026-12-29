@@ -19,12 +19,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { aquecerResolvedor, criarRenovacao, definirFetchDoYouTube, definirSondaDaCascata, resolveYouTubeStream } from '../api/ytstream';
 import { YouTubePlayerView } from '../components/YouTubePlayerView';
-import { corteAoTocar, usePlayer } from '../state/player';
+import { baseDoEq, corteAoTocar, usePlayer } from '../state/player';
 import { useTomDaVelocidade } from '../state/tomDaVelocidade';
 import { FADE_DA_PAUSA_MS, FADE_DO_PLAY_MS } from '../lib/fadeDeEntrada';
 import { chegouAoFim, inicioEmMs } from '../lib/corteDaFaixa';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
-import { ritmoDeQuemSigo, useSeguirAmigo } from '../state/seguirAmigo';
+import { passagemDeQuemSigo, ritmoDeQuemSigo, useSeguirAmigo } from '../state/seguirAmigo';
+import { anunciarAosAmigos } from '../state/passagemDoAmigo';
+import type { PassagemDoAmigo } from '../lib/passagemDoAmigo';
 import { velocidadeNaSessao } from '../lib/jam';
 import { acertoNoPrimeiroSom, posicaoDaSalaParaFaixa } from '../lib/arranqueDaSala';
 import { TOLERANCIA_MS } from '../lib/sincronizacao';
@@ -448,6 +450,9 @@ const SOM_DEPOIS_DO_ACERTO_MS = 250;
 
 /** A velocidade com que uma faixa VAI tocar (a dela, ou o padrão): a conta do `playTrack`. */
 function velocidadeDaFaixa(t: Track): number {
+  // A que entra na passagem de quem se segue (29/12): à velocidade dele.
+  const dele = passagemDeQuemSigo(usePlayer.getState().current?.sourceId);
+  if (dele?.para.sourceId === t.sourceId) return dele.taxaEntra;
   const st = usePlayer.getState();
   return arredondarRate(ajusteAoTocar(st.ajustesPorFaixa, chaveDaFaixa(t), { rate: st.padraoRate, ganhos: st.padraoGanhos }).rate) || 1;
 }
@@ -552,7 +557,8 @@ type PassagemDoAutomix = {
  *   faixa: a preparada cala-se.
  * - Pausa a meio: a que entra fica parada onde ia, e a passagem recomeça pela
  *   posição. Seek para trás: aborta, e a preparada volta ao 0.
- * - Sem crossfade num Jam nem a seguir um amigo: esses tocam pelo IFrame.
+ * - Sem crossfade num Jam. A seguir um amigo, só a passagem do AutoMix DELE (29/12,
+ *   `cuidarDaPassagemDele`), com o plano que o motor dele mandou.
  */
 function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (sourceId: string, porque: string) => void; recurso: ReadonlySet<string> }) {
   const faixaRef = useRef(track);
@@ -801,6 +807,13 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       return;
     }
     automixRef.current = { de, para, estado: plano ? 'pronto' : 'falhou', plano };
+    // Quem nos segue faz a mesma passagem (29/12). A velocidade dela volta ao que era numa rampa.
+    const st = usePlayer.getState();
+    const taxaEntra = seguinteRef.current?.rate ?? velocidadeDaFaixa(seguinte);
+    anunciarAosAmigos(plano && seguinte.source === 'youtube' ? {
+      de, para: seguinte as PassagemDoAmigo['para'], plano, taxaEntra, taxaDepois: taxaEntra,
+      ganhos: ajusteAoTocar(st.ajustesPorFaixa, chaveDaFaixa(seguinte), { rate: st.padraoRate, ganhos: baseDoEq(st) }).ganhos,
+    } : null);
     registarNaFila(plano ? `${de} -> ${para}: ${descreverPlano(plano)} (PC)`
       : `${de} -> ${para}: automix without a plan: ${motivo} (crossfade instead, PC)`);
     adiantarRitmoDaDepois(de);
@@ -883,6 +896,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     // Ainda falta para a hora: espera por ela. Já passou (um salto, um evento atrasado): fica o crossfade.
     if (falta > 0.4) return true;
     a.estado = 'falhou';
+    anunciarAosAmigos(null);
     registarNaFila(`${faixaRef.current.sourceId}: automix too late (${posicao.toFixed(2)}s, planned ${a.plano.inicioS.toFixed(2)}s; crossfade instead, PC)`);
     return false;
   }, [agendarAutomix, calcularPlanoDoAutomix]);
@@ -930,13 +944,42 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     if (decorrido >= plano.duracaoS || agora >= p.instante + plano.duracaoS / p.taxaSai + 0.25) terminarPassagem();
   }, [abortarPassagem, terminarPassagem]);
 
+  /**
+   * A passagem do AutoMix de quem se segue (29/12, `lib/passagemDoAmigo.ts`): a seguinte
+   * prepara-se mal o plano dele chega (uns 45 s antes), e daí em diante é uma passagem do
+   * AutoMix como as nossas, na mesma posição das duas músicas. Vale com o AutoMix desligado
+   * aqui: ouve-se o que ele ouve, como a velocidade e o EQ. Sem crossfade de recurso.
+   */
+  const cuidarDaPassagemDele = React.useCallback((dele: PassagemDoAmigo | null, posicao: number, duracao: number) => {
+    const passagem = passagemRef.current?.automix;
+    const seguinte = dele ? usePlayer.getState().proximaFaixaParaOMotor() : null;
+    if (passagem?.arrancou) { cuidarDoAutomix(passagem, posicao, false); return; }
+    if (entregaRef.current) return;
+    if (!dele || !seguinte || recursoRef.current.has(seguinte.sourceId)) {
+      // Ele mudou a fila, saltou ou parou antes da hora: a preparada já não serve.
+      if (seguinteRef.current || passagemRef.current) { largarSeguinte(); automixRef.current = null; }
+      return;
+    }
+    if (seguinteRef.current && seguinteRef.current.sourceId !== seguinte.sourceId) { largarSeguinte(); automixRef.current = null; }
+    if (passagem) { cuidarDoAutomix(passagem, posicao, false); return; }
+    if (!usePlayer.getState().isPlaying) return;
+    if (!seguinteRef.current) prepararSeguinte(seguinte);
+    const a = automixRef.current;
+    if (a?.plano !== dele.plano) {
+      automixRef.current = { de: dele.de, para: dele.para.sourceId, estado: 'pronto', plano: dele.plano };
+      registarNaFila(`${dele.de} -> ${dele.para.sourceId}: ${descreverPlano(dele.plano)} (from the friend you follow, PC)`);
+    }
+    automixTrata(seguinte, posicao, duracao, 0);
+  }, [automixTrata, cuidarDoAutomix, largarSeguinte, prepararSeguinte]);
+
   /** O crossfade, a cada `timeupdate` da voz ativa (~4 por segundo, também escondida). */
   const cuidarDaPassagem = React.useCallback((posicao: number, duracao: number) => {
     const g = oGrafo();
     const st = usePlayer.getState();
     // Numa Jam ou a seguir um amigo não há crossfade nem seguinte preparada: a
-    // música seguinte é da sala (como no IFrame).
+    // música seguinte é da sala (como no IFrame). A do AutoMix de quem se segue vem dele.
     if (emSala()) {
+      if (useSeguirAmigo.getState().seguindo) { cuidarDaPassagemDele(passagemDeQuemSigo(faixaRef.current.sourceId), posicao, duracao); return; }
       if (seguinteRef.current || passagemRef.current) largarSeguinte();
       return;
     }
@@ -1023,7 +1066,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       // As Duas luas (C9): daqui em diante andam sozinhas, o motor só diz se a desfaz.
       anunciarPassagem({ de: faixaRef.current.sourceId, para: seguinte, comecaEm: Date.now(), duracaoMs: (c.duracaoDoFade * 1000) / velocidade, automix: null });
     }
-  }, [abortarPassagem, automixTrata, cuidarDoAutomix, largarSeguinte, prepararSeguinte, terminarPassagem]);
+  }, [abortarPassagem, automixTrata, cuidarDaPassagemDele, cuidarDoAutomix, largarSeguinte, prepararSeguinte, terminarPassagem]);
   const cuidarRef = useRef(cuidarDaPassagem);
   cuidarRef.current = cuidarDaPassagem;
 
