@@ -25,6 +25,7 @@ import { usePlayer } from '../state/player';
 import { savedKey, useSaved } from '../state/saved';
 import { agoraNoServidor, ouvirPresencas, presencaDe, useSocial } from '../state/social';
 import { useTheme } from '../state/theme';
+import { PilulaDeMetal } from './PlayDeMetal';
 import { colors, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
 import { BottomSheet, BottomSheetScrollView } from './BottomSheet';
@@ -205,10 +206,8 @@ export function FolhaDoAmigo() {
           ) : null}
 
           <View style={styles.accoes}>
-            <Toque hitSlop={{ top: 1, bottom: 1, left: 4, right: 4 }} escala={ESCALA.botao} accessibilityRole="button" accessibilityLabel="Play this song"
-              onPress={() => { fechar(); void usePlayer.getState().tocarMusica(faixa, undefined, true, undefined, origemDe('a-ouvir')); }} style={styles.accao}>
-              <Ionicons name="play" size={15} color={colors.text} /><Text style={styles.accaoTexto}>Play</Text>
-            </Toque>
+            <PilulaDeMetal icone="play" rotulo="Play" label="Play this song" altura={42} hitSlop={{ top: 1, bottom: 1, left: 4, right: 4 }} style={{ flex: 1 }}
+              onPress={() => { fechar(); void usePlayer.getState().tocarMusica(faixa, undefined, true, undefined, origemDe('a-ouvir')); }} />
             <Toque escala={ESCALA.botao} accessibilityRole="button" accessibilityLabel={coracao.mostrada ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
               onPressIn={() => { hapticDoCoracao(!coracao.mostrada); coracao.onPressIn(); }} onPress={coracao.onPress} onPressOut={coracao.onPressOut} style={styles.accao}>
               <CoracaoAnimado guardada={coracao.mostrada} pulso={coracao.pulso} tamanho={16} cor={colors.text} corCheio={tema.color} />

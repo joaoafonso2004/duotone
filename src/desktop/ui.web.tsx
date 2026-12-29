@@ -4,7 +4,8 @@ import {StateIcon} from '../components/StateIcon';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { ReactNode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SimboloCentrado } from '../components/SimboloCentrado';
+import { DiscoDePlay, DiscoParado } from '../components/PlayDeMetal.web';
+import { marcar } from './marcar.web';
 import { colors } from '../theme';
 import type { Track } from '../types';
 import { artistasDaFaixa, artistasDoNome, canalParaMostrar, displayArtist, listaDeUploads, tituloDaFaixa, type CanalDoVideo } from '../lib/artistName';
@@ -81,7 +82,7 @@ const SEM_CHAVES: string[] = [];
  * Há um teste que falha se voltar a aparecer um `className` num componente RN,
  * e se uma marca existir só de um dos lados (`scripts/test-animacoes-do-pc.ts`).
  */
-export const marcar = (...nomes: string[]) => ({ dataSet: { dt: nomes.filter(Boolean).join(' ') } } as any);
+export { marcar };
 /**
  * O id da música no DOM (`data-yt`), nas linhas e nos cartões: o motor só de
  * áudio do Tauri resolve a que tem o rato parado em cima, antes do clique
@@ -654,14 +655,15 @@ function BotaoDoRefrao({ track }: { track: Track }) {
  * invisível e um pouco abaixo, e com o rato no cartão (ou o foco lá dentro) sobe e acende
  * (CSS, `play-cartao`). Sem `aoTocar` é só o convite: o cartão inteiro já toca (uma
  * prateleira de músicas). Com `aoTocar` é um botão a sério, para um cartão que ABRE
- * (um artista, uma mistura): não começa a arrastar nem abre o cartão.
+ * (um artista, uma mistura): não começa a arrastar nem abre o cartão. É o disco de metal
+ * (29/12, o João: "há sítios que ainda não têm o botão metálico"); era um círculo branco.
  */
 export function PlayDoCartao({ aoTocar, rotulo, lado = 'direita', tamanho = 36 }: {
   aoTocar?: () => void; rotulo?: string; lado?: 'direita' | 'esquerda'; tamanho?: number;
 }) {
   const estilo = { position: 'absolute', bottom: 8, [lado === 'direita' ? 'right' : 'left']: 8, width: tamanho, height: tamanho, borderRadius: tamanho / 2,
-    backgroundColor: COR.texto, alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 20px rgba(0,0,0,.45)', zIndex: 6 } as any;
-  const icone = <SimboloCentrado name="play" size={Math.round(tamanho * 0.44)} color={COR.fundo} />;
+    boxShadow: '0 8px 20px rgba(0,0,0,.45)', zIndex: 6 } as any;
+  const icone = <DiscoDePlay lado={tamanho} />;
   if (!aoTocar) return <View {...marcar('play-cartao')} pointerEvents="none" aria-hidden style={estilo}>{icone}</View>;
   return <P {...marcar('play-cartao')} accessibilityRole="button" accessibilityLabel={rotulo ?? 'Play'} style={estilo}
     onPointerDown={((e: any) => e.stopPropagation()) as any}
@@ -1484,7 +1486,7 @@ const LinhaDaTabela = React.memo(function LinhaDaTabela({ track, index, aTocar, 
         ) : <>
           <Text style={ui.trackIndex} {...marcar('numero')}>{index + 1}</Text>
           <View style={ui.setaDeTocar} pointerEvents="none" {...marcar('toca')}>
-            <Ionicons name="play" size={13} color={COR.texto} />
+            <DiscoParado />
           </View>
         </>}
       </View>

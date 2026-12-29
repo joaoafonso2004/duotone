@@ -7,6 +7,7 @@ import { usePlayer } from '../state/player';
 import { avisarErro, avisarFeito, avisarInfo, contarMusicas } from '../lib/avisoDeRemocao';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { hapticSelection } from '../lib/haptics';
+import { DiscoDePlay } from './PlayDeMetal';
 import {
   MINIMO_PARA_A_BARRA, nomeDaPlaylistDaConversa, origemDaConversa, type Conversa,
 } from '../lib/musicasDaConversa';
@@ -40,7 +41,8 @@ export function AcaoDaConversa({ rotulo, icone, texto, aCarregar = false, deslig
       }, (pressed || hovered || focused) && { backgroundColor: colors.surfacePressed }]}>
       {aCarregar
         ? <ActivityIndicator size="small" color={tom} style={{ width: 16, height: 16 }} />
-        : <Ionicons name={icone} size={16} color={tom} />}
+        // O que põe a tocar leva o disco de metal no lugar do símbolo (29/12), sem passar a pílula.
+        : icone === 'play' ? <DiscoDePlay lado={22} /> : <Ionicons name={icone} size={16} color={tom} />}
       {/* No PC com a fonte da app (22/11, a B4): sem família, o react-native-web punha a Segoe UI. */}
       <Text style={[{ color: tom, fontSize: 13, fontWeight: '600' }, web && { fontFamily: (type.body as { fontFamily?: string }).fontFamily }]}>{texto}</Text>
     </Pressable>

@@ -119,7 +119,7 @@ caso('iPhone: o ⏯ do PC muda no toque e volta atrás sozinho', () => {
   const outro = ler('src/components/OutroAparelho.tsx');
   assert.match(outro, /useEffect\(\(\) => \{ if \(aviso\) setPedido\(null\); \}, \[aviso\]\);/, 'um pedido recusado volta atrás');
   assert.match(outro, /const t = setTimeout\(\(\) => setPedido\(null\), 4000\);/, 'sem resposta, volta ao que a sessão diz');
-  assert.match(outro, /onPress=\{\(\) => \{ hapticSelection\(\); alternar\(\); \}\}/);
+  assert.match(outro, /onPress=\{alternar\} \{\.\.\.detente\}/);
 });
 caso('iPhone: o leitor do PC diz onde toca, sem se confundir com o de cá (a V3)', () => {
   const leitor = ler('src/components/LeitorDoOutroAparelho.tsx');

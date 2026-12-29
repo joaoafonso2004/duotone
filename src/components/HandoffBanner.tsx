@@ -18,6 +18,7 @@ import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii } from '../theme';
 import { pedirFluidez } from '../state/fluidez';
 import { ComandoRemoto, fmtRelogio, PontoAoVivo } from './OutroAparelho';
+import { PilulaDeMetal } from './PlayDeMetal';
 import { useSemSalto } from './Revelar';
 
 /**
@@ -123,14 +124,9 @@ export function HandoffBanner() {
       <View style={styles.baixo}>
         <ComandoRemoto sessao={session} comandar={comandar} aMandar={aMandar} />
         <View style={{ flex: 1 }} />
-        {/* O texto do botão vem do TEMA, não é branco fixo: sobre o acento
-            `steel` (#E9EAEE) o branco deixava o botão sem letras. */}
-        <Pressable hitSlop={{ top: 3, bottom: 3, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel="Continue here"
-          onPress={() => { hapticSelection(); void adopt(); }}
-          style={({ pressed }) => [styles.cta, { backgroundColor: theme.color }, pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] }]}>
-          <Ionicons name="play" size={15} color={theme.textColorOnGradient} />
-          <Text style={[styles.ctaTexto, { color: theme.textColorOnGradient }]}>Continue here</Text>
-        </Pressable>
+        {/* Põe a música a tocar aqui: é de metal (29/12), e não da cor do tema. */}
+        <PilulaDeMetal icone="play" rotulo="Continue here" onPress={() => void adopt()} altura={38}
+          hitSlop={{ top: 3, bottom: 3, left: 4, right: 4 }} />
       </View>
       {nota ? <Text numberOfLines={1} style={styles.nota}>{nota}</Text> : null}
       {/* Barra de progresso projetada — anda sozinha entre batimentos. */}
@@ -154,8 +150,6 @@ const styles = StyleSheet.create({
   segunda: { fontSize: 13, color: colors.textSecondary, marginTop: 1 },
   fechar: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.05)' },
   baixo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingBottom: 12 },
-  cta: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 16, borderRadius: 19 },
-  ctaTexto: { fontSize: 15, fontWeight: '600' },
   nota: { fontSize: 12, color: colors.textTertiary, paddingHorizontal: 12, paddingBottom: 10, marginTop: -4 },
   fio: { height: 3, backgroundColor: 'rgba(255,255,255,0.05)' },
   fioCheio: { height: 3 },

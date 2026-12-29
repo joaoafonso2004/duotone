@@ -15,6 +15,7 @@ import type { Track } from '../types';
 import type { OrigemDaFila } from '../lib/origemDaFila';
 import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from './tokens.web';
 import { Artwork, Button, comDica, marcar } from './ui.web';
+import { DiscoParado } from '../components/PlayDeMetal.web';
 
 /**
  * A aba "About" (31/10, maquete `docs/now-playing-maquete.html`): o artista e a música que
@@ -122,7 +123,7 @@ function SobreDaMusica({ track, more, notify }: PropsDoSobre) {
                 <Pressable accessibilityRole="button" accessibilityLabel={`Play from the chorus, at ${relogio(d.refraoS)}`}
                   onPress={() => { void usePlayer.getState().seekTo(d.refraoS! * 1000); }}
                   style={({ hovered, focused }: any) => [s.daqui, (hovered || focused) && { backgroundColor: ESTADO.hover }]}>
-                  <Ionicons name="play" size={12} color={COR.texto} />
+                  <DiscoParado />
                   <Text style={s.daquiTexto}>Play from here</Text>
                 </Pressable>
               </View>

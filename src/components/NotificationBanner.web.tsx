@@ -2,7 +2,7 @@ import { Saida, useASair } from '../desktop/Saida.web';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SimboloCentrado } from './SimboloCentrado';
+import { PlayDeMetal } from './PlayDeMetal.web';
 import { shareComGrupo, shareItem } from '../api/social';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
@@ -119,9 +119,7 @@ function Aviso({ item, onOpen }: { item: InAppNotification; onOpen: (target: Not
               <Text numberOfLines={1} style={s.tituloM}>{tituloDaFaixa(item.track)}</Text>
               <Text numberOfLines={1} style={s.artistaM}>{displayArtist(item.track)}</Text>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Play ${tituloDaFaixa(item.track)}`} onPress={tocar} style={s.tocar}>
-              <SimboloCentrado name="play" size={13} color={COR.fundo} />
-            </Pressable>
+            <PlayDeMetal lado={30} label={`Play ${tituloDaFaixa(item.track)}`} onPress={tocar} />
           </View>
         ) : null}
 
@@ -181,7 +179,6 @@ const s = StyleSheet.create({
   capa: { width: 40, height: 40, borderRadius: RAIO.ctrl },
   tituloM: { ...TIPO.corpo, color: COR.texto, fontWeight: '600' },
   artistaM: { ...TIPO.legenda, color: COR.textoMedio, marginTop: 1 },
-  tocar: { width: 30, height: 30, borderRadius: RAIO.pilula, backgroundColor: COR.metalClaro, alignItems: 'center', justifyContent: 'center' },
   mais: { ...TIPO.legenda, color: COR.textoFraco, paddingHorizontal: 14, marginTop: -2, marginBottom: 10 },
   responder: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingBottom: 14 },
   campo: {

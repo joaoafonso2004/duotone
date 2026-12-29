@@ -23,6 +23,7 @@ import { useTheme } from '../state/theme';
 import { colors, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
 import { BottomSheet, BottomSheetScrollView } from './BottomSheet';
+import { DiscoDePlay } from './PlayDeMetal';
 
 /**
  * O About de uma música no iPhone (26/11, item 22 do plano, `#m22` da maquete): abre
@@ -115,7 +116,7 @@ function Conteudo({ track, ativo, onClose }: { track: Track; ativo: boolean; onC
       <Pressable accessibilityRole="button" accessibilityLabel={`Play from the chorus, at ${relogio(d.refraoS)}`} hitSlop={13}
         onPress={() => { hapticSelection(); void usePlayer.getState().seekTo(d.refraoS! * 1000); }}
         style={({ pressed }) => [styles.daqui, pressed && { opacity: 0.5 }]}>
-        <Ionicons name="play" size={12} color={cor} />
+        <DiscoDePlay lado={22} />
         <Text style={[styles.daquiTexto, { color: cor }]}>Play from here</Text>
       </Pressable>
     ) : undefined,

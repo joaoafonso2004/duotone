@@ -6,7 +6,8 @@ import { useAbertura } from '../state/abertura';
 import { criarPintorDoCartao, faixaDeLuz, flutuacao, FORMA_PC } from '../wrapped/cartaoDoAno';
 import { ouvirAVista, semNinguemAVer } from './aVista.web';
 import { COR, ESP, FONT, RAIO, TIPO } from './tokens.web';
-import { Button, marcar } from './ui.web';
+import { marcar } from './ui.web';
+import { PilulaDeMetal } from '../components/PlayDeMetal.web';
 
 type Controlo = { entrada(): void; abrir(): void; pousar(): void };
 
@@ -149,7 +150,7 @@ export function CartaoDoAno({ ano }: { ano: number }) {
         <Text numberOfLines={1} style={estilos.titulo}>Your {ano}</Text>
         <Text numberOfLines={1} style={estilos.legenda}>Your minutes, top artists and song of the year.</Text>
         <View style={{ alignSelf: 'flex-start', marginTop: ESP.md }}>
-          <Button icon="play" onPress={() => abrirHistoriaDoAno(ano)}>{`Watch your ${ano}`}</Button>
+          <PilulaDeMetal icone="play" rotulo={`Watch your ${ano}`} onPress={() => abrirHistoriaDoAno(ano)} />
         </View>
       </View>
     </V>

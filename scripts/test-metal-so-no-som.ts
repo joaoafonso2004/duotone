@@ -43,6 +43,18 @@ const METAL: Record<string, string> = {
   'src/screens/LibraryGroupScreen.tsx': 'tocar o álbum da biblioteca',
   'src/components/ChatAmigo.tsx': 'tocar uma música da conversa',
   'src/components/FolhaDoReconhecimento.tsx': 'tocar a música reconhecida',
+  // 29/12, o João: "há sítios que ainda não têm o botão metálico ... procura mesmo todos os sítios".
+  'src/components/HandoffBanner.tsx': 'o "Continue here"',
+  'src/components/FolhaDoAmigo.tsx': 'tocar a música do amigo',
+  'src/components/FolhaSobreAMusica.tsx': 'tocar a partir do refrão',
+  'src/components/LinhaDoEpisodio.tsx': 'tocar um episódio',
+  'src/components/PodcastsDaBiblioteca.tsx': 'continuar um episódio',
+  'src/components/PesquisaNaLinha.tsx': 'ouvir um resultado antes de o escolher',
+  'src/components/MusicasDaConversa.tsx': 'o "Play all" de uma conversa',
+  'src/components/ModoCarro.tsx': 'o play/pausa do modo carro',
+  'src/components/PaginasDoResumo.tsx': 'o "Play your top 5" do resumo do mês',
+  'src/screens/VocesOsDoisScreen.tsx': 'tocar a mistura dos dois',
+  'src/screens/LibraryCheckScreen.tsx': 'ouvir a cópia antes de a aceitar',
   'src/components/LeitorDoOutroAparelho.tsx': 'o play/pausa do outro aparelho e o "Play here"',
   'src/components/MelhorResultado.tsx': 'tocar o melhor resultado da pesquisa',
   'src/components/MusicasDoArtistaSheet.tsx': 'tocar e baralhar todas as músicas do artista',
@@ -70,7 +82,7 @@ const METAL: Record<string, string> = {
 };
 /** Rótulos que tocam: um play, um shuffle, um Mix, uma pausa, um "Play here" (e o
  * `acaoDoEpisodio`, que só dá Play, Resume ou Pause). */
-const RE_SOM = /^`?(Play|Shuffle|Pause|Resume|Mix)\b|Mix`?$|^`\$\{acaoDoEpisodio\(/;
+const RE_SOM = /^`?(Play|Shuffle|Pause|Resume|Mix|Listen|Continue here)\b|Mix`?$|^`\$\{acaoDoEpisodio\(/;
 const ROTULOS_DE_FORA = new Set(['`Watch your ${ano}`']);
 
 const IMPORTA_METAL = /from '(?:\.\.\/components|\.)\/(?:PlayDeMetal|DiscoDeMetal)'/;
@@ -154,6 +166,32 @@ caso('o branco cheio só nos sítios com nome', () => {
     }
   }
   assert.deepEqual(achados, [], 'um branco cheio novo: se põe música a tocar, é metal (PilulaDeMetal); se não, é tinta');
+});
+
+/**
+ * E ao contrário (29/12): um play que não é de metal, no iPhone ou no PC. Contam-se os que
+ * ficam, com o motivo; um play novo sem metal faz falhar.
+ */
+const SEM_METAL: Record<string, [quantos: number, motivo: string]> = {
+  'src/components/PlayerRoot.tsx': [2, 'o leitor e o mini: seguem o "Play button" do Customise (não se mexem sem o João pedir)'],
+  'src/components/LeitorDoOutroAparelho.tsx': [1, 'está dentro do NoMetal, como o do leitor'],
+  'src/components/ChatAmigo.tsx': [1, 'um sinal num cartão que não toca'],
+  'src/components/ModoCarro.tsx': [1, 'o Botao desenha o principal com o DiscoDePlay'],
+  'src/components/MusicasDaConversa.tsx': [1, 'a AcaoDaConversa troca-o pelo DiscoDePlay'],
+  'src/desktop/paginas/DescobrirPage.web.tsx': [1, 'em cima da pílula de metal do "Play song"'],
+  'src/screens/DescobrirScreen.tsx': [1, 'em cima do metal do "Play song"'],
+  'src/screens/PersonalizarScreen.tsx': [1, 'a prévia, dentro do NoMetal'],
+};
+caso('nenhum play sem metal, no iPhone nem no PC', () => {
+  const DE_METAL = /^(PlayDeMetal|PilulaDeMetal|DiscoDePlay|DiscoParado)$/;
+  const achados: Record<string, number> = {};
+  for (const f of ficheiros('src').filter((x) => x.endsWith('.tsx') && !/\/PlayDeMetal(\.web)?\.tsx$/.test(x))) {
+    for (const m of semComentarios(ler(f)).matchAll(/<([A-Za-z]\w*)(?=\s)((?:(?!<[A-Za-z/]|\/>)[\s\S])*?)\b(?:name|icon|icone)=(?:"play"|\{[^{}]*'play'[^{}]*\})/g)) {
+      if (!DE_METAL.test(m[1]!)) achados[f] = (achados[f] ?? 0) + 1;
+    }
+  }
+  assert.deepEqual(achados, Object.fromEntries(Object.entries(SEM_METAL).map(([f, [n]]) => [f, n])),
+    'um play sem metal: usa o PlayDeMetal, a PilulaDeMetal ou o DiscoDePlay (numa lista do PC, o DiscoParado)');
 });
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

@@ -19,6 +19,7 @@ import type { CommonPageProps } from '../rotas';
 import { COR, ESP, RAIO, TIPO } from '../tokens.web';
 import { PesquisaNaLinha } from '../PesquisaNaLinha.web';
 import { Artwork, Button, ContentScroll, Page } from '../ui.web';
+import { PilulaDeMetal } from '../../components/PlayDeMetal.web';
 
 /**
  * O Library check no PC. A mesma verificação e as mesmas ações do iPhone
@@ -272,7 +273,8 @@ function Morta({ item, offline, play }: { item: Indisponivel; offline: boolean; 
             {emJam ? <Text style={[s.meta, { flex: 1 }]}>Listening is off during a Jam</Text> : <View style={{ flex: 1 }} />}
             {/* Ouvir antes de aceitar, no leitor normal. Num Jam não: tocar
                 ali é sugerir à sala. */}
-            <Button secondary icon="play" disabled={emJam || offline} onPress={() => play(item.copia!, [item.copia!], undefined, { tipo: 'prateleira', nome: 'Library check' })}>Listen</Button>
+            <PilulaDeMetal icone="play" rotulo="Listen" altura={36} pequena desligado={emJam || offline}
+              onPress={() => play(item.copia!, [item.copia!], undefined, { tipo: 'prateleira', nome: 'Library check' })} />
             <Button disabled={offline || aTratar} onPress={() => void substituirPelaCopia(item)}>Replace</Button>
           </View>
         </>

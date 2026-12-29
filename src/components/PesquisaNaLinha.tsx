@@ -12,6 +12,7 @@ import { colors, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
 import { Input } from './Input';
 import { PillButton } from './PillButton';
+import { PlayDeMetal } from './PlayDeMetal';
 
 /** Quantos resultados se mostram: os primeiros chegam quase sempre. */
 const RESULTADOS = 5;
@@ -114,10 +115,8 @@ function Resultado({ faixa, acao, aoEscolher, ouvirDesligado, aoOuvir, procurado
           </Text>
         </View>
         {ouvirDesligado ? null : (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Play ${titulo}`} hitSlop={6} style={styles.icone}
-            onPress={() => { hapticSelection(); if (aoOuvir) aoOuvir(faixa); else void usePlayer.getState().playTrack(faixa, [faixa], undefined, undefined, undefined, { tipo: 'pesquisa', nome: procurado.trim() }); }}>
-            <Ionicons name="play" size={18} color={colors.text} />
-          </Pressable>
+          <PlayDeMetal lado={32} label={`Play ${titulo}`} hitSlop={6} style={{ marginHorizontal: 2 }}
+            onPress={() => { if (aoOuvir) aoOuvir(faixa); else void usePlayer.getState().playTrack(faixa, [faixa], undefined, undefined, undefined, { tipo: 'pesquisa', nome: procurado.trim() }); }} />
         )}
         {acao.tipo === 'replace' ? (
           <PillButton label="Replace" small loading={aFazer} onPress={() => void fazer()} />

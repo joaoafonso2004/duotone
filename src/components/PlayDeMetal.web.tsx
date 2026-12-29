@@ -3,7 +3,7 @@ import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type Insets, type StyleProp, type ViewStyle } from 'react-native';
 import { SIMBOLO_DO_PLAY, TINTA_NO_METAL } from '../desktop/DiscoDeMetal.web';
 import { FONT } from '../desktop/tokens.web';
-import { marcar } from '../desktop/ui.web';
+import { marcar } from '../desktop/marcar.web';
 import { SimboloCentrado } from './SimboloCentrado';
 
 /**
@@ -47,6 +47,16 @@ export function DiscoDePlay({ lado, ocupado = false, icone }: {
   );
 }
 
+/**
+ * O play de uma LINHA de lista (29/12): o mesmo metal, sem luz a viajar nem nada que o vigie.
+ * São centenas de linhas, e isto é uma imagem já pintada (`--metal-disco-p`, a de 26).
+ */
+export function DiscoParado({ aTocar = false }: { aTocar?: boolean }) {
+  return <View {...marcar('metal-parado')} style={estilos.parado}>
+    {aTocar ? <SimboloCentrado name="pause" size={12} color={TINTA_NO_METAL} /> : <TrianguloDoPlay tamanho={12} />}
+  </View>;
+}
+
 /** O play com o seu próprio clique. */
 export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado = false, hitSlop, style, icone }: {
   lado: number;
@@ -74,7 +84,7 @@ export function PlayDeMetal({ lado, label, onPress, desligado = false, ocupado =
  * (os riscos ao comprido, e a luz que viaja para o outro lado ao carregar). No PC
  * não há háptica: o detente é só do iPhone.
  */
-export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false, ocupado = false, altura = 40, hitSlop, style }: {
+export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false, ocupado = false, altura = 40, pequena = false, hitSlop, style }: {
   /** Só o "Support Duotone" não leva símbolo: não toca nada. */
   icone?: React.ComponentProps<typeof Ionicons>['name'];
   rotulo: string;
@@ -83,6 +93,8 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
   desligado?: boolean;
   ocupado?: boolean;
   altura?: number;
+  /** Ao lado de botões pequenos (a barra do leitor, uma linha): letra de 13. */
+  pequena?: boolean;
   /** Só no iPhone: a barra à largura da página. */
   barra?: boolean;
   hitSlop?: number | Insets;
@@ -92,17 +104,18 @@ export function PilulaDeMetal({ icone, rotulo, label, onPress, desligado = false
     <Pressable accessibilityRole="button" accessibilityLabel={label ?? rotulo} accessibilityState={{ disabled: desligado, busy: ocupado }}
       disabled={desligado || ocupado} onPress={onPress} hitSlop={hitSlop}
       {...marcar('pilula-metal')}
-      style={({ pressed }) => [estilos.pilula, { height: altura, borderRadius: altura / 2 },
+      style={({ pressed }) => [estilos.pilula, pequena && { paddingHorizontal: 14 }, { height: altura, borderRadius: altura / 2 },
         pressed && { transform: [{ scale: 0.97 }] }, desligado && { opacity: 0.5 }, style]}>
-      <View style={estilos.dentro}>
-        {ocupado ? <ActivityIndicator size="small" color={TINTA_NO_METAL} /> : icone ? <SimboloCentrado encostado name={icone} size={16} color={TINTA_NO_METAL} /> : null}
-        <Text numberOfLines={1} style={estilos.rotulo}>{rotulo}</Text>
+      <View style={[estilos.dentro, pequena && { gap: 7 }]}>
+        {ocupado ? <ActivityIndicator size="small" color={TINTA_NO_METAL} /> : icone ? <SimboloCentrado encostado name={icone} size={pequena ? 13 : 16} color={TINTA_NO_METAL} /> : null}
+        <Text numberOfLines={1} style={[estilos.rotulo, pequena && { fontSize: 13, lineHeight: 18 }]}>{rotulo}</Text>
       </View>
     </Pressable>
   );
 }
 
 const estilos = StyleSheet.create({
+  parado: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   pilula: { justifyContent: 'center', paddingHorizontal: 18 },
   dentro: { zIndex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
   rotulo: { flexShrink: 1, fontFamily: FONT.body, fontSize: 15, lineHeight: 20, fontWeight: '600', color: TINTA_NO_METAL },

@@ -10,7 +10,7 @@ import { lerMisturaDosDois, lerVocesOsDois, valeAPena, type VocesOsDois } from '
 import { EmptyState } from '../components/EmptyState';
 import { FalhaAoCarregar } from '../components/FalhaAoCarregar';
 import { SkeletonDeEstatisticas } from '../components/Skeleton';
-import { PillButton } from '../components/PillButton';
+import { PilulaDeMetal } from '../components/PlayDeMetal';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useTheme } from '../state/theme';
@@ -137,8 +137,8 @@ export function VocesOsDoisScreen({ route, navigation }: Props) {
           </View>
 
           {misturaDosDois.length > 0 && (
-            <PillButton
-              label={`Play a mix of you two · ${misturaDosDois.length} songs`}
+            <PilulaDeMetal icone="play" altura={48}
+              rotulo={`Play a mix of you two · ${misturaDosDois.length} songs`}
               onPress={() => playTrack(misturaDosDois[0], misturaDosDois, true, false, contextoDaPrateleira('amigos'), { tipo: 'prateleira', nome: nome ? `You and ${primeiro}` : 'You two' })}
             />
           )}

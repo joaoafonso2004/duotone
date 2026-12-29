@@ -13,6 +13,7 @@ import { useTheme } from '../state/theme';
 import { styles } from './estilos.web';
 import { COR, ESP, ESTADO, flutuante, FONT, RAIO, RAIO_FLUTUANTE, TIPO } from './tokens.web';
 import { Artwork, marcar } from './ui.web';
+import { DiscoDePlay, PilulaDeMetal } from '../components/PlayDeMetal.web';
 import { GRELHA_DA_BARRA, PAUSA_DA_BARRA, PLAY_DA_BARRA } from './DiscoDeMetal.web';
 import { IconePlayPause } from './IconesDeEstado.web';
 
@@ -65,7 +66,7 @@ export function ComandoRemoto({ sessao, comandar, aMandar }: {
   const botao = (rotulo: string, icone: React.ComponentProps<typeof Ionicons>['name'], tipo: 'anterior' | 'tocar-pausa' | 'seguinte', principal = false) => (
     <P accessibilityRole="button" accessibilityLabel={`${rotulo} on ${nome}`} disabled={aMandar || !ouve} onPress={() => comandar(tipo)}
       style={({ hovered }: any) => [{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }, hovered && ouve && { backgroundColor: ESTADO.hover }]}>
-      <Ionicons name={icone} size={principal ? 15 : 13} color={principal ? COR.texto : COR.textoMedio} />
+      {principal ? <DiscoDePlay lado={30} icone={icone === 'pause' ? 'pause' : undefined} /> : <Ionicons name={icone} size={13} color={COR.textoMedio} />}
     </P>
   );
   return (
@@ -77,17 +78,10 @@ export function ComandoRemoto({ sessao, comandar, aMandar }: {
   );
 }
 
-/** O botão principal: metal, como o primário do PC. */
+/** O botão principal: põe a música a tocar aqui, por isso é de metal. */
 export function BotaoContinuar({ onPress, pequeno = false }: { onPress: () => void; pequeno?: boolean }) {
   return (
-    <P accessibilityRole="button" accessibilityLabel="Continue here" onPress={onPress}
-      style={({ hovered, pressed }: any) => [{
-        flexDirection: 'row', alignItems: 'center', gap: 6, height: pequeno ? 30 : 34, paddingHorizontal: pequeno ? 12 : 15,
-        borderRadius: RAIO.pilula, backgroundColor: COR.texto, cursor: 'pointer', flexShrink: 0,
-      }, hovered && { opacity: 0.9 }, pressed && { transform: [{ scale: 0.96 }] }]}>
-      <Ionicons name="play" size={pequeno ? 12 : 13} color="#060608" />
-      <Text style={{ fontFamily: FONT.body, fontSize: pequeno ? 12 : 13, fontWeight: '600', color: '#060608' }}>Continue here</Text>
-    </P>
+    <PilulaDeMetal icone="play" rotulo="Continue here" onPress={onPress} altura={pequeno ? 32 : 36} pequena style={{ flexShrink: 0 }} />
   );
 }
 

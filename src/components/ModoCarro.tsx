@@ -6,7 +6,7 @@ import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { urlsDaCapaQuadrada } from '../lib/capaDoEcraBloqueado';
-import { hapticImpact } from '../lib/haptics';
+import { detente, hapticImpact } from '../lib/haptics';
 import { getCarroMantemEcra } from '../lib/prefs';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { usePlayer } from '../state/player';
@@ -15,6 +15,7 @@ import { useTheme } from '../state/theme';
 import { tocarOuPausar, usePlayVisto } from '../state/toquesNoPlay';
 import { colors, radii, spacing, type } from '../theme';
 import { DentroDeUmModal, useModalDoRNAberto } from './dentroDeUmModal';
+import { DiscoDePlay } from './PlayDeMetal';
 import { SimboloCentrado } from './SimboloCentrado';
 
 /**
@@ -148,8 +149,8 @@ export function ModoCarro({ visivel, aoFechar }: { visivel: boolean; aoFechar: (
             icone={aTocar ? 'pause' : 'play'}
             tamanho={grande}
             principal
-            cor={tema.color}
-            aoCarregar={() => { hapticImpact(); tocarOuPausar(); }}
+            aTocar={aTocar}
+            aoCarregar={() => tocarOuPausar()}
             etiqueta={aTocar ? 'Pause' : 'Play'}
           />
           <Botao icone="play-skip-forward" tamanho={grande * 0.62} aoCarregar={() => { hapticImpact(); void next(); }} etiqueta="Next" />
@@ -186,28 +187,28 @@ function CapaDoCarro({ uri, lado }: { uri: string; lado: number }) {
   );
 }
 
-function Botao({ icone, tamanho, aoCarregar, etiqueta, principal = false, cor }: {
+function Botao({ icone, tamanho, aoCarregar, etiqueta, principal = false, aTocar }: {
   icone: keyof typeof Ionicons.glyphMap;
   tamanho: number;
   aoCarregar: () => void;
   etiqueta: string;
   principal?: boolean;
-  cor?: string;
+  aTocar?: boolean;
 }) {
   return (
     <Pressable
       onPress={aoCarregar}
+      {...(principal ? detente : {})}
       accessibilityRole="button"
       accessibilityLabel={etiqueta}
       style={({ pressed }) => [styles.alvo, pressed && { opacity: 0.55 }]}
     >
-      <View style={[
-        styles.circulo,
-        { width: tamanho, height: tamanho, borderRadius: tamanho / 2 },
-        principal && { backgroundColor: cor },
-      ]}>
-        <SimboloCentrado name={icone} size={tamanho * (principal ? 0.46 : 0.72)} color={principal ? colors.bg : colors.text} />
-      </View>
+      {/* O play é o disco de metal (29/12); era um círculo da cor da capa. */}
+      {principal ? <DiscoDePlay lado={tamanho} aTocar={aTocar} /> : (
+        <View style={[styles.circulo, { width: tamanho, height: tamanho, borderRadius: tamanho / 2 }]}>
+          <SimboloCentrado name={icone} size={tamanho * 0.72} color={colors.text} />
+        </View>
+      )}
     </Pressable>
   );
 }

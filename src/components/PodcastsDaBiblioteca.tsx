@@ -17,6 +17,7 @@ import {
 } from '../state/podcasts';
 import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
+import { DiscoDePlay } from './PlayDeMetal';
 import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
 import { EmptyState } from './EmptyState';
 import { MenuFlutuante, type Ancora } from './MenuFlutuante';
@@ -167,7 +168,7 @@ function LinhaAContinuar({ p, cor, aoMenu }: { p: PosicaoDoEpisodio; cor: string
           <Text numberOfLines={1} style={[type.headline, este && { color: cor }]}>{p.titulo}</Text>
           <Text numberOfLines={1} style={type.caption}>{legenda}</Text>
         </View>
-        <Ionicons name={aTocar ? 'pause' : 'play'} size={20} color={colors.textSecondary} />
+        <DiscoDePlay lado={34} icone={aTocar ? 'pause' : undefined} />
       </Pressable>
     </View>
   );

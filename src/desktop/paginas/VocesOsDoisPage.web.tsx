@@ -8,7 +8,8 @@ import { useTheme } from '../../state/theme';
 import type { Track } from '../../types';
 import type { CommonPageProps } from '../rotas';
 import { styles } from '../estilos.web';
-import { Button, ContentScroll, Empty, Page } from '../ui.web';
+import { ContentScroll, Empty, Page } from '../ui.web';
+import { PilulaDeMetal } from '../../components/PlayDeMetal.web';
 import { Carregando } from '../Carregando.web';
 import { COR } from '../tokens.web';
 
@@ -67,7 +68,8 @@ export function VocesOsDoisPage({ userId, nome, back, play }: {
           </V>
 
           {mistura.length > 0 && <View style={{ alignItems: 'flex-start' }}>
-            <Button icon="play" onPress={() => play(mistura[0], mistura, contextoDaPrateleira('amigos'), { tipo: 'prateleira', nome: nome ? `You and ${primeiro}` : 'You two' })}>{`Play a mix of you two · ${mistura.length} songs`}</Button>
+            <PilulaDeMetal icone="play" rotulo={`Play a mix of you two · ${mistura.length} songs`}
+              onPress={() => play(mistura[0], mistura, contextoDaPrateleira('amigos'), { tipo: 'prateleira', nome: nome ? `You and ${primeiro}` : 'You two' })} />
           </View>}
 
           {d.obsessao && <Linha capa={d.obsessao.capa} icone="flame-outline" etiqueta="Your shared obsession" titulo={d.obsessao.nome} nota={`${d.obsessao.meu} plays vs ${d.obsessao.teu}`} />}

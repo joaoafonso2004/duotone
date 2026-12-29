@@ -6,6 +6,7 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PesquisaNaLinha } from '../components/PesquisaNaLinha';
 import { PillButton } from '../components/PillButton';
+import { PilulaDeMetal } from '../components/PlayDeMetal';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
@@ -307,8 +308,8 @@ function LinhaIndisponivel({ item }: { item: Indisponivel }) {
             {/* Ouvir antes de aceitar: é a mesma música, mas quem sabe é o
                 ouvido. Toca no leitor normal; num Jam não, porque tocar ali é
                 sugerir à sala. */}
-            <PillButton label="Listen" variant="ghost" small disabled={emJam || offline}
-              onPress={() => { hapticSelection(); void usePlayer.getState().playTrack(item.copia!, [item.copia!], undefined, undefined, undefined, { tipo: 'prateleira', nome: 'Library check' }); }} />
+            <PilulaDeMetal icone="play" rotulo="Listen" altura={36} hitSlop={4} desligado={emJam || offline}
+              onPress={() => { void usePlayer.getState().playTrack(item.copia!, [item.copia!], undefined, undefined, undefined, { tipo: 'prateleira', nome: 'Library check' }); }} />
             <PillButton label="Replace" small disabled={offline} loading={aTratar}
               onPress={() => { hapticSelection(); void substituirPelaCopia(item); }} />
             {emJam ? <Text style={[type.caption, { flex: 1 }]}>Not during a Jam</Text> : null}

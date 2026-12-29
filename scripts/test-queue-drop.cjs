@@ -5,7 +5,7 @@ const react={createElement:(type,props,...children)=>({type,props:props??{},chil
 const {FilaArrastavel}=load('src/desktop/FilaArrastavel.web.tsx',{
  react,'react-native':{Text:'text',View:'view'},'@expo/vector-icons/Ionicons':()=>null,
  '../lib/leitorDoPc':load('src/lib/leitorDoPc.ts'), '../lib/acessibilidadeDoPc':load('src/lib/acessibilidadeDoPc.ts'), '../lib/reorder':load('src/lib/reorder.ts'),'../lib/arrastarFila':load('src/lib/arrastarFila.ts'),
- './estilos.web':{styles:{}},'./tokens.web':{COR:{},ESP:{}},'./ui.web':{Artwork:'art',formatTime:()=>'',ui:{}},
+ './estilos.web':{styles:{}},'./tokens.web':{COR:{},ESP:{}},'../components/PlayDeMetal.web':{DiscoParado:'parado'},'./ui.web':{Artwork:'art',formatTime:()=>'',ui:{}},
  '../lib/artistName':{displayArtist:t=>t.artist,tituloDaFaixa:t=>t.title},'../components/SimboloDoShuffle':{SimboloDoShuffle:()=>null},
  '../lib/shuffle':{trackKey:t=>t.sourceId},'../state/player':{usePlayer:f=>f({sugeridas:[]})},
 },{window:{addEventListener:(e,f)=>listeners[e]=f,removeEventListener:e=>delete listeners[e]},setTimeout:f=>(timers.push(f),timers.length),clearTimeout:()=>{},requestAnimationFrame:f=>(frames.push(f),frames.length),cancelAnimationFrame:()=>{}});

@@ -79,7 +79,7 @@ caso('o ficheiro com licença é mesmo um elemento do DOM (<div>, <span>, <svg>)
 });
 
 caso('o marcador continua a ser o dataSet, e não outra coisa', () => {
-  const ui = readFileSync('src/desktop/ui.web.tsx', 'utf8');
+  const ui = readFileSync('src/desktop/marcar.web.ts', 'utf8');
   // Os nomes vazios ficam de fora (22/11: `marcar('veu', aSair ? 'a-sair' : '')`).
   assert.match(ui, /export const marcar = \(\.\.\.nomes: string\[\]\) => \(\{ dataSet: \{ dt: nomes\.filter\(Boolean\)\.join\(' '\) \} \}/,
     'o `marcar` mudou de forma -- se deixar de escrever `dataSet`, nada chega ao DOM');

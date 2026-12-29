@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
+import { PilulaDeMetal } from './PlayDeMetal';
 import { ENTRADA } from '../lib/movimento';
 import {
   duracaoEmTexto, fraseDoCalendario, fraseDoTempo, horaEmTexto, LUGARES_DO_LEQUE, tempoGrande, tipoDeOuvinte,
@@ -364,11 +365,7 @@ function PaginaDaMusica({ resumo, escala, reduzido, aoTocarTop5 }: PropsDaPagina
         ))}
       </View>
       <Entra i={9} reduzido={reduzido} style={{ marginTop: 'auto', alignSelf: 'flex-start' }}>
-        <Pressable accessibilityRole="button" onPress={aoTocarTop5}
-          style={({ pressed }) => [e.botaoBranco, pressed && { transform: [{ scale: 0.96 }] }]}>
-          <Ionicons name="play" size={15} color="#060608" />
-          <Text style={e.botaoBrancoTexto}>Play your top 5</Text>
-        </Pressable>
+        <PilulaDeMetal icone="play" rotulo="Play your top 5" onPress={aoTocarTop5} altura={46} />
       </Entra>
     </View>
   );

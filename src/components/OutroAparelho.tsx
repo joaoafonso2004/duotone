@@ -10,7 +10,7 @@ import { useComandarOutro } from '../lib/comandarOutro';
 import { estaAcordado, type TipoDePedido } from '../lib/duotoneConnect';
 import { deviceLabel, marcaDoAparelho, type RemoteSession } from '../lib/handoff';
 import { detente, hapticSelection } from '../lib/haptics';
-import { DiscoDePlay } from './PlayDeMetal';
+import { DiscoDePlay, PilulaDeMetal } from './PlayDeMetal';
 import { continuarAqui, usePosicaoDoOutro } from '../lib/sessionSync';
 import { desvioDaMusica, desvioDoVidro, useAlturaDosSeparadores } from '../state/doca';
 import { abrirLeitorDoOutroAparelho, fecharOutroAparelho, reverOAviso, useMusicaDoOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
@@ -125,8 +125,8 @@ export function ComandoRemoto({ sessao, comandar, aMandar }: {
   const ouve = estaAcordado(sessao);
   const botao = (rotulo: string, icone: React.ComponentProps<typeof Ionicons>['name'], tipo: TipoDePedido, principal = false) => (
     <Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel={`${rotulo} on ${nome}`} disabled={aMandar || !ouve}
-      onPress={() => { hapticSelection(); comandar(tipo); }} style={estilos.botaoRemoto}>
-      <Ionicons name={icone} size={principal ? 18 : 16} color={principal ? colors.text : colors.textSecondary} />
+      onPress={() => { if (!principal) hapticSelection(); comandar(tipo); }} {...(principal ? detente : {})} style={estilos.botaoRemoto}>
+      {principal ? <DiscoDePlay lado={34} aTocar={sessao.isPlaying} /> : <Ionicons name={icone} size={16} color={colors.textSecondary} />}
     </Pressable>
   );
   return (
@@ -201,8 +201,8 @@ export function MiniDoOutroAparelho() {
           <Text numberOfLines={1} style={estilos.miniArtista}>{displayArtist(musica)}</Text>
         </View>
         <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={`${aTocar ? 'Pause' : 'Play'} on ${nome}`}
-          disabled={aMandar || !ouve} onPress={() => { hapticSelection(); alternar(); }} style={[estilos.miniBotao, !ouve && { opacity: 0.4 }]}>
-          <Ionicons name={aTocar ? 'pause' : 'play'} size={22} color={colors.text} />
+          disabled={aMandar || !ouve} onPress={alternar} {...detente} style={[estilos.miniBotao, !ouve && { opacity: 0.4 }]}>
+          <DiscoDePlay lado={32} aTocar={aTocar} />
         </Pressable>
         <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={`Next on ${nome}`}
           disabled={aMandar || !ouve} onPress={() => { hapticSelection(); comandar('seguinte'); }} style={[estilos.miniBotao, !ouve && { opacity: 0.4 }]}>
@@ -234,7 +234,7 @@ export function FolhaDoOutroAparelho() {
             onPress={() => { if (!principal) hapticSelection(); comandar(tipo); }} {...(principal ? detente : {})}
             style={[principal ? estilos.grandePrincipal : estilos.grande, !ouve && { opacity: 0.35 }]}>
             {/* O play/pausa faz som: o disco de metal, com o detente (fase 7, 20/12). */}
-            {principal ? <DiscoDePlay lado={58} icone={icone} /> : <Ionicons name={icone} size={26} color={colors.text} />}
+            {principal ? <DiscoDePlay lado={58} aTocar={oferta.isPlaying} /> : <Ionicons name={icone} size={26} color={colors.text} />}
           </Pressable>
         );
         return (
@@ -261,12 +261,7 @@ export function FolhaDoOutroAparelho() {
               {grande('Next', 'play-skip-forward', 'seguinte')}
             </View>
             {!ouve || aviso ? <Text style={estilos.nota}>{aviso || `${nome} isn't taking commands right now. Open Duotone there.`}</Text> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel="Continue here"
-              onPress={() => { hapticSelection(); void continuarAqui(); }}
-              style={({ pressed }) => [estilos.continuar, { backgroundColor: tema.color }, pressed && { opacity: 0.85 }]}>
-              <Ionicons name="play" size={17} color={tema.textColorOnGradient} />
-              <Text style={[estilos.continuarTexto, { color: tema.textColorOnGradient }]}>Continue here</Text>
-            </Pressable>
+            <PilulaDeMetal icone="play" rotulo="Continue here" onPress={() => void continuarAqui()} altura={48} />
           </View>
         );
       })() : null}
@@ -311,6 +306,4 @@ const estilos = StyleSheet.create({
   grande: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   grandePrincipal: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
   nota: { fontSize: 13, color: colors.textTertiary, textAlign: 'center', marginTop: -4, marginBottom: 12 },
-  continuar: { height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  continuarTexto: { fontSize: 17, fontWeight: '600' },
 });

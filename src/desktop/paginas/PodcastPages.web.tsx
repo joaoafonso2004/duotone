@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SimboloCentrado } from '../../components/SimboloCentrado';
 import { Revelar } from '../../components/Revelar';
 import { useCorDoAmbiente } from '../../hooks/useCorDoAmbiente';
 import {
@@ -30,7 +29,7 @@ import { orbitar } from '../Orbita.web';
 import type { CommonPageProps, Route } from '../rotas';
 import { COR, ESP, RAIO, TIPO } from '../tokens.web';
 import { BotaoDeSeda, BotaoVoltar, Button, Chips, ContentScroll, Empty, Field, IconButton, marcar, Page, TentarDeNovo } from '../ui.web';
-import { PilulaDeMetal } from '../../components/PlayDeMetal.web';
+import { DiscoDePlay, DiscoParado, PilulaDeMetal } from '../../components/PlayDeMetal.web';
 import { PlaylistArtwork } from './comum.web';
 import { LavagemDaPlaylist } from './PlaylistPages.web';
 
@@ -167,7 +166,7 @@ const LinhaDoEpisodio = React.memo(function LinhaDoEpisodio({ episodio: ep, podc
       <View>
         <Capa uri={capaNaLista(ep.capa, podcast.capa, 120)} lado={52} />
         <View {...marcar('episodio-toca')} style={e.porCimaDaCapa}>
-          <SimboloCentrado name={aTocar ? 'pause' : 'play'} size={20} color={COR.texto} />
+          <DiscoParado aTocar={aTocar} />
         </View>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -299,7 +298,7 @@ function SeguidoNaLista({ p, novos, aoAbrir, aoMenu }: {
 }) {
   return <View {...marcar('podcast-seguido')} {...({ onContextMenu: aoMenu } as any)} style={e.linha}>
     <Pressable {...marcar('premir')} onPress={aoAbrir} accessibilityRole="button" accessibilityLabel={p.titulo} style={[e.seguido, { flex: 1, minWidth: 0 }]}>
-      <Capa uri={p.capa} lado={56} />
+      <Capa uri={capaComLado(p.capa, 120)} lado={56} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={1} style={e.nome}>{p.titulo}</Text>
         <Text numberOfLines={1} style={e.legenda}>{novos ? <Text style={{ color: COR.metalClaro }}>● </Text> : null}{novos ?? p.autor}</Text>
@@ -319,12 +318,12 @@ function LinhaAContinuar({ p, aoMenu }: { p: PosicaoDoEpisodio; aoMenu: (ev?: an
     <Pressable {...marcar('premir')} accessibilityRole="button" accessibilityLabel={`${aTocar ? 'Pause' : 'Play'} ${p.titulo}`}
       onPress={() => { if (este) void usePlayer.getState().togglePlay(); else void continuarEpisodio(p); }}
       style={[e.seguido, { flex: 1, minWidth: 0 }]}>
-      <Capa uri={p.capa} lado={48} />
+      <Capa uri={capaComLado(p.capa, 120)} lado={48} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={1} style={[e.nome, este && { color: COR.metalClaro }]}>{p.titulo}</Text>
         <Text numberOfLines={1} style={e.legenda}>{legenda}</Text>
       </View>
-      <Ionicons name={aTocar ? 'pause' : 'play'} size={18} color={COR.textoMedio} />
+      <DiscoDePlay lado={34} icone={aTocar ? 'pause' : undefined} />
     </Pressable>
     <View {...marcar('episodio-mais')}>
       <IconButton name="ellipsis-horizontal" label={`More options for ${p.titulo}`} onPress={() => aoMenu()} foraDoTab />
@@ -343,7 +342,7 @@ export function ResultadosDePodcasts({ termo, navigate }: { termo: string; navig
   return <View style={e.lista}>
     {resultados.map((p) => <Pressable key={p.id} {...marcar('premir')} onPress={() => navigate(rotaDoPodcast(p))} accessibilityRole="button"
       accessibilityLabel={`${p.titulo}, ${p.autor}`} style={({ hovered }: any) => [e.seguido, hovered && { backgroundColor: COR.hover }]}>
-      <Capa uri={p.capa} lado={56} />
+      <Capa uri={capaComLado(p.capa, 120)} lado={56} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={1} style={e.nome}>{p.titulo}</Text>
         <Text numberOfLines={1} style={e.legenda}>{['Podcast', p.autor].filter(Boolean).join(' · ')}</Text>

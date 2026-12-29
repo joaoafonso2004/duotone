@@ -8,6 +8,7 @@ import { COR, ESP } from './tokens.web';
 import { Artwork, formatTime, ui } from './ui.web';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { SimboloDoShuffle } from '../components/SimboloDoShuffle';
+import { DiscoParado } from '../components/PlayDeMetal.web';
 import { trackKey } from '../lib/shuffle';
 import { chavesEstaveis } from '../lib/arrastarFila';
 import { atrasoDaLinha, PASSO_DA_ENTRADA_MS, PASSO_DA_SAIDA_MS } from '../lib/leitorDoPc';
@@ -283,7 +284,7 @@ export function FilaArrastavel({
             <div className="np-fila-capa">
               <Artwork track={entrada.track} size={compacta ? 36 : 40} />
               <span className="np-fila-tocar" aria-hidden="true">
-                <Ionicons name="play" size={14} color="#fff" />
+                <DiscoParado />
               </span>
             </div>
             <View style={{ flex: 1, minWidth: 0 }}>

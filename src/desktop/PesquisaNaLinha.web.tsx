@@ -9,6 +9,7 @@ import { usePlayer } from '../state/player';
 import type { Track } from '../types';
 import { COR, ESP, RAIO, TIPO } from './tokens.web';
 import { Artwork, Button, Field, formatTime, IconButton } from './ui.web';
+import { PlayDeMetal } from '../components/PlayDeMetal.web';
 
 /** Quantos resultados se mostram: os primeiros chegam quase sempre. */
 const RESULTADOS = 5;
@@ -95,7 +96,7 @@ function Resultado({ faixa, acao, aoEscolher, ouvirDesligado, aoOuvir, procurado
         {displayArtist(faixa)}{faixa.durationSeconds ? ` · ${formatTime(faixa.durationSeconds)}` : ''}
       </Text>
     </View>
-    {ouvirDesligado ? null : <IconButton name="play" label={`Play ${titulo}`}
+    {ouvirDesligado ? null : <PlayDeMetal lado={30} label={`Play ${titulo}`}
       onPress={() => (aoOuvir ? aoOuvir(faixa) : void usePlayer.getState().tocarLista([faixa], false, false, { tipo: 'pesquisa', nome: procurado.trim() }))} />}
     {acao.tipo === 'replace'
       ? <Button ocupado={aFazer} onPress={() => void fazer()}>Replace</Button>

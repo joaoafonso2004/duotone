@@ -69,6 +69,8 @@ export function cssDoMetal(): string {
   return `
     [data-dt~="metal-g"]{ --metal-disco: var(--metal-disco-g); }
     [data-dt~="metal-p"]{ --metal-disco: var(--metal-disco-p); }
+    [data-dt~="metal-parado"]{ background: var(--metal-disco-p, #9b9da3) center/cover; box-shadow: ${SOMBRA}; ${GRAVADO} }
+    [data-dt~="metal-parado"] svg{ filter: drop-shadow(0 .7px 0 var(--metal-gravado, rgba(255,255,255,.45))); }
     [data-dt~="metal-vivo"]{ position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     [data-dt~="disco-metal"] svg{ filter: drop-shadow(0 .7px 0 var(--metal-gravado, rgba(255,255,255,.45))); }
     [data-dt~="pilula-metal"]{ position: relative; overflow: hidden; isolation: isolate; ${GRAVADO}

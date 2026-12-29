@@ -16,6 +16,7 @@ import { mudouAPlaylist } from './porNaPlaylist.web';
 import { useSelecao } from './selecao.web';
 import { COR, ESP, ESTADO, flutuante, RAIO, TIPO } from './tokens.web';
 import { marcar } from './ui.web';
+import { PilulaDeMetal } from '../components/PlayDeMetal.web';
 import { Saida, useASair } from './Saida.web';
 
 type Acao = 'tocar' | 'seguinte' | 'fila' | 'playlist' | 'gostar' | 'remover';
@@ -110,7 +111,7 @@ export function BarraDaSelecao({ notify }: { notify: (texto: string) => void }) 
         <View {...marcar('barra-das-escolhidas')} accessibilityRole="toolbar" accessibilityLabel={`${musicas(faixas.length)} selected`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: ESP.lg, paddingRight: 6, paddingVertical: 6, ...flutuante(RAIO.pilula) } as any}>
           <Text style={{ ...TIPO.legenda, color: COR.texto, fontWeight: '650', marginRight: ESP.sm } as any}>{faixas.length} selected</Text>
-          <Botao icone="play" rotulo="Play" aoCarregar={() => void fazer('tocar')} />
+          <PilulaDeMetal icone="play" rotulo="Play" altura={32} pequena onPress={() => void fazer('tocar')} />
           <Botao icone="list-outline" rotulo="Queue" aoCarregar={() => void fazer('fila')} />
           <Botao icone="add" rotulo="Add to playlist" aoCarregar={(e) => void fazer('playlist', pontoDoEvento(e))} />
           {saoGostadas ? null : <Botao icone="heart-outline" rotulo="Like" aoCarregar={() => void fazer('gostar')} />}
