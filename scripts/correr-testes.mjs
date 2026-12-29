@@ -26,6 +26,7 @@ const TESTES = [
   'scripts/test-cache-em-memoria.cjs',
   'scripts/test-copiar-playlist-partilhada.cjs',
   'scripts/test-fila-do-listenbrainz.cjs',
+  '--experimental-strip-types --import ./scripts/registar-resolver.mjs scripts/test-folhas-do-leitor.ts',
   'scripts/test-consumo-supabase.cjs',
   'scripts/test-pedidos-ao-supabase.cjs',
   'scripts/test-avisos-ao-abrir.cjs',

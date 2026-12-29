@@ -57,8 +57,8 @@ caso('pelas reticências, no leitor e nas listas; e só pede o que o PC já pede
   assert.match(folha, /const t = setTimeout\(\(\) => setMontado\(false\), 450\);/);
   assert.ok(folha.indexOf('useSobreAMusica(track)') > folha.indexOf('function Conteudo('), 'o hook só no conteúdo');
   assert.doesNotMatch(folha, /setInterval\(/);
-  assert.match(ler('src/components/PlayerRoot.tsx'), /case 'sobre': fecharEEntao\(\(\) => setSobreAberto\(true\)\); return;/);
-  assert.match(ler('src/components/PlayerRoot.tsx'), /<FolhaSobreAMusica visible=\{sobreAberto\} track=\{current\}/);
+  assert.match(ler('src/components/PlayerRoot.tsx'), /case 'sobre': fecharEEntao\(\(\) => abrirFolhaDoLeitor\('sobre'\)\); return;/);
+  assert.match(ler('src/components/FolhasDoLeitor.tsx'), /<FolhaSobreAMusica visible=\{aberta === 'sobre'\} track=\{current\}/);
   assert.match(ler('src/components/TrackActionsSheet.tsx'), /case 'sobre': setParaSobre\(t\); return;/);
 });
 

@@ -98,7 +98,6 @@ import { escondeACapa, posicoesDaDoca } from '../lib/doca';
 import { MUSICA_NO_VIDRO } from '../lib/vidroDaBase';
 import { contextoParaAnalytics } from '../lib/contextoDaDescoberta';
 import { registar } from '../lib/eventos';
-import { AddToPlaylistSheet } from './AddToPlaylistSheet';
 import { Acende } from './Acende';
 import { ProgressBar, TOQUE_DA_BARRA } from './ProgressBar';
 import { YouTubePlayerView } from './YouTubePlayerView';
@@ -108,19 +107,14 @@ import { deveGuardar } from '../lib/duploToque';
 import { registarAccoesDaFila, useFilaNativa } from '../state/filaNativa';
 import { PlayerControlRow } from './PlayerControlRow';
 import { accoesDoMenu, PlayerActionsSheet, type PlayerAction } from './PlayerActionsSheet';
-import { RecommendationPreferences } from './RecommendationPreferences';
-import { FolhaSobreAMusica } from './FolhaSobreAMusica';
-import { FolhaDoCorte } from './FolhaDoCorte';
 import { menuDaFaixa, MOTIVOS, type IdDaAcao } from '../lib/menuDaFaixa';
 import { alternarDownload, downloadNoMenuDe, podeDescarregar, tocaSemRede } from '../lib/descarregarFaixa';
-import { MenuFlutuante, type Ancora } from './MenuFlutuante';
+import { FolhasDoLeitor } from './FolhasDoLeitor';
+import { abrirFolhaDoLeitor, abrirMenuDoLeitor, fecharMenuDoLeitor, fecharOMenuEEntao } from '../state/folhasDoLeitor';
 import { EqualizerIcon } from './EqualizerIcon';
 import { modoDeShuffle, rotuloDoModo } from '../lib/smartShuffle';
 import { SimboloDoShuffle } from './SimboloDoShuffle';
-import { EqualizadorSheet } from './EqualizadorSheet';
-import { FolhaDoTemporizador } from './FolhaDoTemporizador';
 import { SedaDoMini } from './SedaDaApp';
-import { ShareFriendSheet } from './ShareFriendSheet';
 import { irParaNoIphone, navigationRef } from '../navigation/RootNavigator';
 import { BotaoOuvemComigo, FolhaOuvemComigo, useHaQuemOuveComigo } from './OuvemComigo';
 import { useSemSalto } from './Revelar';
@@ -588,37 +582,21 @@ export function PlayerRoot() {
   // uma prop nova para a capa memorizada (`CapaDoLeitor`).
   const escurecerCapa = useMemo(() => pulse.interpolate({ inputRange: [0.4, 1], outputRange: [0.6, 0] }), [pulse]);
 
-  const [playlistOpen, setPlaylistOpen] = useState(false);
-  // O temporizador nos botões de baixo (15/11): o menu abre junto ao dedo.
-  const [folhaDoSono, setFolhaDoSono] = useState(false);
+  // Que folha está aberta não se guarda aqui (28/12): abrir uma redesenhava o leitor
+  // inteiro (`state/folhasDoLeitor.ts`, `FolhasDoLeitor`).
   // O tempo do temporizador não se lê aqui (A5): mudava a cada segundo e redesenhava o
   // leitor inteiro. O botão lê-o sozinho (`BotaoDoTemporizador`), e o ✓ do menu lê-o
   // quando o menu abre.
-  const [optionsVisible, setOptionsVisible] = useState(false);
   const ancoraDasOpcoes = useRef<View>(null);
-  const [ancora, setAncora] = useState<Ancora | null>(null);
-  // Aqui em cima, antes de qualquer `return`: um hook depois de uma saída
-  // antecipada muda a ordem dos hooks entre renderizações, e isso já pôs esta
-  // app a não arrancar uma vez. O lint apanhou-o -- foi para isto que entrou.
-  const depoisDeFechar = useRef<(() => void) | null>(null);
-
-
   const abrirOpcoes = () => {
     hapticSelection();
     // Medido no ECRÃ, que é onde o menu se vai colocar. Se a medição falhar
     // não se abre nada: um menu no canto superior esquerdo, longe do botão
     // que se tocou, seria pior do que menu nenhum.
     ancoraDasOpcoes.current?.measureInWindow((x, y, width, height) => {
-      setAncora({ x, y, width, height });
-      setOptionsVisible(true);
+      abrirMenuDoLeitor({ x, y, width, height });
     });
   };
-  const [partilhaAberta, setPartilhaAberta] = useState(false);
-  const [recomendacoesAbertas, setRecomendacoesAbertas] = useState(false);
-  /** O About da música que toca (26/11, item 22): pelas reticências do leitor. */
-  const [sobreAberto, setSobreAberto] = useState(false);
-  /** O início e o fim da música que toca (1/12, lib/corteDaFaixa.ts): pelas reticências do leitor. */
-  const [corteAberto, setCorteAberto] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
   /**
    * A capa esta a virar para as letras?
@@ -661,7 +639,6 @@ export function PlayerRoot() {
       irParaNoIphone({ tipo: 'artista', nome });
     },
   }), [setExpanded]);
-  const [eqVisible, setEqVisible] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   // Montado aqui porque o PlayerRoot existe enquanto a app existe -- e uma
   // sessao de escuta nao pode depender de um ecra estar aberto.
@@ -1998,16 +1975,7 @@ export function PlayerRoot() {
 
   // upNext is now handled inside QueueSheet
 
-  const fecharMenu = () => setOptionsVisible(false);
-  /**
-   * Fecha o menu e SÓ DEPOIS faz o resto.
-   *
-   * Abrir uma folha no mesmo toque punha o iOS a apresentar uma coisa
-   * enquanto outra saía. O que ficava era uma janela órfã e invisível a
-   * apanhar todos os toques: o som continuava e a app deixava de reagir ao
-   * dedo até ser reiniciada. Uma de cada vez.
-   */
-  const fecharEEntao = (fn: () => void) => { depoisDeFechar.current = fn; fecharMenu(); };
+  const fecharMenu = fecharMenuDoLeitor, fecharEEntao = fecharOMenuEEntao;
 
   /**
    * O "…" do leitor: primeiro as ações da faixa, que são as de todos os menus
@@ -2019,7 +1987,7 @@ export function PlayerRoot() {
    * Depois, num grupo à parte, o que é do LEITOR e não da faixa: o carro, a
    * música do dia, o temporizador.
    */
-  const menuDoLeitor = menuDaFaixa({
+  const menuDoLeitor = () => menuDaFaixa({
     plataforma: 'ios',
     onde: 'leitor',
     semRede: offline,
@@ -2036,13 +2004,13 @@ export function PlayerRoot() {
     const faixa = faixaDoLeitor;
     switch (id) {
       case 'guardar': fecharMenu(); void saveCurrentToLibrary(); return;
-      case 'por-em-playlist': fecharEEntao(() => setPlaylistOpen(true)); return;
+      case 'por-em-playlist': fecharEEntao(() => abrirFolhaDoLeitor('playlist')); return;
       case 'ver-artista': fecharEEntao(abrirArtista); return;
-      case 'partilhar': fecharEEntao(() => setPartilhaAberta(true)); return;
-      case 'sobre': fecharEEntao(() => setSobreAberto(true)); return;
-      case 'inicio-e-fim': fecharEEntao(() => setCorteAberto(true)); return;
+      case 'partilhar': fecharEEntao(() => abrirFolhaDoLeitor('partilhar')); return;
+      case 'sobre': fecharEEntao(() => abrirFolhaDoLeitor('sobre')); return;
+      case 'inicio-e-fim': fecharEEntao(() => abrirFolhaDoLeitor('corte')); return;
       case 'descarregar': fecharMenu(); void alternarDownload(faixa); return;
-      case 'recomendacoes': fecharEEntao(() => setRecomendacoesAbertas(true)); return;
+      case 'recomendacoes': fecharEEntao(() => abrirFolhaDoLeitor('recomendacoes')); return;
       case 'nao-interessa':
         fecharMenu();
         if (faixa) void naoInteressa(faixa).then(() => avisarFeito(AVISO_DO_NAO_INTERESSA))
@@ -2052,8 +2020,9 @@ export function PlayerRoot() {
     }
   };
 
-  const accoesDaFaixa: PlayerAction[] = [
-    ...accoesDoMenu(menuDoLeitor, fazerNaFaixa),
+  // Uma função: lê-se quando o menu abre, e não a cada desenho do leitor.
+  const accoesDaFaixa = (): PlayerAction[] => [
+    ...accoesDoMenu(menuDoLeitor(), fazerNaFaixa),
     /* Modo carro, a abrir o grupo do leitor: e a unica que se procura com o
        carro ja a andar, e o traco por cima encontra-se sem ler a lista.
        O "Play on another device" (Duotone Connect) saiu a 1/11, a pedido do
@@ -2083,7 +2052,7 @@ export function PlayerRoot() {
   const enviarDoTitulo = (
     <Toque
       escala={ESCALA.icone}
-      onPress={previaSemAStore ? undefined : () => { hapticSelection(); setPartilhaAberta(true); }}
+      onPress={previaSemAStore ? undefined : () => { hapticSelection(); abrirFolhaDoLeitor('partilhar'); }}
       style={styles.ladoDoTitulo}
       accessibilityRole="button"
       accessibilityLabel="Send to friends"
@@ -2142,7 +2111,7 @@ export function PlayerRoot() {
           accessibilityLabel="EQ"
           onPress={() => {
             hapticSelection();
-            setEqVisible(true);
+            abrirFolhaDoLeitor('eq');
           }}
           style={styles.utilityIconBtn}
         >
@@ -2152,14 +2121,14 @@ export function PlayerRoot() {
       );
       case 'partilhar': return (
         <Toque key={b} escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel="Send to friends"
-          onPress={() => { hapticSelection(); setPartilhaAberta(true); }} style={styles.utilityIconBtn}>
+          onPress={() => { hapticSelection(); abrirFolhaDoLeitor('partilhar'); }} style={styles.utilityIconBtn}>
           <Ionicons name="paper-plane-outline" size={22} color={colors.text} />
           <Text style={styles.utilityIconLabel} numberOfLines={1}>{NOMES_DOS_BOTOES.partilhar}</Text>
         </Toque>
       );
       case 'letras': return noEpisodio ? (
         <Toque key={b} escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel="Episode notes"
-          onPress={() => { if (previaSemAStore) return; hapticSelection(); setSobreAberto(true); }} style={styles.utilityIconBtn}>
+          onPress={() => { if (previaSemAStore) return; hapticSelection(); abrirFolhaDoLeitor('sobre'); }} style={styles.utilityIconBtn}>
           <Ionicons name="document-text-outline" size={22} color={colors.text} />
           <Text style={styles.utilityIconLabel} numberOfLines={1}>Notes</Text>
         </Toque>
@@ -2177,7 +2146,7 @@ export function PlayerRoot() {
       // Os de 15/11 (Customise › Buttons below).
       case 'temporizador': return (
         <Toque key={b} escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel={NOMES_DOS_BOTOES.temporizador}
-          onPress={() => { hapticSelection(); setFolhaDoSono(true); }}
+          onPress={() => { hapticSelection(); abrirFolhaDoLeitor('sono'); }}
           style={styles.utilityIconBtn}>
           <BotaoDoTemporizador />
         </Toque>
@@ -2191,7 +2160,7 @@ export function PlayerRoot() {
       );
       case 'playlist': return (
         <Toque key={b} escala={ESCALA.icone} accessibilityRole="button" accessibilityLabel={NOMES_DOS_BOTOES.playlist}
-          onPress={() => { hapticSelection(); setPlaylistOpen(true); }} style={styles.utilityIconBtn}>
+          onPress={() => { hapticSelection(); abrirFolhaDoLeitor('playlist'); }} style={styles.utilityIconBtn}>
           <Ionicons name="albums-outline" size={22} color={colors.text} />
           <Text style={styles.utilityIconLabel} numberOfLines={1}>{ROTULOS_DOS_BOTOES.playlist}</Text>
         </Toque>
@@ -2907,7 +2876,7 @@ export function PlayerRoot() {
             backgroundColor: aberto ? 'transparent' : '#000',
           }}
         >
-          {tocaNoMotor && current && <View style={[StyleSheet.absoluteFill,{overflow:'hidden',borderRadius:20,opacity:aberto?0:1}]}><YouTubePlayerView track={current} /></View>}
+          {tocaNoMotor && current && <View style={[StyleSheet.absoluteFill,{overflow:'hidden',borderRadius:20,opacity:aberto?0:1}]}><MotorDeSom track={current} /></View>}
 
           {/* Fundo preto opaco para tapar quaisquer controlos, logos ou botões do YouTube (WebView)
               de brilharem por trás quando a capa de álbum diminui de opacidade ao pulsar. */}
@@ -3052,51 +3021,17 @@ export function PlayerRoot() {
       ) : null}
 
 
-      {/* ===================== ADICIONAR A PLAYLIST ===================== */}
-      <MenuFlutuante
-        visivel={optionsVisible}
-        ancora={ancora}
-        aoFechar={() => setOptionsVisible(false)}
-        aoFechado={() => { const fn = depoisDeFechar.current; depoisDeFechar.current = null; fn?.(); }}
-        accoes={accoesDaFaixa}
-      />
-      <AddToPlaylistSheet
-        visible={playlistOpen}
-        track={current}
-        onClose={() => setPlaylistOpen(false)}
-      />
-      {/* O temporizador dos botões de baixo (15/11; a folha é de 28/12). */}
-      <FolhaDoTemporizador visible={folhaDoSono} onClose={() => setFolhaDoSono(false)} />
+      {/* ================= O MENU "…" E AS FOLHAS DELE ================= */}
+      <FolhasDoLeitor accoes={accoesDaFaixa} />
 
       {/* ========================== MODO CARRO ========================== */}
       <ModoCarro visivel={modoCarro} aoFechar={() => setModoCarro(false)} />
 
-      {/* ===================== PARTILHAR COM UM AMIGO ===================== */}
-      <ShareFriendSheet
-        visible={partilhaAberta}
-        itemType="track"
-        item={current}
-        onClose={() => setPartilhaAberta(false)}
-      />
-      <RecommendationPreferences
-        visible={recomendacoesAbertas}
-        track={current}
-        reason={contextoDaRecomendacaoAtual()?.reason}
-        onClose={() => setRecomendacoesAbertas(false)}
-      />
-      <FolhaSobreAMusica visible={sobreAberto} track={current} onClose={() => setSobreAberto(false)} />
-      <FolhaDoCorte visible={corteAberto} track={current} onClose={() => setCorteAberto(false)} />
       <FolhaOuvemComigo aoIr={(d) => { setExpanded(false); irParaNoIphone(d); }} />
 
       {/* A fila passou a uma folha nativa do iOS (3/10): é o ecrã `Fila` do
           stack, e o que só o leitor sabe fazer chega-lhe pelo
           `registarAccoesDaFila` (state/filaNativa.ts). */}
-
-      {/* ===================== EQUALIZADOR E VELOCIDADE ===================== */}
-      <EqualizadorSheet
-        visible={eqVisible}
-        onClose={() => setEqVisible(false)}
-      />
     </View>
     {parado ? barraSemMusica : null}
     <FolhaDaSessao visivel={sessaoAberta} aoFechar={() => setSessaoAberta(false)} />
@@ -3214,6 +3149,12 @@ const CapaDoLeitor = React.memo(function CapaDoLeitor({
     </CapaFlutuante3D>
   );
 });
+
+/**
+ * O motor de som sabe sozinho o que lhe interessa (lê as stores): um desenho do leitor não é
+ * notícia para ele (28/12, auditoria). Só a troca da faixa o acorda daqui.
+ */
+const MotorDeSom = React.memo(YouTubePlayerView);
 
 /** A linha fina do mini-player, pela mesma razão. */
 function PreenchimentoDoMini() {

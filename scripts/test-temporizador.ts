@@ -66,7 +66,7 @@ caso('parado, o volume volta: um play de manhã não toca calado', () => {
 
 console.log('\na folha');
 caso('a mesma no leitor e nas Definições, sem os menus de tempos fixos', () => {
-  for (const f of ['src/components/PlayerRoot.tsx', 'src/screens/SettingsScreen.tsx']) {
+  for (const f of ['src/components/FolhasDoLeitor.tsx', 'src/screens/SettingsScreen.tsx']) {
     assert.match(ler(f), /<FolhaDoTemporizador visible=/, f);
     assert.doesNotMatch(ler(f), /'45 minutes'/, f);
   }

@@ -285,7 +285,7 @@ caso('os dois leitores tocam o mp3 sem o embed de recurso', () => {
 caso('o leitor do iPhone monta o motor com um episódio (13/12: ficava em 0:00 para sempre)', () => {
   const raiz = ler('src/components/PlayerRoot.tsx');
   assert.match(raiz, /const tocaNoMotor = faixaDoLeitor\.source === 'youtube' \|\| faixaDoLeitor\.source === 'podcast' \|\| faixaDoLeitor\.source === 'local';/);
-  const montado = raiz.split('\n').filter((l) => l.includes('<YouTubePlayerView '));
+  const montado = raiz.split('\n').filter((l) => l.includes('<MotorDeSom '));
   assert.equal(montado.length, 1, 'um só sítio monta o motor');
   assert.match(montado[0], /\{tocaNoMotor && current && /, 'e a condição deixa passar os episódios');
   assert.doesNotMatch(raiz, /\bisYt\b/);
@@ -377,12 +377,12 @@ caso('no leitor do iPhone, um episódio tem Share e Notes em vez do coração e 
   assert.match(leitor, /const noEpisodio = faixaVista\?\.source === 'podcast';/);
   const titulo = leitor.slice(leitor.indexOf('const enviarDoTitulo = ('), leitor.indexOf('const veu = veuDoLeitor'));
   const [doEpisodio, daMusica] = titulo.split('const coracaoDoTitulo = noEpisodio ? null : (');
-  assert.match(doEpisodio, /setPartilhaAberta\(true\)/);
+  assert.match(doEpisodio, /abrirFolhaDoLeitor\('partilhar'\)/);
   assert.doesNotMatch(doEpisodio, /heart|saveCurrentToLibrary/);
   assert.match(daMusica, /<CoracaoDoLeitor[\s\S]*saveCurrentToLibrary/);
   const letras = leitor.slice(leitor.indexOf("case 'letras': return noEpisodio ? ("), leitor.indexOf("case 'temporizador': return"));
   const [notas, letra] = letras.split(') : (');
-  assert.match(notas, /setSobreAberto\(true\)[\s\S]*>Notes</);
+  assert.match(notas, /abrirFolhaDoLeitor\('sobre'\)[\s\S]*>Notes</);
   assert.doesNotMatch(notas, /setShowLyrics/);
   assert.match(letra, /setShowLyrics\(!showLyrics\)/);
   // O mini leitor sem coração, e nem os dois toques na capa nem outro caminho tentam guardar:
