@@ -205,7 +205,7 @@ function pesquisa(livres: Livre[], paga: Livre, prazos: Record<string, number> =
   let fonte = '';
   const original = ler('src/api/search.ts');
   // Os prazos verdadeiros a dividir por 100, para o teste não demorar o que mede.
-  fonte = original.replace('= 4000;', '= 40;').replace('= 1800;', '= 18;').replace('= 12_000;', `= ${prazos.teto ?? 120};`);
+  fonte = original.replace('= 4000;', `= ${prazos.livre ?? 40};`).replace('= 1800;', '= 18;').replace('= 12_000;', `= ${prazos.teto ?? 120};`);
   assert.notEqual(fonte, original);
   const m = { exports: {} as any };
   const js = ts.transpileModule(fonte, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -230,7 +230,8 @@ const nunca = 5000;
   assert.deepEqual(p.conta, { livres: 1, pagas: 0 }, 'repetida, nenhum');
 }
 {
-  const p = pesquisa([{ ms: nunca }, { ms: 5 }], { ms: 5 });
+  // Folga entre o segundo pedido e a paga: com 22 ms, um PC carregado trocava-lhes a ordem.
+  const p = pesquisa([{ ms: nunca }, { ms: 5 }], { ms: 5 }, { livre: 1500, teto: 4000 });
   assert.equal((await p.pesquisarMusica('presa')).faixas[0].sourceId, 'livre');
   assert.deepEqual(p.conta, { livres: 2, pagas: 0 }, 'a primeira presa: a segunda responde, sem gastar quota');
 }
