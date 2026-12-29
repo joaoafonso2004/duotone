@@ -15,7 +15,6 @@ import {
   ActivityIndicator,
   Animated,
   FlatList,
-  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -49,6 +48,7 @@ import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
+import { useProcurarEmTudo } from '../hooks/useProcurarEmTudo';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 import { useAparencia } from '../state/aparencia';
 import { alturaDaLinha } from '../lib/aparencia';
@@ -70,6 +70,7 @@ export function SongsScreen() {
   const separadores = useAlturaDosSeparadores();
   const navigation = useNavigation<any>();
   const { irPara } = useDestinos();
+  const procurarEmTudo = useProcurarEmTudo();
   
   // Tocar numa música: com "Start Radio from a song" é o Radio (ver `tocarMusica`).
   const tocarMusica = usePlayer((s) => s.tocarMusica);
@@ -265,7 +266,7 @@ export function SongsScreen() {
   const semCorrespondencias = searchOpen && procurado ? (
     <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo}
       subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procurado, 'songs')}
-      acoes={offline ? undefined : [{ rotulo: 'Search everywhere', aoTocar: () => { Keyboard.dismiss(); irPara({ tipo: 'inicio', pesquisa: procurado }); } }]} />
+      acoes={procurarEmTudo(procurado)} />
   ) : null;
   const cabecalhoDaLista = (
     <View>

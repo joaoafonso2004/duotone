@@ -34,6 +34,7 @@ import { useFotoDoArtista } from '../hooks/useVizinhancaDoArtista';
 import { focoDe, useFotoEscolhida } from '../state/fotosDosArtistas';
 import { fotoNoTamanho } from '../lib/catalogo';
 import { useAlturaDosSeparadores } from '../state/doca';
+import { useProcurarEmTudo } from '../hooks/useProcurarEmTudo';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 import { SeletorDeTexto } from '../components/SeletorDeTexto';
 
@@ -79,6 +80,7 @@ export function ArtistasDaBiblioteca({ cab, topo, procura, aoContar }: {
   aoContar: (n: number) => void;
 }) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const procurarEmTudo = useProcurarEmTudo();
   const insets = useSafeAreaInsets();
   // A barra dos separadores MEDIDA (auditoria 1.3), não um 49 à mão.
   const separadores = useAlturaDosSeparadores();
@@ -217,7 +219,7 @@ export function ArtistasDaBiblioteca({ cab, topo, procura, aoContar }: {
     </>}
     ListEmptyComponent={vista === 'favoritos' && !procura.trim()
       ? <EmptyState icon="heart-outline" title="No favourite artists yet" subtitle="Tap the heart on an artist to keep them here." />
-      : <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura, 'artists')} />}
+      : <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura, 'artists')} acoes={procurarEmTudo(procura)} />}
     renderItem={({ item }) => renderArtist(item)} />;
 }
 /** O lado da foto redonda de cada linha. */

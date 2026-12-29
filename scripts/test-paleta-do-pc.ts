@@ -71,7 +71,8 @@ caso('no Ctrl+F (sem Ctrl+K), por cima de tudo, e a do servidor só no "See all"
   const paleta = ler('src/desktop/PaletaDoPc.web.tsx');
   assert.doesNotMatch(paleta, /useMusicSearch|pesquisarFaixas|pesquisarMusica|supabase/, 'nenhum pedido por tecla');
   assert.match(paleta, /window\.addEventListener\('keydown', tecla, true\)/, 'as teclas na captura');
-  assert.match(paleta, /new CustomEvent\('duotone:pesquisar'/);
+  assert.match(paleta, /irPara\(\{ tipo: 'inicio', pesquisa: v\.procura \}\)/);
+  assert.match(ler('src/navigation/RootNavigator.web.tsx'), /new CustomEvent\('duotone:pesquisar'/);
   assert.match(ler('src/desktop/paginas/BibliotecaPages.web.tsx'), /addEventListener\('duotone:pesquisar'/);
   assert.match(paleta, /definirSeccaoDasDefinicoes\('som'\)/);
   assert.doesNotMatch(paleta, /backdrop-filter|backdropFilter/);

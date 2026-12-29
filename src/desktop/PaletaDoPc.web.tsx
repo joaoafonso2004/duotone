@@ -157,8 +157,7 @@ export function PaletaDoPc({ aberta, aoFechar, navigate, tocarMusica, abrirJam, 
         if (v.valor === 'fim') leitor.setSleepTimerNoFimDaFaixa(); else leitor.setSleepTimer(v.valor);
         return;
       case 'ver-tudo':
-        navigate({ name: 'search' });
-        setTimeout(() => window.dispatchEvent(new CustomEvent('duotone:pesquisar', { detail: v.procura })), 80);
+        irPara({ tipo: 'inicio', pesquisa: v.procura });
         return;
       case 'acao':
         if (v.id === 'baralhar-gostadas') {

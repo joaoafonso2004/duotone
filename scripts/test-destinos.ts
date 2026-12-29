@@ -102,7 +102,9 @@ caso('a Home abre já a procurar (28/12, o "Search everywhere"), na raiz dela', 
   assert.deepEqual(rotaNoIphone({ tipo: 'inicio', pesquisa: 'whistle' }),
     { onde: 'separador', ecra: 'Search', params: { screen: 'Search', pop: true, params: { pesquisa: { texto: 'whistle' } } } });
   assert.match(ler('src/screens/SearchScreen.tsx'), /if \(pedida\) \{ setQuery\(pedida\.texto\); setPesquisaAberta\(true\); \}/);
-  assert.match(ler('src/screens/SongsScreen.tsx'), /rotulo: 'Search everywhere'[\s\S]{0,90}irPara\(\{ tipo: 'inicio', pesquisa: procurado \}\)/);
+  assert.deepEqual(rotaNoPc({ tipo: 'inicio', pesquisa: 'whistle' }), { name: 'search' });
+  assert.match(ler('src/hooks/useProcurarEmTudo.ts'), /offline \|\| !pesquisa\) return undefined;[\s\S]{0,120}antes\?\.\(\); irPara\(\{ tipo: 'inicio', pesquisa \}\)/);
+  assert.match(ler('src/navigation/RootNavigator.web.tsx'), /destino\.tipo === 'inicio' && destino\.pesquisa/);
 });
 
 console.log('\nno iPhone: uma pilha por separador (N8, T7)');

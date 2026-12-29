@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alturaDaLinha } from '../lib/aparencia';
 import { procurarNosFicheiros } from '../lib/ficheirosLocais';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
+import { useProcurarEmTudo } from '../hooks/useProcurarEmTudo';
 import { useAparencia } from '../state/aparencia';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { atualizarFicheiros, escolherEImportar, useFicheirosLocais, useLinhasDosFicheiros, usePorEnviar } from '../state/ficheirosLocais';
@@ -34,6 +35,7 @@ export function FicheirosDaBiblioteca({ cab, topo, procura }: { cab: CabecalhoQu
   const linhas = useLinhasDosFicheiros();
   const lida = useFicheirosLocais((s) => s.lida);
   const [menuDe, setMenuDe] = useState<Track | null>(null);
+  const procurarEmTudo = useProcurarEmTudo();
   useFocusEffect(useCallback(() => { atualizarFicheiros(); }, []));
   const faixas = useMemo(() => {
     const ids = new Set(procurarNosFicheiros(linhas.map((l) => l.ficheiro), procura).map((f) => f.id));
@@ -66,7 +68,7 @@ export function FicheirosDaBiblioteca({ cab, topo, procura }: { cab: CabecalhoQu
       getFixedItemSize={alturaFixa} estimatedItemSize={altura}
       ListHeaderComponent={cabecalho}
       ListEmptyComponent={procura ? <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo}
-        subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura, 'songs')} /> : null}
+        subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura, 'songs')} acoes={procurarEmTudo(procura)} /> : null}
       contentContainerStyle={{ paddingTop: cab.espaco, paddingBottom: separadores + insets.bottom + MINI_PLAYER_HEIGHT + 32 }}
       keyboardShouldPersistTaps="handled"
       onScroll={cab.onScroll} scrollEventThrottle={cab.scrollEventThrottle} scrollIndicatorInsets={{ top: cab.espaco }}

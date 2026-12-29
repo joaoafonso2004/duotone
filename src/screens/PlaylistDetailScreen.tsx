@@ -123,6 +123,7 @@ import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { useConnectivity } from '../state/connectivity';
 import { DentroDeUmModal, useModalDoRNAberto } from '../components/dentroDeUmModal';
 
+import { useProcurarEmTudo } from '../hooks/useProcurarEmTudo';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 import { atualizarDaOrigem, esquecerOrigem } from '../state/origemDasPlaylists';
 import { acoesDaLinha, fraseDoMover } from '../lib/menuDaFaixa';
@@ -137,6 +138,7 @@ const SEM_ANDAMENTOS: ReadonlyMap<string, number> = new Map();
 export function PlaylistDetailScreen({ route, navigation }: Props) {
   // Os vazios dizem para onde ir (25/11, item 14 do plano de melhorias).
   const { irPara } = useDestinos();
+  const procurarEmTudo = useProcurarEmTudo();
   // Voltar encolhe até ao quadrado de onde abriu, se abriu por um (24/11).
   const voltar = useVoltarDaPagina();
   // A barra de cima flutua sobre a capa e mostra o nome pequeno quando o
@@ -1174,7 +1176,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         </View>
       ) : playlistSearchQuery.trim() && visibleTracks.length === 0 ? (
         <View style={{ flex: 1, paddingTop: cab.espaco }}>
-        <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(playlistSearchQuery, 'songs')} />
+        <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(playlistSearchQuery, 'songs')} acoes={procurarEmTudo(playlistSearchQuery)} />
         </View>
       ) : (
         // A Legend List (16/11): mede o cabeçalho (o herói, que depende da

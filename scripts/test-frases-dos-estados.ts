@@ -98,6 +98,20 @@ caso('as Liked Songs, uma playlist e os artistas, no PC e no iPhone', () => {
   assert.equal(FRASES_DOS_ESTADOS.semCorrespondencias.corpo('  lofi ', 'songs'), 'No songs match “lofi”.');
 });
 
+// 29/12, o João: "este search everywhere só tem nas liked songs, não achas que devia ter no resto da app?"
+caso('uma lupa que não acha nada leva sempre à pesquisa da app', () => {
+  const FORA: Record<string, string> = {
+    'src/desktop/AtalhosNaLateral.web.tsx': 'escolhe o que prender à lateral, e isso só existe na biblioteca',
+  };
+  const usos = SRC.flatMap(({ f, s }) => s.replace(/\r\n/g, '\n').split('\n').map((l, i, todas) => ({ f, i: i + 1, perto: todas.slice(i, i + 4).join('\n') }))
+    .filter(({ perto }) => /semCorrespondencias\.corpo\(/.test(perto.split('\n')[0]!)));
+  assert.ok(usos.length >= 12, `${usos.length} lupas`);
+  const sem = usos.filter(({ f, perto }) => !/procurarEmTudo\(|<ProcurarEmTudo /.test(perto) && !FORA[f]
+    // Juntar músicas a uma playlist escolhe entre as gostadas: sair dali perdia as já escolhidas.
+    && !/semCorrespondencias\.corpo\(addSearchQuery/.test(perto)).map(({ f, i }) => `${f}:${i}`);
+  assert.deepEqual(sem, []);
+});
+
 console.log('\nas duas plataformas dizem o mesmo');
 caso('a playlist vazia (PC e iPhone)', () => {
   for (const f of ['src/desktop/paginas/PlaylistPages.web.tsx', 'src/screens/PlaylistDetailScreen.tsx']) {

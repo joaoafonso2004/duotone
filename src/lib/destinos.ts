@@ -21,8 +21,9 @@ export type Plataforma = 'ios' | 'pc';
 
 export type Destino =
   /**
-   * A página principal (Home no iPhone, a página "search" no PC). `pesquisa` (28/12, só no
-   * iPhone): abre já a procurar isto, o "Search everywhere" das Liked Songs.
+   * A página principal (Home no iPhone, a página "search" no PC). `pesquisa` (28/12): abre já
+   * a procurar isto, o "Search everywhere" (`useProcurarEmTudo`). No PC é o `irPara` da casca
+   * que o diz à página, por um evento: não vai na rota.
    */
   | { tipo: 'inicio'; pesquisa?: string }
   | { tipo: 'gostadas' }

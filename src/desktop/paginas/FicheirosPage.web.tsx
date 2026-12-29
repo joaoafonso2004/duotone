@@ -17,6 +17,7 @@ import { styles } from '../estilos.web';
 import { FichasDaBiblioteca } from '../FichasDaBiblioteca.web';
 import type { CommonPageProps, Route } from '../rotas';
 import { COR, ESP, RAIO, TIPO } from '../tokens.web';
+import { ProcurarEmTudo } from '../ProcurarEmTudo.web';
 import { Button, ContentScroll, Dialog, Empty, Field, marcar, Page, TrackTable } from '../ui.web';
 
 /**
@@ -51,7 +52,7 @@ export function FicheirosPage({ navigate, tocarMusica, more }: CommonPageProps &
       {!lida ? <Carregando forma="linhas" quantas={8} /> : <TrackTable plain colunaDoAlbum showSavedBadge saltoParaAtual listKey="ficheiros" tracks={faixas}
         caraDaLinha={estado} larguraDaCara={178}
         onPlay={(t) => tocarMusica(t, linhas.map((l) => l.faixa), undefined, ORIGEM)} onMore={(t, c) => more(t, c, { de: ORIGEM })}
-        empty={procura ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura)} />
+        empty={procura ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura)} action={<ProcurarEmTudo texto={procura} />} />
           : <Empty icon="musical-notes-outline" title="Add your own music"
             body="Drop songs here, or choose them. They are synced to your account, so they play on your iPhone too." action={<View style={{ alignItems: 'center', gap: ESP.md, marginTop: ESP.md }}>
               {juntar}<Text style={{ ...TIPO.legenda, color: COR.textoFraco }}>{FORMATOS}</Text></View>} />} />}

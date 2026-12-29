@@ -68,6 +68,7 @@ import { aproximarDoVerso } from '../../lib/pesquisaPelaLetra';
 import { estadoDaPesquisa, FRASES_DA_PESQUISA } from '../../lib/estadoDaPesquisa';
 import { useDestaqueDaPesquisa } from '../../hooks/useDestaqueDaPesquisa';
 import { ArtistaNaPesquisa } from '../ArtistaNaPesquisa.web';
+import { ProcurarEmTudo } from '../ProcurarEmTudo.web';
 import { usePesquisaPorTipo, type SeparadorDaPesquisa } from '../../hooks/usePesquisaPorTipo';
 import { usePodcastEmDestaque } from '../../hooks/usePodcast';
 import { PodcastEmDestaque, ResultadosDePodcasts } from './PodcastPages.web';
@@ -746,7 +747,7 @@ export function SongsPage(props: CommonPageProps) {
         void data.refresh().then((ok) => { if (!ok && comLista) avisarErro("Couldn't refresh your liked songs."); });
       }} />
     </View>
-    <ContentScroll scrollKey="songs">{data.loading ? <Carregando forma="linhas" quantas={10} aoTentar={() => void data.refresh()} /> : data.semLista ? <Empty icon="alert-circle-outline" title="Couldn't load your library" body="Check your connection. Nothing was removed: your songs are still saved." action={<TentarDeNovo onPress={() => void data.refresh()} />} /> : <TrackTable plain saltoParaAtual saoGostadas removerVarias={removerDasGostadas} listKey={`songs:${ordem ?? 'recent'}`} ordenacao={{ modo: ordem, aoMudar: setOrdem }} tracks={filteredTracks} onPlay={(t) => props.tocarMusica(t, todasPorOrdem, undefined, { tipo: 'guardadas', nome: 'Liked Songs' })} onMore={(t, c) => props.more(t, c, { de: { tipo: 'guardadas', nome: 'Liked Songs' } })} empty={query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'songs')} /> : <Empty icon="heart-outline" title={FRASES_DOS_ESTADOS.semGostadas.titulo} body={FRASES_DOS_ESTADOS.semGostadas.corpo} />} />}</ContentScroll>
+    <ContentScroll scrollKey="songs">{data.loading ? <Carregando forma="linhas" quantas={10} aoTentar={() => void data.refresh()} /> : data.semLista ? <Empty icon="alert-circle-outline" title="Couldn't load your library" body="Check your connection. Nothing was removed: your songs are still saved." action={<TentarDeNovo onPress={() => void data.refresh()} />} /> : <TrackTable plain saltoParaAtual saoGostadas removerVarias={removerDasGostadas} listKey={`songs:${ordem ?? 'recent'}`} ordenacao={{ modo: ordem, aoMudar: setOrdem }} tracks={filteredTracks} onPlay={(t) => props.tocarMusica(t, todasPorOrdem, undefined, { tipo: 'guardadas', nome: 'Liked Songs' })} onMore={(t, c) => props.more(t, c, { de: { tipo: 'guardadas', nome: 'Liked Songs' } })} empty={query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'songs')} action={<ProcurarEmTudo texto={query} />} /> : <Empty icon="heart-outline" title={FRASES_DOS_ESTADOS.semGostadas.titulo} body={FRASES_DOS_ESTADOS.semGostadas.corpo} />} />}</ContentScroll>
   </Page></>;
 }
 
@@ -906,7 +907,7 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
         <Text numberOfLines={1} style={[styles.playlistTitle, { textAlign: 'center' }]}>{nome}</Text>
         <Text style={[styles.playlistMeta, { textAlign: 'center' }]}>{faixas.length} {faixas.length === 1 ? 'song' : 'songs'}</Text>
       </Pressable>
-    ); })}</View></> : query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'artists')} />
+    ); })}</View></> : query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'artists')} action={<ProcurarEmTudo texto={query} />} />
       : vista === 'favoritos' && artists.length ? <Empty icon="heart-outline" title="No favourite artists yet" body="Tap the heart on an artist to keep them here." />
       : <Empty icon="mic-outline" title="No artists yet" body="Artists are collected automatically from the songs in your library." />}</ContentScroll>
     {menuDoArtista}
@@ -1316,7 +1317,7 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
               <TrackTable plain colunaDoArtista={false} showSavedBadge nasPlaylists={soNasPlaylists} tracks={musicasFiltradas} listKey={`artista:${chaveDoArtista}`}
                 caraDaLinha={detalheDaFaixa} larguraDaCara={96}
                 onPlay={(t) => props.tocarMusica(t, musicas, undefined, { tipo: 'artista', nome: name })} onMore={(t, c) => props.more(t, c, { de: { tipo: 'artista', nome: name } })}
-                empty={filtro.trim() ? <Empty icon="search" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(filtro, 'songs')} />
+                empty={filtro.trim() ? <Empty icon="search" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(filtro, 'songs')} action={<ProcurarEmTudo texto={filtro} />} />
                   : <Empty icon="musical-notes-outline" title={FRASES_DOS_ESTADOS.artistaSemMusicas.titulo} body={FRASES_DOS_ESTADOS.artistaSemMusicas.corpo} />} />
               {aProcurarMusicas ? <Carregando forma="linhas" quantas={2} /> : null}
             </>}

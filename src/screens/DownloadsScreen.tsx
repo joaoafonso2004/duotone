@@ -19,6 +19,7 @@ import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { avisarErro, avisarRemocao } from '../lib/avisoDeRemocao';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { correspondeAPesquisa } from '../lib/searchText';
+import { useProcurarEmTudo } from '../hooks/useProcurarEmTudo';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 import { alturaDaLinha } from '../lib/aparencia';
 import { pedirDownload, tirarDownload, tirarVariosDownloads } from '../lib/descarregarFaixa';
@@ -75,6 +76,7 @@ const comCapa = (t: Track): Track => (t.artworkUrl ? t : { ...t, artworkUrl: `ht
 export function DownloadsScreen({ navigation }: Props) {
   // Os vazios dizem para onde ir (25/11, item 14 do plano de melhorias).
   const { irPara } = useDestinos();
+  const procurarEmTudo = useProcurarEmTudo();
   // O título encolhe ao rolar (3/10, lib/tituloQueEncolhe.ts).
   const cab = useCabecalhoQueEncolhe();
   const insets = useSafeAreaInsets();
@@ -338,7 +340,7 @@ export function DownloadsScreen({ navigation }: Props) {
             ]}
           />
         ) : comProcura ? (itens.length > 0 ? null : (
-          <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura, 'songs')} />
+          <EmptyState icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} subtitle={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(procura, 'songs')} acoes={procurarEmTudo(procura)} />
         )) : (
           <>
             {/* Quantos e quanto ocupam, e à direita o que os tira a todos. */}

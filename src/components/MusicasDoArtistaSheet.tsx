@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { BottomSheet, BottomSheetFlatList } from './BottomSheet';
 import { Input } from './Input';
+import { PillButton } from './PillButton';
 import { PilulaDeMetal } from './PlayDeMetal';
 import { TrackActionsSheet } from './TrackActionsSheet';
 import { SeletorDeTexto } from './SeletorDeTexto';
@@ -13,6 +14,7 @@ import type { OrdemDoArtista } from '../lib/prefs';
 import { colors, ESCALA_MAXIMA, spacing } from '../theme';
 import type { Track } from '../types';
 import type { OrigemDaFila } from '../lib/origemDaFila';
+import { useProcurarEmTudo } from '../hooks/useProcurarEmTudo';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 
 type Item = { tipo: 'grupo'; rotulo: string } | { tipo: 'faixa'; faixa: Track };
@@ -46,6 +48,7 @@ export function MusicasDoArtistaSheet({
   const { height } = useWindowDimensions();
   const [pesquisa, setPesquisa] = React.useState('');
   const [acao, setAcao] = React.useState<Track | null>(null);
+  const procurarEmTudo = useProcurarEmTudo();
   React.useEffect(() => { if (!visible) setPesquisa(''); }, [visible]);
 
   const itens = React.useMemo<Item[]>(() => {
@@ -79,7 +82,11 @@ export function MusicasDoArtistaSheet({
         keyboardDismissMode="on-drag"
         initialNumToRender={14}
         windowSize={7}
-        ListEmptyComponent={<Text style={styles.vazio}>{FRASES_DOS_ESTADOS.semCorrespondencias.corpo(pesquisa, 'songs')}</Text>}
+        ListEmptyComponent={<View style={styles.vazio}>
+          <Text style={styles.vazioTexto}>{FRASES_DOS_ESTADOS.semCorrespondencias.corpo(pesquisa, 'songs')}</Text>
+          {/* A folha fecha primeiro: a pesquisa abre por baixo dela. */}
+          {procurarEmTudo(pesquisa, onClose)?.map((a) => <PillButton key={a.rotulo} small label={a.rotulo} onPress={a.aoTocar} />)}
+        </View>}
         renderItem={({ item }) => item.tipo === 'grupo'
           ? <Text maxFontSizeMultiplier={ESCALA_MAXIMA.lista} style={styles.grupo}>{item.rotulo}</Text>
           : <TrackRow track={item.faixa} showSavedBadge acompanharATocar contextLabel={detalhe(item.faixa)}
@@ -95,5 +102,6 @@ const styles = StyleSheet.create({
   cima: { paddingHorizontal: spacing.xl, gap: spacing.md, paddingBottom: spacing.sm },
   tocarTudo: { flexDirection: 'row', gap: spacing.md },
   grupo: { fontSize: 13, fontWeight: '600', letterSpacing: 0.2, color: colors.textTertiary, paddingHorizontal: spacing.xl, paddingTop: 16, paddingBottom: 6 },
-  vazio: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', paddingVertical: 28, paddingHorizontal: spacing.xl },
+  vazio: { alignItems: 'center', gap: spacing.md, paddingVertical: 28, paddingHorizontal: spacing.xl },
+  vazioTexto: { fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
 });

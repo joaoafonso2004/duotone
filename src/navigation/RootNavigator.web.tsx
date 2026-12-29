@@ -594,6 +594,11 @@ function DesktopShell() {
   const irPara = useCallback((destino: Destino) => {
     const rota = rotaNoPc(destino);
     if (rota) navigate(rota as Route);
+    // Já a procurar (29/12, o "Search everywhere"): a página tem de estar à vista para o ouvir.
+    if (destino.tipo === 'inicio' && destino.pesquisa) {
+      const detail = destino.pesquisa;
+      setTimeout(() => window.dispatchEvent(new CustomEvent('duotone:pesquisar', { detail })), 80);
+    }
   }, [navigate]);
 
   // Guardar a sessão privada ao fechar; a presença tem validade no servidor.
