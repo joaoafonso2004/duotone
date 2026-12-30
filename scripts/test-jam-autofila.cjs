@@ -89,10 +89,10 @@ async function fixture() {
       lerSessao: async () => store.getState().sessao, lerFila: async () => store.getState().fila,
     },
     '../lib/playbackRate': { arredondar: v => Math.round(v * 100) / 100 }, './tomDaVelocidade': { useTomDaVelocidade: { getState: () => ({ manter: false }) }, ouvirOTom() {} },
-  '../lib/seguirAmigo': {}, '../lib/passagemDoAmigo': {}, './passagemDoAmigo': { minhaPassagem: () => null, ouvirMinhaPassagem: () => () => {} }, './passagemDaSala': { esquecerPassagensDaSala() {}, levarPassagemFeita: () => null, passagemRecebida: () => null },
+  '../lib/seguirAmigo': {}, '../lib/passagemDoAmigo': {}, './passagemDoAmigo': { minhaPassagem: () => null, ouvirMinhaPassagem: () => () => {} }, './passagemDaSala': { esquecerPassagensDaSala() {}, receberPassagemDaSala() {}, levarPassagemFeita: () => null, passagemRecebida: () => null },
   './falhasCaladas': { registarFalhaCalada: () => {} }, '../lib/playbackDiagnostics': { registarNaFila() {} }, '../lib/relogioPartilhado': load('src/lib/relogioPartilhado.ts'), '../lib/sincronizacao': load('src/lib/sincronizacao.ts'), '../lib/appVisibility': {}, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
     '../lib/deviceIdentity': { getDeviceId: async () => 'pc' },
-    '../lib/supabase': { supabase: {} },
+    '../lib/supabase': { supabase: { channel: () => { const c = { on: () => c, subscribe: () => c }; return c; }, removeChannel: async () => {} } },
     '../api/descoberta': { candidatasParaDescoberta: async (...args) => {
       calls.push(args);
       const result = await discovery.candidatasParaDescoberta(...args);

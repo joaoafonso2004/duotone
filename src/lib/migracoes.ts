@@ -123,6 +123,7 @@ export const MIGRACOES: readonly Migracao[] = [
   { ficheiro: 'limpar-fila-do-jam.sql', marca: 'fn:limpar_fila_da_sessao', efeito: 'Clear the shared Jam queue with guest-control permissions' },
   { ficheiro: 'jam-nao-para.sql', marca: 'fn:continuar_sessao_parada', efeito: "A Jam keeps playing when the host's app dies, and people's picks play before automatic ones" },
   { ficheiro: 'ordem-das-gostadas.sql', marca: 'tab:ordem_das_gostadas', efeito: 'Arrange your Liked Songs in your own order (Custom), the same on all your devices' },
+  { ficheiro: 'fechar-portas.sql', marca: 'pol:realtime.messages:jam: transmitir a passagem', efeito: 'Only the people you chose can read your playlists, and AutoMix transitions reach everyone in a Jam' },
   { ficheiro: 'velocidade-do-jam.sql', marca: 'col:listening_sessions.velocidade', efeito: 'Change the speed for everyone in a Jam' },
   { ficheiro: 'painel-de-saude.sql', marca: 'fn:painel_de_saude', efeito: 'App health panel' },
   { ficheiro: 'falhas-caladas.sql', marca: 'txt:filtrar_eventos_de_fora~falha_calada', efeito: 'Silent failures reach the health panel' },

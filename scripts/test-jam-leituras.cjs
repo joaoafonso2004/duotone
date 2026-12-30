@@ -77,18 +77,27 @@ async function main() {
   await new Promise(r=>setTimeout(r,125));assert.equal(filas,1,'doze eventos incompletos partilham uma recuperação');
   filas=0;aoEstado('inactive');aoEstado('active');await new Promise(r=>setTimeout(r,5));assert.equal(filas,0,'Centro de Controlo não faz nova leitura completa');
   // As passagens do AutoMix (30/12): quem entra pede o plano, e só vale para a primeira da fila.
-  const enviados=[];let aoSubscrever;mocks['../lib/supabase'].supabase.realtime={isConnected:()=>true};
-  channel.state='joined';channel.send=async m=>{enviados.push(m);};channel.subscribe=fn=>{aoSubscrever=fn;return channel;};
+  // Pelo canal privado delas (supabase/fechar-portas.sql), que leva o dono no nome.
+  const enviados=[],privados=[],tirados=[];let comRede=true;
+  const supa=mocks['../lib/supabase'].supabase;supa.realtime={isConnected:()=>comRede};
+  supa.removeChannel=async c=>{if(c.nome)tirados.push(c.nome);};
+  supa.channel=(nome,op)=>{if(!nome.startsWith('jampassa:'))return channel;
+    assert.equal(op.config.private,true,'o canal das passagens é privado');
+    const c={nome,state:'joined',ouvir:{},on:(t,o,fn)=>{c.ouvir[t+':'+o.event]=fn;return c;},subscribe:fn=>{c.estado=fn;return c;},
+      send:async m=>{enviados.push(m);},track:async()=>{enviados.push({event:'estou-ca'});}};
+    privados.push(c);return c;};
   mocks['./player'].usePlayer={getState:()=>({automix:true})};
   const plano=(de,para)=>({de,para:{sourceId:para},ganhos:[3,3],taxaEntra:1.2,taxaDepois:1.2,plano:{acertoEntra:1,semitons:0}});
   const ligarComo=async(eu,sessao)=>{callbacks.length=0;enviados.length=0;api.minhasSessoesAbertas=async()=>[];
     mocks['../lib/jam'].aoAbrirAApp=()=>({voltar:{sessao},sair:[]});await store.getState().ligar(eu);
-    aoSubscrever('SUBSCRIBED');store.setState({fila:[{id:'i',posicao:1,track:{source:'youtube',sourceId:'seguinte'}}]});};
+    privados.at(-1).estado('SUBSCRIBED');store.setState({fila:[{id:'i',posicao:1,track:{source:'youtube',sourceId:'seguinte'}}]});};
   const daSala={...confirmada,hostId:'host',eqPartilhado:false};
   const {passagemDaSala,conduzAPassagemDaSala}=moduleOfStore.exports;
   await ligarComo('guest',daSala);
-  assert.deepEqual(enviados.map(m=>m.event),['passagem-pedido'],'quem entra pede o plano que já houver');
-  const receber=callbacks.find(c=>c.options.event==='passagem').fn;
+  assert.equal(privados.at(-1).nome,'jampassa:sala:host');
+  assert.deepEqual(enviados.map(m=>m.event),['estou-ca'],'quem entra diz que está cá, e não manda mais nada');
+  assert.ok(!callbacks.some(c=>c.options.event==='passagem'),'o canal aberto da sala não leva passagens');
+  const receber=privados.at(-1).ouvir['broadcast:passagem'];
   receber({payload:{v:1,passagem:plano('nova','seguinte')}});
   assert.equal(passagemDaSala('nova').para.sourceId,'seguinte');assert.equal(passagemDaSala('outra'),null);
   receber({payload:{v:2,passagem:null}});assert.ok(passagemDaSala('nova'),'outra versão ignora-se');
@@ -101,10 +110,18 @@ async function main() {
   minha=plano('nova','seguinte');mudouAMinha();mudouAMinha();
   assert.equal(enviados.length,1,'o mesmo plano manda-se uma vez');
   assert.deepEqual([enviados[0].event,enviados[0].payload.passagem.taxaEntra,[...enviados[0].payload.passagem.ganhos]],['passagem',1,[0,0]],'a 1x, e sem o EQ que não partilhou');
-  callbacks.find(c=>c.options.event==='passagem-pedido').fn();assert.equal(enviados.length,2,'responde a quem pede');
+  privados.at(-1).ouvir['presence:join']();assert.equal(enviados.length,2,'manda-o a quem entra');
   minha={...minha,plano:{acertoEntra:1.02,semitons:0}};mudouAMinha();
   assert.equal(enviados[2].payload.passagem,null,'um plano que mexa na velocidade desfaz-se na sala');
   recebida=plano('nova','seguinte');assert.equal(passagemDaSala('nova'),null,'o anfitrião usa o dele');
+  // A sala muda de dono: outro canal, e o que o anterior mandou já não vale.
+  const antes=privados.length;store.setState({sessao:{...daSala,hostId:'outro'}});
+  assert.equal(recebida,null);assert.equal(tirados.at(-1),'jampassa:sala:host');assert.equal(privados.at(-1).nome,'jampassa:sala:outro');
+  store.setState({sessao:{...daSala,hostId:'outro',aTocar:false}});assert.equal(privados.length,antes+1,'outra mudança da sala não o refaz');
+  // Sem rede insiste (o cliente trata disso); recusado três vezes com rede, o SQL falta, e desiste.
+  const recusado=privados.at(-1);comRede=false;for(let i=0;i<5;i++)recusado.estado('CHANNEL_ERROR');
+  assert.notEqual(tirados.at(-1),recusado.nome);comRede=true;for(let i=0;i<3;i++)recusado.estado('CHANNEL_ERROR');
+  assert.equal(tirados.at(-1),recusado.nome);
   store.getState().desligar();assert.equal(recebida,null);
   console.log('ok - AutoMix na Jam: o plano pede-se, manda-se uma vez e só vale para a primeira da fila');
   console.log('ok - Jam: leitura em voo não sobrescreve confirmação realtime nem reabre uma sala abandonada');

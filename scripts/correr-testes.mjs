@@ -58,6 +58,8 @@ const TESTES = [
   'scripts/test-leaderboard-sql.mjs',
   'scripts/test-albuns-guardados-sql.mjs',
   'scripts/test-ordem-das-gostadas-sql.mjs',
+  'scripts/test-fechar-portas-sql.mjs',
+  'scripts/test-copia-da-base.mjs',
   'scripts/test-partilhar-albuns-sql.mjs',
   'scripts/test-partilhar-presets-sql.mjs',
   'scripts/test-partilhar-episodios-sql.mjs',

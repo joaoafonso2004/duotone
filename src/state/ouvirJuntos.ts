@@ -327,8 +327,47 @@ ouvirOTom((manter) => {
 
 // ---- as passagens do AutoMix numa Jam (30/12, state/passagemDaSala.ts) ----
 
-const EVENTO_DA_PASSAGEM = 'passagem', EVENTO_DO_PEDIDO = 'passagem-pedido';
+const EVENTO_DA_PASSAGEM = 'passagem';
 let passagemMandada: PassagemDoAmigo | null = null;
+/**
+ * O canal PRIVADO das passagens (30/12, a auditoria; supabase/fechar-portas.sql): só o dono
+ * da sala transmite e só quem lá está ouve, e é o Supabase que o garante. Iam pelo canal
+ * aberto da sala, onde qualquer conta com o id dela podia mandar uma. O dono vai no nome:
+ * quando a sala muda de dono, muda o canal.
+ */
+let dasPassagens: { nome: string; canal: ReturnType<typeof supabase.channel> | null } | null = null;
+/** Recusado tantas vezes com a rede boa é o SQL por correr: desiste-se até à próxima sala. */
+const RECUSAS_ATE_DESISTIR = 3;
+
+function ligarCanalDasPassagens(): void {
+  const { sessao, euId } = useOuvirJuntos.getState();
+  const nome = sessao?.hostId && euId ? `jampassa:${sessao.id}:${sessao.hostId}` : null;
+  if ((dasPassagens?.nome ?? null) === nome) return;
+  if (dasPassagens?.canal) void supabase.removeChannel(dasPassagens.canal).catch(() => {});
+  dasPassagens = null; passagemMandada = null;
+  receberPassagemDaSala(null);
+  if (!nome) return;
+  const c = supabase.channel(nome, { config: { private: true, presence: { key: `${euId}:${Date.now()}`, enabled: true } } });
+  const este = { nome, canal: c as typeof c | null };
+  dasPassagens = este;
+  let recusas = 0;
+  c.on('broadcast', { event: EVENTO_DA_PASSAGEM }, ({ payload }) => {
+    if (dasPassagens === este && payload?.v === 1) receberPassagemDaSala(payload.passagem);
+  })
+    // Alguém entrou: ouve já o plano que houver.
+    .on('presence', { event: 'join' }, () => { if (dasPassagens === este) mandarPassagem(true); })
+    .subscribe((estado) => {
+      if (dasPassagens !== este) return;
+      if (estado === 'SUBSCRIBED') {
+        recusas = 0;
+        if (conduzAPassagemDaSala()) mandarPassagem(true);
+        else void c.track({ ouvindo: true }).catch(() => {});
+      } else if (estado === 'CHANNEL_ERROR' && supabase.realtime.isConnected() && ++recusas >= RECUSAS_ATE_DESISTIR) {
+        este.canal = null;
+        void supabase.removeChannel(c).catch(() => {});
+      }
+    });
+}
 
 /** Este aparelho é o que calcula a passagem para a sala: o do anfitrião, com o AutoMix ligado. */
 export function conduzAPassagemDaSala(): boolean {
@@ -345,19 +384,20 @@ export function passagemDaSala(sourceId: string | null | undefined): PassagemDoA
 }
 
 /**
- * O anfitrião manda o plano à sala, pelo canal que ela já tem aberto: um aviso de ~2 KB por
+ * O anfitrião manda o plano à sala, pelo canal privado das passagens: um aviso de ~2 KB por
  * música, e nada na base. O EQ dele só vai se a sala o partilha. `aPedido`: alguém entrou.
  */
 function mandarPassagem(aPedido = false): void {
   const { sessao, fila } = useOuvirJuntos.getState();
-  if (!canal || !sessao || canal.state !== 'joined' || !supabase.realtime.isConnected()) return;
+  const c = dasPassagens?.canal;
+  if (!c || !sessao || c.state !== 'joined' || !supabase.realtime.isConnected()) return;
   const p = conduzAPassagemDaSala() ? minhaPassagem() : null;
   const serve = !!p && p.de === sessao.track?.sourceId && p.para.sourceId === fila[0]?.track.sourceId
     && p.plano.acertoEntra === 1 && p.plano.semitons === 0;
   const nova = serve ? { ...p, taxaEntra: 1, taxaDepois: 1, ganhos: sessao.eqPartilhado ? p.ganhos : p.ganhos.map(() => 0) } : null;
   if (aPedido ? !nova : mesmaPassagem(passagemMandada, nova)) return;
   passagemMandada = nova;
-  void canal.send({ type: 'broadcast', event: EVENTO_DA_PASSAGEM, payload: { v: 1, passagem: nova } }).catch(() => {});
+  void c.send({ type: 'broadcast', event: EVENTO_DA_PASSAGEM, payload: { v: 1, passagem: nova } }).catch(() => {});
 }
 ouvirMinhaPassagem(() => mandarPassagem());
 
@@ -658,16 +698,9 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
           if (sem !== fila) { versaoFila++; set({ fila: sem }); }
         }
       )
-      // A passagem do AutoMix (30/12): o anfitrião manda o plano, e quem entra a meio pede-o.
-      .on('broadcast', { event: EVENTO_DA_PASSAGEM }, ({ payload }) => {
-        if (minha === geracao && payload?.v === 1) receberPassagemDaSala(payload.passagem);
-      })
-      .on('broadcast', { event: EVENTO_DO_PEDIDO }, () => { if (minha === geracao) mandarPassagem(true); })
       .subscribe(status => {
         if (minha !== geracao || status !== 'SUBSCRIBED') return;
         recuperarFila(); recuperarMembros();
-        if (conduzAPassagemDaSala()) mandarPassagem(true);
-        else void canal?.send({ type: 'broadcast', event: EVENTO_DO_PEDIDO, payload: { v: 1 } }).catch(() => {});
         // O canal caiu e voltou: a música pode ter mudado entretanto, e esse aviso
         // perdeu-se (24/12). Relia-se a fila e as pessoas, e não o que está a tocar.
         if (jaSubscrito) void get().actualizar();
@@ -1167,6 +1200,10 @@ function dizerQueNaoEAMinhaVez(id: string): void {
     if (s.sessao?.id === id && s.aviso === aviso) useOuvirJuntos.setState({ aviso: null });
   }, 3500);
 }
+
+useOuvirJuntos.subscribe((agora, antes) => {
+  if (agora.sessao !== antes.sessao || agora.euId !== antes.euId) ligarCanalDasPassagens();
+});
 
 let percurso: Track[] = [];
 useOuvirJuntos.subscribe((agora, antes) => {

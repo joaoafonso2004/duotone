@@ -104,6 +104,8 @@ test-*.mjs
 !scripts/test-add-to-playlist-pc.mjs
 !scripts/test-botao-direito-pc.mjs
 !scripts/test-animacoes-sem-o-windows.mjs
+!scripts/test-fechar-portas-sql.mjs
+!scripts/test-copia-da-base.mjs
 
 # Cache das ferramentas de diagnostico em scripts/ (respostas da YouTube API)
 .cache/

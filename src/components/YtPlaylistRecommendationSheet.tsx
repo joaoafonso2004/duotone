@@ -96,7 +96,7 @@ export function YtPlaylistRecommendationSheet({
           throw new Error(
             name
               ? 'This shared playlist is empty.'
-              : 'No access to the shared playlist — run the shared-playlists-read.sql migration in Supabase.'
+              : 'This playlist is no longer available.'
           );
         }
         setLoadedTitle(name);

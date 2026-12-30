@@ -2515,7 +2515,6 @@ export const FR: Readonly<Record<string, string>> = {
   "New to you, from what you listen to · a new set every day": "Nouveau pour vous, d'après vos écoutes · une nouvelle sélection chaque jour",
   "newest first": "les plus récents d'abord",
   "Next: {0}": "Ensuite : {0}",
-  "No access to the shared playlist — run the shared-playlists-read.sql migration in Supabase.": "Pas d'accès à la playlist partagée — exécutez la migration shared-playlists-read.sql dans Supabase.",
   "no connection": "pas de connexion",
   "No connection": "Pas de connexion",
   "No connection. This song is not downloaded.": "Pas de connexion. Ce titre n'est pas téléchargé.",
