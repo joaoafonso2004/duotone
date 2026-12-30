@@ -87,7 +87,7 @@ caso('nada de backdrop-filter', () => {
 });
 
 console.log('\no Radio com os estados à vista');
-caso('Off, Like this e Mix: um clique troca, e o tipo vai pelo mesmo caminho do iPhone', () => {
+caso('Off, Like this, Artist e Mix: um clique troca, e o tipo vai pelo mesmo caminho do iPhone', () => {
   assert.match(RADIO, /\{ id: 'off', rotulo: 'Off'/);
   assert.match(RADIO, /\{ id: 'musica', rotulo: 'Like this', descricao: 'Songs like this one' \}/);
   assert.match(RADIO, /\{ id: 'mix', rotulo: 'Mix'/);
@@ -98,7 +98,7 @@ caso('a procurar só se pode desligar; sem rede ou sem faixa não faz nada', () 
   assert.match(RADIO, /if \(radio\.reason \|\| aPreparar \|\| \(ligado && escolhido === id\)\) return;/);
 });
 caso('numa Jam sem o tipo há só Off e On, pelo `alternar`', () => {
-  assert.match(RADIO, /const opcoes = radio\.comTipo \? PEDIDO : SIMPLES;/);
+  assert.match(RADIO, /const opcoes = radio\.comTipo \? PEDIDO\.filter\(.*\) : SIMPLES;/);
   assert.match(RADIO, /if \(!radio\.comTipo\) \{ radio\.alternar\(\); return; \}/);
   assert.match(ler('src/components/RadioQueueControl.tsx'), /comTipo: !emJam \|\| !!tipoDoJam,/);
 });

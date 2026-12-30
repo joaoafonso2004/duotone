@@ -8,7 +8,8 @@ import { Toque } from './Toque';
 import { DentroDeUmModal, useAlgoAFrente } from './dentroDeUmModal';
 import { hapticSelection } from '../lib/haptics';
 import { ESTADO } from '../lib/movimento';
-import { MENU_DO_RADIO } from '../lib/menuDoRadio';
+import { MENU_DO_RADIO, opcoesDoRadio } from '../lib/menuDoRadio';
+import { useFotoDoArtista } from '../hooks/useVizinhancaDoArtista';
 import { pedirFluidez } from '../state/fluidez';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { colors, radii, spacing, type } from '../theme';
@@ -20,7 +21,6 @@ const LARGURA = 236;
 const ALTURA_DO_TITULO = 34;
 const ALTURA_DA_LINHA = 58;
 const PADDING = spacing.xs + 2;
-const ALTURA = PADDING * 2 + ALTURA_DO_TITULO + ALTURA_DA_LINHA * MENU_DO_RADIO.opcoes.length;
 const MARGEM = 12;
 const AFASTAMENTO = 8;
 
@@ -40,11 +40,13 @@ const AFASTAMENTO = 8;
  * escolha corre no `onDismiss` do Modal (o iOS recusa apresentar outra coisa
  * enquanto ele está a sair).
  */
-export function MenuDoRadio({ ancora, visivel, capa, capasDoMix, aoEscolher, aoFechar }: {
+export function MenuDoRadio({ ancora, visivel, capa, artista, capasDoMix, aoEscolher, aoFechar }: {
   ancora: AncoraDoMenuDoRadio | null;
   visivel: boolean;
   /** A capa da música que toca (a linha "Songs like this one"). */
   capa: string | null;
+  /** O artista da música que toca (a linha "Only this artist"); `null` esconde-a. */
+  artista: string | null;
   /** Até quatro capas dos teus artistas (o quadrado do "Mix"). */
   capasDoMix: readonly string[];
   /** Corre depois de o menu fechar de vez. */
@@ -55,8 +57,10 @@ export function MenuDoRadio({ ancora, visivel, capa, capasDoMix, aoEscolher, aoF
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduzido = useReducedMotion();
+  const opcoes = opcoesDoRadio(!!artista);
+  const ALTURA = PADDING * 2 + ALTURA_DO_TITULO + ALTURA_DA_LINHA * opcoes.length;
   const forma = React.useRef(new Animated.Value(0)).current;
-  const linhas = React.useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
+  const linhas = React.useRef([0, ...MENU_DO_RADIO.opcoes].map(() => new Animated.Value(0))).current;
   const mostrar = visivel && !!ancora;
   const mostrarRef = React.useRef(mostrar);
   mostrarRef.current = mostrar;
@@ -173,7 +177,7 @@ export function MenuDoRadio({ ancora, visivel, capa, capasDoMix, aoEscolher, aoF
         <Animated.Text numberOfLines={1} style={[type.caption, styles.titulo, {
           opacity: linhas[0], transform: [{ translateY: linhas[0].interpolate({ inputRange: [0, 1], outputRange: [-6, 0] }) }],
         }]}>{MENU_DO_RADIO.titulo}</Animated.Text>
-        {MENU_DO_RADIO.opcoes.map((o, i) => (
+        {opcoes.map((o, i) => (
           <Animated.View key={o.tipo} style={{
             opacity: linhas[i + 1], transform: [{ translateY: linhas[i + 1].interpolate({ inputRange: [0, 1], outputRange: [-6, 0] }) }],
           }}>
@@ -181,6 +185,7 @@ export function MenuDoRadio({ ancora, visivel, capa, capasDoMix, aoEscolher, aoF
               onPress={() => escolher(o.tipo)} style={styles.linha}>
               {o.tipo === 'musica'
                 ? <Image source={capa ? { uri: capa } : null} style={styles.capa} contentFit="cover" />
+                : o.tipo === 'artista' ? <CaraDoArtista nome={artista ?? ''} />
                 : <QuadradoDoMix capas={capasDoMix} />}
               <Text numberOfLines={1} style={[type.body, styles.rotulo]}>{o.rotulo}</Text>
             </Toque>
@@ -189,6 +194,13 @@ export function MenuDoRadio({ ancora, visivel, capa, capasDoMix, aoEscolher, aoF
       </View>
     </DentroDeUmModal.Provider></Modal>
   );
+}
+
+/** A cara do artista, redonda como no resto da app; sem fotografia, o ícone de uma pessoa. */
+function CaraDoArtista({ nome }: { nome: string }) {
+  const foto = useFotoDoArtista(nome);
+  return foto ? <Image source={{ uri: foto }} style={[styles.capa, styles.cara]} contentFit="cover" />
+    : <View style={[styles.capa, styles.cara, styles.semCapas]}><Ionicons name="person" size={18} color={colors.text} /></View>;
 }
 
 /** As capas dos teus artistas em quadrado; sem nenhuma, o ícone do shuffle. */
@@ -219,6 +231,7 @@ const styles = StyleSheet.create({
   },
   linha: { height: ALTURA_DA_LINHA, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md },
   capa: { width: 40, height: 40, borderRadius: radii.sm, borderCurve: 'continuous', backgroundColor: colors.surfaceHigh, overflow: 'hidden' },
+  cara: { borderRadius: radii.pill },
   quadrado: { flexDirection: 'row', flexWrap: 'wrap' },
   quarto: { width: 20, height: 20 },
   semCapas: { alignItems: 'center', justifyContent: 'center' },

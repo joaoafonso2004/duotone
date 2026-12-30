@@ -52,6 +52,7 @@ const DUPLOS = new Map([
   ['src/state/auth', 'auth.ts'],
   ['src/api/plays', 'plays.ts'],
   ['src/api/radio', 'radio.ts'],
+  ['src/api/radioDoArtista', 'radioDoArtista.ts'],
   ['src/api/descoberta', 'descoberta.ts'],
   // Os lançamentos novos no Radio (16/10): a prateleira importa o react-native.
   ['src/state/lancamentosNoRadio', 'lancamentosNoRadio.ts'],

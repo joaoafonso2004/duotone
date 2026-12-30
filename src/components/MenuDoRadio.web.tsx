@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
-import { MENU_DO_RADIO } from '../lib/menuDoRadio';
+import { MENU_DO_RADIO, opcoesDoRadio } from '../lib/menuDoRadio';
 import { COR, FONT, RAIO, TIPO } from '../desktop/tokens.web';
 import { marcar } from '../desktop/ui.web';
 import { pausarAtalhosDaJanela } from '../desktop/useAtalhosDaJanela.web';
@@ -17,7 +17,6 @@ const LARGURA = 248;
 const ALTURA_DO_TITULO = 32;
 const ALTURA_DA_LINHA = 52;
 const PADDING = 6;
-const ALTURA = PADDING * 2 + ALTURA_DO_TITULO + ALTURA_DA_LINHA * MENU_DO_RADIO.opcoes.length;
 const MARGEM = 12;
 const AFASTAMENTO = 8;
 const FUNDO = '#18181F';
@@ -33,14 +32,17 @@ const SUAVE = curvaDoPc('entrada');
  * os atalhos da janela ficam parados enquanto está aberto. Sem desfoque (o PC
  * não usa desfoque de fundo). Quem pediu menos movimento vê só aparecer.
  */
-export function MenuDoRadio({ ancora, visivel, capa, capasDoMix, aoEscolher, aoFechar }: {
+export function MenuDoRadio({ ancora, visivel, capa, artista, capasDoMix, aoEscolher, aoFechar }: {
   ancora: AncoraDoMenuDoRadio | null;
   visivel: boolean;
   capa: string | null;
+  artista: string | null;
   capasDoMix: readonly string[];
   aoEscolher: (tipo: TipoDeRadio) => void;
   aoFechar: () => void;
 }) {
+  const opcoes = opcoesDoRadio(!!artista);
+  const ALTURA = PADDING * 2 + ALTURA_DO_TITULO + ALTURA_DA_LINHA * opcoes.length;
   const [montado, setMontado] = useState(false);
   const ultima = useRef(ancora);
   if (ancora) ultima.current = ancora;
@@ -138,13 +140,17 @@ export function MenuDoRadio({ ancora, visivel, capa, capasDoMix, aoEscolher, aoF
         <Text ref={parte(0)} numberOfLines={1} style={{
           height: ALTURA_DO_TITULO, paddingHorizontal: 10, paddingTop: 7, fontFamily: FONT.body, fontSize: 12, color: COR.textoMedio,
         }}>{MENU_DO_RADIO.titulo}</Text>
-        {MENU_DO_RADIO.opcoes.map((o, i) => (
+        {opcoes.map((o, i) => (
           <View key={o.tipo} ref={parte(i + 1)}>
             <Pressable accessibilityRole={'menuitem' as any} accessibilityLabel={o.rotulo} {...marcar('menu-linha')}
               onPress={() => { if (!mostrar) return; escolha.current = o.tipo; fechar.current(); }}
               style={{ height: ALTURA_DA_LINHA - 4, marginBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, borderRadius: RAIO.cartao } as any}>
               {o.tipo === 'musica'
                 ? <Image source={capa ? { uri: capa } : undefined} style={{ width: 36, height: 36, borderRadius: RAIO.ctrl, backgroundColor: COR.elevado }} />
+                : o.tipo === 'artista'
+                ? <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: COR.elevado, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="person" size={16} color={COR.texto} />
+                </View>
                 : <QuadradoDoMix capas={capasDoMix} />}
               <Text numberOfLines={1} style={{ flex: 1, ...TIPO.corpo, fontWeight: '600', color: COR.texto }}>{o.rotulo}</Text>
             </Pressable>

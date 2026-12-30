@@ -35,6 +35,7 @@ export function useFilaDoLeitor({ more, notify }: Pick<CommonPageProps, 'more' |
   const doRadio = usePlayer((s) => s.doRadio);
   const aPreparar = usePlayer((s) => s.radioMode === 'preparing');
   const radioLigado = usePlayer((s) => s.radioMode === 'on');
+  const soDoArtista = usePlayer((s) => s.radioMode === 'on' && s.radioTipo === 'artista');
   const sessao = useOuvirJuntos((s) => s.sessao);
   const emJam = !!sessao;
   const podeLimparNaSala = useOuvirJuntos((s) => !!s.euId && s.possoControlar());
@@ -196,7 +197,7 @@ export function useFilaDoLeitor({ more, notify }: Pick<CommonPageProps, 'more' |
     aGuardar, setAGuardar, pedirNome, guardar, aGravar,
     anterior, voltar: () => { usePlayer.getState().voltarAFilaAnterior(); },
     esquecerAnterior: () => { usePlayer.getState().esquecerFilaAnterior(); },
-    notaDoFim: fimDaFila({ emJam: emJam || !!seguido, repeatMode, autoplayRadio: autoplayRadio && !radioParado, vazia: !upNext.length }),
+    notaDoFim: fimDaFila({ emJam: emJam || !!seguido, repeatMode, autoplayRadio: autoplayRadio && !radioParado, soDoArtista, vazia: !upNext.length }),
     aoTocar: (t: Track) => { if (!seguido) void playTrack(t, queue); },
     aoMenu: (t: Track, indiceReal: number) => emJam || seguido ? more(t) : more(t, undefined, { fila: indiceReal }),
     aoMover: (de: number, para: number) => { if (podeEditar) reordenarProximas(de, para); },

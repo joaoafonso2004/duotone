@@ -11,7 +11,7 @@ import { comDica, marcar } from './ui.web';
  *
  * Era uma pastilha com um menu escondido por baixo ("Songs like this one" ou
  * "Mix"): para trocar de um para o outro era preciso desligar, abrir o menu e
- * escolher. Agora estão as três opções à vista -- Off, Like this, Mix -- e
+ * escolher. Agora estão as opções à vista -- Off, Like this, Artist (30/12), Mix -- e
  * trocar é um clique. A lógica é a MESMA do iPhone (`useRadioDaFila`): ligar ou
  * mudar de tipo troca o Up next (o `startRadio`), e o "Undo" repõe o de antes.
  *
@@ -28,6 +28,7 @@ import { comDica, marcar } from './ui.web';
 const PEDIDO: { id: 'off' | TipoDeRadio; rotulo: string; descricao: string }[] = [
   { id: 'off', rotulo: 'Off', descricao: 'Radio off' },
   { id: 'musica', rotulo: 'Like this', descricao: 'Songs like this one' },
+  { id: 'artista', rotulo: 'Artist', descricao: 'Only this artist, in the style of this song' },
   { id: 'mix', rotulo: 'Mix', descricao: 'Mix of everything you play' },
 ];
 const SIMPLES: typeof PEDIDO = [
@@ -57,8 +58,9 @@ export function RadioEmTresEstados({ esquerda = null, empilhada = false }: { esq
   if (!radio.visivel) return esquerda ? <View style={estilos.linha}><View style={estilos.esquerda}>{esquerda}</View></View> : null;
   const temEsquerda = radio.podeDesfazer || !!esquerda;
 
-  const opcoes = radio.comTipo ? PEDIDO : SIMPLES;
   const escolhido: 'off' | TipoDeRadio = ligado || aPreparar ? (aPreparar && pedido ? pedido : radio.tipo) : 'off';
+  // "Artist" só com um artista que se saiba; já ligado, fica à vista para se ver o que está aceso.
+  const opcoes = radio.comTipo ? PEDIDO.filter((o) => o.id !== 'artista' || !!radio.artista || escolhido === 'artista') : SIMPLES;
   const carregar = (id: 'off' | TipoDeRadio) => {
     if (id === 'off') { if (radio.mode !== 'off') radio.alternar(); return; }
     // Sem rede, sem faixa, ou a Jam de outro: não faz nada, e diz porquê na legenda.
@@ -109,7 +111,8 @@ const estilos = StyleSheet.create({
   // Empilhada (o painel): o que aconteceu numa linha, e as opções na de baixo, encostadas à esquerda.
   pilha: { paddingHorizontal: ESP.sm },
   esquerdaPorCima: { flex: 0, minHeight: 32 },
-  grupoPorBaixo: { height: 44, alignSelf: 'flex-start' },
+  // Mais juntas (30/12): em francês, as quatro opções a 16 passavam da largura do painel.
+  grupoPorBaixo: { height: 44, alignSelf: 'flex-start', gap: ESP.md },
   // O raio é para o anel que se abre quando a fila nova chega (`radio-anel`, na casca): sem caixa à volta.
   grupo: { flexDirection: 'row', alignItems: 'stretch', alignSelf: 'stretch', gap: ESP.lg, borderRadius: RAIO.cartao },
   rotulo: { flexDirection: 'row', alignItems: 'center', gap: 7 },

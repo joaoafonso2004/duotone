@@ -63,7 +63,7 @@ caso('o startRadio usa a memória da semente nas três tentativas e grava o lote
   const p = ler('src/state/player.ts');
   const inicio = p.indexOf('startRadio: async');
   const radio = p.slice(inicio, p.indexOf('stopRadio: () =>', inicio));
-  assert.match(radio, /const semente = tipo === 'mix' \? 'mix' : trackKey\(current\);/);
+  assert.match(radio, /const semente = tipo === 'mix' \? 'mix' : tipo === 'artista' \? `artista:\$\{trackKey\(current\)\}` : trackKey\(current\);/);
   assert.match(radio, /const comMemoria = new Set\(\[\.\.\.discovered, \.\.\.evitar\]\);/);
   assert.match(radio, /tentativa\.semMemoria \? evitar : comMemoria/, 'mesmo "sem memória", a desta semente fica');
   assert.match(radio, /loteDaMix\(12, excluir, comMemoria, ouvidas\)/);

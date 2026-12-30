@@ -194,7 +194,8 @@ async function testRadioControl(){
     // O menu "Songs like this one / Mix" (18/10): aqui só se lhe leem as props.
     './MenuDoRadio':{MenuDoRadio:'MenuDoRadio'},'../hooks/useCapasDoMix':{useCapasDoMix:()=>[]},
     './ReferencialDaFolha':{useAjustarAncora:()=>(a,feito)=>feito(a)},
-    '../lib/menuDoRadio':{ROTULO_LIGADO:{musica:'Radio on',mix:'Mix on'}},
+    '../lib/menuDoRadio':{ROTULO_LIGADO:{musica:'Radio on',artista:'Artist on',mix:'Mix on'}},
+    '../api/radioDoArtista':{artistaDoRadio:t=>t?.artist??null},
     '../state/fluidez':{pedirFluidez(){}},'../hooks/useReducedMotion':{useReducedMotion:()=>false},
     '../state/connectivity':{useConnectivity},'../state/auth':{useAuth},
     '../theme':{colors:{},spacing:{},type:{},radii:{}},'../lib/artistName':{displayArtist:t=>t.artist},

@@ -65,6 +65,9 @@ export interface Controlo {
   chamadas: { candidatas: number; radio: number; radioDaMusica: number; lancamentos: number; mix: number };
   /** O que o `loteDaMix` devolve (o Radio "Mix", 18/10). */
   mix: Track[];
+  /** O lote do Radio só do artista (30/12), e o que se lhe pediu. */
+  doArtista: Track[];
+  doArtistaPedidos: { semente: Track; excluir: Track[]; aMao: boolean }[];
   /**
    * O que foi contado, por `sourceId`: no `plays`, no `user_play_counts`, e
    * os inícios. Para o teste poder afirmar QUANDO uma reprodução conta.
@@ -100,7 +103,7 @@ export const controlo: Controlo = {
   semConta: false,
   offline: false,
   chamadas: { candidatas: 0, radio: 0, radioDaMusica: 0, lancamentos: 0, mix: 0 },
-  mix: [],
+  mix: [], doArtista: [], doArtistaPedidos: [],
   contagens: { plays: [], locais: [], inicios: [] },
   aprendizagem: { saltos: [], escutas: [] },
   eventos: [],
@@ -130,7 +133,7 @@ export function reporControlo(): void {
   controlo.semConta = false;
   controlo.offline = false;
   controlo.chamadas = { candidatas: 0, radio: 0, radioDaMusica: 0, lancamentos: 0, mix: 0 };
-  controlo.mix = [];
+  controlo.mix = []; controlo.doArtista = []; controlo.doArtistaPedidos = [];
   controlo.contagens = { plays: [], locais: [], inicios: [] };
   controlo.aprendizagem = { saltos: [], escutas: [] };
   controlo.eventos = [];

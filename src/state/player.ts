@@ -33,6 +33,7 @@ import {
 import { juntarAoLote } from '../lib/lancamentosNoRadio';
 import { chaveDoArtistaPrincipal, lancamentoParaOLote } from './lancamentosNoRadio';
 import { fetchRadioTracks, radioDasMusicas } from '../api/radio';
+import { fetchRadioDoArtista } from '../api/radioDoArtista';
 import { ancorasDoRadio, rememberRadioListen, rememberRadioSkip, radioSessionSeeds, type RadioListeningSession } from '../lib/radioSession';
 import { comecaListaNova, origemAoTocar, valeGuardarAFilaDeixada, type OrigemDaFila, type ResumoDaFila } from '../lib/origemDaFila';
 import { chaveDoBaralho, inicioAoAcaso, ouvidasParaOFim } from '../lib/baralhoDoShuffle';
@@ -92,7 +93,7 @@ import { contarEscolha } from '../lib/ultimaEscolha';
 
 /** Controlo do player YouTube (registado pelo YouTubePlayerView). */
 /** Que Radio é: o de uma música, ou o Mix de tudo o que se ouve (18/10). */
-export type TipoDeRadio = 'musica' | 'mix';
+export type TipoDeRadio = 'musica' | 'artista' | 'mix';
 
 export type YtControls = PlaybackControls;
 
@@ -2443,7 +2444,7 @@ export const usePlayer = create<PlayerState>()(
       if (!valid()) return desistir();
       // O que os últimos Radios desta semente levaram (as tuas também) vai para o
       // fim: ligar outra vez traz outras (16/11, lib/radioSemRepetir.ts).
-      const semente = tipo === 'mix' ? 'mix' : trackKey(current);
+      const semente = tipo === 'mix' ? 'mix' : tipo === 'artista' ? `artista:${trackKey(current)}` : trackKey(current);
       const evitar = aEvitar(memoria, semente);
       const comMemoria = new Set([...discovered, ...evitar]);
       const heard = before.radioListeningSession?.owner === owner ? before.radioListeningSession.tracks : [];
@@ -2453,6 +2454,8 @@ export const usePlayer = create<PlayerState>()(
       // O Mix (18/10) parte de tudo o que se ouve, e não desta música.
       let lote: Track[] = [];
       if (tipo === 'mix') lote = await loteDaMix(12, excluir, comMemoria, ouvidas);
+      // Só deste artista, do estilo desta música (30/12, api/radioDoArtista.ts).
+      else if (tipo === 'artista') lote = await fetchRadioDoArtista(current, excluir, 12, comMemoria, ouvidas, true);
       else {
         // Um lote já mostrado fica na memória de sugestões. Uma nova escolha
         // explícita pode reutilizá-lo, sempre com a mesma música como âncora.
@@ -2476,13 +2479,18 @@ export const usePlayer = create<PlayerState>()(
       // Ao ligar, só um lançamento do artista desta música: os da sessão de
       // antes (outro género, às vezes) não são deste Radio. O Mix não é desta
       // música: sem lançamento ao ligar.
-      const comNovo = tipo === 'mix' ? { lote, marcar: undefined } : await comLancamentoNovo(lote, context, [],
+      // O só deste artista também não: um single novo pode não ser deste estilo.
+      const comNovo = tipo !== 'musica' ? { lote, marcar: undefined } : await comLancamentoNovo(lote, context, [],
         crivoDoLancamento(excluir, lote, discovered, ouvidas, () => false));
       // Quase o mesmo lote da última vez (uma semente com poucas parecidas): baralha-se antes de espalhar os artistas.
       const tracks = espalharArtistas(naoRepetir(comNovo.lote, ultimoLote(memoria, semente), trackKey),
         (t) => chaveDeArtista(displayArtist(t)), [chaveDeArtista(displayArtist(current))]);
       if (!valid()) return desistir();
-      if (!tracks.length) { falhou('No related music found for this session. Your queue is unchanged.'); return false; }
+      if (!tracks.length) {
+        falhou(tipo === 'artista' ? 'No other songs by this artist found. Your queue is unchanged.'
+          : 'No related music found for this session. Your queue is unchanged.');
+        return false;
+      }
       lembrarLoteDoRadio(semente, tracks);
       invalidarPedidosDoSmartShuffle();
       // Preservar o percurso passado e a faixa atual; substituir só Up next.
@@ -2610,8 +2618,17 @@ export const usePlayer = create<PlayerState>()(
         tracks = (await loteDaMix(12, [...queue, ...(get().radioListeningSession?.owner === dono ? get().radioListeningSession!.tracks : [])], jaDescobertas, ouvidas))
           .filter((x) => !doArtistaEvitado(x));
       }
+      // Só do artista (30/12): sempre a partir da música de onde se ligou. Um salto não o cala: é o
+      // artista que se pediu. Esgotado (já passou tudo o que ele tem), segue com parecidas em vez de parar.
+      let doArtista = false;
+      if (radioMode === 'on' && radioTipo === 'artista' && radioContext[0]) {
+        const daSessaoAgora = get().radioListeningSession?.owner === dono ? get().radioListeningSession!.tracks : [];
+        tracks = await fetchRadioDoArtista(radioContext[0], [...queue, ...daSessaoAgora], 12, jaDescobertas, ouvidas);
+        doArtista = tracks.length > 0;
+        if (!doArtista) registarNaFila('radio: no more songs by this artist, going on with similar ones');
+      }
       const pedido = { leituras: { restam: 2 } };
-      for (let i = 0; !doMix && i < tentativas.length; i++) {
+      for (let i = 0; !doMix && !doArtista && i < tentativas.length; i++) {
         const t = tentativas[i];
         // Um lote curto caminha por outras sementes, mas não larga a memória: isso é só sem nada (29/12).
         if (tracks.length && t.semMemoria) break;
@@ -2627,7 +2644,7 @@ export const usePlayer = create<PlayerState>()(
       }
       // Um lançamento novo de um artista que se está a ouvir (16/10).
       const daSessaoOuvida = get().radioListeningSession?.owner === dono ? get().radioListeningSession!.tracks : [];
-      const comNovo = doMix ? { lote: tracks, marcar: undefined } : await comLancamentoNovo(tracks, seeds, daSessaoOuvida,
+      const comNovo = doMix || doArtista ? { lote: tracks, marcar: undefined } : await comLancamentoNovo(tracks, seeds, daSessaoOuvida,
         crivoDoLancamento(queue, tracks, jaDescobertas, ouvidas, doArtistaEvitado));
       // Vale enquanto o pedido for o mesmo e a fila continuar curta. Exigia-se a MESMA
       // fila (24/12), e cada mudança de música faz uma nova: saltar com o lote a caminho
@@ -3411,7 +3428,7 @@ export const usePlayer = create<PlayerState>()(
           escutasDaSessao: null,
           radioListeningSession:null,radioError:null,radioActive:!!persisted.doRadio?.length,
           ...(persisted.radioMode === 'on' && Array.isArray(persisted.radioContext) && persisted.radioContext.length && persisted.radioOwner
-            ? { radioMode:'on' as const, radioTipo:persisted.radioTipo==='mix'?'mix' as const:'musica' as const, radioContext:persisted.radioContext, radioOwner:persisted.radioOwner }
+            ? { radioMode:'on' as const, radioTipo:persisted.radioTipo==='mix'||persisted.radioTipo==='artista'?persisted.radioTipo:'musica' as const, radioContext:persisted.radioContext, radioOwner:persisted.radioOwner }
             : { radioMode:'off' as const, radioContext:[], radioOwner:null }),
           radioStopped:persisted.radioStopped===true,
           // Uma sessao gravada por uma versao anterior nao tem estes dois

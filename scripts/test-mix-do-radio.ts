@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import {
   ancorasDoLote, ANCORAS_POR_LOTE, baralhado, conhecidasDoLote, entradasDoAparelho, FRACAO_DE_NOVAS_NO_MIX,
 } from '../src/lib/mixDoRadio.ts';
-import { capasDoMix, MENU_DO_RADIO, ROTULO_LIGADO } from '../src/lib/menuDoRadio.ts';
+import { capasDoMix, MENU_DO_RADIO, ROTULO_LIGADO, opcoesDoRadio } from '../src/lib/menuDoRadio.ts';
 
 let falhas = 0;
 function caso(nome: string, fn: () => void): void {
@@ -94,12 +94,13 @@ caso('o player: o tipo é guardado, e o Mix pede ao loteDaMix', () => {
 });
 
 console.log('\no menu da pastilha');
-caso('só os dois nomes, sem texto por baixo', () => {
-  assert.deepEqual(MENU_DO_RADIO.opcoes.map((o) => o.rotulo), ['Songs like this one', 'Mix']);
-  assert.deepEqual(ROTULO_LIGADO, { musica: 'Radio on', mix: 'Mix on' });
+caso('só os nomes, sem texto por baixo', () => {
+  assert.deepEqual(MENU_DO_RADIO.opcoes.map((o) => o.rotulo), ['Songs like this one', 'Only this artist', 'Mix']);
+  assert.deepEqual(opcoesDoRadio(false).map((o) => o.tipo), ['musica', 'mix'], 'sem artista que se saiba, ou numa Jam');
+  assert.deepEqual(ROTULO_LIGADO, { musica: 'Radio on', artista: 'Artist on', mix: 'Mix on' });
   for (const f of ['src/components/MenuDoRadio.tsx', 'src/components/MenuDoRadio.web.tsx']) {
     const m = ler(f);
-    assert.match(m, /MENU_DO_RADIO\.opcoes\.map/, `${f}: as linhas vêm do lib/menuDoRadio.ts`);
+    assert.match(m, /const opcoes = opcoesDoRadio\(!!artista\);[\s\S]*\{opcoes\.map/, `${f}: as linhas vêm do lib/menuDoRadio.ts`);
     assert.doesNotMatch(m, /A mix of everything|Based on/, `${f}: sem legenda`);
   }
 });

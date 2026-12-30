@@ -6,6 +6,7 @@ import { MenuDoRadio, type AncoraDoMenuDoRadio } from './MenuDoRadio';
 import { useAjustarAncora } from './ReferencialDaFolha';
 import { useCapasDoMix } from '../hooks/useCapasDoMix';
 import { ROTULO_LIGADO } from '../lib/menuDoRadio';
+import { artistaDoRadio } from '../api/radioDoArtista';
 import { pedirFluidez } from '../state/fluidez';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useConnectivity } from '../state/connectivity';
@@ -94,7 +95,8 @@ export function useRadioDaFila() {
     if(emJam){
       if(aLigarNoJam)return;
       setALigarNoJam(true);
-      void useOuvirJuntos.getState().ligarRadio(true,qual).finally(()=>setALigarNoJam(false));
+      // A sala só conhece os outros dois tipos.
+      void useOuvirJuntos.getState().ligarRadio(true,qual==='mix'?'mix':'musica').finally(()=>setALigarNoJam(false));
       return;
     }
     // A seguir um amigo (5/10): ligar o Radio e deixar de o seguir, a partir
@@ -115,9 +117,11 @@ export function useRadioDaFila() {
       sugeridas:before.sugeridas,origemDaFila:before.origemDaFila});
     setUndo(null);
   };
+  /** De quem é a música que toca, para o "Only this artist" (30/12). `null` numa Jam ou sem artista que se saiba. */
+  const artista=emJam?null:artistaDoRadio(current);
   const tipoMostrado: TipoDeRadio = emJam ? (tipoDoJam ?? 'musica') : tipo;
   return { mode, error, reason, podeDesfazer: !emJam && !!undo, alternar, desfazer,
-    tipo: tipoMostrado, menuAberto, fecharMenu: () => setMenuAberto(false), escolher,
+    tipo: tipoMostrado, artista, menuAberto, fecharMenu: () => setMenuAberto(false), escolher,
     /** O que a pastilha diz ligada: "Radio on" ou "Mix on" (num Jam sem a migração, sempre "Radio on"). */
     rotuloLigado: emJam && !tipoDoJam ? ROTULO_DO_RADIO.ligado : ROTULO_LIGADO[tipoMostrado],
     /** Há tipo para escolher (Songs like this one / Mix)? Num Jam, só com o tipo na sala (a migração). */
@@ -134,7 +138,7 @@ export const DETALHE_SEM_CONTROLO = 'The host can turn on "Guests can control" i
 
 export const ROTULO_DO_RADIO = {
   desligado: 'Radio', aPreparar: 'Starting…', ligado: 'Radio on',
-  dica: 'Choose Songs like this one or Mix. Radio swaps Up next and stays on: a song you tap starts it again.',
+  dica: 'Choose Songs like this one, Only this artist or Mix. Radio swaps Up next and stays on: a song you tap starts it again.',
   dicaNoJam: 'Keeps the Jam going with music like what everyone is hearing, after the songs people picked.',
   dicaNoJamComTipo: 'Choose Songs like this one or the Jam Mix. It keeps the Jam going after the songs people picked.',
 };
@@ -183,7 +187,7 @@ export function RadioQueueControl() {
         {aPreparar?ROTULO_DO_RADIO.aPreparar:ligado?radio.rotuloLigado:ROTULO_DO_RADIO.desligado}
       </Text>
     </Pressable>
-    <MenuDoRadio ancora={ancora} visivel={radio.menuAberto} capa={capa} capasDoMix={capasDoMix}
+    <MenuDoRadio ancora={ancora} visivel={radio.menuAberto} capa={capa} artista={radio.artista} capasDoMix={capasDoMix}
       aoEscolher={radio.escolher} aoFechar={radio.fecharMenu}/>
   </View>;
 }

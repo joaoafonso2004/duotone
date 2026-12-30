@@ -63,6 +63,7 @@ caso('numa janela estreita, capa e fila ficam uma por baixo da outra', () => {
 caso('o fim da fila diz o que vem a seguir', () => {
   const base = { emJam: false, repeatMode: 'off' as const, autoplayRadio: true, vazia: false };
   assert.equal(fimDaFila(base), "Then: radio based on what you're playing");
+  assert.equal(fimDaFila({ ...base, soDoArtista: true }), 'Then: more from this artist');
   assert.equal(fimDaFila({ ...base, autoplayRadio: false }), 'Queue ends here');
   assert.equal(fimDaFila({ ...base, autoplayRadio: false, vazia: true }), 'Queue ends after this song');
   assert.equal(fimDaFila({ ...base, repeatMode: 'all' }), 'Then the queue starts again');
