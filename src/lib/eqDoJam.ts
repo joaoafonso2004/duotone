@@ -2,6 +2,8 @@ import { ganhosEmVigor, usePlayer } from '../state/player';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { emitirEqDoJam, ouvirEqDoJam, type EqDoJamAoVivo } from './eqDoJamAoVivo';
 import type { Track } from '../types';
+import { aPassarAgora, entrouPelaPassagem, ganhosDaEntrega } from '../state/passagemDaSala';
+import { passagemAtual } from '../state/passagemAVista';
 
 const chave = (t: Track | null) => t ? `${t.source}:${t.sourceId}` : null;
 
@@ -20,13 +22,18 @@ export function ligarEqualizadorDaJam(dispositivo: string): () => void {
   const aplicar = () => {
     if (!vigente()) return;
     const sala = chave(useOuvirJuntos.getState().sessao!.track), p = usePlayer.getState();
-    p._aplicarEqDaJam(ultimo?.faixa === sala && chave(p.current) === sala ? ultimo.ganhos : null, true);
+    if (ultimo && ultimo.faixa === sala && chave(p.current) === sala) { p._aplicarEqDaJam(ultimo.ganhos, true); return; }
+    // Uma passagem do AutoMix (30/12): a que entrou traz o EQ dela no plano, e a meio nada muda.
+    const daQueEntrou = ganhosDaEntrega(p.current);
+    if (!daQueEntrou && aPassarAgora(p.current, passagemAtual())) return;
+    p._aplicarEqDaJam(daQueEntrou, true);
   };
   usePlayer.getState()._aplicarEqDaJam(null, !emissor);
   const transmissao = emissor ? emitirEqDoJam(canal, () => {
     if (!vigente()) return null;
     const p = usePlayer.getState(), faixa = chave(useOuvirJuntos.getState().sessao!.track);
-    return faixa && chave(p.current) === faixa ? { faixa, ganhos: ganhosEmVigor(p) } : null;
+    const minha = chave(p.current);
+    return faixa && minha && (minha === faixa || entrouPelaPassagem(p.current) != null) ? { faixa: minha, ganhos: ganhosEmVigor(p) } : null;
   }) : null;
   const pararEscuta = !emissor ? ouvirEqDoJam(canal, e => { ultimo = e; aplicar(); }, () => { ultimo = null; aplicar(); }) : () => {};
   const pararLeitor = usePlayer.subscribe((p, antes) => {

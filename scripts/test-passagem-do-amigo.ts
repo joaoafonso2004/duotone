@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { planoDoAutomix, type PlanoDoAutomix } from '../src/lib/automix.ts';
 import { lerPassagem, mesmaPassagem, passagemParaEnviar, type PassagemDoAmigo } from '../src/lib/passagemDoAmigo.ts';
+import { esperaDaSala, passagemRecebida, receberPassagemDaSala } from '../src/state/passagemDaSala.ts';
 import { decidir, DESVIO_GRANDE_MS, ESPERA_PELA_PASSAGEM_DELE_MS, type Olhar, type PassagemEmCurso } from '../src/lib/seguirAmigo.ts';
 
 let falhas = 0;
@@ -127,13 +128,39 @@ caso('os dois mandam o plano que calcularam, e retiram-no quando já não o vão
 caso('os dois usam o plano dele, também com o AutoMix desligado aqui, e nunca um crossfade em vez dele', () => {
   for (const c of [ios, pc]) assert.ok(c.includes("estado: 'pronto', plano: dele.plano };"));
   assert.ok(ios.includes('if ((!st.automix && !dele) || !temAutomixNativo) return false;'));
-  assert.ok(ios.includes('naHoraDoCrossfade && !useSeguirAmigo.getState().seguindo) comecarPassagem(seguinte);'));
-  assert.match(pc, /if \(useSeguirAmigo\.getState\(\)\.seguindo\) \{ cuidarDaPassagemDele\([^\n]+ return; \}/);
+  assert.ok(ios.includes('naHoraDoCrossfade && !naSala && !useSeguirAmigo.getState().seguindo) comecarPassagem(seguinte);'));
+  assert.match(pc, /if \(emSala\(\) && !conduz\) \{\n[^\n]+\n\s+cuidarDaPassagemDele\([^\n]+\n\s+return;/);
   assert.ok(ler('src/components/YouTubePlayerView.web.tsx').includes('emJam || ritmoDeQuemSigo() != null ? null : st.proximaFaixaParaOMotor()'));
 });
 caso('a que entra vem à velocidade e com o EQ dele', () => {
-  assert.ok(ios.includes('const ajuste = dele ? { rate: dele.taxaEntra, ganhos: dele.ganhos } : ajusteAoTocar('));
+  assert.ok(ios.includes('const ajuste = dele && eqDeFora ? { rate: dele.taxaEntra, ganhos: dele.ganhos } : ajusteAoTocar('));
   assert.ok(pc.includes('if (dele?.para.sourceId === t.sourceId) return dele.taxaEntra;'));
+});
+caso('numa Jam (30/12): só o plano da sala, a 1x, e cada motor diz quando a acabou', () => {
+  assert.ok(ios.includes('if (naSala && !passagemDaSala(track.sourceId) && !(conduzAPassagemDaSala() && temAutomixNativo)) return;'));
+  assert.ok(ios.includes('rate: naSala ? 1 : arredondarRate(ajuste.rate),'));
+  assert.ok(ios.includes('podeAcertar: temAutomixComVelocidade && !useOuvirJuntos.getState().sessao,'));
+  assert.ok(pc.includes('podeAcertar: !emSala(),'));
+  assert.match(pc, /if \(useOuvirJuntos\.getState\(\)\.sessao\) return 1;/);
+  for (const [c, f] of [[ios, 'passagemAcabou(track.sourceId, p.sourceId);'], [pc, 'passagemAcabou(deQual, e.id);']] as const) {
+    const i = c.indexOf(f);
+    assert.ok(i > 0 && /'ended'/.test(c.slice(i, i + 1500)), 'antes do ended');
+  }
+  const p = passagemParaEnviar({ de: 'a', para: faixa('b'), plano: { ...planos()[0], acertoEntra: 1, semitons: 0 }, taxaEntra: 1, taxaDepois: 1, ganhos: Array(10).fill(0) } as PassagemDoAmigo);
+  receberPassagemDaSala(p); const primeira = passagemRecebida();
+  assert.equal(primeira?.para.sourceId, 'b');
+  receberPassagemDaSala(JSON.parse(JSON.stringify(p))); assert.equal(passagemRecebida(), primeira, 'repetida, é a mesma');
+  for (const mau of [{ ...p, taxaEntra: 1.1 }, { ...p, plano: { ...p.plano, acertoEntra: 1.02 } }, { ...p, plano: { ...p.plano, semitons: 1 } }, 'x']) {
+    receberPassagemDaSala(p); receberPassagemDaSala(mau); assert.equal(passagemRecebida(), null, 'numa Jam anda tudo a 1x');
+  }
+});
+caso('numa Jam, quem vai a meio não corta, e a confirmação da sala não mexe no que já se ouve', async () => {
+  const a = faixa('a'), b = faixa('b'), agora = Date.now();
+  const meio = { de: 'a', para: { sourceId: 'b' }, comecaEm: agora - 3000, duracaoMs: 8000 };
+  assert.ok(esperaDaSala({ track: b, aTocar: true }, a, meio) > 5000);
+  assert.equal(esperaDaSala({ track: faixa('c'), aTocar: true }, a, meio), 0, 'outra música obedece-se já');
+  assert.equal(esperaDaSala({ track: b, aTocar: false }, a, meio), 0, 'uma pausa também');
+  assert.equal(esperaDaSala({ track: b, aTocar: true }, a, null), 0);
 });
 
 if (falhas) { console.error(`\n  ${falhas} caso(s) falharam.`); process.exit(1); }

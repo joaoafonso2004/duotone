@@ -1,5 +1,6 @@
 import type { SessaoDeEscuta } from '../api/ouvirJuntos';
 import type { usePlayer } from '../state/player';
+import { TOLERANCIA_MS } from './sincronizacao';
 
 type Player = ReturnType<typeof usePlayer.getState>;
 
@@ -13,6 +14,9 @@ export async function seguirSessao(
     vigente: () => boolean;
     posicaoAgora: () => number | null;
     guardarRetoma: (ms: number) => void;
+    /** Esta música entrou há pouco por uma passagem do AutoMix (30/12): já se ouve, e no sítio. */
+    entrouPelaPassagem?: () => boolean;
+    posicaoDaqui?: () => number | null;
   },
 ): Promise<void> {
   if (!porta.vigente()) return;
@@ -37,7 +41,10 @@ export async function seguirSessao(
   // Durante a troca os controlos ainda podem pertencer ao ficheiro anterior.
   // A intenção/autoplay prepara a nova fonte; a ordem ao motor só é segura
   // quando essa fonte está montada.
-  if (p.activeBackend === 'resolving') p._sincronizarPausa(sessao.aTocar);
+  // Já a tocar por uma passagem: a confirmação não lhe volta a mandar tocar, que se ouvia.
+  const jaSeOuve = sessao.aTocar && p.isPlaying && !!porta.entrouPelaPassagem?.();
+  if (jaSeOuve) { /* nada a mandar */ }
+  else if (p.activeBackend === 'resolving') p._sincronizarPausa(sessao.aTocar);
   else p._forcarReproducao(sessao.aTocar);
   // Retomar TAMBÉM é um comando de posição.
   //
@@ -54,6 +61,9 @@ export async function seguirSessao(
   );
   const posicao = porta.posicaoAgora();
   if (posicao != null && (!sessao.aTocar || comandoDePosicao)) {
+    // O anfitrião a acertar a posição da que entrou: quem já lá está não salta.
+    const daqui = jaSeOuve ? porta.posicaoDaqui?.() ?? posicao : null;
+    if (daqui != null && Math.abs(daqui - posicao) <= TOLERANCIA_MS) return;
     porta.guardarRetoma(posicao);
     // Quem já tinha chegado ao fim está parado, e mudar de sítio não o põe a tocar (24/12).
     const estavaNoFim = p.durationMs > 0 && p.positionMs >= p.durationMs - 1500;

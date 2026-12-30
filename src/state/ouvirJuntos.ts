@@ -25,6 +25,12 @@ import { trackKey } from '../lib/shuffle';
 import { registar } from '../lib/eventos';
 import { registarNaFila } from '../lib/playbackDiagnostics';
 import { registarFalhaCalada } from './falhasCaladas';
+import { chaveDaFaixa, posicaoProjetada } from '../lib/seguirAmigo';
+import { mesmaPassagem, type PassagemDoAmigo } from '../lib/passagemDoAmigo';
+import { minhaPassagem, ouvirMinhaPassagem } from './passagemDoAmigo';
+import {
+  anotarEntrega, entrouPelaPassagem, esquecerPassagensDaSala, levarPassagemFeita, passagemRecebida, receberPassagemDaSala,
+} from './passagemDaSala';
 import type { Track } from '../types';
 
 /**
@@ -255,6 +261,100 @@ async function ateResultar<T>(ler: () => Promise<T>, vale: () => boolean): Promi
       if (!vale()) throw e;
     }
   }
+}
+
+// ---- as passagens do AutoMix numa Jam (30/12, state/passagemDaSala.ts) ----
+
+const EVENTO_DA_PASSAGEM = 'passagem', EVENTO_DO_PEDIDO = 'passagem-pedido';
+let passagemMandada: PassagemDoAmigo | null = null;
+
+/** Este aparelho é o que calcula a passagem para a sala: o do anfitrião, com o AutoMix ligado. */
+export function conduzAPassagemDaSala(): boolean {
+  const s = useOuvirJuntos.getState();
+  return !!s.sessao && s.souAnfitriao() && !!usePlayer.getState().automix;
+}
+
+/** A passagem que o anfitrião mandou, só se sai desta música para a primeira da fila. */
+export function passagemDaSala(sourceId: string | null | undefined): PassagemDoAmigo | null {
+  const { sessao, fila } = useOuvirJuntos.getState();
+  const p = passagemRecebida();
+  if (!sessao?.aTocar || !p || conduzAPassagemDaSala()) return null;
+  return p.de === sourceId && sessao.track?.sourceId === p.de && fila[0]?.track.sourceId === p.para.sourceId ? p : null;
+}
+
+/**
+ * O anfitrião manda o plano à sala, pelo canal que ela já tem aberto: um aviso de ~2 KB por
+ * música, e nada na base. O EQ dele só vai se a sala o partilha. `aPedido`: alguém entrou.
+ */
+function mandarPassagem(aPedido = false): void {
+  const { sessao, fila } = useOuvirJuntos.getState();
+  if (!canal || !sessao || canal.state !== 'joined' || !supabase.realtime.isConnected()) return;
+  const p = conduzAPassagemDaSala() ? minhaPassagem() : null;
+  const serve = !!p && p.de === sessao.track?.sourceId && p.para.sourceId === fila[0]?.track.sourceId
+    && p.plano.acertoEntra === 1 && p.plano.semitons === 0;
+  const nova = serve ? { ...p, taxaEntra: 1, taxaDepois: 1, ganhos: sessao.eqPartilhado ? p.ganhos : p.ganhos.map(() => 0) } : null;
+  if (aPedido ? !nova : mesmaPassagem(passagemMandada, nova)) return;
+  passagemMandada = nova;
+  void canal.send({ type: 'broadcast', event: EVENTO_DA_PASSAGEM, payload: { v: 1, passagem: nova } }).catch(() => {});
+}
+ouvirMinhaPassagem(() => mandarPassagem());
+
+/** Onde vai a música que toca aqui: o motor, ou a última posição que ele deu, projetada. */
+export function posicaoDoLeitorMs(): number | null {
+  const p = usePlayer.getState();
+  let motor: number | null = null;
+  try { motor = p._yt?.posicaoDoMotorMs?.() ?? null; } catch { /* web: usa a amostra */ }
+  if (motor != null) return motor;
+  return p.positionMs > 0 ? posicaoProjetada({ positionMs: p.positionMs, positionAt: p.positionAt, aSoar: p.isPlaying, ritmo: 1 }, Date.now()) : null;
+}
+
+/** Onde vai a que entrou: o motor, se bate com o plano; senão o plano (o motor pode ainda não ter trocado). */
+function posicaoDaQueEntrou(para: Track): number | null {
+  const desde = entrouPelaPassagem(para), p = minhaPassagem();
+  const doPlano = desde != null && p?.para.sourceId === para.sourceId
+    ? (p.plano.entraEmS + p.plano.duracaoS) * 1000 + Date.now() - desde : null;
+  const doMotor = chaveDaFaixa(usePlayer.getState().current) === chaveDaFaixa(para) ? posicaoDoLeitorMs() : null;
+  return doMotor != null && (doPlano == null || Math.abs(doMotor - doPlano) < 5000) ? doMotor : doPlano;
+}
+
+/** A passagem acabou aqui: o leitor passa já para a que entrou. `null` se não houve passagem. */
+function entregarPassagem(): Track | null {
+  const { sessao, fila } = useOuvirJuntos.getState();
+  const p = usePlayer.getState();
+  const feita = levarPassagemFeita(p.current?.sourceId);
+  if (!feita || !sessao?.track || (sessao.track.sourceId !== feita.de && sessao.track.sourceId !== feita.para)) return null;
+  // Tirada da fila a meio da passagem: vale a de agora, pelo caminho de sempre.
+  const para = [sessao.track, ...fila.map((i) => i.track)].find((t) => t.sourceId === feita.para);
+  if (!para) return null;
+  const dele = passagemRecebida();
+  anotarEntrega(p.current, para, sessao.eqPartilhado && dele?.para.sourceId === feita.para ? dele.ganhos : null);
+  void p.playTrack(para, [para], false, true);
+  return para;
+}
+
+/** Só o anfitrião: a sala avança para a que já se ouve, e fica na posição em que ela vai. */
+async function avancarComAPassagem(id: string, para: Track): Promise<void> {
+  const naSala = () => { const s = useOuvirJuntos.getState().sessao; return s?.id === id ? s.track?.sourceId ?? null : null; };
+  const de = naSala();
+  if (!de || de === para.sourceId) return;
+  const porAvancar = () => naSala() === de;
+  await ateResultar(async () => {
+    const fila = useOuvirJuntos.getState().fila;
+    if (fila[0]?.track.sourceId === para.sourceId && await avancarFila(id, fila[0].id)) return;
+    // Puseram outra à frente a meio da passagem, ou já não é a primeira: lê-se de novo.
+    await useOuvirJuntos.getState().actualizar();
+    if (!porAvancar()) return;
+    const item = useOuvirJuntos.getState().fila.find((i) => i.track.sourceId === para.sourceId);
+    await definirFaixa(id, para);
+    if (item) await tirarDaFila(item.id).catch(() => {});
+  }, porAvancar).catch((e) => { if (porAvancar()) throw e; });
+  // O servidor conta a música do zero, e ela já vai nos segundos da passagem.
+  const aindaE = () => { const s = naSala(); return s === de || s === para.sourceId; };
+  await ateResultar(async () => {
+    const onde = posicaoDaQueEntrou(para);
+    if (onde != null && aindaE()) await procurarNaSessao(id, onde);
+  }, aindaE);
+  if (naSala()) await useOuvirJuntos.getState().actualizar();
 }
 
 let aMedirRelogio = false, medicoesFalhadas = 0, proximaMedicao = 0;
@@ -494,9 +594,16 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
           if (sem !== fila) { versaoFila++; set({ fila: sem }); }
         }
       )
+      // A passagem do AutoMix (30/12): o anfitrião manda o plano, e quem entra a meio pede-o.
+      .on('broadcast', { event: EVENTO_DA_PASSAGEM }, ({ payload }) => {
+        if (minha === geracao && payload?.v === 1) receberPassagemDaSala(payload.passagem);
+      })
+      .on('broadcast', { event: EVENTO_DO_PEDIDO }, () => { if (minha === geracao) mandarPassagem(true); })
       .subscribe(status => {
         if (minha !== geracao || status !== 'SUBSCRIBED') return;
         recuperarFila(); recuperarMembros();
+        if (conduzAPassagemDaSala()) mandarPassagem(true);
+        else void canal?.send({ type: 'broadcast', event: EVENTO_DO_PEDIDO, payload: { v: 1 } }).catch(() => {});
         // O canal caiu e voltou: a música pode ter mudado entretanto, e esse aviso
         // perdeu-se (24/12). Relia-se a fila e as pessoas, e não o que está a tocar.
         if (jaSubscrito) void get().actualizar();
@@ -564,6 +671,7 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
 
   desligar: () => {
     geracao++;
+    passagemMandada = null; esquecerPassagensDaSala();
     pararLeiturasDaSala?.(); pararLeiturasDaSala = null;
     if (canal) { void supabase.removeChannel(canal); canal = null; }
     if (batimento) { clearInterval(batimento); batimento = null; }
@@ -1039,6 +1147,14 @@ registarOuvirJuntos(() => {
     avancar: async (automatico) => {
       if (!aindaAqui()) return;
       let actual = useOuvirJuntos.getState();
+      // Com a passagem feita, cada um passa já para a que entrou, e só o anfitrião o diz ao servidor.
+      const entrou = automatico ? entregarPassagem() : null;
+      if (entrou) {
+        if (!actual.souAnfitriao() || aAvancarSozinha) return;
+        aAvancarSozinha = true;
+        try { await avancarComAPassagem(id, entrou); } finally { aAvancarSozinha = false; }
+        return;
+      }
       // O fim automático tem um único dono, mesmo com convidados com controlo.
       if (automatico ? !actual.souAnfitriao() : !actual.possoControlar()) return;
       if (automatico && aAvancarSozinha) return;

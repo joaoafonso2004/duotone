@@ -333,7 +333,7 @@ t('o iPhone não muda a velocidade da que sai a meio da passagem: cada escrita c
   assert.ok(!/aplicarVelocidadeNativa|playbackRate|tocarNaVelocidade|atualizarVelocidadeDoMotor/.test(passos), 'uma escrita de velocidade a meio da passagem');
   // No PC fica: o motor de lá muda a velocidade sem cortes.
   const pc = readFileSync(new URL('../src/desktop/motorDeAudio.web.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  assert.match(pc, /podeDobrar: true,/);
+  assert.match(pc, /podeDobrar: !emSala\(\),/);
 });
 
 t('a entrada agendada no Swift: sem esperar pelo buffer ANTES do setRate, e com as guardas', () => {
@@ -358,7 +358,7 @@ t('a entrada agendada no Swift: sem esperar pelo buffer ANTES do setRate, e com 
 
 t('o leitor: o AutoMix decide antes do crossfade, e uma pausa desfaz a entrada marcada', () => {
   const v = readFileSync(new URL('../src/components/YouTubePlayerView.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  assert.ok(v.includes('if (!automixTrataDela(seguinte, currentTime, naHoraDoCrossfade) && naHoraDoCrossfade && !useSeguirAmigo.getState().seguindo) comecarPassagem(seguinte);'),
+  assert.ok(v.includes('if (!automixTrataDela(seguinte, currentTime, naHoraDoCrossfade) && naHoraDoCrossfade && !naSala && !useSeguirAmigo.getState().seguindo) comecarPassagem(seguinte);'),
     'o AutoMix tem de decidir antes do crossfade');
   // O prazo (28/12): um plano ainda por calcular à hora do crossfade larga-se, e a
   // resposta atrasada já não encontra o pedido dela.
@@ -453,7 +453,7 @@ t('o leitor: a velocidade de cada uma e o EQ de cada uma, por baixo dos cortes',
   // 31/10) e a que a seguinte vai ter, no plano e no agendamento.
   assert.match(v, /const taxaSai = velocidadeQueToca\(\);\n\s+const taxaEntra = seguinteRef\.current\?\.rate \?\? 1;/);
   assert.match(v, /comVelocidade: temAutomixComVelocidade,/);
-  assert.match(v, /taxaSai,\n\s+taxaEntra,\n\s+podeAcertar: temAutomixComVelocidade,\n\s+\}\);/);
+  assert.match(v, /taxaSai,\n\s+taxaEntra,\n\s+\/\/[^\n]*\n\s+podeAcertar: temAutomixComVelocidade && !useOuvirJuntos\.getState\(\)\.sessao,\n\s+\}\);/);
   // A que entra arranca à velocidade dela, acertada ao andamento da que sai (26/10).
   assert.match(v, /agendarEntradaNativa\(sai, entra, plano\.inicioS, plano\.entraEmS, \(seguinteRef\.current\?\.rate \?\? 1\) \* plano\.acertoEntra\)/);
   // O EQ: o em vigor da que sai (carro, o dela, o Recommended) e o perfil da que entra.
@@ -468,7 +468,7 @@ t('o leitor: a velocidade de cada uma e o EQ de cada uma, por baixo dos cortes',
   assert.match(v, /const eqSai = comTapRef\.current\.get\(player\) === track\.sourceId \|\| !ePlano\(ganhosSai\);/);
   // No fim e ao desfazer, os dois perfis voltam sem os cortes.
   assert.match(v, /const abortarPassagem = \(\) => \{\n\s+const p = passagemRef\.current;\n\s+if \(!p\) return;\n\s+reporEqDaPassagem\(p\);/);
-  assert.match(v, /reporEqDaPassagem\(p\);\n\s+passagemRef\.current = null;\n\s+reporIntervaloDeTempo\(\);\n\s+try \{\n\s+motorEmEspera\.volume = p\.tetoEntra \* volumeDoSono\(\);/);
+  assert.match(v, /reporEqDaPassagem\(p\);\n\s+\/\/[^\n]*\n\s+passagemAcabou\(track\.sourceId, p\.sourceId\);\n\s+passagemRef\.current = null;\n\s+reporIntervaloDeTempo\(\);\n\s+try \{\n\s+motorEmEspera\.volume = p\.tetoEntra \* volumeDoSono\(\);/);
   // A curva anda pelo tempo da que sai, e a que sai pode começar antes do instante (o corte).
   assert.match(v, /if \(p\.inicioS != null && decorrido < -\(p\.preparacaoS \?\? 0\)\) return;/);
   assert.match(v, /aPassarDepressa: !!passagemRef\.current\?\.curva,/);

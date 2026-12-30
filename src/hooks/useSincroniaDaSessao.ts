@@ -1,10 +1,12 @@
 import { seguirSessao } from '../lib/seguirSessao';
 import { useEqualizadorDaJam } from './useEqualizadorDaJam';
 import { useJamNaoPara } from './useJamNaoPara';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { usePlayer } from '../state/player';
-import { useOuvirJuntos } from '../state/ouvirJuntos';
+import { posicaoDoLeitorMs, useOuvirJuntos } from '../state/ouvirJuntos';
+import { entrouPelaPassagem, esperaDaSala } from '../state/passagemDaSala';
+import { passagemAtual } from '../state/passagemAVista';
 import { correccaoNecessaria } from '../lib/sincronizacao';
 import { assinaturaDaSessao } from '../lib/jam';
 import { cachedAudioFile } from '../lib/youtubeCache';
@@ -45,9 +47,17 @@ export function useSincroniaDaSessao(): void {
   // Pela ASSINATURA e não pelo objecto: encher a fila não pode cancelar uma
   // faixa a meio de carregar. Ver `assinaturaDaSessao`.
   const assinatura = assinaturaDaSessao(sessao);
+  /** Muda quando acaba a espera por uma passagem (30/12): volta-se a olhar para a sala. */
+  const [volta, setVolta] = useState(0);
 
   useEffect(() => {
     const agora = useOuvirJuntos.getState().sessao;
+    // A meio de uma passagem do AutoMix, ou acabada só aqui: a sala ainda diz outra música.
+    const espera = esperaDaSala(agora, usePlayer.getState().current, passagemAtual());
+    if (espera > 0) {
+      const timer = setTimeout(() => setVolta((v) => v + 1), espera + 50);
+      return () => clearTimeout(timer);
+    }
     const ultima = anterior.current;
     anterior.current = agora;
     if (!agora) return;
@@ -58,12 +68,14 @@ export function useSincroniaDaSessao(): void {
         assinaturaDaSessao(useOuvirJuntos.getState().sessao) === assinatura,
       posicaoAgora: () => useOuvirJuntos.getState().posicaoAgora(),
       guardarRetoma: ms => usePlayer.setState({ resumePositionMs: ms }),
+      entrouPelaPassagem: () => entrouPelaPassagem(usePlayer.getState().current) != null,
+      posicaoDaqui: posicaoDoLeitorMs,
     });
     void aplicar().catch(() => {
       if (!cancelado) useOuvirJuntos.setState({ aviso: "Couldn't play this Jam song. Please try again." });
     });
     return () => { cancelado = true; };
-  }, [assinatura, faixaLocal, fonteLocal]);
+  }, [assinatura, faixaLocal, fonteLocal, volta]);
 
   const id = sessao?.id;
   const faixa = sessao?.track?.sourceId;
@@ -121,6 +133,8 @@ export function useSincroniaDaSessao(): void {
       if (Platform.OS !== 'web' && !appEstaVisivel()) return;
       const p = usePlayer.getState(), s = useOuvirJuntos.getState();
       if (s.sessao?.id !== id || s.sessao.track?.sourceId !== faixa) return;
+      // Já na seguinte por uma passagem (30/12), e a sala ainda não: não é estar a carregar.
+      if (esperaDaSala(s.sessao, p.current, passagemAtual()) > 0) return;
       const mesma = p.current?.sourceId === faixa && p.current.source === fonte;
       // No Windows não há ficheiro Expo local: `cachedAudioFile` devolve null.
       // A prontidão vem do player HTML, e consultar `.exists` diretamente

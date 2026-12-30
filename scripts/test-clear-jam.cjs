@@ -36,6 +36,7 @@ const { useOuvirJuntos: loja } = carregar('src/state/ouvirJuntos.ts', {
   './player': { registarOuvirJuntos: noop, usePlayer: { getState: () => ({ positionMs: 12345, upcomingQueue: () => [] }) },
     memoriaDoRadio: async () => ({ dono: 'host', jaDescobertas: new Set(), ouvidas: new Map() }), lembrarSugestoesDoRadio: async () => {} },
   zustand: { create: createStore }, 'react-native': { AppState: {} }, '../api/ouvirJuntos': api,
+  '../lib/seguirAmigo': {}, '../lib/passagemDoAmigo': {}, './passagemDoAmigo': { minhaPassagem: () => null, ouvirMinhaPassagem: () => () => {} }, './passagemDaSala': { esquecerPassagensDaSala() {}, levarPassagemFeita: () => null, passagemRecebida: () => null },
   './falhasCaladas': { registarFalhaCalada: () => {} }, '../lib/playbackDiagnostics': { registarNaFila() {} }, '../lib/relogioPartilhado': carregar('src/lib/relogioPartilhado.ts'), '../lib/sincronizacao': carregar('src/lib/sincronizacao.ts'), '../lib/appVisibility': {}, '../lib/avisoDeRemocao': { avisarInfo: () => {} }, '../lib/supabase': {},
   '../lib/deviceIdentity': { getDeviceId: async () => 'pc' },
   '../api/descoberta': { candidatasParaDescoberta: async () => [faixa('descoberta')] },

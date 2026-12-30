@@ -73,7 +73,9 @@ import { useSaudeDaReproducao } from '../state/saudeDaReproducao';
 import { aoTocar as ajusteAoTocar, chaveDaFaixa, compensacaoLinear, ePlano } from '../lib/equalizer';
 import { arredondar as arredondarRate } from '../lib/playbackRate';
 import { TROCA_SEM_RESPOSTA, trocarFonte } from '../lib/trocaDeFonte';
-import { useOuvirJuntos } from '../state/ouvirJuntos';
+import { conduzAPassagemDaSala, passagemDaSala, useOuvirJuntos } from '../state/ouvirJuntos';
+import { TOLERANCIA_MS } from '../lib/sincronizacao';
+import { entrouPelaPassagem, passagemAcabou } from '../state/passagemDaSala';
 import { velocidadeNaSessao } from '../lib/jam';
 import { passagemDeQuemSigo, ritmoDeQuemSigo, useSeguirAmigo } from '../state/seguirAmigo';
 import { anunciarAosAmigos, registarVelocidadeAcertada } from '../state/passagemDoAmigo';
@@ -394,6 +396,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   const percursoDoShuffle = usePlayer((s) => s.shuffleOrder);
   const sessaoJam = useOuvirJuntos(s => s.sessao?.id);
   const filaJam = useOuvirJuntos(s => s.fila);
+  // Numa Jam é o aparelho do anfitrião que calcula a passagem para todos (30/12).
+  const souAnfitriaoDaJam = useOuvirJuntos(s => !!s.sessao && s.souAnfitriao());
   // Acompanhado anda-se a 1x, e a preferência fica guardada à espera. A conta
   // da posição de uma sessão é tempo de parede -- ver `velocidadeNaSessao`.
   // A seguir um amigo, anda-se à velocidade DELE (state/seguirAmigo.ts).
@@ -1174,7 +1178,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     if (seguinte.sourceId === track.sourceId) return;
     if (seguinteRef.current?.sourceId === seguinte.sourceId) return;
 
-    // SEM PASSAGEM DENTRO DE UMA SESSÃO DE ESCUTA.
+    // NUMA JAM, SÓ A PASSAGEM DA SALA (30/12, state/passagemDaSala.ts): a que o aparelho
+    // do anfitrião calcula e manda, sempre para a primeira da fila partilhada. Cada um a
+    // fazer a sua é que não pode ser, e o crossfade também não. O que aqui se aprendeu:
     //
     // Uma passagem tem de saber, com antecedência, qual é a faixa seguinte --
     // é isso que ela prepara no segundo motor. Numa sessão isso não se sabe: a
@@ -1186,11 +1192,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // a da fila. Duas faixas a disputar o mesmo instante, com dois motores a
     // trocar de papéis a meio. O resultado foi a app a partir-se.
     //
-    // Não se tenta fazê-los concordar: a passagem perde-se dentro de uma
-    // sessão, e é uma perda pequena e compreensível. Ouvir junto é sobre a
-    // mesma música ao mesmo tempo, não sobre a costura entre elas -- que aliás
-    // nunca ficaria igual nos dois telemóveis.
-    if (useOuvirJuntos.getState().sessao) return;
+    // Sem o plano da sala continua a não haver passagem: a música acaba, e a sala avança.
+    const naSala = !!useOuvirJuntos.getState().sessao;
+    if (naSala && !passagemDaSala(track.sourceId) && !(conduzAPassagemDaSala() && temAutomixNativo)) return;
 
     // A TOCAR ENQUANTO DESCARREGA (20/12): nenhuma passagem (AutoMix ou
     // crossfade) começa com o download desta por acabar. A que sai tem de ter o
@@ -1204,7 +1208,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
 
     // A passagem do AutoMix de quem se segue (29/12): o plano já vem feito, e é ele que diz
     // quando. Sem o AutoMix nativo não há como fazê-la.
-    const dele = passagemDeQuemSigo(track.sourceId);
+    const dele = passagemDeQuemSigo(track.sourceId) ?? passagemDaSala(track.sourceId);
     if (dele && !temAutomixNativo) return;
 
     const duracao = duracaoDeConfianca();
@@ -1249,8 +1253,10 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // sem registo voltam ao padrão -- é o mesmo cálculo que o `playTrack` faz.
     // Tem de ser feito aqui e não lá: a store só passa a estes valores quando a
     // faixa começar mesmo, e nessa altura a passagem já acabou.
-    // A que entra na passagem de um amigo vem como ele a ouve.
-    const ajuste = dele ? { rate: dele.taxaEntra, ganhos: dele.ganhos } : ajusteAoTocar(
+    // A que entra na passagem de um amigo vem como ele a ouve. Numa Jam vai a 1x, com o EQ
+    // de cada um, a não ser que o anfitrião partilhe o dele.
+    const eqDeFora = !!dele && (!naSala || useOuvirJuntos.getState().sessao?.eqPartilhado === true);
+    const ajuste = dele && eqDeFora ? { rate: dele.taxaEntra, ganhos: dele.ganhos } : ajusteAoTocar(
       st.ajustesPorFaixa,
       chaveDaFaixa(seguinte),
       // A base com o Recommended (25/10): a curva dos auscultadores ligados.
@@ -1261,7 +1267,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     seguinteRef.current = {
       sourceId: seguinte.sourceId,
       pronta: false,
-      rate: arredondarRate(ajuste.rate),
+      rate: naSala ? 1 : arredondarRate(ajuste.rate),
     };
     // Guardado por cima do `await`: enquanto esta faixa não estiver `pronta`
     // não há troca de motor nenhuma, por isso não pode ficar obsoleto.
@@ -1279,7 +1285,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // faz a música que entra numa passagem já vir com o equalizador certo,
         // em vez de o apanhar de repente no fim do fade.
         // No carro, quem entra também leva a curva do carro, e não a sua.
-        const ganhosDaSeguinte = dele ? ajuste.ganhos : usePlayer.getState().carro?.ganhos ?? ajuste.ganhos;
+        const ganhosDaSeguinte = eqDeFora ? ajuste.ganhos : usePlayer.getState().carro?.ganhos ?? ajuste.ganhos;
         // Com o AutoMix, o tap monta-se JÁ, antes de ela soar, mesmo com o EQ
         // plano: uma margem um nada abaixo de 1 (-0,02 dB) obriga o nativo a
         // montá-lo. É ele que deixa trocar os graves a meio de uma passagem
@@ -1378,6 +1384,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       return;
     }
     reporEqDaPassagem(p);
+    // Numa Jam é isto que faz o leitor passar já para a que entrou (30/12).
+    passagemAcabou(track.sourceId, p.sourceId);
     passagemRef.current = null;
     reporIntervaloDeTempo();
     try {
@@ -1402,7 +1410,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    * seguinte comparam-se com esta.
    */
   const velocidadeQueToca = () => {
-    const pedida = ritmoDeQuemSigo() ?? usePlayer.getState().playbackRate;
+    const pedida = ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate, !!useOuvirJuntos.getState().sessao);
     try {
       return velocidadeQueSeOuve(acertoRef.current, track.sourceId, pedida, player.playbackRate);
     } catch {
@@ -1497,7 +1505,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           // A velocidade de cada uma (26/10): os andamentos comparam-se como se ouvem.
           taxaSai,
           taxaEntra,
-          podeAcertar: temAutomixComVelocidade,
+          // Numa Jam anda tudo a 1x: a posição da sala é tempo de relógio.
+          podeAcertar: temAutomixComVelocidade && !useOuvirJuntos.getState().sessao,
         });
         const faltas: string[] = [];
         if (!sai.ritmo?.fim) faltas.push(`current: ${sai.motivo ?? 'end has no usable rhythm (silence, steady sound or less than 8s)'}`);
@@ -1620,11 +1629,11 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   const automixTrataDela = (seguinte: Track, posicao: number, naHoraDoCrossfade: boolean): boolean => {
     const st = usePlayer.getState();
     // A de quem se segue (29/12) vale com o AutoMix desligado aqui: ouve-se o que ele ouve.
-    const dele = passagemDeQuemSigo(track.sourceId);
+    const dele = passagemDeQuemSigo(track.sourceId) ?? passagemDaSala(track.sourceId);
     if ((!st.automix && !dele) || !temAutomixNativo) return false;
     if (dele && automixRef.current?.estado !== 'agendado' && automixRef.current?.plano !== dele.plano) {
       automixRef.current = { de: dele.de, para: dele.para.sourceId, estado: 'pronto', plano: dele.plano };
-      registarNaFila(`${dele.de} -> ${dele.para.sourceId}: ${descreverPlano(dele.plano)} (from the friend you follow)`);
+      registarNaFila(`${dele.de} -> ${dele.para.sourceId}: ${descreverPlano(dele.plano)} (from the ${useOuvirJuntos.getState().sessao ? 'Jam host' : 'friend you follow'})`);
       reporIntervaloDeTempo();
     }
     const a = automixRef.current;
@@ -1843,14 +1852,21 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // Entrou com o andamento acertado (0,96 para 1): fica assim até ao fim
         // dela, sem degrau nem passos na faixa que agora se ouve (31/10).
         const seguido = ritmoDeQuemSigo();
-        const alvo = seguido ?? usePlayer.getState().playbackRate;
+        const naSala = !!useOuvirJuntos.getState().sessao;
+        const alvo = seguido ?? velocidadeNaSessao(usePlayer.getState().playbackRate, naSala);
+        // Preparada numa Jam, mas sem passagem (o plano falhou aqui): a sala pode já ir à frente.
+        if (naSala && entrouPelaPassagem(track) == null) {
+          const jam = useOuvirJuntos.getState();
+          const onde = posicaoDaSalaParaFaixa(track, jam.sessao, jam.posicaoAgora);
+          if (onde != null && Math.abs(onde - entra.currentTime * 1000) > TOLERANCIA_MS) entra.currentTime = onde / 1000;
+        }
         const acerto = acertoQueFica(track.sourceId, entra.playbackRate, alvo);
-        if (seguido != null && !acerto) {
-          // A passagem de quem se segue (29/12) deixou-a já à velocidade a que ele a ouve:
+        if ((seguido != null || (naSala && entra.playing && Math.abs(entra.playbackRate - 1) < 0.001)) && !acerto) {
+          // A passagem de quem se segue (29/12), ou a da Jam (30/12), deixou-a já à velocidade certa:
           // nenhuma escrita, nem a do arredondamento, que cortava.
           acertoRef.current = { sourceId: track.sourceId, taxa: entra.playbackRate, dela: arredondarRate(alvo) };
           if (!entra.playing) entra.play();
-        } else if (acerto && !useOuvirJuntos.getState().sessao && seguido == null) {
+        } else if (acerto && !naSala && seguido == null) {
           acertoRef.current = acerto;
           registarNaVelocidade(`mixed in at ${acerto.taxa.toFixed(3)} (own ${alvo}): stays there until the track ends`);
           // Já está a tocar à velocidade acertada: nenhuma escrita (nem a de 0,001
@@ -3194,7 +3210,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // passagem por cima da que já estava a tocar em cheio.
         const st = usePlayer.getState();
         const seguinte = st.proximaFaixaParaOMotor();
-        if (useOuvirJuntos.getState().sessao || !seguinte || seguinte.sourceId !== preparada.sourceId) {
+        const naSala = !!useOuvirJuntos.getState().sessao;
+        if ((naSala && !passagemDaSala(track.sourceId) && !conduzAPassagemDaSala()) || !seguinte || seguinte.sourceId !== preparada.sourceId) {
           // A fila mudou por baixo: deixa preparar outra vez (e o plano era da outra).
           seguinteRef.current = null;
           if (automixRef.current?.estado !== 'agendado') automixRef.current = null;
@@ -3217,8 +3234,8 @@ export function YouTubePlayerView({ track }: { track: Track }) {
             mesmoDisco: seguemNoMesmoDisco(track, seguinte),
           });
           // O AutoMix primeiro: trata desta passagem, ou está a preparar-se para ela.
-          // A seguir um amigo não há crossfade de recurso: ou a passagem dele, ou a troca de sempre.
-          if (!automixTrataDela(seguinte, currentTime, naHoraDoCrossfade) && naHoraDoCrossfade && !useSeguirAmigo.getState().seguindo) comecarPassagem(seguinte);
+          // A seguir um amigo ou numa Jam não há crossfade de recurso: ou a passagem dele, ou a troca de sempre.
+          if (!automixTrataDela(seguinte, currentTime, naHoraDoCrossfade) && naHoraDoCrossfade && !naSala && !useSeguirAmigo.getState().seguindo) comecarPassagem(seguinte);
         }
       }
     }
@@ -3591,7 +3608,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   // em disco chegavam ao fim sem ritmo. Le a atual e so a seguinte, cedo,
   // sem criar outro download nem antecipar o AVPlayerItem do crossfade.
   useEffect(() => {
-    if (!automix || !temAutomixNativo || backend !== 'native' || sessaoJam) return;
+    if (!automix || !temAutomixNativo || backend !== 'native' || (sessaoJam && !souAnfitriaoDaJam)) return;
     let cancelada = false;
     const timer = setTimeout(async () => {
       // E a que vem a seguir à seguinte (3/12): tirar a seguinte da fila perto do
@@ -3605,7 +3622,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       }
     }, 1500);
     return () => { cancelada = true; clearTimeout(timer); };
-  }, [automix, backend, track.sourceId, queue, queueIndex, shuffle, percursoDoShuffle, repeatMode, sessaoJam]);
+  }, [automix, backend, track.sourceId, queue, queueIndex, shuffle, percursoDoShuffle, repeatMode, sessaoJam, souAnfitriaoDaJam, filaJam]);
   useEffect(() => {
     const energia = estadoDeEnergia();
     const quantas = quantasAdiantar(emDadosMoveis, energia, appAFrente, noCarro);

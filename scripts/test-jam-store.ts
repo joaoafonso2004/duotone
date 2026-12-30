@@ -277,6 +277,24 @@ usePlayer.setState({ current: escolhida, resumePositionMs: null });
 await seguirSessao(confirmada, { ...confirmada, track: actual }, porta);
 assert.equal(usePlayer.getState().resumePositionMs, null, 'faixa nova a tocar arranca do zero, sem seek');
 
+// Uma passagem do AutoMix (30/12): a que entrou já se ouve, e o anfitrião acerta a posição da sala a seguir.
+{
+  let ordens = 0; const seeks: number[] = [];
+  limpar();
+  usePlayer.setState({ current: escolhida, isPlaying: true, activeBackend: 'native', _yt: { play: () => { ordens++; }, pause: () => {},
+    seek: (ms: number) => { seeks.push(ms); }, setVolume: () => {}, setPlaybackRate: () => {} } as never });
+  const daPassagem = { ...porta, entrouPelaPassagem: () => true, posicaoDaqui: () => 42_300 };
+  await seguirSessao(confirmada, { ...confirmada, track: actual }, daPassagem);
+  const acertada = { ...confirmada, comecouEmServidor: (confirmada.comecouEmServidor ?? 0) - 10_000, pausadaEmMs: 10_000 };
+  await seguirSessao(acertada, confirmada, daPassagem);
+  assert.deepEqual([ordens, seeks], [0, []], 'já no sítio, nada se manda ao motor');
+  await seguirSessao(acertada, confirmada, { ...daPassagem, posicaoDaqui: () => 60_000 });
+  assert.deepEqual(seeks, [42_000], 'longe do sítio, salta');
+  await seguirSessao({ ...acertada, aTocar: false, pausadaEmMs: 42_000 }, acertada, daPassagem);
+  assert.equal(usePlayer.getState().isPlaying, false, 'uma pausa é sempre uma pausa');
+  usePlayer.setState({ _yt: null, resumePositionMs: null });
+}
+
 // ---- a ordem vai ao motor mesmo quando a intencao ja concorda --------------
 //
 // O `isPlaying` e a INTENCAO, nao "o motor esta a dar som". Depois de uma

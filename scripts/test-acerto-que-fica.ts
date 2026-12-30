@@ -81,9 +81,9 @@ caso('a que entra fica à velocidade acertada, sem escrever nada', () => {
   assert.ok(!/tocarNaVelocidade|atualizarVelocidadeDoMotor|aplicarVelocidadeNativa|playbackRate\s*=[^=]/.test(troca), 'nenhuma escrita de velocidade');
 });
 caso('sem acerto (o crossfade de sempre, a Jam, seguir um amigo) é o caminho de antes', () => {
-  assert.match(LEITOR, /if \(acerto && !useOuvirJuntos\.getState\(\)\.sessao && seguido == null\) \{/);
+  assert.match(LEITOR, /if \(acerto && !naSala && seguido == null\) \{/);
   // A passagem do AutoMix de quem se segue (29/12) deixa-a já à velocidade dele: também sem escrita.
-  assert.match(LEITOR, /if \(seguido != null && !acerto\) \{\n[^{}]*acertoRef\.current = \{ sourceId: track\.sourceId, taxa: entra\.playbackRate, dela: arredondarRate\(alvo\) \};\n\s+if \(!entra\.playing\) entra\.play\(\);/);
+  assert.match(LEITOR, /if \(\(seguido != null \|\| \(naSala && entra\.playing && Math\.abs\(entra\.playbackRate - 1\) < 0\.001\)\) && !acerto\) \{\n[^{}]*acertoRef\.current = \{ sourceId: track\.sourceId, taxa: entra\.playbackRate, dela: arredondarRate\(alvo\) \};\n\s+if \(!entra\.playing\) entra\.play\(\);/);
   assert.match(LEITOR, /\} else \{\n\s+acertoRef\.current = null;\n\s+tocarNaVelocidade\(entra,alvo,aplicarVelocidadeNativa\);/);
 });
 caso('o efeito que aplica a velocidade da loja respeita o acerto, e outro pedido acaba-o', () => {

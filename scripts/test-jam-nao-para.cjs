@@ -50,6 +50,11 @@ const relogioPartilhado = carregar('src/lib/relogioPartilhado.ts');
 const shuffle = carregar('src/lib/shuffle.ts');
 
 let servidor, fila, falhar, chamadas, candidatas, radioDaMusica, ponte = null, continuar, medicoes, resultadoDaMedicao, leitor;
+let minhaPassagem = null;
+const passagens = carregar('src/state/passagemDaSala.ts', {
+  '../lib/seguirAmigo': { chaveDaFaixa: (f) => f ? `${f.source}:${f.sourceId}` : null },
+  '../lib/passagemDoAmigo': { lerPassagem: (p) => p, mesmaPassagem: (a, b) => a === b },
+});
 const seFalha = (qual) => { if (falhar.has(qual)) throw new Error('sem rede'); };
 const api = {
   lerSessao: async () => { seFalha('ler'); return servidor; },
@@ -62,6 +67,8 @@ const api = {
     fila = fila.slice(1); return true;
   },
   pausar: async (_id, ms) => { chamadas.pausar++; servidor = { ...servidor, aTocar: false, pausadaEmMs: ms }; },
+  procurarNaSessao: async (_id, ms) => { seFalha('procurar'); chamadas.procurar.push(ms); servidor = { ...servidor, comecouEmServidor: agora - ms, pausadaEmMs: ms }; },
+  tirarDaFila: async (i) => { chamadas.tirar.push(i); fila = fila.filter((x) => x.id !== i); },
   definirFaixa: async (_id, t) => { servidor = { ...servidor, track: t, comecouEmServidor: agora, aTocar: true }; },
   juntarAFila: async () => { chamadas.juntarUma++; seFalha('juntar'); },
   juntarMuitasAFila: async (_id, tracks) => {
@@ -86,6 +93,9 @@ const estado = carregar('src/state/ouvirJuntos.ts', {
   '../api/radio': { fetchRadioTracks: async () => [], radioDasMusicas: async () => { chamadas.radioDaMusica++; return radioDaMusica.map((track) => ({ track, semente: track })); } },
   '../lib/radio': { espalharArtistas: (l) => l }, '../lib/jam': jam,
   '../lib/prefs': { getJamAutoFila: async () => true, setJamAutoFila: async () => {}, getJamDesteAparelho: async () => null, setJamDesteAparelho: async () => {} },
+  '../lib/seguirAmigo': { chaveDaFaixa: (f) => f ? `${f.source}:${f.sourceId}` : null, posicaoProjetada: (p, a) => p.positionMs + (a - p.positionAt) },
+  '../lib/passagemDoAmigo': { mesmaPassagem: (a, b) => a === b }, './passagemDaSala': passagens,
+  './passagemDoAmigo': { minhaPassagem: () => minhaPassagem, ouvirMinhaPassagem: () => () => {} },
   '../lib/shuffle': shuffle, '../lib/eventos': { registar() {} }, './falhasCaladas': { registarFalhaCalada: () => {} }, '../lib/playbackDiagnostics': { registarNaFila() {} },
 });
 const loja = estado.useOuvirJuntos;
@@ -118,10 +128,13 @@ async function repor({ s = {}, f = [], eu = 'eu', auto = true } = {}) {
   falhar = new Set(); candidatas = []; radioDaMusica = []; medicoes = 0;
   resultadoDaMedicao = () => ({ desvioMs: 0, incertezaMs: 50, medidaEm: agora });
   continuar = () => 'nada';
-  chamadas = { avancar: 0, pausar: 0, juntarUma: 0, lotes: [], contextos: [], pedidas: [], radioDaMusica: 0, continuar: [] };
+  chamadas = { avancar: 0, pausar: 0, juntarUma: 0, lotes: [], contextos: [], pedidas: [], radioDaMusica: 0, continuar: [], procurar: [], tirar: [], tocar: [] };
+  minhaPassagem = null; passagens.esquecerPassagensDaSala();
   servidor = sala(s); fila = f;
   leitor = { current: servidor.track, positionMs: 0, durationMs: 100_000, isPlaying: true, playbackConfirmed: true, buffering: false,
     proximaFaixa: () => jam.proximaFaixa(ponte(), () => null),
+    // Como o playTrack de dentro da sala: a música muda logo, e a posição é a que o motor já leva.
+    playTrack: async (t) => { chamadas.tocar.push(t.sourceId); leitor = { ...leitor, current: t, positionMs: 0, positionAt: agora }; },
     _onYtStateChange: () => { void ponte().avancar(true).catch(() => {}); } };
   loja.setState({ sessao: servidor, euId: eu, fila: [...f], membros: [], autoFila: auto, aviso: null,
     relogio: { desvioMs: 0, incertezaMs: 50, medidaEm: agora } });
@@ -255,6 +268,57 @@ async function main() {
     await repor({ f: [{ ...item('a'), automatica: true }, item('b')] });
     await loja.getState().semearFila([faixa('a'), faixa('b'), faixa('c')]);
     assert.deepEqual(chamadas.lotes, [['a', 'c']]);
+  });
+
+  // ---- as passagens do AutoMix (30/12) ----
+  const passou = (de, para) => { passagens.passagemAcabou(de, para); };
+  const PLANO = { de: 't0', para: { sourceId: 'a' }, ganhos: [], plano: { entraEmS: 2, duracaoS: 8 } };
+  await caso('com a passagem feita o anfitrião passa logo, e a sala fica na posição em que a música vai', async () => {
+    await repor({ f: ['a', 'b', 'c'].map(item) }); minhaPassagem = PLANO;
+    agora += 95_000; passou('t0', 'a');
+    const p = ponte().avancar(true);
+    assert.deepEqual(chamadas.tocar, ['a'], 'antes de qualquer pedido');
+    assert.equal(loja.getState().sessao.track.sourceId, 't0', 'a sala ainda não sabe');
+    await p;
+    assert.equal(servidor.track.sourceId, 'a'); assert.deepEqual(chamadas.procurar, [10_000]);
+    assert.equal(loja.getState().posicaoAgora(), 10_000); assert.equal(chamadas.avancar, 1);
+    assert.deepEqual(fila.map((i) => i.id), ['i-b', 'i-c']);
+  });
+  await caso('a posição é a do motor quando ele já a dá', async () => {
+    await repor({ f: [item('a')] }); minhaPassagem = PLANO; passou('t0', 'a');
+    const p = ponte().avancar(true); leitor._yt = { posicaoDoMotorMs: () => 10_400 }; await p;
+    assert.deepEqual(chamadas.procurar, [10_400]);
+  });
+  await caso('um convidado passa para a que entrou e não manda nada', async () => {
+    await repor({ eu: 'outro', f: ['a', 'b'].map(item) }); passou('t0', 'a');
+    await ponte().avancar(true);
+    assert.deepEqual([chamadas.tocar, chamadas.avancar, chamadas.procurar], [['a'], 0, []]);
+    // E não volta à que saiu enquanto a sala não diz a nova.
+    assert.equal(passagens.esperaDaSala(loja.getState().sessao, leitor.current, null), 10_000);
+    agora += 10_000; assert.equal(passagens.esperaDaSala(loja.getState().sessao, leitor.current, null), 0, 'mas não fica à espera para sempre');
+  });
+  await caso('sem passagem, o fim é o de sempre', async () => {
+    await repor({ f: ['a', 'b', 'c'].map(item) }); passou('outra', 'a'); acabou();
+    await ponte().avancar(true);
+    assert.deepEqual([chamadas.tocar, chamadas.avancar, chamadas.procurar], [[], 1, []]);
+  });
+  await caso('puseram outra à frente a meio da passagem: a sala fica com a que se ouve, e a outra espera', async () => {
+    await repor({ f: [item('x'), item('a'), item('b')] }); minhaPassagem = PLANO; passou('t0', 'a');
+    await ponte().avancar(true);
+    assert.equal(servidor.track.sourceId, 'a'); assert.deepEqual(chamadas.tirar, ['i-a']);
+    assert.deepEqual(fila.map((i) => i.id), ['i-x', 'i-b']);
+  });
+  await caso('alguém já tinha avançado a sala: não se salta uma música', async () => {
+    await repor({ s: { track: faixa('a') }, f: ['b', 'c'].map(item) });
+    leitor = { ...leitor, current: faixa('t0') }; passou('t0', 'a');
+    await ponte().avancar(true);
+    assert.deepEqual([chamadas.tocar, chamadas.avancar], [['a'], 0]); assert.equal(servidor.track.sourceId, 'a');
+  });
+  await caso('sem rede no fim da passagem: insiste, e a posição conta o tempo que passou', async () => {
+    await repor({ f: ['a', 'b', 'c'].map(item) }); minhaPassagem = PLANO; passou('t0', 'a'); falhar.add('avancar');
+    const p = ponte().avancar(true); await passar(1_000); falhar.clear(); await passar(4_000); await p;
+    assert.equal(servidor.track.sourceId, 'a'); assert.equal(chamadas.procurar.length, 1);
+    assert.equal(chamadas.procurar[0], 13_000);
   });
 
   assert.equal(jam.acabouHa({ aTocar: true, comecouEmServidor: 0, pausadaEmMs: 0, track: { durationSeconds: null } }, 9e9), null, 'sem duração não se adivinha');

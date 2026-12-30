@@ -47,13 +47,16 @@ async function principal(){
   }
   {
     const a=ambiente(),r=rede();
+    let anunciada=null;
     function participante(eu,dispositivo,g=0){
       const jam=loja({sessao:{...sala},euId:eu});
       let player;
       player=loja({current:{source:'youtube',sourceId:'a'},eqGanhos:Array(10).fill(g),eqDaJam:null,eqDaJamAtivo:false,
         _aplicarEqDaJam:(eq,activo)=>{const p=player.getState();if(p.eqDaJam===eq&&p.eqDaJamAtivo===activo)return;player.mudar({eqDaJam:eq,eqDaJamAtivo:activo});}});
-      const t=transporte(a,r),m=a.carregar('src/lib/eqDoJam.ts',{'../state/player':{usePlayer:player,ganhosEmVigor:p=>p.eqDaJam??p.eqGanhos},'../state/ouvirJuntos':{useOuvirJuntos:jam},'./eqDoJamAoVivo':t});
-      return{jam,player,parar:m.ligarEqualizadorDaJam(dispositivo),ligar:()=>m.ligarEqualizadorDaJam(dispositivo)};
+      const passagens=a.carregar('src/state/passagemDaSala.ts',{'../lib/seguirAmigo':{chaveDaFaixa:f=>f?`${f.source}:${f.sourceId}`:null},'../lib/passagemDoAmigo':{}});
+      const t=transporte(a,r),m=a.carregar('src/lib/eqDoJam.ts',{'../state/player':{usePlayer:player,ganhosEmVigor:p=>p.eqDaJam??p.eqGanhos},'../state/ouvirJuntos':{useOuvirJuntos:jam},'./eqDoJamAoVivo':t,
+        '../state/passagemAVista':{passagemAtual:()=>anunciada},'../state/passagemDaSala':passagens});
+      return{jam,player,passagens,parar:m.ligarEqualizadorDaJam(dispositivo),ligar:()=>m.ligarEqualizadorDaJam(dispositivo)};
     }
     const host=participante('host','pc',4),guest=participante('guest','iphone',1);await a.avancar(200);
     assert.equal(guest.player.getState().eqDaJam[0],4);
@@ -70,6 +73,15 @@ async function principal(){
     guest.jam.mudar({sessao:{...sala,track:{source:'youtube',sourceId:'b'}}});
     guest.player.mudar({current:{source:'youtube',sourceId:'b'}});
     assert.equal(guest.player.getState().eqDaJam[0],2,'usa o retrato quando a faixa correspondente chega');
+    // Uma passagem do AutoMix (30/12): de b para c. O dono acaba primeiro, e a sala ainda diz b.
+    const b={source:'youtube',sourceId:'b'},c={source:'youtube',sourceId:'c'},curva=Array(10).fill(5);
+    anunciada={de:'b',para:c,comecaEm:0,duracaoMs:1e9};
+    host.passagens.anotarEntrega(b,c,null);host.player.mudar({current:c,eqGanhos:curva});await a.avancar(200);
+    assert.equal(guest.player.getState().eqDaJam[0],2,'a meio da passagem o EQ da que sai não muda');
+    guest.passagens.anotarEntrega(b,c,curva);guest.player.mudar({current:c});
+    assert.equal(guest.player.getState().eqDaJam[0],5,'a que entrou traz o EQ dela, sem esperar pela sala');
+    anunciada=null;for(const x of [host,guest])x.jam.mudar({sessao:{...sala,track:c}});await a.avancar(200);
+    assert.equal(guest.player.getState().eqDaJam[0],5);
     guest.jam.mudar({sessao:{...sala,eqPartilhado:false}});
     const anterior=guest.player.getState().eqDaJam;
     host.player.mudar({eqGanhos:Array(10).fill(8)});await a.avancar(200);

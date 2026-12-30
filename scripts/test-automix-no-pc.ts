@@ -232,7 +232,7 @@ caso('o motor faz a passagem e as Definições do PC mostram a opção (2/12)', 
   assert.match(m, /const fade = duracaoDaPassagem\(\{ automix: st\.automix, crossfadeSegundos: st\.crossfadeSegundos \?\? 0 \}\);/);
   assert.match(m, /devePrepararSeguinte\(c, avanco\)/);
   // O AutoMix antes do crossfade, e a passagem dele a cada timeupdate.
-  assert.match(m, /if \(seguinte && st\.automix && c\.temFaixaSeguinte && !c\.repeatUma && !c\.mesmoDisco && automixTrata\(seguinte, posicao, duracao, fade\)\) return;\n\s+if \(seguinte && deveComecarCrossfade\(c\)\)/);
+  assert.match(m, /if \(seguinte && st\.automix && c\.temFaixaSeguinte && !c\.repeatUma && !c\.mesmoDisco && automixTrata\(seguinte, posicao, duracao, fade\)\) return;\n\s+if \(seguinte && !conduz && deveComecarCrossfade\(c\)\)/);
   assert.match(m, /if \(passagem\?\.automix\) \{ cuidarDoAutomix\(passagem\.automix, posicao, c\.repeatUma\); return; \}/);
   // As curvas das duas vozes de uma vez, no relógio do áudio; a que entra arranca calada.
   assert.match(m, /agendarCurvas\(sai, curvas\.sai, quando, segundos\);\n\s+agendarCurvas\(entra, curvas\.entra, quando, segundos\);/);
@@ -243,10 +243,11 @@ caso('o motor faz a passagem e as Definições do PC mostram a opção (2/12)', 
   // Depois de uma passagem na batida a velocidade volta numa rampa, e o efeito da velocidade não a corta.
   assert.match(m, /rampaRef\.current = \{ id, de: e\.audio\.playbackRate, para: alvo, inicio: performance\.now\(\) \};/);
   assert.match(m, /if \(rampa && rampa\.inicio > 0 && rampa\.id === ativa\(g\)\.id\) rampa\.para = velocidade;/);
-  // A seguinte da Jam ou de quem se segue não passa por aqui (o `emSala` sai antes). A
+  // A seguinte da Jam ou de quem se segue não passa por aqui (o `emSala` sai antes), a
+  // não ser no aparelho do anfitrião, que a calcula para a sala (30/12). A
   // passagem de quem se segue (29/12) tem a função dela, só com o plano dele.
   const daqui = m.slice(m.indexOf('const cuidarDaPassagem = '));
-  assert.ok(daqui.indexOf('if (emSala())') > 0 && daqui.indexOf('if (emSala())') < daqui.indexOf('automixTrata(seguinte, posicao'));
+  assert.ok(daqui.indexOf('if (emSala() && !conduz)') > 0 && daqui.indexOf('if (emSala() && !conduz)') < daqui.indexOf('automixTrata(seguinte, posicao'));
   // As Definições: a opção só com o motor só de áudio, guardada como no iPhone.
   const d = ler('src/desktop/paginas/SettingsPage.web.tsx');
   assert.match(d, /\{haMotorSoDeAudio\(\) \? \(\n\s+<ToggleLine label=\{ROTULOS\.automix\}/);
