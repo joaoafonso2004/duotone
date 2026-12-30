@@ -22,7 +22,7 @@
 use std::{
     cmp::Ordering,
     fs,
-    io::{Read, Write},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering as Atomica},
@@ -32,6 +32,7 @@ use std::{
 };
 
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 pub const VERSOES_URL: &str = "https://joaoafonso.vercel.app/ota/versions.json";
@@ -79,6 +80,8 @@ pub struct Alvo {
     pub versao: String,
     pub url: String,
     pub tamanho: u64,
+    /// O SHA-256 do instalador, em minúsculas, quando o `versions.json` o diz.
+    pub sha256: Option<String>,
 }
 
 /// O instalador a descarregar, ou nada: sem versão MAIS NOVA, ou quando o que o
@@ -100,7 +103,12 @@ pub fn escolher_instalador(versoes: &Value, atual: &str, canal: &Canal) -> Optio
     if !(1_000_000..=2_000_000_000).contains(&tamanho) {
         return None;
     }
-    Some(Alvo { versao: versao.to_string(), url: url.to_string(), tamanho })
+    // Um hash que não se percebe não é "sem hash": não se instala.
+    let sha256 = match asset.get("sha256") {
+        None | Some(Value::Null) => None,
+        Some(h) => Some(h.as_str().map(str::to_ascii_lowercase).filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))?),
+    };
+    Some(Alvo { versao: versao.to_string(), url: url.to_string(), tamanho, sha256 })
 }
 
 #[derive(Debug, PartialEq)]
@@ -340,9 +348,22 @@ fn buscar_versoes() -> Result<Value, String> {
     r.json().map_err(|e| e.to_string())
 }
 
+fn em_hexadecimal(soma: impl AsRef<[u8]>) -> String {
+    soma.as_ref().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// O instalador no disco ainda é o que se descarregou? Entre o download e a abertura
+/// seguinte passam dias. Sem hash (uma versão antiga do `versions.json`), vale o tamanho.
+fn intacto(caminho: &Path, sha256: Option<&str>) -> bool {
+    let Some(esperado) = sha256 else { return true };
+    let mut soma = Sha256::new();
+    fs::File::open(caminho).and_then(|mut f| io::copy(&mut f, &mut soma)).is_ok() && em_hexadecimal(soma.finalize()) == esperado
+}
+
 /// Descarrega para `destino` com o progresso de 0 a 1 (de ponto em ponto percentual).
-/// Escreve num `.parcial` e só o renomeia com o tamanho CERTO.
-fn descarregar(url: &str, destino: &Path, tamanho: u64, mut progresso: impl FnMut(f64)) -> Result<(), String> {
+/// Escreve num `.parcial` e só o renomeia com o tamanho CERTO e, se o `versions.json` o
+/// trouxer (30/12), o hash certo: um ficheiro trocado no release não se instala.
+fn descarregar(url: &str, destino: &Path, tamanho: u64, sha256: Option<&str>, mut progresso: impl FnMut(f64)) -> Result<(), String> {
     let parcial = PathBuf::from(format!("{}.parcial", destino.display()));
     let resultado = (|| {
         let mut r = cliente()?.get(url).send().map_err(|e| e.to_string())?;
@@ -352,6 +373,7 @@ fn descarregar(url: &str, destino: &Path, tamanho: u64, mut progresso: impl FnMu
         let _ = fs::remove_file(&parcial);
         let mut ficheiro = fs::File::create(&parcial).map_err(|e| e.to_string())?;
         let mut bocado = vec![0u8; 64 * 1024];
+        let mut soma = Sha256::new();
         let (mut recebidos, mut ultimo_passo) = (0u64, u64::MAX);
         loop {
             let n = r.read(&mut bocado).map_err(|e| e.to_string())?;
@@ -363,6 +385,7 @@ fn descarregar(url: &str, destino: &Path, tamanho: u64, mut progresso: impl FnMu
                 return Err("Maior do que o anunciado.".into());
             }
             ficheiro.write_all(&bocado[..n]).map_err(|e| e.to_string())?;
+            soma.update(&bocado[..n]);
             let passo = recebidos * 100 / tamanho;
             if passo != ultimo_passo {
                 ultimo_passo = passo;
@@ -373,6 +396,9 @@ fn descarregar(url: &str, destino: &Path, tamanho: u64, mut progresso: impl FnMu
         drop(ficheiro);
         if recebidos != tamanho {
             return Err("Tamanho diferente do anunciado.".into());
+        }
+        if sha256.is_some_and(|esperado| em_hexadecimal(soma.finalize()) != esperado) {
+            return Err("O ficheiro não é o anunciado (hash diferente).".into());
         }
         // Uma tentativa anterior da mesma versão só sai depois de esta estar inteira.
         let _ = fs::remove_file(destino);
@@ -430,7 +456,13 @@ pub fn instalar_pendente_ao_abrir() -> bool {
     let pendente = ler_pendente();
     let caminho = pendente.as_ref().and_then(|p| p.get("caminho")).and_then(Value::as_str).map(PathBuf::from);
     let tamanho = caminho.as_deref().map(tamanho_de).unwrap_or(-1);
-    match decidir_ao_abrir(pendente.as_ref(), versao_atual(), tamanho) {
+    let mut decisao = decidir_ao_abrir(pendente.as_ref(), versao_atual(), tamanho);
+    let hash = pendente.as_ref().and_then(|p| p.get("sha256")).and_then(Value::as_str);
+    if decisao == Decisao::Instalar && !caminho.as_deref().is_some_and(|c| intacto(c, hash)) {
+        crate::registo::linha("atualização: o instalador guardado mudou, volta a descarregar-se");
+        decisao = Decisao::Limpar;
+    }
+    match decisao {
         Decisao::Limpar => {
             apagar_instaladores(None);
             if let Some(f) = ficheiro_pendente() {
@@ -498,11 +530,11 @@ fn procurar() -> Value {
         }
         fs::create_dir_all(pasta).map_err(|e| e.to_string())?;
         avisar_descarga(Some(json!({ "versao": alvo.versao, "fracao": 0 })));
-        let feito = descarregar(&alvo.url, &instalador, alvo.tamanho, |fracao| avisar_descarga(Some(json!({ "versao": alvo.versao, "fracao": fracao }))));
+        let feito = descarregar(&alvo.url, &instalador, alvo.tamanho, alvo.sha256.as_deref(), |fracao| avisar_descarga(Some(json!({ "versao": alvo.versao, "fracao": fracao }))));
         avisar_descarga(None);
         feito?;
         apagar_instaladores(Some(&instalador));
-        gravar_pendente(&json!({ "versao": alvo.versao, "caminho": instalador.display().to_string(), "tamanho": alvo.tamanho, "tentativas": 0 }))?;
+        gravar_pendente(&json!({ "versao": alvo.versao, "caminho": instalador.display().to_string(), "tamanho": alvo.tamanho, "sha256": alvo.sha256, "tentativas": 0 }))?;
         crate::registo::linha(&format!("atualização: {} descarregada", alvo.versao));
         vigiar_instalacao();
         Ok(json!({ "estado": "pronta", "versao": alvo.versao }))
@@ -711,7 +743,7 @@ pub async fn atualizacao_instalar(app: AppHandle, janela: WebviewWindow) -> Resu
             let pasta = std::env::temp_dir().join("duotone-atualizacao");
             fs::create_dir_all(&pasta).map_err(|e| e.to_string())?;
             let instalador = pasta.join(nome_do_instalador(&alvo.versao));
-            descarregar(&alvo.url, &instalador, alvo.tamanho, |fracao| {
+            descarregar(&alvo.url, &instalador, alvo.tamanho, alvo.sha256.as_deref(), |fracao| {
                 if let Some(j) = app.get_webview_window("main") {
                     crate::ponte::entregar(&j, "atualizacao:progresso", json!(fracao));
                 }
@@ -760,7 +792,17 @@ mod testes {
 
     #[test]
     fn a_versao() {
-        assert_eq!(escolher_instalador(&versoes(bom()), "3.2.0", &ELECTRON), Some(Alvo { versao: "3.3.0".into(), url: URL.into(), tamanho: 115820376 }));
+        assert_eq!(escolher_instalador(&versoes(bom()), "3.2.0", &ELECTRON), Some(Alvo { versao: "3.3.0".into(), url: URL.into(), tamanho: 115820376, sha256: None }));
+        let com_hash = |h: Value| {
+            let mut b = bom();
+            b["asset"]["sha256"] = h;
+            escolher_instalador(&versoes(b), "3.2.0", &ELECTRON)
+        };
+        assert_eq!(com_hash(json!("AB".repeat(32))).unwrap().sha256, Some("ab".repeat(32)));
+        assert_eq!(com_hash(Value::Null).unwrap().sha256, None);
+        for mau in [json!(""), json!("abc"), json!("zz".repeat(32)), json!(5)] {
+            assert_eq!(com_hash(mau), None, "um hash estragado não conta como nenhum");
+        }
         assert_eq!(escolher_instalador(&versoes(bom()), "3.3.0", &ELECTRON), None, "a mesma versão não se reinstala");
         assert_eq!(escolher_instalador(&versoes(bom()), "3.4.0", &ELECTRON), None, "uma mais antiga não se instala");
         assert_eq!(comparar_versoes("3.10.0", "3.9.9"), Ordering::Greater, "por números, não por texto");
@@ -836,7 +878,7 @@ mod testes {
         assert_eq!(decidir_ao_abrir(Some(&pend(json!({ "tentativas": 1 }))), "3.8.9", 115820376), Decisao::Instalar);
         assert_eq!(decidir_ao_abrir(Some(&pend(json!({ "tentativas": 2 }))), "3.8.9", 115820376), Decisao::Desistir);
         assert_eq!(decidir_ao_abrir(Some(&json!({ "versao": "3.9.0", "desistiu": true })), "3.8.9", -1), Decisao::Nada);
-        let alvo = Alvo { versao: "3.9.0".into(), url: URL.into(), tamanho: 115820376 };
+        let alvo = Alvo { versao: "3.9.0".into(), url: URL.into(), tamanho: 115820376, sha256: None };
         assert!(precisa_de_descarregar(&alvo, None, -1));
         assert!(!precisa_de_descarregar(&alvo, Some(&pend(json!({}))), 115820376), "já inteira");
         assert!(precisa_de_descarregar(&alvo, Some(&pend(json!({}))), 10), "cortada");
@@ -901,14 +943,14 @@ mod testes {
 
     #[test]
     fn descarregar_de_um_servidor_local() {
-        // Um servidor de 3 respostas: inteiro, cortado e maior do que o anunciado.
+        // Um servidor de 4 respostas: inteiro, cortado, maior do que o anunciado, e inteiro.
         let bytes: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
         let servidor = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let porta = servidor.server_addr().to_ip().unwrap().port();
         let dados = bytes.clone();
         let fio = std::thread::spawn(move || {
-            for (i, pedido) in servidor.incoming_requests().take(3).enumerate() {
-                let corpo = match i { 0 => dados.clone(), 1 => dados[..1000].to_vec(), _ => [dados.clone(), vec![1, 2, 3]].concat() };
+            for (i, pedido) in servidor.incoming_requests().take(4).enumerate() {
+                let corpo = match i { 0 | 3 => dados.clone(), 1 => dados[..1000].to_vec(), _ => [dados.clone(), vec![1, 2, 3]].concat() };
                 let _ = pedido.respond(tiny_http::Response::from_data(corpo));
             }
         });
@@ -917,16 +959,25 @@ mod testes {
         let url = format!("http://127.0.0.1:{porta}/x.exe");
         let destino = pasta.join("inteiro.exe");
         let mut passos = Vec::new();
-        descarregar(&url, &destino, bytes.len() as u64, |f| passos.push(f)).unwrap();
+        let hash = em_hexadecimal(Sha256::digest(&bytes));
+        descarregar(&url, &destino, bytes.len() as u64, Some(&hash), |f| passos.push(f)).unwrap();
         assert_eq!(fs::read(&destino).unwrap(), bytes);
         assert_eq!(*passos.last().unwrap(), 1.0, "o progresso acaba em 100%");
         assert!(passos.len() <= 101, "de ponto em ponto percentual");
         let cortado = pasta.join("cortado.exe");
-        assert!(descarregar(&url, &cortado, bytes.len() as u64, |_| {}).is_err());
+        assert!(descarregar(&url, &cortado, bytes.len() as u64, None, |_| {}).is_err());
         assert!(!cortado.exists() && !pasta.join("cortado.exe.parcial").exists(), "um cortado nunca fica com o nome que se corre, e o parcial sai");
         let maior = pasta.join("maior.exe");
-        assert!(descarregar(&url, &maior, bytes.len() as u64, |_| {}).is_err());
+        assert!(descarregar(&url, &maior, bytes.len() as u64, None, |_| {}).is_err());
         assert!(!maior.exists() && !pasta.join("maior.exe.parcial").exists());
+        // O tamanho certo e o conteúdo de outro: não fica no disco.
+        let trocado = pasta.join("trocado.exe");
+        assert!(descarregar(&url, &trocado, bytes.len() as u64, Some(&"0".repeat(64)), |_| {}).unwrap_err().contains("hash"));
+        assert!(!trocado.exists() && !pasta.join("trocado.exe.parcial").exists());
+        // E o que já cá estava confere-se outra vez antes de correr.
+        assert!(intacto(&destino, Some(&hash)) && intacto(&destino, None));
+        fs::write(&destino, vec![7u8; bytes.len()]).unwrap();
+        assert!(!intacto(&destino, Some(&hash)) && !intacto(&pasta.join("nao-ha.exe"), Some(&hash)));
         fio.join().unwrap();
         let _ = fs::remove_dir_all(&pasta);
     }
