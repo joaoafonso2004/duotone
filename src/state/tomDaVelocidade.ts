@@ -26,9 +26,14 @@ export function lerManterTom(): void {
     .catch(() => {});
 }
 
+/** Quem quer saber de uma mudança feita À MÃO (a Jam, 30/12); a leitura do arranque não conta. */
+let aoMudar: (manter: boolean) => void = () => {};
+export function ouvirOTom(fn: (manter: boolean) => void): void { aoMudar = fn; }
+
 /** Muda a opção: vale já, na música que toca. */
 export function manterTomNaVelocidade(manter: boolean): void {
   lido = true;
   useTomDaVelocidade.setState({ manter });
   void setManterTomNaVelocidade(manter);
+  aoMudar(manter);
 }

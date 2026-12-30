@@ -14,8 +14,8 @@ export async function seguirSessao(
     vigente: () => boolean;
     posicaoAgora: () => number | null;
     guardarRetoma: (ms: number) => void;
-    /** Esta música entrou há pouco por uma passagem do AutoMix (30/12): já se ouve, e no sítio. */
-    entrouPelaPassagem?: () => boolean;
+    /** Esta música entrou há pouco por uma passagem do AutoMix, ou a sala mudou agora de velocidade (30/12): já se ouve, e no sítio. */
+    jaVaiNoSitio?: () => boolean;
     posicaoDaqui?: () => number | null;
   },
 ): Promise<void> {
@@ -41,8 +41,8 @@ export async function seguirSessao(
   // Durante a troca os controlos ainda podem pertencer ao ficheiro anterior.
   // A intenção/autoplay prepara a nova fonte; a ordem ao motor só é segura
   // quando essa fonte está montada.
-  // Já a tocar por uma passagem: a confirmação não lhe volta a mandar tocar, que se ouvia.
-  const jaSeOuve = sessao.aTocar && p.isPlaying && !!porta.entrouPelaPassagem?.();
+  // Já a tocar, por uma passagem ou só com outra velocidade: a confirmação não lhe volta a mandar tocar, que se ouvia.
+  const jaSeOuve = sessao.aTocar && p.isPlaying && !!porta.jaVaiNoSitio?.();
   if (jaSeOuve) { /* nada a mandar */ }
   else if (p.activeBackend === 'resolving') p._sincronizarPausa(sessao.aTocar);
   else p._forcarReproducao(sessao.aTocar);

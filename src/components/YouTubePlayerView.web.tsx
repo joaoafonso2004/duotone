@@ -30,15 +30,14 @@ import {
 import { anunciarPassagem, desfazerPassagem } from '../state/passagemAVista';
 
 /**
- * A velocidade a que o motor anda AGORA: a escolhida, ou 1x dentro de um Jam.
+ * A velocidade a que o motor anda AGORA: a escolhida, ou a da sala dentro de um Jam.
  *
  * O iPhone já fazia isto e o PC não: um PC com a velocidade guardada em 1,1x
- * tocava o Jam a 1,1x, e a posição da sessão -- que é tempo de parede --
- * fugia-lhe um segundo a cada dez. Ver `velocidadeNaSessao`.
+ * tocava o Jam a 1,1x, e a posição da sessão fugia-lhe um segundo a cada dez. Ver `velocidadeNaSessao`.
  */
 function velocidadeDoMotor(): number {
   // A seguir um amigo, à velocidade dele (state/seguirAmigo.ts).
-  return ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate, !!useOuvirJuntos.getState().sessao);
+  return ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate, useOuvirJuntos.getState().sessao);
 }
 
 /**
@@ -50,7 +49,7 @@ function velocidadeDoMotor(): number {
 function velocidadeDaFaixa(t: Track): number {
   const st = usePlayer.getState();
   const r = aoTocar(st.ajustesPorFaixa, chaveDaFaixa(t), { rate: st.padraoRate, ganhos: st.padraoGanhos }).rate;
-  return ritmoDeQuemSigo() ?? velocidadeNaSessao(arredondarRate(r), !!useOuvirJuntos.getState().sessao);
+  return ritmoDeQuemSigo() ?? velocidadeNaSessao(arredondarRate(r), useOuvirJuntos.getState().sessao);
 }
 
 /** O player do IFrame está neste vídeo? Sem maneira de saber, assume-se que sim. */
@@ -1017,13 +1016,14 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   }, [track.sourceId, estrangular, largarSeguinte, soltarAlinhamento, comecarAlinhamento]);
 
   const velocidadeEscolhida = usePlayer((s) => s.playbackRate);
-  // Entrar e sair de um Jam também muda a velocidade do motor: a 1x lá dentro,
+  // Entrar e sair de um Jam também muda a velocidade do motor: a da sala lá dentro,
   // e de volta à escolhida à saída.
   const emJam = useOuvirJuntos((s) => !!s.sessao);
+  const velocidadeDaJam = useOuvirJuntos((s) => (s.sessao ? velocidadeNaSessao(1, s.sessao) : null));
   // Sair do Jam a meio de um arranque calado devolve o som logo.
   useEffect(() => { if (!emJam) soltarAlinhamento(); }, [emJam, soltarAlinhamento]);
   const ritmoSeguido = useSeguirAmigo((s) => s.ritmo);
-  const playbackRate = ritmoSeguido ?? velocidadeNaSessao(velocidadeEscolhida, emJam);
+  const playbackRate = ritmoSeguido ?? velocidadeDaJam ?? velocidadeEscolhida;
   useEffect(() => {
     // O ativo pode ainda ser null (o IFrame monta-se depois). Antes havia
     // aqui um `if (!p) return` que abortava o efeito inteiro — e como ele so

@@ -20,7 +20,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { aquecerResolvedor, criarRenovacao, definirFetchDoYouTube, definirSondaDaCascata, resolveYouTubeStream } from '../api/ytstream';
 import { YouTubePlayerView } from '../components/YouTubePlayerView';
 import { baseDoEq, corteAoTocar, usePlayer } from '../state/player';
-import { useTomDaVelocidade } from '../state/tomDaVelocidade';
+import { manterOTom, useManterOTom } from '../state/velocidadeEmVigor';
 import { FADE_DA_PAUSA_MS, FADE_DO_PLAY_MS } from '../lib/fadeDeEntrada';
 import { chegouAoFim, inicioEmMs } from '../lib/corteDaFaixa';
 import { conduzAPassagemDaSala, passagemDaSala, useOuvirJuntos } from '../state/ouvirJuntos';
@@ -356,7 +356,7 @@ const tocaUmEpisodio = (): boolean => usePlayer.getState().current?.source === '
  * O tom das músicas (20/12, `state/tomDaVelocidade.ts`): com o "Keep original pitch" a
  * velocidade muda e o tom fica; sem ele (de origem) o tom acompanha a velocidade.
  */
-const manterTomNasMusicas = (): boolean => useTomDaVelocidade.getState().manter;
+const manterTomNasMusicas = (): boolean => manterOTom();
 /** O tom da que toca: o da voz num episódio (13/12), o da opção numa música. */
 const mantemOTom = (): boolean => tocaUmEpisodio() || manterTomNasMusicas();
 const emEspera = (g: Grafo): Voz => g.vozes[g.ativa === 0 ? 1 : 0];
@@ -441,9 +441,9 @@ function posicaoNaSala(faixa: Pick<Track, 'source' | 'sourceId'>): number | null
   if (!j.sessao?.aTocar) return null;
   return posicaoDaSalaParaFaixa(faixa, j.sessao, j.posicaoAgora);
 }
-/** A velocidade do motor: a do amigo seguido, 1x numa Jam, senão a escolhida. */
+/** A velocidade do motor: a do amigo seguido, a da sala numa Jam, senão a escolhida. */
 function velocidadeDoMotor(): number {
-  return ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate || 1, !!useOuvirJuntos.getState().sessao);
+  return ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate || 1, useOuvirJuntos.getState().sessao);
 }
 /** Uma faixa da sala fica calada no máximo isto à espera do primeiro som, e volta 250 ms depois do acerto. */
 const PRAZO_DO_ALINHAMENTO_MS = 10_000;
@@ -451,8 +451,9 @@ const SOM_DEPOIS_DO_ACERTO_MS = 250;
 
 /** A velocidade com que uma faixa VAI tocar (a dela, ou o padrão): a conta do `playTrack`. */
 function velocidadeDaFaixa(t: Track): number {
-  // Numa Jam anda tudo a 1x (30/12).
-  if (useOuvirJuntos.getState().sessao) return 1;
+  // Numa Jam andam todas à velocidade da sala (30/12).
+  const sala = useOuvirJuntos.getState().sessao;
+  if (sala) return velocidadeNaSessao(1, sala);
   // A que entra na passagem de quem se segue (29/12): à velocidade dele.
   const dele = passagemDeQuemSigo(usePlayer.getState().current?.sourceId);
   if (dele?.para.sourceId === t.sourceId) return dele.taxaEntra;
@@ -794,7 +795,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
           taxaSai,
           taxaEntra,
           // O `<audio>` da que entra toca a qualquer velocidade: pode acertar o andamento.
-          // Numa Jam não: a posição da sala é tempo de relógio, tudo a 1x.
+          // Numa Jam não: andam todos à velocidade da sala, e nem um nada ao lado dela.
           podeAcertar: !emSala(),
           podeDobrar: !emSala(),
         });
@@ -1475,7 +1476,7 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
       const agora = usePlayer.getState();
       voz.id = id;
       a.src = caminho;
-      // Depois do `src` (que repõe a velocidade a 1): 1x numa Jam, a do amigo seguido.
+      // Depois do `src` (que repõe a velocidade a 1): a da sala numa Jam, a do amigo seguido.
       a.playbackRate = velocidadeDoMotor();
       (a as any).preservesPitch = mantemOTom();
       a.volume = volumeDoMotor(agora.volume);
@@ -1501,21 +1502,35 @@ function MotorDeAudio({ track, aoFalhar, recurso }: { track: Track; aoFalhar: (s
     return () => { cancelado = true; clearTimeout(vigia); };
   }, [track.sourceId, aoFalhar, largarSeguinte, progresso, soltarAlinhamento, comecarAlinhamento]);
 
-  // A velocidade: a escolhida; 1x numa Jam; a do amigo seguido (como no IFrame).
+  // A velocidade: a escolhida; a da sala numa Jam; a do amigo seguido (como no IFrame).
   const velocidadeEscolhida = usePlayer((s) => s.playbackRate);
   const emJam = useOuvirJuntos((s) => !!s.sessao);
+  const velocidadeDaJam = useOuvirJuntos((s) => (s.sessao ? velocidadeNaSessao(1, s.sessao) : null));
   const ritmoSeguido = useSeguirAmigo((s) => s.ritmo);
-  const velocidade = ritmoSeguido ?? velocidadeNaSessao(velocidadeEscolhida || 1, emJam);
+  const velocidade = ritmoSeguido ?? velocidadeDaJam ?? (velocidadeEscolhida || 1);
   // O "Keep original pitch" (20/12) vale já na que toca: o efeito corre também quando muda.
-  const manterTom = useTomDaVelocidade((s) => s.manter);
+  const manterTom = useManterOTom();
   useEffect(() => {
     const g = oGrafo();
+    // A Jam mudou de velocidade (30/12): a preparada entra com a nova. Uma passagem ainda por
+    // começar desfaz-se e volta a marcar-se (as curvas contavam com a velocidade antiga); com
+    // as duas já a soar, mudam as duas, e o fim dela lê-se da posição.
+    if (velocidadeDaJam != null && ritmoSeguido == null) {
+      const prep = seguinteRef.current;
+      if (prep && prep.rate !== velocidadeDaJam) {
+        prep.rate = velocidadeDaJam;
+        const p = passagemRef.current?.automix;
+        if (p && ativa(g).audio.currentTime < p.plano.inicioS) abortarPassagem(true);
+        else if (p) { p.taxaSai = velocidadeDaJam; p.taxaEntra = velocidadeDaJam * p.plano.acertoEntra; }
+        emEspera(g).audio.playbackRate = velocidadeDaJam;
+      }
+    }
     // A meio da rampa de uma passagem na batida (2/12), a rampa é que lá chega.
     const rampa = rampaRef.current;
     if (rampa && rampa.inicio > 0 && rampa.id === ativa(g).id) rampa.para = velocidade;
     else ativa(g).audio.playbackRate = velocidade;
     for (const v of g.vozes) (v.audio as any).preservesPitch = v === ativa(g) ? mantemOTom() : manterTomNasMusicas();
-  }, [velocidade, manterTom]);
+  }, [velocidade, manterTom, velocidadeDaJam, ritmoSeguido, abortarPassagem]);
   // Sair da Jam a meio de um arranque calado devolve o som logo.
   useEffect(() => { if (!emJam) soltarAlinhamento(); }, [emJam, soltarAlinhamento]);
 

@@ -16,6 +16,7 @@ import { escolherRecomendadoNaFaixa, useRecomendado, useRecomendadoNaFaixa } fro
 import { EscolhaDoModelo, LinhaDoRecomendado } from './RecomendadoDoEq.web';
 import { BarraVelocidade } from './BarraVelocidade.web';
 import { useVelocidadePresa } from '../hooks/useVelocidadePresa';
+import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { useSeguirAmigo } from '../state/seguirAmigo';
 import { useEdicaoDoPreset } from '../hooks/useEdicaoDoPreset';
 import { avisarFeito } from '../lib/avisoDeRemocao';
@@ -389,6 +390,7 @@ export function PainelEqualizador({
 }) {
   const memoria = usePresets((st) => st.memoria);
   const velocidadePresa = useVelocidadePresa();
+  const emJam = useOuvirJuntos((s) => !!s.sessao);
   const seguindo = useSeguirAmigo((s) => s.seguindo);
   const temEqDaEscuta = usePlayer((s) => s.eqDaEscuta != null);
   const eqDaJam = usePlayer(s => s.eqDaJamAtivo);
@@ -418,22 +420,10 @@ export function PainelEqualizador({
     setAGuardar(false);
   };
 
-  if (seguindo || eqDaJam) return (
-    <View style={{ gap: ESP.md }}>
-      <Text style={{ ...TIPO.legenda, color: COR.textoMedio }}>{eqDaJam
-        ? temEqDaJam ? 'Following the Jam host’s live EQ' : 'Waiting for the Jam host’s EQ'
-        : `Following ${seguindo!.nome}'s ${temEqDaEscuta ? 'live EQ and speed' : 'speed · waiting for live EQ'}`}</Text>
-      <View pointerEvents="none" {...({ inert: true } as any)}>
-        <BandasDoEqualizador ganhos={ganhos} aoMudarGanhos={() => {}} semPresets />
-        <View style={{ marginTop: ESP.lg }}><BarraVelocidade rotulo="Speed" valor={velocidadePresa?.ritmo ?? 1} aoMudar={() => {}} /></View>
-      </View>
-    </View>
-  );
-
   const velocidade = (
     <View style={{ gap: ESP.xs, marginTop: ESP.md }}>
       {velocidadePresa ? (
-        // Numa Jam (ou a ouvir com um amigo) a velocidade não é a escolhida:
+        // Numa Jam que não se controla (ou a ouvir com um amigo) a velocidade não é a escolhida:
         // a barra fica parada no valor real, e diz porquê (18/10).
         <>
           <View pointerEvents="none" style={{ opacity: 0.45 }}>
@@ -441,9 +431,25 @@ export function PainelEqualizador({
           </View>
           <Text style={{ ...TIPO.legenda, color: COR.textoMedio }}>{velocidadePresa.motivo}</Text>
         </>
-      ) : <BarraVelocidade rotulo="Speed" valor={rate} aoMudar={aoMudarRate} />}
+      ) : <>
+        <BarraVelocidade rotulo="Speed" valor={rate} aoMudar={aoMudarRate} />
+        {emJam ? <Text style={{ ...TIPO.legenda, color: COR.textoMedio }}>Changes for everyone in the Jam.</Text> : null}
+      </>}
     </View>
   );
+  if (seguindo || eqDaJam) return (
+    <View style={{ gap: ESP.md }}>
+      <Text style={{ ...TIPO.legenda, color: COR.textoMedio }}>{eqDaJam
+        ? temEqDaJam ? 'Following the Jam host’s live EQ' : 'Waiting for the Jam host’s EQ'
+        : `Following ${seguindo!.nome}'s ${temEqDaEscuta ? 'live EQ and speed' : 'speed · waiting for live EQ'}`}</Text>
+      <View pointerEvents="none" {...({ inert: true } as any)}>
+        <BandasDoEqualizador ganhos={ganhos} aoMudarGanhos={() => {}} semPresets />
+      </View>
+      {/* O EQ é do anfitrião; a velocidade é da sala, e um convidado com controlo muda-a (30/12). */}
+      {velocidade}
+    </View>
+  );
+
 
   return (
     <View style={{ gap: ESP.lg }}>

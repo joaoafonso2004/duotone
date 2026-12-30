@@ -49,6 +49,7 @@ const mocks = {
     relogioActualizado: async () => null, continuoNaSessao: async () => {},
     sessaoDaLinha: (r) => r, membroDaLinha: (r) => r, itemDaLinha: (r) => r,
   },
+  '../lib/playbackRate': { arredondar: v => Math.round(v * 100) / 100 }, './tomDaVelocidade': { useTomDaVelocidade: { getState: () => ({ manter: false }) }, ouvirOTom() {} },
   '../lib/seguirAmigo': {}, '../lib/passagemDoAmigo': {}, './passagemDoAmigo': { minhaPassagem: () => null, ouvirMinhaPassagem: () => () => {} }, './passagemDaSala': { esquecerPassagensDaSala() {}, levarPassagemFeita: () => null, passagemRecebida: () => null },
   './falhasCaladas': { registarFalhaCalada: () => {} }, '../lib/playbackDiagnostics': { registarNaFila() {} }, '../lib/relogioPartilhado': carregar('src/lib/relogioPartilhado.ts'), '../lib/sincronizacao': carregar('src/lib/sincronizacao.ts'), '../lib/appVisibility': { appEstaVisivel: () => true }, '../lib/avisoDeRemocao': { avisarInfo: () => {} },
   '../lib/supabase': { supabase: { channel: () => {

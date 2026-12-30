@@ -327,7 +327,7 @@ caso('a voz de um episódio fica no tom dela a qualquer velocidade, nas duas (13
   }
   assert.equal(doTom.filter((l) => /mantemOTom\(\)/.test(l)).length, 4);
   // A opção mudada a meio vale já na que toca.
-  assert.match(pc, /\}, \[velocidade, manterTom\]\);/);
+  assert.match(pc, /\}, \[velocidade, manterTom, velocidadeDaJam, ritmoSeguido, abortarPassagem\]\);/);
 });
 caso('o SQL tem marca, RLS nas duas tabelas, e a app instala os podcasts no arranque', () => {
   const sql = ler('supabase/podcasts.sql');

@@ -5,6 +5,7 @@ import { curvaDosBombos, PICO, posicaoAgoraMs, voltaDoTempo } from '../lib/respi
 import { cachedAudioFile } from '../lib/youtubeCache';
 import { useAparencia } from '../state/aparencia';
 import { usePlayer } from '../state/player';
+import { useVelocidadeEmVigor } from '../state/velocidadeEmVigor';
 import { useReducedMotion } from './useReducedMotion';
 
 /** Um salto na posição maior do que isto (ms) é um seek: a volta acerta-se outra vez. */
@@ -63,6 +64,11 @@ export function useRespirarComABatida(aVista: boolean): Animated.AnimatedAdditio
     return () => clearTimeout(t);
   }, [ligada, id, aVista, lida, duracaoS]);
 
+  // A que se ouve: a da música, ou a da Jam (30/12).
+  const velocidade = useVelocidadeEmVigor();
+  const velocidadeRef = useRef(velocidade);
+  velocidadeRef.current = velocidade;
+  const programarRef = useRef<(() => void) | null>(null);
   const anda = !!escala && aVista && aTocar && ativa && !reduzido;
   useEffect(() => {
     if (!anda) return;
@@ -72,7 +78,7 @@ export function useRespirarComABatida(aVista: boolean): Animated.AnimatedAdditio
       if (!viva) return;
       volta?.stop();
       const s = usePlayer.getState();
-      const v = voltaDoTempo(posicaoAgoraMs(s, Date.now()) / 1000, s.playbackRate || 1);
+      const v = voltaDoTempo(posicaoAgoraMs({ ...s, playbackRate: velocidadeRef.current }, Date.now()) / 1000, velocidadeRef.current);
       tempo.setValue(v.de);
       const esta = Animated.timing(tempo, {
         toValue: v.para, duration: v.duracaoMs, easing: Easing.linear, useNativeDriver: true, isInteraction: false,
@@ -81,22 +87,25 @@ export function useRespirarComABatida(aVista: boolean): Animated.AnimatedAdditio
       esta.start(({ finished }) => { if (finished && viva && volta === esta) programar(); });
     };
     programar();
+    programarRef.current = programar;
     Animated.timing(ligado, { toValue: 1, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: true, isInteraction: false }).start();
     // Um seek (à mão, o corte do início ou o salto das partes que não são música) ou
     // outra velocidade: a posição sai do que se previa, e a volta acerta-se já.
     const desligar = usePlayer.subscribe((s, p) => {
-      if (s.playbackRate !== p.playbackRate) { programar(); return; }
       if (s.positionMs === p.positionMs && s.positionAt === p.positionAt) return;
-      const previsto = posicaoAgoraMs(p, s.positionAt);
+      const previsto = posicaoAgoraMs({ ...p, playbackRate: velocidadeRef.current }, s.positionAt);
       if (Math.abs(s.positionMs - previsto) > SALTO_MS) programar();
     });
     return () => {
       viva = false;
+      programarRef.current = null;
       desligar();
       volta?.stop();
       Animated.timing(ligado, { toValue: 0, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: true, isInteraction: false }).start();
     };
   }, [anda, escala, tempo, ligado]);
+  // Outra velocidade: a volta acerta-se já, sem a capa parar.
+  useEffect(() => { programarRef.current?.(); }, [velocidade]);
 
   return escala;
 }

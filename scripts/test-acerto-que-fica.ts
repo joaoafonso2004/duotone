@@ -83,7 +83,7 @@ caso('a que entra fica à velocidade acertada, sem escrever nada', () => {
 caso('sem acerto (o crossfade de sempre, a Jam, seguir um amigo) é o caminho de antes', () => {
   assert.match(LEITOR, /if \(acerto && !naSala && seguido == null\) \{/);
   // A passagem do AutoMix de quem se segue (29/12) deixa-a já à velocidade dele: também sem escrita.
-  assert.match(LEITOR, /if \(\(seguido != null \|\| \(naSala && entra\.playing && Math\.abs\(entra\.playbackRate - 1\) < 0\.001\)\) && !acerto\) \{\n[^{}]*acertoRef\.current = \{ sourceId: track\.sourceId, taxa: entra\.playbackRate, dela: arredondarRate\(alvo\) \};\n\s+if \(!entra\.playing\) entra\.play\(\);/);
+  assert.match(LEITOR, /if \(\(seguido != null \|\| \(naSala && entra\.playing && Math\.abs\(entra\.playbackRate - alvo\) < 0\.001\)\) && !acerto\) \{\n[^{}]*acertoRef\.current = \{ sourceId: track\.sourceId, taxa: entra\.playbackRate, dela: arredondarRate\(alvo\) \};\n\s+if \(!entra\.playing\) entra\.play\(\);/);
   assert.match(LEITOR, /\} else \{\n\s+acertoRef\.current = null;\n\s+tocarNaVelocidade\(entra,alvo,aplicarVelocidadeNativa\);/);
 });
 caso('o efeito que aplica a velocidade da loja respeita o acerto, e outro pedido acaba-o', () => {
@@ -91,7 +91,9 @@ caso('o efeito que aplica a velocidade da loja respeita o acerto, e outro pedido
 });
 caso('nenhum relógio de passos: a única mudança de velocidade a meio de uma faixa é a do efeito', () => {
   assert.ok(!/darPassoDoRelaxe|planoDoRelaxe|acabarRelaxe/.test(LEITOR), 'o relaxe saiu');
-  assert.equal(LEITOR.match(/atualizarVelocidadeDoMotor\(/g)?.length, 1, 'só o efeito da loja');
+  // A segunda é a da que entra, no mesmo efeito, só quando a Jam muda de velocidade a meio da passagem (30/12).
+  assert.equal(LEITOR.match(/atualizarVelocidadeDoMotor\(/g)?.length, 2, 'só o efeito da loja');
+  assert.equal(LEITOR.match(/atualizarVelocidadeDoMotor\(player,/g)?.length, 1, 'e na que toca, uma');
 });
 caso('uma passagem nova não escreve na que sai: acaba à velocidade em que está', () => {
   const comeco = entre('const comecarPassagem = (seguinte: Track) => {', 'tocarNaVelocidade(motorEmEspera');

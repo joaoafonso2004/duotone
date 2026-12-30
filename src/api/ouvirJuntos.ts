@@ -22,6 +22,12 @@ export type SessaoDeEscuta = {
   comecouEmServidor: number | null;
   aTocar: boolean;
   pausadaEmMs: number;
+  /**
+   * A velocidade da sala e o tom com que se ouve (30/12, `supabase/velocidade-do-jam.sql`).
+   * `null` sem a migração: anda-se a 1x, e o Speed fica parado.
+   */
+  velocidade?: number | null;
+  manterTom?: boolean | null;
   convidadosControlam: boolean;
   /** Só a escolha do dono é guardada; os ganhos chegam no canal privado. */
   eqPartilhado?: boolean | null;
@@ -73,6 +79,8 @@ export function sessaoDaLinha(r: any): SessaoDeEscuta {
     comecouEmServidor: instante(r.started_at),
     aTocar: !!r.is_playing,
     pausadaEmMs: Number(r.paused_position_ms) || 0,
+    velocidade: Number(r.velocidade) > 0 ? Number(r.velocidade) : null,
+    manterTom: typeof r.manter_tom === 'boolean' ? r.manter_tom : null,
     convidadosControlam: !!r.guests_can_control,
     eqPartilhado: typeof r.eq_partilhado === 'boolean' ? r.eq_partilhado : null,
     eqDispositivo: typeof r.eq_dispositivo === 'string' ? r.eq_dispositivo : null,
@@ -201,6 +209,14 @@ export async function definirFaixa(sessao: string, track: Track): Promise<void> 
 export async function pausar(sessao: string, posicaoMs: number): Promise<void> {
   const { error } = await supabase.rpc('pausar_sessao', {
     p_session: sessao, p_posicao_ms: Math.max(0, Math.round(posicaoMs)),
+  });
+  if (error) throw error;
+}
+
+/** A velocidade da sala, para todos. Quem pode mandar nela (`exigir_controlo`). */
+export async function mudarVelocidadeDaSessao(sessao: string, velocidade: number, manterTom: boolean): Promise<void> {
+  const { error } = await supabase.rpc('mudar_velocidade_da_sessao', {
+    p_session: sessao, p_velocidade: velocidade, p_manter_tom: manterTom,
   });
   if (error) throw error;
 }

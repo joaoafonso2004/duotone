@@ -4,11 +4,11 @@ import { useJamNaoPara } from './useJamNaoPara';
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { usePlayer } from '../state/player';
-import { posicaoDoLeitorMs, useOuvirJuntos } from '../state/ouvirJuntos';
+import { mudouDeVelocidadeHaPouco, posicaoDoLeitorMs, useOuvirJuntos } from '../state/ouvirJuntos';
 import { entrouPelaPassagem, esperaDaSala } from '../state/passagemDaSala';
 import { passagemAtual } from '../state/passagemAVista';
 import { correccaoNecessaria } from '../lib/sincronizacao';
-import { assinaturaDaSessao } from '../lib/jam';
+import { assinaturaDaSessao, velocidadeNaSessao } from '../lib/jam';
 import { cachedAudioFile } from '../lib/youtubeCache';
 import { appEstaVisivel } from '../lib/appVisibility';
 import type { SessaoDeEscuta } from '../api/ouvirJuntos';
@@ -68,7 +68,7 @@ export function useSincroniaDaSessao(): void {
         assinaturaDaSessao(useOuvirJuntos.getState().sessao) === assinatura,
       posicaoAgora: () => useOuvirJuntos.getState().posicaoAgora(),
       guardarRetoma: ms => usePlayer.setState({ resumePositionMs: ms }),
-      entrouPelaPassagem: () => entrouPelaPassagem(usePlayer.getState().current) != null,
+      jaVaiNoSitio: () => entrouPelaPassagem(usePlayer.getState().current) != null || mudouDeVelocidadeHaPouco(),
       posicaoDaqui: posicaoDoLeitorMs,
     });
     void aplicar().catch(() => {
@@ -100,11 +100,11 @@ export function useSincroniaDaSessao(): void {
       if (Date.now() - prontaDesde < DESCANSO_APOS_SALTO_MS) return;
       let motorMs: number | null = null;
       try { motorMs = p._yt?.posicaoDoMotorMs?.() ?? null; } catch { /* web: usa a amostra */ }
-      const localMs = motorMs ?? posicaoProjetada({positionMs:p.positionMs,positionAt:p.positionAt,aSoar:p.isPlaying,ritmo:1},Date.now());
+      const localMs = motorMs ?? posicaoProjetada({positionMs:p.positionMs,positionAt:p.positionAt,aSoar:p.isPlaying,ritmo:velocidadeNaSessao(1,s.sessao)},Date.now());
       const correcao = correccaoNecessaria({
-        // Dentro da sessão o motor anda a 1x, aconteça o que acontecer à
-        // preferência guardada. Usar `p.playbackRate` aqui media o tempo com
-        // uma velocidade que o motor não está a praticar.
+        // Dentro da sessão o motor anda à velocidade da SALA (1x de origem), aconteça
+        // o que acontecer à preferência guardada. Usar `p.playbackRate` aqui media o
+        // tempo com uma velocidade que o motor não está a praticar.
         posicaoLocalMs: localMs,
         posicaoDaSessaoMs: s.posicaoAgora(),
         aTocar: p.isPlaying && s.sessao.aTocar, pronta,

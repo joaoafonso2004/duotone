@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { comVelocidade, posicaoDaSessao } from '../src/lib/sincronizacao.ts';
 import { registarOuvirJuntos, usePlayer } from '../src/state/player.ts';
 import type { Track } from '../src/types.ts';
 import { anteriorDaSessao, efeitoDaAutoFila, percursoDaSessao, proximaFaixa, decisaoDeControlo, porSemear, restoDaLista, velocidadeNaSessao, assinaturaDaSessao, baralhada, semOApagado, escolherSessao, passouParaMim, aoAbrirAApp, sozinhoDesde, JAM_SOZINHO_MS, VOLTAR_A_JAM_MS, type PonteJam } from '../src/lib/jam.ts';
@@ -229,9 +230,19 @@ usePlayer.setState({ playTrack: tocar }); vigente = true;
 }
 
 // ---- a velocidade dentro da sessao ----------------------------------------
-assert.equal(velocidadeNaSessao(0.9, true), 1, 'acompanhado anda-se a 1x');
-assert.equal(velocidadeNaSessao(1.25, true), 1);
-assert.equal(velocidadeNaSessao(0.9, false), 0.9, 'sozinho a preferencia manda');
+assert.equal(velocidadeNaSessao(0.9, {}), 1, 'sem a migração anda-se a 1x');
+assert.equal(velocidadeNaSessao(1.25, { velocidade: null }), 1);
+assert.equal(velocidadeNaSessao(0.9, { velocidade: 1.25 }), 1.25, 'acompanhado anda-se à velocidade da sala (30/12)');
+assert.equal(velocidadeNaSessao(0.9, null), 0.9, 'sozinho a preferencia manda');
+{
+  const s = { comecouEmServidor: 1000, pausadaEmMs: null, aTocar: true, duracaoMs: 0 };
+  assert.equal(posicaoDaSessao({ ...s, velocidade: 1.5 }, 11_000), 15_000);
+  assert.equal(posicaoDaSessao(s, 11_000), 10_000, 'sem velocidade, como sempre');
+  for (const v of [0.5, 1.25, 2]) assert.ok(Math.abs(posicaoDaSessao(comVelocidade({ ...s, velocidade: 1.5 }, v, 11_000), 11_000)! - 15_000) < 0.01, 'mudar não tira a música do sítio');
+  const parada = { ...s, aTocar: false, pausadaEmMs: 5000 };
+  assert.equal(posicaoDaSessao(comVelocidade(parada, 2, 11_000), 99_000), 5000);
+  assert.equal(comVelocidade(s, 2, null).comecouEmServidor, 1000, 'sem relógio não se inventa');
+}
 
 // ---- dar play numa playlist enche a fila partilhada ------------------------
 limpar();
@@ -283,7 +294,7 @@ assert.equal(usePlayer.getState().resumePositionMs, null, 'faixa nova a tocar ar
   limpar();
   usePlayer.setState({ current: escolhida, isPlaying: true, activeBackend: 'native', _yt: { play: () => { ordens++; }, pause: () => {},
     seek: (ms: number) => { seeks.push(ms); }, setVolume: () => {}, setPlaybackRate: () => {} } as never });
-  const daPassagem = { ...porta, entrouPelaPassagem: () => true, posicaoDaqui: () => 42_300 };
+  const daPassagem = { ...porta, jaVaiNoSitio: () => true, posicaoDaqui: () => 42_300 };
   await seguirSessao(confirmada, { ...confirmada, track: actual }, daPassagem);
   const acertada = { ...confirmada, comecouEmServidor: (confirmada.comecouEmServidor ?? 0) - 10_000, pausadaEmMs: 10_000 };
   await seguirSessao(acertada, confirmada, daPassagem);
@@ -653,7 +664,7 @@ assert.ok(efeitoDaAutoFila(false, true) === efeitoDaAutoFila(false, false),
   }
   const presa = readFileSync(new URL('../src/hooks/useVelocidadePresa.ts', import.meta.url), 'utf8');
   assert.match(presa, /'Everyone plays at 1x in a Jam\.'/);
-  assert.match(presa, /if \(ritmoDoAmigo != null\) return[\s\S]*if \(emJam\) return/, 'a mesma ordem do motor: seguir um amigo ganha à Jam');
+  assert.match(presa, /if \(ritmoDoAmigo != null\) return[\s\S]*if \(emJam && daSala == null\) return[\s\S]*if \(emJam && !mando\) return/, 'a mesma ordem do motor: seguir um amigo ganha à Jam');
 }
 
 // O anfitrião sai e a Jam continua (28/9, supabase/jam-passa-o-anfitriao.sql;

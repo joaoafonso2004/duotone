@@ -8,6 +8,7 @@ const mocks = {
   './player': { registarOuvirJuntos: () => {}, usePlayer: {} },
   zustand: { create: createStore }, 'react-native': { AppState: {} },
   '../api/ouvirJuntos': { lerSessao: () => new Promise(r => { entregar = r; }), lerFila: async () => [] },
+  '../lib/playbackRate': { arredondar: v => Math.round(v * 100) / 100 }, './tomDaVelocidade': { useTomDaVelocidade: { getState: () => ({ manter: false }) }, ouvirOTom() {} },
   '../lib/seguirAmigo': {}, '../lib/passagemDoAmigo': { mesmaPassagem: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   './passagemDoAmigo': { minhaPassagem: () => minha, ouvirMinhaPassagem: f => { mudouAMinha = f; return () => {}; } },
   './passagemDaSala': { esquecerPassagensDaSala() { recebida = null; }, receberPassagemDaSala: p => { recebida = p; }, passagemRecebida: () => recebida },
@@ -15,7 +16,7 @@ const mocks = {
   '../lib/supabase': {}, '../api/descoberta': {}, '../lib/artistName': {},
   '../api/radio': {}, '../lib/radio': {},
   '../lib/deviceIdentity': { getDeviceId: async () => 'pc' },
-  '../lib/jam': { passouParaMim: () => false, percursoDaSessao: p => p },
+  '../lib/jam': { velocidadeNaSessao: (v, s) => (s ? s.velocidade ?? 1 : v), passouParaMim: () => false, percursoDaSessao: p => p },
   '../lib/prefs': { getJamAutoFila: async () => false, getJamDesteAparelho: async () => null, setJamDesteAparelho: async () => {} }, '../lib/shuffle': { trackKey: t => `${t.source}:${t.sourceId}` }, '../lib/eventos': {},
 };
 const moduleOfStore = { exports: {} };

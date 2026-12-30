@@ -20,6 +20,7 @@ import { inicioDaSeguinte, ouvirInicioDaSeguinte, passagemAtual, usePassagemAVis
 import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { garantirPerfis, usePerfisPublicos } from '../state/perfisPublicos';
 import { corteAoTocar, usePlayer } from '../state/player';
+import { velocidadeEmVigor } from '../state/velocidadeEmVigor';
 import { usePresets } from '../state/presets';
 import { useSocial } from '../state/social';
 import type { Track } from '../types';
@@ -169,7 +170,7 @@ export function useAtividadeAoVivo(): void {
         planoMs: planoS !== null ? planoS * 1000 : null,
       });
       return quandoComecaASeguinte({
-        aTocar: s.isPlaying, aCarregar: s.buffering, posicaoMs: s.positionMs, posicaoEm: s.positionAt, fimMs, velocidade: s.playbackRate,
+        aTocar: s.isPlaying, aCarregar: s.buffering, posicaoMs: s.positionMs, posicaoEm: s.positionAt, fimMs, velocidade: velocidadeEmVigor(),
       });
     };
     let ultimo = calcular(usePlayer.getState());

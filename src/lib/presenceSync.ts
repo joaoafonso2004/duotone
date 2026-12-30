@@ -151,7 +151,7 @@ export function iniciarPresenca(userId: string): () => void {
   };
   // A velocidade a que se OUVE (29/12): depois de uma passagem na batida o iPhone fica à
   // acertada (até 4 %), e com a da loja quem segue desviava-se até dar um salto.
-  const ritmoAgora = () => lerRitmoSeguido() ?? (useOuvirJuntos.getState().sessao ? 1 : velocidadeAcertada() ?? (usePlayer.getState().playbackRate || 1));
+  const ritmoAgora = () => lerRitmoSeguido() ?? (useOuvirJuntos.getState().sessao ? useOuvirJuntos.getState().sessao?.velocidade ?? 1 : velocidadeAcertada() ?? (usePlayer.getState().playbackRate || 1));
   /** Só projeta com som confirmado e à velocidade que o motor usa. */
   const posicaoAgoraParaAPresenca = () => {
     const s = usePlayer.getState();
@@ -348,6 +348,7 @@ export function iniciarPresenca(userId: string): () => void {
   // Entrar numa Jam de outro, ou sair dela, muda o fio dos amigos (10/12).
   const pararJam = useOuvirJuntos.subscribe((s, p) => {
     if (!terminado && s.sessao?.hostId !== p.sessao?.hostId) void publicar();
+    if (!terminado && s.sessao?.velocidade !== p.sessao?.velocidade) aoVivo.mudou();
   });
   // Só depois de autenticar: auth → presença → seguir → player → auth não
   // pode inicializar as stores numa ordem diferente por causa deste canal.

@@ -30,8 +30,9 @@ let feita: { de: string; para: string } | null = null;
 let entregue: { de: string; para: string; em: number; ganhos: number[] | null } | null = null;
 
 /**
- * O que chegou pelo canal da Jam (`null` desfaz o plano). Numa Jam anda tudo a 1x, porque a
- * posição da sala é tempo de relógio: um plano que mexa na velocidade não serve.
+ * O que chegou pelo canal da Jam (`null` desfaz o plano). Numa Jam andam todos à velocidade
+ * da sala, que cada um põe por si (30/12): no aviso o plano vai a 1x, e um que mexa na
+ * velocidade não serve.
  */
 export function receberPassagemDaSala(p: unknown): void {
   const lida = lerPassagem(p);

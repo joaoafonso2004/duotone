@@ -6,6 +6,8 @@ import { LinearGradient } from './LinearGradient';
 import { Toque } from './Toque';
 import { ESCALA } from '../lib/movimento';
 import { usePlayer } from '../state/player';
+import { escolherVelocidade, useVelocidadeEmVigor } from '../state/velocidadeEmVigor';
+import { useVelocidadePresa } from '../hooks/useVelocidadePresa';
 import { useOutroAparelho } from '../state/outroAparelho';
 import { useSocial } from '../state/social';
 import { definirPrivacidade, garantirPrivacidade, usePrivacidade } from '../state/privacidade';
@@ -409,15 +411,17 @@ function PecaPrivado(p: Props) {
 }
 
 function PecaVelocidade(p: Props) {
-  const rate = usePlayer((s) => s.playbackRate);
+  const rate = useVelocidadeEmVigor();
+  const presa = useVelocidadePresa();
   const ligada = Math.abs(rate - 1) > 0.005;
   const sub = rotuloDaVelocidade(rate);
   return (
     <Moldura {...p} rotulo={`Speed, ${sub}`} ligada={ligada}
       aoTocar={() => {
         hapticSelection();
-        const st = usePlayer.getState();
-        st.setPlaybackRate(proximaVelocidade(st.playbackRate));
+        // Numa Jam muda a de todos; sem poder mandar nela, diz-se porquê (30/12).
+        if (presa) avisarInfo(presa.motivo);
+        else escolherVelocidade(proximaVelocidade(rate));
       }}>
       <Rotulos icone="speedometer-outline" nome="Speed" sub={sub} ligada={ligada} largo={larga(p)} />
     </Moldura>

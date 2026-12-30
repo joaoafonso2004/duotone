@@ -136,12 +136,15 @@ caso('a que entra vem à velocidade e com o EQ dele', () => {
   assert.ok(ios.includes('const ajuste = dele && eqDeFora ? { rate: dele.taxaEntra, ganhos: dele.ganhos } : ajusteAoTocar('));
   assert.ok(pc.includes('if (dele?.para.sourceId === t.sourceId) return dele.taxaEntra;'));
 });
-caso('numa Jam (30/12): só o plano da sala, a 1x, e cada motor diz quando a acabou', () => {
+caso('numa Jam (30/12): só o plano da sala, à velocidade dela, e cada motor diz quando a acabou', () => {
   assert.ok(ios.includes('if (naSala && !passagemDaSala(track.sourceId) && !(conduzAPassagemDaSala() && temAutomixNativo)) return;'));
-  assert.ok(ios.includes('rate: naSala ? 1 : arredondarRate(ajuste.rate),'));
+  assert.ok(ios.includes('rate: arredondarRate(velocidadeNaSessao(ajuste.rate, useOuvirJuntos.getState().sessao)),'));
   assert.ok(ios.includes('podeAcertar: temAutomixComVelocidade && !useOuvirJuntos.getState().sessao,'));
   assert.ok(pc.includes('podeAcertar: !emSala(),'));
-  assert.match(pc, /if \(useOuvirJuntos\.getState\(\)\.sessao\) return 1;/);
+  assert.match(pc, /if \(sala\) return velocidadeNaSessao\(1, sala\);/);
+  // A sala mudou de velocidade com a seguinte preparada: entra com a nova, e uma entrada marcada refaz-se.
+  assert.match(ios, /preparada\.rate = velocidadeDaJam;\n\s+if \(p\?\.inicioS != null && lastProgressRef\.current\.time < p\.inicioS - 0\.05\) abortarPassagem\(\);/);
+  assert.match(pc, /prep\.rate = velocidadeDaJam;[\s\S]{0,160}currentTime < p\.plano\.inicioS\) abortarPassagem\(true\);/);
   for (const [c, f] of [[ios, 'passagemAcabou(track.sourceId, p.sourceId);'], [pc, 'passagemAcabou(deQual, e.id);']] as const) {
     const i = c.indexOf(f);
     assert.ok(i > 0 && /'ended'/.test(c.slice(i, i + 1500)), 'antes do ended');

@@ -7,6 +7,8 @@ export type EstadoDaSessao = {
   /** Onde ficou parada, quando está em pausa. */
   pausadaEmMs: number | null;
   aTocar: boolean;
+  /** A velocidade da sala (30/12). Sem ela, 1x. */
+  velocidade?: number | null;
   /** Para não pedir uma posição para lá do fim. 0 = desconhecida. */
   duracaoMs: number;
 };
@@ -27,10 +29,25 @@ export function posicaoDaSessao(
       : null;
   }
   if (s.comecouEmServidor == null || !Number.isFinite(s.comecouEmServidor)) return null;
-  const bruta = agoraNoServidor - s.comecouEmServidor;
+  const bruta = (agoraNoServidor - s.comecouEmServidor) * (s.velocidade ?? 1);
   if (!Number.isFinite(bruta)) return null;
   const positiva = Math.max(0, bruta);
   return s.duracaoMs > 0 ? Math.min(positiva, s.duracaoMs) : positiva;
+}
+
+/**
+ * A sala a outra velocidade, com a música no mesmo segundo: a conta do servidor
+ * (`mudar_velocidade_da_sessao`), feita já aqui para a barra e o som responderem no toque.
+ * `agoraNoServidor` a null (o relógio por medir): só a velocidade, e o servidor diz o resto.
+ */
+export function comVelocidade<T extends Pick<EstadoDaSessao, 'comecouEmServidor' | 'aTocar' | 'velocidade'>>(
+  s: T, velocidade: number, agoraNoServidor: number | null,
+): T {
+  const antes = s.velocidade ?? 1;
+  if (antes === velocidade) return s;
+  if (!s.aTocar || s.comecouEmServidor == null || agoraNoServidor == null) return { ...s, velocidade };
+  const passou = Math.max(0, agoraNoServidor - s.comecouEmServidor);
+  return { ...s, velocidade, comecouEmServidor: agoraNoServidor - (passou * antes) / velocidade };
 }
 
 export type Correcao =

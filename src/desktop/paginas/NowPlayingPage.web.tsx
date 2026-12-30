@@ -12,6 +12,7 @@ import {
   getEffectIntensity, setEffectIntensity, type EffectIntensity,
 } from '../../lib/prefs';
 import { ganhosEmVigor, usePlayer } from '../../state/player';
+import { escolherVelocidade, useVelocidadeEmVigor } from '../../state/velocidadeEmVigor';
 import { rotuloDaOrigem } from '../../lib/origemDaFila';
 import { trackKey } from '../../lib/shuffle';
 import { chaveDaFaixa } from '../../lib/equalizer';
@@ -162,8 +163,7 @@ export function NowPlayingPage({
   const coracao = useCoracaoAoCarregar(currentIsSaved, toggleSaveCurrent);
   const eqGanhos = usePlayer(ganhosEmVigor);
   const setEqGanhos = usePlayer((s) => s.setEqGanhos);
-  const playbackRate = usePlayer((s) => s.playbackRate);
-  const setPlaybackRate = usePlayer((s) => s.setPlaybackRate);
+  const playbackRate = useVelocidadeEmVigor();
   const eqAtivo = usePlayer((s) => s.eqAtivo);
   const ajustesPorFaixa = usePlayer((s) => s.ajustesPorFaixa);
   // De onde vem o que toca ("From Chill Vibes"). Ver lib/origemDaFila.ts.
@@ -579,7 +579,7 @@ export function NowPlayingPage({
           ganhos={eqGanhos}
           aoMudarGanhos={setEqGanhos}
           rate={playbackRate}
-          aoMudarRate={setPlaybackRate}
+          aoMudarRate={escolherVelocidade}
           activo={eqAtivo}
           lembrado={!!ajustesPorFaixa[chaveDaFaixa(track)]}
         />

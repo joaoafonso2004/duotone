@@ -17,6 +17,8 @@ import { mudarPresets, usePresets } from '../state/presets';
 import { colors, spacing, type } from '../theme';
 import { BarraVelocidade } from './BarraVelocidade';
 import { useVelocidadePresa } from '../hooks/useVelocidadePresa';
+import { escolherVelocidade, useVelocidadeEmVigor } from '../state/velocidadeEmVigor';
+import { useOuvirJuntos } from '../state/ouvirJuntos';
 import { useSeguirAmigo } from '../state/seguirAmigo';
 import { useEdicaoDoPreset } from '../hooks/useEdicaoDoPreset';
 import { avisarFeito } from '../lib/avisoDeRemocao';
@@ -46,8 +48,8 @@ import { PillButton } from './PillButton';
 export function EqualizadorSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const ganhos = usePlayer(ganhosEmVigor);
   const setEqGanhos = usePlayer((s) => s.setEqGanhos);
-  const playbackRate = usePlayer((s) => s.playbackRate);
-  const setPlaybackRate = usePlayer((s) => s.setPlaybackRate);
+  const playbackRate = useVelocidadeEmVigor();
+  const emJam = useOuvirJuntos((s) => !!s.sessao);
   const velocidadePresa = useVelocidadePresa();
   const seguindo = useSeguirAmigo((s) => s.seguindo);
   const temEqDaEscuta = usePlayer((s) => s.eqDaEscuta != null);
@@ -107,6 +109,27 @@ export function EqualizadorSheet({ visible, onClose }: { visible: boolean; onClo
         ? { icone: 'checkmark-circle-outline' as const, texto: 'Saved for this song', destaque: null }
         : { icone: 'options-outline' as const, texto: 'Using your default sound', destaque: null };
 
+  const barraDaVelocidade = velocidadePresa ? (
+    // Numa Jam que não se controla (ou a ouvir com um amigo) a velocidade não é a
+    // escolhida: a barra fica parada no valor real, e diz porquê (18/10).
+    <View>
+      <View pointerEvents="none" style={{ opacity: 0.45 }}>
+        <BarraVelocidade titulo="Speed" valor={velocidadePresa.ritmo} aoMudar={() => {}} />
+      </View>
+      <Text style={[type.caption, { color: colors.textSecondary }]}>{velocidadePresa.motivo}</Text>
+    </View>
+  ) : (
+    <View>
+      <BarraVelocidade
+        key={emJam ? 'jam' : current ? chaveDaFaixa(current) : 'sem-faixa'}
+        titulo="Speed"
+        valor={playbackRate}
+        aoMudar={escolherVelocidade}
+      />
+      {emJam ? <Text style={[type.caption, { color: colors.textSecondary }]}>Changes for everyone in the Jam.</Text> : null}
+    </View>
+  );
+
   // O preset de um aparelho (11/10): o mesmo painel do carro, dentro desta folha.
   if (seguindo || eqDaJam) return (
     <BottomSheet visible={visible} onClose={fechar}>
@@ -115,8 +138,9 @@ export function EqualizadorSheet({ visible, onClose }: { visible: boolean; onClo
         {eqDaJam ? temEqDaJam ? 'Following the Jam host’s live EQ' : 'Waiting for the Jam host’s EQ'
           : `Following ${seguindo!.nome}'s ${temEqDaEscuta ? 'live EQ and speed' : 'speed · waiting for live EQ'}`}
       </Text>
+      {/* O EQ é do anfitrião; a velocidade é da sala, e um convidado com controlo muda-a (30/12). */}
+      {barraDaVelocidade}
       <View pointerEvents="none">
-        <BarraVelocidade titulo="Speed" valor={velocidadePresa?.ritmo ?? 1} aoMudar={() => {}} />
         <Equalizador ganhos={ganhos} aoMudar={() => {}} semPresets moldura soVer />
       </View>
     </BottomSheet>
@@ -220,23 +244,7 @@ export function EqualizadorSheet({ visible, onClose }: { visible: boolean; onClo
           </Toque>
         ) : null}
 
-        {velocidadePresa ? (
-          // Numa Jam (ou a ouvir com um amigo) a velocidade não é a escolhida:
-          // a barra fica parada no valor real, e diz porquê (18/10).
-          <View>
-            <View pointerEvents="none" style={{ opacity: 0.45 }}>
-              <BarraVelocidade titulo="Speed" valor={velocidadePresa.ritmo} aoMudar={() => {}} />
-            </View>
-            <Text style={[type.caption, { color: colors.textSecondary }]}>{velocidadePresa.motivo}</Text>
-          </View>
-        ) : (
-          <BarraVelocidade
-            key={current ? chaveDaFaixa(current) : 'sem-faixa'}
-            titulo="Speed"
-            valor={playbackRate}
-            aoMudar={(v) => setPlaybackRate(v)}
-          />
-        )}
+        {barraDaVelocidade}
 
         <View>
           <View style={styles.linhaDoTitulo}>

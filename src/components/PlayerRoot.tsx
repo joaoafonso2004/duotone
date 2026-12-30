@@ -72,6 +72,7 @@ import { setRepeatMode as persistRepeatMode } from '../lib/prefs';
 import { savedKey, useSaved } from '../state/saved';
 import { garantirGuardadas } from '../lib/guardarFaixa';
 import { contextoDaRecomendacaoAtual, usePlayer } from '../state/player';
+import { useVelocidadeEmVigor } from '../state/velocidadeEmVigor';
 import { podcastDoEpisodio, proximaVelocidadeDoEpisodio, saltarNaFaixa, saltarNoEpisodio } from '../state/podcasts';
 import { rotuloDaVelocidade, SALTO_A_FRENTE_S, SALTO_ATRAS_S } from '../lib/podcasts';
 import { usePontoNaBarra } from '../state/refrao';
@@ -3057,7 +3058,7 @@ function BarraDoLeitor({ previa = null, emOnda = false, ...props }: Pick<React.C
   const conhecida = useDuracaoDaLinha(usePlayer((s) => s.current));
   const daPrevia = useDuracaoDaLinha(previa);
   const durationMs = daStore || (conhecida ?? 0) * 1000;
-  const ritmo = usePlayer((s) => s.playbackRate);
+  const ritmo = useVelocidadeEmVigor();
   // Desliza só com o leitor ABERTO e a app à frente: fechado, ninguém a vê, e
   // uma animação a correr mantinha o ecrã a redesenhar-se (lib/barraSuave.ts).
   const filaAberta = useFilaNativa((s) => s.aberta);

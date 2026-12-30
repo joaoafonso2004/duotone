@@ -4,13 +4,15 @@ import { AppState } from 'react-native';
 import {
   continuoNaSessao, convidar, criarSessao, definirFaixa, entrar, retratoDaSessao, partilharEqualizador,
   juntarAFila, juntarMuitasAFila, lerFila, lerMembros, lerSessao, marcarPronto, membroDaLinha,
-  definirAux, definirRadioDoJam, fecharJamsAbandonadas, minhasSessoesAbertas, pausar, permitirControlo, relogioActualizado, retomar,
+  definirAux, definirRadioDoJam, fecharJamsAbandonadas, minhasSessoesAbertas, pausar, mudarVelocidadeDaSessao, permitirControlo, relogioActualizado, retomar,
   medirRelogio, continuarSessaoParada,
   sair, sessaoDaLinha, itemDaLinha, tirarDaFila, avancarFila, procurarNaSessao, limparFilaDaSessao,
   type ItemDaFila, type MembroDaSessao, type SessaoDeEscuta, type TipoDoRadioDaSala,
 } from '../api/ouvirJuntos';
 import { agoraNoServidor, type Estimativa } from '../lib/relogioPartilhado';
-import { posicaoDaSessao } from '../lib/sincronizacao';
+import { comVelocidade, posicaoDaSessao } from '../lib/sincronizacao';
+import { arredondar as arredondarRate } from '../lib/playbackRate';
+import { ouvirOTom, useTomDaVelocidade } from './tomDaVelocidade';
 import { appEstaVisivel } from '../lib/appVisibility';
 import { avisarInfo } from '../lib/avisoDeRemocao';
 import { supabase } from '../lib/supabase';
@@ -18,7 +20,7 @@ import { candidatasParaDescoberta } from '../api/descoberta';
 import { chaveDeArtista, displayArtist } from '../lib/artistName';
 import { fetchRadioTracks, radioDasMusicas } from '../api/radio';
 import { espalharArtistas } from '../lib/radio';
-import { ancorasDaSala, foiSaltadaNaSala, relogioPorMedir, anteriorDaSessao, escolherSessao, passouParaMim, percursoDaSessao, porSemear, semOApagado, aoAbrirAApp, sozinhoDesde, JAM_SOZINHO_MS } from '../lib/jam';
+import { ancorasDaSala, foiSaltadaNaSala, relogioPorMedir, anteriorDaSessao, escolherSessao, passouParaMim, percursoDaSessao, porSemear, semOApagado, aoAbrirAApp, sozinhoDesde, velocidadeNaSessao, JAM_SOZINHO_MS } from '../lib/jam';
 import { getJamAutoFila, getJamDesteAparelho, setJamAutoFila, setJamDesteAparelho } from '../lib/prefs';
 import { getDeviceId } from '../lib/deviceIdentity';
 import { trackKey } from '../lib/shuffle';
@@ -100,6 +102,11 @@ type Estado = {
   anunciarPausa: (posicaoMs: number) => Promise<void>;
   anunciarRetoma: () => Promise<void>;
   anunciarPosicao: (ms: number) => Promise<void>;
+  /**
+   * A velocidade da Jam, para todos (30/12). Quem pode mandar nela, e só com a migração.
+   * `manterTom`: o "Keep original pitch" da sala; sem ele fica o que está.
+   */
+  mudarVelocidade: (velocidade: number, manterTom?: boolean) => Promise<void>;
   darControlo: (pode: boolean) => Promise<void>;
   eqAAlterar: boolean;
   partilharEq: (partilhar: boolean) => Promise<void>;
@@ -263,6 +270,61 @@ async function ateResultar<T>(ler: () => Promise<T>, vale: () => boolean): Promi
   }
 }
 
+// ---- a velocidade da Jam (30/12, supabase/velocidade-do-jam.sql) ----
+
+/** Uma barra a ser arrastada muda-a dezenas de vezes: ao servidor vai uma, a última. */
+const ESPERA_DA_VELOCIDADE_MS = 250;
+/** A que se pediu aqui e o servidor ainda não confirmou: o que chegar entretanto não a desfaz. */
+let velocidadePedida: {
+  id: string; velocidade: number; manterTom: boolean;
+  antes: { velocidade: number; manterTom: boolean }; timer?: ReturnType<typeof setTimeout>;
+} | null = null;
+/** Quando a sala mudou de velocidade, na música que toca. */
+let mudouDeVelocidadeEm = 0;
+const DEPOIS_DE_MUDAR_A_VELOCIDADE_MS = 5000;
+
+/** A sala mudou agora de velocidade: a música já vai no sítio, não precisa de um salto que se ouvia. */
+export function mudouDeVelocidadeHaPouco(): boolean {
+  return Date.now() - mudouDeVelocidadeEm < DEPOIS_DE_MUDAR_A_VELOCIDADE_MS;
+}
+
+const horaDaSala = (relogio: Estimativa | null): number | null => (relogio ? agoraNoServidor(relogio, Date.now()) : null);
+
+/** O que veio do servidor, com a velocidade pedida aqui por cima enquanto ele não a confirma. */
+function comAPedida(s: SessaoDeEscuta): SessaoDeEscuta {
+  const p = velocidadePedida;
+  if (!p || p.id !== s.id) return s;
+  return { ...comVelocidade(s, p.velocidade, horaDaSala(useOuvirJuntos.getState().relogio)), manterTom: p.manterTom };
+}
+
+function esquecerVelocidadePedida(): void {
+  clearTimeout(velocidadePedida?.timer);
+  velocidadePedida = null;
+}
+
+async function mandarVelocidade(p: NonNullable<typeof velocidadePedida>): Promise<void> {
+  let falhou = false;
+  try { await mudarVelocidadeDaSessao(p.id, p.velocidade, p.manterTom); } catch { falhou = true; }
+  // Mudou-se outra vez entretanto (ou saiu-se da Jam): quem fala é a última.
+  if (velocidadePedida !== p) return;
+  velocidadePedida = null;
+  const { sessao, relogio } = useOuvirJuntos.getState();
+  if (sessao?.id !== p.id) return;
+  if (falhou) {
+    useOuvirJuntos.setState({
+      sessao: { ...comVelocidade(sessao, p.antes.velocidade, horaDaSala(relogio)), manterTom: p.antes.manterTom },
+      aviso: "Couldn't change the Jam speed. Try again.",
+    });
+  }
+  await useOuvirJuntos.getState().actualizar();
+}
+
+// O "Keep original pitch" mudado à mão durante uma Jam: o da sala muda com ele.
+ouvirOTom((manter) => {
+  const { sessao, mudarVelocidade } = useOuvirJuntos.getState();
+  if (sessao?.velocidade != null) void mudarVelocidade(sessao.velocidade, manter);
+});
+
 // ---- as passagens do AutoMix numa Jam (30/12, state/passagemDaSala.ts) ----
 
 const EVENTO_DA_PASSAGEM = 'passagem', EVENTO_DO_PEDIDO = 'passagem-pedido';
@@ -305,14 +367,15 @@ export function posicaoDoLeitorMs(): number | null {
   let motor: number | null = null;
   try { motor = p._yt?.posicaoDoMotorMs?.() ?? null; } catch { /* web: usa a amostra */ }
   if (motor != null) return motor;
-  return p.positionMs > 0 ? posicaoProjetada({ positionMs: p.positionMs, positionAt: p.positionAt, aSoar: p.isPlaying, ritmo: 1 }, Date.now()) : null;
+  return p.positionMs > 0 ? posicaoProjetada({ positionMs: p.positionMs, positionAt: p.positionAt, aSoar: p.isPlaying,
+    ritmo: velocidadeNaSessao(1, useOuvirJuntos.getState().sessao) }, Date.now()) : null;
 }
 
 /** Onde vai a que entrou: o motor, se bate com o plano; senão o plano (o motor pode ainda não ter trocado). */
 function posicaoDaQueEntrou(para: Track): number | null {
   const desde = entrouPelaPassagem(para), p = minhaPassagem();
   const doPlano = desde != null && p?.para.sourceId === para.sourceId
-    ? (p.plano.entraEmS + p.plano.duracaoS) * 1000 + Date.now() - desde : null;
+    ? (p.plano.entraEmS + p.plano.duracaoS) * 1000 + (Date.now() - desde) * velocidadeNaSessao(1, useOuvirJuntos.getState().sessao) : null;
   const doMotor = chaveDaFaixa(usePlayer.getState().current) === chaveDaFaixa(para) ? posicaoDoLeitorMs() : null;
   return doMotor != null && (doPlano == null || Math.abs(doMotor - doPlano) < 5000) ? doMotor : doPlano;
 }
@@ -440,6 +503,7 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
         comecouEmServidor: sessao.comecouEmServidor,
         pausadaEmMs: sessao.pausadaEmMs,
         aTocar: sessao.aTocar,
+        velocidade: sessao.velocidade,
         duracaoMs: (sessao.track?.durationSeconds ?? 0) * 1000,
       },
       agoraNoServidor(relogio, Date.now())
@@ -541,7 +605,7 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
           // explicação lê-se como a app ter estoirado.
           if (nova.acabouEm) { get().desligar(); set({ acabouSemAviso: true }); return; }
           const radioAntes = get().sessao?.radio === true;
-          set({ sessao: nova });
+          set({ sessao: comAPedida(nova) });
           // Alguém ligou o Radio da sala: quem enche (o anfitrião) enche já,
           // mesmo com a fila cheia (senão ligar não fazia nada que se visse).
           if (nova.radio === true && !radioAntes) void get().encherSeSecar({ jaAgora: true });
@@ -661,7 +725,7 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
         // Acabou enquanto a app estava suspensa: o realtime não entrega aí, e
         // é ao voltar que se descobre.
         if (!nova || nova.acabouEm) { get().desligar(); set({ acabouSemAviso: true }); return; }
-        set({ sessao: nova, relogio,
+        set({ sessao: comAPedida(nova), relogio,
           ...(get().fila === filaAntes ? { fila } : {}),
           ...(get().membros === membrosAntes ? { membros } : {}),
         });
@@ -672,6 +736,7 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
   desligar: () => {
     geracao++;
     passagemMandada = null; esquecerPassagensDaSala();
+    esquecerVelocidadePedida(); mudouDeVelocidadeEm = 0;
     pararLeiturasDaSala?.(); pararLeiturasDaSala = null;
     if (canal) { void supabase.removeChannel(canal); canal = null; }
     if (batimento) { clearInterval(batimento); batimento = null; }
@@ -761,6 +826,21 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     if (!s || !get().possoControlar()) return;
     await retomar(s.id);
     if (get().sessao?.id === s.id) await get().actualizar();
+  },
+
+  mudarVelocidade: async (pedida, manterTom) => {
+    const s = get().sessao;
+    if (!s || s.velocidade == null || !get().possoControlar()) return;
+    const velocidade = arredondarRate(pedida);
+    // A 1x o tom não se ouve: quem a tira de lá traz o dele. Depois fica o da sala.
+    const tom = manterTom ?? (s.velocidade === 1 ? useTomDaVelocidade.getState().manter : !!s.manterTom);
+    if (velocidade === s.velocidade && tom === !!s.manterTom) return;
+    const antes = velocidadePedida?.antes ?? { velocidade: s.velocidade, manterTom: !!s.manterTom };
+    esquecerVelocidadePedida();
+    const p: NonNullable<typeof velocidadePedida> = { id: s.id, velocidade, manterTom: tom, antes };
+    velocidadePedida = p;
+    set({ sessao: comAPedida(s) });
+    p.timer = setTimeout(() => { void mandarVelocidade(p); }, ESPERA_DA_VELOCIDADE_MS);
   },
 
   darControlo: async (pode) => {
@@ -934,7 +1014,7 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     if (minha !== geracao || pedido !== leitura || get().sessao?.id !== s.id) return;
     if (get().sessao !== s) return;
     if (nova?.acabouEm) { get().desligar(); set({ acabouSemAviso: true }); return; }
-    if (nova) set({ sessao: nova, ...(get().fila === filaAnterior ? { fila } : {}) });
+    if (nova) set({ sessao: comAPedida(nova), ...(get().fila === filaAnterior ? { fila } : {}) });
   },
 
   /**
@@ -1099,9 +1179,11 @@ useOuvirJuntos.subscribe((agora, antes) => {
     percurso = []; doRadioNaSala = new Set(); saltadas = new Set(); artistasSaltados = new Set();
     return;
   }
+  if (antes.sessao && agora.sessao && antes.sessao.velocidade !== agora.sessao.velocidade) mudouDeVelocidadeEm = Date.now();
   // Mudou de música antes de meio: a sala saltou-a, e não serve de ponto de partida.
   const saiu = antes.sessao?.track, entrou = agora.sessao?.track;
   if (saiu && entrou && trackKey(saiu) !== trackKey(entrou)) {
+    mudouDeVelocidadeEm = 0;
     const onde = posicaoDaSessao(
       { ...antes.sessao!, duracaoMs: 0 }, agoraNoServidor(antes.relogio, Date.now()),
     );

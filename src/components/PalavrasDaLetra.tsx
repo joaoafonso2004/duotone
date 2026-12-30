@@ -3,6 +3,7 @@ import { StyleSheet, Text } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { palavrasAcesas, proximaPalavraEm, type PalavraDaLetra } from '../lib/lyricsParser';
 import { usePlayer } from '../state/player';
+import { useVelocidadeEmVigor } from '../state/velocidadeEmVigor';
 
 /**
  * A linha cantada, palavra a palavra (26/11, item 23 do plano,
@@ -17,17 +18,18 @@ import { usePlayer } from '../state/player';
  */
 export function PalavrasDaLetra({ palavras }: { palavras: readonly PalavraDaLetra[] }) {
   const relogio = usePlayer(useShallow((s) => ({
-    pos: s.positionMs, em: s.positionAt, aTocar: s.isPlaying, taxa: s.playbackRate || 1,
+    pos: s.positionMs, em: s.positionAt, aTocar: s.isPlaying,
   })));
+  const taxa = useVelocidadeEmVigor();
   const [tique, redesenhar] = useState(0);
-  const agora = relogio.pos + (relogio.aTocar ? Math.max(0, Date.now() - relogio.em) * relogio.taxa : 0);
+  const agora = relogio.pos + (relogio.aTocar ? Math.max(0, Date.now() - relogio.em) * taxa : 0);
   const acesas = palavrasAcesas(palavras, agora);
 
   useEffect(() => {
     if (!relogio.aTocar) return undefined;
     const falta = proximaPalavraEm(palavras, agora);
     if (falta === null) return undefined;
-    const t = setTimeout(() => redesenhar((n) => n + 1), Math.max(16, falta / Math.max(0.25, relogio.taxa)));
+    const t = setTimeout(() => redesenhar((n) => n + 1), Math.max(16, falta / Math.max(0.25, taxa)));
     return () => clearTimeout(t);
     // O prazo refaz-se a cada palavra, a cada aviso do motor e a cada tique (um que
     // dispare um pouco cedo não deixa o relógio parado).

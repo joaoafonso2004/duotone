@@ -64,7 +64,7 @@ import { contasDasRenovacoes, textoDasRenovacoes } from '../lib/renovacoes';
 import { procurarCopia } from '../api/copiaDaFaixa';
 import { applyPlaybackAlternative, rememberPlaybackAlternative } from '../lib/playbackAlternatives';
 import { baseDoEq, corteAoTocar, ganhosEmVigor, repeteEstaMusica, usePlayer } from '../state/player';
-import { useTomDaVelocidade } from '../state/tomDaVelocidade';
+import { useManterOTom } from '../state/velocidadeEmVigor';
 import { chegouAoFim, fimComCorte, inicioEmMs, pertoDoFim } from '../lib/corteDaFaixa';
 import { abafoDoRefrao, seguirOAbafo } from '../state/refrao';
 import { lerTemporizador, useTemporizador } from '../state/temporizador';
@@ -398,11 +398,12 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   const filaJam = useOuvirJuntos(s => s.fila);
   // Numa Jam é o aparelho do anfitrião que calcula a passagem para todos (30/12).
   const souAnfitriaoDaJam = useOuvirJuntos(s => !!s.sessao && s.souAnfitriao());
-  // Acompanhado anda-se a 1x, e a preferência fica guardada à espera. A conta
-  // da posição de uma sessão é tempo de parede -- ver `velocidadeNaSessao`.
+  // Numa Jam anda-se à velocidade da sala (30/12), e a preferência fica guardada
+  // à espera -- ver `velocidadeNaSessao`.
+  const velocidadeDaJam = useOuvirJuntos(s => (s.sessao ? velocidadeNaSessao(1, s.sessao) : null));
   // A seguir um amigo, anda-se à velocidade DELE (state/seguirAmigo.ts).
   const ritmoSeguido = useSeguirAmigo((s) => s.ritmo);
-  const playbackRate = ritmoSeguido ?? velocidadeNaSessao(velocidadeEscolhida, !!sessaoJam);
+  const playbackRate = ritmoSeguido ?? velocidadeDaJam ?? velocidadeEscolhida;
   // A que entra na passagem do AutoMix dele (29/12): vem já para o disco, como a nossa seguinte.
   const seguinteDele = useSeguirAmigo((s) => s.passagem?.para.sourceId);
   // Só para as dependências do pré-carregamento: ligar/desligar o shuffle a
@@ -507,7 +508,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   // escolha velha ficava em todas as músicas seguintes. Ao montar, diz-se sempre.
   const tomDaVozRef = useRef<boolean | null>(null);
   const eEpisodio = track.source === 'podcast';
-  const manterTomNasMusicas = useTomDaVelocidade((s) => s.manter);
+  const manterTomNasMusicas = useManterOTom();
   const mantemTom = eEpisodio || manterTomNasMusicas;
   useEffect(() => {
     if (tomDaVozRef.current === mantemTom) return;
@@ -767,6 +768,18 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   // durante uma alteração com áudio disponível. Não reinstala o tap do EQ.
   useEffect(() => {
     if (backend !== 'native') return;
+    // A Jam mudou de velocidade (30/12): a que está preparada entra com a nova. Uma entrada
+    // já marcada desfaz-se (a hora dela contava com a velocidade antiga) e marca-se outra
+    // vez; com as duas já a soar, mudam as duas.
+    if (velocidadeDaJam != null && ritmoSeguido == null) {
+      const p = passagemRef.current;
+      const preparada = seguinteRef.current;
+      if (preparada && preparada.rate !== velocidadeDaJam) {
+        preparada.rate = velocidadeDaJam;
+        if (p?.inicioS != null && lastProgressRef.current.time < p.inicioS - 0.05) abortarPassagem();
+        else if (p) { try { atualizarVelocidadeDoMotor(motorEmEspera, velocidadeDaJam, aplicarVelocidadeNativa); } catch { /* motor sem fonte */ } }
+      }
+    }
     // Uma passagem com o andamento acertado: a faixa fica à velocidade
     // acertada até ao fim, sem escrita nenhuma. Outro pedido de velocidade,
     // ou outra faixa, acaba-o e aplica-se o novo como sempre.
@@ -788,10 +801,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // E confirma-se, em vez de se confiar: depois de um crossfade o expo-video
     // chegou a repor sozinho a velocidade anterior e a ficar lá (relatório de
     // 26/9) -- ver `corrigirVelocidadeQueFicouAtras`. Só enquanto este pedido
-    // for o último e este motor o ativo; num jam a velocidade é da sessão.
+    // for o último e este motor o ativo; numa Jam a velocidade é a da sala.
     const confirmar = (ms: number) => setTimeout(() => {
-      if (usePlayer.getState().playbackRate !== playbackRate || motorActivo() !== player) return;
-      if (useOuvirJuntos.getState().sessao) return;
+      if (velocidadeNaSessao(usePlayer.getState().playbackRate, useOuvirJuntos.getState().sessao) !== playbackRate || motorActivo() !== player) return;
       const antes = fotoDaVelocidade(player);
       try {
         if (corrigirVelocidadeQueFicouAtras(player, playbackRate, aplicarVelocidadeNativa)) {
@@ -1253,7 +1265,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     // sem registo voltam ao padrão -- é o mesmo cálculo que o `playTrack` faz.
     // Tem de ser feito aqui e não lá: a store só passa a estes valores quando a
     // faixa começar mesmo, e nessa altura a passagem já acabou.
-    // A que entra na passagem de um amigo vem como ele a ouve. Numa Jam vai a 1x, com o EQ
+    // A que entra na passagem de um amigo vem como ele a ouve. Numa Jam vai à velocidade da sala, com o EQ
     // de cada um, a não ser que o anfitrião partilhe o dele.
     const eqDeFora = !!dele && (!naSala || useOuvirJuntos.getState().sessao?.eqPartilhado === true);
     const ajuste = dele && eqDeFora ? { rate: dele.taxaEntra, ganhos: dele.ganhos } : ajusteAoTocar(
@@ -1267,7 +1279,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     seguinteRef.current = {
       sourceId: seguinte.sourceId,
       pronta: false,
-      rate: naSala ? 1 : arredondarRate(ajuste.rate),
+      rate: arredondarRate(velocidadeNaSessao(ajuste.rate, useOuvirJuntos.getState().sessao)),
     };
     // Guardado por cima do `await`: enquanto esta faixa não estiver `pronta`
     // não há troca de motor nenhuma, por isso não pode ficar obsoleto.
@@ -1410,7 +1422,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
    * seguinte comparam-se com esta.
    */
   const velocidadeQueToca = () => {
-    const pedida = ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate, !!useOuvirJuntos.getState().sessao);
+    const pedida = ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate, useOuvirJuntos.getState().sessao);
     try {
       return velocidadeQueSeOuve(acertoRef.current, track.sourceId, pedida, player.playbackRate);
     } catch {
@@ -1505,7 +1517,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           // A velocidade de cada uma (26/10): os andamentos comparam-se como se ouvem.
           taxaSai,
           taxaEntra,
-          // Numa Jam anda tudo a 1x: a posição da sala é tempo de relógio.
+          // Numa Jam andam todos à velocidade da sala, e nem um nada ao lado dela.
           podeAcertar: temAutomixComVelocidade && !useOuvirJuntos.getState().sessao,
         });
         const faltas: string[] = [];
@@ -1853,7 +1865,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         // dela, sem degrau nem passos na faixa que agora se ouve (31/10).
         const seguido = ritmoDeQuemSigo();
         const naSala = !!useOuvirJuntos.getState().sessao;
-        const alvo = seguido ?? velocidadeNaSessao(usePlayer.getState().playbackRate, naSala);
+        const alvo = seguido ?? velocidadeNaSessao(usePlayer.getState().playbackRate, useOuvirJuntos.getState().sessao);
         // Preparada numa Jam, mas sem passagem (o plano falhou aqui): a sala pode já ir à frente.
         if (naSala && entrouPelaPassagem(track) == null) {
           const jam = useOuvirJuntos.getState();
@@ -1861,7 +1873,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           if (onde != null && Math.abs(onde - entra.currentTime * 1000) > TOLERANCIA_MS) entra.currentTime = onde / 1000;
         }
         const acerto = acertoQueFica(track.sourceId, entra.playbackRate, alvo);
-        if ((seguido != null || (naSala && entra.playing && Math.abs(entra.playbackRate - 1) < 0.001)) && !acerto) {
+        if ((seguido != null || (naSala && entra.playing && Math.abs(entra.playbackRate - alvo) < 0.001)) && !acerto) {
           // A passagem de quem se segue (29/12), ou a da Jam (30/12), deixou-a já à velocidade certa:
           // nenhuma escrita, nem a do arredondamento, que cortava.
           acertoRef.current = { sourceId: track.sourceId, taxa: entra.playbackRate, dela: arredondarRate(alvo) };
@@ -2190,7 +2202,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
       }
       if (autoplay) {
         registarNaVelocidade(`play at track start/crossfade (motorActivo()) | ${fotoDaVelocidade(motorActivo())}`);
-        tocarNaVelocidade(motorActivo(),(ritmoDeQuemSigo() ?? velocidadeNaSessao(st.playbackRate,!!useOuvirJuntos.getState().sessao)),aplicarVelocidadeNativa);
+        tocarNaVelocidade(motorActivo(),(ritmoDeQuemSigo() ?? velocidadeNaSessao(st.playbackRate,useOuvirJuntos.getState().sessao)),aplicarVelocidadeNativa);
         if (semFade) {
           // A anterior acabou sozinha: a música entra inteira, como no álbum.
           if (fadeIntervalRef.current) { clearInterval(fadeIntervalRef.current); fadeIntervalRef.current = null; }
@@ -3026,7 +3038,7 @@ export function YouTubePlayerView({ track }: { track: Track }) {
         const alvoS = (posicaoDaSalaParaFaixa(track, sala.sessao, sala.posicaoAgora) ?? a.inicioS * 1000) / 1000;
         a.inicioS = alvoS;
         m.currentTime = alvoS;
-        tocarNaVelocidade(m, ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate, !!sala.sessao), aplicarVelocidadeNativa);
+        tocarNaVelocidade(m, ritmoDeQuemSigo() ?? velocidadeNaSessao(usePlayer.getState().playbackRate, sala.sessao), aplicarVelocidadeNativa);
       } catch {
         // motor largado -- o empurrão do arranque travado continua por trás
         return;
@@ -3733,9 +3745,9 @@ export function YouTubePlayerView({ track }: { track: Track }) {
           // uma pausa longa disparava o fallback de download por engano.
           lastProgressRef.current = { time: lastProgressRef.current.time, at: Date.now() };
           // Configura antes de tocar: começar a 1x e corrigir logo depois
-          // introduzia uma segunda mudança audível ao retomar. Jam mantém 1x.
+          // introduzia uma segunda mudança audível ao retomar. Na Jam, a da sala.
           tocarNaVelocidade(player,ritmoDeQuemSigo() ?? velocidadeNaSessao(
-            usePlayer.getState().playbackRate,!!useOuvirJuntos.getState().sessao
+            usePlayer.getState().playbackRate,useOuvirJuntos.getState().sessao
           ),aplicarVelocidadeNativa);
           registarNaVelocidade(`play | ${fotoDaVelocidade(player)}`);
           setTimeout(() => registarNaVelocidade(`+0.5 s after play: ${fotoDaVelocidade(player)}`), 500);

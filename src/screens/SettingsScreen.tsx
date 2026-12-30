@@ -117,6 +117,7 @@ import { presetDosGanhos, presetsVisiveis, resumoDosPresets } from '../lib/prese
 import { usePresets } from '../state/presets';
 import { PresetsSheet } from '../components/PresetsSheet';
 import { usePlayer } from '../state/player';
+import { useVelocidadeEmVigor } from '../state/velocidadeEmVigor';
 import { getLibrary } from '../api/library';
 import { DURACOES_DO_CROSSFADE, type DuracaoDoCrossfade } from '../lib/crossfade';
 import { resumoDoVarrimento, varrerCatalogo } from '../state/catalogoDeFaixas';
@@ -249,6 +250,7 @@ export function SettingsScreen({ navigation }: Props) {
   const intensidadeSmart = usePlayer((s) => s.intensidadeSmartShuffle);
   const smartLigado = usePlayer((s) => s.shuffle && s.shuffleInteligente);
   const rateDaFaixa = usePlayer((s) => s.playbackRate);
+  const velocidadeQueSeOuve = useVelocidadeEmVigor();
   const ganhosDaFaixa = usePlayer((s) => s.eqGanhos);
   const ajusteDaFaixa = usePlayer((s) => (s.current ? s.ajustesPorFaixa[chaveDaFaixa(s.current)] : undefined));
   const velocidadePropria = usePlayer((s) => (s.current ? velocidadeDaFaixa(s.ajustesPorFaixa, chaveDaFaixa(s.current)) : null));
@@ -571,7 +573,7 @@ export function SettingsScreen({ navigation }: Props) {
     radio: efeitoDoRadio({ ligado: autoplayRadio, aTocarRadio: radioActivo }),
     explicitas: efeitoDasExplicitas(comExplicitas),
     semMusica: efeitoDasPartesSemMusica({ ligado: semMusica, nestaMusica: semMusicaNestaMusica }),
-    tom: efeitoDoTom({ manter: manterTom, rate: atual ? rateDaFaixa : padraoRate, episodio: atual?.source === 'podcast' }),
+    tom: efeitoDoTom({ manter: manterTom, rate: atual ? velocidadeQueSeOuve : padraoRate, episodio: atual?.source === 'podcast' }),
     preAmp: efeitoDoPreAmp(preAmpAutomatico),
     ecra: efeitoDeManterOEcra(keepAwakeOn),
     outroAparelho: efeitoDoOutroAparelho({ mostrar: mostrarOutro, outro: 'PC' }),

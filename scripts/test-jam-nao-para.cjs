@@ -50,7 +50,7 @@ const relogioPartilhado = carregar('src/lib/relogioPartilhado.ts');
 const shuffle = carregar('src/lib/shuffle.ts');
 
 let servidor, fila, falhar, chamadas, candidatas, radioDaMusica, ponte = null, continuar, medicoes, resultadoDaMedicao, leitor;
-let minhaPassagem = null;
+let minhaPassagem = null, meuTom = false, mudarOTom;
 const passagens = carregar('src/state/passagemDaSala.ts', {
   '../lib/seguirAmigo': { chaveDaFaixa: (f) => f ? `${f.source}:${f.sourceId}` : null },
   '../lib/passagemDoAmigo': { lerPassagem: (p) => p, mesmaPassagem: (a, b) => a === b },
@@ -69,6 +69,11 @@ const api = {
   pausar: async (_id, ms) => { chamadas.pausar++; servidor = { ...servidor, aTocar: false, pausadaEmMs: ms }; },
   procurarNaSessao: async (_id, ms) => { seFalha('procurar'); chamadas.procurar.push(ms); servidor = { ...servidor, comecouEmServidor: agora - ms, pausadaEmMs: ms }; },
   tirarDaFila: async (i) => { chamadas.tirar.push(i); fila = fila.filter((x) => x.id !== i); },
+  // As contas do servidor (supabase/velocidade-do-jam.sql): a música fica no mesmo segundo.
+  mudarVelocidadeDaSessao: async (_id, v, manterTom) => {
+    seFalha('velocidade'); chamadas.velocidade.push([v, manterTom]);
+    servidor = { ...servidor, velocidade: v, manterTom, comecouEmServidor: agora - (agora - servidor.comecouEmServidor) * servidor.velocidade / v };
+  },
   definirFaixa: async (_id, t) => { servidor = { ...servidor, track: t, comecouEmServidor: agora, aTocar: true }; },
   juntarAFila: async () => { chamadas.juntarUma++; seFalha('juntar'); },
   juntarMuitasAFila: async (_id, tracks) => {
@@ -93,7 +98,8 @@ const estado = carregar('src/state/ouvirJuntos.ts', {
   '../api/radio': { fetchRadioTracks: async () => [], radioDasMusicas: async () => { chamadas.radioDaMusica++; return radioDaMusica.map((track) => ({ track, semente: track })); } },
   '../lib/radio': { espalharArtistas: (l) => l }, '../lib/jam': jam,
   '../lib/prefs': { getJamAutoFila: async () => true, setJamAutoFila: async () => {}, getJamDesteAparelho: async () => null, setJamDesteAparelho: async () => {} },
-  '../lib/seguirAmigo': { chaveDaFaixa: (f) => f ? `${f.source}:${f.sourceId}` : null, posicaoProjetada: (p, a) => p.positionMs + (a - p.positionAt) },
+  '../lib/playbackRate': carregar('src/lib/playbackRate.ts'), './tomDaVelocidade': { useTomDaVelocidade: { getState: () => ({ manter: meuTom }) }, ouvirOTom: (f) => { mudarOTom = f; } },
+  '../lib/seguirAmigo': { chaveDaFaixa: (f) => f ? `${f.source}:${f.sourceId}` : null, posicaoProjetada: (p, a) => p.positionMs + (a - p.positionAt) * p.ritmo },
   '../lib/passagemDoAmigo': { mesmaPassagem: (a, b) => a === b }, './passagemDaSala': passagens,
   './passagemDoAmigo': { minhaPassagem: () => minhaPassagem, ouvirMinhaPassagem: () => () => {} },
   '../lib/shuffle': shuffle, '../lib/eventos': { registar() {} }, './falhasCaladas': { registarFalhaCalada: () => {} }, '../lib/playbackDiagnostics': { registarNaFila() {} },
@@ -128,7 +134,8 @@ async function repor({ s = {}, f = [], eu = 'eu', auto = true } = {}) {
   falhar = new Set(); candidatas = []; radioDaMusica = []; medicoes = 0;
   resultadoDaMedicao = () => ({ desvioMs: 0, incertezaMs: 50, medidaEm: agora });
   continuar = () => 'nada';
-  chamadas = { avancar: 0, pausar: 0, juntarUma: 0, lotes: [], contextos: [], pedidas: [], radioDaMusica: 0, continuar: [], procurar: [], tirar: [], tocar: [] };
+  chamadas = { avancar: 0, pausar: 0, juntarUma: 0, lotes: [], contextos: [], pedidas: [], radioDaMusica: 0, continuar: [], procurar: [], tirar: [], tocar: [], velocidade: [] };
+  meuTom = false;
   minhaPassagem = null; passagens.esquecerPassagensDaSala();
   servidor = sala(s); fila = f;
   leitor = { current: servidor.track, positionMs: 0, durationMs: 100_000, isPlaying: true, playbackConfirmed: true, buffering: false,
@@ -320,6 +327,56 @@ async function main() {
     assert.equal(servidor.track.sourceId, 'a'); assert.equal(chamadas.procurar.length, 1);
     assert.equal(chamadas.procurar[0], 13_000);
   });
+
+  // ---- a velocidade da Jam (30/12) ----
+  const { mudouDeVelocidadeHaPouco } = estado;
+  const mudar = (v, tom) => loja.getState().mudarVelocidade(v, tom);
+  const v1 = { velocidade: 1, manterTom: false };
+  await caso('a velocidade muda no toque, a música fica no mesmo segundo, e ao servidor vai só a última', async () => {
+    await repor({ s: v1 }); await passar(60_000);
+    await mudar(1.1); await mudar(1.2); await mudar(1.25);
+    assert.equal(loja.getState().sessao.velocidade, 1.25); assert.deepEqual(chamadas.velocidade, []);
+    assert.ok(Math.abs(loja.getState().posicaoAgora() - 60_000) < 5);
+    assert.equal(mudouDeVelocidadeHaPouco(), true, 'e ninguém salta por causa dela');
+    await passar(1_000);
+    assert.deepEqual(chamadas.velocidade, [[1.25, false]]);
+    assert.ok(Math.abs(loja.getState().posicaoAgora() - 61_250) < 100, 'um segundo a 1,25x são 1,25 s de música');
+    await passar(10_000); assert.equal(mudouDeVelocidadeHaPouco(), false);
+  });
+  await caso('o que chega da sala a meio não desfaz a velocidade pedida', async () => {
+    await repor({ s: v1 }); await mudar(1.5);
+    servidor = { ...servidor, radio: true }; await loja.getState().actualizar();
+    assert.deepEqual([loja.getState().sessao.velocidade, loja.getState().sessao.radio], [1.5, true]);
+    await passar(1_000); assert.equal(servidor.velocidade, 1.5);
+  });
+  await caso('sem rede volta ao que era, e diz-se', async () => {
+    await repor({ s: v1 }); await passar(20_000); falhar.add('velocidade'); falhar.add('ler');
+    await mudar(1.5); await passar(1_000);
+    assert.equal(loja.getState().sessao.velocidade, 1); assert.match(loja.getState().aviso, /Couldn't change the Jam speed/);
+  });
+  await caso('só quem manda na Jam a muda, e só com a migração', async () => {
+    await repor({ s: v1, eu: 'outro' }); await mudar(1.5); await passar(1_000);
+    assert.deepEqual([loja.getState().sessao.velocidade, chamadas.velocidade], [1, []]);
+    await repor({ s: { ...v1, convidadosControlam: true }, eu: 'outro' }); await mudar(1.5); await passar(1_000);
+    assert.deepEqual(chamadas.velocidade, [[1.5, false]]);
+    await repor({ s: { velocidade: null, manterTom: null } }); await mudar(1.5); await passar(1_000);
+    assert.deepEqual(chamadas.velocidade, []);
+  });
+  await caso('o tom: quem a tira de 1x traz o dele, e depois fica o da sala até o mudarem à mão', async () => {
+    await repor({ s: v1 }); meuTom = true; await mudar(1.5); await passar(1_000);
+    meuTom = false; await mudar(1.6); await passar(1_000);
+    mudarOTom(false); await passar(1_000);
+    assert.deepEqual(chamadas.velocidade, [[1.5, true], [1.6, true], [1.6, false]]);
+    await repor({ s: { ...v1, velocidade: 1.5 }, eu: 'outro' }); mudarOTom(true); await passar(1_000);
+    assert.deepEqual(chamadas.velocidade, [], 'um convidado sem controlo só muda o dele');
+  });
+  await caso('sair da Jam a meio esquece o pedido', async () => {
+    await repor({ s: v1 }); await mudar(1.5); loja.getState().desligar(); await passar(2_000);
+    assert.deepEqual(chamadas.velocidade, []);
+  });
+  const parada = { aTocar: true, comecouEmServidor: 0, pausadaEmMs: 0, track: { durationSeconds: 180 } };
+  assert.equal(jam.acabouHa({ ...parada, velocidade: 2 }, 95_000), 5_000, 'a 2x acaba em metade do tempo');
+  assert.equal(jam.acabouHa({ ...parada, velocidade: 0.5 }, 200_000), null);
 
   assert.equal(jam.acabouHa({ aTocar: true, comecouEmServidor: 0, pausadaEmMs: 0, track: { durationSeconds: null } }, 9e9), null, 'sem duração não se adivinha');
   assert.equal(jam.foiSaltadaNaSala(10_000, 15_000), false, 'numa de 15 s, 10 s já é ouvida');

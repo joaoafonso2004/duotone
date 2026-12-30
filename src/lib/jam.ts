@@ -9,25 +9,18 @@ export function proximaFaixa(
 }
 
 /**
- * Dentro de uma sessão anda toda a gente a 1x, e não é uma preferência: é o
- * que o modelo do servidor exige.
+ * A velocidade a que o motor anda: a da sala numa Jam, a escolhida fora dela.
  *
- * A posição de uma sessão é `started_at` mais o tempo que passou no RELÓGIO --
- * tempo de parede. Essa conta só é a posição do áudio se o áudio andar a 1x.
- * Um ouvinte a 0,9x fica cada vez mais atrasado em relação à conta, para
- * sempre, e nada nesta app consegue corrigir isso: dez segundos de música dão
- * um segundo de atraso, e o próximo minuto dá outros seis.
+ * A posição da sala é `(agora - started_at) * velocidade` (30/12, o João: "poder mudar a
+ * velocidade da música e todos ouvirem igual", `supabase/velocidade-do-jam.sql`), e só bate
+ * certo se todos andarem à mesma. Até aí era sempre 1x, e continua a ser sem essa migração
+ * (`velocidade` a null): um ouvinte a 0,9x ficava um segundo para trás a cada dez.
  *
- * Equivaler à velocidade do anfitrião em vez de forçar 1x era possível, mas
- * obrigava a multiplicar o tempo decorrido pela velocidade em cada sítio que
- * calcula posições, mais uma coluna nova para a transportar. Muito mais peça
- * para o mesmo fim -- e a velocidade é uma escolha de quem ouve sozinho.
- *
- * A preferência do utilizador não se perde: continua guardada, e volta assim
- * que ele sair da sessão. Só não manda no motor enquanto estiver acompanhado.
+ * A escolha de cada um para a música não se perde: continua guardada, e volta quando ele
+ * sair da Jam.
  */
-export function velocidadeNaSessao(escolhida: number, emSessao: boolean): number {
-  return emSessao ? 1 : escolhida;
+export function velocidadeNaSessao(escolhida: number, sessao: { velocidade?: number | null } | null | undefined): number {
+  return sessao ? sessao.velocidade ?? 1 : escolhida;
 }
 
 /**
@@ -205,7 +198,7 @@ export function efeitoDaAutoFila(ligado: boolean, anfitriao: boolean): string {
 }
 
 export type PonteJam = {
-  sessao: { id: string };
+  sessao: { id: string; velocidade?: number | null };
   fila: readonly { track: Track }[];
   anfitriao: boolean;
   convidadosControlam: boolean;
@@ -353,6 +346,8 @@ type Tocada = {
   aTocar: boolean;
   comecouEmServidor: number | null;
   pausadaEmMs: number;
+  /** A música acaba antes, ou depois, com a sala fora de 1x (30/12). */
+  velocidade?: number | null;
   track: { durationSeconds: number | null } | null;
 };
 
@@ -365,7 +360,7 @@ export function acabouHa(s: Tocada | null, agoraNoServidor: number | null, durac
   if (!s?.aTocar || s.comecouEmServidor == null || agoraNoServidor == null) return null;
   const duracao = Math.max((s.track?.durationSeconds ?? 0) * 1000, duracaoDoMotorMs || 0);
   if (!(duracao > 0)) return null;
-  const ha = agoraNoServidor - s.comecouEmServidor - duracao;
+  const ha = agoraNoServidor - s.comecouEmServidor - duracao / velocidadeNaSessao(1, s);
   return ha > 0 ? ha : null;
 }
 

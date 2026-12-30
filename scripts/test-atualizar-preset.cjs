@@ -68,6 +68,8 @@ for (const plataforma of ['ios', 'windows']) {
     react: h.React, 'react-native': native,
     '../lib/equalizer': eq, '../lib/presetsDoEqualizador': regras,
     '../state/presets': presets, '../state/player': { usePlayer, ganhosEmVigor: s => s.eqGanhos, segueABase: () => false },
+    '../state/ouvirJuntos': { useOuvirJuntos: select => select({ sessao: null }) },
+    '../state/velocidadeEmVigor': { useVelocidadeEmVigor: () => 1, escolherVelocidade() {} },
     '../state/seguirAmigo': { useSeguirAmigo: select => select({ seguindo: seguido }) },
     '../hooks/useEdicaoDoPreset': edicao, '../hooks/useVelocidadePresa': { useVelocidadePresa: () => null },
     '../state/recomendado': { useRecomendadoNaFaixa: () => recomendado, useRecomendado: sel => sel({ ligado: false }), escolherRecomendadoNaFaixa: () => { recomendado = true; } },

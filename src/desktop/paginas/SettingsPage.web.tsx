@@ -40,6 +40,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../state/auth';
 import { usePlayer } from '../../state/player';
+import { useVelocidadeEmVigor } from '../../state/velocidadeEmVigor';
 import { useTheme } from '../../state/theme';
 import { styles } from '../estilos.web';
 import { COR, ESP, FONT } from '../tokens.web';
@@ -278,6 +279,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   // lib/efeitoDasDefinicoes.ts, as mesmas do iPhone.
   const atual = usePlayer((s) => s.current);
   const rateDaFaixa = usePlayer((s) => s.playbackRate);
+  const velocidadeQueSeOuve = useVelocidadeEmVigor();
   const ganhosDaFaixa = usePlayer((s) => s.eqGanhos);
   const ajusteDaFaixa = usePlayer((s) => (s.current ? s.ajustesPorFaixa[chaveDaFaixa(s.current)] : undefined));
   const velocidadePropria = usePlayer((s) => (s.current ? velocidadeDaFaixa(s.ajustesPorFaixa, chaveDaFaixa(s.current)) : null));
@@ -309,7 +311,7 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   const efeitos = {
     explicitas: efeitoDasExplicitas(comExplicitas),
     semMusica: efeitoDasPartesSemMusica({ ligado: semMusica, nestaMusica: semMusicaNestaMusica }),
-    tom: efeitoDoTom({ manter: manterTom, rate: atual ? rateDaFaixa : padraoRate, episodio: atual?.source === 'podcast' }),
+    tom: efeitoDoTom({ manter: manterTom, rate: atual ? velocidadeQueSeOuve : padraoRate, episodio: atual?.source === 'podcast' }),
     preAmp: efeitoDoPreAmp(preAmpAutomatico),
     refrao: efeitoDaMarcaDoRefrao({ ligada: marcaDoRefrao }),
     outroAparelho: efeitoDoOutroAparelho({ mostrar: mostrarOutro, outro: 'iPhone' }),

@@ -174,6 +174,11 @@ function origemDaFilaAtual(): OrigemDaFila | null {
 /** Registada sincronamente pela store Jam, sem depender da montagem do player. */
 let ouvirJuntos: () => PonteJam | null = () => null;
 export function registarOuvirJuntos(fn: typeof ouvirJuntos): void { ouvirJuntos = fn; }
+/** A velocidade a que se ouve, para contar uma escuta: numa Jam é a da sala (30/12). */
+function ritmoDaEscuta(escolhida: number): number {
+  const jam = ouvirJuntos();
+  return jam ? jam.sessao.velocidade ?? 1 : escolhida || 1;
+}
 
 /**
  * A seguir um amigo ("Listen along", state/seguirAmigo.ts): quem manda na
@@ -325,7 +330,7 @@ function medirEscuta(
     ? escuta
     : comecarEscuta(atual, chave, duracaoQueConta(atual.durationSeconds ? atual.durationSeconds * 1000 : duracaoMs || null, corteAoTocar(atual)), posicaoMs);
   const r = avancarEscuta(e, {
-    posicaoMs, instante: Date.now(), ritmo: s.playbackRate, aTocar: s.isPlaying, duracaoMs,
+    posicaoMs, instante: Date.now(), ritmo: ritmoDaEscuta(s.playbackRate), aTocar: s.isPlaying, duracaoMs,
   });
   escuta = r.escuta;
   if (r.contar && faixaDaEscuta) {
@@ -338,7 +343,7 @@ function medirEscuta(
     // dez minutos chega. Com a hora a que se ouviu, e sem rede espera.
     const faixa = faixaDaEscuta;
     const em = new Date();
-    const comecouEm = new Date(em.getTime() - posicaoMs / Math.max(0.25, s.playbackRate || 1));
+    const comecouEm = new Date(em.getTime() - posicaoMs / Math.max(0.25, ritmoDaEscuta(s.playbackRate)));
     if (guardarEscutaPorEnviar) guardarEscutaPorEnviar(faixa, em, comecouEm);
     else recordPlayInSupabase(faixa).catch(() => {});
     scrobbler?.contou(faixa, comecouEm);

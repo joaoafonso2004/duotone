@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Compasso } from '../lib/compasso';
 import { usePlayer } from './player';
+import { velocidadeEmVigor } from './velocidadeEmVigor';
 
 /**
  * O andamento de cada música, medido pela captura do Now Playing do PC (S3,
@@ -57,7 +58,8 @@ export function compassoMedido(id: string, velocidade = 1): Compasso | null {
 
 /** O que a captura acabou de medir, para a música que está a tocar. */
 export function medirCompasso(medida: { bpm: number; confianca: number }): void {
-  const { current, playbackRate } = usePlayer.getState();
+  const { current } = usePlayer.getState();
+  const playbackRate = velocidadeEmVigor();
   if (!current) return;
   const ja = memoria[current.sourceId];
   if (ja && medida.confianca < ja.c + MARGEM) return;
