@@ -35,7 +35,8 @@ const GUIAO: Record<number, Gesto[]> = {
   810: [{ faz: 'trocar', n: [1] }],
   812: [{ faz: 'assentar' }],
   830: [{ faz: 'agarrar', n: [0.5, 0.5] }, { faz: 'lado', n: [0.6] }, { faz: 'soltar', n: [0.6, 0.2] }],
-  840: [{ faz: 'letra', n: [1, 0] }],
+  // Não na 840: o aviso (0,6 s depois) calhava em cima de uma imagem, e o arredondamento decidia qual.
+  841: [{ faz: 'letra', n: [1, 0] }],
   900: [{ faz: 'nascer', n: [0] }],
 };
 
