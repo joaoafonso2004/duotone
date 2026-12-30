@@ -18,6 +18,8 @@ const RESOLVER = `${TS} --import ./scripts/registar-resolver.mjs`;
 const DUPLOS = `${TS} --import ./scripts/registar-duplos.mjs`;
 
 const TESTES = [
+  // À frente: o que encrava a app pára a build logo ao início (30/12).
+  'scripts/test-sem-travoes.cjs',
   'scripts/test-fila-do-leitor.cjs',
   'scripts/test-smart-radio-relevance.cjs',
   'scripts/test-social-overview.cjs',

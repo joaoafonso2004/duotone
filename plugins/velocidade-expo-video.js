@@ -73,6 +73,32 @@ function patchAudioMode(source) {
   text = trocar(text, 'setCategory(.playback, mode: .moviePlayback,', 'setCategory(.playback, mode: .default,', 'audio mode');
   return text.replace(/\n/g, newline);
 }
+
+/**
+ * O aviso da posição sem perguntas ao servidor de média (30/12: "voltou a encravar na
+ * animação de abrir as músicas").
+ *
+ * A cada `timeUpdate` o expo-video lia `currentItem.currentDate()`, DUAS vezes, na thread
+ * que desenha. É a hora de uma emissão em direto, que aqui não existe, e o `currentDate()`
+ * espera pelo item: com ele a carregar são 80 a 300 ms com a app parada. Só se dava por
+ * isso quando um aviso calhava na troca da música, a meio da folha a subir, e por isso o
+ * bug ia e vinha sem ninguém lhe mexer: foi a causa de TODAS as aberturas presas da 9.5.0
+ * à 9.6.6. O `bufferedPosition` do evento sai também: ninguém o lê (a propriedade fica).
+ */
+function patchTimeUpdates(source) {
+  const newline = source.includes('\r\n') ? '\r\n' : '\n';
+  let text = source.replace(/\r\n/g, '\n');
+  text = trocar(text, 'guard let self, let player, let owner else {', 'guard let self, let player else {', 'time update guard');
+  text = trocar(text, `        currentLiveTimestamp: owner.currentLiveTimestamp,
+        currentOffsetFromLive: owner.currentOffsetFromLive,
+        bufferedPosition: owner.bufferedPosition
+`, `        // Duotone: currentDate() waits for a loading item on the main thread.
+        currentLiveTimestamp: nil,
+        currentOffsetFromLive: nil,
+        bufferedPosition: -1
+`, 'time update payload');
+  return text.replace(/\n/g, newline);
+}
 module.exports = config => withDangerousMod(config, ['ios', async config => {
   const pkg = require.resolve('expo-video/package.json', { paths: [config.modRequest.projectRoot] });
   const file = path.join(path.dirname(pkg), 'ios', 'VideoPlayer.swift');
@@ -83,7 +109,12 @@ module.exports = config => withDangerousMod(config, ['ios', async config => {
   const antes = fs.readFileSync(gestor, 'utf8');
   const depois = patchAudioMode(antes);
   if (depois !== antes) fs.writeFileSync(gestor, depois);
+  const vigia = path.join(path.dirname(file), 'VideoPlayerObserver.swift');
+  const como = fs.readFileSync(vigia, 'utf8');
+  const fica = patchTimeUpdates(como);
+  if (fica !== como) fs.writeFileSync(vigia, fica);
   return config;
 }]);
 module.exports.patchSpeedSetter = patchSpeedSetter;
 module.exports.patchAudioMode = patchAudioMode;
+module.exports.patchTimeUpdates = patchTimeUpdates;
