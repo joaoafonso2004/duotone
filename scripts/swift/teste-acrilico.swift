@@ -2,9 +2,7 @@ import Foundation
 
 /**
  * A capa em acrílico (`modules/duotone-pano/ios/Puro/FisicaDoAcrilico.swift`) contra o TypeScript: o
- * guião de `gerar-casos-acrilico.ts`, imagem a imagem, e as malhas. Corre no CI (`swift-puro.yml`):
- *   swiftc -O -parse-as-library modules/duotone-pano/ios/Puro/*.swift scripts/swift/teste-acrilico.swift -o teste
- *   ./teste <pasta dos casos>
+ * guião de `gerar-casos-acrilico.ts`, imagem a imagem, e as malhas. Corre no CI (`swift-puro.yml`, onde está o comando).
  */
 
 func num(_ v: Any?) -> Double {
