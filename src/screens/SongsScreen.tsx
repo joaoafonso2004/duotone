@@ -29,14 +29,20 @@ import { EmptyState } from '../components/EmptyState';
 import { PrimeiroPasso } from '../components/PrimeiroPasso';
 import { PillButton } from '../components/PillButton';
 import { ordenarFaixas } from '../lib/ordenacao';
+import { moverNoRascunho, type Rascunho } from '../lib/edicaoDaPlaylist';
+import { chaveDaOrdem, chavesComNoTopo, porOrdemPropria } from '../lib/ordemPropria';
 import { getOrdemDasGostadas, setOrdemDasGostadas } from '../lib/prefs';
+import { arrumarGostadas, carregarOrdemDasGostadas, useOrdemDasGostadas } from '../state/ordemDasGostadas';
+import { pedirFluidez } from '../state/fluidez';
+import { ListaDeArrumar } from '../components/ListaDeArrumar';
+import { useSemSalto } from '../components/Revelar';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
 import { SkeletonDeFaixas } from '../components/Skeleton';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
 import { TrackRow } from '../components/TrackRow';
 import { Input } from '../components/Input';
 import { useSaved } from '../state/saved';
-import { hapticSelection } from '../lib/haptics';
+import { hapticNotification, hapticSelection } from '../lib/haptics';
 import { usePlayer } from '../state/player';
 import { BolaDeVidro } from '../components/BotoesDeVidro';
 import { BotaoDeShuffle } from '../components/Seda';
@@ -60,6 +66,32 @@ const chaveDaLinha = (t: Track) => t.id ?? `${t.source}:${t.sourceId}`;
 
 /** De onde vem a lista (o "Jump back in" da Home, lib/recentes.ts). */
 const ORIGEM_GUARDADAS = { tipo: 'guardadas', nome: 'Liked Songs' } as const;
+
+type Ordem = 'recent' | 'az' | 'custom';
+
+/**
+ * O "Edit" do Custom (30/12). Fica no sítio e só acende e apaga: um lugar a abrir
+ * animava o mesmo desenho em que a lista muda de ordem.
+ */
+function BotaoDeArrumar({ visivel, desligado, onPress }: { visivel: boolean; desligado: boolean; onPress: () => void }) {
+  const luz = useRef(new Animated.Value(visivel ? 1 : 0)).current;
+  useEffect(() => {
+    pedirFluidez(250);
+    const a = Animated.timing(luz, { toValue: visivel ? 1 : 0, duration: 180, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [visivel, luz]);
+  return (
+    <Animated.View pointerEvents={visivel ? 'auto' : 'none'} style={{ opacity: luz }}
+      accessibilityElementsHidden={!visivel} importantForAccessibility={visivel ? 'auto' : 'no-hide-descendants'}>
+      <Pressable hitSlop={{ top: 7, bottom: 7, left: 4, right: 0 }} accessibilityRole="button" accessibilityLabel="Edit order"
+        accessibilityState={{ disabled: desligado }} disabled={desligado} onPress={onPress}
+        style={[styles.selectButton, desligado && { opacity: 0.4 }]}>
+        <Text style={styles.selectButtonText}>Edit</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
 
 export function SongsScreen() {
   // Tocar no separador onde ja se esta volta ao topo (3/10, como no iOS).
@@ -103,14 +135,26 @@ export function SongsScreen() {
   const theme = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme));
 
   // Sorting state -- fica guardada (9/10): voltava sempre a "Recent". A
-  // preferência é a mesma do PC, que tem mais ordens; aqui só "A–Z" é outra.
-  const [sortBy, setSortByLocal] = useState<'recent' | 'az'>('recent');
+  // preferência é a mesma do PC, que tem mais ordens; aqui só "A–Z" e "Custom" são outras.
+  const [escolhida, setSortByLocal] = useState<Ordem>('recent');
   useEffect(() => {
     let vivo = true;
-    void getOrdemDasGostadas().then((v) => { if (vivo) setSortByLocal(v === 'title' ? 'az' : 'recent'); });
+    void getOrdemDasGostadas().then((v) => { if (vivo) setSortByLocal(v === 'title' ? 'az' : v === 'custom' ? 'custom' : 'recent'); });
     return () => { vivo = false; };
   }, []);
-  const setSortBy = (v: 'recent' | 'az') => { setSortByLocal(v); void setOrdemDasGostadas(v === 'az' ? 'title' : 'recent'); };
+  const setSortBy = (v: Ordem) => { setSortByLocal(v); void setOrdemDasGostadas(v === 'az' ? 'title' : v); };
+  // A ordem da pessoa (30/12). Sem a tabela na base não aparece, e quem a tinha fica no Recent.
+  const comCustom = useOrdemDasGostadas((s) => s.disponivel && s.dono === userId);
+  const chavesDaOrdem = useOrdemDasGostadas((s) => s.chaves);
+  useSemSalto(comCustom);
+  const sortBy: Ordem = escolhida === 'custom' && !comCustom ? 'recent' : escolhida;
+  useFocusEffect(useCallback(() => {
+    if (userId) void carregarOrdemDasGostadas({ emUso: escolhida === 'custom' });
+  }, [userId, escolhida]));
+  /** A arrumar: a lista como vai ficando, até ao Save. */
+  const [rascunho, setRascunho] = useState<Rascunho<Track> | null>(null);
+  const rascunhoDeOrigem = useRef<Track[] | null>(null);
+  const [aGuardarOrdem, setAGuardarOrdem] = useState(false);
 
   const load = useCallback(async () => {
     const run=++generation.current;
@@ -203,9 +247,39 @@ export function SongsScreen() {
     // A MESMA regra do PC: sem isto, `Ángel` e `angel` ordenavam em sítios
     // diferentes conforme a plataforma. Sem ordem, a da base (added_at desc).
     // Pelo título que se vê, e não pelo do upload (28/12): "Artista - X" ia parar à letra do artista.
-    () => (sortBy === 'az' ? ordenarFaixas(tracks, 'title', { titulo: (t) => tituloDaFaixa(t) }) : tracks),
-    [tracks, sortBy],
+    () => (sortBy === 'az' ? ordenarFaixas(tracks, 'title', { titulo: (t) => tituloDaFaixa(t) })
+      : sortBy === 'custom' ? porOrdemPropria(tracks, chavesDaOrdem) : tracks),
+    [tracks, sortBy, chavesDaOrdem],
   );
+
+  const podeArrumar = sortBy === 'custom' && !selectMode && !searchQuery.trim() && todasPorOrdem.length > 1;
+  const comecarAArrumar = () => {
+    hapticSelection();
+    setSearchOpen(false);
+    // A lista volta ao topo, e o cabeçalho com ela.
+    cab.repor();
+    rascunhoDeOrigem.current = todasPorOrdem;
+    setRascunho({ nome: '', faixas: todasPorOrdem, tiradas: [] });
+  };
+  const mexida = !!rascunho && rascunho.faixas.some((t, i) => t !== rascunhoDeOrigem.current?.[i]);
+  const guardarArrumacao = async () => {
+    if (!rascunho || !mexida) return;
+    setAGuardarOrdem(true);
+    try {
+      await arrumarGostadas(rascunho.faixas.map(chaveDaOrdem));
+      hapticNotification();
+      setRascunho(null);
+    } catch (e) {
+      // Fica a arrumar, com o que já se fez, para se tentar outra vez.
+      avisarErro(mensagemDeErro(e, "Couldn't save your order."));
+    } finally { setAGuardarOrdem(false); }
+  };
+  const porNoTopo = (faixa: Track) => {
+    const antes = chavesDaOrdem ?? [];
+    void arrumarGostadas(chavesComNoTopo(todasPorOrdem, faixa)).then(() => {
+      avisarRemocao({ tipo: 'feito', texto: 'Moved to the top.', luz: 'avancar', desfazer: () => arrumarGostadas(antes).catch(() => {}) });
+    }).catch((e) => avisarErro(mensagemDeErro(e, "Couldn't move the song.")));
+  };
   const agulha = useMemo(() => prepararTexto(searchQuery), [searchQuery]);
   // O texto de cada música, já sem acentos: uma vez por lista, e não por letra escrita.
   const comAgulha = useMemo(() => (searchOpen
@@ -286,9 +360,12 @@ export function SongsScreen() {
           <View style={styles.filtersRow}>
             {/* A ordem: texto com a linha de luz (28/11, E6 da análise do iPhone). */}
             <SeletorDeTexto tamanho="pequeno" rotulo="Sort"
-              opcoes={[{ id: 'recent', label: 'Recent' }, { id: 'az', label: 'A–Z', acessivel: 'A to Z' }]}
+              opcoes={[{ id: 'recent', label: 'Recent' }, { id: 'az', label: 'A–Z', acessivel: 'A to Z' },
+                ...(comCustom ? [{ id: 'custom' as const, label: 'Custom' }] : [])]}
               valor={sortBy} aoEscolher={setSortBy} />
 
+            <View style={styles.acoesDaLista}>
+            <BotaoDeArrumar visivel={podeArrumar} desligado={offline} onPress={comecarAArrumar} />
             <Pressable hitSlop={{ top: 7, bottom: 7, left: 4, right: 4 }}
               style={[styles.selectButton,offline&&{opacity:0.4}]}
               disabled={offline}
@@ -302,10 +379,35 @@ export function SongsScreen() {
                 {selectMode ? 'Cancel' : 'Select'}
               </Text>
             </Pressable>
+            </View>
           </View>
 
     </View>
   );
+
+  // A arrumar (30/12): a mesma moldura da edição de uma playlist, Cancel e Save em cima.
+  if (rascunho) {
+    const podeGuardar = mexida && !aGuardarOrdem;
+    return (
+      <Screen encolhe={cab} fundoSempre topLeft={
+        <View style={styles.moldura}>
+          <Pressable hitSlop={13} accessibilityRole="button" disabled={aGuardarOrdem}
+            onPress={() => { hapticSelection(); setRascunho(null); }}>
+            <Text style={[type.body, { color: colors.textSecondary }]}>Cancel</Text>
+          </Pressable>
+          <Text style={[type.body, { fontWeight: '600' }]}>Edit order</Text>
+          <Pressable hitSlop={13} accessibilityRole="button" disabled={!podeGuardar} accessibilityState={{ disabled: !podeGuardar }}
+            onPress={() => void guardarArrumacao()}>
+            {aGuardarOrdem ? <ActivityIndicator size="small" color={theme.color} />
+              : <Text style={[type.body, { fontWeight: '600', color: podeGuardar ? theme.color : colors.textTertiary }]}>Save</Text>}
+          </Pressable>
+        </View>
+      }>
+        <ListaDeArrumar faixas={rascunho.faixas} topo={cab.espaco} fundo={bottomPad}
+          aoMover={(de, para) => setRascunho((r) => (r ? moverNoRascunho(r, de, para) : r))} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen
@@ -426,6 +528,7 @@ export function SongsScreen() {
         origem={ORIGEM_GUARDADAS}
         onClose={() => setActionTrack(null)}
         aoMudarBiblioteca={load}
+        aoPorNoTopo={sortBy === 'custom' ? porNoTopo : null}
       />
 
       <AddToPlaylistSheet
@@ -442,11 +545,16 @@ export function SongsScreen() {
 const styles = StyleSheet.create({
   filtersRow: {
     flexDirection: 'row',
+    // Com a letra grande (ou em francês) as ações descem, em vez de saírem do ecrã.
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.xl,
     marginBottom: spacing.md,
   },
+  acoesDaLista: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto' },
+  // A linha de 40 que o `ESPACO_DO_HEROI` prevê (Screen.tsx).
+  moldura: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 },
   selectButton: {
     paddingVertical: 6,
     paddingLeft: 12,

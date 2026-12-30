@@ -55,7 +55,10 @@ console.log('\na ordem à vista');
 caso('Recent / Title / Artist, no mesmo estado do cabeçalho da tabela', () => {
   assert.match(PAGINA, /\{ id: 'recent', rotulo: 'Recent' \}, \{ id: 'title', rotulo: 'Title' \}, \{ id: 'artist', rotulo: 'Artist' \}/);
   assert.match(PAGINA, /valor=\{ordem \?\? 'recent'\}/);
-  assert.match(PAGINA, /aoMudar=\{\(id\) => setOrdem\(id === 'recent' \? null : \(id as ColunaOrdenavel\)\)\}/);
+  assert.match(PAGINA, /aoMudar=\{\(id\) => setOrdem\(id === 'recent' \? null : \(id as ColunaOrdenavel \| 'custom'\)\)\}/);
+  // O Custom (30/12) só com a tabela na base, e a tabela arrasta-se só nele.
+  assert.match(PAGINA, /\.\.\.\(comCustom \? \[\{ id: 'custom', rotulo: 'Custom' \} as const\] : \[\]\)/);
+  assert.match(PAGINA, /reordenar=\{podeArrumar \? \{ aoMover:/);
 });
 caso('os chips são um grupo de opções, com o estado de escolhido da app', () => {
   assert.match(UI, /accessibilityRole=\{'radiogroup' as any\} accessibilityLabel=\{rotulo\}/);

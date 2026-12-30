@@ -24,7 +24,7 @@ caso('a loja lê a cópia do aparelho, por conta, e guarda a de hoje', () => {
 
 caso('o arranque pede a cópia sem esperar pela abertura nem pela rede', () => {
   const aquecer = ler('src/hooks/useAquecerSeccoes.ts');
-  assert.match(aquecer, /useEffect\(\(\) => \{\n\s+if \(userId\) void useMisturaDoDia\.getState\(\)\.daCopia\(\);\n\s+\}, \[userId\]\);/);
+  assert.match(aquecer, /useEffect\(\(\) => \{\n\s+if \(!userId\) return;\n\s+void useMisturaDoDia\.getState\(\)\.daCopia\(\);\n\s+void abrirOrdemDasGostadas\(\)\.catch\(\(\) => \{\}\);\n\s+\}, \[userId\]\);/);
 });
 
 if (falhas) { console.error(`\n  ${falhas} caso(s) falharam.\n`); process.exit(1); }

@@ -305,6 +305,7 @@ function DesktopShell() {
   const [trackMenuLeitor, setTrackMenuLeitor] = useState<OrigemDoMenu['leitor'] | null>(null);
   // A música do momento do teu perfil (24/11): o "Remove from profile" e quem o faz.
   const [trackMenuMomento, setTrackMenuMomento] = useState(false);
+  const [porNoTopoNoMenu, setPorNoTopoNoMenu] = useState<{ correr: () => void } | null>(null);
   const tirarDoPerfilNoMenu = useRef<(() => void) | null>(null);
   /** De onde é a lista onde o menu abriu, para o "Play now" (24/11). */
   const deDoMenu = useRef<OrigemDaFila | null>(null);
@@ -709,6 +710,7 @@ function DesktopShell() {
     setTrackMenuLeitor(origem?.leitor ?? null);
     tirarDoPerfilNoMenu.current = origem?.momentoDoPerfil?.aoTirar ?? null;
     setTrackMenuMomento(!!origem?.momentoDoPerfil);
+    setPorNoTopoNoMenu(origem?.aoPorNoTopo ? { correr: origem.aoPorNoTopo } : null);
     deDoMenu.current = origem?.de ?? null;
     // Abre onde se clicou (5/10, MenuDeContexto.web.tsx): clique direito ou "…".
     setPontoDoMenu(ultimoClique());
@@ -781,6 +783,7 @@ function DesktopShell() {
     sugestao: !!trackMenuContext || eSugestao(trackMenu),
     emJam,
     momentoDoPerfil: trackMenuMomento && trackMenuFila === null,
+    arrumar: !!porNoTopoNoMenu,
     episodio: trackMenu.source === 'podcast',
     ficheiro: ficheiroNoMenu(trackMenu),
   }) : [];
@@ -824,6 +827,7 @@ function DesktopShell() {
         setTrackMenuOpen(false);
         void naoInteressa(t).then(() => notify(AVISO_DO_NAO_INTERESSA)).catch((e: any) => avisarErro(mensagemDeErro(e, "Couldn't save this preference.")));
         return;
+      case 'por-no-topo': setTrackMenuOpen(false); porNoTopoNoMenu?.correr(); return;
       case 'tirar-da-playlist': void removeFromCurrentPlaylist(); return;
       case 'tirar-do-perfil': setTrackMenuOpen(false); tirarDoPerfilNoMenu.current?.(); return;
       case 'tirar-da-fila': {

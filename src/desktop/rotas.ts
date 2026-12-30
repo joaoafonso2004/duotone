@@ -87,6 +87,8 @@ export type OrigemDoMenu = {
   fila?: number; playlist?: { id: string; podeEditar: boolean }; leitor?: 'barra' | 'capa';
   /** A música do momento do teu perfil: o menu ganha o "Remove from profile" (24/11). */
   momentoDoPerfil?: { aoTirar: () => void };
+  /** As Liked Songs na ordem "Custom" (30/12): o menu ganha o "Move to top". */
+  aoPorNoTopo?: () => void;
   /** De onde é a lista onde o menu abriu: o "Play now" leva-a para o topo do leitor (24/11). */
   de?: OrigemDaFila;
 };

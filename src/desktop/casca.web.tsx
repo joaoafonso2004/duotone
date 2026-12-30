@@ -32,6 +32,7 @@ import { usePlayer } from '../state/player';
 import { proximaVelocidadeDoEpisodio, saltarNaFaixa, saltarNoEpisodio } from '../state/podcasts';
 import { rotuloDaVelocidade, SALTO_A_FRENTE_S, SALTO_ATRAS_S } from '../lib/podcasts';
 import { getLikedSongs } from '../api/library';
+import { gostadasPelaOrdemPropria } from '../state/ordemDasGostadas';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
 import { menuDasGostadas } from '../lib/menuDaMistura';
 import { useConnectivity } from '../state/connectivity';
@@ -1277,7 +1278,7 @@ export function Sidebar({ route, navigate, notify, voltar, leitorAberto = false 
       const leitor=usePlayer.getState();
       const origem={tipo:'guardadas' as const,nome:'Liked Songs'};
       if(id==='baralhar')await leitor.playShuffled(faixas,leitor.shuffleInteligente,origem);
-      else await leitor.tocarLista(faixas,leitor.shuffle,leitor.shuffleInteligente,origem);
+      else await leitor.tocarLista(await gostadasPelaOrdemPropria(faixas),leitor.shuffle,leitor.shuffleInteligente,origem);
     }catch{avisarErro("Couldn't load your Liked Songs.");}
   };
   // O `onLayout` do react-native-web só dispara quando o item muda de TAMANHO

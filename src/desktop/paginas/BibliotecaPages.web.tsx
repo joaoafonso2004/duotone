@@ -41,6 +41,9 @@ import { ArtistFavoritesSyncStatus } from '../../components/ArtistFavoritesSyncS
 import { anoDoCatalogoDe, comCatalogo, garantirCatalogo, useCatalogoDeFaixas } from '../../state/catalogoDeFaixas';
 import { agruparOsQueContam, cartoesDosArtistas } from '../../state/gruposDaBiblioteca';
 import { ordenarArtistas, ordenarFaixas } from '../../lib/ordenacao';
+import { movidaPara } from '../../lib/arrastar';
+import { chaveDaOrdem, chavesComNoTopo, porOrdemPropria } from '../../lib/ordemPropria';
+import { arrumarGostadas, carregarOrdemDasGostadas, useOrdemDasGostadas } from '../../state/ordemDasGostadas';
 import { useAuth } from '../../state/auth';
 import { correspondeAPesquisa } from '../../lib/searchText';
 import { resumoDaLista } from '../../lib/duracaoTotal';
@@ -101,7 +104,7 @@ import { useLibraryData } from './comum.web';
 import { contextoDaMistura, contextoDaPrateleira, contextoParaAnalytics, notaDaPrateleira, type RecommendationShelf } from '../../lib/contextoDaDescoberta';
 import { registar } from '../../lib/eventos';
 
-import { avisarErro, avisarFeito } from '../../lib/avisoDeRemocao';
+import { avisarErro, avisarFeito, avisarRemocao } from '../../lib/avisoDeRemocao';
 import { eAlbumDoYouTubeMusic, FRASES_DOS_ALBUNS, legendaDoAlbum, type AlbumGuardado } from '../../lib/albunsGuardados';
 import { alternarAlbumGuardado, carregarAlbunsGuardados, useAlbunsGuardados } from '../../state/albunsGuardados';
 import { grelhaQueEnche } from '../../lib/grelhaDeCartoes';
@@ -695,19 +698,34 @@ export function SongsPage(props: CommonPageProps) {
   // Sem coluna escolhida, a ordem é a das gostadas (as mais recentes primeiro).
   // Ordena-se no cabeçalho da tabela; o botão "Sort" e o diálogo dele saíram.
   // Fica guardada (9/10), como no iPhone: voltava sempre às mais recentes.
-  const [ordem, setOrdemLocal] = useState<ColunaOrdenavel | null>(null);
+  const [escolhida, setOrdemLocal] = useState<ColunaOrdenavel | 'custom' | null>(null);
   useEffect(() => {
     let vivo = true;
     void getOrdemDasGostadas().then((v) => { if (vivo) setOrdemLocal(v === 'recent' ? null : v); });
     return () => { vivo = false; };
   }, []);
-  const setOrdem = (v: ColunaOrdenavel | null) => { setOrdemLocal(v); void setOrdemDasGostadas(v ?? 'recent'); };
+  const setOrdem = (v: ColunaOrdenavel | 'custom' | null) => { setOrdemLocal(v); void setOrdemDasGostadas(v ?? 'recent'); };
+  // A ordem da pessoa (30/12, "Custom"). Sem a tabela na base não aparece, e quem a tinha fica no Recent.
+  const comCustom = useOrdemDasGostadas((s) => s.disponivel);
+  const chavesDaOrdem = useOrdemDasGostadas((s) => s.chaves);
+  const semRede = useConnectivity((s) => s.offline);
+  useEffect(() => { void carregarOrdemDasGostadas({ emUso: escolhida === 'custom' }); }, [escolhida, semRede]);
+  const ordem = escolhida === 'custom' && !comCustom ? null : escolhida;
 
   // Todas, pela ordem escolhida: é a fila de quem toca numa música, mesmo com a pesquisa a
   // cortar a lista (28/12, o João: a música achada acabava e a app parava).
-  const todasPorOrdem = useMemo(() => (ordem
+  const todasPorOrdem = useMemo(() => (ordem === 'custom' ? porOrdemPropria(data.tracks, chavesDaOrdem) : ordem
     ? ordenarFaixas(data.tracks, ordem, { titulo: (t) => tituloDaFaixa(t), artista: (t) => displayArtist(t) })
-    : data.tracks), [data.tracks, ordem]);
+    : data.tracks), [data.tracks, ordem, chavesDaOrdem]);
+  /** Arrastar (como numa playlist) ou "Move to top": muda já e guarda, com "Undo". */
+  const arrumar = (chaves: string[], texto: string) => {
+    const antes = chavesDaOrdem ?? [];
+    void arrumarGostadas(chaves).then(() => {
+      avisarRemocao({ tipo: 'feito', texto, luz: 'avancar', desfazer: () => arrumarGostadas(antes).catch(() => {}) });
+    }).catch((e) => avisarErro(mensagemDeErro(e, "Couldn't move the song.")));
+  };
+  // Só com a lista inteira à vista: a pesquisar, a posição que se vê não é a dela.
+  const podeArrumar = ordem === 'custom' && !semRede && !query.trim();
   const filteredTracks = useMemo(() => todasPorOrdem.filter(t => correspondeAPesquisa(query, t.title, t.artist)), [todasPorOrdem, query]);
 
   // O Shuffle liga o modo aleatório do player (Fisher-Yates) em vez de
@@ -739,15 +757,17 @@ export function SongsPage(props: CommonPageProps) {
       {data.semLista || !query ? null : <Text style={styles.songsResultCount}>{filteredTracks.length} of {data.tracks.length} {data.tracks.length === 1 ? 'song' : 'songs'}</Text>}
       {/* A ordem à vista (30/10): o mesmo estado do cabeçalho da tabela. "Recent" é a ordem das gostadas, que o cabeçalho só dava ao desligar a coluna. */}
       {data.semLista ? null : <Chips rotulo="Sort liked songs" valor={ordem ?? 'recent'}
-        opcoes={[{ id: 'recent', rotulo: 'Recent' }, { id: 'title', rotulo: 'Title' }, { id: 'artist', rotulo: 'Artist' }] as const}
-        aoMudar={(id) => setOrdem(id === 'recent' ? null : (id as ColunaOrdenavel))} />}
+        opcoes={[{ id: 'recent', rotulo: 'Recent' }, { id: 'title', rotulo: 'Title' }, { id: 'artist', rotulo: 'Artist' }, ...(comCustom ? [{ id: 'custom', rotulo: 'Custom' } as const] : [])] as const}
+        aoMudar={(id) => setOrdem(id === 'recent' ? null : (id as ColunaOrdenavel | 'custom'))} />}
       <IconButton name="refresh" label="Refresh library" active={data.aReler} onPress={() => {
+        void carregarOrdemDasGostadas({ emUso: ordem === 'custom', forcar: true });
         // Com a lista no ecrã, uma falha não a tira: só se avisa.
         const comLista = data.tracks.length > 0;
         void data.refresh().then((ok) => { if (!ok && comLista) avisarErro("Couldn't refresh your liked songs."); });
       }} />
     </View>
-    <ContentScroll scrollKey="songs">{data.loading ? <Carregando forma="linhas" quantas={10} aoTentar={() => void data.refresh()} /> : data.semLista ? <Empty icon="alert-circle-outline" title="Couldn't load your library" body="Check your connection. Nothing was removed: your songs are still saved." action={<TentarDeNovo onPress={() => void data.refresh()} />} /> : <TrackTable plain saltoParaAtual saoGostadas removerVarias={removerDasGostadas} listKey={`songs:${ordem ?? 'recent'}`} ordenacao={{ modo: ordem, aoMudar: setOrdem }} tracks={filteredTracks} onPlay={(t) => props.tocarMusica(t, todasPorOrdem, undefined, { tipo: 'guardadas', nome: 'Liked Songs' })} onMore={(t, c) => props.more(t, c, { de: { tipo: 'guardadas', nome: 'Liked Songs' } })} empty={query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'songs')} action={<ProcurarEmTudo texto={query} />} /> : <Empty icon="heart-outline" title={FRASES_DOS_ESTADOS.semGostadas.titulo} body={FRASES_DOS_ESTADOS.semGostadas.corpo} />} />}</ContentScroll>
+    <ContentScroll scrollKey="songs">{data.loading ? <Carregando forma="linhas" quantas={10} aoTentar={() => void data.refresh()} /> : data.semLista ? <Empty icon="alert-circle-outline" title="Couldn't load your library" body="Check your connection. Nothing was removed: your songs are still saved." action={<TentarDeNovo onPress={() => void data.refresh()} />} /> : <TrackTable plain saltoParaAtual saoGostadas removerVarias={removerDasGostadas} listKey={`songs:${ordem ?? 'recent'}`} ordenacao={{ modo: ordem === 'custom' ? null : ordem, aoMudar: setOrdem }}
+      reordenar={podeArrumar ? { aoMover: (de, para) => arrumar(movidaPara(todasPorOrdem, de, para).map(chaveDaOrdem), 'Moved.') } : null} tracks={filteredTracks} onPlay={(t) => props.tocarMusica(t, todasPorOrdem, undefined, { tipo: 'guardadas', nome: 'Liked Songs' })} onMore={(t, c) => props.more(t, c, { de: { tipo: 'guardadas', nome: 'Liked Songs' }, aoPorNoTopo: ordem === 'custom' ? () => arrumar(chavesComNoTopo(todasPorOrdem, t), 'Moved to the top.') : undefined })} empty={query ? <Empty icon="search-outline" title={FRASES_DOS_ESTADOS.semCorrespondencias.titulo} body={FRASES_DOS_ESTADOS.semCorrespondencias.corpo(query, 'songs')} action={<ProcurarEmTudo texto={query} />} /> : <Empty icon="heart-outline" title={FRASES_DOS_ESTADOS.semGostadas.titulo} body={FRASES_DOS_ESTADOS.semGostadas.corpo} />} />}</ContentScroll>
   </Page></>;
 }
 

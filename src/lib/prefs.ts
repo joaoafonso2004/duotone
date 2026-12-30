@@ -622,12 +622,13 @@ export async function setOrdemDaPlaylist(v: OrdemDaPlaylist): Promise<void> {
 /**
  * Como as Liked Songs são ordenadas (9/10), pela mesma razão: voltavam sempre
  * às mais recentes. O iPhone só tem "Recent" e "A–Z" (`title`); o PC ordena
- * também pelo artista e pela duração, nas colunas.
+ * também pelo artista e pela duração, nas colunas. O "Custom" (30/12) é a ordem da
+ * pessoa, nas duas (`state/ordemDasGostadas.ts`): aqui fica só que está escolhido.
  */
-export type OrdemDasGostadas = 'recent' | 'title' | 'artist' | 'duration';
+export type OrdemDasGostadas = 'recent' | 'title' | 'artist' | 'duration' | 'custom';
 
 const KEY_ORDEM_GOSTADAS = 'prefs:ordemDasGostadas';
-const ORDENS_DAS_GOSTADAS: readonly OrdemDasGostadas[] = ['recent', 'title', 'artist', 'duration'];
+const ORDENS_DAS_GOSTADAS: readonly OrdemDasGostadas[] = ['recent', 'title', 'artist', 'duration', 'custom'];
 
 export async function getOrdemDasGostadas(): Promise<OrdemDasGostadas> {
   const v = await AsyncStorage.getItem(KEY_ORDEM_GOSTADAS);

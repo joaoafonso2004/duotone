@@ -5,6 +5,7 @@ import { useConnectivity } from '../state/connectivity';
 import { usePlaylists } from '../state/playlists';
 import { useAbertura } from '../state/abertura';
 import { useMisturaDoDia } from '../state/misturaDoDia';
+import { abrirOrdemDasGostadas } from '../state/ordemDasGostadas';
 import { useRecomendacoes } from '../state/recomendacoes';
 import { garantirGuardadas } from '../lib/guardarFaixa';
 import { aoVoltar } from '../lib/aoVoltar';
@@ -45,7 +46,9 @@ export function useAquecerSeccoes(userId: string | undefined): void {
   // A Daily mix do aparelho entra já, mesmo com a abertura à frente ou sem rede
   // (8/12): é uma leitura do AsyncStorage, e a Home mostra-a ao sair a abertura.
   useEffect(() => {
-    if (userId) void useMisturaDoDia.getState().daCopia();
+    if (!userId) return;
+    void useMisturaDoDia.getState().daCopia();
+    void abrirOrdemDasGostadas().catch(() => {});
   }, [userId]);
 
   useEffect(() => {

@@ -72,6 +72,8 @@ interface Props {
    * topo do leitor (24/11; sem isto ficava só o símbolo).
    */
   origem?: OrigemDaFila | null;
+  /** As Liked Songs na ordem "Custom" (30/12): acrescenta "Move to top". */
+  aoPorNoTopo?: ((track: Track) => void) | null;
 }
 
 /**
@@ -88,7 +90,7 @@ interface Props {
  * todos pedem este e passam só o que é deles: a playlist onde está, e o que
  * reler depois de guardar.
  */
-export function TrackActionsSheet({ visible, track, onClose, actions = [], cabecalho, discoveryContext, playlist, aoMudarBiblioteca, momentoDoPerfil, origem, aoTirarDownload }: Props) {
+export function TrackActionsSheet({ visible, track, onClose, actions = [], cabecalho, discoveryContext, playlist, aoMudarBiblioteca, momentoDoPerfil, origem, aoTirarDownload, aoPorNoTopo }: Props) {
   const offline = useOfflineMode();
   const { width, height } = useWindowDimensions();
   const [recommendationTrack, setRecommendationTrack] = React.useState<Track | null>(null);
@@ -121,6 +123,7 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
     temArtista: !!nomeDoArtista && nomeDoArtista !== 'Unknown artist',
     canal: canal?.nome ?? null,
     playlist: playlist ? { podeEditar: playlist.podeEditar } : null,
+    arrumar: !!aoPorNoTopo,
     sugestao: !!discoveryContext || eSugestao(track),
     emJam,
     momentoDoPerfil: !!momentoDoPerfil,
@@ -177,6 +180,7 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
         void naoInteressa(t).then(() => avisarFeito(AVISO_DO_NAO_INTERESSA))
           .catch((e: any) => avisarErro(mensagemDeErro(e, "Couldn't save this preference.")));
         return;
+      case 'por-no-topo': aoPorNoTopo?.(t); return;
       case 'tirar-da-playlist': playlist?.aoTirar(t); return;
       case 'tirar-do-perfil': momentoDoPerfil?.aoTirar(); return;
       case 'tirar-da-fila': return;

@@ -151,7 +151,7 @@ await repor(false);
   const semLupa: [string, RegExp, RegExp][] = [
     ['src/screens/SongsScreen.tsx', /const todasPorOrdem = useMemo\(([\s\S]*?)\n  \);/, /searchQuery|agulha/],
     ['src/screens/PlaylistDetailScreen.tsx', /const filaDaPlaylist = useMemo\(([\s\S]*?)\n  \);/, /visibleTracks|playlistSearchQuery/],
-    ['src/desktop/paginas/BibliotecaPages.web.tsx', /const todasPorOrdem = useMemo\(([\s\S]*?)\[data\.tracks, ordem\]\);/, /query/],
+    ['src/desktop/paginas/BibliotecaPages.web.tsx', /const todasPorOrdem = useMemo\(([\s\S]*?)\[data\.tracks, ordem, chavesDaOrdem\]\);/, /query/],
     ['src/desktop/paginas/PlaylistPages.web.tsx', /const todasPorOrdem = useMemo\(([\s\S]*?)versaoDoCatalogo\]\);/, /query/],
     ['src/components/FicheirosDaBiblioteca.tsx', /tocarMusica\(t, (linhas\.map\(\(l\) => l\.faixa\)), true/, /procura/],
     ['src/desktop/paginas/FicheirosPage.web.tsx', /tocarMusica\(t, (linhas\.map\(\(l\) => l\.faixa\)), undefined/, /procura/],
