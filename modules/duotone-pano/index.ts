@@ -73,6 +73,31 @@ export type PropsDoPanoDoCartao = ViewProps & {
   onVideo?: (e: NativeSyntheticEvent<{ mexe: boolean; porque?: string }>) => void;
 };
 
+/** A capa do leitor em acrílico (`DuotoneAcrilicoView.swift`). O tamanho é o da tela, com a folga à volta. */
+export type PropsDoAcrilico = ViewProps & {
+  /** O leitor aberto e já pousado. A `false` larga as imagens e volta ao princípio. */
+  aberto: boolean;
+  /** À vista: fora disso não desenha, e fica a última imagem. */
+  ativo: boolean;
+  /** A capa lisa do React Native já saiu: o bloco pode nascer. */
+  nascido: boolean;
+  letra: boolean;
+  semLetra: boolean;
+  /** O que se lê na seda quando não há letra. */
+  aviso?: string;
+  /** De que música é a `foto`, e por que lado entra: 1, -1, ou 0 para trocar sem passagem. */
+  chave: string;
+  sentido: number;
+  /** O id da imagem partilhada do expo-image, como no `PropsDoPano`. */
+  foto?: number | null;
+  /** Doze números (`coresDoAcrilico`). */
+  cores?: number[] | null;
+  onFalhou?: () => void;
+  onPronto?: (e: NativeSyntheticEvent<{ chave: string }>) => void;
+  onVirou?: (e: NativeSyntheticEvent<{ letra: boolean }>) => void;
+  onPousou?: (e: NativeSyntheticEvent<{ lado: number }>) => void;
+};
+
 const nativo = Platform.OS === 'ios' ? requireOptionalNativeModule('DuotonePano') : null;
 
 /** Um binário com o módulo de antes não sabe recortar nem puxar: o Edit profile fica com a capa parada. */
@@ -83,6 +108,9 @@ export const PANO_NA_APP: boolean = Number(nativo?.versao ?? 0) >= 3;
 
 /** O cartão do Discover em pano, com o videoclipe (24/12). Sem isto, é o cartão de antes. */
 export const PANO_NO_DISCOVER: boolean = Number(nativo?.versao ?? 0) >= 4;
+
+/** A capa do leitor em acrílico, com a seda no verso (30/12). Sem isto, a opção nem aparece. */
+export const ACRILICO_NA_APP: boolean = Number(nativo?.versao ?? 0) >= 5;
 
 /**
  * A fotografia do perfil em tecido (22/12), desenhada em Metal (ver ios/DuotonePanoView.swift). `null`
@@ -99,3 +127,6 @@ export const SedaNativa: ComponentType<PropsDaSedaNativa> | null =
 
 export const PanoDoCartaoNativo: ComponentType<PropsDoPanoDoCartao> | null =
   PANO_NO_DISCOVER ? requireNativeView<PropsDoPanoDoCartao>('DuotonePano', 'DuotonePanoCartaoView') : null;
+
+export const AcrilicoNativo: ComponentType<PropsDoAcrilico> | null =
+  ACRILICO_NA_APP ? requireNativeView<PropsDoAcrilico>('DuotonePano', 'DuotoneAcrilicoView') : null;

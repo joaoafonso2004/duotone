@@ -68,7 +68,7 @@ const BRANCOS_DO_IPHONE = new Set([0, 0.05, 0.08, 0.1, 0.12, 0.14, 0.18, 0.22, 0
 const FORA_DO_IPHONE: Record<string, string> = {
   'src/components/PlayerRoot.tsx': 'o leitor do iPhone não se mexe sem o João pedir',
   'src/components/PlayerRoot.estilos.tsx': 'o leitor do iPhone não se mexe sem o João pedir',
-  'src/components/CapaFlutuante3D.tsx': 'o leitor', 'src/components/ArtworkLyricsCube.tsx': 'o leitor',
+  'src/components/CapaFlutuante3D.tsx': 'o leitor', 'src/components/CapaAcrilico.tsx': 'o leitor', 'src/components/ArtworkLyricsCube.tsx': 'o leitor',
   'src/components/OcultacaoDaCapa.tsx': 'o leitor', 'src/components/DuasLuas.tsx': 'o leitor',
   'src/components/PlayerControlRow.tsx': 'o leitor', 'src/components/ProgressBar.tsx': 'o leitor',
   'src/components/LetraSobACapa.tsx': 'o leitor', 'src/components/LyricsView.tsx': 'o leitor',

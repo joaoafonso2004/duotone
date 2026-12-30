@@ -3,6 +3,7 @@ import { SobreAMusica } from '../SobreAMusica.web';
 import { LyricsView } from '../../components/LyricsView';
 import { useFilaDoLeitor } from '../useFilaDoLeitor.web';
 import {ArtworkLyricsCube} from '../../components/ArtworkLyricsCube';
+import { CapaAcrilico, useCapaAcrilico } from '../CapaAcrilico.web';
 import { CapaMetal3D, lateraisDaCaixa, useCapaMetal } from '../CapaMetal3D.web';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -173,6 +174,8 @@ export function NowPlayingPage({
   const [showLyrics,setShowLyrics]=useState(false);
   // A capa de metal em 3D, se estiver ligada nas Definições (desligada de origem).
   const capaMetal = useCapaMetal();
+  // Em acrílico (30/12), a troca da capa é a do desenho dela, e o efeito do som não entra.
+  const acrilico = useCapaAcrilico() && capaMetal;
   // O layout escolhido em Appearance (5/11): o Classic de origem, ou o Cinema.
   const cinema = useDisposicaoDoLeitor() === 'cinema';
   // Com as Duas luas à frente (C9), o cubo da capa fica escondido por baixo delas.
@@ -254,7 +257,7 @@ export function NowPlayingPage({
   // roda e inclina com ela, e as laterais escurecem com ele.
   const faceDaCaixa = useRef<HTMLDivElement | null>(null);
   const capaQueSai = useCapaQueSai(faixaAtual, track && capaGrande ? capaGrande : null, {
-    caixa: capaMetal ? faceDaCaixa : caixaDaCapa, capa: track?.artworkUrl, ligada: !showLyrics && !luasNoEcra() && !cinema,
+    caixa: capaMetal ? faceDaCaixa : caixaDaCapa, capa: track?.artworkUrl, ligada: !showLyrics && !luasNoEcra() && !cinema && !acrilico,
     laterais: capaMetal ? () => lateraisDaCaixa(faceDaCaixa.current) : undefined,
     sentido: () => sentidoDaOcultacao(usePlayer.getState().saltoDaFaixa, Date.now()),
   });
@@ -362,14 +365,17 @@ export function NowPlayingPage({
           (`np-texto-entra`, na casca). */}
       <View nativeID="capa-do-leitor" {...marcar('capa-do-leitor')} style={{ width: ladoCapa, height: ladoCapa }}>
         {/* O botão direito na capa abre o menu da música (24/10), o curto do leitor. */}
-        <View key={`entra:${faixaAtual}`} style={cuboEscondido ? { opacity: 0 } : undefined}
+        <View key={acrilico ? 'acrilico' : `entra:${faixaAtual}`} style={cuboEscondido ? { opacity: 0 } : undefined}
           {...({ onContextMenu: (e: any) => { e.preventDefault(); more(track, undefined, { leitor: 'capa' }); } } as any)}>
           {/* A capa em 3D (5/11, "3D cover", desligada de origem): a mesma face da
               frente e a mesma letra, numa caixa que afunda onde está o rato e roda
               a arrastar, com a capa nas arestas e um brilho que corre por elas
               (7/11). O efeito do som também chega às arestas, e a face tem os
               cantos vivos da caixa (8/11). Sem ela, o cubo de sempre. */}
-          {capaMetal ? (
+          {acrilico ? (
+            <CapaAcrilico track={track} size={ladoCapa} capa={capaGrande} showLyrics={showLyrics} onChange={setShowLyrics}
+              sentido={() => sentidoDaOcultacao(usePlayer.getState().saltoDaFaixa, Date.now())} />
+          ) : capaMetal ? (
             <CapaMetal3D track={track} size={ladoCapa} artwork={track.artworkUrl} showLyrics={showLyrics} onChange={setShowLyrics}
               capaQueSai={capaQueSai} faceRef={faceDaCaixa} capaDasArestas={capaGrande}
               front={(arestas) => <GlitchArtwork uri={capaGrande} lado={ladoCapa} modo={glitch} intensidade={effectIntensity} raio={0} aoDesenhar={arestas} />} />

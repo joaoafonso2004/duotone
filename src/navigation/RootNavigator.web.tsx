@@ -46,11 +46,12 @@ import { useAuth } from '../state/auth';
 import { contextoDaRecomendacaoAtual, usePlayer } from '../state/player';
 import { usePresencaDoDiscord } from '../hooks/usePresencaDoDiscord';
 import { useSincroniaDaSessao } from '../hooks/useSincroniaDaSessao';
-import { getCapaMetal3D, getCorNaJanela, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, getSalaParada, type CorDoLeitor } from '../lib/prefs';
+import { getCapaAcrilico, getCapaMetal3D, getCorNaJanela, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, getSalaParada, type CorDoLeitor } from '../lib/prefs';
 import { definirSalaParada } from '../state/salaDoPalco';
 import { definirDoisTons } from '../desktop/doisTons.web';
 import { aplicarMetal, metalGuardado } from '../desktop/metalDoPc.web';
 import { aplicarSedaLigada, sedaLigadaGuardada } from '../desktop/sedaDosBotoes.web';
+import { definirCapaAcrilico } from '../desktop/CapaAcrilico.web';
 import { definirCapaMetal } from '../desktop/CapaMetal3D.web';
 import { definirDisposicaoDoLeitor, definirFundoDoLeitor, useDisposicaoDoLeitor, useFotoDoFundo, useFundoDoLeitor } from '../desktop/aparenciaDoLeitor.web';
 import { sedaNaJanela, veuDaPagina } from '../lib/salaDoPalco';
@@ -533,7 +534,7 @@ function DesktopShell() {
   // A sala do Palco parada ("Background: Still", 8/12): Moving de origem.
   useEffect(() => { void getSalaParada().then(definirSalaParada); }, []);
   // A capa de metal em 3D do Now Playing: desligada de origem (5/11).
-  useEffect(() => { void getCapaMetal3D().then(definirCapaMetal); }, []);
+  useEffect(() => { void getCapaMetal3D().then(definirCapaMetal); void getCapaAcrilico().then(definirCapaAcrilico); }, []);
   // O layout e o fundo do Now Playing: o Classic e a capa desfocada de origem (5/11).
   useEffect(() => { void getDisposicaoDoLeitor().then(definirDisposicaoDoLeitor); void getFundoDoLeitor().then(definirFundoDoLeitor); }, []);
   useEffect(() => {
@@ -551,7 +552,7 @@ function DesktopShell() {
       void getSalaParada().then(definirSalaParada);
       aplicarMetal(metalGuardado());
       aplicarSedaLigada(sedaLigadaGuardada());
-      void getCapaMetal3D().then(definirCapaMetal);
+      void getCapaMetal3D().then(definirCapaMetal); void getCapaAcrilico().then(definirCapaAcrilico);
       void getDisposicaoDoLeitor().then(definirDisposicaoDoLeitor); void getFundoDoLeitor().then(definirFundoDoLeitor);
       void getCorNaJanela().then(setCorDoLeitor);
       void getDiscordRichPresence().then(setDiscordOn);

@@ -59,7 +59,7 @@ import { EscolhaDoModelo, LinhaDoRecomendado } from '../RecomendadoDoEq.web';
 import { usePresets } from '../../state/presets';
 import { chaveDaFaixa, PLANO, velocidadeDaFaixa } from '../../lib/equalizer';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { getCapaMetal3D, getCorNaJanela, getEcraAmbiente, setEcraAmbiente, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, setCapaMetal3D, setCorNaJanela, setAutomix, setCrossfadeSegundos, setDiscordRichPresence, setDisposicaoDoLeitor, setDoisTons, setFundoDoLeitor, setIntensidadeDoSmartShuffle, setPreAmpAutomatico as guardarPreAmpAutomatico, setSedaLigada, setMetalDosBotoes, setSalaParada, type CorDoLeitor } from '../../lib/prefs';
+import { getCapaAcrilico, getCapaMetal3D, getCorNaJanela, getEcraAmbiente, setEcraAmbiente, getDiscordRichPresence, getDisposicaoDoLeitor, getDoisTons, getFundoDoLeitor, setCapaAcrilico, setCapaMetal3D, setCorNaJanela, setAutomix, setCrossfadeSegundos, setDiscordRichPresence, setDisposicaoDoLeitor, setDoisTons, setFundoDoLeitor, setIntensidadeDoSmartShuffle, setPreAmpAutomatico as guardarPreAmpAutomatico, setSedaLigada, setMetalDosBotoes, setSalaParada, type CorDoLeitor } from '../../lib/prefs';
 import { definirSalaParada, useSalaDoPalco } from '../../state/salaDoPalco';
 import { lerDisposicaoEscolhida, lerFundoDoLeitor, type DisposicaoEscolhida, type FundoDoLeitor } from '../../lib/leitorDoPc';
 import { definirDisposicaoDoLeitor, definirFundoDoLeitor } from '../aparenciaDoLeitor.web';
@@ -68,6 +68,7 @@ import { aplicarMetal, metalGuardado } from '../metalDoPc.web';
 import { aplicarSedaLigada, sedaLigadaGuardada } from '../sedaDosBotoes.web';
 import { lerMetal, METAIS, NOMES_DOS_METAIS } from '../../lib/metal';
 import { lerSedaLigada, NOMES_DA_SEDA_LIGADA, SEDAS_LIGADAS } from '../../lib/seda';
+import { definirCapaAcrilico } from '../CapaAcrilico.web';
 import { definirCapaMetal } from '../CapaMetal3D.web';
 import { DURACOES_DO_CROSSFADE, type DuracaoDoCrossfade } from '../../lib/crossfade';
 import { haMotorSoDeAudio } from '../motorDeAudio.web';
@@ -194,7 +195,8 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
   const salaParada = useSalaDoPalco((s) => s.parada);
   useEffect(() => { void getDoisTons().then(setDoisTonsState); }, []);
   const [capaMetal, setCapaMetalState] = useState(false);
-  useEffect(() => { void getCapaMetal3D().then(setCapaMetalState); }, []);
+  const [acrilico, setAcrilicoState] = useState(false);
+  useEffect(() => { void getCapaMetal3D().then(setCapaMetalState); void getCapaAcrilico().then(setAcrilicoState); }, []);
   // O ecrã ambiente (25/11): só na casca em Tauri, que é quem põe o ecrã inteiro sem gesto.
   const temAmbiente = !!window.duotoneDesktop?.ecraAmbiente;
   const [ecraAmbiente, setEcraAmbienteState] = useState(true);
@@ -606,6 +608,8 @@ export function SettingsPage({ notify, navigate }: { notify: (s: string) => void
                 <Revelar aberto={disposicao !== 'cinema' && glitch !== 'off'}>{() => <ChoiceLine label="Effect strength" value={effectIntensity} choices={[['subtle', 'Subtle'], ['normal', 'Normal'], ['strong', 'Strong']]} onChange={changeEffectIntensity} />}</Revelar>
                 {/* A capa de metal em 3D (5/11): desligada de origem. */}
                 <Revelar aberto={disposicao !== 'cinema'}>{() => <ToggleLine label="3D cover" description="Show the Now Playing artwork as a 3D block that sinks where your mouse is, with light running along its edges. Drag it sideways to turn it to the lyrics." value={capaMetal} onChange={(v) => { setCapaMetalState(v); definirCapaMetal(v); void setCapaMetal3D(v); }} />}</Revelar>
+                {/* A mesma em acrílico, com seda no verso (30/12): desligada de origem. */}
+                <Revelar aberto={disposicao !== 'cinema' && capaMetal}>{() => <ToggleLine label="Acrylic cover" description="Turn the 3D cover into a block of clear acrylic, with the artwork inside and printed on silk at the back. The Now Playing effect doesn't show on it. It only draws while it moves." value={acrilico} onChange={(v) => { setAcrilicoState(v); definirCapaAcrilico(v); void setCapaAcrilico(v); }} />}</Revelar>
                 {/* A cor do que toca a encher a janela (26/9; a Seda na app toda desde 21/12); a de origem. */}
                 <ChoiceLine label="Now Playing colour" description="Whole window puts the colours of what's playing behind every page but Social. Page only keeps them inside the Home, Discover and Now Playing." value={corDoLeitor} choices={[['janela', 'Whole window'], ['pagina', 'Page only']]} onChange={mudarCorDoLeitor} />
                 {/* A Seda (8/12 na Home, 21/12 na app toda): as cores do que toca, a andar de origem. */}

@@ -120,6 +120,8 @@ const TABELA = [
     leitores: [['src/navigation/RootNavigator.web.tsx', /getSalaParada\(\)\.then\(definirSalaParada\)/], ['src/desktop/SalaDoPalco.web.tsx', /useSalaDoPalco\.getState\(\)\.parada/]] },
   { opcao: 'Ambient full screen', escreve: ['setEcraAmbiente'],
     leitores: [['src/desktop/ModoLimpo.web.tsx', /getEcraAmbiente\(/]] },
+  { opcao: 'Acrylic cover', escreve: ['setCapaAcrilico'],
+    leitores: [['src/desktop/paginas/NowPlayingPage.web.tsx', /const acrilico = useCapaAcrilico\(\) && capaMetal;/]] },
   { opcao: '3D cover', escreve: ['setCapaMetal3D'],
     leitores: [['src/navigation/RootNavigator.web.tsx', /getCapaMetal3D\(/], ['src/desktop/paginas/NowPlayingPage.web.tsx', /useCapaMetal\(/]] },
   { opcao: 'Now Playing layout', escreve: ['setDisposicaoDoLeitor'],

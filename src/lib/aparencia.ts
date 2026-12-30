@@ -119,6 +119,11 @@ export type Aparencia = {
   botoes: BotaoDoLeitor[];
   /** A capa 3D a flutuar. */
   flutuar: boolean;
+  /**
+   * A capa 3D em acrílico, com a seda no verso (30/12, `components/CapaAcrilico.tsx`). DESLIGADA de
+   * origem, e um tema não a muda. Só no iPhone; o PC tem a dele (`pref:capaAcrilico`).
+   */
+  acrilico: boolean;
   /** O fundo do leitor: a capa desfocada, a cor dela, duas cores dela a mexer devagar, ou preto. */
   fundoLeitor: 'capa' | 'cor' | 'gradiente' | 'preto';
   /** Com a capa desfocada: 0 mais escuro, 100 mais claro. */
@@ -216,7 +221,7 @@ export const VIDRO_DE_ORIGEM = { vidro: true, opacidadeDoVidro: 15, desfocadoDoV
 export const PADRAO: Aparencia = {
   fundoApp: 'dark', listas: 'comfortable', rotulos: true,
   topo: 'marca', titulo: 'esquerda', tituloNoSitio: true, barra: 'fina', play: 'metal', metalNoPlay: true, metal: 'aluminio', sedaLigada: 'luz', controlos: 'destaque', posterImagem: 'artista', posterMono: false,
-  botoes: ['fila', 'visibilidade', 'eq'], flutuar: true, fundoLeitor: 'capa', brilho: 50,
+  botoes: ['fila', 'visibilidade', 'eq'], flutuar: true, acrilico: false, fundoLeitor: 'capa', brilho: 50,
   titulos: 'padrao', tamanhoDasLetras: 'm', abrirNasLetras: false, molaNaLetra: false, respirar: 'nao', letraSobACapa: 'nao', letraDesligadaDeOrigem: true,
   ...VIDRO_DE_ORIGEM, vidroDeOrigem: true, fundoDaMusica: false, capaQueVoa: false,
   secoesDaHome: [...SECOES_DA_HOME], escondidasDaHome: [],
@@ -299,7 +304,7 @@ export function alternarBotao(botoes: readonly BotaoDoLeitor[], b: BotaoDoLeitor
   return botoes.length >= MAXIMO_DE_BOTOES ? [...botoes] : [...botoes, b];
 }
 
-type ChaveComValores = Exclude<keyof Aparencia, 'botoes' | 'brilho' | 'rotulos' | 'flutuar' | 'posterMono' | 'abrirNasLetras' | 'molaNaLetra' | 'vidro' | 'vidroDeOrigem' | 'opacidadeDoVidro' | 'desfocadoDoVidro' | 'fundoDaMusica' | 'capaQueVoa' | 'secoesDaHome' | 'escondidasDaHome' | 'metalNoPlay' | 'tituloNoSitio' | 'desfocadoQueSeLe' | 'letraDesligadaDeOrigem'>;
+type ChaveComValores = Exclude<keyof Aparencia, 'botoes' | 'brilho' | 'rotulos' | 'flutuar' | 'acrilico' | 'posterMono' | 'abrirNasLetras' | 'molaNaLetra' | 'vidro' | 'vidroDeOrigem' | 'opacidadeDoVidro' | 'desfocadoDoVidro' | 'fundoDaMusica' | 'capaQueVoa' | 'secoesDaHome' | 'escondidasDaHome' | 'metalNoPlay' | 'tituloNoSitio' | 'desfocadoQueSeLe' | 'letraDesligadaDeOrigem'>;
 const VALORES: { [K in ChaveComValores]: readonly Aparencia[K][] } = {
   fundoApp: ['dark', 'oled'],
   listas: ['comfortable', 'compact'],
@@ -330,6 +335,7 @@ export function lerAparencia(guardado: unknown): Aparencia {
   }
   if (typeof g.rotulos === 'boolean') fora.rotulos = g.rotulos;
   if (typeof g.flutuar === 'boolean') fora.flutuar = g.flutuar;
+  if (typeof g.acrilico === 'boolean') fora.acrilico = g.acrilico;
   if (typeof g.posterMono === 'boolean') fora.posterMono = g.posterMono;
   if (typeof g.abrirNasLetras === 'boolean') fora.abrirNasLetras = g.abrirNasLetras;
   if (typeof g.molaNaLetra === 'boolean') fora.molaNaLetra = g.molaNaLetra;

@@ -528,6 +528,7 @@ const TESTES = [
   `${TS} scripts/test-dialogo-da-fila.ts`,
   `${TS} scripts/test-dois-tons.ts`,
   `${RESOLVER} scripts/test-capa-metal-3d.ts`,
+  `${RESOLVER} scripts/test-acrilico.ts`,
   `${TS} scripts/test-oito-defeitos-do-pc.ts`,
   `${TS} scripts/test-janela-sem-barras.ts`,
   `${TS} scripts/test-melhorias-de-uso.ts`,

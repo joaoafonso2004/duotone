@@ -4,6 +4,7 @@ import { DiscoDaOcultacao, OcultacaoDaCapa, useOcultacao } from './OcultacaoDaCa
 import { sentidoDaTransicao, type Sentido } from '../lib/transicaoDaCapa';
 import { pausouDeForaHaPouco } from '../lib/pausaDeFora';
 import { CapaFlutuante3D } from './CapaFlutuante3D';
+import { CapaAcrilico, useAcrilicoNoLeitor } from './CapaAcrilico';
 import { LetraSobACapa } from './LetraSobACapa';
 import { CapaComLuas, LegendaDaPassagem, useLegendaDaPassagem } from './DuasLuas';
 import { CAPA_FLUTUANTE } from '../lib/capaFlutuante3D';
@@ -2943,7 +2944,7 @@ export function PlayerRoot() {
                 track={faixaVista} size={vidFull.w} capaFlutuante={capaFlutuante} capaInteira={capaInteira} capaDaFrente={nos.capaDaFrente} montagem={montagem.animacao}
                 transicao={transicaoDaCapa.current} artSource={artVisto} showLyrics={showLyrics}
                 setShowLyrics={setShowLyrics} setCapaARodar={setCapaARodar} onArtError={onArtError}
-                escurecerCapa={escurecerCapa} aoGostar={aoGostarPelaCapa} aFlutuar={ap.flutuar} aVista={aberto && !filaAberta}
+                escurecerCapa={escurecerCapa} aoGostar={aoGostarPelaCapa} aFlutuar={ap.flutuar} aVista={aberto && !filaAberta} aberto={aberto}
               />
             </Animated.View>
           ) : null}
@@ -3070,7 +3071,7 @@ function BarraDoLeitor({ previa = null, emOnda = false, ...props }: Pick<React.C
  */
 const CapaDoLeitor = React.memo(function CapaDoLeitor({
   track, size, capaFlutuante, capaInteira, capaDaFrente, montagem, transicao, artSource, showLyrics, setShowLyrics, setCapaARodar,
-  onArtError, escurecerCapa, aoGostar, aFlutuar, aVista,
+  onArtError, escurecerCapa, aoGostar, aFlutuar, aVista, aberto,
 }: {
   track: Track;
   size: number;
@@ -3097,14 +3098,18 @@ const CapaDoLeitor = React.memo(function CapaDoLeitor({
   aFlutuar: boolean;
   /** O leitor aberto. Fechado, a capa fica montada mas parada (25/10). */
   aVista: boolean;
+  /** O leitor aberto, mesmo com a fila por cima. */
+  aberto: boolean;
 }) {
+  // A capa em acrílico (30/12, `CapaAcrilico.tsx`): uma forma da Floating 3D, desligada de origem.
+  const acrilico = useAcrilicoNoLeitor() && capaFlutuante;
   // A Ocultação decide-se aqui (26/11), e não dentro da frente: as laterais da
   // capa 3D precisam da mesma passagem no MESMO desenho do skip, para a velha
   // ficar por cima delas com a mesma opacidade nativa. Só com a capa à frente,
   // não com a letra, e nunca no Poster pousado.
   const ocultacao = useOcultacao({
     chave: transicao?.chave ?? null, sentido: transicao?.sentido === -1 ? -1 : 1, lado: size, capa: artSource,
-    corDe: track.artworkUrl ?? null, ligada: aVista && !showLyrics && !capaDaFrente,
+    corDe: track.artworkUrl ?? null, ligada: aVista && !showLyrics && !capaDaFrente && !acrilico,
   });
   // Na capa 3D, a face no ar já diz que está a carregar: o véu só escurece com ela
   // fechada (24/12: a capa passava de escura a acesa num fotograma, quando o som entrava).
@@ -3112,6 +3117,12 @@ const CapaDoLeitor = React.memo(function CapaDoLeitor({
     [capaFlutuante, escurecerCapa, montagem.veu]);
   // Dois toques na capa gostam: um episódio não se gosta (14/12).
   const gosta = track.source !== 'podcast';
+  if (acrilico) {
+    return (
+      <CapaAcrilico track={track} size={size} artSource={artSource} transicao={transicao} showLyrics={showLyrics} onChange={setShowLyrics}
+        onArtError={onArtError} escurecerCapa={escurecerCapa} aoGostar={gosta ? aoGostar : null} aFlutuar={aFlutuar && aVista} aberto={aberto} aVista={aVista} />
+    );
+  }
   return (
     <CapaFlutuante3D size={size} enabled={capaFlutuante} montagem={montagem} transicao={transicao} forcaDaPose={forcaDaPose} aFlutuar={aFlutuar && aVista} aVista={aVista}>
       {(pose3D) => (

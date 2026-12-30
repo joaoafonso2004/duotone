@@ -148,7 +148,7 @@ caso('é um interruptor nas Definições do PC (Appearance)', () => {
 });
 caso('o Now Playing só a desenha com a opção ligada, e o cubo de sempre sem ela', () => {
   assert.match(LEITOR, /const capaMetal = useCapaMetal\(\);/);
-  assert.match(LEITOR, /\{capaMetal \? \(\s*<CapaMetal3D /);
+  assert.match(LEITOR, /\) : capaMetal \? \(\s*<CapaMetal3D /);
   assert.match(LEITOR, /\) : \(\s*<ArtworkLyricsCube /);
 });
 caso('a troca de música (7/11): a Ocultação passa na face da frente, e as laterais escurecem com ela', () => {

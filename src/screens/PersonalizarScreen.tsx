@@ -1,3 +1,4 @@
+import { ACRILICO_NA_APP } from '../../modules/duotone-pano';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -109,7 +110,7 @@ export function PersonalizarScreen({ navigation }: Props) {
   const cab = useCabecalhoQueEncolhe();
   const ap = useAparencia(useShallow((s) => ({
     fundoApp: s.fundoApp, listas: s.listas, rotulos: s.rotulos, topo: s.topo, titulo: s.titulo, barra: s.barra,
-    play: s.play, metalNoPlay: s.metalNoPlay, tituloNoSitio: s.tituloNoSitio, metal: s.metal, sedaLigada: s.sedaLigada, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
+    play: s.play, metalNoPlay: s.metalNoPlay, tituloNoSitio: s.tituloNoSitio, metal: s.metal, sedaLigada: s.sedaLigada, controlos: s.controlos, posterImagem: s.posterImagem, posterMono: s.posterMono, botoes: s.botoes, flutuar: s.flutuar, acrilico: s.acrilico, fundoLeitor: s.fundoLeitor, brilho: s.brilho,
     titulos: s.titulos, tamanhoDasLetras: s.tamanhoDasLetras, abrirNasLetras: s.abrirNasLetras, molaNaLetra: s.molaNaLetra, respirar: s.respirar, letraSobACapa: s.letraSobACapa, letraDesligadaDeOrigem: s.letraDesligadaDeOrigem,
     vidro: s.vidro, vidroDeOrigem: s.vidroDeOrigem, opacidadeDoVidro: s.opacidadeDoVidro, desfocadoDoVidro: s.desfocadoDoVidro, desfocadoQueSeLe: s.desfocadoQueSeLe, fundoDaMusica: s.fundoDaMusica, capaQueVoa: s.capaQueVoa,
     secoesDaHome: s.secoesDaHome, escondidasDaHome: s.escondidasDaHome,
@@ -372,6 +373,7 @@ export function PersonalizarScreen({ navigation }: Props) {
         <Grupo titulo="Now Playing" rodape={capa === 'poster' ? (ap.posterImagem === 'artista'
           ? 'A different photo of the artist for each song, while there are photos. Without them, the artwork.'
           : 'The artwork is the background and fades into its own colour.')
+          : capa === 'floating' && ap.acrilico && ACRILICO_NA_APP ? 'The artwork sits inside a block of clear acrylic, printed on silk at the back. It only draws while it moves.'
           : capa === 'floating' && !ap.flutuar ? 'The 3D artwork stays still.'
           : ap.respirar !== 'nao' ? 'The artwork pulses with the beat once Duotone knows it, and stays still with Reduce Motion.'
           : ap.letraSobACapa !== 'nao' ? 'When the song has synced lyrics, the line being sung shows under the artwork. Tap it to open the lyrics.' : null}>
@@ -388,6 +390,10 @@ export function PersonalizarScreen({ navigation }: Props) {
           {linha('controlos')}
           {capa === 'floating' ? (
             <LinhaInterruptor icone="cube-outline" rotulo="Float" valor={ap.flutuar} aoMudar={(v) => mudar('flutuar', v)} />
+          ) : null}
+          {/* Só com um binário que a sabe desenhar. */}
+          {capa === 'floating' && ACRILICO_NA_APP ? (
+            <LinhaInterruptor icone="albums-outline" rotulo="Acrylic" valor={ap.acrilico} aoMudar={(v) => mudar('acrilico', v)} />
           ) : null}
           {linha('respirar')}
           {/* Com o Poster a letra já está por cima da foto: a linha não aparece. */}

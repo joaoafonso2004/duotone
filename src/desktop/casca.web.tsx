@@ -420,6 +420,12 @@ export function injectDesktopDocumentStyles() {
     [data-dt~="m3-vivo"]{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; }
     [data-dt~="m3-fio"], [data-dt~="m3-labio"], [data-dt~="m3-lustro"]{ position: absolute; overflow: hidden; pointer-events: none; z-index: 1; }
     [data-dt~="m3-lustro"]{ inset: 0; }
+    /* Em acrílico (30/12, CapaAcrilico.web.tsx): o bloco é da placa gráfica, e com ele à vista as faces do CSS só levam a letra. */
+    [data-dt~="ac-vidro"], [data-dt~="ac-poca"]{ position: absolute; pointer-events: none; }
+    [data-dt~="ac-poca"]{ opacity: .34; }
+    [data-dt~="ac-verso"]{ background: #0b0d12; }
+    [data-acrilico] [data-dt~="ac-frente"], [data-acrilico] [data-dt~="ac-verso-capa"]{ opacity: 0; }
+    [data-acrilico] [data-dt~="ac-verso"]{ background: transparent; }
     [data-dt~="m3-fio"] i, [data-dt~="m3-labio"] i, [data-dt~="m3-lustro"] i{ position: absolute; display: block; opacity: 0; will-change: transform, opacity; }
 
     /* O Discover do PC (9/12, a A · Palco de docs/discover-pc-maquete.html;

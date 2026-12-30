@@ -95,7 +95,7 @@ caso('a barra, com a capa velha por cima da nova', () => {
 caso('o Now Playing, numa camada que corta o disco sem cortar o cubo; com a letra à frente não passa', () => {
   const np = ler('src/desktop/paginas/NowPlayingPage.web.tsx');
   // Nem no Cinema (5/11), que não tem a capa grande para tapar.
-  assert.match(np, /caixa: capaMetal \? faceDaCaixa : caixaDaCapa, capa: track\?\.artworkUrl, ligada: !showLyrics && !luasNoEcra\(\) && !cinema,/);
+  assert.match(np, /caixa: capaMetal \? faceDaCaixa : caixaDaCapa, capa: track\?\.artworkUrl, ligada: !showLyrics && !luasNoEcra\(\) && !cinema && !acrilico,/);
   assert.match(np, /<View ref=\{caixaDaCapa\} pointerEvents="none" style=\{\{[^}]*overflow: 'hidden', zIndex: 3 \}\}>/);
   assert.match(np, /\{capaQueSai && !capaMetal \? \(/, 'com a capa 3D a velha não fica na camada plana');
   assert.match(np, /<img data-dt="capa-sai" src=\{capaQueSai\}/);
@@ -179,7 +179,7 @@ caso('iPhone: a peça — uma animação nativa, a velha sempre montada, e as re
 caso('iPhone: no leitor aberto (só com a capa à frente, não no Poster) e no mini', () => {
   const l = ler('src/components/PlayerRoot.tsx');
   // No leitor aberto a passagem decide-se na capa (26/11): o disco e as laterais usam-na.
-  assert.match(l, /const ocultacao = useOcultacao\(\{\n\s+chave: transicao\?\.chave \?\? null, sentido: transicao\?\.sentido === -1 \? -1 : 1, lado: size, capa: artSource,\n\s+corDe: track\.artworkUrl \?\? null, ligada: aVista && !showLyrics && !capaDaFrente,/);
+  assert.match(l, /const ocultacao = useOcultacao\(\{\n\s+chave: transicao\?\.chave \?\? null, sentido: transicao\?\.sentido === -1 \? -1 : 1, lado: size, capa: artSource,\n\s+corDe: track\.artworkUrl \?\? null, ligada: aVista && !showLyrics && !capaDaFrente && !acrilico,/);
   assert.match(l, /<DiscoDaOcultacao passagem=\{ocultacao\} capa=\{artSource\}><CapaComTransicao uri=\{artSource\}/);
   assert.equal((l.match(/<OcultacaoDaCapa/g) ?? []).length, 1, 'o mini; o leitor aberto usa o disco com a passagem da capa');
   assert.match(l, /ligada=\{!origemDaEntrada && !aberto\}/, 'no mini, não no pouso de uma música vinda de uma lista, nem com o leitor aberto');

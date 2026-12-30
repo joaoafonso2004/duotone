@@ -8,7 +8,7 @@ public class DuotonePanoModule: Module {
 
     // Para o JavaScript saber que o binário tem o pano (modules/duotone-pano/index.ts).
     Constant("versao") {
-      4
+      5
     }
 
     View(DuotonePanoView.self) {
@@ -123,6 +123,46 @@ public class DuotonePanoModule: Module {
 
       OnViewDidUpdateProps { (view: DuotonePanoCartaoView) in
         view.acertarVideo()
+      }
+    }
+
+    // A capa do leitor em acrílico, com a seda no verso (versão 5).
+    View(DuotoneAcrilicoView.self) {
+      Events("onFalhou", "onPronto", "onVirou", "onPousou")
+
+      Prop("aberto") { (view: DuotoneAcrilicoView, aberto: Bool) in
+        view.aberto = aberto
+      }
+      Prop("ativo") { (view: DuotoneAcrilicoView, ativo: Bool) in
+        view.ativo = ativo
+      }
+      Prop("nascido") { (view: DuotoneAcrilicoView, nascido: Bool) in
+        view.nascido = nascido
+      }
+      Prop("letra") { (view: DuotoneAcrilicoView, letra: Bool) in
+        view.letra = letra
+      }
+      Prop("semLetra") { (view: DuotoneAcrilicoView, sem: Bool) in
+        view.semLetra = sem
+      }
+      Prop("aviso") { (view: DuotoneAcrilicoView, aviso: String?) in
+        view.aviso = aviso ?? ""
+      }
+      Prop("chave") { (view: DuotoneAcrilicoView, chave: String?) in
+        view.chave = chave ?? ""
+      }
+      Prop("sentido") { (view: DuotoneAcrilicoView, sentido: Double?) in
+        view.sentido = sentido ?? 1
+      }
+      Prop("foto") { (view: DuotoneAcrilicoView, foto: SharedRef<UIImage>?) in
+        view.foto = foto?.ref
+      }
+      Prop("cores") { (view: DuotoneAcrilicoView, cores: [Double]?) in
+        view.coresPedidas = cores
+      }
+
+      OnViewDidUpdateProps { (view: DuotoneAcrilicoView) in
+        view.acertar()
       }
     }
 

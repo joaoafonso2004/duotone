@@ -91,6 +91,8 @@ export function copiaDaCapa(capa: HTMLElement, r: DOMRect): HTMLDivElement {
   copia.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
   copia.setAttribute('data-dt', (copia.getAttribute('data-dt') ?? '').split(/\s+/).filter((n) => n && n !== ID_DA_CAPA_NO_LEITOR).join(' '));
   Object.assign(copia.style, { margin: '0', position: 'absolute', left: '0', top: '0' });
+  // A capa em acrílico (30/12): quem voa é a capa lisa que está por baixo do bloco.
+  copia.querySelectorAll('[data-acrilico]').forEach((n) => n.removeAttribute('data-acrilico'));
   const daqui = capa.querySelectorAll('canvas');
   copia.querySelectorAll('canvas').forEach((tela, i) => {
     const original = daqui[i];
@@ -100,6 +102,12 @@ export function copiaDaCapa(capa: HTMLElement, r: DOMRect): HTMLDivElement {
     // aparece"). Sai da cópia: por baixo dele está a imagem da capa, que é o que o
     // efeito mostra em repouso. As arestas vivas são 2D e guardam o quadro.
     if (!original || original.matches('[data-efeito="webgl"]')) { tela.remove(); return; }
+    // O bloco só vai na cópia que parte com ele à vista (a fechar): uma fotografia, que o voo apaga.
+    if (original.matches('[data-efeito="acrilico"]')) {
+      if (!original.closest('[data-acrilico]')) { tela.remove(); return; }
+      original.dispatchEvent(new Event('duotone:fotografar'));
+      tela.style.zIndex = '2';
+    }
     tela.width = original.width;
     tela.height = original.height;
     try { tela.getContext('2d')?.drawImage(original, 0, 0); } catch { /* sem o desenho, fica a imagem por baixo */ }
@@ -164,6 +172,9 @@ function caixaAVoar(copia: HTMLElement, sentido: 'abrir' | 'fechar', duracao: nu
     const naBarra: Keyframe = { borderRadius: `${raioNaBarra.toFixed(2)}px` };
     const naCaixa: Keyframe = { borderRadius: getComputedStyle(face).borderTopLeftRadius || '0px' };
     anims.push(face.animate(abrir ? passagem(naBarra, naCaixa, 0, CANTO_A_ABRIR) : passagem(naCaixa, naBarra, ate, 1), tempo));
+  });
+  copia.querySelectorAll<HTMLElement>('[data-efeito="acrilico"]').forEach((bloco) => {
+    anims.push(bloco.animate(abrir ? [sem, sem] : passagem(com, sem, 0, 0.3), tempo));
   });
   let poseSeguida = pose;
   const seguir = (capa: HTMLElement | null) => {

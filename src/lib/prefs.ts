@@ -79,6 +79,8 @@ const KEY_METAL_DOS_BOTOES = 'pref:metalDosBotoes';
 const KEY_SEDA_LIGADA = 'pref:sedaLigada';
 /** A capa de metal em 3D do Now Playing do PC (`desktop/CapaMetal3D.web.tsx`). */
 const KEY_CAPA_METAL_3D = 'pref:capaMetal3D';
+/** A mesma, em acrílico com seda no verso (`desktop/CapaAcrilico.web.tsx`). */
+const KEY_CAPA_ACRILICO = 'pref:capaAcrilico';
 const KEY_ECRA_AMBIENTE = 'pref:ecraAmbiente';
 /** O layout e o fundo do Now Playing do PC (`lib/leitorDoPc.ts`). */
 const KEY_DISPOSICAO_DO_LEITOR = 'pref:disposicaoDoLeitor';
@@ -1007,6 +1009,13 @@ export async function getCapaMetal3D(): Promise<boolean> {
 }
 export async function setCapaMetal3D(v: boolean): Promise<void> {
   await AsyncStorage.setItem(KEY_CAPA_METAL_3D, v ? '1' : '0');
+}
+/** A "3D cover" em acrílico (30/12): **desligada de origem**, e só conta com a "3D cover" ligada. */
+export async function getCapaAcrilico(): Promise<boolean> {
+  try { return (await AsyncStorage.getItem(KEY_CAPA_ACRILICO)) === '1'; } catch { return false; }
+}
+export async function setCapaAcrilico(v: boolean): Promise<void> {
+  await AsyncStorage.setItem(KEY_CAPA_ACRILICO, v ? '1' : '0');
 }
 
 /**

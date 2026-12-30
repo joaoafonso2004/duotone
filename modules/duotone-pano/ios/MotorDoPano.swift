@@ -113,7 +113,19 @@ struct PecasDoPano {
       malha: malha, indices: listaDeIndices, quantosIndices: indices.count,
       amostrador: estadoDaAmostra, vazia: vazia)
   }
+}
 
+/** Quem sabe pôr uma imagem na placa gráfica: o pano, e a capa em acrílico (30/12). */
+protocol PlacaDeImagens {
+  var aparelho: MTLDevice { get }
+  var fila: MTLCommandQueue { get }
+}
+extension PecasDoPano: PlacaDeImagens {}
+
+/** O lado maior de uma fotografia na placa gráfica: a capa grava-se com 1600, e a que se está a recortar aproxima-se. */
+private let ladoMaximoDaImagem: CGFloat = 2400
+
+extension PlacaDeImagens {
   /** As capas de uma playlist num quadrado: uma a encher, ou quatro (2x2), cada uma cortada ao centro. */
   func textura(de capas: [UIImage]) -> MTLTexture? {
     guard let primeira = capas.first else { return nil }
@@ -139,9 +151,6 @@ struct PecasDoPano {
     return textura(de: junta)
   }
 
-  /** O lado maior de uma fotografia na placa gráfica: a capa grava-se com 1600, e a que se está a recortar aproxima-se. */
-  private static let ladoMaximo: CGFloat = 2400
-
   /** A fotografia na placa gráfica, com as versões pequenas (o avesso da seda lê uma). Pode correr fora da thread principal. */
   func textura(de imagem: UIImage) -> MTLTexture? {
     var direita = imagem
@@ -150,7 +159,7 @@ struct PecasDoPano {
     }
     guard let cg = direita.cgImage, cg.width > 0, cg.height > 0,
           let espaco = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-    let reduzir = min(1, Self.ladoMaximo / CGFloat(max(cg.width, cg.height)))
+    let reduzir = min(1, ladoMaximoDaImagem / CGFloat(max(cg.width, cg.height)))
     let largura = max(1, Int((CGFloat(cg.width) * reduzir).rounded()))
     let altura = max(1, Int((CGFloat(cg.height) * reduzir).rounded()))
     let formato = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue

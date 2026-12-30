@@ -11,6 +11,8 @@ on:
     paths:
       - 'modules/*/ios/Puro/**'
       - 'modules/duotone-pano/ios/ShaderDoPano.swift'
+      - 'modules/duotone-pano/ios/ShaderDoAcrilico.swift'
+      - 'src/lib/acrilico.ts'
       - 'scripts/swift/**'
       - 'src/lib/webmOpus.ts'
       - 'src/lib/opusMp4.ts'
@@ -103,6 +105,25 @@ jobs:
       - name: Comparar com o JavaScript
         run: '"$RUNNER_TEMP/teste-pano" "$RUNNER_TEMP/casos"'
 
+  # A capa em acrílico do leitor (30/12): a pose, as molas, os valores do shader e as malhas.
+  acrilico:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Casos tirados do JavaScript
+        run: node --experimental-strip-types scripts/swift/gerar-casos-acrilico.ts "$RUNNER_TEMP/casos"
+
+      - name: Compilar
+        run: swiftc -O -parse-as-library modules/duotone-pano/ios/Puro/*.swift scripts/swift/teste-acrilico.swift -o "$RUNNER_TEMP/teste-acrilico"
+
+      - name: Comparar com o JavaScript
+        run: '"$RUNNER_TEMP/teste-acrilico" "$RUNNER_TEMP/casos"'
+
   # O shader do pano compila-se no telemóvel, e um erro nele não parte a build da app.
   pano-metal:
     runs-on: macos-latest
@@ -110,5 +131,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compilar o shader no Metal
         run: |
-          swiftc -parse-as-library modules/duotone-pano/ios/ShaderDoPano.swift scripts/swift/teste-shader-do-pano.swift -o "$RUNNER_TEMP/teste-shader"
+          swiftc -parse-as-library modules/duotone-pano/ios/ShaderDoPano.swift modules/duotone-pano/ios/ShaderDoAcrilico.swift scripts/swift/teste-shader-do-pano.swift -o "$RUNNER_TEMP/teste-shader"
           "$RUNNER_TEMP/teste-shader"

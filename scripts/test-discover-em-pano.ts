@@ -83,7 +83,7 @@ assert.ok(semelhancaDosContornos(quadrada, contornosDaImagem(384, 216, 0, 1, (x,
 // A ligação: sem o módulo, ou se falhar, o cartão de antes.
 const ponte = ler('modules/duotone-pano/index.ts'), ecra = ler('src/screens/DescobrirScreen.tsx'), pano = ler('src/components/PanoDoCartao.tsx');
 assert.match(ponte, /PANO_NO_DISCOVER: boolean = Number\(nativo\?\.versao \?\? 0\) >= 4/);
-assert.match(ler('modules/duotone-pano/ios/DuotonePanoModule.swift'), /"versao"[\s\S]{0,40}4\n/);
+assert.match(ler('modules/duotone-pano/ios/DuotonePanoModule.swift'), /"versao"[\s\S]{0,40}[4-9]\n/);
 assert.match(ecra, /useState\(TEM_PANO_NO_CARTAO\)/);
 assert.match(ecra, /aoFalharOPano=\{\(\) => setEmPano\(false\)\}/);
 assert.match(ecra, /\{pano \? null : <View pointerEvents="none" style=\{styles\.solido\} \/>\}/, 'sem pano, a capa dissolve-se como dantes');
@@ -94,8 +94,8 @@ assert.match(ecra, /useVideoDoCartao\(faixa, pano && aVista && !escondido, naFre
 assert.match(pano, /\(minha \|\| segura \|\| \(preparada && !naFrente\)\)/, 'à frente, só com a pré-escuta dela');
 assert.match(ecra, /if \(naFrenteDaPilha\) trocasAVista\.vezes\+\+;/, 'atrás, o nome vai para o sítio sem se mexer nada à vista');
 // Cada prop da ponte existe no nativo, e vice-versa.
-const swift = ler('modules/duotone-pano/ios/DuotonePanoModule.swift'), doCartao = swift.slice(swift.indexOf('View(DuotonePanoCartaoView.self)'), swift.indexOf('View(DuotonePanoSeguidorView.self)'));
-const doTs = ponte.slice(ponte.indexOf('export type PropsDoPanoDoCartao'), ponte.indexOf('const nativo ='));
+const swift = ler('modules/duotone-pano/ios/DuotonePanoModule.swift'), doCartao = swift.slice(swift.indexOf('View(DuotonePanoCartaoView.self)'), swift.indexOf('View(DuotoneAcrilicoView.self)'));
+const doTs = ponte.slice(ponte.indexOf('export type PropsDoPanoDoCartao'), ponte.indexOf('/** A capa do leitor em acrílico'));
 const props = [...doCartao.matchAll(/Prop\("(\w+)"\)/g)].map((m) => m[1]!).sort();
 assert.deepEqual([...doTs.matchAll(/^  (\w+)\??:/gm)].map((m) => m[1]!).filter((p) => !p.startsWith('on')).sort(), props);
 for (const p of props) assert.match(pano, new RegExp(`\\b${p}=\\{`), `falta passar ${p}`);

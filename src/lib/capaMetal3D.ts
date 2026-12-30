@@ -39,10 +39,11 @@ export const POSE_DO_METAL = {
  * que voa da barra para o Now Playing (vooDaCapa.web.ts) parte de `caixaPlana` e acaba
  * nesta pose, e a voltar faz o caminho ao contrário. `lado` em píxeis, ângulos em graus.
  */
-export function transformDaCaixa(lado: number, rotX: number, rotY: number, volta = 0): string {
-  return `translate3d(${(POSE_DO_METAL.deslocacaoX * lado).toFixed(2)}px,${(POSE_DO_METAL.deslocacaoY * lado).toFixed(2)}px,0) ` +
-    `rotateX(${rotX.toFixed(3)}deg) rotateY(${rotY.toFixed(3)}deg) rotateZ(${POSE_DO_METAL.rotateZ}deg) ` +
-    `scale(${POSE_DO_METAL.escala}) rotateY(${volta.toFixed(3)}deg)`;
+export function transformDaCaixa(lado: number, rotX: number, rotY: number, volta = 0,
+  pose: Record<'deslocacaoX' | 'deslocacaoY' | 'rotateZ' | 'escala', number> = POSE_DO_METAL): string {
+  return `translate3d(${(pose.deslocacaoX * lado).toFixed(2)}px,${(pose.deslocacaoY * lado).toFixed(2)}px,0) ` +
+    `rotateX(${rotX.toFixed(3)}deg) rotateY(${rotY.toFixed(3)}deg) rotateZ(${+pose.rotateZ.toFixed(3)}deg) ` +
+    `scale(${pose.escala}) rotateY(${volta.toFixed(3)}deg)`;
 }
 /**
  * A caixa plana (24/11, a maquete "Capa a voar 2D↔3D"): sem deslocação, sem inclinação e do
