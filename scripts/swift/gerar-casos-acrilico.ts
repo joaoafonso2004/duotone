@@ -35,8 +35,7 @@ const GUIAO: Record<number, Gesto[]> = {
   810: [{ faz: 'trocar', n: [1] }],
   812: [{ faz: 'assentar' }],
   830: [{ faz: 'agarrar', n: [0.5, 0.5] }, { faz: 'lado', n: [0.6] }, { faz: 'soltar', n: [0.6, 0.2] }],
-  // Não na 840: o aviso (0,6 s depois) calhava em cima de uma imagem, e o arredondamento decidia qual.
-  841: [{ faz: 'letra', n: [1, 0] }],
+  840: [{ faz: 'letra', n: [1, 0] }],
   900: [{ faz: 'nascer', n: [0] }],
 };
 
@@ -62,7 +61,9 @@ const passos = Array.from({ length: 940 }, (_, i) => {
     else if (faz === 'reduzir') f.reduzido = a === 1;
     else throw new Error(faz);
   }
-  const dt = [1 / 60, 1 / 60, 1 / 30, 0.05][i % 4]!;
+  // Tempos que não são redondos: a 1/60 certo, os limites do aviso (0,6 e 4,2 s) calhavam em cima de
+  // uma imagem, e era o arredondamento de cada linguagem a decidir para que lado.
+  const dt = [1 / 60, 1 / 59, 1 / 31, 0.0487][i % 4]!;
   agora += dt;
   const comLetra = f.lado === 1 && !f.semLetra;
   const assente = f.avancar(dt, agora, comLetra);
