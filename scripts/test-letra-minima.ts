@@ -18,7 +18,7 @@ const MINIMO = 11;
 /** Ficheiro → porque é que ali pode ser mais pequeno. */
 const EXCECOES: Record<string, string> = {
   'src/components/BarraVelocidade.tsx': 'a régua por baixo da barra da velocidade',
-  'src/components/PlayerRoot.tsx': 'o "1" dentro do ícone do repeat',
+  'src/components/PlayerRoot.estilos.tsx': 'o "1" dentro do ícone do repeat',
   'src/components/BotaoDasMensagens.tsx': 'o número no emblema das mensagens',
   'src/components/ProfileHero.tsx': 'o número no emblema do perfil',
   'src/screens/ListeningStatsScreen.tsx': 'a escala do gráfico',

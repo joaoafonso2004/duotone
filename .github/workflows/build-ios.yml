@@ -70,7 +70,7 @@ jobs:
         run: node scripts/test-velocidade-nativa.mjs
 
       - name: Validar TypeScript e regressões
-        run: npm run typecheck && npm test
+        run: npm run typecheck && npm run lint && npm test
 
       # A versão da tag manda sobre a do app.json, para que o Info.plist, o
       # bundle-version do manifest e o APP_VERSION que a app compara digam

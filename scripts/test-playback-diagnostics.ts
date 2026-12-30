@@ -128,6 +128,10 @@ check('o "Load failed" do fetch do iOS continua a ser falta de rede',
   classificar({ mensagem: 'TypeError: Load failed' }) === 'sem-rede');
 check('extra sobrepoe-se ao Error',
   classificar(sinalDoErro(new Error('seja o que for'), { offline: true })) === 'sem-rede');
+check('o resolver que nao responde e tempo esgotado, e nao desconhecido',
+  classificar({ mensagem: 'resolucao sem resposta' }) === 'tempo-esgotado');
+check('um ficheiro que chegou partido e culpa do servidor',
+  classificar({ mensagem: 'chunk incompleto' }) === 'cdn-recusou');
 check('null nao rebenta', classificar(sinalDoErro(null)) === 'desconhecido');
 
 console.log('\nconsolidar o veredito da cascata');

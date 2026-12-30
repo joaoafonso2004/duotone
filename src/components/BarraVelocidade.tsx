@@ -83,7 +83,6 @@ export function BarraVelocidade({
   // O `x` do Gesture Handler é relativo à própria barra, em todo o gesto.
   const aoMexer = useMemo(() => (e: PanGestureHandlerGestureEvent) => {
     if (previaRef.current !== null) aplicar(e.nativeEvent.x);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const aoMudarDeEstado = useMemo(() => (e: PanGestureHandlerStateChangeEvent) => {
     const { state, x } = e.nativeEvent;
@@ -107,7 +106,6 @@ export function BarraVelocidade({
       return;
     }
     if (state === State.CANCELLED) { previaRef.current = null; setPrevia(null); }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const normal = eNormal(actual);

@@ -140,7 +140,8 @@ function medirArranque(doSistema: Promise<number | null>): void {
         ? processoComecouEm - performance.timeOrigin
         : rn.processo;
       const medida = medidaDoArranque({ agora, processo, runtime: rn.runtime, js: jsComecouEm });
-      if (medida) registar('arranque', { ms: medida.ms, desde: medida.desde, ...(aberturaMs === null ? {} : { abertura_ms: aberturaMs }) });
+      if (medida) registar('arranque', { ms: medida.ms, desde: medida.desde, ...(aberturaMs === null ? {} : { abertura_ms: aberturaMs }),
+        ...(s.atrasoMs === null ? {} : { atraso_ms: Math.round(s.atrasoMs) }) });
     });
   });
 }

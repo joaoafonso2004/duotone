@@ -435,7 +435,7 @@ caso('sem música o leitor fica montado, parado, e a seguinte abre no toque (1/1
   assert.match(leitor, /const faixaDoLeitor = current \?\? previa \?\? ultimaRef\.current;\n\s*const parado = !current && !previa;/);
   // Parado: não se vê, não recebe toques nem o VoiceOver, e o motor não monta.
   assert.match(leitor, /style=\{\[StyleSheet\.absoluteFill, parado && styles\.parado\]\} pointerEvents=\{parado \? 'none' : 'box-none'\}\n\s*accessibilityElementsHidden=\{parado\}/);
-  assert.match(leitor, /parado: \{ opacity: 0 \},/);
+  assert.match(ler('src/components/PlayerRoot.estilos.tsx'), /parado: \{ opacity: 0 \},/);
   assert.match(leitor, /\{tocaNoMotor && current && <View[^\n]*<MotorDeSom track=\{current\} \/>/);
   // A barra da Jam sem música continua lá, e a folha dela é uma só.
   assert.match(leitor, /\{parado \? barraSemMusica : null\}\n\s*<FolhaDaSessao /);

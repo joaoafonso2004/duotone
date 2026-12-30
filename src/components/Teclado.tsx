@@ -19,7 +19,6 @@ type Controlador = {
 
 let controlador: Controlador | null = null;
 try {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   controlador = require('react-native-keyboard-controller') as Controlador;
 } catch {
   controlador = null;

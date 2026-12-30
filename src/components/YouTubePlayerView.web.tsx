@@ -449,7 +449,6 @@ export function YouTubePlayerView({ track }: { track: Track }) {
   const garantirEspera = useCallback(() => {
     if (esperaRef.current || aCriarEsperaRef.current || !window.YT?.Player) return;
     aCriarEsperaRef.current = true;
-    // eslint-disable-next-line no-new
     new window.YT.Player(alvoNaCaixa(caixaB.current, hostB.current), {
       host: 'https://www.youtube-nocookie.com',
       height: '1',

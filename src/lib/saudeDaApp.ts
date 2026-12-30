@@ -43,6 +43,8 @@ export type Incidente = {
   /** O que o sistema disse: `crashed`, `oom`, `SIGSEGV`, ... */
   motivo?: string;
   codigo?: number;
+  /** Onde parou (iPhone): "Duotone+0xe4740 …", que o `scripts/traduzir-enderecos.mjs` lê. */
+  pilha?: string;
   /** A versão que estava a correr quando aconteceu. */
   versao?: string;
   /** Quantas vezes seguidas se repetiu (um erro num ciclo conta uma linha). */
@@ -50,6 +52,7 @@ export type Incidente = {
 };
 
 const MAX_MENSAGEM = 120;
+const MAX_PILHA = 480;
 export const MAX_INCIDENTES = 20;
 /** O mesmo erro dentro disto é o mesmo episódio. */
 export const REPETIDO_MS = 60_000;
@@ -189,6 +192,7 @@ export function dadosDoEvento(i: Incidente, agora: number): Record<string, strin
   if (i.assinatura) d.assinatura = i.assinatura.replace(/[^0-9a-f]/gi, '').slice(0, 16);
   if (i.motivo) d.motivo = limparMensagem(i.motivo).slice(0, 60);
   if (typeof i.codigo === 'number' && Number.isFinite(i.codigo)) d.codigo = Math.trunc(i.codigo);
+  if (i.pilha) d.pilha = i.pilha.replace(/[^\w.+ -]/g, '').slice(0, MAX_PILHA);
   if (i.versao) d.versao_do_incidente = String(i.versao).slice(0, 40);
   if (i.vezes && i.vezes > 1) d.vezes = Math.min(i.vezes, 9999);
   // Há quanto tempo foi: os crashes chegam na abertura SEGUINTE.
@@ -249,6 +253,15 @@ export function medidaDoArranque(t: {
   return null;
 }
 
+/** "binario+1234" do Swift, em "binario+0x4d2": só nomes de módulos e distâncias. */
+function pilhaDoSistema(pilha: unknown): string | undefined {
+  if (!Array.isArray(pilha)) return undefined;
+  const linhas = pilha.map((l) => /^(.{1,60})\+(\d+)$/.exec(String(l)))
+    .filter((m): m is RegExpExecArray => !!m)
+    .map((m) => `${m[1].replace(/[^\w.-]/g, '')}+0x${Number(m[2]).toString(16)}`);
+  return linhas.join(' ').slice(0, MAX_PILHA) || undefined;
+}
+
 /**
  * Um diagnóstico do MetricKit, como o `modules/duotone-diagnostico` o guarda.
  * Os números do sistema (tipo de exceção, sinal) dizem que crash foi; a
@@ -279,6 +292,7 @@ export function incidenteDoMetricKit(bruto: unknown): Incidente | null {
     onde: 'nativo',
     motivo: motivo || undefined,
     codigo: num(b.codigo),
+    pilha: pilhaDoSistema(b.pilha),
     mensagem: texto(b.razao) ? limparMensagem(b.razao) : undefined,
     assinatura: assinatura([tipo, String(sinal ?? ''), String(excecao ?? ''), binario ?? '', ...(Array.isArray(b.pilha) ? b.pilha.map(String).slice(0, 3) : [])]),
     versao: texto(b.versao),
@@ -297,6 +311,7 @@ export function descreverIncidente(i: Incidente): string {
     i.vezes && i.vezes > 1 ? `x${i.vezes}` : '',
     i.versao ? `v${i.versao}` : '',
     i.assinatura ? `#${i.assinatura}` : '',
+    i.pilha,
   ];
   return partes.filter(Boolean).join(' · ');
 }

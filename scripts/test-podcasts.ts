@@ -396,11 +396,12 @@ caso('o número do −15/+15 do iPhone fica no centro do círculo, por baixo da 
   // o número tocava na seta (o print do feedback de 17/12). Desde 20/12 há um desenho só
   // (`DesenhoDoSalto`), para os do episódio e para os ±15 s de uma música.
   const leitor = ler('src/components/PlayerRoot.tsx');
-  assert.match(leitor, /const DESCIDA_DO_NUMERO_DO_SALTO = LADO_DO_SALTO \* \(38 \/ 512\) \+ 1;/);
+  const estilos = ler('src/components/PlayerRoot.estilos.tsx');
+  assert.match(estilos, /const DESCIDA_DO_NUMERO_DO_SALTO = LADO_DO_SALTO \* \(38 \/ 512\) \+ 1;/);
   assert.equal(leitor.match(/<Ionicons name="refresh" size=\{LADO_DO_SALTO\}/g)?.length, 1);
   assert.match(leitor, /function DesenhoDoSalto\([\s\S]{0,300}<Ionicons name="refresh" size=\{LADO_DO_SALTO\}[\s\S]{0,200}<Text style=\{\[styles\.numeroDoSalto, \{ color: cor \}\]\}>\{segundos\}<\/Text>/);
   assert.equal(leitor.match(/<DesenhoDoSalto segundos=/g)?.length, 4);
-  assert.match(leitor, /numeroDoSalto: \{[^}]*transform: \[\{ translateY: DESCIDA_DO_NUMERO_DO_SALTO \}\]/);
+  assert.match(estilos, /numeroDoSalto: \{[^}]*transform: \[\{ translateY: DESCIDA_DO_NUMERO_DO_SALTO \}\]/);
 });
 caso('os saltos são de 15 s para os dois lados, e as músicas têm-nos com a opção (20/12)', () => {
   // "I kinda miss the fast forward 15s and go back 15s" (um amigo do João, 20/12).

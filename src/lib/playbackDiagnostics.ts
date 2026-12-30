@@ -129,6 +129,9 @@ export function classificar(sinal: Sinal): TipoFalha {
   // 5. Texto, por fim.
   if (mensagem) {
     for (const [re, tipo] of TEXTO) if (re.test(mensagem)) return tipo;
+    // A causa sabe-se e o tipo ficava "desconhecido" (30/12, a auditoria): 57 das 110 falhas
+    // de uma semana. O que a app faz a seguir é igual (HLS, embed); muda a frase e a conta.
+    return TIPO_DA_CAUSA[causaDaFalha({ message: mensagem })] ?? 'desconhecido';
   }
   return 'desconhecido';
 }
@@ -171,6 +174,14 @@ const CAUSAS: [RegExp, string][] = [
   [/network connection was lost|liga[cç][aã]o .*perdida/i, 'ligacao-perdida'],
   [/abort|cancel/i, 'cancelado'],
 ];
+
+const TIPO_DA_CAUSA: Readonly<Record<string, TipoFalha>> = {
+  'resolver-sem-resposta': 'tempo-esgotado', 'motor-sem-resposta': 'tempo-esgotado',
+  'cdn-sem-resposta': 'tempo-esgotado', 'download-fora-do-prazo': 'tempo-esgotado',
+  'download-parado': 'tempo-esgotado', 'tempo-da-rede': 'tempo-esgotado', 'ligacao-perdida': 'tempo-esgotado',
+  'download-incompleto': 'cdn-recusou', 'resposta-errada': 'cdn-recusou', 'cdn-http': 'cdn-recusou',
+  'opus-invalido': 'sem-formato', 'mp4-invalido': 'sem-formato', 'grande-demais': 'sem-formato',
+};
 
 export function causaDaFalha(e: any): string {
   const texto = typeof e?.message === 'string' ? e.message : e == null ? '' : String(e);

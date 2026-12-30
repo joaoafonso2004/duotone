@@ -73,7 +73,7 @@ jobs:
         run: node node_modules/electron/install.js
 
       - name: Validar TypeScript e regressões
-        run: npm run typecheck && npm test
+        run: npm run typecheck && npm run lint && npm test
 
       - name: Criar .env a partir do secret
         run: printf '%s' "$ENV_FILE" > .env

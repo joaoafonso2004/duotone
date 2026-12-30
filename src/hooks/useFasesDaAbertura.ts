@@ -71,6 +71,7 @@ export function useFasesDaAbertura(haAbertura: boolean): {
     const falta = inicio.reduzido ? 0 : inicio.em + ABERTURA.animacaoMs - Date.now();
     const id = setTimeout(() => {
       setTocou(true);
+      if (!inicio.reduzido) useAbertura.setState({ atrasoMs: Math.max(0, Date.now() - inicio.em - ABERTURA.animacaoMs) });
       // Já com a sessão lida, sai na mesma volta: cada desenho pelo meio esperava pela vez, com a app ocupada.
       if (useAuth.getState().initialized) sair();
     }, Math.max(0, falta));

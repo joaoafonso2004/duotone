@@ -417,6 +417,7 @@ async function main() {
       '../lib/escutasPendentes': load('src/lib/escutasPendentes.ts'),
       './auth': { useAuth: { getState: () => ({ session: { user: { id: 'eu' } } }), subscribe: () => () => {} } },
       './connectivity': { useConnectivity: { getState: () => ({ offline: false }), subscribe: () => () => {} } },
+      './falhasCaladas': { registarFalhaCalada: () => {} },
     }, {
       setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout() {},
       Date: class extends Date { static now() { return agora; } },

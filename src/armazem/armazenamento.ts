@@ -103,7 +103,6 @@ export function criarArmazem(rapido: CofreRapido | null, lento: CofreLento) {
 /** O MMKV, se o binário o tiver (a 6.0.6 em diante); senão, nada. */
 function abrirMmkv(): CofreRapido | null {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { createMMKV } = require('react-native-mmkv') as { createMMKV: (c?: { id?: string }) => CofreRapido };
     return createMMKV({ id: 'duotone' });
   } catch {

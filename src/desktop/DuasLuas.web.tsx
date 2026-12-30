@@ -181,7 +181,7 @@ function Luas({ p, desfeita, lado, capaDaQueSai, aoEsconderCubo, aoAcabar }: {
   }, [aEntregar, filaAvancou]);
 
   // Desfeita: a capa de sempre volta a ver-se por baixo.
-  useEffect(() => { if (desfeita) apagar(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [desfeita]);
+  useEffect(() => { if (desfeita) apagar(); }, [desfeita]);
 
   const lua: React.CSSProperties = {
     position: 'absolute', inset: 0, borderRadius: RAIO.superficie, overflow: 'hidden',

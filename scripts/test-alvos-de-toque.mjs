@@ -59,6 +59,9 @@ for (const f of ficheiros) {
     ts.forEachChild(n, lerFolhas);
   };
   lerFolhas(sf);
+  // Os estilos num ficheiro ao lado (`X.estilos.tsx`, o do leitor desde 30/12).
+  const aoLado = f.replace(/\.tsx$/, '.estilos.tsx');
+  if (fs.existsSync(aoLado)) lerFolhas(ts.createSourceFile(aoLado, fs.readFileSync(aoLado, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
   /** Todos os objetos e nomes de folha dentro da expressão do estilo. */
   const estilo = (expr) => {
     const r = {};

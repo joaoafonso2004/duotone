@@ -62,7 +62,6 @@ export function BarraDoLimite({ valor, aoMudar }: {
 
   const aoMexer = useMemo(() => (e: PanGestureHandlerGestureEvent) => {
     if (previaRef.current !== null) aplicar(e.nativeEvent.x);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const aoMudarDeEstado = useMemo(() => (e: PanGestureHandlerStateChangeEvent) => {
     const { state, x } = e.nativeEvent;
@@ -83,7 +82,6 @@ export function BarraDoLimite({ valor, aoMudar }: {
       return;
     }
     if (state === State.CANCELLED) { previaRef.current = null; setPrevia(null); }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const rotulo = rotuloDoLimite(bytesDoDegrau(actual));

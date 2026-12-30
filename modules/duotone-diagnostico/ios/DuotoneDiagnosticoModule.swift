@@ -306,7 +306,11 @@ final class DuotoneRecolhaDeDiagnosticos: NSObject, MXMetricManagerSubscriber {
     return linha
   }
 
-  /** O topo da pilha da thread que morreu, como "binario+deslocamento". */
+  /**
+   * O topo da pilha da thread que morreu, como "binario+deslocamento", e a seguir as
+   * chamadas da propria app mais abaixo (30/12): num bloqueio o topo e sempre do sistema
+   * (uma espera), e quem mandou esperar e que diz onde a app parou.
+   */
   private func primeirasLinhas(_ arvore: MXCallStackTree) -> [String] {
     guard
       let objeto = try? JSONSerialization.jsonObject(with: arvore.jsonRepresentation(), options: []),
@@ -317,11 +321,16 @@ final class DuotoneRecolhaDeDiagnosticos: NSObject, MXMetricManagerSubscriber {
     }
     let atribuida = pilhas.first(where: { ($0["threadAttributed"] as? Bool) == true }) ?? pilhas.first
     var frame: [String: Any]? = (atribuida?["callStackRootFrames"] as? [[String: Any]])?.first
+    let daApp = Bundle.main.executableURL?.lastPathComponent ?? "Duotone"
     var saida: [String] = []
-    while let atual = frame, saida.count < 5 {
+    var vistas = 0
+    while let atual = frame, vistas < 200, saida.count < 13 {
       let nome = (atual["binaryName"] as? String) ?? "?"
-      let deslocamento = (atual["offsetIntoBinaryTextSegment"] as? NSNumber)?.intValue ?? 0
-      saida.append("\(nome)+\(deslocamento)")
+      if vistas < 5 || nome == daApp {
+        let deslocamento = (atual["offsetIntoBinaryTextSegment"] as? NSNumber)?.intValue ?? 0
+        saida.append("\(nome)+\(deslocamento)")
+      }
+      vistas += 1
       frame = (atual["subFrames"] as? [[String: Any]])?.first
     }
     return saida

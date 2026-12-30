@@ -13,6 +13,7 @@ import {
 import type { Track } from '../types';
 import { useAuth } from './auth';
 import { useConnectivity } from './connectivity';
+import { registarFalhaCalada } from './falhasCaladas';
 
 /**
  * A fila das escutas que não chegaram ao Supabase, no disco e por conta. As
@@ -63,7 +64,7 @@ export function guardarEscutaPorEnviar(faixa: Track, em: Date, comecouEm: Date):
   }).then((quantas) => {
     if (quantas >= ESCUTAS_POR_LOTE) { void enviarEscutasPorEnviar(); return; }
     agendarEnvio();
-  }).catch(() => {});
+  }).catch((e) => registarFalhaCalada('escuta-por-gravar', `a play was not saved on this device (${e?.name ?? 'error'})`));
 }
 
 /**

@@ -155,7 +155,7 @@ function blocoEm(texto: string, i: number): string {
   return texto.slice(a, b + 1);
 }
 caso('o branco cheio só nos sítios com nome', () => {
-  const PLAYER = /src\/components\/(PlayerRoot|PlayerControlRow|MiniPlayer|DiscoDeMetal|PlayDeMetal)\.tsx$/;
+  const PLAYER = /src\/components\/(PlayerRoot(\.estilos)?|PlayerControlRow|MiniPlayer|DiscoDeMetal|PlayDeMetal)\.tsx$/;
   const achados: string[] = [];
   for (const f of doApp.filter((x) => x.endsWith('.tsx') && !PLAYER.test(x))) {
     const texto = semComentarios(ler(f));

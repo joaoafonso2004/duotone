@@ -23,6 +23,7 @@ import { join } from 'node:path';
 /** Ficheiro → porque é que ali fica. */
 const EXCECOES: Record<string, string> = {
   'src/components/PlayerRoot.tsx': 'o leitor do iPhone não se mexe sem o João pedir',
+  'src/components/PlayerRoot.estilos.tsx': 'o leitor do iPhone não se mexe sem o João pedir',
   // A letra do aviso do handoff está toda fora da escala (9, 11, 10,5, 13):
   // dobrar só o 10,5 deixava a terceira linha maior do que a segunda.
 };
@@ -66,6 +67,7 @@ const BRANCOS_DO_IPHONE = new Set([0, 0.05, 0.08, 0.1, 0.12, 0.14, 0.18, 0.22, 0
 /** Ficheiros do iPhone que ficam de fora das escalas fechadas, e porquê. */
 const FORA_DO_IPHONE: Record<string, string> = {
   'src/components/PlayerRoot.tsx': 'o leitor do iPhone não se mexe sem o João pedir',
+  'src/components/PlayerRoot.estilos.tsx': 'o leitor do iPhone não se mexe sem o João pedir',
   'src/components/CapaFlutuante3D.tsx': 'o leitor', 'src/components/ArtworkLyricsCube.tsx': 'o leitor',
   'src/components/OcultacaoDaCapa.tsx': 'o leitor', 'src/components/DuasLuas.tsx': 'o leitor',
   'src/components/PlayerControlRow.tsx': 'o leitor', 'src/components/ProgressBar.tsx': 'o leitor',

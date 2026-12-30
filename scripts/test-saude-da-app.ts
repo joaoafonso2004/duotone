@@ -137,6 +137,11 @@ assert.equal(crash?.tipo, 'crash-nativo');
 assert.equal(crash?.motivo, 'sinal 11, excecao 1, em hermes');
 assert.ok(!crash?.mensagem?.includes('private'));
 assert.equal(crash?.fatal, true);
+// Onde parou (30/12): vai no evento e no relatório, no formato que o traduzir-enderecos lê.
+assert.equal(crash?.pilha, 'hermes+0x7b Duotone+0x9');
+assert.equal(dadosDoEvento(crash!, agora).pilha, 'hermes+0x7b Duotone+0x9');
+assert.match(descreverIncidente(crash!), /Duotone\+0x9$/);
+assert.equal(incidenteDoMetricKit({ tipo: 'crash', quando: 1, pilha: ['/Users/ana/x+3', 'lixo', 5] })?.pilha, 'Usersanax+0x3');
 const bloqueio = incidenteDoMetricKit({ tipo: 'bloqueio', quando: agora, duracaoMs: 2500.4, binario: 'UIKitCore' });
 assert.equal(bloqueio?.tipo, 'bloqueio');
 assert.equal(bloqueio?.motivo, 'em UIKitCore, 2500 ms');

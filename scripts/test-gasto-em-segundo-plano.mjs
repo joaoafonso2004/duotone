@@ -16,7 +16,7 @@ assert.match(social, /estado === 'background' && channel && ouvintesDaPresenca\.
 assert.match(social, /void aSair\.then\(\(\) => \{/, 'só volta a ligar depois de o anterior sair');
 
 // 2. A sessão do leitor grava-se de 30 em 30 s em segundo plano.
-const leitor = ler('src/state/player.ts');
+const leitor = ler('src/state/sessaoNoDisco.ts');
 assert.match(leitor, /emSegundoPlano\(\) \? ESCRITA_EM_SEGUNDO_PLANO_MS : ESCRITA_A_FRENTE_MS/);
 assert.match(ler('App.tsx'), /definirEmSegundoPlano\(\(\) => AppState\.currentState === 'background'\);/);
 // 2b. Fechar o leitor escreve já, e sair da app despeja o que está à espera (8/12):

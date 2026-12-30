@@ -500,7 +500,6 @@ export function PlaylistPage({ id, title, back, share, navigate, abrirPessoas = 
       setLoadError(mensagemDeErro(e, "Couldn't load this playlist."));
     }
     finally{if(token===detailRequest.current){setLoading(false);setAReler(false);}}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   // Uma playlist importada de um link atualiza-se sozinha ao abrir, no máximo
   // uma vez por dia (9/11, `state/origemDasPlaylists.ts`). As outras: nada.
@@ -568,7 +567,13 @@ export function PlaylistPage({ id, title, back, share, navigate, abrirPessoas = 
       return setPlaylistOrder(id, lista.map((t) => t.id));
     };
     void guardar(depois).then(() => {
-      avisarRemocao({ tipo: 'feito', texto: 'Moved.', luz: 'avancar', desfazer: () => guardar(antes).catch(() => {}) });
+      avisarRemocao({ tipo: 'feito', texto: 'Moved.', luz: 'avancar', desfazer: () => guardar(antes).catch((e) => {
+        // Não se desfez no servidor: fica à vista a ordem que lá está (30/12).
+        setTracks(depois);
+        const g = cacheDePlaylist.get(id);
+        if (g) cacheDePlaylist.set(id, { ...g, tracks: depois });
+        avisarErro(mensagemDeErro(e, "Couldn't move the song."));
+      }) });
     }).catch((e) => {
       void guardar(antes).catch(() => {});
       avisarErro(mensagemDeErro(e, "Couldn't move the song."));

@@ -15,7 +15,11 @@ export type TipoDeFalhaCalada =
   /** O Smart shuffle ligado, sem nenhuma sugestão à frente, depois de várias procuras. */
   | 'smart-sem-sugestoes'
   /** Uma Jam que se enche sozinha ficou sem nada na fila. */
-  | 'jam-sem-musicas';
+  | 'jam-sem-musicas'
+  /** A fila e a posição não chegaram ao disco (30/12): a app volta a abrir com as de antes. */
+  | 'sessao-por-gravar'
+  /** Uma escuta não chegou ao disco: não conta nas estatísticas. */
+  | 'escuta-por-gravar';
 
 /** De quanto em quanto se olha. Só com a música a tocar, e sem pedido nenhum. */
 export const AMOSTRA_DO_SOM_MS = 20_000;

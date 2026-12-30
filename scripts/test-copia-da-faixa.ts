@@ -60,10 +60,11 @@ assert.equal(recuperacao('restrito-idade').embed, false);
 const motor = readFileSync(new URL('../src/components/YouTubePlayerView.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 assert.match(motor, /if \(plano\.alternativa && await tocarCopia\(tipo, alive\)\) return;/, 'na vez dela');
 assert.match(motor, /if \(await tocarCopia\(tipo, ainda\)\) return true;/, 'no recurso do download');
-assert.match(motor, /await applyPlaybackAlternative\(daFila\)/, 'adianta a cópia aprendida');
-assert.match(motor, /const copia = await copiaParaAIdade\(faixa, tipo\);\n\s+if \(!copia \|\| abandonada\(\)\) return;\n\s+await rememberPlaybackAlternative/,
+const adiantar = readFileSync(new URL('../src/state/adiantarFaixa.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+assert.match(adiantar, /await applyPlaybackAlternative\(daFila\)/, 'adianta a cópia aprendida');
+assert.match(adiantar, /const copia = await copiaParaAIdade\(faixa, tipo\);\n\s+if \(!copia \|\| abandonada\(\)\) return;\n\s+await rememberPlaybackAlternative/,
   'ao adiantar uma com idade, procura e aprende a cópia');
-assert.match(motor, /if \(tipo !== 'restrito-idade' \|\| copiasPostas\.has\(faixa\.sourceId\)\) return null;/,
+assert.match(adiantar, /if \(tipo !== 'restrito-idade' \|\| copiasPostas\.has\(faixa\.sourceId\)\) return null;/,
   'só a idade, e nunca a cópia da cópia');
 // O PC usa a mesma procura.
 const pc = readFileSync(new URL('../src/components/YouTubePlayerView.web.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');

@@ -150,7 +150,6 @@ export function useOcultacao({ chave, sentido, lado, capa, corDe, ligada }: Entr
       : id ? quadrosDaOcultacao({ id, em: estado.current.inicio, sentido: estado.current.sentido, ladoDoDisco })
       : QUADROS_EM_REPOUSO),
     // Por passagem: o lado a mudar a meio não a repete (o id é o mesmo).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [id, ladoDoDisco],
   );
   useLayoutEffect(() => {

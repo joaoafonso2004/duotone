@@ -129,11 +129,9 @@ function DeslizadorDeBanda({
     if (estado === State.END || estado === State.CANCELLED || estado === State.FAILED) {
       aoTocarRef.current(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const aoArrastar = useMemo(() => (e: PanGestureHandlerGestureEvent) => {
     aplicar(inicioRef.current + e.nativeEvent.translationY);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fraccao = 1 - (valor + GANHO_MAXIMO) / (GANHO_MAXIMO * 2);
