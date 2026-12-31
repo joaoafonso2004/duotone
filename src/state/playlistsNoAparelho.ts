@@ -8,11 +8,7 @@ import { aoVoltar } from '../lib/aoVoltar';
 import {
   cancelarDownloadDaLista, descarregarLista, estadoDoDownloadDaLista, podeDescarregar, situacaoDoDownloadDe,
 } from '../lib/descarregarFaixa';
-import { bytesEstimados } from '../lib/downloadDaLista';
 import { useDownloadsFixados } from '../lib/downloadsFixados';
-import { downloadsCabem, limiteParaGuardar } from '../lib/limiteDoAudio';
-import { setLimiteDoAudio } from '../lib/prefs';
-import { definirLimiteDoAudioGuardado, limiteDoAudioGuardado } from '../lib/youtubeCache';
 import { useAuth } from './auth';
 import { useConnectivity } from './connectivity';
 import { usePlaylists } from './playlists';
@@ -43,10 +39,8 @@ type Mantida = {
 type Estado = {
   conta: string | null;
   mantidas: Record<string, Mantida>;
-  /** As que têm músicas novas que o limite de armazenamento não deixa guardar. */
-  semEspaco: Record<string, true>;
 };
-export const usePlaylistsNoAparelho = create<Estado>(() => ({ conta: null, mantidas: {}, semEspaco: {} }));
+export const usePlaylistsNoAparelho = create<Estado>(() => ({ conta: null, mantidas: {} }));
 
 export const DE_OUTRA_PESSOA_MS = 6 * 60 * 60_000;
 const CHAVE_DO_DISCO = 'duotone:playlists-mantidas:v1:';
@@ -73,7 +67,7 @@ async function lerDaConta(): Promise<void> {
   if (conta === usePlaylistsNoAparelho.getState().conta) return;
   // Saiu ou mudou de conta: as da anterior param já.
   const antigas = Object.keys(usePlaylistsNoAparelho.getState().mantidas);
-  usePlaylistsNoAparelho.setState({ conta: null, mantidas: {}, semEspaco: {} });
+  usePlaylistsNoAparelho.setState({ conta: null, mantidas: {} });
   for (const id of antigas) void cancelarDownloadDaLista(chaveDoDownloadDaPlaylist(id));
   if (!conta) return;
   await aGravar;
@@ -90,44 +84,15 @@ async function lerDaConta(): Promise<void> {
   void verTodas();
 }
 
-/** Os bytes de tudo o que se pediu para ficar no iPhone, com estas músicas também. */
-function bytesDeTudo(faixas: readonly Track[]): number {
-  const duracoes = new Map<string, number | null | undefined>();
-  for (const [id, p] of Object.entries(useDownloadsFixados.getState().registo.pedidos)) duracoes.set(id, p.faixa?.durationSeconds);
-  for (const t of faixas) duracoes.set(t.sourceId, t.durationSeconds);
-  return bytesEstimados([...duracoes.values()]);
-}
-
-/** O limite a que é preciso subir para manter estas músicas, ou `null` se o de agora chega. */
-export function limiteQuePede(faixas: readonly Track[]): number | null {
-  return limiteParaGuardar(bytesDeTudo(faixas.filter(podeDescarregar)), limiteDoAudioGuardado());
-}
-
-export function subirOLimite(bytes: number): void {
-  definirLimiteDoAudioGuardado(bytes);
-  void setLimiteDoAudio(bytes).catch(() => {});
-}
-
-function marcarSemEspaco(id: string, sim: boolean): void {
-  const { semEspaco } = usePlaylistsNoAparelho.getState();
-  if (!!semEspaco[id] === sim) return;
-  const novo = { ...semEspaco };
-  if (sim) novo[id] = true; else delete novo[id];
-  usePlaylistsNoAparelho.setState({ semEspaco: novo });
-}
-
 /**
- * Descarrega o que entrou. Só o que nunca se pediu: uma que falhou, ou que o limite deitou
- * fora, já tem quem a retome com conta e medida (`state/retomarDownloads.ts`). E só se couber:
- * passar o limite apagava os downloads mais antigos para dar lugar a estes.
+ * Descarrega o que entrou. Só o que nunca se pediu: uma que falhou já tem quem a retome com
+ * conta e medida (`state/retomarDownloads.ts`).
  */
 export function juntarAsNovas(id: string, faixas: readonly Track[]): void {
   if (!mantida(id) || useDownloadsFixados.getState().carregado !== 'ok') return;
   const todas = faixas.filter(podeDescarregar);
   const novas = todas.filter((t) => situacaoDoDownloadDe(t) === 'nenhum');
-  const cabem = !novas.length || downloadsCabem(bytesDeTudo(todas), limiteDoAudioGuardado());
-  marcarSemEspaco(id, !cabem);
-  if (!novas.length || !cabem) return;
+  if (!novas.length) return;
   const chave = chaveDoDownloadDaPlaylist(id);
   // Com o lote dela a andar, a lista inteira: só as novas tiravam-lhe as que ainda faltam.
   descarregarLista(chave, estadoDoDownloadDaLista(chave).aCorrer ? todas : novas);
@@ -165,7 +130,6 @@ export function manterDescarregada(id: string, faixas: readonly Track[], de: { p
   const s = usePlaylistsNoAparelho.getState();
   if (s.conta) {
     usePlaylistsNoAparelho.setState({ mantidas: { ...s.mantidas, [id]: { ...de, ...(de.propria ? {} : { lidaEm: Date.now() }) } } });
-    marcarSemEspaco(id, false);
     void gravar();
   }
   if (faixas.some((t) => podeDescarregar(t) && situacaoDoDownloadDe(t) !== 'descarregada')) {
@@ -179,7 +143,6 @@ export async function deixarDeManter(id: string): Promise<void> {
   if (mantidas[id]) {
     const { [id]: _, ...resto } = mantidas;
     usePlaylistsNoAparelho.setState({ mantidas: resto });
-    marcarSemEspaco(id, false);
     await gravar();
   }
   await cancelarDownloadDaLista(chaveDoDownloadDaPlaylist(id));

@@ -24,9 +24,7 @@ import { retomarDownloads } from './retomarDownloads';
  * lista vem da cache partilhada, que o próprio gosto já atualizou: em regra
  * nenhum pedido ao servidor. Com a cache caducada (meia hora), um pedido.
  *
- * O limite de armazenamento manda: acima dele saem os mais antigos, downloads
- * incluídos. Por isso as Definições sobem-no ao ligar, quando não chega
- * (`limiteParaGuardar`). No PC não há áudio guardado e isto não corre.
+ * O limite de armazenamento não lhes toca: conta só a cache (31/12). No PC não há áudio guardado e isto não corre.
  */
 export const CHAVE_DAS_GOSTADAS = 'gostadas';
 

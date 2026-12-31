@@ -40,3 +40,9 @@ export function escolherParaApagar(
   }
   return aApagar;
 }
+
+/** O que o limite conta: tudo menos os downloads que a pessoa pediu (31/12). */
+export function bytesForaDosPedidos(ficheiros: readonly FicheiroEmCache[], pedidos: Iterable<string>): number {
+  const daPessoa = new Set(pedidos);
+  return ficheiros.reduce((n, f) => (daPessoa.has(f.id) ? n : n + Math.max(0, f.bytes)), 0);
+}

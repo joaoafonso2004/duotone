@@ -70,7 +70,7 @@ export const TEXTO_DO_LOTE_PARADO = "Some songs couldn't download. Try again lat
 const BYTES_POR_SEGUNDO = 16_000;
 const DURACAO_SEM_DADOS_S = 210;
 
-/** Os bytes dessa conta (15/11: as Liked Songs no iPhone comparam-nos com o limite). */
+/** Os bytes dessa conta. */
 export function bytesEstimados(duracoes: readonly (number | null | undefined)[]): number {
   const segundos = duracoes.reduce<number>((soma, d) => soma + (d && d > 0 ? d : DURACAO_SEM_DADOS_S), 0);
   return segundos * BYTES_POR_SEGUNDO;

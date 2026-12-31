@@ -30,7 +30,7 @@ import {
   tirarDownloadsDasGostadas, useDescarregarGostadas,
 } from '../state/gostadasNoAparelho';
 import { useDownloadDaLista } from '../lib/descarregarFaixa';
-import { bytesEstimados, textoDoTamanho } from '../lib/downloadDaLista';
+import { textoDoTamanho } from '../lib/downloadDaLista';
 import type { Track } from '../types';
 import { Animated, Linking, StyleSheet, Text, View, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -38,7 +38,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from '../components/LinearGradient';
 import { useTheme, STEEL } from '../state/theme';
 import { clearLibrary, reporGuardadas } from '../api/library';
-import { avisarRemocao, contarMusicas, avisarErro, avisarFeito } from '../lib/avisoDeRemocao';
+import { avisarRemocao, contarMusicas, avisarErro, avisarFeito, avisarInfo } from '../lib/avisoDeRemocao';
 import { useSaved } from '../state/saved';
 import { clearPoTokenMemo } from '../api/potProvider';
 import { clearStreamMemo, clearVisitorData, streamEmMemoria } from '../api/ytstream';
@@ -94,9 +94,9 @@ import {
 } from '../lib/prefs';
 import { definirEstiloDaCapaDoEcraBloqueado } from '../../modules/duotone-remote-commands';
 import {
-  definirLimiteDoAudioGuardado, formatCacheSize, getAudioCacheBytes, isAudioCached, limiteDoAudioGuardado, useAudioCache,
+  bytesSoDaCache, definirLimiteDoAudioGuardado, formatCacheSize, getAudioCacheBytes, isAudioCached, limiteDoAudioGuardado, useAudioCache,
 } from '../lib/youtubeCache';
-import { limiteParaGuardar, rotuloDoLimite } from '../lib/limiteDoAudio';
+import { rotuloDoLimite } from '../lib/limiteDoAudio';
 import { BarraDoLimite } from '../components/BarraDoLimite';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useAuth } from '../state/auth';
@@ -325,22 +325,15 @@ export function SettingsScreen({ navigation }: Props) {
     return () => { vivo = false; };
   }, [gostadasLigada, revisaoDaCache, loteDasGostadas.aCorrer]);
   const [gostadasPorConfirmar, setGostadasPorConfirmar] = useState<
-    | { tipo: 'subir'; quantas: number; tamanho: string; limite: number }
-    | { tipo: 'tirar'; faixas: Track[]; descarregadas: number }
+    { tipo: 'tirar'; faixas: Track[]; descarregadas: number }
     | null
   >(null);
   const mudarGostadas = async (v: boolean) => {
     hapticSelection();
     const faixas = await faixasGostadas().catch(() => [] as Track[]);
     if (v) {
-      // O limite manda: acima dele saem os mais antigos, downloads incluídos.
-      const duracoes = faixas.map((t) => t.durationSeconds);
-      const limite = limiteParaGuardar(bytesEstimados(duracoes), limiteDoAudioGuardado());
-      // Sem a lista (sem rede e sem cache) não há conta a fazer: liga, e descarrega quando der.
-      if (faixas.length > 0 && limite !== null) {
-        setGostadasPorConfirmar({ tipo: 'subir', quantas: faixas.length, tamanho: textoDoTamanho(duracoes), limite });
-        return;
-      }
+      // Os downloads já não contam para o limite (31/12): só se diz quanto vai ocupar.
+      if (faixas.length > 0) avisarInfo('Downloading your liked songs', `${contarMusicas(faixas.length)}, ${textoDoTamanho(faixas.map((t) => t.durationSeconds))}`);
       void ligarDescarregarGostadas(true);
       return;
     }
@@ -353,10 +346,10 @@ export function SettingsScreen({ navigation }: Props) {
     definirLimiteDoAudioGuardado(bytes);
     void setLimiteDoAudio(bytes).catch(() => {});
   };
-  // Um teto abaixo do que já está guardado apaga músicas, downloads incluídos:
+  // Um teto abaixo do que a cache ocupa apaga músicas já ouvidas (nunca downloads):
   // pergunta antes. Acima, ou sem limite, aplica logo.
   const mudarLimite = (bytes: number) => {
-    if (bytes < getAudioCacheBytes()) { setLimitePorConfirmar(bytes); return; }
+    if (bytes < bytesSoDaCache(idsPedidos())) { setLimitePorConfirmar(bytes); return; }
     aplicarLimite(bytes);
   };
 
@@ -817,7 +810,7 @@ export function SettingsScreen({ navigation }: Props) {
         <GrupoQueAbre titulo="Storage" aberto={abertas.has('storage')} aoAlternar={() => alternar('storage')} aoMedir={medir('storage')}
           rodape={['Songs are kept on the phone so they play with the screen locked.',
             Number.isFinite(limiteDoAudio)
-              ? 'Above the limit, the oldest cached songs and downloads are removed automatically.'
+              ? 'Above the limit, the oldest songs you played are removed automatically. Your downloads stay.'
               : 'With no limit, songs stay on the phone until you clear the cache.']}
           rodapeDoResto={[{ rotulo: ROTULOS.descarregarGostadas, frase: efeitos.gostadas }, { rotulo: 'Storage limit', frase: efeitos.cache }]}
           resto={<>
@@ -920,7 +913,7 @@ export function SettingsScreen({ navigation }: Props) {
         visible={limitePorConfirmar !== null}
         title="Lower the storage limit?"
         message={limitePorConfirmar === null ? undefined
-          : `Duotone is using ${formatCacheSize(cacheBytes)}. The oldest songs, downloads included, will be removed until it fits in ${rotuloDoLimite(limitePorConfirmar)}.`}
+          : `The songs you played use ${formatCacheSize(bytesSoDaCache(idsPedidos()))}. The oldest will be removed until they fit in ${rotuloDoLimite(limitePorConfirmar)}. Your downloads stay.`}
         confirmLabel="Lower limit"
         destructive
         onClose={() => setLimitePorConfirmar(null)}
@@ -930,22 +923,6 @@ export function SettingsScreen({ navigation }: Props) {
         }}
       />
 
-      {/* "Download Liked Songs" (15/11): ligar com o limite curto pede para o subir. */}
-      <ConfirmSheet
-        visible={gostadasPorConfirmar?.tipo === 'subir'}
-        title="Raise the storage limit?"
-        message={gostadasPorConfirmar?.tipo !== 'subir' ? undefined
-          : `Your ${gostadasPorConfirmar.quantas} liked songs need ${gostadasPorConfirmar.tamanho}. Duotone keeps up to ${rotuloDoLimite(limiteDoAudio)} now, and removes the oldest songs above that.`}
-        confirmLabel={gostadasPorConfirmar?.tipo === 'subir' ? `Raise to ${rotuloDoLimite(gostadasPorConfirmar.limite)}` : 'Raise limit'}
-        onClose={() => setGostadasPorConfirmar(null)}
-        onConfirm={() => {
-          if (gostadasPorConfirmar?.tipo === 'subir') {
-            aplicarLimite(gostadasPorConfirmar.limite);
-            void ligarDescarregarGostadas(true);
-          }
-          setGostadasPorConfirmar(null);
-        }}
-      />
       {/* Desligar com músicas já cá: tirá-las, ou deixá-las e só parar. Fechar não muda nada. */}
       <ConfirmSheet
         visible={gostadasPorConfirmar?.tipo === 'tirar'}

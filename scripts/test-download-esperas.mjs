@@ -749,7 +749,7 @@ await check('áudio em uso e a transição ficam protegidos até os motores larg
   const largarUm = h.cache.protegerAudioEmUso('a-tocar');
   const largarDois = h.cache.protegerAudioEmUso('a-tocar');
   const removidas = [];
-  const parar = h.cache.iniciarLimpezaAutomaticaDoAudio({ protegidos: () => ['seguinte'], aoRemover: ids => removidas.push(...ids) });
+  const parar = h.cache.iniciarLimpezaAutomaticaDoAudio({ pedidos: () => [], protegidos: () => ['seguinte'], aoRemover: ids => removidas.push(...ids) });
   await h.time.advance(0);
   assert.equal(h.cache.getAudioCacheBytes(), 400 * MB, 'não interrompe nenhum dos motores para cumprir o teto');
   largarUm();
@@ -772,7 +772,7 @@ await check('o teto das Definições: baixá-lo limpa logo, e sem limite nada sa
   h.cache.loadCachedAudioIndex();
   const removidas = [];
   h.cache.definirLimiteDoAudioGuardado(Infinity);
-  const parar = h.cache.iniciarLimpezaAutomaticaDoAudio({ protegidos: () => [], aoRemover: ids => removidas.push(...ids) });
+  const parar = h.cache.iniciarLimpezaAutomaticaDoAudio({ pedidos: () => [], protegidos: () => [], aoRemover: ids => removidas.push(...ids) });
   await h.time.advance(0);
   assert.equal(h.cache.getAudioCacheBytes(), 600 * MB, 'sem limite, os 600 MB ficam');
   assert.deepEqual([...h.cache.pruneAudioCacheLRU()], [], 'nem uma limpeza pedida apaga');
@@ -788,12 +788,31 @@ await check('o teto das Definições: baixá-lo limpa logo, e sem limite nada sa
   parar();
 });
 
+await check('os downloads pedidos nem contam para o teto nem saem por ele (31/12)', async () => {
+  const h = harness(() => response());
+  // O pedido mais antigo de todos, e 600 MB de downloads: o teto olha só para os 400 ouvidos.
+  for (const [id, mb, dia] of [['pedida', 300, 1], ['pedida2', 300, 2], ['ouvida-velha', 200, 3], ['ouvida', 200, 4]]) audioEmDisco(h, id, mb, dia);
+  h.cache.loadCachedAudioIndex();
+  const pedidos = ['pedida', 'pedida2'];
+  assert.equal(h.cache.bytesSoDaCache(pedidos), 400 * MB);
+  const removidas = [];
+  const parar = h.cache.iniciarLimpezaAutomaticaDoAudio({ pedidos: () => pedidos, protegidos: () => [], aoRemover: ids => removidas.push(...ids) });
+  await h.time.advance(0);
+  assert.deepEqual(removidas, ['ouvida-velha']);
+  h.cache.definirLimiteDoAudioGuardado(10 * MB);
+  await h.time.advance(0);
+  assert.deepEqual(removidas, ['ouvida-velha', 'ouvida']);
+  assert.equal(h.cache.isAudioCached('pedida') && h.cache.isAudioCached('pedida2'), true, 'nem com o teto no mínimo');
+  assert.equal(h.cache.getAudioCacheBytes(), 600 * MB);
+  parar();
+});
+
 await check('um novo download volta a aplicar o teto sem reiniciar a app', async () => {
   const h = harness(() => response());
   h.disk.set('file:///document/yt-audio-antiga.m4a', { length: 300 * MB - 8, modificadoEm: -1 });
   h.cache.loadCachedAudioIndex();
   const removidas = [];
-  const parar = h.cache.iniciarLimpezaAutomaticaDoAudio({ protegidos: () => [], aoRemover: ids => removidas.push(...ids) });
+  const parar = h.cache.iniciarLimpezaAutomaticaDoAudio({ pedidos: () => [], protegidos: () => [], aoRemover: ids => removidas.push(...ids) });
   await h.time.advance(0);
   await h.download('nova');
   assert.ok(h.cache.getAudioCacheBytes() > 300 * MB);

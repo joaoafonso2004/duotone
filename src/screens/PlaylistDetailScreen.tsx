@@ -16,7 +16,7 @@ import {
   contarDaLista, downloadDaLista, TEXTO_DO_LOTE_PARADO, textoDoDescarregado, textoDoProgresso, textoDoTamanho,
 } from '../lib/downloadDaLista';
 import {
-  chaveDoDownloadDaPlaylist, deixarDeManter, juntarAsNovas, limiteQuePede, manterDescarregada, subirOLimite, usePlaylistsNoAparelho,
+  chaveDoDownloadDaPlaylist, deixarDeManter, juntarAsNovas, manterDescarregada, usePlaylistsNoAparelho,
 } from '../state/playlistsNoAparelho';
 import { FolhaDoDownload, type EscolhaDoDownload } from '../components/FolhaDoDownload';
 import { useAudioCache } from '../lib/youtubeCache';
@@ -792,7 +792,6 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
   const [tirarDownloadsAberto, setTirarDownloadsAberto] = useState(false);
   // As que se mantêm descarregadas (29/12, state/playlistsNoAparelho.ts).
   const mantida = usePlaylistsNoAparelho((s) => !!s.mantidas[id]);
-  const semEspaco = usePlaylistsNoAparelho((s) => !!s.semEspaco[id]);
   const [folhaDoDownload, setFolhaDoDownload] = useState(false);
   // Com a página aberta, o que entra vê-se logo aqui (também o que outra pessoa junta).
   const asDaqui = details?.id === id && !offline;
@@ -804,18 +803,16 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
     ? textoDoProgresso(contaDoDownload, loteDaLista.espera)
     : loteDaLista.parouPorFalhas
       ? TEXTO_DO_LOTE_PARADO
-      : semEspaco && !offline ? `Storage limit reached · ${contaDoDownload.descarregadas} of ${contaDoDownload.total}`
-        : downloadDaPlaylist !== 'nenhum' && !offline ? textoDoDescarregado(contaDoDownload, mantida) : null;
+      : downloadDaPlaylist !== 'nenhum' && !offline ? textoDoDescarregado(contaDoDownload, mantida) : null;
   const faltam = descarregaveis.filter((t) => situacaoDoDownloadDe(t) !== 'descarregada');
-  const manter = (limite: number | null) => {
-    if (limite !== null) subirOLimite(limite);
+  const manter = () => {
     manterDescarregada(id, tracks, {
       // Pela lista também: sem rede, a página não sabe de quem é.
       propria: souDono || (!!daLista && !daLista.souColaborador), naLista: !!daLista || papel !== 'leitor',
     });
   };
   const pedirDownloadDaLista = async (e: EscolhaDoDownload) => {
-    if (e.manter) manter(e.limite);
+    if (e.manter) manter();
     else {
       if (mantida) await deixarDeManter(id);
       descarregarLista(chaveDoDownload, tracks);
@@ -871,7 +868,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
           {linhaDoDownload && !previa ? (
             <View style={styles.semRede}>
               <Ionicons
-                name={loteDaLista.aCorrer ? 'arrow-down-circle-outline' : loteDaLista.parouPorFalhas || semEspaco ? 'alert-circle-outline' : 'checkmark-circle'}
+                name={loteDaLista.aCorrer ? 'arrow-down-circle-outline' : loteDaLista.parouPorFalhas ? 'alert-circle-outline' : 'checkmark-circle'}
                 size={15}
                 color={downloadDaPlaylist === 'completo' && !loteDaLista.aCorrer ? theme.color : colors.textSecondary}
               />
@@ -879,10 +876,6 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
               {loteDaLista.aCorrer && loteDaLista.espera === 'wifi' ? (
                 <Pressable hitSlop={13} onPress={() => usarDadosMoveisNaLista(chaveDoDownload)}>
                   <Text style={[type.caption, { color: theme.color, fontWeight: '600' }]}>Use mobile data</Text>
-                </Pressable>
-              ) : semEspaco && !loteDaLista.aCorrer && !loteDaLista.parouPorFalhas ? (
-                <Pressable hitSlop={13} onPress={() => setFolhaDoDownload(true)}>
-                  <Text style={[type.caption, { color: theme.color, fontWeight: '600' }]}>Raise limit</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -1241,11 +1234,8 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
             if (a.id === 'descarregar') setFolhaDoDownload(true);
             // Mantida, cancelar é deixar de a manter: senão voltava sozinha na próxima abertura.
             else if (a.id === 'cancelar-download') void (mantida ? pararDeManter() : cancelarDownloadDaLista(chaveDoDownload));
-            // Toda descarregada, só falta caber: sem espaço, a folha diz a que limite subir.
-            else if (a.id === 'manter') {
-              if (limiteQuePede(tracks) !== null) setFolhaDoDownload(true);
-              else { manter(null); avisarFeito('Kept downloaded', 'New songs download by themselves, over Wi-Fi'); }
-            } else if (a.id === 'deixar-de-manter') void pararDeManter();
+            else if (a.id === 'manter') { manter(); avisarFeito('Kept downloaded', 'New songs download by themselves, over Wi-Fi'); }
+            else if (a.id === 'deixar-de-manter') void pararDeManter();
             else if (a.id === 'tirar-downloads') setTirarDownloadsAberto(true);
             else if (a.id === 'escolher') setEscolhidas(new Set());
             if (a.id === 'partilhar') setShareFriendOpen(true);
@@ -1276,7 +1266,7 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
         aoSair={depoisDeSair}
       />
 
-      <FolhaDoDownload visible={folhaDoDownload} onClose={() => setFolhaDoDownload(false)} nome={name} faixas={tracks} faltam={faltam.length}
+      <FolhaDoDownload visible={folhaDoDownload} onClose={() => setFolhaDoDownload(false)} nome={name} faltam={faltam.length}
         detalhe={`${contarMusicas((faltam.length ? faltam : descarregaveis).length)}, ${textoDoTamanho((faltam.length ? faltam : descarregaveis).map((t) => t.durationSeconds))}`}
         aoDescarregar={(e) => { void pedirDownloadDaLista(e); }} />
 

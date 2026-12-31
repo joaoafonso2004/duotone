@@ -41,7 +41,7 @@ import {
   loadPrefsCache,
 } from './src/lib/prefs';
 import { activateKeepAwakeAsync } from 'expo-keep-awake';
-import { carregarFixados, esquecerPedidos, podeLimpar, useDownloadsFixados } from './src/lib/downloadsFixados';
+import { carregarFixados, esquecerPedidos, idsPedidos, podeLimpar, useDownloadsFixados } from './src/lib/downloadsFixados';
 import { loadLoudnessCache } from './src/lib/loudnessCache';
 import { supabase } from './src/lib/supabase';
 import {
@@ -416,6 +416,8 @@ export default function App() {
             return [leitor.current?.sourceId, leitor.proximaFaixa()?.sourceId,
               ...useDownloadsFixados.getState().aDescarregar].filter((id): id is string => !!id);
           },
+          // Os downloads pedidos ficam fora do limite (31/12): só saem quando a pessoa os tira.
+          pedidos: idsPedidos,
           aoRemover: esquecerPedidos,
         });
       };

@@ -66,8 +66,8 @@ const comCapa = (t: Track): Track => (t.artworkUrl ? t : { ...t, artworkUrl: `ht
  * Mostrava os FICHEIROS em disco -- incluindo cada música que só tinha tocado
  * -- e para um download não ser apagado era preciso fixá-lo com o cadeado. Agora
  * a lista são os downloads que alguém pediu (lib/downloadsExplicitos.ts).
- * Downloads e cache partilham o teto das Definições (300 MB de origem): os mais antigos saem
- * automaticamente e deixam de aparecer como descarregados.
+ * O teto das Definições (300 MB de origem) é só da cache: um download pedido só sai quando a
+ * pessoa o tira (31/12).
  *
  * Os títulos vêm da cópia guardada com o pedido, por isso a lista mostra-se sem
  * rede e mostra faixas que já saíram da biblioteca. Só os pedidos que vieram
@@ -295,7 +295,7 @@ export function DownloadsScreen({ navigation }: Props) {
             misteriosa. O teto é o das Definições (11/11). */}
         <Text style={styles.nota}>
           {Number.isFinite(limiteDoAudioGuardado())
-            ? `Kept because you played them. Above ${rotuloDoLimite(limiteDoAudioGuardado())}, the oldest songs leave by themselves, downloads included.`
+            ? `Kept because you played them. Above ${rotuloDoLimite(limiteDoAudioGuardado())}, the oldest leave by themselves. Your downloads stay.`
             : 'Kept because you played them, until you clear them.'}
         </Text>
       </>

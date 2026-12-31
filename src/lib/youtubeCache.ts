@@ -17,7 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fixMp4Duration } from './mp4Fixer';
 import { validarRespostaParcial } from './audioRange';
 import { cederSePreciso, deveCeder, largarVez, pedirVez, type Prioridade } from './filaDeDownloads';
-import { escolherParaApagar, type FicheiroEmCache } from './limpezaDoCache';
+import { bytesForaDosPedidos, escolherParaApagar, type FicheiroEmCache } from './limpezaDoCache';
 import { AUDIO_INCOMPLETO, publicarAudio } from './publicarDownload';
 import { criarMp4AoVivo } from './mp4AoVivo';
 import { PREFIXO_OPUS } from './codecDeAudio';
@@ -431,10 +431,20 @@ export function clearDownloadedAudioCache(): void {
  * Devolve quantas saíram.
  */
 export function limparSoACache(pedidos: readonly string[]): number {
-  return pruneAudioCacheLRU([...pedidos], 0).length;
+  return pruneAudioCacheLRU([], 0, pedidos).length;
 }
 
-/** O teto de origem do áudio guardado neste aparelho, incluindo os downloads pedidos. */
+/** Quanto ocupa só o que ficou por se ter ouvido, sem os downloads pedidos: é o que o limite conta. */
+export function bytesSoDaCache(pedidos: Iterable<string>): number {
+  if (Platform.OS === 'web') return 0;
+  try {
+    return bytesForaDosPedidos(lerDescarregadosDoDisco(), pedidos);
+  } catch {
+    return 0;
+  }
+}
+
+/** O teto de origem do que fica por se ter ouvido. Os downloads pedidos não contam (31/12). */
 export const MAX_CACHE_BYTES = 300 * 1024 * 1024;
 /**
  * O teto em vigor: o das Definições (11/11, `lib/limiteDoAudio.ts`), que o
@@ -457,6 +467,8 @@ const LIBERTAR_AUDIO_MS = 30_000;
 const audioEmUso = new Map<string, { usos: number; ate: number }>();
 type LimpezaAutomatica = {
   protegidos: () => Iterable<string>;
+  /** Os downloads pedidos: nem contam para o limite, nem saem por ele. */
+  pedidos: () => Iterable<string>;
   aoRemover: (ids: string[]) => unknown;
 };
 let limpezaAutomatica: LimpezaAutomatica | null = null;
@@ -505,7 +517,7 @@ export function pedirLimpezaDoAudio(atrasoMs = 1000): void {
     aLimpar = true;
     try {
       limparParciaisEsquecidos();
-      const ids = pruneAudioCacheLRU([...config.protegidos()]);
+      const ids = pruneAudioCacheLRU([...config.protegidos()], limiteDoAudio, config.pedidos());
       if (ids.length) Promise.resolve(config.aoRemover(ids)).catch(() => {});
     } catch {
       // Uma falha ao consultar o estado não interrompe a reprodução.
@@ -533,14 +545,19 @@ export function iniciarLimpezaAutomaticaDoAudio(config: LimpezaAutomatica): () =
   };
 }
 
-/** Remove as faixas mais antigas; nunca apaga áudio em uso ou em descarga. */
-export function pruneAudioCacheLRU(protectedIds: string[] = [], limiteBytes = limiteDoAudio): string[] {
+/**
+ * Remove as mais antigas do que ficou por se ter ouvido; nunca apaga áudio em uso, em
+ * descarga, nem um download pedido (31/12: contava tudo junto, e um download feito de
+ * propósito saía antes de uma música ouvida ontem).
+ */
+export function pruneAudioCacheLRU(protectedIds: string[] = [], limiteBytes = limiteDoAudio, pedidos: Iterable<string> = []): string[] {
   if (Platform.OS === 'web') return [];
   const removidas: string[] = [];
   const mexidas = new Set<string>();
   try {
     const protegidos = [...protectedIds, ...idsDoAudioEmUso(), ...downloads.keys(), ...emCurso.keys()];
-    const ficheiros = lerDescarregadosDoDisco();
+    const daPessoa = new Set(pedidos);
+    const ficheiros = lerDescarregadosDoDisco().filter((f) => !daPessoa.has(f.id));
     let total = ficheiros.reduce((n, f) => n + Math.max(0, f.bytes), 0);
     if (total <= limiteBytes) return [];
     // Pedir a ordem completa permite continuar se um ficheiro recusar sair.

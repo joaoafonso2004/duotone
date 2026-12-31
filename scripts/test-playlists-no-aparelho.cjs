@@ -37,7 +37,6 @@ function montar({ disco = {}, limite = 300 * MB } = {}) {
     listas: loja(() => ({ listaCompleta: null })),
     voltar: null, entrou: null, esperas: [],
   };
-  const limites = carregar('src/lib/limiteDoAudio.ts', {}, { Infinity, Number, Math, String });
   m.api = carregar('src/state/playlistsNoAparelho.ts', {
     'react-native': { Platform: { OS: 'ios' } },
     '@react-native-async-storage/async-storage': { __esModule: true, default: {
@@ -58,11 +57,7 @@ function montar({ disco = {}, limite = 300 * MB } = {}) {
       cancelarDownloadDaLista: async (chave) => { m.cancelados.push(chave); },
       estadoDoDownloadDaLista: (chave) => ({ aCorrer: m.aCorrer.has(chave) }),
     },
-    '../lib/downloadDaLista': { bytesEstimados: (d) => d.reduce((s, x) => s + (x ?? 210) * 16000, 0) },
     '../lib/downloadsFixados': { useDownloadsFixados: m.pedidos },
-    '../lib/limiteDoAudio': limites,
-    '../lib/prefs': { setLimiteDoAudio: async () => {} },
-    '../lib/youtubeCache': { limiteDoAudioGuardado: () => m.limite, definirLimiteDoAudioGuardado: (b) => { m.limite = b; } },
     './auth': { useAuth: m.auth }, './connectivity': { useConnectivity: m.rede }, './playlists': { usePlaylists: m.listas },
   }, { Date: { now: () => m.agora }, setTimeout: (f) => { m.esperas.push(f); return f; }, clearTimeout: (f) => { m.esperas = m.esperas.filter((x) => x !== f); } });
   return m;
@@ -102,16 +97,11 @@ caso('a de outra pessoa lê-se no máximo de 6 em 6 horas', async () => {
   m.agora += 6 * 60 * 60_000; m.voltar(); await passo();
   assert.deepEqual(m.leituras, ['q', 'q']);
 });
-caso('se não couber não descarrega (apagava outros), e subir o limite resolve', async () => {
-  const m = montar({ disco: guardada({ p: minha }), limite: 10 * MB });
+caso('o limite de armazenamento não trava os downloads (31/12)', async () => {
+  const m = montar({ disco: guardada({ p: minha }) });
   m.api.ligarPlaylistsNoAparelho(); await passo();
-  const muitas = Array.from({ length: 40 }, (_, i) => faixa(`f${i}`));
-  m.api.juntarAsNovas('p', muitas);
-  assert.deepEqual([m.lotes.length, m.api.usePlaylistsNoAparelho.getState().semEspaco.p], [0, true]);
-  m.api.subirOLimite(m.api.limiteQuePede(muitas));
-  assert.equal(m.api.limiteQuePede(muitas), null);
-  m.api.juntarAsNovas('p', muitas);
-  assert.deepEqual([m.lotes.length, m.api.usePlaylistsNoAparelho.getState().semEspaco.p], [1, undefined]);
+  m.api.juntarAsNovas('p', Array.from({ length: 400 }, (_, i) => faixa(`f${i}`)));
+  assert.equal(m.lotes[0][1].length, 400);
 });
 caso('com o lote a andar vai a lista inteira, para não perder as que faltam', async () => {
   const m = montar({ disco: guardada({ p: minha }) });

@@ -6,8 +6,9 @@
  * ser quase logarítmica para os primeiros degraus não ficarem num pixel. São
  * 15 posições, uns 18 pt cada numa barra de 270 pt.
  *
- * O teto conta a cache E os downloads pedidos: os mais antigos saem quando o
- * passam (`pruneAudioCacheLRU`). No PC não há áudio guardado, por isso esta
+ * O teto conta só o que ficou por se ter ouvido: as mais antigas saem quando o
+ * passam (`pruneAudioCacheLRU`). Os downloads pedidos nem contam nem saem (31/12, a
+ * Kizzy: "does this affect downloads as well?"). No PC não há áudio guardado, por isso esta
  * escolha só existe no iPhone.
  *
  * Só contas, para se testarem em Node (`scripts/test-limite-do-audio.ts`).
@@ -63,28 +64,4 @@ export function lerLimite(guardado: string | null | undefined): number {
 
 export function escreverLimite(bytes: number): string {
   return Number.isFinite(bytes) ? String(Math.round(bytes / MB)) : 'unlimited';
-}
-
-/**
- * O limite que um conjunto de downloads pede (15/11, "Download Liked Songs"):
- * o tamanho estimado e mais um quarto (a estimativa é uma ordem de grandeza), e
- * por cima a cache de sempre (os 300 MB de origem) para o que se vai ouvindo --
- * os mais antigos saem primeiro, e sem folga a cache de cada dia levava os
- * downloads. Devolve o degrau a que subir, ou `null` quando o de agora chega.
- */
-export const FOLGA_DA_CACHE = LIMITE_DE_ORIGEM;
-export function limiteParaGuardar(bytes: number, limiteAtual: number): number | null {
-  const preciso = Math.max(0, bytes) * 1.25 + FOLGA_DA_CACHE;
-  if (limiteAtual >= preciso) return null;
-  for (const mb of DEGRAUS_MB) if (mb * MB >= preciso) return Number.isFinite(mb) ? mb * MB : SEM_LIMITE;
-  return SEM_LIMITE;
-}
-
-/**
- * Os downloads, sozinhos, cabem no limite? (29/12, as playlists que se mantêm descarregadas.)
- * Mais folgado do que o `limiteParaGuardar`: esse escolhe o degrau ao ligar, com a cache de
- * cada dia por cima; este só trava o que descarrega sozinho quando já ia apagar outros.
- */
-export function downloadsCabem(bytes: number, limiteAtual: number): boolean {
-  return Math.max(0, bytes) * 1.25 <= limiteAtual;
 }
