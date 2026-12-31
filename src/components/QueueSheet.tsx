@@ -60,6 +60,7 @@ interface Props {
    * página do artista por trás dele.
    */
   onVerArtista?: (nome: string) => void;
+  onVerAlbum?: (track: Track) => void;
   /**
    * Dentro da folha NATIVA do iOS (3/10, `screens/FilaScreen.tsx`): sem a
    * folha feita à mão à volta, e a lista a encher a altura da folha (que
@@ -75,7 +76,7 @@ function guardarJa(faixa: Track): Promise<boolean> {
   return pedido;
 }
 
-export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, nativa = false }: Props) {
+export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, onVerAlbum, nativa = false }: Props) {
   const offline = useOfflineMode();
   // A fila é uma folha nativa: as âncoras medidas cá dentro contam do topo dela
   // (16/11, ver ReferencialDaFolha). Este ajuste põe-nas no ecrã.
@@ -285,6 +286,7 @@ export function QueueSheet({ visible, onClose, onOpenSession, onVerArtista, nati
         return;
       case 'por-em-playlist': setPanel('playlist'); return;
       case 'ver-artista': setSelection(null); onVerArtista?.(nomeDoArtista); return;
+      case 'ver-album': setSelection(null); onVerAlbum?.(t); return;
       case 'partilhar': setPanel('share'); return;
       case 'descarregar': setSelection(null); void alternarDownload(t); return;
       case 'recomendacoes': setPanel('recomendacoes'); return;

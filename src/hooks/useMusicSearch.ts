@@ -83,7 +83,8 @@ export function useMusicSearch(query: string, onFound: (query: string) => void) 
   useEffect(() => {
     const q = query.trim();
     let atual = true;
-    const espera = imediato.current ? 0 : 550;
+    // Era 550 (31/12, a stefbhd: "the search takes a while"): meio segundo parado antes de pedir.
+    const espera = imediato.current ? 0 : 300;
     imediato.current = false;
     setResults([]);
     setPelaLetra([]);

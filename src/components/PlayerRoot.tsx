@@ -152,6 +152,7 @@ import {
 } from '../lib/transicaoDoLeitor';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { avisarErro, avisarFeito, avisarInfo } from '../lib/avisoDeRemocao';
+import { irParaOAlbum } from '../state/irParaOAlbum';
 import { AVISO_DO_NAO_INTERESSA, eSugestao, naoInteressa } from '../state/naoInteressa';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { centroDoSimbolo } from '../lib/centroDoSimbolo';
@@ -622,6 +623,8 @@ export function PlayerRoot() {
       setExpanded(false);
       irParaNoIphone({ tipo: 'artista', nome });
     },
+    // O leitor só baixa quando o álbum se achou: sem álbum, fica-se onde se estava.
+    verAlbum: (t) => { void irParaOAlbum(t, (d) => { setExpanded(false); irParaNoIphone(d); }); },
   }), [setExpanded]);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   // Montado aqui porque o PlayerRoot existe enquanto a app existe -- e uma

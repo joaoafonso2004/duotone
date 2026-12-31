@@ -287,17 +287,22 @@ async function lerRadioSemGuardar(mix: MixDoArtista): Promise<Track[]> {
  * resposta. No PC pela casca (`ytmusic:letra`, que faz este mesmo pedido).
  */
 export async function artistasDoVideoNoYtMusic(videoId: string): Promise<string[] | null> {
+  const resposta = await nextDoVideo(videoId);
+  if (!resposta) return null;
+  try { return artistasDoProprioVideo(resposta, videoId); } catch { return null; }
+}
+
+/** O `next` de um vídeo sozinho: a linha dele, com os artistas e (numa faixa de áudio) o álbum. `null` se falhou. */
+export async function nextDoVideo(videoId: string): Promise<unknown | null> {
   if (!/^[\w-]{11}$/.test(videoId)) return null;
   try {
     const ponte = typeof window !== 'undefined' ? window.duotoneDesktop?.lerLetraDoYtMusic : undefined;
-    const resposta = ponte
+    return ponte
       ? await contarPedido('ytm-pagina', () => ponte({ tipo: 'next', id: videoId, cliente: 'web', clientVersion: VERSAO_DO_CLIENTE, versaoDoAndroid: VERSAO_DO_ANDROID_MUSIC }))
       : await pedirAoYtMusic('next', {
         context: { client: { clientName: 'WEB_REMIX', clientVersion: VERSAO_DO_CLIENTE, hl: 'en', gl: 'US' } },
         videoId,
       });
-    if (!resposta) return null;
-    return artistasDoProprioVideo(resposta, videoId);
   } catch {
     return null;
   }

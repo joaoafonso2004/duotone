@@ -39,6 +39,7 @@ export type IdDaAcao =
   | 'por-em-playlist'
   | 'por-no-topo'
   | 'ver-artista'
+  | 'ver-album'
   | 'ver-canal'
   | 'sobre'
   | 'inicio-e-fim'
@@ -65,6 +66,7 @@ export const ORDEM: readonly IdDaAcao[] = [
   'por-em-playlist',
   'por-no-topo',
   'ver-artista',
+  'ver-album',
   'ver-canal',
   'sobre',
   'inicio-e-fim',
@@ -90,6 +92,7 @@ export type IconeDoMenu =
   | 'albums-outline'
   | 'arrow-up-outline'
   | 'mic-outline'
+  | 'disc-outline'
   | 'tv-outline'
   | 'information-circle-outline'
   | 'cut-outline'
@@ -181,7 +184,7 @@ export interface ContextoDoMenu {
 }
 
 /** O que um ficheiro da pessoa não tem: ninguém mais o ouve, e não tem canal nem versões. */
-export const FICHEIRO_SEM: ReadonlySet<IdDaAcao> = new Set<IdDaAcao>(['partilhar', 'ver-canal', 'nao-interessa', 'recomendacoes', 'tirar-do-perfil']);
+export const FICHEIRO_SEM: ReadonlySet<IdDaAcao> = new Set<IdDaAcao>(['partilhar', 'ver-album', 'ver-canal', 'nao-interessa', 'recomendacoes', 'tirar-do-perfil']);
 
 /**
  * O que um episódio não tem (9/12, feedback: "it says 'about this song' instead
@@ -191,7 +194,7 @@ export const FICHEIRO_SEM: ReadonlySet<IdDaAcao> = new Set<IdDaAcao>(['partilhar
  * que falta para o amigo o tocar (lib/episodioPartilhado.ts).
  */
 export const EPISODIO_SEM: ReadonlySet<IdDaAcao> = new Set<IdDaAcao>([
-  'radio', 'guardar', 'por-em-playlist', 'ver-artista', 'ver-canal', 'inicio-e-fim',
+  'radio', 'guardar', 'por-em-playlist', 'ver-artista', 'ver-album', 'ver-canal', 'inicio-e-fim',
   'descarregar', 'nao-interessa', 'recomendacoes', 'tirar-do-perfil',
 ]);
 
@@ -228,6 +231,8 @@ function aplicaSe(id: IdDaAcao, c: ContextoDoMenu): boolean {
     // leitor (12/9): lá o Radio está na pastilha da fila.
     case 'radio':
     case 'ver-artista':
+    // O álbum (31/12, state/irParaOAlbum.ts): procura-se só ao tocar.
+    case 'ver-album':
     case 'recomendacoes': return c.onde !== 'leitor';
     case 'ver-canal': return c.onde !== 'leitor' && !!c.canal;
     case 'nao-interessa': return !!c.sugestao;
@@ -272,6 +277,7 @@ function descrever(id: IdDaAcao, c: ContextoDoMenu): AcaoDoMenu {
     case 'por-em-playlist': return acao(c.plataforma === 'pc' ? 'Add to playlist' : 'Add to playlist…', 'albums-outline', semRede ?? porEnviar);
     case 'por-no-topo': return acao('Move to top', 'arrow-up-outline', semRede);
     case 'ver-artista': return acao('View artist', 'mic-outline', c.temArtista ? null : MOTIVOS.semArtista);
+    case 'ver-album': return acao('Go to album', 'disc-outline', semRede);
     case 'ver-canal': return acao('Go to channel', 'tv-outline', semRede);
     case 'sobre': return acao(c.episodio ? 'About this episode' : 'About this song', 'information-circle-outline', null);
     // Sem rede também: fica neste aparelho e segue para a conta quando a rede voltar.
@@ -308,7 +314,7 @@ export function menuDaFaixa(c: ContextoDoMenu): AcaoDoMenu[] {
 export const GRUPO: Readonly<Record<IdDaAcao, number>> = {
   'tentar-envio': 0, 'abrir-leitor': 0, 'tocar-agora': 0, 'tocar-a-seguir': 0, 'por-na-fila': 0, 'radio': 0,
   'guardar': 1, 'por-em-playlist': 1, 'por-no-topo': 1,
-  'ver-artista': 2, 'ver-canal': 2, 'sobre': 2, 'inicio-e-fim': 2, 'partilhar': 2, 'descarregar': 2,
+  'ver-artista': 2, 'ver-album': 2, 'ver-canal': 2, 'sobre': 2, 'inicio-e-fim': 2, 'partilhar': 2, 'descarregar': 2,
   'nao-interessa': 3, 'recomendacoes': 3,
   'tirar-da-playlist': 4, 'tirar-da-fila': 4, 'tirar-do-perfil': 4, 'apagar-ficheiro': 4,
 };

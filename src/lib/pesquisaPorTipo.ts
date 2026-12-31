@@ -49,6 +49,8 @@ export type AlbumEncontrado = {
    * artista só fica com os álbuns do canal dela.
    */
   canais: string[];
+  /** A página dele (`MPREb_…`): é o que a linha de uma música diz (31/12, `lib/albumDaFaixa.ts`). */
+  pagina?: string;
 };
 
 export type PlaylistEncontrada = {
@@ -154,8 +156,9 @@ export function lerAlbunsDaPesquisa(resposta: unknown): AlbumEncontrado[] {
     const canais = (Array.isArray(runs) ? runs : [])
       .map((r: any) => r?.navigationEndpoint?.browseEndpoint?.browseId)
       .filter((c: unknown): c is string => typeof c === 'string' && /^UC[\w-]{22}$/.test(c));
+    const pagina = it?.navigationEndpoint?.browseEndpoint?.browseId;
     vistos.add(id);
-    fora.push({ id, titulo, tipo, artista, ano, capa: miniatura(it), canais });
+    fora.push({ id, titulo, tipo, artista, ano, capa: miniatura(it), canais, ...(typeof pagina === 'string' ? { pagina } : {}) });
   }
   return fora;
 }

@@ -113,6 +113,7 @@ import { PaletaDoPc } from '../desktop/PaletaDoPc.web';
 import { type OrigemDoMenu, type Route, type ShareTarget } from '../desktop/rotas';
 import { musicaDoLink, rotaNoPc, type Destino } from '../lib/destinos';
 import { DestinosProvider } from './destinos';
+import { irParaOAlbum } from '../state/irParaOAlbum';
 import { AVISO_DO_NAO_INTERESSA, eSugestao, naoInteressa } from '../state/naoInteressa';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { orbitar, ouvirOrigemDaOrbita } from '../desktop/Orbita.web';
@@ -812,6 +813,7 @@ function DesktopShell() {
       // uploads em vez da do artista.
       // Com a música (15/12): a página decide quem é por ela (os dois Isak).
       case 'ver-artista': setTrackMenuOpen(false); navigate({ name: 'artist', value: artistasDoNome(nomeDoArtistaDoMenu)[0] ?? nomeDoArtistaDoMenu, musica: musicaDoLink(t) }); return;
+      case 'ver-album': setTrackMenuOpen(false); void irParaOAlbum(t, irPara); return;
       // Quem pôs o vídeo (1/12, o B2): a página dele, com os uploads que parecem música.
       case 'ver-canal': {
         setTrackMenuOpen(false);

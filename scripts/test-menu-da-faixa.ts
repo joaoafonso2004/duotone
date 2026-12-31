@@ -200,7 +200,7 @@ caso('About this song (26/11): nas reticências do iPhone, no leitor e nas lista
 
 caso('Na barra do leitor do PC (24/10): Open Now Playing primeiro, sem tocar nem pôr na fila (já está a tocar)', () => {
   const pc = { plataforma: 'pc' as const, podeDescarregar: false };
-  assert.deepEqual(ids({ ...pc, onde: 'barra' }), ['abrir-leitor', 'radio', 'guardar', 'por-em-playlist', 'ver-artista', 'inicio-e-fim', 'partilhar', 'recomendacoes']);
+  assert.deepEqual(ids({ ...pc, onde: 'barra' }), ['abrir-leitor', 'radio', 'guardar', 'por-em-playlist', 'ver-artista', 'ver-album', 'inicio-e-fim', 'partilhar', 'recomendacoes']);
   assert.equal(achar('abrir-leitor', { ...pc, onde: 'barra', semRede: true }).indisponivel, null, 'abrir o leitor não precisa de rede');
   assert.equal(achar('abrir-leitor', { ...pc, onde: 'barra' }).rotulo, 'Open Now Playing');
 });
@@ -254,13 +254,28 @@ caso('é o resto do menu de sempre, mais uma linha (não a folha antiga)', () =>
   assert.equal(GRUPO['tirar-do-perfil'], GRUPO['tirar-da-playlist']);
 });
 
+console.log('\no álbum da música (31/12)');
+caso('"Go to album" a seguir ao artista, nas listas, na fila e na barra do PC', () => {
+  for (const over of [{}, { plataforma: 'pc' }, { onde: 'fila', fila: { emJam: false, mudou: false } }, { plataforma: 'pc', onde: 'barra' }] as any[]) {
+    const tem = ids(over);
+    assert.equal(tem[tem.indexOf('ver-artista') + 1], 'ver-album', JSON.stringify(over));
+  }
+  assert.equal(achar('ver-album').rotulo, 'Go to album');
+  assert.equal(achar('ver-album', { semRede: true }).indisponivel, MOTIVOS.semRede);
+});
+caso('não no menu curto do leitor, nem num episódio, nem num ficheiro da pessoa', () => {
+  assert.ok(!ids({ onde: 'leitor' }).includes('ver-album'));
+  assert.ok(!ids({ episodio: true }).includes('ver-album'));
+  assert.ok(!ids({ ficheiro: { meu: true, falhou: false, registado: true } }).includes('ver-album'));
+});
+
 console.log('\no canal que pôs a música (1/12, o B2)');
 caso('"Go to channel" só quando quem a pôs não é o artista', () => {
   assert.ok(!ids().includes('ver-canal'));
   assert.ok(!ids({ canal: null }).includes('ver-canal'));
   for (const plataforma of ['ios', 'pc'] as const) {
     const tem = ids({ plataforma, canal: 'Santuarius Records Rap' });
-    assert.equal(tem[tem.indexOf('ver-artista') + 1], 'ver-canal', `logo a seguir ao "View artist" (${plataforma})`);
+    assert.equal(tem[tem.indexOf('ver-album') + 1], 'ver-canal', `logo a seguir ao "Go to album" (${plataforma})`);
   }
   assert.equal(achar('ver-canal', { canal: 'X' }).rotulo, 'Go to channel');
   assert.equal(GRUPO['ver-canal'], GRUPO['ver-artista']);

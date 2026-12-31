@@ -32,6 +32,7 @@ export function FilaScreen({ navigation }: Props) {
         visible
         onClose={fechar}
         onOpenSession={() => { fechar(); accoesDaFila().abrirSessao?.(); }}
+        onVerAlbum={(t) => { fechar(); accoesDaFila().verAlbum?.(t); }}
         onVerArtista={(nome) => { fechar(); accoesDaFila().verArtista?.(nome); }}
       />
     </GestureHandlerRootView>

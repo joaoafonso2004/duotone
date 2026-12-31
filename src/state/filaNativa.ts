@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { Track } from '../types';
 
 /** A folha tapa o leitor: parar o movimento que continuava a correr atrás dela. */
 export const useFilaNativa = create<{ aberta: boolean }>(() => ({ aberta: false }));
@@ -12,6 +13,7 @@ export const useFilaNativa = create<{ aberta: boolean }>(() => ({ aberta: false 
 type Accoes = {
   abrirSessao?: () => void;
   verArtista?: (nome: string) => void;
+  verAlbum?: (track: Track) => void;
 };
 
 let accoes: Accoes = {};

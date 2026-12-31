@@ -578,6 +578,7 @@ const TESTES = [
   `${TS} scripts/test-editar-perfil.ts`,
   `${TS} scripts/test-acessibilidade.ts`,
   `scripts/test-alvos-de-toque.mjs`,
+  `${TS} --import ./scripts/registar-resolver.mjs scripts/test-album-da-faixa.ts`,
   `${TS} scripts/test-frances-completo.ts`,
 ];
 

@@ -28,6 +28,7 @@ import { AddToPlaylistSheet } from './AddToPlaylistSheet';
 import { ConfirmSheet } from './ConfirmSheet';
 import { apagar, ficheiroNoMenu, tentarOutraVez } from '../state/ficheirosLocais';
 import { avisarErro, avisarFeito } from '../lib/avisoDeRemocao';
+import { irParaOAlbum } from '../state/irParaOAlbum';
 import { AVISO_DO_NAO_INTERESSA, eSugestao, naoInteressa } from '../state/naoInteressa';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 
@@ -163,6 +164,7 @@ export function TrackActionsSheet({ visible, track, onClose, actions = [], cabec
         // Com a música (15/12): a página decide quem é por ela (os dois Isak).
         irParaNoIphone({ tipo: 'artista', nome: artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista, musica: t });
         return;
+      case 'ver-album': void irParaOAlbum(t, irParaNoIphone); return;
       case 'ver-canal': {
         const uploads = canal ? listaDeUploads(canal.id) : null;
         if (canal && uploads) irParaNoIphone({ tipo: 'disco', id: uploads, titulo: canal.nome, formato: 'Channel' });

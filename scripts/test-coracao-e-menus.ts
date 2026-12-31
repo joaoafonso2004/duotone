@@ -141,7 +141,7 @@ caso('o resto vai em grupos, com o traço só onde o grupo muda', () => {
     ['tocar-agora', false], ['radio', false],
     // O About (26/11) vai com o que é sobre a música, a seguir ao artista; e
     // o início e o fim dela (1/12) a seguir ao About.
-    ['ver-artista', true], ['sobre', false], ['inicio-e-fim', false], ['partilhar', false], ['descarregar', false],
+    ['ver-artista', true], ['ver-album', false], ['sobre', false], ['inicio-e-fim', false], ['partilhar', false], ['descarregar', false],
     ['nao-interessa', true], ['recomendacoes', false],
     ['tirar-da-playlist', true],
   ]);
