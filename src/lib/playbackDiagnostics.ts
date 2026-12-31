@@ -481,7 +481,8 @@ export function historicoDaSaudeDaApp(): readonly EventoDaSessaoDeAudio[] {
  * desenha. Foi de dois vídeos que se soube que abria tarde e presa; isto diz
  * onde, no telemóvel de quem manda o relatório.
  */
-const MAX_DA_ABERTURA = 12;
+/** Também os skips e a capa em acrílico (31/12), sem empurrarem as aberturas para fora. */
+const MAX_DA_ABERTURA = 24;
 const daAbertura: EventoDaSessaoDeAudio[] = [];
 
 export function registarNaAbertura(texto: string, quando: number = Date.now()): void {

@@ -156,7 +156,7 @@ export function ArtistasDaBiblioteca({ cab, topo, procura, aoContar }: {
     });
   }, [artists, procura, order, favoritos, vista]);
   // A cor da capa, como o resto dos corações (3/10).
-  const corDoTema = useTheme((s) => s.destino.color);
+  const corDoTema = useTheme((s) => s.destinoPorTras.color);
   // Um lançamento novo que ainda não se foi ver (10/10, state/novosLancamentos.ts).
   const comNovidade = useNovosLancamentos((s) => s.comNovidade);
   // A imagem que cada linha está a mostrar: a página do artista abre com ela.

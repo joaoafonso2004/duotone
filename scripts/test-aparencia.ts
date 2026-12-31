@@ -274,7 +274,7 @@ assert.match(fundoDoPoster, /degradesDoPoster\(c\)/);
 assert.match(leitor, /fonteDosTitulos\(ap\.titulos\)/, 'a letra do título do leitor');
 assert.match(leitor, /aEsquerda=\{!tituloAoCentro\}/, 'à esquerda, o título vai com o artista (11/10)');
 assert.match(ler('src/components/TextoQueCabe.tsx'), /aEsquerda && styles\.conteudoAEsquerda/, 'o que cabe encosta à esquerda');
-assert.match(leitor, /abrirJaNasLetras\(ap\.abrirNasLetras, expanded, letrasDaMusica\)/, 'abrir nas letras');
+assert.match(leitor, /abrirJaNasLetras\(ap\.abrirNasLetras, expanded, chaveDaLetra \? s\.entries\[chaveDaLetra\] : undefined\)/, 'abrir nas letras');
 assert.match(ler('src/components/Screen.tsx'), /fonteDosTitulos\(useAparencia\(\(s\) => s\.titulos\)\)/, 'os títulos das páginas');
 assert.match(ler('src/components/LyricsView.tsx'), /tamanhoEscolhido=useAparencia\(s=>s\.tamanhoDasLetras\)/, 'o tamanho das letras acompanha a preferência');
 assert.match(ler('src/components/LyricsView.tsx'), /tamanhoDasLetras\(tamanhoEscolhido\)/, 'o tamanho das letras usa a escala comum');

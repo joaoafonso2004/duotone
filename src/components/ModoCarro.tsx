@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { displayArtist, tituloDaFaixa } from '../lib/artistName';
@@ -49,7 +49,20 @@ import { SimboloCentrado } from './SimboloCentrado';
  * "manter o ecrã ligado" desligado -- sair do modo carro devolve o telemóvel
  * exactamente ao estado em que ele estava.
  */
-export function ModoCarro({ visivel, aoFechar }: { visivel: boolean; aoFechar: () => void }) {
+export function ModoCarro(p: { visivel: boolean; aoFechar: () => void }) {
+  // Fechado não existe (31/12): estava sempre montado, e desenhava-se quatro vezes por skip sem ninguém o
+  // ver. Fica o tempo de se apagar.
+  const [montado, setMontado] = useState(p.visivel);
+  useEffect(() => {
+    if (p.visivel) { setMontado(true); return; }
+    const t = setTimeout(() => setMontado(false), A_APAGAR_MS);
+    return () => clearTimeout(t);
+  }, [p.visivel]);
+  return p.visivel || montado ? <ModoCarroAberto {...p} /> : null;
+}
+const A_APAGAR_MS = 600;
+
+function ModoCarroAberto({ visivel, aoFechar }: { visivel: boolean; aoFechar: () => void }) {
   useModalDoRNAberto(visivel);
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();

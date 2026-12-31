@@ -11,6 +11,7 @@ import {
 } from '../src/lib/acrilico.ts';
 import { aplicarTema, lerAparencia, PADRAO } from '../src/lib/aparencia.ts';
 import { CORPO_DO_ACRILICO } from '../src/lib/shaderDoAcrilico.ts';
+import { RitmoDoAcrilico } from '../src/lib/ritmoDoAcrilico.ts';
 
 let falhas = 0;
 function caso(nome: string, fn: () => void): void {
@@ -199,9 +200,15 @@ caso('o iPhone desenha com o mesmo texto e a mesma física', () => {
   assert.match(ci, /ShaderDoAcrilico\.swift scripts\/swift\/teste-shader-do-pano\.swift/);
 });
 
-caso('no iPhone: 60 imagens no máximo, a dormir quando assenta, e nada espera na thread que desenha', () => {
+caso('no iPhone: a 120 só a mexer, 60 na cauda, quente ou sem folga, a dormir quando assenta, e nada espera na thread que desenha', () => {
   const v = ler('modules/duotone-pano/ios/DuotoneAcrilicoView.swift');
-  assert.match(v, /relogio\.sereno = true/);
+  assert.doesNotMatch(v, /relogio\.sereno = true/, 'presa a 60 ia a metade do ritmo do resto do ecrã (31/12)');
+  assert.match(v, /relogio\.sereno = lento \|\| quente \|\| agora - mexeuEm > Self\.cauda/);
+  assert.match(v, /isLowPowerModeEnabled \|\| deste\.thermalState == \.serious/);
+  assert.match(v, /if !lento \{ lento = true \} else if !leve && relogio\.sereno \{ leve = true \}/, 'primeiro as 60, e só depois os pontos');
+  // As vizinhas já na placa: o skip só troca de textura.
+  assert.match(v, /if let pronta = prontas\.first\(where: \{ \$0\.foto === foto \}\) \{\n\s+chegou\(pronta\.textura/);
+  assert.match(v, /fotoPedida = nil\n\s+prontas = \[\]/, 'fechado o leitor, larga-as');
   assert.match(v, /guard assente else \{ return \}\n[^\n]*\n\s+relogio\.descansar\(\)/);
   assert.match(v, /filaDoDesenho\.async/);
   const antes = v.slice(0, v.indexOf('private struct DesenhoDoAcrilico'));
@@ -217,7 +224,9 @@ caso('no iPhone: 60 imagens no máximo, a dormir quando assenta, e nada espera n
 caso('no iPhone: a abertura não leva trabalho a mais, e fechar volta à capa lisa', () => {
   const c = ler('src/components/CapaAcrilico.tsx');
   assert.match(c, /depoisDoMovimento\(\(\) => setPousada\(true\)\)/);
-  assert.match(c, /\(pousada && artSource \? \[artSource\] : \[\]\)/, 'nem a imagem se pede antes');
+  assert.match(c, /useCapasDoVidro\(pousada, artSource, chave\)/, 'nem a imagem se pede antes');
+  assert.match(ler('src/hooks/useCapasDoVidro.ts'), /depoisDoMovimento\(preparar\)/, 'as vizinhas só com tudo parado');
+  assert.match(ler('src/hooks/useCapasDoVidro.ts'), /if \(!ligado\) \{ lidas\.clear\(\); return; \}/);
   assert.match(c, /aberto=\{pousada\} ativo=\{aVista && pousada\} nascido=\{vidro\}/);
   assert.match(c, /if \(estaPousada\.current\) setVidro\(true\);/, 'um aviso atrasado não esconde a capa lisa');
   assert.match(c, /suave\(arrastoVisto, 0, 0\.14, true\)/, 'ao arrastar para fechar o vidro sai logo');
@@ -226,6 +235,38 @@ caso('no iPhone: a abertura não leva trabalho a mais, e fechar volta à capa li
   // O nativo ouve o dedo na avó dele: uma vista a mais ou a menos e deixava de o ouvir.
   assert.match(c, /<Animated\.View collapsable=\{false\} pointerEvents="none"\n[^\n]*nos\.vidro\]\}>\n\s+\{AcrilicoNativo \? \(/);
   assert.match(ler('modules/duotone-pano/ios/DuotoneAcrilicoView.swift'), /superview\?\.superview/);
+});
+
+caso('no PC: ao ritmo do ecrã a mexer, ~80 na cauda, e desce num computador que falha imagens', () => {
+  const contar = (hz: number, ms: number, gestos: (t: number) => boolean, r = new RitmoDoAcrilico()) => {
+    let n = 0;
+    r.mexeu(0);
+    for (let t = 1000 / hz; t < ms; t += 1000 / hz) { if (gestos(t)) r.mexeu(t); if (r.desenhar(t)) n++; }
+    return { porSegundo: (n * 1000) / ms, degrau: r.degrau };
+  };
+  assert.ok(contar(165, 1000, () => true).porSegundo > 160, 'era ~55 num ecrã de 165 Hz');
+  assert.ok(contar(60, 1000, () => true).porSegundo > 57);
+  assert.ok(contar(165, 6000, () => false).porSegundo < 100, 'a cauda não gasta por nada');
+  assert.equal(contar(165, 20_000, () => true).degrau, 0, 'um computador que dá conta fica no ritmo do ecrã');
+  // Uma imagem em cada três chega atrasada: desce, e não volta a subir.
+  const r = new RitmoDoAcrilico();
+  let t = 0;
+  for (let i = 0; i < 600; i++) { t += i % 3 ? 6 : 20; r.mexeu(t); r.desenhar(t); }
+  assert.ok(r.degrau >= 1);
+  // Parado e a voltar não é uma falha.
+  const p = new RitmoDoAcrilico();
+  let q = 0;
+  for (let i = 0; i < 400; i++) { q += i % 10 ? 6 : 150; if (i % 10 === 0) p.acordou(); p.mexeu(q); p.desenhar(q); }
+  assert.equal(p.degrau, 0);
+});
+
+caso('no PC: a capa da seguinte e a da anterior estão feitas antes do skip, e ninguém as fecha a meio', () => {
+  const c = ler('src/desktop/CapaAcrilico.web.tsx');
+  assert.match(c, /\[p\.proximaFaixa\(\), p\.faixaAnterior\(\)\]/);
+  assert.match(c, /ficarCom\(\[capa, \.\.\.uris\]\)/);
+  assert.match(c, /useEffect\(\(\) => \(\) => ficarCom\(\[\]\), \[\]\)/, 'ao sair do Now Playing larga-as');
+  assert.doesNotMatch(c, /imagem\??\.close\(\)/, 'é partilhada: só o ficarCom a fecha');
+  assert.match(c, /if \(raf \|\| aVer\) return;/, 'o rato mede a página uma vez por imagem');
 });
 
 caso('cada prop da ponte existe no nativo, e o componente passa-as todas', () => {

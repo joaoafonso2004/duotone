@@ -128,7 +128,7 @@ public class DuotonePanoModule: Module {
 
     // A capa do leitor em acrílico, com a seda no verso (versão 5).
     View(DuotoneAcrilicoView.self) {
-      Events("onFalhou", "onPronto", "onVirou", "onPousou")
+      Events("onFalhou", "onPronto", "onVirou", "onPousou", "onMedida")
 
       Prop("aberto") { (view: DuotoneAcrilicoView, aberto: Bool) in
         view.aberto = aberto
@@ -156,6 +156,9 @@ public class DuotonePanoModule: Module {
       }
       Prop("foto") { (view: DuotoneAcrilicoView, foto: SharedRef<UIImage>?) in
         view.foto = foto?.ref
+      }
+      Prop("vizinhas") { (view: DuotoneAcrilicoView, vizinhas: [SharedRef<UIImage>]?) in
+        view.vizinhas = vizinhas?.map { $0.ref } ?? []
       }
       Prop("cores") { (view: DuotoneAcrilicoView, cores: [Double]?) in
         view.coresPedidas = cores

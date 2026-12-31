@@ -35,7 +35,7 @@ export function FichasDaHome({ valor, aoEscolher }: { valor: FichaDaHome; aoEsco
  * passaram a abas a 19/12; fica nos episódios de um podcast.
  */
 export function Ficha({ rotulo, on, aoTocar }: { rotulo: string; on: boolean; aoTocar: () => void }) {
-  const cor = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme).color);
+  const cor = useTheme((s) => s.porTras.color);
   return (
     <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}
       accessibilityRole="button"

@@ -116,6 +116,7 @@ caso('a primeira abertura não roda uma capa parada nem monta as letras', () => 
     '../lib/montagemDaCapa': carregar('src/lib/montagemDaCapa.ts'),
     // Sem a vista do Core Animation (A8): as laterais como num binário antigo.
     '../../modules/duotone-capa': { QuadrosNativos: null },
+    '../state/fluidez': { depoisDoMovimento: fn => { fn(); return { cancel() {} }; } },
   }, a.globais);
   const props = { track: { source: 'youtube', sourceId: 'a' }, size: 320, front: 'capa', showLyrics: false, aVista: true,
     onChange(v) { props.showLyrics = v; } };

@@ -4,17 +4,21 @@ import { LyricsView } from '../components/LyricsView';
 import { usePaletaDaCapa } from '../hooks/usePaletaDaCapa';
 import { traduzir } from '../i18n';
 import {
-  ACRILICO, coresDoAcrilico, detalhe, FisicaDoAcrilico, matrizDoAcrilico, MS_POR_IMAGEM, ondeNaFace, valoresDoAcrilico, versoAVista,
+  ACRILICO, coresDoAcrilico, detalhe, FisicaDoAcrilico, matrizDoAcrilico, ondeNaFace, valoresDoAcrilico, versoAVista,
 } from '../lib/acrilico';
 import { MARGEM_DO_RATO, PAUSA_QUE_NAO_LANCA_MS, transformDaCaixa } from '../lib/capaMetal3D';
 import { FRASES_DOS_ESTADOS } from '../lib/frasesDosEstados';
 import { acceptsCubeSwipe } from '../lib/lyricsCubeGesture';
+import { RitmoDoAcrilico } from '../lib/ritmoDoAcrilico';
+import { comCatalogo, garantirCatalogo } from '../state/catalogoDeFaixas';
 import { lyricsCacheKey, useLyrics } from '../state/lyrics';
+import { usePlayer } from '../state/player';
 import type { Track } from '../types';
 import { AcrilicoGl } from './acrilicoGl.web';
 import { ouvirAVista, semNinguemAVer } from './aVista.web';
 import { GlitchArtwork } from './glitch/GlitchArtwork.web';
-import { recorteDaCapa } from './glitch/renderer.web';
+import { ficarCom, LADO_DA_IMAGEM, quadradoDaCapa } from './quadradosDaCapa.web';
+import { capaQueVaiAparecer } from './useCapaGrande.web';
 import { A_VOAR } from './vooDaCapa.web';
 
 /**
@@ -48,20 +52,13 @@ const POSE = {
   deslocacaoX: ACRILICO.desvioX, deslocacaoY: ACRILICO.desvioY, escala: ACRILICO.escala, rotateZ: (ACRILICO.rotZ * 180) / Math.PI,
 };
 const graus = (r: number) => (r * 180) / Math.PI;
-const LADO_DA_IMAGEM = 1024;
+/** Com a música a tocar há este tempo, preparam-se as capas da seguinte e da anterior. */
+const PREPARAR_DEPOIS_MS = 400;
+/** O ritmo é do computador, e não de cada vez que o Now Playing abre. */
+const ritmo = new RitmoDoAcrilico();
 const agoraS = () => performance.now() / 1000;
 const menosMovimento = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
-/** A capa num quadrado, com o mesmo corte da face. */
-async function quadrado(uri: string): Promise<ImageBitmap> {
-  const img = new window.Image();
-  img.crossOrigin = 'anonymous';
-  img.src = uri;
-  await img.decode();
-  const { x, y, lado } = recorteDaCapa(img.naturalWidth, img.naturalHeight);
-  return createImageBitmap(img, Math.round(x), Math.round(y), Math.max(1, Math.round(lado)), Math.max(1, Math.round(lado)),
-    { resizeWidth: LADO_DA_IMAGEM, resizeHeight: LADO_DA_IMAGEM, resizeQuality: 'high' });
-}
 /** O aviso impresso na seda: branco sobre preto, no sítio dele. */
 function imprimir(texto: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -136,6 +133,7 @@ export function CapaAcrilico({ track, size, capa, showLyrics, onChange, sentido 
     const raiz = document.documentElement;
     const U = new Float32Array(52);
     let vivo = true, raf = 0, antes = 0, espera = 0, aCompilar = 0, arrasto: Arrasto | null = null, rodando = false;
+    let porVer: { x: number; y: number } | null = null, aVer = 0;
     const placa = AcrilicoGl.criar(tela);
     const desistir = () => { semPlaca = true; avisarTodos(); };
     if (!placa) { desistir(); return undefined; }
@@ -166,8 +164,10 @@ export function CapaAcrilico({ track, size, capa, showLyrics, onChange, sentido 
       if (!palco.dataset.acrilico) palco.dataset.acrilico = 'vidro';
     };
     const tique = (t: number) => {
+      // Antes de largar o `raf`: um `acordar` daqui não pode abrir um segundo ciclo.
+      if (porVer) { const p = porVer; porVer = null; seguirORato(p.x, p.y); }
       raf = 0;
-      if (t - antes < MS_POR_IMAGEM) { raf = requestAnimationFrame(tique); return; }
+      if (!ritmo.desenhar(t)) { raf = requestAnimationFrame(tique); return; }
       const dt = Math.min(0.05, (t - antes) / 1000);
       antes = t;
       let assente = f.avancar(dt, agoraS(), atual.current.showLyrics && !atual.current.semLetra);
@@ -189,8 +189,11 @@ export function CapaAcrilico({ track, size, capa, showLyrics, onChange, sentido 
       if (falta !== null) espera = window.setTimeout(acordar, falta * 1000 + 20);
     };
     const acordar = () => {
-      if (raf || !vivo || semNinguemAVer()) return;
-      antes = performance.now() - 16;
+      if (!vivo || semNinguemAVer()) return;
+      ritmo.mexeu(performance.now());
+      if (raf) return;
+      ritmo.acordou();
+      antes = performance.now() - 8;
       raf = requestAnimationFrame(tique);
     };
     acordarRef.current = acordar;
@@ -206,7 +209,17 @@ export function CapaAcrilico({ track, size, capa, showLyrics, onChange, sentido 
       if (perto) f.afundar(p, 1); else f.endireitar();
       if (Math.abs(a - f.inclinaAlvo[0]) + Math.abs(b - f.inclinaAlvo[1]) > 0.002) acordar();
     };
-    const aoMoverORato = (e: PointerEvent) => seguirORato(e.clientX, e.clientY);
+    // Um rato de jogo avisa mil vezes por segundo: mede-se a página uma vez por imagem, e não por aviso.
+    const aoMoverORato = (e: PointerEvent) => {
+      porVer = { x: e.clientX, y: e.clientY };
+      if (raf || aVer) return;
+      aVer = requestAnimationFrame(() => {
+        aVer = 0;
+        const p = porVer;
+        porVer = null;
+        if (p && vivo) seguirORato(p.x, p.y);
+      });
+    };
     const aoSairDaJanela = () => { f.endireitar(); acordar(); };
 
     const aoPremir = (e: PointerEvent) => {
@@ -285,6 +298,7 @@ export function CapaAcrilico({ track, size, capa, showLyrics, onChange, sentido 
     return () => {
       vivo = false;
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(aVer);
       window.clearTimeout(espera);
       window.clearTimeout(aCompilar);
       voo.disconnect();
@@ -315,7 +329,8 @@ export function CapaAcrilico({ track, size, capa, showLyrics, onChange, sentido 
     let imagem: ImageBitmap | null = null;
     const por = () => {
       const placa = gl.current;
-      if (!vivo || !placa || !imagem) return;
+      // Largada entretanto (largura 0): já não é esta a música.
+      if (!vivo || !placa || !imagem?.width) return;
       // A mesma música com uma imagem melhor, a meio da troca: é a que vem a entrar.
       const aEntrar = f.troca > 0 && daMusica.current === chave;
       if (f.troca > 0 && !aEntrar) { placa.assentarANova(); f.troca = 0; }
@@ -323,7 +338,6 @@ export function CapaAcrilico({ track, size, capa, showLyrics, onChange, sentido 
       placa.carregar(outra || aEntrar ? 'nova' : 'capa', imagem);
       if (outra) f.trocar(oSentido.current());
       if (pocaRef.current) pintarAPoca(pocaRef.current, imagem);
-      imagem.close();
       imagem = null;
       daMusica.current = chave;
       comImagem.current = true;
@@ -332,10 +346,29 @@ export function CapaAcrilico({ track, size, capa, showLyrics, onChange, sentido 
     palco.addEventListener('duotone:placa', por);
     // Sem a imagem (sem rede, ou de um sítio que não a deixa ler) fica a capa lisa por baixo.
     const falhou = () => { if (!vivo) return; comImagem.current = false; delete palco.dataset.acrilico; };
-    if (capa) quadrado(capa).then((b) => { if (!vivo) { b.close(); return; } imagem = b; por(); }).catch(falhou);
+    if (capa) quadradoDaCapa(capa).then((b) => { imagem = b; por(); }).catch(falhou);
     else falhou();
-    return () => { vivo = false; palco.removeEventListener('duotone:placa', por); imagem?.close(); };
+    return () => { vivo = false; palco.removeEventListener('duotone:placa', por); };
   }, [capa, chave, f]);
+
+  // As capas da seguinte e da anterior, prontas antes do skip (31/12).
+  const shuffle = usePlayer((s) => s.shuffle), repetir = usePlayer((s) => s.repeatMode);
+  useEffect(() => {
+    let vivo = true;
+    const t = window.setTimeout(() => {
+      if (semNinguemAVer()) return;
+      const p = usePlayer.getState();
+      const faixas = [p.proximaFaixa(), p.faixaAnterior()].filter((x): x is Track => !!x && x.source !== 'podcast');
+      void garantirCatalogo(faixas).then(async () => {
+        const uris = await Promise.all(faixas.map((x) => capaQueVaiAparecer(comCatalogo(x))));
+        if (!vivo) return;
+        ficarCom([capa, ...uris]);
+        for (const uri of uris) if (uri && vivo) await quadradoDaCapa(uri).catch(() => {});
+      }).catch(() => {});
+    }, PREPARAR_DEPOIS_MS);
+    return () => { vivo = false; window.clearTimeout(t); };
+  }, [chave, capa, shuffle, repetir]);
+  useEffect(() => () => ficarCom([]), []);
 
   useEffect(() => {
     if (!paleta && coresAlvo.current.length) return;

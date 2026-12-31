@@ -224,7 +224,7 @@ export function SeparadoresDoSistema({ state, navigation, altura, aoMedir }: Pic
   const opacidade = useAparencia((s) => s.opacidadeDoVidro);
   const desfocado = useAparencia((s) => s.desfocadoDoVidro);
   const hasNotification = useNotifications((s) => s.hasNotification);
-  const theme = useTheme((s) => s.destino);
+  const theme = useTheme((s) => s.destinoPorTras);
   const visiveis = rotasComBotao(state.routes);
   const chaves = visiveis.map((r) => `${r.key}:${r.name}`).join('|');
   const itens = React.useMemo(() => visiveis.map((r) => {
@@ -263,7 +263,7 @@ export function IconesDosSeparadores({ state, navigation }: Pick<MaterialTopTabB
   const hasNotification = useNotifications((s) => s.hasNotification);
   // O destino e não a cor animada: a navegação inteira não precisa de
   // redesenhar a cada passo da animação do tema.
-  const theme = useTheme((s) => s.destino);
+  const theme = useTheme((s) => s.destinoPorTras);
 
   return (
     <View style={styles.linha}>

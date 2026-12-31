@@ -99,7 +99,7 @@ export function GroupMessage({message:m,own,showSender=true,playlist,reactions=[
   /** Um álbum mandado (16/11). */
   onAlbum?:(album:AlbumPartilhado)=>void}) {
   // A mensagem realcada leva a cor da capa no iPhone (3/10): era o roxo antigo.
-  const corDoTema=useTheme(s=>s.destino.color);
+  const corDoTema=useTheme(s=>s.destinoPorTras.color);
   return <View style={{alignSelf:own?'flex-end':'flex-start',maxWidth:Platform.OS==='web'?'82%':'94%',minWidth:128,gap:6,marginTop:showSender?12:0}}>
     {showSender&&<Pressable accessibilityRole="button" accessibilityLabel={`View ${m.sender.name}'s profile`} onPress={()=>onProfile(m.sender.id)}
       style={({pressed})=>[s.row,{gap:6,alignSelf:own?'flex-end':'flex-start',maxWidth:'100%',minHeight:36,opacity:pressed?0.7:1}]}>

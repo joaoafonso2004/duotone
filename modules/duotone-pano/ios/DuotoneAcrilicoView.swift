@@ -54,7 +54,11 @@ final class ToqueNoAcrilico: UIGestureRecognizer {
  * com o acrílico e a seda como opção", e "não quero que nada disto aumente muito os consumos").
  *
  * **Parada não desenha nada.** O relógio só anda com um dedo, uma volta, outra música ou o aviso a
- * acender-se, a 60 imagens no máximo, e dorme quando a física assenta (`Puro/FisicaDoAcrilico.swift`).
+ * acender-se, e dorme quando a física assenta (`Puro/FisicaDoAcrilico.swift`).
+ *
+ * **A 120 enquanto alguém lhe mexe** (31/12, o João: "no iOS nota-se ainda mais a falta de fluidez").
+ * Estava presa a 60 com tudo à volta a deslizar a 120. Fica nas 60 na cauda de um gesto, com o
+ * iPhone quente ou a poupar bateria, e num que falhe imagens.
  * A capa a flutuar não passa por aqui: é o sistema que move a imagem já desenhada (`CapaAcrilico.tsx`).
  *
  * Nada espera na thread principal: ela só faz as contas da mola. As imagens vão para a placa e
@@ -71,6 +75,8 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
   let onVirou = EventDispatcher()
   /** Onde está pousada: 0 a capa, 1 o verso, -1 a meio de uma volta. */
   let onPousou = EventDispatcher()
+  /** O que o desenho custou, quando assenta. */
+  let onMedida = EventDispatcher()
 
   // O que o JavaScript pede. Vale a partir do `acertar`, com as opções todas de uma vez.
   var aberto = false
@@ -82,7 +88,18 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
   var chave = ""
   var sentido: Double = 1
   var foto: UIImage?
+  /** As capas da seguinte e da anterior: vão para a placa com tudo parado. */
+  var vizinhas: [UIImage] = []
   var coresPedidas: [Double]?
+
+  private struct Medida {
+    var imagens = 0
+    var falhadas = 0
+    var somaMs = 0.0
+    var maiorMs = 0.0
+    var tempo = 0.0
+    var trocaMs = -1.0
+  }
 
   private struct Arrasto {
     enum Eixo { case lado, pano, nenhum }
@@ -95,6 +112,7 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
   private let tela = TelaDoPano()
   private lazy var relogio = RelogioDoPano(dono: self)
   private let filaDoDesenho = DispatchQueue(label: "duotone.acrilico", qos: .userInteractive)
+  private let filaDasVizinhas = DispatchQueue(label: "duotone.acrilico.vizinhas", qos: .utility)
   private weak var ondeSeToca: UIView?
   private var toque: ToqueNoAcrilico?
 
@@ -119,6 +137,10 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
   private var chaveAVista = ""
   private var fotoPedida: UIImage?
   private var pedido = 0
+  /** As capas que já estão na placa: a de agora e as vizinhas. Um skip só troca de textura. */
+  private var prontas: [(foto: UIImage, textura: MTLTexture)] = []
+  private var aPreparar: [UIImage] = []
+  private var chaveEm: CFTimeInterval = 0
   private var arrasto: Arrasto?
   private var pousada = 0
   private var avisouPronto = false
@@ -128,6 +150,13 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
   private var falhasSeguidas = 0
   private var pesados = 0
   private var leve = false
+  /** Este iPhone não dá conta das 120: fica nas 60 até a app fechar. */
+  private var lento = false
+  private var quente = false
+  /** O último gesto, skip ou aviso: passada a `cauda`, o que resta mexer mal se vê. */
+  private var mexeuEm: CFTimeInterval = 0
+  private static let cauda: CFTimeInterval = 1.2
+  private var medida = Medida()
   private var espera: DispatchWorkItem?
 
   required init(appContext: AppContext? = nil) {
@@ -142,10 +171,10 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
       metal.pixelFormat = .bgra8Unorm
       metal.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
       metal.framebufferOnly = true
-      metal.maximumDrawableCount = 2
+      // Três: com duas, a 120, a fila ficava à espera de o ecrã largar uma delas.
+      metal.maximumDrawableCount = 3
     }
     addSubview(tela)
-    relogio.sereno = true
     NotificationCenter.default.addObserver(self, selector: #selector(voltou), name: UIApplication.willEnterForegroundNotification, object: nil)
   }
 
@@ -179,6 +208,7 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
       comCores = true
     }
     pedirCapa()
+    prepararVizinhas()
     pedirLetras()
     acordar()
   }
@@ -195,6 +225,7 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
     multipla = nil
     profundidade = nil
     fotoPedida = nil
+    prontas = []
     chavePedida = ""
     chaveAVista = ""
     chaveDaLetra = ""
@@ -219,6 +250,7 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
       self.pecas = pecas
       self.tela.metal?.device = pecas.aparelho
       self.pedirCapa()
+      self.prepararVizinhas()
       self.pedirLetras()
     }
   }
@@ -231,10 +263,42 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
     let este = pedido
     let dela = chave
     let lado = sentido
+    chaveEm = CACurrentMediaTime()
+    if let pronta = prontas.first(where: { $0.foto === foto }) {
+      chegou(pronta.textura, este, dela, lado)
+      return
+    }
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
       let feita = pecas.textura(de: [foto])
-      DispatchQueue.main.async { self?.chegou(feita, este, dela, lado) }
+      DispatchQueue.main.async {
+        self?.guardar(foto, feita)
+        self?.chegou(feita, este, dela, lado)
+      }
     }
+  }
+
+  /** As vizinhas vão para a placa uma a uma, sem pressa: só contam para o skip a seguir. */
+  private func prepararVizinhas() {
+    guard aberto, avisouPronto, let pecas = pecas else { return }
+    prontas.removeAll { p in p.foto !== foto && !vizinhas.contains { $0 === p.foto } }
+    for vizinha in vizinhas where !prontas.contains(where: { $0.foto === vizinha }) && !aPreparar.contains(where: { $0 === vizinha }) {
+      aPreparar.append(vizinha)
+      filaDasVizinhas.async { [weak self] in
+        let feita = pecas.textura(de: [vizinha])
+        DispatchQueue.main.async {
+          guard let self = self else { return }
+          self.aPreparar.removeAll { $0 === vizinha }
+          self.guardar(vizinha, feita)
+        }
+      }
+    }
+  }
+
+  private func guardar(_ imagem: UIImage, _ feita: MTLTexture?) {
+    // Fechado entretanto, ou já nem é vizinha: não fica a ocupar memória.
+    guard aberto, let feita = feita, imagem === foto || vizinhas.contains(where: { $0 === imagem }),
+          !prontas.contains(where: { $0.foto === imagem }) else { return }
+    prontas.append((imagem, feita))
   }
 
   private func chegou(_ feita: MTLTexture?, _ este: Int, _ dela: String, _ lado: Double) {
@@ -248,6 +312,7 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
       if capa != nil && dela != chaveAVista && lado != 0 && ativo && avisouPronto {
         nova = feita
         fisica.trocar(lado)
+        medida.trocaMs = max(medida.trocaMs, (CACurrentMediaTime() - chaveEm) * 1000)
       } else {
         capa = feita
       }
@@ -287,6 +352,13 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
     guard podeDesenhar else { return }
     espera?.cancel()
     espera = nil
+    let agora = CACurrentMediaTime()
+    if agora - mexeuEm > 2 {
+      let deste = ProcessInfo.processInfo
+      quente = deste.isLowPowerModeEnabled || deste.thermalState == .serious || deste.thermalState == .critical
+    }
+    mexeuEm = agora
+    relogio.sereno = lento || quente
     relogio.andar()
   }
 
@@ -297,6 +369,12 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
     }
     let agora = CACurrentMediaTime()
     let dt = min(0.05, max(0.001, passou))
+    relogio.sereno = lento || quente || agora - mexeuEm > Self.cauda
+    if seguido {
+      medida.tempo += passou
+      // O ecrã andou mais do que uma imagem desde a última volta, ou o desenho de antes ainda não acabou.
+      if aDesenhar || passou * 1000 > relogio.periodoMs * 1.6 { falhou(agora) }
+    }
     // Aberto já nas letras: primeiro nasce o bloco, e depois vira-se.
     if let para = letraPorAplicar, fisica.nasce >= 0.6 {
       letraPorAplicar = nil
@@ -319,10 +397,32 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
     guard assente else { return }
     // Assente: nada corre até ao dedo, a outra música ou ao aviso.
     relogio.descansar()
+    dizerAMedida()
     guard let falta = fisica.acordarDaquiA(agora) else { return }
     let despertar = DispatchWorkItem { [weak self] in self?.acordar() }
     espera = despertar
     DispatchQueue.main.asyncAfter(deadline: .now() + falta + 0.02, execute: despertar)
+  }
+
+  /** Uma imagem que não houve. Muitas seguidas, e desce: primeiro para 60, e só depois os pontos. */
+  private func falhou(_ agora: CFTimeInterval) {
+    medida.falhadas += 1
+    pesados += 2
+    guard pesados >= 24 else { return }
+    pesados = 0
+    if !lento { lento = true } else if !leve && relogio.sereno { leve = true }
+  }
+
+  private func dizerAMedida() {
+    guard medida.imagens >= 90, medida.tempo > 0 else { return }
+    let duas = { (v: Double) in (v * 100).rounded() / 100 }
+    onMedida([
+      "imagens": medida.imagens, "falhadas": medida.falhadas,
+      "hz": (Double(medida.imagens) / medida.tempo).rounded(),
+      "gpuMs": duas(medida.somaMs / Double(medida.imagens)), "gpuMaiorMs": duas(medida.maiorMs),
+      "escala": Double(leve ? 2 : 3), "lento": lento, "quente": quente, "trocaMs": medida.trocaMs.rounded()
+    ])
+    medida = Medida()
   }
 
   /** A letra acende-se quando a volta está mesmo a acabar, e apaga-se mal ela começa. */
@@ -476,13 +576,15 @@ final class DuotoneAcrilicoView: ExpoView, DonoDoRelogio {
       return
     }
     falhasSeguidas = 0
-    // Um iPhone velho ou quente desenha com menos pontos.
-    pesados = ms > 8 ? pesados + 1 : max(0, pesados - 1)
-    if pesados >= 8 { leve = true }
+    pesados = max(0, pesados - 1)
+    medida.imagens += 1
+    medida.somaMs += ms
+    medida.maiorMs = max(medida.maiorMs, ms)
     if aberto && !avisouPronto {
       avisouPronto = true
       tela.alpha = 1
       onPronto(["chave": chaveAVista])
+      prepararVizinhas()
     }
     despachar()
   }

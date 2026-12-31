@@ -60,6 +60,11 @@ export function preCarregarCapaGrande(faixa: Faixa | null | undefined): void {
   if (faixa) void sondar(faixa);
 }
 
+/** O endereço que o `useCapaGrande` vai dar para esta faixa, já sondado (31/12, a capa pronta antes do skip). */
+export async function capaQueVaiAparecer(faixa: Faixa): Promise<string | null> {
+  return (await sondar(faixa)) ?? daquiJa(faixa);
+}
+
 function daquiJa(faixa: Faixa): string | null {
   if (!precisaDeTroca(faixa)) return faixa.artworkUrl ?? null;
   for (const url of candidatasDaCapaGrande(faixa)) {

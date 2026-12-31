@@ -43,7 +43,7 @@ export function PodcastScreen({ route }: Props) {
   const insets = useSafeAreaInsets();
   const { width, height: alturaDoEcra } = useWindowDimensions();
   const voltar = useVoltarDaPagina();
-  const theme = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme));
+  const theme = useTheme((s) => s.porTras);
   const podcast = useMemo(() => ({ id: p.id, titulo: p.titulo, autor: p.autor ?? '', capa: p.capa ?? null, feed: p.feed }), [p.id, p.titulo, p.autor, p.capa, p.feed]);
   const { episodios, titulo, seguido, aCarregar, falhou, tentar, eNovo } = usePodcast(podcast);
   const nome = titulo || p.titulo;

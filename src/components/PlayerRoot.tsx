@@ -4,7 +4,7 @@ import { DiscoDaOcultacao, OcultacaoDaCapa, useOcultacao } from './OcultacaoDaCa
 import { sentidoDaTransicao, type Sentido } from '../lib/transicaoDaCapa';
 import { pausouDeForaHaPouco } from '../lib/pausaDeFora';
 import { CapaFlutuante3D } from './CapaFlutuante3D';
-import { CapaAcrilico, useAcrilicoNoLeitor } from './CapaAcrilico';
+import { acrilicoEscolhido, CapaAcrilico, useAcrilicoNoLeitor } from './CapaAcrilico';
 import { LetraSobACapa } from './LetraSobACapa';
 import { CapaComLuas, LegendaDaPassagem, useLegendaDaPassagem } from './DuasLuas';
 import { CAPA_FLUTUANTE } from '../lib/capaFlutuante3D';
@@ -138,6 +138,7 @@ import { limparOrigem, origemValida, type RectanguloDaCapa } from '../state/orig
 import { useDuracaoDaLinha } from '../state/duracoes';
 import { folhaArrancou, registarAberturaNoToque } from '../state/aberturaNoToque';
 import { comecarMedicaoDaAbertura, marcarALojaNaAbertura, marcarNaAbertura } from '../state/medicaoDaAbertura';
+import { comecarMedicaoDoSkip, marcarNoSkip } from '../state/medicaoDoSkip';
 import { reafirmarComandosDeFaixa } from '../lib/comandosDeFaixa';
 import {
   abertura, arrasto, aterrar, cartaoEsc, cartaoEscVisto, cartaoX, cartaoXVisto, cartaoY, cartaoYVisto,
@@ -353,7 +354,9 @@ export function PlayerRoot() {
   const showRewindButton = usePlayer((s) => s.showRewindButton);
   const buffering = usePlayer((s) => s.buffering);
   const error = usePlayer((s) => s.error);
-  const maquina = usePlayer((s) => s.maquina);
+  // Só o aviso de erro a lê (31/12): sem erro, cada fase do motor (a resolver, pronto, a tocar)
+  // redesenhava o leitor inteiro, e um skip passa por elas todas.
+  const maquina = usePlayer((s) => (s.error ? s.maquina : null));
   // A seguir um amigo ("Listen along"): o topo do leitor aberto di-lo, no lugar da marca.
   const seguindoAlguem = useSeguirAmigo((s) => !!s.seguindo);
   // A personalização (10/10, state/aparencia.ts): o topo, o título, a barra, o
@@ -1089,9 +1092,18 @@ export function PlayerRoot() {
     }
   }, [previa]);
   useLayoutEffect(() => { marcarNaAbertura('faixa'); }, [current?.sourceId]);
+  useLayoutEffect(() => { marcarNoSkip('faixa'); }, [current?.sourceId]);
   // O som da música nova (2/12): a primeira confirmação do motor de que está a tocar.
   // Pelo `subscribe` e não por um seletor: não redesenha o leitor.
   useEffect(() => usePlayer.subscribe?.((s, antes) => {
+    // Um skip (31/12): mede-se, e conta como movimento. As letras, as capas das vizinhas e o resto que
+    // passa por `depoisDoMovimento` esperam que a capa acabe de passar.
+    if (s.saltoDaFaixa !== antes.saltoDaFaixa && s.saltoDaFaixa && AppState.currentState === 'active') {
+      if (s.expanded) pedirFluidez(900);
+      comecarMedicaoDoSkip(s.saltoDaFaixa.direcao < 0 ? -1 : 1, s.expanded ? 'leitor' : 'mini', s.expanded && acrilicoEscolhido());
+    }
+    if (s.current !== antes.current) marcarNoSkip('loja');
+    if (s.playbackConfirmed && !antes.playbackConfirmed) marcarNoSkip('som');
     if (s.current !== antes.current) marcarALojaNaAbertura();
     if (s.playbackConfirmed && !antes.playbackConfirmed) marcarNaAbertura('som');
   }), []);
@@ -1434,8 +1446,9 @@ export function PlayerRoot() {
   // "Open on lyrics" (10/10, personalização): vira-se para as letras quando o
   // leitor abre, ou quando elas chegam com ele aberto. Voltar à capa à mão fica:
   // nada disto muda até abrir de novo ou mudar a música.
-  const letrasDaMusica = useLyrics((s) => (current ? s.entries[lyricsCacheKey(current)] : undefined));
-  const virarParaAsLetras = abrirJaNasLetras(ap.abrirNasLetras, expanded, letrasDaMusica);
+  // A resposta, e não a letra (31/12): a pedir, a chegar e pronta eram três desenhos do leitor por skip.
+  const chaveDaLetra = current && ap.abrirNasLetras ? lyricsCacheKey(current) : null;
+  const virarParaAsLetras = useLyrics((s) => abrirJaNasLetras(ap.abrirNasLetras, expanded, chaveDaLetra ? s.entries[chaveDaLetra] : undefined));
   useEffect(() => {
     if (virarParaAsLetras) setShowLyrics(true);
   }, [virarParaAsLetras, current?.sourceId]);
@@ -1602,11 +1615,11 @@ export function PlayerRoot() {
 
   // Um aviso some-se sozinho; uma falha fica, porque tem o que fazer dentro.
   // Ver lib/erroDeReproducao.ts.
-  const aviso = apresentarErro({
+  const aviso = error && maquina ? apresentarErro({
     mensagem: error,
     estado: maquina,
     temSeguinte: !!usePlayer.getState().proximaFaixa(),
-  });
+  }) : null;
   const erroTemporario = aviso?.temporario ?? false;
   useEffect(() => {
     if (!error || !erroTemporario) return;

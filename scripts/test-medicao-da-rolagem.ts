@@ -34,5 +34,5 @@ for (const [f, l] of [['SongsScreen', 'Songs'], ['ArtistsScreen', 'Artists'], ['
   const nome = new RegExp(`const (\\w+) = \\(\\) => medirRolagem\\('${l}'\\);`).exec(s)?.[1];
   assert.ok(nome && s.includes(`onScrollBeginDrag={${nome}}`), f);
 }
-assert.match(ler('src/state/medicaoDaRolagem.ts'), /if \(interrompida \|\| aMedirAAbertura\(\)\) return;/, 'a abertura do leitor fica com o medidor');
+assert.match(ler('src/state/medicaoDaRolagem.ts'), /if \(interrompida \|\| aMedirAAbertura\(\) \|\| aMedirOSkip\(\)\) return;/, 'a abertura do leitor e o skip ficam com o medidor');
 console.log('  ok - as quatro listas medem-se, e a abertura do leitor passa à frente\n\n  Todos os casos passaram.');

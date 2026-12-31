@@ -90,12 +90,16 @@ export type PropsDoAcrilico = ViewProps & {
   sentido: number;
   /** O id da imagem partilhada do expo-image, como no `PropsDoPano`. */
   foto?: number | null;
+  /** As capas da música seguinte e da anterior: ficam na placa, para o skip não esperar por elas (31/12). */
+  vizinhas?: number[] | null;
   /** Doze números (`coresDoAcrilico`). */
   cores?: number[] | null;
   onFalhou?: () => void;
   onPronto?: (e: NativeSyntheticEvent<{ chave: string }>) => void;
   onVirou?: (e: NativeSyntheticEvent<{ letra: boolean }>) => void;
   onPousou?: (e: NativeSyntheticEvent<{ lado: number }>) => void;
+  /** O que o desenho custou, quando assenta: só números (`state/medidaDoAcrilico.ts`). */
+  onMedida?: (e: NativeSyntheticEvent<MedidaDoAcrilico>) => void;
 };
 
 const nativo = Platform.OS === 'ios' ? requireOptionalNativeModule('DuotonePano') : null;
@@ -130,3 +134,13 @@ export const PanoDoCartaoNativo: ComponentType<PropsDoPanoDoCartao> | null =
 
 export const AcrilicoNativo: ComponentType<PropsDoAcrilico> | null =
   ACRILICO_NA_APP ? requireNativeView<PropsDoAcrilico>('DuotonePano', 'DuotoneAcrilicoView') : null;
+
+export type MedidaDoAcrilico = {
+  /** Imagens desenhadas, as que o ecrã pediu e não houve, e quantas por segundo. */
+  imagens: number; falhadas: number; hz: number;
+  gpuMs: number; gpuMaiorMs: number;
+  /** Os pontos por ponto (3, ou 2 num iPhone que não dá conta) e se ficou nas 60. */
+  escala: number; lento: boolean; quente: boolean;
+  /** De a música nova chegar à vista até a passagem começar; -1 sem nenhuma. */
+  trocaMs: number;
+};

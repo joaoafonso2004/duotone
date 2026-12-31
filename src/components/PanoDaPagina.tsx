@@ -66,16 +66,21 @@ export function useCoresDoTecido(uris: readonly string[]): PaletaDaSala | null {
 }
 
 /** As imagens já descodificadas, da cache do expo-image. A de um vídeo sem versão grande cai na pequena. */
+/** Uma imagem lida, para o nativo a desenhar. `null` se não há maneira. */
+export function lerImagem(uri: string): Promise<ImageRef | null> {
+  return Image.loadAsync({ uri: capaParaDesenhar(uri) ?? uri }).catch(() => {
+    const video = videoDaImagem(uri);
+    return video ? Image.loadAsync({ uri: imagemPequenaDoVideo(video) }).catch(() => null) : null;
+  });
+}
+
 export function useImagens(uris: readonly string[]): { refs: ImageRef[]; de: string } | null {
   const chave = uris.join('\n');
   const [lidas, setLidas] = useState<{ refs: ImageRef[]; de: string } | null>(null);
   useEffect(() => {
     if (!chave) return;
     let vivo = true;
-    void Promise.all(chave.split('\n').map((uri) => Image.loadAsync({ uri: capaParaDesenhar(uri) ?? uri }).catch(() => {
-      const video = videoDaImagem(uri);
-      return video ? Image.loadAsync({ uri: imagemPequenaDoVideo(video) }).catch(() => null) : null;
-    }))).then((todas) => {
+    void Promise.all(chave.split('\n').map(lerImagem)).then((todas) => {
       const refs = todas.filter((r): r is ImageRef => !!r);
       if (vivo && refs.length) setLidas({ refs, de: chave });
     });

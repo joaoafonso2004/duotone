@@ -1,4 +1,5 @@
 import {acceptsCubeSwipe,cubeDirection,cubeProgress,cubeDestination} from '../lib/lyricsCubeGesture';
+import { depoisDoMovimento } from '../state/fluidez';
 import React, {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Animated,PanResponder,Platform,StyleSheet,View} from 'react-native';
 import { Image as ImagemDaCapa } from 'expo-image';
@@ -201,8 +202,10 @@ export function ArtworkLyricsCube({track,size,artwork,front,showLyrics,onChange,
   useEffect(()=>{
     if(!atrasadas||(!aVista&&!showLyrics&&!moving))return;
     if(showLyrics||moving){setLetras({chave:chaveDasLetras,track});return;}
-    const t=setTimeout(()=>setLetras({chave:chaveDasLetras,track}),LETRAS_DEPOIS_MS);
-    return()=>clearTimeout(t);
+    // E com nada a mexer-se (31/12): caíam em cima da passagem de um skip.
+    let espera:{cancel():void}|null=null;
+    const t=setTimeout(()=>{espera=depoisDoMovimento(()=>setLetras({chave:chaveDasLetras,track}));},LETRAS_DEPOIS_MS);
+    return()=>{clearTimeout(t);espera?.cancel();};
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[chaveDasLetras,atrasadas,showLyrics,moving,aVista]);
   useEffect(()=>{aoRodarRef.current?.(moving);},[moving]);

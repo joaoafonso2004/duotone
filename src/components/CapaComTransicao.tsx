@@ -21,7 +21,9 @@ import { RECUO } from '../lib/transicaoDaCapa';
  * A primeira capa (abrir o leitor) entra sem cruzamento: não há de onde partir,
  * e a face vazia a desvanecer a meio da abertura lia-se como um atraso.
  */
-export function CapaComTransicao({ uri, onError }: { uri: string; onError: () => void }) {
+export function CapaComTransicao({ uri, onError, escondida = false }: { uri: string; onError: () => void;
+  /** Tapada (a capa em acrílico): troca sem cruzar, que ninguém vê. */
+  escondida?: boolean }) {
   const [mostrou, setMostrou] = useState(false);
   return (
     <Image
@@ -30,7 +32,7 @@ export function CapaComTransicao({ uri, onError }: { uri: string; onError: () =>
       contentFit="cover"
       // A mesma cache do prefetch das capas grandes (state/capasGrandes.ts).
       cachePolicy="memory-disk"
-      transition={mostrou ? { duration: RECUO.cruzarMs, effect: 'cross-dissolve' } : null}
+      transition={mostrou && !escondida ? { duration: RECUO.cruzarMs, effect: 'cross-dissolve' } : null}
       onDisplay={() => { if (!mostrou) setMostrou(true); }}
       onError={onError}
     />

@@ -113,7 +113,11 @@ export type NomeDeEvento =
   | 'abertura_lenta'
   // O perfil em tecido do iPhone (22/12): os fotogramas e os ms da placa gráfica, até 3
   // por sessão. Só sai do aparelho do administrador (não está na lista do servidor).
-  | 'perfil_em_tecido';
+  | 'perfil_em_tecido'
+  // A capa em acrílico do iPhone (31/12, state/medidaDoAcrilico.ts), até 3 por sessão, e um skip que
+  // prendeu a app (state/medicaoDaAbertura.ts), até 5. Só números; só do aparelho do administrador.
+  | 'acrilico'
+  | 'skip_lento';
 
 type Evento = { nome: NomeDeEvento; dados: Record<string, string | number | boolean>; em: string };
 

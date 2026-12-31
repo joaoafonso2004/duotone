@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, AppState, Easing, Image, PanResponder, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { ACRILICO_NA_APP, AcrilicoNativo } from '../../modules/duotone-pano';
+import type { ImageRef } from 'expo-image';
+import { useCapasDoVidro } from '../hooks/useCapasDoVidro';
 import { usePaletaDaCapa } from '../hooks/usePaletaDaCapa';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { traduzir } from '../i18n';
@@ -12,6 +14,7 @@ import type { Sentido } from '../lib/transicaoDaCapa';
 import { useAparencia } from '../state/aparencia';
 import { depoisDoMovimento, pedirFluidez } from '../state/fluidez';
 import { lyricsCacheKey, useLyrics } from '../state/lyrics';
+import { guardarMedidaDoAcrilico } from '../state/medidaDoAcrilico';
 import { luasNoEcra } from '../state/passagemAVista';
 import { abertura, arrastoVisto, aterrar, forcaDaPose, suave } from '../state/transicaoDoLeitor';
 import type { Track } from '../types';
@@ -20,7 +23,7 @@ import { CapaComTransicao } from './CapaComTransicao';
 import { DuploToqueParaGostar } from './DuploToqueParaGostar';
 import { CapaComLuas } from './DuasLuas';
 import { LyricsView } from './LyricsView';
-import { idDa, useImagens } from './PanoDaPagina';
+import { idDa } from './PanoDaPagina';
 
 const SOMBRA_AMBIENTE: ImageSourcePropType = require('../../assets/capa3d-sombra-ambiente.png');
 const SOMBRA_DE_CONTACTO: ImageSourcePropType = require('../../assets/capa3d-sombra-contacto.png');
@@ -51,6 +54,9 @@ export function useAcrilicoNoLeitor(): boolean {
   const semPlaca = useSyncExternalStore(assinar, lerFalha, lerFalha);
   return ACRILICO_NA_APP && ligado && !semPlaca;
 }
+
+/** O mesmo, fora do React: só para dizer na medição do skip que capa era. */
+export const acrilicoEscolhido = (): boolean => ACRILICO_NA_APP && !falhou && useAparencia.getState().acrilico;
 
 const graus = (r: number) => `${(r * 180) / Math.PI}deg`;
 /** 1 com o leitor aberto e quieto; a fechar ou a arrastar, o vidro apaga-se logo e fica a capa lisa. */
@@ -119,16 +125,18 @@ export function CapaAcrilico({ track, size, artSource, transicao, showLyrics, on
 
   // A imagem vai com a música dela. A mesma imagem noutra música (um álbum) não é uma troca.
   const chave = transicao?.chave ?? `${track.source}:${track.sourceId}`;
-  const uris = useMemo(() => (pousada && artSource ? [artSource] : []), [pousada, artSource]);
-  const lida = useImagens(uris);
-  const naPlaca = useRef<{ uri: string; id: number | null; chave: string; sentido: number } | null>(null);
-  if (pousada && lida && lida.de === artSource && naPlaca.current?.uri !== lida.de) {
+  const { atual: imagem, vizinhas } = useCapasDoVidro(pousada, artSource, chave);
+  // A imagem fica aqui presa: largada pelo JavaScript, o nativo ficava com um id de nada.
+  const naPlaca = useRef<{ uri: string; imagem: ImageRef; id: number | null; chave: string; sentido: number } | null>(null);
+  if (pousada && imagem && artSource && naPlaca.current?.uri !== artSource) {
     // Com as Duas luas no ecrã, a passagem já se vê nelas: por baixo troca-se sem mais.
-    naPlaca.current = { uri: lida.de, id: idDa(lida.refs[0] ?? null), chave, sentido: luasNoEcra() ? 0 : transicao?.sentido === -1 ? -1 : 1 };
+    naPlaca.current = { uri: artSource, imagem, id: idDa(imagem), chave, sentido: luasNoEcra() ? 0 : transicao?.sentido === -1 ? -1 : 1 };
   }
   // A imagem nova não chega (sem rede): a do vidro é a da música de antes, e volta a capa lisa.
   const [atrasada, setAtrasada] = useState(false);
-  const emDia = lida?.de === artSource;
+  const emDia = !!artSource && naPlaca.current?.uri === artSource;
+  const idsDasVizinhas = vizinhas.map((v) => idDa(v)).filter((id): id is number => id != null).join(',');
+  const daVizinhanca = useMemo(() => (idsDasVizinhas ? idsDasVizinhas.split(',').map(Number) : []), [idsDasVizinhas]);
   useEffect(() => {
     if (!vidro || emDia) { setAtrasada(false); return; }
     const t = setTimeout(() => setAtrasada(true), SEM_VIDRO_MS);
@@ -154,8 +162,10 @@ export function CapaAcrilico({ track, size, artSource, transicao, showLyrics, on
   useEffect(() => {
     if (!pousada) { setLetras(null); return; }
     if (showLyrics) { setLetras({ chave, track }); return; }
-    const t = setTimeout(() => setLetras({ chave, track }), LETRAS_DEPOIS_MS);
-    return () => clearTimeout(t);
+    // E com nada a mexer-se (31/12): caíam em cima da passagem de um skip.
+    let espera: { cancel(): void } | null = null;
+    const t = setTimeout(() => { espera = depoisDoMovimento(() => setLetras({ chave, track })); }, LETRAS_DEPOIS_MS);
+    return () => { clearTimeout(t); espera?.cancel(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave, pousada, showLyrics]);
   const comLetras = showLyrics && letras?.chave === chave && (comBloco ? lado === 1 && !semLetra : semVidro || atrasada);
@@ -268,7 +278,7 @@ export function CapaAcrilico({ track, size, artSource, transicao, showLyrics, on
                 profundidade, e a letra ficava meio atrás do vidro. */}
             <Animated.View collapsable={false} pointerEvents="none" style={[StyleSheet.absoluteFill, nos.lisa]}>
               <Animated.View style={[face, { borderRadius: RAIO_DA_CAPA }]}>
-                {artSource ? <CapaComTransicao uri={artSource} onError={onArtError} /> : null}
+                {artSource ? <CapaComTransicao uri={artSource} onError={onArtError} escondida={comBloco} /> : null}
               </Animated.View>
             </Animated.View>
             {/* O nativo ouve o dedo na vista à volta desta (a avó dele): não meter outra pelo meio. */}
@@ -277,9 +287,10 @@ export function CapaAcrilico({ track, size, artSource, transicao, showLyrics, on
               {AcrilicoNativo ? (
                 <AcrilicoNativo style={StyleSheet.absoluteFill} aberto={pousada} ativo={aVista && pousada} nascido={vidro}
                   letra={showLyrics} semLetra={semLetra} aviso={aviso}
-                  chave={naPlaca.current?.chave ?? chave} sentido={naPlaca.current?.sentido ?? 1} foto={naPlaca.current?.id ?? null}
+                  chave={naPlaca.current?.chave ?? chave} sentido={naPlaca.current?.sentido ?? 1} foto={naPlaca.current?.id ?? null} vizinhas={daVizinhanca}
                   cores={ultimasCores.current} onFalhou={desistir} onPronto={aoFicarPronto}
-                  onVirou={(e) => onChange(e.nativeEvent.letra)} onPousou={(e) => setLado(e.nativeEvent.lado)} />
+                  onVirou={(e) => onChange(e.nativeEvent.letra)} onPousou={(e) => setLado(e.nativeEvent.lado)}
+                  onMedida={(e) => guardarMedidaDoAcrilico(e.nativeEvent)} />
               ) : null}
             </Animated.View>
             <View collapsable={false} pointerEvents={showLyrics ? 'none' : 'box-none'} style={StyleSheet.absoluteFill}>

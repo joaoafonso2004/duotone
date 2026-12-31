@@ -46,6 +46,8 @@ interface ThemeState {
    */
   porTras: AccentTheme;
   tecidoPorTras: PaletaDaSala;
+  /** O `destino` de quem não anima a cor e fica por baixo do leitor (31/12: os separadores, as conversas). */
+  destinoPorTras: AccentTheme;
   setMode: (mode: ThemeMode) => Promise<void>;
   loadTheme: () => Promise<void>;
   /** Diz qual é a capa a tocar. Sem efeito nenhum fora do modo `cover`. */
@@ -77,17 +79,18 @@ export const useTheme = create<ThemeState>((set, get) => ({
   destino: STEEL,
   porTras: STEEL,
   tecidoPorTras: TECIDO_NEUTRO,
+  destinoPorTras: STEEL,
 
   setMode: async (mode) => {
     const alvo = mode === 'cover' ? get().destino : STEEL;
-    set({ mode, theme: alvo, destino: alvo, porTras: alvo, ...(mode === 'cover' ? {} : { tecido: TECIDO_NEUTRO }) });
+    set({ mode, theme: alvo, destino: alvo, porTras: alvo, destinoPorTras: alvo, ...(mode === 'cover' ? {} : { tecido: TECIDO_NEUTRO }) });
     set({ tecidoPorTras: get().tecido });
     await AsyncStorage.setItem(CHAVE, mode);
   },
 
   loadTheme: async () => {
     const guardado = await AsyncStorage.getItem(CHAVE);
-    set({ mode: modoGuardado(guardado), theme: STEEL, tecido: TECIDO_NEUTRO, destino: STEEL, porTras: STEEL, tecidoPorTras: TECIDO_NEUTRO });
+    set({ mode: modoGuardado(guardado), theme: STEEL, tecido: TECIDO_NEUTRO, destino: STEEL, porTras: STEEL, tecidoPorTras: TECIDO_NEUTRO, destinoPorTras: STEEL });
   },
 
   aplicarCapa: async (uri, porCima) => {
@@ -111,11 +114,11 @@ export const useTheme = create<ThemeState>((set, get) => ({
     // é só a última cor que falta, e a música seguinte cancela esta (`pedido`).
     let deUmaVez = false;
     const atras = (theme: AccentTheme, cor: PaletaDaSala) => {
-      if (!deUmaVez && !porCima?.tapa()) return { porTras: theme, tecidoPorTras: cor };
+      if (!deUmaVez && !porCima?.tapa()) return { porTras: theme, tecidoPorTras: cor, destinoPorTras: alvo };
       if (!deUmaVez) {
         deUmaVez = true;
         porCima!.depois(() => {
-          if (meu === pedido && get().mode === 'cover') set({ porTras: alvo, tecidoPorTras: tecido });
+          if (meu === pedido && get().mode === 'cover') set({ porTras: alvo, tecidoPorTras: tecido, destinoPorTras: alvo });
         });
       }
       return {};

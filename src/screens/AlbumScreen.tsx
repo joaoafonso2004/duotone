@@ -66,9 +66,9 @@ export function AlbumScreen({ route }: Props) {
   const { width, height: alturaDoEcra } = useWindowDimensions();
   const voltar = useVoltarDaPagina();
   // A1 (28/11, análise do iPhone): com o leitor aberto por cima, esta página não
-  // se vê, por isso fica no destino da cor (um redesenho por música) em vez de
-  // redesenhar nos 10 passos da passagem, a meio do Eclipse.
-  const theme = useTheme((s) => (usePlayer.getState().expanded ? s.destino : s.theme));
+  // se vê: muda de cor uma vez por música, e só com o ecrã parado (31/12). Com o
+  // `destino` era logo a meio do skip, com a lista inteira atrás.
+  const theme = useTheme((s) => s.porTras);
   const tocarMusica = usePlayer((s) => s.tocarMusica);
   const [faixas, setFaixas] = useState<Track[] | null>(null);
   const [reproducoes, setReproducoes] = useState<ReadonlyMap<string, string>>(() => new Map());

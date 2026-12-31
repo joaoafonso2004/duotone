@@ -23,6 +23,7 @@ const FLUIDEZ = [
   'test-fluidez-e-correcoes.cjs', // os 120 Hz
   'test-separadores-a-montar.ts', 'test-conversa-sem-redesenhos.ts', 'test-cor-por-tras-do-leitor.cjs',
   'test-poupanca-em-segundo-plano.cjs', 'test-aquecer-ao-tocar.ts',
+  'test-acrilico.ts', 'test-medicao-do-skip.ts', // a capa em acrílico e o skip (31/12)
 ];
 
 const lista = readFileSync(new URL('./correr-testes.mjs', import.meta.url), 'utf8');
