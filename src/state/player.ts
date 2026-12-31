@@ -124,7 +124,16 @@ export const ATRASO_DA_SUGESTAO_MS = 2000;
  * fila, mas só um entra em cada volta do shuffle. A faixa atual ganha sempre,
  * para reconciliar uma fila já em reprodução sem a fazer saltar.
  */
+const semRepetidas = new WeakMap<Track[], { indice: number; faixas: Track[] }>();
 function filaSemMusicasRepetidas(queue: Track[], currentIndex: number): Track[] {
+  // Um skip pede-a duas vezes para a mesma fila e a mesma posição (31/12).
+  const sabida = semRepetidas.get(queue);
+  if (sabida?.indice === currentIndex) return sabida.faixas;
+  const faixas = calcularSemRepetidas(queue, currentIndex);
+  semRepetidas.set(queue, { indice: currentIndex, faixas });
+  return faixas;
+}
+function calcularSemRepetidas(queue: Track[], currentIndex: number): Track[] {
   const indices = queue[currentIndex]
     ? [currentIndex, ...queue.map((_, i) => i).filter((i) => i !== currentIndex)]
     : queue.map((_, i) => i);
@@ -165,8 +174,15 @@ function reconciliarOrdemDoShuffle(
 ): string[] {
   // Sem percurso (uma sessão guardada antes de 24/12, ou o shuffle ligado agora), é uma ordem nova.
   if (!order.length) return novaOrdemDoShuffle(queue, currentIndex, origem);
-  return reconcileOrder(order, filaSemMusicasRepetidas(queue, currentIndex), 0);
+  // Já se viu que esta ordem serve a esta fila, e sem músicas repetidas não depende de qual toca:
+  // um skip não volta a percorrer as 1700 (31/12).
+  if (ordensCertas.get(order) === queue) return order;
+  const faixas = filaSemMusicasRepetidas(queue, currentIndex);
+  const certa = reconcileOrder(order, faixas, 0);
+  if (faixas.length === queue.length) ordensCertas.set(certa, queue);
+  return certa;
 }
+const ordensCertas = new WeakMap<string[], Track[]>();
 
 /** A origem da fila que está agora (a store é criada mais abaixo; só se chama depois). */
 function origemDaFilaAtual(): OrigemDaFila | null {
@@ -789,6 +805,8 @@ interface PlayerState {
   peekNextTrack: () => Track | null;
   /** Única decisão pública: fila Jam durante a sessão, fila pessoal fora dela. */
   proximaFaixa: () => Track | null;
+  /** Para onde o "anterior" iria (31/12): só para ter a capa pronta. Quem decide é o `prev`. */
+  faixaAnterior: () => Track | null;
   /** Sessão restaurada sem rede cuja faixa não está no telemóvel: passa, em
    * pausa, para a primeira da fila que está. Devolve se mudou. */
   ajustarSessaoSemRede: () => boolean;
@@ -1808,13 +1826,17 @@ export const usePlayer = create<PlayerState>()(
     // permite reiniciar esse mesmo player depois de atualizar o estado.
     const reusedControls = immediateControls
       ?? replayMountedSource(get().current, playableTrack, get()._yt);
-    const q = originalQueue.slice();
-    if (q[index]) q[index] = playableTrack;
+    // A fila que já cá estava, sem nada a trocar, é a MESMA (31/12, o lag do skip): uma cópia a
+    // cada música lia-se como outra fila, e regravavam-se as 1700 no disco e no servidor e
+    // redesenhava-se quem a mostra. A de um ecrã copia-se: o ecrã pode mexer na dele.
+    const aMesmaFila = originalQueue === viva && viva[index] === playableTrack;
+    const q = aMesmaFila ? viva : originalQueue.slice();
+    if (!aMesmaFila && q[index]) q[index] = playableTrack;
     // O percurso nasce com a fila, não só no primeiro Next. Uma lista nova
     // sorteia de raiz; os saltos dentro da audição mantêm a ordem percorrida.
     const shuffleOrder = get().shuffle
       ? listaNova ? novaOrdemDoShuffle(q, index, origemSeguinte, []) : reconciliarOrdemDoShuffle(get().shuffleOrder, q, index, origemSeguinte)
-      : [];
+      : get().shuffleOrder.length ? [] : get().shuffleOrder;
     // O baralho do shuffle (27/11): esta já saiu desta lista.
     if (get().shuffle) marcarOuvida(chaveDoBaralho(origemSeguinte), trackKey(playableTrack), shuffleOrder.length);
     set({
@@ -2251,6 +2273,17 @@ export const usePlayer = create<PlayerState>()(
       set(passo(get().maquina, 'quer-parar'));
     };
 
+    // Com o Radio e o repetir a fila, no fim pede-se o lote antes de dar a volta (31/12). A volta fica
+    // para quando ele não vem.
+    const radioAntesDaVolta = async (): Promise<boolean> => {
+      if (repeatMode !== 'all' || get().radioMode !== 'on' || useConnectivity.getState().offline) return false;
+      const pedido = playRequestId;
+      const chegou = await get().extendQueueWithRadio();
+      if (pedido !== playRequestId) return true;
+      if (chegou) await get().next(false);
+      return chegou;
+    };
+
     // Shuffle: seguir o percurso materializado, não sortear.
     //
     // O que estava aqui antes sorteava um índice diferente do atual a cada
@@ -2265,6 +2298,7 @@ export const usePlayer = create<PlayerState>()(
       }
       // Percurso esgotado: com repeat "all" baralha-se outra vez (como a
       // Spotify) em vez de repetir a mesma ordem.
+      if (await radioAntesDaVolta()) return;
       if (repeatMode === 'all') {
         // Com o Smart Shuffle, cada volta traz sugestões NOVAS (3/12, "only 3 to 4
         // songs show and just stay on repeat"): as da volta que acabou saem da fila
@@ -2303,7 +2337,11 @@ export const usePlayer = create<PlayerState>()(
 
     // Sem rede, passa por cima do que não está no telemóvel (com rede, é a
     // seguinte, e com repeat "all" dá a volta).
-    const alvo = saltarAteTocavel(queue, queueIndex, passoLinear(queue.length, 1, repeatMode === 'all'), podeTocarAgora);
+    let alvo = saltarAteTocavel(queue, queueIndex, passoLinear(queue.length, 1, false), podeTocarAgora);
+    if (alvo === null && repeatMode === 'all') {
+      if (await radioAntesDaVolta()) return;
+      alvo = saltarAteTocavel(queue, queueIndex, passoLinear(queue.length, 1, true), podeTocarAgora);
+    }
     if (alvo !== null) await playTrack(queue[alvo], queue, false, true);
     else await stopOrRadio();
   },
@@ -2562,7 +2600,9 @@ export const usePlayer = create<PlayerState>()(
     if (current?.source === 'podcast') return false;
     if (radioMode === 'preparing' || radioStopped) return false;
     const seguintes = get().upcomingQueue().length;
-    return radioMode === 'on' ? !!current && repeatMode === 'off' && seguintes <= 3
+    // Com o Radio ligado, o repetir a fila não o cala (31/12, o João com o GUNNR: "depois dessas 12
+    // voltou ao início"): quem o liga quer mais músicas, e não as mesmas doze.
+    return radioMode === 'on' ? !!current && repeatMode !== 'one' && seguintes <= 3
       : shouldExtendWithRadio(autoplayRadio, !!current, seguintes, repeatMode);
   },
 
@@ -2623,7 +2663,11 @@ export const usePlayer = create<PlayerState>()(
       let doArtista = false;
       if (radioMode === 'on' && radioTipo === 'artista' && radioContext[0]) {
         const daSessaoAgora = get().radioListeningSession?.owner === dono ? get().radioListeningSession!.tracks : [];
-        tracks = await fetchRadioDoArtista(radioContext[0], [...queue, ...daSessaoAgora], 12, jaDescobertas, ouvidas);
+        try { tracks = await fetchRadioDoArtista(radioContext[0], [...queue, ...daSessaoAgora], 12, jaDescobertas, ouvidas); } catch {
+          // Não respondeu, que não é o mesmo que já não haver (31/12): com música à frente espera-se
+          // e volta-se a pedir (`useAutoplayRadio`), em vez de meter outros artistas.
+          if (get().upcomingQueue().length) return false;
+        }
         doArtista = tracks.length > 0;
         if (!doArtista) registarNaFila('radio: no more songs by this artist, going on with similar ones');
       }
@@ -2706,7 +2750,7 @@ export const usePlayer = create<PlayerState>()(
   _ensureShuffleOrder: () => {
     const { queue, queueIndex, shuffleOrder } = get();
     const order = reconciliarOrdemDoShuffle(shuffleOrder, queue, queueIndex);
-    set({ shuffleOrder: order });
+    if (order !== shuffleOrder) set({ shuffleOrder: order });
     return order;
   },
 
@@ -2745,6 +2789,15 @@ export const usePlayer = create<PlayerState>()(
     }
 
     const alvo = saltarAteTocavel(queue, queueIndex, passoLinear(queue.length, 1, repeatMode === 'all'), podeTocarAgora);
+    return alvo !== null ? queue[alvo] : null;
+  },
+
+  faixaAnterior: () => {
+    const { queue, queueIndex, repeatMode, shuffle, shuffleOrder } = get();
+    if (ouvirJuntos() || seguindoAmigo() || queue.length < 2) return null;
+    if (shuffle && !shuffleOrder.length) return null;
+    const passo = shuffle ? passoDoPercurso(shuffleOrder, queue, -1) : passoLinear(queue.length, -1, repeatMode === 'all');
+    const alvo = saltarAteTocavel(queue, queueIndex, passo, podeTocarAgora);
     return alvo !== null ? queue[alvo] : null;
   },
 

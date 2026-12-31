@@ -83,6 +83,9 @@ export function reconcileOrder(
   if (kept.length === 0) return shuffleKeys(queue, currentIndex, rng);
 
   const missing = [...present].filter(k => !seen.has(k));
+  // Nada mudou: a MESMA ordem (31/12). Uma cópia nova a cada skip era lida como outra ordem por
+  // quem a ouve (a fila no ecrã, os amigos, o disco), e refazia-se tudo sem nada ter mudado.
+  if (missing.length === 0 && kept.length === order.length) return order;
   return missing.length === 0 ? kept : [...kept, ...shuffled(missing, rng)];
 }
 

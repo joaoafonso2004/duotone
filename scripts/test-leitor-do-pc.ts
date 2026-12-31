@@ -67,6 +67,7 @@ caso('o fim da fila diz o que vem a seguir', () => {
   assert.equal(fimDaFila({ ...base, autoplayRadio: false }), 'Queue ends here');
   assert.equal(fimDaFila({ ...base, autoplayRadio: false, vazia: true }), 'Queue ends after this song');
   assert.equal(fimDaFila({ ...base, repeatMode: 'all' }), 'Then the queue starts again');
+  assert.equal(fimDaFila({ ...base, repeatMode: 'all', soDoArtista: true, radioLigado: true }), 'Then: more from this artist', 'com o Radio a fila não dá a volta');
   assert.equal(fimDaFila({ ...base, repeatMode: 'one' }), 'This song is on repeat');
   assert.equal(fimDaFila({ ...base, emJam: true }), null, 'num Jam a fila é de todos');
 });

@@ -51,11 +51,13 @@ export function fimDaFila(c: {
   autoplayRadio: boolean;
   /** O Radio só de um artista ligado (30/12). */
   soDoArtista?: boolean;
+  /** O Radio ligado, de que tipo for: com ele a fila não dá a volta (31/12). */
+  radioLigado?: boolean;
   vazia: boolean;
 }): string | null {
   if (c.emJam) return null;
   if (c.repeatMode === 'one') return 'This song is on repeat';
-  if (c.repeatMode === 'all') return 'Then the queue starts again';
+  if (c.repeatMode === 'all' && !c.radioLigado) return 'Then the queue starts again';
   if (c.soDoArtista) return 'Then: more from this artist';
   if (c.autoplayRadio) return "Then: radio based on what you're playing";
   return c.vazia ? 'Queue ends after this song' : 'Queue ends here';

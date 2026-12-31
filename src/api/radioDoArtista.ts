@@ -1,8 +1,8 @@
 import { useConnectivity } from '../state/connectivity';
-import { feedbackReady, filterSuggestions } from '../state/recommendationFeedback';
+import { feedbackReady, useRecommendationFeedback } from '../state/recommendationFeedback';
 import { filtroDeExplicitas } from '../state/versoesClean';
 import { chaveDoTitulo } from '../lib/albunsDoArtista';
-import { chaveDeArtista, displayArtist, tituloNoLeitor } from '../lib/artistName';
+import { artistasDoNome, chaveDeArtista, displayArtist, tituloNoLeitor } from '../lib/artistName';
 import { lerFaixas } from '../lib/cacheDaBiblioteca';
 import { chavesDaMusica } from '../lib/identidadeDaMusica';
 import { pareceMusica } from '../lib/musica';
@@ -21,10 +21,13 @@ import { lerRadioPeloYtMusic, radioJaLido, reproducoesConhecidas } from './ytMus
 const mistura = (videoId: string) => ({ playlistId: `RDAMVM${videoId}`, videoId, params: null });
 const temRadio = (t: Track) => t.source === 'youtube' && /^[\w-]{11}$/.test(t.sourceId);
 
+/** O primeiro nome: "Juice WRLD, Marshmello" é dele, e só com os dois juntos quase não havia músicas (31/12). */
+const principal = (t: Track) => artistasDoNome(displayArtist(t))[0] ?? '';
+
 /** Esta música tem um artista que se saiba? Sem ele não há Radio só dele. */
 export function artistaDoRadio(t: Track | null | undefined): string | null {
   if (!t || t.source === 'podcast') return null;
-  const nome = displayArtist(t);
+  const nome = principal(t);
   return nome && nome !== 'Unknown artist' && chaveDeArtista(nome) ? nome : null;
 }
 
@@ -36,7 +39,8 @@ export function artistaDoRadio(t: Track | null | undefined): string | null {
  * o lote, lê-se o rádio da mais parecida. **Custo**: um rádio, mais um ou dois se não chegar; cada um
  * vale 2 h e serve os lotes seguintes. Com o YouTube a recusar, só pergunta quem carregou (`aMao`), uma vez.
  *
- * Nunca traz outro artista. Vazio: não há mais nada dele que não esteja já na fila.
+ * Nunca traz outro artista. Vazio: não há mais nada dele que não esteja já na fila. Sem nada e com o
+ * YouTube a recusar, falha: não se sabe se há, e quem pede volta a tentar (31/12).
  */
 export async function fetchRadioDoArtista(
   semente: Track, exclude: readonly Track[], limit: number,
@@ -49,7 +53,7 @@ export async function fetchRadioDoArtista(
   const memo = new Map<Track, string[]>();
   const chavesDe = (t: Track) => { let c = memo.get(t); if (!c) { c = [trackKey(t), ...chavesDaMusica(t)]; memo.set(t, c); } return c; };
   const deles = new Map<Track, boolean>();
-  const eDele = (t: Track) => { let e = deles.get(t); if (e === undefined) { e = chaveDeArtista(displayArtist(t)) === alvo; deles.set(t, e); } return e; };
+  const eDele = (t: Track) => { let e = deles.get(t); if (e === undefined) { e = chaveDeArtista(principal(t)) === alvo; deles.set(t, e); } return e; };
 
   const semExplicitas = await filtroDeExplicitas();
   let biblioteca: Track[] = [];
@@ -83,12 +87,14 @@ export async function fetchRadioDoArtista(
     if (i === undefined) { i = infoDe(info, t.sourceId, tituloNoLeitor(t), chaveDoTitulo); daPagina.set(t, i); }
     return i;
   };
+  // Só as músicas recusadas. O "menos deste artista" deixava uma por lote, e aqui foi ele que se pediu (31/12).
+  const recusadas = new Set(useRecommendationFeedback.getState().items.filter((p) => p.kind === 'track').map((p) => p.key));
   const fora = new Set(exclude.flatMap(chavesDe));
   const serve = (t: Track) => !eCensurada(t.sourceId) && !chavesDe(t).some((k) => fora.has(k))
     && (pareceMusica(t) || chavesDe(t).some((k) => minhas.has(k)));
   const radios: Track[][] = radioDela ? [radioDela] : [[]];
   const ordenar = () => {
-    const limpas = (l: readonly Track[]) => filterSuggestions(semExplicitas(l.filter(eDele))).filter(serve);
+    const limpas = (l: readonly Track[]) => semExplicitas(l.filter(eDele)).filter((t) => !recusadas.has(trackKey(t)) && serve(t));
     return porEstilo(semente, {
       // Com a posição de cada uma no rádio inteiro: é ela que diz o quanto se parecem.
       radios: radios.map((r) => { const ficam = new Set(limpas(r).map(trackKey)); return r.map((t) => (ficam.has(trackKey(t)) ? t : semente)); }),
@@ -124,5 +130,7 @@ export async function fetchRadioDoArtista(
   // As censuradas confirmam-se no catálogo, como no Radio de sempre; o lugar delas vai para a seguinte.
   const ate = Date.now() + (aMao ? 1500 : 4000);
   while (await procurarCensuradas(lote(), ate - Date.now())) ordenadas = ordenar();
-  return lote();
+  const final = lote();
+  if (!final.length && emRecuo()) throw new Error('sem-resposta');
+  return final;
 }

@@ -321,6 +321,23 @@ usePlayer.setState({radioListeningSession:null,queueIndex:2,current:usePlayer.ge
 controlo.doArtista=[];controlo.radio=lote('parecida','Outro artista');
 assert.equal(await usePlayer.getState().extendQueueWithRadio(),true,'esgotado, segue com parecidas em vez de parar');
 assert.ok(controlo.chamadas.radio>0);
+// Com o repetir a fila ligado (31/12, o João com o GUNNR: "depois dessas 12 voltou ao início"): novas, não a volta.
+for(const tipo of ['artista','musica','mix'] as const){
+  reset();
+  const doze=(p:string)=>Array.from({length:12},(_,i)=>track(`${tipo}-${p}${i}`));
+  controlo.doArtista=controlo.radio=controlo.mix=doze('a');
+  assert.equal(await usePlayer.getState().startRadio(false,tipo),true);
+  usePlayer.setState({repeatMode:'all'});
+  assert.equal(usePlayer.getState().faltaRadio(),false,'ainda há doze');
+  controlo.doArtista=controlo.radio=controlo.mix=doze('b');
+  // Sem a antecipação, para ser o próprio fim da fila a pedir.
+  const tocadas:string[]=[];
+  for(let i=0;i<13;i++){await usePlayer.getState().next(false);tocadas.push(usePlayer.getState().current!.sourceId);}
+  assert.equal(new Set(tocadas).size,13,`${tipo}: nenhuma repetida`);
+  assert.ok(tocadas[12].startsWith(`${tipo}-b`),`${tipo}: a seguir às doze vem uma nova (${tocadas[12]})`);
+  usePlayer.setState({repeatMode:'one'});
+  assert.equal(usePlayer.getState().faltaRadio(),false,'a repetir uma só, não falta nada');
+}
 reset();
 controlo.doArtista=[];
 const filaDeAntes=usePlayer.getState().queue;
