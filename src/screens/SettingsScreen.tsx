@@ -108,6 +108,7 @@ import { BottomSheet, BottomSheetGestureGuard } from '../components/BottomSheet'
 import { RecuperarPassword } from '../components/RecuperarPassword';
 import { Grupo, GrupoQueAbre, Linha, LinhaAlta, LinhaInterruptor, RealceDaLinha } from '../components/ListaAgrupada';
 import { Input } from '../components/Input';
+import { RoloProtegido } from '../components/RoloProtegido';
 import { NOMES_DAS_SECCOES_DO_IPHONE, procurarDefinicoes, type DefinicaoProcuravel, type SeccaoDoIphone } from '../lib/procuraDasDefinicoes';
 import { guardarSeccoesAbertas, lerSeccoesAbertas } from '../state/seccoesAbertas';
 import { MenuFlutuante, type Ancora } from '../components/MenuFlutuante';
@@ -647,7 +648,7 @@ export function SettingsScreen({ navigation }: Props) {
       <EqualizadorPadrao visivel={eqAberto} aoFechar={() => setEqAberto(false)} ganhos={padraoGanhos} presets={presetsNaFila} efeito={efeitos.equalizador} />
       <FolhaDoTemporizador visible={temporizadorAberto} onClose={() => setTemporizadorAberto(false)} />
       <MenuFlutuante visivel={!!menu} ancora={menu?.ancora ?? null} accoes={accoesDoMenu} aoFechar={() => setMenu(null)} />
-      <Animated.ScrollView
+      <RoloProtegido
         ref={rolo}
         keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
@@ -887,7 +888,7 @@ export function SettingsScreen({ navigation }: Props) {
             { icon: 'document-text-outline' as any, label: FRASES_DA_EXPORTACAO.json, onPress: () => void exportarBiblioteca('json') },
           ]}
         />
-      </Animated.ScrollView>
+      </RoloProtegido>
 
       <ConfirmSheet
         visible={signOutOpen}

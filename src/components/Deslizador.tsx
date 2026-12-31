@@ -8,6 +8,8 @@ import { colors, radii } from '../theme';
 import { hapticSelection } from '../lib/haptics';
 import { ESTADO } from '../lib/movimento';
 import { pedirFluidez, segurarFluidez } from '../state/fluidez';
+import { ARRASTO_NA_PAGINA } from '../lib/guardaDoScroll';
+import { useGuardaDoScroll } from './RoloProtegido';
 
 const BOLA = 26;
 
@@ -39,6 +41,7 @@ export function Deslizador({ valor, min = 0, max = 100, passo = 5, rotulo, forma
   formatar: (v: number) => string;
   aoMudar: (v: number) => void;
 }) {
+  const guarda = useGuardaDoScroll();
   const larguraRef = useRef(0);
   const [largura, setLargura] = useState(0);
   /** O centro da bola, em pontos a contar da esquerda da pista. */
@@ -99,7 +102,7 @@ export function Deslizador({ valor, min = 0, max = 100, passo = 5, rotulo, forma
   }), []);
   useEffect(() => () => { largarRef.current?.(); }, []);
   const aoTocar = useMemo(() => (e: TapGestureHandlerStateChangeEvent) => {
-    if (e.nativeEvent.state === State.ACTIVE) aplicar(e.nativeEvent.x);
+    if (e.nativeEvent.state === State.ACTIVE && (!guarda || guarda.valeu())) aplicar(e.nativeEvent.x);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -112,7 +115,7 @@ export function Deslizador({ valor, min = 0, max = 100, passo = 5, rotulo, forma
     <View style={styles.linha}>
       <TapGestureHandler maxDist={8} onHandlerStateChange={aoTocar}>
       <View collapsable={false} style={styles.alvo}>
-      <PanGestureHandler activeOffsetX={[-6, 6]} failOffsetY={[-8, 8]}
+      <PanGestureHandler {...ARRASTO_NA_PAGINA}
         onHandlerStateChange={aoMudarDeEstado} onGestureEvent={aoArrastar}>
         <View
           collapsable={false}

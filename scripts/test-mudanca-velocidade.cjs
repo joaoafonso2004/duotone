@@ -219,7 +219,8 @@ assert.equal(bridge({aplicarVelocidade:()=>true}).aplicarVelocidadeNativa(p,1),t
 
 // The real Gesture Handler callbacks, including re-renders while dragging.
 const G={UNDETERMINED:0,FAILED:1,BEGAN:2,CANCELLED:3,ACTIVE:4,END:5};
-function slider(initial=1){
+const guardas=load('src/lib/guardaDoScroll.ts');
+function slider(initial=1,guarda=null){
  let slots=[],cursor=0,effects=[],props={valor:initial,aoMudar:v=>calls.push(v)},calls=[];
  const changed=(a,b)=>!a || a.length!==b.length || b.some((v,i)=>!Object.is(v,a[i]));
  const slot=init=>{const i=cursor++;if(!(i in slots))slots[i]=init();return i;};
@@ -232,6 +233,7 @@ function slider(initial=1){
  const {BarraVelocidade}=load('src/components/BarraVelocidade.tsx',{
   react,'react-native':{View:'View',Pressable:'Pressable',Text:'Text'},
   'react-native-gesture-handler':{PanGestureHandler:'PanGestureHandler',State:G},
+  '../lib/guardaDoScroll':guardas,'./RoloProtegido':{useGuardaDoScroll:()=>guarda},
   '../lib/playbackRate':rate,'../lib/haptics':{hapticSelection(){}},'../theme':{colors:{},radii:{},spacing:{},type:{}},
  });
  const nodes=node=>!node || typeof node!=='object'?[]:[node,...(node.props?.children??[]).flat(Infinity).flatMap(nodes)];
@@ -247,6 +249,7 @@ function slider(initial=1){
   move:dx=>gesto().onGestureEvent({nativeEvent:{x:x0+dx}}),
   release:dx=>gesto().onHandlerStateChange({nativeEvent:{state:G.END,x:x0+dx}}),
   cancel:()=>gesto().onHandlerStateChange({nativeEvent:{state:G.CANCELLED,x:x0}}),
+  gesto,estado:(state,x,translationX=0,translationY=0)=>gesto().onHandlerStateChange({nativeEvent:{state,x,translationX,translationY}}),
   // A tap as iOS sends it: the pan only activates on movement, so a still
   // finger goes BEGAN -> FAILED, with no ACTIVE and no END.
   tap:x=>{gesto().onHandlerStateChange({nativeEvent:{state:G.BEGAN,x}});gesto().onHandlerStateChange({nativeEvent:{state:G.FAILED,x}});},
@@ -267,6 +270,22 @@ s=slider();s.grant(0);s.move(200);s.update(1.2);s.release(200);assert.deepEqual(
 s=slider(0.8);s.reset();assert.deepEqual(s.calls,[1],'reset is immediate');
 s=slider(1);s.bar().onAccessibilityAction({nativeEvent:{actionName:'increment'}});assert.deepEqual(s.calls,[1.05]);
 s=slider(2);s.bar().onAccessibilityAction({nativeEvent:{actionName:'increment'}});assert.deepEqual(s.calls,[]);
+
+// Dentro de uma página que rola (31/12): o dedo só é da barra na horizontal.
+assert.equal(slider().gesto().minDist,0,'na folha continua a ser dona do dedo desde o toque');
+let relogio=1000;const pagina=()=>guardas.criarGuardaDoScroll(()=>relogio);
+let g=pagina();s=slider(1,g);
+assert.equal(s.gesto().minDist,undefined);assert.deepEqual(s.gesto().failOffsetY,[-8,8]);
+g.pousou();s.estado(G.BEGAN,300);s.render();
+assert.equal(s.bar().accessibilityValue.now,1,'pousar o dedo ainda não mexe na barra');
+g.comecouArrasto();s.estado(G.FAILED,300,0,-9);g.levantou();g.acabouArrasto();
+assert.deepEqual(s.calls,[],'rolar a página a começar na barra não muda a velocidade');
+relogio+=1000;g.pousou();s.estado(G.BEGAN,300);s.estado(G.FAILED,300);
+assert.deepEqual(s.calls,[2],'um toque parado acerta o valor');
+g=pagina();s=slider(1,g);g.comecouInercia();g.pousou();s.estado(G.BEGAN,300);s.estado(G.FAILED,300);
+assert.deepEqual(s.calls,[],'o toque que parou a página não conta');
+g=pagina();s=slider(1,g);g.pousou();s.estado(G.BEGAN,100);s.estado(G.ACTIVE,106,6);s.move(0);s.render();s.estado(G.END,300,200);
+assert.deepEqual(s.calls,[2],'arrastar na horizontal muda, uma vez, ao largar');
 
 // Verify the build-time patch against the installed dependency, not a copied fixture.
 const {patchSpeedSetter}=require('../plugins/velocidade-expo-video');

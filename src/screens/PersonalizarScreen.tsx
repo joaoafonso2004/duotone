@@ -14,6 +14,7 @@ import { temLiquidGlass, Vidro } from '../components/Vidro';
 import { comAlfa } from '../lib/doca';
 import type { Track } from '../types';
 import { Grupo, Linha, LinhaAlta, LinhaInterruptor } from '../components/ListaAgrupada';
+import { RoloProtegido } from '../components/RoloProtegido';
 import { Deslizador } from '../components/Deslizador';
 import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { MenuFlutuante, type Ancora } from '../components/MenuFlutuante';
@@ -269,7 +270,7 @@ export function PersonalizarScreen({ navigation }: Props) {
           setNomear(null);
         }}
       />
-      <Animated.ScrollView
+      <RoloProtegido
         style={{ flex: 1 }}
         onScroll={cab.onScroll}
         scrollEventThrottle={cab.scrollEventThrottle}
@@ -440,7 +441,7 @@ export function PersonalizarScreen({ navigation }: Props) {
         </Grupo>
 
         <Text style={styles.nota}>Saved on this iPhone.</Text>
-      </Animated.ScrollView>
+      </RoloProtegido>
     </Screen>
   );
 }

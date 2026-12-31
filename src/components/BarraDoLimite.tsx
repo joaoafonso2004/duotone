@@ -8,6 +8,8 @@ import {
   bytesDoDegrau, DEGRAUS_MB, degrauDoLimite, LIMITE_DE_ORIGEM, rotuloDoLimite,
 } from '../lib/limiteDoAudio';
 import { hapticSelection } from '../lib/haptics';
+import { ARRASTO_NA_PAGINA, foiToqueParado } from '../lib/guardaDoScroll';
+import { useGuardaDoScroll } from './RoloProtegido';
 import { colors, radii, spacing, type } from '../theme';
 
 const ALTURA_TOQUE = 40;
@@ -19,8 +21,8 @@ const ULTIMO = DEGRAUS_MB.length - 1;
  * A barra do teto do áudio guardado (11/11), nas Definições do iPhone.
  *
  * O mesmo gesto e o mesmo desenho da barra da velocidade (`BarraVelocidade`):
- * Gesture Handler com `minDist` 0, para a página das Definições não roubar o
- * arrasto, um toque háptico por degrau, e o valor acompanha o dedo mas só se
+ * o dedo só é da barra na horizontal (31/12: com `minDist` 0, rolar a página a
+ * começar em cima dela mudava o limite), um toque háptico por degrau, e o valor acompanha o dedo mas só se
  * aplica ao largar -- um gesto que passa pelos 10 MB a caminho dos 2 GB não
  * pode apagar nada pelo caminho.
  *
@@ -31,6 +33,7 @@ export function BarraDoLimite({ valor, aoMudar }: {
   valor: number;
   aoMudar: (bytes: number) => void;
 }) {
+  const guarda = useGuardaDoScroll();
   const [largura, setLargura] = useState(0);
   const [previa, setPrevia] = useState<number | null>(null);
   const previaRef = useRef<number | null>(null);
@@ -65,14 +68,15 @@ export function BarraDoLimite({ valor, aoMudar }: {
   }, []);
   const aoMudarDeEstado = useMemo(() => (e: PanGestureHandlerStateChangeEvent) => {
     const { state, x } = e.nativeEvent;
-    if (state === State.BEGAN || state === State.ACTIVE) {
+    // Um toque parado acaba em FAILED, sem ACTIVE (11/10): conta, se não foi a página a rolar.
+    const toque = state === State.FAILED && foiToqueParado(e.nativeEvent) && (!guarda || guarda.valeu());
+    if (state === State.ACTIVE || toque) {
       if (previaRef.current === null) {
         previaRef.current = valorRef.current;
         aplicar(x);
       }
-      return;
+      if (!toque) return;
     }
-    // FAILED depois do BEGAN é um toque parado (o mesmo da velocidade, 11/10).
     if (state === State.END || state === State.FAILED) {
       if (previaRef.current === null) return;
       aplicar(x);
@@ -82,14 +86,14 @@ export function BarraDoLimite({ valor, aoMudar }: {
       return;
     }
     if (state === State.CANCELLED) { previaRef.current = null; setPrevia(null); }
-  }, []);
+  }, [guarda]);
 
   const rotulo = rotuloDoLimite(bytesDoDegrau(actual));
   const deOrigem = actual === degrauDoLimite(LIMITE_DE_ORIGEM);
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <PanGestureHandler minDist={0} onGestureEvent={aoMexer} onHandlerStateChange={aoMudarDeEstado}>
+      <PanGestureHandler {...ARRASTO_NA_PAGINA} onGestureEvent={aoMexer} onHandlerStateChange={aoMudarDeEstado}>
         <View
           onLayout={(e: any) => setLargura(e.nativeEvent.layout.width)}
           collapsable={false}

@@ -107,7 +107,8 @@ caso('os Downloads têm pesquisa, nos downloads e na cache (24/12)', () => {
 });
 caso('a barra só aplica ao largar', () => {
   const barra = ler('src/components/BarraDoLimite.tsx');
-  assert.match(barra, /<PanGestureHandler minDist=\{0\}/);
+  // Na página, o dedo só é dela na horizontal (31/12): rolar em cima dela não muda o limite.
+  assert.match(barra, /<PanGestureHandler \{\.\.\.ARRASTO_NA_PAGINA\}/);
   assert.equal((barra.match(/aoMudarRef\.current\(bytesDoDegrau\(novo\)\)/g) ?? []).length, 2, 'só no fim do gesto e no VoiceOver');
 });
 

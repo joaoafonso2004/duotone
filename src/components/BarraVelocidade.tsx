@@ -9,6 +9,8 @@ import {
   RATE_MAXIMO, RATE_MINIMO,
 } from '../lib/playbackRate';
 import { hapticSelection } from '../lib/haptics';
+import { ARRASTO_NA_PAGINA, foiToqueParado } from '../lib/guardaDoScroll';
+import { useGuardaDoScroll } from './RoloProtegido';
 import { colors, radii, spacing, type } from '../theme';
 
 const ALTURA_TOQUE = 40;
@@ -33,7 +35,8 @@ const BOLA = 18;
  * Do Gesture Handler (4/10), com `minDist` 0, como as barras do equalizador:
  * é dono do dedo desde o toque. Com o PanResponder, a folha nativa do iOS (a
  * do equalizador, onde esta barra vive) e a página das Definições roubavam o
- * arrasto.
+ * arrasto. Numa página que rola (`RoloProtegido`, 31/12) o dedo só é dela na
+ * horizontal: rolar a começar em cima da barra mudava a velocidade de todas as músicas.
  */
 export function BarraVelocidade({
   valor,
@@ -49,6 +52,7 @@ export function BarraVelocidade({
    */
   titulo?: string;
 }) {
+  const guarda = useGuardaDoScroll();
   const [largura, setLargura] = useState(0);
   const [previa, setPrevia] = useState<number | null>(null);
   const previaRef = useRef<number | null>(null);
@@ -86,12 +90,14 @@ export function BarraVelocidade({
   }, []);
   const aoMudarDeEstado = useMemo(() => (e: PanGestureHandlerStateChangeEvent) => {
     const { state, x } = e.nativeEvent;
-    if (state === State.BEGAN || state === State.ACTIVE) {
+    // Numa página, o BEGAN ainda não diz se o dedo vai rolar: só conta o arrasto ou o toque parado.
+    const toqueNaPagina = !!guarda && state === State.FAILED && foiToqueParado(e.nativeEvent) && guarda.valeu();
+    if ((state === State.BEGAN && !guarda) || state === State.ACTIVE || toqueNaPagina) {
       if (previaRef.current === null) {
         previaRef.current = valorRef.current;
         aplicar(x);
       }
-      return;
+      if (!toqueNaPagina) return;
     }
     // FAILED depois do BEGAN é um TOQUE (11/10): o pan com `minDist` 0 só ativa
     // quando o dedo se mexe, e um dedo que toca e levanta parado acaba em
@@ -106,7 +112,7 @@ export function BarraVelocidade({
       return;
     }
     if (state === State.CANCELLED) { previaRef.current = null; setPrevia(null); }
-  }, []);
+  }, [guarda]);
 
   const normal = eNormal(actual);
   // A mesma pilula do Reset do equalizador (`ReporEqualizador`), que vive ao
@@ -117,7 +123,7 @@ export function BarraVelocidade({
   };
   const textoDoRepor = { fontSize: 12, fontWeight: '600' as const, color: colors.textSecondary };
   const barra = (
-    <PanGestureHandler minDist={0} onGestureEvent={aoMexer} onHandlerStateChange={aoMudarDeEstado}>
+    <PanGestureHandler {...(guarda ? ARRASTO_NA_PAGINA : { minDist: 0 })} onGestureEvent={aoMexer} onHandlerStateChange={aoMudarDeEstado}>
     <View
       onLayout={(e) => setLargura(e.nativeEvent.layout.width)}
       collapsable={false}
