@@ -75,7 +75,7 @@ caso('apagar na grelha ou na página tira o Pinned depois de o servidor confirma
   const codigo = readFileSync('src/desktop/paginas/PlaylistPages.web.tsx', 'utf8');
   for (const id of ['apagar.id', 'id']) {
     const eliminar = codigo.indexOf('await deletePlaylist(' + id + ');');
-    const proximo = codigo.slice(eliminar, eliminar + 370);
+    const proximo = codigo.slice(eliminar, codigo.indexOf('catch (e', eliminar));
     assert.ok(eliminar >= 0);
     assert.ok(proximo.includes('useAtalhosDaLateral.getState().tirar(`playlist:${' + id + '}`);'));
     assert.ok(proximo.includes('esquecerOrigem(' + id + ')'));

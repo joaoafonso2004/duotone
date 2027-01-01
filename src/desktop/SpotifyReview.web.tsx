@@ -5,6 +5,7 @@ import type { ImportedTrack } from '../lib/spotifyImport';
 import type { Track } from '../types';
 import { Button, formatTime } from './ui.web';
 import { COR, RAIO } from './tokens.web';
+import { tomarTeclasDaJanela } from './useAtalhosDaJanela.web';
 
 /**
  * Revisão das faixas que a correspondência não conseguiu decidir sozinha.
@@ -82,42 +83,40 @@ export function SpotifyReview({
    * de cada uma: um atalho que não se vê não existe.
    */
   useEffect(() => {
-    const aoTeclar = (e: KeyboardEvent) => {
+    // Antes dos atalhos da janela (1/1): eles ficavam com as setas, e em vez de mudar de
+    // música na revisão saltavam 10 s na que tocava. `true` é "fiquei com a tecla".
+    const aoTeclar = (e: KeyboardEvent): boolean => {
       // Um campo de texto em foco fica com as teclas todas.
       const alvo = e.target as HTMLElement | null;
-      if (alvo && /^(INPUT|TEXTAREA)$/.test(alvo.tagName)) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (alvo && /^(INPUT|TEXTAREA)$/.test(alvo.tagName)) return false;
+      if (e.metaKey || e.ctrlKey || e.altKey) return false;
 
       if (e.key === 'Enter') {
-        e.preventDefault();
         decide({ kind: 'keep' });
-        return;
+        return true;
       }
       if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
-        e.preventDefault();
         decide({ kind: 'skip' });
-        return;
+        return true;
       }
       if (e.key === 'ArrowLeft') {
-        e.preventDefault();
         setIndex((i) => Math.max(0, i - 1));
-        return;
+        return true;
       }
       if (e.key === 'ArrowRight') {
-        e.preventDefault();
         setIndex((i) => Math.min(items.length - 1, i + 1));
-        return;
+        return true;
       }
       const n = Number(e.key);
       if (Number.isInteger(n) && n >= 1 && n <= options.length) {
-        e.preventDefault();
         const escolha = options[n - 1]!;
         decide(escolha.chosen ? { kind: 'keep' } : { kind: 'replace', track: escolha.track });
+        return true;
       }
+      return false;
     };
 
-    window.addEventListener('keydown', aoTeclar);
-    return () => window.removeEventListener('keydown', aoTeclar);
+    return tomarTeclasDaJanela(aoTeclar);
   });
 
   if (!current) return null;

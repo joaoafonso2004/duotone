@@ -163,7 +163,7 @@ export function RetrospetivaScreen({ navigation, route }: Props) {
             </View>
 
             {faixaDoAno && (
-              <Seccao titulo="TRACK OF THE YEAR">
+              <Seccao titulo="SONG OF THE YEAR">
                 <Pressable onPress={() => tocar(faixaDoAno)} style={styles.destaque}>
                   {faixaDoAno.artworkUrl ? (
                     <Image source={{ uri: faixaDoAno.artworkUrl }} style={styles.capaGrande} contentFit="cover" />

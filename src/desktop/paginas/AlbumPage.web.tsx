@@ -4,7 +4,7 @@ import { addTracksToPlaylist, createPlaylist } from '../../api/playlists';
 import { guardarMuitasNasGostadas } from '../../api/library';
 import { linhaDeMeta } from '../../components/CabecalhoDaPlaylist';
 import { displayArtist, eListaDeUploads } from '../../lib/artistName';
-import { avisarErro, avisarFeito } from '../../lib/avisoDeRemocao';
+import { avisarErro, avisarFeito, contarMusicas } from '../../lib/avisoDeRemocao';
 import { eAlbumDoYouTubeMusic, FRASES_DOS_ALBUNS } from '../../lib/albunsGuardados';
 import { estaFixado } from '../../lib/atalhosDaLateral';
 import { mensagemDeErro } from '../../lib/mensagemDeErro';
@@ -152,7 +152,7 @@ export function AlbumPage({ album, back, navigate, ...props }: {
     try {
       const playlist = await createPlaylist(titulo);
       await addTracksToPlaylist(playlist.id, faixas);
-      props.notify(`Saved “${titulo}” with ${faixas.length} tracks.`);
+      props.notify(`Saved “${titulo}” · ${contarMusicas(faixas.length)}`);
       window.dispatchEvent(new CustomEvent('duotone:refresh-playlists'));
     } catch (e) {
       avisarErro(mensagemDeErro(e, "Couldn't save this album."));

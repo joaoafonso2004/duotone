@@ -26,7 +26,7 @@ export async function faixasDoDisco(id: string): Promise<Track[]> {
     artist: extractArtist(i.title, i.channel || null),
     album: r.title,
     artworkUrl: i.thumbnail,
-    durationSeconds: null,
+    durationSeconds: i.durationSeconds ?? null,
   }));
 }
 

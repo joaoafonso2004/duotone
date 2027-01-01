@@ -15,7 +15,7 @@ import { correspondeAPesquisa } from '../lib/searchText';
 import { usePlaylists } from '../state/playlists';
 import { useSocial } from '../state/social';
 import { useOuvirJuntos } from '../state/ouvirJuntos';
-import { Field } from '../desktop/ui.web';
+import { Button, Field } from '../desktop/ui.web';
 import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from '../desktop/tokens.web';
 import { BottomSheet } from './BottomSheet';
 import { FriendAvatar } from './FriendAvatar';
@@ -60,6 +60,8 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
 
   const [deFora, setDeFora] = useState<{ friends: Friendship[]; groups: ChatGroup[] } | null>(null);
   const [aCarregar, setACarregar] = useState(false);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [procura, setProcura] = useState('');
   const [mensagem, setMensagem] = useState('');
   const [escolhidos, setEscolhidos] = useState<string[]>([]);
@@ -77,10 +79,13 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
     setProcura(''); setMensagem(''); setEscolhidos([]); setEstado('escolher'); setErro(''); setSugerida(false);
     const t = setTimeout(() => campo.current?.focus?.(), 60);
     let vivo = true;
+    setFalhou(false);
     if (vazia && !deFora) {
       setACarregar(true);
       Promise.allSettled([getFriendships(), getGrupos()]).then(([a, g]) => {
         if (!vivo) return;
+        // Os dois falharam: não é "não tens amigos" (1/1, como no iPhone).
+        if (a.status === 'rejected' && g.status === 'rejected') { setFalhou(true); return; }
         setDeFora({
           friends: a.status === 'fulfilled' ? a.value : [],
           groups: g.status === 'fulfilled' ? g.value : [],
@@ -89,7 +94,7 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
     }
     return () => { vivo = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }, [visible, tentativa]);
 
   const amigos = (vazia && deFora ? deFora.friends : social.friends).filter((f) => f.status === 'accepted');
   const grupos = vazia && deFora ? deFora.groups : social.groups;
@@ -225,6 +230,11 @@ export function ShareFriendSheet({ visible, itemType, item, onClose }: ShareFrie
 
           {aCarregar ? (
             <ActivityIndicator color={COR.texto} style={{ marginVertical: ESP.xl }} />
+          ) : falhou && destinos.length === 0 ? (
+            <View style={{ alignItems: 'center' }}>
+              <Text accessibilityRole="alert" style={s.vazio}>Couldn't load your friends. Check your connection.</Text>
+              <Button secondary onPress={() => setTentativa((n) => n + 1)}>Try again</Button>
+            </View>
           ) : destinos.length === 0 ? (
             <Text style={s.vazio}>Add a friend or create a group to send them music.</Text>
           ) : (

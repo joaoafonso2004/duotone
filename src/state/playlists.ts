@@ -85,6 +85,12 @@ async function lerDoDisco(conta: string): Promise<Playlist[] | null> {
   } catch { return null; }
 }
 
+/** No PC, quem muda uma playlist avisa por este evento, e só a Library o ouvia, se estivesse
+ *  aberta (1/1): a lista passa a contar como velha, e a próxima vez que se abre lê-se outra. */
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('duotone:refresh-playlists', () => usePlaylists.setState({ carregadoEm: 0 }));
+}
+
 export const usePlaylists = create<Playlists>((set, get) => ({
   items: [],
   estado: 'vazio',

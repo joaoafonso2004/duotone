@@ -656,7 +656,9 @@ export function PlaylistDetailScreen({ route, navigation }: Props) {
       for (const idDaLinha of plano.tirar) await removeTrackFromPlaylist(id, idDaLinha);
       if (plano.ordem) await setPlaylistOrder(id, plano.ordem);
       hapticNotification();
-      setTracks(rascunho.faixas);
+      // Com as posições novas (1/1): a ordem da playlist lê-as, e com as velhas a lista
+      // voltava um instante à ordem antiga.
+      setTracks(rascunho.faixas.map((t, position) => ({ ...t, position })));
       setRascunho(null);
       depoisDeEditar();
       // A grelha das Playlists mostra o nome, a contagem e as capas.

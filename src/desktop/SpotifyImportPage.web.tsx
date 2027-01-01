@@ -455,7 +455,7 @@ export function SpotifyImportPage({ back, notify }: { back: () => void; notify: 
               </View>
               {!!uncertain.length && (
                 <Text style={s.meta}>
-                  The {uncertain.length} tracks to review were matched with lower confidence. Review
+                  The {uncertain.length} songs to review were matched with lower confidence. Review
                   shows the alternatives one by one; Add all accepts the suggestions as they are.
                 </Text>
               )}

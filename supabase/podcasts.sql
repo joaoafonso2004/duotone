@@ -97,6 +97,10 @@ security definer
 set search_path = public
 as $$
 begin
+  -- Seguir outra vez um que já se segue é um UPDATE: não conta para o teto (1/1).
+  if exists (select 1 from public.podcast_seguidos where user_id = new.user_id and podcast_id = new.podcast_id) then
+    return new;
+  end if;
   if (select count(*) from public.podcast_seguidos where user_id = new.user_id) >= 500 then
     raise exception 'You can follow up to 500 podcasts. Unfollow some to follow more.' using errcode = 'P0001';
   end if;
@@ -116,6 +120,11 @@ security definer
 set search_path = public
 as $$
 begin
+  -- Um episódio que já existe só muda a posição (1/1): o BEFORE INSERT corre também no
+  -- upsert, e com a conta cheia cada gravação apagava o mais antigo sem entrar nenhum.
+  if exists (select 1 from public.podcast_episodios where user_id = new.user_id and episodio_id = new.episodio_id) then
+    return new;
+  end if;
   if (select count(*) from public.podcast_episodios where user_id = new.user_id) >= 2000 then
     delete from public.podcast_episodios
      where user_id = new.user_id

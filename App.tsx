@@ -56,6 +56,7 @@ import {
   definirLimiteDoAudioGuardado,
 } from './src/lib/youtubeCache';
 import { retireBackgroundInboxCheck } from './src/lib/backgroundInbox';
+import { esquecerMix } from './src/api/descoberta';
 import { registarAntesDeSair, useAuth } from './src/state/auth';
 import {chaveDaFaixa,mudouNaFaixa} from './src/lib/equalizer';
 import { startTrackAdjustmentSync } from './src/state/trackAdjustments';
@@ -348,7 +349,12 @@ export default function App() {
 
   useEffect(() => {
     if (!userId) { usePlaylists.getState().limpar(); return; }
-    return () => { usePlaylists.getState().limpar(); };
+    return () => {
+      usePlaylists.getState().limpar();
+      // E as escutas do Radio "Mix" (1/1): valiam meia hora, e quem entrava a seguir ouvia-o
+      // feito do gosto de quem saiu.
+      esquecerMix();
+    };
   }, [userId]);
 
   useEffect(()=>useRecommendationFeedback.subscribe((next,prev)=>{

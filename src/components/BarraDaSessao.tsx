@@ -25,16 +25,8 @@ import { useSemSalto } from './Revelar';
  * linha, isso lê-se como avaria -- a app dele parece partida e ninguém percebe
  * porquê. Com ela, é só espera, e a espera vê-se.
  */
-export function BarraDaSessao({ aoAbrir, encostada = true, soAvisos = false }: {
+export function BarraDaSessao({ aoAbrir, soAvisos = false }: {
   aoAbrir?: () => void;
-  /**
-   * Encostada ao leitor mini (o caso normal) ou solta.
-   *
-   * Encostada, os cantos de baixo ficam direitos e a borda de baixo
-   * desaparece, para as duas se lerem como uma peca so. Solta -- no leitor
-   * grande, onde nao ha mini nenhum por baixo -- fica um cartao inteiro.
-   */
-  encostada?: boolean;
   /**
    * Só aparece quando o Jam tem alguma coisa a dizer.
    *
@@ -130,7 +122,6 @@ export function BarraDaSessao({ aoAbrir, encostada = true, soAvisos = false }: {
       style={[
         styles.barra,
         { backgroundColor: tema.soft, borderColor: tema.color },
-        encostada && !soAvisos ? styles.encostada : styles.solta,
       ]}
     >
       <View style={styles.pilha}>
@@ -160,13 +151,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderWidth: 1,
+    // Sempre solta (1/1): já não encosta a nenhum leitor, e sem música ficava com os
+    // cantos de baixo direitos no meio do ecrã.
+    borderRadius: radii.md,
+    borderCurve: 'continuous',
   },
-  encostada: {
-    borderTopLeftRadius: radii.md,
-    borderTopRightRadius: radii.md,
-    borderBottomWidth: 0,
-  },
-  solta: { borderRadius: radii.md, borderCurve: 'continuous' },
   acabou: {
     backgroundColor: colors.surface,
     borderColor: colors.border,

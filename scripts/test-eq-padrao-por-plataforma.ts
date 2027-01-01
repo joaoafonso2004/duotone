@@ -35,6 +35,18 @@ const aoArrancar = (f: Track) => aoTocar(st().ajustesPorFaixa, chaveDaFaixa(f), 
 usePlayer.setState({ current: A, ajustesPorFaixa: {}, padraoGanhos: PLANO, eqGanhos: PLANO, carro: null, eqRecomendado: null, playbackRate: 1, padraoRate: 1 });
 
 console.log('\no padrão desta plataforma');
+await t('mudado no carro, vale ao sair do carro e não fica gravado na música (1/1)', () => {
+  const antes = usePlayer.getState();
+  st()._definirCarro({ id: 'c', nome: 'Carro', ganhos: TREBLE, onde: 'carplay', aparelho: null } as never);
+  st().setEqGanhos(VOCAL, true);
+  assert.deepEqual(st().eqGanhos, VOCAL, 'a faixa sem EQ seu segue já o padrão novo');
+  assert.deepEqual(st().carro?.ganhos, TREBLE, 'e no carro continua a ouvir-se o preset do carro');
+  st()._definirCarro(null);
+  assert.deepEqual(st().eqGanhos, VOCAL);
+  st().setPlaybackRate(1.2);
+  assert.equal(st().ajustesPorFaixa[chaveDaFaixa(A)]?.ganhos ?? null, null, 'mexer na velocidade não grava EQ nenhum');
+  usePlayer.setState(antes, true);
+});
 await t('escolher um preset como padrão fica no aparelho, vale para as faixas sem EQ próprio e já para a que toca sem EQ seu', () => {
   st().setEqGanhos(BASS, true);
   assert.deepEqual(st().padraoGanhos, BASS);

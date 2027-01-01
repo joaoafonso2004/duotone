@@ -3101,11 +3101,13 @@ export const usePlayer = create<PlayerState>()(
       // nada se guarda como EQ da música. No carro manda a curva da viagem; na
       // Jam e a ouvir com um amigo, o `aplicarEqNoMotor` manda a deles.
       const st = get();
-      if (!segueABase(st) || st.carro) return;
+      if (!segueABase(st)) return;
       const base = baseDoEq(st);
       if (base.every((v, i) => v === st.eqGanhos[i])) return;
+      // No carro guarda-se na mesma, sem tocar no que se ouve (1/1): saía-se daqui cedo, a
+      // música voltava ao padrão antigo ao sair do carro, e mexer na velocidade gravava-o nela.
       set({ eqGanhos: base });
-      void aplicarEqNoMotor(base);
+      if (!st.carro) void aplicarEqNoMotor(base);
       return;
     }
     // No carro mexe-se na curva da viagem, e a faixa não aprende nada: o que

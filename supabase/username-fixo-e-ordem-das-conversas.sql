@@ -30,6 +30,16 @@ begin
   if atual.version is not null and atual.version<>p_version then
     raise exception 'O perfil foi alterado noutro dispositivo' using errcode='40001';
   end if;
+  -- As validações do profile-media.sql, que esta redefinição tinha perdido (1/1). Só no que
+  -- MUDA: uma conta antiga com um nome fora da medida continua a poder editar o resto.
+  if trim(coalesce(p_name,'')) is distinct from (select trim(name) from public.profiles where id=uid)
+    and length(trim(coalesce(p_name,''))) not between 2 and 40 then
+    raise exception 'O nome deve ter entre 2 e 40 caracteres';
+  end if;
+  if avatar is not null and avatar is distinct from atual.avatar_path and (split_part(avatar,'/',1)<>uid::text
+    or not exists(select 1 from storage.objects where bucket_id='profile-avatars' and name=avatar)) then raise exception 'Fotografia inválida'; end if;
+  if capa is not null and capa is distinct from atual.cover_path and (split_part(capa,'/',1)<>uid::text
+    or not exists(select 1 from storage.objects where bucket_id='profile-covers' and name=capa)) then raise exception 'Capa inválida'; end if;
 
   insert into public.profile_appearance(user_id,avatar_path,legacy_avatar_url,cover_path,cover_position,emoji,gradient_index,bio,accent,version)
   values(uid,avatar,nullif(p_value->>'legacy_avatar_url',''),capa,coalesce((p_value->>'cover_position')::real,0.5),

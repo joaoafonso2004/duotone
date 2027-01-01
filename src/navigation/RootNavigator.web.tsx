@@ -347,6 +347,8 @@ function DesktopShell() {
   const aGuardarAtual = useRef(false);
   const toggleSaveCurrent = async () => {
     if (!currentTrack || aGuardarAtual.current) return;
+    // O Ctrl+L e o mini leitor também chegam aqui (1/1): acendia o coração e dava erro.
+    if (currentTrack.source === 'podcast') { avisarInfo("Podcasts can't go in Liked Songs."); return; }
     aGuardarAtual.current = true;
     const faixa = currentTrack;
     const tirar = currentIsSaved;

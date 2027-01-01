@@ -24,6 +24,7 @@ export type Migracao = {
 };
 
 export const MIGRACOES: readonly Migracao[] = [
+  { ficheiro: 'perfil-validado-e-teto-dos-podcasts.sql', marca: 'txt:save_profile_appearance~O nome deve ter entre', efeito: 'Only valid names and your own photos can be saved in a profile, and a full podcast history stops losing episodes' },
   { ficheiro: 'limpeza-e-alarme-da-base.sql', marca: 'fn:vigiar_a_base', efeito: 'Keeps the database small and warns the developer before the free plan runs out' },
   { ficheiro: 'ficheiros-locais.sql', marca: 'tab:ficheiros_locais', efeito: 'The songs you import from your files play on your other devices, and can go in Liked Songs and playlists' },
   { ficheiro: 'leaderboard.sql', marca: 'tab:leaderboard_de_todos', efeito: 'The leaderboard in Social: who listened the most, and to which artists, with everyone on Duotone in it' },

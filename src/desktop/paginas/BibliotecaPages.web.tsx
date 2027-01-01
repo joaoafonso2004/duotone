@@ -104,7 +104,7 @@ import { useLibraryData } from './comum.web';
 import { contextoDaMistura, contextoDaPrateleira, contextoParaAnalytics, notaDaPrateleira, type RecommendationShelf } from '../../lib/contextoDaDescoberta';
 import { registar } from '../../lib/eventos';
 
-import { avisarErro, avisarFeito, avisarRemocao } from '../../lib/avisoDeRemocao';
+import { avisarErro, avisarFeito, avisarRemocao, contarMusicas } from '../../lib/avisoDeRemocao';
 import { eAlbumDoYouTubeMusic, FRASES_DOS_ALBUNS, legendaDoAlbum, type AlbumGuardado } from '../../lib/albunsGuardados';
 import { alternarAlbumGuardado, carregarAlbunsGuardados, useAlbunsGuardados } from '../../state/albunsGuardados';
 import { grelhaQueEnche } from '../../lib/grelhaDeCartoes';
@@ -274,7 +274,7 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
       else {
         const playlist = await createPlaylist(m.nome);
         await addTracksToPlaylist(playlist.id, m.faixas);
-        notify(`Saved “${m.nome}” with ${m.faixas.length} tracks.`);
+        notify(`Saved “${m.nome}” · ${contarMusicas(m.faixas.length)}`);
         window.dispatchEvent(new CustomEvent('duotone:refresh-playlists'));
       }
     } catch (e) {
@@ -1458,7 +1458,7 @@ export function useDialogoDoAlbum(props: CommonPageProps) {
       if (!faixas.length) { avisarErro("Couldn't find the songs of this album."); return; }
       const playlist = await createPlaylist(album.title);
       await addTracksToPlaylist(playlist.id, faixas);
-      props.notify(`Saved “${album.title}” with ${faixas.length} tracks.`);
+      props.notify(`Saved “${album.title}” · ${contarMusicas(faixas.length)}`);
       window.dispatchEvent(new CustomEvent('duotone:refresh-playlists'));
     } catch (e) {
       avisarErro(mensagemDeErro(e, "Couldn't save this album."));

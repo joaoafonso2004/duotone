@@ -319,10 +319,12 @@ export function NowPlayingPage({
       </Text>
     </Pressable>
   );
+  const eEpisodio = track?.source === 'podcast';
   const icones = (
     <View style={styles.npIcones} {...marcar('np-sobe', 'np-sobe-2')}>
-      {/* As Faíscas a guardar e o Encolher a tirar, logo ao carregar (16/10). */}
-      <AcaoDoLeitor rotulo={coracao.mostrada ? 'Remove from Liked Songs' : 'Add to Liked Songs'} ativo={coracao.mostrada}
+      {/* As Faíscas a guardar e o Encolher a tirar, logo ao carregar (16/10). Um episódio de
+          podcast não entra nas Liked Songs nem nas playlists (1/1), como na barra. */}
+      {eEpisodio ? null : <><AcaoDoLeitor rotulo={coracao.mostrada ? 'Remove from Liked Songs' : 'Add to Liked Songs'} ativo={coracao.mostrada}
         onPressIn={coracao.onPressIn} onPress={coracao.onPress} onPressOut={coracao.onPressOut}>
         {(cor) => <CoracaoAnimado guardada={coracao.mostrada} pulso={coracao.pulso} tamanho={20} cor={cor} corCheio={cor} />}
       </AcaoDoLeitor>
@@ -332,7 +334,7 @@ export function NowPlayingPage({
             <path d="M3 6h13M3 11h13M3 16h8M18 13.5v7M14.5 17h7" />
           </svg>
         )}
-      </AcaoDoLeitor>
+      </AcaoDoLeitor></>}
       <AcaoDoLeitor rotulo="Send to friends" onPress={() => share({ itemType: 'track', item: track, name: track.title })}>
         {(cor) => <Ionicons name="paper-plane-outline" size={19} color={cor} />}
       </AcaoDoLeitor>
@@ -469,7 +471,7 @@ export function NowPlayingPage({
   );
   const pilulas = (
     <View style={cn.pilulas}>
-      <Pressable accessibilityRole="button" accessibilityLabel={coracao.mostrada ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
+      {eEpisodio ? null : <><Pressable accessibilityRole="button" accessibilityLabel={coracao.mostrada ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
         onPressIn={coracao.onPressIn} onPress={coracao.onPress} onPressOut={coracao.onPressOut}
         {...marcar('premir', 'seda', coracao.mostrada ? 'seda-ligada' : '')}
         style={({ pressed }: any) => [cn.pilula, pressed && ui.pressed]}>
@@ -483,7 +485,7 @@ export function NowPlayingPage({
           <path d="M3 6h13M3 11h13M3 16h8M18 13.5v7M14.5 17h7" />
         </svg>
         <Text style={cn.pilulaTexto}>Add to playlist</Text>
-      </Pressable>
+      </Pressable></>}
       {temArtista ? (
         <Pressable accessibilityRole="link" accessibilityLabel={`Go to ${artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista}`} onPress={() => navigate({ name: 'artist', value: artistasDoNome(nomeDoArtista)[0] ?? nomeDoArtista, musica: musicaDoLink(track) })}
           {...marcar('premir', 'seda')} style={({ pressed }: any) => [cn.pilula, pressed && ui.pressed]}>

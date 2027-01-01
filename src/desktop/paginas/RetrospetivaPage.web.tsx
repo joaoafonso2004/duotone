@@ -83,7 +83,7 @@ export function RetrospetivaPage({ back, play, userId, ano: anoInicial }: {
             {faixaDoAno && <P onPress={() => tocar(faixaDoAno)} style={({ hovered }: any) => [styles.statsRow, { flex: 1, minWidth: 300, padding: 12 }, hovered && styles.settingHover]}>
               {faixaDoAno.artworkUrl ? <Image source={{ uri: faixaDoAno.artworkUrl }} style={{ width: 72, height: 72, borderRadius: 8 }} /> : <View style={{ width: 72, height: 72, borderRadius: 8, backgroundColor: COR.elevado }} />}
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.formLabel}>TRACK OF THE YEAR</Text>
+                <Text style={styles.formLabel}>SONG OF THE YEAR</Text>
                 <Text numberOfLines={1} style={{ color: COR.texto, fontSize: 16, fontWeight: '700' }}>{tituloDaFaixa(faixaDoAno)}</Text>
                 <Text numberOfLines={1} style={{ color: COR.textoMedio, fontSize: 12, marginTop: 2 }}>{displayArtist(faixaDoAno)} · {faixaDoAno.plays} {faixaDoAno.plays === 1 ? 'play' : 'plays'}</Text>
               </View>
