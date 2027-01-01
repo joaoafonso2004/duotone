@@ -329,7 +329,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
     const fluxo = agoraMs < volumeAssentaAte ? 0 : Math.max(0, rms - rmsAnterior);
     rmsAnterior = rms;
 
-    // Limiar adaptativo: media + 1.6 desvios da janela ANTERIOR. Incluir o
+    // Limiar adaptativo: media + `DESVIOS_DO_LIMIAR` desvios da janela ANTERIOR. Incluir o
     // ataque atual no proprio limiar abafava precisamente sequencias rapidas
     // e regulares: cada kick tornava o seguinte mais dificil de detetar. Um
     // limiar fixo continuaria a funcionar numa musica e a falhar noutra, por
@@ -348,7 +348,7 @@ export function iniciarCaptura(aoMudarEstado?: (e: EstadoCaptura) => void): Capt
     const pico = envelope(agoraMs);
     const desdeUltima = agoraMs - ultimaBatidaMs;
     const passouJanelaNormal = desdeUltima > INTERVALO_NORMAL_MS;
-    // Dentro da janela curta exige-se um ataque 24% mais forte e que o
+    // Dentro da janela curta exige-se um ataque mais forte (`FORCA_DO_ATAQUE_RAPIDO`) e que o
     // envelope anterior ja tenha descido. Isto acompanha double-kicks e
     // drops acelerados sem confundir a ressonancia do mesmo kick com outro.
     const ataqueRapidoSeparado = desdeUltima > INTERVALO_RAPIDO_MS

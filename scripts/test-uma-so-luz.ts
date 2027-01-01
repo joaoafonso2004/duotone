@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  CICLO_MAXIMO_MS, faseDoCarregamento, FRASES_DO_CARREGAMENTO, LUZ_DO_CARREGAMENTO_MS, poseDoVazio,
+  CICLO_MAXIMO_MS, FRASES_DO_CARREGAMENTO, LUZ_DO_CARREGAMENTO_MS, poseDoVazio,
 } from '../src/lib/luz.ts';
 
 let falhas = 0;
@@ -28,9 +28,6 @@ function todos(pasta: string): string[] {
 console.log('\nas regras');
 caso('a luz anda até aos 4 s; depois pára e diz-se "Still loading…"', () => {
   assert.equal(CICLO_MAXIMO_MS, 4000);
-  assert.equal(faseDoCarregamento(0), 'luz');
-  assert.equal(faseDoCarregamento(3999), 'luz');
-  assert.equal(faseDoCarregamento(4000), 'ainda');
   assert.equal(FRASES_DO_CARREGAMENTO.ainda, 'Still loading…');
   assert.equal(LUZ_DO_CARREGAMENTO_MS, 1600);
 });

@@ -26,11 +26,6 @@ function marcarSeFalta(error: { code?: string } | null | undefined): boolean {
   return false;
 }
 
-/** O que a app já sabe sobre a migração: para a UI não oferecer o que não há. */
-export function connectDisponivel(): boolean {
-  return tabelaExiste !== false;
-}
-
 function linhaParaPedido(row: any): Pedido {
   const criado = Date.parse(row.criado_em ?? '');
   return {

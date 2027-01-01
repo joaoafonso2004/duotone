@@ -113,11 +113,6 @@ export function AlbumPage({ album, back, navigate, ...props }: {
   const atalho = { tipo: 'album' as const, id: album.id, nome: titulo, capa: capaDoDisco, artista: temArtista ? artista : null };
 
   const tocar = () => { if (faixas.length) props.play(faixas[0], faixas, undefined, origem); };
-  const baralhar = () => {
-    if (!faixas.length) return;
-    const leitor = usePlayer.getState();
-    void leitor.playShuffled(faixas, leitor.shuffleInteligente, origem);
-  };
   const alternarGuardado = async () => {
     if (aAlternar) return;
     setAAlternar(true);

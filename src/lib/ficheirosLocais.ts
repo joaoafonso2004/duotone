@@ -152,8 +152,6 @@ export function idDoFicheiro(digest: Uint8Array): string {
 }
 export const emHexa = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 
-export const eLocal = (t: { source?: string } | null | undefined): boolean => t?.source === 'local';
-
 /** A faixa de um ficheiro. A capa é o endereço da imagem NESTE aparelho (`lib/capaLocal.ts`). */
 export function faixaDoFicheiro(f: FicheiroLocal, capa: string | null): Track {
   return {

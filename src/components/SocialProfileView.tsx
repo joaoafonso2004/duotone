@@ -63,8 +63,6 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
   const web=Platform.OS==='web';
   const [width,setWidth]=useState(0);
   const [altura,setAltura]=useState(0);
-  const wide=web&&width>=780;
-  const columns=web&&width>=1000;
   // No iPhone o perfil vive sempre numa pilha de um separador, com a barra por
   // baixo (5/10, auditoria N8); o de um amigo também.
   const bottomPadding=useSocialBottomPadding(true);
@@ -78,7 +76,6 @@ export function SocialProfileView({userId,onBack,active=true,scrollRef,aoMenuDaF
   // sempre não se repete (no PC a lateral tem o Social e as Definições).
   const { irPara, podeIrPara, mostrarPorta }=useDestinos();
   const onMessage=(id:string)=>irPara({tipo:'conversa',kind:'friend',id});
-  const onArtist=(nome:string)=>irPara({tipo:'artista',nome});
   const onStats=()=>irPara({tipo:'estatisticas',userId:own?undefined:userId});
   const onVocesOsDois=podeIrPara('voces-os-dois')?(nome?:string)=>irPara({tipo:'voces-os-dois',userId,nome}):undefined;
   const onSettings=mostrarPorta('definicoes')?()=>irPara({tipo:'definicoes'}):undefined;

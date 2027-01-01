@@ -99,4 +99,3 @@ export function dadosDaPagina(r: ResumoDoMes, o: OpcoesDaPagina) {
     },
   };
 }
-export type DadosDaPaginaDoMes = ReturnType<typeof dadosDaPagina>;

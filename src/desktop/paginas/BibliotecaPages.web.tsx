@@ -10,13 +10,12 @@ import { VoltarAOuvir } from '../VoltarAOuvir.web';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FILTROS_DE_VERSAO, filtrosComResultados, versaoPassa, type FiltroDeVersao } from '../../lib/filtroDeVersao';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { fotoOficialDoArtista, fotoOficialJaConhecida } from '../../api/catalogo';
 import { useEditorDaFoto, useImagensDosVideos } from '../../hooks/useFotoDoArtistaNaPagina';
 import { ENQUADRAMENTO_DE_VIDEO, imagemDoVideo, videoDaImagem } from '../../lib/fotoDoArtista';
 import { useFotoDeOrigem, useFotoEscolhida, useLembrarDeOrigem } from '../../state/fotosDosArtistas';
 import { AreaDeArrastar, BotaoDaFoto, EscolherAFoto, ImagensDoTopo } from '../FotoDoArtista.web';
-import { fotoNoTamanho } from '../../lib/catalogo';
 import { getLikedSongs } from '../../api/library';
 import { fetchYouTubePlaylistById, type YtRecommendedPlaylist } from '../../api/youtube';
 import { lembrarCanalDoArtista, paginaDoArtista, type AlbumDaPagina, type PaginaDoArtista } from '../../api/albunsDoArtista';
@@ -38,7 +37,7 @@ import { chaveDoTitulo } from '../../lib/albunsDoArtista';
 import { agruparPorArtista, chaveDeArtista, displayArtist, eDoArtista, extractArtist, tituloDaFaixa } from '../../lib/artistName';
 import { useArtistasFavoritos } from '../../state/artistasFavoritos';
 import { ArtistFavoritesSyncStatus } from '../../components/ArtistFavoritesSyncStatus';
-import { anoDoCatalogoDe, comCatalogo, garantirCatalogo, useCatalogoDeFaixas } from '../../state/catalogoDeFaixas';
+import { anoDoCatalogoDe, useCatalogoDeFaixas } from '../../state/catalogoDeFaixas';
 import { agruparOsQueContam, cartoesDosArtistas } from '../../state/gruposDaBiblioteca';
 import { ordenarArtistas, ordenarFaixas } from '../../lib/ordenacao';
 import { movidaPara } from '../../lib/arrastar';
@@ -65,7 +64,6 @@ import { RetratoDoArtista } from '../RetratosDosArtistas.web';
 import { guardarRetrato, NOME_DO_RETRATO, retratoDe, viajar } from '../viagem.web';
 import { RETRATO } from '../../lib/retratosQueViajam';
 import { OPCOES_DOS_ARTISTAS, ordenarGrelhaDeArtistas, posicoesDaBiblioteca, resumoDosArtistas, type OrdemDosArtistas } from '../../lib/grelhaDeArtistas';
-import { CapaDuotone } from '../duotone.web';
 import { useMusicSearch } from '../../hooks/useMusicSearch';
 import { aproximarDoVerso } from '../../lib/pesquisaPelaLetra';
 import { estadoDaPesquisa, FRASES_DA_PESQUISA } from '../../lib/estadoDaPesquisa';
@@ -77,7 +75,7 @@ import { usePodcastEmDestaque } from '../../hooks/usePodcast';
 import { PodcastEmDestaque, ResultadosDePodcasts } from './PodcastPages.web';
 import { legendaDoAlbumEncontrado, separadorPedidoPelaPergunta, type ArtistaEncontrado } from '../../lib/pesquisaPorTipo';
 import { usePlayer } from '../../state/player';
-import { ORDEM_DAS_PRATELEIRAS, temRecomendacoes, useRecomendacoes, type NomeDaPrateleira } from '../../state/recomendacoes';
+import { ORDEM_DAS_PRATELEIRAS, temRecomendacoes, useRecomendacoes } from '../../state/recomendacoes';
 import { useSaved } from '../../state/saved';
 import type { Track } from '../../types';
 import { crescer, faltaMostrar, PRIMEIRO_LOTE, quantosMostrar } from '../../lib/grelhaQueCresce';
@@ -99,7 +97,7 @@ import { menuDaMistura, type AcaoDaMistura } from '../../lib/menuDaMistura';
 import { BotaoDeFixar } from '../AtalhosNaLateral.web';
 import { BotaoDoDownloadDaLista, LinhaDoDownloadDaLista } from '../DownloadDaLista.web';
 import type { CommonPageProps, NavegarFn, Route } from '../rotas';
-import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from '../tokens.web';
+import { COR, ESP, FONT, RAIO, TIPO } from '../tokens.web';
 import { useLibraryData } from './comum.web';
 import { contextoDaMistura, contextoDaPrateleira, contextoParaAnalytics, notaDaPrateleira, type RecommendationShelf } from '../../lib/contextoDaDescoberta';
 import { registar } from '../../lib/eventos';
@@ -307,7 +305,6 @@ export function SearchPage({ play, tocarMusica, notify, more, share, navigate, s
   // As fichas (8/12, as do iPhone): Mixes só as misturas, New os lançamentos e o New
   // to you. A escolhida fica entre visitas.
   const tudo = ficha === 'tudo';
-  const soMisturas = ficha === 'misturas';
   const soNovo = ficha === 'novo';
   /**
    * O meio da Home (10/12, a Home com vida): as secções que não são a primeira linha, pela
@@ -736,7 +733,6 @@ export function SongsPage(props: CommonPageProps) {
   // a sua opiniao dava dois sitios a discordar.
   const inteligente = usePlayer((s) => s.shuffleInteligente);
   const ligado = usePlayer((s) => s.shuffle);
-  const alternarShuffle = usePlayer((s) => s.toggleShuffle);
   // Modelo do Spotify: o botao de shuffle ALTERNA o modo e nao toca; quem
   // toca e o "Play all", que respeita o modo escolhido. Com um botao que
   // tocasse E alternasse, o que se ve no botao seria o que NAO se ia ouvir.
@@ -804,7 +800,6 @@ export function ArtistsPage({ navigate, notify }: { navigate: (route: Route) => 
   // abertura já sai na ordem certa, e o pedido só se repete passados 5 min.
   const conta = useAuth((st) => st.session?.user.id);
   const [ranking, setRanking] = useState<Map<string, number>>(() => { const g = rankingGuardado; return g && g.conta === conta ? g.mapa : new Map(); });
-  // As reproduções de cada um, do MESMO pedido do ranking (30/10): o cartão em destaque diz quantas.
     // A ordem da grelha (30/10): não se guarda entre visitas, como a das Playlists.
   const [ordemDaGrelha, setOrdemDaGrelha] = useState<OrdemDosArtistas>('plays');
   // Todos ou só os favoritos (7/12, o feedback de um amigo), guardado no aparelho.
@@ -956,7 +951,6 @@ export function MisturaPage({ id, titulo, back, ...props }: {
   const faixas = useMemo(()=>mistura?.faixas ?? [],[mistura]);
   const ligado = usePlayer((s) => s.shuffle);
   const inteligente = usePlayer((s) => s.shuffleInteligente);
-  const alternarShuffle = usePlayer((s) => s.toggleShuffle);
   const tocarLista = usePlayer((s) => s.tocarLista);
   const savedKeys=useSaved((s)=>s.keys);
   const contexto=useCallback((track:Track)=>contextoDaMistura(id,mistura?.nome??titulo,savedKeys.has(`${track.source}:${track.sourceId}`)),[id,mistura?.nome,titulo,savedKeys]);
@@ -1127,7 +1121,6 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
   const provas = identidade.provas.slice(0, 3).map((t) => t.sourceId).join(',');
   const aProcurarAlbuns = !pronta || leituraDoCanal?.provas !== provas;
   const pagina = aProcurarAlbuns ? null : leituraDoCanal.pagina;
-  const albuns = pagina?.albuns ?? [];
   const maisRecente = pagina?.maisRecente;
   useEffect(() => {
     if (!pronta) return;
@@ -1195,7 +1188,6 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
 
   const inteligente = usePlayer((s) => s.shuffleInteligente);
   const ligado = usePlayer((s) => s.shuffle);
-  const alternarShuffle = usePlayer((s) => s.toggleShuffle);
   // O Mix do artista (29/9): a rádio do canal dele, 50 músicas dele e de parecidos.
   const [aAbrirMix, setAAbrirMix] = useState(false);
   const tocarMix = async () => {
@@ -1264,8 +1256,6 @@ export function ArtistPage({ name, back, corNaJanela = false, musica, ...props }
   const meta = metaDoArtista(tracks.length, !pronta, vizinhanca.fas);
   const mostrarMeta = !aProcurarAlbuns && !!meta && (pelaMusica ? doCatalogo !== undefined : vizinhancaPeloNome.resolvida);
   const { irPara } = useDestinos();
-  const emCapa = (a: AlbumDaPagina) => ({ id: a.id, titulo: a.title, legenda: legendaDoDisco(a), capa: a.artworkUrl, novo: false });
-  const abrirPorId = (id: string) => { const a = albuns.find((x) => x.id === id); if (a) void abrirAlbum(a); };
 
   return <>
     {/* Sem o título "Artist" por cima: a foto é o cabeçalho, e o voltar vive nela.
@@ -1592,7 +1582,6 @@ const artistStyles = StyleSheet.create({
   },
   albumCard: { width: 190 },
   artistaCard: { width: 170, alignItems: 'center' },
-  artistaFoto: { width: 170, height: 170, borderRadius: 85, backgroundColor: COR.elevado },
   albumCardHover: { opacity: .88, transform: [{ translateY: -3 }] },
   albumFallback: { alignItems: 'center', justifyContent: 'center' },
   albumTitle: {
@@ -1600,12 +1589,6 @@ const artistStyles = StyleSheet.create({
     fontWeight: '650' as any, marginTop: ESP.md,
   },
   albumMeta: { ...TIPO.legenda, color: COR.textoFraco, marginTop: ESP.xs },
-  albumDialogActions: {
-    flexDirection: 'row', alignItems: 'center', gap: ESP.sm,
-    paddingBottom: ESP.lg, borderBottomWidth: 1, borderBottomColor: COR.linhaSuave,
-  },
-  albumDialogMeta: { ...TIPO.numero, color: COR.textoFraco, marginLeft: 'auto' as any },
-  albumDialogList: { maxHeight: 430, marginHorizontal: -ESP.xl, marginBottom: -ESP.xl },
 });
 
 /** A linha da letra na coluna Lyrics da pesquisa (9/12): a legenda, com o pedaço que bate a branco. */

@@ -12,4 +12,3 @@ export function ProvedorDoTeclado({ children }: { children: React.ReactNode }) {
 
 export const EvitarTeclado = KeyboardAvoidingView;
 
-export const temControladorDoTeclado = false;

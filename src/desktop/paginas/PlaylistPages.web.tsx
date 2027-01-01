@@ -16,7 +16,7 @@ import { filtrarPlaylists, OPCOES_DE_ORDEM, ordenarPlaylists, resumoDasPlaylists
 import { grelhaQueEnche } from '../../lib/grelhaDeCartoes';
 import { ESP, RAIO } from '../tokens.web';
 import { menuDaPlaylist, type IdDaAcaoDaPlaylist } from '../../lib/menuDaPlaylist';
-import { Image, Pressable, Text, View as NativeView, type LayoutChangeEvent } from 'react-native';
+import { Pressable, Text, View as NativeView, type LayoutChangeEvent } from 'react-native';
 import {
   addTracksToPlaylist, copiasGuardadas, createPlaylist, definirPasta, deletePlaylist, getPlaylistTracks, getPlaylistDetails, listPlaylists, mergePlaylists,
   renamePlaylist, savePlaylistCopy, lerPessoasDaPlaylist, PlaylistIndisponivel, quemPosNaPlaylist, relerPlaylist, sairDaPlaylist, setPlaylistOrder,
@@ -627,7 +627,6 @@ export function PlaylistPage({ id, title, back, share, navigate, abrirPessoas = 
   // deixava o botão em desacordo com o interruptor do player.
   const inteligente = usePlayer((s) => s.shuffleInteligente);
   const ligado = usePlayer((s) => s.shuffle);
-  const alternarShuffle = usePlayer((s) => s.toggleShuffle);
   const playAll = () => {
     if (!filteredTracks.length) return;
     void usePlayer.getState().tocarLista(filteredTracks, ligado, inteligente, { tipo: 'playlist', nome: playlistTitle, id });

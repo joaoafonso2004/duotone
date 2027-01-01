@@ -55,7 +55,7 @@ const { SocialOverview } = load('src/components/SocialOverview.web.tsx', {
   '../lib/socialPresence': { ultimaAtividade: () => 'Last seen' }, '../lib/social': { haQuantoTempo: () => 'now' },
   '../lib/ordemDasConversas': load('src/lib/ordemDasConversas.ts'), '../lib/artistName': { tituloDaFaixa: t => t.title, displayArtist: t => t.artist },
   '../lib/capaDoEcraBloqueado': { capaParaLista: x => x }, '../theme': { ESCALA_MAXIMA: { lista: 1.4 } },
-  './socialUI': { AvatarDeConversa: 'Avatar', SocialIconButton: 'ChatButton' }, './GroupChat': { GroupAvatar: 'GroupAvatar' },
+  './socialUI': { SocialIconButton: 'ChatButton' }, './GroupChat': { GroupAvatar: 'GroupAvatar' },
   '../lib/origemDaFila': load('src/lib/origemDaFila.ts'),
 });
 const opened = [], profiles = [], songs = [], juntados = [];

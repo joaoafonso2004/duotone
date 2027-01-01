@@ -1,4 +1,4 @@
-import { deviceLabel, freshnessMs, SESSION_TTL_MS, type DeviceKind, type RemoteSession } from './handoff';
+import { freshnessMs, SESSION_TTL_MS, type RemoteSession } from './handoff';
 
 /**
  * Duotone Connect: mandar a música para outro aparelho teu, e comandá-lo.

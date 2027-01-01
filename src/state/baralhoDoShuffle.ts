@@ -15,7 +15,6 @@ const ESPERA_MS = 3000;
 
 /** Lista → as que já tocaram, pela ordem em que se usaram (a última no fim). */
 let baralhos = new Map<string, string[]>();
-let lido = false;
 let aGuardar: ReturnType<typeof setTimeout> | null = null;
 
 const leitura = AsyncStorage.getItem(CHAVE).then((raw) => {
@@ -31,7 +30,7 @@ const leitura = AsyncStorage.getItem(CHAVE).then((raw) => {
     for (const [lista, chaves] of baralhos) lidos.set(lista, [...new Set([...(lidos.get(lista) ?? []), ...chaves])]);
     baralhos = lidos;
   } catch { /* um baralho estragado recomeça */ }
-}).catch(() => {}).finally(() => { lido = true; });
+}).catch(() => {});
 
 /** As que já tocaram desta lista (vazio sem lista, ou antes de o disco responder). */
 export function ouvidasDaLista(lista: string | null): ReadonlySet<string> {
@@ -59,5 +58,3 @@ function guardarDaquiA(): void {
   }, ESPERA_MS);
 }
 
-/** Para os testes: se o disco já respondeu. */
-export const baralhoLido = (): boolean => lido;

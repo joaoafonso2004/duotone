@@ -4,7 +4,6 @@ import { useFotoDoArtista } from '../hooks/useVizinhancaDoArtista';
 import { fotoNoTamanho } from '../lib/catalogo';
 import type { Track } from '../types';
 import { CapaDuotone } from './duotone.web';
-import { COR } from './tokens.web';
 import { capaDaFaixa, marcar, PlayDoCartao } from './ui.web';
 
 /**

@@ -12,7 +12,6 @@ import { PlayDeMetal } from './PlayDeMetal';
 import { AlvoDoVoo } from './PaginaDoQuadrado';
 import { useFotoDoArtista } from '../hooks/useVizinhancaDoArtista';
 import { legendaDoDisco } from '../lib/musicasDoArtista';
-import { fotoNoTamanho } from '../lib/catalogo';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
 import { hapticSelection } from '../lib/haptics';
 import { useCorDoAmbiente } from '../hooks/useCorDoAmbiente';
@@ -173,6 +172,7 @@ export function CapaDoArtistaEmPano({ nome, foto, lugares, fas, tuas, accoes, ao
 }
 
 /** O vidro saiu daqui a 22/12, para as outras páginas (`BotoesDeVidro.tsx`). */
+
 export { BolaDeVidro } from './BotoesDeVidro';
 
 /** O Play: o disco de metal, como todos os da app (24/11, `PlayDeMetal`). */

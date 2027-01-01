@@ -535,8 +535,8 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
     // correcção dê por isso -- ela compara contra o mesmo relógio torto.
     //
     // Devolver `null` faz quem chama não saltar, que é o certo: ficar onde se
-    // está é melhor do que saltar para um sítio inventado. O `actualizar()`
-    // volta a medir a cada leitura enquanto não houver estimativa.
+    // está é melhor do que saltar para um sítio inventado. Quem
+    // mede o relógio é o `manterRelogio()`.
     if (sessao.aTocar && !relogio) return null;
     return posicaoDaSessao(
       {
@@ -1170,15 +1170,7 @@ export const useOuvirJuntos = create<Estado>((set, get) => ({
   },
 }));
 
-/** Só para testes: repõe a store entre casos. */
-export function limparOuvirJuntos(): void {
-  useOuvirJuntos.getState().desligar();
-  useOuvirJuntos.setState({ relogio: null, euId: null });
-}
 
-export { membroDaLinha };
-
-// A ponte existe mesmo com o player vazio e durante o primeiro render.
 /**
  * O percurso desta sessão, para o "anterior" (ver `percursoDaSessao`).
  *

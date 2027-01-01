@@ -39,7 +39,6 @@ const METAL: Record<string, string> = {
   'src/components/PlayDeMetal.tsx': 'o disco e a pílula de metal',
   'src/components/PlayerRoot.tsx': 'o play do leitor (não se mexe sem o João pedir)',
   'src/components/PecaDaGaveta.tsx': 'o play/pausa da peça da música',
-  'src/components/YtPlaylistRecommendationSheet.tsx': 'tocar a playlist ou o álbum',
   'src/screens/LibraryGroupScreen.tsx': 'tocar o álbum da biblioteca',
   'src/components/ChatAmigo.tsx': 'tocar uma música da conversa',
   'src/components/FolhaDoReconhecimento.tsx': 'tocar a música reconhecida',

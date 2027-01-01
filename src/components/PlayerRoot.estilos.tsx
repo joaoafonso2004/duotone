@@ -85,13 +85,6 @@ export const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.bg,
   },
-  topTint: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 320,
-  },
   fullHeader: {
     height: HEADER_H,
     flexDirection: 'row',
@@ -172,19 +165,10 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: spacing.lg,
   },
-  bigArtwork: {
-    borderRadius: 16, // o raio de antes da escala de 20/12: o leitor não muda sem o João pedir
-    backgroundColor: colors.surfaceHigh,
-  },
   artFallback: {
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceHigh,
-  },
-  fullBody: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xl,
-    paddingBottom: 56,
   },
   titleRow: {
     flexDirection: 'row',
@@ -235,10 +219,6 @@ export const styles = StyleSheet.create({
   // Os vários artistas (1/12): ao centro como o título, ou à esquerda com ele.
   variosArtistas: { textAlign: 'center', lineHeight: 22 },
   variosAEsquerda: { alignSelf: 'flex-start', textAlign: 'left' },
-  actionsBtnActive: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderColor: colors.border,
-  },
   trackTitle: {
     fontSize: 28,
     fontWeight: '800',
@@ -298,38 +278,6 @@ export const styles = StyleSheet.create({
   textosAEsquerda: { alignItems: 'flex-start' },
   dimmed: {
     opacity: 0.3,
-  },
-  sourceNote: {
-    ...type.caption,
-    fontSize: 11,
-    textAlign: 'center',
-    marginTop: spacing.lg,
-    color: colors.textTertiary,
-  },
-  upNextCard: {
-    marginTop: spacing.xl,
-    backgroundColor: colors.surface,
-    borderRadius: 16, // o raio de antes da escala de 20/12: o leitor não muda sem o João pedir
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    padding: spacing.md,
-  },
-  upNextRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-    borderRadius: radii.sm,
-    borderCurve: 'continuous',
-  },
-  upNextArt: {
-    width: 36,
-    height: 36,
-    borderRadius: 6,
-    borderCurve: 'continuous',
-    backgroundColor: colors.surfaceHigh,
   },
   // A linha da música na cápsula de vidro dela (o Liquid Glass, `lib/vidroDaBase.ts`):
   // as margens da cápsula, e o arredondado corta a barra de progresso nas pontas.

@@ -182,35 +182,6 @@ export function candidatoInequivoco(
 export const FAS_DE_UM_NOME_INEQUIVOCO = 100_000;
 export const VANTAGEM_DE_UM_NOME_INEQUIVOCO = 1000;
 
-/**
- * Os semelhantes que o catálogo deu, reordenados pelo gosto de quem ouve.
- *
- * O catálogo sabe quem se parece com quem **em geral**; a biblioteca da pessoa
- * sabe do que ela gosta **em particular**. Nenhum dos dois chega sozinho: só o
- * catálogo dava a mesma lista a toda a gente, e só a biblioteca nunca saía dela
- * — que era o defeito de origem. Aqui o catálogo propõe e a afinidade escolhe.
- *
- * **Recebe uma lista POR ARTISTA de partida, e não uma só.** Isto foi um defeito
- * apanhado a correr a coisa de ponta a ponta: partindo de "Juice WRLD" e de
- * "Dillaz", as doze sugestões saíram todas do lado do Juice WRLD e nenhuma do
- * rap português. A razão não era musical — era que as duas listas vinham
- * coladas numa só, e quem estava na segunda metade herdava uma posição pior só
- * por ter sido acrescentado depois. Contando a posição DENTRO da lista de onde
- * veio, o primeiro semelhante do Dillaz compete com o primeiro do Juice WRLD.
- *
- * As duas parcelas ficam ambas entre 0 e 1 para que nenhuma possa esmagar a
- * outra: a escala da afinidade depende do tamanho da biblioteca, e em bruto
- * decidia sozinha.
- */
-export function ordenarPorGosto(
-  listas: readonly (readonly ArtistaDoCatalogo[])[],
-  afinidade: ReadonlyMap<string, number>,
-  excluir: ReadonlySet<string> = new Set(),
-  chave: (nome: string) => string = chaveDeCatalogo,
-): ArtistaDoCatalogo[] {
-  return pontuarPorGosto(listas, afinidade, excluir, chave).map((x) => x.artista);
-}
-
 /** O mesmo que `ordenarPorGosto`, mas com as duas parcelas à vista: a escolha
  * final do Smart Shuffle precisa delas, e não só da ordem. */
 export type ArtistaPontuadoNoCatalogo = {

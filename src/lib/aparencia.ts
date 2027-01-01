@@ -456,9 +456,6 @@ export function abrirJaNasLetras(
 export function alturaDaLinha(listas: Aparencia['listas']): number {
   return listas === 'compact' ? 56 : 68;
 }
-export function ladoDaCapaDaLinha(listas: Aparencia['listas']): number {
-  return listas === 'compact' ? 40 : 52;
-}
 
 /**
  * O brilho do fundo do leitor (com a capa desfocada). 50 é o de sempre. Acima,

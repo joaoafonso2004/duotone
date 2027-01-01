@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import {
-  COLUNAS_DO_CSV, contarExportacao, FRASES_DA_EXPORTACAO, montarExportacao, nomeDoFicheiro, paraCSV, paraJSON, type FaixaExportada,
+  COLUNAS_DO_CSV, FRASES_DA_EXPORTACAO, montarExportacao, nomeDoFicheiro, paraCSV, paraJSON, type FaixaExportada,
 } from '../src/lib/exportarBiblioteca.ts';
 import { parseSpotifyCsv } from '../src/lib/spotifyCsv.ts';
 
@@ -42,7 +42,6 @@ caso('o JSON leva tudo, e volta igual', () => {
   assert.equal(lido.likedSongs[0].sourceId, 'id-Creep');
   assert.deepEqual(lido.playlists.map((p: { name: string }) => p.name), ['Gym, "bruto"', 'vazia']);
   assert.deepEqual(lido.savedAlbums[0], { id: 'OLAK5uy_x', title: 'GNX', artist: 'Kendrick Lamar', year: '2024', kind: 'Album', savedAt: '2026-11-15T12:00:00.000Z' });
-  assert.deepEqual(contarExportacao(exportacao), { musicas: 3, playlists: 2, albuns: 1 });
 });
 
 caso('o CSV: as colunas do Exportify, as Liked Songs primeiro, aspas onde é preciso e CRLF', () => {

@@ -81,12 +81,6 @@ export function handleBotGuardMessage(raw: string): void {
 
 let nextId = 0;
 
-/**
- * Pede um PO Token ligado a `contentBinding`, gerado on-device pela
- * BotGuardMinter (sem qualquer servidor). Devolve `null` (nunca lança) se a
- * WebView ainda não estiver pronta, ou se o mint falhar/expirar — para que
- * o chamador (potProvider.ts) possa continuar sem PO Token como sempre.
- */
 /** Espera, no máximo `timeoutMs`, que a WebView acabe de arrancar. */
 function waitForReady(timeoutMs: number): Promise<boolean> {
   if (ready) return Promise.resolve(true);
@@ -103,6 +97,12 @@ function waitForReady(timeoutMs: number): Promise<boolean> {
   });
 }
 
+/**
+ * Pede um PO Token ligado a `contentBinding`, gerado on-device pela
+ * BotGuardMinter (sem qualquer servidor). Devolve `null` (nunca lança) se a
+ * WebView ainda não estiver pronta, ou se o mint falhar/expirar — para que
+ * o chamador (potProvider.ts) possa continuar sem PO Token como sempre.
+ */
 export async function mintPoTokenOnDevice(
   contentBinding: string,
   timeoutMs = 15000,

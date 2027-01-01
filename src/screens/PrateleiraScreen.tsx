@@ -1,8 +1,7 @@
 import { LinhaEmCascata } from '../components/PaginaDoQuadrado';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BotaoDeShuffle } from '../components/Seda';
 import { EmptyState } from '../components/EmptyState';
@@ -16,8 +15,7 @@ import { useRecomendacoes } from '../state/recomendacoes';
 import { useMisturaDoDia } from '../state/misturaDoDia';
 import { usePlayer } from '../state/player';
 import { useSaved } from '../state/saved';
-import { colors, MINI_PLAYER_HEIGHT, spacing } from '../theme';
-import { useTheme } from '../state/theme';
+import { MINI_PLAYER_HEIGHT, spacing } from '../theme';
 import { hapticSelection } from '../lib/haptics';
 import type { Track } from '../types';
 import type { OrigemDaFila } from '../lib/origemDaFila';
@@ -100,7 +98,6 @@ export function PrateleiraScreen({ route }: Props) {
   // A1 (28/11, análise do iPhone): com o leitor aberto por cima, esta página não
   // se vê: muda de cor uma vez por música, e só com o ecrã parado (31/12). Com o
   // `destino` era logo a meio do skip, com a lista inteira atrás.
-  const theme = useTheme((s) => s.porTras);
   const savedKeys=useSaved((s)=>s.keys);
   const [aberta, setAberta] = useState<Track | null>(null);
   // A Daily mix conta como o flow: é o mesmo `flowDoDia`, guardado por dia.

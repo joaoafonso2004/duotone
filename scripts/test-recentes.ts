@@ -90,7 +90,7 @@ caso('um disco guarda o id, e toma o lugar do que só tinha o nome (28/12)', () 
   assert.deepEqual(lerRecentes(JSON.stringify(l))[0]!.id, 'OLAK5uy_1', 'o id sobrevive ao disco');
   assert.deepEqual(videosDasCapas(['https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg', 'https://lh3.googleusercontent.com/x', 'm1']), ['abcdefghijk']);
   // Quem toca um disco diz qual é: sem o id, voltar abria o álbum da biblioteca, vazio.
-  for (const f of ['src/screens/AlbumScreen.tsx', 'src/components/YtPlaylistRecommendationSheet.tsx', 'src/state/acoesDoDisco.ts',
+  for (const f of ['src/screens/AlbumScreen.tsx', 'src/state/acoesDoDisco.ts',
     'src/desktop/paginas/AlbumPage.web.tsx', 'src/desktop/paginas/BibliotecaPages.web.tsx']) {
     const origens = readFileSync(f, 'utf8').match(/\{ tipo: 'album'(?: as const)?, nome: [^}]*\}/g) ?? [];
     assert.ok(origens.length > 0, f);

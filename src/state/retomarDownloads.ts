@@ -39,5 +39,3 @@ export async function retomarDownloads(): Promise<void> {
   }
 }
 
-/** Só para os testes. */
-export function esquecerTentativas(): void { tentativas.clear(); }

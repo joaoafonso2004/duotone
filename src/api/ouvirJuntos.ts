@@ -226,7 +226,6 @@ export async function retomar(sessao: string): Promise<void> {
   if (error) throw error;
 }
 
-/** Liga e desliga a roda do aux. So o anfitriao. */
 /**
  * Liga ou desliga o Radio da sala e, com `tipo`, escolhe-o (23/10). Quem pode
  * mandar nela (`exigir_controlo`). Sem `tipo` é a versão de dois argumentos,
@@ -239,6 +238,7 @@ export async function definirRadioDoJam(sessao: string, ligado: boolean, tipo?: 
   if (error) throw error;
 }
 
+/** Liga e desliga a roda do aux. So o anfitriao. */
 export async function definirAux(sessao: string, ligado: boolean): Promise<void> {
   const { error } = await supabase.rpc('definir_aux', { p_session: sessao, p_ligado: ligado });
   if (error) throw error;
@@ -314,12 +314,6 @@ export async function lerMembros(sessao: string): Promise<MembroDaSessao[]> {
   return (data ?? []).map(membroDaLinha);
 }
 
-/**
- * A sessão em que este utilizador está, se estiver em alguma.
- *
- * Serve o arranque da app: fechar e reabrir não é sair de uma sessão, e
- * encontrar-se outra vez lá dentro é o comportamento certo.
- */
 /**
  * Fecha as Jams sem sinal há três horas (supabase/fechar-jams-abandonadas.sql).
  * Sem a migração, ou sem rede, não faz nada: as Jams acabam como sempre.
@@ -415,10 +409,6 @@ export async function juntarAFila(
 }
 
 /**
- * Uma playlist inteira de uma vez. Devolve quantas entraram -- o servidor salta
- * as faixas inválidas em vez de recusar o lote todo, e corta acima de 100.
- */
-/**
  * O gosto de quem esta na sala, num mapa de artista -> peso.
  *
  * A media das PESSOAS e nao a soma das escutas: cada uma e normalizada pelo
@@ -446,6 +436,10 @@ export async function retratoDaSessao(sessao: string): Promise<Map<string, numbe
   }
 }
 
+/**
+ * Uma playlist inteira de uma vez. Devolve quantas entraram -- o servidor salta
+ * as faixas inválidas em vez de recusar o lote todo, e corta acima de 100.
+ */
 export async function juntarMuitasAFila(
   sessao: string, tracks: readonly Track[], opcoes?: { versao: number; manual?: boolean },
 ): Promise<number> {

@@ -129,72 +129,15 @@ export async function searchYouTube(query: string): Promise<Track[]> {
 // videos.list?chart=mostPopular&videoCategoryId=10 (Música)
 // ------------------------------------------------------------
 
-const TRENDING_TTL = 4 * 60 * 60 * 1000; // 4 horas
-
-export async function getTrendingMusic(
-  limit = 25,
-  regionCode = 'PT'
-): Promise<Track[]> {
-  const key = `trending_music:v2:${regionCode}:${limit}`;
-  const cached = await cacheGet<Track[]>(key, TRENDING_TTL, { memoria: true });
-  if (cached) return cached;
-
-  try {
-    const res = await yfetch('/videos', {
-      part: 'snippet,contentDetails',
-      chart: 'mostPopular',
-      videoCategoryId: '10', // Música
-      regionCode,
-      maxResults: String(limit),
-    });
-
-    const tracks: Track[] = (res.items ?? []).map((v: any) => ({
-      source: 'youtube' as const,
-      sourceId: v.id as string,
-      title: decodeEntities(v.snippet?.title ?? ''),
-      artist: extractArtist(
-        decodeEntities(v.snippet?.title ?? ''),
-        decodeEntities(v.snippet?.channelTitle ?? '') || null
-      ),
-      album: null,
-      artworkUrl:
-        v.snippet?.thumbnails?.high?.url ??
-        v.snippet?.thumbnails?.medium?.url ??
-        null,
-      durationSeconds: parseIsoDuration(v?.contentDetails?.duration ?? ''),
-    }));
-
-    await cacheSet(key, tracks);
-    return tracks;
-  } catch (error) {
-    console.error('Error fetching trending music:', error);
-    return [];
-  }
-}
 
 // ------------------------------------------------------------
 // Importação de playlists (apenas metadados)
 // ------------------------------------------------------------
 
-export function extractPlaylistId(url: string): string | null {
-  const m = url.match(/[?&]list=([A-Za-z0-9_-]+)/);
-  return m ? m[1] : null;
-}
-
 export interface YtPlaylistImport {
   id: string;
   title: string;
   items: YtPlaylistItem[];
-}
-
-export async function fetchYouTubePlaylist(
-  url: string
-): Promise<YtPlaylistImport> {
-  const id = extractPlaylistId(url.trim());
-  if (!id) throw new Error('Invalid playlist link. It must contain "list=".');
-
-  // O mesmo caminho do id: a mesma cache, os Mix e as listas editoriais.
-  return fetchYouTubePlaylistById(id);
 }
 
 export interface YtRecommendedPlaylist {

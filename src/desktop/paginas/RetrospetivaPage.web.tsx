@@ -10,7 +10,7 @@ import type { CommonPageProps } from '../rotas';
 import { styles } from '../estilos.web';
 import { Chips, ContentScroll, Empty, Page } from '../ui.web';
 import { Carregando } from '../Carregando.web';
-import { COR, ESTADO, RAIO } from '../tokens.web';
+import { COR, RAIO } from '../tokens.web';
 import { StatCell, StatsChart } from './ProfilePage.web';
 import { BotaoDaHistoria } from '../../components/BotaoDaHistoria';
 import { useAuth } from '../../state/auth';

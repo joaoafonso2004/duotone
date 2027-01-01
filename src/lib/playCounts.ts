@@ -435,32 +435,6 @@ export async function getRecentlyPlayed(limit = 20): Promise<PlayCountEntry[]> {
     .slice(0, limit);
 }
 
-export interface PlayStats {
-  totalPlays: number;
-  uniqueTracks: number;
-  topArtist: { name: string; plays: number } | null;
-}
-
-export async function getPlayStats(): Promise<PlayStats> {
-  const entries = await syncedEntries();
-  const byArtist = new Map<string, number>();
-  let totalPlays = 0;
-  for (const entry of entries) {
-    totalPlays += entry.count;
-    const artist = (entry.artist ?? '').trim();
-    if (artist) byArtist.set(artist, (byArtist.get(artist) ?? 0) + entry.count);
-  }
-  let topArtist: PlayStats['topArtist'] = null;
-  for (const [name, plays] of byArtist) {
-    if (!topArtist || plays > topArtist.plays) topArtist = { name, plays };
-  }
-  return { totalPlays, uniqueTracks: entries.length, topArtist };
-}
-
-export async function getTotalPlays(): Promise<number> {
-  return (await syncedEntries()).reduce((sum, entry) => sum + entry.count, 0);
-}
-
 export async function clearPlayCounts(): Promise<void> {
   await serialized(async () => {
     const uid = await userId();

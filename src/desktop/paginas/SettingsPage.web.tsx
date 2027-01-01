@@ -815,10 +815,9 @@ export function ToggleLine({ label, description, value, onChange, efeito }: { la
 export function ChoiceLine({ label, description, value, choices, onChange, efeito }: { label: string; description?: string; value: string; choices: [string, string][]; onChange: (v: string) => void; efeito?: string | null }) { const acesa = useContext(RealceDaLinha) === label; return <View style={[styles.settingLine, { alignItems: 'flex-start' }, acesa && styles.settingAcesa]}><View style={{ flex: 1, marginTop: 8, paddingRight: ESP.md }}><Text style={styles.settingLabel}>{label}</Text>{description ? <Text style={styles.settingDescription}>{description}</Text> : null}<Efeito texto={efeito} /></View><Chips rotulo={label} valor={value} opcoes={choices.map(([id, rotulo]) => ({ id, rotulo }))} aoMudar={onChange} /></View>; }
 
 /**
- * A conta do Spotify nas Definições (11/11, pedido do João). O login e a
- * leitura vivem no processo principal (`electron/contaDoSpotify.cjs`); daqui
- * liga-se, vai-se escolher o que importar, ou desliga-se. Fora do Electron não
- * aparece.
+ * A conta do Spotify nas Definições (11/11, pedido do João). O login e a leitura
+ * vivem na casca (`desktop/src/spotify.rs`); daqui liga-se, vai-se escolher o que
+ * importar, ou desliga-se. Sem a ponte da casca não aparece.
  */
 function LinhaDaContaDoSpotify({ navigate }: { navigate: NavegarFn }) {
   const ponte = typeof window !== 'undefined' ? window.duotoneDesktop : undefined;

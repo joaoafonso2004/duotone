@@ -79,12 +79,9 @@ caso('iPhone: a pasta à cabeça da grelha, o ecrã dos álbuns, o coração e o
   assert.match(playlists, /const semNadaNaGrelha = playlists\.length === 0 && albuns\.length === 0;/, 'só com álbuns, a grelha aparece na mesma');
   const nav = ler('src/navigation/RootNavigator.tsx');
   assert.match(nav, /<Stack\.Screen name="AlbunsGuardados" component=\{AlbunsGuardadosScreen\} \/>/);
-  const folha = ler('src/components/YtPlaylistRecommendationSheet.tsx');
-  assert.match(folha, /const eAlbum = !isInternalPlaylist && \(!!album \|\| eAlbumDoYouTubeMusic\(playlistId\)\);/);
-  assert.match(folha, /alternarAlbumGuardado\(/);
+  assert.match(ler('src/screens/AlbumScreen.tsx'), /alternarAlbumGuardado\(/, 'o coração vive na página do álbum');
   const artista = ler('src/screens/LibraryGroupScreen.tsx');
   assert.match(artista, /guardado: albunsGuardados\.has\(discoComMenu\.id\)/);
-  assert.match(artista, /album=\{albumAberto\}/);
 });
 
 caso('PC: a pasta, a rota, o coração na página do álbum e o menu', () => {

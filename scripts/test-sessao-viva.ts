@@ -1,4 +1,4 @@
-// Quem está lá, e quando se arranca. Onda 5 do ouvir-juntos.
+// Quem está lá. Onda 5 do ouvir-juntos.
 //
 // Estas são as decisões que separam uma demonstração de uma coisa que se usa:
 // não é o caso em que corre tudo bem, é o resto. Alguém que fecha a app à
@@ -8,8 +8,8 @@
 // as torna difíceis de acertar no telemóvel.
 import assert from 'node:assert/strict';
 import {
-  decisaoDeArranque, estaPresente, estadoDaSessao, presentes,
-  ESPERA_MAXIMA_MS, PRESENCA_VALIDA_MS,
+  estaPresente, estadoDaSessao, presentes,
+  PRESENCA_VALIDA_MS,
 } from '../src/lib/sessaoViva.ts';
 
 let falhas = 0;
@@ -59,51 +59,6 @@ verificar('um carimbo no futuro conta como presente', () => {
 verificar('presentes filtra e mantém a ordem', () => {
   const lista = [m('a', 0), m('b', PRESENCA_VALIDA_MS + 10), m('c', 1000)];
   assert.deepEqual(presentes(lista, AGORA).map((x) => x.userId), ['a', 'c']);
-});
-
-console.log('\nQuando se arranca:');
-
-verificar('com todos prontos, arranca já', () => {
-  const d = decisaoDeArranque({ membros: [m('a', 0), m('b', 0)], agora: AGORA, desdeQuandoMs: 0 });
-  assert.deepEqual(d, { tipo: 'arrancar' });
-});
-
-verificar('falta alguém e ainda há tempo: espera-se', () => {
-  const d = decisaoDeArranque({
-    membros: [m('a', 0), m('b', 0, false)], agora: AGORA, desdeQuandoMs: 1000,
-  });
-  assert.deepEqual(d, { tipo: 'esperar', faltam: 1 });
-});
-
-verificar('passado o tecto, arranca mesmo sem eles', () => {
-  // Sem tecto, um amigo em 3G mau congela a sessao inteira e ninguem percebe
-  // porque. "Entrou a meio" e melhor do que "as vezes nao toca".
-  const d = decisaoDeArranque({
-    membros: [m('a', 0), m('b', 0, false)], agora: AGORA, desdeQuandoMs: ESPERA_MAXIMA_MS,
-  });
-  assert.deepEqual(d, { tipo: 'arrancar' });
-});
-
-verificar('não se espera por um fantasma', () => {
-  // Alguem que fechou a app e nunca vai ficar pronto. Esperar por ele era
-  // esperar ate ao tecto em TODAS as faixas, para sempre.
-  const d = decisaoDeArranque({
-    membros: [m('a', 0), m('fantasma', PRESENCA_VALIDA_MS + 10, false)],
-    agora: AGORA, desdeQuandoMs: 0,
-  });
-  assert.deepEqual(d, { tipo: 'arrancar' }, 'ficou à espera de quem já não está lá');
-});
-
-verificar('sozinho, arranca sempre', () => {
-  const d = decisaoDeArranque({ membros: [m('eu', 0)], agora: AGORA, desdeQuandoMs: 0 });
-  assert.deepEqual(d, { tipo: 'arrancar' });
-});
-
-verificar('o tecto é curto o suficiente para não parecer avaria', () => {
-  assert.ok(
-    ESPERA_MAXIMA_MS > 0 && ESPERA_MAXIMA_MS <= 15_000,
-    `${ESPERA_MAXIMA_MS} ms de silêncio entre faixas lê-se como a app estar partida`
-  );
 });
 
 console.log('\nO que a barra diz:');

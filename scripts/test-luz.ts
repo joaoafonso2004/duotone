@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  CICLO_MAXIMO_MS, criarLuz, DEGRAU_MS, direcaoDoAviso, duracaoDoCiclo, LARGURA_DA_BANDA,
+  CICLO_MAXIMO_MS, criarLuz, DEGRAU_MS, direcaoDoAviso, LARGURA_DA_BANDA,
   LUZ_A_PASSAR_MS, LUZ_MS, OPACIDADE_DA_BANDA, OPACIDADE_DO_DEGRAU, trajetoDaBanda, TRAVAO,
 } from '../src/lib/luz.ts';
 import { curvasDoPc } from '../src/lib/molasEmCss.ts';
@@ -79,9 +79,6 @@ caso('a banda entra por um lado e sai pelo outro, sem parar à vista', () => {
 console.log('\nregra 4 e os números');
 caso('a carregar, no máximo 4 s', () => {
   assert.equal(CICLO_MAXIMO_MS, 4000);
-  assert.equal(duracaoDoCiclo(9000), 4000);
-  assert.equal(duracaoDoCiclo(1200), 1200);
-  assert.equal(duracaoDoCiclo(-5), 0);
 });
 caso('uma luz que passa, não um flash: o degrau é metade da banda', () => {
   assert.ok(OPACIDADE_DA_BANDA > 0 && OPACIDADE_DA_BANDA <= 0.3);

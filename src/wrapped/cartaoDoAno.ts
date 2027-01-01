@@ -6,14 +6,10 @@
  * quadrado é o da app (as duas luas no escuro), e na entrada as luas juntam-se como na
  * abertura da story.
  *
- * O cartão flutua: balança sozinho devagar, e inclina com o telemóvel (iPhone) ou com
- * o rato (PC). As cores andam com esse movimento.
+ * O cartão flutua: balança sozinho devagar, e inclina com o rato. As cores andam com esse movimento.
  *
- *  - iPhone: o cartão inteiro (texto e play incluídos) numa WebView pequena, com a
- *    página de `paginaDoCartao`. Tudo o que mexe fica lá dentro: o JavaScript da app
- *    só lhe manda a inclinação do telemóvel, e só quando ela muda.
- *  - PC: um canvas no próprio cartão (`desktop/CartaoDoAno.web.tsx`), pintado com
- *    `criarPintorDoCartao`; o texto e o botão são os do React Native.
+ * Só no PC (o iPhone deixou de o ter a 22/12): um canvas no próprio cartão (`desktop/CartaoDoAno.web.tsx`), pintado com
+ * `criarPintorDoCartao`; o texto e o botão são os do React Native.
  *
  * Puro, sem imports: `scripts/test-cartao-do-ano.ts` corre-o em Node.
  */
@@ -25,8 +21,6 @@ export type FormaDoCartao = {
   pc: boolean;
 };
 
-/** As medidas do cartão nativo (CartaoDoAno.tsx): 180 de altura, o quadrado de 148. */
-export const FORMA_TELEFONE: FormaDoCartao = { quadrado: { x: 16, y: 16, lado: 148, raio: 12 }, raio: 16, pc: false };
 /** As do PC (desktop/CartaoDoAno.web.tsx): 164 de altura, o quadrado de 132. */
 export const FORMA_PC: FormaDoCartao = { quadrado: { x: 16, y: 16, lado: 132, raio: 8 }, raio: 14, pc: true };
 
@@ -306,165 +300,3 @@ export function criarPintorDoCartao(canvas: HTMLCanvasElement, forma: FormaDoCar
   };
 }
 
-/** O que a página do iPhone precisa de saber (os textos já traduzidos). */
-export type DadosDaPagina = {
-  ano: number;
-  rotulo: string;
-  titulo: string;
-  legenda: string;
-  /** "metal" ou "cheio", como a opção "Play button" da Personalização. */
-  play: 'metal' | 'cheio';
-  /** A primeira vez: as fitas desenham-se e as luas juntam-se. */
-  entrada: boolean;
-};
-
-/** A folga à volta do cartão dentro da WebView: para a sombra e para a inclinação. */
-export const MARGEM_DA_PAGINA = 14;
-
-/**
- * A página do iPhone: o cartão inteiro, com o seu relógio. Fala com a app por
- * `window.ReactNativeWebView.postMessage` ("pronto", "semGL") e ouve
- * `window.cartao.*` (`giro`, `entrada`, `abrir`, `pousar`, `ativo`, `acordar`).
- *
- * A 30 fotogramas por segundo, e adormece ao fim de um minuto sem inclinação nem
- * toque (a flutuação volta ao centro e o desenho pára): o cartão vive na Home.
- */
-export function paginaDoCartao(d: DadosDaPagina): string {
-  const forma = FORMA_TELEFONE;
-  const dados = JSON.stringify({ ...d, forma, uniformes: UNIFORMES, cores: CORES_DO_ESTUDIO.telefone }).replace(/</g, '\\u003c');
-  const M = MARGEM_DA_PAGINA;
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<style>
-html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-body { font-family: -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-#lugar { position: fixed; left: ${M}px; right: ${M}px; top: ${M}px; bottom: ${M}px; perspective: 900px; }
-#cartao { position: absolute; inset: 0; border-radius: ${forma.raio}px; overflow: hidden; background: #060608; opacity: 0;
-  will-change: transform; box-shadow: 0 14px 30px rgba(0,0,0,.5); }
-#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.textos { position: absolute; left: ${forma.quadrado.x + forma.quadrado.lado + 12}px; right: 16px; top: 16px; display: flex; flex-direction: column; gap: 4px; }
-.rotulo { font: 600 11px/1.3 -apple-system, system-ui, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: rgba(255,255,255,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.titulo { font: 800 28px/1.15 -apple-system, system-ui, sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.legenda { font: 500 13px/1.35 -apple-system, system-ui, sans-serif; color: rgba(255,255,255,.78); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.play { position: absolute; right: 16px; bottom: 16px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; }
-.play.metal { background: conic-gradient(from calc(200deg + var(--px, 0) * 50deg), #f4f5f7, #9a9ca3, #e9eaee, #6d6f76, #f4f5f7, #a3a5ab, #f4f5f7);
-  box-shadow: inset 0 1px 1px rgba(255,255,255,.85), inset 0 -2px 4px rgba(0,0,0,.35), 0 6px 16px rgba(0,0,0,.45); }
-.play.cheio { background: #E9EAEE; }
-.play svg { width: 20px; height: 20px; margin-left: 3px; fill: #141418; }
-.play.cheio svg { fill: #060608; }
-</style>
-</head>
-<body>
-<div id="lugar"><div id="cartao">
-  <canvas id="cv"></canvas>
-  <div class="textos" id="textos"><div class="rotulo" id="rotulo"></div><div class="titulo" id="titulo"></div><div class="legenda" id="legenda"></div></div>
-  <div class="play" id="play"><svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z"/></svg></div>
-</div></div>
-<script id="frag" type="x-shader/x-fragment">${FRAG_DO_CARTAO}</script>
-<script>window.__CARTAO__ = ${dados};</script>
-<script>
-'use strict';
-(function () {
-  var D = window.__CARTAO__;
-  var enviar = function (m) { try { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(m)); } catch (e) {} };
-  var cartao = document.getElementById('cartao'), cv = document.getElementById('cv'), textos = document.getElementById('textos'), play = document.getElementById('play');
-  document.getElementById('rotulo').textContent = D.rotulo;
-  document.getElementById('titulo').textContent = D.titulo;
-  document.getElementById('legenda').textContent = D.legenda;
-  play.className = 'play ' + (D.play === 'metal' ? 'metal' : 'cheio');
-
-  var gl = cv.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: 'low-power' });
-  var U = null;
-  function sh(tipo, src) { var s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; }
-  if (gl) {
-    var vs = sh(gl.VERTEX_SHADER, ${JSON.stringify(VERT_DO_CARTAO)});
-    var fs = sh(gl.FRAGMENT_SHADER, document.getElementById('frag').textContent);
-    if (vs && fs) {
-      var prog = gl.createProgram(); gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-      if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-        gl.useProgram(prog);
-        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-        var loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-        U = {}; D.uniformes.forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
-      }
-    }
-  }
-  // Sem WebGL a app fica com o cartão parado (o de antes).
-  if (!U) { enviar({ tipo: 'semGL' }); return; }
-
-  var t0 = performance.now(), antes = t0, ultimo = 0, pedido = 0, ativo = true, dormir = false, pronto = false;
-  var P = [0, 0], giro = null, vida = t0;
-  var IN = D.entrada ? 0 : 1, FL = 0, sw0 = D.entrada ? 1e15 : t0 + 500, entrada = null, ondula = 1;
-  function eo(k) { k = Math.min(1, Math.max(0, k)); return 1 - Math.pow(1 - k, 3); }
-  function faixa(desde, asp) { var k = desde / 1400; if (k < 0 || k >= 1) return -9; var ext = asp * 0.3 + 0.75; return -ext + 2 * ext * eo(k); }
-  function fitas(asp) { return { FA: [asp * 0.22, 0.6, -0.5, 0.2], XS: -0.05, FW: 0.05 }; }
-
-  function pintar(t) {
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    var w = cartao.clientWidth, h = cartao.clientHeight;
-    if (w < 2 || h < 2) return;
-    var W = Math.round(w * dpr), H = Math.round(h * dpr);
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    var q = D.forma.quadrado, f = fitas(w / h);
-    gl.viewport(0, 0, W, H);
-    gl.uniform2f(U.R, W, H); gl.uniform1f(U.T, t); gl.uniform2f(U.P, P[0], P[1]);
-    gl.uniform4f(U.SQ, q.x * dpr, (h - q.y - q.lado) * dpr, q.lado * dpr, q.lado * dpr); gl.uniform1f(U.RQ, q.raio * dpr);
-    gl.uniform3f(U.C1, D.cores[0][0], D.cores[0][1], D.cores[0][2]); gl.uniform3f(U.C2, D.cores[1][0], D.cores[1][1], D.cores[1][2]);
-    gl.uniform1f(U.SW, faixa(performance.now() - sw0, w / h)); gl.uniform1f(U.DPR, dpr);
-    gl.uniform4f(U.FA, f.FA[0], f.FA[1], f.FA[2], f.FA[3]); gl.uniform1f(U.XS, f.XS); gl.uniform1f(U.FW, f.FW);
-    gl.uniform1f(U.IN, IN); gl.uniform1f(U.FL, FL);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-
-  function ciclo(agora) {
-    pedido = 0;
-    if (!ativo || dormir) return;
-    pedido = requestAnimationFrame(ciclo);
-    // 30 fotogramas por segundo chegam para o que mexe devagar.
-    if (agora - ultimo < 32) return;
-    var dt = Math.min(0.1, (agora - antes) / 1000); antes = agora; ultimo = agora;
-    var t = (agora - t0) / 1000;
-    var quieto = agora - vida > 60000;
-    var alvo = giro && agora - giro.em < 4000 ? giro.P
-      : quieto ? [0, 0] : [0.5 * Math.sin(t * 0.37), 0.32 * Math.cos(t * 0.29)];
-    P[0] += (alvo[0] - P[0]) * Math.min(1, dt * 4);
-    P[1] += (alvo[1] - P[1]) * Math.min(1, dt * 4);
-    if (entrada) { var k = (agora - entrada) / 1300; IN = eo(k); if (k >= 1) { IN = 1; entrada = null; } }
-    FL *= Math.exp(-dt * 2.6);
-    if (agora - sw0 > 9000 && !quieto) sw0 = agora;
-    // a entrada: sobe e aparece; o clarão de abrir: cresce um pouco
-    ondula += ((quieto ? 0 : 1) - ondula) * Math.min(1, dt * 1.5);
-    var ein = IN, bob = Math.sin(t * 1.15) * 2.2 * ondula;
-    var esc = (0.96 + 0.04 * ein) * (1 + FL * 0.035);
-    cartao.style.opacity = String(Math.min(1, ein * 2.2));
-    cartao.style.transform = 'translateY(' + (bob + (1 - ein) * 14).toFixed(2) + 'px) rotateX(' + (P[1] * 6).toFixed(2) + 'deg) rotateY(' + (P[0] * 8).toFixed(2) + 'deg) scale(' + esc.toFixed(4) + ')';
-    cartao.style.boxShadow = (-P[0] * 10).toFixed(1) + 'px ' + (14 + P[1] * 8 - bob).toFixed(1) + 'px 30px rgba(0,0,0,.5)';
-    cartao.style.setProperty('--px', P[0].toFixed(3));
-    textos.style.opacity = play.style.opacity = String(Math.min(1, Math.max(0, (ein - 0.35) / 0.45)));
-    pintar(t);
-    if (!pronto) { pronto = true; enviar({ tipo: 'pronto' }); }
-    // Um minuto sem nada: volta ao centro e pára de desenhar.
-    if (quieto && !entrada && FL < 0.01 && ondula < 0.01 && Math.abs(P[0]) + Math.abs(P[1]) < 0.002) dormir = true;
-  }
-  function andar() { if (!pedido && ativo && !dormir) { antes = performance.now(); pedido = requestAnimationFrame(ciclo); } }
-  function acordar() { vida = performance.now(); if (dormir) { dormir = false; andar(); } }
-
-  window.cartao = {
-    giro: function (x, y) { giro = { P: [Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y))], em: performance.now() }; acordar(); },
-    entrada: function () { entrada = performance.now(); IN = 0; sw0 = entrada + 250; acordar(); },
-    abrir: function () { FL = 1; sw0 = performance.now(); acordar(); },
-    pousar: function () { FL = 0.45; sw0 = performance.now() + 150; acordar(); },
-    ativo: function (sim) { ativo = !!sim; if (ativo) { acordar(); andar(); } },
-    acordar: acordar,
-  };
-  // Com "entrada", o cartão fica escondido até a app dizer (quando a abertura sair da frente).
-  andar();
-})();
-</script>
-</body>
-</html>`;
-}

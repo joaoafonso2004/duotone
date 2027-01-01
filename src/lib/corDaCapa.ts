@@ -292,20 +292,6 @@ export function temaDaCapa(celulas: RGB[] | null | undefined): AccentTheme | nul
   };
 }
 
-/**
- * Um véu da cor da capa, para tingir uma superfície sem a pintar.
- *
- * É o que o perfil usa: a capa dá o tom, mas o cartão continua a ser escuro.
- * Uma opacidade baixa e fixa é o que separa "tingido" de "colorido".
- */
-export function veuDaCapa(celulas: RGB[] | null | undefined, opacidade = 0.14): string | null {
-  if (!celulas || !celulas.length) return null;
-  const crua = corCaracteristica(celulas);
-  if (!crua) return null;
-  const cor = garantirContraste(crua);
-  return `rgba(${cor.r},${cor.g},${cor.b},${opacidade})`;
-}
-
 /** Abaixo disto (em RGB), duas células são a mesma cor para o gradiente. */
 const DISTANCIA_MINIMA = 48;
 /** Quanto as cores do gradiente vão para o fundo da app (em espaço linear). */
@@ -416,16 +402,3 @@ export function misturarTemas(a: AccentTheme, b: AccentTheme, t: number): Accent
   };
 }
 
-/**
- * O mesmo tom, com opacidade zero.
- *
- * Serve para um degradê acabar no PRÓPRIO véu em vez de atravessar o preto:
- * interpolar até `transparent` passa por rgba(0,0,0,0) e escurece o caminho,
- * o que deixaria uma sombra onde devia haver uma passagem limpa.
- */
-export function semOpacidade(cor: string): string {
-  const m = /^rgba?\(([^)]+)\)$/i.exec(cor.trim());
-  const partes = m ? m[1]!.split(',').map((p) => p.trim()) : [];
-  if (partes.length < 3) return 'rgba(0,0,0,0)';
-  return `rgba(${partes[0]},${partes[1]},${partes[2]},0)`;
-}

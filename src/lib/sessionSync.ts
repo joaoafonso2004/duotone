@@ -129,7 +129,7 @@ export function publishSession(): void {
  * src/lib/crossfade.ts.)
  *
  * Barato de chamar a cada segundo: é uma comparação de dois números, e só
- * escreve de 90 em 90 segundos -- ou já, quando a posição salta (ver
+ * escreve de tempos a tempos (o batimento) -- ou já, quando a posição salta (ver
  * `saltouNaBarra`): quem lê extrapola, e depois de um salto na barra ficava a
  * mostrar um sítio que já não existia até ao batimento seguinte.
  */

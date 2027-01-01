@@ -1,6 +1,6 @@
 /**
- * O "Your 2026" da Home em WebGL e a passagem para a story (3/12/2026): a página do
- * cartão (src/wrapped/cartaoDoAno.ts), o eclipse (PassagemDaHistoria) e a story à
+ * O "Your 2026" da Home em WebGL e a passagem para a story (3/12/2026): o cartão
+ * (src/wrapped/cartaoDoAno.ts), o eclipse (PassagemDaHistoria) e a story à
  * espera do "comecar" (src/wrapped/historia.html).
  *
  * Correr: node --experimental-strip-types scripts/test-cartao-do-ano.ts
@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  faixaDeLuz, flutuacao, FORMA_PC, FORMA_TELEFONE, FRAG_DO_CARTAO, MARGEM_DA_PAGINA, paginaDoCartao, UNIFORMES,
+  faixaDeLuz, flutuacao, FORMA_PC, FRAG_DO_CARTAO, UNIFORMES,
 } from '../src/wrapped/cartaoDoAno.ts';
 
 const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -17,50 +17,16 @@ function caso(nome: string, fn: () => void): void {
   try { fn(); console.log(`  ok - ${nome}`); }
   catch (e) { falhas++; console.error(`  FALHOU - ${nome}\n    ${(e as Error).message}`); }
 }
-const scripts = (html: string) => [...html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)].map((m) => ({ etiqueta: m[0].slice(0, m[0].indexOf('>') + 1), codigo: m[1]! }));
-
-const base = { ano: 2026, rotulo: 'Your year in music', titulo: 'Your 2026', legenda: 'Your minutes, top artists and song of the year.', play: 'metal' as const, entrada: false };
-
-console.log('\na página do cartão (iPhone)');
-caso('o script compila, e o sombreador vai num <script> à parte (sem crases nem ${} a partir o modelo)', () => {
-  const html = paginaDoCartao(base);
-  const s = scripts(html);
-  const frag = s.find((x) => x.etiqueta.includes('x-shader/x-fragment'));
-  assert.ok(frag, 'o sombreador está na página');
-  assert.equal(frag!.codigo, FRAG_DO_CARTAO);
-  assert.ok(!FRAG_DO_CARTAO.includes('`') && !FRAG_DO_CARTAO.includes('${'), 'nada no GLSL que mexa no modelo de texto');
-  for (const x of s.filter((y) => !y.etiqueta.includes('x-shader'))) assert.doesNotThrow(() => new Function(x.codigo), x.codigo.slice(0, 60));
+console.log('\no sombreador do cartão');
+caso('o sombreador não traz crases nem ${}', () => {
+  assert.ok(!FRAG_DO_CARTAO.includes('`') && !FRAG_DO_CARTAO.includes('${'));
 });
-caso('cada uniforme que a página escreve existe no sombreador', () => {
+caso('cada uniforme que se escreve existe no sombreador', () => {
   for (const n of UNIFORMES) assert.match(FRAG_DO_CARTAO, new RegExp(`uniform \\w+ ${n};`), n);
 });
-caso('os textos entram por textContent, e um "</script>" num texto não fecha a etiqueta', () => {
-  const html = paginaDoCartao({ ...base, titulo: '</script><script>alert(1)</script>' });
-  const dados = scripts(html).find((x) => x.codigo.includes('window.__CARTAO__'))!;
-  assert.ok(!dados.codigo.includes('</script'), 'o JSON escapa o <');
-  assert.match(html, /getElementById\('titulo'\)\.textContent = D\.titulo/);
-  assert.ok(!/innerHTML/.test(html), 'nada de innerHTML');
-});
-caso('não vai à rede', () => {
-  assert.ok(!/https?:\/\//.test(paginaDoCartao(base)));
-});
-caso('a 30 fotogramas, parado quando não se vê, e a dormir ao fim de um minuto quieto (o cartão vive na Home)', () => {
-  const html = paginaDoCartao(base);
-  assert.match(html, /if \(agora - ultimo < 32\) return;/);
-  assert.match(html, /var quieto = agora - vida > 60000;/);
-  assert.match(html, /if \(!ativo \|\| dormir\) return;/);
-  assert.match(html, /powerPreference: 'low-power'/);
-});
-caso('com "entrada", fica escondido até a app mandar (a abertura pode estar à frente)', () => {
-  const html = paginaDoCartao({ ...base, entrada: true });
-  assert.match(html, /var IN = D\.entrada \? 0 : 1/);
-  assert.ok(!/if \(D\.entrada\) window\.cartao\.entrada\(\)/.test(html), 'a página não começa a entrada sozinha');
-});
-caso('as medidas são as dos cartões nativos', () => {
-  assert.deepEqual(FORMA_TELEFONE.quadrado, { x: 16, y: 16, lado: 148, raio: 12 });
+caso('as medidas são as do cartão', () => {
   assert.deepEqual(FORMA_PC.quadrado, { x: 16, y: 16, lado: 132, raio: 8 });
   assert.equal(FORMA_PC.pc, true);
-  assert.ok(MARGEM_DA_PAGINA >= 10, 'folga para a sombra e a inclinação');
 });
 caso('a flutuação é lenta e cabe em -1..1; a faixa de luz atravessa e desaparece', () => {
   for (let t = 0; t < 60; t += 0.7) {

@@ -91,10 +91,10 @@ import {
 import { registar } from '../lib/eventos';
 import { contarEscolha } from '../lib/ultimaEscolha';
 
-/** Controlo do player YouTube (registado pelo YouTubePlayerView). */
 /** Que Radio é: o de uma música, ou o Mix de tudo o que se ouve (18/10). */
 export type TipoDeRadio = 'musica' | 'artista' | 'mix';
 
+/** Controlo do player YouTube (registado pelo YouTubePlayerView). */
 export type YtControls = PlaybackControls;
 
 /**
@@ -449,7 +449,6 @@ export type FilaAnterior = {
   faltam: number;
 };
 
-/** O que vale no carro -- ver `carro` no estado. */
 /**
  * O preset que vale pela SAÍDA, por cima do de cada faixa: o do carro (30/9)
  * ou o de um auscultador ou coluna (11/10). O nome ficou o do carro, que foi o
@@ -752,7 +751,6 @@ interface PlayerState {
   setPlaybackRate: (rate: number, comoPadrao?: boolean) => void;
   pausePlayback: () => void;
   toggleShuffle: () => void;
-  /** Mete na fila uma faixa relacionada. Devolve se conseguiu. */
   /** Semeia varias sugestoes de uma vez. Devolve quantas entraram. */
   semearSugestoes: () => Promise<number>;
   setShowRewindButton: (v: boolean) => void;
@@ -1330,7 +1328,6 @@ function proveniencaParaAnalytics(p: Proveniencia | undefined): Record<string, s
   return p ? { origem: p.propria ? 'propria' : 'semelhante', pontos: intervaloDosPontos(p.pontos) } : {};
 }
 
-/** O upload, a chave antiga e as variantes da música. Ver lib/identidadeDaMusica.ts. */
 /**
  * De quantas em quantas músicas entra uma sugestão: a intensidade escolhida, e mais
  * vezes numa lista curta (`intervaloParaALista`, 3/12). A lista conta-se sem as
@@ -1469,11 +1466,6 @@ async function chavesDaBiblioteca(): Promise<Set<string>> {
   }
 }
 
-/**
- * Traz o passado que já existia antes desta versão. Depois desta primeira
- * leitura, cada sugestão fica também na memória local no instante em que entra
- * na fila — mesmo que seja saltada antes de contar como reprodução.
- */
 const escutasRecentesPorConta = new Map<string, { ate: number; pedido: Promise<Set<string>> }>();
 async function chavesDasEscutasRecentes(dono: string | null): Promise<Set<string>> {
   // 16/10 (logs): do histórico de escutas do APARELHO (`contagensNoAparelho`,

@@ -93,15 +93,6 @@ export function nomeDoFicheiro(agora: Date, extensao: 'json' | 'csv'): string {
   return `duotone-library-${agora.toISOString().slice(0, 10)}.${extensao}`;
 }
 
-/** Quantas músicas há no total (para o aviso no fim). */
-export function contarExportacao(e: ExportacaoDaBiblioteca): { musicas: number; playlists: number; albuns: number } {
-  return {
-    musicas: e.likedSongs.length + e.playlists.reduce((s, p) => s + p.tracks.length, 0),
-    playlists: e.playlists.length,
-    albuns: e.savedAlbums.length,
-  };
-}
-
 export const FRASES_DA_EXPORTACAO = {
   rotulo: 'Export library',
   descricao: 'A copy of your Liked Songs, playlists and saved albums.',

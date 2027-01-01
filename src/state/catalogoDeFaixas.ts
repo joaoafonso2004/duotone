@@ -413,18 +413,3 @@ export function resumoDoVarrimento(r: { resolvidas: number; semResposta: number 
     : 'Everything was already identified.';
 }
 
-/** Quantas faixas desta lista já estão identificadas. */
-export function quantasIdentificadas(faixas: readonly Track[]): number {
-  const { porFaixa } = useCatalogoDeFaixas.getState();
-  let n = 0;
-  for (const t of faixas) {
-    if (t.sourceId && t.source && porFaixa[chaveDoCatalogo(t.source, t.sourceId)]) n++;
-  }
-  return n;
-}
-
-export function limparCatalogoDeFaixas(): void {
-  semResposta.clear();
-  aResolver.clear();
-  useCatalogoDeFaixas.setState({ porFaixa: {}, versao: 0 });
-}

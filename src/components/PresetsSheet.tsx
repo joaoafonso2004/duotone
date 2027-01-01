@@ -38,7 +38,7 @@ type Painel =
  * `Input` e os `PillButton` do `ConfirmSheet` e do `PromptSheet`: são as peças
  * de sempre, só arrumadas num sítio novo.
  *
- * Os interruptores são os das Definições (`ToggleRow`): brancos quando ligados.
+ * Os interruptores são o `Interruptor` da app.
  */
 export function PresetsSheet({
   visible,

@@ -8,7 +8,6 @@ import { endSession } from '../lib/sessionSync';
 import { terminarPresenca } from '../lib/presenceSync';
 import { esquecerPerfisPublicos } from '../api/profiles';
 import { mensagemDoRegisto } from '../lib/mensagemDoRegisto';
-import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { falhaDoLogin } from '../lib/mensagemDoLogin';
 import { erroDoCodigo, erroDoEmail, limparCodigo, mensagemDaRecuperacao, normalizarEmail } from '../lib/recuperacaoDaPassword';
 
@@ -59,8 +58,6 @@ interface AuthState {
   /** O email que o registo mandou confirmar; null quando a conta já entrou. */
   emailPorConfirmar: string | null;
   signOut: () => Promise<void>;
-  /** Atualiza o nome/username (metadata da conta + tabela profiles). */
-  updateName: (name: string) => Promise<string | null>;
   /**
    * A recuperação por código (22/11, `lib/recuperacaoDaPassword.ts`): manda o código
    * para o email; depois confirma-o e muda a palavra-passe, e só então entra.
@@ -256,43 +253,6 @@ export const useAuth = create<AuthState>((set) => ({
     // com ele em baixo, a conta voltava ao reabrir a app.
     const saiu=await supabase.auth.signOut({scope:'local'}).catch((error:unknown)=>({error}));
     if(saiu.error)await esquecerSessaoGuardada();
-  },
-
-  updateName: async (name) => {
-    const uname = name.trim();
-    if (!uname) return 'Username cannot be empty.';
-
-    // Se o username mudou, confirmar que está livre (a unicidade real é
-    // garantida pelo índice único em profiles.username — ver SQL).
-    const { data: userData } = await supabase.auth.getUser();
-    const current = (userData.user?.user_metadata?.username as string | undefined) ?? '';
-    if (uname.toLowerCase() !== current.toLowerCase()) {
-      const { data: avail, error: e1 } = await supabase.rpc('username_available', {
-        uname,
-      });
-      if (!e1 && avail === false) return 'That username is already taken.';
-    }
-
-    // O username é também o nome mostrado — mantemos os dois em sincronia.
-    const { data, error } = await supabase.auth.updateUser({
-      data: { name: uname, username: uname },
-    });
-    if (error) return mensagemDeErro(error, "Couldn't change your name. Try again.");
-
-    // Refletir já na sessão local (a UI lê de session.user.user_metadata).
-    const { data: sess } = await supabase.auth.getSession();
-    set({ session: sess.session });
-
-    // Manter a tabela profiles em sincronia (best-effort; não bloqueia).
-    const uid = data.user?.id;
-    if (uid) {
-      supabase
-        .from('profiles')
-        .update({ name: uname, username: uname })
-        .eq('id', uid)
-        .then(() => {});
-    }
-    return null;
   },
 
   pedirCodigoDeRecuperacao: async (texto) => {

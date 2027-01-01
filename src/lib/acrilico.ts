@@ -29,7 +29,7 @@ export const ACRILICO = {
   meiaLargura: 0.6, meiaAltura: 0.75,
 } as const;
 
-/** Nunca mais do que isto por segundo, mesmo num ecrã de 120 ou de 240. */
+/** Quanto demora a nascer e a trocar de capa, em segundos. */
 const NASCER_S = 0.45, TROCAR_S = 0.72;
 /** O aviso ("No lyrics for this song"): espera pela volta, mostra-se uma vez e apaga-se. */
 export const AVISO = { espera: 0.6, dura: 4.2 } as const;

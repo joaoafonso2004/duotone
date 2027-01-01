@@ -6,7 +6,7 @@
 // consegue reproduzir de propósito, porque depende de meio pixel de dedo.
 import assert from 'node:assert/strict';
 import {
-  destinoDoArrasto, limiarDaLinha, desvioDaLinha, movido,
+  destinoDoArrasto, desvioDaLinha, movido,
   velocidadeDoDeslize, MARGEM_DE_DESLIZE, DESLIZE_MAXIMO_PX,
   offsetDoDeslize, ALCANCE_DO_DESLIZE_EM_ECRAS, chavesEstaveis,
 } from '../src/lib/arrastarFila.ts';
@@ -73,12 +73,6 @@ verificar('o buraco abre onde a música aterra', () => {
         `de ${de}, dy ${dy}: ${cederam} linhas cederam para um salto de ${Math.abs(destino - de)}`);
     }
   }
-});
-
-verificar('o limiar é o mesmo dos dois lados da linha', () => {
-  assert.equal(limiarDaLinha(1, 0, H), H * 0.5);
-  assert.equal(limiarDaLinha(0, 1, H), -H * 0.5);
-  assert.equal(limiarDaLinha(3, 0, H), H * 2.5);
 });
 
 verificar('mover não perde nem duplica', () => {

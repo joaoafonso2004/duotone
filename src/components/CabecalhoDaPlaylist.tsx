@@ -26,8 +26,7 @@ import { colors, radii, spacing, type } from '../theme';
  *
  * ## O véu de cor saiu
  *
- * Havia por trás disto um degradé tirado da capa (`lerCelulasDaCapa` +
- * `veuDaCapa`, como o `ProfileHero` ainda faz). Saiu a pedido: dentro de uma
+ * Havia por trás disto um degradé tirado da capa. Saiu a pedido: dentro de uma
  * playlist a cor não dizia nada sobre ela, dizia sobre a primeira capa que lhe
  * calhou, e mudava de tom cada vez que a ordem mudava. Levou consigo uma
  * leitura de imagem por playlist aberta.

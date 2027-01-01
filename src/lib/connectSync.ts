@@ -32,8 +32,6 @@ import { publishSessionNow, takeOverSession } from './sessionSync';
  */
 const tratados = new Set<string>();
 
-/** Linhas de sessão que já se mandou apagar nesta sessão da app. */
-const esquecidos = new Set<string>();
 
 function esquecerVelhos(): void {
   // Um teto simples: a lista só cresce enquanto a app está aberta, e cada
@@ -223,11 +221,3 @@ function esperarResposta(pedido: Pedido): Promise<EstadoDoPedido> {
   });
 }
 
-/**
- * Os outros aparelhos desta conta, para a lista do "Play on…".
- *
- * Só vai à rede enquanto a lista está ABERTA (`activo`), e volta a ir de
- * dez em dez segundos: um aparelho que acorda entretanto tem de deixar de
- * aparecer apagado sem se ter de fechar e abrir o menu. Fechada, não gasta
- * nada -- é o mesmo cuidado do resto da app.
- */

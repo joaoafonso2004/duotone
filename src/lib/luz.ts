@@ -109,11 +109,6 @@ export function alturaDaPassagem(volta: boolean): number {
   return volta ? 120 : 300;
 }
 
-/** Quanto tempo uma luz a carregar pode andar em ciclo (regra 4). */
-export function duracaoDoCiclo(pedido: number): number {
-  return Math.max(0, Math.min(CICLO_MAXIMO_MS, pedido));
-}
-
 /*
  * Uma só luz a carregar (C10, 1/11): as formas do que vai chegar, com a altura
  * certa, e UM reflexo em diagonal a passar pela região inteira (não um brilho
@@ -127,13 +122,6 @@ export const LUZ_DO_CARREGAMENTO_MS = 1600;
 export const INCLINACAO_DO_CARREGAMENTO = 105;
 /** O pico do reflexo das formas: uma luz no metal escuro, não um flash. */
 export const OPACIDADE_DO_CARREGAMENTO = 0.16;
-
-export type FaseDoCarregamento = 'luz' | 'ainda';
-
-/** Até aos 4 s o reflexo anda; depois pára, e diz-se "Still loading…". */
-export function faseDoCarregamento(passadosMs: number): FaseDoCarregamento {
-  return passadosMs < CICLO_MAXIMO_MS ? 'luz' : 'ainda';
-}
 
 export const FRASES_DO_CARREGAMENTO = { ainda: 'Still loading…', tentar: 'Try again' } as const;
 

@@ -148,10 +148,6 @@ export function temPedido(id: string): boolean {
   return id in useDownloadsFixados.getState().registo.pedidos;
 }
 
-export function estaADescarregar(id: string): boolean {
-  return useDownloadsFixados.getState().aDescarregar.has(id);
-}
-
 export function idsPedidos(): string[] {
   return Object.keys(useDownloadsFixados.getState().registo.pedidos);
 }

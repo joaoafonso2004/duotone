@@ -10,7 +10,7 @@ import {
   editarPreset, estaNoCarro, fundirPresets, lerLinha, limparNome, marcarBluetoothDoCarro, mostrarPreset,
   novoIdDePreset, podeGuardarComoPreset, presetDoCarro, presetDosGanhos, presetsVisiveis, reporPreset,
   resolverPresets, resumoDosPresets, type MemoriaDePresets,
-  aparelhosComPreset, chaveDoAparelho, definirPresetDoAparelho, eAparelhoComPreset, presetDaSaida, presetDoAparelho,
+  chaveDoAparelho, definirPresetDoAparelho, eAparelhoComPreset, presetDaSaida, presetDoAparelho,
 } from '../src/lib/presetsDoEqualizador.ts';
 
 let falhas = 0;
@@ -201,7 +201,6 @@ verificar('desligar, apagar o preset e sincronizar', () => {
   let m = criarPreset({}, 'u-meu', 'Meu', CARRO, 1000);
   m = definirPresetDoAparelho(m, nome, 'u-meu', 1100);
   assert.equal(presetDoAparelho(m, nome)?.nome, 'Meu');
-  assert.deepEqual(aparelhosComPreset(m).map((a) => [a.nome, a.preset.id]), [[nome, 'u-meu']]);
   assert.equal(resolverPresets(m).some((x) => x.id === chaveDoAparelho(nome)), false, 'um aparelho não é um preset');
   m = apagarPreset(m, 'u-meu', 1200);
   assert.equal(presetDoAparelho(m, nome), null, 'apagado o preset, o aparelho fica sem preset');

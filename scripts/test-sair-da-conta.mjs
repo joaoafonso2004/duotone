@@ -63,7 +63,7 @@ for (const [plataforma, ficheiro] of Object.entries(ECRAS)) {
 
 verificar('sair é só deste aparelho, e sai mesmo sem o servidor (23/12)', () => {
   const auth = ler('src/state/auth.ts');
-  const corpo = auth.slice(auth.indexOf('signOut: async'), auth.indexOf('updateName: async'));
+  const corpo = auth.slice(auth.indexOf('signOut: async'), auth.indexOf('pedirCodigoDeRecuperacao: async'));
   assert.match(corpo, /signOut\(\{scope:'local'\}\)/);
   assert.doesNotMatch(corpo, /'global'\}/);
   // O supabase-js deixa a sessão guardada se o pedido falhar: a conta voltava ao reabrir.

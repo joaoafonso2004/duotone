@@ -191,8 +191,7 @@ function ligarResolverComORato(): void {
 // ------------------------------------------------------------------ o grafo
 // DUAS vozes (dois `<audio>`, cada uma com o seu fader) e UM grafo para a vida da
 // página: o `createMediaElementSource` só pode ser chamado uma vez por elemento.
-// Os faders entram no grafo do `EQ_INSTALAR` do main.cjs. A voz ATIVA é a que
-// fala com a loja; a outra prepara a seguinte para o crossfade.
+// A voz ATIVA é a que fala com a loja; a outra prepara a seguinte para o crossfade.
 /**
  * `cortes`: os dez filtros da passagem do AutoMix (2/12), nas bandas do EQ, entre
  * o fader e o EQ da pessoa (que é um só para as duas vozes). A zero fora de uma

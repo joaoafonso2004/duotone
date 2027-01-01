@@ -11,7 +11,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { garantirCatalogo } from '../../state/catalogoDeFaixas';
 import { getLibrary } from '../../api/library';
-import type { ProfilePlayEntry } from '../../api/plays';
 import type { Track } from '../../types';
 import { COR } from '../tokens.web';
 import { styles } from '../estilos.web';
@@ -22,16 +21,6 @@ import { ImagemSemReferer } from '../ImagemSemReferer.web';
 import { marcar } from '../ui.web';
 
 import { mensagemDeErro } from '../../lib/mensagemDeErro';
-/**
- * A cache subiu para `lib/cacheDaBiblioteca.ts`.
- *
- * Era daqui, e funcionava -- mas o arranque precisa de a encher antes de
- * alguém tocar num separador, e o `App.tsx` é partilhado com o iPhone: não
- * pode importar um ficheiro `.web`. O iPhone tinha o mesmo problema e cache
- * nenhuma. Aqui fica só o gancho de React à volta dela.
- */
-export { esquecerBiblioteca } from '../../lib/cacheDaBiblioteca';
-
 /**
  * A biblioteca de uma página do PC.
  *
@@ -197,24 +186,9 @@ function QuadroDoMosaico({ uri, onde }: { uri: string | null; onde: keyof typeof
   );
 }
 
-export function playEntryToTrack(entry: ProfilePlayEntry): Track {
-  return { id: entry.id, source: entry.source, sourceId: entry.sourceId, title: entry.title, artist: entry.artist, album: null, artworkUrl: entry.artworkUrl, durationSeconds: entry.durationSeconds };
-}
-
 export function memberSince(iso?: string): string {
   if (!iso) return 'Member';
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? 'Member' : `Member since ${date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`;
-}
-
-export function relativeTime(timestamp: number): string { const delta = Date.now() - timestamp; const mins = Math.floor(delta / 60000); if (mins < 1) return 'Now'; if (mins < 60) return `${mins}m`; const hours = Math.floor(mins / 60); if (hours < 24) return `${hours}h`; return `${Math.floor(hours / 24)}d`; }
-
-export function newerVersion(candidate: string, current: string): boolean {
-  const parts = (value: string) => value.replace(/^v/i, '').split('.').map((part) => Number.parseInt(part, 10) || 0);
-  const a = parts(candidate); const b = parts(current);
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
-  }
-  return false;
 }
 

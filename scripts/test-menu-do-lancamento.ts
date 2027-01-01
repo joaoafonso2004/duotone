@@ -96,13 +96,6 @@ caso('o que o menu faz no iPhone: as faixas como as lê a folha do álbum, e o j
   assert.match(acoes, /const origem = \{ tipo: 'album' as const, nome: d\.title, id: d\.id, capa: d\.artworkUrl \};/, 'com a origem: entra no "Jump back in"');
   assert.match(acoes, /const playlist = await createPlaylist\(d\.title\);\n\s+await addTracksToPlaylist\(playlist\.id, faixas\);/);
 });
-caso('segurar uma música dentro do álbum abre o menu da música, dentro da folha', () => {
-  const folha = ler('src/components/YtPlaylistRecommendationSheet.tsx');
-  assert.match(folha, /onAction=\{\(\) => setAcao\(item\)\}/);
-  // `origem` (24/11): o "Play now" do menu diz no leitor de que álbum vem.
-  assert.match(folha, /<TrackActionsSheet visible=\{!!acao\} track=\{acao\} origem=\{origem\} onClose=\{\(\) => setAcao\(null\)\} \/>\n\s+<\/BottomSheet>/,
-    'dentro da BottomSheet: uma folha ao lado desta não aparecia por cima dela');
-});
 
 if (falhas) { console.error(`\n  ${falhas} caso(s) falharam.\n`); process.exit(1); }
 console.log('\n  Todos os casos passaram.\n');

@@ -103,11 +103,6 @@ interface Props {
 
 /** 52 px de capa + 8 px de padding em cima e em baixo (compacta: 40 + 8 + 8, `alturaDaLinha`). */
 export const TRACK_ROW_HEIGHT = 68;
-export const getTrackRowLayout = (_: ArrayLike<Track> | null | undefined, index: number) => ({
-  length: TRACK_ROW_HEIGHT,
-  offset: TRACK_ROW_HEIGHT * index,
-  index,
-});
 
 /** O coração de "já está na biblioteca", na cor do acento: só ele redesenha na passagem de cor. */
 function CoracaoDaBadge() {

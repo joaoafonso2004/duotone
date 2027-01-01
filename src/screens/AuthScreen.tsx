@@ -26,11 +26,11 @@ import { useAuth } from '../state/auth';
 import { hapticImpact, hapticNotification, hapticSelection } from '../lib/haptics';
 import { mensagemDeErro } from '../lib/mensagemDeErro';
 import { naoEDoCampo } from '../lib/mensagemDoLogin';
-import { colors, radii, spacing, type } from '../theme';
+import { colors, spacing } from '../theme';
 
 export function AuthScreen() {
   const insets = useSafeAreaInsets();
-  const { width: W, height: H } = useWindowDimensions();
+  const { height: H } = useWindowDimensions();
   const signIn = useAuth((s) => s.signIn);
   const signUp = useAuth((s) => s.signUp);
 

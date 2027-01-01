@@ -32,7 +32,7 @@ import {
 import { useDownloadDaLista } from '../lib/descarregarFaixa';
 import { textoDoTamanho } from '../lib/downloadDaLista';
 import type { Track } from '../types';
-import { Animated, Linking, StyleSheet, Text, View, Platform } from 'react-native';
+import { Linking, StyleSheet, Text, View, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from '../components/LinearGradient';
@@ -236,7 +236,6 @@ export function SettingsScreen({ navigation }: Props) {
   // define, e mostrar a outra fazia a barra saltar a cada mudanca de musica.
   const padraoRate = usePlayer((s) => s.padraoRate);
   const padraoGanhos = usePlayer((s) => s.padraoGanhos);
-  const setEqGanhos = usePlayer((s) => s.setEqGanhos);
   const setPlaybackRate = usePlayer((s) => s.setPlaybackRate);
   // O Recommended como EQ padrão (25/10).
   const recomendadoLigado = useRecomendado((s) => s.ligado);
@@ -261,7 +260,6 @@ export function SettingsScreen({ navigation }: Props) {
   // O que a capa a tocar está a dar agora. Serve de amostra na própria
   // escolha: uma opção chamada "segue a capa" tem de mostrar qual é a capa.
   const temaActual = useTheme((s) => s.porTras);
-  const activeTheme = useTheme((s) => s.porTras);
 
   const [audioQuality, setAudioQualityState] = useState<AudioQuality>('high');
   const [crossfade, setCrossfadeState] = useState<DuracaoDoCrossfade>(0);

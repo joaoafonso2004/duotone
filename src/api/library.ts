@@ -178,20 +178,6 @@ export async function reporGuardadas(tiradas: GuardadaTirada[], faixas: Track[] 
   if (voltam.length) await changeCachedLikes(userId, old => [...voltam, ...old.filter(t => !t.id || !ids.has(t.id))]);
 }
 
-export async function removeMultipleFromLibrary(trackIds: string[]): Promise<void> {
-  const userId = await currentUserId();
-  const { error } = await supabase
-    .from('library_tracks')
-    .delete()
-    .eq('user_id', userId)
-    .in('track_id', trackIds);
-  if (error) throw error;
-  // Várias de uma vez não passam pelo `markSaved`: a lista em memória esquece-se
-  // aqui, senão os corações e as páginas ficavam meia hora com as que saíram.
-  esquecerBiblioteca();
-  await changeCachedLikes(userId,old=>old.filter(t=>!t.id||!trackIds.includes(t.id)));
-}
-
 /**
  * Remove TODAS as faixas guardadas do utilizador atual (ação destrutiva).
  * Devolve as linhas que saíram, para o "Undo" do aviso (3/10) as repor.
@@ -298,17 +284,6 @@ export async function getLibrary(): Promise<Track[]> {
 export async function getLibraryKeys(): Promise<Set<string>> {
   const gostadas = await lerFaixas(getLikedSongs);
   return new Set(gostadas.map(trackKey));
-}
-
-/** Ids (da BD) das faixas guardadas — para mostrar o estado "guardada". */
-export async function getLibraryTrackIds(): Promise<Set<string>> {
-  const userId = await currentUserId();
-  const { data, error } = await supabase
-    .from('library_tracks')
-    .select('track_id')
-    .eq('user_id', userId);
-  if (error) throw error;
-  return new Set((data ?? []).map((r: any) => r.track_id as string));
 }
 
 export async function checkIsSaved(source: string, sourceId: string): Promise<{ saved: boolean; trackId: string | null }> {

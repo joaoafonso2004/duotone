@@ -63,7 +63,6 @@ import {
   useWindowDimensions,
   View,
   Keyboard,
-  Image as RNImage,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -86,7 +85,6 @@ import {
   alturaDoPoster, emCinzento, MAXIMO_DE_BOTOES, veuDoLeitor, type BotaoDoLeitor,
 } from '../lib/aparencia';
 import { fotoPequena } from '../lib/fotosDoPoster';
-import { ancoraDoUltimoToque } from '../lib/ultimoToque';
 import { comecarRadioDaMusica } from '../state/radioDaFaixa';
 import { FundoEmGradiente } from './FundoEmGradiente';
 import { FundoDoPoster } from './FundoDoPoster';
@@ -108,8 +106,8 @@ import { DuploToqueParaGostar } from './DuploToqueParaGostar';
 import { deveGuardar } from '../lib/duploToque';
 import { registarAccoesDaFila, useFilaNativa } from '../state/filaNativa';
 import { PlayerControlRow } from './PlayerControlRow';
-import { accoesDoMenu, PlayerActionsSheet, type PlayerAction } from './PlayerActionsSheet';
-import { menuDaFaixa, MOTIVOS, type IdDaAcao } from '../lib/menuDaFaixa';
+import { accoesDoMenu, type PlayerAction } from './PlayerActionsSheet';
+import { menuDaFaixa, type IdDaAcao } from '../lib/menuDaFaixa';
 import { alternarDownload, downloadNoMenuDe, podeDescarregar, tocaSemRede } from '../lib/descarregarFaixa';
 import { FolhasDoLeitor } from './FolhasDoLeitor';
 import { abrirFolhaDoLeitor, abrirMenuDoLeitor, fecharMenuDoLeitor, fecharOMenuEEntao } from '../state/folhasDoLeitor';
@@ -370,15 +368,12 @@ export function PlayerRoot() {
   })));
   // O Liquid Glass (27/11): os botões de baixo numa cápsula de vidro. Só com a opção e o iOS 26.
   const vidro = useVidro();
-  // Os símbolos do leitor aberto (16/11): na cor do destaque, ou brancos (a cor
-  // da capa fica só no fundo). O mini-player e o aviso de erro seguem o destaque.
   // De onde vem a música, para o "Playing from" (o G1). As que a app meteu
   // (rádio, Smart Shuffle) dizem-no, como no PC (`rotuloDaOrigem`).
   const origemDaFila = usePlayer((s) => s.origemDaFila);
   const sugeridaAgora = usePlayer((s) => !!s.current && s.sugeridas.includes(chaveDaFaixaNaFila(s.current)));
   const doRadioAgora = usePlayer((s) => !!s.current && s.doRadio.includes(chaveDaFaixaNaFila(s.current)));
 
-  const playTrack = usePlayer((s) => s.playTrack);
   const togglePlay = usePlayer((s) => s.togglePlay);
   const next = usePlayer((s) => s.next);
   const prev = usePlayer((s) => s.prev);
@@ -402,9 +397,6 @@ export function PlayerRoot() {
   // Rádio: mantém a fila abastecida antes de ela acabar, para não haver
   // silêncio entre a última faixa e a primeira do rádio.
   useAutoplayRadio();
-
-  // Distingue "nunca houve faixa" de "o player foi fechado", para não
-  // mandar um delete ao arrancar a app sem nada a tocar.
 
   // A abertura vive em state/transicaoDoLeitor.ts (2/10): a app de trás recua
   // com ela, e é o RootNavigator que a lê. O arrasto para fechar deixou de ser
@@ -1209,24 +1201,6 @@ export function PlayerRoot() {
   }, [current?.sourceId]);
 
   /**
-   * Arrastar para baixo, de QUALQUER ponto da página, para fechar o
-   * now-playing. Estava só no cabeçalho, que é uma faixa estreita.
-   *
-   * O que impede isto de roubar os gestos de quem está por dentro é ser um
-   * responder da fase NORMAL e não de captura: a negociação começa no nó mais
-   * fundo tocado e sobe, por isso quem estiver lá dentro decide primeiro.
-   * Em concreto, e sem precisar de exceções escritas à mão:
-   *
-   *  - as letras vivem num `ScrollView`, que fica com os arrastos verticais;
-   *  - o cubo reclama em captura, mas só gestos horizontais (`acceptsCubeSwipe`);
-   *  - a fila e o equalizador são folhas irmãs desta vista, não descendentes,
-   *    portanto nunca chegam sequer a ver este gesto.
-   *
-   * O limiar subiu de 6 para 12 px, com a mesma dominância vertical de 1,5x que
-   * o `swipeClose` usa: sobre a página inteira há botões por todo o lado, e 6 px
-   * de deriva ao carregar num deles não pode começar a fechar o ecrã.
-   */
-  /**
    * O gesto de fechar (2/10, docs/transicao-do-leitor.html): a página encolhe
    * para um cartão que segue o dedo, e ao largar aterra no mini-player com a
    * velocidade do dedo. Antes só descia, como uma página plana.
@@ -1317,21 +1291,9 @@ export function PlayerRoot() {
 
   /**
    * Arrastar para baixo, de QUALQUER ponto da página, para fechar o
-   * now-playing. Estava só no cabeçalho, que é uma faixa estreita.
-   *
-   * O que impede isto de roubar os gestos de quem está por dentro é ser um
-   * responder da fase NORMAL e não de captura: a negociação começa no nó mais
-   * fundo tocado e sobe, por isso quem estiver lá dentro decide primeiro.
-   * Em concreto, e sem precisar de exceções escritas à mão:
-   *
-   *  - as letras vivem num `ScrollView`, que fica com os arrastos verticais;
-   *  - o cubo reclama em captura, mas só gestos horizontais (`acceptsCubeSwipe`);
-   *  - a fila e o equalizador são folhas irmãs desta vista, não descendentes,
-   *    portanto nunca chegam sequer a ver este gesto.
-   *
-   * O limiar subiu de 6 para 12 px, com a mesma dominância vertical de 1,5x que
-   * o `swipeClose` usa: sobre a página inteira há botões por todo o lado, e 6 px
-   * de deriva ao carregar num deles não pode começar a fechar o ecrã.
+   * now-playing. As letras ficam com os arrastos verticais delas, o cubo com os
+   * horizontais (`acceptsCubeSwipe`), e a fila e o equalizador são folhas irmãs
+   * desta vista: nunca chegam a ver este gesto.
    */
   /*
    * Desde 3/10 o dedo é do Gesture Handler, na thread da interface: o cartão
@@ -1971,8 +1933,6 @@ export function PlayerRoot() {
     hapticSelection();
     irParaOArtista(nomesDoArtista[0] ?? nomeDoArtista);
   };
-
-  // upNext is now handled inside QueueSheet
 
   const fecharMenu = fecharMenuDoLeitor, fecharEEntao = fecharOMenuEEntao;
 

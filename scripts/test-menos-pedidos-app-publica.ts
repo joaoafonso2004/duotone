@@ -7,8 +7,6 @@
  *   - os favoritos só se releem quando o aviso do Realtime diz que ELES mudaram;
  *   - as preferências sobem uma vez quando o iPhone bloqueia (eram duas).
  *
- * Os artistas mais ouvidos correm a sério, com o Supabase falso a contar.
- * Correr: node --experimental-strip-types --import ./scripts/registar-duplos.mjs scripts/test-menos-pedidos-app-publica.ts
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

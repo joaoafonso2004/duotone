@@ -30,7 +30,6 @@ import { hapticNotification, hapticSelection } from '../lib/haptics';
 import { menuDaPaginaDoAlbum, type AcaoDoLancamento } from '../lib/menuDoLancamento';
 import { alternarAlbumGuardado, useAlbumGuardado } from '../state/albunsGuardados';
 import { usePlayer } from '../state/player';
-import { useTheme } from '../state/theme';
 import { colors, radii, spacing, type } from '../theme';
 import type { Track } from '../types';
 
@@ -54,9 +53,7 @@ export function linhaDoAlbum(p: { tipo?: string | null; artista?: string | null;
 
 /**
  * Um álbum numa página (26/11, item 15 do plano de melhorias,
- * `docs/maquetes-da-lista-2026-11-25.html#m15`). Era uma folha por cima da Home
- * (a `YtPlaylistRecommendationSheet`, que fica para as playlists partilhadas e as
- * recomendações). Abre pelo quadrado como uma playlist: a capa voa para o topo
+ * `docs/maquetes-da-lista-2026-11-25.html#m15`). Abre pelo quadrado como uma playlist: a capa voa para o topo
  * (`AlvoDoVoo`), as músicas entram em cascata (`LinhaEmCascata`), e o voltar
  * encolhe-a até ao cartão. A cor da capa lava o topo.
  */
@@ -68,7 +65,6 @@ export function AlbumScreen({ route }: Props) {
   // A1 (28/11, análise do iPhone): com o leitor aberto por cima, esta página não
   // se vê: muda de cor uma vez por música, e só com o ecrã parado (31/12). Com o
   // `destino` era logo a meio do skip, com a lista inteira atrás.
-  const theme = useTheme((s) => s.porTras);
   const tocarMusica = usePlayer((s) => s.tocarMusica);
   const [faixas, setFaixas] = useState<Track[] | null>(null);
   const [reproducoes, setReproducoes] = useState<ReadonlyMap<string, string>>(() => new Map());

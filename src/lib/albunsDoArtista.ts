@@ -84,7 +84,6 @@ function acharTodos(o: unknown, chave: string, fora: any[] = [], fundo = 0): any
   return fora;
 }
 
-/** As canções de uma pesquisa do YouTube Music, com o CANAL de cada artista. */
 /**
  * O Mix de um artista (29/9): o botão "Mix" do cabeçalho do canal no YouTube
  * Music. É uma rádio (`RDEM...`) que começa num vídeo dele; lê-se pelo `next`

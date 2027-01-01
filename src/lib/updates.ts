@@ -91,8 +91,8 @@ export function notasSemMinima(notas: string | null | undefined): string {
 
 /** Em que plataforma corremos, do ponto de vista de distribuição. */
 export function currentPlatform(): UpdatePlatform | null {
-  // O desktop é o mesmo bundle web dentro do Electron; a ponte injetada no
-  // preload é o único sinal fiável de que não é um browser normal.
+  // O desktop é o mesmo bundle web dentro da casca do Windows; a ponte que ela
+  // injeta é o único sinal fiável de que não é um browser normal.
   if (Platform.OS === 'web') {
     return typeof window !== 'undefined' && window.duotoneDesktop ? 'windows' : null;
   }

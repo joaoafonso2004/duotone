@@ -53,12 +53,6 @@ export interface PlaylistTrack extends Track {
   position: number;
 }
 
-export interface Profile {
-  id: string;
-  email: string | null;
-  name: string | null;
-}
-
 export interface YtPlaylistItem {
   videoId: string;
   title: string;

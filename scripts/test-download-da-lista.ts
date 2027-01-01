@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  bytesEstimados, contarDaLista, downloadDaLista, faltamDescarregar, textoDoDescarregado, textoDoProgresso, textoDoTamanho,
+  bytesEstimados, contarDaLista, downloadDaLista, textoDoDescarregado, textoDoProgresso, textoDoTamanho,
 } from '../src/lib/downloadDaLista.ts';
 import { criarLotesDeDownload, FALHAS_SEGUIDAS_PARA_PARAR, PAUSA_ENTRE_MUSICAS_MS } from '../src/lib/loteDeDownloads.ts';
 import { menuDaPlaylist } from '../src/lib/menuDaPlaylist.ts';
@@ -28,11 +28,6 @@ await caso('contar: só as descarregadas contam como feitas', () => {
   assert.equal(downloadDaLista({ total: 3, descarregadas: 3 }), 'completo');
   assert.equal(downloadDaLista({ total: 3, descarregadas: 0 }), 'nenhum');
   assert.equal(downloadDaLista({ total: 0, descarregadas: 0 }), 'nenhum');
-});
-
-await caso('faltam: as por pedir e as em falta, pela ordem da lista', () => {
-  const s: Record<string, any> = { a: 'descarregada', b: 'nenhum', c: 'a-descarregar', d: 'em-falta' };
-  assert.deepEqual(faltamDescarregar(['a', 'b', 'c', 'd'], (x) => s[x]), ['b', 'd']);
 });
 
 await caso('as frases da linha de progresso', () => {

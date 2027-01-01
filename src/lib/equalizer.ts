@@ -254,24 +254,6 @@ export function picoDb(ganhos: readonly number[]): number {
 }
 
 /**
- * O que a curva faz ao VOLUME de música a sério, em dB.
- *
- * É a média em energia da curva com peso igual por oitava — o espectro do
- * ruído rosa, que é a aproximação clássica de programa musical. Pode ser muito
- * diferente do pico quando a subida está concentrada numa ponta do espectro.
- */
-export function ganhoDeProgramaDb(ganhos: readonly number[]): number {
-  const oitavas = Math.log2(20000 / 20);
-  const passos = Math.round(oitavas * 24);
-  let soma = 0;
-  for (let i = 0; i <= passos; i++) {
-    const f = 20 * Math.pow(2, (i / passos) * oitavas);
-    soma += Math.pow(10, respostaDb(ganhos, f) / 10);
-  }
-  return Math.round(10 * Math.log10(soma / (passos + 1)) * 10) / 10;
-}
-
-/**
  * O "Auto pre-amp" (2/12, das Definições › Sound, de cada aparelho, desligado de
  * origem). Pedido por um amigo do João que percebe de som: a ±20 dB, sem margem,
  * o limiter (-0,1 dBFS) segura os picos e a música soa comprimida.

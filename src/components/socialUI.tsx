@@ -6,7 +6,6 @@ import { pedirFluidez } from '../state/fluidez';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { FriendAvatar } from './FriendAvatar';
 import { LinearGradient } from './LinearGradient';
 import { useTheme } from '../state/theme';
 import { hapticSelection } from '../lib/haptics';
@@ -16,8 +15,6 @@ import { DentroDeUmModal, useModalDoRNAberto } from './dentroDeUmModal';
 
 const web = Platform.OS === 'web';
 export const socialStyles = StyleSheet.create({
-  // A faixa que apanha o gesto de voltar. Estreita de propósito: mais larga
-  // do que isto e comeria os toques na margem das mensagens.
   body: { flex: 1, minHeight: 0, minWidth: 0 },
   content: { paddingHorizontal: SOCIAL_GUTTER, paddingTop: web ? 0 : spacing.lg, gap: spacing.xl },
   text: { ...type.body },
@@ -29,16 +26,12 @@ export const socialStyles = StyleSheet.create({
   // desenhada a linha era a linguagem antiga; hoje o que levanta um bloco do
   // fundo e o preenchimento, e nada no resto da app tem moldura.
   card: { backgroundColor: colors.surface, padding: spacing.lg, borderRadius: radii.md, borderCurve: 'continuous', gap: spacing.md },
-  // Uma linha de lista dentro do perfil: sem caixa nenhuma, como nas Songs.
-  linhaSimples: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 10 },
   listRow: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 12, flexDirection: 'row', alignItems: 'center' },
   // A linha da lista de conversas. Sem risco por baixo: o que separa é o
   // espaço. Uma altura mínima igual para todas é o que dá o ritmo -- havia
   // linhas de duas linhas de texto e outras de três (a que está a tocar), e
   // com o risco a marcar cada uma via-se a diferença.
   conversa: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 8, paddingHorizontal: 8, borderRadius: radii.md, borderCurve: 'continuous' },
-  pontoOnline: { position: 'absolute', right: -1, bottom: -1, width: 15, height: 15, borderRadius: 8, backgroundColor: colors.online, borderWidth: 3, borderColor: colors.bg },
-  pontoPorLer: { width: 9, height: 9, borderRadius: 5 },
   button: { minHeight: 44, overflow: 'hidden', paddingHorizontal: spacing.lg, paddingVertical: 10, borderRadius: web ? radii.md : radii.pill, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, borderWidth: 1, borderColor: colors.borderStrong },
   buttonText: { ...type.body, fontSize: 13, fontWeight: '600', flexShrink:1, minWidth:0, textAlign:'center' },
   iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, borderCurve: 'continuous' },
@@ -74,31 +67,6 @@ export function SocialIconButton({ label, icon, onPress }: { label: string; icon
     style={({ pressed, hovered, focused }: any) => [socialStyles.iconButton, (pressed || hovered || focused) && { backgroundColor: colors.surfacePressed }]}>
     <Ionicons name={icon} size={20} color={colors.textSecondary}/>
   </Pressable>;
-}
-
-/**
- * O avatar com o estado agarrado a ele.
- *
- * O "● Online now" era uma linha de texto que gastava a segunda linha da
- * conversa -- a mesma onde deve estar o que interessa. Um ponto no avatar diz
- * o mesmo sem gastar linha nenhuma.
- */
-export function AvatarDeConversa({ avatarUrl, nome, online, tamanho = 54 }: {
-  avatarUrl: string | null | undefined; nome?: string | null; online?: boolean; tamanho?: number;
-}) {
-  return <View>
-    <FriendAvatar avatarUrl={avatarUrl} name={nome} size={tamanho}/>
-    {online && <View style={socialStyles.pontoOnline}/>}
-  </View>;
-}
-
-export function SocialTabs({ value, onChange }: { value: 'friends' | 'add'; onChange: (value: 'friends' | 'add') => void }) {
-  return <View accessibilityRole="tablist" style={{ flex: 1, flexDirection: 'row', padding: 2, borderRadius: web ? radii.md : radii.pill, backgroundColor: colors.surface }}>
-    {(['friends', 'add'] as const).map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: value === tab }} onPress={() => { if (!web) hapticSelection(); onChange(tab); }}
-      style={({ pressed, hovered }: any) => ({ flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: web ? radii.md : radii.pill, backgroundColor: value === tab || pressed || hovered ? colors.surfaceHigh : 'transparent' })}>
-      <Text style={[socialStyles.buttonText, { color: value === tab ? colors.text : colors.textSecondary }]}>{tab === 'friends' ? 'Chats' : 'Find people'}</Text>
-    </Pressable>)}
-  </View>;
 }
 
 /** Diálogo no Windows, folha no iOS; a conversa móvel ocupa o ecrã inteiro. */

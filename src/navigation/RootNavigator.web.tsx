@@ -382,8 +382,6 @@ function DesktopShell() {
   const camada = camadas(vidro.efeito, vidro.forca, vidro.transparente);
   // Até a casca responder, fica o que a página pôs antes do primeiro desenho.
   const [vidroLido, setVidroLido] = useState(false);
-  // Diálogos usam o destino estável. A animação CSS vive no componente
-  // minúsculo abaixo e deixa de redesenhar toda a aplicação dez vezes.
 
   // O caminho para a FRENTE, como num browser (27/9: os botões laterais do rato
   // andam para trás e para a frente). `voltar` enche-o; navegar para um sítio

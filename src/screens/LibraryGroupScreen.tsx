@@ -47,14 +47,13 @@ import { useAvatarDoCanal } from '../hooks/useAvatarDoCanal';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
 import { TrackRow } from '../components/TrackRow';
-import { YtPlaylistRecommendationSheet } from '../components/YtPlaylistRecommendationSheet';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useSaved } from '../state/saved';
 import { usePlayer } from '../state/player';
-import { MINI_PLAYER_HEIGHT, spacing } from '../theme';
+import { MINI_PLAYER_HEIGHT } from '../theme';
 import { marcarArtistaAberto } from '../state/novosLancamentos';
 import { hapticSelection } from '../lib/haptics';
-import { chaveDeArtista, displayArtist, eDoArtista, tituloDaFaixa } from '../lib/artistName';
+import { chaveDeArtista, eDoArtista, tituloDaFaixa } from '../lib/artistName';
 import { comAnoDoCatalogo, detalheDaLinha, infoDaPesquisa, infoDe, modosComDados, OPCOES_DA_ORDEM, ordenarMusicasDoArtista } from '../lib/ordemDoArtista';
 import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { discografia, fasDoArtista, legendaDoDisco, metaDoAlbum, musicasAVista, musicasDoArtista, MUSICAS_NA_GRELHA, parecidosAVista } from '../lib/musicasDoArtista';
@@ -122,9 +121,6 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
   const [canalRespondeu, setCanalRespondeu] = useState(false);
 
   // Recommendations sheet states
-  const [selectedYtPlaylistId, setSelectedYtPlaylistId] = useState<string | null>(null);
-  const [selectedYtPlaylistTitle, setSelectedYtPlaylistTitle] = useState<string | null>(null);
-  const [selectedYtPlaylistArtwork, setSelectedYtPlaylistArtwork] = useState<string | null>(null);
 
   // A página já lida (27/11): ao voltar a ela relê-se por baixo do que está à
   // vista. O "a carregar" de cada regresso trocava tudo pelo esqueleto e voltava
@@ -414,9 +410,7 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
     ? { fas: doCatalogo?.fas ?? null, parecidos: parecidosAVista(doCatalogo?.semelhantes ?? [], name, chaveDeArtista) }
     : vizinhancaPeloNome), [pelaMusica, doCatalogo, name, vizinhancaPeloNome]);
   const discos = useMemo(() => discografia(ytAlbums as AlbumDaPagina[]), [ytAlbums]);
-  // O álbum aberto (15/11): o artista, o ano e o tipo, para o coração da folha o guardar.
-  const [albumAberto, setAlbumAberto] = useState<{ artista: string | null; ano: string | null; tipo: string | null } | undefined>(undefined);
-  // Um disco abre numa página (26/11, item 15 do plano de melhorias), e não na folha.
+  // Um disco abre numa página (26/11, item 15 do plano de melhorias).
   const abrirDisco = (d: { id: string; title: string; artworkUrl: string | null; tipo?: string; ano?: string | null }) => {
     abrirAlbum(navigation, {
       id: d.id, titulo: d.title, capa: d.artworkUrl,
@@ -528,18 +522,6 @@ export function LibraryGroupScreen({ route, navigation }: Props) {
       onClose={() => setDiscoAPartilhar(null)}
     />
 
-    <YtPlaylistRecommendationSheet
-      visible={!!selectedYtPlaylistId}
-      playlistId={selectedYtPlaylistId}
-      playlistTitle={selectedYtPlaylistTitle}
-      playlistArtwork={selectedYtPlaylistArtwork}
-      album={albumAberto}
-      onClose={() => {
-        setSelectedYtPlaylistId(null);
-        setSelectedYtPlaylistTitle(null);
-        setSelectedYtPlaylistArtwork(null);
-      }}
-    />
   </>;
 
   if (type === 'artist') {

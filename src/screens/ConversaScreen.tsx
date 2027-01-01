@@ -8,8 +8,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { SocialHub } from '../components/SocialHub';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
-import { YtPlaylistRecommendationSheet } from '../components/YtPlaylistRecommendationSheet';
-import type { AlbumPartilhado } from '../lib/albumPartilhado';
 import type { Track } from '../types';
 import type { OrigemDaFila } from '../lib/origemDaFila';
 import { colors } from '../components/socialTokens';
@@ -22,8 +20,6 @@ export function ConversaScreen({route,navigation}:NativeStackScreenProps<RootSta
   // O menu de uma música da conversa é o das listas (10/11): era a folha antiga "Track actions".
   const [menu,setMenu]=React.useState<{track:Track;de?:OrigemDaFila}|null>(null);
   // `de`: a conversa ou o amigo de onde é a música, para o "Play now" o dizer no topo do leitor (25/11).
-  // Um álbum mandado numa mensagem (16/11): a folha dos álbuns da página do artista, com o coração.
-  const [album,setAlbum]=React.useState<AlbumPartilhado|null>(null);
   useFocusEffect(React.useCallback(()=>{
     useSocial.setState({conversation:target});
     return ()=>{

@@ -113,7 +113,6 @@ export function fundoNaCor(de: Retangulo, ecra: { width: number; height: number 
   };
 }
 
-/** A capa: de um retângulo para o outro (centro a centro, escala pela largura). */
 /**
  * O círculo de um artista que vira a foto larga do topo da página (26/11, o João:
  * "abre um círculo e depois dá snap para a página do artista"). Voava um círculo
@@ -136,6 +135,7 @@ export function vooDoCirculoParaLarga(de: Retangulo, alvo: Retangulo) {
   };
 }
 
+/** A capa: de um retângulo para o outro (centro a centro, escala pela largura). */
 export function vooDaCapa(de: Retangulo, ate: Retangulo) {
   const a = centro(de), b = centro(ate);
   return { dx: b.x - a.x, dy: b.y - a.y, escala: ate.width / Math.max(1, de.width) };

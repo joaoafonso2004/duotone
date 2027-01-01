@@ -72,7 +72,6 @@ assert.equal(horaEmTexto(12), 'noon');
 assert.equal(horaEmTexto(23), '11 pm');
 assert.equal(horaEmTexto(9), '9 am');
 
-// --- A story: três páginas, por cima de tudo, e o cartaz da semana saiu ---
 // --- As contas novas (1/11, docs/recap-maquete.html): o calendário, o relógio, a música e o artista ---
 assert.equal(diasNoMes({ ano: 2026, mes: 8 }), 30);
 assert.equal(diasNoMes({ ano: 2028, mes: 1 }), 29, 'fevereiro de um ano bissexto');

@@ -24,9 +24,8 @@ import { corCaracteristica } from './lib/corDaCapa';
  * preferiu a barrinha a 24/9): no Windows uma zona de arrasto não recebe eventos
  * do rato, e com a janela toda a arrastar o hover deixava de existir.
  *
- * É DOM à mão e não React Native: precisa do `-webkit-app-region` para se
- * arrastar pela capa, e o `hovered` do RNW cai ao entrar num botão filho (ver
- * o CLAUDE.md) -- aqui o hover é CSS.
+ * É DOM à mão e não React Native: o `hovered` do RNW cai ao entrar num botão filho
+ * (ver o CLAUDE.md) -- aqui o hover é CSS.
  *
  * **Fala a língua da janela principal** (20/10, revisão de qualidade Q6): as
  * cores, as letras e o metal saem de `desktop/tokens.web.ts`. Vinha com a

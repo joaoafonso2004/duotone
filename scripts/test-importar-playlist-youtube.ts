@@ -14,8 +14,6 @@ assert.equal((yt.match(/for \(let page = 0; page < \(uploads \? PAGINAS_DOS_UPLO
 assert.match(yt, /const PAGINAS_DOS_UPLOADS = 2;/);
 assert.match(yt, /const meta = uploads \? null : await yfetch\('\/playlists'/);
 assert.match(yt, /items: uploads \? items\.filter\(\(i\) => pareceMusica\(/);
-assert.match(yt, /export async function fetchYouTubePlaylist\([\s\S]{0,300}return fetchYouTubePlaylistById\(id\);/,
-  'o link usa a leitura do id');
 // Uma página sem vídeos novos acaba a leitura: há listas que a API devolve às voltas.
 assert.match(yt, /if \(!pageToken \|\| !novos\) break;/);
 assert.ok(!/page < 4;/.test(yt), 'voltou o teto das 200');

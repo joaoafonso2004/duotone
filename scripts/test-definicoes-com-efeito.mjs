@@ -12,7 +12,7 @@
  *     Definições e um padrão que tem de lá estar.
  *
  * Mais: o PC não pode oferecer as opções do resolver nativo (qualidade, PO
- * Token, normalização, limpar caches) -- lá o player é o IFrame do YouTube.
+ * Token, normalização, limpar caches): lá o player é outro.
  *
  * Correr: node scripts/test-definicoes-com-efeito.mjs
  */

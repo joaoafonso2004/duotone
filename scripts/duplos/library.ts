@@ -15,12 +15,10 @@ export const getLibrary = (): Promise<Track[]> => Promise.resolve([...controlo.b
 export const getLikedSongs = (): Promise<Track[]> => Promise.resolve([...controlo.biblioteca]);
 export const getLibraryKeys = (): Promise<Set<string>> =>
   Promise.resolve(new Set(controlo.biblioteca.map(trackKey)));
-export const getLibraryTrackIds = (): Promise<Set<string>> => Promise.resolve(new Set());
 export const checkIsSaved = (): Promise<boolean> => Promise.resolve(false);
 export const currentUserId = (): Promise<string> => Promise.resolve('utilizador-de-teste');
 export const upsertTrack = (t: Track): Promise<string> => Promise.resolve(trackKey(t));
 export const upsertTracks = (): Promise<Map<string, string>> => Promise.resolve(new Map());
 export const saveToLibrary = (t: Track): Promise<string> => Promise.resolve(trackKey(t));
 export const removeFromLibrary = (): Promise<void> => Promise.resolve();
-export const removeMultipleFromLibrary = (): Promise<void> => Promise.resolve();
 export const clearLibrary = (): Promise<void> => Promise.resolve();

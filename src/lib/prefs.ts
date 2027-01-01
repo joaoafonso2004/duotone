@@ -9,11 +9,9 @@ import { arredondar as arredondarRate, daPreferenciaAntiga } from './playbackRat
 import { escreverLimite, LIMITE_DE_ORIGEM, lerLimite } from './limiteDoAudio';
 import { semPedacos } from './pesquisasRecentes';
 import {
-  daPersistencia, ganhosPorOmissao, normalizar as normalizarGanhos,
-  type MemoriaDeAjustes,
+  ganhosPorOmissao, normalizar as normalizarGanhos,
 } from './equalizer';
 
-const KEY_DEFAULT_YT_VIEW = 'pref:defaultYtView';
 const KEY_REPEAT_MODE = 'pref:repeatMode';
 const KEY_SHUFFLE = 'pref:shuffle';
 const KEY_SHUFFLE_INTELIGENTE = 'pref:shuffleInteligente';
@@ -50,7 +48,6 @@ const KEY_EQ_GANHOS = 'pref:eqGanhos';
 const KEY_EQ_PADRAO = 'pref:eqPadrao';
 const KEY_EQ_PADRAO_IOS = 'pref:eqPadrao:ios';
 const KEY_EQ_PADRAO_WINDOWS = 'pref:eqPadrao:windows';
-const KEY_AJUSTES_FAIXA = 'pref:ajustesPorFaixa';
 // Chave antiga, escrita à mão pelo ecrã de Definições antes de haver getter.
 const KEY_KEEP_AWAKE = 'pref:keepAwake';
 const KEY_NOTIFICATIONS = 'pref:notifications';
@@ -58,7 +55,6 @@ const KEY_GLITCH_MODE = 'pref:glitchMode';
 const KEY_EFFECT_INTENSITY = 'pref:effectIntensity';
 /** A presenca do Discord, so no PC. Ver `getDiscordRichPresence`. */
 const KEY_DISCORD_ON = 'pref:discordRichPresence';
-const KEY_DISCORD_APP = 'pref:discordAppId';
 /** A escuta privada. Ver `getEscutaPrivada`. */
 const KEY_ESCUTA_PRIVADA = 'pref:escutaPrivada';
 /** Mostrar o outro aparelho a tocar. Ver `getMostrarOutroAparelho`. */
@@ -92,7 +88,6 @@ const KEY_GAVETA = 'pref:gaveta';
 /** O gosto lido do Spotify. Ver `getGostoDoSpotify`. */
 const KEY_GOSTO_SPOTIFY = 'pref:gostoDoSpotify';
 
-export type YtViewMode = 'video' | 'photo';
 export type AudioQuality = 'high' | 'saver';
 
 async function getBool(key: string, fallback: boolean): Promise<boolean> {
@@ -103,13 +98,6 @@ async function setBool(key: string, v: boolean): Promise<void> {
   await AsyncStorage.setItem(key, v ? '1' : '0');
 }
 
-export async function getDefaultYtViewMode(): Promise<YtViewMode> {
-  const v = await AsyncStorage.getItem(KEY_DEFAULT_YT_VIEW);
-  return v === 'photo' ? 'photo' : 'video';
-}
-export async function setDefaultYtViewMode(v: YtViewMode): Promise<void> {
-  await AsyncStorage.setItem(KEY_DEFAULT_YT_VIEW, v);
-}
 
 export type RepeatMode = 'off' | 'all' | 'one';
 export async function getRepeatMode(): Promise<RepeatMode> {
@@ -368,13 +356,6 @@ export function chaveDoEqPadrao(): string {
   return noTelemovel ? KEY_EQ_PADRAO_IOS : KEY_EQ_PADRAO_WINDOWS;
 }
 
-/** O que cada faixa lembra: a velocidade e os ganhos com que a deixaste. */
-export async function getAjustesPorFaixa(): Promise<MemoriaDeAjustes> {
-  return daPersistencia(await AsyncStorage.getItem(KEY_AJUSTES_FAIXA));
-}
-export async function setAjustesPorFaixa(m: MemoriaDeAjustes): Promise<void> {
-  await AsyncStorage.setItem(KEY_AJUSTES_FAIXA, JSON.stringify(m));
-}
 
 export async function getKeepAwake(): Promise<boolean> {
   return getBool(KEY_KEEP_AWAKE, false);
@@ -673,19 +654,6 @@ export async function setDiscordRichPresence(v: boolean): Promise<void> {
   await setBool(KEY_DISCORD_ON, v);
 }
 
-/**
- * O id da aplicação do Discord.
- *
- * Vem do utilizador e não embutido aqui: a presença aparece com o NOME da
- * aplicação que a publica, por isso tem de ser uma que ele tenha criado no
- * portal do Discord. Uma nossa mostraria o nosso nome no perfil dele.
- */
-export async function getDiscordAppId(): Promise<string> {
-  return (await AsyncStorage.getItem(KEY_DISCORD_APP)) ?? '';
-}
-export async function setDiscordAppId(v: string): Promise<void> {
-  await AsyncStorage.setItem(KEY_DISCORD_APP, v.trim());
-}
 
 /**
  * A escuta privada: os amigos e o Discord deixam de ver o que está a tocar
@@ -806,9 +774,6 @@ export async function getArtistasFavoritos(): Promise<string[]> {
     return [];
   }
 }
-export async function setArtistasFavoritos(chaves: readonly string[]): Promise<void> {
-  await AsyncStorage.setItem(KEY_ARTISTAS_FAVORITOS, JSON.stringify([...new Set(chaves)]));
-}
 
 /**
  * O gosto lido do Spotify já com os pesos calculados.
@@ -891,12 +856,6 @@ export async function setTempoRestante(v: boolean): Promise<void> {
   await AsyncStorage.setItem('pref:tempoRestante', v ? '1' : '0');
 }
 
-export async function getVelocidadeMantemTom(): Promise<boolean> {
-  return await AsyncStorage.getItem('pref:velocidadeMantemTom') === '1';
-}
-export async function setVelocidadeMantemTom(v: boolean): Promise<void> {
-  await AsyncStorage.setItem('pref:velocidadeMantemTom', v ? '1' : '0');
-}
 
 /**
  * O último mês cujo resumo ("O teu mês", 7/10) já se mostrou: a chave

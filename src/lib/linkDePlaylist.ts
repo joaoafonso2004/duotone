@@ -275,5 +275,3 @@ export function lerConteudoDaLyra(json: unknown): (PlaylistLida & { total: numbe
   };
 }
 
-/** O vídeo do YouTube de uma linha lida da Lyra, se o tiver. */
-export const videoDaLinha = (l: LinhaDaPlaylist): string | null => (l.uri?.startsWith('youtube:') ? l.uri.slice(8) : null);

@@ -867,9 +867,6 @@ export function YouTubePlayerView({ track }: { track: Track }) {
     arranqueRef.current = { run: runIdRef.current, em: Date.now(), tentativas: 0, esperas: 0, aVer: false, troca: true, inicioS: Math.max(0, inicioS) };
   };
 
-  // [duration-debug] log único por faixa do player.duration (o valor que o
-  // expo-video envia para o Lock Screen) — remover depois de validar.
-
   // Intervalo do fade-in entre faixas.
   const fadeIntervalRef = useRef<any>(null);
   /** A pausa gradual (8/12): o som desce e só no fim o motor pára (ver `pause`). */

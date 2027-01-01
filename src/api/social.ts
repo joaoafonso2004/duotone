@@ -200,9 +200,7 @@ export async function getFriendships(): Promise<Friendship[]> {
       status: r.status as 'pending' | 'accepted',
       isSender: r.requester_id === currentUid,
       lastSeenAt: null,
-      // Filtrado à leitura: registos antigos (app fechada sem limpar) ou em
-      // pausa não contam como "a ouvir". Corrige também o que já está preso
-      // na base de dados, sem migração.
+      // Por aqui não se sabe o que cada um ouve: isso vem da presença (`lib/socialPresence.ts`).
       currentlyPlaying: null,
     };
   });
@@ -425,21 +423,6 @@ export async function archiveInboxItem(itemId: string): Promise<void> {
   }
 }
 
-export async function getFriendCount(): Promise<number> {
-  try {
-    const uid = await currentUserId();
-    const { count, error } = await supabase
-      .from('friendships')
-      .select('*', { count: 'exact', head: true })
-      .eq('status', 'accepted')
-      .or(`user_id_1.eq.${uid},user_id_2.eq.${uid}`);
-    if (error) return 0;
-    return count ?? 0;
-  } catch {
-    return 0;
-  }
-}
-
 type MessageCursor=Pick<SharedItem,'id'|'createdAt'>;
 export function getChatMessages(friendId:string,before?:MessageCursor):Promise<SharedItem[]> {
   return getConversationMessages({p_friend:friendId},before);
@@ -464,13 +447,6 @@ export interface FriendProfile {
   username: string;
   avatarUrl: string | null;
   lastSeenAt: string | null;
-}
-
-export async function getFriendProfile(friendId: string): Promise<FriendProfile> {
-  const data = (await getPublicProfiles([friendId]))[0];
-  if (!data) throw new Error('Profile not found.');
-  return { id:data.id, name:data.name || data.username || SEM_NOME, username:data.username || '', avatarUrl:data.avatar_url, lastSeenAt:null };
-
 }
 
 // ============================================================ conversas de grupo ==

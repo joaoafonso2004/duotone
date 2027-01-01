@@ -77,7 +77,6 @@ import { useCoracaoAoCarregar } from '../hooks/useCoracaoAoCarregar';
 import { avisarErro } from '../lib/avisoDeRemocao';
 import { cssDasMolas } from '../lib/molasEmCss';
 import { INCLINACAO_DO_CARREGAMENTO, LUZ_DO_CARREGAMENTO_MS, OPACIDADE_DO_CARREGAMENTO } from '../lib/luz';
-const P = Pressable as any;
 const V = View as any;
 
 export function injectDesktopDocumentStyles() {
@@ -252,11 +251,6 @@ export function injectDesktopDocumentStyles() {
     @keyframes duotone-aviso-respirar {
       0%, 100% { transform: scale(.85); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
       50%      { transform: scale(1.2);  box-shadow: 0 0 8px 3px rgba(239, 68, 68, .6); }
-    }
-    @keyframes pulse {
-      0% { opacity: 0.6; }
-      50% { opacity: 1; }
-      100% { opacity: 0.6; }
     }
     /* Aqui viviam as regras .btn-animate, .control-btn-animate e
        .nav-item-animate. Sairam a 20/9: nunca chegaram a aplicar-se, porque o
@@ -776,8 +770,6 @@ export function injectDesktopDocumentStyles() {
     html[data-sem-vista] :is([data-dt~="barra"], [data-dt~="eq"] > *, [data-dt~="rola"], [data-dt~="radio-onda"], [data-dt~="dc-roda"], [data-dt~="refrao-meu"]),
     html[data-sem-vista] [data-dt~="ie-jam"]::before, html[data-sem-vista] [data-dt~="ie-jam"]::after{ animation-play-state: paused !important; }
 
-    /* Guardar: o coracao anima-se a si proprio (components/CoracaoAnimado.web.tsx). */
-
     /* A capa a dois tons (30/10, desktop/duotone.web.tsx): em repouso a imagem
        fica entre os dois tons, e a cor volta com o rato no cartao (ou no proprio
        quadro). Por cima da imagem a cores, a mesma a cinzentos, multiplicada
@@ -901,10 +893,8 @@ export function injectDesktopDocumentStyles() {
       mask-composite: intersect;
     }
 
-    /* O Social (30/10, passo 7, components/SocialOverview.web.tsx). Um amigo a
-       ouvir: as barrinhas mexem-se, e o "Listen along" aparece com o rato no
-       cartao (ou com o foco la dentro, para o teclado o encontrar). A linha de
-       uma conversa acende com o rato. So opacidade, transform e fundo. */
+    /* As barrinhas de quem está a ouvir (o Social) e a linha de uma conversa, que
+       acende com o rato. So opacidade, transform e fundo. */
     /* Aos saltos, como as barras da fila (22/11): 4 desenhos por segundo, e não 60. */
     [data-dt~="eq"] > *{ transform-origin: bottom; animation: dt-eq 1s step-end infinite; }
     [data-dt~="eq"] > *:nth-child(2){ animation-delay: 250ms; }
@@ -1177,7 +1167,6 @@ export function injectDesktopDocumentStyles() {
   ligarBrilhoDoCursor();
 }
 
-/** `comPainel`: a seta do painel da Queue e das Lyrics só existe com a app aberta (no login não há painel). */
 /**
  * A marca da janela no topo da lateral (9/11): saiu da barra de título, que na app
  * passou a ser só a faixa por cima da página. Arrasta a janela e o duplo clique
@@ -1191,6 +1180,7 @@ export function MarcaDaJanela({ compacta = false }: { compacta?: boolean }) {
   </View>;
 }
 
+/** `comPainel`: a seta do painel da Queue e das Lyrics só existe com a app aberta (no login não há painel). */
 export function TitleBar({ comPainel = false, semMarca = false }: { comPainel?: boolean;
   /** Na app a marca está no topo da lateral (`MarcaDaJanela`); no login fica aqui. */
   semMarca?: boolean }) {

@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 import {
   ALTURA_DA_LINHA_SOB_A_CAPA, chaveDoEstado, estadoDaLetraSobACapa, linhasGuardadas, SEM_LINHA, type LetraSobACapa as Modo,
 } from '../lib/letraSobACapa';

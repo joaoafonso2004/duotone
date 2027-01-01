@@ -63,24 +63,6 @@ function porLerDe(p: PartilhaRecebida, vistos: ChatsVistos): string | null {
   return de;
 }
 
-/**
- * A mais recente por ler de cada conversa (2/10): é ela que a lista mostra,
- * em vez do "Last seen" de quem a mandou. A mesma regra do `naoLidasPorAmigo`.
- */
-export function ultimasPorLer<T extends PartilhaRecebida>(
-  recebidas: readonly T[],
-  vistos: ChatsVistos,
-): Map<string, T> {
-  const ultimas = new Map<string, T>();
-  for (const p of recebidas) {
-    const de = porLerDe(p, vistos);
-    if (!de) continue;
-    const antes = ultimas.get(de);
-    if (!antes || Date.parse(p.createdAt) > Date.parse(antes.createdAt)) ultimas.set(de, p);
-  }
-  return ultimas;
-}
-
 /** Há quanto tempo, curto, para o canto de uma conversa: "now", "2m", "3h", "4d", "12 Sep". */
 export function haQuantoTempo(iso: string, agora = Date.now()): string {
   const quando = Date.parse(iso);

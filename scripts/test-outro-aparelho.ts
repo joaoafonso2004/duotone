@@ -71,7 +71,7 @@ caso('iPhone: a lingueta com música aqui, o mini do outro sem ela, e a folha', 
   assert.match(doca, /\{modo === 'separadores' && comMusicaNaLoja \? <LinguetaDoOutroAparelho alturaDoVidro=\{altura\} \/> : null\}/);
   assert.match(doca, /\{modo !== 'escondida' && !comMusicaNaLoja \? <MiniDoOutroAparelho \/> : null\}/);
   assert.match(doca, /const temMusica = \(comMusicaNaLoja && !aFechar\) \|\| \(doOutro && !comMusicaNaLoja\);/);
-  assert.match(ler('src/navigation/RootNavigator.tsx'), /<HandoffBanner \/>[\s\S]{0,200}<FolhaDoOutroAparelho \/>/);
+  assert.match(ler('src/navigation/RootNavigator.tsx'), /<HandoffBanner \/>[\s\S]{0,200}<LeitorDoOutroAparelho \/>/);
   const aviso = ler('src/components/HandoffBanner.tsx');
   assert.match(aviso, /if \(!session \|\| !musica \|\| !aviso \|\| expanded\) return null;/);
   assert.ok(!/Control .* from here/.test(aviso), 'a linha solta "Control PC from here" saiu');
@@ -94,13 +94,13 @@ caso('iPhone: a música do PC mostra-se como o PC a mostra, pelo catálogo, e to
     assert.ok(!/(?:session|oferta|sessao)\.track\.artworkUrl/.test(t), `${f}: a capa vem da música do outro, não da faixa crua`);
     assert.ok(!/(?:tituloDaFaixa|displayArtist)\((?:session|oferta|sessao)\.track\)/.test(t), `${f}: o título e o artista também`);
   }
-  assert.equal(outro.match(/useMusicaDoOutroAparelho\(oferta\)/g)?.length, 3, 'a lingueta, o mini e a folha');
+  assert.equal(outro.match(/useMusicaDoOutroAparelho\(oferta\)/g)?.length, 2, 'a lingueta e o mini');
   // O coração guarda a faixa crua, como o "Continue here" a toca.
   assert.match(leitor, /<BotaoGuardar track=\{sessao\.track\}/);
 });
 caso('iPhone: o mini do PC é um disco com o anel e a marca, com o artista por baixo, e abre o leitor (20/12)', () => {
   const outro = ler('src/components/OutroAparelho.tsx');
-  const mini = outro.slice(outro.indexOf('export function MiniDoOutroAparelho'), outro.indexOf('export function FolhaDoOutroAparelho'));
+  const mini = outro.slice(outro.indexOf('export function MiniDoOutroAparelho'), outro.indexOf('const estilos = StyleSheet.create'));
   assert.match(mini, /<DiscoDoOutroAparelho capa=\{capa\} fracao=\{fracao\}/);
   assert.match(mini, /marca=\{marcaDoAparelho\(oferta\)\}/);
   assert.match(mini, /<Text numberOfLines=\{1\} style=\{estilos\.miniArtista\}>\{displayArtist\(musica\)\}<\/Text>/);
@@ -131,7 +131,6 @@ caso('iPhone: o leitor do PC diz onde toca, sem se confundir com o de cá (a V3)
   assert.match(leitor, /<PilulaDeMetal icone="phone-portrait-outline" rotulo="Play here" onPress=\{\(\) => void continuarAqui\(\)\} \/>/);
   assert.match(leitor, /comandar\(tipo\)/, 'os botões comandam o outro aparelho');
   assert.doesNotMatch(leitor, /usePlayer|state\/player/, 'nada toca aqui sem o "Play here"');
-  assert.match(ler('src/navigation/RootNavigator.tsx'), /<FolhaDoOutroAparelho \/>[\s\S]{0,200}<LeitorDoOutroAparelho \/>/);
   // Some a sessão (ou passa para aqui): o leitor fecha, e não reabre sozinho com a próxima.
   assert.match(ler('src/lib/sessionSync.ts'), /useOutroAparelho\.setState\(\{ aberto: false, leitor: false \}\);\r?\n\s+if \(oferta\) await takeOverSession\(oferta\);/);
 });

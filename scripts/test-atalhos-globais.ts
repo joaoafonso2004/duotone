@@ -1,8 +1,7 @@
 /**
  * Os atalhos globais do lado da página (src/lib/atalhosGlobais.ts, 19/12): a
- * mesma lógica do electron/atalhos.cjs, que ficou com o Electron. Os casos do
- * test-atalhos.mjs passam pelos dois, e uma bateria de entradas tem de dar o
- * mesmo nos dois. E a página: grava pelo módulo e manda à casca o atalho feito.
+ * mesma lógica do electron/atalhos.cjs, que ficou com o Electron. Uma
+ * bateria de entradas tem de dar o mesmo nos dois. E a página: grava pelo módulo e manda à casca o atalho feito.
  *
  * Correr: node --experimental-strip-types scripts/test-atalhos-globais.ts
  */

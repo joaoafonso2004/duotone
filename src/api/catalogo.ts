@@ -617,13 +617,6 @@ export async function vizinhosPorArtista(
 }
 
 /**
- * Procura artistas pelo nome, para quem esta a escolher.
- *
- * Usa a MESMA forma de pesquisa que a `vizinhancaDe` ja usa -- nao ha caminho
- * novo a acrescentar a ponte do Electron. Ordena por audiencia, que e o que
- * poe o artista a serio a frente do homonimo com mil fas.
- */
-/**
  * Os artistas mais ouvidos no catálogo agora, para o questionário da primeira
  * vez ter caras à escolha antes de alguém escrever (26/9). Um pedido só.
  */
@@ -635,6 +628,13 @@ export async function artistasEmAlta(quantos = 18): Promise<{ nome: string; capa
     .map((a) => ({ nome: String(a.name), capa: a.picture_medium ?? a.picture ?? null }));
 }
 
+/**
+ * Procura artistas pelo nome, para quem esta a escolher.
+ *
+ * Usa a MESMA forma de pesquisa que a `vizinhancaDe` ja usa -- nao ha caminho
+ * novo a acrescentar a ponte do Electron. Ordena por audiencia, que e o que
+ * poe o artista a serio a frente do homonimo com mil fas.
+ */
 export async function procurarArtistas(
   nome: string,
   quantos = 12,

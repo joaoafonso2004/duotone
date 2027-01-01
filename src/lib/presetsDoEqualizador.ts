@@ -323,19 +323,6 @@ export function definirPresetDoAparelho(
   return { ...m, [chave]: { tipo: 'aparelho', preset: id, visto: vistoDe(m, chave, agora) } };
 }
 
-/** Os aparelhos com preset, para as Definições. */
-export function aparelhosComPreset(m: MemoriaDePresets): { nome: string; preset: Preset }[] {
-  return Object.keys(m)
-    .filter((k) => k.startsWith(PREFIXO_DO_APARELHO))
-    .map((k) => {
-      const nome = k.slice(PREFIXO_DO_APARELHO.length);
-      const preset = presetDoAparelho(m, nome);
-      return preset ? { nome, preset } : null;
-    })
-    .filter((x): x is { nome: string; preset: Preset } => !!x)
-    .sort((a, b) => a.nome.localeCompare(b.nome));
-}
-
 /**
  * O que vale agora pela saída: o carro primeiro (CarPlay ou o Bluetooth
  * marcado), depois o preset do aparelho. `null` deixa cada faixa com o seu EQ.

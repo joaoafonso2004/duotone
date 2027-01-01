@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { podeCrossfade, deveComecarCrossfade, volumesDoCrossfade, acaoAoInterromper, fimEfectivo, intervaloDaPosicao, devePrepararSeguinte, decorridoDaPassagem, ANTECEDENCIA_DO_PC_S, fimDoFicheiro, volumeDaDescida, motivoSemPassagem, seguemNoMesmoDisco } from '../src/lib/crossfade.ts';
+import { podeCrossfade, deveComecarCrossfade, volumesDoCrossfade, fimEfectivo, intervaloDaPosicao, devePrepararSeguinte, decorridoDaPassagem, ANTECEDENCIA_DO_PC_S, fimDoFicheiro, volumeDaDescida, motivoSemPassagem, seguemNoMesmoDisco } from '../src/lib/crossfade.ts';
 
 const base = {
   duracaoDoFade: 6,
@@ -81,26 +81,7 @@ assert.ok(Math.abs(comTetos.sai - 0.8 * Math.SQRT1_2) < 1e-9);
 // Duração inválida não divide por zero: entrega a nova já no seu teto.
 assert.deepEqual(volumesDoCrossfade(1, 0, 1, 0.9), { sai: 0, entra: 0.9 });
 
-// --- interrupções ---
-assert.equal(acaoAoInterromper('pausa'), 'suspender', 'quem pausa quer voltar');
-assert.equal(acaoAoInterromper('pausa', true), 'suspender', 'a pausa não olha ao resto');
-
-// Quem carrega em seguinte pediu a faixa que já estava a entrar: ela fica.
-assert.equal(acaoAoInterromper('salto', true), 'cortar');
-assert.equal(acaoAoInterromper('faixa-nova', true), 'cortar');
-
-// O caso que interessa mesmo: saltar para OUTRA faixa. Deixar a que estava a
-// entrar a tocar punha duas músicas ao mesmo tempo.
-for (const motivo of ['salto', 'anterior', 'faixa-nova', 'fechar', 'seek'] as const) {
-  assert.equal(acaoAoInterromper(motivo), 'abortar', motivo);
-  assert.equal(acaoAoInterromper(motivo, false), 'abortar', motivo);
-}
-
-// Um seek tira a posição do fim: a razão da passagem desaparece, e a faixa
-// atual continua -- mesmo que a seguinte já estivesse a soar.
-assert.equal(acaoAoInterromper('seek', false), 'abortar');
-
-console.log('Crossfade: condições, momento, curva de igual potência e interrupções passaram.');
+console.log('Crossfade: condições, momento, e curva de igual potência passaram.');
 
 // ---- a passagem conta a partir do fim da MUSICA, nao do ficheiro ----------
 //

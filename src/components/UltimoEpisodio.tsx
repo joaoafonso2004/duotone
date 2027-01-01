@@ -9,7 +9,7 @@ import { textoSobre } from '../lib/corDaCapa';
 import { hapticSelection } from '../lib/haptics';
 import { acaoDoEpisodio, capaComLado } from '../lib/listaDeEpisodios';
 import { dataDoEpisodio, duracaoDoEpisodio, resumoDoEpisodio, type Episodio } from '../lib/podcasts';
-import { colors, ESCALA_MAXIMA, radii, spacing } from '../theme';
+import { colors, ESCALA_MAXIMA, radii } from '../theme';
 import type { PodcastDaLinha } from './LinhaDoEpisodio';
 import { PilulaDeMetal } from './PlayDeMetal';
 

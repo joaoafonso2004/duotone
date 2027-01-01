@@ -43,18 +43,6 @@ function normalizeBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
 }
 
-/** Testa se o servidor está acessível (usado no ecrã de Definições). */
-export async function pingPoTokenServer(baseUrl: string): Promise<boolean> {
-  const url = normalizeBaseUrl(baseUrl);
-  if (!url) return false;
-  try {
-    const res = await fetch(`${url}/ping`);
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Obtém um PO Token do tipo GVS (Google Video Server), ligado ao
  * `contentBinding` dado — na prática o `visitorData` da resposta do

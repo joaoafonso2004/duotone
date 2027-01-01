@@ -17,8 +17,7 @@ import { COR, ESP, ESTADO, FONT, RAIO, TIPO } from './tokens.web';
  * registo no painel do Spotify: a leitura é a do leitor web
  * (`electron/contaDoSpotify.cjs`, `lib/leitorWebDoSpotify.ts`).
  *
- * Só no Electron: fora dele (o `expo start --web`) não há ponte e o cartão
- * não aparece.
+ * Sem a ponte da casca (o `expo start --web`) o cartão não aparece.
  */
 
 const { createPortal } = require('react-dom') as { createPortal: (filho: React.ReactNode, onde: Element) => React.ReactElement };

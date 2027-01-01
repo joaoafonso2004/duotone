@@ -38,24 +38,3 @@ export function EntradaEmCascata({ indice, children, style }: { indice: number; 
   );
 }
 
-/**
- * O "Cancel" da pesquisa a entrar pela direita (item 16): desliza 24 pt e acende
- * com a mola ENTRADA, em vez de aparecer de repente ao lado da caixa.
- */
-export function EntradaPelaDireita({ children }: { children: React.ReactNode }) {
-  const reduzido = useReducedMotion();
-  const v = useRef(new Animated.Value(reduzido ? 1 : 0)).current;
-  useEffect(() => {
-    if (reduzido) return undefined;
-    pedirFluidez(600);
-    const a = Animated.spring(v, { toValue: 1, stiffness: 190, damping: 22, mass: 1, useNativeDriver: true });
-    a.start();
-    return () => a.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return (
-    <Animated.View style={{ opacity: v, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }}>
-      {children}
-    </Animated.View>
-  );
-}

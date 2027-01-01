@@ -7,7 +7,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
-  FlatList,
   Pressable,
   StyleSheet,
   Text,
@@ -340,8 +339,6 @@ export function PlaylistsScreen() {
       ? { chave: `pasta:${i.nome}`, tipo: 'pasta' as const, pasta: i }
       : { chave: i.playlist.id, tipo: 'playlist' as const, playlist: i.playlist }))), [playlists, pastaAberta]);
   const bottomPad = separadores + insets.bottom + MINI_PLAYER_HEIGHT + 32;
-  // A Daily mix abre no ecrã das prateleiras, que é uma vista sobre a store --
-  // ver `state/misturaDoDia.ts`.
 
   const avisoSemRede = (
     <View style={styles.semRede}>
@@ -749,27 +746,6 @@ const styles = StyleSheet.create({
   downloadsIcone: {
     width: 40, height: 40, borderRadius: radii.md, borderCurve: 'continuous',
     alignItems: 'center', justifyContent: 'center',
-  },
-  importRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginHorizontal: spacing.xl,
-    marginBottom: spacing.lg,
-    padding: spacing.md,
-    borderRadius: radii.lg,
-    borderCurve: 'continuous',
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  importIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.youtubeSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   cardTitleRow: {
     flexDirection: 'row',

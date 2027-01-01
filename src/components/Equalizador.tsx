@@ -2,7 +2,7 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { PanGestureHandler, State, type PanGestureHandlerGestureEvent, type PanGestureHandlerStateChangeEvent } from 'react-native-gesture-handler';
 import {
-  BANDAS_NO_ECRA, FRASE_EM_REPOUSO, GANHO_MAXIMO, normalizar, ondaDoEqualizador, PERFIS, PLANO,
+  BANDAS_NO_ECRA, FRASE_EM_REPOUSO, GANHO_MAXIMO, normalizar, ondaDoEqualizador, PERFIS, 
   SIMBOLO_DA_PRATELEIRA, type BandaNoEcra,
 } from '../lib/equalizer';
 import { presetDosGanhos } from '../lib/presetsDoEqualizador';
@@ -666,4 +666,3 @@ export const MiniaturaDaCurva = memo(function MiniaturaDaCurva({ ganhos }: { gan
   );
 }, (a, b) => a.ganhos.length === b.ganhos.length && a.ganhos.every((v, i) => v === b.ganhos[i]));
 
-export { PLANO, GANHO_MAXIMO };

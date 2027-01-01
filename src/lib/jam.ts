@@ -147,7 +147,6 @@ export function baralhada<T>(lista: readonly T[], rng: () => number = Math.rando
   return saida;
 }
 
-/** A ponte é registada pela store da sessão, antes dos efeitos React. */
 /**
  * O percurso da sessão: o que ela já tocou, para o "anterior" ter para onde ir.
  *

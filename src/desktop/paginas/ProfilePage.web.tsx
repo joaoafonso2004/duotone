@@ -3,10 +3,7 @@ import { displayArtist, tituloDaFaixa } from '../../lib/artistName';
 /**
  * Perfil e "A tua escuta".
  *
- * NAO passa `onSocial` nem `onSettings` ao SocialProfileView: no PC a barra
- * lateral ja tem os dois, e repeti-los no perfil e dizer a mesma coisa duas
- * vezes. No telemovel e ao contrario -- o `ProfileScreen` passa-os, porque
- * sem eles nao ha maneira nenhuma de chegar ao Social (la nao e separador).
+ * O Social e as Definições estão na barra lateral, e não se repetem no perfil.
  *
  * As estatísticas são uma ESTIMATIVA e a UI tem de o dizer (o "≈"): a tabela
  * `plays` regista o ARRANQUE de cada faixa e não o fim, por isso quem salta a
@@ -25,7 +22,7 @@ import { useDestinos } from '../../navigation/destinos';
 import { styles } from '../estilos.web';
 import { Button, Chips, ContentScroll, Empty, Page } from '../ui.web';
 import { Carregando } from '../Carregando.web';
-import { COR, ESTADO, RAIO } from '../tokens.web';
+import { COR, RAIO } from '../tokens.web';
 
 const P = Pressable as any;
 const V = View as any;

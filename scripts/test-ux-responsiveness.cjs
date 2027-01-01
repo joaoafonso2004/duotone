@@ -42,7 +42,7 @@ const {ConversaScreen}=load('src/screens/ConversaScreen.tsx',{
   '../navigation/abrirAlbum':{abrirAlbum(){}},
   'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:59,bottom:34})},
   '../components/SocialHub':{SocialHub:'Hub'},'../components/socialTokens':{colors:{bg:'#000'}},
-  '../components/TrackActionsSheet':{TrackActionsSheet:'Menu'},'../components/YtPlaylistRecommendationSheet':{YtPlaylistRecommendationSheet:'AlbumSheet'},
+  '../components/TrackActionsSheet':{TrackActionsSheet:'Menu'},
   '../state/social':{useSocial:{getState:()=>social,setState:patch=>Object.assign(social,patch)}},
 });
 const screen=ConversaScreen({route:{params:target},navigation});

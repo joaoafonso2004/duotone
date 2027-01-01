@@ -2,7 +2,6 @@ import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { hapticSelection } from '../lib/haptics';
 import { textoSobre } from '../lib/corDaCapa';
-import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
 import { colors, ESCALA_MAXIMA, spacing } from '../theme';
 import { AbasDeTexto } from './AbasDeTexto';

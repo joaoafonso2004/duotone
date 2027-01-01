@@ -1,4 +1,4 @@
-import type { FaixaDeMusica, Track } from '../types';
+import type { FaixaDeMusica } from '../types';
 
 export interface SocialPresence {
   user_id: string;

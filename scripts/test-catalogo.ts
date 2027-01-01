@@ -3,7 +3,6 @@ import {
   chaveDeCatalogo,
   eFotoVazia,
   donoDaMusica, fotoDoCatalogo, fotoSemProvas,
-  ordenarPorGosto,
   repartir,
   type ArtistaDoCatalogo,
 } from '../src/lib/catalogo.ts';
@@ -65,67 +64,6 @@ eq('procurar por nada nao casa com nada',
   candidatosPlausiveis('', [a(1, 'Qualquer', 10)]).length, 0);
 check('nenhum casa -> nenhum sai',
   candidatosPlausiveis('Juice WRLD', [a(1, 'Lil Peep', 999999)]).length === 0);
-
-console.log('\no catalogo propoe, o gosto escolhe');
-const semelhantes = [
-  a(1, 'Trippie Redd', 725352),   // 1o do catalogo
-  a(2, 'Future', 3981769),
-  a(3, 'Bispo', 40000),           // 3o do catalogo, mas e das playlists dele
-  a(4, 'Lil Tecca', 715585),
-];
-const semGosto = ordenarPorGosto([semelhantes], new Map());
-eq('sem afinidade fica a ordem do catalogo', semGosto[0]?.nome, 'Trippie Redd');
-eq('e ate ao fim', semGosto[3]?.nome, 'Lil Tecca');
-
-const comGosto = ordenarPorGosto([semelhantes], new Map([['bispo', 10]]));
-eq('quem ele ja anda a ouvir sobe', comGosto[0]?.nome, 'Bispo');
-check('mas os outros nao desaparecem', comGosto.length === 4);
-
-// O ponto de "descobrir": quem ele ja ouve nao e descoberta nenhuma.
-const semOsDele = ordenarPorGosto([semelhantes], new Map(), new Set(['future', 'lil tecca']));
-check('quem esta na exclusao sai',
-  !semOsDele.some((x) => x.nome === 'Future' || x.nome === 'Lil Tecca'),
-  semOsDele.map((x) => x.nome).join());
-eq('e sobram os outros', semOsDele.length, 2);
-
-// A afinidade nao pode mandar sozinha: a escala dela depende do tamanho da
-// biblioteca, e sem normalizar um numero grande apagava a ordem do catalogo.
-const escalaEnorme = ordenarPorGosto([semelhantes], new Map([['bispo', 1e6], ['future', 999999]]));
-// Empatados no gosto, ganha quem o catalogo poe mais acima -- que e o Future.
-eq('com afinidades quase iguais o catalogo desempata', escalaEnorme[0]?.nome, 'Future');
-eq('e o outro vem logo atras', escalaEnorme[1]?.nome, 'Bispo');
-// E a prova de que a normalizacao serve para alguma coisa: numeros da ordem
-// do milhao nao apagam a ordem do catalogo, so a inclinam.
-eq('quem o catalogo poe em 1o mas ele nao ouve nao desaparece',
-  escalaEnorme[2]?.nome, 'Trippie Redd');
-
-// O defeito apanhado a correr isto de ponta a ponta: partindo de "Juice WRLD"
-// E de "Dillaz", as doze sugestoes sairam TODAS do lado do Juice WRLD. As duas
-// listas vinham coladas numa so, e quem estava na segunda metade herdava uma
-// posicao pior so por ter sido acrescentado depois.
-const doJuice = [a(10, 'Trippie Redd', 7e5), a(11, 'Future', 4e6),
-  a(12, 'YNW Melly', 6e5), a(13, 'Lil Tecca', 7e5)];
-const doDillaz = [a(20, 'Bispo', 40000), a(21, '9 Miller', 12000)];
-const dosDois = ordenarPorGosto([doJuice, doDillaz], new Map());
-check('o 1o do segundo alvo bate o 2o do primeiro',
-  dosDois.indexOf(dosDois.find((x) => x.nome === 'Bispo')!)
-    < dosDois.indexOf(dosDois.find((x) => x.nome === 'Future')!),
-  dosDois.map((x) => x.nome).join());
-check('e o rap portugues nao fica de fora do top',
-  dosDois.slice(0, 3).some((x) => x.nome === 'Bispo'),
-  dosDois.slice(0, 3).map((x) => x.nome).join());
-eq('ninguem se perde pelo caminho', dosDois.length, 6);
-
-// Estar nas listas de dois alvos vale a MELHOR posicao, e nao a soma: somar
-// premiava quem e semelhante de toda a gente em vez de quem e semelhante dele.
-const repetido = ordenarPorGosto(
-  [[a(1, 'Comum', 100), a(2, 'So Do A', 100)], [a(3, 'Outro', 100), a(1, 'Comum', 100)]],
-  new Map(),
-);
-eq('quem aparece nas duas listas aparece uma vez', repetido.length, 3);
-eq('e fica com a melhor posicao que teve', repetido[0]?.nome, 'Comum');
-
-eq('lista vazia devolve vazia', ordenarPorGosto([], new Map()).length, 0);
 
 console.log('\ncomo se repartem os lugares da prateleira');
 const soma = (a: number[]) => a.reduce((x, y) => x + y, 0);

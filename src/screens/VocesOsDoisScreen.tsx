@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from '../components/LinearGradient';
 import React, { useEffect, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { lerMisturaDosDois, lerVocesOsDois, valeAPena, type VocesOsDois } from '../api/vocesOsDois';
 import { EmptyState } from '../components/EmptyState';

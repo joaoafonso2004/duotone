@@ -81,7 +81,7 @@ caso('uma frase legível tem regras', () => {
 console.log('\nligado');
 caso('nenhum ecrã do iPhone mostra "Error" com o texto cru', () => {
   for (const f of ['src/components/AddToPlaylistSheet.tsx', 'src/components/PlayerRoot.tsx', 'src/components/QueueSheet.tsx',
-    'src/components/TrackActionsSheet.tsx', 'src/components/YtPlaylistRecommendationSheet.tsx', 'src/screens/ImportYouTubeScreen.tsx',
+    'src/components/TrackActionsSheet.tsx', 'src/screens/ImportYouTubeScreen.tsx',
     'src/screens/PlaylistDetailScreen.tsx', 'src/screens/PlaylistsScreen.tsx', 'src/screens/SearchScreen.tsx',
     'src/screens/SettingsScreen.tsx', 'src/screens/SongsScreen.tsx', 'src/screens/LibraryGroupScreen.tsx',
     'src/components/EscolherArtistas.tsx', 'src/components/AvisoDeRemocao.tsx']) {

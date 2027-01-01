@@ -24,7 +24,6 @@ import { FILTROS_DOS_EPISODIOS, ligacaoDoPodcast } from '../lib/listaDeEpisodios
 import { faixaDoEpisodio, type Episodio } from '../lib/podcasts';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { tocarEpisodio } from '../state/podcasts';
-import { usePlayer } from '../state/player';
 import { useTheme } from '../state/theme';
 import { colors, radii, spacing, type } from '../theme';
 

@@ -6,7 +6,6 @@ import React, { ReactNode, createContext, useCallback, useContext, useEffect, us
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DiscoDePlay, DiscoParado } from '../components/PlayDeMetal.web';
 import { marcar } from './marcar.web';
-import { colors } from '../theme';
 import type { Track } from '../types';
 import { artistasDaFaixa, artistasDoNome, canalParaMostrar, displayArtist, listaDeUploads, tituloDaFaixa, type CanalDoVideo } from '../lib/artistName';
 import { LIMIAR_ARRASTO_PX } from '../lib/reorder';
@@ -59,16 +58,6 @@ const EMPTY_KEYS: ReadonlySet<string> = new Set();
 /** Nenhuma escolhida nesta lista: o mesmo array, para a tabela não redesenhar à toa. */
 const SEM_CHAVES: string[] = [];
 
-/**
- * A paleta antiga, agora derivada dos tokens (tokens.web.ts).
- *
- * As chaves ficam iguais para nao partir os ecras todos de uma vez — o que
- * muda sao os VALORES. Havia tres roxos diferentes a fazer de cor de marca e
- * o simbolo da app nao tem roxo nenhum: e prata fria sobre quase-preto. O
- * destaque passa a ser a luz.
- *
- * Ecras novos devem importar de `tokens.web.ts` diretamente; isto e a ponte.
- */
 /**
  * Marca um elemento para o CSS global do PC (ver `casca.web.tsx`).
  *
@@ -1588,10 +1577,6 @@ const estiloDoSalto = StyleSheet.create({
   texto: { ...TIPO.legenda, color: COR.texto, fontWeight: '600', flexShrink: 1 },
 });
 
-/**
- * `semVeu`: o que está por trás continua à vista, sem escurecer (16/10, o EQ:
- * ajusta-se a ouvir e a ver o leitor). Tocar fora continua a fechar.
- */
 /** Os diálogos abertos, por ordem: só o de cima ouve o Escape e o Tab. */
 const camadas = criarPilhaDeCamadas();
 
@@ -1906,7 +1891,6 @@ export const ui = StyleSheet.create({
     width: 148, height: 148, flexDirection: 'row', flexWrap: 'wrap',
     borderRadius: RAIO.cartao, overflow: 'hidden', backgroundColor: COR.elevado,
   },
-  mosaicoCelula: { width: '50%', height: '50%' },
   shelfCardTitle: { ...TIPO.corpo, color: COR.texto, fontWeight: '500' as any, marginTop: ESP.sm },
   shelfCardArtista: { ...TIPO.legenda, color: COR.textoMedio },
   shelfCardPorque: { ...TIPO.micro, color: COR.textoFraco, marginTop: ESP.sm },

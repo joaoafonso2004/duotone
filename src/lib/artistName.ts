@@ -723,7 +723,6 @@ function extrairBruto(
       const inteiraAEsquerda = clean(m[1]);
       const esquerda = conhecidoComSeguranca(inteiraAEsquerda, vocabulario)
         ? inteiraAEsquerda : primeiroDaLista(artistaPrincipal(inteiraAEsquerda), vocabulario);
-      const direita = artistaPrincipal(clean(m[2]));
       const esquerdaServe = esquerda.length >= 2 && !/^\d+$/.test(esquerda);
 
       // 4) O título ao contrário ("Meus planos - BrazzaOg"). Só se troca
@@ -883,9 +882,6 @@ export function procurarNoTexto(texto: string, vocabulario: Vocabulario): string
   return melhor;
 }
 
-/** Nome de artista a mostrar/agrupar para uma faixa (qualquer fonte).
- * Para faixas do Spotify o artist já é fiável; a extração só se aplica ao
- * YouTube (onde artist = canal). */
 /**
  * O vocabulario aprendido da biblioteca de quem esta a usar a app.
  *
@@ -1071,6 +1067,9 @@ function conteudo(texto: string): string {
   return texto;
 }
 
+/** Nome de artista a mostrar/agrupar para uma faixa (qualquer fonte).
+ * Para faixas do Spotify o artist já é fiável; a extração só se aplica ao
+ * YouTube (onde artist = canal). */
 export function displayArtist(
   t: { source?: string; title: string; artist: string | null },
   vocabulario: Vocabulario = vocabularioAprendido(),

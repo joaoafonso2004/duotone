@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  linhaDaFaixa, linhasDosItens, listasParaEscolher, MAXIMO_DA_CONTA, playlistsDosItens, quantasLer,
+  linhaDaFaixa, listasParaEscolher, MAXIMO_DA_CONTA, quantasLer,
 } from '../src/lib/bibliotecaDoSpotify.ts';
 import { importarLinhas, ErroDaImportacao, type FaixaImportada } from '../src/lib/importacaoPorLink.ts';
 
@@ -25,20 +25,12 @@ assert.equal(linhaDaFaixa(faixaDaApi('Sem artista', [])), null);
 assert.equal(linhaDaFaixa(null), null);
 assert.equal(linhaDaFaixa({ ...faixaDaApi('Zero', ['X']), duration_ms: 0 })!.durationMs, null);
 
-const itens = [{ track: faixaDaApi('A', ['X']) }, { track: null }, { track: faixaDaApi('B', ['Y']) }, null];
-assert.deepEqual(linhasDosItens(itens).map((l) => l.title), ['A', 'B'], 'pela ordem, sem os itens vazios');
-assert.deepEqual(linhasDosItens('lixo'), []);
-
-const playlists = playlistsDosItens([
-  { id: 'p1', name: 'Minha', images: [{ url: 'https://capa' }], tracks: { total: 30 }, owner: { id: 'eu' } },
-  { id: 'p2', name: 'Seguida', images: [], tracks: { total: 12 }, owner: { id: 'spotify' } },
-  { id: 'p3', name: 'Vazia', images: null, tracks: { total: 0 }, owner: { id: 'eu' } },
-  { id: '', name: 'Sem id' },
-  { id: 'p4', name: 'Nova API', items: { total: 7 }, owner: { id: 'eu' } },
-], 'eu');
-assert.deepEqual(playlists.map((p) => [p.id, p.total, p.doutraPessoa, p.capa]),
-  [['p1', 30, false, 'https://capa'], ['p2', 12, true, null], ['p3', 0, false, null], ['p4', 7, false, null]]);
-
+const playlists = [
+  { id: 'p1', nome: 'Minha', capa: 'https://capa', total: 30, doutraPessoa: false },
+  { id: 'p2', nome: 'Seguida', capa: null, total: 12, doutraPessoa: true },
+  { id: 'p3', nome: 'Vazia', capa: null, total: 0, doutraPessoa: false },
+  { id: 'p4', nome: 'Nova API', capa: null, total: 7, doutraPessoa: false },
+];
 const escolha = listasParaEscolher(250, [playlists[1], playlists[0], playlists[2], playlists[3]]);
 assert.deepEqual(escolha.map((l) => l.id), ['gostadas', 'p1', 'p4', 'p2'],
   'Liked Songs primeiro, as da pessoa antes das que segue, sem as vazias');
@@ -49,7 +41,7 @@ assert.deepEqual(quantasLer(MAXIMO_DA_CONTA + 5), { ler: MAXIMO_DA_CONTA, cortad
 
 // --- O importarLinhas: só as de confiança, sem repetidas, para o destino certo ---
 const faixa = (id: string): FaixaImportada => ({ source: 'youtube', sourceId: id, title: id, artist: 'X', album: null, artworkUrl: null, durationSeconds: 200 });
-const linhas = linhasDosItens([{ track: faixaDaApi('A', ['X']) }, { track: faixaDaApi('B', ['X']) }, { track: faixaDaApi('C', ['X']) }]);
+const linhas = ['A', 'B', 'C'].map((n) => linhaDaFaixa(faixaDaApi(n, ['X']))!);
 const chamadas = { criadas: [] as string[], adicionadas: [] as string[][], gostadas: [] as string[][] };
 const deps = {
   resolver: async (ls: typeof linhas, aoAvancar: (n: number) => void) => {

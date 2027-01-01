@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 
 export const colors = {
   bg: '#060608',
@@ -20,13 +19,9 @@ export const colors = {
   textTertiary: 'rgba(233,234,238,0.52)',
 
   accent: '#8B5CF6',
-  accentAlt: '#EC4899',
-  accentSoft: 'rgba(139,92,246,0.16)',
 
   spotify: '#1DB954',
-  spotifySoft: 'rgba(29,185,84,0.14)',
   youtube: '#FF4E45',
-  youtubeSoft: 'rgba(255,78,69,0.14)',
 
   // Presenca: um amigo ligado. Estava escrito a mao em dois sitios com
   // dois verdes ligeiramente diferentes -- e um estado com significado,
@@ -35,12 +30,6 @@ export const colors = {
 
   danger: '#FF453A',
   overlay: 'rgba(0,0,0,0.55)',
-};
-
-export const gradients = {
-  aurora: ['#7C3AED', '#DB2777'] as const,
-  auroraDim: ['rgba(124,58,237,0.35)', 'rgba(219,39,119,0.25)'] as const,
-  fadeDown: ['rgba(6,6,8,0)', '#060608'] as const,
 };
 
 export const spacing = {
@@ -114,18 +103,6 @@ export const type = {
     textTransform: 'uppercase' as const,
     color: colors.textTertiary,
   },
-};
-
-export const shadows = {
-  card: Platform.select({
-    ios: {
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.35,
-      shadowRadius: 16,
-    },
-    default: { elevation: 8 },
-  }),
 };
 
 /** Altura do mini-player (usada para paddings de listas) */

@@ -130,7 +130,7 @@ export function EqualizadorSheet({ visible, onClose }: { visible: boolean; onClo
     </View>
   );
 
-  // O preset de um aparelho (11/10): o mesmo painel do carro, dentro desta folha.
+  // A seguir um amigo ou numa Jam, o EQ é o deles: só se vê.
   if (seguindo || eqDaJam) return (
     <BottomSheet visible={visible} onClose={fechar}>
       <Text accessibilityRole="header" style={type.title}>Equaliser</Text>
@@ -145,6 +145,7 @@ export function EqualizadorSheet({ visible, onClose }: { visible: boolean; onClo
       </View>
     </BottomSheet>
   );
+  // O preset de um aparelho (11/10): o mesmo painel do carro, dentro desta folha.
   if (aEscolherDoAparelho && aparelho) {
     const escolhido = doAparelho?.id ?? null;
     const escolher = (id: string | null) => {

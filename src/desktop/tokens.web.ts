@@ -184,12 +184,3 @@ export const flutuante = (raio: number, grande = false) => ({
     : 'inset 0 1px 0 rgba(233,234,238,0.09), inset 0 0 0 1px rgba(233,234,238,0.04), 0 18px 50px rgba(0,0,0,0.6)',
 }) as any;
 
-/**
- * Elevação por LUZ, não por sombra: um degradê subtil e uma aresta clara em
- * cima, como o bordo iluminado dos discos do símbolo.
- */
-export const elevacao = (de = COR.elevado, para = COR.painel) => ({
-  backgroundImage: `linear-gradient(180deg, ${de}, ${para})`,
-  borderTopWidth: 1,
-  borderTopColor: 'rgba(233,234,238,0.07)',
-});

@@ -35,23 +35,6 @@ export function movido<T>(lista: readonly T[], de: number, para: number): T[] {
 }
 
 /**
- * A partir de que deslocamento a linha `j` cede o lugar a quem vem a caminho.
- *
- * SÓ para a animação: é daqui que sai o intervalo de entrada da interpolação.
- * Quem manda no resultado é o `destinoDoArrasto`, e o `desvioDaLinha` deriva
- * dele em vez de repetir a conta -- ver lá porquê.
- *
- * Os dois lados não são simétricos, e isso é de propósito. O `Math.round`
- * arredonda os meios para CIMA (`-0.5` dá zero, `+0.5` dá um), por isso o
- * limiar de descida é alcançável e o de subida é estritamente anterior. Um
- * sub-pixel de diferença que não se vê -- mas que, escrito com o sinal errado,
- * põe a lista a abrir um buraco onde a música não vai cair.
- */
-export function limiarDaLinha(j: number, de: number, altura: number): number {
-  return (j - de + (j > de ? -0.5 : 0.5)) * altura;
-}
-
-/**
  * Quanto é que a linha `j` se desvia, com a linha `de` a ser arrastada `dy`.
  *
  * Uma linha abaixo sobe, uma linha acima desce, e nunca mais do que uma

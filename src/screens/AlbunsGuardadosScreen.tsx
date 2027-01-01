@@ -12,7 +12,6 @@ import { EmptyState } from '../components/EmptyState';
 import { Screen, useCabecalhoQueEncolhe, type CabecalhoQueEncolhe } from '../components/Screen';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
 import { TrackActionsSheet } from '../components/TrackActionsSheet';
-import { YtPlaylistRecommendationSheet } from '../components/YtPlaylistRecommendationSheet';
 import { FRASES_DOS_ALBUNS, legendaDoAlbum, type AlbumGuardado } from '../lib/albunsGuardados';
 import { avisarErro, avisarFeito } from '../lib/avisoDeRemocao';
 import { capaParaLista } from '../lib/capaDoEcraBloqueado';
@@ -29,7 +28,7 @@ import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
 /**
  * Os álbuns guardados (15/11): a grelha que a pasta das Playlists abre. Dois
  * por linha, como as playlists, com a capa, o título e "Artista · ano". Tocar
- * abre o álbum (a mesma folha da página do artista, com o coração); segurar
+ * abre a página do álbum; segurar
  * abre o menu de um disco, com "Remove from library".
  */
 export function AlbunsGuardadosScreen() {
@@ -58,7 +57,6 @@ export function GrelhaDosAlbuns({ cab, topo }: { cab: CabecalhoQueEncolhe; topo?
   const { width } = useWindowDimensions();
   const albuns = useAlbunsGuardados((s) => s.albuns);
   const offline = useConnectivity((s) => s.offline);
-  const [aberto, setAberto] = useState<AlbumGuardado | null>(null);
   const [comMenu, setComMenu] = useState<AlbumGuardado | null>(null);
   // Mandar um álbum a um amigo (16/11): o tipo 'album' da shared_items (supabase/partilhar-albuns.sql).
   const [aPartilhar, setAPartilhar] = useState<AlbumGuardado | null>(null);
@@ -150,15 +148,6 @@ export function GrelhaDosAlbuns({ cab, topo }: { cab: CabecalhoQueEncolhe; topo?
         actions={comMenu ? menuDoLancamento({ tipo: comMenu.tipo ?? 'Album' }, { semRede: offline, temArtista: !!comMenu.artista, guardado: true, partilhar: true })
           .filter((a) => !a.motivo)
           .map((a) => ({ icon: a.icone as any, label: a.rotulo, onPress: () => fazer(comMenu, a.id) })) : []}
-      />
-
-      <YtPlaylistRecommendationSheet
-        visible={!!aberto}
-        playlistId={aberto?.id ?? null}
-        playlistTitle={aberto?.titulo ?? null}
-        playlistArtwork={aberto?.capa ?? null}
-        album={aberto ? { artista: aberto.artista, ano: aberto.ano, tipo: aberto.tipo } : undefined}
-        onClose={() => setAberto(null)}
       />
 
       <ShareFriendSheet

@@ -35,7 +35,6 @@ export function defaultDeviceName(): string {
 
 // Uma só resolução por arranque, partilhada por todos os chamadores.
 let idPromise: Promise<string> | null = null;
-let cachedId: string | null = null;
 
 export function getDeviceId(): Promise<string> {
   if (!idPromise) {
@@ -53,15 +52,9 @@ export function getDeviceId(): Promise<string> {
       }
     })();
     idPromise.then((id) => {
-      cachedId = id;
     });
   }
   return idPromise;
-}
-
-/** Para hot paths de render, depois de `getDeviceId()` já ter resolvido. */
-export function getDeviceIdSync(): string | null {
-  return cachedId;
 }
 
 export async function getDeviceName(): Promise<string> {
@@ -74,7 +67,3 @@ export async function getDeviceName(): Promise<string> {
   return defaultDeviceName();
 }
 
-/** O utilizador pode renomear o dispositivo nas Definições. */
-export async function setDeviceName(name: string): Promise<void> {
-  await AsyncStorage.setItem(KEY_DEVICE_NAME, name.trim().slice(0, 40));
-}

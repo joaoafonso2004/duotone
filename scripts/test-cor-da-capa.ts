@@ -4,7 +4,7 @@
  * São as exigências que o plano fixou, e cada uma tem aqui um caso. A quarta
  * -- a transição não ser um salto -- é de quem consome, não deste módulo.
  */
-import { semOpacidade, textoSobre } from '../src/lib/corDaCapa.ts';
+import { textoSobre } from '../src/lib/corDaCapa.ts';
 import {
   celulasDoBlurhash,
   contraste,
@@ -17,7 +17,6 @@ import {
   luminancia,
   saturacao,
   temaDaCapa,
-  veuDaCapa,
   type RGB,
 } from '../src/lib/corDaCapa.ts';
 import { modoGuardado, STEEL } from '../src/lib/modoDoTema.ts';
@@ -78,7 +77,6 @@ const cinzentas: RGB[] = [rgb(20, 20, 20), rgb(128, 128, 128), rgb(200, 200, 201
 check('capa a preto e branco não inventa cor', corCaracteristica(cinzentas) === null);
 check('e o tema dela é null', temaDaCapa(cinzentas) === null);
 check('sem células, null', temaDaCapa([]) === null && temaDaCapa(null) === null && temaDaCapa(undefined) === null);
-check('o véu segue a mesma regra', veuDaCapa(cinzentas) === null && !!veuDaCapa(grelha));
 
 // Entre dois vivos, ganha o que se vê melhor.
 const doisVivos: RGB[] = [rgb(70, 0, 0), rgb(240, 80, 80)];
@@ -172,19 +170,6 @@ for (const antiga of ['violet', 'blue', 'orange', 'green', 'pink', 'red', 'mono'
 }
 check('steel continua steel', modoGuardado('steel') === 'steel');
 check('cover é respeitado', modoGuardado('cover') === 'cover');
-
-// --- O véu tem de poder desaparecer sem passar pelo preto ---
-
-
-// O que `veuDaCapa` produz mantém o tom e perde a opacidade.
-if (semOpacidade('rgba(120,160,90,0.14)') !== 'rgba(120,160,90,0)')
-  throw new Error('véu sem opacidade tem de manter o tom');
-if (semOpacidade('rgb(12, 34, 56)') !== 'rgba(12,34,56,0)')
-  throw new Error('rgb sem alfa também tem de servir');
-// Nada de aproveitável não pode devolver uma cor a sério.
-for (const mau of ['#FFFFFF', '', 'rgba(1,2)', 'seja o que for'])
-  if (semOpacidade(mau) !== 'rgba(0,0,0,0)')
-    throw new Error(`entrada inválida devia dar transparente: ${mau}`);
 
 // O número da contagem e o texto dos botões por cima da cor do tema (2/10):
 // era branco, e numa capa clara não se lia.

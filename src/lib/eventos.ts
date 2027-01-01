@@ -42,7 +42,6 @@ let soOsQueOServidorGuarda = true;
 export type NomeDeEvento =
   | 'app_aberta'
   | 'ecra_aberto'
-  | 'faixa_iniciada'
   | 'primeira_nota'
   | 'faixa_falhou'
   | 'caiu_no_embed'
@@ -67,10 +66,6 @@ export type NomeDeEvento =
   /** A barra de separadores do sistema (28/11): as vistas que o UIKit montou, uma vez
    * por arranque. Só sai do aparelho do administrador (não está na lista do servidor). */
   | 'barra_do_sistema'
-  | 'pesquisa_feita'
-  | 'faixa_guardada'
-  | 'playlist_criada'
-  | 'partilha_enviada'
   | 'jam_iniciado'
   | 'discord_join_recebido'
   | 'jam_entrada_concluida'
@@ -78,7 +73,6 @@ export type NomeDeEvento =
   /** Criar uma Jam falhou (14/12): só o código do erro e o estado HTTP. */
   | 'jam_falhou'
   | 'tempo_ate_ready_ms'
-  | 'musica_do_dia_escolhida'
   | 'recomendacao_mostrada'
   | 'recomendacao_tocada'
   | 'recomendacao_guardada'

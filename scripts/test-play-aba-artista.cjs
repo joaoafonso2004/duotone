@@ -99,7 +99,7 @@ const mocks = {
     rolagem: { setValue() {}, interpolate: () => 0 }, onScroll: undefined, scrollEventThrottle: 16, espaco: 0, definirEspaco() {}, repor() {},
   }) },
   '../components/TrackActionsSheet': { TrackActionsSheet: 'Actions' }, '../components/TrackRow': { TrackRow: 'TrackRow' },
-  '../components/YtPlaylistRecommendationSheet': { YtPlaylistRecommendationSheet: 'AlbumSheet' }, '../components/ShareFriendSheet': { ShareFriendSheet: 'Share' },
+  '../components/ShareFriendSheet': { ShareFriendSheet: 'Share' },
   '../hooks/useCatalogoAssente': { useCatalogoAssente: () => 0 },
   '../state/catalogoDeFaixas': { comCatalogo: x => x, anoDoCatalogoDe: () => null, useCatalogoDeFaixas: (sel) => sel({ versao: 0 }) }, '../api/library': { getLibrary: async () => library },
   '../lib/cacheDaBiblioteca': { lerFaixas: async read => read() }, '../api/catalogo': { fotoOficialDoArtista: async () => 'catalogo.jpg', fotoOficialJaConhecida: () => undefined },

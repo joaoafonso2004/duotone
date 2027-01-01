@@ -115,7 +115,6 @@ export type OrigemDoSom = 'cache' | 'stream' | 'ficheiro' | 'hls' | 'embed' | 'p
 /** Acima disto não é uma espera, é outra coisa (a app suspensa, por exemplo). */
 export const PRIMEIRA_NOTA_MAX_MS = 120_000;
 
-/** O evento `primeira_nota`, ou nada se a medida não fizer sentido. */
 /**
  * Quando o som começou, pela posição do motor na primeira leitura (4/10).
  *
@@ -154,6 +153,7 @@ export function fasesDaPrimeiraNota(n: {
   return d;
 }
 
+/** O evento `primeira_nota`, ou nada se a medida não fizer sentido. */
 export function primeiraNota(
   pedidaEm: number,
   agora: number,

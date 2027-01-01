@@ -778,8 +778,6 @@ export async function mergePlaylists(targetId: string, sourceId: string): Promis
   return { adicionadas: plano.novas.length, repetidas: plano.repetidas, totalDaOrigem: source.length };
 }
 
-/** Nome de uma playlist partilhada (leitura permitida a quem participa na
- * partilha — ver supabase/shared-playlists-read.sql). */
 /**
  * Nome, número de faixas e capas das playlists que aparecem numa conversa.
  *
@@ -806,15 +804,6 @@ export async function getPlaylistPreviews(ids: string[]): Promise<Map<string, Pl
   } as Playlist));
   await corrigirContagensLimitadas(cortadas(playlists, lida.data ?? []));
   return new Map((await assinarCapas(playlists)).map((playlist) => [playlist.id, playlist]));
-}
-
-export async function getPlaylistName(playlistId: string): Promise<string | null> {
-  const { data } = await supabase
-    .from('playlists')
-    .select('name')
-    .eq('id', playlistId)
-    .maybeSingle();
-  return data?.name ?? null;
 }
 
 /**

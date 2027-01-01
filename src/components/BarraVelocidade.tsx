@@ -63,9 +63,8 @@ export function BarraVelocidade({
   useEffect(() => { previaRef.current=null; setPrevia(null); }, [valor]);
   const fraccao = paraFraccao(actual);
 
-  // O PanResponder é criado UMA vez (o gesto não pode ser reconstruído a meio),
-  // por isso tudo o que muda entre renders passa por refs — senão os callbacks
-  // ficavam presos aos valores do primeiro render.
+  // O gesto não se reconstrói a meio, por isso tudo o que muda entre renders
+  // passa por refs — senão os callbacks ficavam presos aos valores do primeiro.
   const larguraRef = useRef(0);
   larguraRef.current = largura;
   const aoMudarRef = useRef(aoMudar);

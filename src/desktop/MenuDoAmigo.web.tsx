@@ -30,7 +30,6 @@ import { fraseDaOrbita } from '../lib/orbita';
 // Sem tipos instalados para o react-dom; só se usa o portal (como na lateral).
 const { createPortal } = require('react-dom') as { createPortal: (filho: React.ReactNode, onde: Element) => React.ReactElement };
 
-const LARGURA = 280;
 
 /**
  * O menu do botão direito num amigo da lateral (2/10, maquete

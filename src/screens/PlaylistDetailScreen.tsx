@@ -110,7 +110,6 @@ import { LinhaArrastavel } from '../components/LinhaArrastavel';
 import { DeslizarParaTirar } from '../components/DeslizarParaTirar';
 import { BolaDeVidro, LADO_DE_CIMA } from '../components/BotoesDeVidro';
 import { PlayDeMetal } from '../components/PlayDeMetal';
-import { SimboloCentrado } from '../components/SimboloCentrado';
 import { LinhaEmCascata, useVoltarDaPagina } from '../components/PaginaDoQuadrado';
 import { dadosDoVoo } from '../state/vooDoQuadrado';
 import { useArrastarLista } from '../hooks/useArrastarLista';
@@ -1520,8 +1519,8 @@ const styles = StyleSheet.create({
    *
    * Eram duas pilulas do mesmo tamanho, lado a lado, cada uma com icone e
    * texto -- e nada dizia qual era a principal. Numa playlist ha uma accao
-   * obvia, que e por a tocar; o resto sao variantes dela. Agora o play e um
-   * circulo cheio com o gradiente do tema e o shuffle e um icone ao lado,
+   * obvia, que e por a tocar; o resto sao variantes dela. Agora o play e o
+   * disco de metal (`PlayDeMetal`) e o shuffle um botao de seda ao lado,
    * que e a hierarquia que qualquer app de musica usa.
    *
    * Ao centro e nao a esquerda: o cabecalho por cima e centrado, e um botao
@@ -1624,21 +1623,6 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 30,
     overflow: 'hidden',
-  },
-  buttonGradient: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonTextPlay: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.bg,
-  },
-  buttonTextShuffle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
   },
   /** A barra de cima fora da edição: a lupa e o •••, de vidro (22/12). */
   acoesDeCima: {

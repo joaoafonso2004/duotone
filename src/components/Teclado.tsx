@@ -33,5 +33,3 @@ export function ProvedorDoTeclado({ children }: { children: React.ReactNode }) {
 /** O `KeyboardAvoidingView` que anda com o teclado (as mesmas props do do React Native). */
 export const EvitarTeclado: typeof KeyboardAvoidingViewDoRN = controlador?.KeyboardAvoidingView ?? KeyboardAvoidingViewDoRN;
 
-/** Se o binário tem o controlador (para o diagnóstico e os testes). */
-export const temControladorDoTeclado = !!controlador;

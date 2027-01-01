@@ -10,14 +10,13 @@ import { useComandarOutro } from '../lib/comandarOutro';
 import { estaAcordado, type TipoDePedido } from '../lib/duotoneConnect';
 import { deviceLabel, marcaDoAparelho, type RemoteSession } from '../lib/handoff';
 import { detente, hapticSelection } from '../lib/haptics';
-import { DiscoDePlay, PilulaDeMetal } from './PlayDeMetal';
-import { continuarAqui, usePosicaoDoOutro } from '../lib/sessionSync';
+import { DiscoDePlay } from './PlayDeMetal';
+import { usePosicaoDoOutro } from '../lib/sessionSync';
 import { desvioDaMusica, desvioDoVidro, useAlturaDosSeparadores } from '../state/doca';
-import { abrirLeitorDoOutroAparelho, fecharOutroAparelho, reverOAviso, useMusicaDoOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
+import { abrirLeitorDoOutroAparelho, reverOAviso, useMusicaDoOutroAparelho, useOutroAparelho } from '../state/outroAparelho';
 import { useTheme } from '../state/theme';
 import { colors, MINI_PLAYER_HEIGHT, radii } from '../theme';
 import { pedirFluidez } from '../state/fluidez';
-import { BottomSheet } from './BottomSheet';
 import { useVidro } from './Vidro';
 import { MUSICA_NO_VIDRO } from '../lib/vidroDaBase';
 
@@ -33,7 +32,7 @@ import { MUSICA_NO_VIDRO } from '../lib/vidroDaBase';
  *    a segunda linha é o artista, como no mini de cá: o disco já diz onde toca.
  * A lingueta volta a abrir o aviso (20/12: ele recolhe-se sozinho ao fim de 4 s);
  * o mini abre o leitor do outro aparelho (`LeitorDoOutroAparelho`).
- * A folha (`FolhaDoOutroAparelho`) ficou sem porta no iPhone desde então. Tudo lê a mesma sessão
+ * Tudo lê a mesma sessão
  * (`state/outroAparelho.ts`): nenhum pedido novo. O leitor do iPhone (Now
  * Playing e o mini de cá) não muda.
  */
@@ -213,62 +212,6 @@ export function MiniDoOutroAparelho() {
   );
 }
 
-/** A folha do outro aparelho: o cartão com a barra, os comandos grandes e o "Continue here". */
-export function FolhaDoOutroAparelho() {
-  const oferta = useOutroAparelho((s) => s.oferta);
-  const aberto = useOutroAparelho((s) => s.aberto);
-  const tema = useTheme((s) => s.theme);
-  const posicao = usePosicaoDoOutro(aberto ? oferta : null);
-  const { comandar, aMandar, aviso } = useComandarOutro(oferta);
-  const musica = useMusicaDoOutroAparelho(oferta);
-  const nome = oferta ? deviceLabel(oferta) : '';
-  return (
-    <BottomSheet visible={aberto && !!oferta} onClose={fecharOutroAparelho} titulo={oferta ? `Playing on ${nome}` : undefined}>
-      {oferta && musica ? (() => {
-        const ouve = estaAcordado(oferta);
-        const duracao = (oferta.track.durationSeconds ?? 0) * 1000;
-        const fracao = duracao > 0 ? Math.min(1, posicao / duracao) : 0;
-        const capa = capaParaLista(musica.artworkUrl);
-        const grande = (rotulo: string, icone: React.ComponentProps<typeof Ionicons>['name'], tipo: TipoDePedido, principal = false) => (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${rotulo} on ${nome}`} disabled={aMandar || !ouve}
-            onPress={() => { if (!principal) hapticSelection(); comandar(tipo); }} {...(principal ? detente : {})}
-            style={[principal ? estilos.grandePrincipal : estilos.grande, !ouve && { opacity: 0.35 }]}>
-            {/* O play/pausa faz som: o disco de metal, com o detente (fase 7, 20/12). */}
-            {principal ? <DiscoDePlay lado={58} aTocar={oferta.isPlaying} /> : <Ionicons name={icone} size={26} color={colors.text} />}
-          </Pressable>
-        );
-        return (
-          <View style={[estilos.cartao, { borderColor: tema.soft }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              {capa ? <Image source={{ uri: capa }} style={estilos.cartaoCapa} contentFit="cover" /> : <View style={estilos.cartaoCapa} />}
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <PontoAoVivo cor={tema.color} aTocar={oferta.isPlaying} />
-                  <Text style={[estilos.olho, { color: tema.color }]}>{oferta.isPlaying ? 'PLAYING' : 'PAUSED'} ON {nome.toUpperCase()}</Text>
-                </View>
-                <Text numberOfLines={1} style={estilos.cartaoTitulo}>{tituloDaFaixa(musica)}</Text>
-                <Text numberOfLines={1} style={estilos.cartaoArtista}>{displayArtist(musica)}</Text>
-              </View>
-            </View>
-            <View style={estilos.barra}><View style={{ height: 4, borderRadius: 2, width: `${fracao * 100}%`, backgroundColor: tema.color }} /></View>
-            <View style={estilos.tempos}>
-              <Text style={estilos.tempo}>{fmtRelogio(posicao)}</Text>
-              <Text style={estilos.tempo}>{duracao > 0 ? fmtRelogio(duracao) : '--:--'}</Text>
-            </View>
-            <View style={estilos.grandes}>
-              {grande('Previous', 'play-skip-back', 'anterior')}
-              {grande(oferta.isPlaying ? 'Pause' : 'Play', oferta.isPlaying ? 'pause' : 'play', 'tocar-pausa', true)}
-              {grande('Next', 'play-skip-forward', 'seguinte')}
-            </View>
-            {!ouve || aviso ? <Text style={estilos.nota}>{aviso || `${nome} isn't taking commands right now. Open Duotone there.`}</Text> : null}
-            <PilulaDeMetal icone="play" rotulo="Continue here" onPress={() => void continuarAqui()} altura={48} />
-          </View>
-        );
-      })() : null}
-    </BottomSheet>
-  );
-}
-
 const estilos = StyleSheet.create({
   ponto: { width: 6, height: 6, borderRadius: 3 },
   remoto: { flexDirection: 'row', alignItems: 'center', gap: 2, padding: 2, borderRadius: radii.pill, backgroundColor: 'rgba(255,255,255,0.08)' },
@@ -295,15 +238,11 @@ const estilos = StyleSheet.create({
   marca: { position: 'absolute', right: -5, bottom: -3, paddingHorizontal: 4, borderRadius: radii.sm, borderCurve: 'continuous', borderWidth: 1.5, borderColor: colors.bg },
   marcaTexto: { fontSize: 11, lineHeight: 14, fontWeight: '800' },
   cartao: { borderRadius: 18, borderCurve: 'continuous', padding: 14, borderWidth: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.05)', marginBottom: 8 },
-  cartaoCapa: { width: 72, height: 72, borderRadius: 12, borderCurve: 'continuous', backgroundColor: colors.surface },
   olho: { fontSize: 12, fontWeight: '600', letterSpacing: 0.5 },
-  cartaoTitulo: { fontSize: 17, fontWeight: '600', color: colors.text, marginTop: 4 },
-  cartaoArtista: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   barra: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden', marginTop: 16, marginBottom: 4 },
   tempos: { flexDirection: 'row', justifyContent: 'space-between' },
   tempo: { fontSize: 12, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
   grandes: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 32, marginTop: 10, marginBottom: 14 },
   grande: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  grandePrincipal: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
   nota: { fontSize: 13, color: colors.textTertiary, textAlign: 'center', marginTop: -4, marginBottom: 12 },
 });

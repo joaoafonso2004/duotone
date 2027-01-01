@@ -18,21 +18,20 @@
  * teste direto: não é contornável por código. 1MB ronda os 20-30s de áudio —
  * insuficiente para uma música inteira.
  *
- * Por isso o YouTubePlayerView tenta PRIMEIRO o `YtStreamHarvester` (WebView
- * invisível que deixa a página real do YouTube pedir os dados dela própria,
- * com o token de origem genuíno que ela sabe gerar) e só usa o
- * `resolveYouTubeStream` daqui como recurso secundário. Ver
- * YtStreamHarvester.tsx para o porquê e o mecanismo.
+ * O `YtStreamHarvester` (uma WebView que deixa a página real pedir os dados dela)
+ * está desligado desde agosto: o código fica, mas quem resolve é o
+ * `resolveYouTubeStream` daqui.
  *
- * Estratégia deste ficheiro (quando usado como fallback):
- *  - Cliente IOS (versão da app real) devolve streams SEM cifra.
+ * Estratégia deste ficheiro:
+ *  - Os clientes tentam-se pela ordem de `receitaDoResolvedor.ts` (o VISIONOS
+ *    primeiro); todos devolvem streams SEM cifra.
  *  - Se houver `hlsManifestUrl` (m3u8), usa-se — não sofre do limite de 1MB
  *    (confirmado), mas raro em vídeos normais (mais comum em diretos).
  *  - Senão, o áudio mp4 (AAC) só dá para os primeiros ~20-30s antes de
  *    começar a falhar — não usar como fonte fiável de faixa inteira.
  *
  * PO TOKEN (potProvider.ts): se houver um servidor bgutil-ytdlp-pot-provider
- * configurado nas Definições, pedimos-lhe um PO Token GVS ligado ao
+ * nas preferências (já não há ecrã para o escolher), pedimos-lhe um PO Token GVS ligado ao
  * `visitorData` desta resposta e anexamo-lo ao URL mp4 como `?pot=...` —
  * é isto que remove o limite de ~1MB (ver GUIA-POT-TOKEN.md). Sem servidor
  * configurado, `fetchGvsPoToken` devolve `null` e o comportamento é
@@ -790,9 +789,9 @@ async function resolverStreamSemMemo(
   // apanha em IPs marcados (ex.: 4G partilhado). Obtido uma vez por sessão.
   const visitorData = await getVisitorData();
 
-  // ORDEM (ago 2026): o IOS vem PRIMEIRO porque é o único que devolve
-  // `hlsManifestUrl`, e o HLS NÃO sofre do teto de ~1MB cumulativos que mata o
-  // mp4 progressivo. Verificado ponta a ponta: 342MB puxados por HLS sem um
+  // ORDEM: a de `ORDEM_DE_ORIGEM` (receitaDoResolvedor.ts), com o VISIONOS e o IOS
+  // à frente porque devolvem `hlsManifestUrl`, e o HLS NÃO sofre do teto de ~1MB
+  // cumulativos que mata o mp4 progressivo. Verificado ponta a ponta: 342MB puxados por HLS sem um
   // único 403, e a rendition só de áudio dá a música inteira em 3,31MB. O
   // ANDROID_VR ficava a ganhar a cascata e prendia-nos ao caminho progressivo,
   // que é exatamente o que a Google está a cortar. Os android ficam como

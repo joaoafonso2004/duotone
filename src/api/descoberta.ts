@@ -92,12 +92,6 @@ import { parecidasComAsTuas } from './parecidasComAsTuas';
  */
 
 /**
- * Um artista por onde comecar, e o peso que ele tem no que a pessoa ouve.
- *
- * O peso nao e decoracao: e ele que decide quantos lugares da prateleira
- * cabem a cada lado do gosto. Ver `repartir`.
- */
-/**
  * Um artista de onde partir. `provas`: títulos de músicas dele na biblioteca,
  * que é por onde o catálogo confirma que é ESTE artista e não um homónimo (ver
  * `vizinhancaConfirmada`). Vazio para quem veio de fora (Spotify, sementes).
@@ -711,6 +705,13 @@ export async function flowDoDia(
 }
 
 /**
+ * Uma Daily mix de um modo de escuta (10/12, o Made for you F3): os artistas que se
+ * ouvem na mesma sessão (`lib/gostoDoUtilizador.ts`), o nome pelos dois que mais pesam.
+ */
+export type ModoDaMistura = { nome: string; artistas: string[]; faixas: Track[] };
+export type MisturasDoDia = { faixas: Track[]; modos: ModoDaMistura[] };
+
+/**
  * A Daily mix a partir do que se OUVIU (26/9) -- as regras e o porquê vivem em
  * `lib/misturaDoDia.ts`. Aqui só se juntam os dados: as escutas da última
  * semana (com a hora), o perfil de sempre, as descobertas de cada âncora (os
@@ -720,13 +721,6 @@ export async function flowDoDia(
  * Sem escutas nem perfil, ou com tão pouco que a mix ficaria a meio, é o
  * `flowDoDia` de antes: uma conta nova continua a ter mix.
  */
-/**
- * Uma Daily mix de um modo de escuta (10/12, o Made for you F3): os artistas que se
- * ouvem na mesma sessão (`lib/gostoDoUtilizador.ts`), o nome pelos dois que mais pesam.
- */
-export type ModoDaMistura = { nome: string; artistas: string[]; faixas: Track[] };
-export type MisturasDoDia = { faixas: Track[]; modos: ModoDaMistura[] };
-
 async function misturaPeloQueSeOuve(
   limite: number,
   biblioteca: readonly Track[],

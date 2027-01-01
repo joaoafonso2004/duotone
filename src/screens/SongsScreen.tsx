@@ -9,12 +9,10 @@ import { displayArtist, tituloDaFaixa } from '../lib/artistName';
 import { prepararCampos, prepararTexto, textoContem } from '../lib/searchText';
 import { useFocusEffect, useNavigation, useScrollToTop } from '@react-navigation/native';
 import { useDestinos } from '../navigation/destinos';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  FlatList,
   Pressable,
   StyleSheet,
   Text,
@@ -50,7 +48,7 @@ import { raioDaBarra } from '../components/DiscoDeMetal';
 import { PilulaDeMetal } from '../components/PlayDeMetal';
 import { SeletorDeTexto } from '../components/SeletorDeTexto';
 import { useTheme } from '../state/theme';
-import { colors, MINI_PLAYER_HEIGHT, radii, spacing, type } from '../theme';
+import { colors, MINI_PLAYER_HEIGHT, spacing, type } from '../theme';
 import type { Track } from '../types';
 import { useAlturaDosSeparadores } from '../state/doca';
 import { mensagemDeErro } from '../lib/mensagemDeErro';

@@ -63,7 +63,6 @@ import { refrescarDescobertas, useRecomendacoes } from '../state/recomendacoes';
 import { ouvirRefrao, pararRefrao, prepararRefrao, temRefrao, useRefrao } from '../state/refrao';
 import { savedKey, useSaved } from '../state/saved';
 import { useSocial } from '../state/social';
-import { useTheme } from '../state/theme';
 import { colors, ESCALA_MAXIMA, MINI_PLAYER_HEIGHT, spacing } from '../theme';
 import type { Track } from '../types';
 import { SimboloCentrado } from '../components/SimboloCentrado';

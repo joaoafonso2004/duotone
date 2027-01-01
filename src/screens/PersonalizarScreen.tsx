@@ -22,7 +22,7 @@ import type { PlayerAction } from '../components/PlayerActionsSheet';
 import { PromptSheet } from '../components/PromptSheet';
 import { ShareFriendSheet } from '../components/ShareFriendSheet';
 import { avisarFeito, avisarRemocao } from '../lib/avisoDeRemocao';
-import { chaveDoAspeto, MAXIMO_DE_PRESETS, MAXIMO_DO_NOME, nomeDoPreset, nomeSugerido, type PresetDaAparencia } from '../lib/presetsDaAparencia';
+import { chaveDoAspeto, MAXIMO_DE_PRESETS, nomeDoPreset, nomeSugerido, type PresetDaAparencia } from '../lib/presetsDaAparencia';
 import { usePresetsDaAparencia } from '../state/presetsDaAparencia';
 import { medirNoEcra } from '../state/vooDoQuadrado';
 import { Screen, useCabecalhoQueEncolhe } from '../components/Screen';
@@ -1016,7 +1016,7 @@ const styles = StyleSheet.create({
   notaDosTemas: { fontSize: 12, color: colors.textTertiary, marginLeft: spacing.lg, marginRight: spacing.lg },
   nomeDoTema: { fontSize: 15, fontWeight: '600', color: '#A5A6AB' },
   nota: { fontSize: 12, color: colors.textTertiary, textAlign: 'center' },
-  // A pré-visualização ao vivo (27/11): dois ecrãs a 3/4, e os chips por baixo.
+  // A pré-visualização ao vivo (27/11): dois ecrãs em pequeno.
   aoVivo: { paddingTop: spacing.sm, paddingBottom: spacing.md, gap: spacing.sm, backgroundColor: colors.bg },
   molduras: { flexDirection: 'row', justifyContent: 'center', gap: spacing.md },
   // A moldura: o tamanho e o raio vêm do ecrã (MolduraDaPrevia); sem overflow (o vidro).

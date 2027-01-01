@@ -387,10 +387,6 @@ export function registarNaSessaoDeAudio(texto: string, quando: number = Date.now
   if (sessaoDeAudio.length > MAX_DA_SESSAO) sessaoDeAudio.splice(0, sessaoDeAudio.length - MAX_DA_SESSAO);
 }
 
-export function historicoDaSessaoDeAudio(): readonly EventoDaSessaoDeAudio[] {
-  return sessaoDeAudio;
-}
-
 /**
  * Tocar enquanto descarrega (só iPhone): de onde veio o primeiro som, quanto
  * demorou e o que o AVPlayer pediu ao módulo nativo. Também não são falhas.
@@ -423,10 +419,6 @@ const daFila: EventoDaSessaoDeAudio[] = [];
 export function registarNaFila(texto: string, quando: number = Date.now()): void {
   daFila.push({ quando, texto });
   if (daFila.length > MAX_DA_FILA) daFila.splice(0, daFila.length - MAX_DA_FILA);
-}
-
-export function historicoDaFila(): readonly EventoDaSessaoDeAudio[] {
-  return daFila;
 }
 
 /**
@@ -497,10 +489,6 @@ const daRolagem: EventoDaSessaoDeAudio[] = [];
 export function registarNaRolagem(texto: string, quando: number = Date.now()): void {
   daRolagem.push({ quando, texto });
   if (daRolagem.length > MAX_DA_ROLAGEM) daRolagem.splice(0, daRolagem.length - MAX_DA_ROLAGEM);
-}
-
-export function historicoDaAbertura(): readonly EventoDaSessaoDeAudio[] {
-  return daAbertura;
 }
 
 /** Quantas vezes cada tipo apareceu. É o que torna um padrão visível: seis

@@ -19,7 +19,7 @@ import { deveGuardar, duploToque, JANELA_DO_DUPLO_TOQUE_MS } from '../../lib/dup
 import {
   ABAS_DO_FEED, acabouPorSi, CARTAS_ANTES_DO_FIM, cartasDoNovo, cartasDosAmigos, cartasParaTi, continuarOFeed, fonteDaSessao, musicaDoLancamento,
   lugarNaAba, nadaDeNovo, naoVistasPrimeiro, partesDoTitulo, POUCAS_POR_VER_NO_FIM,
-  posicaoDoRefraoMs, textoDaContagem, tituloDoCartao, type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
+  textoDaContagem, tituloDoCartao, type AbaDoFeed, type CartaDoFeed, type MusicaDeAmigo, type TipoDaCarta,
 } from '../../lib/feedDescobrir';
 import { SEMENTE_DA_SESSAO } from '../../lib/sessao';
 import { alternarGuardada } from '../../lib/guardarFaixa';
@@ -47,7 +47,7 @@ import type { CommonPageProps } from '../rotas';
 import { LetraDoDiscover } from './LetraDoDiscover.web';
 import { adiantarACartaDoDiscover } from '../motorDeAudio.web';
 import { SalaDoPalco } from '../SalaDoPalco.web';
-import { COR, ESP, FONT, RAIO } from '../tokens.web';
+import { COR, FONT, RAIO } from '../tokens.web';
 import { Button, capaDaFaixa, comDica, Empty, IconButton, marcar } from '../ui.web';
 import { tomarTeclasDaJanela } from '../useAtalhosDaJanela.web';
 import { preCarregarCapaGrande, useCapaGrande } from '../useCapaGrande.web';
@@ -762,7 +762,6 @@ function Cena({
 }
 
 /** "0:12" dentro do Play: só a carta que soa tem relógio. */
-/** A contagem por cima do metal: o escuro do ícone, mais apagado. */
 
 function Contagem({ ate }: { ate: number | null }) {
   const agora = useRelogio(ate != null);

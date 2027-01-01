@@ -37,7 +37,6 @@ import { aberturaVista, larguraDaGaveta, useEcraAtual, useGaveta } from '../stat
 import { raioDosCantosDoEcra } from '../lib/gaveta';
 import { initialWindowMetrics } from 'react-native-safe-area-context';
 import { HandoffBanner } from '../components/HandoffBanner';
-import { FolhaDoOutroAparelho } from '../components/OutroAparelho';
 import { LeitorDoOutroAparelho } from '../components/LeitorDoOutroAparelho';
 import { PlayerRoot } from '../components/PlayerRoot';
 import { PreEscutaDoRefrao } from '../components/PreEscutaDoRefrao';
@@ -490,7 +489,7 @@ function PontoDoSocial() {
   const amigos = useSocial((s) => s.friends);
   useEffect(() => {
     const ha = naoLidasPorAmigo(recebidas, vistas).size > 0 || amigos.some((f) => f.status === 'pending' && !f.isSender);
-    useNotifications.setState({ hasNotification: ha, hasSocialNotification: ha });
+    useNotifications.setState({ hasNotification: ha });
   }, [recebidas, vistas, amigos]);
   return null;
 }
@@ -623,8 +622,6 @@ export function RootNavigator() {
             </BarreiraDeErros>
             {/* "A tocar no PC — continuar aqui". Fica por cima do mini-player. */}
             <HandoffBanner />
-            {/* A folha do outro aparelho (1/11): da lingueta e do mini dele. */}
-            <FolhaDoOutroAparelho />
             {/* O leitor do outro aparelho (20/12): do mini dele, com a capa a dois tons. */}
             <LeitorDoOutroAparelho />
             {/* O que um amigo está a ouvir (9/10): aberta do Social e da Home. */}
@@ -678,21 +675,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  splashContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  splashLogo: {
-    width: 130,
-    height: 130,
-    marginBottom: 16,
-  },
-  splashText: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#8E8E93',
-    letterSpacing: -0.5,
-    textAlign: 'center',
   },
 });

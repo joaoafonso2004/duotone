@@ -66,12 +66,11 @@ function ModoCarroAberto({ visivel, aoFechar }: { visivel: boolean; aoFechar: ()
   useModalDoRNAberto(visivel);
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  // Fechado está montado na mesma: não acompanha a passagem de cor.
+  // A apagar-se não acompanha a passagem de cor.
   const tema = useTheme((s) => (visivel ? s.theme : s.porTras));
   const current = usePlayer((s) => s.current);
   const aTocar = usePlayVisto(usePlayer((s) => s.isPlaying));
-  // Só a lê aberto (24/12): está sempre montado, e redesenhava-se a cada aviso do motor sem ninguém a ver.
-  // Ao fechar fica a última, enquanto se apaga.
+  // Só a lê aberto (24/12); ao fechar fica a última, enquanto se apaga.
   const ultima = useRef(0);
   const positionMs = usePlayer((s) => (visivel ? s.positionMs : ultima.current));
   ultima.current = positionMs;

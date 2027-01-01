@@ -12,7 +12,6 @@ import { MelhorResultado } from '../components/MelhorResultado';
 import { BolaDeVidro, SOMBRA_NO_VIDRO } from '../components/BotoesDeVidro';
 import { FILTROS_DE_VERSAO, filtrosComResultados, versaoPassa, type FiltroDeVersao } from '../lib/filtroDeVersao';
 import {
-  FlatList,
   Keyboard,
   Pressable,
   StyleSheet,
@@ -32,7 +31,6 @@ import { legendaDoAlbumEncontrado, separadorPedidoPelaPergunta, type ArtistaEnco
 /** Um álbum ou uma playlist na pesquisa por tipo: os dois abrem a mesma folha. */
 type ItemEmCapa = { id: string; titulo: string; legenda: string; capa: string | null };
 import { lembrarCanalDoArtista } from '../api/albunsDoArtista';
-import { YtPlaylistRecommendationSheet } from '../components/YtPlaylistRecommendationSheet';
 import { maisNovidades, ORDEM_DAS_PRATELEIRAS, temRecomendacoes, useRecomendacoes, type NomeDaPrateleira } from '../state/recomendacoes';
 import { useRecentes } from '../state/recentes';
 import { entrarPeloQuadrado } from '../state/vooDoQuadrado';
@@ -235,8 +233,6 @@ export function SearchScreen() {
   const { descobrir, nuncaLancado, amigos: dosAmigos, ouvirDeNovo: listenAgain, misturas, misturasProntas,
     maisTocadas: heavyRotation, esquecidas: forgottenFavorites, prontas,
     dosTeus, maisComo, outrosComo, comecar, artistasParaTi: paraTi, albuns, pertoDe, pesos } = recs;
-  /** Ja aterrou? Vazia por ter chegado vazia e vazia por vir a caminho sao
-   *  coisas diferentes: uma esconde-se, a outra mostra esqueleto. */
   /**
    * As misturas vêm todas numa lista, e separam-se aqui pelo prefixo do id.
    *
@@ -737,10 +733,6 @@ export function SearchScreen() {
     setQuery(''); setIsFocused(false); setPesquisaAberta(false);
   };
 
-  // O refrescar vive no cabecalho, como no PC -- um icone, nao uma linha de
-  // texto encostada a direita por cima de tudo. E so aparece quando ha
-  // recomendacoes: antes disso nao ha nada para refrescar, e o botao chegava
-  // ao ecra antes daquilo que ele refresca.
   return (
     // Arrastar para a direita em qualquer parte da Home abre a gaveta (15/11).
     <ArrastoDaGaveta>
@@ -858,17 +850,6 @@ export function SearchScreen() {
               {ficha === 'tudo' && secoesDaHome.includes('voltar') ? blocoDaHome('voltar') : null}
               {ficha === 'tudo' || ficha === 'misturas' ? <FeitoParaHoje mostrar={oQueHoje} /> : null}
               {ficha === 'novo' ? oNovo() : null}
-              {/* A grelha de atalhos, a cabeca da pagina.
-                  ------------------------------------------------------------
-                  Sao os mesmos mixes que estao nas prateleiras la em baixo, e a
-                  repeticao e deliberada: la o mosaico e grande e serve para
-                  olhar, aqui e pequeno e serve para chegar la num toque, sem
-                  rolar. E o "Liked songs" a abrir, porque e o unico destino que
-                  se abre sempre e nunca muda de nome.
-
-                  So aparece com mixes: uma grelha com um quadrado sozinho nao e
-                  uma grelha, e no primeiro dia de uma conta nova nao ha mixes
-                  nenhuns. */}
               {secoesAbaixo.map((secao) => (
                 <View
                   key={secao}

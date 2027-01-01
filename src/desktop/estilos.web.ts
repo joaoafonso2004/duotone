@@ -33,7 +33,7 @@ export const styles = StyleSheet.create({
   // na app é só a faixa por cima da página onde se arrasta a janela, com a fila
   // e os botões da janela. A marca passou para o topo da lateral.
   titleBar: { height: ALTURA_DA_BARRA_DA_JANELA, backgroundColor: 'transparent', flexDirection: 'row', alignItems: 'stretch', zIndex: 20, WebkitAppRegion: 'drag' } as any,
-  titleBrand: { width: 224, flexDirection: 'row', alignItems: 'center', paddingLeft: 15, gap: 9 }, brandDots: { flexDirection: 'row', gap: 3 }, brandDot: { width: 8, height: 8, borderRadius: 4 }, titleText: { fontFamily: FONT.body, color: COR.textoMedio, fontSize: 12, fontWeight: '600' }, dragRegion: { flex: 1 }, windowButtons: { flexDirection: 'row', WebkitAppRegion: 'no-drag' } as any, windowButton: { width: 46, height: 37, alignItems: 'center', justifyContent: 'center' }, windowButtonHover: { backgroundColor: COR.hover }, closeHover: { backgroundColor: '#C42B3B' },
+  titleBrand: { width: 224, flexDirection: 'row', alignItems: 'center', paddingLeft: 15, gap: 9 }, titleText: { fontFamily: FONT.body, color: COR.textoMedio, fontSize: 12, fontWeight: '600' }, dragRegion: { flex: 1 }, windowButtons: { flexDirection: 'row', WebkitAppRegion: 'no-drag' } as any, windowButton: { width: 46, height: 37, alignItems: 'center', justifyContent: 'center' }, windowButtonHover: { backgroundColor: COR.hover }, closeHover: { backgroundColor: '#C42B3B' },
   // UMA superfície sem moldura (9/11, maquete `docs/barras-da-janela-maquete.html`,
   // opção A): a lateral, a página e o leitor encostam às bordas da janela e não há
   // fio entre eles. Era uma caixa de cantos redondos com contorno, recuada 8 px da
@@ -51,27 +51,22 @@ export const styles = StyleSheet.create({
   sidebar: { width: 'var(--dt-lateral, 232px)' } as any, sidebarContent: { padding: ESP.md, paddingTop: ESP.xl }, navLabel: { ...TIPO.micro, color: COR.textoFraco, marginHorizontal: ESP.md, marginBottom: ESP.sm, marginTop: ESP.md }, navItem: { height: 38, paddingHorizontal: ESP.md, borderRadius: RAIO.cartao, flexDirection: 'row', alignItems: 'center', gap: ESP.md, marginBottom: 1 },
   // Realces de baixo contraste: com o `hover` e o `accentSoft` cheios, cada
   // linha lia-se como um cartãozinho independente.
-  navHover: { backgroundColor: 'rgba(233,234,238,0.04)' }, navActive: { backgroundColor: 'rgba(233,234,238,0.07)' },
+  navHover: { backgroundColor: 'rgba(233,234,238,0.04)' },
   /** O realce que atravessa entre os separadores da barra lateral. Absoluto,
    * para o texto não se mexer enquanto ele anda. */
   navRealce: { position: 'absolute', left: ESP.md, right: ESP.md, top: 0, borderRadius: RAIO.cartao } as any, navText: { ...TIPO.corpo, color: COR.textoMedio, fontWeight: '500' as any, flex: 1 }, navTextActive: { color: COR.texto, fontWeight: '650' as any },
   account: { minHeight: 67, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   accountRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 10 },
   accountPerfil: { flex: 1, minWidth: 0, borderTopWidth: 0, borderRadius: 8, marginLeft: 4, paddingHorizontal: 10 },
-  accountDefinicoes: { width: 34, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }, avatar: { width: 31, height: 31, borderRadius: RAIO.cartao, backgroundColor: COR.metalEscuro, alignItems: 'center', justifyContent: 'center' }, avatarText: { fontFamily: FONT.body, color: COR.texto, fontSize: 12, fontWeight: '800' }, accountName: { fontFamily: FONT.body, color: COR.texto, fontSize: 12, fontWeight: '650' as any }, accountEmail: { fontFamily: FONT.mono, color: COR.textoFraco, fontSize: 10, marginTop: 2 }, ouvemComigo: { position: 'absolute', right: -6, top: -5, minWidth: 15, height: 15, paddingHorizontal: 3, borderRadius: 8, backgroundColor: '#C4C7CE', borderWidth: 2, borderColor: COR.painel, alignItems: 'center', justifyContent: 'center' }, ouvemComigoTexto: { fontFamily: FONT.body, color: '#060608', fontSize: 9, fontWeight: '800', lineHeight: 11 }, content: { flex: 1, minWidth: 0, minHeight: 0 } as any,
-  auth: { flex: 1, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, 
+  accountDefinicoes: { width: 34, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }, avatar: { width: 31, height: 31, borderRadius: RAIO.cartao, backgroundColor: COR.metalEscuro, alignItems: 'center', justifyContent: 'center' }, accountName: { fontFamily: FONT.body, color: COR.texto, fontSize: 12, fontWeight: '650' as any }, accountEmail: { fontFamily: FONT.mono, color: COR.textoFraco, fontSize: 10, marginTop: 2 }, ouvemComigo: { position: 'absolute', right: -6, top: -5, minWidth: 15, height: 15, paddingHorizontal: 3, borderRadius: 8, backgroundColor: '#C4C7CE', borderWidth: 2, borderColor: COR.painel, alignItems: 'center', justifyContent: 'center' }, ouvemComigoTexto: { fontFamily: FONT.body, color: '#060608', fontSize: 9, fontWeight: '800', lineHeight: 11 }, content: { flex: 1, minWidth: 0, minHeight: 0 } as any,
+  auth: { flex: 1, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   // Um brilho que se desfaz (13/12): era um disco de cor lisa, e via-se meio círculo com a borda a direito.
   authGlow: { position: 'absolute', width: 1400, height: 1000, backgroundImage: 'radial-gradient(closest-side, rgba(233,234,238,.085), rgba(233,234,238,.03) 55%, transparent)', top: -560 } as any,
   authCard: { width: 440, maxWidth: 'calc(100vw - 48px)' as any, padding: ESP.xxl, borderRadius: RAIO.superficie, backgroundColor: COR.painel, borderWidth: 1, borderColor: COR.linha, boxShadow: '0 30px 100px rgba(0,0,0,.55)' } as any, authLogo: { flexDirection: 'row', gap: 5, marginBottom: 25 }, authTitle: { ...TIPO.titulo, color: COR.texto, fontSize: 28, fontWeight: '700' as any }, authBody: { ...TIPO.corpo, color: COR.textoMedio, lineHeight: 21, marginTop: ESP.sm, marginBottom: ESP.xl }, segment: { height: 38, padding: 3, borderRadius: 8, backgroundColor: COR.fundo, flexDirection: 'row', marginBottom: 18 }, segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO.ctrl }, segmentActive: ESTADO.escolhido, segmentText: { fontFamily: FONT.body, color: COR.texto, fontSize: 12, fontWeight: '600' }, error: { fontFamily: FONT.body, color: '#FF858A', fontSize: 12, lineHeight: 17 }, authFoot: { fontFamily: FONT.mono, color: COR.textoFraco, fontSize: 10, marginTop: 20 }, authLegal: { fontFamily: FONT.body, color: COR.textoFraco, fontSize: 12, lineHeight: 17, textAlign: 'center' }, authLink: { color: COR.textoMedio, textDecorationLine: 'underline' },
-  // A 48 como o título e as prateleiras. Estavam a 38 a martelo, e os
-  // separadores da pesquisa, que ficam entre os dois, não tinham margem
-  // nenhuma: três alinhamentos diferentes na mesma coluna.
-  searchBar: { paddingHorizontal: ESP.xxxl, flexDirection: 'row', gap: 10, marginBottom: 22 },
-  maisPrateleiras: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 22, borderWidth: 1, borderColor: COR.linha, marginBottom: ESP.xxl, paddingHorizontal: ESP.lg },
-  maisPrateleirasTexto: { ...TIPO.corpo, fontSize: 13, color: COR.textoMedio, flexShrink: 1 }, history: { paddingHorizontal: ESP.xxxl, marginBottom: 20 },
-  vistasDaPesquisa: { paddingHorizontal: ESP.xxxl }, sectionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, sectionTitle: { fontFamily: FONT.display, color: COR.texto, fontSize: 14, fontWeight: '700', flex: 1 }, textAction: { fontFamily: FONT.body, color: COR.metalClaro, fontSize: 12 }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 }, chip: { height: 31, borderRadius: 16, paddingHorizontal: 11, borderWidth: 1, borderColor: COR.linha, flexDirection: 'row', alignItems: 'center', gap: 6 }, chipHover: { backgroundColor: COR.hover }, chipText: { fontFamily: FONT.body, color: COR.textoMedio, fontSize: 11 },
+  history: { paddingHorizontal: ESP.xxxl, marginBottom: 20 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, sectionTitle: { fontFamily: FONT.display, color: COR.texto, fontSize: 14, fontWeight: '700', flex: 1 }, textAction: { fontFamily: FONT.body, color: COR.metalClaro, fontSize: 12 }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 }, chip: { height: 31, borderRadius: 16, paddingHorizontal: 11, borderWidth: 1, borderColor: COR.linha, flexDirection: 'row', alignItems: 'center', gap: 6 }, chipHover: { backgroundColor: COR.hover }, chipText: { fontFamily: FONT.body, color: COR.textoMedio, fontSize: 11 },
   songsToolbar: { paddingHorizontal: ESP.xxxl, paddingBottom: ESP.lg, flexDirection: 'row', alignItems: 'center', gap: ESP.md }, songsSearch: { width: 390, maxWidth: '55%' as any }, songsResultCount: { ...TIPO.numero, color: COR.textoFraco, marginLeft: 'auto' as any },
-  cardGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: ESP.xl }, mediaCard: { width: 190, padding: ESP.md, borderRadius: RAIO.cartao, borderWidth: 1, borderColor: 'transparent' }, cardHover: { backgroundColor: COR.elevado, borderColor: COR.linha, transform: [{ translateY: -2 }] }, cardTitle: { fontFamily: FONT.display, color: COR.texto, fontSize: 13, fontWeight: '650' as any, marginTop: 11 }, cardMeta: { fontFamily: FONT.body, color: COR.textoFraco, fontSize: 11, marginTop: 4 },
+  cardTitle: { fontFamily: FONT.display, color: COR.texto, fontSize: 13, fontWeight: '650' as any, marginTop: 11 },
   playlistGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: ESP.xxl, rowGap: ESP.xxl },
   // `isolation`: a aura da cor (zIndex -1) fica atrás do mosaico mas dentro do cartão (8/11).
   playlistCard: { width: 200, isolation: 'isolate' } as any,
@@ -84,7 +79,6 @@ export const styles = StyleSheet.create({
   coracaoDoArtistaHover: { backgroundColor: 'rgba(6,6,8,0.88)' },
   // Um lançamento novo que ainda não se foi ver (10/10, state/novosLancamentos.ts).
   pontoNovo: { position: 'absolute', top: 10, left: 10, width: 12, height: 12, borderRadius: 6, backgroundColor: COR.metalClaro, borderWidth: 2, borderColor: 'rgba(6,6,8,0.8)' },
-  playlistArtRow: { flex: 1, width: '100%', flexDirection: 'row' },
   playlistArtCell: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: COR.elevado, overflow: 'hidden' },
   // O mosaico (8/11, a maquete de 30/10): os quadros com uma linha escura de 2 px entre eles.
   playlistArtMosaico: { gap: 2, backgroundColor: COR.fundo },
@@ -98,7 +92,6 @@ export const styles = StyleSheet.create({
   // A cor da capa no topo da playlist (8/11, `LavagemDaPlaylist`): por trás de tudo, sem rolar.
   lavagemDaPlaylist: { position: 'absolute', top: 0, left: 0, right: 0, height: 520 },
   detailHero: { minHeight: 210, flexDirection: 'row', alignItems: 'center', gap: ESP.xxl, paddingBottom: ESP.xxl, marginBottom: ESP.xl, borderBottomWidth: 1, borderBottomColor: COR.linhaSuave },
-  detailHeroArt: { width: 176, height: 176, borderRadius: 14, overflow: 'hidden', backgroundColor: COR.elevado, borderWidth: 1, borderColor: COR.linhaSuave, boxShadow: '0 18px 44px rgba(0,0,0,.28)' } as any,
   detailHeroBody: { flex: 1, minWidth: 0 },
   detailHeroEyebrow: { ...TIPO.micro, color: COR.textoFraco, marginBottom: ESP.sm },
   detailHeroTitle: { fontFamily: FONT.display, color: COR.texto, fontSize: 34, lineHeight: 40, fontWeight: '720' as any, letterSpacing: -.55 },
@@ -111,15 +104,7 @@ export const styles = StyleSheet.create({
    * esteve no cabeçalho, ao lado do Play, e não é uma acção sobre a playlist —
    * é o controlo da lista que está aqui por baixo. */
   detailToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: ESP.lg, marginBottom: ESP.xl },
-  /** Separa o que apaga do resto, dentro de um menu. */
-  menuDivisor: { height: 1, backgroundColor: COR.linhaSuave, marginVertical: ESP.xs },
-  dialogActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 9, marginTop: 20 }, dialogBody: { fontFamily: FONT.body, color: COR.textoMedio, fontSize: 13, lineHeight: 20 }, formLabel: { fontFamily: FONT.mono, color: COR.textoFraco, fontSize: 9, fontWeight: '800', letterSpacing: 1.1, marginBottom: 8 }, importPanel: { maxWidth: 760, padding: 24, borderWidth: 1, borderColor: COR.linha, borderRadius: RAIO.cartao, backgroundColor: COR.painel }, importSummary: { minHeight: 80, marginVertical: 22, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COR.linha, justifyContent: 'center' }, destinationGrid: { gap: 6 }, destination: { minHeight: 43, paddingHorizontal: 12, borderRadius: RAIO.cartao, borderWidth: 1, borderColor: COR.linha, flexDirection: 'row', alignItems: 'center', gap: 10 }, destinationActive: { backgroundColor: COR.metalSuave, borderColor: ESTADO.aresta }, destinationText: { fontFamily: FONT.body, color: COR.texto, fontSize: 12, flex: 1 },
-  profileHero: { minHeight: 148, paddingHorizontal: ESP.sm, paddingBottom: ESP.xxl, borderBottomWidth: 1, borderBottomColor: COR.linhaSuave, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: ESP.xl },
-  profileAvatarWrap: { width: 96, height: 96 }, profileAvatarHover: { transform: [{ scale: 1.025 }] }, profileAvatar: { width: 96, height: 96, borderRadius: 30, alignItems: 'center', justifyContent: 'center', boxShadow: '0 14px 35px rgba(0,0,0,.3)' } as any, profileEmoji: { fontFamily: FONT.body, fontSize: 43 }, profileAvatarEdit: { position: 'absolute', right: -3, bottom: -3, width: 29, height: 29, borderRadius: RAIO.cartao, backgroundColor: COR.hover, borderWidth: 2, borderColor: COR.painel, alignItems: 'center', justifyContent: 'center' },
-  profileNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 }, profileName: { fontFamily: FONT.display, color: COR.texto, fontSize: 24, fontWeight: '750' as any }, profileEmail: { fontFamily: FONT.body, color: COR.textoMedio, fontSize: 13, marginTop: 5 }, profileSince: { fontFamily: FONT.body, color: COR.textoFraco, fontSize: 10, fontWeight: '650' as any, letterSpacing: .45, textTransform: 'uppercase', marginTop: 10 }, profileActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  profileStats: { minHeight: 104, flexDirection: 'row', flexWrap: 'wrap', borderBottomWidth: 1, borderBottomColor: COR.linhaSuave, marginBottom: ESP.xxl }, profileStat: { flex: 1, minWidth: 180, paddingHorizontal: ESP.sm, paddingVertical: ESP.xl, flexDirection: 'row', alignItems: 'center', gap: ESP.md }, profileStatIcon: { width: 36, height: 36, borderRadius: RAIO.cartao, backgroundColor: COR.metalSuave, alignItems: 'center', justifyContent: 'center' }, profileStatValue: { fontFamily: FONT.display, color: COR.texto, fontSize: 24, fontWeight: '700' as any }, profileStatLabel: { ...TIPO.micro, color: COR.textoFraco, marginTop: ESP.xs },
-  profileColumns: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: ESP.xxxl }, profileSection: { flex: 1, minWidth: 330, overflow: 'hidden' }, profileSectionHead: { minHeight: 58, paddingHorizontal: ESP.sm, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: COR.linha }, profileSectionEyebrow: { ...TIPO.micro, color: COR.textoFraco, marginBottom: ESP.xs }, profileSectionTitle: { ...TIPO.seccao, color: COR.texto }, profileSectionMeta: { ...TIPO.legenda, color: COR.textoFraco, marginLeft: 'auto' as any }, profileHistory: { backgroundColor: 'transparent' }, profileHistoryRow: { minHeight: 64, paddingHorizontal: ESP.sm, flexDirection: 'row', alignItems: 'center', gap: ESP.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COR.linhaSuave }, profileHistoryHover: { backgroundColor: COR.hover }, profileRank: { ...TIPO.numero, width: 20, textAlign: 'center', color: COR.textoFraco }, profileTrackTitle: { ...TIPO.corpo, color: COR.texto, fontWeight: '500' as any }, profileTrackArtist: { ...TIPO.legenda, color: COR.textoMedio, marginTop: 2 }, profileCount: { minWidth: 38, height: 24, paddingHorizontal: ESP.sm, borderRadius: RAIO.pilula, backgroundColor: COR.elevado, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ESP.xs }, profileCountText: { ...TIPO.numero, color: COR.textoMedio, fontSize: 10 }, profileRecentTime: { ...TIPO.numero, color: COR.textoFraco, fontSize: 10, width: 34, textAlign: 'right' }, profileHistoryEmpty: { minHeight: 190, padding: ESP.xxl, alignItems: 'center', justifyContent: 'center', gap: ESP.sm, borderBottomWidth: 1, borderBottomColor: COR.linhaSuave }, profileHistoryEmptyText: { ...TIPO.legenda, color: COR.textoFraco, textAlign: 'center', lineHeight: 18, maxWidth: 260 },
-  avatarPreview: { width: 88, height: 88, borderRadius: 28, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginBottom: 22 }, avatarPreviewEmoji: { fontFamily: FONT.body, fontSize: 40 }, avatarSwatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 }, avatarSwatchOuter: { width: 43, height: 43, borderRadius: 14, padding: 3, borderWidth: 2, borderColor: 'transparent' }, avatarSwatchSelected: { borderColor: COR.texto }, avatarSwatch: { flex: 1, borderRadius: RAIO.cartao }, avatarEmojiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, avatarEmojiCell: { width: 46, height: 46, borderRadius: RAIO.cartao, backgroundColor: COR.elevado, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' }, avatarEmojiSelected: { backgroundColor: COR.metalSuave, borderColor: ESTADO.aresta }, avatarEmojiText: { fontFamily: FONT.body, fontSize: 23 },
+  dialogActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 9, marginTop: 20 }, dialogBody: { fontFamily: FONT.body, color: COR.textoMedio, fontSize: 13, lineHeight: 20 }, formLabel: { fontFamily: FONT.mono, color: COR.textoFraco, fontSize: 9, fontWeight: '800', letterSpacing: 1.1, marginBottom: 8 }, destination: { minHeight: 43, paddingHorizontal: 12, borderRadius: RAIO.cartao, borderWidth: 1, borderColor: COR.linha, flexDirection: 'row', alignItems: 'center', gap: 10 },
   statsHero: { borderRadius: 12, padding: 22, marginBottom: 18 }, statsHeroLabel: { fontFamily: FONT.mono, color: '#FFF', fontSize: 10, fontWeight: '800', letterSpacing: 1.5, opacity: .85 }, statsHeroValue: { fontFamily: FONT.display, color: '#FFF', fontSize: 38, fontWeight: '800', marginTop: 6, letterSpacing: -.5 }, statsHeroNote: { fontFamily: FONT.body, color: '#FFF', fontSize: 11, marginTop: 4, opacity: .8 },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 26 }, statsCell: { flexGrow: 1, flexBasis: 150, borderRadius: RAIO.cartao, borderWidth: 1, borderColor: COR.linha, backgroundColor: COR.painel, padding: 16 }, statsCellValue: { fontFamily: FONT.display, color: COR.texto, fontSize: 24, fontWeight: '800' },
   statsChart: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 140, marginTop: 10 }, statsRow: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 7, paddingHorizontal: 8, borderRadius: RAIO.cartao, cursor: 'pointer' } as any, statsRank: { fontFamily: FONT.mono, width: 18, textAlign: 'center', fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
@@ -135,7 +120,7 @@ export const styles = StyleSheet.create({
   definicoesItemAtivo: { backgroundColor: 'rgba(233,234,238,0.08)' },
   definicoesItemTexto: { ...TIPO.corpo, color: COR.textoMedio, fontWeight: '600' as any },
   definicoesPainel: { flex: 1, minWidth: 0 },
-  settingsGrid: { flexDirection: 'column', alignItems: 'stretch', gap: ESP.lg, maxWidth: 720 }, settingsCard: { width: '100%' as any, maxWidth: 720, borderRadius: RAIO.cartao, borderWidth: 1, borderColor: COR.linha, backgroundColor: COR.painel, overflow: 'hidden' }, settingsCardTitle: { height: 53, paddingHorizontal: 17, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: 1, borderBottomColor: COR.linha }, settingLine: { minHeight: 52, paddingHorizontal: 17, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COR.linha, flexDirection: 'row', alignItems: 'center', gap: 12 }, settingHover: { backgroundColor: COR.hover }, settingAcesa: { backgroundColor: COR.metalSuave }, settingLabel: { ...TIPO.corpo, color: COR.texto, fontWeight: '600' as any }, settingValue: { fontFamily: FONT.body, color: COR.textoMedio, fontSize: 12, textAlign: 'right', maxWidth: 230 }, settingDescription: { fontFamily: FONT.body, color: COR.textoMedio, fontSize: 12, lineHeight: 17, marginTop: 3 },
+  settingsCard: { width: '100%' as any, maxWidth: 720, borderRadius: RAIO.cartao, borderWidth: 1, borderColor: COR.linha, backgroundColor: COR.painel, overflow: 'hidden' }, settingsCardTitle: { height: 53, paddingHorizontal: 17, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: 1, borderBottomColor: COR.linha }, settingLine: { minHeight: 52, paddingHorizontal: 17, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COR.linha, flexDirection: 'row', alignItems: 'center', gap: 12 }, settingHover: { backgroundColor: COR.hover }, settingAcesa: { backgroundColor: COR.metalSuave }, settingLabel: { ...TIPO.corpo, color: COR.texto, fontWeight: '600' as any }, settingValue: { fontFamily: FONT.body, color: COR.textoMedio, fontSize: 12, textAlign: 'right', maxWidth: 230 }, settingDescription: { fontFamily: FONT.body, color: COR.textoMedio, fontSize: 12, lineHeight: 17, marginTop: 3 },
   player: {
     // Sem linha por cima (9/11): a lista da página desvanece antes de lhe chegar
     // (`rolo-da-pagina`). Os 24 px de lado são os 8 de margem e os 16 de antes.
@@ -146,64 +131,10 @@ export const styles = StyleSheet.create({
   volumeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginRight: 16 }, volumeHit: { width: 90, height: 14, justifyContent: 'center', cursor: 'pointer' } as any, volumeTrack: { height: 3, marginBottom: 1, backgroundColor: '#353540', borderRadius: 2, overflow: 'hidden' }, volumeFill: { height: 3, backgroundColor: COR.texto, borderRadius: 2 },
 
   // ---------------------------------------------------------------- social --
-  // Estava fora do sistema: raios de 7, 8, 9 e 10 (a escala e 4/8/14/999),
-  // letras de 10 a 13 px com peso 600, `marginHorizontal: 38` a martelo
-  // enquanto o resto da app respira a 48, e o roxo do tema como destaque.
-  // Pior, caixas dentro de caixas: um cartao com uma superficie elevada la
-  // dentro e uma terceira para a mensagem.
-  //
-  // Passa a ser o que as outras paginas ja sao: listas abertas separadas por
-  // fios, alinhadas a mesma margem, com a luz como destaque em vez de cor.
-  socialTabBar: { flexDirection: 'row', gap: ESP.xl, paddingHorizontal: ESP.xxxl, borderBottomWidth: 1, borderBottomColor: COR.linhaSuave },
-  socialTab: { paddingVertical: ESP.md, borderBottomWidth: 2, borderBottomColor: 'transparent', flexDirection: 'row', alignItems: 'center', gap: ESP.sm },
-  socialTabAtivo: { borderBottomColor: COR.texto },
-  socialTabText: { ...TIPO.corpo, color: COR.textoFraco, fontWeight: '550' as any },
-  socialTabTextAtivo: { color: COR.texto },
-  /** As contagens em mono, como todos os numeros da app. */
-  socialTabConta: { ...TIPO.numero, color: COR.textoFraco },
-  // O que esta por ler e a unica coisa nesta pagina que pede accao,
-  // por isso e a unica que leva a cor de destaque.
-  socialPorLer: { minWidth: 18, height: 18, borderRadius: 999, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: COR.texto },
-  socialPorLerTexto: { ...TIPO.numero, fontSize: 10, lineHeight: 18, color: COR.fundo },
 
-  /** Uma so densidade para amigos, pedidos, perfis e itens da caixa. */
-  socialLinha: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: ESP.md, paddingVertical: ESP.md, borderBottomWidth: 1, borderBottomColor: COR.linhaSuave },
-  socialLinhaHover: { backgroundColor: COR.hover },
-  /** Presenca como FORMA, nao so como palavra: um ponto cheio le-se de
-   * relance numa lista, "Online" escrito obriga a ler. */
-  socialPonto: { width: 7, height: 7, borderRadius: RAIO.pilula },
-  socialPontoOn: { backgroundColor: COR.texto },
-  socialPontoOff: { borderWidth: 1, borderColor: COR.textoFraco },
-  socialLinhaEstado: { flexDirection: 'row', alignItems: 'center', gap: ESP.sm, marginTop: 3 },
-  socialNome: { ...TIPO.corpo, color: COR.texto, fontWeight: '550' as any },
-  socialUtilizador: { ...TIPO.legenda, color: COR.textoFraco, marginTop: 1 },
-  socialEstado: { ...TIPO.legenda, color: COR.textoMedio, marginTop: 3 },
-  socialAcoes: { flexDirection: 'row', alignItems: 'center', gap: ESP.xs },
-  /** Etiqueta discreta para estados sem accao ("Friend", "Requested"). */
-  socialEtiqueta: { ...TIPO.micro, color: COR.textoFraco },
 
   // --- caixa de entrada ---
-  socialRemetente: { ...TIPO.micro, color: COR.textoFraco },
-  socialItem: { paddingVertical: ESP.lg, borderBottomWidth: 1, borderBottomColor: COR.linhaSuave },
-  socialItemCabeca: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: ESP.md },
-  socialPartilha: { flexDirection: 'row', alignItems: 'center', gap: ESP.md },
-  socialPartilhaTitulo: { ...TIPO.corpo, color: COR.texto, fontWeight: '550' as any },
-  socialPartilhaNota: { ...TIPO.legenda, color: COR.textoMedio, marginTop: 2 },
-  /** A mensagem e uma citacao, nao mais uma caixa: um fio a esquerda chega. */
-  socialMensagem: { ...TIPO.legenda, color: COR.textoMedio, lineHeight: 19, borderLeftWidth: 2, borderLeftColor: COR.linha, paddingLeft: ESP.md, marginTop: ESP.md },
   // --- conversa ---
-  // As bolhas eram roxas (o `theme.color`) e obrigavam a calcular se o texto
-  // por cima devia ser preto ou branco. Passam a falar a mesma lingua do botao
-  // primario: a minha e LUZ com texto escuro, a dele e uma superficie elevada.
-  // Some o calculo de contraste e some o roxo.
-  socialBolha: { padding: ESP.md, borderRadius: RAIO.cartao },
-  socialBolhaMinha: { backgroundColor: COR.metalClaro, borderBottomRightRadius: RAIO.ctrl },
-  socialBolhaDele: { backgroundColor: COR.elevado, borderBottomLeftRadius: RAIO.ctrl },
-  socialBolhaTexto: { ...TIPO.legenda, lineHeight: 18 },
-  socialBolhaMeta: { ...TIPO.micro, color: COR.textoFraco },
-  socialFaixaNaBolha: { flexDirection: 'row', alignItems: 'center', gap: ESP.sm, padding: ESP.xs, borderRadius: RAIO.ctrl },
-  socialSemMensagens: { ...TIPO.legenda, color: COR.textoFraco, textAlign: 'center', marginVertical: 60 },
-  socialIconeCaixa: { width: 44, height: 44, borderRadius: RAIO.ctrl, backgroundColor: COR.elevado, alignItems: 'center', justifyContent: 'center' },
 
   // ------------------------------------------------------------ now playing --
   // Tudo sai dos tokens. O que substitui: raios de 12, 18 e 20, superficies
@@ -281,14 +212,6 @@ export const styles = StyleSheet.create({
   npPontoAtivo: { backgroundColor: COR.texto },
   npIcones: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: ESP.md, marginLeft: -8 },
   npIconesFio: { width: 1, height: 18, backgroundColor: COR.linha, marginHorizontal: 10 },
-  npArtworkFrame: { borderRadius: RAIO.superficie, borderWidth: 1, borderColor: 'rgba(233,234,238,.14)', boxShadow: '0 26px 70px rgba(0,0,0,.46), 0 1px 0 rgba(255,255,255,.06)' } as any,
-  npVisualControls: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ESP.sm, marginTop: ESP.md },
-  npVisualGroup: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  npVisualDivider: { width: 1, height: 18, backgroundColor: COR.linha, marginHorizontal: ESP.xs },
-  npVisualOption: { minHeight: 28, paddingHorizontal: ESP.sm, borderRadius: RAIO.pilula, alignItems: 'center', justifyContent: 'center' },
-  npVisualOptionActive: { backgroundColor: COR.metalSuave },
-  npVisualOptionText: { ...TIPO.micro, color: COR.textoFraco, textTransform: 'capitalize' },
-  npVisualOptionTextActive: { color: COR.texto },
   /** Nome e artista, um por linha. Estiveram na mesma linha dos ícones, onde o
    * título competia por largura com quatro botões e era cortado a meio -- e o
    * artista não aparecia como texto em lado nenhum. */
@@ -311,10 +234,6 @@ export const styles = StyleSheet.create({
   npArtistaAlvo: { alignSelf: 'flex-start' as const, cursor: 'pointer' } as any,
   /** Sem artista a que ir, o alvo continua lá mas não se anuncia. */
   npArtistaAlvoInerte: { cursor: 'default' } as any,
-  npAccoes: { flexDirection: 'row', alignItems: 'center', gap: ESP.xs, marginTop: ESP.lg, paddingHorizontal: 2 },
-  /** Separa o que é definição de reprodução do que é acção sobre a faixa. */
-  npAccoesDivisor: { width: 1, height: 20, backgroundColor: COR.linha, marginHorizontal: ESP.sm },
-  npTitleRow: { flexDirection: 'row', alignItems: 'center', gap: ESP.lg, marginTop: ESP.xl, paddingHorizontal: ESP.xs },
   npTitulo: { fontFamily: FONT.display, color: COR.texto, fontSize: 30, fontWeight: '700' as any, letterSpacing: -.5, lineHeight: 36 },
   // A fila e uma coluna editorial aberta, nao outra caixa dentro da pagina.
   // As linhas e o destaque da proxima faixa chegam para lhe dar estrutura.
@@ -356,11 +275,6 @@ export const styles = StyleSheet.create({
   npFilaVoltarDetalhe: { ...TIPO.legenda, color: COR.textoFraco },
   // O X da linha (28/11): à direita do "43 left", do tamanho de um botão pequeno.
   npFilaVoltarFechar: { width: 22, height: 22, marginRight: -4, borderRadius: RAIO.ctrl, alignItems: 'center', justifyContent: 'center' },
-  // A pastilha do Radio (5/10): transparente, sobre o fundo da capa como o resto.
-  npRadio: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 28, paddingLeft: 9, paddingRight: 11, borderRadius: 14,
-    borderWidth: 1, borderColor: 'rgba(233,234,238,0.16)', backgroundColor: 'transparent', alignSelf: 'center' },
-  npRadioLigado: { backgroundColor: COR.metalSuave, borderColor: 'rgba(233,234,238,0.24)' },
-  npRadioTexto: { ...TIPO.legenda, color: COR.textoMedio, fontWeight: '600' as any },
   npRadioErro: { ...TIPO.legenda, color: COR.textoMedio, paddingHorizontal: ESP.sm, paddingBottom: ESP.sm },
   npFilaTitulo: { ...TIPO.corpo, color: COR.texto, fontWeight: '550' as any },
   npFilaDuracao: { ...TIPO.numero, color: COR.textoFraco, marginLeft: ESP.sm },
@@ -368,5 +282,4 @@ export const styles = StyleSheet.create({
   npFilaNumero: { ...TIPO.numero, color: COR.textoFraco, textAlign: 'right' },
   npFilaFim: { flexDirection: 'row', alignItems: 'center', gap: ESP.sm, marginTop: ESP.sm, marginHorizontal: ESP.sm, paddingTop: ESP.md, borderTopWidth: 1, borderTopColor: COR.linhaSuave },
   npFilaFimTexto: { ...TIPO.legenda, color: COR.textoFraco },
-  npFilaVazia: { ...TIPO.legenda, color: COR.textoFraco, textAlign: 'center', paddingVertical: ESP.xl, borderTopWidth: 1, borderTopColor: COR.linhaSuave },
 });

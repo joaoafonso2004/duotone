@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { poseDoVazio } from '../lib/luz';
-import { colors, spacing, type } from '../theme';
+import { spacing, type } from '../theme';
 import { SimboloDoVazio } from './SimboloDoVazio';
 import { PillButton } from './PillButton';
 

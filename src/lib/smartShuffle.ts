@@ -151,7 +151,6 @@ export function modoDeShuffle(ligado: boolean, inteligente: boolean): ModoDeShuf
  * uma em cada duas.
  */
 export type IntensidadeDoSmartShuffle = 'poucas' | 'normal' | 'muitas';
-export const INTENSIDADES: readonly IntensidadeDoSmartShuffle[] = ['poucas', 'normal', 'muitas'];
 export function intervaloDaIntensidade(i: IntensidadeDoSmartShuffle | null | undefined): number {
   return i === 'poucas' ? 6 : i === 'muitas' ? 2 : A_CADA;
 }

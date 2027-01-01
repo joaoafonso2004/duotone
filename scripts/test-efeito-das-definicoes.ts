@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   efeitoDaNormalizacao, efeitoDaQualidade, efeitoDeLimparACache, efeitoDeManterOEcra,
-  efeitoDoCrossfade, efeitoDoSmartShuffle, efeitoDoDiscord, efeitoDoGostoDoSpotify, efeitoDoPadrao, efeitoDoPoToken,
+  efeitoDoCrossfade, efeitoDoSmartShuffle, efeitoDoDiscord, efeitoDoGostoDoSpotify, efeitoDoPadrao,
   efeitoDoAutomix, efeitoDoRadio, efeitoDoRecomendado, efeitoDoTemporizador, tamanho,
   efeitoDoOutroAparelho, efeitoDasGostadas, efeitoDoIdioma, efeitoDoTom, fraseDeSair, perguntaDeLimparACache,
 } from '../src/lib/efeitoDasDefinicoes.ts';
@@ -141,12 +141,6 @@ caso('sair diz que é só deste aparelho, e o ListenBrainz só a quem o tem (23/
 caso('tamanhos legíveis', () => {
   assert.equal(tamanho(1.5 * 1024 * 1024 * 1024), '1.5 GB');
   assert.equal(tamanho(0), '0 MB');
-});
-caso('o PO Token pelo último teste', () => {
-  assert.match(efeitoDoPoToken({ url: '', ultimoTeste: null })!, /without it/);
-  assert.equal(efeitoDoPoToken({ url: 'http://x', ultimoTeste: null }), 'Not tested yet');
-  assert.equal(efeitoDoPoToken({ url: 'http://x', ultimoTeste: { ok: true, ms: 180.4 } }), 'Last test: reachable · 180 ms');
-  assert.match(efeitoDoPoToken({ url: 'http://x', ultimoTeste: { ok: false, ms: null } })!, /not reachable/);
 });
 caso('o Discord: a escuta privada cala-o, e isso diz-se', () => {
   assert.equal(efeitoDoDiscord({ ligado: false, privada: false, estado: null }), null);

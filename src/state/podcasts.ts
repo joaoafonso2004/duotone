@@ -258,10 +258,6 @@ export function usaPodcasts(s: Pick<Estado, 'seguidos' | 'posicoes'>): boolean {
   return false;
 }
 
-export function estaSeguido(id: string): boolean {
-  return usePodcasts.getState().seguidos.some((p) => p.id === id);
-}
-
 /** Seguir muda no toque; uma falha volta atrás e lança (quem chama avisa). */
 export async function alternarSeguir(p: Podcast): Promise<boolean> {
   const antes = usePodcasts.getState().seguidos;

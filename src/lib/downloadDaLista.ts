@@ -34,17 +34,6 @@ export function downloadDaLista(c: ContaDaLista): DownloadDaLista {
   return c.descarregadas >= c.total ? 'completo' : 'parcial';
 }
 
-/**
- * As que ainda faltam, pela ordem da lista. Uma "em falta" (o pedido existe,
- * o ficheiro não) volta a tentar-se; uma a descarregar já está a caminho.
- */
-export function faltamDescarregar<T>(faixas: readonly T[], situacaoDe: (t: T) => SituacaoDaFaixa): T[] {
-  return faixas.filter((t) => {
-    const s = situacaoDe(t);
-    return s === 'nenhum' || s === 'em-falta';
-  });
-}
-
 /** A linha por baixo do cabeçalho da playlist, enquanto descarrega. */
 export function textoDoProgresso(c: ContaDaLista, espera: Espera): string {
   const quantas = `${c.descarregadas} of ${c.total}`;

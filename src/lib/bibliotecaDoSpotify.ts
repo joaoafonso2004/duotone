@@ -45,32 +45,6 @@ export function linhaDaFaixa(t: unknown): LinhaDaPlaylist | null {
   return { title: titulo, artist: artistas.join(', '), album: texto(f.album?.name) || null, durationMs: duracao, uri: texto(f.uri) || null };
 }
 
-/** As linhas de uma página de itens (playlist ou Liked Songs), pela ordem. */
-export function linhasDosItens(itens: unknown): LinhaDaPlaylist[] {
-  if (!Array.isArray(itens)) return [];
-  const linhas: LinhaDaPlaylist[] = [];
-  for (const i of itens) {
-    const l = linhaDaFaixa((i as { track?: unknown } | null)?.track);
-    if (l) linhas.push(l);
-  }
-  return linhas;
-}
-
-/** As playlists de uma página do `/me/playlists`. */
-export function playlistsDosItens(itens: unknown, eu: string | null): ListaDoSpotify[] {
-  if (!Array.isArray(itens)) return [];
-  const listas: ListaDoSpotify[] = [];
-  for (const i of itens) {
-    const p = i as { id?: unknown; name?: unknown; images?: { url?: unknown }[] | null; tracks?: { total?: unknown } | null; items?: { total?: unknown } | null; owner?: { id?: unknown } | null } | null;
-    const id = texto(p?.id), nome = texto(p?.name);
-    if (!id || !nome) continue;
-    const total = Number(p?.tracks?.total ?? p?.items?.total) || 0;
-    const capa = Array.isArray(p?.images) ? texto(p!.images![0]?.url) || null : null;
-    listas.push({ id, nome, capa, total, doutraPessoa: !!eu && texto(p?.owner?.id) !== eu });
-  }
-  return listas;
-}
-
 /** As listas a mostrar: as Liked Songs primeiro, depois as playlists com músicas, as da pessoa antes das que segue. */
 export function listasParaEscolher(gostadas: number, playlists: readonly ListaDoSpotify[]): ListaDoSpotify[] {
   const comMusicas = playlists.filter((p) => p.total > 0);

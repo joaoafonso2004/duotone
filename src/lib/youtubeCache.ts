@@ -303,8 +303,6 @@ export function loadCachedAudioIndex(): void {
   }
 }
 
-/** true se o áudio deste vídeo já está descarregado (síncrono; usa o índice
- * em memória e só cai no filesystem se o índice ainda não foi carregado). */
 /**
  * Espaço ocupado pelo áudio descarregado, em bytes.
  *
@@ -379,6 +377,8 @@ export function formatCacheSize(bytes: number): string {
   return `${(mb / 1024).toFixed(1).replace('.', ',')} GB`;
 }
 
+/** true se o áudio deste vídeo já está descarregado (síncrono; usa o índice
+ * em memória e só cai no filesystem se o índice ainda não foi carregado). */
 export function isAudioCached(videoId: string): boolean {
   if (Platform.OS === 'web') return false;
   if (cachedIdsIndex) return cachedIdsIndex.has(videoId) || !!ficheiroDaPessoa(videoId);
@@ -802,12 +802,6 @@ export const DOWNLOAD_ABORTED = 'download aborted';
  * Aqui a segunda espera pela primeira.
  */
 const emCurso = new Map<string, Promise<string>>();
-
-/** So para testes: esquece o que esta a meio. */
-export function limparDownloadsEmCurso(): void {
-  emCurso.clear();
-  downloads.clear();
-}
 
 /**
  * O que se sabe de cada download em curso -- para a capa 3D se montar ao ritmo

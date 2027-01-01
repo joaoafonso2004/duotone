@@ -298,17 +298,6 @@ export function efeitoDoGostoDoSpotify(e: { artistas: number; lidoEm: number | n
   return `${e.artistas} artists from your Spotify · read ${quando}`;
 }
 
-/** O servidor de PO Token, pelo último teste. */
-export function efeitoDoPoToken(e: {
-  url: string;
-  ultimoTeste: { ok: boolean; ms: number | null } | null;
-}): string | null {
-  if (!e.url.trim()) return 'Not used · playback works without it';
-  if (!e.ultimoTeste) return 'Not tested yet';
-  if (!e.ultimoTeste.ok) return 'Last test: not reachable';
-  return `Last test: reachable${e.ultimoTeste.ms !== null ? ` · ${Math.round(e.ultimoTeste.ms)} ms` : ''}`;
-}
-
 /**
  * A presença no Discord, pelo que a ponte responde. A escuta privada cala-a
  * mesmo com a opção ligada, e isso tem de se ler aqui -- senão parecia partida.

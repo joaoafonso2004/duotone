@@ -742,8 +742,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  disabledBtn: {
-    backgroundColor: 'transparent',
-    opacity: 0.4,
-  },
 });

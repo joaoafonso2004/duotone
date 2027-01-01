@@ -10,7 +10,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import {
   getGlitchMode, type GlitchMode,
-  getEffectIntensity, setEffectIntensity, type EffectIntensity,
+  getEffectIntensity, type EffectIntensity,
 } from '../../lib/prefs';
 import { ganhosEmVigor, usePlayer } from '../../state/player';
 import { escolherVelocidade, useVelocidadeEmVigor } from '../../state/velocidadeEmVigor';
@@ -230,11 +230,6 @@ export function NowPlayingPage({
     };
   }, []);
 
-  const escolherIntensidade = (intensidade: EffectIntensity) => {
-    setEffectIntensityState(intensidade);
-    void setEffectIntensity(intensidade);
-    window.dispatchEvent(new CustomEvent('duotone:effect-intensity', { detail: intensidade }));
-  };
 
   // O que o catálogo confirmou: nome, artista e capa QUADRADA. A versão entra
   // nas dependências para o ecrã redesenhar quando a resposta chegar.
@@ -412,9 +407,8 @@ export function NowPlayingPage({
         {artista}
       </View>
 
-      {/* Os seis ícones juntos, separados por um fio: à esquerda o que se faz
-          A ESTA FAIXA, à direita o que é da reprodução (onde toca, o mini
-          leitor, o som). Estavam atirados para as duas pontas da capa. */}
+      {/* Os ícones juntos, separados por um fio: à esquerda o que se faz A ESTA
+          FAIXA, à direita o que é da reprodução. */}
       {icones}
     </View>
   );

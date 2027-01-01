@@ -256,7 +256,3 @@ export function continuarPesquisaFree(continuacao: string, signal?: AbortSignal)
   return pedirPagina({ continuation: continuacao }, signal, 'pesquisa');
 }
 
-/** Só as faixas da primeira página. */
-export async function searchYouTubeFree(query: string, signal?: AbortSignal): Promise<Track[]> {
-  return (await searchYouTubeFreeWithChannel(query, signal)).map((r) => r.track);
-}
