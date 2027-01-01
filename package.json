@@ -1,6 +1,6 @@
 {
   "name": "duotone",
-  "version": "9.6.9",
+  "version": "9.7.0",
   "description": "A desktop-first music library and player for Windows.",
   "author": "Duotone",
   "main": "index.ts",
