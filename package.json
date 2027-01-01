@@ -16,7 +16,7 @@
     "ios": "expo run:ios",
     "android": "expo run:android",
     "prebuild": "expo prebuild",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/duotone/tipos.tsbuildinfo",
     "pretest": "node --experimental-strip-types scripts/test-list-features.ts && node --experimental-strip-types scripts/test-contexto-da-descoberta.ts && node scripts/test-top-artists-recency.mjs",
     "test": "node scripts/correr-testes.mjs",
     "lags": "node scripts/ver-lags.mjs",

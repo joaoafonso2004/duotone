@@ -1,6 +1,9 @@
 /**
- * Corre a suite inteira, um teste de cada vez, e para no primeiro que falhar
- * -- o mesmo que a cadeia de `&&` que vivia no `npm test`.
+ * Corre a suite inteira, vários testes ao mesmo tempo, e no fim mostra todos os que
+ * falharam (1/1/2027: um de cada vez levava 5 minutos, e parava no primeiro).
+ *
+ * Cada teste é um processo à parte, sem rede nem ficheiros em comum. Os que medem
+ * tempo correm no fim, um de cada vez: com a máquina ocupada falhavam sem razão.
  *
  * Saiu do package.json porque o cmd.exe não aceita linhas acima de 8191
  * caracteres, e a cadeia ia em 8138 (22/9). Acima disso o CI da build de
@@ -8,9 +11,12 @@
  * Teste novo: acrescenta-o a esta lista, e mais nada.
  *
  * Cada entrada são os argumentos do `node`, separados por espaços.
- * Correr: npm test   (ou: node scripts/correr-testes.mjs)
+ * Correr: npm test                        tudo
+ *         npm test -- resumo contraste    só os que têm uma destas palavras no nome
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const TS = '--experimental-strip-types';
@@ -601,12 +607,44 @@ if (noGit.status === 0) {
   }
 }
 
-const inicio = Date.now();
-for (const [i, teste] of TESTES.entries()) {
-  const r = spawnSync(process.execPath, teste.split(' '), { cwd: raiz, stdio: 'inherit' });
-  if (r.status !== 0) {
-    console.error(`\n✗ Falhou (${i + 1}/${TESTES.length}): node ${teste}`);
-    process.exit(r.status ?? 1);
-  }
+const palavras = process.argv.slice(2);
+const escolhidos = palavras.length ? TESTES.filter((t) => palavras.some((p) => t.split(' ').at(-1).includes(p))) : TESTES;
+if (!escolhidos.length) {
+  console.error(`✗ Nenhum teste com "${palavras.join('", "')}" no nome.`);
+  process.exit(1);
 }
-console.log(`\n✓ ${TESTES.length} testes passaram em ${Math.round((Date.now() - inicio) / 1000)} s.`);
+
+const MEDE_TEMPO = /performance\.now\(\)|Date\.now\(\)\s*-|hrtime/;
+const sozinhos = escolhidos.filter((t) => MEDE_TEMPO.test(readFileSync(new URL(`../${t.split(' ').at(-1)}`, import.meta.url), 'utf8')));
+const juntos = escolhidos.filter((t) => !sozinhos.includes(t));
+
+const inicio = Date.now();
+const falhas = [];
+const tempos = [];
+const correr = (teste) => new Promise((acaba) => {
+  const p = spawn(process.execPath, teste.split(' '), { cwd: raiz });
+  const saida = [], desde = Date.now();
+  p.stdout.on('data', (d) => saida.push(d));
+  p.stderr.on('data', (d) => saida.push(d));
+  p.on('error', (e) => { falhas.push({ teste, saida: String(e) }); acaba(); });
+  p.on('close', (codigo) => {
+    tempos.push([Date.now() - desde, teste.split(' ').at(-1)]);
+    if (codigo !== 0) falhas.push({ teste, saida: Buffer.concat(saida).toString('utf8') });
+    acaba();
+  });
+});
+const naFila = [...juntos];
+// Fica sempre um processador livre, e nunca mais de 8 de uma vez.
+await Promise.all(Array.from({ length: Math.min(8, Math.max(1, availableParallelism() - 1)) }, async () => {
+  while (naFila.length) await correr(naFila.shift());
+}));
+for (const teste of sozinhos) await correr(teste);
+
+const lentos = tempos.sort((a, b) => b[0] - a[0]).slice(0, 5).map(([ms, t]) => `${(ms / 1000).toFixed(1)} s ${t.replace('scripts/', '')}`);
+const segundos = Math.round((Date.now() - inicio) / 1000);
+for (const { teste, saida } of falhas) console.error(`\n✗ node ${teste}\n${saida.trimEnd()}`);
+if (falhas.length) {
+  console.error(`\n✗ ${falhas.length} de ${escolhidos.length} testes falharam, em ${segundos} s:\n  ${falhas.map((f) => f.teste.split(' ').at(-1)).join('\n  ')}`);
+  process.exit(1);
+}
+console.log(`\n✓ ${escolhidos.length} testes passaram em ${segundos} s. Os mais lentos: ${lentos.join(' · ')}`);
