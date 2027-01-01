@@ -19,6 +19,8 @@ export type PropsDoPalco = {
   titulo: string;
   /** Escondido enquanto o eclipse cresce ou encolhe (PassagemDaHistoria, que vai em `children`). */
   visivel: boolean;
+  /** No PC enche a janela toda, sem o cartão ao alto nem as setas de fora: a página traz as dela (o resumo do mês). */
+  janelaToda?: boolean;
   aoMensagem: (m: unknown) => void;
   aoFechar: () => void;
   children?: ReactNode;

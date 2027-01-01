@@ -1,7 +1,7 @@
 /**
- * "O teu mês" (7/10): o resumo do mês anterior, em três páginas como uma
- * story do Instagram, por cima de tudo na primeira abertura do mês. Substituiu
- * o cartaz de sexta-feira (o "a semana em cinco números"), a pedido do João.
+ * "O teu mês" (7/10; em seda desde 1/1/2027): as contas do resumo do mês
+ * anterior, que aparece por cima de tudo na primeira abertura do mês. A página
+ * é o `wrapped/mes.html`; o que se lhe manda, o `lib/paginaDoMes.ts`.
  *
  * As contas são as do resto da app: as linhas do `plays` (que só recebe o
  * que se OUVIU -- ver lib/contagemDeEscuta.ts), agregadas pelo `computeStats`
@@ -92,7 +92,29 @@ export type ResumoDoMes = {
   primeiroDia: number;
   /** O relógio: as escutas de cada hora do dia, das 0 às 23. */
   porHora: number[];
+  /** A música que mais se ouviu (em tempo) em cada dia do mês; `null` num dia sem música. */
+  musicaDoDia: (MusicaDeUmMomento | null)[];
+  /** A que mais vezes tocou em cada hora do dia. */
+  musicaDaHora: (MusicaDeUmMomento | null)[];
 };
+
+export type MusicaDeUmMomento = { titulo: string; artista: string | null; capa: string | null; source: string; sourceId: string };
+
+/** A música que mais pesa em cada gaveta (um dia, uma hora). Num empate fica a primeira a chegar lá. */
+function maisOuvidas(linhas: readonly PlayRow[], gavetas: number, gaveta: (d: Date) => number, peso: (r: PlayRow) => number): (MusicaDeUmMomento | null)[] {
+  const somas = Array.from({ length: gavetas }, () => new Map<string, { soma: number; r: PlayRow }>());
+  for (const r of linhas) {
+    const m = somas[gaveta(new Date(Date.parse(r.playedAt)))]!;
+    const k = `${r.source}:${r.sourceId}`;
+    const ja = m.get(k);
+    if (ja) { ja.soma += peso(r); if (!ja.r.artworkUrl && r.artworkUrl) ja.r = r; } else m.set(k, { soma: peso(r), r });
+  }
+  return somas.map((m) => {
+    let melhor: { soma: number; r: PlayRow } | null = null;
+    for (const v of m.values()) if (!melhor || v.soma > melhor.soma) melhor = v;
+    return melhor && { titulo: melhor.r.title, artista: melhor.r.artist ?? null, capa: melhor.r.artworkUrl ?? null, source: melhor.r.source, sourceId: melhor.r.sourceId };
+  });
+}
 
 const MESES_CURTOS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -166,6 +188,8 @@ export function calcularResumoDoMes(linhas: readonly PlayRow[], m: Mes): ResumoD
     porDia: segundosPorDia.map((s) => Math.round(s / 60)),
     primeiroDia: (new Date(m.ano, m.mes, 1).getDay() + 6) % 7,
     porHora,
+    musicaDoDia: maisOuvidas(doMesResumido, diasDoMes, (d) => d.getDate() - 1, (x) => Math.max(0, x.durationSeconds ?? 0)),
+    musicaDaHora: maisOuvidas(doMesResumido, 24, (d) => d.getHours(), () => 1),
   };
 }
 
@@ -187,9 +211,23 @@ export function fraseDoTempo(r: Pick<ResumoDoMes, 'minutos' | 'dias'>): string {
   return `About ${porDia} minutes on each day you listened.`;
 }
 
-/** O que diz o calendário por cima: "Every single day" ou "22 of 31 days". */
+/** A frase da primeira página: "You played music on all 31 days." ou "… on 22 of 31 days." */
 export function fraseDoCalendario(r: Pick<ResumoDoMes, 'dias' | 'diasDoMes'>): string {
-  return r.dias >= r.diasDoMes ? 'Every single day' : `${r.dias} of ${r.diasDoMes} days`;
+  return r.dias >= r.diasDoMes ? `You played music on all ${r.diasDoMes} days.` : `You played music on ${r.dias} of ${r.diasDoMes} days.`;
+}
+
+/**
+ * O mês ao lado do anterior, na unidade do número grande ("54 hours less than in
+ * November."). Sem o mês antes, a `fraseDoTempo`.
+ */
+export function fraseDeComparar(r: Pick<ResumoDoMes, 'minutos' | 'dias' | 'minutosAntes' | 'mes'>): string {
+  if (r.minutosAntes === null) return fraseDoTempo(r);
+  const antes = nomeDoMes(mesAnterior(new Date(r.mes.ano, r.mes.mes, 15)));
+  const emHoras = tempoGrande(r.minutos).unidade === 'hours';
+  const n = emHoras ? Math.round(r.minutos / 60) - Math.round(r.minutosAntes / 60) : r.minutos - r.minutosAntes;
+  if (!n) return `About the same as in ${antes}.`;
+  const quanto = Math.abs(n), unidade = emHoras ? 'hour' : 'minute';
+  return `${quanto.toLocaleString('en')} ${unidade}${quanto === 1 ? '' : 's'} ${n > 0 ? 'more' : 'less'} than in ${antes}.`;
 }
 
 /**
@@ -202,12 +240,6 @@ export function tipoDeOuvinte(hora: number): string {
   if (hora >= 18 && hora <= 21) return 'An evening listener';
   return 'A night owl';
 }
-
-/**
- * As cinco capas da primeira página num leque: a primeira ao meio e à frente,
- * as outras para os lados, alternadas (0, -1, 1, -2, 2), cada vez mais atrás.
- */
-export const LUGARES_DO_LEQUE = [0, -1, 1, -2, 2] as const;
 
 /** "≈ 38 h" ou "≈ 45 min": o número grande da primeira página. */
 export function tempoGrande(minutos: number): { valor: string; unidade: string } {

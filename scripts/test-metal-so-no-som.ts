@@ -52,7 +52,6 @@ const METAL: Record<string, string> = {
   'src/components/PesquisaNaLinha.tsx': 'ouvir um resultado antes de o escolher',
   'src/components/MusicasDaConversa.tsx': 'o "Play all" de uma conversa',
   'src/components/ModoCarro.tsx': 'o play/pausa do modo carro',
-  'src/components/PaginasDoResumo.tsx': 'o "Play your top 5" do resumo do mês',
   'src/screens/VocesOsDoisScreen.tsx': 'tocar a mistura dos dois',
   'src/screens/LibraryCheckScreen.tsx': 'ouvir a cópia antes de a aceitar',
   'src/components/LeitorDoOutroAparelho.tsx': 'o play/pausa do outro aparelho e o "Play here"',

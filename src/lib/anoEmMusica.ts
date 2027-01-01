@@ -553,7 +553,7 @@ export function calcularAnoEmMusica(
  * linha do JavaScript (U+2028/9) são escapados, para um título de música não fechar
  * a etiqueta nem partir o código.
  */
-export function paginaComDados(html: string, dados: DadosDoAno): string {
+export function paginaComDados(html: string, dados: object): string {
   const barra = String.fromCharCode(92);
   const json = JSON.stringify(dados).replace(/</g, `${barra}u003c`)
     .split(String.fromCharCode(0x2028)).join(`${barra}u2028`)

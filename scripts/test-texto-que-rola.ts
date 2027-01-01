@@ -56,13 +56,6 @@ caso('um número que muda roda a partir do que estava; a contagem não rola ao a
   assert.match(ler('src/components/CabecalhoDaPlaylist.tsx'), /<TextoQueRola key=\{previa \? 'previa' : 'meta'\} style=\{styles\.meta\} texto=\{meta \?\? linhaDeMeta\(faixas, duracaoSegundos\)\} rolarAoMontar=\{false\} \/>/);
 });
 
-caso('o resumo do mês rola no driver nativo, e não redesenha a cada fotograma', () => {
-  const r = ler('src/components/PaginasDoResumo.tsx');
-  assert.match(r, /return <TextoQueRola texto=\{alvo\.toLocaleString\('en'\)\} style=\{style\} atrasoMs=\{450\} \/>;/);
-  assert.doesNotMatch(r, /addListener\(\(\{ value \}\) => setN/);
-  assert.match(r, /<TextoQueRola style=\{e\.ladrilhoNumero\} texto=\{String\(resumo\.seguidos\)\}/);
-});
-
 caso('onde entra: A tua escuta e o You two', () => {
   assert.match(ler('src/screens/ListeningStatsScreen.tsx'), /<TextoQueRola style=\{\[styles\.heroValue/);
   const voces = ler('src/screens/VocesOsDoisScreen.tsx');

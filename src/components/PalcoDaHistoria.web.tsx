@@ -16,7 +16,7 @@ export const metalDaHistoria = (): string => metalGuardado();
  * como o resumo do mês (ResumoDoMes.tsx). A página corre num iframe (srcdoc,
  * só com scripts): é a mesma do iPhone, e fala com a app por postMessage.
  */
-export const PalcoDaHistoria = forwardRef<ControloDoPalco, PropsDoPalco>(function PalcoDaHistoria({ html, titulo, visivel, aoMensagem, aoFechar, children }, ref) {
+export const PalcoDaHistoria = forwardRef<ControloDoPalco, PropsDoPalco>(function PalcoDaHistoria({ html, titulo, visivel, janelaToda, aoMensagem, aoFechar, children }, ref) {
   const { width, height } = useWindowDimensions();
   const largura = Math.round(Math.max(300, Math.min(440, width - 160, ((height - 90) * 9) / 16)));
   const altura = Math.round((largura * 16) / 9);
@@ -43,6 +43,25 @@ export const PalcoDaHistoria = forwardRef<ControloDoPalco, PropsDoPalco>(functio
   // dentro dele, a própria página trata das teclas.
   useTeclasDoResumo({ seguinte: () => comando('seguinte'), anterior: () => comando('anterior'), pausa: () => comando('pausa'), fechar: aoFechar });
 
+  const pagina = html ? React.createElement('iframe', {
+    ref: frame,
+    srcDoc: html,
+    title: titulo,
+    sandbox: 'allow-scripts',
+    style: { border: 0, width: '100%', height: '100%', display: 'block', background: '#060608' },
+    onLoad: () => frame.current?.focus(),
+  }) : null;
+
+  if (janelaToda) {
+    return (
+      <Modal visible transparent animationType="none" onRequestClose={aoFechar}>
+        <DentroDeUmModal.Provider value>
+          <View style={[estilos.cheia, { opacity: visivel ? 1 : 0, transition: 'opacity var(--dt-entrada-ms) var(--dt-entrada)' } as any]} pointerEvents={visivel ? 'auto' : 'none'}>{pagina}</View>
+          {children}
+        </DentroDeUmModal.Provider>
+      </Modal>
+    );
+  }
   return (
     <Modal visible transparent animationType="none" onRequestClose={aoFechar}>
       <DentroDeUmModal.Provider value>
@@ -54,14 +73,7 @@ export const PalcoDaHistoria = forwardRef<ControloDoPalco, PropsDoPalco>(functio
               <Ionicons name="chevron-back" size={22} color="#fff" />
             </Pressable>
             <View style={[estilos.cartao, { width: largura, height: altura }]}>
-              {html ? React.createElement('iframe', {
-                ref: frame,
-                srcDoc: html,
-                title: titulo,
-                sandbox: 'allow-scripts',
-                style: { border: 0, width: '100%', height: '100%', display: 'block', background: '#060608' },
-                onLoad: () => frame.current?.focus(),
-              }) : null}
+              {pagina}
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Next page" onPress={() => comando('seguinte')}
               style={({ hovered }: any) => [estilos.seta, hovered && estilos.setaPorCima]}>
@@ -81,6 +93,7 @@ const estilos = StyleSheet.create({
   // fica transparente por trás"): com a Home a 85 % de escuro, o eclipse tapava tudo e,
   // ao sumir, a Home aparecia de repente por trás do cartão. Ao fechar, o mesmo ao contrário.
   fora: { flex: 1, backgroundColor: FUNDO_DA_PASSAGEM, alignItems: 'center', justifyContent: 'center' },
+  cheia: { flex: 1, backgroundColor: '#08080b' },
   escondido: { opacity: 0 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 20 },
   cartao: { borderRadius: 22, overflow: 'hidden', backgroundColor: '#060608' },

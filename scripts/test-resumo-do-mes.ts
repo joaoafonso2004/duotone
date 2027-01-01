@@ -1,15 +1,20 @@
 /**
  * "O teu mês" (7/10) -- src/lib/resumoDoMes.ts e a story que o mostra.
  *
- * Correr: node --experimental-strip-types scripts/test-resumo-do-mes.ts
+ * Correr: node --experimental-strip-types --import ./scripts/registar-resolver.mjs scripts/test-resumo-do-mes.ts
  */
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import {
   calcularResumoDoMes, chaveDoMes, DIAS_DE_JANELA, diasNoMes, duracaoEmTexto, fraseDoCalendario, fraseDoTempo,
-  horaEmTexto, inicioDaLeitura, LUGARES_DO_LEQUE, mesAnterior, MINIMO_DE_ESCUTAS, mostrarResumo, nomeDoMes,
+  fraseDeComparar, horaEmTexto, inicioDaLeitura, mesAnterior, MINIMO_DE_ESCUTAS, mostrarResumo, nomeDoMes,
   tempoGrande, tipoDeOuvinte,
 } from '../src/lib/resumoDoMes.ts';
+import { dadosDaPagina } from '../src/lib/paginaDoMes.ts';
+import { paginaComDados } from '../src/lib/anoEmMusica.ts';
+import { criarTradutor } from '../src/i18n/motor.ts';
+import { FR } from '../src/i18n/fr.ts';
+import { DO_MES, modulo } from './gerar-historia-do-ano.mjs';
 import type { PlayRow } from '../src/lib/listeningStats.ts';
 
 // --- Quando aparece: nos primeiros dias do mês, uma vez ---
@@ -93,44 +98,75 @@ assert.equal(duracaoEmTexto(45), '45 min');
 assert.equal(duracaoEmTexto(120), '2 h');
 assert.equal(fraseDoTempo({ minutos: 194 * 60, dias: 31 }), "That's 8 days of nonstop music.");
 assert.equal(fraseDoTempo({ minutos: 90, dias: 6 }), 'About 15 minutes on each day you listened.');
-assert.equal(fraseDoCalendario({ dias: 31, diasDoMes: 31 }), 'Every single day');
-assert.equal(fraseDoCalendario({ dias: 22, diasDoMes: 31 }), '22 of 31 days');
+assert.equal(fraseDoCalendario({ dias: 31, diasDoMes: 31 }), 'You played music on all 31 days.');
+assert.equal(fraseDoCalendario({ dias: 22, diasDoMes: 31 }), 'You played music on 22 of 31 days.');
 assert.equal(tipoDeOuvinte(17), 'An afternoon listener');
 assert.equal(tipoDeOuvinte(8), 'A morning listener');
 assert.equal(tipoDeOuvinte(20), 'An evening listener');
 assert.equal(tipoDeOuvinte(2), 'A night owl');
 assert.equal(tipoDeOuvinte(23), 'A night owl');
-assert.deepEqual([...LUGARES_DO_LEQUE], [0, -1, 1, -2, 2], 'a primeira capa ao meio, as outras alternadas');
 
-// --- A story: seis páginas, por cima de tudo ---
+// --- A música de cada dia e de cada hora, e o mês ao lado do anterior (1/1/2027) ---
+assert.equal(r.musicaDoDia[0]?.titulo, 'Lean 4 Real');
+assert.equal(r.musicaDoDia[19]?.titulo, 'Bairro');
+assert.equal(r.musicaDoDia[10], null, 'um dia sem música não tem capa');
+assert.equal(r.musicaDaHora[15]?.titulo, 'Mo Bamba');
+assert.equal(r.musicaDaHora[3], null);
+assert.equal(fraseDeComparar(r), '60 minutes more than in August.');
+assert.equal(fraseDeComparar(sem), 'About 15 minutes on each day you listened.', 'sem o mês antes, a média');
+assert.equal(fraseDeComparar({ minutos: 6660, dias: 31, minutosAntes: 9900, mes: { ano: 2026, mes: 11 } }), '54 hours less than in November.');
+assert.equal(fraseDeComparar({ minutos: 6660, dias: 31, minutosAntes: 6650, mes: { ano: 2027, mes: 0 } }), 'About the same as in December.');
+
+// --- O que vai para a página ---
+const FOTO = { url: 'https://fotos/skepta.jpg', x: 0.3, y: 0.1, z: 1.4 };
+const opcoes = { modo: 'telefone', metal: 'aluminio', lingua: 'en', reduzido: false, margens: { topo: 47 }, t: (s: string) => s, foto: (n: string) => (n === 'Skepta' ? FOTO : null) } as const;
+const pg = dadosDaPagina(r, opcoes);
+assert.deepEqual([pg.letras, pg.ano, pg.fim.mes], ['SEP', '26', 'September']);
+assert.deepEqual(pg.tempo, { valor: '90', unidade: 'minutes of music', comparar: '60 minutes more than in August.' });
+assert.equal(pg.dias.length, 30);
+assert.equal(pg.dias[0]!.rotulo, 'Tue 1');
+assert.equal(pg.dias[10]!.tempo, 'No music');
+assert.equal(pg.horas.length, 24);
+assert.deepEqual([pg.horas[23]!.linha, pg.horas[23]!.titulo], ['20 songs, mostly', 'Lean 4 Real']);
+assert.equal(pg.artistas[0]!.escutas, '15 plays');
+assert.deepEqual(pg.artistas[0]!.foco, { x: 0.3, y: 0.1, z: 1.4 }, 'o enquadramento que a pessoa escolheu');
+assert.deepEqual(pg.artistas[1]!.fotos, [], 'sem foto fica sem foto: nunca a capa de uma música');
+assert.ok(!/'capa'|a\.capa/.test(readFileSync('src/lib/paginaDoMes.ts', 'utf8')), 'a capa do artista não entra');
+assert.equal(pg.textos.tocar, 'Play your top 3', 'diz quantas há mesmo');
+// Em francês nada fica em inglês (os títulos e os artistas não se traduzem).
+const fr = criarTradutor(FR);
+const emFrances = dadosDaPagina(r, { ...opcoes, lingua: 'fr', t: fr });
+const iguais = [['abre', pg.abre, emFrances.abre], ['unidade', pg.tempo.unidade, emFrances.tempo.unidade], ['comparar', pg.tempo.comparar, emFrances.tempo.comparar],
+  ['ouvinte', pg.ouvinte, emFrances.ouvinte], ['dia', pg.dias[0]!.rotulo, emFrances.dias[0]!.rotulo], ['sem', pg.dias[10]!.tempo, emFrances.dias[10]!.tempo],
+  ['hora', pg.horas[23]!.linha, emFrances.horas[23]!.linha], ['vazia', pg.horas[3]!.linha, emFrances.horas[3]!.linha], ['linha', pg.musicas[0]!.linha, emFrances.musicas[0]!.linha],
+  ['parte', pg.artistas[0]!.parte, emFrances.artistas[0]!.parte], ['escutas', pg.artistas[0]!.escutas, emFrances.artistas[0]!.escutas],
+  ...Object.keys(pg.textos).map((k) => [k, (pg.textos as Record<string, string>)[k], (emFrances.textos as Record<string, string>)[k]])].filter(([, a, b]) => a === b);
+assert.deepEqual(iguais, [], 'textos por traduzir');
+assert.equal(emFrances.tempo.unidade, 'minutes de musique');
+assert.equal(emFrances.musicas[0]!.titulo, 'Lean 4 Real');
+
+// --- A página: a fonte, o gerado e o que o João não quer nela ---
 const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const html = ler('src/wrapped/mes.html'), gerado = ler('src/wrapped/resumoDoMes.gerado.ts');
+assert.equal(gerado, modulo(html, DO_MES), 'resumoDoMes.gerado.ts atrasado: corre node scripts/gerar-historia-do-ano.mjs');
+assert.ok(!/url\('pecas|url\('\.\.\//.test(gerado), 'as fontes e as peças vão dentro');
+assert.ok(!/https?:\/\//.test(gerado.replace(/\^https:\\+\/\\+\//g, '')), 'a página não pede nada à rede por si');
+assert.ok(!/createAnalyser|AudioContext/.test(html), 'nada reage ao som');
+assert.match(html, /if \(m \|\| t < 4\.2 \|\| dedo\.alvo\) acordar\(\);/, 'parada, não desenha');
+assert.match(html, /prefers-reduced-motion/);
+for (const m of html.matchAll(/font: \d+ (\d+(?:\.\d+)?)px\/([\d.]+)/g)) {
+  assert.ok(Number(m[1]) >= 11, `letra de ${m[1]}`);
+  assert.ok(Number(m[2]) >= 1.2 || m[0].startsWith('font: 800 24px/1'), `letra cortada: ${m[0]}`);
+}
+assert.ok(paginaComDados(html, { a: '</script>' }).includes('\\u003c/script>'), 'um título não fecha o script');
+
 const story = ler('src/components/ResumoDoMes.tsx');
-const paginas = ler('src/components/PaginasDoResumo.tsx');
-assert.match(story, /export const DURACOES_DAS_PAGINAS_MS = \[5200, 7000, 7000, 7500, 7000, 9000\] as const;/);
-assert.match(paginas, /export const PAGINAS_DO_RESUMO = \[PaginaDoMes, PaginaDoTempo, PaginaDoArtista, PaginaDaMusica, PaginaDoRitmo, PaginaDoCartaz\];/);
-assert.match(story, /<Modal visible transparent/, 'cobre o ecrã todo');
-assert.match(story, /onPressIn=\{pausar\} onPressOut=\{retomar\}/, 'premir pausa');
-assert.match(story, /if \(x < largura \/ 3\) recuar\(\);/, 'o terço da esquerda volta, o resto avança');
-// O lado conta-se pela página: o locationX é relativo ao elemento tocado, e um
-// toque à esquerda em cima de um texto avançava (visto no ensaio do PC, 1/11).
-assert.match(story, /onPress=\{\(e\) => tocar\(e\.nativeEvent\.pageX\)\}/);
-assert.ok(!/nativeEvent\.locationX/.test(story));
-// A zona dos toques não é um botão: tem botões dentro ("Play your top 5", "Done").
-assert.match(story, /<Pressable accessible=\{false\} style=\{StyleSheet\.absoluteFill\}/);
-assert.match(story, /if \(finished && pagina < PAGINAS - 1\) avancar\(\)/, 'o cartaz não fecha sozinho');
 assert.match(story, /void guardarJaNaConta\(setResumoVistoEm\(chaveDoMes\(mes\)\)\)/, 'marca-se ao mostrar');
 assert.match(story, /if \(!resumo \|\| tapado \|\| anoAFrente\) return null;/, 'não sobe por cima da abertura, nem da story do ano (2/12)');
 assert.match(story, /tocarLista\(faixas, false, false, \{ tipo: 'prateleira', nome: `Your \$\{resumo\.nome\}` \}\)/, '"Play your top 5" diz de onde vem');
-assert.match(story, /useTeclasDoResumo\(\{ seguinte: avancar, anterior: recuar, pausa: alternarPausa, fechar: aoFechar \}\)/);
-assert.ok(!/Animated\.parallel/.test(story + paginas), 'nada de Animated.parallel (a regra da casa)');
-// Os títulos e as capas limpos (eram os do vídeo, com "[Official Video]" e as faixas pretas).
-assert.match(paginas, /tituloDaFaixa\(\{ source: m\.source, title: m\.titulo, artist: m\.artista \}\)/);
-assert.match(paginas, /const capa = \(uri: string \| null\) => capaParaLista\(uri\);/);
-// Com menos movimento nada voa nem conta.
-// O número rola como um conta-quilómetros (25/11), que já fica parado com menos movimento.
-assert.match(paginas, /return <TextoQueRola texto=\{alvo\.toLocaleString\('en'\)\} style=\{style\} atrasoMs=\{450\} \/>;/);
-assert.match(readFileSync(new URL('../src/components/TextoQueRola.tsx', import.meta.url), 'utf8'), /if \(reduzido\) return <Text style=\{style\}>\{texto\}<\/Text>;/);
-assert.match(paginas, /useRef\(new Animated\.Value\(reduzido \? 1 : 0\)\)/);
+assert.match(story, /const minha = fotoEscolhida\(nome\);/, 'a foto do artista é a que a pessoa escolheu');
+assert.match(story, /janelaToda/, 'no PC enche a janela');
+assert.equal(existsSync(new URL('../src/components/PaginasDoResumo.tsx', import.meta.url)), false, 'as páginas antigas saíram');
 // O teclado só no PC, e os atalhos da janela parados enquanto ela está aberta.
 const teclas = ler('src/components/teclasDoResumo.web.ts');
 assert.match(teclas, /pausarAtalhosDaJanela\(true\);[\s\S]*pausarAtalhosDaJanela\(false\);/);
